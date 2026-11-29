@@ -336,15 +336,17 @@ public static class ParticleSamples
             var particle = new Builder();
             particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);
             particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
-            particle.Add("CpuParticleSpriteDraw", "Procedural glow", ("assetPath", "string", ""),
+            var inputMat = particle.Add("CpuParticleInputMaterial", "Material");
+            var drawId = particle.Add("CpuParticleSpriteDraw", "Procedural glow", ("assetPath", "string", ""),
                 ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 0),
                 ("blendMode", "string", "Additive"));
+            particle.Wire(inputMat, drawId, "material", "value");
             var cpuNode = AddChild("CpuParticle", fountain ? "Fountain" : "Radial burst", particle.Graph,
                 ("capacity", "int", 4096), ("burst", "int", burst), ("rate", "float", rate));
             var procTex = Add("ProceduralTexture", "Glow texture");
             var procMat = Add("ProceduralMaterial", "Glow material");
             Wire(procTex, procMat, "texture0", "value");
-            Wire(procMat, cpuNode, "proceduralMaterial", "value");
+            Wire(procMat, cpuNode, CpuParticleSchema.PortId(inputMat), "value");
             return (cpuNode, positionInput, meshInput);
         }
     }

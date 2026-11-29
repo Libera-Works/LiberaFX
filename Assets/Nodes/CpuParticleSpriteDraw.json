@@ -9,7 +9,9 @@
   "group": "Rendering",
   "portType": "Float",
   "portCategory": "Parameter",
-  "inputPorts": [],
+  "inputPorts": [
+    { "id": "material", "name": "Material", "portType": "ProceduralMaterial", "category": "Parameter" }
+  ],
   "outputPorts": [],
   "parameters": [
     { "id": "spriteAnimationEnabled", "name": "Use Sprite editor animation", "displayNameKey": "Cpu.SpriteAnimationEnabled", "type": "bool", "defaultValue": true },

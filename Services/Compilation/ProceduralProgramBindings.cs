@@ -41,10 +41,20 @@ internal static class ProceduralProgramBindings
             var isModel = GraphNodeDefinition.All.Single(d => d.Kind == draw.Kind).TypeName == "ModelDraw";
             var model = isModel ? Source(draw, "proceduralModel", "ProceduralModel", nodes, incoming, scopes) : null;
             var directTexture = isModel ? null : Source(draw, "proceduralTexture", "ProceduralTexture", nodes, incoming, scopes);
-            var material = Source(draw, "proceduralMaterial", "ProceduralMaterial", nodes, incoming, scopes);
+            var materials = new List<Guid>();
+            if (Source(draw, "proceduralMaterial", "ProceduralMaterial", nodes, incoming, scopes) is { } legacyMatId)
+                materials.Add(legacyMatId);
+            if (CpuParticleSchema.IsContainer(draw.Kind) && draw.ChildGraph is { } cpuChild)
+            {
+                foreach (var inputMat in cpuChild.Nodes.Where(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMaterial"))
+                {
+                    if (Source(draw, CpuParticleSchema.PortId(inputMat.Id), "ProceduralMaterial", nodes, incoming, scopes) is { } matId)
+                        materials.Add(matId);
+                }
+            }
             if (model is { } modelId) used.Add(modelId);
             if (directTexture is { } directTextureId) used.Add(directTextureId);
-            if (material is { } materialId)
+            foreach (var materialId in materials)
             {
                 used.Add(materialId);
                 foreach (var slot in ProceduralPixelCompilation.TextureSlots(nodes[materialId], Recipe(nodes[materialId]), incoming))

@@ -686,10 +686,15 @@ public static class CpuParticleCompilation
             var scope = resources?.GetInstancePath(draw.Id, item.Scope) ?? item.Scope;
             if (textureSource == 0) path = resources?.ResolvePath(draw.Id, "assetPath", "texture", path, scope) ?? path;
 
+            var materialEdge = system.ChildGraph.Connections.SingleOrDefault(e =>
+                e.TargetNodeId == draw.Id && e.TargetPortId == "material");
             var proceduralTexture = ProceduralProgramBindings.Source(system, "proceduralTexture", "ProceduralTexture",
                 flatNodes, flatIncoming, emptyScopes);
-            var proceduralMaterial = ProceduralProgramBindings.Source(system, "proceduralMaterial", "ProceduralMaterial",
-                flatNodes, flatIncoming, emptyScopes);
+            var proceduralMaterial = materialEdge is not null
+                ? ProceduralProgramBindings.Source(system, CpuParticleSchema.PortId(materialEdge.SourceNodeId),
+                    "ProceduralMaterial", flatNodes, flatIncoming, emptyScopes)
+                : ProceduralProgramBindings.Source(system, "proceduralMaterial", "ProceduralMaterial",
+                    flatNodes, flatIncoming, emptyScopes);
 
             var baseDrawDef = GraphNodeDefinition.All.Single(d => d.Kind == draw.Kind);
             var drawDef = RenderNodeSchema.Effective(baseDrawDef, draw.Parameters);

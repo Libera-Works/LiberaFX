@@ -454,6 +454,7 @@ public static class CpuParticleCompilationTests
         var system = Node("CpuParticle");
         var child = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind);
         var draw = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpriteDraw");
+        var inputMat = Node("CpuParticleInputMaterial");
         var matSchema = RenderNodeSchema.EncodeMaterials([new(0, "/Game/Materials/M_CpuMat", "M_CpuMat", [])]);
         system = system with
         {
@@ -462,11 +463,12 @@ public static class CpuParticleCompilationTests
                 Nodes = child.Nodes.Select(n => n.Id != draw.Id ? n : n with
                 {
                     Parameters = [Parameter("materialSchema", "string", matSchema)]
-                }).ToArray()
+                }).Append(inputMat).ToArray(),
+                Connections = [.. child.Connections, new(inputMat.Id, draw.Id, "material", "value")]
             }
         };
         var cpuGraph = new GraphSnapshot([procTex, procMat, system],
-            [new(procTex.Id, procMat.Id, "texture0", "value"), new(procMat.Id, system.Id, "proceduralMaterial", "value")]);
+            [new(procTex.Id, procMat.Id, "texture0", "value"), new(procMat.Id, system.Id, CpuParticleSchema.PortId(inputMat.Id), "value")]);
         var cpuPkg = SpawnableGroupPackage.Compile(cpuGraph);
         using (var render = JsonDocument.Parse(cpuPkg.RootRenderConfiguration))
         {

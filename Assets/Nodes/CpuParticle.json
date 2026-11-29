@@ -3,7 +3,7 @@
   "name":"CPU Particle","displayNameKey":"Editor.Node.CpuParticle","group":"CPU Particles","groupNameKey":"Editor.NodeGroup.CpuParticles",
   "descriptionKey":"Cpu.Help.Container",
   "portType":"Float","portCategory":"Parameter",
-  "inputPorts":[{"id":"burstTrigger","name":"Burst","displayNameKey":"Cpu.Port.BurstTrigger","portType":"Signal","category":"Signal"},{"id":"burstCount","name":"Burst count","displayNameKey":"Cpu.Port.BurstCount","portType":"Float","category":"Parameter","defaultValue":0},{"id":"emitterMatrix","name":"Emitter Matrix","portType":"Matrix","category":"Parameter"},{"id":"drawMatrix","name":"Draw Matrix","portType":"Matrix","category":"Parameter"},{"id":"proceduralMaterial","name":"Procedural Material","portType":"ProceduralMaterial","category":"Parameter"}],"outputPorts":[],
+  "inputPorts":[{"id":"burstTrigger","name":"Burst","displayNameKey":"Cpu.Port.BurstTrigger","portType":"Signal","category":"Signal"},{"id":"burstCount","name":"Burst count","displayNameKey":"Cpu.Port.BurstCount","portType":"Float","category":"Parameter","defaultValue":0},{"id":"emitterMatrix","name":"Emitter Matrix","portType":"Matrix","category":"Parameter"},{"id":"drawMatrix","name":"Draw Matrix","portType":"Matrix","category":"Parameter"}],"outputPorts":[],
   "parameters":[
     {"id":"capacity","name":"Capacity","displayNameKey":"Cpu.Parameter.Capacity","type":"int","defaultValue":1024},
     {"id":"seed","name":"Seed (UInt32)","displayNameKey":"Cpu.Parameter.Seed","type":"float","defaultValue":1},
