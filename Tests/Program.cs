@@ -187,6 +187,12 @@ internal static class Program
             ResourceIdentityConverterTests.Run();
             return;
         }
+        if (args is ["--engine-parity"])
+        {
+            InitializeIsolatedUi();
+            EngineParityAuditTests.Run();
+            return;
+        }
         if (args is ["--editor-appearance-audit", var outputDirectory])
         {
             InitializeIsolatedUi();

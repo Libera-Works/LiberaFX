@@ -189,14 +189,14 @@ namespace LiberaFx.Unity
                     b = Finite(p.color[2]), a = Finite(p.color[3])
                 };
             }
-            if (node.inputs == null)
+            if (node.inputs == null || node.inputs.Length > 256)
             {
-                throw new InvalidOperationException("Flexible Plane inputs are missing.");
+                throw new InvalidOperationException("Flexible Plane inputs are missing or exceed limit.");
             }
             var materialInputs = new List<LiberaFxRenderInputPayload>();
             foreach (var input in node.inputs)
             {
-                if (input == null || input.id == null || input.width < 1 || input.width > 4 ||
+                if (input == null || string.IsNullOrEmpty(input.id) || input.width < 1 || input.width > 4 ||
                     input.sourceComponent < 0 || input.sourceComponent + input.width > 4)
                 {
                     throw new InvalidOperationException("Invalid Flexible Plane input.");
