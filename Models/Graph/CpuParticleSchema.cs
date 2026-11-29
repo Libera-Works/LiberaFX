@@ -52,11 +52,14 @@ public static class CpuParticleSchema
         }
         if (IsContainer(kind))
         {
+            var draw = Node("CpuParticleSpriteDraw", 720, 80, null,
+                ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 2),
+                ("blendMode", "string", "Alpha"));
+            var inputMat = Node("CpuParticleInputMaterial", 480, 220);
             return new([Node("CpuParticleSpawn", 80, 80, CreateChild(new("CpuParticleSpawn"))),
                 Node("CpuParticleUpdate", 400, 80, CreateChild(new("CpuParticleUpdate"))),
-                Node("CpuParticleSpriteDraw", 720, 80, null,
-                    ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 2),
-                    ("blendMode", "string", "Alpha"))], []);
+                draw,
+                inputMat], [new(inputMat.Id, draw.Id, "material", "value")]);
         }
         var entry = Node("CpuParticleStageEvent", 80, 60);
         var output = Node("CpuParticleAttributesOutput", Name(kind) == "CpuParticleUpdate" ? 780 : 960, 60);

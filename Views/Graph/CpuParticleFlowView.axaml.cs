@@ -10,7 +10,7 @@ namespace LiberaFx.Views.Graph;
 
 public sealed record CpuParticleFlowStage(GraphNodeViewModel? Node, string Title,
     string Detail, string ButtonText, bool HasPredecessor, bool IsSelected,
-    bool IsDraw = false, bool CanRemove = false, string MaterialPinButtonText = "")
+    bool IsDraw = false, bool CanRemove = false)
 {
     public bool CanActivate => Node is not null;
 }
@@ -99,7 +99,6 @@ public partial class CpuParticleFlowView : UserControl
         for (var i = 0; i < draws.Length; i++)
         {
             var draw = draws[i];
-            var hasMatPin = graph.Connections.Any(c => c.Target == draw && c.TargetPortId == "material");
             var title = draws.Length == 1
                 ? $"3. {text.Get("Cpu.Flow.Draw")}"
                 : $"{3 + i}. {text.Get("Cpu.Flow.Draw")} #{i + 1}";
@@ -107,8 +106,7 @@ public partial class CpuParticleFlowView : UserControl
                 ? text.Get("Cpu.Flow.DrawDetail")
                 : $"{draw.CpuSpriteDrawSummary} — {text.Get("Cpu.Flow.DrawDetail")}";
             items.Add(new(draw, title, detail, text.Get("Cpu.Flow.InspectDraw"), true,
-                ReferenceEquals(draw, graph.SelectedNode), IsDraw: true, CanRemove: draws.Length > 1 && !graph.IsReadOnly,
-                MaterialPinButtonText: text.Get(hasMatPin ? "Cpu.Flow.RemoveMaterialPin" : "Cpu.Flow.AddMaterialPin")));
+                ReferenceEquals(draw, graph.SelectedNode), IsDraw: true, CanRemove: draws.Length > 1 && !graph.IsReadOnly));
         }
         StageList.ItemsSource = items;
 
@@ -139,38 +137,28 @@ public partial class CpuParticleFlowView : UserControl
         graph.RunAuthoringAction(() =>
         {
             var node = graph.CreateNode(drawDef.Kind, 720, 80 + count * 180);
+            WireRendererInputs(graph, node);
             graph.SelectNode(node);
         });
     }
 
-    private void OnToggleMaterialPinClick(object? sender, RoutedEventArgs e)
+    private static void WireRendererInputs(GraphWorkspaceViewModel graph, GraphNodeViewModel draw)
     {
-        if (_graph is not { IsCpuParticleOverview: true, IsReadOnly: false } graph ||
-            sender is not Button { DataContext: CpuParticleFlowStage { Node: { } draw } } ||
-            !graph.Nodes.Contains(draw))
+        if (draw.Definition.InputPorts is not { } ports) return;
+        var offsetY = 0.0;
+        foreach (var port in ports)
         {
-            return;
+            var inputTypeName = port.PortType switch
+            {
+                "ProceduralMaterial" => "CpuParticleInputMaterial",
+                _ => null
+            };
+            if (inputTypeName is null) continue;
+            var inputDef = GraphNodeDefinition.All.Single(d => d.TypeName == inputTypeName);
+            var inputNode = graph.CreateNode(inputDef.Kind, draw.X - 240, draw.Y + offsetY);
+            graph.TryConnectNodes(inputNode, draw, out _, targetPortId: port.Id, sourcePortId: "value");
+            offsetY += 80;
         }
-        var existing = graph.Connections.FirstOrDefault(c => c.Target == draw && c.TargetPortId == "material");
-        graph.RunAuthoringAction(() =>
-        {
-            if (existing is not null)
-            {
-                var inputMat = existing.Source;
-                graph.DisconnectConnection(existing);
-                if (CpuParticleSchema.Name(inputMat.Definition.Kind) == "CpuParticleInputMaterial" &&
-                    !graph.Connections.Any(c => c.Source == inputMat))
-                {
-                    graph.RemoveNode(inputMat);
-                }
-            }
-            else
-            {
-                var inputDef = GraphNodeDefinition.All.Single(d => d.TypeName == "CpuParticleInputMaterial");
-                var inputMat = graph.CreateNode(inputDef.Kind, draw.X - 240, draw.Y);
-                graph.TryConnectNodes(inputMat, draw, out _, targetPortId: "material", sourcePortId: "value");
-            }
-        });
     }
 
     private void OnRemoveRendererClick(object? sender, RoutedEventArgs e)
@@ -183,17 +171,21 @@ public partial class CpuParticleFlowView : UserControl
         }
         graph.RunAuthoringAction(() =>
         {
-            foreach (var conn in graph.Connections.Where(c => c.Target == draw).ToArray())
+            var inputsToRemove = graph.Connections
+                .Where(c => c.Target == draw)
+                .Select(c => c.Source)
+                .Distinct()
+                .Where(src => CpuParticleSchema.IsInput(src.Definition.Kind) &&
+                    graph.Connections.All(c => c.Source != src || c.Target == draw))
+                .ToArray();
+            graph.DeleteNode(draw);
+            foreach (var input in inputsToRemove)
             {
-                var src = conn.Source;
-                graph.DisconnectConnection(conn);
-                if (CpuParticleSchema.Name(src.Definition.Kind) == "CpuParticleInputMaterial" &&
-                    !graph.Connections.Any(c => c.Source == src))
+                if (graph.Nodes.Contains(input))
                 {
-                    graph.RemoveNode(src);
+                    graph.DeleteNode(input);
                 }
             }
-            graph.RemoveNode(draw);
         });
     }
 

@@ -331,17 +331,18 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return "Particle attributes and boundaries belong inside a CPU Spawn/Update stage.";
         }
-        if (additions.Any(kind => CpuParticleSchema.IsBoundary(kind) ||
+        if (additions.Any(kind => (CpuParticleSchema.IsBoundary(kind) &&
+                CpuParticleSchema.Name(kind) != "CpuParticleInputMaterial") ||
                 CpuParticleSchema.Name(kind) == "CpuParticleStageEvent") &&
             (owner is null || !CpuParticleSchema.IsStage(owner.Kind)))
         {
             return "CPU boundary nodes and Stage Event must be directly in Spawn/Update.";
         }
         if (additions.Any(kind => CpuParticleSchema.IsStage(kind) ||
-                CpuParticleSchema.Name(kind) == "CpuParticleSpriteDraw") &&
+                CpuParticleSchema.Name(kind) is "CpuParticleSpriteDraw" or "CpuParticleInputMaterial") &&
             (owner is null || !CpuParticleSchema.IsContainer(owner.Kind)))
         {
-            return "CPU Spawn/Update and Sprite Draw belong directly inside CpuParticle.";
+            return "CPU Spawn/Update, Sprite Draw, and Particle Input Material belong directly inside CpuParticle.";
         }
 
         var addsSimulationContainer = additions.Any(kind =>

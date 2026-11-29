@@ -97,6 +97,38 @@ internal static class CpuParticleFlowTests
                 GraphSnapshot.ContentEquals(beforeLanguage, graph.CreateSnapshot()),
                 "Note text and creation must use the document's ordinary undo history.");
 
+            // Test auto-exposed Material Pin and + Add Sprite Renderer / Remove in CPU Particle Flow
+            graph.NavigateToGraph(0);
+            Pump();
+            var cpuNode = graph.Nodes.Single(n => n.Id == cpu.Id);
+            Require(cpuNode.Definition.InputPorts?.Count(p => p.PortType == "ProceduralMaterial") == 1,
+                "A default CpuParticle node must automatically expose 1 ProceduralMaterial input port for its Sprite Draw.");
+            graph.EnterGraph(cpuNode);
+            Pump();
+            var addRendererBtn = editor.GetVisualDescendants().OfType<Button>()
+                .First(b => b.IsEffectivelyVisible && b.Content as string == text.Get("Cpu.Flow.AddRenderer"));
+            Invoke(addRendererBtn);
+            Pump();
+            Require(graph.Nodes.Count(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleSpriteDraw") == 2,
+                "Clicking + Add Sprite Renderer must add a second CpuParticleSpriteDraw.");
+            Require(graph.Nodes.Count(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleInputMaterial") == 2,
+                "Adding a second Sprite Renderer must automatically create and wire a second CpuParticleInputMaterial.");
+            graph.NavigateToGraph(0);
+            Pump();
+            cpuNode = graph.Nodes.Single(n => n.Id == cpu.Id);
+            Require(cpuNode.Definition.InputPorts?.Count(p => p.PortType == "ProceduralMaterial") == 2,
+                "Adding a second Sprite Renderer must expose 2 ProceduralMaterial input ports on the parent CpuParticle node.");
+            graph.EnterGraph(cpuNode);
+            Pump();
+            var removeRendererBtn = editor.GetVisualDescendants().OfType<Button>()
+                .Last(b => b.IsEffectivelyVisible && b.Content as string == text.Get("Cpu.Flow.RemoveRenderer"));
+            Invoke(removeRendererBtn);
+            Pump();
+            Require(graph.Nodes.Count(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleSpriteDraw") == 1,
+                "Clicking Remove must remove the extra CpuParticleSpriteDraw.");
+            Require(graph.Nodes.Count(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleInputMaterial") == 1,
+                "Clicking Remove must also remove the unused CpuParticleInputMaterial.");
+
             graph.NavigateToGraph(0);
             var inline = graph.OpenInlineGraph(graph.GetNode(cpu.Id));
             editor = new GraphEditorView { DataContext = inline };

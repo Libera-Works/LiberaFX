@@ -294,7 +294,7 @@ public static class CpuParticleCompilationTests
         var workspace = new GraphWorkspaceViewModel(history);
         var cpuDefinition = Definition("CpuParticle");
         var vm = workspace.CreateNode(cpuDefinition.Kind, 80, 80);
-        Require(vm.ChildGraph?.Nodes.Count == 3 && workspace.EnterGraph(vm), "CPU authoring must use ordinary child navigation.");
+        Require(vm.ChildGraph?.Nodes.Count == 4 && workspace.EnterGraph(vm), "CPU authoring must use ordinary child navigation.");
         var spawn = workspace.Nodes.Single(node => CpuParticleSchema.Name(node.Definition.Kind) == "CpuParticleSpawn");
         var initialSpawnCount = spawn.ChildGraph!.Nodes.Count;
         Require(workspace.EnterGraph(spawn), "Spawn stage must be navigable.");
@@ -454,7 +454,7 @@ public static class CpuParticleCompilationTests
         var system = Node("CpuParticle");
         var child = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind);
         var draw = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpriteDraw");
-        var inputMat = Node("CpuParticleInputMaterial");
+        var inputMat = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMaterial");
         var matSchema = RenderNodeSchema.EncodeMaterials([new(0, "/Game/Materials/M_CpuMat", "M_CpuMat", [])]);
         system = system with
         {
@@ -463,8 +463,7 @@ public static class CpuParticleCompilationTests
                 Nodes = child.Nodes.Select(n => n.Id != draw.Id ? n : n with
                 {
                     Parameters = [Parameter("materialSchema", "string", matSchema)]
-                }).Append(inputMat).ToArray(),
-                Connections = [.. child.Connections, new(inputMat.Id, draw.Id, "material", "value")]
+                }).ToArray()
             }
         };
         var cpuGraph = new GraphSnapshot([procTex, procMat, system],

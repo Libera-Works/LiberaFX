@@ -52,9 +52,6 @@
                                         <Button Content="{Binding ButtonText}" Tag="{Binding}"
                                                 AutomationProperties.Name="{Binding Title}"
                                                 IsEnabled="{Binding CanActivate}" Click="OnStageClick" />
-                                        <Button Content="{Binding MaterialPinButtonText}"
-                                                IsVisible="{Binding IsDraw}"
-                                                Click="OnToggleMaterialPinClick" />
                                         <Button Content="{DynamicResource Text.Cpu.Flow.RemoveRenderer}"
                                                 IsVisible="{Binding CanRemove}"
                                                 Click="OnRemoveRendererClick" />
