@@ -167,7 +167,7 @@
                                       AutomationProperties.Name="{DynamicResource Text.Editor.SignalSend.AccessibleName}"
                                       AutomationProperties.HelpText="{Binding PreviewSignalSendHelp}" />
                 <Grid Grid.Column="1" HorizontalAlignment="Stretch">
-                <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasLegacyOutput}">
+                <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" IsVisible="{Binding HasLegacyOutput}">
                     <TextBlock Text="{DynamicResource Text.Panels.Output}"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource EffectForegroundBrush}" />
