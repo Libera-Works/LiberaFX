@@ -52,6 +52,7 @@
     <Compile Include="..\..\Services\Assets\GroupAssetLibrary.cs" Link="Services\GroupAssetLibrary.cs" />
     <Compile Include="..\..\Services\Assets\StandardGroupAssetLibrary.cs" Link="Services\StandardGroupAssetLibrary.cs" />
     <Compile Include="..\..\Services\Assets\BillboardGraphLibrary.cs" Link="Services\BillboardGraphLibrary.cs" />
+    <Compile Include="..\..\Services\Assets\CpuParticleModuleLibrary.cs" Link="Services\CpuParticleModuleLibrary.cs" />
     <Compile Include="..\..\Services\Assets\GroupCompilationResolver.cs" Link="Services\GroupCompilationResolver.cs" />
     <Compile Include="..\..\Services\Compilation\VfxProgram*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\Services\Compilation\SpawnableGroupPackage.cs" Link="Services\SpawnableGroupPackage.cs" />
