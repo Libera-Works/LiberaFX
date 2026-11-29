@@ -748,11 +748,14 @@ public static class CpuParticleCompilation
                     };
                 }).ToArray();
 
+            var isSpriteAnim = CpuParticleSchema.Name(draw.Kind) == "CpuParticleSpriteAnimationDraw" ||
+                OptionalParam("spriteAnimationEnabled")?.ValueKind == JsonValueKind.True;
             if (string.IsNullOrWhiteSpace(path))
             {
                 if (proceduralMaterial is not null) path = "builtin:procedural-material";
                 else if (proceduralTexture is not null) path = "builtin:procedural-texture";
                 else if (materials.Length > 0) path = "builtin:white";
+                else if (isSpriteAnim) path = "builtin:white";
             }
 
             if (path is not ("builtin:white" or "builtin:radial-glow" or "builtin:procedural-material" or "builtin:procedural-texture") &&
@@ -762,8 +765,6 @@ public static class CpuParticleCompilation
             }
             var blend = OptionalParam("blendMode") is { ValueKind: JsonValueKind.String } bm ? bm.GetString() : "Alpha";
             var scale = OptionalParam("drawScale") is { ValueKind: JsonValueKind.Number } ds ? ds.GetDouble() : 1.0;
-            var isSpriteAnim = CpuParticleSchema.Name(draw.Kind) == "CpuParticleSpriteAnimationDraw" ||
-                OptionalParam("spriteAnimationEnabled")?.ValueKind == JsonValueKind.True;
             var spriteAnimation = isSpriteAnim ? ParticleSpriteAnimation.Compile(
                 SpriteAnimationData.Deserialize(OptionalParam("spriteData") ?? default),
                 SpriteCompositionData.Deserialize(OptionalParam("compositionData") ?? default)) : null;
@@ -776,7 +777,6 @@ public static class CpuParticleCompilation
                 OptionalParam("atlasStartFrame") is { ValueKind: JsonValueKind.Number } asf ? asf.GetInt32() : 0,
                 OptionalParam("atlasOverLife")?.ValueKind == JsonValueKind.True);
             if (!flipbook.IsValid) throw new InvalidDataException("Flipbook requires 1–64 columns/rows, at most 256 cells, a valid start cell and 0–1000 FPS.");
-            if (path.Length == 0 && isSpriteAnim) path = "builtin:white";
             if (path.Length == 0 || blend is not ("Alpha" or "Additive") || scale <= 0)
             {
                 throw new InvalidDataException("CPU Sprite Draw needs an explicit texture, Alpha/Additive blend and positive draw scale.");
