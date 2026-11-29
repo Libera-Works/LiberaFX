@@ -46,7 +46,7 @@ internal static class CpuParticleDocumentationCapture
             var emitter = Create("EmitterRate", 80, 140);
             var system = Create("CpuParticle", 470, 140);
             if (!workspace.TryConnectNodes(emitter, system, out var error,
-                    targetPortId: "emitted", sourcePortId: "value"))
+                    targetPortId: "burstCount", sourcePortId: "value"))
             {
                 throw new InvalidOperationException(error);
             }
