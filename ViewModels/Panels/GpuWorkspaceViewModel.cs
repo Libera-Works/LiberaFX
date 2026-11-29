@@ -139,11 +139,18 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             type = inferred;
         var defaults = descriptors.Select(d => new GpuNode { Id = "n_" + Guid.NewGuid().ToString("N"),
             Op = GpuOp.Constant, Type = d.DefaultType, Value = d.DefaultValue.ToList() }).ToArray();
+        if (op == GpuOp.ReadAttributeById)
+        {
+            var targetAttr = State.Program.Attributes.FirstOrDefault(a => a.Type == type)
+                ?? State.Program.Attributes.First(a => a.Id == "Position");
+            type = targetAttr.Type;
+        }
         var n = new GpuNode
         {
             Id = "n_" + Guid.NewGuid().ToString("N"), Op = op, Type = type,
             Value = op == GpuOp.Constant ? Enumerable.Repeat(0d, components).ToList() : [],
-            Attribute = op == GpuOp.ReadAttribute ? ParticleAbi.Attributes.First(a => a.Type == type).Id : null,
+            Attribute = op == GpuOp.ReadAttribute ? ParticleAbi.Attributes.First(a => a.Type == type).Id :
+                op == GpuOp.ReadAttributeById ? (State.Program.Attributes.FirstOrDefault(a => a.Type == type)?.Id ?? "Position") : null,
             Uniform = op == GpuOp.ReadUniform ? ParticleAbi.Uniforms.First(u => u.Value == type).Key : null,
             ComponentIndex = op == GpuOp.Component ? 0 : null,
             Resource = op == GpuOp.SampleFlowMap

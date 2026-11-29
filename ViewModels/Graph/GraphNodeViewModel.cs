@@ -69,10 +69,11 @@ public sealed class GraphNodeViewModel : ObservableObject
     public bool HasDynamicInputs => DynamicInputGroup is not null;
     public bool HasDynamicOutputs => IsSequence || DynamicOutputGroup is not null;
     public bool HasDynamicPins => HasDynamicInputs || HasDynamicOutputs;
-    public bool CanAddDynamicInput => DynamicInputGroup is { } group && DynamicPinSchema.Count(group, Parameters) < group.MaxCount;
+    public bool CanAddDynamicInput => DynamicInputGroup is { } group &&
+        (group.MaxCount is not { } max || DynamicPinSchema.Count(group, Parameters) < max);
     public bool CanRemoveDynamicInput => DynamicInputGroup is { } group && DynamicPinSchema.Count(group, Parameters) > group.MinCount;
     public bool CanAddDynamicOutput => IsSequence ? CanAddSequenceOutput :
-        DynamicOutputGroup is { } group && DynamicPinSchema.Count(group, Parameters) < group.MaxCount;
+        DynamicOutputGroup is { } group && (group.MaxCount is not { } max || DynamicPinSchema.Count(group, Parameters) < max);
     public bool CanRemoveDynamicOutput => IsSequence ? CanRemoveSequenceOutput :
         DynamicOutputGroup is { } group && DynamicPinSchema.Count(group, Parameters) > group.MinCount;
     public bool IsLifecycleNode => IsSpawnableGroup ||
@@ -109,7 +110,7 @@ public sealed class GraphNodeViewModel : ObservableObject
         BaseDefinition.Kind.Value is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool" or "Signal");
     public bool HasCustomInputs => HasPorts && Definition.InputPorts is { Count: > 0 };
     public bool IsCpuParticleAttributeStage =>
-        BaseDefinition.Kind.Value is "CpuParticleAttributesInput" or "CpuParticleAttributesOutput";
+        BaseDefinition.Kind.Value is "CpuParticleAttributesInput" or "CpuParticleAttributesOutput" or "CpuParticleReadById";
     public bool ShowInlineDynamicInputs => HasDynamicInputs && !IsCpuParticleAttributeStage;
     public bool ShowInlineDynamicOutputs => HasDynamicOutputs && !IsCpuParticleAttributeStage;
 
@@ -660,6 +661,7 @@ public sealed class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(CanRemoveDynamicInput));
         OnPropertyChanged(nameof(CanAddDynamicOutput));
         OnPropertyChanged(nameof(CanRemoveDynamicOutput));
+        OnPropertyChanged(nameof(CpuCustomPinNames));
         AddSequenceOutputCommand.NotifyCanExecuteChanged();
         RemoveSequenceOutputCommand.NotifyCanExecuteChanged();
         AddDynamicInputCommand.NotifyCanExecuteChanged();

@@ -5,7 +5,8 @@ namespace LibraGpu.Core;
 public enum TypePolicy
 {
     Literal, Attribute, Uniform, ArithmeticBroadcast, FloatUnary, VectorUnary, Length, Compose, Select, Random, Component,
-    NumericUnary, FloatBroadcast, Dot, Cross, Distance, Remap, GradientNoise, FractalNoise, FlowMapSample, ScalarComparison, Identity
+    NumericUnary, FloatBroadcast, Dot, Cross, Distance, Remap, GradientNoise, FractalNoise, FlowMapSample, ScalarComparison, Identity,
+    ReadById, ReadByIdFound
 }
 public sealed record GpuInputDescriptor(string Id, GpuType DefaultType, IReadOnlyList<double> DefaultValue,
     bool OptionalInDsl = false, double? Minimum = null, double? Maximum = null);
@@ -38,6 +39,7 @@ public static class GpuOperationRegistry
             TypePolicy.Compose => Enumerable.Range(0, d.MaxInputs)
                 .Select(i => Input(new[] { "x", "y", "z", "w" }[i], GpuType.Float)).ToArray(),
             TypePolicy.FloatUnary or TypePolicy.NumericUnary => new[] { Input("value", GpuType.Float) },
+            TypePolicy.ReadById or TypePolicy.ReadByIdFound => new[] { Input("id", GpuType.Float) },
             _ => Enumerable.Range(0, d.MaxInputs).Select(i => Input($"in{i}", GpuType.Float)).ToArray()
         };
         if (d.Op == GpuOp.Clamp) inputs = [Input("value", GpuType.Float), Input("minimum", GpuType.Float), Input("maximum", GpuType.Float, 1)];
@@ -47,7 +49,7 @@ public static class GpuOperationRegistry
         if (d.Op is GpuOp.Div or GpuOp.Mod or GpuOp.Pow) inputs = [Input("a", GpuType.Float), Input("b", GpuType.Float, 1)];
         return d with
         {
-            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", _ => d.Op.ToString() },
+            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", _ => d.Op.ToString() },
             DslName = d.Op == GpuOp.SampleFlowMap ? "sampleFlowMap" : d.Op.ToString().ToLowerInvariant(),
             Inputs = Array.AsReadOnly(inputs)
         };
@@ -79,7 +81,9 @@ public static class GpuOperationRegistry
             new(GpuOp.SampleFlowMap,1,1,TypePolicy.FlowMapSample)
             ,new(GpuOp.GreaterThan,2,2,TypePolicy.ScalarComparison),new(GpuOp.LessThan,2,2,TypePolicy.ScalarComparison),
             new(GpuOp.FCurve,1,1,TypePolicy.FloatBroadcast),
-            new(GpuOp.Reroute,1,1,TypePolicy.Identity)
+            new(GpuOp.Reroute,1,1,TypePolicy.Identity),
+            new(GpuOp.ReadAttributeById,1,1,TypePolicy.ReadById),
+            new(GpuOp.ReadParticleFound,1,1,TypePolicy.ReadByIdFound)
         }.Select(Describe).ToDictionary(x => x.Op));
 
     public static bool TryInferType(GpuOp op, IReadOnlyList<GpuType> inputs, out GpuType result)
@@ -87,14 +91,14 @@ public static class GpuOperationRegistry
         result = GpuType.Float;
         if (!Operations.TryGetValue(op, out var d) || inputs is null || inputs.Count < d.MinInputs || inputs.Count > d.MaxInputs ||
             inputs.Any(t => !Enum.IsDefined(t) || t == GpuType.Quaternion)) return false;
-        if (d.Policy is TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform) return false;
+        if (d.Policy is TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.ReadById) return false;
         result = d.Policy switch
         {
             TypePolicy.Length or TypePolicy.Random or TypePolicy.Component or TypePolicy.Dot or TypePolicy.Distance or TypePolicy.GradientNoise => GpuType.Float,
             TypePolicy.Cross => GpuType.Float3,
             TypePolicy.FractalNoise => op == GpuOp.CurlNoise ? GpuType.Float3 : GpuType.Float,
             TypePolicy.FlowMapSample => inputs[0],
-            TypePolicy.ScalarComparison => GpuType.Bool,
+            TypePolicy.ScalarComparison or TypePolicy.ReadByIdFound => GpuType.Bool,
             TypePolicy.Compose => inputs.Count switch { 2 => GpuType.Float2, 3 => GpuType.Float3, 4 => GpuType.Float4, _ => GpuType.Float },
             TypePolicy.Select => inputs[1],
             TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast => inputs.OrderByDescending(Components).First(),
@@ -129,9 +133,12 @@ public static class GpuOperationRegistry
                 inputs[0] == GpuType.Float3 && inputs[1] == GpuType.UInt && inputs[2] == GpuType.Int && inputs[3] == GpuType.Float,
             TypePolicy.FlowMapSample => result == inputs[0] && (inputs[0] is GpuType.Float2 or GpuType.Float3),
             TypePolicy.ScalarComparison => result == GpuType.Bool && inputs.All(type => type == GpuType.Float),
+            TypePolicy.ReadById => inputs.Count == 1 && IsIdInput(inputs[0]),
+            TypePolicy.ReadByIdFound => result == GpuType.Bool && inputs.Count == 1 && IsIdInput(inputs[0]),
             _ => false
         };
     }
+    internal static bool IsIdInput(GpuType t) => t is GpuType.Float or GpuType.Int or GpuType.UInt;
     public static IReadOnlyList<GpuInputDescriptor> GetDefaultInputs(GpuOp op, GpuType preferredResult = GpuType.Float)
     {
         var d = Operations[op];

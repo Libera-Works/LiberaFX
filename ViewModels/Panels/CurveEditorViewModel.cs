@@ -12,6 +12,13 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.ViewModels.Panels;
 
+public enum ColorBarDisplayMode
+{
+    Composite,
+    SplitRgbAlpha,
+    Hidden
+}
+
 public sealed class CurveEditorViewModel : Tool, IDisposable
 {
     private readonly ActiveGraphProvider _activeGraph;
@@ -26,6 +33,7 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
     private Guid? _previewRevision;
     private string _status = string.Empty;
     private bool _snapToFrames = true;
+    private ColorBarDisplayMode _colorBarMode = ColorBarDisplayMode.Composite;
     private string _channelSearch = string.Empty;
     private readonly Dictionary<Guid, bool> _channelVisibility = [];
     private readonly HashSet<GraphNodeViewModel> _observedNodes = [];
@@ -36,6 +44,22 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
     public double? PlayheadFrame => Playback?.Frame;
     public bool IsColorCurve => _node is not null &&
         _groupChannels.TryGetValue(_node.Id, out var channel) && channel.Item.Editor == "colorCurve";
+    public ColorBarDisplayMode[] ColorBarModes { get; } =
+        [ColorBarDisplayMode.Composite, ColorBarDisplayMode.SplitRgbAlpha, ColorBarDisplayMode.Hidden];
+    public ColorBarDisplayMode SelectedColorBarMode
+    {
+        get => _colorBarMode;
+        set
+        {
+            if (_colorBarMode == value) return;
+            _colorBarMode = value;
+            OnPropertyChanged(nameof(SelectedColorBarMode));
+            OnPropertyChanged(nameof(IsColorBarVisible));
+            OnPropertyChanged(nameof(ColorBarHeight));
+        }
+    }
+    public bool IsColorBarVisible => IsColorCurve && _colorBarMode != ColorBarDisplayMode.Hidden;
+    public double ColorBarHeight => _colorBarMode == ColorBarDisplayMode.SplitRgbAlpha ? 30 : 22;
     public IBrush? ColorCurvePreview
     {
         get
@@ -613,6 +637,7 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
     {
         OnPropertyChanged(nameof(Curve));
         OnPropertyChanged(nameof(IsColorCurve));
+        OnPropertyChanged(nameof(IsColorBarVisible));
         OnPropertyChanged(nameof(ColorCurvePreview));
         OnPropertyChanged(nameof(VisibleCurves));
         OnPropertyChanged(nameof(HasCurve));

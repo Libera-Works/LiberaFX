@@ -51,7 +51,7 @@ public partial class GpuWorkspaceView
 
     private static bool IsStageInputNode(GpuNode node) =>
         (node.Op == GpuOp.ReadAttribute && node.Attribute is not null) ||
-        (node.Op == GpuOp.ReadUniform && node.Uniform is "deltaTime" or "time" or "emitterPosition");
+        (node.Op == GpuOp.ReadUniform && node.Uniform is "deltaTime" or "time" or "emitterPosition" or "particleId");
 
     private StageCardVisual? _stageOutput;
     private StageCardVisual? _stageInput;
@@ -285,6 +285,7 @@ public partial class GpuWorkspaceView
         items.Add(("deltaTime", "DeltaTime", GpuType.Float, true));
         items.Add(("time", "Time", GpuType.Float, true));
         items.Add(("emitterPosition", "Emitter Position", GpuType.Float3, true));
+        items.Add(("particleId", "Particle ID", GpuType.Float, true));
 
         foreach (var (key, labelText, type, isUniform) in items)
         {

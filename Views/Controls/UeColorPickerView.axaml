@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewsControls="using:LiberaFx.Views.Controls"
+             x:Class="LiberaFx.Views.Controls.UeColorPickerView">
+    <StackPanel Spacing="10">
+        <!-- Upper section: Circular Wheel + V & A Vertical Bars + Old/New Swatches -->
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+            <viewsControls:UeColorWheel x:Name="ColorWheel"
+                                        Width="156" Height="156"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <viewsControls:UeGradientBar Grid.Column="1" x:Name="ValueVerticalBar"
+                                         Width="18" Height="156" IsVertical="True"
+                                         ToolTip.Tip="V (Value)" />
+            <viewsControls:UeGradientBar Grid.Column="2" x:Name="AlphaVerticalBar"
+                                         Width="18" Height="156" IsVertical="True" ShowCheckerboard="True"
+                                         ToolTip.Tip="A (Alpha)" />
+            <StackPanel Grid.Column="3" Spacing="6" VerticalAlignment="Top" Width="76">
+                <StackPanel Spacing="4">
+                    <Border x:Name="OldSwatchBorder" Height="26" CornerRadius="3"
+                            BorderBrush="{DynamicResource EffectBorderBrush}" BorderThickness="1"
+                            ClipToBounds="True" Cursor="Hand"
+                            ToolTip.Tip="{DynamicResource Text.Panels.RevertColor}"
+                            PointerPressed="OnOldSwatchPressed">
+                        <viewsControls:ColorSwatch x:Name="OldSwatch" />
+                    </Border>
+                    <Border Height="26" CornerRadius="3"
+                            BorderBrush="{DynamicResource EffectBorderBrush}" BorderThickness="1"
+                            ClipToBounds="True"
+                            ToolTip.Tip="{DynamicResource Text.Panels.CurrentColor}">
+                        <viewsControls:ColorSwatch x:Name="NewSwatch" />
+                    </Border>
+                </StackPanel>
+                <CheckBox x:Name="SrgbCheckBox" Content="sRGB" IsChecked="True"
+                          IsCheckedChanged="OnSrgbChanged" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Lower section: Left = R,G,B,A sliders + boxes / Right = H,S,V sliders + boxes + Hex -->
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+            <Grid Grid.Column="0" ColumnDefinitions="14,*,54" RowDefinitions="Auto,Auto,Auto,Auto"
+                  ColumnSpacing="5" RowSpacing="5">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="R" VerticalAlignment="Center" />
+                <viewsControls:UeGradientBar Grid.Row="0" Grid.Column="1" x:Name="RedBar" Height="18" VerticalAlignment="Center" />
+                <TextBox Grid.Row="0" Grid.Column="2" x:Name="RedBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnRgbBoxEdited" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="G" VerticalAlignment="Center" />
+                <viewsControls:UeGradientBar Grid.Row="1" Grid.Column="1" x:Name="GreenBar" Height="18" VerticalAlignment="Center" />
+                <TextBox Grid.Row="1" Grid.Column="2" x:Name="GreenBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnRgbBoxEdited" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="B" VerticalAlignment="Center" />
+                <viewsControls:UeGradientBar Grid.Row="2" Grid.Column="1" x:Name="BlueBar" Height="18" VerticalAlignment="Center" />
+                <TextBox Grid.Row="2" Grid.Column="2" x:Name="BlueBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnRgbBoxEdited" />
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="A" VerticalAlignment="Center" />
+                <viewsControls:UeGradientBar Grid.Row="3" Grid.Column="1" x:Name="AlphaBar" Height="18" VerticalAlignment="Center" ShowCheckerboard="True" />
+                <TextBox Grid.Row="3" Grid.Column="2" x:Name="AlphaBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnRgbBoxEdited" />
+            </Grid>
+
+            <Grid Grid.Column="1" ColumnDefinitions="14,*,62" RowDefinitions="Auto,Auto,Auto,Auto"
+                  ColumnSpacing="5" RowSpacing="5">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="H" VerticalAlignment="Center" />
+                <viewsControls:UeGradientBar Grid.Row="0" Grid.Column="1" x:Name="HueBar" Height="18" VerticalAlignment="Center" />
+                <TextBox Grid.Row="0" Grid.Column="2" x:Name="HueBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnHsvBoxEdited" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="S" VerticalAlignment="Center" />
+                <viewsControls:UeGradientBar Grid.Row="1" Grid.Column="1" x:Name="SatBar" Height="18" VerticalAlignment="Center" />
+                <TextBox Grid.Row="1" Grid.Column="2" x:Name="SatBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnHsvBoxEdited" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="V" VerticalAlignment="Center" />
+                <viewsControls:UeGradientBar Grid.Row="2" Grid.Column="1" x:Name="ValBar" Height="18" VerticalAlignment="Center" />
+                <TextBox Grid.Row="2" Grid.Column="2" x:Name="ValBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnHsvBoxEdited" />
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Text="Hex sRGB"
+                           VerticalAlignment="Center" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                <TextBox Grid.Row="3" Grid.Column="2" x:Name="HexBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnHexBoxEdited" />
+            </Grid>
+        </Grid>
+    </StackPanel>
+</UserControl>

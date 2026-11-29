@@ -311,6 +311,10 @@ public static class GpuCompiler
                 TypePolicy.Literal => true,
                 TypePolicy.Attribute => n.Attribute is not null && attrs.TryGetValue(n.Attribute, out var t) && t == n.Type,
                 TypePolicy.Uniform => n.Uniform is not null && ParticleAbi.Uniforms.TryGetValue(n.Uniform, out var t) && t == n.Type,
+                TypePolicy.ReadById => n.Attribute is not null && attrs.TryGetValue(n.Attribute, out var t) && t == n.Type &&
+                    input.Count == 1 && GpuOperationRegistry.IsIdInput(input[0]),
+                TypePolicy.ReadByIdFound => n.Type == GpuType.Bool &&
+                    input.Count == 1 && GpuOperationRegistry.IsIdInput(input[0]),
                 TypePolicy.Component => n.Type == GpuType.Float && GpuOperationRegistry.Float(input[0]) &&
                     GpuOperationRegistry.Components(input[0]) > 1 && n.ComponentIndex is >= 0 &&
                     n.ComponentIndex < GpuOperationRegistry.Components(input[0]),

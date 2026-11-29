@@ -15,7 +15,8 @@ public enum GpuOp
     Pow = 26, Sqrt = 27, Exp = 28, Log = 29, Lerp = 30, Smoothstep = 31, Remap = 32,
     Dot = 33, Cross = 34, Distance = 35, Saturate = 36,
     GradientNoise3D = 37, Fbm = 38, Turbulence = 39, CurlNoise = 40, SampleFlowMap = 41,
-    GreaterThan = 42, LessThan = 43, FCurve = 44, Reroute = 45
+    GreaterThan = 42, LessThan = 43, FCurve = 44, Reroute = 45,
+    ReadAttributeById = 46, ReadParticleFound = 47
 }
 public enum KernelStage { Spawn, Update }
 public enum FlowKind { Spawn, Update, RenderBillboard, RenderStartTexture, ComputePass }
@@ -219,6 +220,7 @@ public static class ParticleAbi
     public static IReadOnlyDictionary<string, GpuType> Uniforms { get; } =
         new ReadOnlyDictionary<string, GpuType>(new Dictionary<string, GpuType>
         { ["deltaTime"] = GpuType.Float, ["time"] = GpuType.Float, ["emitterPosition"] = GpuType.Float3,
+            ["particleId"] = GpuType.Float,
             ["emitterRow0"] = GpuType.Float4, ["emitterRow1"] = GpuType.Float4,
             ["emitterRow2"] = GpuType.Float4, ["emitterRow3"] = GpuType.Float4 });
 

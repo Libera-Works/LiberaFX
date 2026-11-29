@@ -121,7 +121,7 @@ public partial class GpuWorkspaceView : UserControl
             NodeInspector.Children.Add(constantPanel);
         }
         var attr = new ComboBox { ItemsSource = ParticleAbi.Attributes.Select(a => a.Id).ToArray(), SelectedItem = n.Attribute };
-        if (n.Op == GpuOp.ReadAttribute) NodeInspector.Children.Add(attr);
+        if (n.Op is GpuOp.ReadAttribute or GpuOp.ReadAttributeById) NodeInspector.Children.Add(attr);
         var uniform = new ComboBox { ItemsSource = ParticleAbi.Uniforms.Keys.ToArray(), SelectedItem = n.Uniform };
         if (n.Op == GpuOp.ReadUniform) NodeInspector.Children.Add(uniform);
         var flowMap = new ComboBox
@@ -211,12 +211,17 @@ public partial class GpuWorkspaceView : UserControl
 
         void CommitInspector() => Run(() =>
         {
-            var nextType = n.Op == GpuOp.SampleFlowMap ? n.Type : (GpuType)type.SelectedItem!;
+            var nextAttr = n.Op is GpuOp.ReadAttribute or GpuOp.ReadAttributeById ? attr.SelectedItem as string : n.Attribute;
+            var nextType = n.Op == GpuOp.SampleFlowMap
+                ? n.Type
+                : n.Op == GpuOp.ReadAttributeById && nextAttr is not null
+                    ? vm.State.Program.Attributes.FirstOrDefault(a => a.Id == nextAttr)?.Type ?? n.Type
+                    : (GpuType)type.SelectedItem!;
             var updated = n with
             {
                 Type = nextType,
                 Value = n.Op == GpuOp.Constant ? ReadConstantValues(nextType) : n.Value,
-                Attribute = n.Op == GpuOp.ReadAttribute ? attr.SelectedItem as string : n.Attribute,
+                Attribute = nextAttr,
                 Uniform = n.Op == GpuOp.ReadUniform ? uniform.SelectedItem as string : n.Uniform,
                 ComponentIndex = n.Op == GpuOp.Component ? Math.Clamp(component.SelectedIndex, 0, 3) : n.ComponentIndex,
                 Resource = n.Op == GpuOp.SampleFlowMap ? flowMap.SelectedItem as string : n.Resource,
@@ -294,12 +299,34 @@ public partial class GpuWorkspaceView : UserControl
                            k.Writes.Any(w => w.Attribute == slotId) ||
                            k.Nodes.Any(n => n.Op == GpuOp.ReadAttribute && n.Attribute == slotId);
             if (!isActive) continue;
-            var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
-            row.Children.Add(new TextBlock
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 6 };
+            var labelBox = new TextBox
             {
-                Text = $"{AttributePinLabel(slotId)} ({slotId} : {GpuTypeLabel(GpuType.Float)})",
+                Text = _customAttributeLabels.TryGetValue(slotId, out var customLabel) ? customLabel : "",
+                PlaceholderText = slotId,
+                IsEnabled = !vm.Graph.IsReadOnly
+            };
+            labelBox.LostFocus += (_, _) =>
+            {
+                var trimmed = labelBox.Text?.Trim() ?? "";
+                if (string.IsNullOrEmpty(trimmed)) _customAttributeLabels.Remove(slotId);
+                else _customAttributeLabels[slotId] = trimmed;
+                if (Workspace?.Kernel is { } current)
+                {
+                    RebuildStageOutput(Workspace, current);
+                    _anchorsDirty = true;
+                    ScheduleFrame();
+                }
+            };
+            Grid.SetColumn(labelBox, 0);
+            row.Children.Add(labelBox);
+            var typeLabel = new TextBlock
+            {
+                Text = $"({slotId} : {GpuTypeLabel(GpuType.Float)})",
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
-            });
+            };
+            Grid.SetColumn(typeLabel, 1);
+            row.Children.Add(typeLabel);
             var removeCustom = Button("×", () =>
             {
                 _visibleOutputAttributes.Remove(slotId);
@@ -318,21 +345,43 @@ public partial class GpuWorkspaceView : UserControl
                 }
             });
             removeCustom.IsEnabled = !vm.Graph.IsReadOnly;
+            Grid.SetColumn(removeCustom, 2);
             row.Children.Add(removeCustom);
             WritesPanel.Children.Add(row);
         }
         foreach (var customAttr in vm.State.Program.Attributes.Where(a => !ParticleAbi.IsBuiltinAttribute(a.Id)))
         {
             var attrId = customAttr.Id;
-            var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
-            row.Children.Add(new TextBlock
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 6 };
+            var renameBox = new TextBox
             {
-                Text = $"{attrId} ({GpuTypeLabel(customAttr.Type)})",
+                Text = attrId,
+                PlaceholderText = attrId,
+                IsEnabled = !vm.Graph.IsReadOnly
+            };
+            renameBox.LostFocus += (_, _) =>
+            {
+                var nextId = renameBox.Text?.Trim() ?? "";
+                if (string.IsNullOrEmpty(nextId) || string.Equals(nextId, attrId, StringComparison.Ordinal))
+                {
+                    renameBox.Text = attrId;
+                    return;
+                }
+                Run(() => vm.Edit(new GpuEdit { Action = "attribute-rename", NodeId = attrId, Text = nextId }));
+            };
+            Grid.SetColumn(renameBox, 0);
+            row.Children.Add(renameBox);
+            var typeLabel = new TextBlock
+            {
+                Text = $"({GpuTypeLabel(customAttr.Type)})",
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
-            });
+            };
+            Grid.SetColumn(typeLabel, 1);
+            row.Children.Add(typeLabel);
             var removeCustom = Button("×", () => Run(() =>
                 vm.Edit(new GpuEdit { Action = "attribute-remove", NodeId = attrId })));
             removeCustom.IsEnabled = !vm.Graph.IsReadOnly;
+            Grid.SetColumn(removeCustom, 2);
             row.Children.Add(removeCustom);
             WritesPanel.Children.Add(row);
         }

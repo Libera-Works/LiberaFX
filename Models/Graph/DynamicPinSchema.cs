@@ -12,7 +12,7 @@ public sealed record DynamicPinGroupDefinition(
     GraphPortCategory Category,
     int DefaultCount = 2,
     int MinCount = 1,
-    int MaxCount = 32);
+    int? MaxCount = 32);
 
 public static class DynamicPinSchema
 {
@@ -31,9 +31,11 @@ public static class DynamicPinSchema
         var stored = parameters?.FirstOrDefault(parameter => parameter.Id == group.ParameterId);
         if (stored is null) return group.DefaultCount;
         if (stored.Type != "int" || stored.Value.ValueKind != JsonValueKind.Number ||
-            !stored.Value.TryGetInt32(out var count) || count < group.MinCount || count > group.MaxCount)
-            throw new InvalidDataException(
-                $"Dynamic pin '{group.ParameterId}' requires between {group.MinCount} and {group.MaxCount} pins.");
+            !stored.Value.TryGetInt32(out var count) || count < group.MinCount ||
+            (group.MaxCount is { } maxCount && count > maxCount))
+            throw new InvalidDataException(group.MaxCount is { } max
+                ? $"Dynamic pin '{group.ParameterId}' requires between {group.MinCount} and {max} pins."
+                : $"Dynamic pin '{group.ParameterId}' requires at least {group.MinCount} pins.");
         return count;
     }
 

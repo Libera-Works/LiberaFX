@@ -74,15 +74,55 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
     {
         if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
         const auto slotIndex = static_cast<long long>(std::llround(call.inputs[0]));
-        if (slotIndex < 0 || slotIndex >= 64) return Result::InvalidArgument;
+        if (slotIndex < 0 || static_cast<std::size_t>(slotIndex) >= particleData.custom.size()) return Result::InvalidArgument;
         call.outputs[0] = particleData.custom[static_cast<std::size_t>(slotIndex)][particle];
+        return Result::Ok;
+    }
+    if (operation >= 0x1A && operation <= 0x1D)
+    {
+        const auto width = operation == 0x1A ? 1u : operation == 0x1B ? 2u : operation == 0x1C ? 3u : 4u;
+        for (auto lane = 0u; lane < width; ++lane) { call.outputs[lane] = 0.0; }
+        if (!std::isfinite(call.inputs[0]) || !std::isfinite(call.inputs[1]) || !std::isfinite(call.inputs[2]))
+        {
+            return Result::Ok;
+        }
+        const auto rawId = std::llround(call.inputs[0]);
+        const auto attrKind = static_cast<int>(std::llround(call.inputs[1]));
+        const auto customSlot = static_cast<long long>(std::llround(call.inputs[2]));
+        if (rawId <= 0)
+        {
+            return Result::Ok;
+        }
+        const auto found = system.readSnapshot.idToSlot.find(static_cast<std::uint64_t>(rawId));
+        if (found == system.readSnapshot.idToSlot.end())
+        {
+            return Result::Ok;
+        }
+        const auto targetSlot = found->second;
+        switch (attrKind)
+        {
+        case 0: call.outputs[0] = 1.0; break;
+        case 1: for (auto lane = 0u; lane < 3; ++lane) { call.outputs[lane] = system.readSnapshot.position[lane][targetSlot]; } break;
+        case 2: for (auto lane = 0u; lane < 3; ++lane) { call.outputs[lane] = system.readSnapshot.velocity[lane][targetSlot]; } break;
+        case 3: for (auto lane = 0u; lane < 4; ++lane) { call.outputs[lane] = system.readSnapshot.color[lane][targetSlot]; } break;
+        case 4: for (auto lane = 0u; lane < 2; ++lane) { call.outputs[lane] = system.readSnapshot.size[lane][targetSlot]; } break;
+        case 5: call.outputs[0] = system.readSnapshot.life[targetSlot]; break;
+        case 6: call.outputs[0] = system.readSnapshot.age[targetSlot]; break;
+        case 7:
+            if (customSlot >= 0 && static_cast<std::size_t>(customSlot) < system.readSnapshot.custom.size())
+            {
+                call.outputs[0] = system.readSnapshot.custom[static_cast<std::size_t>(customSlot)][targetSlot];
+            }
+            break;
+        default: break;
+        }
         return Result::Ok;
     }
     if (operation == 0x27)
     {
         if (!std::isfinite(call.inputs[0]) || !std::isfinite(call.inputs[1])) return Result::InvalidArgument;
         const auto slotIndex = static_cast<long long>(std::llround(call.inputs[0]));
-        if (slotIndex < 0 || slotIndex >= 64) return Result::InvalidArgument;
+        if (slotIndex < 0 || static_cast<std::size_t>(slotIndex) >= particleData.custom.size()) return Result::InvalidArgument;
         particleData.custom[static_cast<std::size_t>(slotIndex)][particle] = call.inputs[1];
         call.selectedBranch = 0;
         return Result::Ok;

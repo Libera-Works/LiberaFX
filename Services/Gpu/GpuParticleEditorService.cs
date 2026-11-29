@@ -477,10 +477,7 @@ public static class GpuParticleEditorService
         if (edit.Action == "attribute-add")
         {
             var attr = edit.Attribute ?? throw new ArgumentException("Attribute declaration required.");
-            var id = attr.Id?.Trim() ?? "";
-            if (string.IsNullOrEmpty(id) || id.Length > 64 || id.Any(char.IsControl) || char.IsDigit(id[0]) ||
-                id.Any(c => !char.IsLetterOrDigit(c) && c != '_'))
-                throw new ArgumentException("Attribute name must be a valid identifier (letters, digits, underscore, not starting with a digit).");
+            var id = ValidateCustomAttributeId(attr.Id);
             if (attr.Type == GpuType.Quaternion || !Enum.IsDefined(attr.Type))
                 throw new ArgumentException("Unsupported custom attribute type.");
             if (p.Attributes.Any(a => string.Equals(a.Id, id, StringComparison.Ordinal)))
@@ -488,6 +485,36 @@ public static class GpuParticleEditorService
             if (p.Attributes.Count >= new GpuLimits().MaxAttributes)
                 throw new ArgumentException("Custom attribute limit reached.");
             p.Attributes.Add(new AttributeDeclaration(id, attr.Type));
+            return state;
+        }
+        if (edit.Action == "attribute-rename")
+        {
+            var oldId = edit.NodeId ?? throw new ArgumentException("Attribute ID required.");
+            if (ParticleAbi.IsBuiltinAttribute(oldId))
+                throw new ArgumentException("Built-in ABI attributes cannot be renamed.");
+            var newId = ValidateCustomAttributeId(edit.Text ?? edit.Attribute?.Id);
+            var attrIndex = p.Attributes.FindIndex(a => a.Id == oldId);
+            if (attrIndex < 0)
+                throw new ArgumentException("Attribute not found.");
+            if (string.Equals(oldId, newId, StringComparison.Ordinal))
+                return state;
+            if (p.Attributes.Any(a => string.Equals(a.Id, newId, StringComparison.Ordinal)))
+                throw new ArgumentException($"Attribute '{newId}' already exists.");
+            p.Attributes[attrIndex] = p.Attributes[attrIndex] with { Id = newId };
+            foreach (var kernel in p.Kernels)
+            {
+                for (var wi = 0; wi < kernel.Writes.Count; wi++)
+                {
+                    if (kernel.Writes[wi].Attribute == oldId)
+                        kernel.Writes[wi] = kernel.Writes[wi] with { Attribute = newId };
+                }
+                for (var ni = 0; ni < kernel.Nodes.Count; ni++)
+                {
+                    var node = kernel.Nodes[ni];
+                    if (node.Op == GpuOp.ReadAttribute && node.Attribute == oldId)
+                        kernel.Nodes[ni] = node with { Attribute = newId };
+                }
+            }
             return state;
         }
         if (edit.Action == "attribute-remove")
@@ -683,6 +710,15 @@ public static class GpuParticleEditorService
     public static bool ResourcePlanRuntimeSupported(GpuEditorState state) => state.ResourcePlanDraft is null ||
         state.Fluid2D is { } fluid && GpuResourcePlanCompiler.Serialize(state.ResourcePlanDraft) ==
             GpuResourcePlanCompiler.Serialize(Fluid2DCompiler.ResourcePlan(fluid));
+
+    private static string ValidateCustomAttributeId(string? raw)
+    {
+        var id = raw?.Trim() ?? "";
+        if (string.IsNullOrEmpty(id) || id.Length > 64 || id.Any(char.IsControl) || char.IsDigit(id[0]) ||
+            id.Any(c => !char.IsLetterOrDigit(c) && c != '_'))
+            throw new ArgumentException("Attribute name must be a valid identifier (letters, digits, underscore, not starting with a digit).");
+        return id;
+    }
 
     public static async Task WriteAtomicAsync(string destination, string source)
     {

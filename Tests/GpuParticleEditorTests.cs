@@ -432,6 +432,24 @@ internal static class GpuParticleEditorTests
         Check(hlsl.Contains("LibraGpuCustomBuffer", StringComparison.Ordinal) &&
               hlsl.Contains("LibraGpuCustomStride = 8u", StringComparison.Ordinal),
             "Extended custom attributes emit extended buffer and stride");
+        extVm.Edit(new() { Action = "attribute-rename", NodeId = "Heat", Text = "Thermal" });
+        Check(extVm.State.Program.Attributes.Any(a => a.Id == "Thermal") &&
+              extVm.State.Program.Kernels.First(k => k.Stage == KernelStage.Update).Writes.Any(w => w.Attribute == "Thermal"),
+            "Renaming custom attribute updates declarations and writes");
+        extVm.Edit(
+            new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "u_pid", Op = GpuOp.ReadUniform, Type = GpuType.Float, Uniform = "particleId" } },
+            new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "c_one", Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] } },
+            new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "prev_id", Op = GpuOp.Sub, Type = GpuType.Float, Inputs = ["u_pid", "c_one"] } },
+            new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "read_prev_pos", Op = GpuOp.ReadAttributeById, Type = GpuType.Float3, Attribute = "Position", Inputs = ["prev_id"] } },
+            new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "read_prev_exists", Op = GpuOp.ReadParticleFound, Type = GpuType.Bool, Inputs = ["prev_id"] } },
+            new() { Action = "write", KernelId = updateKernel.Id, Write = new("w_pos", "Position", "read_prev_pos") },
+            new() { Action = "write", KernelId = updateKernel.Id, Write = new("w_alive", "Alive", "read_prev_exists") });
+        Check(extVm.TryCompile(out var idReadCompiled), "ParticleId and ReadAttributeById compile cleanly");
+        var idReadHlsl = idReadCompiled!.EmitHlslInclude(new ShaderBindings()).Text;
+        Check(idReadHlsl.Contains("float(particleIndex)", StringComparison.Ordinal) &&
+              idReadHlsl.Contains("LibraGpuReadById_Position(", StringComparison.Ordinal) &&
+              idReadHlsl.Contains("LibraGpuParticleExistsById(", StringComparison.Ordinal),
+            "HLSL emits particleId and ReadById helpers");
         extVm.Edit(new() { Action = "attribute-remove", NodeId = "TargetPos" });
         Check(!extVm.State.Program.Attributes.Any(a => a.Id == "TargetPos") &&
               extVm.State.Program.Kernels.First(k => k.Stage == KernelStage.Update).Writes.All(w => w.Attribute != "TargetPos"),

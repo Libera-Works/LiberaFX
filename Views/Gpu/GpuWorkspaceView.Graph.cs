@@ -112,7 +112,7 @@ public partial class GpuWorkspaceView : UserControl
 
                 var footer = new TextBlock
                 {
-                    Text = GpuTypeLabel(n.Type),
+                    Text = OperationDisplayName(n.Op),
                     FontSize = 11,
                     HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
                     Margin = new Thickness(6, 0, 6, 5),
@@ -246,6 +246,8 @@ public partial class GpuWorkspaceView : UserControl
         {
             GpuOp.ReadAttribute => LocalizationService.Shared.GetNodeLabel("Gpu.ReadAttribute", "Read Attribute") + " · " +
                 AttributeDisplayName(node.Attribute),
+            GpuOp.ReadAttributeById => "Read By ID · " + AttributeDisplayName(node.Attribute),
+            GpuOp.ReadParticleFound => "Exists By ID",
             GpuOp.ReadUniform => LocalizationService.Shared.GetNodeLabel("Gpu.ReadUniform", "Read Uniform") + " · " +
                 UniformDisplayName(node.Uniform),
             GpuOp.SampleFlowMap => GpuOperationRegistry.Operations[node.Op].DisplayName + " · " + node.Resource,

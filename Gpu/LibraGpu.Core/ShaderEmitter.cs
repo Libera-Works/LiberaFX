@@ -36,6 +36,7 @@ internal static partial class ShaderEmitter
         Write("struct LibraGpuParticle { float4 positionAge; float4 velocityLifetime; float4 color; float4 sizeRotation; uint4 seedAlive; };");
         Write($"RWStructuredBuffer<LibraGpuParticle> {b.ParticleBuffer} : register(u{b.ParticleRegister});");
         var (customFloatStride, extendedAttributes) = ParticleAbi.ComputeExtendedLayout(p.Attributes);
+        var anyReadById = p.Kernels.Any(k => k.Nodes.Any(n => n.Op is GpuOp.ReadAttributeById or GpuOp.ReadParticleFound));
         if (customFloatStride > 0)
         {
             Write($"RWStructuredBuffer<float> LibraGpuCustomBuffer : register(u{b.ParticleRegister + 1});");
@@ -105,6 +106,50 @@ internal static partial class ShaderEmitter
         }
         foreach (var supportLine in GpuShaderSupport.EmitHlslInclude().Split('\n')) Write(supportLine);
         Write("bool LibraGpuFinite(LibraGpuParticle p) { return LibraGpuIsFinite(p.positionAge) && LibraGpuIsFinite(p.velocityLifetime) && LibraGpuIsFinite(p.color) && LibraGpuIsFinite(p.sizeRotation); }");
+        if (anyReadById)
+        {
+            Write($"bool LibraGpuParticleExistsById(float rawId, uint activeLimit)");
+            Write("{");
+            Write("    if (!LibraGpuIsFinite(rawId) || rawId < -0.5f) return false;");
+            Write("    int idx = (int)round(rawId);");
+            Write("    if (idx < 0 || (uint)idx >= activeLimit) return false;");
+            Write($"    return {b.ParticleBuffer}[(uint)idx].seedAlive.y != 0u;");
+            Write("}");
+            foreach (var attr in p.Attributes)
+            {
+                var fnName = $"LibraGpuReadById_{attr.Id}";
+                var hlslT = HlslType(attr.Type);
+                var defVal = attr.Type switch
+                {
+                    GpuType.Bool => "false",
+                    GpuType.Int => "0",
+                    GpuType.UInt => "0u",
+                    GpuType.Float => "0.0f",
+                    _ => $"{hlslT}({string.Join(", ", Enumerable.Repeat("0.0f", GpuOperationRegistry.Components(attr.Type)))})"
+                };
+                Write($"{hlslT} {fnName}(float rawId, uint activeLimit)");
+                Write("{");
+                Write($"    if (!LibraGpuIsFinite(rawId) || rawId < -0.5f) return {defVal};");
+                Write("    int idx = (int)round(rawId);");
+                Write($"    if (idx < 0 || (uint)idx >= activeLimit) return {defVal};");
+                Write($"    LibraGpuParticle tp = {b.ParticleBuffer}[(uint)idx];");
+                Write($"    if (tp.seedAlive.y == 0u) return {defVal};");
+                if (extendedAttributes.TryGetValue(attr.Id, out var extAttr))
+                {
+                    Write($"    uint particleIndex = (uint)idx;");
+                    Write($"    return {ReadExtendedAttribute(extAttr.FloatOffset, extAttr.Type)};");
+                }
+                else if (attr.Id == "Alive")
+                {
+                    Write("    return tp.seedAlive.y != 0u;");
+                }
+                else
+                {
+                    Write($"    return {Attribute(attr.Id, "tp")};");
+                }
+                Write("}");
+            }
+        }
         for (int kernelIndex = 0; kernelIndex < p.Kernels.Count; kernelIndex++)
         {
             var k = p.Kernels[kernelIndex];
@@ -125,9 +170,14 @@ internal static partial class ShaderEmitter
                 Write($"static const float {arrName}[65] = {{ {literals} }};");
                 Write($"float {fnName}(float t) {{ float s = clamp((t - {minStr}f) * {invSpan}f, 0.0f, 64.0f); uint idx = min((uint)s, 63u); return lerp({arrName}[idx], {arrName}[idx + 1u], s - (float)idx); }}");
             }
-            Write(customFloatStride > 0
-                ? $"void LibraGpuEvaluate_{kernelIndex:D4}(uint particleIndex, inout LibraGpuParticle p)"
-                : $"void LibraGpuEvaluate_{kernelIndex:D4}(inout LibraGpuParticle p)");
+            var kernelUsesReadById = k.Nodes.Any(n => n.Op is GpuOp.ReadAttributeById or GpuOp.ReadParticleFound);
+            var kernelUsesParticleIndex = customFloatStride > 0 || kernelUsesReadById ||
+                k.Nodes.Any(n => n.Op == GpuOp.ReadUniform && n.Uniform == "particleId");
+            var evalParams = new List<string>();
+            if (kernelUsesParticleIndex) evalParams.Add("uint particleIndex");
+            if (kernelUsesReadById) evalParams.Add("uint libraActiveLimit");
+            evalParams.Add("inout LibraGpuParticle p");
+            Write($"void LibraGpuEvaluate_{kernelIndex:D4}({string.Join(", ", evalParams)})");
             Write("{");
             foreach (var n in order)
             {
@@ -203,9 +253,11 @@ internal static partial class ShaderEmitter
                 if (!k.Writes.Any(w => w.Attribute == "Age"))
                     Write("    p.positionAge.w += LibraGpuIsFinite(LibraGpuDeltaTime) ? max(LibraGpuDeltaTime, 0.0f) : 0.0f;");
             }
-            Write(customFloatStride > 0
-                ? $"    LibraGpuEvaluate_{kernelIndex:D4}(i, p);"
-                : $"    LibraGpuEvaluate_{kernelIndex:D4}(p);");
+            var callArgs = new List<string>();
+            if (kernelUsesParticleIndex) callArgs.Add("i");
+            if (kernelUsesReadById) callArgs.Add(k.Stage == KernelStage.Spawn ? "min(LibraGpuSpawnStart + LibraGpuSpawnCount, actualCapacity)" : "min(LibraGpuCount, actualCapacity)");
+            callArgs.Add("p");
+            Write($"    LibraGpuEvaluate_{kernelIndex:D4}({string.Join(", ", callArgs)});");
             Write("    p.positionAge.w = max(p.positionAge.w, 0.0f);");
             Write("    if (!LibraGpuFinite(p) || !(p.velocityLifetime.w > 0.0f) || p.positionAge.w >= p.velocityLifetime.w) p.seedAlive.y = 0u;");
             Write("    p.seedAlive.y = p.seedAlive.y != 0u ? 1u : 0u;");
@@ -218,20 +270,20 @@ internal static partial class ShaderEmitter
     }
     internal static string HlslType(GpuType t) => t switch
     { GpuType.Float => "float", GpuType.Int => "int", GpuType.UInt => "uint", GpuType.Bool => "bool", GpuType.Float2 => "float2", GpuType.Float3 => "float3", GpuType.Float4 => "float4", _ => throw new InvalidOperationException() };
-    private static string Attribute(string id) => id switch
+    private static string Attribute(string id, string varName = "p") => id switch
     {
-        "Position" => "p.positionAge.xyz",
-        "Age" => "p.positionAge.w",
-        "Velocity" => "p.velocityLifetime.xyz",
-        "Lifetime" => "p.velocityLifetime.w",
-        "Color" => "p.color",
-        "Size" => "p.sizeRotation.xy",
-        "Rotation" => "p.sizeRotation.z",
-        "Seed" => "p.seedAlive.x",
-        "Alive" => "p.seedAlive.y",
-        "Custom0" => "p.sizeRotation.w",
-        "Custom1" => "asfloat(p.seedAlive.z)",
-        "Custom2" => "asfloat(p.seedAlive.w)",
+        "Position" => $"{varName}.positionAge.xyz",
+        "Age" => $"{varName}.positionAge.w",
+        "Velocity" => $"{varName}.velocityLifetime.xyz",
+        "Lifetime" => $"{varName}.velocityLifetime.w",
+        "Color" => $"{varName}.color",
+        "Size" => $"{varName}.sizeRotation.xy",
+        "Rotation" => $"{varName}.sizeRotation.z",
+        "Seed" => $"{varName}.seedAlive.x",
+        "Alive" => $"{varName}.seedAlive.y",
+        "Custom0" => $"{varName}.sizeRotation.w",
+        "Custom1" => $"asfloat({varName}.seedAlive.z)",
+        "Custom2" => $"asfloat({varName}.seedAlive.w)",
         _ => throw new InvalidOperationException()
     };
 
@@ -278,8 +330,11 @@ internal static partial class ShaderEmitter
                 extendedAttributes.TryGetValue(n.Attribute!, out var ext) ? ReadExtendedAttribute(ext.FloatOffset, ext.Type) :
                 Attribute(n.Attribute!),
             GpuOp.ReadUniform => n.Uniform switch { "deltaTime" => "LibraGpuDeltaTime", "time" => "LibraGpuTime", "emitterPosition" => "LibraGpuEmitterPosition",
+                "particleId" => "float(particleIndex)",
                 "emitterRow0" => "LibraGpuEmitterRows[0]", "emitterRow1" => "LibraGpuEmitterRows[1]",
                 "emitterRow2" => "LibraGpuEmitterRows[2]", "emitterRow3" => "LibraGpuEmitterRows[3]", _ => throw new InvalidOperationException() },
+            GpuOp.ReadAttributeById => $"LibraGpuReadById_{n.Attribute!}({a[0]}, libraActiveLimit)",
+            GpuOp.ReadParticleFound => $"LibraGpuParticleExistsById({a[0]}, libraActiveLimit)",
             GpuOp.Add => $"({Cast(0)} + {Cast(1)})",
             GpuOp.Sub => $"({Cast(0)} - {Cast(1)})",
             GpuOp.Mul => $"({Cast(0)} * {Cast(1)})",

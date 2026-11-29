@@ -94,7 +94,8 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
             !reader.u32(system->burst) || system->burst > system->capacity ||
             !reader.number(system->warmupTime) || system->warmupTime < 0 || system->warmupTime > 600 ||
             !reader.id(system->emissionSource) || !reader.u32(system->emissionComponent) ||
-            system->emissionComponent > 3)
+            system->emissionComponent > 3 ||
+            !reader.u32(system->customCount) || system->customCount > 1000000)
         {
             return Result::InvalidBinary;
         }
@@ -153,7 +154,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     {
         inputSignalCount += std::count_if(stage.io.begin(), stage.io.end(), [](const auto& io) { return io.kind == 2; });
     }
-    constexpr std::size_t kBuiltinCallbackReserve = 32;
+    constexpr std::size_t kBuiltinCallbackReserve = 40;
     callbacks.reserve(kBuiltinCallbackReserve + inputSignalCount);
     descriptors.reserve(kBuiltinCallbackReserve + inputSignalCount + registryCount);
     auto add = [&](std::uint8_t operation, std::uint8_t width, bool signal,
@@ -182,6 +183,10 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         add(static_cast<std::uint8_t>(operation), width, false, {}, operation == 0x12);
     }
     add(0x19, 1, false, {1}, false);
+    add(0x1A, 1, false, {1, 1, 1}, false);
+    add(0x1B, 2, false, {1, 1, 1}, false);
+    add(0x1C, 3, false, {1, 1, 1}, false);
+    add(0x1D, 4, false, {1, 1, 1}, true);
     add(0x20, 0, true, {3}, false);
     add(0x21, 0, true, {3}, false);
     add(0x22, 0, true, {4}, true);
@@ -214,8 +219,9 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     {
         descriptors.push_back(registry[index]);
     }
-    auto totalMemory = (std::size_t{(15 * sizeof(double) + sizeof(std::uint64_t) + sizeof(std::uint8_t))} + sizeof(ParticleVM)) * capacity;
+    auto totalMemory = (std::size_t{((15 + static_cast<std::size_t>(customCount)) * sizeof(double) + sizeof(std::uint64_t) + sizeof(std::uint8_t))} + sizeof(ParticleVM)) * capacity;
     customUpdateAge = false;
+    usesReadById = false;
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
         auto& stage = stages[stageIndex];
@@ -240,17 +246,20 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         {
             return result;
         }
-        if (stageIndex == 1)
+        for (const auto& binding : stage.bindings)
         {
-            for (const auto& binding : stage.bindings)
+            if (binding.descriptor && binding.descriptor->function == System::invoke && binding.descriptor->context)
             {
-                if (binding.descriptor && binding.descriptor->function == System::invoke && binding.descriptor->context)
+                const auto* callback = static_cast<const Callback*>(binding.descriptor->context);
+                if (callback->system == this)
                 {
-                    const auto* callback = static_cast<const Callback*>(binding.descriptor->context);
-                    if (callback->system == this && callback->operation == 0x26)
+                    if (stageIndex == 1 && callback->operation == 0x26)
                     {
                         customUpdateAge = true;
-                        break;
+                    }
+                    if (callback->operation >= 0x1A && callback->operation <= 0x1D)
+                    {
+                        usesReadById = true;
                     }
                 }
             }
@@ -280,7 +289,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         stage.work.allocate(stage.workStride * capacity,stage.program.workAlignment());
         stage.defaults.allocate(stage.defaultStride * sizeof(double) * capacity,stage.program.defaultsAlignment());
     }
-    particleData.initialize(capacity);
+    particleData.initialize(capacity, customCount);
     if (!sharedSpawn || !sharedUpdate) instances = std::make_unique<ParticleVM[]>(capacity);
     activeIndices.resize(capacity);
     incoming.resize(queueCapacity);

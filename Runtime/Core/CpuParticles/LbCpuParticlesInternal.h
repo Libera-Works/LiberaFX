@@ -9,6 +9,7 @@
 #include <cstring>
 #include <limits>
 #include <new>
+#include <unordered_map>
 #include <vector>
 
 namespace liberafx::cpu_particle_detail {
@@ -95,16 +96,17 @@ struct ParticleStorage final {
     std::array<std::vector<double>, 3> position, velocity;
     std::array<std::vector<double>, 4> color;
     std::array<std::vector<double>, 2> size;
-    std::array<std::vector<double>, 64> custom;
+    std::vector<std::vector<double>> custom;
     std::vector<double> age, life, realStart;
     std::vector<std::uint64_t> id;
     std::vector<std::uint8_t> active;
-    void initialize(std::size_t capacity)
+    void initialize(std::size_t capacity, std::size_t customCount = 0)
     {
         for (auto& channel : position) { channel.resize(capacity); }
         for (auto& channel : velocity) { channel.resize(capacity); }
         for (auto& channel : color) { channel.resize(capacity, 1); }
         for (auto& channel : size) { channel.resize(capacity, 1); }
+        custom.resize(customCount);
         for (auto& channel : custom) { channel.resize(capacity); }
         age.resize(capacity); life.resize(capacity, 2); realStart.resize(capacity);
         id.resize(capacity); active.resize(capacity);
@@ -127,6 +129,29 @@ struct ParticleStorage final {
         for (auto lane = 0u; lane < 4; ++lane) { out.color[lane] = color[lane][slot]; }
         for (auto lane = 0u; lane < 2; ++lane) { out.size[lane] = size[lane][slot]; }
         return out;
+    }
+};
+struct ParticleSnapshot final {
+    std::array<std::vector<double>, 3> position, velocity;
+    std::array<std::vector<double>, 4> color;
+    std::array<std::vector<double>, 2> size;
+    std::vector<std::vector<double>> custom;
+    std::vector<double> age, life;
+    std::unordered_map<std::uint64_t, std::uint32_t> idToSlot;
+    void capture(const ParticleStorage& storage, std::size_t capacity)
+    {
+        for (auto c = 0u; c < 3; ++c) { position[c].assign(storage.position[c].begin(), storage.position[c].end()); velocity[c].assign(storage.velocity[c].begin(), storage.velocity[c].end()); }
+        for (auto c = 0u; c < 4; ++c) { color[c].assign(storage.color[c].begin(), storage.color[c].end()); }
+        for (auto c = 0u; c < 2; ++c) { size[c].assign(storage.size[c].begin(), storage.size[c].end()); }
+        custom.resize(storage.custom.size());
+        for (auto c = std::size_t{}; c < storage.custom.size(); ++c) { custom[c].assign(storage.custom[c].begin(), storage.custom[c].end()); }
+        age.assign(storage.age.begin(), storage.age.end());
+        life.assign(storage.life.begin(), storage.life.end());
+        idToSlot.clear();
+        for (std::uint32_t slot = 0; slot < capacity; ++slot)
+        {
+            if (storage.active[slot]) { idToSlot.emplace(storage.id[slot], slot); }
+        }
     }
 };
 struct ParticleVM final {
@@ -166,12 +191,14 @@ struct System final {
     std::shared_ptr<const MeshEmissionSurface> emitterSurface;
     Result refreshEmitter(double time);
     Id id{}, emissionSource{};
-    std::uint32_t capacity = 0, seed = 0, queueCapacity = 0, burst = 0, emissionComponent = 0;
+    std::uint32_t capacity = 0, seed = 0, queueCapacity = 0, burst = 0, emissionComponent = 0, customCount = 0;
     double rate = 0, warmupTime = 0, warmupRemaining = 0, remainder = 0, lastTotal = 0, lastTime = -1, stepDelta = 0;
     double frameDelta = 0;
     double realTime = 0, realDelta = 0;
     std::uint32_t initialBurst = 0;
     bool customUpdateAge = false;
+    bool usesReadById = false;
+    ParticleSnapshot readSnapshot;
     std::uint64_t nextId = 1;
     std::size_t live = 0;
     Stage stages[2];

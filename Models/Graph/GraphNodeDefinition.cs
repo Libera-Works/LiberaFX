@@ -628,9 +628,10 @@ public sealed record GraphNodeDefinition(
                 if (pinGroup is null || !IsIdentifier(pinGroup.ParameterId) || !IsIdentifier(pinGroup.IdPrefix) ||
                     string.IsNullOrWhiteSpace(pinGroup.NameTemplate) ||
                     pinGroup.Direction is not ("input" or "output") ||
-                    pinGroup.MinCount < 0 || pinGroup.MaxCount < pinGroup.MinCount ||
-                    pinGroup.MaxCount > DynamicPinSchema.AbsoluteMaxPins ||
-                    pinGroup.DefaultCount < pinGroup.MinCount || pinGroup.DefaultCount > pinGroup.MaxCount)
+                    pinGroup.MinCount < 0 ||
+                    (pinGroup.MaxCount is { } maxCount &&
+                     (maxCount < pinGroup.MinCount || pinGroup.DefaultCount > maxCount)) ||
+                    pinGroup.DefaultCount < pinGroup.MinCount)
                     throw new InvalidDataException("Invalid dynamic pin group definition.");
                 if (!TryPortCategory(pinGroup.PortCategory, category, out var pinCategory))
                     throw new InvalidDataException("Invalid dynamic pin category.");
@@ -749,7 +750,7 @@ public sealed record GraphNodeDefinition(
         public string? PortCategory { get; set; }
         public int DefaultCount { get; set; } = 2;
         public int MinCount { get; set; } = 1;
-        public int MaxCount { get; set; } = 32;
+        public int? MaxCount { get; set; } = 32;
     }
 
     private sealed class InputPortFile

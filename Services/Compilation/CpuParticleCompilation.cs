@@ -114,7 +114,7 @@ public static class CpuParticleCompilation
             var emission = graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "emitted");
             GuidId(writer, emission?.SourceNodeId ?? Guid.Empty);
             writer.Write(emission is null ? 0 : Component(graph, emission));
-            foreach (var stageName in new[] { "CpuParticleSpawn", "CpuParticleUpdate" })
+            var stageEntries = new[] { "CpuParticleSpawn", "CpuParticleUpdate" }.Select(stageName =>
             {
                 var stage = system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == stageName);
                 var stageGraph = RerouteLowering.Lower(stage.ChildGraph!);
@@ -127,6 +127,26 @@ public static class CpuParticleCompilation
                 {
                     throw new InvalidDataException("Use CPU Stage Event and particle Life. Deferred lifecycle continuations are not supported inside CPU particle kernels.");
                 }
+                var loweredAttrs = LowerAttributeStageNodes(stageGraph);
+                return (Stage: stage, StageGraph: stageGraph, Entry: entry, LoweredAttrs: loweredAttrs);
+            }).ToArray();
+            var customCount = 0;
+            foreach (var entryItem in stageEntries)
+            {
+                foreach (var node in entryItem.LoweredAttrs.Nodes)
+                {
+                    var name = CpuParticleSchema.Name(node.Kind);
+                    if (name is "CpuParticleCustomRead" or "CpuParticleCustomWrite" ||
+                        (name == "CpuParticleReadByIdScalar" && (int)Math.Round(Number(node, "attr")) == 7))
+                    {
+                        var slot = Integer(node, "slot", 0, 1_000_000);
+                        if (slot + 1 > customCount) customCount = slot + 1;
+                    }
+                }
+            }
+            writer.Write((uint)customCount);
+            foreach (var (stage, stageGraph, entry, loweredAttrs) in stageEntries)
+            {
                 var io = new List<Io>();
                 foreach (var boundary in stageGraph.Nodes.Where(node => CpuParticleSchema.IsBoundary(node.Kind)))
                 {
@@ -153,7 +173,7 @@ public static class CpuParticleCompilation
                     }
                     if (input && signal)
                     {
-                        if (stageName == "CpuParticleSpawn")
+                        if (CpuParticleSchema.Name(stage.Kind) == "CpuParticleSpawn")
                         {
                             throw new InvalidDataException("Place external Input Signal in Update; Spawn executes once and is not an ongoing event scope.");
                         }
@@ -179,7 +199,7 @@ public static class CpuParticleCompilation
                         input && edge is not null && !signal ? Component(graph, edge) : 0));
                 }
                 var lowered = CpuEmitterMatrixLowering.TransformShapes(
-                    LowerBoundaries(LowerAttributeStageNodes(stageGraph)), stage.Id,
+                    LowerBoundaries(loweredAttrs), stage.Id,
                     emitterRows[system.Id], out var matrixBindings);
                 io.AddRange(matrixBindings.Select(binding => new Io(0, 4, binding.Inner, binding.Outer, 0)));
                 var program = VfxProgram.CompileForPackage(lowered, out var render, resourceContext: resources, options: options);
@@ -237,15 +257,65 @@ public static class CpuParticleCompilation
         var outputStageNodes = graph.Nodes
             .Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput")
             .ToDictionary(node => node.Id);
-        if (inputStageNodes.Count == 0 && outputStageNodes.Count == 0)
+        var readByIdNodes = graph.Nodes
+            .Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleReadById")
+            .ToDictionary(node => node.Id);
+        if (inputStageNodes.Count == 0 && outputStageNodes.Count == 0 && readByIdNodes.Count == 0)
         {
             return graph;
         }
 
         var nodes = graph.Nodes
-            .Where(node => !inputStageNodes.ContainsKey(node.Id) && !outputStageNodes.ContainsKey(node.Id))
+            .Where(node => !inputStageNodes.ContainsKey(node.Id) && !outputStageNodes.ContainsKey(node.Id) && !readByIdNodes.ContainsKey(node.Id))
             .ToList();
         var connections = graph.Connections.ToList();
+
+        foreach (var (nodeId, readNode) in readByIdNodes)
+        {
+            var idEdge = connections.SingleOrDefault(edge => edge.TargetNodeId == nodeId && edge.TargetPortId == "id");
+            if (idEdge is not null) connections.Remove(idEdge);
+            var idDefault = readNode.Parameters?.FirstOrDefault(p => p.Id == "id")?.Value ?? JsonSerializer.SerializeToElement(1d);
+            var outgoing = connections.Where(edge => edge.SourceNodeId == nodeId).ToArray();
+            var portMap = new Dictionary<string, Guid>(StringComparer.Ordinal);
+            foreach (var edge in outgoing)
+            {
+                var portId = edge.SourcePortId ?? "position";
+                if (!portMap.TryGetValue(portId, out var readerId))
+                {
+                    readerId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.ReadById.v1:{nodeId:D}:{portId}")).AsSpan(0, 16), true);
+                    portMap[portId] = readerId;
+                    var (kindName, attrKind, customSlot) = portId switch
+                    {
+                        "found" => ("CpuParticleReadByIdScalar", 0, 0),
+                        "position" => ("CpuParticleReadByIdVec3", 1, 0),
+                        "velocity" => ("CpuParticleReadByIdVec3", 2, 0),
+                        "color" => ("CpuParticleReadByIdColor", 3, 0),
+                        "size" => ("CpuParticleReadByIdVec2", 4, 0),
+                        "life" => ("CpuParticleReadByIdScalar", 5, 0),
+                        "age" => ("CpuParticleReadByIdScalar", 6, 0),
+                        _ when portId.StartsWith("custom", StringComparison.Ordinal) &&
+                               int.TryParse(portId.AsSpan(6), out var customSlotIndex) &&
+                               customSlotIndex >= 0
+                            => ("CpuParticleReadByIdScalar", 7, customSlotIndex),
+                        _ => throw new InvalidDataException($"Unknown CPU particle ReadById output attribute '{portId}'.")
+                    };
+                    var def = GraphNodeDefinition.Find(new(kindName))!;
+                    var parameters = new[]
+                    {
+                        new NodeParameterSnapshot("id", "float", idDefault),
+                        new NodeParameterSnapshot("attr", "int", JsonSerializer.SerializeToElement(attrKind)),
+                        new NodeParameterSnapshot("slot", "int", JsonSerializer.SerializeToElement(customSlot))
+                    };
+                    nodes.Add(new GraphNodeSnapshot(readerId, def.Kind, def.Name, readNode.X, readNode.Y,
+                        def.PortType, def.PortCategory, Parameters: parameters));
+                    if (idEdge is not null)
+                    {
+                        connections.Add(idEdge with { TargetNodeId = readerId, TargetPortId = "id" });
+                    }
+                }
+                connections[connections.IndexOf(edge)] = edge with { SourceNodeId = readerId, SourcePortId = "value" };
+            }
+        }
 
         foreach (var (nodeId, inputNode) in inputStageNodes)
         {
@@ -271,7 +341,7 @@ public static class CpuParticleCompilation
                         "seed" => ("CpuParticleSeed", -1),
                         _ when portId.StartsWith("custom", StringComparison.Ordinal) &&
                                int.TryParse(portId.AsSpan(6), out var customSlotIndex) &&
-                               customSlotIndex is >= 0 and < 64
+                               customSlotIndex >= 0
                             => ("CpuParticleCustomRead", customSlotIndex),
                         _ => throw new InvalidDataException($"Unknown CPU particle input attribute '{portId}'.")
                     };
@@ -286,7 +356,7 @@ public static class CpuParticleCompilation
             }
         }
 
-        var outputPins = new (string PortId, string KindName, int CustomSlot)[]
+        var fixedOutputPins = new (string PortId, string KindName, int CustomSlot)[]
         {
             ("position", "CpuParticleSetPosition", -1),
             ("velocity", "CpuParticleSetVelocity", -1),
@@ -294,10 +364,23 @@ public static class CpuParticleCompilation
             ("size", "CpuParticleSetSize", -1),
             ("life", "CpuParticleSetLife", -1),
             ("age", "CpuParticleSetAge", -1)
-        }.Concat(Enumerable.Range(0, 64).Select(i => ($"custom{i}", "CpuParticleCustomWrite", i))).ToArray();
+        };
 
         foreach (var (nodeId, outputNode) in outputStageNodes)
         {
+            var customOutputPins = connections
+                .Where(edge => edge.TargetNodeId == nodeId &&
+                               edge.TargetPortId is { } pid &&
+                               pid.StartsWith("custom", StringComparison.Ordinal) &&
+                               int.TryParse(pid.AsSpan(6), out var slotIdx) &&
+                               slotIdx >= 0)
+                .Select(edge => (
+                    PortId: edge.TargetPortId!,
+                    KindName: "CpuParticleCustomWrite",
+                    CustomSlot: int.Parse(edge.TargetPortId!.AsSpan(6), System.Globalization.CultureInfo.InvariantCulture)))
+                .OrderBy(item => item.CustomSlot)
+                .DistinctBy(item => item.CustomSlot);
+            var outputPins = fixedOutputPins.Concat(customOutputPins).ToArray();
             var incomingSignals = connections
                 .Where(edge => edge.TargetNodeId == nodeId && edge.TargetPortId == "signal")
                 .ToArray();

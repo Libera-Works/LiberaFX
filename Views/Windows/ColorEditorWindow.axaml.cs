@@ -15,31 +15,35 @@ public partial class ColorEditorWindow : Window
     private readonly ColorPaletteService _palette = new();
     private readonly List<MenuItem> _favoriteMenuItems = [];
     private RgbaColor _color = new(1, 1, 1, 1);
-    private bool _updating;
-    private string? _componentStatusKey;
 
     public ColorEditorWindow()
     {
         InitializeComponent();
         LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
         Closed += OnClosed;
-        Picker.ColorChanged += (_, _) => OnPickerColorChanged();
-        UpdateControls();
+        Picker.ColorChanged += (_, color) =>
+        {
+            _color = color;
+            CurrentSwatch.Color = _color.Preview;
+        };
+        Picker.SetInitialColor(_color);
+        CurrentSwatch.Color = _color.Preview;
         RefreshPalette();
     }
 
     public ColorEditorWindow(RgbaColor color) : this()
     {
         _color = color;
-        UpdateControls();
+        Picker.SetInitialColor(_color);
+        CurrentSwatch.Color = _color.Preview;
     }
 
     public ColorEditorWindow(Color color) : this(RgbaColor.FromColor(color)) { }
 
     private void OnAccept(object? sender, RoutedEventArgs e)
     {
-        if (!TryReadComponents(out var color)) return;
-        _color = color;
+        _color = Picker.SelectedColor;
+        if (!_color.IsValid) return;
         _palette.AddRecent(_color);
         Close(_color);
     }
@@ -47,8 +51,6 @@ public partial class ColorEditorWindow : Window
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
-        if (_componentStatusKey is { } key)
-            ComponentStatus.Text = LocalizationService.Shared.Get(key);
         UpdatePaletteStatus();
         foreach (var item in _favoriteMenuItems)
             item.Header = LocalizationService.Shared.Get("Panels.RemoveFavorite");
@@ -59,68 +61,17 @@ public partial class ColorEditorWindow : Window
 
     private void OnAddFavorite(object? sender, RoutedEventArgs e)
     {
-        if (!TryReadComponents(out var color)) return;
-        _color = color;
-        UpdateControls();
+        _color = Picker.SelectedColor;
+        if (!_color.IsValid) return;
+        CurrentSwatch.Color = _color.Preview;
         _palette.AddFavorite(_color);
         RefreshPalette();
     }
 
-    private void OnComponentsEdited(object? sender, RoutedEventArgs e)
-    {
-        if (_updating || !TryReadComponents(out var color)) return;
-        _color = color;
-        UpdateControls();
-    }
-
-    private bool TryReadComponents(out RgbaColor color)
-    {
-        var boxes = new[] { RedBox, GreenBox, BlueBox, AlphaBox };
-        var values = new double[4];
-        for (var i = 0; i < boxes.Length; i++)
-        {
-            if (!double.TryParse(boxes[i].Text, NumberStyles.Float, CultureInfo.CurrentCulture, out values[i]))
-            {
-                color = default;
-                SetComponentStatus("Panels.InvalidRgbaNumber");
-                return false;
-            }
-        }
-        color = new RgbaColor(values[0], values[1], values[2], values[3]);
-        if (color.IsValid)
-            SetComponentStatus(null);
-        else
-            SetComponentStatus("Panels.InvalidRgbaRange");
-        return color.IsValid;
-    }
-
-    private void OnPickerColorChanged()
-    {
-        if (_updating) return;
-        var preview = _color.Preview;
-        var picked = Picker.Color;
-        var rgbUnchanged = picked.R == preview.R && picked.G == preview.G && picked.B == preview.B;
-        var updated = rgbUnchanged ? _color : RgbaColor.FromColor(picked, _color.Intensity);
-        _color = updated with { A = picked.A == preview.A ? _color.A : picked.A / 255.0 };
-        UpdateComponentFields();
-    }
-
     private void UpdateControls()
     {
-        _updating = true;
-        Picker.Color = _color.Preview;
-        UpdateComponentFields();
-        _updating = false;
-    }
-
-    private void UpdateComponentFields()
-    {
+        Picker.SelectedColor = _color;
         CurrentSwatch.Color = _color.Preview;
-        var boxes = new[] { RedBox, GreenBox, BlueBox, AlphaBox };
-        var components = _color.Components;
-        for (var i = 0; i < boxes.Length; i++)
-            boxes[i].Text = components[i].ToString("G17", CultureInfo.CurrentCulture);
-        SetComponentStatus(null);
     }
 
     private void RefreshPalette()
@@ -178,11 +129,5 @@ public partial class ColorEditorWindow : Window
             }
             panel.Children.Add(swatch);
         }
-    }
-
-    private void SetComponentStatus(string? key)
-    {
-        _componentStatusKey = key;
-        ComponentStatus.Text = key is null ? "" : LocalizationService.Shared.Get(key);
     }
 }

@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:viewsControls="using:LiberaFx.Views.Controls"
         x:Class="LiberaFx.Views.Windows.ColorEditorWindow"
-        Title="{DynamicResource Text.Panels.ColorEditorTitle}" Width="760" Height="600" MinWidth="670" MinHeight="480"
+        Title="{DynamicResource Text.Panels.ColorEditorTitle}" Width="820" Height="560" MinWidth="740" MinHeight="480"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource EffectWindowBackgroundBrush}">
     <Grid RowDefinitions="Auto,*,Auto">
@@ -22,43 +22,25 @@
             </Grid>
         </Border>
         <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-            <Grid Margin="20" ColumnDefinitions="350,*" ColumnSpacing="20">
+            <Grid Margin="20" ColumnDefinitions="480,*" ColumnSpacing="20">
                 <Border Background="{DynamicResource EffectSurfaceBrush}" CornerRadius="6"
                         BorderBrush="{DynamicResource EffectBorderBrush}" BorderThickness="1"
-                        HorizontalAlignment="Left" VerticalAlignment="Top">
-                    <ColorView x:Name="Picker" ColorModel="Hsva" ColorSpectrumComponents="SaturationValue" IsColorModelVisible="True"
-                               IsColorPaletteVisible="False" IsAccentColorsVisible="False"
-                               IsColorPreviewVisible="False"
-                               IsAlphaEnabled="True" IsAlphaVisible="True" />
+                        Padding="12" HorizontalAlignment="Stretch" VerticalAlignment="Top">
+                    <viewsControls:UeColorPickerView x:Name="Picker" />
                 </Border>
                 <StackPanel Grid.Column="1" Spacing="10">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                        <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Panels.RgbaHeading}" />
-                        <Border Grid.Column="1" Background="Transparent" Padding="2"
-                                ToolTip.Tip="{DynamicResource Text.Panels.ColorRangeHelp}">
-                            <viewsControls:EditorIconView Icon="Info" />
-                        </Border>
-                    </Grid>
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="8">
-                        <StackPanel Spacing="3"><TextBlock Text="R" /><TextBox x:Name="RedBox" LostFocus="OnComponentsEdited" /></StackPanel>
-                        <StackPanel Grid.Column="1" Spacing="3"><TextBlock Text="G" /><TextBox x:Name="GreenBox" LostFocus="OnComponentsEdited" /></StackPanel>
-                        <StackPanel Grid.Row="1" Spacing="3"><TextBlock Text="B" /><TextBox x:Name="BlueBox" LostFocus="OnComponentsEdited" /></StackPanel>
-                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="3"><TextBlock Text="A" /><TextBox x:Name="AlphaBox" LostFocus="OnComponentsEdited" /></StackPanel>
-                    </Grid>
-                    <TextBlock x:Name="ComponentStatus" Foreground="OrangeRed" TextWrapping="Wrap" />
-                    <Border Background="{DynamicResource EffectBorderBrush}" Height="1" Margin="0,2" />
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{DynamicResource Text.Panels.ColorFavorites}" FontWeight="SemiBold"
-                                   VerticalAlignment="Center" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                        <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Panels.ColorFavorites}" VerticalAlignment="Center" />
                         <viewsControls:IconButton Grid.Column="1" Icon="Add"
                                           ToolTip.Tip="{DynamicResource Text.Panels.AddCurrentFavorite}"
                                           AutomationProperties.Name="{DynamicResource Text.Panels.AddCurrentFavorite}"
                                           Click="OnAddFavorite" Padding="8,4" />
                     </Grid>
-                    <WrapPanel x:Name="FavoritesPanel" MinHeight="30" />
+                    <WrapPanel x:Name="FavoritesPanel" MinHeight="36" />
+                    <Border Background="{DynamicResource EffectBorderBrush}" Height="1" Margin="0,2" />
                     <TextBlock Text="{DynamicResource Text.Panels.ColorRecent}" FontWeight="SemiBold"
                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                    <WrapPanel x:Name="RecentPanel" MinHeight="30" />
+                    <WrapPanel x:Name="RecentPanel" MinHeight="36" />
                     <TextBlock x:Name="PaletteStatus" TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>

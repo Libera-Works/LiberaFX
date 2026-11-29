@@ -54,9 +54,110 @@ public static class CpuParticleCompilationTests
             "Binary optimization must relocate CPU kernels inside nested Spawnable templates too.");
     }
 
+    private static void VerifyUnlimitedCustomAttributes()
+    {
+        var system = Node("CpuParticle", Parameter("rate", "float", 0d), Parameter("burst", "int", 1)) with
+        {
+            ChildGraph = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind)
+        };
+        var child = system.ChildGraph!;
+        var spawn = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn");
+        var spawnOut = spawn.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput") with
+        {
+            Parameters = [Parameter("customCount", "int", 81)]
+        };
+        var value = Node("Float", Parameter("value", "float", 42.5));
+        spawn = spawn with
+        {
+            ChildGraph = spawn.ChildGraph with
+            {
+                Nodes = [.. spawn.ChildGraph.Nodes.Where(n => n.Id != spawnOut.Id), spawnOut, value],
+                Connections = [.. spawn.ChildGraph.Connections, new(value.Id, spawnOut.Id, "custom80")]
+            }
+        };
+
+        var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
+        var updateIn = update.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesInput") with
+        {
+            Parameters = [Parameter("customCount", "int", 81)]
+        };
+        var updateOut = update.ChildGraph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+        var toVec3 = Node("ScalarToVector3");
+        update = update with
+        {
+            ChildGraph = update.ChildGraph with
+            {
+                Nodes = [.. update.ChildGraph.Nodes.Where(n => n.Id != updateIn.Id), updateIn, toVec3],
+                Connections = [.. update.ChildGraph.Connections,
+                    new(updateIn.Id, toVec3.Id, "a", "custom80"),
+                    new(toVec3.Id, updateOut.Id, "position")]
+            }
+        };
+
+        system = system with
+        {
+            ChildGraph = child with
+            {
+                Nodes = child.Nodes.Select(n =>
+                    n.Id == spawn.Id ? spawn :
+                    n.Id == update.Id ? update :
+                    CpuParticleSchema.Name(n.Kind) == "CpuParticleSpriteDraw" ? n with { Parameters = [Parameter("assetPath", "string", "builtin:white")] } :
+                    n).ToArray()
+            }
+        };
+        var graph = new GraphSnapshot([system], []);
+        GraphValidator.ValidateDocument(graph);
+        var package = SpawnableGroupPackage.Compile(graph);
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(package.CpuPrograms.AsSpan(76, 4)) == 81,
+            "CPU payload header must record the required dynamic customCount (> 64).");
+    }
+
+    private static void VerifyReadParticleById()
+    {
+        var system = Node("CpuParticle", Parameter("rate", "float", 0d), Parameter("burst", "int", 2)) with
+        {
+            ChildGraph = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind)
+        };
+        var child = system.ChildGraph!;
+        var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
+        var updateIn = update.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesInput");
+        var updateOut = update.ChildGraph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+        var one = Node("Float", Parameter("value", "float", 1d));
+        var sub = Node("Subtract");
+        var readById = Node("CpuParticleReadById") with { Parameters = [Parameter("customCount", "int", 1)] };
+        update = update with
+        {
+            ChildGraph = update.ChildGraph with
+            {
+                Nodes = [.. update.ChildGraph.Nodes, one, sub, readById],
+                Connections = [.. update.ChildGraph.Connections,
+                    new(updateIn.Id, sub.Id, "a", "id"),
+                    new(one.Id, sub.Id, "b"),
+                    new(sub.Id, readById.Id, "id"),
+                    new(readById.Id, updateOut.Id, "position", "position")]
+            }
+        };
+        system = system with
+        {
+            ChildGraph = child with
+            {
+                Nodes = child.Nodes.Select(n =>
+                    n.Id == update.Id ? update :
+                    CpuParticleSchema.Name(n.Kind) == "CpuParticleSpriteDraw" ? n with { Parameters = [Parameter("assetPath", "string", "builtin:white")] } :
+                    n).ToArray()
+            }
+        };
+        var graph = new GraphSnapshot([system], []);
+        GraphValidator.ValidateDocument(graph);
+        var package = SpawnableGroupPackage.Compile(graph);
+        Require(package.CpuPrograms.Length > 0, "CpuParticleReadById must compile cleanly.");
+    }
+
     public static void Run()
     {
         VerifyAheadOfTimeKernels();
+        VerifyUnlimitedCustomAttributes();
+        VerifyReadParticleById();
         VerifyMatrixInputs();
         VerifyFlipbook();
         VerifyParticleMaterials();

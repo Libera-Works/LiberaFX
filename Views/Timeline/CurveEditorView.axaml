@@ -51,6 +51,15 @@
                             Width="32" Height="18" VerticalAlignment="Center"
                             ToolTip.Tip="{DynamicResource Text.Panels.CurveColorPreview}"
                             AutomationProperties.Name="{DynamicResource Text.Panels.CurveColorPreview}" />
+                    <ComboBox x:Name="ColorBarModeComboBox" IsVisible="{Binding IsColorCurve}"
+                              ItemsSource="{Binding ColorBarModes}"
+                              SelectedItem="{Binding SelectedColorBarMode, Mode=TwoWay}"
+                              ToolTip.Tip="{DynamicResource Text.Panels.ColorBarMode}"
+                              AutomationProperties.Name="{DynamicResource Text.Panels.ColorBarMode}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate><viewsControls:LocalizedOptionText Value="{ReflectionBinding}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
                 </StackPanel>
             </WrapPanel>
         </Border>
@@ -92,7 +101,9 @@
             </Border>
             <Grid Grid.Column="1" RowDefinitions="*,Auto">
                 <viewsTimeline:FCurveCanvas x:Name="CurveCanvas" MinHeight="130" />
-                <viewsTimeline:CurveColorBar Grid.Row="1" x:Name="ColorBar" Height="22" IsVisible="{Binding IsColorCurve}" />
+                <viewsTimeline:CurveColorBar Grid.Row="1" x:Name="ColorBar"
+                                             Height="{Binding ColorBarHeight}"
+                                             IsVisible="{Binding IsColorBarVisible}" />
             </Grid>
         </Grid>
         <Border Grid.Row="1" Classes="editor-bar" BorderThickness="0,0,0,1">

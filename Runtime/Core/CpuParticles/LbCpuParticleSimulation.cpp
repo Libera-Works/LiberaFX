@@ -146,6 +146,10 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
             std::copy_n(values.data() + io.component, io.width, io.sampled.data());
         }
     }
+    if (usesReadById)
+    {
+        readSnapshot.capture(particleData, capacity);
+    }
     // Plans contain only isolated numeric work and a linear local mutation chain.
     if (updateBatch.enabled && incomingCount == 0)
     {

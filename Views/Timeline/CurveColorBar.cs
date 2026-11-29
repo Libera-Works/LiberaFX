@@ -47,33 +47,56 @@ public sealed class CurveColorBar : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        if (_model is not { IsColorCurve: true } || Bounds.Width <= 0 || Bounds.Height <= 0) return;
+        if (_model is not { IsColorBarVisible: true } || Bounds.Width <= 0 || Bounds.Height <= 0) return;
 
         var rect = new Rect(0, 0, Bounds.Width, Bounds.Height);
-        // Alpha checkerboard background
-        const double cell = 6;
-        var dark = new ImmutableSolidColorBrush(Color.FromRgb(42, 45, 54));
-        var light = new ImmutableSolidColorBrush(Color.FromRgb(64, 68, 82));
-        context.DrawRectangle(dark, null, rect);
-        for (double y = 0; y < Bounds.Height; y += cell)
-        {
-            var row = (int)(y / cell);
-            for (double x = (row % 2) * cell; x < Bounds.Width; x += cell * 2)
-            {
-                context.DrawRectangle(light, null,
-                    new Rect(x, y, Math.Min(cell, Bounds.Width - x), Math.Min(cell, Bounds.Height - y)));
-            }
-        }
-
-        // Sample color gradient across visible width
+        var borderPen = new Pen(new ImmutableSolidColorBrush(Color.FromRgb(80, 86, 104)), 1);
         const double step = 3;
-        for (double x = 0; x < Bounds.Width; x += step)
+
+        if (_model.SelectedColorBarMode == ColorBarDisplayMode.SplitRgbAlpha)
         {
-            var displayTime = (x + step * 0.5 - _originX) / _scaleX;
-            var seconds = TimeSeconds(displayTime);
-            var color = _model.EvaluateColorAtTime(seconds);
-            var w = Math.Min(step + 0.5, Bounds.Width - x);
-            context.DrawRectangle(new ImmutableSolidColorBrush(color), null, new Rect(x, 0, w, Bounds.Height));
+            var rgbHeight = Math.Max(1, Math.Round(Bounds.Height * 0.62));
+            var alphaTop = rgbHeight;
+            var alphaHeight = Math.Max(1, Bounds.Height - alphaTop);
+            for (double x = 0; x < Bounds.Width; x += step)
+            {
+                var displayTime = (x + step * 0.5 - _originX) / _scaleX;
+                var seconds = TimeSeconds(displayTime);
+                var color = _model.EvaluateColorAtTime(seconds);
+                var w = Math.Min(step + 0.5, Bounds.Width - x);
+                context.DrawRectangle(new ImmutableSolidColorBrush(Color.FromRgb(color.R, color.G, color.B)), null,
+                    new Rect(x, 0, w, rgbHeight));
+                context.DrawRectangle(new ImmutableSolidColorBrush(Color.FromRgb(color.A, color.A, color.A)), null,
+                    new Rect(x, alphaTop, w, alphaHeight));
+            }
+            context.DrawLine(borderPen, new Point(0, rgbHeight), new Point(Bounds.Width, rgbHeight));
+        }
+        else
+        {
+            // Alpha checkerboard background
+            const double cell = 6;
+            var dark = new ImmutableSolidColorBrush(Color.FromRgb(42, 45, 54));
+            var light = new ImmutableSolidColorBrush(Color.FromRgb(64, 68, 82));
+            context.DrawRectangle(dark, null, rect);
+            for (double y = 0; y < Bounds.Height; y += cell)
+            {
+                var row = (int)(y / cell);
+                for (double x = (row % 2) * cell; x < Bounds.Width; x += cell * 2)
+                {
+                    context.DrawRectangle(light, null,
+                        new Rect(x, y, Math.Min(cell, Bounds.Width - x), Math.Min(cell, Bounds.Height - y)));
+                }
+            }
+
+            // Sample color gradient across visible width
+            for (double x = 0; x < Bounds.Width; x += step)
+            {
+                var displayTime = (x + step * 0.5 - _originX) / _scaleX;
+                var seconds = TimeSeconds(displayTime);
+                var color = _model.EvaluateColorAtTime(seconds);
+                var w = Math.Min(step + 0.5, Bounds.Width - x);
+                context.DrawRectangle(new ImmutableSolidColorBrush(color), null, new Rect(x, 0, w, Bounds.Height));
+            }
         }
 
         // Keyframe tick markers
@@ -97,7 +120,7 @@ public sealed class CurveColorBar : Control
             }
         }
 
-        context.DrawRectangle(null, new Pen(new ImmutableSolidColorBrush(Color.FromRgb(80, 86, 104)), 1), rect);
+        context.DrawRectangle(null, borderPen, rect);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -110,14 +133,16 @@ public sealed class CurveColorBar : Control
         var seconds = TimeSeconds(displayTime);
         var current = _model.EvaluateColorAtTime(seconds);
 
-        var picker = new ColorView
+        var picker = new LiberaFx.Views.Controls.UeColorPickerView { Width = 430 };
+        picker.SetInitialColor(LiberaFx.Models.Graph.RgbaColor.FromColor(current));
+        picker.ColorChanged += (_, rgba) => _model.SetColorKeyAtTime(seconds, rgba.Preview);
+        picker.AttachedToVisualTree += (_, _) =>
         {
-            Color = current,
-            IsAlphaEnabled = true,
-            IsAlphaVisible = true,
-            IsHexInputVisible = true
+            if (picker.Parent is FlyoutPresenter presenter)
+            {
+                presenter.MaxWidth = 600;
+            }
         };
-        picker.ColorChanged += (_, args) => _model.SetColorKeyAtTime(seconds, args.NewColor);
 
         var flyout = new Flyout
         {
