@@ -372,7 +372,7 @@ public static class CpuParticleCompilation
             connections.Add(new GraphConnectionSnapshot(subId, normId, "a", null));
             foreach (var edge in shapeNormalEdges)
             {
-                connections[connections.IndexOf(edge)] = edge with { SourceNodeId = normId, SourcePortId = null };
+                connections[connections.IndexOf(edge)] = edge with { SourceNodeId = normId, SourcePortId = "value" };
             }
         }
 

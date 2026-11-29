@@ -105,8 +105,9 @@ internal static class CpuParticleFlowTests
             Require(inline.IsCpuParticleOverview && Buttons().Length == 3,
                 "Inline CPU systems must expose the same Flow projection.");
             Open("CpuParticleSpawn");
-            Require(graph.CurrentGraphPath.Count == 2 && !graph.IsCpuParticleOverview,
-                "Opening an inline stage must maximize the persisted stage in its owning document.");
+            Require(inline.CurrentGraphPath.Count == 2 && !inline.IsCpuParticleOverview,
+                "Opening an inline stage must navigate into the stage within the inline workspace.");
+            inline.NavigateToGraph(1);
             graph.NavigateToGraph(0);
             graph.DeleteNode(graph.GetNode(cpu.Id));
             Pump();

@@ -615,9 +615,10 @@ public sealed class GraphNodeViewModel : ObservableObject
         var oldSchema = SchemaValue(_parameters);
         if (SetProperty(ref _parameters, parameters, nameof(Parameters)))
         {
-            if (!SchemaValuesEqual(oldSchema, SchemaValue(_parameters)))
+            if (!SchemaValuesEqual(oldSchema, SchemaValue(_parameters)) || IsAnyReroute)
                 RefreshEffectiveDefinition();
             foreach (var parameter in InlineParameters) parameter.Refresh();
+            OnPropertyChanged(nameof(DisplayName));
             OnPropertyChanged(nameof(CommentText));
             OnPropertyChanged(nameof(CommentStyle));
             OnPropertyChanged(nameof(HasFormattedComment));

@@ -55,7 +55,7 @@ public static class CpuParticleSchema
                 Node("CpuParticleUpdate", 400, 80, CreateChild(new("CpuParticleUpdate"))),
                 Node("CpuParticleSpriteDraw", 720, 80, null,
                     ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 2),
-                    ("blendMode", "string", "Additive"))], []);
+                    ("blendMode", "string", "Alpha"))], []);
         }
         var entry = Node("CpuParticleStageEvent", 80, 80);
         var output = Node("CpuParticleAttributesOutput", 620, 80);

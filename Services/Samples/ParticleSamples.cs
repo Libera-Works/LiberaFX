@@ -221,15 +221,25 @@ public static class ParticleSamples
         {
             var id = Add(kind, name, values); _nodes[^1] = _nodes[^1] with { ChildGraph = child }; return id;
         }
-        public Guid AddGroup(LiberaFx.Services.Assets.GroupAsset asset)
+        public (Guid Node, GraphSnapshot Graph) AddGroup(LiberaFx.Services.Assets.GroupAsset asset)
         {
+            var idMap = asset.Graph.Nodes.ToDictionary(node => node.Id, _ => Guid.NewGuid());
+            var remapped = asset.Graph with
+            {
+                Nodes = asset.Graph.Nodes.Select(node => node with { Id = idMap[node.Id] }).ToArray(),
+                Connections = asset.Graph.Connections.Select(edge => edge with
+                {
+                    SourceNodeId = idMap[edge.SourceNodeId],
+                    TargetNodeId = idMap[edge.TargetNodeId]
+                }).ToArray()
+            };
             var id = Add("GraphGroup", asset.Name);
             _nodes[^1] = _nodes[^1] with
             {
-                ChildGraph = asset.Graph,
+                ChildGraph = remapped,
                 GroupAsset = new GroupAssetReference(asset.Id, asset.Revision, false)
             };
-            return id;
+            return (id, remapped);
         }
         public Guid AddCurve(string name, FCurveSnapshot curve)
         {
@@ -293,13 +303,13 @@ public static class ParticleSamples
             update.Wire(attrsIn, motion, "delta", "stepDelta");
             LiberaFx.Services.Assets.CpuParticleModuleLibrary.TryCreate(
                 LiberaFx.Services.Assets.CpuParticleModuleLibrary.NormalizeAgeId, out var normalizeAgeAsset);
-            var normAgeId = update.AddGroup(normalizeAgeAsset);
+            var (normAgeId, normGraph) = update.AddGroup(normalizeAgeAsset);
             var ageInPort = GroupBoundarySchema.InputPortId(
-                normalizeAgeAsset.Graph.Nodes.Single(n => n.Kind.Value == "GroupInputFloat" && n.Name == "Age").Id);
+                normGraph.Nodes.Single(n => n.Kind.Value == "GroupInputFloat" && n.Name == "Age").Id);
             var lifeInPort = GroupBoundarySchema.InputPortId(
-                normalizeAgeAsset.Graph.Nodes.Single(n => n.Kind.Value == "GroupInputFloat" && n.Name == "Life").Id);
+                normGraph.Nodes.Single(n => n.Kind.Value == "GroupInputFloat" && n.Name == "Life").Id);
             var normOutPort = GroupBoundarySchema.OutputPortId(
-                normalizeAgeAsset.Graph.Nodes.Single(n => n.Kind.Value == "GroupOutputFloat").Id);
+                normGraph.Nodes.Single(n => n.Kind.Value == "GroupOutputFloat").Id);
             update.Wire(attrsIn, normAgeId, ageInPort, "age");
             update.Wire(attrsIn, normAgeId, lifeInPort, "life");
 

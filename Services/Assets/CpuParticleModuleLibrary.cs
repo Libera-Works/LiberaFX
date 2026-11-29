@@ -151,7 +151,7 @@ public static class CpuParticleModuleLibrary
             var id = Node("GroupOutputFloat", name);
             _nodes[^1] = _nodes[^1] with { X = _x + 80, Y = _outY };
             _outY += 120;
-            Connect(source, id, "value");
+            Connect(source, id, null);
         }
 
         public void OutputVec3(string name, Guid source)
@@ -159,7 +159,7 @@ public static class CpuParticleModuleLibrary
             var id = Node("GroupOutputVector3", name);
             _nodes[^1] = _nodes[^1] with { X = _x + 80, Y = _outY };
             _outY += 120;
-            Connect(source, id, "value");
+            Connect(source, id, null);
         }
 
         public Guid Node(string kind, string name, params (string Id, string Type, object Value)[] values)
@@ -187,8 +187,12 @@ public static class CpuParticleModuleLibrary
             return id;
         }
 
-        public void Connect(Guid source, Guid target, string targetPort) =>
-            _edges.Add(new(source, target, targetPort));
+        public void Connect(Guid source, Guid target, string? targetPort)
+        {
+            var sourceNode = _nodes.First(node => node.Id == source);
+            var sourcePort = GraphNodeDefinition.Find(sourceNode.Kind)?.OutputPorts?.FirstOrDefault()?.Id;
+            _edges.Add(new(source, target, targetPort, sourcePort));
+        }
 
         public GraphSnapshot Build() => new([.. _nodes], [.. _edges]);
     }

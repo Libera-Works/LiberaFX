@@ -179,12 +179,12 @@ public partial class GraphEditorView : UserControl
         IEnumerable<GraphConnectionViewModel> connections, bool pending = false)
     {
         var list = connections as GraphConnectionViewModel[] ?? connections.ToArray();
-        var useRootOverlay = pending && graph.IsInlineWorkspace;
+        var useRootOverlay = graph.IsInlineWorkspace;
         ConnectionLayer.SetHiddenConnections(list, pending);
-        DraggedConnectionLayer.SetOnlyConnections(pending ? null : list, pending && !useRootOverlay);
+        DraggedConnectionLayer.SetOnlyConnections(useRootOverlay ? null : list, pending && !useRootOverlay);
         var root = this.GetSelfAndVisualAncestors().OfType<GraphEditorView>().Last();
         if (useRootOverlay)
-            root.InteractionOverlay.Show(this, graph, [], pending: true);
+            root.InteractionOverlay.Show(this, graph, list, pending);
         else
             root.InteractionOverlay.Clear(this);
     }

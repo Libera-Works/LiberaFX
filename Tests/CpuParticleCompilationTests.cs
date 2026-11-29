@@ -10,9 +10,44 @@ namespace LiberaFx.Tests;
 
 public static class CpuParticleCompilationTests
 {
+    private static GraphSnapshot CreateFusableLifetimeFadeGraph()
+    {
+        var graph = ParticleSamples.Create("CpuRadial");
+        var system = graph.Nodes.Single(Cpu);
+        var child = system.ChildGraph!;
+        var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
+        var ug = update.ChildGraph!;
+        var attrsIn = ug.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesInput");
+        var attrsOut = ug.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+        var divide = Node("Divide");
+        var clamp = Node("Clamp", Parameter("b", "float", 0d), Parameter("c", "float", 1d));
+        var invert = Node("Subtract", Parameter("a", "float", 1d));
+        var rgba = Node("ComposeVector4", Parameter("r", "float", 0.2d), Parameter("g", "float", 0.65d), Parameter("b", "float", 1d));
+        var toColor = Node("Vector4ToColor");
+        var nodes = ug.Nodes.Where(node =>
+                CpuParticleSchema.Name(node.Kind) is not ("GraphGroup" or "FloatFCurve" or "ComposeVector4" or "Vector4ToColor"))
+            .Concat([divide, clamp, invert, rgba, toColor]).ToArray();
+        var nodeIds = nodes.Select(node => node.Id).ToHashSet();
+        var connections = ug.Connections
+            .Where(edge => nodeIds.Contains(edge.SourceNodeId) && nodeIds.Contains(edge.TargetNodeId) &&
+                           !(edge.TargetNodeId == attrsOut.Id && edge.TargetPortId == "color"))
+            .Concat([
+                new GraphConnectionSnapshot(attrsIn.Id, divide.Id, "a", "age"),
+                new GraphConnectionSnapshot(attrsIn.Id, divide.Id, "b", "life"),
+                new GraphConnectionSnapshot(divide.Id, clamp.Id, "a"),
+                new GraphConnectionSnapshot(clamp.Id, invert.Id, "b", "value"),
+                new GraphConnectionSnapshot(invert.Id, rgba.Id, "a"),
+                new GraphConnectionSnapshot(rgba.Id, toColor.Id, "a", "value"),
+                new GraphConnectionSnapshot(toColor.Id, attrsOut.Id, "color")
+            ]).ToArray();
+        update = update with { ChildGraph = ug with { Nodes = nodes, Connections = connections } };
+        system = system with { ChildGraph = child with { Nodes = child.Nodes.Select(node => node.Id == update.Id ? update : node).ToArray() } };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() };
+    }
+
     private static void VerifyAheadOfTimeKernels()
     {
-        var graph = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");
+        var graph = CreateFusableLifetimeFadeGraph();
         var saved = JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(graph))!;
         var original = SpawnableGroupPackage.Compile(graph,
             options: new VfxCompileOptions { OptimizeCpuParticleKernels = false });
@@ -30,6 +65,9 @@ public static class CpuParticleCompilationTests
             "Preoptimized CPU code must survive ordinary package serialization.");
         Require(BinaryPrimitives.ReadUInt32LittleEndian(original.CpuPrograms) == 2,
             "CPU payloads without an emitter mesh must use version 2.");
+        var fountain = SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain"));
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(fountain.CpuPrograms) == 2,
+            "CpuFountain must compile to v2.");
         var mesh = SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create("CpuMeshSurface"));
         Require(BinaryPrimitives.ReadUInt32LittleEndian(mesh.CpuPrograms) == 2,
             "CPU payloads with an emitter mesh must use version 2.");
@@ -89,7 +127,8 @@ public static class CpuParticleCompilationTests
             ChildGraph = update.ChildGraph with
             {
                 Nodes = [.. update.ChildGraph.Nodes.Where(n => n.Id != updateIn.Id), updateIn, toVec3],
-                Connections = [.. update.ChildGraph.Connections,
+                Connections = [.. update.ChildGraph.Connections
+                        .Where(edge => !(edge.TargetNodeId == updateOut.Id && edge.TargetPortId == "position")),
                     new(updateIn.Id, toVec3.Id, "a", "custom80"),
                     new(toVec3.Id, updateOut.Id, "position")]
             }
@@ -131,7 +170,8 @@ public static class CpuParticleCompilationTests
             ChildGraph = update.ChildGraph with
             {
                 Nodes = [.. update.ChildGraph.Nodes, one, sub, readById],
-                Connections = [.. update.ChildGraph.Connections,
+                Connections = [.. update.ChildGraph.Connections
+                        .Where(edge => !(edge.TargetNodeId == updateOut.Id && edge.TargetPortId == "position")),
                     new(updateIn.Id, sub.Id, "a", "id"),
                     new(one.Id, sub.Id, "b"),
                     new(sub.Id, readById.Id, "id"),
@@ -183,12 +223,11 @@ public static class CpuParticleCompilationTests
                     new(spawnEntry.Id, spawnOut.Id, "signal", "then"),
                     new(emitterInput.Id, spawnOut.Id, "position", "position"),
                     new(sphere.Id, spawnOut.Id, "velocity", "normal"),
-                    new(emitterInput.Id, spawnOut.Id, "rate", "life")
+                    new(emitterInput.Id, spawnOut.Id, "life", "rate")
                 ])
         };
-        var emitterGraph = new GraphSnapshot(
-            [system with { ChildGraph = child with { Nodes = child.Nodes.Select(n => n.Id == spawn.Id ? spawnWithEmitter : n).ToArray() } }],
-            []);
+        var updatedSystem = system with { ChildGraph = child with { Nodes = child.Nodes.Select(n => n.Id == spawn.Id ? spawnWithEmitter : n).ToArray() } };
+        var emitterGraph = graph with { Nodes = graph.Nodes.Select(n => n.Id == system.Id ? updatedSystem : n).ToArray() };
         GraphValidator.ValidateDocument(emitterGraph);
         var emitterPkg = SpawnableGroupPackage.Compile(emitterGraph);
         Require(emitterPkg.CpuPrograms.Length > 0, "CpuParticleEmitterInput and shape Normal output must compile cleanly.");
@@ -253,6 +292,7 @@ public static class CpuParticleCompilationTests
         var vm = workspace.CreateNode(cpuDefinition.Kind, 80, 80);
         Require(vm.ChildGraph?.Nodes.Count == 3 && workspace.EnterGraph(vm), "CPU authoring must use ordinary child navigation.");
         var spawn = workspace.Nodes.Single(node => CpuParticleSchema.Name(node.Definition.Kind) == "CpuParticleSpawn");
+        var initialSpawnCount = spawn.ChildGraph!.Nodes.Count;
         Require(workspace.EnterGraph(spawn), "Spawn stage must be navigable.");
         var before = workspace.CreateSnapshot();
         workspace.CreateNode(Definition("CpuParticleSetLife").Kind, 800, 100);
@@ -265,7 +305,7 @@ public static class CpuParticleCompilationTests
         // History entry points are the same ordinary workspace commands, not a CPU-specific mutable model.
         workspace.NavigateToGraph(0);
         Require(workspace.Nodes.Single().ChildGraph!.Nodes.Single(node =>
-            CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn").ChildGraph!.Nodes.Count == 3,
+            CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn").ChildGraph!.Nodes.Count == initialSpawnCount + 1,
             "Leaving a CPU stage must retain edits.");
         CpuParticleFlowTests.Run();
     }
@@ -337,15 +377,13 @@ public static class CpuParticleCompilationTests
         var graph = Fixture();
         var system = graph.Nodes.Single(Cpu);
         var spawn = system.ChildGraph!.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpawn");
+        var spawnEntry = spawn.ChildGraph!.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleStageEvent");
         var shape = Node("CpuParticleEmitterBox", Parameter("extent", "vector3", new[] { 0d, 0, 0 }));
         var position = Node("CpuParticleSetPosition");
-        var first = spawn.ChildGraph!.Connections.Single();
-        spawn = spawn with { ChildGraph = spawn.ChildGraph with
-        {
-            Nodes = [.. spawn.ChildGraph.Nodes, shape, position],
-            Connections = [first with { TargetNodeId = position.Id }, new(position.Id, first.TargetNodeId, "signal", "then"),
-                new(shape.Id, position.Id, "value", "value")]
-        } };
+        spawn = spawn with { ChildGraph = new(
+            [spawnEntry, shape, position],
+            [new(spawnEntry.Id, position.Id, "signal", "then"),
+             new(shape.Id, position.Id, "value", "value")]) };
         system = system with { ChildGraph = system.ChildGraph with
             { Nodes = system.ChildGraph.Nodes.Select(n => n.Id == spawn.Id ? spawn : n).ToArray() } };
         var matrix = Node("Transform", Parameter("position", "vector3", new[] { 10d, 20, 30 }));
@@ -515,11 +553,11 @@ public static class CpuParticleCompilationTests
         var spawnGraph = spawn.ChildGraph!;
         var emitterInput = Node("CpuParticleEmitterInput");
         var vertexPos = Node("CpuParticleMeshVertexPosition");
-        var setPos = spawnGraph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSetPosition");
+        var setPos = spawnGraph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         var updatedConnections = spawnGraph.Connections
-            .Where(edge => !(edge.TargetNodeId == setPos.Id && edge.TargetPortId == "value"))
+            .Where(edge => !(edge.TargetNodeId == setPos.Id && edge.TargetPortId == "position"))
             .Append(new GraphConnectionSnapshot(emitterInput.Id, vertexPos.Id, "vertex", "vertexCount"))
-            .Append(new GraphConnectionSnapshot(vertexPos.Id, setPos.Id, "value", "value"))
+            .Append(new GraphConnectionSnapshot(vertexPos.Id, setPos.Id, "position", "value"))
             .ToArray();
         spawn = spawn with { ChildGraph = spawnGraph with { Nodes = [.. spawnGraph.Nodes, emitterInput, vertexPos], Connections = updatedConnections } };
         system = system with { ChildGraph = child with { Nodes = child.Nodes.Select(node => node.Id == spawn.Id ? spawn : node).ToArray() } };

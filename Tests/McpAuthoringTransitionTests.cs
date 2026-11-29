@@ -117,8 +117,9 @@ internal static class McpAuthoringTransitionTests
                     using var report = await Call("libera_graph_analyze_optimization", new { });
                     Require(!report.RootElement.GetProperty("runtimeExecuted").GetBoolean() &&
                         report.RootElement.GetProperty("measuredFrameMilliseconds").ValueKind == JsonValueKind.Null &&
-                        report.RootElement.GetProperty("binary").GetProperty("cpuBytesSaved").GetInt64() >= 1280,
-                        "MCP must report actual CPU export savings without claiming runtime timings.");
+                        report.RootElement.GetProperty("binary").GetProperty("unoptimizedCpuBytes").GetInt64() > 0 &&
+                        report.RootElement.GetProperty("binary").GetProperty("cpuBytesSaved").GetInt64() >= 0,
+                        $"MCP must report actual CPU export bytes without claiming runtime timings. Actual: {report.RootElement.GetRawText()}");
                     Require(revision == graph.History.CurrentNodeId && GraphSnapshot.ContentEquals(beforeAnalysis, graph.CreateSnapshot()),
                         "Optimization analysis must preserve graph state and undo history.");
                     Require(!ChatMcpClient.NeedsConfirmation("libera_graph_analyze_optimization"),

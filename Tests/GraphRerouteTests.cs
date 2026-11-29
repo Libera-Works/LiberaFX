@@ -20,20 +20,21 @@ internal static class GraphRerouteTests
 
     private static void VerifyNamedReroutes()
     {
-        var baseline = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var baseVec = baseline.CreateNode(new GraphNodeKind("FloatX3"));
-        var baseAdd = baseline.CreateNode(new GraphNodeKind("AddVector3"));
-        Require(baseline.TryConnectNodes(baseVec, baseAdd, out _, "a", null), "Baseline A connection failed.");
-        Require(baseline.TryConnectNodes(baseVec, baseAdd, out _, "b", null), "Baseline B connection failed.");
-        var expectedBinary = Compile(baseline.CreateSnapshot(), GraphPortCategory.Parameter);
-
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var vec = graph.CreateNode(new GraphNodeKind("FloatX3"));
+        var add = graph.CreateNode(new GraphNodeKind("AddVector3"));
+        Require(graph.TryConnectNodes(vec, add, out _, "a", null), "Baseline A connection failed.");
+        Require(graph.TryConnectNodes(vec, add, out _, "b", null), "Baseline B connection failed.");
+        var expectedBinary = Compile(graph.CreateSnapshot(), GraphPortCategory.Parameter);
+        var baselineA = graph.Connections.Single(edge => edge.Target == add && edge.TargetPortId == "a");
+        var baselineB = graph.Connections.Single(edge => edge.Target == add && edge.TargetPortId == "b");
+        graph.RemoveConnection(baselineA);
+        graph.RemoveConnection(baselineB);
+
         var declaration = graph.CreateNode(new GraphNodeKind("NamedRerouteDeclaration"));
         SetName(graph, declaration, "vec3");
         var usage = graph.CreateNode(new GraphNodeKind("NamedRerouteUsage"));
         SetName(graph, usage, "vec3");
-        var add = graph.CreateNode(new GraphNodeKind("AddVector3"));
 
         Require(graph.TryConnectNodes(vec, declaration, out _, "in", null), "Declaration input connection failed.");
         Require(graph.TryConnectNodes(declaration, add, out _, "a", "out"), "Declaration passthrough connection failed.");
@@ -59,7 +60,8 @@ internal static class GraphRerouteTests
         Require(graph.History.Undo(), "Undo duplicate declaration failed.");
         Require(graph.History.Undo(), "Undo duplicate node failed.");
 
-        SetName(graph, usage, "missing");
+        graph.Nodes.Single(n => n.IsNamedRerouteUsage).SetParametersValue(
+            [new NodeParameterSnapshot("name", "string", JsonSerializer.SerializeToElement("missing"))]);
         var threwMissing = false;
         try { GraphValidator.Validate(graph.CreateSnapshot()); }
         catch (InvalidDataException) { threwMissing = true; }
