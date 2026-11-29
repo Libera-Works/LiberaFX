@@ -30,6 +30,6 @@ Align `CPU Particle` rendering with the same explicit, zero-hidden-override phil
 - **Node Card Summary**:
   - Display a concise summary on `CpuParticleSpriteDraw` (`Material Pin` / `White` / `Radial Glow` / `Flipbook CxR` / `Sprite Editor`).
 
-## Phase 3: Future Multi-Renderer Expansion (Follow-up)
-- Allow multiple Draw nodes inside `CPU Particle` container (`CpuParticleSpriteDraw`, `CpuParticleSpriteAnimationDraw`, `CpuParticleRibbonDraw`, `CpuParticleMeshDraw`).
-- Extend `CpuParticleCompilation.AddDraws` to emit an array of draw descriptors per `CPU Particle` container rather than `Single(...)`.
+## Phase 3: Multi-Renderer Stack
+- **3a (Completed)**: Allow multiple `CpuParticleSpriteDraw` nodes inside one `CPU Particle` container (`>= 1` Draws per system, each independently Solo/Mute toggleable, emitting multiple entries in `cpuParticles` sharing `system.Id`).
+- **3b (Future Engine Renderers)**: Add `CpuParticleRibbonDraw` and `CpuParticleMeshDraw` alongside `CpuParticleSpriteDraw` when Unity/Unreal/Godot engine renderers are added.

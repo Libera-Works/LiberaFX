@@ -7,7 +7,8 @@ public static class PreviewVisibilityFilter
 {
     public static bool IsToggleable(GraphNodeKind kind) =>
         RenderProgramBindings.IsRenderNode(kind) || GpuParticleEditorService.IsGpu(kind) ||
-        CpuParticleSchema.IsContainer(kind) || PreviewDebugDraw.IsDebugNode(kind);
+        CpuParticleSchema.IsContainer(kind) || CpuParticleSchema.Name(kind) == "CpuParticleSpriteDraw" ||
+        PreviewDebugDraw.IsDebugNode(kind);
 
     public static IReadOnlySet<Guid> ComputeHiddenIds(GraphSnapshot root, IReadOnlySet<Guid> mutedIds, IReadOnlySet<Guid> soloIds)
     {

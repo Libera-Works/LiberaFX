@@ -117,7 +117,7 @@ public static class CpuParticleSchema
                     node.ChildGraph!.Nodes.Any(item => !IsStage(item.Kind) &&
                         Name(item.Kind) is not ("CpuParticleSpriteDraw" or "CpuParticleInputMaterial") &&
                         item.Kind != GraphNodeKind.Comment) ||
-                    node.ChildGraph.Nodes.Count(item => Name(item.Kind) == "CpuParticleSpriteDraw") != 1 ||
+                    node.ChildGraph.Nodes.Count(item => Name(item.Kind) == "CpuParticleSpriteDraw") < 1 ||
                     !validContainerConnections)
                 {
                     throw new InvalidDataException("CPU Particle requires exactly one Spawn stage, Update stage and CpuParticleSpriteDraw. Edit numeric/Signal work inside its stages.");

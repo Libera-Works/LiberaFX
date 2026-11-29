@@ -671,6 +671,32 @@ public static class CpuParticleCompilationTests
         Require(mutedDoc.RootElement.GetProperty("cpuParticles").GetArrayLength() == 0,
             "Muted CpuParticle system must emit zero preview draws.");
 
+        // Multi-renderer stack: two CpuParticleSpriteDraw nodes in one CpuParticle container + per-Draw Solo.
+        var baseDraw = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpriteDraw");
+        var secondDraw = Node("CpuParticleSpriteDraw",
+            Parameter("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 2),
+            Parameter("blendMode", "string", "Alpha"),
+            Parameter("drawScale", "float", 2.5));
+        var multiDrawGraph = graph with
+        {
+            Nodes = graph.Nodes.Select(n => n.Id != system.Id ? n : system with
+            {
+                ChildGraph = child with { Nodes = [.. child.Nodes, secondDraw] }
+            }).ToArray()
+        };
+        GraphValidator.ValidateDocument(multiDrawGraph);
+        var multiPkg = SpawnableGroupPackage.Compile(multiDrawGraph);
+        using var multiRender = JsonDocument.Parse(multiPkg.RootRenderConfiguration);
+        Require(multiRender.RootElement.GetProperty("cpuParticles").GetArrayLength() == 2,
+            "Multi-renderer CpuParticle container must emit both CpuParticleSpriteDraw entries.");
+        var soloDrawHidden = PreviewVisibilityFilter.ComputeHiddenIds(multiDrawGraph, new HashSet<Guid>(), new HashSet<Guid> { secondDraw.Id });
+        var soloDrawScene = CpuParticleCompilation.AddDraws("{\"type\":\"render_config\",\"nodes\":[]}"u8.ToArray(),
+            multiDrawGraph, null, new VfxCompileOptions { HiddenPreviewNodeIds = soloDrawHidden });
+        using var soloDrawDoc = JsonDocument.Parse(soloDrawScene);
+        Require(soloDrawDoc.RootElement.GetProperty("cpuParticles").GetArrayLength() == 1 &&
+            soloDrawDoc.RootElement.GetProperty("cpuParticles")[0].GetProperty("drawScale").GetDouble() == 2.5,
+            "Soloing one Draw inside a multi-renderer CpuParticle must emit only that Draw.");
+
         // Verify all Location modules & TransformSpawn compile cleanly inside Spawn.
         foreach (var moduleId in new[]
         {

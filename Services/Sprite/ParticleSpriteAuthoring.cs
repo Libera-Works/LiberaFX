@@ -25,7 +25,7 @@ public static class ParticleSpriteAuthoring
                 render?.Resource is { } resource ? state.ResourceAssetPaths.GetValueOrDefault(resource) ?? "" : "");
         }
         var parameters=CpuParticleSchema.IsContainer(node.Definition.Kind)
-            ? node.ChildGraph?.Nodes.Single(n => CpuParticleSchema.Name(n.Kind)=="CpuParticleSpriteDraw").Parameters : node.Parameters;
+            ? node.ChildGraph?.Nodes.FirstOrDefault(n => CpuParticleSchema.Name(n.Kind)=="CpuParticleSpriteDraw")?.Parameters : node.Parameters;
         JsonElement Value(string id) => parameters?.FirstOrDefault(p => p.Id==id)?.Value ?? default;
         return (SpriteAnimationData.Deserialize(Value("spriteData")),SpriteCompositionData.Deserialize(Value("compositionData")),
             Value("assetPath").ValueKind==JsonValueKind.String ? Value("assetPath").GetString()! : "builtin:white");

@@ -669,16 +669,15 @@ public static class CpuParticleCompilation
         var flatNodes = flat.Nodes.ToDictionary(n => n.Id);
         var flatIncoming = flat.Connections.ToLookup(e => e.TargetNodeId);
         var emptyScopes = new Dictionary<Guid, IReadOnlyList<Guid>>();
-        return systems.Where(item =>
-        {
-            if (options?.HiddenPreviewNodeIds is not { Count: > 0 } hidden) return true;
-            if (hidden.Contains(item.Node.Id)) return false;
-            var drawNode = item.Node.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
-            return !hidden.Contains(drawNode.Id);
-        }).Select(item =>
+        var hidden = options?.HiddenPreviewNodeIds;
+        return systems
+            .Where(item => hidden is not { Count: > 0 } || !hidden.Contains(item.Node.Id))
+            .SelectMany(item => item.Node.ChildGraph!.Nodes
+                .Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw" &&
+                               (hidden is not { Count: > 0 } || !hidden.Contains(node.Id)))
+                .Select(draw =>
         {
             var system = item.Node;
-            var draw = system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
             var path = Parameter(draw, "assetPath").GetString() ?? "";
             var textureSource = Parameter(draw, "textureSource").GetInt32();
             path = textureSource switch { 0 => path, 1 => "builtin:white", 2 => "builtin:radial-glow",
@@ -785,7 +784,7 @@ public static class CpuParticleCompilation
                 materials.Length > 0 ? materials : null,
                 textures.Length > 0 ? textures : null,
                 inputs.Length > 0 ? inputs : null);
-        }).ToArray();
+        })).ToArray();
     }
 
     private sealed record CpuParticleDrawDescriptor(
