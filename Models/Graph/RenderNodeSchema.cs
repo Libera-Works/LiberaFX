@@ -25,6 +25,7 @@ public static class RenderNodeSchema
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public static bool IsRenderNode(GraphNodeDefinition definition) =>
+        definition.IsParticleRenderer ||
         definition.TypeName is "ModelDraw" or "SpriteDraw" or "SpriteAnimation" or "SpriteComposition" or "FlexiblePlaneDraw" or "CpuParticleSpriteDraw" or "GpuParticle";
 
     public static bool IsTextureOnlyDraw(GraphNodeDefinition definition) => false;

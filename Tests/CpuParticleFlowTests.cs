@@ -109,23 +109,30 @@ internal static class CpuParticleFlowTests
                 .First(b => b.IsEffectivelyVisible && b.Content as string == text.Get("Cpu.Flow.AddRenderer"));
             Invoke(addRendererBtn);
             Pump();
-            Require(graph.Nodes.Count(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleSpriteDraw") == 2,
-                "Clicking + Add Sprite Renderer must add a second CpuParticleSpriteDraw.");
+            var rendererMenu = (MenuFlyout)addRendererBtn.Flyout!;
+            var animItem = rendererMenu.Items.OfType<MenuItem>()
+                .Single(m => m.Tag is GraphNodeDefinition { TypeName: "CpuParticleSpriteAnimationDraw" });
+            animItem.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            rendererMenu.Hide();
+            Pump();
+            Require(graph.Nodes.Count(n => CpuParticleSchema.IsRenderer(n.Definition.Kind)) == 2 &&
+                graph.Nodes.Any(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleSpriteAnimationDraw"),
+                "Picking Sprite Animation Draw from + Add Renderer must add CpuParticleSpriteAnimationDraw.");
             Require(graph.Nodes.Count(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleInputMaterial") == 2,
-                "Adding a second Sprite Renderer must automatically create and wire a second CpuParticleInputMaterial.");
+                "Adding a second Renderer must automatically create and wire a second CpuParticleInputMaterial.");
             graph.NavigateToGraph(0);
             Pump();
             cpuNode = graph.Nodes.Single(n => n.Id == cpu.Id);
             Require(cpuNode.Definition.InputPorts?.Count(p => p.PortType == "ProceduralMaterial") == 2,
-                "Adding a second Sprite Renderer must expose 2 ProceduralMaterial input ports on the parent CpuParticle node.");
+                "Adding a second Renderer must expose 2 ProceduralMaterial input ports on the parent CpuParticle node.");
             graph.EnterGraph(cpuNode);
             Pump();
             var removeRendererBtn = editor.GetVisualDescendants().OfType<Button>()
                 .Last(b => b.IsEffectivelyVisible && b.Content as string == text.Get("Cpu.Flow.RemoveRenderer"));
             Invoke(removeRendererBtn);
             Pump();
-            Require(graph.Nodes.Count(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleSpriteDraw") == 1,
-                "Clicking Remove must remove the extra CpuParticleSpriteDraw.");
+            Require(graph.Nodes.Count(n => CpuParticleSchema.IsRenderer(n.Definition.Kind)) == 1,
+                "Clicking Remove must remove the extra Renderer.");
             Require(graph.Nodes.Count(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleInputMaterial") == 1,
                 "Clicking Remove must also remove the unused CpuParticleInputMaterial.");
 

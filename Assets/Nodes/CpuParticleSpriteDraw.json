@@ -7,6 +7,7 @@
   "name": "CPU Particle Sprite Draw",
   "displayNameKey": "Editor.Node.CpuParticleSpriteDraw",
   "group": "Rendering",
+  "rendererTarget": "Cpu",
   "portType": "Float",
   "portCategory": "Parameter",
   "inputPorts": [
@@ -14,9 +15,6 @@
   ],
   "outputPorts": [],
   "parameters": [
-    { "id": "spriteAnimationEnabled", "name": "Use Sprite editor animation", "displayNameKey": "Cpu.SpriteAnimationEnabled", "type": "bool", "defaultValue": true },
-    { "id": "spriteData", "name": "Sprite animation data", "type": "spriteData", "defaultValue": {} },
-    { "id": "compositionData", "name": "Sprite composition data", "type": "string", "defaultValue": "" },
     { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" },
     {
       "id": "textureSource",

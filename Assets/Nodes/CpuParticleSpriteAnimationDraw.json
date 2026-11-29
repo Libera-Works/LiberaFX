@@ -1,0 +1,50 @@
+{
+  "descriptionKey": "Cpu.Help.Draw",
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000064",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleSpriteAnimationDraw",
+  "name": "CPU Particle Sprite Animation Draw",
+  "displayNameKey": "Editor.Node.CpuParticleSpriteAnimationDraw",
+  "group": "Rendering",
+  "rendererTarget": "Cpu",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    { "id": "material", "name": "Material", "portType": "ProceduralMaterial", "category": "Parameter" }
+  ],
+  "outputPorts": [],
+  "parameters": [
+    { "id": "spriteData", "name": "Sprite animation data", "type": "spriteData", "defaultValue": {} },
+    { "id": "compositionData", "name": "Sprite composition data", "type": "string", "defaultValue": "" },
+    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" },
+    {
+      "id": "blendMode",
+      "name": "Blend (Alpha / Additive)",
+      "type": "string",
+      "defaultValue": "Alpha",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "Alpha",
+            "name": "Alpha",
+            "displayNameKey": "Cpu.Blend.Alpha"
+          },
+          {
+            "value": "Additive",
+            "name": "Additive",
+            "displayNameKey": "Cpu.Blend.Additive"
+          }
+        ]
+      },
+      "displayNameKey": "Cpu.Parameter.Blend"
+    },
+    {
+      "id": "drawScale",
+      "name": "Draw scale",
+      "type": "float",
+      "defaultValue": 1
+    }
+  ]
+}

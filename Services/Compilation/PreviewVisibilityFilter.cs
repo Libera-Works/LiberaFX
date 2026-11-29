@@ -7,7 +7,7 @@ public static class PreviewVisibilityFilter
 {
     public static bool IsToggleable(GraphNodeKind kind) =>
         RenderProgramBindings.IsRenderNode(kind) || GpuParticleEditorService.IsGpu(kind) ||
-        CpuParticleSchema.IsContainer(kind) || CpuParticleSchema.Name(kind) == "CpuParticleSpriteDraw" ||
+        CpuParticleSchema.IsContainer(kind) || CpuParticleSchema.IsRenderer(kind) ||
         PreviewDebugDraw.IsDebugNode(kind);
 
     public static IReadOnlySet<Guid> ComputeHiddenIds(GraphSnapshot root, IReadOnlySet<Guid> mutedIds, IReadOnlySet<Guid> soloIds)
@@ -25,7 +25,7 @@ public static class PreviewVisibilityFilter
                 if (IsToggleable(node.Kind))
                 {
                     toggleables.Add(node.Id);
-                    if (currentCpu is { } cpuId && CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw")
+                    if (currentCpu is { } cpuId && CpuParticleSchema.IsRenderer(node.Kind))
                     {
                         if (!cpuChildren.TryGetValue(cpuId, out var list))
                         {

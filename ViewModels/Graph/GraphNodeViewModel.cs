@@ -55,18 +55,21 @@ public sealed class GraphNodeViewModel : ObservableObject
     public bool IsSpawnableGroup => Definition.Kind == GraphNodeKind.SpawnableGroup;
     public bool IsSequence => SequenceSchema.IsSequence(Definition.Kind);
     public bool IsPreviewDebugDraw => Definition.Kind.Value is "DebugText" or "DebugModel";
-    public bool IsCpuSpriteDraw => Definition.TypeName == "CpuParticleSpriteDraw";
+    public bool IsCpuSpriteDraw => Definition.IsCpuRenderer || Definition.TypeName == "CpuParticleSpriteDraw";
     public string CpuSpriteDrawSummary
     {
         get
         {
             if (!IsCpuSpriteDraw) return string.Empty;
             var hasMaterial = _workspace.Connections.Any(c => c.Target == this && c.TargetPortId == "material");
+            var isSpriteAnim = Definition.TypeName == "CpuParticleSpriteAnimationDraw" ||
+                Parameters?.FirstOrDefault(p => p.Id == "spriteAnimationEnabled")?.Value.ValueKind == JsonValueKind.True;
             var texSrc = Parameters?.FirstOrDefault(p => p.Id == "textureSource")?.Value;
             var srcLabel = hasMaterial ? "Material Pin" :
+                isSpriteAnim ? "Sprite Animation" :
                 texSrc is { ValueKind: JsonValueKind.Number } n && n.TryGetInt32(out var mode)
                     ? mode switch { 1 => "Builtin: White", 2 => "Builtin: Radial Glow", _ => "Texture" }
-                    : "Texture";
+                    : Definition.Name;
             var blend = Parameters?.FirstOrDefault(p => p.Id == "blendMode")?.Value.GetString() ?? "Alpha";
             var flip = Parameters?.FirstOrDefault(p => p.Id == "flipbookEnabled")?.Value.ValueKind == JsonValueKind.True;
             if (!flip) return $"{srcLabel} • {blend}";

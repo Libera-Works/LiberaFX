@@ -8,6 +8,7 @@ public static class CpuParticleNodeCatalog
         {
             ("001", "CpuParticle"), ("002", "CpuParticleSpawn"), ("003", "CpuParticleUpdate"),
             ("004", "CpuParticleSpriteDraw"), ("005", "CpuParticleStageEvent"),
+            ("064", "CpuParticleSpriteAnimationDraw"),
             ("010", "CpuParticlePosition"), ("011", "CpuParticleVelocity"), ("012", "CpuParticleColor"),
             ("013", "CpuParticleSize"), ("014", "CpuParticleLife"), ("015", "CpuParticleAge"),
             ("016", "CpuParticleId"), ("017", "CpuParticleSeed"),

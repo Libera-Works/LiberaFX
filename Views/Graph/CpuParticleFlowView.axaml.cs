@@ -95,7 +95,7 @@ public partial class CpuParticleFlowView : UserControl
             Stage(graph.Nodes.FirstOrDefault(item => CpuParticleSchema.Name(item.Definition.Kind) == "CpuParticleUpdate"),
                 $"2. {text.Get("Cpu.Flow.Update")}", text.Get("Cpu.Flow.UpdateDetail"), text.Get("Cpu.Flow.OpenStage"), true)
         };
-        var draws = graph.Nodes.Where(item => CpuParticleSchema.Name(item.Definition.Kind) == "CpuParticleSpriteDraw").ToArray();
+        var draws = graph.Nodes.Where(item => CpuParticleSchema.IsRenderer(item.Definition.Kind)).ToArray();
         for (var i = 0; i < draws.Length; i++)
         {
             var draw = draws[i];
@@ -132,8 +132,34 @@ public partial class CpuParticleFlowView : UserControl
     private void OnAddRendererClick(object? sender, RoutedEventArgs e)
     {
         if (_graph is not { IsCpuParticleOverview: true, IsReadOnly: false } graph) return;
-        var drawDef = GraphNodeDefinition.All.Single(d => d.TypeName == "CpuParticleSpriteDraw");
-        var count = graph.Nodes.Count(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleSpriteDraw");
+        var text = LocalizationService.Shared;
+        string Label(GraphNodeDefinition def) =>
+            string.IsNullOrEmpty(def.DisplayNameKey) ? def.Name : text.Get(def.DisplayNameKey);
+        var renderers = GraphNodeDefinition.All
+            .Where(d => d.IsCpuRenderer)
+            .OrderBy(d => d.TypeName == "CpuParticleSpriteDraw" ? 0 : d.TypeName == "CpuParticleSpriteAnimationDraw" ? 1 : 2)
+            .ThenBy(Label, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
+        if (renderers.Length == 0) return;
+        if (renderers.Length == 1 || sender is not Button anchor)
+        {
+            AddRenderer(graph, renderers[0]);
+            return;
+        }
+        var menu = new MenuFlyout();
+        foreach (var def in renderers)
+        {
+            var item = new MenuItem { Header = Label(def), Tag = def };
+            item.Click += (_, _) => AddRenderer(graph, def);
+            menu.Items.Add(item);
+        }
+        anchor.Flyout = menu;
+        menu.ShowAt(anchor);
+    }
+
+    private static void AddRenderer(GraphWorkspaceViewModel graph, GraphNodeDefinition drawDef)
+    {
+        var count = graph.Nodes.Count(n => CpuParticleSchema.IsRenderer(n.Definition.Kind));
         graph.RunAuthoringAction(() =>
         {
             var node = graph.CreateNode(drawDef.Kind, 720, 80 + count * 180);

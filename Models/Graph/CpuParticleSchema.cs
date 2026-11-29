@@ -15,8 +15,10 @@ public static class CpuParticleSchema
         Name(kind).StartsWith("CpuParticleOutput", StringComparison.Ordinal);
     public static bool IsInput(GraphNodeKind kind) => Name(kind).StartsWith("CpuParticleInput", StringComparison.Ordinal);
     public static bool IsOutput(GraphNodeKind kind) => Name(kind).StartsWith("CpuParticleOutput", StringComparison.Ordinal);
+    public static bool IsRenderer(GraphNodeKind kind) =>
+        GraphNodeDefinition.Find(kind)?.IsCpuRenderer == true || Name(kind) == "CpuParticleSpriteDraw";
     public static bool IsStageOnly(GraphNodeKind kind) => Name(kind).StartsWith(Prefix, StringComparison.Ordinal) &&
-        !HasChild(kind) && Name(kind) is not ("CpuParticleSpriteDraw" or "CpuParticleInputMaterial");
+        !HasChild(kind) && !IsRenderer(kind) && Name(kind) != "CpuParticleInputMaterial";
     public static string PortId(Guid id) => "cpu:" + id.ToString("D");
     public static IEnumerable<GraphNodeSnapshot> Boundaries(GraphSnapshot? child) =>
         (child?.Nodes.Where(item => Name(item.Kind) == "CpuParticleInputMaterial") ?? [])
@@ -113,20 +115,20 @@ public static class CpuParticleSchema
                     childNodesById.TryGetValue(edge.SourceNodeId, out var src) &&
                     childNodesById.TryGetValue(edge.TargetNodeId, out var dst) &&
                     Name(src.Kind) == "CpuParticleInputMaterial" &&
-                    Name(dst.Kind) == "CpuParticleSpriteDraw" &&
+                    IsRenderer(dst.Kind) &&
                     edge.TargetPortId == "material");
                 if (stages.Count(item => Name(item.Kind) == "CpuParticleSpawn") != 1 ||
                     stages.Count(item => Name(item.Kind) == "CpuParticleUpdate") != 1 ||
                     node.ChildGraph!.Nodes.Any(item => !IsStage(item.Kind) &&
-                        Name(item.Kind) is not ("CpuParticleSpriteDraw" or "CpuParticleInputMaterial") &&
+                        !IsRenderer(item.Kind) && Name(item.Kind) != "CpuParticleInputMaterial" &&
                         item.Kind != GraphNodeKind.Comment) ||
-                    node.ChildGraph.Nodes.Count(item => Name(item.Kind) == "CpuParticleSpriteDraw") < 1 ||
+                    node.ChildGraph.Nodes.Count(item => IsRenderer(item.Kind)) < 1 ||
                     !validContainerConnections)
                 {
-                    throw new InvalidDataException("CPU Particle requires exactly one Spawn stage, Update stage and CpuParticleSpriteDraw. Edit numeric/Signal work inside its stages.");
+                    throw new InvalidDataException("CPU Particle requires exactly one Spawn stage, Update stage and at least one CPU Renderer. Edit numeric/Signal work inside its stages.");
                 }
             }
-            if (IsStage(node.Kind) || Name(node.Kind) is "CpuParticleSpriteDraw" or "CpuParticleInputMaterial")
+            if (IsStage(node.Kind) || IsRenderer(node.Kind) || Name(node.Kind) == "CpuParticleInputMaterial")
             {
                 if (parent is null || !IsContainer(parent.Value))
                 {

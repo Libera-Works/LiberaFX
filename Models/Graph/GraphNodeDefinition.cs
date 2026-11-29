@@ -351,6 +351,10 @@ public sealed record GraphNodeDefinition(
     public string? DisplayNameKey { get; init; }
     public string? DescriptionKey { get; init; }
     public string? GroupNameKey { get; init; }
+    public string? RendererTarget { get; init; }
+    public bool IsCpuRenderer => RendererTarget is "Cpu" or "Both";
+    public bool IsGpuRenderer => RendererTarget is "Gpu" or "Both";
+    public bool IsParticleRenderer => IsCpuRenderer || IsGpuRenderer;
     public IReadOnlyList<NodeParameterDefinition> Parameters { get; init; } = [];
     public IReadOnlyList<GraphInputPortDefinition>? InputPorts { get; init; }
     public IReadOnlyList<GraphOutputPortDefinition>? OutputPorts { get; init; }
@@ -566,7 +570,10 @@ public sealed record GraphNodeDefinition(
                     throw new InvalidDataException("Signal output ports must use the Signal type.");
                 outputs.Add(new GraphOutputPortDefinition(port.Id!, port.Name, port.PortType, portCategory));
             }
+            if (node.RendererTarget is not (null or "Cpu" or "Gpu" or "Both"))
+                throw new InvalidDataException("RendererTarget must be Cpu, Gpu, or Both.");
             if (outputs.Count == 0 && node.Runtime?.Execution != "signal" &&
+                node.RendererTarget is null &&
                 node.TypeId != Guid.Parse("57980d8e-701f-443c-91f6-8db56a09d2fc") &&
                 !(BuiltInIds.TryGetValue(node.TypeId, out var builtInKind) &&
                   (GroupBoundarySchema.IsOutput(new GraphNodeKind(builtInKind)) ||
@@ -699,6 +706,7 @@ public sealed record GraphNodeDefinition(
             DisplayNameKey = node.DisplayNameKey,
             DescriptionKey = node.DescriptionKey,
             GroupNameKey = node.GroupNameKey,
+            RendererTarget = node.RendererTarget,
             Parameters = parameters.AsReadOnly(),
             InputPorts = inputs?.AsReadOnly(),
             OutputPorts = outputs?.AsReadOnly(),
@@ -736,6 +744,7 @@ public sealed record GraphNodeDefinition(
         public string? DescriptionKey { get; set; }
         public string? GroupNameKey { get; set; }
         public string? Group { get; set; }
+        public string? RendererTarget { get; set; }
         public string? PortType { get; set; }
         public string? PortCategory { get; set; }
         public List<NodeParameterFile>? Parameters { get; set; }

@@ -673,13 +673,14 @@ public static class CpuParticleCompilation
         return systems
             .Where(item => hidden is not { Count: > 0 } || !hidden.Contains(item.Node.Id))
             .SelectMany(item => item.Node.ChildGraph!.Nodes
-                .Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw" &&
+                .Where(node => CpuParticleSchema.IsRenderer(node.Kind) &&
                                (hidden is not { Count: > 0 } || !hidden.Contains(node.Id)))
                 .Select(draw =>
         {
             var system = item.Node;
-            var path = Parameter(draw, "assetPath").GetString() ?? "";
-            var textureSource = Parameter(draw, "textureSource").GetInt32();
+            JsonElement? OptionalParam(string id) => draw.Parameters?.FirstOrDefault(p => p.Id == id)?.Value;
+            var path = OptionalParam("assetPath") is { ValueKind: JsonValueKind.String } ap ? ap.GetString() ?? "" : "";
+            var textureSource = OptionalParam("textureSource") is { ValueKind: JsonValueKind.Number } ts ? ts.GetInt32() : 0;
             path = textureSource switch { 0 => path, 1 => "builtin:white", 2 => "builtin:radial-glow",
                 _ => throw new InvalidDataException("Unsupported CPU particle texture source.") };
             var scope = resources?.GetInstancePath(draw.Id, item.Scope) ?? item.Scope;
@@ -759,16 +760,23 @@ public static class CpuParticleCompilation
             {
                 EngineAssetPath.Validate(path);
             }
-            var blend = Parameter(draw, "blendMode").GetString();
-            var scale = Number(draw, "drawScale");
-            var spriteAnimation = Parameter(draw,"spriteAnimationEnabled").GetBoolean() ? ParticleSpriteAnimation.Compile(
-                SpriteAnimationData.Deserialize(Parameter(draw,"spriteData")),
-                SpriteCompositionData.Deserialize(Parameter(draw,"compositionData"))) : null;
-            var flipbook = new ParticleAtlasSettings(Parameter(draw,"flipbookEnabled").GetBoolean(),
-                Parameter(draw,"atlasColumns").GetInt32(),Parameter(draw,"atlasRows").GetInt32(),
-                Number(draw,"atlasFps"),Parameter(draw,"atlasLoop").GetBoolean(),
-                Parameter(draw,"atlasStartFrame").GetInt32(),Parameter(draw,"atlasOverLife").GetBoolean());
+            var blend = OptionalParam("blendMode") is { ValueKind: JsonValueKind.String } bm ? bm.GetString() : "Alpha";
+            var scale = OptionalParam("drawScale") is { ValueKind: JsonValueKind.Number } ds ? ds.GetDouble() : 1.0;
+            var isSpriteAnim = CpuParticleSchema.Name(draw.Kind) == "CpuParticleSpriteAnimationDraw" ||
+                OptionalParam("spriteAnimationEnabled")?.ValueKind == JsonValueKind.True;
+            var spriteAnimation = isSpriteAnim ? ParticleSpriteAnimation.Compile(
+                SpriteAnimationData.Deserialize(OptionalParam("spriteData") ?? default),
+                SpriteCompositionData.Deserialize(OptionalParam("compositionData") ?? default)) : null;
+            var flipbook = new ParticleAtlasSettings(
+                OptionalParam("flipbookEnabled")?.ValueKind == JsonValueKind.True,
+                OptionalParam("atlasColumns") is { ValueKind: JsonValueKind.Number } ac ? ac.GetInt32() : 1,
+                OptionalParam("atlasRows") is { ValueKind: JsonValueKind.Number } ar ? ar.GetInt32() : 1,
+                OptionalParam("atlasFps") is { ValueKind: JsonValueKind.Number } af ? af.GetDouble() : 0,
+                OptionalParam("atlasLoop")?.ValueKind != JsonValueKind.False,
+                OptionalParam("atlasStartFrame") is { ValueKind: JsonValueKind.Number } asf ? asf.GetInt32() : 0,
+                OptionalParam("atlasOverLife")?.ValueKind == JsonValueKind.True);
             if (!flipbook.IsValid) throw new InvalidDataException("Flipbook requires 1–64 columns/rows, at most 256 cells, a valid start cell and 0–1000 FPS.");
+            if (path.Length == 0 && isSpriteAnim) path = "builtin:white";
             if (path.Length == 0 || blend is not ("Alpha" or "Additive") || scale <= 0)
             {
                 throw new InvalidDataException("CPU Sprite Draw needs an explicit texture, Alpha/Additive blend and positive draw scale.");

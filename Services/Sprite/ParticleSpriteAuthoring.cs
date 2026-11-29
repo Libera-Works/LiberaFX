@@ -11,7 +11,7 @@ namespace LiberaFx.Services.Sprite;
 public static class ParticleSpriteAuthoring
 {
     public static bool Supports(GraphNodeViewModel? node) => node is not null &&
-        (CpuParticleSchema.IsContainer(node.Definition.Kind) || CpuParticleSchema.Name(node.Definition.Kind)=="CpuParticleSpriteDraw" ||
+        (CpuParticleSchema.IsContainer(node.Definition.Kind) || CpuParticleSchema.IsRenderer(node.Definition.Kind) ||
          GpuParticleEditorService.IsGpu(node.Definition.Kind));
 
     public static (SpriteAnimationData? Animation, SpriteCompositionData? Composition, string Path) Read(GraphNodeViewModel node)
@@ -25,7 +25,9 @@ public static class ParticleSpriteAuthoring
                 render?.Resource is { } resource ? state.ResourceAssetPaths.GetValueOrDefault(resource) ?? "" : "");
         }
         var parameters=CpuParticleSchema.IsContainer(node.Definition.Kind)
-            ? node.ChildGraph?.Nodes.FirstOrDefault(n => CpuParticleSchema.Name(n.Kind)=="CpuParticleSpriteDraw")?.Parameters : node.Parameters;
+            ? (node.ChildGraph?.Nodes.FirstOrDefault(n => CpuParticleSchema.Name(n.Kind)=="CpuParticleSpriteAnimationDraw")
+               ?? node.ChildGraph?.Nodes.FirstOrDefault(n => CpuParticleSchema.IsRenderer(n.Kind)))?.Parameters
+            : node.Parameters;
         JsonElement Value(string id) => parameters?.FirstOrDefault(p => p.Id==id)?.Value ?? default;
         return (SpriteAnimationData.Deserialize(Value("spriteData")),SpriteCompositionData.Deserialize(Value("compositionData")),
             Value("assetPath").ValueKind==JsonValueKind.String ? Value("assetPath").GetString()! : "builtin:white");
@@ -76,8 +78,12 @@ public static class ParticleSpriteAuthoring
             return target;
         }
         var before=graph.CreateSnapshot();
+        var targetDraw = before.Nodes.Single(n => n.Id == target.Id).ChildGraph!.Nodes
+            .FirstOrDefault(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpriteAnimationDraw")
+            ?? before.Nodes.Single(n => n.Id == target.Id).ChildGraph!.Nodes
+                .First(n => CpuParticleSchema.IsRenderer(n.Kind));
         var after=before with { Nodes=before.Nodes.Select(n => n.Id!=target.Id ? n : n with
-        { ChildGraph=n.ChildGraph! with { Nodes=n.ChildGraph!.Nodes.Select(draw => CpuParticleSchema.Name(draw.Kind)!="CpuParticleSpriteDraw"
+        { ChildGraph=n.ChildGraph! with { Nodes=n.ChildGraph!.Nodes.Select(draw => draw.Id != targetDraw.Id
             ? draw : draw with { Parameters=Update(draw.Parameters) }).ToArray() } }).ToArray() };
         graph.History.Execute(new ReplaceGraphSnapshotCommand(graph,before,after,"Edit particle sprite"));
         return graph.Nodes.Single(n => n.Id==target.Id);
