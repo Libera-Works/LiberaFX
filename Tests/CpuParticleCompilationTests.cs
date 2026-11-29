@@ -10,7 +10,7 @@ namespace LiberaFx.Tests;
 
 public static class CpuParticleCompilationTests
 {
-    private static GraphSnapshot CreateFusableLifetimeFadeGraph()
+    internal static GraphSnapshot CreateFusableLifetimeFadeGraph()
     {
         var graph = ParticleSamples.Create("CpuRadial");
         var system = graph.Nodes.Single(Cpu);

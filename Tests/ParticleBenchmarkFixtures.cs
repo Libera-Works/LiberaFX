@@ -36,7 +36,7 @@ internal static class ParticleBenchmarkFixtures
         var referenceOptions = new VfxCompileOptions { OptimizeCpuParticleKernels = false };
         foreach (var count in new[] { 100, 512, 1000, 10000 })
         {
-            var graph = ParticleSamples.Create("CpuFountain");
+            var graph = LiberaFx.Tests.CpuParticleCompilationTests.CreateFusableLifetimeFadeGraph();
             GraphNodeSnapshot Transform(GraphNodeSnapshot node)
             {
                 var parameters = node.Parameters?.ToList() ?? [];
