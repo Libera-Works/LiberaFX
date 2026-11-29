@@ -32,13 +32,52 @@ public static class CpuParticleSchema
             return definition;
         }
         var boundaries = Boundaries(child).ToArray();
+        var rendererLabels = BuildRendererLabels(child);
+        string PortLabel(GraphNodeSnapshot boundary)
+        {
+            if (child is not null && Name(boundary.Kind) == "CpuParticleInputMaterial")
+            {
+                var edge = child.Connections.FirstOrDefault(c => c.SourceNodeId == boundary.Id);
+                if (edge is not null && rendererLabels.TryGetValue(edge.TargetNodeId, out var drawInfo))
+                {
+                    var portName = GraphNodeDefinition.Find(drawInfo.Kind)?.InputPorts?
+                        .FirstOrDefault(p => p.Id == edge.TargetPortId)?.Name ?? "Material";
+                    return $"{drawInfo.Label}: {portName}";
+                }
+            }
+            return boundary.Name;
+        }
         return definition with
         {
             InputPorts = [.. definition.InputPorts ?? [], .. boundaries.Where(node => IsInput(node.Kind))
-                .Select(node => new GraphInputPortDefinition(PortId(node.Id), node.Name, node.PortType, node.PortCategory))],
+                .Select(node => new GraphInputPortDefinition(PortId(node.Id), PortLabel(node), node.PortType, node.PortCategory))],
             OutputPorts = [.. boundaries.Where(node => IsOutput(node.Kind))
                 .Select(node => new GraphOutputPortDefinition(PortId(node.Id), node.Name, node.PortType, node.PortCategory))]
         };
+    }
+
+    private static Dictionary<Guid, (GraphNodeKind Kind, string Label)> BuildRendererLabels(GraphSnapshot? child)
+    {
+        var result = new Dictionary<Guid, (GraphNodeKind, string)>();
+        if (child is null) return result;
+        var draws = child.Nodes.Where(n => IsRenderer(n.Kind)).ToArray();
+        for (var i = 0; i < draws.Length; i++)
+        {
+            var draw = draws[i];
+            var defName = GraphNodeDefinition.Find(draw.Kind)?.Name;
+            string label;
+            if (!string.IsNullOrWhiteSpace(draw.Name) && draw.Name != defName)
+            {
+                label = draw.Name;
+            }
+            else
+            {
+                var shortName = (defName ?? draw.Name).Replace("CPU Particle ", "", StringComparison.Ordinal);
+                label = draws.Length > 1 ? $"{shortName} #{i + 1}" : shortName;
+            }
+            result[draw.Id] = (draw.Kind, label);
+        }
+        return result;
     }
 
     public static GraphSnapshot CreateChild(GraphNodeKind kind)

@@ -123,8 +123,11 @@ internal static class CpuParticleFlowTests
             graph.NavigateToGraph(0);
             Pump();
             cpuNode = graph.Nodes.Single(n => n.Id == cpu.Id);
-            Require(cpuNode.Definition.InputPorts?.Count(p => p.PortType == "ProceduralMaterial") == 2,
-                "Adding a second Renderer must expose 2 ProceduralMaterial input ports on the parent CpuParticle node.");
+            var materialPorts = cpuNode.Definition.InputPorts?.Where(p => p.PortType == "ProceduralMaterial").ToArray() ?? [];
+            Require(materialPorts.Length == 2 && materialPorts[0].Name != materialPorts[1].Name &&
+                materialPorts.Any(p => p.Name.Contains("#1", StringComparison.Ordinal)) &&
+                materialPorts.Any(p => p.Name.Contains("#2", StringComparison.Ordinal)),
+                "Adding a second Renderer must expose 2 distinctly named ProceduralMaterial input ports on the parent CpuParticle node.");
             graph.EnterGraph(cpuNode);
             Pump();
             var removeRendererBtn = editor.GetVisualDescendants().OfType<Button>()
