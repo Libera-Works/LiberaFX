@@ -47,17 +47,17 @@
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" Margin="4,0,0,0"
                                 VerticalAlignment="Center" IsVisible="{Binding IsVisibilityToggleable}">
-                        <ToggleButton Width="22" Height="22" Padding="0" FontSize="10" FontWeight="Bold"
+                        <ToggleButton Width="24" Height="24" Padding="2"
                                       IsChecked="{Binding IsPreviewSolo, Mode=TwoWay}"
                                       ToolTip.Tip="{DynamicResource Text.Preview.Solo}"
                                       AutomationProperties.Name="{DynamicResource Text.Preview.Solo}">
-                            <TextBlock Text="S" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <viewsControls:EditorIconView Icon="Solo" Width="14" Height="14" Stretch="Uniform" />
                         </ToggleButton>
-                        <ToggleButton Width="22" Height="22" Padding="0" FontSize="10" FontWeight="Bold"
+                        <ToggleButton Width="24" Height="24" Padding="2"
                                       IsChecked="{Binding IsPreviewMuted, Mode=TwoWay}"
                                       ToolTip.Tip="{DynamicResource Text.Preview.Mute}"
                                       AutomationProperties.Name="{DynamicResource Text.Preview.Mute}">
-                            <TextBlock Text="M" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <viewsControls:EditorIconView Icon="Mute" Width="14" Height="14" Stretch="Uniform" />
                         </ToggleButton>
                     </StackPanel>
                     <ToggleButton x:Name="DetailsToggle" DockPanel.Dock="Right"

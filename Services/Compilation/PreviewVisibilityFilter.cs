@@ -1,11 +1,13 @@
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Compilation;
 
 public static class PreviewVisibilityFilter
 {
     public static bool IsToggleable(GraphNodeKind kind) =>
-        RenderProgramBindings.IsRenderNode(kind) || CpuParticleSchema.IsContainer(kind) || PreviewDebugDraw.IsDebugNode(kind);
+        RenderProgramBindings.IsRenderNode(kind) || GpuParticleEditorService.IsGpu(kind) ||
+        CpuParticleSchema.IsContainer(kind) || PreviewDebugDraw.IsDebugNode(kind);
 
     public static IReadOnlySet<Guid> ComputeHiddenIds(GraphSnapshot root, IReadOnlySet<Guid> mutedIds, IReadOnlySet<Guid> soloIds)
     {

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewsControls="using:LiberaFx.Views.Controls"
              xmlns:vmPanels="using:LiberaFx.ViewModels.Panels"
              x:Class="LiberaFx.Views.Panels.OutlinerView"
              x:DataType="vmPanels:OutlinerViewModel">
@@ -32,17 +33,17 @@
                                    Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2"
                                     IsVisible="{Binding IsVisibilityToggleable}">
-                            <ToggleButton Width="20" Height="20" Padding="0" FontSize="10" FontWeight="Bold"
+                            <ToggleButton Width="22" Height="22" Padding="2"
                                           IsChecked="{Binding IsSolo, Mode=TwoWay}"
                                           ToolTip.Tip="{DynamicResource Text.Preview.Solo}"
                                           AutomationProperties.Name="{DynamicResource Text.Preview.Solo}">
-                                <TextBlock Text="S" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <viewsControls:EditorIconView Icon="Solo" Width="13" Height="13" Stretch="Uniform" />
                             </ToggleButton>
-                            <ToggleButton Width="20" Height="20" Padding="0" FontSize="10" FontWeight="Bold"
+                            <ToggleButton Width="22" Height="22" Padding="2"
                                           IsChecked="{Binding IsMuted, Mode=TwoWay}"
                                           ToolTip.Tip="{DynamicResource Text.Preview.Mute}"
                                           AutomationProperties.Name="{DynamicResource Text.Preview.Mute}">
-                                <TextBlock Text="M" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <viewsControls:EditorIconView Icon="Mute" Width="13" Height="13" Stretch="Uniform" />
                             </ToggleButton>
                         </StackPanel>
                     </Grid>
