@@ -55,7 +55,7 @@ public sealed partial class GraphWorkspaceViewModel
         ConnectionPreviewPoint = null;
         OnPropertyChanged(nameof(PendingOutputNode));
         OnPropertyChanged(nameof(PendingOutputPortId));
-        if (TryConnectNodes(source, target, out var error, targetPortId, sourcePortId))
+        if (TryConnectNodes(source, target, out var error, targetPortId, sourcePortId, replaceExisting: true))
         {
             SetConnectionStatus("Messages.NodesConnected", source.Name, target.Name);
         }
@@ -81,18 +81,36 @@ public sealed partial class GraphWorkspaceViewModel
         GraphNodeViewModel target,
         out string? error,
         string? targetPortId = null,
-        string? sourcePortId = null)
+        string? sourcePortId = null,
+        bool replaceExisting = false)
     {
         if (sourcePortId is null && source.BaseDefinition.Kind.Value == "InstanceAge") sourcePortId = "value";
-        if (!CanConnectNodes(source, target, out error, targetPortId, sourcePortId)) return false;
+        if (!CanConnectNodes(source, target, out error, targetPortId, sourcePortId, replaceExisting)) return false;
         targetPortId ??= target.Definition.InputPorts?.FirstOrDefault()?.Id;
-        ExecuteEdit(new AddGraphConnectionCommand(this, source, target,
-            targetPortId: targetPortId, sourcePortId: sourcePortId));
+        var add = new AddGraphConnectionCommand(this, source, target,
+            targetPortId: targetPortId, sourcePortId: sourcePortId);
+        if (replaceExisting &&
+            (target.IsReroute || target.IsNamedRerouteDeclaration ||
+             target.Definition.GetInputPortCategory(targetPortId) != GraphPortCategory.Signal))
+        {
+            var existing = Connections.Where(connection =>
+                connection.Target == target && connection.TargetPortId == targetPortId).ToArray();
+            if (existing.Length > 0)
+            {
+                var commands = new List<IUndoableCommand>(existing.Length + 1);
+                foreach (var old in existing)
+                    commands.Add(new RemoveGraphConnectionCommand(this, old));
+                commands.Add(add);
+                ExecuteEdit(new CompositeUndoableCommand(add.Description, commands));
+                return true;
+            }
+        }
+        ExecuteEdit(add);
         return true;
     }
 
     public bool CanConnectNodes(GraphNodeViewModel source, GraphNodeViewModel target, out string? error,
-        string? targetPortId = null, string? sourcePortId = null)
+        string? targetPortId = null, string? sourcePortId = null, bool replaceExisting = false)
     {
         if (sourcePortId is null && source.BaseDefinition.Kind.Value == "InstanceAge") sourcePortId = "value";
         if (IsReadOnly) { error = LocalizationService.Shared.Get("Inline.Locked"); return false; }
@@ -121,7 +139,8 @@ public sealed partial class GraphWorkspaceViewModel
                 error = "The target input port does not exist.";
                 return false;
             }
-            if ((target.IsReroute || target.IsNamedRerouteDeclaration ||
+            if (!replaceExisting &&
+                (target.IsReroute || target.IsNamedRerouteDeclaration ||
                  target.Definition.GetInputPortCategory(targetPortId) != GraphPortCategory.Signal) &&
                 Connections.Any(connection => connection.Target == target && connection.TargetPortId == targetPortId))
             {
