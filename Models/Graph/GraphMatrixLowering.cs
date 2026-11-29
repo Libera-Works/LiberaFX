@@ -59,7 +59,7 @@ public static class GraphMatrixLowering
                 var definition = Definition(node);
                 if (!IsMatrixNode(node))
                 {
-                    lowered.Add(node with { ChildGraph = node.ChildGraph is null ? null : Rewrite(node.ChildGraph) });
+                    lowered.Add(node with { ChildGraph = node.ChildGraph is null || CpuParticleSchema.IsContainer(node.Kind) ? node.ChildGraph : Rewrite(node.ChildGraph) });
                     if (definition.OutputPorts is null)
                         outputs[(node.Id, null)] = [new(node.Id, null)];
                     else
