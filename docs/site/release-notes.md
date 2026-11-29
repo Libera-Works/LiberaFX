@@ -9,6 +9,7 @@ Each release keeps its own page. Update the editor, converter and engine SDKs to
 
 | Version | Released | Changes |
 | --- | --- | --- |
+| [2026.11.169 Preview](releases/2026.11.169.md) | 2026-11-29 | Named Reroute nodes, CPU particle modules (`Integrate Motion`, `Radial Velocity`, `Normalize Age`), `CpuParticleEmitterInput`, mesh vertex/surface sampling, and runtime/engine SDK commonization. |
 | [2026.11.155 Preview](releases/2026.11.155.md) | 2026-11-29 | Unified CPU/GPU stage I/O cards, dynamic custom attributes (64 CPU / unlimited GPU), GPU Inspector & quick search, Warmup & GPU Initial Burst, F-Curve Color Bar, and CPU/GPU Reroute. |
 | [2026.11.138 Preview](releases/2026.11.138.md) | 2026-11-25 | `.lfxp`-only packages and live preview, parameter deltas, working reroutes and wire selection, breadcrumbs, Transform Parent input, and the MCP guide. |
 | [2026.11.128 Preview](releases/2026.11.128.md) | 2026-11-24 | GPU Particle F-Curve, Particle Material / ProceduralMaterial, NormalMap & UV checkerboard preview, collapsed nested-node resize, and Unreal/Godot native build fixes. |
