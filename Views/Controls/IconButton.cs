@@ -91,7 +91,7 @@ public sealed class IconButton : Button
             EditorIcon.Clock => "M15.6 9A6.6 6.6 0 1 1 2.4 9A6.6 6.6 0 1 1 15.6 9Z M9 5.2V9.2L11.8 11",
             EditorIcon.SignalPreview => "M8.8 2.4L3.6 9.6H8.4L7.4 15.6L13.2 8.2H8.4Z M14 11.8V15.4 M12.2 13.6H15.8",
             EditorIcon.SignalRuntime => "M2.6 5.4L6.8 8.2L2.6 11Z M11.6 2.4L7.2 9.6H11.4L10.4 15.6L15.6 8.2H11.4Z",
-            EditorIcon.Solo => "M9 2.4L10.9 6.3L15.2 6.9L12.1 9.9L12.8 14.2L9 12.2L5.2 14.2L5.9 9.9L2.8 6.9L7.1 6.3Z",
+            EditorIcon.Solo => "M14.2 9A5.2 5.2 0 1 1 3.8 9A5.2 5.2 0 1 1 14.2 9Z M9 2V4.5 M9 13.5V16 M2 9H4.5 M13.5 9H16 M9.9 9A0.9 0.9 0 1 1 8.1 9A0.9 0.9 0 1 1 9.9 9Z",
             EditorIcon.Mute => "M2.4 9C4.2 5.8 6.4 4.5 9 4.5C11.6 4.5 13.8 5.8 15.6 9C13.8 12.2 11.6 13.5 9 13.5C6.4 13.5 4.2 12.2 2.4 9Z M11 9A2 2 0 1 1 7 9A2 2 0 1 1 11 9Z M3.2 14.8L14.8 3.2",
             _ => throw new ArgumentOutOfRangeException(nameof(Icon))
         });
