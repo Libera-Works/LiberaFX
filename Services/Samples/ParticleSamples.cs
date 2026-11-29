@@ -27,7 +27,7 @@ public static class ParticleSamples
             {
                 var mesh = root.Add("ProceduralModel", "Emitter sphere", ("proceduralState", "proceduralState",
                     ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12 })));
-                root.Wire(mesh, system.Node, "emitterMesh", "value");
+                root.Wire(mesh, system.Node, CpuParticleSchema.PortId(system.MeshInput!.Value), "value");
             }
         }
         else
@@ -252,20 +252,23 @@ public static class ParticleSamples
         public void Comment(string text) => Add("Comment", "Sample guide",
             ("text", "string", text), ("width", "float", 680d), ("height", "float", 220d));
 
-        public (Guid Node, Guid? PositionInput) System(bool fountain, int burst, double rate, double life,
+        public (Guid Node, Guid? PositionInput, Guid? MeshInput) System(bool fountain, int burst, double rate, double life,
             double[] color, bool launch = false, bool externalPosition = false, bool mesh = false)
         {
             var spawn = new Builder();
             var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
             Guid? positionInput = externalPosition ? spawn.Add("CpuParticleInputVector3", "Emission centre") : null;
+            Guid? meshInput = mesh ? spawn.Add("CpuParticleInputMesh", "Emitter Mesh") : null;
             var spawnOut = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
             spawn.Wire(entry, spawnOut, "signal", "then");
             if (positionInput is { } center) spawn.Wire(center, spawnOut, "position");
-            var emitterIn = mesh ? spawn.Add("CpuParticleEmitterInput", "Emitter input") : Guid.Empty;
+            var meshInfo = mesh ? spawn.Add("CpuParticleGetMeshInfo", "Get Mesh Info") : Guid.Empty;
             if (mesh)
             {
+                var emitterIn = spawn.Add("CpuParticleEmitterInput", "Emitter input");
                 var transformPoint = spawn.Add("TransformPoint", "Transform mesh point");
-                spawn.Wire(emitterIn, transformPoint, "point", "meshPosition");
+                spawn.Wire(meshInput!.Value, meshInfo, "mesh", "value");
+                spawn.Wire(meshInfo, transformPoint, "point", "surfacePosition");
                 spawn.Wire(emitterIn, transformPoint, "matrix", "matrix");
                 spawn.Wire(transformPoint, spawnOut, "position", "value");
             }
@@ -283,7 +286,7 @@ public static class ParticleSamples
             else
             {
                 var normalized = spawn.Add("NormalizeVector3", "Sphere direction");
-                spawn.Wire(mesh ? emitterIn : shape, normalized, "a", mesh ? "meshNormal" : "value");
+                spawn.Wire(mesh ? meshInfo : shape, normalized, "a", mesh ? "surfaceNormal" : "value");
                 direction = spawn.Add("MultiplyVector3", "Outward speed", ("b", "vector3", new double[] { 3, 3, 3 }));
                 spawn.Wire(normalized, direction, "a", "value");
             }
@@ -342,7 +345,7 @@ public static class ParticleSamples
             var procMat = Add("ProceduralMaterial", "Glow material");
             Wire(procTex, procMat, "texture0", "value");
             Wire(procMat, cpuNode, "proceduralMaterial", "value");
-            return (cpuNode, positionInput);
+            return (cpuNode, positionInput, meshInput);
         }
     }
 }

@@ -211,6 +211,7 @@ public static class CpuParticleCompilationTests
             "CpuFountain Update must use Normalize Age standard module.");
 
         var emitterInput = Node("CpuParticleEmitterInput");
+        var decompose = Node("DecomposeTransform");
         var sphere = Node("CpuParticleEmitterSphere");
         var spawn = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpawn");
         var spawnEntry = spawn.ChildGraph!.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleStageEvent");
@@ -218,10 +219,11 @@ public static class CpuParticleCompilationTests
         var spawnWithEmitter = spawn with
         {
             ChildGraph = new GraphSnapshot(
-                [spawnEntry, emitterInput, sphere, spawnOut],
+                [spawnEntry, emitterInput, decompose, sphere, spawnOut],
                 [
                     new(spawnEntry.Id, spawnOut.Id, "signal", "then"),
-                    new(emitterInput.Id, spawnOut.Id, "position", "position"),
+                    new(emitterInput.Id, decompose.Id, "matrix", "matrix"),
+                    new(decompose.Id, spawnOut.Id, "position", "position"),
                     new(sphere.Id, spawnOut.Id, "velocity", "normal"),
                     new(emitterInput.Id, spawnOut.Id, "life", "rate")
                 ])
@@ -553,15 +555,15 @@ public static class CpuParticleCompilationTests
         var child = system.ChildGraph!;
         var spawn = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn");
         var spawnGraph = spawn.ChildGraph!;
-        var emitterInput = Node("CpuParticleEmitterInput");
+        var meshInfo = spawnGraph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleGetMeshInfo");
         var vertexPos = Node("CpuParticleMeshVertexPosition");
         var setPos = spawnGraph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         var updatedConnections = spawnGraph.Connections
             .Where(edge => !(edge.TargetNodeId == setPos.Id && edge.TargetPortId == "position"))
-            .Append(new GraphConnectionSnapshot(emitterInput.Id, vertexPos.Id, "vertex", "vertexCount"))
+            .Append(new GraphConnectionSnapshot(meshInfo.Id, vertexPos.Id, "vertex", "vertexCount"))
             .Append(new GraphConnectionSnapshot(vertexPos.Id, setPos.Id, "position", "value"))
             .ToArray();
-        spawn = spawn with { ChildGraph = spawnGraph with { Nodes = [.. spawnGraph.Nodes, emitterInput, vertexPos], Connections = updatedConnections } };
+        spawn = spawn with { ChildGraph = spawnGraph with { Nodes = [.. spawnGraph.Nodes, vertexPos], Connections = updatedConnections } };
         system = system with { ChildGraph = child with { Nodes = child.Nodes.Select(node => node.Id == spawn.Id ? spawn : node).ToArray() } };
         var compiled = SpawnableGroupPackage.Compile(graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() });
         Require(BinaryPrimitives.ReadUInt32LittleEndian(compiled.CpuPrograms) == 2,
@@ -666,6 +668,46 @@ public static class CpuParticleCompilationTests
         using var mutedDoc = JsonDocument.Parse(mutedScene);
         Require(mutedDoc.RootElement.GetProperty("cpuParticles").GetArrayLength() == 0,
             "Muted CpuParticle system must emit zero preview draws.");
+
+        // Verify all Location modules & TransformSpawn compile cleanly inside Spawn.
+        foreach (var moduleId in new[]
+        {
+            LiberaFx.Services.Assets.CpuParticleModuleLibrary.TransformSpawnId,
+            LiberaFx.Services.Assets.CpuParticleModuleLibrary.SphereLocationId,
+            LiberaFx.Services.Assets.CpuParticleModuleLibrary.BoxLocationId,
+            LiberaFx.Services.Assets.CpuParticleModuleLibrary.TorusLocationId,
+            LiberaFx.Services.Assets.CpuParticleModuleLibrary.ConeLocationId,
+            LiberaFx.Services.Assets.CpuParticleModuleLibrary.MeshShellId
+        })
+        {
+            Require(LiberaFx.Services.Assets.CpuParticleModuleLibrary.TryCreate(moduleId, out var modAsset),
+                $"Standard module {moduleId} must load.");
+            var modSpawn = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpawn");
+            var mg = modSpawn.ChildGraph!;
+            var modOut = mg.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleAttributesOutput");
+            var modNodeId = Guid.NewGuid();
+            var modNode = new GraphNodeSnapshot(modNodeId, GraphNodeKind.GraphGroup, modAsset.Name, 300, 300,
+                "Float", GraphPortCategory.Parameter, ChildGraph: modAsset.Graph,
+                GroupAsset: new GroupAssetReference(modAsset.Id, modAsset.Revision, false));
+            var outPort = GroupBoundarySchema.OutputPortId(
+                modAsset.Graph.Nodes.First(n => n.Kind.Value == "GroupOutputVector3").Id);
+            var modMg = mg with
+            {
+                Nodes = [.. mg.Nodes, modNode],
+                Connections = [.. mg.Connections.Where(e => !(e.TargetNodeId == modOut.Id && e.TargetPortId == "position")),
+                    new(modNodeId, modOut.Id, "position", outPort)]
+            };
+            var modGraph = graph with
+            {
+                Nodes = graph.Nodes.Select(n => n.Id != system.Id ? n : system with
+                {
+                    ChildGraph = child with { Nodes = child.Nodes.Select(s => s.Id != modSpawn.Id ? s : s with { ChildGraph = modMg }).ToArray() }
+                }).ToArray()
+            };
+            GraphValidator.ValidateDocument(modGraph);
+            Require(SpawnableGroupPackage.Compile(modGraph).CpuPrograms.Length > 0,
+                $"Module {modAsset.Name} must compile cleanly.");
+        }
     }
 
     private static GraphNodeSnapshot Node(string name, params NodeParameterSnapshot[] parameters)

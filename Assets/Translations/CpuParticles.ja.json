@@ -51,6 +51,8 @@
   "Editor.Node.CpuParticleMove":"粒子を移動",
   "Editor.Node.CpuParticleIntegrateMotion":"移動積分",
   "Editor.Node.CpuParticleEmitterInput":"エミッター入力",
+  "Editor.Node.CpuParticleInputMesh":"パーティクル入力メッシュ",
+  "Editor.Node.CpuParticleGetMeshInfo":"メッシュ情報取得",
   "Editor.Node.CpuParticleInputFloat":"粒子 Float 入力",
   "Editor.Node.CpuParticleOutputFloat":"粒子 Float 出力",
   "Editor.Node.CpuParticleInputVector3":"粒子 Vector3 入力",

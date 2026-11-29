@@ -35,7 +35,9 @@ public static class CpuParticleNodeCatalog
             ("05b", "CpuParticleBurst"),
             ("05c", "CpuParticleDeltaRow0"), ("05d", "CpuParticleDeltaRow1"),
             ("05e", "CpuParticleDeltaRow2"), ("05f", "CpuParticleDeltaRow3"),
-            ("060", "CpuParticleDeltaPosition")
+            ("060", "CpuParticleDeltaPosition"),
+            ("061", "CpuParticleInputMesh"),
+            ("062", "CpuParticleGetMeshInfo")
         };
         foreach (var (suffix, name) in entries)
         {

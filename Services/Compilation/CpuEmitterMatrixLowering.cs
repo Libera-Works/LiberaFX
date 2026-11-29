@@ -41,7 +41,10 @@ internal static class CpuEmitterMatrixLowering
     internal static GraphSnapshot TransformShapes(GraphSnapshot graph, Guid stage, Guid[] rows,
         out IReadOnlyList<(Guid Inner, Guid Outer)> bindings, GraphNodeSnapshot? system = null)
     {
-        var hasEmitterInputs = graph.Nodes.Any(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleEmitterInput");
+        static bool HasEmitterOrMeshNodes(GraphSnapshot g) => g.Nodes.Any(n =>
+            CpuParticleSchema.Name(n.Kind) is "CpuParticleEmitterInput" or "CpuParticleInputMesh" or "CpuParticleGetMeshInfo" ||
+            n.ChildGraph is { } cg && HasEmitterOrMeshNodes(cg));
+        var hasEmitterInputs = HasEmitterOrMeshNodes(graph);
         if (rows.Length == 0 && !hasEmitterInputs) { bindings = []; return graph; }
         var compose = Node("MatrixCompose", Id(stage, "matrix"));
         var innerRows = rows.Length > 0 ? Enumerable.Range(0, 4).Select(i => Id(stage, "row" + i)).ToArray() : [];
@@ -169,6 +172,40 @@ internal static class CpuEmitterMatrixLowering
                         _ => "value"
                     };
                     edges[Array.IndexOf(edges.ToArray(), edge)] = edge with { SourceNodeId = replacementId, SourcePortId = rewrittenPort };
+                }
+            }
+            foreach (var meshIn in current.Nodes.Where(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMesh").ToArray())
+            {
+                nodes.RemoveAll(n => n.Id == meshIn.Id);
+                edges.RemoveAll(e => e.SourceNodeId == meshIn.Id);
+            }
+            foreach (var meshInfo in current.Nodes.Where(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleGetMeshInfo").ToArray())
+            {
+                nodes.RemoveAll(n => n.Id == meshInfo.Id);
+                edges.RemoveAll(e => e.TargetNodeId == meshInfo.Id);
+                var outgoing = edges.Where(e => e.SourceNodeId == meshInfo.Id).ToArray();
+                var map = new Dictionary<string, Guid>(StringComparer.Ordinal);
+                foreach (var edge in outgoing)
+                {
+                    var port = edge.SourcePortId ?? "surfacePosition";
+                    if (!map.TryGetValue(port, out var replacementId))
+                    {
+                        replacementId = Id(meshInfo.Id, "mesh-info-" + port);
+                        map[port] = replacementId;
+                        var kindName = port switch
+                        {
+                            "vertexCount" => "CpuParticleMeshVertexCount",
+                            "triangleCount" => "CpuParticleMeshTriangleCount",
+                            "surfacePosition" => "CpuParticleMeshPosition",
+                            "surfaceNormal" => "CpuParticleMeshNormal",
+                            "surfaceUv" => "CpuParticleMeshUV",
+                            "vertexPosition" => "CpuParticleMeshVertexPosition",
+                            "vertexNormal" => "CpuParticleMeshVertexNormal",
+                            _ => throw new InvalidDataException($"Unknown Get Mesh Info output '{port}'.")
+                        };
+                        nodes.Add(Node(kindName, replacementId));
+                    }
+                    edges[Array.IndexOf(edges.ToArray(), edge)] = edge with { SourceNodeId = replacementId, SourcePortId = "value" };
                 }
             }
             if (root && usedCompose && rows.Length > 0)

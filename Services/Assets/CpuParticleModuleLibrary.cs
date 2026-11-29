@@ -14,6 +14,11 @@ public static class CpuParticleModuleLibrary
     public static readonly Guid RadialVelocityId = Guid.Parse("29000000-0000-4000-8000-00000000000d");
     public static readonly Guid TransformSpawnId = Guid.Parse("29000000-0000-4000-8000-00000000000e");
     public static readonly Guid FollowEmitterId = Guid.Parse("29000000-0000-4000-8000-00000000000f");
+    public static readonly Guid SphereLocationId = Guid.Parse("29000000-0000-4000-8000-000000000010");
+    public static readonly Guid BoxLocationId = Guid.Parse("29000000-0000-4000-8000-000000000011");
+    public static readonly Guid TorusLocationId = Guid.Parse("29000000-0000-4000-8000-000000000012");
+    public static readonly Guid ConeLocationId = Guid.Parse("29000000-0000-4000-8000-000000000013");
+    public static readonly Guid MeshShellId = Guid.Parse("29000000-0000-4000-8000-000000000014");
 
     public static bool TryCreate(Guid id, out GroupAsset asset)
     {
@@ -50,6 +55,31 @@ public static class CpuParticleModuleLibrary
         if (id == FollowEmitterId)
         {
             asset = new GroupAsset(5, id, "Follow Emitter", 1, true, CreateFollowEmitter()) { Origin = GroupAssetOrigin.Standard };
+            return true;
+        }
+        if (id == SphereLocationId)
+        {
+            asset = new GroupAsset(5, id, "Sphere Location", 1, true, CreateSphereLocation()) { Origin = GroupAssetOrigin.Standard };
+            return true;
+        }
+        if (id == BoxLocationId)
+        {
+            asset = new GroupAsset(5, id, "Box Location", 1, true, CreateBoxLocation()) { Origin = GroupAssetOrigin.Standard };
+            return true;
+        }
+        if (id == TorusLocationId)
+        {
+            asset = new GroupAsset(5, id, "Torus Location", 1, true, CreateTorusLocation()) { Origin = GroupAssetOrigin.Standard };
+            return true;
+        }
+        if (id == ConeLocationId)
+        {
+            asset = new GroupAsset(5, id, "Cone Location", 1, true, CreateConeLocation()) { Origin = GroupAssetOrigin.Standard };
+            return true;
+        }
+        if (id == MeshShellId)
+        {
+            asset = new GroupAsset(5, id, "Mesh Shell", 1, true, CreateMeshShell()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         asset = null!;
@@ -141,8 +171,10 @@ public static class CpuParticleModuleLibrary
         var localVel = b.InputVec3("Local Velocity", [0, 0, 0]);
         var applyScale = b.InputFloat("Apply Scale", 1.0);
         var emitter = b.Node("CpuParticleEmitterInput", "Emitter Input");
+        var trMatrix = b.Node("ExtractTRMatrix", "TR Matrix");
+        b.Connect(emitter, trMatrix, "matrix", "matrix");
         var posTr = b.Node("TransformPoint", "Transform TR");
-        b.Connect(emitter, posTr, "matrix", "trMatrix");
+        b.Connect(trMatrix, posTr, "matrix", "value");
         b.Connect(localPos, posTr, "point");
         var posFull = b.Node("TransformPoint", "Transform Full");
         b.Connect(emitter, posFull, "matrix", "matrix");
@@ -155,7 +187,7 @@ public static class CpuParticleModuleLibrary
         var scaledDiff = b.Binary("MultiplyVector3", diff, wVec, "Scaled Offset");
         var outPos = b.Binary("AddVector3", posTr, scaledDiff, "World Position");
         var outVel = b.Node("TransformDirection", "World Velocity");
-        b.Connect(emitter, outVel, "matrix", "trMatrix");
+        b.Connect(trMatrix, outVel, "matrix", "value");
         b.Connect(localVel, outVel, "direction");
         b.OutputVec3("Position", outPos);
         b.OutputVec3("Velocity", outVel);
@@ -182,9 +214,176 @@ public static class CpuParticleModuleLibrary
         return b.Build();
     }
 
+    private static string? DefaultOutputPort(Builder b, Guid nodeId)
+    {
+        var node = b.Nodes.Single(n => n.Id == nodeId);
+        return GraphNodeDefinition.Find(node.Kind)!.OutputPorts?.FirstOrDefault()?.Id;
+    }
+
+    private static Guid Vec3FromScalars(Builder b, Guid x, Guid y, Guid z, string name)
+    {
+        var v4 = b.Node("ComposeVector4", name + " V4", ("a", "float", 1d));
+        b.Connect(x, v4, "r", DefaultOutputPort(b, x));
+        b.Connect(y, v4, "g", DefaultOutputPort(b, y));
+        b.Connect(z, v4, "b", DefaultOutputPort(b, z));
+        var v3 = b.Node("Vector4ToVector3", name);
+        b.Connect(v4, v3, "a", "value");
+        return v3;
+    }
+
+    private static GraphSnapshot CreateSphereLocation()
+    {
+        var b = new Builder("SphereLocation");
+        var radius = b.InputFloat("Radius", 1.0);
+        var innerRatio = b.InputFloat("Inner Radius Ratio", 0.0);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
+        var dir = b.Node("RandomUnitSphere", "Random Direction", ("sampleIndex", "float", 0d));
+        b.Connect(attrs, dir, "seed", "seed");
+        var u = b.Node("RandomFloat", "Random Radius Unit", ("sampleIndex", "float", 1d), ("min", "float", 0d), ("max", "float", 1d));
+        b.Connect(attrs, u, "seed", "seed");
+        var cbrt = b.Node("Pow", "Volume Distribution", ("b", "float", 1.0 / 3.0));
+        b.Connect(u, cbrt, "a", "value");
+        var inner = b.Node("Clamp", "Clamp Inner", ("b", "float", 0d), ("c", "float", 1d));
+        b.Connect(innerRatio, inner, "a");
+        var t = b.Node("Lerp", "Shell Ratio");
+        b.Connect(inner, t, "a");
+        b.Connect(b.Node("Float", "One", ("value", "float", 1d)), t, "b", null);
+        b.Connect(cbrt, t, "c");
+        var r = b.Binary("Multiply", t, radius, "Sample Radius");
+        var rVec = b.Node("ScalarToVector3", "Radius Vector");
+        b.Connect(r, rVec, "a");
+        var pos = b.Binary("MultiplyVector3", dir, rVec, "Local Position");
+        b.OutputVec3("Position", pos);
+        b.OutputVec3("Normal", dir);
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateBoxLocation()
+    {
+        var b = new Builder("BoxLocation");
+        var size = b.InputVec3("Size", [1, 1, 1]);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
+        var rx = b.Node("RandomFloat", "Random X", ("sampleIndex", "float", 0d), ("min", "float", -0.5), ("max", "float", 0.5));
+        b.Connect(attrs, rx, "seed", "seed");
+        var ry = b.Node("RandomFloat", "Random Y", ("sampleIndex", "float", 1d), ("min", "float", -0.5), ("max", "float", 0.5));
+        b.Connect(attrs, ry, "seed", "seed");
+        var rz = b.Node("RandomFloat", "Random Z", ("sampleIndex", "float", 2d), ("min", "float", -0.5), ("max", "float", 0.5));
+        b.Connect(attrs, rz, "seed", "seed");
+        var unit = Vec3FromScalars(b, rx, ry, rz, "Unit Box");
+        var pos = b.Binary("MultiplyVector3", unit, size, "Local Position");
+        var norm = b.Node("NormalizeVector3", "Box Normal");
+        b.Connect(pos, norm, "a");
+        b.OutputVec3("Position", pos);
+        b.OutputVec3("Normal", norm);
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateTorusLocation()
+    {
+        var b = new Builder("TorusLocation");
+        var major = b.InputFloat("Major Radius", 1.0);
+        var minor = b.InputFloat("Minor Radius", 0.25);
+        var innerRatio = b.InputFloat("Inner Ratio", 0.0);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
+        var theta = b.Node("RandomFloat", "Ring Angle", ("sampleIndex", "float", 0d), ("min", "float", 0d), ("max", "float", Math.PI * 2));
+        b.Connect(attrs, theta, "seed", "seed");
+        var phi = b.Node("RandomFloat", "Tube Angle", ("sampleIndex", "float", 1d), ("min", "float", 0d), ("max", "float", Math.PI * 2));
+        b.Connect(attrs, phi, "seed", "seed");
+        var u = b.Node("RandomFloat", "Tube Radial", ("sampleIndex", "float", 2d), ("min", "float", 0d), ("max", "float", 1d));
+        b.Connect(attrs, u, "seed", "seed");
+        var sqrtU = b.Unary("Sqrt", u, "Tube Sqrt");
+        var inner = b.Node("Clamp", "Clamp Inner", ("b", "float", 0d), ("c", "float", 1d));
+        b.Connect(innerRatio, inner, "a");
+        var ratio = b.Node("Lerp", "Tube Ratio");
+        b.Connect(inner, ratio, "a");
+        b.Connect(b.Node("Float", "One", ("value", "float", 1d)), ratio, "b", null);
+        b.Connect(sqrtU, ratio, "c");
+        var rTube = b.Binary("Multiply", ratio, minor, "Tube Radius");
+        var cosPhi = b.Unary("Cos", phi, "Cos Phi");
+        var sinPhi = b.Unary("Sin", phi, "Sin Phi");
+        var cosTheta = b.Unary("Cos", theta, "Cos Theta");
+        var sinTheta = b.Unary("Sin", theta, "Sin Theta");
+        var ringR = b.Binary("Add", major, b.Binary("Multiply", rTube, cosPhi, "Tube Cos"), "Ring Radius");
+        var x = b.Binary("Multiply", ringR, cosTheta, "X");
+        var z = b.Binary("Multiply", ringR, sinTheta, "Z");
+        var y = b.Binary("Multiply", rTube, sinPhi, "Y");
+        var pos = Vec3FromScalars(b, x, y, z, "Local Position");
+        var nx = b.Binary("Multiply", cosPhi, cosTheta, "NX");
+        var nz = b.Binary("Multiply", cosPhi, sinTheta, "NZ");
+        var norm = Vec3FromScalars(b, nx, sinPhi, nz, "Local Normal");
+        b.OutputVec3("Position", pos);
+        b.OutputVec3("Normal", norm);
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateConeLocation()
+    {
+        var b = new Builder("ConeLocation");
+        var angleDeg = b.InputFloat("Angle (deg)", 25.0);
+        var length = b.InputFloat("Length", 2.0);
+        var innerRatio = b.InputFloat("Inner Ratio", 0.0);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
+        var uLen = b.Node("RandomFloat", "Height Rand", ("sampleIndex", "float", 0d), ("min", "float", 0d), ("max", "float", 1d));
+        b.Connect(attrs, uLen, "seed", "seed");
+        var tLen = b.Node("Pow", "Cone Height Ratio", ("b", "float", 1.0 / 3.0));
+        b.Connect(uLen, tLen, "a", "value");
+        var h = b.Binary("Multiply", tLen, length, "Height");
+        var theta = b.Node("RandomFloat", "Azimuth", ("sampleIndex", "float", 1d), ("min", "float", 0d), ("max", "float", Math.PI * 2));
+        b.Connect(attrs, theta, "seed", "seed");
+        var uRad = b.Node("RandomFloat", "Radial Rand", ("sampleIndex", "float", 2d), ("min", "float", 0d), ("max", "float", 1d));
+        b.Connect(attrs, uRad, "seed", "seed");
+        var sqrtRad = b.Unary("Sqrt", uRad, "Radial Sqrt");
+        var inner = b.Node("Clamp", "Clamp Inner", ("b", "float", 0d), ("c", "float", 1d));
+        b.Connect(innerRatio, inner, "a");
+        var rShell = b.Node("Lerp", "Shell Ratio");
+        b.Connect(inner, rShell, "a");
+        b.Connect(b.Node("Float", "One", ("value", "float", 1d)), rShell, "b", null);
+        b.Connect(sqrtRad, rShell, "c");
+        var degToRad = b.Node("Float", "DegToRad", ("value", "float", Math.PI / 180.0));
+        var radAngle = b.Node("Multiply", "Angle Rad");
+        b.Connect(angleDeg, radAngle, "a");
+        b.Connect(degToRad, radAngle, "b", null);
+        var sinA = b.Unary("Sin", radAngle, "Sin Angle");
+        var cosA = b.Node("Max", "Safe Cos", ("b", "float", 0.001));
+        b.Connect(b.Unary("Cos", radAngle, "Cos Angle"), cosA, "a");
+        var tanA = b.Binary("Divide", sinA, cosA, "Tan Angle");
+        var rad = b.Binary("Multiply", b.Binary("Multiply", h, tanA, "Cone Radius"), rShell, "Sample Radius");
+        var x = b.Binary("Multiply", rad, b.Unary("Cos", theta, "Cos Theta"), "X");
+        var z = b.Binary("Multiply", rad, b.Unary("Sin", theta, "Sin Theta"), "Z");
+        var pos = Vec3FromScalars(b, x, h, z, "Local Position");
+        var dir = b.Node("NormalizeVector3", "Cone Direction");
+        b.Connect(pos, dir, "a");
+        b.OutputVec3("Position", pos);
+        b.OutputVec3("Direction", dir);
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateMeshShell()
+    {
+        var b = new Builder("MeshShell");
+        var surfPos = b.InputVec3("Surface Position", [0, 0, 0]);
+        var surfNorm = b.InputVec3("Surface Normal", [0, 1, 0]);
+        var thickMin = b.InputFloat("Thickness Min", -0.1);
+        var thickMax = b.InputFloat("Thickness Max", 0.0);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
+        var t = b.Node("RandomFloat", "Shell Rand", ("sampleIndex", "float", 0d), ("min", "float", 0d), ("max", "float", 1d));
+        b.Connect(attrs, t, "seed", "seed");
+        var offset = b.Node("Lerp", "Thickness Offset");
+        b.Connect(thickMin, offset, "a");
+        b.Connect(thickMax, offset, "b");
+        b.Connect(t, offset, "c");
+        var offVec = b.Node("ScalarToVector3", "Offset Vector");
+        b.Connect(offset, offVec, "a");
+        var delta = b.Binary("MultiplyVector3", surfNorm, offVec, "Normal Offset");
+        var outPos = b.Binary("AddVector3", surfPos, delta, "Shell Position");
+        b.OutputVec3("Position", outPos);
+        return b.Build();
+    }
+
     private sealed class Builder(string scope)
     {
         private readonly List<GraphNodeSnapshot> _nodes = [];
+        public IReadOnlyList<GraphNodeSnapshot> Nodes => _nodes;
         private readonly List<GraphConnectionSnapshot> _edges = [];
         private int _x = 80;
         private int _inY = 80;

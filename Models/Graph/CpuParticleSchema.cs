@@ -75,14 +75,16 @@ public static class CpuParticleSchema
             ]);
         }
         var emitter = Node("CpuParticleEmitterInput", 80, 220);
+        var decompose = Node("DecomposeTransform", 340, 140);
         var velocity = Node("FloatX3", 340, 280, null, ("value", "vector3", new double[] { 0, 2.5, 0 }));
         var life = Node("Float", 340, 410, null, ("value", "float", 1.5));
         var size = Node("FloatX2", 340, 520, null, ("value", "vector2", new double[] { 0.16, 0.16 }));
         var color = Node("Color", 340, 640, null, ("value", "color", new double[] { 1, 1, 1, 1 }));
-        return new([entry, emitter, velocity, life, size, color, output],
+        return new([entry, emitter, decompose, velocity, life, size, color, output],
         [
             new(entry.Id, output.Id, "signal", "then"),
-            new(emitter.Id, output.Id, "position", "position"),
+            new(emitter.Id, decompose.Id, "matrix", "matrix"),
+            new(decompose.Id, output.Id, "position", "position"),
             new(velocity.Id, output.Id, "velocity", null),
             new(life.Id, output.Id, "life", null),
             new(size.Id, output.Id, "size", null),

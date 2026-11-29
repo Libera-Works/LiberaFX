@@ -51,6 +51,8 @@
   "Editor.Node.CpuParticleMove":"Move Particle",
   "Editor.Node.CpuParticleIntegrateMotion":"Integrate Motion",
   "Editor.Node.CpuParticleEmitterInput":"Emitter Input",
+  "Editor.Node.CpuParticleInputMesh":"Particle Input Mesh",
+  "Editor.Node.CpuParticleGetMeshInfo":"Get Mesh Info",
   "Editor.Node.CpuParticleInputFloat":"Particle Input Float",
   "Editor.Node.CpuParticleOutputFloat":"Particle Output Float",
   "Editor.Node.CpuParticleInputVector3":"Particle Input Vector3",

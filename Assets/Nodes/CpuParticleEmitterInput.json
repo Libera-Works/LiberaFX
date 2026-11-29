@@ -8,27 +8,16 @@
   "displayNameKey": "Editor.Node.CpuParticleEmitterInput",
   "group": "CPU Particles",
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
-  "portType": "FloatX3",
+  "portType": "Matrix",
   "portCategory": "Parameter",
   "inputPorts": [],
   "outputPorts": [
-    { "id": "position", "name": "Emitter Position", "portType": "FloatX3", "category": "Parameter" },
     { "id": "matrix", "name": "Emitter Matrix", "portType": "Matrix", "category": "Parameter" },
-    { "id": "trMatrix", "name": "TR Matrix (No Scale)", "portType": "Matrix", "category": "Parameter" },
-    { "id": "scale", "name": "Emitter Scale", "portType": "FloatX3", "category": "Parameter" },
     { "id": "deltaMatrix", "name": "Delta Matrix", "portType": "Matrix", "category": "Parameter" },
-    { "id": "deltaPosition", "name": "Delta Position", "portType": "FloatX3", "category": "Parameter" },
     { "id": "time", "name": "Effect Time", "portType": "Float", "category": "Parameter" },
     { "id": "seed", "name": "Seed", "portType": "Float", "category": "Parameter" },
     { "id": "rate", "name": "Rate", "portType": "Float", "category": "Parameter" },
-    { "id": "capacity", "name": "Capacity", "portType": "Float", "category": "Parameter" },
-    { "id": "vertexCount", "name": "Vertex Count", "portType": "Float", "category": "Parameter" },
-    { "id": "triangleCount", "name": "Triangle Count", "portType": "Float", "category": "Parameter" },
-    { "id": "meshPosition", "name": "Mesh Surface Position", "portType": "FloatX3", "category": "Parameter" },
-    { "id": "meshNormal", "name": "Mesh Surface Normal", "portType": "FloatX3", "category": "Parameter" },
-    { "id": "meshUv", "name": "Mesh Surface UV", "portType": "FloatX2", "category": "Parameter" },
-    { "id": "meshVertexPosition", "name": "Mesh Vertex Position", "portType": "FloatX3", "category": "Parameter" },
-    { "id": "meshVertexNormal", "name": "Mesh Vertex Normal", "portType": "FloatX3", "category": "Parameter" }
+    { "id": "capacity", "name": "Capacity", "portType": "Float", "category": "Parameter" }
   ],
   "parameters": []
 }

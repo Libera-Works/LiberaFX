@@ -146,7 +146,7 @@ public static class CpuParticleCompilation
                 {
                     throw new InvalidDataException("Use CPU Stage Event and particle Life. Deferred lifecycle continuations are not supported inside CPU particle kernels.");
                 }
-                var loweredAttrs = LowerAttributeStageNodes(stageGraph);
+                var loweredAttrs = LowerAttributeStageNodes(GroupBoundaryLowering.Lower(stageGraph));
                 return (Stage: stage, StageGraph: stageGraph, Entry: entry, LoweredAttrs: loweredAttrs);
             }).ToArray();
             var customCount = 0;
@@ -169,6 +169,7 @@ public static class CpuParticleCompilation
                 var io = new List<Io>();
                 foreach (var boundary in stageGraph.Nodes.Where(node => CpuParticleSchema.IsBoundary(node.Kind)))
                 {
+                    if (CpuParticleSchema.Name(boundary.Kind) == "CpuParticleInputMesh") continue;
                     var input = CpuParticleSchema.IsInput(boundary.Kind);
                     var signal = boundary.PortCategory == GraphPortCategory.Signal;
                     var edge = input
@@ -242,11 +243,20 @@ public static class CpuParticleCompilation
                     writer.Write(port.Component);
                 }
             }
-            var meshEdge = graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "emitterMesh");
+            var inputMeshNodes = system.ChildGraph!.Nodes.Where(stage => CpuParticleSchema.IsStage(stage.Kind))
+                .SelectMany(stage => stage.ChildGraph!.Nodes)
+                .Where(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMesh").ToArray();
+            if (inputMeshNodes.Length > 1)
+                throw new InvalidDataException("CPU Particle supports at most one Particle Input Mesh per system.");
+            var meshEdge = inputMeshNodes.Length == 1
+                ? graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id &&
+                    edge.TargetPortId == CpuParticleSchema.PortId(inputMeshNodes[0].Id))
+                : graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "emitterMesh");
             bool GraphNeedsMesh(GraphSnapshot g)
             {
                 var emitterInputIds = g.Nodes.Where(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleEmitterInput").Select(n => n.Id).ToHashSet();
                 return g.Nodes.Any(n => CpuParticleSchema.Name(n.Kind) is
+                        "CpuParticleGetMeshInfo" or "CpuParticleInputMesh" or
                         "CpuParticleMeshPosition" or "CpuParticleMeshNormal" or "CpuParticleMeshUV" or "CpuParticleMeshColor" or
                         "CpuParticleMeshVertexPosition" or "CpuParticleMeshVertexNormal" or "CpuParticleMeshVertexUV" or "CpuParticleMeshVertexColor" or
                         "CpuParticleMeshVertexCount" or "CpuParticleMeshTriangleCount" ||
@@ -578,7 +588,8 @@ public static class CpuParticleCompilation
 
     private static GraphSnapshot LowerBoundaries(GraphSnapshot graph)
     {
-        var boundaries = graph.Nodes.Where(node => CpuParticleSchema.IsBoundary(node.Kind)).Select(node => node.Id).ToHashSet();
+        var boundaries = graph.Nodes.Where(node => CpuParticleSchema.IsBoundary(node.Kind) &&
+            CpuParticleSchema.Name(node.Kind) != "CpuParticleInputMesh").Select(node => node.Id).ToHashSet();
         return graph with
         {
             Nodes = graph.Nodes.Select(node => boundaries.Contains(node.Id)

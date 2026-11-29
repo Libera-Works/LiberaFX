@@ -11,7 +11,7 @@ internal static class MeshEmissionCompilationTests
     {
         var graph = ParticleSamples.Create("CpuMeshSurface");
         var system = graph.Nodes.Single(node => node.Kind.Value == "CpuParticle");
-        var invalid = graph with { Connections = graph.Connections.Where(edge => edge.TargetPortId != "emitterMesh").ToArray() };
+        var invalid = graph with { Connections = graph.Connections.Where(edge => edge.TargetPortId?.StartsWith("cpu:", StringComparison.Ordinal) != true && edge.TargetPortId != "emitterMesh").ToArray() };
         try { SpawnableGroupPackage.Compile(invalid); throw new Exception("Missing emitter mesh was accepted."); }
         catch (InvalidDataException error) when (error.Message.Contains("Emitter Mesh", StringComparison.Ordinal)) { }
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
