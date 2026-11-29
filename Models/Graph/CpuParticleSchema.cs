@@ -57,12 +57,12 @@ public static class CpuParticleSchema
                     ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 2),
                     ("blendMode", "string", "Alpha"))], []);
         }
-        var entry = Node("CpuParticleStageEvent", 80, 80);
-        var output = Node("CpuParticleAttributesOutput", 620, 80);
+        var entry = Node("CpuParticleStageEvent", 80, 60);
+        var output = Node("CpuParticleAttributesOutput", Name(kind) == "CpuParticleUpdate" ? 780 : 960, 60);
         if (Name(kind) == "CpuParticleUpdate")
         {
-            var input = Node("CpuParticleAttributesInput", 80, 220);
-            var motion = Node("CpuParticleIntegrateMotion", 340, 220, null,
+            var input = Node("CpuParticleAttributesInput", 80, 210);
+            var motion = Node("CpuParticleIntegrateMotion", 420, 210, null,
                 ("acceleration", "vector3", new double[] { 0, -9.81, 0 }));
             return new([entry, input, motion, output],
             [
@@ -74,12 +74,12 @@ public static class CpuParticleSchema
                 new(motion.Id, output.Id, "velocity", "velocity")
             ]);
         }
-        var emitter = Node("CpuParticleEmitterInput", 80, 220);
-        var decompose = Node("DecomposeTransform", 340, 140);
-        var velocity = Node("FloatX3", 340, 280, null, ("value", "vector3", new double[] { 0, 2.5, 0 }));
-        var life = Node("Float", 340, 410, null, ("value", "float", 1.5));
-        var size = Node("FloatX2", 340, 520, null, ("value", "vector2", new double[] { 0.16, 0.16 }));
-        var color = Node("Color", 340, 640, null, ("value", "color", new double[] { 1, 1, 1, 1 }));
+        var emitter = Node("CpuParticleEmitterInput", 80, 210);
+        var decompose = Node("DecomposeTransform", 400, 170);
+        var velocity = Node("FloatX3", 400, 390, null, ("value", "vector3", new double[] { 0, 2.5, 0 }));
+        var life = Node("Float", 400, 560, null, ("value", "float", 1.5));
+        var size = Node("FloatX2", 400, 720, null, ("value", "vector2", new double[] { 0.16, 0.16 }));
+        var color = Node("Color", 400, 890, null, ("value", "color", new double[] { 1, 1, 1, 1 }));
         return new([entry, emitter, decompose, velocity, life, size, color, output],
         [
             new(entry.Id, output.Id, "signal", "then"),
