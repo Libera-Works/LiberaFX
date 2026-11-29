@@ -9,7 +9,8 @@ using LiberaFx.ViewModels.Graph;
 namespace LiberaFx.Views.Graph;
 
 public sealed record CpuParticleFlowStage(GraphNodeViewModel? Node, string Title,
-    string Detail, string ButtonText, bool HasPredecessor, bool IsSelected)
+    string Detail, string ButtonText, bool HasPredecessor, bool IsSelected,
+    bool IsDraw = false, bool CanRemove = false, string MaterialPinButtonText = "")
 {
     public bool CanActivate => Node is not null;
 }
@@ -50,6 +51,7 @@ public partial class CpuParticleFlowView : UserControl
         if (_graph is not null)
         {
             _graph.Nodes.CollectionChanged -= OnNodesChanged;
+            _graph.Connections.CollectionChanged -= OnConnectionsChanged;
             _graph.PropertyChanged -= OnGraphChanged;
         }
         if (subscribe)
@@ -58,6 +60,7 @@ public partial class CpuParticleFlowView : UserControl
             if (_graph is not null)
             {
                 _graph.Nodes.CollectionChanged += OnNodesChanged;
+                _graph.Connections.CollectionChanged += OnConnectionsChanged;
                 _graph.PropertyChanged += OnGraphChanged;
             }
         }
@@ -65,6 +68,7 @@ public partial class CpuParticleFlowView : UserControl
 
     private void OnLanguageChanged(object? sender, EventArgs e) => RefreshStages();
     private void OnNodesChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshStages();
+    private void OnConnectionsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshStages();
 
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -77,30 +81,39 @@ public partial class CpuParticleFlowView : UserControl
 
     private void RefreshStages()
     {
-        if (StageList is null)
-        {
-            return;
-        }
+        if (StageList is null) return;
         if (_graph is not { IsCpuParticleOverview: true } graph)
         {
             StageList.ItemsSource = Array.Empty<CpuParticleFlowStage>();
             return;
         }
         var text = LocalizationService.Shared;
-        StageList.ItemsSource = new[]
+        var items = new List<CpuParticleFlowStage>
         {
-            Stage("CpuParticleSpawn", "Spawn", 1, "OpenStage"),
-            Stage("CpuParticleUpdate", "Update", 2, "OpenStage"),
-            Stage("CpuParticleSpriteDraw", "Draw", 3, "InspectDraw")
+            Stage(graph.Nodes.FirstOrDefault(item => CpuParticleSchema.Name(item.Definition.Kind) == "CpuParticleSpawn"),
+                $"1. {text.Get("Cpu.Flow.Spawn")}", text.Get("Cpu.Flow.SpawnDetail"), text.Get("Cpu.Flow.OpenStage"), false),
+            Stage(graph.Nodes.FirstOrDefault(item => CpuParticleSchema.Name(item.Definition.Kind) == "CpuParticleUpdate"),
+                $"2. {text.Get("Cpu.Flow.Update")}", text.Get("Cpu.Flow.UpdateDetail"), text.Get("Cpu.Flow.OpenStage"), true)
         };
-
-        CpuParticleFlowStage Stage(string kind, string phase, int index, string action)
+        var draws = graph.Nodes.Where(item => CpuParticleSchema.Name(item.Definition.Kind) == "CpuParticleSpriteDraw").ToArray();
+        for (var i = 0; i < draws.Length; i++)
         {
-            var node = graph.Nodes.FirstOrDefault(item => CpuParticleSchema.Name(item.Definition.Kind) == kind);
-            return new(node, $"{index}. {text.Get("Cpu.Flow." + phase)}",
-                text.Get("Cpu.Flow." + phase + "Detail"), text.Get("Cpu.Flow." + action),
-                index > 1, node is not null && ReferenceEquals(node, graph.SelectedNode));
+            var draw = draws[i];
+            var hasMatPin = graph.Connections.Any(c => c.Target == draw && c.TargetPortId == "material");
+            var title = draws.Length == 1
+                ? $"3. {text.Get("Cpu.Flow.Draw")}"
+                : $"{3 + i}. {text.Get("Cpu.Flow.Draw")} #{i + 1}";
+            var detail = string.IsNullOrEmpty(draw.CpuSpriteDrawSummary)
+                ? text.Get("Cpu.Flow.DrawDetail")
+                : $"{draw.CpuSpriteDrawSummary} — {text.Get("Cpu.Flow.DrawDetail")}";
+            items.Add(new(draw, title, detail, text.Get("Cpu.Flow.InspectDraw"), true,
+                ReferenceEquals(draw, graph.SelectedNode), IsDraw: true, CanRemove: draws.Length > 1 && !graph.IsReadOnly,
+                MaterialPinButtonText: text.Get(hasMatPin ? "Cpu.Flow.RemoveMaterialPin" : "Cpu.Flow.AddMaterialPin")));
         }
+        StageList.ItemsSource = items;
+
+        CpuParticleFlowStage Stage(GraphNodeViewModel? node, string title, string detail, string action, bool hasPredecessor) =>
+            new(node, title, detail, action, hasPredecessor, node is not null && ReferenceEquals(node, graph.SelectedNode));
     }
 
     private void OnStageClick(object? sender, RoutedEventArgs e)
@@ -113,13 +126,75 @@ public partial class CpuParticleFlowView : UserControl
         }
         graph.ActivateEditingWorkspace();
         if (CpuParticleSchema.IsStage(node.Definition.Kind))
-        {
             graph.EnterInlineStage(node);
-        }
         else
-        {
             graph.SelectNode(node);
+    }
+
+    private void OnAddRendererClick(object? sender, RoutedEventArgs e)
+    {
+        if (_graph is not { IsCpuParticleOverview: true, IsReadOnly: false } graph) return;
+        var drawDef = GraphNodeDefinition.All.Single(d => d.TypeName == "CpuParticleSpriteDraw");
+        var count = graph.Nodes.Count(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleSpriteDraw");
+        graph.RunAuthoringAction(() =>
+        {
+            var node = graph.CreateNode(drawDef.Kind, 720, 80 + count * 180);
+            graph.SelectNode(node);
+        });
+    }
+
+    private void OnToggleMaterialPinClick(object? sender, RoutedEventArgs e)
+    {
+        if (_graph is not { IsCpuParticleOverview: true, IsReadOnly: false } graph ||
+            sender is not Button { DataContext: CpuParticleFlowStage { Node: { } draw } } ||
+            !graph.Nodes.Contains(draw))
+        {
+            return;
         }
+        var existing = graph.Connections.FirstOrDefault(c => c.Target == draw && c.TargetPortId == "material");
+        graph.RunAuthoringAction(() =>
+        {
+            if (existing is not null)
+            {
+                var inputMat = existing.Source;
+                graph.DisconnectConnection(existing);
+                if (CpuParticleSchema.Name(inputMat.Definition.Kind) == "CpuParticleInputMaterial" &&
+                    !graph.Connections.Any(c => c.Source == inputMat))
+                {
+                    graph.RemoveNode(inputMat);
+                }
+            }
+            else
+            {
+                var inputDef = GraphNodeDefinition.All.Single(d => d.TypeName == "CpuParticleInputMaterial");
+                var inputMat = graph.CreateNode(inputDef.Kind, draw.X - 240, draw.Y);
+                graph.TryConnectNodes(inputMat, draw, out _, targetPortId: "material", sourcePortId: "value");
+            }
+        });
+    }
+
+    private void OnRemoveRendererClick(object? sender, RoutedEventArgs e)
+    {
+        if (_graph is not { IsCpuParticleOverview: true, IsReadOnly: false } graph ||
+            sender is not Button { DataContext: CpuParticleFlowStage { Node: { } draw, CanRemove: true } } ||
+            !graph.Nodes.Contains(draw))
+        {
+            return;
+        }
+        graph.RunAuthoringAction(() =>
+        {
+            foreach (var conn in graph.Connections.Where(c => c.Target == draw).ToArray())
+            {
+                var src = conn.Source;
+                graph.DisconnectConnection(conn);
+                if (CpuParticleSchema.Name(src.Definition.Kind) == "CpuParticleInputMaterial" &&
+                    !graph.Connections.Any(c => c.Source == src))
+                {
+                    graph.RemoveNode(src);
+                }
+            }
+            graph.RemoveNode(draw);
+        });
     }
 
     private void OnAddNoteClick(object? sender, RoutedEventArgs e)

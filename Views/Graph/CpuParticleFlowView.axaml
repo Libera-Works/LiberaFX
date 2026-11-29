@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewsControls="using:LiberaFx.Views.Controls"
              xmlns:viewsGraph="using:LiberaFx.Views.Graph"
              xmlns:vmGraph="using:LiberaFx.ViewModels.Graph"
              x:Class="LiberaFx.Views.Graph.CpuParticleFlowView"
@@ -28,20 +29,46 @@
                                     Padding="16" CornerRadius="6" BorderThickness="1"
                                     Background="{DynamicResource EffectSurfaceBrush}">
                                 <StackPanel Spacing="8">
-                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="16" />
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4"
+                                                    IsVisible="{Binding IsDraw}">
+                                            <ToggleButton Width="24" Height="24" Padding="2"
+                                                          IsChecked="{Binding Node.IsPreviewSolo, Mode=TwoWay}"
+                                                          ToolTip.Tip="{DynamicResource Text.Preview.Solo}">
+                                                <viewsControls:EditorIconView Icon="Solo" Width="14" Height="14" Stretch="Uniform" />
+                                            </ToggleButton>
+                                            <ToggleButton Width="24" Height="24" Padding="2"
+                                                          IsChecked="{Binding Node.IsPreviewMuted, Mode=TwoWay}"
+                                                          ToolTip.Tip="{DynamicResource Text.Preview.Mute}">
+                                                <viewsControls:EditorIconView Icon="Mute" Width="14" Height="14" Stretch="Uniform" />
+                                            </ToggleButton>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
+                                    </DockPanel>
                                     <TextBlock Text="{Binding Node.DisplayName}"
                                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                                     <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" />
-                                    <Button Content="{Binding ButtonText}" Tag="{Binding}"
-                                            AutomationProperties.Name="{Binding Title}"
-                                            IsEnabled="{Binding CanActivate}" Click="OnStageClick"
-                                            HorizontalAlignment="Left" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="{Binding ButtonText}" Tag="{Binding}"
+                                                AutomationProperties.Name="{Binding Title}"
+                                                IsEnabled="{Binding CanActivate}" Click="OnStageClick" />
+                                        <Button Content="{Binding MaterialPinButtonText}"
+                                                IsVisible="{Binding IsDraw}"
+                                                Click="OnToggleMaterialPinClick" />
+                                        <Button Content="{DynamicResource Text.Cpu.Flow.RemoveRenderer}"
+                                                IsVisible="{Binding CanRemove}"
+                                                Click="OnRemoveRendererClick" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <Button Content="{DynamicResource Text.Cpu.Flow.AddRenderer}"
+                    IsEnabled="{Binding !IsReadOnly}"
+                    Click="OnAddRendererClick"
+                    HorizontalAlignment="Left" />
             <TextBlock Text="{DynamicResource Text.Inline.Locked}" IsVisible="{Binding IsReadOnly}"
                        TextWrapping="Wrap" />
             <Expander x:Name="FlowNotes" Header="{DynamicResource Text.Cpu.Flow.Notes}" HorizontalAlignment="Stretch">
