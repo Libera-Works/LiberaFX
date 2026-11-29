@@ -25,6 +25,59 @@ public static class RenderProgramBindings
                 HasGpuDrawMatrix(child));
     }
 
+    internal static GraphSnapshot LowerGpuBursts(GraphSnapshot graph)
+    {
+        var nodes = graph.Nodes.Select(n => n.ChildGraph is { } child && !GpuParticleEditorService.IsGpu(n.Kind)
+            ? n with { ChildGraph = LowerGpuBursts(child) } : n).ToList();
+        var gpuNodes = nodes.Where(node => GpuParticleEditorService.IsGpu(node.Kind)).ToDictionary(n => n.Id);
+        if (gpuNodes.Count == 0) return nodes.SequenceEqual(graph.Nodes) ? graph : graph with { Nodes = nodes.ToArray() };
+        var edges = new List<GraphConnectionSnapshot>();
+        var byTarget = graph.Connections.ToLookup(e => e.TargetNodeId);
+        var counterDef = GraphNodeDefinition.All.Single(d => d.TypeName == "SignalToNumber");
+        var composeDef = GraphNodeDefinition.All.Single(d => d.TypeName == "ComposeVector4");
+        var captureDef = GraphNodeDefinition.All.Single(d => d.TypeName == "SignalCaptureVector4");
+        static Guid DerivedId(string tag, Guid id) =>
+            new(SHA256.HashData(Encoding.UTF8.GetBytes($"{tag}:{id:D}")).AsSpan(0, 16), true);
+
+        foreach (var edge in graph.Connections)
+        {
+            if (gpuNodes.ContainsKey(edge.TargetNodeId) && edge.TargetPortId is "burstTrigger" or "burstCount")
+                continue;
+            edges.Add(edge);
+        }
+        foreach (var target in gpuNodes.Values)
+        {
+            var burstEdges = byTarget[target.Id].Where(e => e.TargetPortId == "burstTrigger").ToArray();
+            if (burstEdges.Length == 0) continue;
+            var counterId = DerivedId("LiberaFx.gpu-burst-count.v1", target.Id);
+            var vecId = DerivedId("LiberaFx.gpu-burst-vec.v1", target.Id);
+            var captureId = DerivedId("LiberaFx.gpu-burst-value.v1", target.Id);
+            var countDefault = target.Parameters?.FirstOrDefault(p => p.Id == "burstCount")?.Value is { } saved
+                ? saved.Clone() : JsonSerializer.SerializeToElement(0d);
+            nodes.Add(new(counterId, counterDef.Kind, $"{target.Name}: burst counter", target.X, target.Y,
+                counterDef.PortType, counterDef.PortCategory,
+                Parameters: [new(GraphLogicalSchema.ModeParameterId, $"enum:{GraphLogicalSchema.SignalToNumberModeTypeId:D}",
+                    JsonSerializer.SerializeToElement(2))]));
+            nodes.Add(new(vecId, composeDef.Kind, $"{target.Name}: burst count", target.X, target.Y,
+                composeDef.PortType, composeDef.PortCategory,
+                Parameters: [new("r", "float", countDefault)]));
+            nodes.Add(new(captureId, captureDef.Kind, $"{target.Name}: burst value", target.X, target.Y,
+                captureDef.PortType, captureDef.PortCategory));
+            foreach (var burstEdge in burstEdges)
+            {
+                edges.Add(burstEdge with { TargetNodeId = counterId, TargetPortId = GraphLogicalSchema.SignalInput });
+                edges.Add(burstEdge with { TargetNodeId = captureId, TargetPortId = GraphLogicalSchema.SignalInput });
+            }
+            var countEdge = byTarget[target.Id].SingleOrDefault(e => e.TargetPortId == "burstCount");
+            if (countEdge is not null)
+                edges.Add(countEdge with { TargetNodeId = vecId, TargetPortId = "r" });
+            edges.Add(new(vecId, captureId, "value", "value"));
+            edges.Add(new(counterId, target.Id, "burstCounterNode", GraphLogicalSchema.ValueOutput));
+            edges.Add(new(captureId, target.Id, "burstValueNode", "value"));
+        }
+        return graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
+    }
+
     public static byte[] CreateScene(GraphSnapshot graph, long programSequence,
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null) =>
         CreateSceneCore(graph, programSequence, resourceContext, options, allowSourceMetadata: false);
@@ -81,8 +134,14 @@ public static class RenderProgramBindings
         var renderNodes = new List<object>();
         var gpuDrawTransforms = new List<object>();
         var gpuEmitterTransforms = new List<object>();
+        var gpuBurstTriggers = new List<object>();
         foreach (var node in nodes.Values.Where(node => GpuParticleEditorService.IsGpu(node.Kind)))
         {
+            if (options?.HiddenPreviewNodeIds?.Contains(node.Id) == true) continue;
+            var burstCounter = connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == "burstCounterNode");
+            var burstValue = connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == "burstValueNode");
+            if (burstCounter is not null && burstValue is not null)
+                gpuBurstTriggers.Add(new { nodeId = node.Id, countNodeId = burstCounter.SourceNodeId, valueNodeId = burstValue.SourceNodeId });
             var emitterBindings = connections[node.Id].Where(edge => edge.TargetPortId?.StartsWith("emitterRow", StringComparison.Ordinal) == true).ToArray();
             if (emitterBindings.Length != 0)
             {
@@ -108,6 +167,7 @@ public static class RenderProgramBindings
         var drawIds = nodes.Keys.ToHashSet();
         foreach (var node in nodes.Values.Where(node => IsRenderNode(node.Kind)))
         {
+            if (options?.HiddenPreviewNodeIds?.Contains(node.Id) == true) continue;
             var localPath = instanceScopes.GetValueOrDefault(node.Id) ?? Array.Empty<Guid>();
             var instancePath = resourceContext?.GetInstancePath(node.Id, localPath) ?? localPath;
             if (GraphNodeDefinition.All.Single(d => d.Kind == node.Kind).TypeName == "ModelDraw")
@@ -357,6 +417,12 @@ public static class RenderProgramBindings
             {
                 var document = JsonNode.Parse(bytes)!;
                 document["gpuEmitterTransforms"] = JsonSerializer.SerializeToNode(gpuEmitterTransforms, JsonOptions);
+                bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
+            }
+            if (gpuBurstTriggers.Count != 0)
+            {
+                var document = JsonNode.Parse(bytes)!;
+                document["gpuBurstTriggers"] = JsonSerializer.SerializeToNode(gpuBurstTriggers, JsonOptions);
                 bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
             }
             if (proceduralResources.Length != 0)

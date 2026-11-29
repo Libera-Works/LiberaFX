@@ -191,6 +191,9 @@ public sealed partial class VfxProgram
                     Runtime = new GraphRuntimeDefinition("custom", 1, "signal"),
                     InputPorts = [new GraphInputPortDefinition("signal", "Signal", "Signal", GraphPortCategory.Signal)],
                     OutputPorts = [new GraphOutputPortDefinition("then", "Then", "Signal", GraphPortCategory.Signal)] };
+            if (node.Kind.Value == "CpuParticleBurst" && signalTypeOverrides is not null &&
+                signalTypeOverrides.TryGetValue(node.Id, out var burstTypeId))
+                return definition with { TypeId = burstTypeId };
             return definition;
         });
 

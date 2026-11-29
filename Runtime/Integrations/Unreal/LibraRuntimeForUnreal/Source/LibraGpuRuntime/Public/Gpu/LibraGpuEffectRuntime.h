@@ -65,6 +65,7 @@ public:
     // continue to use their original simulation-space positions.
     bool SetDrawTransform(const FMatrix44f& drawTransform, bool connected);
     bool SetEmitterTransform(const FMatrix44f& matrix);
+    void QueueBurst(uint32 count);
 
     void LoadSoftEffect();
 
@@ -107,6 +108,7 @@ private:
     uint32 FrameIndex = 0;
     double Elapsed = 0;
     double SpawnRemainder = 0;
+    uint32 PendingBurst = 0;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
     FMatrix44f AuthoredDrawTransform = FMatrix44f::Identity;

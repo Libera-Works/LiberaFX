@@ -86,6 +86,11 @@ struct Emitter {
     godot::String textureOutput;
     double remainder = 0.0;
     double spawnRate = -1.0;
+    bool hasBurstTrigger = false;
+    NodeId burstCountNode{};
+    NodeId burstValueNode{};
+    double lastBurstCounter = 0.0;
+    std::uint32_t pendingBurst = 0;
     std::uint32_t cursor = 0;
     std::uint32_t frame = 0;
 };

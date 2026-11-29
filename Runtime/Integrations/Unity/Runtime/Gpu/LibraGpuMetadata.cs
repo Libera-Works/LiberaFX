@@ -48,6 +48,7 @@ namespace LiberaFx.Unity
         public string purpose, format, programId, contentHash, sourceHash, particleBuffer, uniformBuffer;
         public bool runtimeExecuted;
         public bool emitterMatrix;
+        public bool emitterDeltaMatrix;
         public float spawnRate;
         public LibraGpuKernelMetadata[] kernels;
         public LibraGpuFlowMetadata[] flow;

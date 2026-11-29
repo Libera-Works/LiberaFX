@@ -75,6 +75,25 @@ public static class CpuParticleCompilation
         var ids = systems.Select(node => node.Id).ToHashSet();
         var edges = graph.Connections.Where(edge => !ids.Contains(edge.SourceNodeId) && !ids.Contains(edge.TargetNodeId)).ToList();
         var types = new Dictionary<Guid, Guid>();
+        foreach (var system in systems)
+        {
+            var burstEdges = graph.Connections.Where(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "burstTrigger").ToArray();
+            if (burstEdges.Length == 0) continue;
+            var burstNodeId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.BurstNode.v1:{system.Id:D}")).AsSpan(0, 16), true);
+            var burstTypeBytes = system.Id.ToByteArray(bigEndian: true);
+            burstTypeBytes[0] ^= 0x4c; burstTypeBytes[1] ^= 0x42; burstTypeBytes[2] ^= 0x46; burstTypeBytes[3] ^= 0x58;
+            var burstTypeId = new Guid(burstTypeBytes, bigEndian: true);
+            var burstCountDefault = system.Parameters?.FirstOrDefault(p => p.Id == "burstCount")?.Value is { } savedCount
+                ? savedCount.Clone() : JsonSerializer.SerializeToElement(0d);
+            nodes.Add(new GraphNodeSnapshot(burstNodeId, new GraphNodeKind("CpuParticleBurst"), "CPU Burst", system.X, system.Y,
+                "Signal", GraphPortCategory.Signal, Parameters: [new("burstCount", "float", burstCountDefault)]));
+            types.Add(burstNodeId, burstTypeId);
+            foreach (var burstEdge in burstEdges)
+                edges.Add(burstEdge with { TargetNodeId = burstNodeId, TargetPortId = "signal" });
+            var countEdge = graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "burstCount");
+            if (countEdge is not null)
+                edges.Add(countEdge with { TargetNodeId = burstNodeId, TargetPortId = "burstCount" });
+        }
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
         writer.Write(2u);
@@ -224,11 +243,19 @@ public static class CpuParticleCompilation
                 }
             }
             var meshEdge = graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "emitterMesh");
+            bool GraphNeedsMesh(GraphSnapshot g)
+            {
+                var emitterInputIds = g.Nodes.Where(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleEmitterInput").Select(n => n.Id).ToHashSet();
+                return g.Nodes.Any(n => CpuParticleSchema.Name(n.Kind) is
+                        "CpuParticleMeshPosition" or "CpuParticleMeshNormal" or "CpuParticleMeshUV" or "CpuParticleMeshColor" or
+                        "CpuParticleMeshVertexPosition" or "CpuParticleMeshVertexNormal" or "CpuParticleMeshVertexUV" or "CpuParticleMeshVertexColor" or
+                        "CpuParticleMeshVertexCount" or "CpuParticleMeshTriangleCount" ||
+                        n.ChildGraph is { } cg && GraphNeedsMesh(cg)) ||
+                    g.Connections.Any(e => emitterInputIds.Contains(e.SourceNodeId) && e.SourcePortId is
+                        "vertexCount" or "triangleCount" or "meshPosition" or "meshNormal" or "meshUv" or "meshVertexPosition" or "meshVertexNormal");
+            }
             var needsMesh = system.ChildGraph!.Nodes.Where(stage => CpuParticleSchema.IsStage(stage.Kind))
-                .SelectMany(stage => stage.ChildGraph!.Nodes).Any(node => CpuParticleSchema.Name(node.Kind) is
-                    "CpuParticleMeshPosition" or "CpuParticleMeshNormal" or "CpuParticleMeshUV" or "CpuParticleMeshColor" or
-                    "CpuParticleMeshVertexPosition" or "CpuParticleMeshVertexNormal" or "CpuParticleMeshVertexUV" or "CpuParticleMeshVertexColor" or
-                    "CpuParticleMeshVertexCount" or "CpuParticleMeshTriangleCount");
+                .Any(stage => GraphNeedsMesh(stage.ChildGraph!));
             if (needsMesh && meshEdge is null)
                 throw new InvalidDataException("Connect a Procedural Model to CPU Particle's Emitter Mesh before using mesh sampling nodes.");
             byte[] definition = [];
@@ -605,7 +632,7 @@ public static class CpuParticleCompilation
         writer.Write(bytes);
     }
 
-    public static object[] Draws(GraphSnapshot graph, IRenderResourceBindingContext? resources)
+    public static object[] Draws(GraphSnapshot graph, IRenderResourceBindingContext? resources, VfxCompileOptions? options = null)
     {
         var flat = GroupBoundaryLowering.Lower(graph);
         var systems = new List<(GraphNodeSnapshot Node, IReadOnlyList<Guid> Scope)>();
@@ -631,7 +658,13 @@ public static class CpuParticleCompilation
         var flatNodes = flat.Nodes.ToDictionary(n => n.Id);
         var flatIncoming = flat.Connections.ToLookup(e => e.TargetNodeId);
         var emptyScopes = new Dictionary<Guid, IReadOnlyList<Guid>>();
-        return systems.Select(item =>
+        return systems.Where(item =>
+        {
+            if (options?.HiddenPreviewNodeIds is not { Count: > 0 } hidden) return true;
+            if (hidden.Contains(item.Node.Id)) return false;
+            var drawNode = item.Node.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
+            return !hidden.Contains(drawNode.Id);
+        }).Select(item =>
         {
             var system = item.Node;
             var draw = system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
@@ -754,14 +787,14 @@ public static class CpuParticleCompilation
         [property: JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object[]? Textures,
         [property: JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object[]? Inputs);
 
-    public static byte[] AddDraws(byte[] scene, GraphSnapshot graph, IRenderResourceBindingContext? resources)
+    public static byte[] AddDraws(byte[] scene, GraphSnapshot graph, IRenderResourceBindingContext? resources, VfxCompileOptions? options = null)
     {
         if (!Contains(graph))
         {
             return scene;
         }
         var root = System.Text.Json.Nodes.JsonNode.Parse(scene)!.AsObject();
-        var draws = JsonSerializer.SerializeToNode(Draws(graph, resources));
+        var draws = JsonSerializer.SerializeToNode(Draws(graph, resources, options));
         if (draws!.AsArray().Any(d => d?["proceduralMaterial"] is not null || d?["proceduralTexture"] is not null))
         {
             var flat = GroupBoundaryLowering.Lower(graph);

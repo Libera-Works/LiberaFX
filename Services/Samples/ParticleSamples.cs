@@ -261,10 +261,13 @@ public static class ParticleSamples
             var spawnOut = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
             spawn.Wire(entry, spawnOut, "signal", "then");
             if (positionInput is { } center) spawn.Wire(center, spawnOut, "position");
+            var emitterIn = mesh ? spawn.Add("CpuParticleEmitterInput", "Emitter input") : Guid.Empty;
             if (mesh)
             {
-                var meshPosition = spawn.Add("CpuParticleMeshPosition", "Mesh surface position");
-                spawn.Wire(meshPosition, spawnOut, "position", "value");
+                var transformPoint = spawn.Add("TransformPoint", "Transform mesh point");
+                spawn.Wire(emitterIn, transformPoint, "point", "meshPosition");
+                spawn.Wire(emitterIn, transformPoint, "matrix", "matrix");
+                spawn.Wire(transformPoint, spawnOut, "position", "value");
             }
             var shape = spawn.Add("CpuParticleEmitterSphere", "Deterministic random direction", ("radius", "float", 1d));
             Guid direction;
@@ -280,8 +283,7 @@ public static class ParticleSamples
             else
             {
                 var normalized = spawn.Add("NormalizeVector3", "Sphere direction");
-                var source = mesh ? spawn.Add("CpuParticleMeshNormal", "Mesh surface normal") : shape;
-                spawn.Wire(source, normalized, "a", "value");
+                spawn.Wire(mesh ? emitterIn : shape, normalized, "a", mesh ? "meshNormal" : "value");
                 direction = spawn.Add("MultiplyVector3", "Outward speed", ("b", "vector3", new double[] { 3, 3, 3 }));
                 spawn.Wire(normalized, direction, "a", "value");
             }

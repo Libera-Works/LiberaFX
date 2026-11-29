@@ -903,6 +903,26 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         return Result::Ok;
     }
     for (auto& emitter : impl_->emitters) {
+        if (emitter.hasBurstTrigger) {
+            auto countVals = std::array<double, 4>{};
+            auto valVals = std::array<double, 4>{};
+            auto countW = std::uint8_t{}, valW = std::uint8_t{};
+            const auto r1 = emitter.instanceId == 0 ? host.rootValue(emitter.burstCountNode.data(), countVals.data(), countW)
+                : host.childValue(emitter.containerId.data(), emitter.instanceId, emitter.burstCountNode.data(), countVals.data(), countW);
+            const auto r2 = emitter.instanceId == 0 ? host.rootValue(emitter.burstValueNode.data(), valVals.data(), valW)
+                : host.childValue(emitter.containerId.data(), emitter.instanceId, emitter.burstValueNode.data(), valVals.data(), valW);
+            if (r1 == Result::Ok && r2 == Result::Ok && countW >= 1 && valW >= 1) {
+                const auto total = std::floor(countVals[0]);
+                const auto triggers = std::max(0.0, total - emitter.lastBurstCounter);
+                emitter.lastBurstCounter = total;
+                const auto perTrigger = std::isfinite(valVals[0]) && valVals[0] > 0.0 ? std::floor(valVals[0]) : 0.0;
+                const auto add = static_cast<std::uint32_t>(std::min(double(emitter.capacity), triggers * perTrigger));
+                if (add > 0) {
+                    const auto room = emitter.capacity > emitter.pendingBurst ? emitter.capacity - emitter.pendingBurst : 0u;
+                    emitter.pendingBurst += std::min(room, add);
+                }
+            }
+        }
         if (!emitter.hasEmitterMatrix) continue;
         for (auto row = 0u; row < 4; ++row) {
             auto values = std::array<double, 4>{};
@@ -934,12 +954,17 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         for (auto& emitter : impl_->emitters) {
             auto localTime = std::max(0.0, elapsed - emitter.startTime);
             auto localDelta = std::min(delta, localTime);
-            if (localDelta == 0) {
+            if (localDelta == 0 && emitter.pendingBurst == 0) {
                 continue;
             }
             emitter.remainder = std::min(emitter.remainder + (emitter.spawnRate >= 0 ? emitter.spawnRate : spawnPerSecond) * localDelta, double(emitter.capacity));
-            const auto count = static_cast<std::uint32_t>(emitter.remainder);
+            auto count = static_cast<std::uint32_t>(emitter.remainder);
             emitter.remainder -= count;
+            if (emitter.pendingBurst > 0) {
+                const auto room = emitter.capacity > count ? emitter.capacity - count : 0u;
+                count += std::min(room, emitter.pendingBurst);
+                emitter.pendingBurst = 0;
+            }
             auto* parameters = impl_->parameters.ptrw();
             putWord(parameters, emitter.capacity);
             putWord(parameters + 4, emitter.capacity);

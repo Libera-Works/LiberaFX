@@ -12,6 +12,8 @@ public static class CpuParticleModuleLibrary
     public static readonly Guid GravityForceId = Guid.Parse("29000000-0000-4000-8000-00000000000b");
     public static readonly Guid VortexForceId = Guid.Parse("29000000-0000-4000-8000-00000000000c");
     public static readonly Guid RadialVelocityId = Guid.Parse("29000000-0000-4000-8000-00000000000d");
+    public static readonly Guid TransformSpawnId = Guid.Parse("29000000-0000-4000-8000-00000000000e");
+    public static readonly Guid FollowEmitterId = Guid.Parse("29000000-0000-4000-8000-00000000000f");
 
     public static bool TryCreate(Guid id, out GroupAsset asset)
     {
@@ -38,6 +40,16 @@ public static class CpuParticleModuleLibrary
         if (id == RadialVelocityId)
         {
             asset = new GroupAsset(5, id, "Radial Velocity", 1, true, CreateRadialVelocity()) { Origin = GroupAssetOrigin.Standard };
+            return true;
+        }
+        if (id == TransformSpawnId)
+        {
+            asset = new GroupAsset(5, id, "Transform Spawn", 1, true, CreateTransformSpawn()) { Origin = GroupAssetOrigin.Standard };
+            return true;
+        }
+        if (id == FollowEmitterId)
+        {
+            asset = new GroupAsset(5, id, "Follow Emitter", 1, true, CreateFollowEmitter()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         asset = null!;
@@ -122,6 +134,54 @@ public static class CpuParticleModuleLibrary
         return b.Build();
     }
 
+    private static GraphSnapshot CreateTransformSpawn()
+    {
+        var b = new Builder("TransformSpawn");
+        var localPos = b.InputVec3("Local Position", [0, 0, 0]);
+        var localVel = b.InputVec3("Local Velocity", [0, 0, 0]);
+        var applyScale = b.InputFloat("Apply Scale", 1.0);
+        var emitter = b.Node("CpuParticleEmitterInput", "Emitter Input");
+        var posTr = b.Node("TransformPoint", "Transform TR");
+        b.Connect(emitter, posTr, "matrix", "trMatrix");
+        b.Connect(localPos, posTr, "point");
+        var posFull = b.Node("TransformPoint", "Transform Full");
+        b.Connect(emitter, posFull, "matrix", "matrix");
+        b.Connect(localPos, posFull, "point");
+        var clamped = b.Node("Clamp", "Clamp Scale Weight", ("b", "float", 0d), ("c", "float", 1d));
+        b.Connect(applyScale, clamped, "a");
+        var wVec = b.Node("ScalarToVector3", "Scale Weight Vector");
+        b.Connect(clamped, wVec, "a");
+        var diff = b.Binary("SubtractVector3", posFull, posTr, "Scale Offset");
+        var scaledDiff = b.Binary("MultiplyVector3", diff, wVec, "Scaled Offset");
+        var outPos = b.Binary("AddVector3", posTr, scaledDiff, "World Position");
+        var outVel = b.Node("TransformDirection", "World Velocity");
+        b.Connect(emitter, outVel, "matrix", "trMatrix");
+        b.Connect(localVel, outVel, "direction");
+        b.OutputVec3("Position", outPos);
+        b.OutputVec3("Velocity", outVel);
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateFollowEmitter()
+    {
+        var b = new Builder("FollowEmitter");
+        var position = b.InputVec3("Position", [0, 0, 0]);
+        var weight = b.InputFloat("Follow Weight", 1.0);
+        var emitter = b.Node("CpuParticleEmitterInput", "Emitter Input");
+        var moved = b.Node("TransformPoint", "Apply Delta Matrix");
+        b.Connect(emitter, moved, "matrix", "deltaMatrix");
+        b.Connect(position, moved, "point");
+        var clamped = b.Node("Clamp", "Clamp Follow Weight", ("b", "float", 0d), ("c", "float", 1d));
+        b.Connect(weight, clamped, "a");
+        var wVec = b.Node("ScalarToVector3", "Weight Vector");
+        b.Connect(clamped, wVec, "a");
+        var diff = b.Binary("SubtractVector3", moved, position, "Delta Offset");
+        var weighted = b.Binary("MultiplyVector3", diff, wVec, "Weighted Offset");
+        var outPos = b.Binary("AddVector3", position, weighted, "Followed Position");
+        b.OutputVec3("Position", outPos);
+        return b.Build();
+    }
+
     private sealed class Builder(string scope)
     {
         private readonly List<GraphNodeSnapshot> _nodes = [];
@@ -187,10 +247,10 @@ public static class CpuParticleModuleLibrary
             return id;
         }
 
-        public void Connect(Guid source, Guid target, string? targetPort)
+        public void Connect(Guid source, Guid target, string? targetPort, string? sourcePortOverride = null)
         {
             var sourceNode = _nodes.First(node => node.Id == source);
-            var sourcePort = GraphNodeDefinition.Find(sourceNode.Kind)?.OutputPorts?.FirstOrDefault()?.Id;
+            var sourcePort = sourcePortOverride ?? GraphNodeDefinition.Find(sourceNode.Kind)?.OutputPorts?.FirstOrDefault()?.Id;
             _edges.Add(new(source, target, targetPort, sourcePort));
         }
 

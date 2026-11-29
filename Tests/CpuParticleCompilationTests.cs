@@ -242,6 +242,8 @@ public static class CpuParticleCompilationTests
         VerifyMatrixInputs();
         VerifyFlipbook();
         VerifyParticleMaterials();
+        VerifyBurstTriggerLowering();
+        VerifyDeltaMatrixAndTrMatrix();
         ParticleAtlasTests.Run();
         var graph = Fixture();
         GraphValidator.ValidateDocument(graph);
@@ -567,6 +569,105 @@ public static class CpuParticleCompilationTests
     }
     private static bool Cpu(GraphNodeSnapshot node) => CpuParticleSchema.IsContainer(node.Kind);
     private static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);
+    private static void VerifyBurstTriggerLowering()
+    {
+        // 1. CPU Particle: OnStart -> CpuParticle.burstTrigger with burstCount=12
+        var cpuGraph = ParticleSamples.Create("CpuFountain");
+        var system = cpuGraph.Nodes.Single(Cpu);
+        var start = Node("OnStart");
+        var cpuParams = (system.Parameters ?? []).Where(p => p.Id is not "rate" and not "burst" and not "burstCount")
+            .Concat([Parameter("rate", "float", 0d), Parameter("burst", "int", 0), Parameter("burstCount", "float", 12d)]).ToArray();
+        var cpuWithBurst = new GraphSnapshot(
+            cpuGraph.Nodes.Select(n => n.Id == system.Id ? n with { Parameters = cpuParams } : n).Append(start).ToArray(),
+            cpuGraph.Connections.Append(new GraphConnectionSnapshot(start.Id, system.Id, "burstTrigger", "then")).ToArray());
+        GraphValidator.ValidateDocument(cpuWithBurst);
+        var cpuPkg = SpawnableGroupPackage.Compile(cpuWithBurst);
+        var expectedBurstTypeId = system.Id.ToByteArray(bigEndian: true);
+        expectedBurstTypeId[0] ^= 0x4c; expectedBurstTypeId[1] ^= 0x42; expectedBurstTypeId[2] ^= 0x46; expectedBurstTypeId[3] ^= 0x58;
+        Require(cpuPkg.ParentBytecode.AsSpan().IndexOf(expectedBurstTypeId) >= 0,
+            "CPU burstTrigger must compile into the parent VFX program with deterministic burst signal TypeId.");
+
+        // 2. GPU Particle: OnStart -> GpuParticle.burstTrigger with wired burstCount=24
+        var gpuGraph = ParticleSamples.Create("GpuCurl100k");
+        var gpuNode = gpuGraph.Nodes.Single(n => n.Kind.Value == "GpuParticle");
+        var gpuStart = Node("OnStart");
+        var countNode = Node("Float", Parameter("value", "float", 24d));
+        var gpuWithBurst = new GraphSnapshot(
+            gpuGraph.Nodes.Concat([gpuStart, countNode]).ToArray(),
+            gpuGraph.Connections.Concat([
+                new GraphConnectionSnapshot(gpuStart.Id, gpuNode.Id, "burstTrigger", "then"),
+                new GraphConnectionSnapshot(countNode.Id, gpuNode.Id, "burstCount")
+            ]).ToArray());
+        GraphValidator.ValidateDocument(gpuWithBurst);
+        var gpuPkg = SpawnableGroupPackage.Compile(gpuWithBurst);
+        using var renderDoc = JsonDocument.Parse(gpuPkg.RootRenderConfiguration);
+        Require(renderDoc.RootElement.TryGetProperty("gpuBurstTriggers", out var triggers) &&
+            triggers.GetArrayLength() == 1 &&
+            triggers[0].GetProperty("nodeId").GetString() == gpuNode.Id.ToString("D"),
+            "GPU burstTrigger must emit gpuBurstTriggers metadata in render_config.");
+    }
+
+    private static void VerifyDeltaMatrixAndTrMatrix()
+    {
+        var trGraph = new GraphSnapshot(
+            [Node("Transform", Parameter("position", "vector3", new double[] { 1, 2, 3 }), Parameter("scale", "vector3", new double[] { 5, 6, 7 })),
+             Node("ExtractTRMatrix")],
+            []);
+        var trNodes = trGraph.Nodes.ToArray();
+        trGraph = trGraph with { Connections = [new(trNodes[0].Id, trNodes[1].Id, "matrix", "value")] };
+        GraphValidator.ValidateDocument(trGraph);
+        var trProgram = VfxProgram.Compile(trGraph);
+        Require(trProgram.TypedInstructions.Count > 0, "ExtractTRMatrix must compile cleanly.");
+
+        var graph = ParticleSamples.Create("CpuFountain");
+        var system = graph.Nodes.Single(Cpu);
+        var child = system.ChildGraph!;
+        var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
+        var ug = update.ChildGraph!;
+        var attrsIn = ug.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesInput");
+        var attrsOut = ug.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+        LiberaFx.Services.Assets.CpuParticleModuleLibrary.TryCreate(
+            LiberaFx.Services.Assets.CpuParticleModuleLibrary.FollowEmitterId, out var followAsset);
+        var followId = Guid.NewGuid();
+        var followNode = new GraphNodeSnapshot(followId, GraphNodeKind.GraphGroup, followAsset.Name, 300, 300,
+            "Float", GraphPortCategory.Parameter, ChildGraph: followAsset.Graph,
+            GroupAsset: new GroupAssetReference(followAsset.Id, followAsset.Revision, false));
+        var posInPort = GroupBoundarySchema.InputPortId(
+            followAsset.Graph.Nodes.Single(n => n.Kind.Value == "GroupInputVector3" && n.Name == "Position").Id);
+        var posOutPort = GroupBoundarySchema.OutputPortId(
+            followAsset.Graph.Nodes.Single(n => n.Kind.Value == "GroupOutputVector3").Id);
+        var newUg = ug with
+        {
+            Nodes = [.. ug.Nodes, followNode],
+            Connections = [.. ug.Connections.Where(e => !(e.TargetNodeId == attrsOut.Id && e.TargetPortId == "position")),
+                new(attrsIn.Id, followId, posInPort, "position"),
+                new(followId, attrsOut.Id, "position", posOutPort)]
+        };
+        var transform = Node("Transform", Parameter("position", "vector3", new double[] { 2, 0, 0 }));
+        var fullGraph = graph with
+        {
+            Nodes = [.. graph.Nodes.Select(n => n.Id != system.Id ? n : system with
+            {
+                ChildGraph = child with { Nodes = child.Nodes.Select(s => s.Id != update.Id ? s : s with { ChildGraph = newUg }).ToArray() }
+            }), transform],
+            Connections = [.. graph.Connections, new(transform.Id, system.Id, "emitterMatrix", "value")]
+        };
+        GraphValidator.ValidateDocument(fullGraph);
+        var pkg = SpawnableGroupPackage.Compile(fullGraph);
+        Require(pkg.CpuPrograms.Length > 0, "Follow Emitter with Delta Matrix must compile cleanly.");
+
+        // Preview Solo/Mute visibility filter must hide non-soloed systems cleanly without mutating Distribution.
+        var hidden = PreviewVisibilityFilter.ComputeHiddenIds(fullGraph, new HashSet<Guid>(), new HashSet<Guid> { system.Id });
+        Require(!hidden.Contains(system.Id), "Soloed CpuParticle system must stay visible.");
+        var mutedHidden = PreviewVisibilityFilter.ComputeHiddenIds(fullGraph, new HashSet<Guid> { system.Id }, new HashSet<Guid>());
+        Require(mutedHidden.Contains(system.Id), "Muted CpuParticle system must be hidden.");
+        var mutedScene = CpuParticleCompilation.AddDraws("{\"type\":\"render_config\",\"nodes\":[]}"u8.ToArray(),
+            fullGraph, null, new VfxCompileOptions { HiddenPreviewNodeIds = mutedHidden });
+        using var mutedDoc = JsonDocument.Parse(mutedScene);
+        Require(mutedDoc.RootElement.GetProperty("cpuParticles").GetArrayLength() == 0,
+            "Muted CpuParticle system must emit zero preview draws.");
+    }
+
     private static GraphNodeSnapshot Node(string name, params NodeParameterSnapshot[] parameters)
     {
         var definition = Definition(name);

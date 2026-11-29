@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "liberafx/math/LbMatrixMath.h"
 
 namespace liberafx::cpu_particle_detail {
 auto enqueueInline(void*, Job job, void* context) noexcept -> bool
@@ -128,6 +129,57 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
     stepDelta = lastTime < 0 ? 0 : time - lastTime;
     lastTime = time;
+    {
+        auto currentMatrix = std::array<double, 16>{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+        auto hasEmitter = true;
+        for (auto row = 0u; row < 4; ++row)
+        {
+            auto values = std::array<double, 4>{};
+            auto width = std::uint8_t{};
+            if (root.valueComponents(emitterRowIds[row].data(), values.data(), width) != Result::Ok || width != 4)
+            {
+                hasEmitter = false;
+                break;
+            }
+            for (auto col = 0u; col < 4; ++col) currentMatrix[row * 4 + col] = values[col];
+        }
+        if (hasEmitter)
+        {
+            if (!hasPrevEmitterMatrix)
+            {
+                prevEmitterMatrix = currentMatrix;
+                deltaEmitterMatrix = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+                deltaEmitterPosition = {0, 0, 0};
+                hasPrevEmitterMatrix = true;
+            }
+            else
+            {
+                auto invPrev = math::LbMatrix{};
+                if (math::invertMatrix(prevEmitterMatrix, invPrev))
+                {
+                    for (auto r = 0u; r < 4; ++r)
+                    {
+                        for (auto c = 0u; c < 4; ++c)
+                        {
+                            auto sum = 0.0;
+                            for (auto k = 0u; k < 4; ++k) sum += currentMatrix[r * 4 + k] * invPrev[k * 4 + c];
+                            deltaEmitterMatrix[r * 4 + c] = sum;
+                        }
+                    }
+                }
+                else
+                {
+                    deltaEmitterMatrix = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+                }
+                deltaEmitterPosition = {
+                    currentMatrix[3] - prevEmitterMatrix[3],
+                    currentMatrix[7] - prevEmitterMatrix[7],
+                    currentMatrix[11] - prevEmitterMatrix[11]
+                };
+                prevEmitterMatrix = currentMatrix;
+            }
+        }
+    }
     for (auto& stage : stages)
     {
         for (auto& io : stage.io)
@@ -211,7 +263,9 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
             remainder -= requested;
         }
         requested += burst;
+        requested += triggeredBurst;
         burst = 0;
+        triggeredBurst = 0;
     }
     if (!std::isfinite(requested) || requested > capacity - live ||
         requested > 4294967295.0 - static_cast<double>(nextId) + 1)

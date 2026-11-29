@@ -16,7 +16,16 @@ internal static class CpuEmitterMatrixLowering
             Parameters: values.Length == 0 ? null : values.Select(v =>
                 new NodeParameterSnapshot(v.Id, v.Type, System.Text.Json.JsonSerializer.SerializeToElement(v.Value))).ToArray());
     }
-    internal static Guid[] RowIds(Guid system, string role) => Enumerable.Range(0, 4).Select(i => Id(system, role + "-row" + i)).ToArray();
+    internal static Guid[] RowIds(Guid system, string role)
+    {
+        if (role != "emitter") return Enumerable.Range(0, 4).Select(i => Id(system, role + "-row" + i)).ToArray();
+        return Enumerable.Range(0, 4).Select(i =>
+        {
+            var bytes = system.ToByteArray(bigEndian: true);
+            bytes[0] ^= 0x45; bytes[1] ^= 0x4d; bytes[2] ^= 0x54; bytes[3] ^= (byte)(0x30 + i);
+            return new Guid(bytes, bigEndian: true);
+        }).ToArray();
+    }
     internal static Binding Bind(GraphSnapshot graph, GraphNodeSnapshot system, string role = "emitter")
     {
         var source = graph.Connections.SingleOrDefault(e => e.TargetNodeId == system.Id && e.TargetPortId == role + "Matrix");
@@ -36,35 +45,11 @@ internal static class CpuEmitterMatrixLowering
         if (rows.Length == 0 && !hasEmitterInputs) { bindings = []; return graph; }
         var compose = Node("MatrixCompose", Id(stage, "matrix"));
         var innerRows = rows.Length > 0 ? Enumerable.Range(0, 4).Select(i => Id(stage, "row" + i)).ToArray() : [];
-        bindings = innerRows.Zip(rows, (inner, outer) => (inner, outer)).ToArray();
-        static double SystemNumber(GraphNodeSnapshot? sys, string paramId, double fallback)
-        {
-            var p = sys?.Parameters?.FirstOrDefault(item => item.Id == paramId);
-            return p is not null && p.Value.ValueKind == System.Text.Json.JsonValueKind.Number
-                ? p.Value.GetDouble() : fallback;
-        }
+        var usedCompose = false;
         GraphSnapshot Rewrite(GraphSnapshot current, bool root)
         {
             var nodes = current.Nodes.Select(n => n with { ChildGraph = n.ChildGraph is { } child ? Rewrite(child, false) : null }).ToList();
             var edges = current.Connections.ToList();
-            var usedCompose = false;
-            if (rows.Length > 0)
-            {
-                // Ordinary groups are flattened before invoking this method, so all shapes share these row inputs.
-                foreach (var shape in current.Nodes.Where(n => CpuParticleSchema.Name(n.Kind) is
-                             "CpuParticleEmitterBox" or "CpuParticleEmitterSphere" or "CpuParticleEmitterCircle" or
-                             "CpuParticleMeshPosition" or "CpuParticleMeshVertexPosition"))
-                {
-                    usedCompose = true;
-                    var transform = Node("TransformPoint", Id(shape.Id, "point"));
-                    for (var i = 0; i < edges.Count; i++)
-                        if (edges[i].SourceNodeId == shape.Id && edges[i].SourcePortId is null or "value")
-                            edges[i] = edges[i] with { SourceNodeId = transform.Id, SourcePortId = "value" };
-                    nodes.Add(transform);
-                    edges.Add(new(shape.Id, transform.Id, "point", "value"));
-                    edges.Add(new(compose.Id, transform.Id, "matrix", "value"));
-                }
-            }
             foreach (var emitterInput in current.Nodes.Where(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleEmitterInput").ToArray())
             {
                 nodes.RemoveAll(n => n.Id == emitterInput.Id);
@@ -103,6 +88,42 @@ internal static class CpuEmitterMatrixLowering
                                     nodes.Add(Node("MatrixCompose", replacementId));
                                 }
                                 break;
+                            case "trMatrix":
+                                if (rows.Length > 0)
+                                {
+                                    usedCompose = true;
+                                    nodes.Add(Node("ExtractTRMatrix", replacementId));
+                                    edges.Add(new(compose.Id, replacementId, "matrix", "value"));
+                                }
+                                else
+                                {
+                                    nodes.Add(Node("MatrixCompose", replacementId));
+                                }
+                                break;
+                            case "scale":
+                                if (rows.Length > 0)
+                                {
+                                    usedCompose = true;
+                                    nodes.Add(Node("DecomposeTransform", replacementId));
+                                    edges.Add(new(compose.Id, replacementId, "matrix", "value"));
+                                }
+                                else
+                                {
+                                    nodes.Add(Node("FloatX3", replacementId, ("value", "vector3", new double[] { 1, 1, 1 })));
+                                }
+                                break;
+                            case "deltaMatrix":
+                                nodes.Add(Node("MatrixCompose", replacementId));
+                                for (var row = 0; row < 4; row++)
+                                {
+                                    var rowNodeId = Id(emitterInput.Id, $"emitter-in-delta-row{row}");
+                                    nodes.Add(Node($"CpuParticleDeltaRow{row}", rowNodeId));
+                                    edges.Add(new(rowNodeId, replacementId, $"row{row}", "value"));
+                                }
+                                break;
+                            case "deltaPosition":
+                                nodes.Add(Node("CpuParticleDeltaPosition", replacementId));
+                                break;
                             case "time":
                                 nodes.Add(Node("Time", replacementId));
                                 break;
@@ -121,11 +142,32 @@ internal static class CpuEmitterMatrixLowering
                             case "triangleCount":
                                 nodes.Add(Node("CpuParticleMeshTriangleCount", replacementId));
                                 break;
+                            case "meshPosition":
+                                nodes.Add(Node("CpuParticleMeshPosition", replacementId));
+                                break;
+                            case "meshNormal":
+                                nodes.Add(Node("CpuParticleMeshNormal", replacementId));
+                                break;
+                            case "meshUv":
+                                nodes.Add(Node("CpuParticleMeshUv", replacementId));
+                                break;
+                            case "meshVertexPosition":
+                                nodes.Add(Node("CpuParticleMeshVertexPosition", replacementId));
+                                break;
+                            case "meshVertexNormal":
+                                nodes.Add(Node("CpuParticleMeshVertexNormal", replacementId));
+                                break;
                             default:
                                 throw new InvalidDataException($"Unknown Emitter Input output '{port}'.");
                         }
                     }
-                    var rewrittenPort = port is "vertexCount" or "triangleCount" ? "value" : null;
+                    var rewrittenPort = port switch
+                    {
+                        "scale" => rows.Length > 0 ? "scale" : null,
+                        "position" => rows.Length > 0 ? "value" : null,
+                        "time" or "seed" or "rate" or "capacity" => null,
+                        _ => "value"
+                    };
                     edges[Array.IndexOf(edges.ToArray(), edge)] = edge with { SourceNodeId = replacementId, SourcePortId = rewrittenPort };
                 }
             }
@@ -137,6 +179,14 @@ internal static class CpuEmitterMatrixLowering
             }
             return current with { Nodes = nodes, Connections = edges };
         }
-        return Rewrite(GroupBoundaryLowering.Lower(graph), true);
+        static double SystemNumber(GraphNodeSnapshot? sys, string paramId, double fallback)
+        {
+            var p = sys?.Parameters?.FirstOrDefault(item => item.Id == paramId);
+            return p is not null && p.Value.ValueKind == System.Text.Json.JsonValueKind.Number
+                ? p.Value.GetDouble() : fallback;
+        }
+        var result = Rewrite(GroupBoundaryLowering.Lower(graph), true);
+        bindings = usedCompose && rows.Length > 0 ? innerRows.Zip(rows, (inner, outer) => (inner, outer)).ToArray() : [];
+        return result;
     }
 }

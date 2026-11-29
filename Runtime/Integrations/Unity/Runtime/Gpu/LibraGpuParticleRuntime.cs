@@ -49,7 +49,10 @@ namespace LiberaFx.Unity
         MaterialPropertyBlock properties;
         Matrix4x4 drawTransform = Matrix4x4.identity;
         Matrix4x4 emitterTransform = Matrix4x4.identity;
+        Matrix4x4 prevEmitterTransform = Matrix4x4.identity;
+        bool hasPrevEmitterTransform;
         readonly Vector4[] emitterRows = new Vector4[4];
+        readonly Vector4[] emitterDeltaRows = new Vector4[4];
         public void SetEmitterTransform(Matrix4x4 matrix)
         {
             for (var row = 0; row < 4; row++)
@@ -386,7 +389,7 @@ namespace LiberaFx.Unity
 
         // Advances one isolated Spawnable GPU scope. Fractional births and circular
         // buffer position belong to this component instance and reset on configure.
-        public void StepSpawnable(float effectLocalDelta, Vector3 emitterPosition, Camera camera = null)
+        public void StepSpawnable(float effectLocalDelta, Vector3 emitterPosition, Camera camera = null, uint extraBurst = 0)
         {
             if (!spawnableStepMode)
                 throw new InvalidOperationException("Configure this GPU runtime for a Spawnable scope before stepping it.");
@@ -398,7 +401,7 @@ namespace LiberaFx.Unity
             if (double.IsNaN(amount) || double.IsInfinity(amount))
                 throw new ArgumentOutOfRangeException(nameof(effectLocalDelta), "Spawn count overflowed.");
             var whole = Math.Floor(amount);
-            var count = (uint)Math.Min(whole, program.capacity);
+            var count = (uint)Math.Min(whole + extraBurst, program.capacity);
             spawnFraction = (float)(amount - whole);
             StepCircular(effectLocalDelta, cursor, count, emitterPosition, camera);
             cursor = (cursor + count) % (uint)program.capacity;
@@ -435,6 +438,16 @@ namespace LiberaFx.Unity
                 for (var row = 0; row < 4; row++) emitterRows[row] = emitterTransform.GetRow(row);
                 compute.SetVectorArray("LibraGpuEmitterRows", emitterRows);
             }
+            if (program.emitterDeltaMatrix)
+            {
+                var delta = hasPrevEmitterTransform
+                    ? emitterTransform * prevEmitterTransform.inverse
+                    : Matrix4x4.identity;
+                for (var row = 0; row < 4; row++) emitterDeltaRows[row] = delta.GetRow(row);
+                compute.SetVectorArray("LibraGpuEmitterDeltaRows", emitterDeltaRows);
+            }
+            prevEmitterTransform = emitterTransform;
+            hasPrevEmitterTransform = true;
             submittedWork = true;
             for (int i = 0; i < program.flow.Length; i++)
             {

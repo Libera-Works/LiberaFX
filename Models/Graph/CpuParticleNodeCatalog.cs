@@ -31,7 +31,11 @@ public static class CpuParticleNodeCatalog
             ("054", "CpuParticleEmitterInput"),
             ("055", "CpuParticleMeshVertexPosition"), ("056", "CpuParticleMeshVertexNormal"),
             ("057", "CpuParticleMeshVertexUV"), ("058", "CpuParticleMeshVertexColor"),
-            ("059", "CpuParticleMeshVertexCount"), ("05a", "CpuParticleMeshTriangleCount")
+            ("059", "CpuParticleMeshVertexCount"), ("05a", "CpuParticleMeshTriangleCount"),
+            ("05b", "CpuParticleBurst"),
+            ("05c", "CpuParticleDeltaRow0"), ("05d", "CpuParticleDeltaRow1"),
+            ("05e", "CpuParticleDeltaRow2"), ("05f", "CpuParticleDeltaRow3"),
+            ("060", "CpuParticleDeltaPosition")
         };
         foreach (var (suffix, name) in entries)
         {

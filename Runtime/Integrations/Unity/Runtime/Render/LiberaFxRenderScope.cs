@@ -28,6 +28,10 @@ namespace LiberaFx.Unity
         private readonly List<LibraFluid2DInstance> fluidPrograms = new List<LibraFluid2DInstance>();
         private readonly Dictionary<LibraGpuParticleRuntime, LiberaFxPreparedGpuProgram> gpuDrawTransforms =
             new Dictionary<LibraGpuParticleRuntime, LiberaFxPreparedGpuProgram>();
+        private readonly Dictionary<LibraGpuParticleRuntime, double> gpuBurstCounters =
+            new Dictionary<LibraGpuParticleRuntime, double>();
+        private readonly Dictionary<LibraGpuParticleRuntime, uint> gpuPendingBursts =
+            new Dictionary<LibraGpuParticleRuntime, uint>();
         private readonly LiberaFxRenderStatisticsCounter statistics;
         private GameObject scopeObject;
         private double previousLocalTime;
@@ -194,7 +198,16 @@ namespace LiberaFx.Unity
                 foreach (var fluid in fluidPrograms) fluid.Step(localTime);
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning)
-                        gpu.StepSpawnable((float)localTime, emitterPosition);
+                        gpu.StepSpawnable((float)localTime, emitterPosition, extraBurst: ConsumeBurst(gpu));
+            }
+            else
+            {
+                foreach (var gpu in gpuPrograms)
+                {
+                    var burst = ConsumeBurst(gpu);
+                    if (gpu && gpu.IsRunning && burst != 0)
+                        gpu.StepSpawnable(0f, Vector3.zero, extraBurst: burst);
+                }
             }
             previousLocalTime = localTime;
         }
@@ -214,7 +227,16 @@ namespace LiberaFx.Unity
                 foreach (var fluid in fluidPrograms) fluid.Step(delta);
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning)
-                        gpu.StepSpawnable((float)delta, emitterPosition);
+                        gpu.StepSpawnable((float)delta, emitterPosition, extraBurst: ConsumeBurst(gpu));
+            }
+            else
+            {
+                foreach (var gpu in gpuPrograms)
+                {
+                    var burst = ConsumeBurst(gpu);
+                    if (gpu && gpu.IsRunning && burst != 0)
+                        gpu.StepSpawnable(0f, Vector3.zero, extraBurst: burst);
+                }
             }
             previousLocalTime = localTime;
         }
@@ -250,11 +272,36 @@ namespace LiberaFx.Unity
                     ReadDrawTransform(host, rootScope, containerId, instanceId, rows) :
                     (scopeObject ? scopeObject.transform.localToWorldMatrix : owner.localToWorldMatrix);
                 gpu.SetDrawTransform(draw, true);
+                var prep = gpuDrawTransforms[gpu];
+                if (prep.burstCountNodeBytes != null && prep.burstValueNodeBytes != null)
+                {
+                    var countResult = rootScope ? host.ReadRootValue(prep.burstCountNodeBytes, out var countVal)
+                        : host.ReadChildValue(containerId, instanceId, prep.burstCountNodeBytes, out countVal);
+                    var valResult = rootScope ? host.ReadRootValue(prep.burstValueNodeBytes, out var burstVal)
+                        : host.ReadChildValue(containerId, instanceId, prep.burstValueNodeBytes, out burstVal);
+                    if (countResult == NativeResult.Ok && valResult == NativeResult.Ok && countVal.ComponentCount >= 1 && burstVal.ComponentCount >= 1)
+                    {
+                        var total = Math.Floor(countVal.X);
+                        var prev = gpuBurstCounters.TryGetValue(gpu, out var saved) ? saved : 0d;
+                        var deltaTriggers = Math.Max(0d, total - prev);
+                        gpuBurstCounters[gpu] = total;
+                        var perTrigger = double.IsFinite(burstVal.X) && burstVal.X > 0 ? Math.Floor(burstVal.X) : 0d;
+                        var add = (uint)Math.Min((double)gpu.Capacity, deltaTriggers * perTrigger);
+                        if (add > 0) gpuPendingBursts[gpu] = (gpuPendingBursts.TryGetValue(gpu, out var cur) ? cur : 0u) + add;
+                    }
+                }
             }
             foreach (var fluid in fluidPrograms)
                 fluid.UpdateTransform(host.CoordinateBasis.EffectToHostMatrix() *
                     ReadDrawTransform(host, rootScope, containerId, instanceId, fluid.DrawRows));
             previousLocalTime = localTime;
+        }
+
+        private uint ConsumeBurst(LibraGpuParticleRuntime gpu)
+        {
+            if (!gpuPendingBursts.TryGetValue(gpu, out var burst)) return 0;
+            gpuPendingBursts.Remove(gpu);
+            return burst;
         }
 
         internal static Matrix4x4 ReadDrawTransform(NativeInstance.NativeSpawnableHostBase host,

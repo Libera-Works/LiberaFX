@@ -1,5 +1,7 @@
 {
   "Cpu.SpriteAnimationEnabled": "Use Sprite editor animation",
+  "Cpu.Port.BurstTrigger": "Burst",
+  "Cpu.Port.BurstCount": "Burst count",
   "Cpu.Texture.Source": "Texture source",
   "Cpu.Texture.Assigned": "Assigned texture",
   "Cpu.Texture.White": "White square",

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "typeId": "b0af61d2-29f6-4cc9-a71e-000000000020",
+  "namespace": "LiberaFx",
+  "kind": "ExtractTRMatrix",
+  "name": "Extract TR Matrix",
+  "displayNameKey": "Editor.Node.ExtractTRMatrix",
+  "descriptionKey": "Editor.Help.ExtractTRMatrix",
+  "group": "Matrices",
+  "groupNameKey": "Matrix.Group",
+  "portType": "Matrix",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    { "id": "matrix", "name": "Matrix", "portType": "Matrix", "category": "Parameter" }
+  ],
+  "outputPorts": [
+    { "id": "value", "name": "TR Matrix", "portType": "Matrix", "category": "Parameter" }
+  ],
+  "parameters": []
+}

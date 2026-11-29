@@ -196,6 +196,17 @@ struct System final {
     double frameDelta = 0;
     double realTime = 0, realDelta = 0;
     std::uint32_t initialBurst = 0;
+    std::uint32_t triggeredBurst = 0;
+    std::array<double, 16> prevEmitterMatrix{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    std::array<double, 16> deltaEmitterMatrix{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    std::array<double, 3> deltaEmitterPosition{};
+    bool hasPrevEmitterMatrix = false;
+    std::array<Id, 4> emitterRowIds{};
+    Id burstSignalTypeId() const noexcept {
+        auto result = id;
+        result[0] ^= 0x4cu; result[1] ^= 0x42u; result[2] ^= 0x46u; result[3] ^= 0x58u;
+        return result;
+    }
     bool customUpdateAge = false;
     bool usesReadById = false;
     ParticleSnapshot readSnapshot;

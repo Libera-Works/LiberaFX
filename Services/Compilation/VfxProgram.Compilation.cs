@@ -110,6 +110,7 @@ public sealed partial class VfxProgram
                 throw new InvalidDataException($"Matrix Game I/O port '{port.Name}' did not lower to four rows.");
             return port with { RuntimeNodeIds = outputs.Select(output => output.NodeId).ToArray() };
         }).ToArray();
+        graph = RenderProgramBindings.LowerGpuBursts(graph);
         renderConfiguration = RenderProgramBindings.CreateSceneForPackage(graph, 0, resourceContext, options);
         graph = SequenceSchema.Lower(graph);
         var nodes = Flatten(graph)

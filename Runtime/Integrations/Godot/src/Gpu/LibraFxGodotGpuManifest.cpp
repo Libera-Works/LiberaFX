@@ -1079,6 +1079,25 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
     auto emitterBindings = std::vector<std::pair<NodeId, MatrixRows>>{};
     result = readDrawMatrices(renderConfig, ids, emitterBindings, error, "gpuEmitterTransforms");
     if (result != Result::Ok) return result;
+    struct BurstBinding { NodeId id; NodeId countNode; NodeId valueNode; };
+    auto burstBindings = std::vector<BurstBinding>{};
+    if (!renderConfig.empty()) {
+        auto cfg = Dictionary{};
+        if (object(parseJson(renderConfig), cfg) && cfg.has("gpuBurstTriggers")) {
+            auto arr = Array{};
+            if (!array(cfg, "gpuBurstTriggers", arr)) return fail(error, "Invalid GPU burst trigger bindings");
+            for (auto i = 0; i < arr.size(); ++i) {
+                auto entry = Dictionary{};
+                auto b = BurstBinding{};
+                if (!object(arr[i], entry) || !nodeId(text(entry, "nodeId"), b.id) ||
+                    !nodeId(text(entry, "countNodeId"), b.countNode) ||
+                    !nodeId(text(entry, "valueNodeId"), b.valueNode)) {
+                    return fail(error, "Invalid GPU burst trigger binding");
+                }
+                burstBindings.push_back(b);
+            }
+        }
+    }
     for (auto i = 0; i < programs.size(); ++i) {
         auto program = godot::Dictionary{};
         auto delivery = godot::Dictionary{};
@@ -1115,6 +1134,12 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
         if (binding != bindings.end()) {
             emitter.hasMatrix = true;
             emitter.matrixRows = binding->second;
+        }
+        auto burstBinding = std::find_if(burstBindings.begin(), burstBindings.end(), [&](const auto& item) { return item.id == id; });
+        if (burstBinding != burstBindings.end()) {
+            emitter.hasBurstTrigger = true;
+            emitter.burstCountNode = burstBinding->countNode;
+            emitter.burstValueNode = burstBinding->valueNode;
         }
         emitters.push_back(std::move(emitter));
     }

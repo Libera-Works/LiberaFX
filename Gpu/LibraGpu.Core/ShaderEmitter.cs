@@ -50,6 +50,8 @@ internal static partial class ShaderEmitter
         Write("};");
         if (p.Kernels.Any(k => k.Nodes.Any(n => n.Uniform?.StartsWith("emitterRow", StringComparison.Ordinal) == true)))
             Write("float4 LibraGpuEmitterRows[4]; // Optional shape transform, independent of the 48-byte base frame ABI.");
+        if (p.Kernels.Any(k => k.Nodes.Any(n => n.Uniform?.StartsWith("emitterDelta", StringComparison.Ordinal) == true)))
+            Write("float4 LibraGpuEmitterDeltaRows[4]; // Optional emitter delta matrix, independent of the 48-byte base frame ABI.");
         for (int i = 0; i < p.Resources.Count; i++)
         {
             Write($"Texture2D<float4> LibraGpuTexture_{i:D4} : register(t{b.TextureRegisterBase + i});");
@@ -332,7 +334,11 @@ internal static partial class ShaderEmitter
             GpuOp.ReadUniform => n.Uniform switch { "deltaTime" => "LibraGpuDeltaTime", "time" => "LibraGpuTime", "emitterPosition" => "LibraGpuEmitterPosition",
                 "particleId" => "float(particleIndex)",
                 "emitterRow0" => "LibraGpuEmitterRows[0]", "emitterRow1" => "LibraGpuEmitterRows[1]",
-                "emitterRow2" => "LibraGpuEmitterRows[2]", "emitterRow3" => "LibraGpuEmitterRows[3]", _ => throw new InvalidOperationException() },
+                "emitterRow2" => "LibraGpuEmitterRows[2]", "emitterRow3" => "LibraGpuEmitterRows[3]",
+                "emitterDeltaRow0" => "LibraGpuEmitterDeltaRows[0]", "emitterDeltaRow1" => "LibraGpuEmitterDeltaRows[1]",
+                "emitterDeltaRow2" => "LibraGpuEmitterDeltaRows[2]", "emitterDeltaRow3" => "LibraGpuEmitterDeltaRows[3]",
+                "emitterDeltaPosition" => "float3(LibraGpuEmitterDeltaRows[0].w, LibraGpuEmitterDeltaRows[1].w, LibraGpuEmitterDeltaRows[2].w)",
+                _ => throw new InvalidOperationException() },
             GpuOp.ReadAttributeById => $"LibraGpuReadById_{n.Attribute!}({a[0]}, libraActiveLimit)",
             GpuOp.ReadParticleFound => $"LibraGpuParticleExistsById({a[0]}, libraActiveLimit)",
             GpuOp.Add => $"({Cast(0)} + {Cast(1)})",

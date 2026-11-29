@@ -1,3 +1,5 @@
+using LiberaFx.Services.Preview;
+
 namespace LiberaFx.ViewModels.Main;
 
 public partial class MainViewModel
@@ -9,4 +11,6 @@ public partial class MainViewModel
         get => _includePreviewDebugDraw;
         set => SetProperty(ref _includePreviewDebugDraw, value);
     }
+
+    public PreviewVisibilityState PreviewVisibility { get; } = new();
 }

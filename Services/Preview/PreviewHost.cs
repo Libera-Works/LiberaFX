@@ -80,6 +80,7 @@ public sealed class PreviewHost : IDisposable
                 model.ActiveGraphProvider.PropertyChanged += OnActiveGraphChanged;
                 model.Playback.StateChanged += OnPlaybackChanged;
                 model.PropertyChanged += OnPreviewOptionsChanged;
+                model.PreviewVisibility.Changed += OnPreviewVisibilityChanged;
                 AttachGraph(model.ActiveGraphProvider.Graph.Document);
                 Publish();
             });
@@ -134,6 +135,7 @@ public sealed class PreviewHost : IDisposable
     private void DetachGraph()
     {
         if (_model is not null) _model.PropertyChanged -= OnPreviewOptionsChanged;
+        if (_model is not null) _model.PreviewVisibility.Changed -= OnPreviewVisibilityChanged;
         if (_model is not null) _model.ActiveGraphProvider.PropertyChanged -= OnActiveGraphChanged;
         if (_model is not null) _model.Playback.StateChanged -= OnPlaybackChanged;
         if (_graph is not null)
@@ -156,6 +158,8 @@ public sealed class PreviewHost : IDisposable
     {
         if (e.PropertyName == nameof(MainViewModel.IncludePreviewDebugDraw)) Publish();
     }
+
+    private void OnPreviewVisibilityChanged(object? sender, EventArgs e) => Publish();
 
     private void OnHistoryChanged(object? sender, EventArgs e)
     {
@@ -245,7 +249,9 @@ public sealed class PreviewHost : IDisposable
             {
                 SignalRequests = _signalRequests.ToArray(),
                 SignalRequestSequence = _signalRequestSequence,
-                IncludePreviewDebugDraw = _model.IncludePreviewDebugDraw
+                IncludePreviewDebugDraw = _model.IncludePreviewDebugDraw,
+                HiddenPreviewNodeIds = PreviewVisibilityFilter.ComputeHiddenIds(
+                    graph, _model.PreviewVisibility.MutedSnapshot, _model.PreviewVisibility.SoloSnapshot)
             };
             _latest = publication;
             foreach (var client in _clients.Values) client.Channel.Writer.TryWrite(publication);

@@ -318,5 +318,33 @@
     "backendKey": "Modules.Backend.GenericPortable",
     "keywords": ["radial", "outward", "burst", "normal", "sphere", "velocity", "放射", "外向き", "法線", "初速"],
     "parameters": []
+  },
+  {
+    "id": "29000000-0000-4000-8000-00000000000e",
+    "nameKey": "Modules.TransformSpawn.Name",
+    "descriptionKey": "Modules.TransformSpawn.Description",
+    "categoryKey": "Modules.Category.Motion",
+    "phaseKey": "Modules.Phase.Initialize",
+    "unitsKey": "Modules.Units.InitialVelocity",
+    "inputsKey": "Modules.Inputs.TransformSpawn",
+    "outputsKey": "Modules.Outputs.TransformSpawn",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["transform", "spawn", "world", "emitter", "matrix", "scale", "変換", "ワールド", "エミッター"],
+    "parameters": []
+  },
+  {
+    "id": "29000000-0000-4000-8000-00000000000f",
+    "nameKey": "Modules.FollowEmitter.Name",
+    "descriptionKey": "Modules.FollowEmitter.Description",
+    "categoryKey": "Modules.Category.Motion",
+    "phaseKey": "Modules.Phase.UpdateStep",
+    "unitsKey": "Modules.Units.PositionStep",
+    "inputsKey": "Modules.Inputs.FollowEmitter",
+    "outputsKey": "Modules.Outputs.PositionStep",
+    "stateKey": "Modules.State.CallerOwned",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["follow", "emitter", "delta", "local", "attach", "追従", "エミッター", "差分"],
+    "parameters": []
   }
 ]

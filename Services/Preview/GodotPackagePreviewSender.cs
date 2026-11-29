@@ -83,6 +83,7 @@ internal sealed class GodotPackagePreviewSender
                 prev.DocumentId == publication.DocumentId &&
                 _lastTransport is not null && CompiledPreviewProtocol.SamePlayback(_lastTransport, publication) &&
                 prev.IncludePreviewDebugDraw == publication.IncludePreviewDebugDraw &&
+                prev.HiddenPreviewNodeIds.SetEquals(publication.HiddenPreviewNodeIds) &&
                 prev.Playback?.DebugDrawStopped == publication.Playback?.DebugDrawStopped &&
                 PackageParameterDelta.TryCreatePayload(prev.Graph, publication.Graph, publication.Sequence, out var deltaBytes, supportsCurveDelta))
             {
@@ -96,7 +97,8 @@ internal sealed class GodotPackagePreviewSender
                 options: new VfxCompileOptions
                 {
                     IncludePreviewDebugDraw = publication.IncludePreviewDebugDraw &&
-                        publication.Playback?.DebugDrawStopped != true
+                        publication.Playback?.DebugDrawStopped != true,
+                    HiddenPreviewNodeIds = publication.HiddenPreviewNodeIds
                 }, resourceContext: resources);
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             if (bytes.Length > MaxPackageBytes)

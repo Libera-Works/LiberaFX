@@ -222,7 +222,10 @@ public static class ParticleAbi
         { ["deltaTime"] = GpuType.Float, ["time"] = GpuType.Float, ["emitterPosition"] = GpuType.Float3,
             ["particleId"] = GpuType.Float,
             ["emitterRow0"] = GpuType.Float4, ["emitterRow1"] = GpuType.Float4,
-            ["emitterRow2"] = GpuType.Float4, ["emitterRow3"] = GpuType.Float4 });
+            ["emitterRow2"] = GpuType.Float4, ["emitterRow3"] = GpuType.Float4,
+            ["emitterDeltaRow0"] = GpuType.Float4, ["emitterDeltaRow1"] = GpuType.Float4,
+            ["emitterDeltaRow2"] = GpuType.Float4, ["emitterDeltaRow3"] = GpuType.Float4,
+            ["emitterDeltaPosition"] = GpuType.Float3 });
 
     public static bool IsBuiltinAttribute(string id) => Attributes.Any(a => a.Id == id);
 

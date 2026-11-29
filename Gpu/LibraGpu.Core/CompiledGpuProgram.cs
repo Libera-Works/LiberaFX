@@ -28,6 +28,8 @@ public sealed record GpuExportMetadata
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool EmitterMatrix { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EmitterDeltaMatrix { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? SpawnRate { get; init; }
     public int Version { get; init; } = 1;
@@ -121,7 +123,9 @@ public sealed class CompiledGpuProgram
         return new()
         {
             ProgramId = ProgramId,
-            EmitterMatrix = snapshot.TransformEmitterShape,
+            EmitterMatrix = snapshot.TransformEmitterShape ||
+                snapshot.Kernels.Any(k => k.Nodes.Any(n => n.Uniform?.StartsWith("emitterRow", StringComparison.Ordinal) == true)),
+            EmitterDeltaMatrix = snapshot.Kernels.Any(k => k.Nodes.Any(n => n.Uniform?.StartsWith("emitterDelta", StringComparison.Ordinal) == true)),
             Version = snapshot.SpawnRate is not null ? 3 : snapshot.TransformEmitterShape ? 2 : 1,
             SpawnRate = snapshot.SpawnRate,
             ContentHash = ContentHash,

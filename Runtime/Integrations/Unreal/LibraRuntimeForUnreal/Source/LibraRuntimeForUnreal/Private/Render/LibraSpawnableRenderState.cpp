@@ -330,6 +330,7 @@ struct FDefinition
     TArray<FGeneratedDrawTexture> GeneratedDrawTextures;
     TMap<FGuid, TArray<FGuid>> GpuDrawTransforms;
     TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
+    TMap<FGuid, TPair<FGuid, FGuid>> GpuBurstTriggers;
     uint64 GpuBytes = 0;
 };
 
@@ -353,6 +354,7 @@ struct FInstance
     TArray<TStrongObjectPtr<ULibraGpuEffectRuntime>> Gpu;
     TArray<FGuid> GpuRuntimeNodeIds;
     TArray<bool> GpuRuntimeIsFluid;
+    TMap<FGuid, double> GpuBurstCounters;
     ~FInstance()
     {
         for (auto& runtime : Gpu)
@@ -636,6 +638,25 @@ struct FLibraSpawnableRenderState::FImpl
                 transformMap.Add(nodeId, MoveTemp(rows));
             }
         }
+        }
+        const TArray<TSharedPtr<FJsonValue>>* gpuBurstTriggers = nullptr;
+        if (root->TryGetArrayField(TEXT("gpuBurstTriggers"), gpuBurstTriggers))
+        {
+            for (const auto& value : *gpuBurstTriggers)
+            {
+                auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+                auto id = FString{}, countText = FString{}, valueText = FString{};
+                auto nodeId = FGuid{}, countId = FGuid{}, valueId = FGuid{};
+                if (!object || !object->TryGetStringField(TEXT("nodeId"), id) ||
+                    !FGuid::Parse(id, nodeId) || !nodeId.IsValid() ||
+                    definition.GpuBurstTriggers.Contains(nodeId) ||
+                    !object->TryGetStringField(TEXT("countNodeId"), countText) ||
+                    !FGuid::Parse(countText, countId) || !countId.IsValid() ||
+                    !object->TryGetStringField(TEXT("valueNodeId"), valueText) ||
+                    !FGuid::Parse(valueText, valueId) || !valueId.IsValid())
+                    return Fail(TEXT("Invalid or duplicate GPU Burst trigger binding."));
+                definition.GpuBurstTriggers.Add(nodeId, TPair<FGuid, FGuid>(countId, valueId));
+            }
         }
         auto ids = TSet<FGuid>{};
         using EKind = ELibraPackageResourceKind;
@@ -2126,7 +2147,29 @@ struct FLibraSpawnableRenderState::FImpl
                     return Fail(gpu->LastError.IsEmpty()
                         ? TEXT("GPU draw Matrix binding is invalid.") : gpu->LastError);
                 }
-                if (delta > 0) gpu->Tick(static_cast<float>(delta));
+                auto triggeredBurst = uint32{0};
+                if (const auto* burstPair = instance->Definition->GpuBurstTriggers.Find(instance->GpuRuntimeNodeIds[gpuIndex]))
+                {
+                    auto countVec = FVector4{}, valVec = FVector4{};
+                    auto countWidth = int32{}, valWidth = int32{};
+                    const auto r1 = instance->Container.IsValid()
+                        ? Owner.ReadChildValue(instance->Container, instance->Id, burstPair->Key, countVec, countWidth)
+                        : Owner.ReadRootValue(burstPair->Key, countVec, countWidth);
+                    const auto r2 = instance->Container.IsValid()
+                        ? Owner.ReadChildValue(instance->Container, instance->Id, burstPair->Value, valVec, valWidth)
+                        : Owner.ReadRootValue(burstPair->Value, valVec, valWidth);
+                    if (r1 == ELibraRuntimeResult::Ok && r2 == ELibraRuntimeResult::Ok && countWidth >= 1 && valWidth >= 1)
+                    {
+                        const auto total = FMath::FloorToDouble(countVec.X);
+                        auto& prev = instance->GpuBurstCounters.FindOrAdd(instance->GpuRuntimeNodeIds[gpuIndex]);
+                        const auto triggers = FMath::Max(0.0, total - prev);
+                        prev = total;
+                        const auto perTrigger = FMath::IsFinite(valVec.X) && valVec.X > 0.0 ? FMath::FloorToDouble(valVec.X) : 0.0;
+                        triggeredBurst = static_cast<uint32>(FMath::Min(double(MAX_uint32), triggers * perTrigger));
+                        if (triggeredBurst > 0) gpu->QueueBurst(triggeredBurst);
+                    }
+                }
+                if (delta > 0 || triggeredBurst > 0) gpu->Tick(static_cast<float>(delta));
             }
             instance->PresentationRootTransform = ownerTransform;
             instance->bHasPresentationRootTransform = true;

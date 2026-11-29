@@ -6,6 +6,17 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
 {
     auto& context = *static_cast<Callback*>(call.context);
     auto& system = *context.system;
+    if (context.operation == 0x37)
+    {
+        if (std::isfinite(call.inputs[0]) && call.inputs[0] > 0.0)
+        {
+            const auto count = static_cast<std::uint64_t>(std::floor(call.inputs[0]));
+            system.triggeredBurst = static_cast<std::uint32_t>(
+                std::min<std::uint64_t>(UINT32_MAX - system.triggeredBurst, count));
+        }
+        call.selectedBranch = 0;
+        return Result::Ok;
+    }
     if (context.operation == 0x36)
     {
         if (system.incomingCount == system.incoming.size())
@@ -71,6 +82,15 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         if (operation == 0x4B) std::copy(sample.normal.begin(), sample.normal.end(), call.outputs);
         if (operation == 0x4C) std::copy(sample.uv.begin(), sample.uv.end(), call.outputs);
         if (operation == 0x4D) std::copy(sample.color.begin(), sample.color.end(), call.outputs);
+        return Result::Ok;
+    }
+    if (operation >= 0x5c && operation <= 0x5f) {
+        const auto row = static_cast<std::size_t>(operation - 0x5c);
+        std::copy_n(&system.deltaEmitterMatrix[row * 4], 4, call.outputs);
+        return Result::Ok;
+    }
+    if (operation == 0x60) {
+        std::copy(system.deltaEmitterPosition.begin(), system.deltaEmitterPosition.end(), call.outputs);
         return Result::Ok;
     }
     if (operation == 0x4E || operation == 0x4F) {

@@ -102,5 +102,12 @@
   "Modules.Inputs.VortexForce": "Position, Velocity, Center, Axis, Strength, Delta",
   "Modules.RadialVelocity.Name": "放射初速 (Radial Velocity)",
   "Modules.RadialVelocity.Description": "Center から Position への外向きベクトルを正規化して Speed を掛けます（Normalize(Position - Center) × Speed）。",
-  "Modules.Inputs.RadialVelocity": "Position (Vector3), Center (Vector3), Speed (Float)"
+  "Modules.Inputs.RadialVelocity": "Position (Vector3), Center (Vector3), Speed (Float)",
+  "Modules.TransformSpawn.Name": "スポーン座標変換 (Transform Spawn)",
+  "Modules.TransformSpawn.Description": "Emitter Input を使ってローカルの初期位置・初速度をワールド空間へ変換します（Apply Scale 0..1 でスケール影響を調整可能）。",
+  "Modules.Inputs.TransformSpawn": "Local Position (Vector3), Local Velocity (Vector3), Apply Scale (Float 0..1)",
+  "Modules.Outputs.TransformSpawn": "Position (Vector3), Velocity (Vector3)",
+  "Modules.FollowEmitter.Name": "エミッター追従 (Follow Emitter)",
+  "Modules.FollowEmitter.Description": "Emitter Input の Delta Matrix を使ってワールド空間の粒子をエミッターの動きへ追従させます（Follow Weight 0..1）。",
+  "Modules.Inputs.FollowEmitter": "Position (Vector3), Follow Weight (Float 0..1)"
 }

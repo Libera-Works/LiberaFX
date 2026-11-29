@@ -133,6 +133,10 @@ namespace LiberaFx.Unity
                     var prepared = ResolveGpuProgram(program, transforms);
                     prepared.emitterMatrixRowNodeBytes = renderConfiguration.gpuEmitterTransforms?
                         .SingleOrDefault(transform => transform.nodeId == prepared.nodeId)?.rowNodeBytes;
+                    var burstTrigger = renderConfiguration.gpuBurstTriggers?
+                        .SingleOrDefault(trigger => trigger.nodeId == prepared.nodeId);
+                    prepared.burstCountNodeBytes = burstTrigger?.countNodeBytes;
+                    prepared.burstValueNodeBytes = burstTrigger?.valueNodeBytes;
                     if (prepared.packageMetadata.emitterMatrix != (prepared.emitterMatrixRowNodeBytes != null))
                         throw new InvalidOperationException("Emitter Matrix shader and scope binding do not match.");
                     return prepared;
@@ -817,6 +821,20 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Invalid Emitter Matrix row identity.")).ToArray();
             }
             if (emitterIds.Count > 16) throw new InvalidOperationException("Too many Emitter Matrix bindings.");
+            var burstIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var trigger in payload.gpuBurstTriggers ?? Array.Empty<LiberaFxGpuBurstTriggerPayload>())
+            {
+                if (trigger == null || !TryCanonicalGuid(trigger.nodeId, out var nodeId) ||
+                    !burstIds.Add(nodeId) ||
+                    !TryCanonicalGuid(trigger.countNodeId, out var countNodeId) ||
+                    !TryCanonicalGuid(trigger.valueNodeId, out var valueNodeId))
+                    throw new InvalidOperationException("Invalid GPU Burst trigger binding.");
+                trigger.nodeId = nodeId;
+                trigger.countNodeId = countNodeId;
+                trigger.valueNodeId = valueNodeId;
+                trigger.countNodeBytes = new NativeSignal(countNodeId).Id;
+                trigger.valueNodeBytes = new NativeSignal(valueNodeId).Id;
+            }
             return payload;
         }
 

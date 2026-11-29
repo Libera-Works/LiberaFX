@@ -122,7 +122,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             signalRoutes.AddRange(CreateSignalRoutes(flat, signalProxies));
             var program = VfxProgram.CompileForPackage(RemoveLocalRoutes(parentWithSignalInputs, routedDelays),
                 out var render, signalTypes, scopeResources, options);
-            render = CpuParticleCompilation.AddDraws(render, cpuSource, scopeResources);
+            render = CpuParticleCompilation.AddDraws(render, cpuSource, scopeResources, options);
 
             var nodes = flat.Nodes.ToDictionary(node => node.Id);
             foreach (var node in flat.Nodes.Where(item => item.Kind == GraphNodeKind.SpawnableGroup))

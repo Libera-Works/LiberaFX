@@ -342,7 +342,10 @@ public partial class MainViewModel : ViewModelBase
 
     private GraphWorkspaceViewModel CreateWorkspace(bool initializeNew = false)
     {
-        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager(), GroupAssets, NodeDefinitions);
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager(), GroupAssets, NodeDefinitions)
+        {
+            PreviewVisibility = PreviewVisibility
+        };
         if (initializeNew)
         {
             workspace.InitializeFromSnapshot(GraphDefaults.CreateEffect());

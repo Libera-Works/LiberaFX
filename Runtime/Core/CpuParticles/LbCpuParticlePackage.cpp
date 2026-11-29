@@ -139,6 +139,16 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
 auto System::initialize(const CustomNodeDescriptor* registry, std::size_t registryCount, bool enableBatching) -> Result
 {
     initialBurst=burst;
+    triggeredBurst=0;
+    hasPrevEmitterMatrix=false;
+    prevEmitterMatrix={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    deltaEmitterMatrix={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    deltaEmitterPosition={};
+    for (auto i=0u; i<4; ++i) {
+        emitterRowIds[i]=id;
+        emitterRowIds[i][0]^=0x45u; emitterRowIds[i][1]^=0x4du;
+        emitterRowIds[i][2]^=0x54u; emitterRowIds[i][3]^=static_cast<std::uint8_t>(0x30u+i);
+    }
     warmupRemaining=warmupTime;
     if (!emitterDefinitionBytes.empty()) {
         auto status = procedural_adapter::decode(emitterDefinitionBytes.data(), emitterDefinitionBytes.size(), emitterDefinition);
@@ -154,7 +164,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     {
         inputSignalCount += std::count_if(stage.io.begin(), stage.io.end(), [](const auto& io) { return io.kind == 2; });
     }
-    constexpr std::size_t kBuiltinCallbackReserve = 40;
+    constexpr std::size_t kBuiltinCallbackReserve = 48;
     callbacks.reserve(kBuiltinCallbackReserve + inputSignalCount);
     descriptors.reserve(kBuiltinCallbackReserve + inputSignalCount + registryCount);
     auto add = [&](std::uint8_t operation, std::uint8_t width, bool signal,
@@ -209,6 +219,12 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     add(0x4D, 4, false, {1}, true);
     add(0x4E, 1, false, {}, false);
     add(0x4F, 1, false, {}, false);
+    add(0x5c, 4, false, {}, false);
+    add(0x5d, 4, false, {}, false);
+    add(0x5e, 4, false, {}, false);
+    add(0x5f, 4, false, {}, false);
+    add(0x60, 3, false, {}, false);
+    callbacks.push_back({this, burstSignalTypeId(), 0x37, 0});
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
         for (auto& io : stages[stageIndex].io)

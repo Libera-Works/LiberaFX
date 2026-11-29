@@ -10,6 +10,7 @@ public sealed record VfxCompileOptions
 {
     public bool IncludePreviewDebugDraw { get; init; }
     public bool OptimizeCpuParticleKernels { get; init; } = true;
+    public IReadOnlySet<Guid>? HiddenPreviewNodeIds { get; init; }
     public static VfxCompileOptions Distribution { get; } = new();
     public static VfxCompileOptions LiveTransfer { get; } = new() { IncludePreviewDebugDraw = true };
 }

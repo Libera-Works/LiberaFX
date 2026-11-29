@@ -375,6 +375,8 @@
   "Matrix.Source.Space.Component": "Component",
   "Matrix.Source.Space.World": "World",
   "Matrix.Node.Break": "Break Matrix",
+  "Editor.Node.ExtractTRMatrix": "Extract TR Matrix (No Scale)",
+  "Editor.Help.ExtractTRMatrix": "Extract Translation + Rotation from a Matrix with Scale reset to (1, 1, 1).",
   "Matrix.Node.Transform": "Transform",
   "Matrix.Node.Multiply": "Matrix Multiply (Parent x Local)",
   "Matrix.Node.Point": "Transform Point",
@@ -419,5 +421,9 @@
   "Editor.Error.GroupTooLarge": "Group asset is too large.",
   "Editor.HelpGroups": "Reusable groups",
   "Editor.HelpGroupsDescription": "Choose a project library in Settings / Projects. Select a graph group and use the inspector's save icon to publish it. The padlock icon locks or unlocks asset editing. Add saved groups from the node list; double-click a group to open it. Library updates are confirmed together and preserve locally edited instances.",
-  "Editor.HelpLanguageDescription": "Choose English or Japanese in Settings / Appearance / Language. Labels and tooltips update immediately. Project contents, node identifiers, and your names and comments are preserved."
+  "Editor.HelpLanguageDescription": "Choose English or Japanese in Settings / Appearance / Language. Labels and tooltips update immediately. Project contents, node identifiers, and your names and comments are preserved.",
+  "Outliner.RenderOnly": "Draw / Particle Only",
+  "Outliner.ClearVisibility": "Reset S/M",
+  "Preview.Solo": "Solo in preview (show only soloed nodes)",
+  "Preview.Mute": "Mute in preview (hide this node)"
 }

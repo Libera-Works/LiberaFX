@@ -1206,6 +1206,14 @@ bool ULibraGpuEffectRuntime::SetEmitterTransform(const FMatrix44f& matrix)
     return true;
 }
 
+void ULibraGpuEffectRuntime::QueueBurst(uint32 count)
+{
+    check(IsInGameThread());
+    if (!State) return;
+    const auto remaining = uint64(State->Capacity) > uint64(PendingBurst) ? uint64(State->Capacity) - uint64(PendingBurst) : 0ull;
+    PendingBurst += static_cast<uint32>(FMath::Min<uint64>(remaining, count));
+}
+
 bool ULibraGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, bool connected)
 {
     check(IsInGameThread());
@@ -1369,6 +1377,7 @@ bool ULibraGpuEffectRuntime::ResetEffect()
         ViewExtension = FSceneViewExtensions::NewExtension<FLibraGpuViewExtension>(State.ToSharedRef(), owner->GetWorld()->Scene);
     SpawnCursor = FrameIndex = 0;
     Elapsed = SpawnRemainder = 0;
+    PendingBurst = 0;
     LastError.Reset();
     return true;
 }
@@ -1428,6 +1437,7 @@ void ULibraGpuEffectRuntime::Stop()
     State.Reset();
     SpawnCursor = FrameIndex = 0;
     Elapsed = SpawnRemainder = 0;
+    PendingBurst = 0;
     DrawTransform = FMatrix44f::Identity;
     AuthoredDrawTransform = FMatrix44f::Identity;
     bHasDrawTransform = false;
@@ -1477,6 +1487,12 @@ void ULibraGpuEffectRuntime::Tick(float deltaTime)
     SpawnRemainder = FMath::Min(SpawnRemainder + double(SpawnPerSecond) * deltaTime, double(State->Capacity));
     auto count = uint32(SpawnRemainder);
     SpawnRemainder -= count;
+    if (PendingBurst > 0)
+    {
+        const auto room = uint32(State->Capacity) > count ? uint32(State->Capacity) - count : 0u;
+        count += FMath::Min(room, PendingBurst);
+        PendingBurst = 0;
+    }
     FLibraGpuFrame frame;
     frame.SpawnStart = SpawnCursor;
     frame.SpawnCount = count;

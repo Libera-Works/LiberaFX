@@ -1,5 +1,7 @@
 {
   "Cpu.SpriteAnimationEnabled": "Spriteエディターのアニメーションを使う",
+  "Cpu.Port.BurstTrigger": "バースト発火",
+  "Cpu.Port.BurstCount": "バースト数",
   "Cpu.Texture.Source": "テクスチャーの種類",
   "Cpu.Texture.Assigned": "割り当てたテクスチャー",
   "Cpu.Texture.White": "白い四角",

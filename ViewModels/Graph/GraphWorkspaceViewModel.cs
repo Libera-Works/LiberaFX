@@ -11,6 +11,7 @@ using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 
@@ -23,6 +24,13 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
     // Transient preview intent only: never a graph edit or an undoable command.
     public event EventHandler<Guid>? PreviewSignalRequested;
     public event EventHandler? PreviewRefreshRequested;
+
+    private PreviewVisibilityState? _previewVisibility;
+    public PreviewVisibilityState? PreviewVisibility
+    {
+        get => _previewVisibility ?? (_document != this ? _document.PreviewVisibility : null);
+        set => _previewVisibility = value;
+    }
 
     public void RequestPreviewRefresh() => _document.PreviewRefreshRequested?.Invoke(this, EventArgs.Empty);
 

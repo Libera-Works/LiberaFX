@@ -16,6 +16,7 @@ public sealed class PreviewPublication(long sequence, string documentId, GraphSn
     public IReadOnlyList<PreviewSignalRequest> SignalRequests { get; init; } = [];
     public long SignalRequestSequence { get; init; }
     public bool IncludePreviewDebugDraw { get; init; }
+    public IReadOnlySet<Guid> HiddenPreviewNodeIds { get; init; } = new HashSet<Guid>();
 }
 
 public sealed record PreviewParameterChange(IReadOnlyList<Guid> GraphPath, Guid NodeId,

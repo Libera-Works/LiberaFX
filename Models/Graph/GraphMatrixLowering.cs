@@ -13,7 +13,7 @@ public static class GraphMatrixLowering
     private static readonly HashSet<string> Kinds =
         ["MatrixCompose", "MatrixBreak", "Transform", "MatrixMultiply", "TransformPoint",
             "TransformDirection", "MatrixInverse", "DecomposeTransform", "MatrixRuntimeBoundary",
-            "RotatePoint", "TranslatePoint", "OwnerMatrix"];
+            "RotatePoint", "TranslatePoint", "OwnerMatrix", "ExtractTRMatrix"];
 
     public static bool IsMatrixNode(GraphNodeKind kind) => Kinds.Contains(kind.Value);
     private static bool IsMatrixNode(GraphNodeSnapshot node) => IsMatrixNode(node.Kind) ||
@@ -172,6 +172,17 @@ public static class GraphMatrixLowering
                             {
                                 var matrix = Matrix("matrix");
                                 for (var row = 0; row < 4; row++) Output($"row{row}", matrix[row]);
+                                break;
+                            }
+                        case "ExtractTRMatrix":
+                            {
+                                var inputs = RowInputs(Matrix("matrix"));
+                                var pos = Emit("MatrixRuntimeDecomposePosition", "tr-pos", inputs: inputs);
+                                var rot = Emit("MatrixRuntimeDecomposeRotation", "tr-rot", inputs: inputs);
+                                var scale = Emit("FloatX3", "tr-scale", [("value", "vector3", new double[] { 1d, 1d, 1d })]);
+                                Output("value", Enumerable.Range(0, 4).Select(row =>
+                                    Emit($"MatrixRuntimeTransformRow{row}", $"tr-row{row}",
+                                        inputs: [("position", pos), ("rotation", rot), ("scale", scale)])).ToArray());
                                 break;
                             }
                         case "Transform":

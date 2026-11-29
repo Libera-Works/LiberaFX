@@ -57,6 +57,7 @@ internal sealed class UnityPackagePreviewSender
             prev.DocumentId == publication.DocumentId &&
             CompiledPreviewProtocol.SamePlayback(prev, publication) &&
             prev.IncludePreviewDebugDraw == publication.IncludePreviewDebugDraw &&
+            prev.HiddenPreviewNodeIds.SetEquals(publication.HiddenPreviewNodeIds) &&
             prev.Playback?.DebugDrawStopped == publication.Playback?.DebugDrawStopped &&
             PackageParameterDelta.TryCreatePayload(prev.Graph, publication.Graph, publication.Sequence, out var deltaBytes, supportsCurveDelta))
         {
@@ -70,7 +71,8 @@ internal sealed class UnityPackagePreviewSender
             options: new VfxCompileOptions
             {
                 IncludePreviewDebugDraw = publication.IncludePreviewDebugDraw &&
-                    publication.Playback?.DebugDrawStopped != true
+                    publication.Playback?.DebugDrawStopped != true,
+                HiddenPreviewNodeIds = publication.HiddenPreviewNodeIds
             }, resourceContext: resources);
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
         var metadata = JsonSerializer.SerializeToUtf8Bytes(resources?.UnityPreviewBindings(), JsonOptions);

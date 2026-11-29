@@ -375,6 +375,8 @@
   "Matrix.Source.Space.Component": "Component",
   "Matrix.Source.Space.World": "World",
   "Matrix.Node.Break": "行列を行に分解",
+  "Editor.Node.ExtractTRMatrix": "TR 行列を抽出 (Scale なし)",
+  "Editor.Help.ExtractTRMatrix": "行列から平行移動と回転のみを抽出し、Scale を (1, 1, 1) にリセットします。",
   "Matrix.Node.Transform": "Transform (位置・回転・スケール)",
   "Matrix.Node.Multiply": "行列の積 (親 × ローカル)",
   "Matrix.Node.Point": "座標を変換",
@@ -419,5 +421,9 @@
   "Editor.Error.GroupTooLarge": "グループ資産のファイルが大きすぎます。",
   "Editor.HelpGroups": "再利用できるグループ",
   "Editor.HelpGroupsDescription": "設定の「プロジェクト」でライブラリを指定します。グラフグループを選択し、インスペクターの保存アイコンで資産として保存します。鍵アイコンで資産の編集をロック・解除できます。保存したグループはノード一覧から追加し、ダブルクリックで開きます。ライブラリの更新はまとめて確認し、ローカル編集のあるインスタンスは保持します。",
-  "Editor.HelpLanguageDescription": "設定の「外観」→「言語」で English または日本語を選択します。ラベルとツールチップはすぐに切り替わります。プロジェクトの内容やノード識別子、入力した名前・コメントは変更しません。"
+  "Editor.HelpLanguageDescription": "設定の「外観」→「言語」で English または日本語を選択します。ラベルとツールチップはすぐに切り替わります。プロジェクトの内容やノード識別子、入力した名前・コメントは変更しません。",
+  "Outliner.RenderOnly": "描画 / パーティクルのみ",
+  "Outliner.ClearVisibility": "S/M リセット",
+  "Preview.Solo": "プレビューでソロ表示（チェックした要素のみ描画）",
+  "Preview.Mute": "プレビューでミュート（この描画を非表示）"
 }

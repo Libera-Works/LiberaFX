@@ -55,6 +55,25 @@ public sealed class GraphNodeViewModel : ObservableObject
     public bool IsSpawnableGroup => Definition.Kind == GraphNodeKind.SpawnableGroup;
     public bool IsSequence => SequenceSchema.IsSequence(Definition.Kind);
     public bool IsPreviewDebugDraw => Definition.Kind.Value is "DebugText" or "DebugModel";
+    public bool IsVisibilityToggleable => PreviewVisibilityFilter.IsToggleable(Definition.Kind);
+    public bool IsPreviewMuted
+    {
+        get => _workspace.PreviewVisibility?.IsMuted(Id) == true;
+        set
+        {
+            if (IsPreviewMuted != value) _workspace.PreviewVisibility?.ToggleMute(Id);
+            OnPropertyChanged();
+        }
+    }
+    public bool IsPreviewSolo
+    {
+        get => _workspace.PreviewVisibility?.IsSolo(Id) == true;
+        set
+        {
+            if (IsPreviewSolo != value) _workspace.PreviewVisibility?.ToggleSolo(Id);
+            OnPropertyChanged();
+        }
+    }
     public string PreviewDebugDrawStatus => !IsPreviewDebugDraw ? string.Empty :
         LocalizationService.Shared.Get(Parameters?.FirstOrDefault(item => item.Id == "enabled")?.Value.GetBoolean() == false
             ? "DebugDraw.Disabled" : "DebugDraw.Active");
@@ -524,6 +543,14 @@ public sealed class GraphNodeViewModel : ObservableObject
         _definition = EffectiveDefinition(definition, parameters, ChildGraph);
         GroupAsset = ChildGraph is not null ? groupAsset : null;
         GroupOverrides = ChildGraph is not null ? groupOverrides : null;
+        if (IsVisibilityToggleable && _workspace.PreviewVisibility is { } visibility)
+        {
+            visibility.Changed += (_, _) =>
+            {
+                OnPropertyChanged(nameof(IsPreviewMuted));
+                OnPropertyChanged(nameof(IsPreviewSolo));
+            };
+        }
         _parameters = parameters;
         InlineParameters = VisibleParameters(_definition)
             .Select(parameter => new NodeParameterEditorViewModel(workspace, this, parameter)).ToArray();

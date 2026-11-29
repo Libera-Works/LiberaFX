@@ -3,10 +3,19 @@
              xmlns:vmPanels="using:LiberaFx.ViewModels.Panels"
              x:Class="LiberaFx.Views.Panels.OutlinerView"
              x:DataType="vmPanels:OutlinerViewModel">
-    <Grid RowDefinitions="Auto,*">
-        <TextBox Margin="10" PlaceholderText="{DynamicResource Text.Panels.SearchNodes}"
+    <Grid RowDefinitions="Auto,Auto,*">
+        <TextBox Margin="10,10,10,4" PlaceholderText="{DynamicResource Text.Panels.SearchNodes}"
                  Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-        <TreeView Grid.Row="1"
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="10,0,10,6">
+            <ToggleButton Padding="6,2" FontSize="11"
+                          IsChecked="{Binding ShowOnlyRenderNodes, Mode=TwoWay}"
+                          Content="{DynamicResource Text.Outliner.RenderOnly}" />
+            <Button Padding="6,2" FontSize="11"
+                    IsVisible="{Binding HasActiveVisibilityFilter}"
+                    Command="{Binding ClearVisibilityFiltersCommand}"
+                    Content="{DynamicResource Text.Outliner.ClearVisibility}" />
+        </StackPanel>
+        <TreeView Grid.Row="2"
                   ItemsSource="{Binding Nodes}"
                   SelectedItem="{Binding SelectedNode, Mode=TwoWay}">
             <TreeView.Styles>
@@ -17,10 +26,25 @@
             </TreeView.Styles>
             <TreeView.ItemTemplate>
                 <TreeDataTemplate DataType="vmPanels:OutlinerNode" ItemsSource="{Binding Children}">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="2,1">
-                        <TextBlock Text="{Binding Name}" />
-                        <TextBlock Grid.Column="1" Text="{Binding PortType}"
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="2,1">
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding PortType}" VerticalAlignment="Center"
                                    Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2"
+                                    IsVisible="{Binding IsVisibilityToggleable}">
+                            <ToggleButton Width="20" Height="20" Padding="0" FontSize="10" FontWeight="Bold"
+                                          IsChecked="{Binding IsSolo, Mode=TwoWay}"
+                                          ToolTip.Tip="{DynamicResource Text.Preview.Solo}"
+                                          AutomationProperties.Name="{DynamicResource Text.Preview.Solo}">
+                                <TextBlock Text="S" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </ToggleButton>
+                            <ToggleButton Width="20" Height="20" Padding="0" FontSize="10" FontWeight="Bold"
+                                          IsChecked="{Binding IsMuted, Mode=TwoWay}"
+                                          ToolTip.Tip="{DynamicResource Text.Preview.Mute}"
+                                          AutomationProperties.Name="{DynamicResource Text.Preview.Mute}">
+                                <TextBlock Text="M" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </ToggleButton>
+                        </StackPanel>
                     </Grid>
                 </TreeDataTemplate>
             </TreeView.ItemTemplate>
