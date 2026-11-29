@@ -55,6 +55,26 @@ public sealed class GraphNodeViewModel : ObservableObject
     public bool IsSpawnableGroup => Definition.Kind == GraphNodeKind.SpawnableGroup;
     public bool IsSequence => SequenceSchema.IsSequence(Definition.Kind);
     public bool IsPreviewDebugDraw => Definition.Kind.Value is "DebugText" or "DebugModel";
+    public bool IsCpuSpriteDraw => Definition.TypeName == "CpuParticleSpriteDraw";
+    public string CpuSpriteDrawSummary
+    {
+        get
+        {
+            if (!IsCpuSpriteDraw) return string.Empty;
+            var hasMaterial = _workspace.Connections.Any(c => c.Target == this && c.TargetPortId == "material");
+            var texSrc = Parameters?.FirstOrDefault(p => p.Id == "textureSource")?.Value;
+            var srcLabel = hasMaterial ? "Material Pin" :
+                texSrc is { ValueKind: JsonValueKind.Number } n && n.TryGetInt32(out var mode)
+                    ? mode switch { 1 => "Builtin: White", 2 => "Builtin: Radial Glow", _ => "Texture" }
+                    : "Texture";
+            var blend = Parameters?.FirstOrDefault(p => p.Id == "blendMode")?.Value.GetString() ?? "Alpha";
+            var flip = Parameters?.FirstOrDefault(p => p.Id == "flipbookEnabled")?.Value.ValueKind == JsonValueKind.True;
+            if (!flip) return $"{srcLabel} • {blend}";
+            var cols = Parameters?.FirstOrDefault(p => p.Id == "atlasColumns")?.Value.GetInt32() ?? 1;
+            var rows = Parameters?.FirstOrDefault(p => p.Id == "atlasRows")?.Value.GetInt32() ?? 1;
+            return $"{srcLabel} • {blend} • Flipbook {cols}x{rows}";
+        }
+    }
     public bool IsVisibilityToggleable => PreviewVisibilityFilter.IsToggleable(Definition.Kind);
     public bool IsPreviewMuted
     {
@@ -477,10 +497,12 @@ public sealed class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(LifecycleSummaryHelp));
         OnPropertyChanged(nameof(PreviewSignalSendHelp));
         OnPropertyChanged(nameof(PreviewDebugDrawStatus));
+        OnPropertyChanged(nameof(CpuSpriteDrawSummary));
     }
     internal void RefreshLifecyclePresentation()
     {
         OnPropertyChanged(nameof(PreviewDebugDrawStatus));
+        OnPropertyChanged(nameof(CpuSpriteDrawSummary));
         OnPropertyChanged(nameof(LifecycleSummary));
         OnPropertyChanged(nameof(LifecycleSummaryHelp));
     }

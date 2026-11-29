@@ -96,6 +96,12 @@ public sealed class NodeParameterEditorViewModel : ObservableObject
     {
         get
         {
+            if (_exposed is null && _node.Definition.TypeName == "CpuParticleSpriteDraw" &&
+                Id is "textureSource" or "assetPath" &&
+                _graph.Connections.Any(c => c.Target == _node && c.TargetPortId == "material"))
+            {
+                return false;
+            }
             if (_definition.EnabledWhen is not { } condition) return true;
             var dependency = _node.Definition.Parameters.FirstOrDefault(item => item.Id == condition.Parameter);
             return dependency is not null && JsonElement.DeepEquals(_node.GetParameterValue(dependency), condition.Expected);

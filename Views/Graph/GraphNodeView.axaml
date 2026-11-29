@@ -99,6 +99,9 @@
             <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsPreviewDebugDraw}"
                        Text="{Binding PreviewDebugDrawStatus}" TextWrapping="Wrap" FontSize="11"
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+            <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsCpuSpriteDraw}"
+                       Text="{Binding CpuSpriteDrawSummary}" TextWrapping="Wrap" FontSize="11"
+                       Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             <Grid Grid.Row="2"
                   Margin="8"
                   IsVisible="{Binding HasPorts}"
