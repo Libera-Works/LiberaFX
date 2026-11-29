@@ -74,7 +74,7 @@ public static class CpuParticleSchema
                 new(motion.Id, output.Id, "velocity", "velocity")
             ]);
         }
-        var emitter = Node("CpuParticleEmitterSphere", 340, 140, null, ("radius", "float", 0.25));
+        var emitter = Node("CpuParticleEmitterInput", 80, 220);
         var velocity = Node("FloatX3", 340, 280, null, ("value", "vector3", new double[] { 0, 2.5, 0 }));
         var life = Node("Float", 340, 410, null, ("value", "float", 1.5));
         var size = Node("FloatX2", 340, 520, null, ("value", "vector2", new double[] { 0.16, 0.16 }));
@@ -82,7 +82,7 @@ public static class CpuParticleSchema
         return new([entry, emitter, velocity, life, size, color, output],
         [
             new(entry.Id, output.Id, "signal", "then"),
-            new(emitter.Id, output.Id, "position", "value"),
+            new(emitter.Id, output.Id, "position", "position"),
             new(velocity.Id, output.Id, "velocity", null),
             new(life.Id, output.Id, "life", null),
             new(size.Id, output.Id, "size", null),
