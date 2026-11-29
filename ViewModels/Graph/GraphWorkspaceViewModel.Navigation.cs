@@ -163,6 +163,10 @@ public sealed partial class GraphWorkspaceViewModel
 
     public void NavigateToGraph(int depth)
     {
+        if (IsInlineWorkspace && depth < _inlineRootDepth)
+        {
+            depth = _inlineRootDepth;
+        }
         if (depth < 0 || depth > _graphPath.Count || depth == _graphPath.Count)
         {
             return;

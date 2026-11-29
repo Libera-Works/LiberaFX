@@ -12,6 +12,7 @@ class ULibraSpawnableComponent;
 class UStaticMesh;
 class UMaterialInterface;
 class FLibraProceduralGeometry;
+class FSceneInterface;
 
 class FLibraNativeInstancedMeshPrimitive final
 {

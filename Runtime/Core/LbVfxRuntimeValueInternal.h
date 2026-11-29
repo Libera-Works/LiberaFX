@@ -589,9 +589,13 @@ inline auto validEnumSelectValueTypes(const std::uint8_t *data,
 
 inline auto validCurveInstruction(const std::uint8_t *current,
                                   std::uint16_t /*version*/) noexcept -> bool {
-  if (current[16] != curveOpcode || current[17] != 1 || current[18] != 0 ||
-      current[19] != 0 || current[20] != 0 || current[21] != 0 ||
-      current[22] != 0 || current[23] != 0 || read32(current + 24) != noInput ||
+  const auto aIndex = read32(current + 24);
+  const bool hasTimeInput = aIndex != noInput;
+  if (current[16] != curveOpcode || current[17] != 1 ||
+      current[18] != (hasTimeInput ? 1 : 0) ||
+      current[19] != 0 || current[20] != 0 ||
+      current[21] > (hasTimeInput ? 3 : 0) ||
+      current[22] != 0 || current[23] != 0 ||
       read32(current + 28) != noInput) {
     return false;
   }

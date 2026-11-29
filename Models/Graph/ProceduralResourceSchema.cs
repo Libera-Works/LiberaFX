@@ -328,6 +328,18 @@ public static class ProceduralResourceSchema
         }
         var recipe = Read(definition, parameters);
         var ports = (definition.InputPorts ?? []).ToList();
+        if (Name(definition.Kind) == "ProceduralMaterial")
+        {
+            var usedSlots = recipe.Operations
+                .Where(op => op.Kind == 30 && op.Values is { Length: > 0 })
+                .Select(op => (int)Math.Round(op.Values[0]))
+                .Where(slot => slot is >= 0 and <= 3)
+                .ToHashSet();
+            ports.RemoveAll(port =>
+                port.Id.StartsWith("texture", StringComparison.Ordinal) &&
+                int.TryParse(port.Id.AsSpan(7), out var slot) &&
+                !usedSlots.Contains(slot));
+        }
         var values = definition.Parameters.ToList();
         void Add(Guid id, float[] data, string label, Func<int, string?> nameOf, int maxBlocks)
         {
@@ -368,8 +380,11 @@ public static class ProceduralResourceSchema
             Add(modifier.Id, modifier.Values, $"{index + 1}. {ModifierNames[modifier.Kind]}",
                 j => ModelParameterName((int)modifier.Kind, j), (modifier.Flags & 2) != 0 ? 4 : 3);
         foreach (var (op, index) in recipe.Operations.Select((op, i) => (op, i)))
+        {
+            if (op.Kind == 30) continue;
             Add(op.Id, op.Values, $"{index + 1}. {PixelNames[op.Kind]}",
                 j => PixelParameterName((int)op.Kind, j), 3);
+        }
         return definition with { InputPorts = ports, Parameters = values };
     }
 }

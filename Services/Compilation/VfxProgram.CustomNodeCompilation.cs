@@ -482,8 +482,11 @@ public sealed partial class VfxProgram
                     definition.GetInputPortCategory(port.Id) == GraphPortCategory.Parameter).ToArray();
                 var signalInputs = (definition.InputPorts ?? []).Where(port =>
                     definition.GetInputPortCategory(port.Id) == GraphPortCategory.Signal).ToArray();
+                var excludeLoweredNormal = definition.Kind.Value is
+                    "CpuParticleEmitterSphere" or "CpuParticleEmitterBox" or "CpuParticleEmitterCircle";
                 var parameterOutputs = (definition.OutputPorts ?? []).Where(port =>
-                    definition.GetOutputPortCategory(port.Id) == GraphPortCategory.Parameter).ToArray();
+                    definition.GetOutputPortCategory(port.Id) == GraphPortCategory.Parameter &&
+                    (!excludeLoweredNormal || port.Id != "normal")).ToArray();
                 var signalOutputs = (definition.OutputPorts ?? []).Where(port =>
                     definition.GetOutputPortCategory(port.Id) == GraphPortCategory.Signal).ToArray();
                 if (inputPorts.Length > 4 || signalInputs.Length > 1 ||
@@ -629,6 +632,8 @@ public sealed partial class VfxProgram
             else if (opcode == VfxOpcode.FCurve)
             {
                 if (node.Curve is null) throw new InvalidDataException($"Node '{node.Name}' has no F-Curve data.");
+                inputA = Input(node, definition, "time", 1, out inputASourceComponent, out inputAIsColor);
+                inputAWidth = inputA < 0 ? 0 : 1;
                 curveCode.Add(new VfxCurveInstruction(node.Id, FCurve.ExpandWeightedCurves(node.Curve.Keys).ToArray()));
             }
             else if (opcode is VfxOpcode.Scalar or VfxOpcode.Vector2 or VfxOpcode.Vector3 or VfxOpcode.Vector4 or VfxOpcode.Color)

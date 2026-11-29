@@ -132,6 +132,39 @@ public static class GraphPolymorphism
                 item.ChildGraph), item.ChildGraph));
         var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
         var outgoing = graph.Connections.ToLookup(edge => edge.SourceNodeId);
+        static bool IsAnyReroute(GraphNodeKind kind) =>
+            kind.Value is "Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage";
+        static string GetRerouteName(GraphNodeSnapshot node) =>
+            node.Parameters?.FirstOrDefault(parameter => parameter.Id == "name")?.Value is
+                { ValueKind: System.Text.Json.JsonValueKind.String } value
+                ? value.GetString()?.Trim() ?? string.Empty
+                : string.Empty;
+        var declarationsByName = new Dictionary<string, GraphNodeSnapshot>(StringComparer.Ordinal);
+        foreach (var node in graph.Nodes)
+        {
+            if (node.Kind.Value == "NamedRerouteDeclaration")
+            {
+                var name = GetRerouteName(node);
+                if (!string.IsNullOrWhiteSpace(name)) declarationsByName.TryAdd(name, node);
+            }
+        }
+        var usagesByDeclarationId = new Dictionary<Guid, List<GraphNodeSnapshot>>();
+        foreach (var node in graph.Nodes)
+        {
+            if (node.Kind.Value == "NamedRerouteUsage")
+            {
+                var name = GetRerouteName(node);
+                if (!string.IsNullOrWhiteSpace(name) && declarationsByName.TryGetValue(name, out var declaration))
+                {
+                    if (!usagesByDeclarationId.TryGetValue(declaration.Id, out var list))
+                    {
+                        list = [];
+                        usagesByDeclarationId[declaration.Id] = list;
+                    }
+                    list.Add(node);
+                }
+            }
+        }
         // An unconnected reroute inherits the first concrete endpoint in its chain.
         // Upstream takes precedence so mismatched downstream ports remain diagnosable.
         (GraphPortCategory Category, string Type)? RerouteEndpoint(Guid id, bool upstream)
@@ -141,6 +174,27 @@ public static class GraphPolymorphism
             pending.Enqueue(id);
             while (pending.TryDequeue(out var current))
             {
+                if (upstream && nodes[current].Kind.Value == "NamedRerouteUsage")
+                {
+                    var name = GetRerouteName(nodes[current]);
+                    if (!string.IsNullOrWhiteSpace(name) &&
+                        declarationsByName.TryGetValue(name, out var declaration) &&
+                        visited.Add(declaration.Id))
+                    {
+                        pending.Enqueue(declaration.Id);
+                    }
+                }
+                else if (!upstream && nodes[current].Kind.Value == "NamedRerouteDeclaration" &&
+                         usagesByDeclarationId.TryGetValue(current, out var usages))
+                {
+                    foreach (var usage in usages)
+                    {
+                        if (visited.Add(usage.Id))
+                        {
+                            pending.Enqueue(usage.Id);
+                        }
+                    }
+                }
                 foreach (var edge in upstream ? incoming[current] : outgoing[current])
                 {
                     var other = upstream ? edge.SourceNodeId : edge.TargetNodeId;
@@ -148,7 +202,7 @@ public static class GraphPolymorphism
                     {
                         continue;
                     }
-                    if (nodes[other].Kind.Value == "Reroute")
+                    if (IsAnyReroute(nodes[other].Kind))
                     {
                         pending.Enqueue(other);
                         continue;
@@ -167,10 +221,17 @@ public static class GraphPolymorphism
             return null;
         }
         var degree = graph.Nodes.ToDictionary(node => node.Id, node => incoming[node.Id].Count());
+        foreach (var (declarationId, usages) in usagesByDeclarationId)
+        {
+            foreach (var usage in usages)
+            {
+                degree[usage.Id]++;
+            }
+        }
         var queue = new Queue<GraphNodeSnapshot>(graph.Nodes.Where(node => degree[node.Id] == 0));
         while (queue.TryDequeue(out var node))
         {
-            if (node.Kind.Value == "Reroute" &&
+            if (IsAnyReroute(node.Kind) &&
                 (RerouteEndpoint(node.Id, true) ?? RerouteEndpoint(node.Id, false)) is { } endpoint)
             {
                 var basis = result[node.Id];
@@ -202,6 +263,13 @@ public static class GraphPolymorphism
             }
             foreach (var edge in outgoing[node.Id])
                 if (--degree[edge.TargetNodeId] == 0) queue.Enqueue(nodes[edge.TargetNodeId]);
+            if (usagesByDeclarationId.TryGetValue(node.Id, out var linkedUsages))
+            {
+                foreach (var usage in linkedUsages)
+                {
+                    if (--degree[usage.Id] == 0) queue.Enqueue(usage);
+                }
+            }
         }
         return result;
     }

@@ -75,4 +75,48 @@ auto MeshEmissionSurface::sample(double face, double u, double v, MeshEmissionSa
     output = result;
     return Result::Ok;
 }
+auto MeshEmissionSurface::sampleTriangle(std::size_t triangleIndex, double u, double v,
+    MeshEmissionSample& output) const noexcept -> Result {
+    for (const auto value : {u, v})
+        if (!std::isfinite(value) || value < 0 || value >= 1) return Result::InvalidArgument;
+    if (triangles_.empty()) return Result::NotReady;
+    const auto& triangle = triangles_[triangleIndex % triangles_.size()];
+    auto result = MeshEmissionSample{};
+    const auto root = std::sqrt(u);
+    result.barycentric = {1 - root, root * (1 - v), root * v};
+    result.triangle = triangle.source;
+    for (auto corner = 0u; corner < 3; ++corner) {
+        const auto& vertex = vertices_[triangle.vertices[corner]];
+        const auto weight = result.barycentric[corner];
+        for (auto lane = 0u; lane < 3; ++lane) {
+            result.position[lane] += vertex.position[lane] * weight;
+            result.normal[lane] += vertex.normal[lane] * weight;
+        }
+        for (auto lane = 0u; lane < 2; ++lane) result.uv[lane] += vertex.uv[lane] * weight;
+        for (auto lane = 0u; lane < 4; ++lane) result.color[lane] += vertex.color[lane] * weight;
+    }
+    if (!unit(result.normal)) {
+        result.normal = cross(vertices_[triangle.vertices[0]], vertices_[triangle.vertices[1]], vertices_[triangle.vertices[2]]);
+        if (!unit(result.normal)) return Result::InvalidArgument;
+    }
+    output = result;
+    return Result::Ok;
+}
+auto MeshEmissionSurface::sampleVertex(std::size_t vertexIndex, MeshEmissionSample& output) const noexcept -> Result {
+    if (vertices_.empty()) return Result::NotReady;
+    const auto& vertex = vertices_[vertexIndex % vertices_.size()];
+    auto result = MeshEmissionSample{};
+    result.barycentric = {1.0, 0.0, 0.0};
+    for (auto lane = 0u; lane < 3; ++lane) {
+        result.position[lane] = vertex.position[lane];
+        result.normal[lane] = vertex.normal[lane];
+    }
+    for (auto lane = 0u; lane < 2; ++lane) result.uv[lane] = vertex.uv[lane];
+    for (auto lane = 0u; lane < 4; ++lane) result.color[lane] = vertex.color[lane];
+    if (!unit(result.normal)) {
+        result.normal = {0.0, 1.0, 0.0};
+    }
+    output = result;
+    return Result::Ok;
+}
 }

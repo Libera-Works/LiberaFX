@@ -45,6 +45,7 @@ public partial class GraphNodeView : UserControl
             return;
         }
 
+        UpdatePortAnchors();
         _connectionSource = node;
         _connectionCanvas = canvas;
         _connectionStart = e.GetPosition(canvas);

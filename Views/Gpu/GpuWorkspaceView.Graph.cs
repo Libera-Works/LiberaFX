@@ -220,14 +220,32 @@ public partial class GpuWorkspaceView : UserControl
         Dispatcher.UIThread.Post(_viewport.Initialize);
         ScheduleFrame();
     }
-    private static Button PortButton(string tag) => new()
+    private static Button PortButton(string tag)
     {
-        Content = "●", Tag = tag, Width = 24, Height = 24, MinWidth = 24, MinHeight = 24,
-        Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-        Cursor = new Cursor(StandardCursorType.Hand),
-        HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-        VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center
-    };
+        var dot = new Avalonia.Controls.Shapes.Ellipse
+        {
+            Width = 9,
+            Height = 9,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            IsHitTestVisible = false,
+            [!Avalonia.Controls.Shapes.Shape.FillProperty] = new Avalonia.Data.Binding(nameof(Avalonia.Controls.Button.Foreground))
+            {
+                RelativeSource = new Avalonia.Data.RelativeSource(Avalonia.Data.RelativeSourceMode.FindAncestor)
+                {
+                    AncestorType = typeof(Avalonia.Controls.Button)
+                }
+            }
+        };
+        return new Button
+        {
+            Content = dot, Tag = tag, Width = 24, Height = 24, MinWidth = 24, MinHeight = 24,
+            Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+    }
     private static TextBlock PortLabel() => new()
     {
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,

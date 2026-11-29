@@ -96,12 +96,16 @@ public sealed class GraphNodeViewModel : ObservableObject
     public bool ShowCollapsedResizeGrip => HasInlineWorkspace && !IsInlineExpanded;
     public bool IsComment => Definition.Kind == GraphNodeKind.Comment;
     public bool IsReroute => BaseDefinition.Kind.Value == "Reroute";
+    public bool IsNamedRerouteDeclaration => BaseDefinition.Kind.Value == "NamedRerouteDeclaration";
+    public bool IsNamedRerouteUsage => BaseDefinition.Kind.Value == "NamedRerouteUsage";
+    public bool IsNamedReroute => IsNamedRerouteDeclaration || IsNamedRerouteUsage;
+    public bool IsAnyReroute => IsReroute || IsNamedReroute;
     public bool ShowStandardNodeBody => !IsComment && !IsReroute;
     public GraphInputPortDefinition? RerouteInputPort => IsReroute ? InputPorts.FirstOrDefault() : null;
     public GraphOutputPortDefinition? RerouteOutputPort => IsReroute ? OutputPorts.FirstOrDefault() : null;
     public bool HasPorts => !IsComment && (!IsGraphGroup ||
         IsSpawnableGroup || Definition.InputPorts is { Count: > 0 } || Definition.OutputPorts is { Count: > 0 });
-    public bool ShowPortType => HasPorts && !IsReroute && Definition.Kind != GraphNodeKind.GraphGroup;
+    public bool ShowPortType => HasPorts && !IsAnyReroute && Definition.Kind != GraphNodeKind.GraphGroup;
     public string OriginalNodeName => LocalizationService.Shared.GetNodeLabel(BaseDefinition.DisplayNameKey, BaseDefinition.Name);
     public int InputColumnSpan => Definition.OutputPorts is { Count: 0 } ? 3 : 1;
     // These are authored sources. Keep old relay connections readable in saved projects,
@@ -378,6 +382,16 @@ public sealed class GraphNodeViewModel : ObservableObject
         get
         {
             var text = LocalizationService.Shared;
+            if (IsNamedReroute)
+            {
+                var rerouteName = Parameters?.FirstOrDefault(p => p.Id == "name")?.Value is { ValueKind: JsonValueKind.String } paramValue
+                    ? paramValue.GetString()?.Trim()
+                    : null;
+                if (!string.IsNullOrWhiteSpace(rerouteName))
+                {
+                    return $"{rerouteName} ▶";
+                }
+            }
             if (GroupAsset is { } reference &&
                 _workspace.GroupAssets is { } catalog &&
                 catalog.Metadata(reference.Id) is { } metadata &&

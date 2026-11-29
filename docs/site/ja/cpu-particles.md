@@ -47,19 +47,13 @@ Property／Signal の入出力を使えます。「Flow のメモ」では既存
 
 ### 3. Spawn で生成時の初期値を決める
 
-初期状態の **CPU ステージイベント → 粒子の速度を設定** は、生まれた粒子に
-速度 `(0,1,0)` を設定します。右側の X・Y・Z がその値です。位置・色・寿命も
-初期化したい場合は、対応する setter をオレンジ色の Signal につなぎます。
-setter は置くだけでは実行されません。
+新規に置いた **CPU Particle** の Spawn には、位置（**Emitter Sphere**）・速度 `(0,1,0)`・寿命 `1.5`・サイズ `(0.16, 0.16)`・色の初期設定が最初から入っています。いずれかの setter を選んで右側のインスペクターで値を調整したり、オレンジ色の Signal 線へ処理を追加したりできます。setter は置くだけでは実行されません。
 
 [![Spawn子グラフのイベントと速度設定ノード、初速度のインスペクター](../images/editor/cpu-particles-spawn-ja.png)](../images/editor/cpu-particles-spawn-ja.png)
 
 ### 4. Update で生存中の粒子を動かす
 
-**CPU ステージイベント → 粒子を移動** が、シミュレーションの各ステップで
-現在の粒子を更新します。右側で加速度と抵抗を設定します。画像は初期値です。
-下向きに加速したい場合は、Spawn の初速度を毎回設定し直すのではなく、
-こちらの加速度を変更します。画面上部のパンくずでも Update の階層を確認できます。
+**CPU ステージイベント → Integrate Motion** がシミュレーションの各ステップで粒子の位置を積分します（`位置 += 速度 × stepDelta`）。**Gravity Force**・**Drag**・**Vortex Force**・**Radial Velocity** などの標準モジュールを **Integrate Motion** の前に差し込むだけで簡単に動きを加えられます。画面上部のパンくずでも Update の階層を確認できます。
 
 [![Update子グラフの移動ノードと加速度・抵抗の設定](../images/editor/cpu-particles-update-ja.png)](../images/editor/cpu-particles-update-ja.png)
 
@@ -93,15 +87,7 @@ UUID・ピン・値・履歴・コピー貼り付け・保存は通常の子グ�
 Flow は既存ステージの ID をそのまま表示する方式で、保存形式の移行はありません。
 旧プロジェクト、子グラフの編集、境界ポート、履歴の分岐も維持します。
 
-初期 Spawn は速度 `(0,1,0)` を設定し、Update は **CPU ステージイベント → 粒子を移動**
-につながっています。初期値は位置原点・白色・サイズ `(1,1)`・経過時間ゼロ・寿命2秒です。
-Spawn の Signal setter で初期属性を変え、Update のイベントから移動や属性変更を
-つなぎます。移動は半陰的 Euler の順序です。
-
-```
-速度 += 加速度 × stepDelta
-位置 += 速度 × stepDelta
-```
+初期 Spawn は位置（**Emitter Sphere**）・速度 `(0,1,0)`・寿命 `1.5`・サイズ `(0.16, 0.16)`・白色を設定し、Update は **CPU ステージイベント → Integrate Motion** につながっています。Spawn の Signal setter で初期属性を変え、Update のイベントから力・抵抗モジュールや属性変更を **Integrate Motion** の前につなぎます（`位置 += 速度 × stepDelta`）。
 
 属性ノードはステージ開始時の値を読みます。setter ごとに暗黙の再読込はしません。
 **粒子のステップ時間差**はシミュレーションの時間差（生成時はゼロ）を返し、
@@ -131,9 +117,10 @@ Unreal は `USAGE.txt` 記載のインスタンス RGBA 対応 Sprite マテリ�
 * **連続放出エミッター**は毎秒放出数の端数を繰り越します。
 * **バーストエミッター**は通常の Signal が届くたびに設定した固定数を加算します。
   連続放出と併用する場合は、両方の累積出力を Add で加算します。
-* **Box 放出位置**は半径幅内、**Sphere 放出位置**は球の体積内、
-  **Circle 放出位置**は XY 円周です。Spawn の位置 setter へ接続します。
-  定位置の設定が Point 放出に相当します。
+* **Box / Sphere / Circle 放出位置**: それぞれ箱・球・XY 円周から **Position** と外向き正規化ベクトル **Normal** を出力でき、放射速度などへそのまま接続できます。
+* **Emitter Input**: ステージ内からコンテナの基本情報をまとめて参照できます（**Emitter Position**, **Emitter Matrix**, **Effect Time**, **Seed**, **Rate**, **Capacity**, **Vertex Count**, **Triangle Count**）。
+* **メッシュ表面 / メッシュ頂点サンプリング**: 接続した **Procedural Model** から表面（**Mesh Surface Position / Normal / UV / Color**、オプションの **Triangle** 入力が `-1` なら面積重みランダム、`>= 0` なら指定三角形）または頂点（**Mesh Vertex Position / Normal / UV / Color**、**Vertex** 入力が `-1` ならランダム、`>= 0` なら指定頂点）を取得できます。
+* **標準モジュール**: **Normalize Age**, **Drag**, **Gravity Force**, **Vortex Force**, **Radial Velocity** のグループモジュールと、純粋な積分ノード **Integrate Motion** を組み合わせて簡単に挙動を構築できます。
 
 サンプリングはシステム Seed と粒子 ID を使い、グローバル RNG を使いません。
 ID・Seed は通常の決定的 Random ノードの SampleIndex・Seed にも接続できます。

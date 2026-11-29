@@ -18,6 +18,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture.h"
 #include "Engine/Texture2D.h"
+#include "Engine/World.h"
 #include "TextureResource.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
@@ -38,6 +39,8 @@
 #include "liberafx/LbSpawnablePackage.h"
 #include <algorithm>
 #include "liberafx/LbParticleAtlas.h"
+#include "liberafx/LbRenderMath.h"
+#include "liberafx/LbCpuParticles.h"
 
 namespace LibraCpuParticleRendering
 {
@@ -64,7 +67,7 @@ bool ReadAtlas(const TSharedPtr<FJsonObject>& object, liberafx::ParticleAtlas& o
         !atlas->TryGetNumberField(TEXT("fps"),out.fps)) return false;
     for (const auto field : {TEXT("columns"),TEXT("rows"),TEXT("startFrame")}) {
         double number=0;
-        if (!atlas->TryGetNumberField(field,number) || !FMath::IsFinite(number) || number<0 || number>256 || FMath::FloorToDouble(number)!=number) return false;
+        if (!atlas->TryGetNumberField(field,number) || !liberafx::isValidAtlasGridValue(number)) return false;
         if (FCString::Strcmp(field,TEXT("columns"))==0) out.columns=static_cast<uint32>(number);
         if (FCString::Strcmp(field,TEXT("rows"))==0) out.rows=static_cast<uint32>(number);
         if (FCString::Strcmp(field,TEXT("startFrame"))==0) out.startFrame=static_cast<uint32>(number);
@@ -84,8 +87,7 @@ auto HasSafePositiveInstanceTransform(const FTransform& worldTransform,
     const auto worldDeterminant = worldMatrix.Determinant();
     const auto relativeDeterminant = relativeMatrix.Determinant();
     return !worldMatrix.ContainsNaN() && !relativeMatrix.ContainsNaN() &&
-        FMath::IsFinite(worldDeterminant) && FMath::IsFinite(relativeDeterminant) &&
-        worldDeterminant > 1e-8 && relativeDeterminant > 1e-8;
+        liberafx::hasSafePositiveDeterminant(worldDeterminant, relativeDeterminant);
 }
 }
 

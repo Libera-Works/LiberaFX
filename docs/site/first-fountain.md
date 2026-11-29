@@ -43,17 +43,18 @@ The separate `Horizontal spread` node controls sideways variation; change one se
 
 1. Use the CPU Particle breadcrumb to return to its Flow.
 2. Choose **Update → Open stage graph**.
-3. Select `Velocity + gravity`.
-4. Change **Acceleration** Y from `-9.81` to `-4`.
+3. Select the **Gravity Force** module (or `Integrate Motion` for velocity integration).
+4. Change **Gravity** Y from `-9.81` to `-4`.
 
 **Check:** particles fall more gently. Zero disables gravity; negative Y pulls down and positive Y accelerates up.
 
-### 5. Change size and lifetime
+### 5. Change size, lifetime and fade curve
 
 Return to Spawn. On `Glow diameter`, change **Size** from `(0.14, 0.14)` to `(0.08, 0.08)`.
 On `Particle lifetime`, change **Life** from `3` to `1.5`.
+In Update, **Normalize Age** feeds a **Float FCurve** (`Time` input) to fade alpha smoothly over `0–1`.
 
-**Check:** the particles are smaller and disappear sooner. The sample's lifetime-based fade also becomes shorter.
+**Check:** the particles are smaller and disappear sooner. The sample's lifetime-based fade curve also becomes shorter.
 Spawn settings apply to particles born after the edit. Stop and return to the beginning for a clean comparison.
 
 ### 6. Find the glow texture
@@ -85,30 +86,32 @@ Set its Inspector values:
 
 Leave the outer **Emitted total** input disconnected. The container uses its default rate when that input is unconnected.
 
-### 2. Set the initial velocity
+### 2. Adjust the initial Spawn setup
+
+A new **CPU Particle** node already starts with a working radial-glow fountain setup:
+Spawn sets initial position (**Emitter Sphere**), velocity (`(0, 1, 0)`), life (`1.5`), size (`(0.16, 0.16)`), and color; Update runs **Integrate Motion**; Draw uses **Radial glow**.
 
 Open CPU Particle, then Spawn. Select the existing **Set Particle Velocity** node and set **Velocity** to `(0, 5, 0)`.
 Keep its orange Signal connection from CPU Stage Event.
 
-### 3. Set lifetime and size
+### 3. Adjust lifetime and size
 
-Add these two nodes inside Spawn:
+Inside Spawn, update the existing nodes:
 
 - **Set Particle Life**: Life `2`.
 - **Set Particle Size**: Size `(0.1, 0.1)`.
 
-Connect their orange pins in this order:
+Keep their orange Signal connections in sequence:
 
-`CPU Stage Event → Set Particle Velocity → Set Particle Life → Set Particle Size`
+`CPU Stage Event → Set Particle Position → Set Particle Velocity → Set Particle Life → Set Particle Size → Set Particle Color`
 
-Drag each preceding **Then** output to the next node's **Set** input.
-Placing the nodes without these connections does not run them.
+Placing a setter without connecting its orange Signal pins does not run it.
 
 ### 4. Add gravity
 
 Return to CPU Particle's Flow and open Update.
-On the existing **Move Particle** node, set **Acceleration** to `(0, -9.81, 0)`.
-Keep the orange connection from CPU Stage Event to Move Particle.
+Insert a **Gravity Force** module (or add acceleration before **Integrate Motion**), and set **Gravity** to `(0, -9.81, 0)`.
+Keep the orange Signal connection through **Integrate Motion**.
 
 ### 5. Choose the appearance and play
 

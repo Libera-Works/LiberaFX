@@ -29,7 +29,9 @@ public sealed class GraphSceneLayer : Control
 
     private readonly HashSet<GraphConnectionViewModel> _observedConnections = [];
     private HashSet<GraphConnectionViewModel>? _hiddenConnections;
+    private HashSet<GraphConnectionViewModel>? _onlyConnections;
     private bool _hidePending;
+    private bool _showPending;
     private GraphWorkspaceViewModel? _workspace;
 
     internal void SetHiddenConnections(IEnumerable<GraphConnectionViewModel>? connections, bool hidePending = false)
@@ -38,10 +40,18 @@ public sealed class GraphSceneLayer : Control
         _hidePending = hidePending;
         InvalidateVisual();
     }
+
+    internal void SetOnlyConnections(IEnumerable<GraphConnectionViewModel>? connections, bool showPending = false)
+    {
+        _onlyConnections = connections is null ? null : new HashSet<GraphConnectionViewModel>(connections);
+        _showPending = showPending;
+        InvalidateVisual();
+    }
     private Vector _graphOrigin;
     private Rect _visibleArea;
     public bool GridOnly { get; set; }
     public bool ConnectionsOnly { get; set; }
+    public bool DraggedOnly { get; set; }
 
     public Vector GraphOrigin
     {
@@ -106,6 +116,26 @@ public sealed class GraphSceneLayer : Control
         if (!ConnectionsOnly) DrawGrid(context);
         if (_workspace is null || GridOnly)
         {
+            return;
+        }
+        if (DraggedOnly)
+        {
+            if (_onlyConnections is { Count: > 0 })
+            {
+                foreach (var connection in _workspace.Connections)
+                {
+                    if (_onlyConnections.Contains(connection))
+                        DrawConnection(context, connection);
+                }
+            }
+            if (_showPending && _workspace.PendingOutputNode is { } pendingSource && _workspace.ConnectionPreviewPoint is { } pendingEnd)
+            {
+                var start = new Point(
+                    pendingSource.DisplayX + pendingSource.OutputAnchor(_workspace.PendingOutputPortId).X + _graphOrigin.X,
+                    pendingSource.DisplayY + pendingSource.OutputAnchor(_workspace.PendingOutputPortId).Y + _graphOrigin.Y);
+                DrawConnection(context, start, pendingEnd + _graphOrigin,
+                    pendingSource.Definition.GetOutputPortCategory(_workspace.PendingOutputPortId));
+            }
             return;
         }
 

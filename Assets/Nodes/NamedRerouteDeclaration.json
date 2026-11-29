@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "typeId": "c1a7f310-8e40-4b88-9000-000000000002",
+  "namespace": "LiberaFx",
+  "kind": "NamedRerouteDeclaration",
+  "name": "Named Reroute Declaration",
+  "displayNameKey": "Editor.Node.NamedRerouteDeclaration",
+  "group": "Flow",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    { "id": "in", "name": "In" }
+  ],
+  "outputPorts": [
+    { "id": "out", "name": "Out" }
+  ],
+  "parameters": [
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "string",
+      "defaultValue": "Var"
+    }
+  ]
+}

@@ -28,8 +28,9 @@
 #include "ScreenPass.h"
 #include "ShaderParameterStruct.h"
 #include "liberafx/gpu/LbFluid2D.h"
+#include "liberafx/gpu/LbGpuParticleLayout.h"
 
-static constexpr int32 LibraGpuFlowMapTextureCount = 64;
+static constexpr int32 LibraGpuFlowMapTextureCount = static_cast<int32>(liberafx::gpu::kGpuMaxFlowResources);
 
 #define LIBRA_GPU_FLOWMAP_PARAMETER(Index) SHADER_PARAMETER_TEXTURE(Texture2D, FlowMapTexture##Index)
 

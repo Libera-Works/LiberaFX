@@ -23,5 +23,12 @@ public class LibraGpuRuntime : ModuleRules
         if (!File.Exists(Path.Combine(coreInclude, "liberafx", "gpu", "LbFluid2D.h")))
             throw new BuildException("The shared Libra fluid runtime contract include is missing.");
         PublicIncludePaths.Add(coreInclude);
+        PublicIncludePaths.AddRange(new[]
+        {
+            Path.Combine(ModuleDirectory, "Public", "Gpu"),
+            Path.Combine(ModuleDirectory, "Public", "Fluid2D"),
+            Path.Combine(ModuleDirectory, "Public", "Procedural"),
+            Path.Combine(ModuleDirectory, "Public", "Render")
+        });
     }
 }

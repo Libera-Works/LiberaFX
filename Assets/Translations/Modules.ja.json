@@ -85,5 +85,22 @@
   "Modules.SphereGlowTexture.Description": "プロシージャルテクスチャーノードで作成したシンプルな放射スフィアグローです。",
   "Modules.Units.SphereGlow": "正規化 UV (0～1)",
   "Modules.Inputs.None": "なし",
-  "Modules.Outputs.SphereGlow": "プロシージャルテクスチャー（放射スフィアグロー）"
+  "Modules.Outputs.SphereGlow": "プロシージャルテクスチャー（放射スフィアグロー）",
+  "Modules.NormalizeAge.Name": "年齢の正規化 (Normalize Age)",
+  "Modules.NormalizeAge.Description": "粒子の Age を Life で割り、0〜1 にクランプします。Float F-Curve の Time ピンに繋いで寿命カーブを制御できます。",
+  "Modules.Units.NormalizeAge": "無次元 [0, 1]",
+  "Modules.Inputs.NormalizeAge": "Age (Float) と Life (Float)",
+  "Modules.Outputs.NormalizeAge": "Normalized Age (0〜1 の Float)",
+  "Modules.Drag.Name": "ドラッグ (Drag)",
+  "Modules.Drag.Description": "速度に線形減衰（Velocity × max(0, 1 - Drag × Delta)）を適用し、粒子を自然に減速・停止させます。",
+  "Modules.Inputs.Drag": "Velocity (Vector3), Drag (Float), Delta (Float)",
+  "Modules.GravityForce.Name": "重力 (Gravity Force)",
+  "Modules.GravityForce.Description": "速度に重力加速度を加算します（Velocity + Gravity × Delta）。",
+  "Modules.Inputs.GravityForce": "Velocity (Vector3), Gravity (Vector3), Delta (Float)",
+  "Modules.VortexForce.Name": "渦フォース (Vortex Force)",
+  "Modules.VortexForce.Description": "Center と Axis まわりの接線方向へ回転力を加えます。",
+  "Modules.Inputs.VortexForce": "Position, Velocity, Center, Axis, Strength, Delta",
+  "Modules.RadialVelocity.Name": "放射初速 (Radial Velocity)",
+  "Modules.RadialVelocity.Description": "Center から Position への外向きベクトルを正規化して Speed を掛けます（Normalize(Position - Center) × Speed）。",
+  "Modules.Inputs.RadialVelocity": "Position (Vector3), Center (Vector3), Speed (Float)"
 }

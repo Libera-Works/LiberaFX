@@ -73,6 +73,7 @@ public partial class GraphNodeView : UserControl
             var input = port.Tag is GraphInputPortDefinition || port.Tag is "InputPort";
             var output = port.Tag is GraphOutputPortDefinition || port.Tag is "OutputPort";
             if (!input && !output) continue;
+            if (port.Bounds.Width <= 0 || port.Bounds.Height <= 0) continue;
             if (port.TranslatePoint(new Point(port.Bounds.Width / 2, port.Bounds.Height / 2), this) is not { } center) continue;
             var id = port.Tag switch
             {

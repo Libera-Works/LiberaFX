@@ -14,12 +14,22 @@ public sealed partial class GraphWorkspaceViewModel
     // One editing state per absolute graph path. Controls never own a competing child snapshot/history.
     private readonly Dictionary<string, WeakReference<GraphWorkspaceViewModel>> _inlineWorkspaces = [];
     private bool _inlinePathExists = true;
+    private int _inlineRootDepth;
     private GraphWorkspaceViewModel? _activeEditingWorkspace;
     public bool IsInlineWorkspace => !ReferenceEquals(_document, this);
+    public bool ShowInlineNavigationBar => IsInlineWorkspace && _graphPath.Count > _inlineRootDepth;
+    public bool ShowTopNavigationBar => !IsInlineWorkspace || ShowInlineNavigationBar;
     public GraphWorkspaceViewModel Document => _document;
     public GraphWorkspaceViewModel ActiveEditingWorkspace => _document._activeEditingWorkspace ?? _document;
     public IReadOnlyList<Guid> GraphPath => _graphPath.ToArray();
     public event EventHandler<GraphWorkspaceViewModel>? EditingWorkspaceActivated;
+
+    public bool IsInlineHostedFor(GraphNodeViewModel node) =>
+        IsInlineWorkspace &&
+        _graphPath.Count >= _inlineRootDepth &&
+        _graphPath.Take(_inlineRootDepth).SequenceEqual(node.Workspace.GraphPath.Append(node.Id));
+
+    public bool EnterInlineStage(GraphNodeViewModel node) => EnterGraphCore(node, inspectLocked: false);
 
     public void ActivateEditingWorkspace()
     {
@@ -132,7 +142,10 @@ public sealed partial class GraphWorkspaceViewModel
             existing.ReceiveInlineDocument(snapshot);
             return existing;
         }
-        var workspace = new GraphWorkspaceViewModel(_history, GroupAssets, NodeDefinitions, _document, path);
+        var workspace = new GraphWorkspaceViewModel(_history, GroupAssets, NodeDefinitions, _document, path)
+        {
+            _inlineRootDepth = path.Length
+        };
         workspace.ReceiveInlineDocument(snapshot);
         _document._inlineWorkspaces[key] = new(workspace);
         return workspace;

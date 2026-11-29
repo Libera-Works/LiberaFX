@@ -242,7 +242,9 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
         auto opcode = current[16];
         if (opcode == curveOpcode)
         {
-            if (!validCurveInstruction(current, version))
+            const auto aIndex = read32(current + 24);
+            if (!validCurveInstruction(current, version) ||
+                (aIndex != noInput && aIndex >= index))
             {
                 return Result::InvalidBinary;
             }

@@ -14,8 +14,64 @@ internal static class GraphRerouteTests
         Verify("FloatX3", null, "AddVector3", "a", "FloatX3", GraphPortCategory.Parameter);
         VerifyMcp("OnStart", "then", "SpawnableGroup", "spawn", GraphPortCategory.Signal);
         VerifyMcp("FloatX3", null, "AddVector3", "a", GraphPortCategory.Parameter);
-        Console.WriteLine("Signal, typed and MCP multihop reroute tests passed.");
+        VerifyNamedReroutes();
+        Console.WriteLine("Signal, typed, named and MCP multihop reroute tests passed.");
     }
+
+    private static void VerifyNamedReroutes()
+    {
+        var baseline = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var baseVec = baseline.CreateNode(new GraphNodeKind("FloatX3"));
+        var baseAdd = baseline.CreateNode(new GraphNodeKind("AddVector3"));
+        Require(baseline.TryConnectNodes(baseVec, baseAdd, out _, "a", null), "Baseline A connection failed.");
+        Require(baseline.TryConnectNodes(baseVec, baseAdd, out _, "b", null), "Baseline B connection failed.");
+        var expectedBinary = Compile(baseline.CreateSnapshot(), GraphPortCategory.Parameter);
+
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var vec = graph.CreateNode(new GraphNodeKind("FloatX3"));
+        var declaration = graph.CreateNode(new GraphNodeKind("NamedRerouteDeclaration"));
+        SetName(graph, declaration, "vec3");
+        var usage = graph.CreateNode(new GraphNodeKind("NamedRerouteUsage"));
+        SetName(graph, usage, "vec3");
+        var add = graph.CreateNode(new GraphNodeKind("AddVector3"));
+
+        Require(graph.TryConnectNodes(vec, declaration, out _, "in", null), "Declaration input connection failed.");
+        Require(graph.TryConnectNodes(declaration, add, out _, "a", "out"), "Declaration passthrough connection failed.");
+        Require(graph.TryConnectNodes(usage, add, out _, "b", "out"), "Usage output connection failed.");
+
+        Require(declaration.Definition.PortType == "FloatX3" && usage.Definition.PortType == "FloatX3",
+            "Named reroutes did not inherit FloatX3 type.");
+        Require(declaration.DisplayName == "vec3 ▶" && usage.DisplayName == "vec3 ▶",
+            "Named reroute DisplayName did not format as 'vec3 ▶'.");
+
+        var snapshot = graph.CreateSnapshot();
+        GraphValidator.Validate(snapshot);
+        Require(GraphTypeDiagnostics.Analyze(snapshot).Count == 0, "Unexpected type diagnostic on named reroute.");
+        Require(expectedBinary.SequenceEqual(Compile(snapshot, GraphPortCategory.Parameter)),
+            "Named reroutes changed compiled behavior.");
+
+        var duplicate = graph.CreateNode(new GraphNodeKind("NamedRerouteDeclaration"));
+        SetName(graph, duplicate, "vec3");
+        var threwDuplicate = false;
+        try { GraphValidator.Validate(graph.CreateSnapshot()); }
+        catch (InvalidDataException) { threwDuplicate = true; }
+        Require(threwDuplicate, "Duplicate named reroute declaration should fail validation.");
+        Require(graph.History.Undo(), "Undo duplicate declaration failed.");
+        Require(graph.History.Undo(), "Undo duplicate node failed.");
+
+        SetName(graph, usage, "missing");
+        var threwMissing = false;
+        try { GraphValidator.Validate(graph.CreateSnapshot()); }
+        catch (InvalidDataException) { threwMissing = true; }
+        Require(threwMissing, "Missing named reroute declaration should fail validation.");
+    }
+
+    private static void SetName(GraphWorkspaceViewModel graph, GraphNodeViewModel node, string name) =>
+        graph.History.Execute(new SetNodeParametersCommand(
+            node,
+            node.Parameters,
+            [new NodeParameterSnapshot("name", "string", JsonSerializer.SerializeToElement(name))],
+            "Set named reroute name"));
 
     private static void Verify(string sourceKind, string? output, string targetKind, string input,
         string expectedType, GraphPortCategory category)

@@ -494,16 +494,22 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       continue;
     }
     if (opcode == curveOpcode) {
+      const auto timeIndex = read32(current + 24);
+      const auto sampleTime =
+          timeIndex == noInput ? time_ : work_[timeIndex * 4 + current[21]];
+      if (!std::isfinite(sampleTime)) {
+        return Result::NonFinite;
+      }
       auto instructionBytes =
           typedHeaderSize +
           std::size_t{program_->nodeCount_} * customInstructionSize;
       auto curveKeys =
           program_->bytes_ + instructionBytes + read32(current + 224);
-      auto value = evaluateCurve(curveKeys, read32(current + 228), time_);
+      auto value = evaluateCurve(curveKeys, read32(current + 228), sampleTime);
       for (auto overrideIndex = std::size_t{}; overrideIndex < curveOverrideCount_; ++overrideIndex) {
         const auto &overrideValue = curveOverrides_[overrideIndex];
         if (overrideValue.nodeIndex == index) {
-          value = evaluateCurve(overrideValue.keys, overrideValue.count, time_);
+          value = evaluateCurve(overrideValue.keys, overrideValue.count, sampleTime);
           break;
         }
       }

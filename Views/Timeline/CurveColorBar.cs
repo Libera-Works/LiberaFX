@@ -135,10 +135,35 @@ public sealed class CurveColorBar : Control
 
         var picker = new LiberaFx.Views.Controls.UeColorPickerView { Width = 430 };
         picker.SetInitialColor(LiberaFx.Models.Graph.RgbaColor.FromColor(current));
-        picker.ColorChanged += (_, rgba) => _model.SetColorKeyAtTime(seconds, rgba.Preview);
-        picker.AttachedToVisualTree += (_, _) =>
+
+        var applyButton = new Button
         {
-            if (picker.Parent is FlyoutPresenter presenter)
+            Content = "Apply",
+            MinWidth = 76,
+            IsDefault = true
+        };
+        applyButton.Classes.Add("accent");
+        var cancelButton = new Button
+        {
+            Content = "Cancel",
+            MinWidth = 76,
+            IsCancel = true
+        };
+        var actions = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Spacing = 8,
+            Children = { cancelButton, applyButton }
+        };
+        var content = new StackPanel
+        {
+            Spacing = 10,
+            Children = { picker, actions }
+        };
+        content.AttachedToVisualTree += (_, _) =>
+        {
+            if (content.Parent is FlyoutPresenter presenter)
             {
                 presenter.MaxWidth = 600;
             }
@@ -146,9 +171,15 @@ public sealed class CurveColorBar : Control
 
         var flyout = new Flyout
         {
-            Content = picker,
+            Content = content,
             Placement = PlacementMode.Top
         };
+        applyButton.Click += (_, _) =>
+        {
+            _model.SetColorKeyAtTime(seconds, picker.SelectedColor.Preview);
+            flyout.Hide();
+        };
+        cancelButton.Click += (_, _) => flyout.Hide();
         flyout.ShowAt(this, true);
         e.Handled = true;
     }

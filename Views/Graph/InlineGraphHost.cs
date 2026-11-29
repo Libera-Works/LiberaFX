@@ -118,7 +118,7 @@ public sealed class InlineGraphHost : ContentControl
         }
         if (_editor?.DataContext is GraphWorkspaceViewModel current &&
             ReferenceEquals(current.Document, node.Workspace.Document) &&
-            current.GraphPath.SequenceEqual(node.Workspace.GraphPath.Append(node.Id)))
+            current.IsInlineHostedFor(node))
         {
             Content = _editor;
             return;

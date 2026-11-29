@@ -198,11 +198,17 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     add(0x42, 3, false, {3, 3}, false);
     add(0x43, 3, false, {3, 1}, false);
     add(0x44, 3, false, {3, 1}, false);
-    add(0x45, 3, false, {}, false);
-    add(0x46, 3, false, {}, false);
-    add(0x47, 2, false, {}, false);
-    add(0x48, 4, false, {}, true);
+    add(0x45, 3, false, {1}, false);
+    add(0x46, 3, false, {1}, false);
+    add(0x47, 2, false, {1}, false);
+    add(0x48, 4, false, {1}, true);
     add(0x49, 4, false, {1, 1, 1}, false);
+    add(0x4A, 3, false, {1}, false);
+    add(0x4B, 3, false, {1}, false);
+    add(0x4C, 2, false, {1}, false);
+    add(0x4D, 4, false, {1}, true);
+    add(0x4E, 1, false, {}, false);
+    add(0x4F, 1, false, {}, false);
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
         for (auto& io : stages[stageIndex].io)

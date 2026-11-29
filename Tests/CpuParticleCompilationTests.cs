@@ -33,6 +33,7 @@ public static class CpuParticleCompilationTests
         var mesh = SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create("CpuMeshSurface"));
         Require(BinaryPrimitives.ReadUInt32LittleEndian(mesh.CpuPrograms) == 2,
             "CPU payloads with an emitter mesh must use version 2.");
+        VerifyMeshVertexAndCounts();
         var oldPayload = original.CpuPrograms.ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(oldPayload, 1);
         var oldPackage = SpawnableGroupPackageBinary.Serialize(original with { CpuPrograms = oldPayload });
@@ -153,11 +154,52 @@ public static class CpuParticleCompilationTests
         Require(package.CpuPrograms.Length > 0, "CpuParticleReadById must compile cleanly.");
     }
 
+    private static void VerifyIntegrateMotion()
+    {
+        var graph = ParticleSamples.Create("CpuFountain");
+        GraphValidator.ValidateDocument(graph);
+        var package = SpawnableGroupPackage.Compile(graph);
+        Require(package.CpuPrograms.Length > 0, "CpuFountain using CpuParticleIntegrateMotion must compile cleanly.");
+
+        var system = graph.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticle");
+        var child = system.ChildGraph!;
+        var update = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleUpdate");
+        var motion = update.ChildGraph!.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleIntegrateMotion");
+        Require(motion.Parameters?.Any(p => p.Id == "acceleration") == true, "Integrate Motion must preserve acceleration parameter.");
+        Require(update.ChildGraph!.Nodes.Any(n => n.Kind == GraphNodeKind.FloatFCurve), "CpuFountain Update must use FloatFCurve for opacity.");
+        Require(update.ChildGraph!.Nodes.Any(n => n.GroupAsset?.Id == LiberaFx.Services.Assets.CpuParticleModuleLibrary.NormalizeAgeId),
+            "CpuFountain Update must use Normalize Age standard module.");
+
+        var emitterInput = Node("CpuParticleEmitterInput");
+        var sphere = Node("CpuParticleEmitterSphere");
+        var spawn = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpawn");
+        var spawnEntry = spawn.ChildGraph!.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleStageEvent");
+        var spawnOut = spawn.ChildGraph!.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleAttributesOutput");
+        var spawnWithEmitter = spawn with
+        {
+            ChildGraph = new GraphSnapshot(
+                [spawnEntry, emitterInput, sphere, spawnOut],
+                [
+                    new(spawnEntry.Id, spawnOut.Id, "signal", "then"),
+                    new(emitterInput.Id, spawnOut.Id, "position", "position"),
+                    new(sphere.Id, spawnOut.Id, "velocity", "normal"),
+                    new(emitterInput.Id, spawnOut.Id, "rate", "life")
+                ])
+        };
+        var emitterGraph = new GraphSnapshot(
+            [system with { ChildGraph = child with { Nodes = child.Nodes.Select(n => n.Id == spawn.Id ? spawnWithEmitter : n).ToArray() } }],
+            []);
+        GraphValidator.ValidateDocument(emitterGraph);
+        var emitterPkg = SpawnableGroupPackage.Compile(emitterGraph);
+        Require(emitterPkg.CpuPrograms.Length > 0, "CpuParticleEmitterInput and shape Normal output must compile cleanly.");
+    }
+
     public static void Run()
     {
         VerifyAheadOfTimeKernels();
         VerifyUnlimitedCustomAttributes();
         VerifyReadParticleById();
+        VerifyIntegrateMotion();
         VerifyMatrixInputs();
         VerifyFlipbook();
         VerifyParticleMaterials();
@@ -463,6 +505,27 @@ public static class CpuParticleCompilationTests
         };
         File.WriteAllBytes(Path.Combine(directory, "cpu-particles-render.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(renderGraph)));
+    }
+    private static void VerifyMeshVertexAndCounts()
+    {
+        var graph = ParticleSamples.Create("CpuMeshSurface");
+        var system = graph.Nodes.Single(Cpu);
+        var child = system.ChildGraph!;
+        var spawn = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn");
+        var spawnGraph = spawn.ChildGraph!;
+        var emitterInput = Node("CpuParticleEmitterInput");
+        var vertexPos = Node("CpuParticleMeshVertexPosition");
+        var setPos = spawnGraph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSetPosition");
+        var updatedConnections = spawnGraph.Connections
+            .Where(edge => !(edge.TargetNodeId == setPos.Id && edge.TargetPortId == "value"))
+            .Append(new GraphConnectionSnapshot(emitterInput.Id, vertexPos.Id, "vertex", "vertexCount"))
+            .Append(new GraphConnectionSnapshot(vertexPos.Id, setPos.Id, "value", "value"))
+            .ToArray();
+        spawn = spawn with { ChildGraph = spawnGraph with { Nodes = [.. spawnGraph.Nodes, emitterInput, vertexPos], Connections = updatedConnections } };
+        system = system with { ChildGraph = child with { Nodes = child.Nodes.Select(node => node.Id == spawn.Id ? spawn : node).ToArray() } };
+        var compiled = SpawnableGroupPackage.Compile(graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() });
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(compiled.CpuPrograms) == 2,
+            "CPU payloads with mesh vertex and count nodes must compile to v2.");
     }
     private static bool Cpu(GraphNodeSnapshot node) => CpuParticleSchema.IsContainer(node.Kind);
     private static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);

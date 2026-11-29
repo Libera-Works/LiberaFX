@@ -215,7 +215,8 @@ public sealed partial class VfxProgram
             index < parameterInputs.Length ? parameterInputs[index].Id : null;
         string?[] inputPortIds = opcode switch
         {
-            VfxOpcode.Time or VfxOpcode.FCurve or VfxOpcode.BranchTime => [],
+            VfxOpcode.Time or VfxOpcode.BranchTime => [],
+            VfxOpcode.FCurve => ["time"],
             VfxOpcode.EnumValue => ["value"],
             VfxOpcode.EnumSelect => ["selector"],
             VfxOpcode.Int32 => [InputPort(0)],

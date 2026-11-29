@@ -114,7 +114,7 @@ public static class GraphValidator
                     ? connection.TargetPortId is not null
                     : connection.TargetPortId is not { } port ||
                       !effectiveDefinitions[target.Id].InputPorts!.Any(item => item.Id == port) ||
-                      (target.Kind.Value == "Reroute" ||
+                      (target.Kind.Value is "Reroute" or "NamedRerouteDeclaration" ||
                        effectiveDefinitions[target.Id].GetInputPortCategory(port) != GraphPortCategory.Signal) &&
                       !occupiedInputs.Add((target.Id, port))) ||
                 !connections.Add((source.Id, connection.SourcePortId, target.Id, connection.TargetPortId)))
@@ -122,6 +122,44 @@ public static class GraphValidator
             if (effectiveDefinitions[source.Id].GetOutputPortCategory(connection.SourcePortId) == GraphPortCategory.Signal &&
                 !occupiedSignalOutputs.Add((source.Id, connection.SourcePortId)))
                 throw new InvalidDataException("A Signal output can have only one destination. Use a Sequence node to branch.");
+        }
+
+        static string GetRerouteName(GraphNodeSnapshot node) =>
+            node.Parameters?.FirstOrDefault(parameter => parameter.Id == "name")?.Value is
+                { ValueKind: System.Text.Json.JsonValueKind.String } value
+                ? value.GetString()?.Trim() ?? string.Empty
+                : string.Empty;
+        var namedDeclarations = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var node in snapshot.Nodes)
+        {
+            if (node.Kind.Value != "NamedRerouteDeclaration")
+            {
+                continue;
+            }
+            var name = GetRerouteName(node);
+            if (!string.IsNullOrWhiteSpace(name) && !namedDeclarations.Add(name))
+            {
+                throw new InvalidDataException($"Duplicate named reroute declaration '{name}'.");
+            }
+        }
+        foreach (var node in snapshot.Nodes)
+        {
+            if (node.Kind.Value != "NamedRerouteUsage")
+            {
+                continue;
+            }
+            var name = GetRerouteName(node);
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                if (!namedDeclarations.Contains(name))
+                {
+                    throw new InvalidDataException($"Named reroute declaration '{name}' was not found.");
+                }
+            }
+            else if (snapshot.Connections.Any(connection => connection.SourceNodeId == node.Id))
+            {
+                throw new InvalidDataException("Connected named reroute usage must specify a name.");
+            }
         }
     }
 }

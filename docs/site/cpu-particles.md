@@ -46,20 +46,21 @@ and lets you add/edit notes through normal undo history.
 
 ### 3. Spawn: set initial values once
 
-The initial **CPU Stage Event → Set Particle Velocity** chain gives each newborn
-particle velocity `(0,1,0)`, visible in the Inspector. To add initial position,
-color or life, chain their setters along the orange Signal wire. Merely placing
-an unconnected setter does not execute it.
+The initial **CPU Stage Event** chain in a new **CPU Particle** sets position
+(**Emitter Sphere**), velocity `(0,1,0)`, life `1.5`, size `(0.16, 0.16)`, and
+color so newly placed containers emit radial-glow particles right away. Select
+any setter to adjust its values in the Inspector, or chain additional setters
+along the orange Signal wire. Merely placing an unconnected setter does not execute it.
 
 [![Spawn child graph and the initial velocity Inspector](images/editor/cpu-particles-spawn-en.png)](images/editor/cpu-particles-spawn-en.png)
 
 ### 4. Update: move each living particle
 
-**CPU Stage Event → Move Particle** runs for the current particle at each
-simulation step. The Inspector controls acceleration and drag. The screenshot
-uses the defaults; for downward acceleration, change its acceleration rather
-than repeatedly changing the initial velocity in Spawn. Breadcrumbs at the top
-show that you are editing the Update child graph.
+**CPU Stage Event → Integrate Motion** runs for each living particle at each
+simulation step (`position += velocity * stepDelta`). Add **Gravity Force**,
+**Drag**, **Vortex Force**, or **Radial Velocity** modules before
+**Integrate Motion** to shape motion without manual math nodes. Breadcrumbs at the
+top show that you are editing the Update child graph.
 
 [![Update child graph with Move Particle and its Inspector](images/editor/cpu-particles-update-en.png)](images/editor/cpu-particles-update-en.png)
 
@@ -93,16 +94,11 @@ and document persistence. Navigation does not itself add an undo step.
 Flow projects the existing stage identities without migrating the graph format:
 old projects, nested edits, boundary ports and undo branches keep their data.
 
-The initial Spawn graph sets velocity to `(0,1,0)`. The initial Update graph
-connects **CPU Stage Event → Move Particle**. Each particle starts at the origin,
-white, size `(1,1)`, age zero and life two seconds. Change initial attributes in
-Spawn with Signal setters. In Update, chain setters or Move Particle from the
-stage event; Move uses semi-implicit Euler:
-
-```
-velocity += acceleration * stepDelta
-position += velocity * stepDelta
-```
+The initial Spawn graph sets position (**Emitter Sphere**), velocity `(0,1,0)`,
+life `1.5`, size `(0.16, 0.16)`, and white color; the initial Update graph
+connects **CPU Stage Event → Integrate Motion**. Change initial attributes in
+Spawn with Signal setters. In Update, insert force/drag modules or setters before
+**Integrate Motion** (`position += velocity * stepDelta`).
 
 Attribute readers sample the stage's input state; they are not implicit live
 memory reads after each setter. **Particle Step Delta** exposes the simulation
@@ -132,9 +128,10 @@ If **Emitted total** is connected, its cumulative count replaces the default rat
 * **Emitter Rate** accumulates particles/second, carrying fractional counts.
 * **Emitter Burst** accepts ordinary Signals. Each arrival adds its fixed count.
   Add Rate and Burst cumulative outputs to combine them.
-* **Emitter Box Position** samples half extents; **Sphere Position** samples the
-  sphere volume; **Circle Position** samples the XY circumference. Connect a
-  shape to Set Particle Position in Spawn. A constant position is a point emitter.
+* **Emitter Box / Sphere / Circle**: Sample box extents, sphere volume, or XY circumference, and expose both **Position** and outward **Normal** outputs so radial velocity or orientation can be wired directly.
+* **Emitter Input**: Exposes container-level values inside Spawn/Update without extra wiring: **Emitter Position**, **Emitter Matrix**, **Effect Time**, **Seed**, **Rate**, **Capacity**, **Vertex Count**, and **Triangle Count**.
+* **Mesh Surface & Mesh Vertex**: Sample a connected **Procedural Model**'s surface (**Mesh Surface Position / Normal / UV / Color**, with optional **Triangle** index `-1` for area-weighted random or `>= 0` for a specific triangle) or vertices (**Mesh Vertex Position / Normal / UV / Color**, with optional **Vertex** index `-1` for random or `>= 0` for a specific vertex).
+* **Standard Modules**: Ready-to-use group modules for Spawn/Update: **Normalize Age**, **Drag**, **Gravity Force**, **Vortex Force**, and **Radial Velocity**, paired with **Integrate Motion** (`velocity += acceleration * stepDelta; position += velocity * stepDelta`).
 
 Shape sampling uses system seed plus stable particle ID, never a global RNG.
 Particle ID and Seed outputs also connect to the deterministic Random family

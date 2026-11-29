@@ -98,6 +98,11 @@ public sealed class StandardGroupAssetLibrary
             ValidateDefinition(new(generated, metadata));
             return generated;
         }
+        if (CpuParticleModuleLibrary.TryCreate(id, out var cpuModule))
+        {
+            ValidateDefinition(new(cpuModule, metadata));
+            return cpuModule;
+        }
         var asset = _assets.Load(id);
         if (!asset.Locked)
             throw new InvalidDataException($"Standard group asset {id} must be shipped locked.");
@@ -113,7 +118,7 @@ public sealed class StandardGroupAssetLibrary
             return registered.Asset with { Origin = GroupAssetOrigin.Standard };
         }
         if (!ReadMetadata().ContainsKey(id)) throw new FileNotFoundException($"Standard group asset {id} is not registered.");
-        if (id == BillboardGraphLibrary.AssetId && revision == 1)
+        if ((id == BillboardGraphLibrary.AssetId || CpuParticleModuleLibrary.TryCreate(id, out _)) && revision == 1)
         {
             return Load(id);
         }

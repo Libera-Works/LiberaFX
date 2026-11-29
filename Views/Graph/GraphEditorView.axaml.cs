@@ -75,6 +75,7 @@ public partial class GraphEditorView : UserControl
         GraphCanvas.RenderTransform = _graphScale;
         SceneLayer.GraphOrigin = _graphOrigin;
         ConnectionLayer.GraphOrigin = _graphOrigin;
+        DraggedConnectionLayer.GraphOrigin = _graphOrigin;
         GraphScrollViewer.AddHandler(InputElement.PointerWheelChangedEvent, OnViewportPointerWheelChanged,
             RoutingStrategies.Tunnel);
         GraphScrollViewer.AddHandler(InputElement.PointerReleasedEvent, OnViewportPointerReleased,
@@ -178,14 +179,20 @@ public partial class GraphEditorView : UserControl
         IEnumerable<GraphConnectionViewModel> connections, bool pending = false)
     {
         var list = connections as GraphConnectionViewModel[] ?? connections.ToArray();
+        var useRootOverlay = pending && graph.IsInlineWorkspace;
         ConnectionLayer.SetHiddenConnections(list, pending);
+        DraggedConnectionLayer.SetOnlyConnections(pending ? null : list, pending && !useRootOverlay);
         var root = this.GetSelfAndVisualAncestors().OfType<GraphEditorView>().Last();
-        root.InteractionOverlay.Show(this, graph, list, pending);
+        if (useRootOverlay)
+            root.InteractionOverlay.Show(this, graph, [], pending: true);
+        else
+            root.InteractionOverlay.Clear(this);
     }
 
     internal void ClearInteractionWires()
     {
         ConnectionLayer.SetHiddenConnections(null, false);
+        DraggedConnectionLayer.SetOnlyConnections(null);
         var root = this.GetSelfAndVisualAncestors().OfType<GraphEditorView>().LastOrDefault();
         root?.InteractionOverlay.Clear(this);
     }
@@ -245,22 +252,31 @@ public partial class GraphEditorView : UserControl
         if (graph.CameraStates.TryGetValue(key, out var state))
         {
             _zoom = Math.Clamp(state.Zoom, 0.05, 4);
+            _graphScale.ScaleX = _zoom;
+            _graphScale.ScaleY = _zoom;
             UpdateZoomExtent();
-            UpdateSceneViewport();
             var offset = new Vector(_graphOrigin.X * _zoom + state.RelativeOffsetX,
                                     _graphOrigin.Y * _zoom + state.RelativeOffsetY);
             EnsureViewportExtent(offset);
             GraphScrollViewer.UpdateLayout();
             GraphScrollViewer.Offset = offset;
+            UpdateSceneViewport();
         }
         else
         {
             _zoom = 1;
+            _graphScale.ScaleX = _zoom;
+            _graphScale.ScaleY = _zoom;
             UpdateZoomExtent();
-            UpdateSceneViewport();
+            var offset = _graphOrigin * _zoom;
+            EnsureViewportExtent(offset);
             GraphScrollViewer.UpdateLayout();
-            GraphScrollViewer.Offset = _graphOrigin * _zoom;
+            GraphScrollViewer.Offset = offset;
+            UpdateSceneViewport();
         }
+        GraphCanvas.InvalidateVisual();
+        ConnectionLayer.InvalidateVisual();
+        DraggedConnectionLayer.InvalidateVisual();
         _updatingZoomSlider = true;
         ZoomSlider.Value = Math.Log2(_zoom);
         _updatingZoomSlider = false;
@@ -368,6 +384,7 @@ public partial class GraphEditorView : UserControl
         RaisePropertyChanged(OriginYProperty, oldOrigin.Y, _graphOrigin.Y);
         SceneLayer.GraphOrigin = _graphOrigin;
         ConnectionLayer.GraphOrigin = _graphOrigin;
+        DraggedConnectionLayer.GraphOrigin = _graphOrigin;
         if (_viewportInitialized)
         {
             var delta = new Vector(x * _zoom, y * _zoom);

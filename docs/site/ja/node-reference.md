@@ -1,6 +1,3221 @@
+---
+title: 標準ノード図鑑
+---
+
+[トップ](index.md) · [画面リファレンス](editor-reference.md) · [グラフ制作ガイド](authoring.md)
+
 # 標準ノード図鑑
 
-[公開版のノード図鑑](https://libra-works.github.io/LibraFX/ja/node-reference.html)は、
-標準カタログと翻訳ファイルから Pages のワークフローで生成されます。
+ピン・型・既定値の意味は[グラフの用語](glossary.md#graphs)を参照してください。
 
-Transform は省略可能な親行列を受け取ります。出力は 親 × ローカル（右から作用）で、未接続の場合はローカル行列のままです。
+追加された10種類の演算と使用例は[スカラー演算の使い方](scalar-math-nodes.md)を参照してください。更新後のランタイム・SDK が必要です。
+
+[CPU パーティクル](cpu-particles.md)と[Flexible Plane Draw](flexible-plane-draw.md)には、専用の制作手順と対応範囲の説明があります。
+
+[クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
+
+標準ノードの 279 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+
+- [実行フローと寿命](#category-control)
+  - [シグナルノード (2)](#family-15)
+  - [ライフサイクル (15)](#family-7)
+  - [Spawnable Group (17)](#family-16)
+    - [インスタンスのイベントと経過時間 (3)](#family-16-scope)
+    - [Spawnable の入力 (7)](#family-16-inputs)
+    - [Spawnable の出力 (7)](#family-16-outputs)
+  - [ロジック (6)](#family-8)
+- [値と演算](#category-values)
+  - [パラメーターノード (9)](#family-13)
+  - [算術 (46)](#family-9)
+    - [スカラー演算 (28)](#family-9-scalars)
+    - [角度と三角関数 (11)](#family-9-angles)
+    - [整数と型変換 (6)](#family-9-integers)
+    - [時間 (1)](#family-9-time)
+  - [ベクトル (52)](#family-18)
+    - [ベクトル演算 (24)](#family-18-arithmetic)
+    - [成分と型変換 (18)](#family-18-components)
+    - [幾何演算 (10)](#family-18-geometry)
+  - [行列 / Transform (10)](#family-10)
+  - [向き (1)](#family-12)
+  - [クォータニオン (11)](#family-group-quaternion)
+  - [乱数 (5)](#family-group-random)
+  - [カーブノード (1)](#family-0)
+- [Group とホスト入出力](#category-composition)
+  - [グラフノード (2)](#family-4)
+  - [Group の入出力 (18)](#family-5)
+  - [ゲーム I/O (4)](#family-3)
+  - [インスタンス別ゲームI/O (4)](#family-6)
+  - [ホストから受け取る変換 (2)](#family-11)
+- [描画とパーティクル](#category-visuals)
+  - [描画 (6)](#family-14)
+  - [フレキシブルプレーン (2)](#family-group-flexible-plane)
+  - [エミッター (15)](#family-group-emitters)
+  - [CPU パーティクル (41)](#family-group-cpu-particles)
+  - [GPU (1)](#family-2)
+- [オーサリングとプレビュー](#category-tools)
+  - [ユーティリティー (1)](#family-17)
+  - [デバッグ（プレビュー専用） (2)](#family-1)
+- [その他の定義](#category-other)
+  - [Flow (3)](#family-group-flow)
+  - [プロシージャル (3)](#family-group-procedural)
+- [標準 Group モジュール (16)](#standard-modules)
+
+<span id="category-control"></span>
+## 実行フローと寿命
+
+<span id="family-15"></span>
+### シグナルノード
+
+<span id="node-sequence"></span>
+#### シーケンス
+
+`Sequence` — Signalを受け取るたびに、出力を上から順に実行します。各出力の接続先は1つです。Delayの継続やSpawnableの終了は待ちません。
+
+- **入力:** Signal `signal`: `Signal`
+- **出力:** 1 `then_0`: `Signal`, 2 `then_1`: `Signal`
+- **設定と既定値:**
+  - 出力数 `outputs` (`int`): `2`
+
+<span id="node-signal"></span>
+#### シグナル
+
+`Signal` — グラフとタイムラインで使うシグナルの入口を作ります。
+
+- **入力:** 定義上の既定ピン: `Signal`
+- **出力:** 定義上の既定ピン: `Signal`
+
+<span id="family-7"></span>
+### ライフサイクル
+
+<span id="node-currentphase"></span>
+#### 現在のフェーズ
+
+`CurrentPhase` — インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・Life Time は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
+
+- **入力:** なし
+- **出力:** Phase `phase`: `enum:4a94e882-39e8-4efb-92c7-180000000030`
+
+<span id="node-delay"></span>
+#### 遅延
+
+`Delay` — 所属するエフェクトまたは Spawnable のローカル時間でSignalを遅延します。予約と後続処理が残る間は所有者が生存し、手動停止で取り消します。
+
+- **入力:** Signal `signal`: `Signal`, Seconds `seconds`: `Float`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - 秒 `seconds` (`float`): `1`
+
+<span id="node-deltatime"></span>
+#### デルタ時間
+
+`DeltaTime` — 現在の評価で進んだ時間を読み取ります。
+
+- **入力:** なし
+- **出力:** Value `value`: `Float`
+
+<span id="node-effectage"></span>
+#### エフェクト経過時間
+
+`EffectAge` — エフェクト全体の経過時間を、時間倍率適用後と実時間の二つの出力で読み取ります。
+
+- **入力:** なし
+- **出力:** Scaled Time `value`: `Float`, Real Time `real`: `Float`
+
+<span id="node-enterend"></span>
+#### 終了フェーズへ
+
+`EnterEnd` — インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・Life Time は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
+
+- **入力:** Signal `signal`: `Signal`
+- **出力:** なし
+
+<span id="node-enterloop"></span>
+#### ループフェーズへ
+
+`EnterLoop` — インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・Life Time は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
+
+- **入力:** Signal `signal`: `Signal`
+- **出力:** なし
+
+<span id="node-enterstart"></span>
+#### 開始フェーズへ
+
+`EnterStart` — インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・Life Time は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
+
+- **入力:** Signal `signal`: `Signal`
+- **出力:** なし
+
+<span id="node-forcecurrent"></span>
+#### 現在を強制終了
+
+`ForceCurrent` — 現在の Spawnable インスタンス（ルートではエフェクト全体）を中断します。End・自然 Destroy を発火せず、待機 Signal と描画を破棄します。
+
+- **入力:** Signal `signal`: `Signal`
+- **出力:** なし
+
+<span id="node-forceeffect"></span>
+#### 全体を強制終了
+
+`ForceEffect` — エフェクトと全生成インスタンスを中断します。End・自然 Destroy は実行せず、ジョブ完了境界でホストが描画を解放します。
+
+- **入力:** Signal `signal`: `Signal`
+- **出力:** なし
+
+<span id="node-instancenormalizedage"></span>
+#### インスタンス正規化経過時間
+
+`InstanceNormalizedAge` — 現在のインスタンスの寿命に対する経過割合を読み取ります。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Float`
+
+<span id="node-instanceremaining"></span>
+#### インスタンス残り寿命
+
+`InstanceRemaining` — 現在のインスタンスの残り寿命時間を読み取ります。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Float`
+
+<span id="node-lifetime"></span>
+#### 寿命
+
+`LifeTime` — Spawnable Group の直下に配置します。秒数は各インスタンスの開始時に一度だけ確定します。ノードがないインスタンスは無限寿命で、エフェクトのルートには Life Time を置けません。
+
+- **入力:** Seconds `seconds`: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - 秒 `seconds` (`float`): `2`
+
+<span id="node-loopclock"></span>
+#### 区間ループ時計
+
+`LoopClock` — フェーズ内ループには Phase Time を接続し、Time が -1 の場合はインスタンス age を使用します。Vector4 は区間時間・0 始まり index・累積境界数・完了値です。長いジャンプは境界 Signal 1 回と累積数で通知します。Arm は要求より後の境界だけを待ち、完了済みでは使用できません。Reset で長さ・回数を再取得します。寿命や破棄は推測しません。
+
+- **入力:** Time (-1: instance age) `time`: `Float`, Interval `length`: `Float`, Count `count`: `Float`, Limit count (0/1) `bounded`: `Float`, Arm next boundary `arm`: `Signal`, Reset `reset`: `Signal`
+- **出力:** Time / Index / Boundaries / Complete `value`: `FloatX4`, Boundary `boundary`: `Signal`, Complete `complete`: `Signal`, Next boundary after request `armedBoundary`: `Signal`
+- **設定と既定値:**
+  - Interval `length` (`float`): `1`
+  - Count `count` (`float`): `0`
+  - Limit count (0/1) `bounded` (`float`): `0`
+
+<span id="node-ondestroy"></span>
+#### 自然終了時
+
+`OnDestroy` — エフェクトのルートに配置します。root が自然終了し、Spawnable インスタンスと予約処理がすべて終了した後に一度発火します。手動停止では発火しません。
+
+- **入力:** なし
+- **出力:** Then `then`: `Signal`
+
+<span id="node-phasetime"></span>
+#### フェーズ内時間
+
+`PhaseTime` — インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・Life Time は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Float`
+
+<span id="family-16"></span>
+### Spawnable Group
+
+<span id="family-16-scope"></span>
+#### インスタンスのイベントと経過時間
+
+<span id="node-instanceage"></span>
+##### インスタンス経過時間
+
+`InstanceAge` — 現在の生成済みインスタンスの経過時間を、時間倍率適用後と実時間の二つの出力で読み取ります。
+
+- **入力:** なし
+- **出力:** Scaled Age `value`: `Float`, Real Age `real`: `Float`
+
+<span id="node-onstart"></span>
+##### 開始時
+
+`OnStart` — 現在のスコープの開始シグナルを出します。
+
+- **入力:** なし
+- **出力:** Then `then`: `Signal`
+
+<span id="node-ownerdestroy"></span>
+##### 親の終了要求
+
+`OwnerDestroy` — Spawnable Group の直下に配置します。親が自然終了または明示終了するとき一度通知されます。インスタンスを強制終了しません。
+
+- **入力:** なし
+- **出力:** Then `then`: `Signal`
+
+<span id="family-16-inputs"></span>
+#### Spawnable の入力
+
+<span id="node-spawninputbool"></span>
+##### Spawn入力（真偽値）
+
+`SpawnInputBool` — このスポーン可能グループに入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Bool`
+- **設定と既定値:**
+  - Default `value` (`bool`): `false`
+  - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
+
+<span id="node-spawninputcolor"></span>
+##### スポーン入力（Color）
+
+`SpawnInputColor` — このスポーン可能グループに入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Color`
+- **設定と既定値:**
+  - Default `value` (`color`): `[1, 1, 1, 1]`
+  - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
+
+<span id="node-spawninputfloat"></span>
+##### スポーン入力（Float）
+
+`SpawnInputFloat` — このスポーン可能グループに入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - Default `value` (`float`): `0`
+  - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
+
+<span id="node-spawninputsignal"></span>
+##### スポーン入力（Signal）
+
+`SpawnInputSignal` — スポーン可能グループにローカルSignal入力を追加します。Signalは現在稼働中の全子インスタンスへ配信されます。Spawnは新しいインスタンスを生成し、Destroyは発生元ごとのライフサイクルイベントとして扱います。
+
+- **入力:** 定義上の既定ピン: `Signal`
+- **出力:** Then `then`: `Signal`
+
+<span id="node-spawninputvector2"></span>
+##### スポーン入力（Vector2）
+
+`SpawnInputVector2` — このスポーン可能グループに入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `FloatX2`
+- **設定と既定値:**
+  - Default `value` (`vector2`): `[0, 0]`
+  - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
+
+<span id="node-spawninputvector3"></span>
+##### スポーン入力（Vector3）
+
+`SpawnInputVector3` — このスポーン可能グループに入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `FloatX3`
+- **設定と既定値:**
+  - Default `value` (`vector3`): `[0, 0, 0]`
+  - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
+
+<span id="node-spawninputvector4"></span>
+##### スポーン入力（Vector4）
+
+`SpawnInputVector4` — このスポーン可能グループに入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **設定と既定値:**
+  - Default `value` (`vector4`): `[0, 0, 0, 0]`
+  - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
+
+<span id="family-16-outputs"></span>
+#### Spawnable の出力
+
+<span id="node-spawnoutputbool"></span>
+##### グループ出力（真偽値）
+
+`SpawnOutputBool` — Spawnable テンプレートの境界に値の出力を作ります。
+
+- **入力:** Value `a`: `Bool`
+- **出力:** 定義上の既定ピン: `Bool`
+- **設定と既定値:**
+  - Value `value` (`bool`): `false`
+
+<span id="node-spawnoutputcolor"></span>
+##### グループ出力 (Color)
+
+`SpawnOutputColor` — Spawnable テンプレートの境界に値の出力を作ります。
+
+- **入力:** Value `a`: `Color`
+- **出力:** 定義上の既定ピン: `Color`
+- **設定と既定値:**
+  - Value `value` (`color`): `[1, 1, 1, 1]`
+
+<span id="node-spawnoutputfloat"></span>
+##### グループ出力 (Float)
+
+`SpawnOutputFloat` — Spawnable テンプレートの境界に値の出力を作ります。
+
+- **入力:** Value `a`: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - Value `value` (`float`): `0`
+
+<span id="node-spawnoutputsignal"></span>
+##### グループ出力（Signal）
+
+`SpawnOutputSignal` — このノードに到達したインスタンスごとにローカルSignalイベントを発火します。ホストは発生元インスタンスを保ったまま親へルーティングします。自然終了のDestroy出力とは別です。
+
+- **入力:** Signal `signal`: `Signal`
+- **出力:** なし
+
+<span id="node-spawnoutputvector2"></span>
+##### グループ出力 (Vector2)
+
+`SpawnOutputVector2` — Spawnable テンプレートの境界に値の出力を作ります。
+
+- **入力:** Value `a`: `FloatX2`
+- **出力:** 定義上の既定ピン: `FloatX2`
+- **設定と既定値:**
+  - Value `value` (`vector2`): `[0, 0]`
+
+<span id="node-spawnoutputvector3"></span>
+##### グループ出力 (Vector3)
+
+`SpawnOutputVector3` — Spawnable テンプレートの境界に値の出力を作ります。
+
+- **入力:** Value `a`: `FloatX3`
+- **出力:** 定義上の既定ピン: `FloatX3`
+- **設定と既定値:**
+  - Value `value` (`vector3`): `[0, 0, 0]`
+
+<span id="node-spawnoutputvector4"></span>
+##### グループ出力 (Vector4)
+
+`SpawnOutputVector4` — Spawnable テンプレートの境界に値の出力を作ります。
+
+- **入力:** Value `a`: `FloatX4`
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **設定と既定値:**
+  - Value `value` (`vector4`): `[0, 0, 0, 0]`
+
+<span id="family-8"></span>
+### ロジック
+
+<span id="node-compare"></span>
+#### 数値比較
+
+`Compare` — 2つのスカラー値を厳密に比較します。Conditionは数値の0/1、EventはModeに従って別途発火するSignalです。
+
+- **入力:** A `a`: `Float`, B `b`: `Float`
+- **出力:** Condition `condition`: `Float`, Event `event`: `Signal`
+- **設定と既定値:**
+  - 演算子 `operation` (`CompareOperator`): < (0) — 選択肢: < / <= / == / != / >= / >
+  - モード `mode` (`CompareMode`): FalseからTrue (0) — 選択肢: FalseからTrue / Trueの更新ごと
+
+<span id="node-qualitybranch"></span>
+#### 品質による分岐
+
+`QualityBranch` — Signal の到着時に、そのゲーム tick の不変な Host 品質値を比較し、一方の枝だけを実行します。品質未提供は NotReady、未知・未対応は明示エラーで、既定品質は推測しません。
+
+- **入力:** Signal `signal`: `Signal`
+- **出力:** Last comparison (0/1) `condition`: `Float`, True `whenTrue`: `Signal`, False `whenFalse`: `Signal`
+- **設定と既定値:**
+  - Comparison `comparison` (`HostQualityComparison`): GreaterOrEqual (5) — 選択肢: Equal / NotEqual / Less / LessOrEqual / Greater / GreaterOrEqual
+  - Quality tier `tier` (`HostQualityTier`): High (2) — 選択肢: Low / Medium / High / Ultra / Cinematic
+
+<span id="node-signaland"></span>
+#### Signal AND
+
+`SignalAnd` — 各入力から1回ずつイベントを受け取ります。同一更新では同じEffect更新中の両入力を要求し、両方まで蓄積では最初の到着を更新をまたいで保持します。1更新につき最大1回発火します。
+
+- **入力:** A `a`: `Signal`, B `b`: `Signal`, Reset `reset`: `Signal`
+- **出力:** Pulse `pulse`: `Float`, Signal `signal`: `Signal`
+- **設定と既定値:**
+  - モード `mode` (`SignalAndMode`): 同一更新内 (0) — 選択肢: 同一更新内 / 両方まで蓄積
+
+<span id="node-signalcapturevector4"></span>
+#### Signal 値を取得（Vector4）
+
+`SignalCaptureVector4` — 到着ごとに有限・無単位の利用者定義数値 4 個を取得します。値は後続入力、Signal は実行経路へ接続します。FIFO 分岐でも到着単位の所有スナップショットを保持し、エンジンオブジェクトやポインターは保持しません。単値・法線・色の意味には明示変換や Break を使います。同一インスタンス内の文脈であり、別インスタンスや非同期メッセージではありません。
+
+- **入力:** Value `value`: `FloatX4`, Capture `signal`: `Signal`
+- **出力:** Captured value `value`: `FloatX4`, Signal with value `signal`: `Signal`
+
+<span id="node-signalor"></span>
+#### Signal OR
+
+`SignalOr` — いずれかの入力でSignalを発火します。Effect更新ごとに最大1回です。Pulseはその更新だけ有効な数値0/1です。
+
+- **入力:** A `a`: `Signal`, B `b`: `Signal`, Reset `reset`: `Signal`
+- **出力:** Pulse `pulse`: `Float`, Signal `signal`: `Signal`
+
+<span id="node-signaltonumber"></span>
+#### Signalを数値化
+
+`SignalToNumber` — 受信Signalを同一更新内のPulse、Resetまで保持するLatch、またはResetでクリアされる正確なイベントCounterに変換します。
+
+- **入力:** Signal `signal`: `Signal`, Reset `reset`: `Signal`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - モード `mode` (`SignalToNumberMode`): Pulse (0) — 選択肢: Pulse / Latch / Counter
+
+
+<span id="category-values"></span>
+## 値と演算
+
+<span id="family-13"></span>
+### パラメーターノード
+
+<span id="node-bool"></span>
+#### 真偽値
+
+`Bool` — 設定した値をグラフで使います。
+
+- **入力:** 定義上の既定ピン: `Bool`
+- **出力:** 定義上の既定ピン: `Bool`
+- **設定と既定値:**
+  - 値 `value` (`bool`): `false`
+
+<span id="node-color"></span>
+#### カラー
+
+`Color` — 設定した値をグラフで使います。
+
+- **入力:** 定義上の既定ピン: `Color`
+- **出力:** 定義上の既定ピン: `Color`
+- **設定と既定値:**
+  - 値 `value` (`color`): `[1.0, 1.0, 1.0, 1.0]`
+
+<span id="node-float"></span>
+#### スカラー
+
+`Float` — 設定した値をグラフで使います。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - 値 `value` (`float`): `0.0`
+
+<span id="node-floatx2"></span>
+#### 2 次元ベクトル
+
+`FloatX2` — 設定した値をグラフで使います。
+
+- **入力:** 定義上の既定ピン: `FloatX2`
+- **出力:** 定義上の既定ピン: `FloatX2`
+- **設定と既定値:**
+  - 値 `value` (`vector2`): `[0.0, 0.0]`
+
+<span id="node-floatx3"></span>
+#### 3 次元ベクトル
+
+`FloatX3` — 設定した値をグラフで使います。
+
+- **入力:** 定義上の既定ピン: `FloatX3`
+- **出力:** 定義上の既定ピン: `FloatX3`
+- **設定と既定値:**
+  - 値 `value` (`vector3`): `[0.0, 0.0, 0.0]`
+
+<span id="node-floatx4"></span>
+#### 4 次元ベクトル
+
+`FloatX4` — 設定した値をグラフで使います。
+
+- **入力:** 定義上の既定ピン: `FloatX4`
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **設定と既定値:**
+  - 値 `value` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+
+<span id="node-int32"></span>
+#### 整数
+
+`Int32` — 設定した値をグラフで使います。
+
+- **入力:** 定義上の既定ピン: `Int32`
+- **出力:** 定義上の既定ピン: `Int32`
+- **設定と既定値:**
+  - 値 `value` (`int`): `0`
+
+<span id="node-interpolationmode"></span>
+#### 補間方法
+
+`InterpolationMode` — 設定した値をグラフで使います。
+
+- **入力:** 定義上の既定ピン: `enum:c0bb0566-0892-4c0f-b8eb-ce5a38d3f0b2`
+- **出力:** 定義上の既定ピン: `enum:c0bb0566-0892-4c0f-b8eb-ce5a38d3f0b2`
+- **設定と既定値:**
+  - 値 `value` (`Interpolation`): 線形 (1) — 選択肢: 一定 / 線形 / 滑らか
+
+<span id="node-string"></span>
+#### 文字列
+
+`String` — 設定した値をグラフで使います。
+
+- **入力:** 定義上の既定ピン: `String`
+- **出力:** 定義上の既定ピン: `String`
+- **設定と既定値:**
+  - 値 `value` (`string`): `""`
+
+<span id="family-9"></span>
+### 算術
+
+<span id="family-9-scalars"></span>
+#### スカラー演算
+
+<span id="node-abs"></span>
+##### 絶対値
+
+`Abs` — 絶対値を求めます。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+
+<span id="node-add"></span>
+##### 加算
+
+`Add` — A と B を加算します。
+
+- **入力:** A `a`: `Float`, B `b`: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+  - B `b` (`float`): `0.0`
+
+<span id="node-booltofloat"></span>
+##### 真偽値からFloat
+
+`BoolToFloat` — false を 0、true を 1 に変換し、数値入力へ渡します。
+
+- **入力:** Value `a`: `Bool`
+- **出力:** 定義上の既定ピン: `Float`
+
+<span id="node-ceil"></span>
+##### 切り上げ
+
+`Ceil` — 正の無限大の方向に整数へ丸めます。
+
+- **入力:** Value `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - 値 `a` (`float`): `0.0`
+
+<span id="node-clamp"></span>
+##### Clamp
+
+`Clamp` — 値を指定範囲に収めます。
+
+- **入力:** Value `a`: `Float`, Min `b`: `Float`, Max `c`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - Value `a` (`float`): `0.0`
+  - Min `b` (`float`): `0.0`
+  - Max `c` (`float`): `1.0`
+
+<span id="node-divide"></span>
+##### 除算
+
+`Divide` — A を B で割ります。
+
+- **入力:** A `a`: `Float`, B `b`: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+  - B `b` (`float`): `1.0`
+
+<span id="node-exp"></span>
+##### 指数関数
+
+`Exp` — e の値乗を計算します。
+
+- **入力:** Value `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - 値 `a` (`float`): `0.0`
+
+<span id="node-exp2"></span>
+##### 2の累乗
+
+`Exp2` — 2 の値乗を計算します。
+
+- **入力:** Value `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - 値 `a` (`float`): `0.0`
+
+<span id="node-floor"></span>
+##### Floor
+
+`Floor` — 負の無限大の方向へ丸めます。
+
+- **入力:** Src `a`: `Float`, Multiple `b`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - Src `a` (`float`): `0.0`
+  - Multiple `b` (`float`): `1.0`
+
+<span id="node-fraction"></span>
+##### 小数部分
+
+`Fraction` — 値からその床関数を引きます。例：-1.25 は 0.75 になります。
+
+- **入力:** Value `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - 値 `a` (`float`): `0.0`
+
+<span id="node-inverselerp"></span>
+##### 逆線形補間
+
+`InverseLerp` — (値 - 開始値) / (終了値 - 開始値) を返し、範囲制限しません。両端が等しい場合は失敗します。
+
+- **入力:** Value `a`: `Float`, Start `b`: `Float`, End `c`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - 値 `a` (`float`): `0.0`
+  - 開始値 `b` (`float`): `0.0`
+  - 終了値 `c` (`float`): `1.0`
+
+<span id="node-lerp"></span>
+##### 線形補間
+
+`Lerp` — 重み入力で A から B へ線形補間します。
+
+- **入力:** A `a`: `Float`, B `b`: `Float`, T `c`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+  - B `b` (`float`): `0.0`
+  - T `c` (`float`): `0.5`
+
+<span id="node-log"></span>
+##### Log
+
+`Log` — 自然対数を求めます。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `1.0`
+
+<span id="node-log10"></span>
+##### Log10
+
+`Log10` — 常用対数を求めます。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `1.0`
+
+<span id="node-mad"></span>
+##### Mad
+
+`Mad` — A × B + C を求めます。
+
+- **入力:** A `a`: `Float`, B `b`: `Float`, C `c`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+  - B `b` (`float`): `1.0`
+  - C `c` (`float`): `0.0`
+
+<span id="node-max"></span>
+##### 最大値
+
+`Max` — 大きい方の値を返します。
+
+- **入力:** A `a`: `Float`, B `b`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+  - B `b` (`float`): `0.0`
+
+<span id="node-min"></span>
+##### 最小値
+
+`Min` — 小さい方の値を返します。
+
+- **入力:** A `a`: `Float`, B `b`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+  - B `b` (`float`): `0.0`
+
+<span id="node-modulo"></span>
+##### 剰余
+
+`Modulo` — 除算の剰余。結果の符号は被除数と同じです。除数がゼロの場合は失敗します。
+
+- **入力:** Value `a`: `Float`, Divisor `b`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - 値 `a` (`float`): `0.0`
+  - 除数 `b` (`float`): `1.0`
+
+<span id="node-multiply"></span>
+##### 乗算
+
+`Multiply` — A と B を乗算します。
+
+- **入力:** A `a`: `Float`, B `b`: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `1.0`
+  - B `b` (`float`): `1.0`
+
+<span id="node-pow"></span>
+##### Pow
+
+`Pow` — 底を指定の指数でべき乗します。
+
+- **入力:** A `a`: `Float`, B `b`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+  - B `b` (`float`): `1.0`
+
+<span id="node-round"></span>
+##### Round
+
+`Round` — 最も近い整数値に丸めます。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+
+<span id="node-saturate"></span>
+##### 0〜1に制限
+
+`Saturate` — 値を0〜1の範囲に制限します。
+
+- **入力:** Value `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - 値 `a` (`float`): `0.0`
+
+<span id="node-sign"></span>
+##### Sign
+
+`Sign` — 値の符号を求めます。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+
+<span id="node-smoothstep"></span>
+##### 滑らかなステップ
+
+`Smoothstep` — 下限で0、上限で1となる滑らかな変化。下限は上限より小さくする必要があります。
+
+- **入力:** Value `a`: `Float`, Low `b`: `Float`, High `c`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - 値 `a` (`float`): `0.0`
+  - 下限 `b` (`float`): `0.0`
+  - 上限 `c` (`float`): `1.0`
+
+<span id="node-sqrt"></span>
+##### Sqrt
+
+`Sqrt` — 平方根を求めます。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+
+<span id="node-step"></span>
+##### ステップ
+
+`Step` — 境界より小さければ0、境界以上なら1を返します。
+
+- **入力:** Value `a`: `Float`, Edge `b`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - 値 `a` (`float`): `0.0`
+  - 境界 `b` (`float`): `0.0`
+
+<span id="node-subtract"></span>
+##### 減算
+
+`Subtract` — A から B を引きます。
+
+- **入力:** A `a`: `Float`, B `b`: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+  - B `b` (`float`): `0.0`
+
+<span id="node-truncate"></span>
+##### ゼロ方向に切り捨て
+
+`Truncate` — ゼロに近づく方向に整数へ丸めます。
+
+- **入力:** Value `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - 値 `a` (`float`): `0.0`
+
+<span id="family-9-angles"></span>
+#### 角度と三角関数
+
+<span id="node-atan"></span>
+##### ATan
+
+`ATan` — 逆正接をラジアンで求めます。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+
+<span id="node-atan2"></span>
+##### ATan2
+
+`ATan2` — Y と X 座標が表す角度をラジアンで求めます。
+
+- **入力:** Y `a`: `Float`, X `b`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - Y `a` (`float`): `0.0`
+  - X `b` (`float`): `0.0`
+
+<span id="node-cos"></span>
+##### Cos
+
+`Cos` — ラジアンで指定した角度の余弦を求めます。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+
+<span id="node-degtorad"></span>
+##### DegToRad
+
+`DegToRad` — 度をラジアンに変換します。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+
+<span id="node-normalizedeg"></span>
+##### NormalizeDeg
+
+`NormalizeDeg` — 度で表した角度を一定範囲に折り返します。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+
+<span id="node-normalizerad"></span>
+##### NormalizeRad
+
+`NormalizeRad` — ラジアンで表した角度を一定範囲に折り返します。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+
+<span id="node-pi"></span>
+##### PI
+
+`PI` — 円周率 π を出力します。
+
+- **入力:** なし
+- **出力:** Value `value`: `Float`
+
+<span id="node-radtodeg"></span>
+##### RadToDeg
+
+`RadToDeg` — ラジアンを度に変換します。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+
+<span id="node-sin"></span>
+##### Sin
+
+`Sin` — ラジアンで指定した角度の正弦を求めます。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+
+<span id="node-tan"></span>
+##### Tan
+
+`Tan` — ラジアンで指定した角度の正接を求めます。
+
+- **入力:** A `a`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`float`): `0.0`
+
+<span id="node-twopi"></span>
+##### TwoPI
+
+`TwoPI` — 2π を出力します。
+
+- **入力:** なし
+- **出力:** Value `value`: `Float`
+
+<span id="family-9-integers"></span>
+#### 整数と型変換
+
+<span id="node-floattoint32"></span>
+##### Float→Int32（ゼロ方向に切り捨て）
+
+`FloatToInt32` — 浮動小数点数を符号付き 32 ビット整数に明示変換します。
+
+- **入力:** Value `a`: `Float`
+- **出力:** 定義上の既定ピン: `Int32`
+
+<span id="node-int32add"></span>
+##### Int32 加算
+
+`Int32Add` — A と B を加算します。
+
+- **入力:** A `a`: `Int32`, B `b`: `Int32`
+- **出力:** 定義上の既定ピン: `Int32`
+- **設定と既定値:**
+  - A `a` (`int`): `0`
+  - B `b` (`int`): `0`
+
+<span id="node-int32divide"></span>
+##### Int32 除算
+
+`Int32Divide` — A を B で割ります。
+
+- **入力:** A `a`: `Int32`, B `b`: `Int32`
+- **出力:** 定義上の既定ピン: `Int32`
+- **設定と既定値:**
+  - A `a` (`int`): `0`
+  - B `b` (`int`): `1`
+
+<span id="node-int32multiply"></span>
+##### Int32 乗算
+
+`Int32Multiply` — A と B を乗算します。
+
+- **入力:** A `a`: `Int32`, B `b`: `Int32`
+- **出力:** 定義上の既定ピン: `Int32`
+- **設定と既定値:**
+  - A `a` (`int`): `0`
+  - B `b` (`int`): `0`
+
+<span id="node-int32subtract"></span>
+##### Int32 減算
+
+`Int32Subtract` — A から B を引きます。
+
+- **入力:** A `a`: `Int32`, B `b`: `Int32`
+- **出力:** 定義上の既定ピン: `Int32`
+- **設定と既定値:**
+  - A `a` (`int`): `0`
+  - B `b` (`int`): `0`
+
+<span id="node-int32tofloat"></span>
+##### Int32→Float
+
+`Int32ToFloat` — 符号付き 32 ビット整数を浮動小数点数に明示変換します。
+
+- **入力:** Value `a`: `Int32`
+- **出力:** 定義上の既定ピン: `Float`
+
+<span id="family-9-time"></span>
+#### 時間
+
+<span id="node-time"></span>
+##### 時間
+
+`Time` — 現在の実行スコープの時刻を読み取ります。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Float`
+
+<span id="family-18"></span>
+### ベクトル
+
+<span id="family-18-arithmetic"></span>
+#### ベクトル演算
+
+<span id="node-absvector2"></span>
+##### AbsVector2
+
+`AbsVector2` — 絶対値を求めます。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX2`
+- **出力:** Value `value`: `FloatX2`
+- **設定と既定値:**
+  - A `a` (`vector2`): `[0.0, 0.0]`
+
+<span id="node-absvector3"></span>
+##### AbsVector3
+
+`AbsVector3` — 絶対値を求めます。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX3`
+- **出力:** Value `value`: `FloatX3`
+- **設定と既定値:**
+  - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
+
+<span id="node-absvector4"></span>
+##### AbsVector4
+
+`AbsVector4` — 絶対値を求めます。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **設定と既定値:**
+  - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+
+<span id="node-addvector2"></span>
+##### Vector2 加算
+
+`AddVector2` — A と B を加算します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
+- **出力:** 定義上の既定ピン: `FloatX2`
+- **設定と既定値:**
+  - A `a` (`vector2`): `[0.0, 0.0]`
+  - B `b` (`vector2`): `[0.0, 0.0]`
+
+<span id="node-addvector3"></span>
+##### Vector3 加算
+
+`AddVector3` — A と B を加算します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
+- **出力:** 定義上の既定ピン: `FloatX3`
+- **設定と既定値:**
+  - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
+  - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
+
+<span id="node-addvector4"></span>
+##### Vector4 加算
+
+`AddVector4` — A と B を加算します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **設定と既定値:**
+  - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+  - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+
+<span id="node-dividevector2"></span>
+##### Vector2 除算
+
+`DivideVector2` — A を B で割ります。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
+- **出力:** 定義上の既定ピン: `FloatX2`
+- **設定と既定値:**
+  - A `a` (`vector2`): `[1.0, 1.0]`
+  - B `b` (`vector2`): `[1.0, 1.0]`
+
+<span id="node-dividevector3"></span>
+##### Vector3 除算
+
+`DivideVector3` — A を B で割ります。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
+- **出力:** 定義上の既定ピン: `FloatX3`
+- **設定と既定値:**
+  - A `a` (`vector3`): `[1.0, 1.0, 1.0]`
+  - B `b` (`vector3`): `[1.0, 1.0, 1.0]`
+
+<span id="node-dividevector4"></span>
+##### Vector4 除算
+
+`DivideVector4` — A を B で割ります。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **設定と既定値:**
+  - A `a` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
+  - B `b` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
+
+<span id="node-lerpvector2"></span>
+##### LerpVector2
+
+`LerpVector2` — 重み入力で A から B へ線形補間します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`, T `c`: `Float`
+- **出力:** Value `value`: `FloatX2`
+- **設定と既定値:**
+  - A `a` (`vector2`): `[0.0, 0.0]`
+  - B `b` (`vector2`): `[0.0, 0.0]`
+  - T `c` (`float`): `0.5`
+
+<span id="node-lerpvector3"></span>
+##### LerpVector3
+
+`LerpVector3` — 重み入力で A から B へ線形補間します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`, T `c`: `Float`
+- **出力:** Value `value`: `FloatX3`
+- **設定と既定値:**
+  - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
+  - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
+  - T `c` (`float`): `0.5`
+
+<span id="node-lerpvector4"></span>
+##### LerpVector4
+
+`LerpVector4` — 重み入力で A から B へ線形補間します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`, T `c`: `Float`
+- **出力:** Value `value`: `FloatX4`
+- **設定と既定値:**
+  - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+  - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+  - T `c` (`float`): `0.5`
+
+<span id="node-maxvector2"></span>
+##### MaxVector2
+
+`MaxVector2` — 大きい方の値を返します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
+- **出力:** Value `value`: `FloatX2`
+- **設定と既定値:**
+  - A `a` (`vector2`): `[0.0, 0.0]`
+  - B `b` (`vector2`): `[0.0, 0.0]`
+
+<span id="node-maxvector3"></span>
+##### MaxVector3
+
+`MaxVector3` — 大きい方の値を返します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
+- **出力:** Value `value`: `FloatX3`
+- **設定と既定値:**
+  - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
+  - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
+
+<span id="node-maxvector4"></span>
+##### MaxVector4
+
+`MaxVector4` — 大きい方の値を返します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **設定と既定値:**
+  - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+  - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+
+<span id="node-minvector2"></span>
+##### MinVector2
+
+`MinVector2` — 小さい方の値を返します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
+- **出力:** Value `value`: `FloatX2`
+- **設定と既定値:**
+  - A `a` (`vector2`): `[0.0, 0.0]`
+  - B `b` (`vector2`): `[0.0, 0.0]`
+
+<span id="node-minvector3"></span>
+##### MinVector3
+
+`MinVector3` — 小さい方の値を返します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
+- **出力:** Value `value`: `FloatX3`
+- **設定と既定値:**
+  - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
+  - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
+
+<span id="node-minvector4"></span>
+##### MinVector4
+
+`MinVector4` — 小さい方の値を返します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **設定と既定値:**
+  - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+  - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+
+<span id="node-multiplyvector2"></span>
+##### Vector2 乗算
+
+`MultiplyVector2` — A と B を乗算します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
+- **出力:** 定義上の既定ピン: `FloatX2`
+- **設定と既定値:**
+  - A `a` (`vector2`): `[1.0, 1.0]`
+  - B `b` (`vector2`): `[1.0, 1.0]`
+
+<span id="node-multiplyvector3"></span>
+##### Vector3 乗算
+
+`MultiplyVector3` — A と B を乗算します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
+- **出力:** 定義上の既定ピン: `FloatX3`
+- **設定と既定値:**
+  - A `a` (`vector3`): `[1.0, 1.0, 1.0]`
+  - B `b` (`vector3`): `[1.0, 1.0, 1.0]`
+
+<span id="node-multiplyvector4"></span>
+##### Vector4 乗算
+
+`MultiplyVector4` — A と B を乗算します。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **設定と既定値:**
+  - A `a` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
+  - B `b` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
+
+<span id="node-subtractvector2"></span>
+##### Vector2 減算
+
+`SubtractVector2` — A から B を引きます。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
+- **出力:** 定義上の既定ピン: `FloatX2`
+- **設定と既定値:**
+  - A `a` (`vector2`): `[0.0, 0.0]`
+  - B `b` (`vector2`): `[0.0, 0.0]`
+
+<span id="node-subtractvector3"></span>
+##### Vector3 減算
+
+`SubtractVector3` — A から B を引きます。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
+- **出力:** 定義上の既定ピン: `FloatX3`
+- **設定と既定値:**
+  - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
+  - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
+
+<span id="node-subtractvector4"></span>
+##### Vector4 減算
+
+`SubtractVector4` — A から B を引きます。 成分ごとに計算します。
+
+- **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **設定と既定値:**
+  - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+  - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+
+<span id="family-18-components"></span>
+#### 成分と型変換
+
+<span id="node-breakvector2"></span>
+##### Vector2 分解
+
+`BreakVector2` — ベクトルの各成分を個別の出力ピンに分けます。
+
+- **入力:** Value `a`: `FloatX2`
+- **出力:** X `x`: `Float`, Y `y`: `Float`
+
+<span id="node-breakvector3"></span>
+##### Vector3 分解
+
+`BreakVector3` — ベクトルの各成分を個別の出力ピンに分けます。
+
+- **入力:** Value `a`: `FloatX3`
+- **出力:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`
+
+<span id="node-breakvector4"></span>
+##### Vector4 分解
+
+`BreakVector4` — ベクトルの各成分を個別の出力ピンに分けます。
+
+- **入力:** Value `a`: `FloatX4`
+- **出力:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`, W `w`: `Float`
+
+<span id="node-colortovector4"></span>
+##### Color から Vector4
+
+`ColorToVector4` — RGBA の各成分を Vector4 として扱います。
+
+- **入力:** Color `a`: `Color`
+- **出力:** 定義上の既定ピン: `FloatX4`
+
+<span id="node-composevector4"></span>
+##### Compose Vector4
+
+`ComposeVector4` — 4 個のスカラー入力を Vector4 に組み立てます。
+
+- **入力:** R `r`: `Float`, G `g`: `Float`, B `b`: `Float`, A `a`: `Float`
+- **出力:** Value `value`: `FloatX4`
+- **設定と既定値:**
+  - R `r` (`float`): `0.0`
+  - G `g` (`float`): `0.0`
+  - B `b` (`float`): `0.0`
+  - A `a` (`float`): `1.0`
+
+<span id="node-maskvector2"></span>
+##### Vector2 マスク
+
+`MaskVector2` — ノードの成分設定で使用する成分を選びます。
+
+- **入力:** Value `a`: `FloatX4`
+- **出力:** 定義上の既定ピン: `FloatX2`
+- **設定と既定値:**
+  - チャンネル (x, y, z, w) `channels` (`string`): `"xy"`
+
+<span id="node-maskvector3"></span>
+##### Vector3 マスク
+
+`MaskVector3` — ノードの成分設定で使用する成分を選びます。
+
+- **入力:** Value `a`: `FloatX4`
+- **出力:** 定義上の既定ピン: `FloatX3`
+- **設定と既定値:**
+  - チャンネル (x, y, z, w) `channels` (`string`): `"xyz"`
+
+<span id="node-maskvector4"></span>
+##### Vector4 マスク
+
+`MaskVector4` — ノードの成分設定で使用する成分を選びます。
+
+- **入力:** Value `a`: `FloatX4`
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **設定と既定値:**
+  - チャンネル (x, y, z, w) `channels` (`string`): `"xyzw"`
+
+<span id="node-scalartovector2"></span>
+##### スカラーから Vector2
+
+`ScalarToVector2` — スカラーの値をベクトルの各成分にコピーします。
+
+- **入力:** Value `a`: `Float`
+- **出力:** 定義上の既定ピン: `FloatX2`
+
+<span id="node-scalartovector3"></span>
+##### スカラーから Vector3
+
+`ScalarToVector3` — スカラーの値をベクトルの各成分にコピーします。
+
+- **入力:** Value `a`: `Float`
+- **出力:** 定義上の既定ピン: `FloatX3`
+
+<span id="node-scalartovector4"></span>
+##### スカラーから Vector4
+
+`ScalarToVector4` — スカラーの値をベクトルの各成分にコピーします。
+
+- **入力:** Value `a`: `Float`
+- **出力:** 定義上の既定ピン: `FloatX4`
+
+<span id="node-vector2tovector3"></span>
+##### Vector2 から Vector3
+
+`Vector2ToVector3` — ベクトルの成分数を明示変換します。追加する成分がある場合は入力ピンを確認してください。
+
+- **入力:** Value `a`: `FloatX2`
+- **出力:** 定義上の既定ピン: `FloatX3`
+- **設定と既定値:**
+  - 追加成分の値 `fill` (`float`): `0.0`
+
+<span id="node-vector2tovector4"></span>
+##### Vector2 から Vector4
+
+`Vector2ToVector4` — ベクトルの成分数を明示変換します。追加する成分がある場合は入力ピンを確認してください。
+
+- **入力:** Value `a`: `FloatX2`
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **設定と既定値:**
+  - 追加成分の値 `fill` (`float`): `0.0`
+
+<span id="node-vector3tovector2"></span>
+##### Vector3 から Vector2
+
+`Vector3ToVector2` — ベクトルの成分数を明示変換します。追加する成分がある場合は入力ピンを確認してください。
+
+- **入力:** Value `a`: `FloatX3`
+- **出力:** 定義上の既定ピン: `FloatX2`
+
+<span id="node-vector3tovector4"></span>
+##### Vector3 から Vector4
+
+`Vector3ToVector4` — ベクトルの成分数を明示変換します。追加する成分がある場合は入力ピンを確認してください。
+
+- **入力:** Value `a`: `FloatX3`
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **設定と既定値:**
+  - 追加成分の値 `fill` (`float`): `0.0`
+
+<span id="node-vector4tocolor"></span>
+##### Vector4 から Color
+
+`Vector4ToColor` — 4 成分を RGBA として扱います。
+
+- **入力:** Value `a`: `FloatX4`
+- **出力:** 定義上の既定ピン: `Color`
+
+<span id="node-vector4tovector2"></span>
+##### Vector4 から Vector2
+
+`Vector4ToVector2` — ベクトルの成分数を明示変換します。追加する成分がある場合は入力ピンを確認してください。
+
+- **入力:** Value `a`: `FloatX4`
+- **出力:** 定義上の既定ピン: `FloatX2`
+
+<span id="node-vector4tovector3"></span>
+##### Vector4 から Vector3
+
+`Vector4ToVector3` — ベクトルの成分数を明示変換します。追加する成分がある場合は入力ピンを確認してください。
+
+- **入力:** Value `a`: `FloatX4`
+- **出力:** 定義上の既定ピン: `FloatX3`
+
+<span id="family-18-geometry"></span>
+#### 幾何演算
+
+<span id="node-crossvector3"></span>
+##### CrossVector3
+
+`CrossVector3` — 二つの 3 次元ベクトルの外積を返します。
+
+- **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
+- **出力:** Value `value`: `FloatX3`
+- **設定と既定値:**
+  - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
+  - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
+
+<span id="node-dotvector2"></span>
+##### DotVector2
+
+`DotVector2` — 内積をスカラーで返します。
+
+- **入力:** A `a`: `FloatX2`, B `b`: `FloatX2`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`vector2`): `[0.0, 0.0]`
+  - B `b` (`vector2`): `[0.0, 0.0]`
+
+<span id="node-dotvector3"></span>
+##### DotVector3
+
+`DotVector3` — 内積をスカラーで返します。
+
+- **入力:** A `a`: `FloatX3`, B `b`: `FloatX3`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
+  - B `b` (`vector3`): `[0.0, 0.0, 0.0]`
+
+<span id="node-dotvector4"></span>
+##### DotVector4
+
+`DotVector4` — 内積をスカラーで返します。
+
+- **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+  - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+
+<span id="node-lengthvector2"></span>
+##### LengthVector2
+
+`LengthVector2` — ユークリッド長をスカラーで返します。
+
+- **入力:** A `a`: `FloatX2`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`vector2`): `[0.0, 0.0]`
+
+<span id="node-lengthvector3"></span>
+##### LengthVector3
+
+`LengthVector3` — ユークリッド長をスカラーで返します。
+
+- **入力:** A `a`: `FloatX3`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
+
+<span id="node-lengthvector4"></span>
+##### LengthVector4
+
+`LengthVector4` — ユークリッド長をスカラーで返します。
+
+- **入力:** A `a`: `FloatX4`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+
+<span id="node-normalizevector2"></span>
+##### NormalizeVector2
+
+`NormalizeVector2` — ベクトルの方向を正規化します。
+
+- **入力:** A `a`: `FloatX2`
+- **出力:** Value `value`: `FloatX2`
+- **設定と既定値:**
+  - A `a` (`vector2`): `[0.0, 0.0]`
+
+<span id="node-normalizevector3"></span>
+##### NormalizeVector3
+
+`NormalizeVector3` — ベクトルの方向を正規化します。
+
+- **入力:** A `a`: `FloatX3`
+- **出力:** Value `value`: `FloatX3`
+- **設定と既定値:**
+  - A `a` (`vector3`): `[0.0, 0.0, 0.0]`
+
+<span id="node-normalizevector4"></span>
+##### NormalizeVector4
+
+`NormalizeVector4` — ベクトルの方向を正規化します。
+
+- **入力:** A `a`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **設定と既定値:**
+  - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+
+<span id="family-10"></span>
+### 行列 / Transform
+
+<span id="node-decomposetransform"></span>
+#### Transform を分解
+
+`DecomposeTransform` — 変換行列から位置・回転・スケールを取り出します。
+
+- **入力:** Matrix `matrix`: `Matrix`
+- **出力:** Position `position`: `FloatX3`, Rotation (degrees: X roll, Y pitch, Z yaw) `rotation`: `FloatX3`, Scale (reflection sign on X) `scale`: `FloatX3`, Valid (1=TRS, 0=failure; outputs zero) `valid`: `Float`
+
+<span id="node-matrixbreak"></span>
+#### 行列を行に分解
+
+`MatrixBreak` — 行列の各行を個別に取り出します。
+
+- **入力:** Matrix `matrix`: `Matrix`
+- **出力:** Row 0 `row0`: `FloatX4`, Row 1 `row1`: `FloatX4`, Row 2 `row2`: `FloatX4`, Row 3 `row3`: `FloatX4`
+
+<span id="node-matrixcompose"></span>
+#### 行列を作成
+
+`MatrixCompose` — 各行から行列を組み立てます。
+
+- **入力:** Row 0 `row0`: `FloatX4`, Row 1 `row1`: `FloatX4`, Row 2 `row2`: `FloatX4`, Row 3 `row3`: `FloatX4`
+- **出力:** Matrix `value`: `Matrix`
+- **設定と既定値:**
+  - 行 0 `row0` (`vector4`): `[1, 0, 0, 0]`
+  - 行 1 `row1` (`vector4`): `[0, 1, 0, 0]`
+  - 行 2 `row2` (`vector4`): `[0, 0, 1, 0]`
+  - 行 3 `row3` (`vector4`): `[0, 0, 0, 1]`
+
+<span id="node-matrixinverse"></span>
+#### 逆行列
+
+`MatrixInverse` — 逆行列を求め、有効かどうかを確認します。
+
+- **入力:** Matrix `matrix`: `Matrix`
+- **出力:** Inverse (zero on failure) `value`: `Matrix`, Valid (1=success, 0=failure) `valid`: `Float`
+
+<span id="node-matrixmultiply"></span>
+#### 行列の積 (親 × ローカル)
+
+`MatrixMultiply` — 入力順に二つの行列を掛け合わせます。
+
+- **入力:** Parent `parent`: `Matrix`, Local `local`: `Matrix`
+- **出力:** Matrix `value`: `Matrix`
+
+<span id="node-rotatepoint"></span>
+#### 座標を回転
+
+`RotatePoint` — 点を原点の周りに回転します。
+
+- **入力:** Point `point`: `FloatX3`, Rotation `rotation`: `FloatX3`
+- **出力:** Point `value`: `FloatX3`
+- **設定と既定値:**
+  - 座標 `point` (`vector3`): `[0, 0, 0]`
+  - 回転 (度数: X ロール・Y ピッチ・Z ヨー) `rotation` (`vector3`): `[0, 0, 0]`
+
+<span id="node-transform"></span>
+#### Transform (位置・回転・スケール)
+
+`Transform` — 位置・回転・スケールからローカル行列を作ります。親を接続すると親 × ローカル（右から作用）、未接続ならローカルのままです。
+
+- **入力:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, 親 `parent`: `Matrix`
+- **出力:** Matrix `value`: `Matrix`
+- **設定と既定値:**
+  - 位置 `position` (`vector3`): `[0, 0, 0]`
+  - 回転 (度数: X ロール・Y ピッチ・Z ヨー) `rotation` (`vector3`): `[0, 0, 0]`
+  - スケール `scale` (`vector3`): `[1, 1, 1]`
+  - 合成順（行列の積・右から作用） `order` (`TransformOrder`): TRS (0) — 選択肢: TRS / TSR / RTS / RST / STR / SRT
+
+<span id="node-transformdirection"></span>
+#### 方向を変換
+
+`TransformDirection` — 平行移動を除いて方向を変換します。
+
+- **入力:** Matrix `matrix`: `Matrix`, Direction `direction`: `FloatX3`
+- **出力:** Direction `value`: `FloatX3`, W `w`: `Float`
+- **設定と既定値:**
+  - 方向 `direction` (`vector3`): `[0, 0, 1]`
+
+<span id="node-transformpoint"></span>
+#### 座標を変換
+
+`TransformPoint` — 平行移動を含めて点を変換します。
+
+- **入力:** Matrix `matrix`: `Matrix`, Point (W=1) `point`: `FloatX3`
+- **出力:** Point `value`: `FloatX3`, W `w`: `Float`
+- **設定と既定値:**
+  - 座標 `point` (`vector3`): `[0, 0, 0]`
+
+<span id="node-translatepoint"></span>
+#### 座標を平行移動
+
+`TranslatePoint` — 点に平行移動を加えます。
+
+- **入力:** Point `point`: `FloatX3`, Offset `translation`: `FloatX3`
+- **出力:** Point `value`: `FloatX3`
+- **設定と既定値:**
+  - 座標 `point` (`vector3`): `[0, 0, 0]`
+  - 移動量 `translation` (`vector3`): `[0, 0, 0]`
+
+<span id="family-12"></span>
+### 向き
+
+<span id="node-currentcamera"></span>
+#### 現在のカメラ
+
+`CurrentCamera` — ホストのカメラ入力を読み取り、有効かどうかを確認します。
+
+- **入力:** なし
+- **出力:** ワールド位置 `position`: `FloatX3`, 有効 `valid`: `Float`
+
+<span id="family-group-quaternion"></span>
+### クォータニオン
+
+<span id="node-quaternionaxisangle"></span>
+#### 軸角からクォータニオン
+
+`QuaternionAxisAngle` — 軸を正規化し、右手系の正方向に指定角度（度）だけ回転します。角度0でもゼロ軸はエラーです。オイラー角の X/Y とは符号が逆です。
+
+- **入力:** Axis `axis`: `FloatX3`, Angle (degrees) `angle`: `Float`
+- **出力:** Quaternion XYZW `value`: `FloatX4`
+- **設定と既定値:**
+  - 回転軸 `axis` (`vector3`): `[0, 0, 1]`
+  - 角度（度） `angle` (`float`): `0`
+
+<span id="node-quaternioncompose"></span>
+#### クォータニオン XYZW 合成
+
+`QuaternionCompose` — 4つの数値から FloatX4 XYZW を構築します。自動正規化はしません。W の既定値は1。ゼロは有効な回転ではありません。
+
+- **入力:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`, W `w`: `Float`
+- **出力:** Quaternion XYZW `value`: `FloatX4`
+- **設定と既定値:**
+  - X `x` (`float`): `0`
+  - Y `y` (`float`): `0`
+  - Z `z` (`float`): `0`
+  - W `w` (`float`): `1`
+
+<span id="node-quaternionconjugate"></span>
+#### 共役クォータニオン
+
+`QuaternionConjugate` — (-X,-Y,-Z,W) を返します。自動正規化はしません。逆クォータニオンと等しいのは単位長の場合だけです。
+
+- **入力:** Quaternion XYZW `q`: `FloatX4`
+- **出力:** Quaternion XYZW `value`: `FloatX4`
+- **設定と既定値:**
+  - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
+
+<span id="node-quaternionfromeuler"></span>
+#### オイラー角からクォータニオン
+
+`QuaternionFromEuler` — 単位は度。LIBERA の行列と同じ Rz(ヨー)*Ry(-ピッチ)*Rx(-ロール) です。出力 XYZW はオイラー角の成分ではありません。
+
+- **入力:** Roll Pitch Yaw (degrees) `euler`: `FloatX3`
+- **出力:** Quaternion XYZW `value`: `FloatX4`
+- **設定と既定値:**
+  - ロール X / ピッチ Y / ヨー Z（度） `euler` (`vector3`): `[0, 0, 0]`
+
+<span id="node-quaternionidentity"></span>
+#### クォータニオン単位回転
+
+`QuaternionIdentity` — 回転なしを表す FloatX4 XYZW = (0,0,0,1)。成分はベクトル4分解の X/Y/Z/W ピンで取り出せます。
+
+- **入力:** なし
+- **出力:** Quaternion XYZW `value`: `FloatX4`
+
+<span id="node-quaternioninverse"></span>
+#### 逆クォータニオン
+
+`QuaternionInverse` — 非単位長も含め conjugate(q)/length(q)^2 を返します。ゼロはエラーです。
+
+- **入力:** Quaternion XYZW `q`: `FloatX4`
+- **出力:** Quaternion XYZW `value`: `FloatX4`
+- **設定と既定値:**
+  - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
+
+<span id="node-quaternionmultiply"></span>
+#### クォータニオン乗算
+
+`QuaternionMultiply` — ハミルトン積 A*B。B を先に、A を後に適用します。自動正規化や暗黙のベクトル回転はしません。
+
+- **入力:** A (applied second) `a`: `FloatX4`, B (applied first) `b`: `FloatX4`
+- **出力:** Quaternion XYZW `value`: `FloatX4`
+- **設定と既定値:**
+  - A（後に適用） `a` (`vector4`): `[0, 0, 0, 1]`
+  - B（先に適用） `b` (`vector4`): `[0, 0, 0, 1]`
+
+<span id="node-quaternionnormalize"></span>
+#### クォータニオン正規化
+
+`QuaternionNormalize` — XYZW を桁あふれに配慮して正規化します。ゼロを単位回転に置き換えず、エラーにします。
+
+- **入力:** Quaternion XYZW `q`: `FloatX4`
+- **出力:** Quaternion XYZW `value`: `FloatX4`
+- **設定と既定値:**
+  - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
+
+<span id="node-quaternionrotatevector"></span>
+#### クォータニオンでベクトル回転
+
+`QuaternionRotateVector` — 正規化した XYZW で明示的にベクトルを回転します。移動・拡縮はしません。ゼロはエラーです。
+
+- **入力:** Quaternion XYZW `q`: `FloatX4`, Vector `vector`: `FloatX3`
+- **出力:** Rotated Vector `value`: `FloatX3`
+- **設定と既定値:**
+  - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
+  - ベクトル `vector` (`vector3`): `[1, 0, 0]`
+
+<span id="node-quaternionslerp"></span>
+#### クォータニオン球面補間
+
+`QuaternionSlerp` — 両端を正規化し最短回転を補間します。T を0..1に制限し、q/-q やほぼ同じ向きにも対応します。ゼロの端点はエラーです。
+
+- **入力:** From XYZW `a`: `FloatX4`, To XYZW `b`: `FloatX4`, T (0..1) `t`: `Float`
+- **出力:** Quaternion XYZW `value`: `FloatX4`
+- **設定と既定値:**
+  - 開始 (XYZW) `a` (`vector4`): `[0, 0, 0, 1]`
+  - 終了 (XYZW) `b` (`vector4`): `[0, 0, 0, 1]`
+  - T (0..1) `t` (`float`): `0.5`
+
+<span id="node-quaterniontoeuler"></span>
+#### クォータニオンからオイラー角
+
+`QuaternionToEuler` — XYZW を正規化し、行列と同じロール/ピッチ/ヨー（度）を返します。ジンバルロック時はロールを0にします。ゼロはエラーです。
+
+- **入力:** Quaternion XYZW `q`: `FloatX4`
+- **出力:** Roll Pitch Yaw (degrees) `value`: `FloatX3`
+- **設定と既定値:**
+  - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
+
+<span id="family-group-random"></span>
+### 乱数
+
+<span id="node-randomfloat"></span>
+#### 浮動小数点乱数
+
+`RandomFloat` — シードとサンプル番号から状態を持たず最小値～最大値を生成します。逆順は交換します。識別子は Float ピン上の整数 0..4294967295 です。
+
+- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - シード（整数 0..4294967295） `seed` (`float`): `0`
+  - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
+  - 最小値 `min` (`float`): `0`
+  - 最大値 `max` (`float`): `1`
+
+<span id="node-randominsphere"></span>
+#### 単位球内の乱数
+
+`RandomInSphere` — 半径に立方根を用い、体積を考慮して単位球内の点を生成します。シードと番号は符号なし32ビット整数値の Float です。
+
+- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
+- **出力:** Point `value`: `FloatX3`
+- **設定と既定値:**
+  - シード（整数 0..4294967295） `seed` (`float`): `0`
+  - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
+
+<span id="node-randomint"></span>
+#### 整数乱数（Float）
+
+`RandomInt` — 両端を含む最小値～最大値の整数を Float で返します。逆順は交換。端点は符号付き32ビット整数。棄却法で剰余写像の偏りを除きます。Int32 へは明示変換してください。
+
+- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min (inclusive integer) `min`: `Float`, Max (inclusive integer) `max`: `Float`
+- **出力:** Integer (Float) `value`: `Float`
+- **設定と既定値:**
+  - シード（整数 0..4294967295） `seed` (`float`): `0`
+  - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
+  - 最小値（端を含む整数） `min` (`float`): `0`
+  - 最大値（端を含む整数） `max` (`float`): `10`
+
+<span id="node-randomunitsphere"></span>
+#### 単位球面上の乱数
+
+`RandomUnitSphere` — Zと方位角の等面積標本化で単位球面上の方向を生成します。シードと番号は符号なし32ビット整数値の Float です。
+
+- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
+- **出力:** Unit Direction `value`: `FloatX3`
+- **設定と既定値:**
+  - シード（整数 0..4294967295） `seed` (`float`): `0`
+  - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
+
+<span id="node-randomvector3"></span>
+#### 3D ベクトル乱数
+
+`RandomVector3` — XYZごとに異なるストリームで直方体内の値を生成します。逆順の端点は成分ごとに交換。シードと番号は符号なし32ビット整数値の Float です。
+
+- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`
+- **出力:** Vector `value`: `FloatX3`
+- **設定と既定値:**
+  - シード（整数 0..4294967295） `seed` (`float`): `0`
+  - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
+  - 最小 XYZ `min` (`vector3`): `[0, 0, 0]`
+  - 最大 XYZ `max` (`vector3`): `[1, 1, 1]`
+
+<span id="family-0"></span>
+### カーブノード
+
+<span id="node-floatfcurve"></span>
+#### Fカーブ（スカラー）
+
+`FloatFCurve` — 編集したカーブをサンプリングして数値を出力します。
+
+- **入力:** Time `time`: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+
+
+<span id="category-composition"></span>
+## Group とホスト入出力
+
+<span id="family-4"></span>
+### グラフノード
+
+<span id="node-graphgroup"></span>
+#### グラフグループ
+
+`GraphGroup` — グラフをまとめ、入出力の境界を公開します。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+
+<span id="node-spawnablegroup"></span>
+#### スポーン可能グループ
+
+`SpawnableGroup` — ダブルクリックして生成されるインスタンスを編集します。Then は Spawn 時に即座に発火し、Destroy は自然終了時のみ発火します。
+
+- **入力:** Spawn `spawn`: `Signal`
+- **出力:** Then (immediate) `then`: `Signal`, Destroy (natural) `destroy`: `Signal`
+
+<span id="family-5"></span>
+### Group の入出力
+
+<span id="node-groupinputbool"></span>
+#### グループ入力（真偽値）
+
+`GroupInputBool` — 所属する Groupの境界に値の入力を作ります。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Bool`
+- **設定と既定値:**
+  - Default `value` (`bool`): `false`
+
+<span id="node-groupinputcolor"></span>
+#### グループ入力 (Color)
+
+`GroupInputColor` — 所属する Groupの境界に値の入力を作ります。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Color`
+- **設定と既定値:**
+  - Default `value` (`color`): `[0, 0, 0, 1]`
+
+<span id="node-groupinputfloat"></span>
+#### グループ入力 (Float)
+
+`GroupInputFloat` — 所属する Groupの境界に値の入力を作ります。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - Default `value` (`float`): `0`
+
+<span id="node-groupinputint32"></span>
+#### グループ入力 (Int32)
+
+`GroupInputInt32` — 所属する Groupの境界に値の入力を作ります。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Int32`
+- **設定と既定値:**
+  - Default `value` (`int`): `0`
+
+<span id="node-groupinputmatrix"></span>
+#### グループ入力 (Matrix)
+
+`GroupInputMatrix` — 所属する Groupの境界に値の入力を作ります。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Matrix`
+
+<span id="node-groupinputsignal"></span>
+#### グループ入力 (Signal)
+
+`GroupInputSignal` — 所属する Groupの境界にシグナルの入力を作ります。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Signal`
+
+<span id="node-groupinputvector2"></span>
+#### グループ入力 (Vector2)
+
+`GroupInputVector2` — 所属する Groupの境界に値の入力を作ります。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `FloatX2`
+- **設定と既定値:**
+  - Default `value` (`vector2`): `[0, 0]`
+
+<span id="node-groupinputvector3"></span>
+#### グループ入力 (Vector3)
+
+`GroupInputVector3` — 所属する Groupの境界に値の入力を作ります。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `FloatX3`
+- **設定と既定値:**
+  - Default `value` (`vector3`): `[0, 0, 0]`
+
+<span id="node-groupinputvector4"></span>
+#### グループ入力 (Vector4)
+
+`GroupInputVector4` — 所属する Groupの境界に値の入力を作ります。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **設定と既定値:**
+  - Default `value` (`vector4`): `[0, 0, 0, 0]`
+
+<span id="node-groupoutputbool"></span>
+#### グループ出力（真偽値）
+
+`GroupOutputBool` — 所属する Groupの境界に値の出力を作ります。
+
+- **入力:** 定義上の既定ピン: `Bool`
+- **出力:** なし
+- **設定と既定値:**
+  - Default `value` (`bool`): `false`
+
+<span id="node-groupoutputcolor"></span>
+#### グループ出力 (Color)
+
+`GroupOutputColor` — 所属する Groupの境界に値の出力を作ります。
+
+- **入力:** 定義上の既定ピン: `Color`
+- **出力:** なし
+- **設定と既定値:**
+  - Default `value` (`color`): `[0, 0, 0, 1]`
+
+<span id="node-groupoutputfloat"></span>
+#### グループ出力 (Float)
+
+`GroupOutputFloat` — 所属する Groupの境界に値の出力を作ります。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** なし
+- **設定と既定値:**
+  - Default `value` (`float`): `0`
+
+<span id="node-groupoutputint32"></span>
+#### グループ出力 (Int32)
+
+`GroupOutputInt32` — 所属する Groupの境界に値の出力を作ります。
+
+- **入力:** 定義上の既定ピン: `Int32`
+- **出力:** なし
+- **設定と既定値:**
+  - Default `value` (`int`): `0`
+
+<span id="node-groupoutputmatrix"></span>
+#### グループ出力 (Matrix)
+
+`GroupOutputMatrix` — 所属する Groupの境界に値の出力を作ります。
+
+- **入力:** 定義上の既定ピン: `Matrix`
+- **出力:** なし
+
+<span id="node-groupoutputsignal"></span>
+#### グループ出力 (Signal)
+
+`GroupOutputSignal` — 所属する Groupの境界にシグナルの出力を作ります。
+
+- **入力:** 定義上の既定ピン: `Signal`
+- **出力:** なし
+
+<span id="node-groupoutputvector2"></span>
+#### グループ出力 (Vector2)
+
+`GroupOutputVector2` — 所属する Groupの境界に値の出力を作ります。
+
+- **入力:** 定義上の既定ピン: `FloatX2`
+- **出力:** なし
+- **設定と既定値:**
+  - Default `value` (`vector2`): `[0, 0]`
+
+<span id="node-groupoutputvector3"></span>
+#### グループ出力 (Vector3)
+
+`GroupOutputVector3` — 所属する Groupの境界に値の出力を作ります。
+
+- **入力:** 定義上の既定ピン: `FloatX3`
+- **出力:** なし
+- **設定と既定値:**
+  - Default `value` (`vector3`): `[0, 0, 0]`
+
+<span id="node-groupoutputvector4"></span>
+#### グループ出力 (Vector4)
+
+`GroupOutputVector4` — 所属する Groupの境界に値の出力を作ります。
+
+- **入力:** 定義上の既定ピン: `FloatX4`
+- **出力:** なし
+- **設定と既定値:**
+  - Default `value` (`vector4`): `[0, 0, 0, 0]`
+
+<span id="family-3"></span>
+### ゲーム I/O
+
+<span id="node-inputproperty"></span>
+#### 入力プロパティ
+
+`InputProperty` — エフェクトのルートとホストの境界に値の入力を作ります。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - 名前 `name` (`string`): `""`
+  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
+
+<span id="node-inputsignal"></span>
+#### 入力シグナル
+
+`InputSignal` — エフェクトのルートとホストの境界にシグナルの入力を作ります。
+
+- **入力:** 定義上の既定ピン: `Signal`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - 名前 `name` (`string`): `""`
+
+<span id="node-outputproperty"></span>
+#### 出力プロパティ
+
+`OutputProperty` — エフェクトのルートとホストの境界に値の出力を作ります。
+
+- **入力:** Value `value`: `Float`
+- **出力:** なし
+- **設定と既定値:**
+  - 名前 `name` (`string`): `""`
+  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
+
+<span id="node-outputsignal"></span>
+#### 出力シグナル
+
+`OutputSignal` — エフェクトのルートとホストの境界にシグナルの出力を作ります。
+
+- **入力:** Signal `signal`: `Signal`
+- **出力:** なし
+- **設定と既定値:**
+  - 名前 `name` (`string`): `""`
+
+<span id="family-6"></span>
+### インスタンス別ゲームI/O
+
+<span id="node-instanceinputproperty"></span>
+#### インスタンス入力プロパティ
+
+`InstanceInputProperty` — 生成済みインスタンスとホストの境界に値の入力を作ります。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - 名前 `name` (`string`): `""`
+  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
+
+<span id="node-instanceinputsignal"></span>
+#### インスタンス入力Signal
+
+`InstanceInputSignal` — 生成済みインスタンスとホストの境界にシグナルの入力を作ります。
+
+- **入力:** 定義上の既定ピン: `Signal`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - 名前 `name` (`string`): `""`
+
+<span id="node-instanceoutputproperty"></span>
+#### インスタンス出力プロパティ
+
+`InstanceOutputProperty` — 生成済みインスタンスとホストの境界に値の出力を作ります。
+
+- **入力:** Value `value`: `Float`
+- **出力:** なし
+- **設定と既定値:**
+  - 名前 `name` (`string`): `""`
+  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
+
+<span id="node-instanceoutputsignal"></span>
+#### インスタンス出力Signal
+
+`InstanceOutputSignal` — 生成済みインスタンスとホストの境界にシグナルの出力を作ります。
+
+- **入力:** Signal `signal`: `Signal`
+- **出力:** なし
+- **設定と既定値:**
+  - 名前 `name` (`string`): `""`
+
+<span id="family-11"></span>
+### ホストから受け取る変換
+
+<span id="node-ownermatrix"></span>
+#### 親の行列
+
+`OwnerMatrix` — ホストから渡されたオーナーの変換を読み取ります。
+
+- **入力:** 定義上の既定ピン: `Matrix`
+- **出力:** Matrix `value`: `Matrix`
+
+<span id="node-source"></span>
+#### SOURCE
+
+`Source` — 現在のアニメーション姿勢からボーンを読み取ります。対象はエフェクト所有者または明示的に登録したキーです。シーン全体の検索は行いません。Bone Local は親ボーン基準、Component は対象コンポーネント基準、World はエンジンのワールド変換です。Matrix を使う前に Valid を確認してください。
+
+- **入力:** 定義上の既定ピン: `Matrix`
+- **出力:** Matrix `value`: `Matrix`, Valid `valid`: `Float`
+- **設定と既定値:**
+  - 対象 `target` (`SourceTarget`): 所有者 (0) — 選択肢: 所有者 / 登録キー
+  - 登録キー `key` (`string`): `""`
+  - ボーンパス `bone` (`string`): `""`
+  - 座標空間 `space` (`SourceSpace`): Bone Local（親基準） (0) — 選択肢: Bone Local（親基準） / Component / World
+
+
+<span id="category-visuals"></span>
+## 描画とパーティクル
+
+<span id="family-14"></span>
+### 描画
+
+<span id="node-cpuparticlespritedraw"></span>
+#### CPU パーティクル Sprite Draw
+
+`CpuParticleSpriteDraw` — 全生存 CPU 粒子をバッチ化したビルボード Sprite として描画します。テクスチャ、Alpha・Additive、正の描画倍率を指定します。更新版アダプターが必要で、Unreal はガイド記載のインスタンス RGBA 対応マテリアルも必要です。
+
+- **入力:** なし
+- **出力:** なし
+- **設定と既定値:**
+  - Spriteエディターのアニメーションを使う `spriteAnimationEnabled` (`bool`): `true`
+  - Sprite animation data `spriteData` (`spriteData`): `{}`
+  - Sprite composition data `compositionData` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"[]"`
+  - テクスチャーの種類 `textureSource` (`ParticleTextureSource`): 割り当てたテクスチャー (0) — 選択肢: 割り当てたテクスチャー / 白い四角
+  - Texture `assetPath` (`string`): `""`
+  - 合成方式 `blendMode` (`string`): `"Alpha"`
+  - Draw scale `drawScale` (`float`): `1`
+  - Flipbookを使う `flipbookEnabled` (`bool`): `false`
+  - 列数 `atlasColumns` (`int`): `1`
+  - 行数 `atlasRows` (`int`): `1`
+  - 毎秒のコマ数 `atlasFps` (`float`): `0`
+  - ループ `atlasLoop` (`bool`): `true`
+  - 開始コマ（0から） `atlasStartFrame` (`int`): `0`
+  - 寿命全体に合わせる `atlasOverLife` (`bool`): `false`
+
+<span id="node-flexibleplanedraw"></span>
+#### フレキシブルプレーン描画
+
+`FlexiblePlaneDraw` — 接続された点リストまたは位置履歴から、幅・色・向き・UV を調整できるテクスチャ付きの帯を描画します。
+
+- **入力:** 点 `points`: `FlexiblePlanePoints`, プロシージャルマテリアル `proceduralMaterial`: `ProceduralMaterial`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`
+- **出力:** 定義上の既定ピン: `RenderInstance`
+- **設定と既定値:**
+  - テクスチャ `assetPath` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"[]"`
+  - 幅の倍率 `width` (`float`): `1`
+  - 乗算色 `tint` (`vector4`): `[1, 1, 1, 1]`
+  - カメラ向き `cameraFacing` (`bool`): `true`
+  - 固定上方向 `up` (`vector3`): `[0, 1, 0]`
+  - UV を繰り返す `repeat` (`bool`): `false`
+  - 繰り返し長 `repeatLength` (`float`): `1`
+
+<span id="node-modeldraw"></span>
+#### モデル描画
+
+`ModelDraw` — ホストエンジンで割り当てたリソースを使ってモデル描画を要求します。
+
+- **入力:** Procedural Model `proceduralModel`: `ProceduralModel`, Procedural Material `proceduralMaterial`: `ProceduralMaterial`, Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Tint `tint`: `FloatX4`
+- **出力:** 定義上の既定ピン: `RenderInstance`
+- **設定と既定値:**
+  - Model `assetPath` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"[]"`
+  - Position `position` (`vector3`): `[0, 0, 0]`
+  - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
+  - Scale `scale` (`vector3`): `[1, 1, 1]`
+  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
+
+<span id="node-spriteanimation"></span>
+#### スプライトアニメーション
+
+`SpriteAnimation` — スプライトアニメーションからフレームを選びます。
+
+- **入力:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Tint `tint`: `FloatX4`, Frame `frame`: `Float`
+- **出力:** 定義上の既定ピン: `RenderInstance`
+- **設定と既定値:**
+  - Texture `assetPath` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"[]"`
+  - Position `position` (`vector3`): `[0, 0, 0]`
+  - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
+  - Scale `scale` (`vector3`): `[1, 1, 1]`
+  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
+  - Frame (-1 = time) `frame` (`float`): `-1`
+  - Columns `columns` (`int`): `1`
+  - Rows `rows` (`int`): `1`
+  - Frames / second `fps` (`float`): `12`
+  - Animate `playing` (`bool`): `true`
+  - Billboard `billboard` (`bool`): `true`
+  - Sprite animation data `spriteData` (`spriteData`): `{}`
+
+<span id="node-spritecomposition"></span>
+#### スプライト合成
+
+`SpriteComposition` — 複数パーツからなるスプライト構成を使います。
+
+- **入力:** Tint `tint`: `FloatX4`
+- **出力:** 定義上の既定ピン: `RenderInstance`
+- **設定と既定値:**
+  - Texture `assetPath` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"[]"`
+  - Composition data `compositionData` (`string`): `""`
+  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
+
+<span id="node-spritedraw"></span>
+#### スプライト描画
+
+`SpriteDraw` — ホストエンジンのリソースを使ってスプライト描画を要求します。
+
+- **入力:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Tint `tint`: `FloatX4`, Frame `frame`: `Float`
+- **出力:** 定義上の既定ピン: `RenderInstance`
+- **設定と既定値:**
+  - Texture `assetPath` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"[]"`
+  - Position `position` (`vector3`): `[0, 0, 0]`
+  - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
+  - Scale `scale` (`vector3`): `[1, 1, 1]`
+  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
+  - Frame (-1 = time) `frame` (`float`): `0`
+  - Columns `columns` (`int`): `1`
+  - Rows `rows` (`int`): `1`
+  - Frames / second `fps` (`float`): `12`
+  - Animate `playing` (`bool`): `false`
+  - Billboard `billboard` (`bool`): `true`
+  - Sprite animation data `spriteData` (`spriteData`): `{}`
+
+<span id="family-group-flexible-plane"></span>
+### フレキシブルプレーン
+
+<span id="node-flexibleplanepointhistory"></span>
+#### フレキシブルプレーン点履歴
+
+`FlexiblePlanePointHistory` — 位置・幅・色を時間ごとに記録し、点数と保持時間を制限した軌跡をフレキシブルプレーン描画に渡します。
+
+- **入力:** 位置 `position`: `FloatX3`, 幅 `width`: `Float`, 色 `color`: `FloatX4`
+- **出力:** 定義上の既定ピン: `FlexiblePlanePoints`
+- **設定と既定値:**
+  - 位置 `position` (`vector3`): `[0, 0, 0]`
+  - 幅 `width` (`float`): `1`
+  - 色 `color` (`vector4`): `[1, 1, 1, 1]`
+  - 最大点数 `capacity` (`int`): `64`
+  - 最大保持時間（秒） `maxAge` (`float`): `1`
+
+<span id="node-flexibleplanepointlist"></span>
+#### フレキシブルプレーン点リスト
+
+`FlexiblePlanePointList` — 位置の順序付きリストをフレキシブルプレーン描画に渡します。ノード上またはインスペクターで Position ピン（2〜64）を増減して動的に接続できます。
+
+- **入力:** Position 0–63 `position0..63`: `FloatX3`（動的 2〜64、既定 2）
+- **出力:** 定義上の既定ピン: `FlexiblePlanePoints`
+
+<span id="family-group-emitters"></span>
+### エミッター
+
+<span id="node-cpuparticleemitterbox"></span>
+#### Box 放出位置
+
+`CpuParticleEmitterBox` — システム Seed と現在の粒子 ID から放出位置を決定的に求めます。Spawn の Set Particle Position へ接続します。Box は半径幅、Sphere は体積内、Circle は XY 円周です。
+
+- **入力:** Center `center`: `FloatX3`, Half extent `extent`: `FloatX3`
+- **出力:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
+- **設定と既定値:**
+  - Center `center` (`vector3`): `[0, 0, 0]`
+  - Half extent `extent` (`vector3`): `[1, 1, 1]`
+
+<span id="node-cpuparticleemittercircle"></span>
+#### Circle 放出位置
+
+`CpuParticleEmitterCircle` — システム Seed と現在の粒子 ID から放出位置を決定的に求めます。Spawn の Set Particle Position へ接続します。Box は半径幅、Sphere は体積内、Circle は XY 円周です。
+
+- **入力:** Center `center`: `FloatX3`, Radius (XY) `radius`: `Float`
+- **出力:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
+- **設定と既定値:**
+  - Center `center` (`vector3`): `[0, 0, 0]`
+  - Radius `radius` (`float`): `1`
+
+<span id="node-cpuparticleemittersphere"></span>
+#### Sphere 放出位置
+
+`CpuParticleEmitterSphere` — システム Seed と現在の粒子 ID から放出位置を決定的に求めます。Spawn の Set Particle Position へ接続します。Box は半径幅、Sphere は体積内、Circle は XY 円周です。
+
+- **入力:** Center `center`: `FloatX3`, Radius `radius`: `Float`
+- **出力:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
+- **設定と既定値:**
+  - Center `center` (`vector3`): `[0, 0, 0]`
+  - Radius `radius` (`float`): `1`
+
+<span id="node-cpuparticlemeshcolor"></span>
+#### メッシュ表面の頂点色
+
+`CpuParticleMeshColor` — メッシュ表面のサンプリング地点で、線形空間の頂点色を補間して読み取ります。テクスチャーの色は読み取りません。
+
+- **入力:** Triangle `triangle`: `Float`
+- **出力:** Color `value`: `Color`
+- **設定と既定値:**
+  - Triangle `triangle` (`float`): `-1`
+
+<span id="node-cpuparticlemeshnormal"></span>
+#### メッシュ表面の法線
+
+`CpuParticleMeshNormal` — メッシュ表面のサンプリング地点で、元のメッシュ座標系の補間済み法線を読み取ります。
+
+- **入力:** Triangle `triangle`: `Float`
+- **出力:** Normal `value`: `FloatX3`
+- **設定と既定値:**
+  - Triangle `triangle` (`float`): `-1`
+
+<span id="node-cpuparticlemeshposition"></span>
+#### メッシュ表面の位置
+
+`CpuParticleMeshPosition` — メッシュ表面の位置をサンプリングします（Triangle 入力が -1 なら面積重みランダム、0 以上なら指定三角形）。CPU Particle の Emitter Mesh 入力へ Procedural Model を接続してください。
+
+- **入力:** Triangle `triangle`: `Float`
+- **出力:** Position `value`: `FloatX3`
+- **設定と既定値:**
+  - Triangle `triangle` (`float`): `-1`
+
+<span id="node-cpuparticlemeshtrianglecount"></span>
+#### メッシュ三角形数
+
+`CpuParticleMeshTriangleCount` — 接続した Emitter Mesh の三角形数を返します（未接続時は 0）。
+
+- **入力:** なし
+- **出力:** Triangle Count `value`: `Float`
+
+<span id="node-cpuparticlemeshuv"></span>
+#### メッシュ表面のUV
+
+`CpuParticleMeshUV` — メッシュ表面のサンプリング地点で、補間済みの UV 座標を読み取ります。
+
+- **入力:** Triangle `triangle`: `Float`
+- **出力:** UV `value`: `FloatX2`
+- **設定と既定値:**
+  - Triangle `triangle` (`float`): `-1`
+
+<span id="node-cpuparticlemeshvertexcolor"></span>
+#### メッシュ頂点の色
+
+`CpuParticleMeshVertexColor` — サンプリングまたは指定した頂点番号の線形空間頂点色を読み取ります。
+
+- **入力:** Vertex `vertex`: `Float`
+- **出力:** Color `value`: `Color`
+- **設定と既定値:**
+  - Vertex `vertex` (`float`): `-1`
+
+<span id="node-cpuparticlemeshvertexcount"></span>
+#### メッシュ頂点数
+
+`CpuParticleMeshVertexCount` — 接続した Emitter Mesh の頂点数を返します（未接続時は 0）。
+
+- **入力:** なし
+- **出力:** Vertex Count `value`: `Float`
+
+<span id="node-cpuparticlemeshvertexnormal"></span>
+#### メッシュ頂点の法線
+
+`CpuParticleMeshVertexNormal` — サンプリングまたは指定した頂点番号の法線を読み取ります。
+
+- **入力:** Vertex `vertex`: `Float`
+- **出力:** Normal `value`: `FloatX3`
+- **設定と既定値:**
+  - Vertex `vertex` (`float`): `-1`
+
+<span id="node-cpuparticlemeshvertexposition"></span>
+#### メッシュ頂点の位置
+
+`CpuParticleMeshVertexPosition` — 接続した Emitter Mesh の頂点位置を取得します（Vertex 入力が -1 ならランダム、0 以上なら指定頂点番号）。
+
+- **入力:** Vertex `vertex`: `Float`
+- **出力:** Position `value`: `FloatX3`
+- **設定と既定値:**
+  - Vertex `vertex` (`float`): `-1`
+
+<span id="node-cpuparticlemeshvertexuv"></span>
+#### メッシュ頂点のUV
+
+`CpuParticleMeshVertexUV` — サンプリングまたは指定した頂点番号の UV 座標を読み取ります。
+
+- **入力:** Vertex `vertex`: `Float`
+- **出力:** UV `value`: `FloatX2`
+- **設定と既定値:**
+  - Vertex `vertex` (`float`): `-1`
+
+<span id="node-emitterburst"></span>
+#### バーストエミッター
+
+`EmitterBurst` — Signal が届くたびに設定した固定数を累積放出数へ加算します。CPU Particle へ接続し、連続放出との併用は両方の累積値を Add で加算します。
+
+- **入力:** Emit `trigger`: `Signal`
+- **出力:** Emitted total `value`: `Float`
+- **設定と既定値:**
+  - Particles per arrival `count` (`float`): `10`
+
+<span id="node-emitterrate"></span>
+#### 連続放出エミッター
+
+`EmitterRate` — 毎秒の放出率から累積放出数を作り、CPU Particle の Emitted total へ接続します。端数は繰り越し、同じ時刻の再評価では重複放出しません。
+
+- **入力:** Particles / second `rate`: `Float`
+- **出力:** Emitted total `value`: `Float`
+- **設定と既定値:**
+  - Particles / second `rate` (`float`): `30`
+
+<span id="family-group-cpu-particles"></span>
+### CPU パーティクル
+
+<span id="node-cpuparticle"></span>
+#### CPU パーティクル
+
+`CpuParticle` — 有界プールで CPU 粒子を実行します。Spawn・Update の子グラフを開いて編集し、通常の CPU 値と Signal を粒子ごとのスコープで実行します。対応する更新版 SDK が必要です。
+
+- **入力:** Emitted total `emitted`: `Float`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`, Emitter Mesh `emitterMesh`: `ProceduralModel`, Procedural Material `proceduralMaterial`: `ProceduralMaterial`
+- **出力:** なし
+- **設定と既定値:**
+  - 粒子上限（超過はエラー） `capacity` (`int`): `1024`
+  - Seed（UInt32） `seed` (`float`): `1`
+  - 既定の毎秒放出数 `rate` (`float`): `30`
+  - 開始時の放出数 `burst` (`int`): `0`
+  - ウォームアップ時間 (秒) `warmupTime` (`float`): `0`
+  - 有界キューの容量 `queueCapacity` (`int`): `4096`
+  - 出力の集約方法（None / LastById） `outputReduction` (`string`): `"None"`
+
+<span id="node-cpuparticleage"></span>
+#### 粒子の経過時間
+
+`CpuParticleAge` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+
+- **入力:** なし
+- **出力:** Age `value`: `Float`
+
+<span id="node-cpuparticleattributesinput"></span>
+#### 粒子ステージ入力
+
+`CpuParticleAttributesInput` — CPU Spawn・Update ステージ開始時の現在の粒子属性を読み取ります。
+
+- **入力:** なし
+- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+
+<span id="node-cpuparticleattributesoutput"></span>
+#### 粒子ステージ出力
+
+`CpuParticleAttributesOutput` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+
+- **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **出力:** Then `then`: `Signal`
+
+<span id="node-cpuparticlecolor"></span>
+#### 粒子の色
+
+`CpuParticleColor` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+
+- **入力:** なし
+- **出力:** Color `value`: `Color`
+
+<span id="node-cpuparticlecustomread"></span>
+#### 粒子カスタム属性
+
+`CpuParticleCustomRead` — CPU Spawn・Update ステージ開始時の現在の粒子属性を読み取ります。
+
+- **入力:** Slot `slot`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - Slot `slot` (`int`): `0`
+
+<span id="node-cpuparticlecustomwrite"></span>
+#### 粒子カスタム属性を設定
+
+`CpuParticleCustomWrite` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+
+- **入力:** Set `signal`: `Signal`, Slot `slot`: `Float`, Value `value`: `Float`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Slot `slot` (`int`): `0`
+  - Value `value` (`float`): `0`
+
+<span id="node-cpuparticleemitterinput"></span>
+#### エミッター入力
+
+`CpuParticleEmitterInput` — CPU Spawn・Update 内でエミッター側の属性（Emitter Position、Emitter Matrix、Effect Time、Seed、Rate、Capacity）を読み取ります。
+
+- **入力:** なし
+- **出力:** Emitter Position `position`: `FloatX3`, Emitter Matrix `matrix`: `Matrix`, Effect Time `time`: `Float`, Seed `seed`: `Float`, Rate `rate`: `Float`, Capacity `capacity`: `Float`, Vertex Count `vertexCount`: `Float`, Triangle Count `triangleCount`: `Float`
+
+<span id="node-cpuparticleid"></span>
+#### 粒子 ID
+
+`CpuParticleId` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+
+- **入力:** なし
+- **出力:** ID (UInt32 sample index) `value`: `Float`
+
+<span id="node-cpuparticleinputbool"></span>
+#### パーティクル入力（真偽値）
+
+`CpuParticleInputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Bool`
+- **設定と既定値:**
+  - Default `value` (`bool`): `false`
+
+<span id="node-cpuparticleinputfloat"></span>
+#### 粒子 Float 入力
+
+`CpuParticleInputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - Default `value` (`float`): `0`
+
+<span id="node-cpuparticleinputsignal"></span>
+#### 粒子 Signal 入力
+
+`CpuParticleInputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Signal`
+
+<span id="node-cpuparticleinputvector3"></span>
+#### 粒子 Vector3 入力
+
+`CpuParticleInputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `FloatX3`
+- **設定と既定値:**
+  - Default `value` (`vector3`): `[0, 0, 0]`
+
+<span id="node-cpuparticleinputvector4"></span>
+#### 粒子 Vector4 入力
+
+`CpuParticleInputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **設定と既定値:**
+  - Default `value` (`vector4`): `[0, 0, 0, 0]`
+
+<span id="node-cpuparticleintegratemotion"></span>
+#### 移動積分
+
+`CpuParticleIntegrateMotion` — 純粋データフローの移動積分ノードです。Velocity + Acceleration × Delta と Position + 新Velocity × Delta を計算し、Particle Stage Output 向けの Position / Velocity を出力します。
+
+- **入力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Acceleration `acceleration`: `FloatX3`, Delta `delta`: `Float`
+- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`
+- **設定と既定値:**
+  - Position `position` (`vector3`): `[0, 0, 0]`
+  - Velocity `velocity` (`vector3`): `[0, 0, 0]`
+  - Acceleration `acceleration` (`vector3`): `[0, 0, 0]`
+  - Delta `delta` (`float`): `0`
+
+<span id="node-cpuparticlelife"></span>
+#### 粒子の寿命
+
+`CpuParticleLife` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+
+- **入力:** なし
+- **出力:** Life `value`: `Float`
+
+<span id="node-cpuparticlemove"></span>
+#### 粒子を移動
+
+`CpuParticleMove` — Signal 到着時、速度 += 加速度 × stepDelta、位置 += 速度 × stepDelta の順に更新します。Update の CPU ステージイベントから接続します。
+
+- **入力:** Update `signal`: `Signal`, Acceleration `acceleration`: `FloatX3`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Acceleration `acceleration` (`vector3`): `[0, 0, 0]`
+
+<span id="node-cpuparticleoutputbool"></span>
+#### パーティクル出力（真偽値）
+
+`CpuParticleOutputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+
+- **入力:** 定義上の既定ピン: `Bool`
+- **出力:** 定義上の既定ピン: `Bool`
+- **設定と既定値:**
+  - Default `value` (`bool`): `false`
+
+<span id="node-cpuparticleoutputfloat"></span>
+#### 粒子 Float 出力
+
+`CpuParticleOutputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - Default `value` (`float`): `0`
+
+<span id="node-cpuparticleoutputsignal"></span>
+#### 粒子 Signal 出力
+
+`CpuParticleOutputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+
+- **入力:** 定義上の既定ピン: `Signal`
+- **出力:** 定義上の既定ピン: `Signal`
+
+<span id="node-cpuparticleoutputvector3"></span>
+#### 粒子 Vector3 出力
+
+`CpuParticleOutputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+
+- **入力:** 定義上の既定ピン: `FloatX3`
+- **出力:** 定義上の既定ピン: `FloatX3`
+- **設定と既定値:**
+  - Default `value` (`vector3`): `[0, 0, 0]`
+
+<span id="node-cpuparticleoutputvector4"></span>
+#### 粒子 Vector4 出力
+
+`CpuParticleOutputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+
+- **入力:** 定義上の既定ピン: `FloatX4`
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **設定と既定値:**
+  - Default `value` (`vector4`): `[0, 0, 0, 0]`
+
+<span id="node-cpuparticleposition"></span>
+#### 粒子の位置
+
+`CpuParticlePosition` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+
+- **入力:** なし
+- **出力:** Position `value`: `FloatX3`
+
+<span id="node-cpuparticlereadbyid"></span>
+#### ID 指定で粒子を読み取る
+
+`CpuParticleReadById` — 指定した ID の生存粒子の属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭粒子（ID 1）の参照に使えます。
+
+- **入力:** ID `id`: `Float`
+- **出力:** Found `found`: `Bool`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **設定と既定値:**
+  - ID `id` (`float`): `1`
+
+<span id="node-cpuparticlereadbyidcolor"></span>
+#### ID 指定で粒子を読み取る (Color)
+
+`CpuParticleReadByIdColor` — 指定した ID の生存粒子の属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭粒子（ID 1）の参照に使えます。
+
+- **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
+- **出力:** Value `value`: `Color`
+- **設定と既定値:**
+  - ID `id` (`float`): `1`
+  - Attribute `attr` (`int`): `3`
+  - Slot `slot` (`int`): `0`
+
+<span id="node-cpuparticlereadbyidscalar"></span>
+#### ID 指定で粒子を読み取る (Scalar)
+
+`CpuParticleReadByIdScalar` — 指定した ID の生存粒子の属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭粒子（ID 1）の参照に使えます。
+
+- **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - ID `id` (`float`): `1`
+  - Attribute `attr` (`int`): `0`
+  - Slot `slot` (`int`): `0`
+
+<span id="node-cpuparticlereadbyidvec2"></span>
+#### ID 指定で粒子を読み取る (Vector2)
+
+`CpuParticleReadByIdVec2` — 指定した ID の生存粒子の属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭粒子（ID 1）の参照に使えます。
+
+- **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
+- **出力:** Value `value`: `FloatX2`
+- **設定と既定値:**
+  - ID `id` (`float`): `1`
+  - Attribute `attr` (`int`): `4`
+  - Slot `slot` (`int`): `0`
+
+<span id="node-cpuparticlereadbyidvec3"></span>
+#### ID 指定で粒子を読み取る (Vector3)
+
+`CpuParticleReadByIdVec3` — 指定した ID の生存粒子の属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭粒子（ID 1）の参照に使えます。
+
+- **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
+- **出力:** Value `value`: `FloatX3`
+- **設定と既定値:**
+  - ID `id` (`float`): `1`
+  - Attribute `attr` (`int`): `1`
+  - Slot `slot` (`int`): `0`
+
+<span id="node-cpuparticleseed"></span>
+#### 粒子の Seed
+
+`CpuParticleSeed` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+
+- **入力:** なし
+- **出力:** Seed `value`: `Float`
+
+<span id="node-cpuparticlesetage"></span>
+#### 粒子の経過時間を設定
+
+`CpuParticleSetAge` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+
+- **入力:** Set `signal`: `Signal`, Age `value`: `Float`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Age `value` (`float`): `0`
+
+<span id="node-cpuparticlesetcolor"></span>
+#### 粒子の色を設定
+
+`CpuParticleSetColor` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+
+- **入力:** Set `signal`: `Signal`, Color `value`: `Color`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Color `value` (`color`): `[1, 1, 1, 1]`
+
+<span id="node-cpuparticlesetlife"></span>
+#### 粒子の寿命を設定
+
+`CpuParticleSetLife` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+
+- **入力:** Set `signal`: `Signal`, Life `value`: `Float`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Life `value` (`float`): `2`
+
+<span id="node-cpuparticlesetposition"></span>
+#### 粒子の位置を設定
+
+`CpuParticleSetPosition` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+
+- **入力:** Set `signal`: `Signal`, Position `value`: `FloatX3`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Position `value` (`vector3`): `[0, 0, 0]`
+
+<span id="node-cpuparticlesetsize"></span>
+#### 粒子のサイズを設定
+
+`CpuParticleSetSize` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+
+- **入力:** Set `signal`: `Signal`, Size `value`: `FloatX2`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Size `value` (`vector2`): `[1, 1]`
+
+<span id="node-cpuparticlesetvelocity"></span>
+#### 粒子の速度を設定
+
+`CpuParticleSetVelocity` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+
+- **入力:** Set `signal`: `Signal`, Velocity `value`: `FloatX3`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Velocity `value` (`vector3`): `[0, 1, 0]`
+
+<span id="node-cpuparticlesize"></span>
+#### 粒子のサイズ
+
+`CpuParticleSize` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+
+- **入力:** なし
+- **出力:** Size `value`: `FloatX2`
+
+<span id="node-cpuparticlespawn"></span>
+#### 生成
+
+`CpuParticleSpawn` — 通常の CPU グラフとして編集します。Spawn は生成時に一度、Update はシミュレーションの各ステップで一度実行します。属性の読み取りはステージ開始時の値です。属性変更は Signal setter をつなぎます。
+
+- **入力:** なし
+- **出力:** なし
+
+<span id="node-cpuparticlestageevent"></span>
+#### CPU ステージイベント
+
+`CpuParticleStageEvent` — 通常の CPU グラフとして編集します。Spawn は生成時に一度、Update はシミュレーションの各ステップで一度実行します。属性の読み取りはステージ開始時の値です。属性変更は Signal setter をつなぎます。
+
+- **入力:** なし
+- **出力:** Then `then`: `Signal`
+
+<span id="node-cpuparticlestepdelta"></span>
+#### 粒子のステップ時間差
+
+`CpuParticleStepDelta` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+
+- **入力:** なし
+- **出力:** Step delta `value`: `Float`
+
+<span id="node-cpuparticleupdate"></span>
+#### 更新
+
+`CpuParticleUpdate` — 通常の CPU グラフとして編集します。Spawn は生成時に一度、Update はシミュレーションの各ステップで一度実行します。属性の読み取りはステージ開始時の値です。属性変更は Signal setter をつなぎます。
+
+- **入力:** なし
+- **出力:** なし
+
+<span id="node-cpuparticlevelocity"></span>
+#### 粒子の速度
+
+`CpuParticleVelocity` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+
+- **入力:** なし
+- **出力:** Velocity `value`: `FloatX3`
+
+<span id="family-2"></span>
+### GPU
+
+<span id="node-gpuparticle"></span>
+#### GPU パーティクル
+
+`GpuParticle` — 対応バックエンド向けの GPU パーティクルを構成します。エンジンの対応範囲を確認してください。
+
+- **入力:** 発生源の行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, Procedural Material `proceduralMaterial`: `ProceduralMaterial`
+- **出力:** なし
+- **設定と既定値:**
+  - GPU workspace `gpuState` (`gpuState`): `{}`
+  - Material schema `materialSchema` (`string`): `"[]"`
+
+
+<span id="category-tools"></span>
+## オーサリングとプレビュー
+
+<span id="family-17"></span>
+### ユーティリティー
+
+<span id="node-comment"></span>
+#### コメント
+
+`Comment` — 実行内容を変えずにグラフへ説明を付けます。
+
+- **入力:** なし
+- **出力:** なし
+- **設定と既定値:**
+  - テキスト `text` (`string`): `""`
+  - コメントの書式 `format` (`CommentFormat`): プレーンテキスト (0) — 選択肢: プレーンテキスト / Markdown / HTML
+  - 幅 `width` (`float`): `360`
+  - 高さ `height` (`float`): `200`
+  - 画像 `image` (`commentImage`): `""`
+
+<span id="family-1"></span>
+### デバッグ（プレビュー専用）
+
+<span id="node-debugmodel"></span>
+#### デバッグモデル［プレビュー専用］
+
+`DebugModel` — ワールド空間の行列を観測する描画専用ノードです（行列の未接続時は単位行列）。配布出力からはデバッグ描画・文字列・専用アセットを必ず除去します。無効ノードもグラフ上には残ります。
+
+- **入力:** ワールド行列 `matrix`: `Matrix`, 表示（0/1） `visible`: `Float`
+- **出力:** なし
+- **設定と既定値:**
+  - 有効（ライブ転送時のみ） `enabled` (`bool`): `true`
+  - モデルアセット `assetPath` (`string`): `""`
+  - ワールドサイズ `size` (`float`): `1`
+  - 表示（0/1） `visible` (`float`): `1`
+
+<span id="node-debugtext"></span>
+#### デバッグテキスト［プレビュー専用］
+
+`DebugText` — ワールド空間の行列を観測する描画専用ノードです（行列の未接続時は単位行列）。配布出力からはデバッグ描画・文字列・専用アセットを必ず除去します。無効ノードもグラフ上には残ります。
+
+- **入力:** ワールド行列 `matrix`: `Matrix`, 表示（0/1） `visible`: `Float`
+- **出力:** なし
+- **設定と既定値:**
+  - 有効（ライブ転送時のみ） `enabled` (`bool`): `true`
+  - テキスト `text` (`string`): `"Debug"`
+  - ワールドサイズ `size` (`float`): `1`
+  - 表示（0/1） `visible` (`float`): `1`
+
+
+<span id="category-other"></span>
+## その他の定義
+
+<span id="family-group-flow"></span>
+### Flow
+
+<span id="node-namedreroutedeclaration"></span>
+#### 名前付きルーター宣言
+
+`NamedRerouteDeclaration` — 入力ワイヤーの値を名前付きルーターとして宣言し、離れた場所の参照ノードから配線なしで受け取れるようにします。
+
+- **入力:** In `in`: `Float`
+- **出力:** Out `out`: `Float`
+- **設定と既定値:**
+  - Name `name` (`string`): `"Var"`
+
+<span id="node-namedrerouteusage"></span>
+#### 名前付きルーター参照
+
+`NamedRerouteUsage` — 同じグラフ内にある同名の「名前付きルーター宣言」から値を受け取ります。
+
+- **入力:** なし
+- **出力:** Out `out`: `Float`
+- **設定と既定値:**
+  - Name `name` (`string`): `""`
+
+<span id="node-reroute"></span>
+#### ルーター
+
+`Reroute` — 値を変えずに配線を中継するコンパクトな経由ノードです。
+
+- **入力:** In `in`: `Float`
+- **出力:** Out `out`: `Float`
+
+<span id="family-group-procedural"></span>
+### プロシージャル
+
+<span id="node-proceduralmaterial"></span>
+#### プロシージャルマテリアル
+
+`ProceduralMaterial` — プロシージャルテクスチャー・色・透明度を組み合わせます。プロシージャルモデルと一緒に Model Draw に接続してください。
+
+- **入力:** Texture 0 `texture0`: `ProceduralTexture`, Texture 1 `texture1`: `ProceduralTexture`, Texture 2 `texture2`: `ProceduralTexture`, Texture 3 `texture3`: `ProceduralTexture`
+- **出力:** Output `value`: `ProceduralMaterial`
+
+<span id="node-proceduralmodel"></span>
+#### プロシージャルモデル
+
+`ProceduralModel` — 基本形状に変形を重ね、ピボットを設定します。ダブルクリックでフローを編集し、Model Draw に接続してください。
+
+- **入力:** なし
+- **出力:** Output `value`: `ProceduralModel`
+
+<span id="node-proceduraltexture"></span>
+#### プロシージャルテクスチャ
+
+`ProceduralTexture` — ノイズ・グラデーション・マスクからテクスチャーを作ります。ダブルクリックでフローを編集できます。同じ静的設定の出力はエフェクト間で共有します。
+
+- **入力:** なし
+- **出力:** Output `value`: `ProceduralTexture`
+
+
+<span id="standard-modules"></span>
+## 標準 Group モジュール
+
+同梱モジュールはロック済みの再利用 Group です。中のグラフを変更する場合は、プロジェクトライブラリへ複製してください。
+
+### 開始／ループ／終了
+
+単一インスタンスで非選択フェーズを実行しません。開始は時間、ループは回数または Loop 中の End Request 後の次境界で完了します。End Complete でも破棄しません。方針を変更する場合はグループを複製してください。即時終了は非分岐の Enter End を別途配線できます。この一巡プリセットの再生し直しにはインスタンスを Reset します。
+
+- **入力:** 各区間長・回数・回数制限・Loop 中の End Request
+- **出力:** 選択区間データ（時間・index・累積境界・完了）／フェーズ時間／End Complete
+- **フェーズ:** 開始／区間ループ／終了
+- **単位:** 秒／整数のループ回数／制限フラグ 0 または 1
+- **状態:** インスタンス所有のフェーズと時計。寿命・乱数・子は自動リセットしません
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+- **開始区間長:** Loop へ入るまでの秒数です。
+- **ループ区間長:** 1 区間の秒数です。0 は回数制限ありの場合だけ使用できます。
+- **ループ回数:** 0 以上の整数です。Loop への入場時に取得します。
+- **ループ回数を制限:** オンなら指定回数で終了します。オフならLoop中の外部終了要求を待ちます。
+- **終了区間長:** End Complete までの秒数です。Life Time や破棄の条件にはなりません。
+
+### オイラー位置ステップ
+
+純粋な更新ステップ: positionNext = positionPrevious + velocity * deltaTime。粒子状態の受け渡しと保持は呼び出し側の責任です。
+
+- **入力:** 前回位置（Vector3）、速度（Vector3）、delta time（Float、秒）。
+- **出力:** 次の位置（Vector3）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 位置単位は呼び出し側定義。速度は位置単位/秒、delta time は秒です。
+- **状態:** ステートレスな算術のみ。前回値、呼び出し頻度、積分順序は呼び出し側が管理します。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+- **時間スケール:** 入力 delta time に乗算します。シミュレーション状態は生成・保持しません。
+
+### オイラー速度ステップ
+
+純粋な更新ステップ: velocityNext = velocityPrevious + acceleration * deltaTime。粒子状態の受け渡しと保持は呼び出し側の責任です。
+
+- **入力:** 前回速度（Vector3）、加速度（Vector3）、delta time（Float、秒）。
+- **出力:** 次の速度（Vector3）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 速度は位置単位/秒、加速度は位置単位/秒²、delta time は秒です。
+- **状態:** ステートレスな算術のみ。前回値、呼び出し頻度、積分順序は呼び出し側が管理します。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+- **時間スケール:** 入力 delta time に乗算します。シミュレーション状態は生成・保持しません。
+
+### 方向と速さから初期速度
+
+指定された方向を正規化して速さを乗算します。暗黙の乱数方向や生成状態は追加しません。
+
+- **入力:** 方向（Vector3）と速さ（Float）。
+- **出力:** 速度（Vector3）。
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** 方向は無次元。速さと出力速度は呼び出し側定義の位置単位/秒です。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+- **速度スケール:** 入力速さに乗算します。
+
+### Fカーブ（エフェクト時間）
+
+ランタイムのエフェクト時間で評価するスカラー F カーブです。キー時刻は秒であり、正規化粒子年齢ではありません。
+
+- **入力:** グラフ入力なし。ランタイムのエフェクト時間で公開 F カーブを評価します。
+- **出力:** カーブ値（Float）。
+- **フェーズ:** エフェクト時間による評価
+- **単位:** F カーブのキー時刻とランタイムのエフェクト時間は秒です。出力単位は呼び出し側定義です。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** ポータブル C++ Core と Converter のカーブ bytecode。Unity / Unreal の描画連携は本モジュールでは認証していません。
+- **エフェクト時間カーブ:** 秒単位で編集し、粒子の正規化年齢ではなくエフェクト時間で評価します。
+
+### Fカーブ（2次元）
+
+エフェクトの経過時間に応じて、ベクトルの各成分を個別に変化させます。
+
+- **入力:** グラフ入力なし。ランタイムのエフェクト時間で公開 F カーブを評価します。
+- **出力:** 変化する値（Vector2）。
+- **フェーズ:** エフェクト時間による評価
+- **単位:** F カーブのキー時刻とランタイムのエフェクト時間は秒です。出力単位は呼び出し側定義です。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** ポータブル C++ Core と Converter のカーブ bytecode。Unity / Unreal の描画連携は本モジュールでは認証していません。
+
+### Fカーブ（3次元）
+
+エフェクトの経過時間に応じて、ベクトルの各成分を個別に変化させます。
+
+- **入力:** グラフ入力なし。ランタイムのエフェクト時間で公開 F カーブを評価します。
+- **出力:** 変化する値（Vector3）。
+- **フェーズ:** エフェクト時間による評価
+- **単位:** F カーブのキー時刻とランタイムのエフェクト時間は秒です。出力単位は呼び出し側定義です。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** ポータブル C++ Core と Converter のカーブ bytecode。Unity / Unreal の描画連携は本モジュールでは認証していません。
+
+### Fカーブ（4次元）
+
+エフェクトの経過時間に応じて、ベクトルの各成分を個別に変化させます。
+
+- **入力:** グラフ入力なし。ランタイムのエフェクト時間で公開 F カーブを評価します。
+- **出力:** 変化する値（Vector4）。
+- **フェーズ:** エフェクト時間による評価
+- **単位:** F カーブのキー時刻とランタイムのエフェクト時間は秒です。出力単位は呼び出し側定義です。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** ポータブル C++ Core と Converter のカーブ bytecode。Unity / Unreal の描画連携は本モジュールでは認証していません。
+
+### Fカーブ（色）
+
+エフェクトの経過時間に応じて、赤・緑・青・透明度を個別に変化させます。
+
+- **入力:** グラフ入力なし。ランタイムのエフェクト時間で公開 F カーブを評価します。
+- **出力:** 変化する RGBA 値（Color）。
+- **フェーズ:** エフェクト時間による評価
+- **単位:** F カーブのキー時刻とランタイムのエフェクト時間は秒です。出力単位は呼び出し側定義です。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** ポータブル C++ Core と Converter のカーブ bytecode。Unity / Unreal の描画連携は本モジュールでは認証していません。
+
+### ビルボード
+
+ワールド座標の向きを作ります。ターゲットに現在のカメラ位置または任意のワールド座標を接続します。軸固定ではワールド上方向を維持します。
+
+- **入力:** Position、Target、World Up、Local Forward、Local Up、Scale、Pivot、Tolerance。Target は明示入力です（カメラ向きにはカメラ位置を入力）。エンジンの暗黙カメラ参照はありません。
+- **出力:** World Matrix（Matrix）と Valid（有効な向きなら Float の 1、退化時は 0。無効行列はゼロ）。
+- **フェーズ:** 呼び出し側が実行する向き／描画変換準備
+- **単位:** Position と Target は呼び出し側のワールド座標単位、Pivot はメッシュローカル単位です。World Up とローカル軸は無次元方向、Scale は無次元です。Tolerance は退化判定のしきい値です。World Matrix はメッシュローカル座標をワールドへ変換します。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+- **モード:** 球面ビルボード、軸固定、または指定点への注視を選びます。
+- **ワールド位置:** メッシュのワールド空間アンカーです。Position と Target は同じ座標系で指定してください。
+- **ターゲット／カメラ位置:** メッシュが向く明示的なワールド座標です。カメラ向きにはカメラ位置を渡します。グローバルカメラは検索しません。
+- **ワールド上方向:** 基準となる上方向です。樹木ビルボードではこの軸を維持します。
+- **メッシュ前方軸:** Target を向かせるメッシュローカル前方軸です。既定値は +X です。
+- **メッシュ上方向軸:** メッシュローカル上方向です。Local Forward と直交させてください。既定値は +Z です。
+- **メッシュスケール:** メッシュローカルの非一様スケールです。負値は対応する向きを反転します。
+- **メッシュピボット:** World Position に配置するメッシュローカル上の点です。
+- **退化判定しきい値:** 正の最小距離／軸しきい値で、1e-12 以上に制限されます。向きが無効な場合はゼロ行列を返します。
+
+### スフィアグローテクスチャー
+
+プロシージャルテクスチャーノードで作成したシンプルな放射スフィアグローです。
+
+- **入力:** なし
+- **出力:** プロシージャルテクスチャー（放射スフィアグロー）
+- **フェーズ:** エフェクト時間による評価
+- **単位:** 正規化 UV (0～1)
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 年齢の正規化 (Normalize Age)
+
+粒子の Age を Life で割り、0〜1 にクランプします。Float F-Curve の Time ピンに繋いで寿命カーブを制御できます。
+
+- **入力:** Age (Float) と Life (Float)
+- **出力:** Normalized Age (0〜1 の Float)
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 無次元 [0, 1]
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### ドラッグ (Drag)
+
+速度に線形減衰（Velocity × max(0, 1 - Drag × Delta)）を適用し、粒子を自然に減速・停止させます。
+
+- **入力:** Velocity (Vector3), Drag (Float), Delta (Float)
+- **出力:** 次の速度（Vector3）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 速度は位置単位/秒、加速度は位置単位/秒²、delta time は秒です。
+- **状態:** ステートレスな算術のみ。前回値、呼び出し頻度、積分順序は呼び出し側が管理します。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 重力 (Gravity Force)
+
+速度に重力加速度を加算します（Velocity + Gravity × Delta）。
+
+- **入力:** Velocity (Vector3), Gravity (Vector3), Delta (Float)
+- **出力:** 次の速度（Vector3）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 速度は位置単位/秒、加速度は位置単位/秒²、delta time は秒です。
+- **状態:** ステートレスな算術のみ。前回値、呼び出し頻度、積分順序は呼び出し側が管理します。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 渦フォース (Vortex Force)
+
+Center と Axis まわりの接線方向へ回転力を加えます。
+
+- **入力:** Position, Velocity, Center, Axis, Strength, Delta
+- **出力:** 次の速度（Vector3）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 速度は位置単位/秒、加速度は位置単位/秒²、delta time は秒です。
+- **状態:** ステートレスな算術のみ。前回値、呼び出し頻度、積分順序は呼び出し側が管理します。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 放射初速 (Radial Velocity)
+
+Center から Position への外向きベクトルを正規化して Speed を掛けます（Normalize(Position - Center) × Speed）。
+
+- **入力:** Position (Vector3), Center (Vector3), Speed (Float)
+- **出力:** 速度（Vector3）。
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** 方向は無次元。速さと出力速度は呼び出し側定義の位置単位/秒です。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。

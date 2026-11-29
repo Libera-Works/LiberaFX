@@ -34,6 +34,7 @@ the editor with bundled sample data, not engine rendering.
 | Main window and document tabs | **File → New / Open** | Open multiple graphs, switch tabs, save the current document, and use **Save As** for an experimental copy. Docking a tool elsewhere does not change the document. |
 | Graph canvas | Open a document | Place nodes, connect compatible pins, and enter a Group to see its child graph. Use the breadcrumb to return to the parent. See [Graph authoring](authoring.md). |
 | Reroute | Right-click a connection → **Add reroute** | Insert a routing point without changing the connection semantics. Signal outputs still allow only one destination. Undo restores the original connection. |
+| Named Reroute | Node List → **Named Reroute Declaration / Usage** | Pass a named value (`name ▶`) across a graph without drawing a long physical wire. Declaration accepts one input (with optional passthrough); Usage outputs the matching declaration's value. |
 | Search anything | **Edit → Search anything** or `Ctrl+P` by default | Search across commands, nodes, and assets. Use the arrow keys to select a result and Enter to run or open it. |
 | Outliner | **Window → Outliner** | Browse graph nodes and select one without locating it manually on the canvas. |
 | Node List | **Window → Node List** | Search and drag nodes onto the graph. The catalog includes built-ins and definitions from the active project, not every known project definition. |

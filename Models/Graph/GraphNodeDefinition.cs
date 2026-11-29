@@ -126,6 +126,8 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("c7410281-9b6e-46f0-9bb7-334cc3b40767")] = "Int32",
         [Guid.Parse("b102696d-6e2b-4b90-b5be-fafc9df53cf6")] = "Bool",
         [Guid.Parse("c1a7f310-8e40-4b88-9000-000000000001")] = "Reroute",
+        [Guid.Parse("c1a7f310-8e40-4b88-9000-000000000002")] = "NamedRerouteDeclaration",
+        [Guid.Parse("c1a7f310-8e40-4b88-9000-000000000003")] = "NamedRerouteUsage",
         [Guid.Parse("a40e6f94-c2c1-48ed-9a7b-2087c422ad5a")] = "Signal",
         [Guid.Parse("48f83fc4-4030-4b67-8cb6-11198f4b1701")] = "Sequence",
         [Guid.Parse("f54171ee-4aa3-498b-b2ff-8c9983fc1501")] = "FloatFCurve",
@@ -675,12 +677,15 @@ public sealed record GraphNodeDefinition(
                 throw new InvalidDataException("Invalid custom runtime declaration.");
             var dataInputCount = inputs?.Count(port => port.Category == GraphPortCategory.Parameter) ?? 0;
             var signalInputCount = inputs?.Count(port => port.Category == GraphPortCategory.Signal) ?? 0;
-            var dataOutputCount = outputs?.Count(port => port.Category == GraphPortCategory.Parameter) ?? 0;
-            var signalOutputCount = outputs?.Count(port => port.Category == GraphPortCategory.Signal) ?? 0;
+            var effectiveRuntimeOutputs = node.Kind is "CpuParticleEmitterSphere" or "CpuParticleEmitterBox" or "CpuParticleEmitterCircle"
+                ? outputs?.Where(port => port.Id != "normal").ToList()
+                : outputs;
+            var dataOutputCount = effectiveRuntimeOutputs?.Count(port => port.Category == GraphPortCategory.Parameter) ?? 0;
+            var signalOutputCount = effectiveRuntimeOutputs?.Count(port => port.Category == GraphPortCategory.Signal) ?? 0;
             if (dataInputCount > 4 || signalInputCount > 1 ||
                 (runtimeFile.Execution == "parameter" &&
                  (dataOutputCount != 1 || signalOutputCount != 0 ||
-                  !IsRuntimeNumericType(outputs!.Single(port => port.Category == GraphPortCategory.Parameter).PortType ?? node.PortType))) ||
+                  !IsRuntimeNumericType(effectiveRuntimeOutputs!.Single(port => port.Category == GraphPortCategory.Parameter).PortType ?? node.PortType))) ||
                 (runtimeFile.Execution == "signal" &&
                  (dataOutputCount != 0 || signalOutputCount > 4)))
                 throw new InvalidDataException("Custom runtime ports do not match the execution declaration.");

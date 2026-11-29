@@ -51,7 +51,7 @@ public static class GameEffectTemplates
                   "Explosion" => new[] { .22, .22 }, _ => new[] { .12, .12 } }); break;
                 case "Color" when node.Name == "Initial tint": Set("value", "color", new[] { rgb[0], rgb[1], rgb[2], 1 }); break;
                 case "ComposeVector4": Set("r", "float", rgb[0]); Set("g", "float", rgb[1]); Set("b", "float", rgb[2]); break;
-                case "CpuParticleMove": Set("acceleration", "vector3", fountain ? new double[] { 0, .3, 0 } : new double[] { 0, -.5, 0 }); break;
+                case "CpuParticleIntegrateMotion": Set("acceleration", "vector3", fountain ? new double[] { 0, .3, 0 } : new double[] { 0, -.5, 0 }); break;
                 case "MultiplyVector3" when node.Name == "Outward speed":
                     var speed = archetype == "Explosion" ? 8d : archetype == "DustPuff" ? 1d : 3d;
                     Set("b", "vector3", new[] { speed, archetype == "DustPuff" ? speed * .25 : speed, speed }); break;
@@ -65,7 +65,7 @@ public static class GameEffectTemplates
             var childGraph = node.ChildGraph is { } child ? Visit(child) : null;
             if (weather && node.Kind.Value == "CpuParticleSpawn" && childGraph is not null)
                 childGraph = WeatherSpawn(childGraph, archetype);
-            if (weather && node.Kind.Value == "CpuParticleMove") Set("acceleration", "vector3", new double[] { .1, 0, 0 });
+            if (weather && node.Kind.Value == "CpuParticleIntegrateMotion") Set("acceleration", "vector3", new double[] { .1, 0, 0 });
             return node with { Name = node.Kind.Value == "CpuParticle" ? archetype : node.Name,
                 Parameters = values, ChildGraph = childGraph };
         }).ToArray() };

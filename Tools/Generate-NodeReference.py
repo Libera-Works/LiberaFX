@@ -53,10 +53,16 @@ OPERATIONS = {
 
 NOTES = {
     "BoolToFloat": ("Convert false to 0 and true to 1 for numeric inputs.", "false を 0、true を 1 に変換し、数値入力へ渡します。"),
-    "CpuParticleMeshPosition": ("Sample a mesh surface position, weighted by triangle area. Connect a Procedural Model to the CPU Particle's Emitter Mesh input.", "三角形の面積に応じてメッシュ表面の位置を選びます。CPU Particle の Emitter Mesh 入力へ Procedural Model を接続してください。"),
-    "CpuParticleMeshNormal": ("Read the interpolated source-space normal at the same sampled surface point as Mesh Surface Position.", "メッシュ表面の位置と同じサンプリング地点で、元のメッシュ座標系の補間済み法線を読み取ります。"),
-    "CpuParticleMeshUV": ("Read interpolated UV coordinates at the same sampled mesh surface point.", "同じメッシュ表面のサンプリング地点で、補間済みの UV 座標を読み取ります。"),
-    "CpuParticleMeshColor": ("Read the interpolated linear vertex color at the same sampled mesh surface point. This does not sample a texture.", "同じメッシュ表面のサンプリング地点で、線形空間の頂点色を補間して読み取ります。テクスチャーの色は読み取りません。"),
+    "CpuParticleMeshPosition": ("Sample a mesh surface position (weighted by triangle area, or a specific Triangle index when >= 0). Connect a Procedural Model to the CPU Particle's Emitter Mesh input.", "メッシュ表面の位置をサンプリングします（Triangle 入力が -1 なら面積重みランダム、0 以上なら指定三角形）。CPU Particle の Emitter Mesh 入力へ Procedural Model を接続してください。"),
+    "CpuParticleMeshNormal": ("Read the interpolated source-space normal at the sampled mesh surface point.", "メッシュ表面のサンプリング地点で、元のメッシュ座標系の補間済み法線を読み取ります。"),
+    "CpuParticleMeshUV": ("Read interpolated UV coordinates at the sampled mesh surface point.", "メッシュ表面のサンプリング地点で、補間済みの UV 座標を読み取ります。"),
+    "CpuParticleMeshColor": ("Read the interpolated linear vertex color at the sampled mesh surface point. This does not sample a texture.", "メッシュ表面のサンプリング地点で、線形空間の頂点色を補間して読み取ります。テクスチャーの色は読み取りません。"),
+    "CpuParticleMeshVertexPosition": ("Sample a mesh vertex position (random when Vertex < 0, or a specific Vertex index when >= 0) from the connected Emitter Mesh.", "接続した Emitter Mesh の頂点位置を取得します（Vertex 入力が -1 ならランダム、0 以上なら指定頂点番号）。"),
+    "CpuParticleMeshVertexNormal": ("Read the source-space vertex normal at the sampled or specified Vertex index.", "サンプリングまたは指定した頂点番号の法線を読み取ります。"),
+    "CpuParticleMeshVertexUV": ("Read the vertex UV coordinates at the sampled or specified Vertex index.", "サンプリングまたは指定した頂点番号の UV 座標を読み取ります。"),
+    "CpuParticleMeshVertexColor": ("Read the linear vertex color at the sampled or specified Vertex index.", "サンプリングまたは指定した頂点番号の線形空間頂点色を読み取ります。"),
+    "CpuParticleMeshVertexCount": ("Return the vertex count of the connected Emitter Mesh (0 when unconnected).", "接続した Emitter Mesh の頂点数を返します（未接続時は 0）。"),
+    "CpuParticleMeshTriangleCount": ("Return the triangle count of the connected Emitter Mesh (0 when unconnected).", "接続した Emitter Mesh の三角形数を返します（未接続時は 0）。"),
     "ColorToVector4": ("Represent the RGBA lanes as a Vector4.", "RGBA の各成分を Vector4 として扱います。"),
     "Vector4ToColor": ("Represent the four lanes as RGBA.", "4 成分を RGBA として扱います。"),
     "ComposeVector4": ("Assemble four scalar inputs into a Vector4.", "4 個のスカラー入力を Vector4 に組み立てます。"),
@@ -90,6 +96,8 @@ NOTES = {
     "TransformPoint": ("Transform a point, including translation.", "平行移動を含めて点を変換します。"),
     "TransformDirection": ("Transform a direction without translation.", "平行移動を除いて方向を変換します。"),
     "Reroute": ("Pass a wire through a compact waypoint without changing its value.", "値を変えずに配線を中継するコンパクトな経由ノードです。"),
+    "NamedRerouteDeclaration": ("Declare a named reroute value from an input wire (with optional passthrough) so Usage nodes can read it without long wires.", "入力ワイヤーの値を名前付きルーターとして宣言し、離れた場所の参照ノードから配線なしで受け取れるようにします。"),
+    "NamedRerouteUsage": ("Read the value of the Named Reroute Declaration with the same Name in the current graph.", "同じグラフ内にある同名の「名前付きルーター宣言」から値を受け取ります。"),
 }
 
 
@@ -168,13 +176,15 @@ def ports(node, field, strings, japanese):
         default_count = group.get("defaultCount", min_count)
         prefix = group["idPrefix"]
         template = group["nameTemplate"]
-        name_range = template.replace("{0}", f"0–{max_count - 1}")
-        id_range = f"{prefix}0..{max_count - 1}"
+        end_label = "∞" if max_count is None else str(max_count - 1)
+        count_limit = "∞" if max_count is None else str(max_count)
+        name_range = template.replace("{0}", f"0–{end_label}")
+        id_range = f"{prefix}0..{end_label}"
         port_type = group.get("portType", node["portType"])
         if japanese:
-            entries.append(f"{name_range} {code(id_range)}: {code(port_type)}（動的 {min_count}〜{max_count}、既定 {default_count}）")
+            entries.append(f"{name_range} {code(id_range)}: {code(port_type)}（動的 {min_count}〜{count_limit}、既定 {default_count}）")
         else:
-            entries.append(f"{name_range} {code(id_range)}: {code(port_type)} (dynamic {min_count}–{max_count}, default {default_count})")
+            entries.append(f"{name_range} {code(id_range)}: {code(port_type)} (dynamic {min_count}–{count_limit}, default {default_count})")
     return ", ".join(entries)
 
 

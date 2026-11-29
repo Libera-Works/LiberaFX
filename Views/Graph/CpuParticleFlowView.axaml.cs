@@ -114,7 +114,7 @@ public partial class CpuParticleFlowView : UserControl
         graph.ActivateEditingWorkspace();
         if (CpuParticleSchema.IsStage(node.Definition.Kind))
         {
-            graph.EnterGraph(node);
+            graph.EnterInlineStage(node);
         }
         else
         {

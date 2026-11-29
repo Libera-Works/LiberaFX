@@ -28,8 +28,11 @@ public:
         const std::uint32_t* indices, std::size_t indexCount) noexcept;
     // Three independent uniform values in [0,1). Failure leaves output intact.
     Result sample(double face, double u, double v, MeshEmissionSample& output) const noexcept;
+    Result sampleTriangle(std::size_t triangleIndex, double u, double v, MeshEmissionSample& output) const noexcept;
+    Result sampleVertex(std::size_t vertexIndex, MeshEmissionSample& output) const noexcept;
     double area() const noexcept { return area_; }
     std::size_t triangleCount() const noexcept { return triangles_.size(); }
+    std::size_t vertexCount() const noexcept { return vertices_.size(); }
 private:
     struct Triangle { std::array<std::uint32_t, 3> vertices; std::uint32_t source; double end; };
     std::vector<MeshEmissionVertex> vertices_;

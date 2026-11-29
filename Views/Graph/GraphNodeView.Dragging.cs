@@ -64,6 +64,7 @@ public partial class GraphNodeView : UserControl
             return;
         }
 
+        UpdatePortAnchors();
         _dragNode = node;
         _dragNodes = node.IsSelected
             ? node.Workspace.GetMoveTargets(node.Workspace.SelectedNodes)

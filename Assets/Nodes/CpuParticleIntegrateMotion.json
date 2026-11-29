@@ -1,0 +1,29 @@
+{
+  "descriptionKey": "Cpu.Help.IntegrateMotion",
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000053",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleIntegrateMotion",
+  "name": "Integrate Motion",
+  "displayNameKey": "Editor.Node.CpuParticleIntegrateMotion",
+  "group": "CPU Particles",
+  "groupNameKey": "Editor.NodeGroup.CpuParticles",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    { "id": "position", "name": "Position", "portType": "FloatX3", "category": "Parameter" },
+    { "id": "velocity", "name": "Velocity", "portType": "FloatX3", "category": "Parameter" },
+    { "id": "acceleration", "name": "Acceleration", "portType": "FloatX3", "category": "Parameter" },
+    { "id": "delta", "name": "Delta", "portType": "Float", "category": "Parameter" }
+  ],
+  "outputPorts": [
+    { "id": "position", "name": "Position", "portType": "FloatX3", "category": "Parameter" },
+    { "id": "velocity", "name": "Velocity", "portType": "FloatX3", "category": "Parameter" }
+  ],
+  "parameters": [
+    { "id": "position", "name": "Position", "type": "vector3", "defaultValue": [0, 0, 0] },
+    { "id": "velocity", "name": "Velocity", "type": "vector3", "defaultValue": [0, 0, 0] },
+    { "id": "acceleration", "name": "Acceleration", "type": "vector3", "defaultValue": [0, 0, 0] },
+    { "id": "delta", "name": "Delta", "type": "float", "defaultValue": 0 }
+  ]
+}

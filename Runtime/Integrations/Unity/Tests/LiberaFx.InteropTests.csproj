@@ -7,10 +7,11 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="InteropContractTests.cs" />
-    <Compile Include="..\Runtime\LiberaFxNative.cs" />
-    <Compile Include="..\Runtime\LiberaFxPreparedRuntime.cs" />
-    <Compile Include="..\Runtime\LiberaFxCoordinates.cs" />
-    <Compile Include="..\Runtime\LiberaFxExecutionDebugger.cs" />
-    <Compile Include="..\Runtime\LiberaFxHostQuality.cs" />
+    <Compile Include="..\Runtime\Interop\LiberaFxNative.cs" />
+    <Compile Include="..\Runtime\Interop\LiberaFxNativeTypes.cs" />
+    <Compile Include="..\Runtime\Interop\LiberaFxPreparedRuntime.cs" />
+    <Compile Include="..\Runtime\Interop\LiberaFxCoordinates.cs" />
+    <Compile Include="..\Runtime\Interop\LiberaFxExecutionDebugger.cs" />
+    <Compile Include="..\Runtime\Interop\LiberaFxHostQuality.cs" />
   </ItemGroup>
 </Project>

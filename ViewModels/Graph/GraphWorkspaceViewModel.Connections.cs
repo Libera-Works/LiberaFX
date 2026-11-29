@@ -121,7 +121,8 @@ public sealed partial class GraphWorkspaceViewModel
                 error = "The target input port does not exist.";
                 return false;
             }
-            if ((target.IsReroute || target.Definition.GetInputPortCategory(targetPortId) != GraphPortCategory.Signal) &&
+            if ((target.IsReroute || target.IsNamedRerouteDeclaration ||
+                 target.Definition.GetInputPortCategory(targetPortId) != GraphPortCategory.Signal) &&
                 Connections.Any(connection => connection.Target == target && connection.TargetPortId == targetPortId))
             {
                 error = "The target input is already connected.";
@@ -148,11 +149,11 @@ public sealed partial class GraphWorkspaceViewModel
             return false;
         }
 
-        var sourceEffective = source.IsReroute
+        var sourceEffective = source.IsAnyReroute
             ? ResolveReroutePort(source)
             : (Category: source.Definition.GetOutputPortCategory(sourcePortId),
                PortType: source.Definition.GetOutputPortType(sourcePortId) ?? source.PortType);
-        var targetEffective = target.IsReroute
+        var targetEffective = target.IsAnyReroute
             ? ResolveReroutePort(target)
             : (Category: target.Definition.GetInputPortCategory(targetPortId),
                PortType: target.Definition.GetInputPortType(targetPortId) ?? target.PortType);
@@ -166,9 +167,9 @@ public sealed partial class GraphWorkspaceViewModel
 
         if (sourceEffective is { } srcEff && targetEffective is { } dstEff &&
             (srcEff.Category != dstEff.Category ||
-             (!source.IsPolymorphic && !target.IsPolymorphic && !source.IsReroute && !target.IsReroute &&
+             (!source.IsPolymorphic && !target.IsPolymorphic && !source.IsAnyReroute && !target.IsAnyReroute &&
               srcEff.PortType != dstEff.PortType) ||
-             ((source.IsReroute || target.IsReroute) && srcEff.PortType != dstEff.PortType)))
+             ((source.IsAnyReroute || target.IsAnyReroute) && srcEff.PortType != dstEff.PortType)))
         {
             error = "Port categories and data types must match.";
             if (srcEff.Category == GraphPortCategory.Parameter && dstEff.Category == GraphPortCategory.Parameter)
@@ -335,16 +336,32 @@ public sealed partial class GraphWorkspaceViewModel
         ExecuteEdit(new CompositeUndoableCommand(LocalizationService.Shared.Get("Messages.History.RemoveReroute"), commands));
     }
 
+    private static string? GetNamedRerouteName(GraphNodeViewModel node) =>
+        node.Parameters?.FirstOrDefault(p => p.Id == "name")?.Value is
+            { ValueKind: System.Text.Json.JsonValueKind.String } value
+            ? value.GetString()?.Trim()
+            : null;
+
     private (GraphPortCategory Category, string PortType)? ResolveReroutePort(
         GraphNodeViewModel node, HashSet<Guid>? visited = null)
     {
         visited ??= [];
         if (!visited.Add(node.Id)) return null;
+        if (node.IsNamedRerouteUsage && GetNamedRerouteName(node) is { Length: > 0 } usageName)
+        {
+            var declaration = Nodes.FirstOrDefault(candidate =>
+                candidate.IsNamedRerouteDeclaration &&
+                string.Equals(GetNamedRerouteName(candidate), usageName, StringComparison.Ordinal));
+            if (declaration is not null && ResolveReroutePort(declaration, visited) is { } declared)
+            {
+                return declared;
+            }
+        }
         foreach (var edge in Connections)
         {
             if (edge.Target == node)
             {
-                if (!edge.Source.IsReroute)
+                if (!edge.Source.IsAnyReroute)
                 {
                     return (edge.Source.Definition.GetOutputPortCategory(edge.SourcePortId),
                         edge.Source.Definition.GetOutputPortType(edge.SourcePortId) ?? edge.Source.PortType);
@@ -353,12 +370,21 @@ public sealed partial class GraphWorkspaceViewModel
             }
             if (edge.Source == node)
             {
-                if (!edge.Target.IsReroute)
+                if (!edge.Target.IsAnyReroute)
                 {
                     return (edge.Target.Definition.GetInputPortCategory(edge.TargetPortId),
                         edge.Target.Definition.GetInputPortType(edge.TargetPortId) ?? edge.Target.PortType);
                 }
                 if (ResolveReroutePort(edge.Target, visited) is { } downstream) return downstream;
+            }
+        }
+        if (node.IsNamedRerouteDeclaration && GetNamedRerouteName(node) is { Length: > 0 } declName)
+        {
+            foreach (var usage in Nodes.Where(candidate =>
+                candidate.IsNamedRerouteUsage &&
+                string.Equals(GetNamedRerouteName(candidate), declName, StringComparison.Ordinal)))
+            {
+                if (ResolveReroutePort(usage, visited) is { } fromUsage) return fromUsage;
             }
         }
         return null;

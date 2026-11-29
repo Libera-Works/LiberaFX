@@ -16,10 +16,25 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../.." "${CMAKE_CURRENT_BINARY_DIR
 # LibraRuntimeCore includes all five Core/CpuParticles sources via CpuParticles.cmake.
 # The renderer uses SpawnableHost directly and the static Flexible Plane C ABI.
 
-add_library(liberafx_godot SHARED LibraFxGodot.cpp LibraFxGodotRender.cpp
-    LibraFxGodotRenderSubmission.cpp LibraFxGodotGpu.cpp
-    LibraFxGodotFlexiblePlane.cpp LibraFxGodotFluid2D.cpp
-    LibraFxGodotProcedural.cpp LibraFxGodotProceduralMesh.cpp LibraFxGodotProceduralGpu.cpp)
+add_library(liberafx_godot SHARED
+    src/Player/LibraFxGodot.cpp
+    src/Render/LibraFxGodotRender.cpp
+    src/Render/LibraFxGodotRenderConfig.cpp
+    src/Render/LibraFxGodotRenderSubmission.cpp
+    src/Render/LibraFxGodotFlexiblePlane.cpp
+    src/Gpu/LibraFxGodotGpu.cpp
+    src/Gpu/LibraFxGodotGpuManifest.cpp
+    src/Fluid2D/LibraFxGodotFluid2D.cpp
+    src/Procedural/LibraFxGodotProcedural.cpp
+    src/Procedural/LibraFxGodotProceduralMesh.cpp
+    src/Procedural/LibraFxGodotProceduralGpu.cpp)
+target_include_directories(liberafx_godot PRIVATE
+    src
+    src/Player
+    src/Render
+    src/Gpu
+    src/Fluid2D
+    src/Procedural)
 target_link_libraries(liberafx_godot PRIVATE godot::cpp LibraRuntimeCore)
 target_compile_features(liberafx_godot PRIVATE cxx_std_17)
 option(LIBERAFX_GODOT_TEST_HOOKS "Compile isolated Fluid2D GPU verification hooks" OFF)

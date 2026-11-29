@@ -1,3 +1,4 @@
+using System.IO;
 using UnrealBuildTool;
 
 public class LibraRuntimeForUnreal : ModuleRules
@@ -6,6 +7,21 @@ public class LibraRuntimeForUnreal : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         CppStandard = CppStandardVersion.Cpp20;
+        PublicIncludePaths.AddRange(new[]
+        {
+            Path.Combine(ModuleDirectory, "Public", "Assets"),
+            Path.Combine(ModuleDirectory, "Public", "Components"),
+            Path.Combine(ModuleDirectory, "Public", "Render"),
+            Path.Combine(ModuleDirectory, "Public", "Transport")
+        });
+        PrivateIncludePaths.AddRange(new[]
+        {
+            Path.Combine(ModuleDirectory, "Private", "Assets"),
+            Path.Combine(ModuleDirectory, "Private", "Components"),
+            Path.Combine(ModuleDirectory, "Private", "Render"),
+            Path.Combine(ModuleDirectory, "Private", "Procedural"),
+            Path.Combine(ModuleDirectory, "Private", "Transport")
+        });
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "LibraRuntimeCore", "LibraGpuRuntime" });
         PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "RHI", "Json" });
         if (Target.bBuildEditor)

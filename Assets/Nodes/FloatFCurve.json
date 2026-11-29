@@ -8,5 +8,6 @@
   "groupNameKey": "Editor.NodeGroup.Curves",
   "group": "Curve nodes",
   "portType": "Float",
-  "portCategory": "Parameter"
+  "portCategory": "Parameter",
+  "inputPorts": [{ "id": "time", "name": "Time", "portType": "Float" }]
 }

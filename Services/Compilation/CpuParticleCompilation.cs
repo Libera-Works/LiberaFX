@@ -200,7 +200,7 @@ public static class CpuParticleCompilation
                 }
                 var lowered = CpuEmitterMatrixLowering.TransformShapes(
                     LowerBoundaries(loweredAttrs), stage.Id,
-                    emitterRows[system.Id], out var matrixBindings);
+                    emitterRows[system.Id], out var matrixBindings, system);
                 io.AddRange(matrixBindings.Select(binding => new Io(0, 4, binding.Inner, binding.Outer, 0)));
                 var program = VfxProgram.CompileForPackage(lowered, out var render, resourceContext: resources, options: options);
                 if (render.Length != 0 && lowered.Nodes.Any(node => RenderProgramBindings.IsRenderNode(node.Kind)))
@@ -226,7 +226,9 @@ public static class CpuParticleCompilation
             var meshEdge = graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "emitterMesh");
             var needsMesh = system.ChildGraph!.Nodes.Where(stage => CpuParticleSchema.IsStage(stage.Kind))
                 .SelectMany(stage => stage.ChildGraph!.Nodes).Any(node => CpuParticleSchema.Name(node.Kind) is
-                    "CpuParticleMeshPosition" or "CpuParticleMeshNormal" or "CpuParticleMeshUV" or "CpuParticleMeshColor");
+                    "CpuParticleMeshPosition" or "CpuParticleMeshNormal" or "CpuParticleMeshUV" or "CpuParticleMeshColor" or
+                    "CpuParticleMeshVertexPosition" or "CpuParticleMeshVertexNormal" or "CpuParticleMeshVertexUV" or "CpuParticleMeshVertexColor" or
+                    "CpuParticleMeshVertexCount" or "CpuParticleMeshTriangleCount");
             if (needsMesh && meshEdge is null)
                 throw new InvalidDataException("Connect a Procedural Model to CPU Particle's Emitter Mesh before using mesh sampling nodes.");
             byte[] definition = [];
@@ -260,15 +262,119 @@ public static class CpuParticleCompilation
         var readByIdNodes = graph.Nodes
             .Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleReadById")
             .ToDictionary(node => node.Id);
-        if (inputStageNodes.Count == 0 && outputStageNodes.Count == 0 && readByIdNodes.Count == 0)
+        var integrateNodes = graph.Nodes
+            .Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleIntegrateMotion")
+            .ToDictionary(node => node.Id);
+        var normalEdges = graph.Connections
+            .Where(edge => edge.SourcePortId == "normal" &&
+                           graph.Nodes.Any(n => n.Id == edge.SourceNodeId &&
+                                                CpuParticleSchema.Name(n.Kind) is "CpuParticleEmitterSphere" or "CpuParticleEmitterBox" or "CpuParticleEmitterCircle"))
+            .ToArray();
+        if (inputStageNodes.Count == 0 && outputStageNodes.Count == 0 && readByIdNodes.Count == 0 &&
+            integrateNodes.Count == 0 && normalEdges.Length == 0)
         {
             return graph;
         }
 
         var nodes = graph.Nodes
-            .Where(node => !inputStageNodes.ContainsKey(node.Id) && !outputStageNodes.ContainsKey(node.Id) && !readByIdNodes.ContainsKey(node.Id))
+            .Where(node => !inputStageNodes.ContainsKey(node.Id) && !outputStageNodes.ContainsKey(node.Id) &&
+                !readByIdNodes.ContainsKey(node.Id) && !integrateNodes.ContainsKey(node.Id))
             .ToList();
         var connections = graph.Connections.ToList();
+
+        foreach (var (nodeId, integrateNode) in integrateNodes)
+        {
+            static Guid SubId(Guid parent, string role) =>
+                new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.IntegrateMotion.v1:{parent:D}:{role}")).AsSpan(0, 16), true);
+
+            JsonElement ParamDefault(string paramId, object fallback) =>
+                integrateNode.Parameters?.FirstOrDefault(p => p.Id == paramId)?.Value
+                ?? JsonSerializer.SerializeToElement(fallback);
+
+            var posDefault = ParamDefault("position", new double[] { 0, 0, 0 });
+            var velDefault = ParamDefault("velocity", new double[] { 0, 0, 0 });
+            var accDefault = ParamDefault("acceleration", new double[] { 0, 0, 0 });
+            var deltaDefault = ParamDefault("delta", 0d);
+
+            var scalarToVecDef = GraphNodeDefinition.Find(new("ScalarToVector3"))!;
+            var mulVecDef = GraphNodeDefinition.Find(new("MultiplyVector3"))!;
+            var addVecDef = GraphNodeDefinition.Find(new("AddVector3"))!;
+
+            var deltaVecId = SubId(nodeId, "deltaVec");
+            var dvId = SubId(nodeId, "dv");
+            var newVelId = SubId(nodeId, "newVel");
+            var dpId = SubId(nodeId, "dp");
+            var newPosId = SubId(nodeId, "newPos");
+
+            nodes.Add(new GraphNodeSnapshot(deltaVecId, scalarToVecDef.Kind, scalarToVecDef.Name,
+                integrateNode.X, integrateNode.Y, scalarToVecDef.PortType, scalarToVecDef.PortCategory,
+                Parameters: [new NodeParameterSnapshot("a", "float", deltaDefault)]));
+            nodes.Add(new GraphNodeSnapshot(dvId, mulVecDef.Kind, mulVecDef.Name,
+                integrateNode.X, integrateNode.Y, mulVecDef.PortType, mulVecDef.PortCategory,
+                Parameters: [new NodeParameterSnapshot("a", "vector3", accDefault)]));
+            nodes.Add(new GraphNodeSnapshot(newVelId, addVecDef.Kind, addVecDef.Name,
+                integrateNode.X, integrateNode.Y, addVecDef.PortType, addVecDef.PortCategory,
+                Parameters: [new NodeParameterSnapshot("a", "vector3", velDefault)]));
+            nodes.Add(new GraphNodeSnapshot(dpId, mulVecDef.Kind, mulVecDef.Name,
+                integrateNode.X, integrateNode.Y, mulVecDef.PortType, mulVecDef.PortCategory));
+            nodes.Add(new GraphNodeSnapshot(newPosId, addVecDef.Kind, addVecDef.Name,
+                integrateNode.X, integrateNode.Y, addVecDef.PortType, addVecDef.PortCategory,
+                Parameters: [new NodeParameterSnapshot("a", "vector3", posDefault)]));
+
+            connections.Add(new GraphConnectionSnapshot(deltaVecId, dvId, "b", null));
+            connections.Add(new GraphConnectionSnapshot(dvId, newVelId, "b", null));
+            connections.Add(new GraphConnectionSnapshot(newVelId, dpId, "a", null));
+            connections.Add(new GraphConnectionSnapshot(deltaVecId, dpId, "b", null));
+            connections.Add(new GraphConnectionSnapshot(dpId, newPosId, "b", null));
+
+            for (var index = connections.Count - 1; index >= 0; index--)
+            {
+                var edge = connections[index];
+                if (edge.TargetNodeId == nodeId)
+                {
+                    connections[index] = edge.TargetPortId switch
+                    {
+                        "delta" => edge with { TargetNodeId = deltaVecId, TargetPortId = "a" },
+                        "acceleration" => edge with { TargetNodeId = dvId, TargetPortId = "a" },
+                        "velocity" => edge with { TargetNodeId = newVelId, TargetPortId = "a" },
+                        "position" => edge with { TargetNodeId = newPosId, TargetPortId = "a" },
+                        _ => edge
+                    };
+                }
+                else if (edge.SourceNodeId == nodeId)
+                {
+                    var targetId = edge.SourcePortId == "velocity" ? newVelId : newPosId;
+                    connections[index] = edge with { SourceNodeId = targetId, SourcePortId = null };
+                }
+            }
+        }
+
+        foreach (var shape in nodes.Where(n => CpuParticleSchema.Name(n.Kind) is
+                     "CpuParticleEmitterSphere" or "CpuParticleEmitterBox" or "CpuParticleEmitterCircle").ToArray())
+        {
+            var shapeNormalEdges = connections.Where(e => e.SourceNodeId == shape.Id && e.SourcePortId == "normal").ToArray();
+            if (shapeNormalEdges.Length == 0) continue;
+            var centerEdge = connections.SingleOrDefault(e => e.TargetNodeId == shape.Id && e.TargetPortId == "center");
+            var centerDefault = shape.Parameters?.FirstOrDefault(p => p.Id == "center")?.Value
+                ?? JsonSerializer.SerializeToElement(new double[] { 0, 0, 0 });
+            var subDef = GraphNodeDefinition.Find(new("SubtractVector3"))!;
+            var normDef = GraphNodeDefinition.Find(new("NormalizeVector3"))!;
+            var subId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.ShapeNormal.Sub.v1:{shape.Id:D}")).AsSpan(0, 16), true);
+            var normId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.ShapeNormal.Norm.v1:{shape.Id:D}")).AsSpan(0, 16), true);
+            nodes.Add(new GraphNodeSnapshot(subId, subDef.Kind, subDef.Name, shape.X, shape.Y, subDef.PortType, subDef.PortCategory,
+                Parameters: [new NodeParameterSnapshot("b", "vector3", centerDefault)]));
+            nodes.Add(new GraphNodeSnapshot(normId, normDef.Kind, normDef.Name, shape.X, shape.Y, normDef.PortType, normDef.PortCategory));
+            connections.Add(new GraphConnectionSnapshot(shape.Id, subId, "a", "value"));
+            if (centerEdge is not null)
+            {
+                connections.Add(centerEdge with { TargetNodeId = subId, TargetPortId = "b" });
+            }
+            connections.Add(new GraphConnectionSnapshot(subId, normId, "a", null));
+            foreach (var edge in shapeNormalEdges)
+            {
+                connections[connections.IndexOf(edge)] = edge with { SourceNodeId = normId, SourcePortId = null };
+            }
+        }
 
         foreach (var (nodeId, readNode) in readByIdNodes)
         {

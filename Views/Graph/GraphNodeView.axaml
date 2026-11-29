@@ -96,10 +96,14 @@
                             Height="18"
                             Padding="0"
                             Tag="InputPort"
-                            Content="●"
                             Background="Transparent"
-                            Foreground="{Binding PortBrush}"
-                            Command="{Binding SelectInputPortCommand}" />
+                            Command="{Binding SelectInputPortCommand}">
+                        <Ellipse Width="9" Height="9"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 IsHitTestVisible="False"
+                                 Fill="{Binding PortBrush}" />
+                    </Button>
                     <TextBlock Text="{DynamicResource Text.Panels.Input}"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource EffectForegroundBrush}" />
@@ -118,13 +122,18 @@
                                            TextTrimming="CharacterEllipsis" />
                                 <Grid ColumnDefinitions="18,*" ColumnSpacing="4" Height="24">
                                     <Button Width="18" Height="18" Padding="0" Tag="{Binding}"
-                                            Content="●" Background="Transparent" Click="OnCustomInputClick">
-                                        <Button.Foreground>
-                                            <MultiBinding Converter="{StaticResource PortBrushConverter}">
-                                                <Binding Path="Category" />
-                                                <Binding Path="$parent[viewsGraph:GraphNodeView].((vmGraph:GraphNodeViewModel)DataContext).PortBrush" />
-                                            </MultiBinding>
-                                        </Button.Foreground>
+                                            Background="Transparent" Click="OnCustomInputClick">
+                                        <Ellipse Width="9" Height="9"
+                                                 HorizontalAlignment="Center"
+                                                 VerticalAlignment="Center"
+                                                 IsHitTestVisible="False">
+                                            <Ellipse.Fill>
+                                                <MultiBinding Converter="{StaticResource PortBrushConverter}">
+                                                    <Binding Path="Category" />
+                                                    <Binding Path="$parent[viewsGraph:GraphNodeView].((vmGraph:GraphNodeViewModel)DataContext).PortBrush" />
+                                                </MultiBinding>
+                                            </Ellipse.Fill>
+                                        </Ellipse>
                                     </Button>
                                     <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ToolTip}" />
@@ -153,10 +162,11 @@
                             PointerMoved="OnOutputPointerMoved"
                             PointerReleased="OnOutputPointerReleased"
                             PointerCaptureLost="OnOutputPointerCaptureLost">
-                        <TextBlock Text="●"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   Foreground="{Binding PortBrush}" />
+                        <Ellipse Width="9" Height="9"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 IsHitTestVisible="False"
+                                 Fill="{Binding PortBrush}" />
                     </Border>
                 </StackPanel>
                 <ItemsControl ItemsSource="{Binding OutputPorts}"
@@ -172,14 +182,17 @@
                                         PointerMoved="OnOutputPointerMoved"
                                         PointerReleased="OnOutputPointerReleased"
                                         PointerCaptureLost="OnOutputPointerCaptureLost">
-                                    <TextBlock Text="●" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <TextBlock.Foreground>
+                                    <Ellipse Width="9" Height="9"
+                                             HorizontalAlignment="Center"
+                                             VerticalAlignment="Center"
+                                             IsHitTestVisible="False">
+                                        <Ellipse.Fill>
                                             <MultiBinding Converter="{StaticResource PortBrushConverter}">
                                                 <Binding Path="Category" />
                                                 <Binding Path="$parent[viewsGraph:GraphNodeView].((vmGraph:GraphNodeViewModel)DataContext).PortBrush" />
                                             </MultiBinding>
-                                        </TextBlock.Foreground>
-                                    </TextBlock>
+                                        </Ellipse.Fill>
+                                    </Ellipse>
                                 </Border>
                             </Grid>
                         </DataTemplate>

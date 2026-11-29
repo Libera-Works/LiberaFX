@@ -2,7 +2,7 @@
 
 #include "LibraSpawnableAsset.h"
 #include "LibraSpawnableFactory.h"
-#include "../LibraSourceProjectDetails.h"
+#include "LibraSourceProjectDetails.h"
 #include "AssetToolsModule.h"
 #include "IAssetTypeActions.h"
 #include "EditorFramework/AssetImportData.h"

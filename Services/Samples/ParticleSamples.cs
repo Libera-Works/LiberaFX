@@ -221,6 +221,22 @@ public static class ParticleSamples
         {
             var id = Add(kind, name, values); _nodes[^1] = _nodes[^1] with { ChildGraph = child }; return id;
         }
+        public Guid AddGroup(LiberaFx.Services.Assets.GroupAsset asset)
+        {
+            var id = Add("GraphGroup", asset.Name);
+            _nodes[^1] = _nodes[^1] with
+            {
+                ChildGraph = asset.Graph,
+                GroupAsset = new GroupAssetReference(asset.Id, asset.Revision, false)
+            };
+            return id;
+        }
+        public Guid AddCurve(string name, FCurveSnapshot curve)
+        {
+            var id = Add("FloatFCurve", name);
+            _nodes[^1] = _nodes[^1] with { Curve = curve };
+            return id;
+        }
         public void Wire(Guid source, Guid target, string? input, string? output = null) =>
             _edges.Add(new(source, target, input, output));
         public void Comment(string text) => Add("Comment", "Sample guide",
@@ -269,22 +285,38 @@ public static class ParticleSamples
 
             var update = new Builder();
             var tick = update.Add("CpuParticleStageEvent", "Update");
-            var move = update.Add("CpuParticleMove", "Velocity + gravity", ("acceleration", "vector3",
-                new double[] { 0, launch ? -3 : fountain ? -9.81 : -1.5, 0 }));
-            update.Wire(tick, move, "signal", "then");
             var attrsIn = update.Add("CpuParticleAttributesInput", "Particle attributes");
-            var normalizedAge = update.Add("Divide", "Age / lifetime");
-            update.Wire(attrsIn, normalizedAge, "a", "age");
-            update.Wire(attrsIn, normalizedAge, "b", "life");
-            var clamp = update.Add("Clamp", "Saturate lifetime"); update.Wire(normalizedAge, clamp, "a");
-            var fade = update.Add("Subtract", "Fade out", ("a", "float", 1d)); update.Wire(clamp, fade, "b", "value");
+            var motion = update.Add("CpuParticleIntegrateMotion", "Velocity + gravity", ("acceleration", "vector3",
+                new double[] { 0, launch ? -3 : fountain ? -9.81 : -1.5, 0 }));
+            update.Wire(attrsIn, motion, "position", "position");
+            update.Wire(attrsIn, motion, "velocity", "velocity");
+            update.Wire(attrsIn, motion, "delta", "stepDelta");
+            LiberaFx.Services.Assets.CpuParticleModuleLibrary.TryCreate(
+                LiberaFx.Services.Assets.CpuParticleModuleLibrary.NormalizeAgeId, out var normalizeAgeAsset);
+            var normAgeId = update.AddGroup(normalizeAgeAsset);
+            var ageInPort = GroupBoundarySchema.InputPortId(
+                normalizeAgeAsset.Graph.Nodes.Single(n => n.Kind.Value == "GroupInputFloat" && n.Name == "Age").Id);
+            var lifeInPort = GroupBoundarySchema.InputPortId(
+                normalizeAgeAsset.Graph.Nodes.Single(n => n.Kind.Value == "GroupInputFloat" && n.Name == "Life").Id);
+            var normOutPort = GroupBoundarySchema.OutputPortId(
+                normalizeAgeAsset.Graph.Nodes.Single(n => n.Kind.Value == "GroupOutputFloat").Id);
+            update.Wire(attrsIn, normAgeId, ageInPort, "age");
+            update.Wire(attrsIn, normAgeId, lifeInPort, "life");
+
+            var fadeCurveId = update.AddCurve("Fade out curve", new FCurveSnapshot([
+                new FCurveKey(Guid.NewGuid(), 0.0, 1.0, 0.0, 0.0, CurveInterpolation.Linear),
+                new FCurveKey(Guid.NewGuid(), 1.0, 0.0, 0.0, 0.0, CurveInterpolation.Linear)
+            ]));
+            update.Wire(normAgeId, fadeCurveId, "time", normOutPort);
             var rgba = update.Add("ComposeVector4", "Tint and opacity", ("r", "float", color[0]),
                 ("g", "float", color[1]), ("b", "float", color[2]));
-            update.Wire(fade, rgba, "a");
+            update.Wire(fadeCurveId, rgba, "a");
             var asColor = update.Add("Vector4ToColor", "Particle color"); update.Wire(rgba, asColor, "a", "value");
             var attrsOut = update.Add("CpuParticleAttributesOutput", "Update output");
+            update.Wire(tick, attrsOut, "signal", "then");
+            update.Wire(motion, attrsOut, "position", "position");
+            update.Wire(motion, attrsOut, "velocity", "velocity");
             update.Wire(asColor, attrsOut, "color");
-            update.Wire(move, attrsOut, "signal", "then");
 
             var particle = new Builder();
             particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);

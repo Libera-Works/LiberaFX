@@ -38,14 +38,45 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         {
             return Result::NotReady;
         }
-        const auto status = system.emitterSurface->sample(math::randomUnit(system.seed, index, 11),
-                                                          math::randomUnit(system.seed, index, 12),
-                                                          math::randomUnit(system.seed, index, 13), sample);
+        const auto triangleIndex = call.inputs[0];
+        const auto status = (std::isfinite(triangleIndex) && triangleIndex >= 0.0)
+            ? system.emitterSurface->sampleTriangle(static_cast<std::size_t>(std::llround(triangleIndex)),
+                                                    math::randomUnit(system.seed, index, 12),
+                                                    math::randomUnit(system.seed, index, 13), sample)
+            : system.emitterSurface->sample(math::randomUnit(system.seed, index, 11),
+                                            math::randomUnit(system.seed, index, 12),
+                                            math::randomUnit(system.seed, index, 13), sample);
         if (status != Result::Ok) return status;
         if (operation == 0x45) std::copy(sample.position.begin(), sample.position.end(), call.outputs);
         if (operation == 0x46) std::copy(sample.normal.begin(), sample.normal.end(), call.outputs);
         if (operation == 0x47) std::copy(sample.uv.begin(), sample.uv.end(), call.outputs);
         if (operation == 0x48) std::copy(sample.color.begin(), sample.color.end(), call.outputs);
+        return Result::Ok;
+    }
+    if (operation >= 0x4A && operation <= 0x4D) {
+        auto sample = MeshEmissionSample{};
+        const auto index = static_cast<std::uint32_t>(particleData.id[particle]);
+        if (!system.emitterSurface || system.emitterSurface->vertexCount() == 0)
+        {
+            return Result::NotReady;
+        }
+        const auto requested = call.inputs[0];
+        const auto vertexCount = system.emitterSurface->vertexCount();
+        const auto vertexIndex = (std::isfinite(requested) && requested >= 0.0)
+            ? static_cast<std::size_t>(std::llround(requested)) % vertexCount
+            : static_cast<std::size_t>(math::randomUnit(system.seed, index, 14) * static_cast<double>(vertexCount)) % vertexCount;
+        const auto status = system.emitterSurface->sampleVertex(vertexIndex, sample);
+        if (status != Result::Ok) return status;
+        if (operation == 0x4A) std::copy(sample.position.begin(), sample.position.end(), call.outputs);
+        if (operation == 0x4B) std::copy(sample.normal.begin(), sample.normal.end(), call.outputs);
+        if (operation == 0x4C) std::copy(sample.uv.begin(), sample.uv.end(), call.outputs);
+        if (operation == 0x4D) std::copy(sample.color.begin(), sample.color.end(), call.outputs);
+        return Result::Ok;
+    }
+    if (operation == 0x4E || operation == 0x4F) {
+        call.outputs[0] = !system.emitterSurface ? 0.0
+            : operation == 0x4E ? static_cast<double>(system.emitterSurface->vertexCount())
+            : static_cast<double>(system.emitterSurface->triangleCount());
         return Result::Ok;
     }
     if (operation == 5)

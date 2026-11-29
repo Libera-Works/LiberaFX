@@ -162,6 +162,8 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(IsRootGraph));
         OnPropertyChanged(nameof(IsReadOnly));
         OnPropertyChanged(nameof(IsCpuParticleOverview));
+        OnPropertyChanged(nameof(ShowInlineNavigationBar));
+        OnPropertyChanged(nameof(ShowTopNavigationBar));
         Breadcrumbs.Clear();
         Breadcrumbs.Add(new GraphBreadcrumb(DocumentName, 0, Models.Appearance.EditorIcon.Document));
         var graph = _rootSnapshot;
