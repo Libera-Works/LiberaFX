@@ -634,7 +634,7 @@ public static class CpuParticleCompilation
 
     public static object[] Draws(GraphSnapshot graph, IRenderResourceBindingContext? resources, VfxCompileOptions? options = null)
     {
-        var flat = GroupBoundaryLowering.Lower(graph);
+        var flat = GroupBoundaryLowering.Lower(ProceduralLowering.Lower(graph));
         var systems = new List<(GraphNodeSnapshot Node, IReadOnlyList<Guid> Scope)>();
         void Visit(GraphSnapshot current, IReadOnlyList<Guid> scope)
         {

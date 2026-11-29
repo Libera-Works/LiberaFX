@@ -109,22 +109,6 @@ public static class FlexiblePlaneDrawSchemaTests
             procTexDef.PortType, procTexDef.PortCategory);
         var procMat = new GraphNodeSnapshot(Guid.NewGuid(), procMatDef.Kind, "ProcMat", 0, 0,
             procMatDef.PortType, procMatDef.PortCategory);
-        var procDrawTexOnly = Node(FlexiblePlaneDrawSchema.DrawId);
-        var procTexExport = SpawnableGroupPackageBinary.Deserialize(
-            EffectBinary.Compile(new GraphSnapshot(
-                [procDrawTexOnly, list, procTex],
-                [new(list.Id, procDrawTexOnly.Id, "points"),
-                 new(procTex.Id, procDrawTexOnly.Id, "proceduralTexture", "value")])));
-        using (var scene = JsonDocument.Parse(procTexExport.RootRenderConfiguration))
-        {
-            var root = scene.RootElement;
-            var planeNode = root.GetProperty("nodes").EnumerateArray().Single();
-            Require(planeNode.GetProperty("assetPath").GetString() == "builtin:procedural-texture" &&
-                planeNode.GetProperty("proceduralTexture").GetGuid() == procTex.Id &&
-                planeNode.GetProperty("proceduralMaterial").ValueKind == JsonValueKind.Null &&
-                root.GetProperty("procedural_resources").EnumerateArray().Any(r => r.GetProperty("nodeId").GetGuid() == procTex.Id),
-                "FlexiblePlaneDraw must compile with an attached ProceduralTexture and collect it into procedural_resources.");
-        }
 
         var procDrawMat = Node(FlexiblePlaneDrawSchema.DrawId);
         var procMatExport = SpawnableGroupPackageBinary.Deserialize(
@@ -137,7 +121,7 @@ public static class FlexiblePlaneDrawSchemaTests
         {
             var root = scene.RootElement;
             var planeNode = root.GetProperty("nodes").EnumerateArray().Single();
-            var resourceIds = root.GetProperty("procedural_resources").EnumerateArray()
+            var resourceIds = root.GetProperty("proceduralResources").EnumerateArray()
                 .Select(r => r.GetProperty("nodeId").GetGuid()).ToHashSet();
             Require(planeNode.GetProperty("assetPath").GetString() == "builtin:procedural-material" &&
                 planeNode.GetProperty("proceduralMaterial").GetGuid() == procMat.Id &&

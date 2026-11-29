@@ -157,7 +157,8 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <Grid Grid.Column="{Binding OutputColumn}" Grid.ColumnSpan="{Binding OutputColumnSpan}"
+                      ColumnDefinitions="Auto,*" ColumnSpacing="4" HorizontalAlignment="Stretch" VerticalAlignment="Top">
                     <viewsControls:IconButton x:Name="PreviewSignalSendButton" Icon="Play"
                                       Width="24" Height="24" MinWidth="24" MinHeight="24" Padding="3"
                                       IsVisible="{Binding IsPreviewSignal}"
@@ -165,7 +166,7 @@
                                       Command="{Binding SendPreviewSignalCommand}"
                                       AutomationProperties.Name="{DynamicResource Text.Editor.SignalSend.AccessibleName}"
                                       AutomationProperties.HelpText="{Binding PreviewSignalSendHelp}" />
-                <Grid>
+                <Grid Grid.Column="1" HorizontalAlignment="Stretch">
                 <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasLegacyOutput}">
                     <TextBlock Text="{DynamicResource Text.Panels.Output}"
                                VerticalAlignment="Center"
@@ -214,7 +215,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 </Grid>
-                </StackPanel>
+                </Grid>
             </Grid>
             <TextBlock x:Name="GroupHintLabel" Grid.Row="3" Margin="8,0,8,6" IsVisible="{Binding ShowGroupHint}"
                        Text="{Binding OriginalNodeName}"

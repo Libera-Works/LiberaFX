@@ -240,6 +240,8 @@ public sealed class GraphNodeViewModel : ObservableObject
     }
     public bool HasLegacyOutput => HasPorts && Definition.OutputPorts is null;
     public bool HasCustomOutputs => HasPorts && Definition.OutputPorts is { Count: > 0 };
+    public int OutputColumn => HasLegacyInput || HasCustomInputs ? 2 : 0;
+    public int OutputColumnSpan => HasLegacyInput || HasCustomInputs ? 1 : 3;
     public IReadOnlyList<GraphOutputPortDefinition> OutputPorts
     {
         get
@@ -296,9 +298,12 @@ public sealed class GraphNodeViewModel : ObservableObject
             var maxOutput = HasCustomOutputs
                 ? OutputPorts.Select(p => p.Name.Length).DefaultIfEmpty(0).Max()
                 : (HasLegacyOutput ? 6 : 0);
-            var left = maxInput > 0 ? maxInput * 7.2 + 26 : 0;
-            var right = maxOutput > 0 ? maxOutput * 7.2 + 26 : 0;
-            return Math.Clamp(Math.Ceiling(left + right + 36), NodeWidth, 520);
+            var left = maxInput > 0 ? maxInput * 7.5 + 32 : 0;
+            var right = maxOutput > 0 ? maxOutput * 7.5 + 32 : 0;
+            var needed = (left > 0 && right > 0)
+                ? Math.Max(left, right) * 2 + 28
+                : left + right + 28;
+            return Math.Clamp(Math.Ceiling(needed), NodeWidth, 520);
         }
     }
 
