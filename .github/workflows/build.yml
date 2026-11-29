@@ -52,6 +52,7 @@ jobs:
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
+          pwsh -File Runtime/tools/Generate-ProceduralShaders.ps1 -Verify
           $env:LIBERAFX_DATA_ROOT = Join-Path $env:RUNNER_TEMP 'mcp-authoring-data'
           dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --mcp-authoring-transitions
       - name: Compare batched CPU execution with the interpreter

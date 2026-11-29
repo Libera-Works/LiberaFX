@@ -16,8 +16,69 @@ using ManagedSprite = LiberaFx.Unity.ParticleSpriteAnimation;
 internal static class ParticleSpriteAnimationTests
 {
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Near(double actual, double expected) =>
+        Require(Math.Abs(actual - expected) <= 1e-6, $"Expected {expected}, got {actual}.");
+
+    private static void VerifyManagedParity()
+    {
+        // C-02 parity vectors (matching Runtime/tests/ParticleSpriteTests.cpp)
+        double[] values =
+        [
+            10, 4, 3, 2, 7, 2, 64, 32, 1, 1, 0, 0,
+            1, .25, 0, .5, .5, 32, 16, 1,
+            4, 0, .5, .25, .5, 16, 16, 0,
+            0, 0, 0, 0, 1, 1, 0, 0,
+            4, 1, .5, Math.PI, 2, .5, 0, 0
+        ];
+        var clip = new ManagedSprite { version = 1, partCount = 1, values = values };
+        clip.Validate();
+        clip.ValidateGpuPrecision();
+        Require(clip.TextureMatches(64, 32) && !clip.TextureMatches(32, 64), "Managed sprite texture dimensions mismatch.");
+        var sample = clip.Sample(0, .05);
+        Require(sample.cell == 1, "Managed first sprite frame not selected.");
+        Near(sample.x, .125);
+        Near(sample.y, .0625);
+        Near(sample.rotation, Math.PI / 8);
+        Near(sample.scaleX, .5625);
+        Near(sample.scaleY, .46875);
+        Require(clip.Sample(0, .1).cell == 0, "Managed frame boundary changed.");
+        Require(clip.Sample(0, .4).cell == 1, "Managed loop boundary changed.");
+
+        var badOffset = (double[])values.Clone();
+        badOffset[2] = 100;
+        try { new ManagedSprite { version = 1, partCount = 1, values = badOffset }.Validate(); throw new Exception("Out-of-bounds offset accepted."); }
+        catch (InvalidOperationException) { }
+
+        var nanData = (double[])values.Clone();
+        nanData[28] = double.NaN;
+        try { new ManagedSprite { version = 1, partCount = 1, values = nanData }.Validate(); throw new Exception("NaN accepted."); }
+        catch (InvalidOperationException) { }
+
+        try { clip.Sample(1, 0); throw new Exception("Invalid part accepted."); } catch (InvalidOperationException) { }
+        try { clip.Sample(0, -1); throw new Exception("Negative age accepted."); } catch (InvalidOperationException) { }
+
+        var nonLoop = (double[])values.Clone();
+        nonLoop[8] = 0;
+        var held = new ManagedSprite { version = 1, partCount = 1, values = nonLoop }.Sample(0, 100);
+        Require(held.cell == 0, "Non-loop final frame not held.");
+        Near(held.x, 1);
+        Near(held.rotation, Math.PI);
+
+        var plain = (double[])nonLoop.Clone();
+        plain[9] = 0;
+        var plainSample = new ManagedSprite { version = 1, partCount = 1, values = plain }.Sample(0, 0);
+        Near(plainSample.scaleX, 1);
+        Near(plainSample.scaleY, 1);
+        Near(plainSample.x, 0);
+
+        new ManagedSprite { version = 1, partCount = 0, values = [] }.Validate();
+        try { new ManagedSprite { version = 1, partCount = 33, values = new double[33 * 12] }.Validate(); throw new Exception("33 parts accepted."); }
+        catch (InvalidOperationException) { }
+    }
+
     public static void Run(string? directory)
     {
+        VerifyManagedParity();
         if (directory is not null && (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory)))
             throw new ArgumentException("Use a new absolute isolated fixture directory.");
         if (directory is not null) Directory.CreateDirectory(directory);

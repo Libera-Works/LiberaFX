@@ -240,6 +240,16 @@ public:
             if (result != Result::Ok) {
                 return code(result);
             }
+            // Godot has no single built-in Effects Quality tier; publish Unprovided explicitly rather than guessing.
+            result = playback_->packageHost->setHostQuality(liberafx::HostQualitySnapshot{
+                liberafx::HostQualityAvailability::Unprovided,
+                liberafx::HostQualityTier::Low,
+                liberafx::HostQualitySource::HostPolicy,
+                ++hostQualitySerial_
+            });
+            if (result != Result::Ok) {
+                return code(result);
+            }
             result = playback_->packageHost->advance(elapsed, delta);
             return complete_shared(generation, elapsed, result);
         }
@@ -1192,6 +1202,7 @@ private:
     TextureBindings textureBindings_;
     MaterialBindings materialBindings_;
     String gpuError_;
+    uint64_t hostQualitySerial_ = 0;
     NodePath cameraPath_;
     double gpuSpawnPerSecond_ = 100.0;
     std::uint64_t playbackGeneration_ = 0;

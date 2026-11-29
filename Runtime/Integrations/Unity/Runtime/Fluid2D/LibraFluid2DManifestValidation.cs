@@ -37,6 +37,47 @@ namespace LiberaFx.Unity
             "buoyancy", "colorR", "colorG", "colorB", "colorA"
         };
 
+        private static bool InRange(double value, double minimum, double maximum) =>
+            !double.IsNaN(value) && !double.IsInfinity(value) && value >= minimum && value <= maximum;
+
+        private static void ValidateSettingsBounds(Dictionary<string, object> settings, LibraFluid2DModelParameters parameters)
+        {
+            static int IntVal(Dictionary<string, object> s, string key) => (int)(double)s[key];
+            static double NumVal(Dictionary<string, object> s, string key) => (double)s[key];
+            if (IntVal(settings, "version") != 1 ||
+                IntVal(settings, "width") < 8 || IntVal(settings, "width") > 1024 ||
+                IntVal(settings, "height") < 8 || IntVal(settings, "height") > 1024 ||
+                IntVal(settings, "pressureIterations") < 1 || IntVal(settings, "pressureIterations") > 128 ||
+                IntVal(settings, "maximumSubsteps") < 1 || IntVal(settings, "maximumSubsteps") > 64 ||
+                !InRange(NumVal(settings, "domainWidth"), 0.001, 10000) ||
+                !InRange(NumVal(settings, "domainHeight"), 0.001, 10000) ||
+                !InRange(NumVal(settings, "maximumStep"), 0.0001, 0.05) ||
+                !InRange(NumVal(settings, "velocityDissipation"), 0, 100) ||
+                !InRange(NumVal(settings, "densityDissipation"), 0, 100) ||
+                !InRange(NumVal(settings, "sourceX"), 0, 1) ||
+                !InRange(NumVal(settings, "sourceY"), 0, 1) ||
+                !InRange(NumVal(settings, "sourceRadius"), 0.0001, 10000) ||
+                !InRange(NumVal(settings, "sourceDensity"), 0, 1000) ||
+                !InRange(NumVal(settings, "sourceVelocityX"), -1000, 1000) ||
+                !InRange(NumVal(settings, "sourceVelocityY"), -1000, 1000) ||
+                !InRange(NumVal(settings, "buoyancy"), -100, 100) ||
+                !InRange(NumVal(settings, "colorR"), 0, 1) ||
+                !InRange(NumVal(settings, "colorG"), 0, 1) ||
+                !InRange(NumVal(settings, "colorB"), 0, 1) ||
+                !InRange(NumVal(settings, "colorA"), 0, 1) ||
+                !InRange(parameters.gravity, 0.001, 100) ||
+                !InRange(parameters.initialWaterDepth, 0.0001, 1000) ||
+                !InRange(parameters.maximumWaterSpeed, 0.001, 1000) ||
+                !InRange(parameters.fuelBurnRate, 0, 100) ||
+                !InRange(parameters.ignitionTemperature, 0.001, 100) ||
+                !InRange(parameters.heatYield, 0, 100) ||
+                !InRange(parameters.coolingRate, 0, 100) ||
+                !InRange(parameters.sourceTemperature, 0, 100))
+            {
+                throw new InvalidOperationException("Fluid settings values are out of range.");
+            }
+        }
+
         internal static void Validate(string json) => Read(json);
 
         internal static LiberaFxGpuResourceManifest Read(string json)
@@ -128,15 +169,21 @@ namespace LiberaFx.Unity
                         var octaves = OptionalFloat(force, "octaves", -1, ref count);
                         if (seed != Math.Truncate(seed) || seed < 0 || seed > 16777215 || octaves != Math.Truncate(octaves))
                             throw new InvalidOperationException("Invalid cell-force integer.");
-                        forces.Add(new LibraFluid2DForceNode
+                        var forceNode = new LibraFluid2DForceNode
                         {
                             id = id, kind = kind, seed = (int)seed, octaves = (int)octaves,
                             inputA = ForceInput(force, "inputA", forces), inputB = ForceInput(force, "inputB", forces),
                             x = OptionalFloat(force, "x", float.NaN, ref count), y = OptionalFloat(force, "y", float.NaN, ref count),
                             strength = OptionalFloat(force, "strength", float.NaN, ref count), frequency = OptionalFloat(force, "frequency", float.NaN, ref count),
                             roughness = OptionalFloat(force, "roughness", float.NaN, ref count), animationSpeed = OptionalFloat(force, "animationSpeed", float.NaN, ref count)
-                        });
+                        };
                         if (count != 8) throw new InvalidOperationException("Cell-force node has missing values.");
+                        if (forceNode.octaves < 1 || forceNode.octaves > 8 ||
+                            !InRange(forceNode.x, -1000f, 1000f) || !InRange(forceNode.y, -1000f, 1000f) ||
+                            !InRange(forceNode.strength, 0f, 100f) || !InRange(forceNode.frequency, 0.001f, 1000f) ||
+                            !InRange(forceNode.roughness, 0f, 1f) || !InRange(forceNode.animationSpeed, -100f, 100f))
+                            throw new InvalidOperationException("Cell-force node values are out of range.");
+                        forces.Add(forceNode);
                     }
                     parameters.forces = forces.ToArray();
                 }
@@ -157,6 +204,7 @@ namespace LiberaFx.Unity
                         double.IsInfinity(value) || double.IsNaN(value) ||
                         value < -float.MaxValue || value > float.MaxValue)
                         throw new InvalidOperationException("Invalid fluid number: " + name);
+                ValidateSettingsBounds(settings, parameters);
                 if (!(Required(settings, "sourceEnabled") is bool))
                     throw new InvalidOperationException("Invalid fluid sourceEnabled.");
                 var renderer = Object(Required(fluid, "renderer"), "fluid renderer");

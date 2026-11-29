@@ -12,7 +12,7 @@ public static class CpuParticleCompilationTests
 {
     internal static GraphSnapshot CreateFusableLifetimeFadeGraph()
     {
-        var graph = ParticleSamples.Create("CpuRadial");
+        var graph = ParticleSamples.Create("CpuFountain");
         var system = graph.Nodes.Single(Cpu);
         var child = system.ChildGraph!;
         var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");

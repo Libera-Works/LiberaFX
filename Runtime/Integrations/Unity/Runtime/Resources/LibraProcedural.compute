@@ -1,3 +1,4 @@
+// AUTO-GENERATED from Runtime/Shared/Shaders/Procedural/LibraProcedural.compute - DO NOT EDIT.
 #pragma kernel Generate
 
 // Trusted, bounded pixel interpreter. This file contains no graph-supplied shader code.

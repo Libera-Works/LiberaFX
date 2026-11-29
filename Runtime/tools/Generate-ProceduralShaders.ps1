@@ -1,7 +1,12 @@
-param([string]$RuntimeRoot = (Split-Path $PSScriptRoot -Parent))
+param(
+    [string]$RuntimeRoot = (Split-Path $PSScriptRoot -Parent),
+    [switch]$Verify
+)
 $ErrorActionPreference = 'Stop'
-$sourcePath = Join-Path $RuntimeRoot 'Integrations/Unity/Runtime/Resources/LibraProcedural.compute'
-$source = [IO.File]::ReadAllText($sourcePath)
+$sourcePath = Join-Path $RuntimeRoot 'Shared/Shaders/Procedural/LibraProcedural.compute'
+$source = [IO.File]::ReadAllText($sourcePath).Replace("`r`n", "`n")
+$banner = "// AUTO-GENERATED from Runtime/Shared/Shaders/Procedural/LibraProcedural.compute - DO NOT EDIT.`n"
+
 $functions = $source.Substring($source.IndexOf('uint phash'))
 $glsl = $functions.Replace('[unroll]', '').Replace('[loop]', '')
 $glsl = $glsl.Replace('[numthreads(8,8,1)]', 'layout(local_size_x=8,local_size_y=8,local_size_z=1) in;')
@@ -37,12 +42,34 @@ layout(push_constant,std430) uniform Parameters { uint count, outputRegister, re
 float saturate(float x) { return clamp(x,0.0,1.0); }
 vec4 saturate(vec4 x) { return clamp(x,vec4(0),vec4(1)); }
 '@
-$glsl = $header + "`n" + $glsl
-$godotPath = Join-Path $RuntimeRoot 'Integrations/Godot/LibraProceduralShaderSource.h'
-[IO.File]::WriteAllText($godotPath, "#pragma once`nnamespace liberafx::godot_adapter::procedural_shader {`ninline constexpr auto source = R`"PFXGLSL(`n$glsl`n)PFXGLSL`";`n}`n", [Text.UTF8Encoding]::new($false))
-$unreal = $source.Replace('#pragma kernel Generate', '#include "/Engine/Public/Platform.ush"')
+$glsl = $header.Replace("`r`n", "`n") + "`n" + $glsl
+$godotContent = "${banner}#pragma once`nnamespace liberafx::godot_adapter::procedural_shader {`ninline constexpr auto source = R`"PFXGLSL(`n$glsl`n)PFXGLSL`";`n}`n"
+
+$unityContent = "${banner}$source"
+
+$unrealBody = $source.Replace('#pragma kernel Generate', '#include "/Engine/Public/Platform.ush"')
 # UE's stable constant-buffer parser requires parameter names to start with a letter.
-$unreal = [regex]::Replace($unreal, '\b_(OperationCount|OutputRegister|Resolution|LocalTime|Operations|Output|Texture[0-3])\b', 'LibraProcedural$1')
-$unrealPath = Join-Path $RuntimeRoot 'Integrations/Unreal/LibraRuntimeForUnreal/Shaders/Private/LibraProcedural.usf'
-[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($unrealPath)) | Out-Null
-[IO.File]::WriteAllText($unrealPath, $unreal, [Text.UTF8Encoding]::new($false))
+$unrealBody = [regex]::Replace($unrealBody, '\b_(OperationCount|OutputRegister|Resolution|LocalTime|Operations|Output|Texture[0-3])\b', 'LibraProcedural$1')
+$unrealContent = "${banner}$unrealBody"
+
+$targets = @(
+    @{ Path = (Join-Path $RuntimeRoot 'Integrations/Unity/Runtime/Resources/LibraProcedural.compute'); Content = $unityContent },
+    @{ Path = (Join-Path $RuntimeRoot 'Integrations/Godot/src/Procedural/LibraProceduralShaderSource.h'); Content = $godotContent },
+    @{ Path = (Join-Path $RuntimeRoot 'Integrations/Unreal/LibraRuntimeForUnreal/Shaders/Private/LibraProcedural.usf'); Content = $unrealContent }
+)
+
+$utf8NoBom = [Text.UTF8Encoding]::new($false)
+foreach ($target in $targets) {
+    if ($Verify) {
+        if (!(Test-Path -LiteralPath $target.Path)) {
+            throw "Generated procedural shader missing: $($target.Path)"
+        }
+        $actual = [IO.File]::ReadAllText($target.Path).Replace("`r`n", "`n")
+        if ($actual -ne $target.Content) {
+            throw "Generated procedural shader is out of date: $($target.Path). Run Runtime/tools/Generate-ProceduralShaders.ps1."
+        }
+    } else {
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target.Path)) | Out-Null
+        [IO.File]::WriteAllText($target.Path, $target.Content, $utf8NoBom)
+    }
+}

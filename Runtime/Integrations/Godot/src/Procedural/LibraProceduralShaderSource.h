@@ -1,3 +1,4 @@
+// AUTO-GENERATED from Runtime/Shared/Shaders/Procedural/LibraProcedural.compute - DO NOT EDIT.
 #pragma once
 namespace liberafx::godot_adapter::procedural_shader {
 inline constexpr auto source = R"PFXGLSL(
@@ -92,52 +93,52 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b)
     switch(op.kind)
     {
     case 0: v=reg0; break;
-        case 1: v=op.p; break;
-        case 2: v=vec4(_LocalTime); break;
-        case 3:
+    case 1: v=op.p; break;
+    case 2: v=vec4(_LocalTime); break;
+    case 3:
+    {
+        float angle=op.q.x*.0174532925199433;
+        vec2 p=(a.xy-op.q.yz)*op.p.xy;
+        v.xy=vec2(cos(angle)*p.x-sin(angle)*p.y,sin(angle)*p.x+cos(angle)*p.y)+op.q.yz+op.p.zw;
+        break;
+    }
+    case 4: v=vec4(dot(a.xy,op.p.xy)+op.p.z); break;
+    case 5: v=vec4(length(a.xy-op.p.xy)*op.p.z); break;
+    case 6: v=vec4(1-psmooth(op.p.w,op.p.w+max(op.q.x,1e-6),abs(length(a.xy-op.p.xy)-op.p.z))); break;
+    case 7: v=vec4(.5+.5*sin((dot(a.xy,op.p.xy)+op.p.z)*6.28318530718)); break;
+    case 8: v=vec4(mod(abs(floor(a.x*op.p.x)+floor(a.y*op.p.y)),2)); break;
+    case 9: v=vec4(pvalue(uv,op.seed)); break;
+    case 10: v=vec4(pgrad(uv,op.seed)); break;
+    case 11: v=vec4(pcell(uv,op.seed,false)); break;
+    case 12: v=vec4(pcell(uv,op.seed,true)); break;
+    case 13: v=vec4(pfractal(uv,op,false)); break;
+    case 14: v=vec4(pfractal(uv,op,true)); break;
+    case 15: v=vec4((pvalue(uv+vec2(0,.01),op.seed)-pvalue(uv-vec2(0,.01),op.seed))/.02,
+        -(pvalue(uv+vec2(.01,0),op.seed)-pvalue(uv-vec2(.01,0),op.seed))/.02,0,1); break;
+    case 16: v.xy=a.xy+(b.xy-op.p.yy)*op.p.x; break;
+    case 17: v=a+b; break;
+    case 18: v=a*b; break;
+    case 19: v=a-b; break;
+    case 20: v=min(a,b); break;
+    case 21: v=max(a,b); break;
+    case 22: v=mix(a,b,op.p.x); break;
+    case 23: v=pow(max(a,vec4(1e-6)),vec4(clamp(op.p.x,-32.0,32.0))); break;
+    case 24: v=saturate(a); break;
+    case 25: v=1-a; break;
+    case 26: v=vec4(psmooth(op.p.x,op.p.y,a.x),psmooth(op.p.x,op.p.y,a.y),psmooth(op.p.x,op.p.y,a.z),psmooth(op.p.x,op.p.y,a.w)); break;
+    case 27: v=mix(op.p,op.q,psmooth(op.r.x,op.r.y,a.x)); break;
+    case 28: v=vec4(a[min(uint(op.p.x),3u)]); break;
+    case 29: v.w=a.w*b.x; break;
+    case 30:
+        switch(uint(op.p.x))
         {
-            float angle=op.q.x*.0174532925199433;
-            vec2 p=(a.xy-op.q.yz)*op.p.xy;
-            v.xy=vec2(cos(angle)*p.x-sin(angle)*p.y,sin(angle)*p.x+cos(angle)*p.y)+op.q.yz+op.p.zw;
-            break;
+        case 0: v=textureLod(_Texture0,a.xy,0.0); break;
+        case 1: v=textureLod(_Texture1,a.xy,0.0); break;
+        case 2: v=textureLod(_Texture2,a.xy,0.0); break;
+        default: v=textureLod(_Texture3,a.xy,0.0); break;
         }
-        case 4: v=vec4(dot(a.xy,op.p.xy)+op.p.z); break;
-        case 5: v=vec4(length(a.xy-op.p.xy)*op.p.z); break;
-        case 6: v=vec4(1-psmooth(op.p.w,op.p.w+max(op.q.x,1e-6),abs(length(a.xy-op.p.xy)-op.p.z))); break;
-        case 7: v=vec4(.5+.5*sin((dot(a.xy,op.p.xy)+op.p.z)*6.28318530718)); break;
-        case 8: v=vec4(mod(abs(floor(a.x*op.p.x)+floor(a.y*op.p.y)),2)); break;
-        case 9: v=vec4(pvalue(uv,op.seed)); break;
-        case 10: v=vec4(pgrad(uv,op.seed)); break;
-        case 11: v=vec4(pcell(uv,op.seed,false)); break;
-        case 12: v=vec4(pcell(uv,op.seed,true)); break;
-        case 13: v=vec4(pfractal(uv,op,false)); break;
-        case 14: v=vec4(pfractal(uv,op,true)); break;
-        case 15: v=vec4((pvalue(uv+vec2(0,.01),op.seed)-pvalue(uv-vec2(0,.01),op.seed))/.02,
-            -(pvalue(uv+vec2(.01,0),op.seed)-pvalue(uv-vec2(.01,0),op.seed))/.02,0,1); break;
-        case 16: v.xy=a.xy+(b.xy-op.p.yy)*op.p.x; break;
-        case 17: v=a+b; break;
-        case 18: v=a*b; break;
-        case 19: v=a-b; break;
-        case 20: v=min(a,b); break;
-        case 21: v=max(a,b); break;
-        case 22: v=mix(a,b,op.p.x); break;
-        case 23: v=pow(max(a,vec4(1e-6)),vec4(clamp(op.p.x,-32.0,32.0))); break;
-        case 24: v=saturate(a); break;
-        case 25: v=1-a; break;
-        case 26: v=vec4(psmooth(op.p.x,op.p.y,a.x),psmooth(op.p.x,op.p.y,a.y),psmooth(op.p.x,op.p.y,a.z),psmooth(op.p.x,op.p.y,a.w)); break;
-        case 27: v=mix(op.p,op.q,psmooth(op.r.x,op.r.y,a.x)); break;
-        case 28: v=vec4(a[min(uint(op.p.x),3u)]); break;
-        case 29: v.w=a.w*b.x; break;
-        case 30:
-            switch(uint(op.p.x))
-            {
-            case 0: v=textureLod(_Texture0,a.xy,0.0); break;
-            case 1: v=textureLod(_Texture1,a.xy,0.0); break;
-            case 2: v=textureLod(_Texture2,a.xy,0.0); break;
-            default: v=textureLod(_Texture3,a.xy,0.0); break;
-            }
-            break;
-        default: break;
+        break;
+    default: break;
     }
     return v;
 }
@@ -145,11 +146,11 @@ float EvalHeightAt(vec2 suv, uint limit)
 {
     if(limit==0u) return suv.x;
     vec4 sub[33]; sub[0]=vec4(suv,0,1);
-    for(uint j=0u;j<min(limit,32u);++j)
+     for(uint j=0;j<min(limit,32u);++j)
     {
         PixelOperation sop=_Operations[j];
         vec4 sv=sop.kind==32u?sub[min(sop.inputA,j)]:EvalBasicPixelOp(sop,sub[0],sub[min(sop.inputA,j)],sub[min(sop.inputB,j)]);
-        sub[j+1]=pfinite(sv)?clamp(sv,vec4(-65504.0),vec4(65504.0)):vec4(0,0,0,0);
+        sub[j+1]=pfinite(sv)?clamp(sv,-65504.0,65504.0):vec4(0,0,0,0);
     }
     return sub[min(limit,32u)].x;
 }
@@ -158,20 +159,20 @@ void main()
 {
     uvec3 id=gl_GlobalInvocationID; if(any(greaterThanEqual(id.xy,uvec2(_Resolution)))) return;
     vec4 regs[33]; regs[0]=vec4((vec2(id.xy)+.5)/_Resolution,0,1);
-    for(uint i=0u;i<min(_OperationCount,32u);++i)
+     for(uint i=0;i<min(_OperationCount,32u);++i)
     {
         PixelOperation op=_Operations[i];
         vec4 v;
         if(op.kind==32u)
         {
             float strength=op.p.x;
-            float eps=clamp(op.p.y>0.0?op.p.y:.005,1e-4,.25);
-            float flipY=op.p.z>=.5?1.0:-1.0;
+            float eps=clamp(op.p.y>0?op.p.y:.005,1e-4,.25);
+            float flipY=op.p.z>=.5?1:-1;
             float hL=EvalHeightAt(regs[0].xy-vec2(eps,0),op.inputA);
             float hR=EvalHeightAt(regs[0].xy+vec2(eps,0),op.inputA);
             float hD=EvalHeightAt(regs[0].xy-vec2(0,eps),op.inputA);
             float hU=EvalHeightAt(regs[0].xy+vec2(0,eps),op.inputA);
-            vec3 n=normalize(vec3(-(hR-hL)*strength,(hU-hD)*strength*flipY,1.0));
+            float3 n=normalize(float3(-(hR-hL)*strength,(hU-hD)*strength*flipY,1.0));
             v=vec4(n*.5+.5,1.0);
         }
         else

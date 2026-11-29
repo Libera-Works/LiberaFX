@@ -83,6 +83,43 @@ void poolTests()
     assert(atlas.frame(3, 3) == 3 && atlas.frame(0, 0) == 1);
     atlas.columns = 0;
     assert(!atlas.valid() && atlas.frame(1, 2) == 0);
+    // C-01 parity vectors (matching Tests/ParticleAtlasTests.cs)
+    {
+        auto checkInvalid = [](std::uint32_t cols, std::uint32_t rows, std::uint32_t start, double fps) {
+            auto a = ParticleAtlas{};
+            a.enabled = true;
+            a.columns = cols;
+            a.rows = rows;
+            a.startFrame = start;
+            a.fps = fps;
+            assert(!a.valid() && a.frame(0.5, 1.0) == 0);
+        };
+        checkInvalid(0, 1, 0, 10);
+        checkInvalid(65, 1, 0, 10);
+        checkInvalid(16, 17, 0, 10);
+        checkInvalid(2, 2, 4, 10);
+        checkInvalid(2, 2, 0, -1);
+        checkInvalid(2, 2, 0, 1001);
+        checkInvalid(2, 2, 0, std::numeric_limits<double>::quiet_NaN());
+
+        auto a = ParticleAtlas{};
+        a.enabled = true;
+        a.columns = 2;
+        a.rows = 2;
+        a.startFrame = 3;
+        a.fps = 0;
+        assert(a.valid() && a.frame(1.5, 2.0) == 3);
+        a.fps = 4;
+        a.loop = false;
+        assert(a.frame(0.0, 2.0) == 3 && a.frame(10.0, 2.0) == 3);
+        a.startFrame = 1;
+        a.loop = true;
+        assert(a.frame(-0.5, 2.0) == 1);
+        assert(a.frame(std::numeric_limits<double>::quiet_NaN(), 2.0) == 0);
+        assert(a.frame(0.5, std::numeric_limits<double>::infinity()) == 0);
+        a.overLife = true;
+        assert(a.frame(1.0, 0.0) == 1 && a.frame(1.0, -2.0) == 1 && a.frame(-1.0, 2.0) == 1);
+    }
     auto bytes = payload(8, 3, 0);
     auto world = std::unique_ptr<CpuParticleWorld>{};
     assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::Ok);
