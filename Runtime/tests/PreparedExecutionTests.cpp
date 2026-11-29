@@ -22,13 +22,15 @@ void require(bool value, const char *message)
         throw std::runtime_error(message);
     }
 }
-void check(Result result)
+void check(Result result, int line = 0)
 {
     if (result != Result::Ok)
     {
-        throw std::runtime_error("Prepared execution status: " + std::to_string(static_cast<int>(result)));
+        throw std::runtime_error("Prepared execution status: " + std::to_string(static_cast<int>(result)) +
+                                 (line ? " at line " + std::to_string(line) : ""));
     }
 }
+#define check(expr) check((expr), __LINE__)
 SpawnablePackage basic()
 {
     auto package = SpawnablePackage{};

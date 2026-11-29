@@ -318,9 +318,12 @@ inline auto validValueTypeMetadata(const std::uint8_t *data,
     if (opcode == 1 || (opcode >= 7 && opcode <= 10) || opcode == int32Opcode) {
       return set(0, outputType);
     }
-    if (opcode == 2 || opcode == curveOpcode || opcode == branchTimeOpcode ||
+    if (opcode == 2 || opcode == branchTimeOpcode ||
         opcode == currentPhaseOpcode || opcode == phaseTimeOpcode) {
       return true;
+    }
+    if (opcode == curveOpcode) {
+      return set(0, valueTypeFloat);
     }
     if ((opcode >= 3 && opcode <= 6) || (opcode >= 11 && opcode <= 22) ||
         (opcode >= int32AddOpcode && opcode <= int32DivideOpcode)) {
@@ -393,6 +396,10 @@ inline auto validValueTypeMetadata(const std::uint8_t *data,
       if (valueTypeWidth(outputType) != outputWidth ||
           outputType == valueTypeEnum || outputType == 0 || inputCount != 1 ||
           record[2] != valueTypeEnum) {
+        return false;
+      }
+    } else if (opcode == curveOpcode && current[18] == 0 && inputCount == 0) {
+      if (outputType != valueTypeFloat) {
         return false;
       }
     } else {
