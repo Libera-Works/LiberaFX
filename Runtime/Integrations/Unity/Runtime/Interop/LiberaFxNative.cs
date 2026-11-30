@@ -258,6 +258,20 @@ namespace LiberaFx.Unity
                 }
 
                 private static readonly byte[] CpuRootScopeContainer = new byte[16];
+                internal NativeResult CpuParticleReadMaterial(byte[] containerId, ulong instance, byte[] systemId, uint first,
+                    NativeCpuParticleMaterialValues[] values, out uint written)
+                {
+                    written = 0;
+                    var scope = containerId ?? CpuRootScopeContainer;
+                    if (scope.Length != 16 || systemId == null || systemId.Length != 16 || values == null ||
+                        values.Length < 1 || values.Length > 256)
+                        return NativeResult.InvalidArgument;
+                    fixed (byte* container = scope)
+                    fixed (byte* system = systemId)
+                    fixed (NativeCpuParticleMaterialValues* batch = values)
+                        return Native.libra_spawnable_host_scoped_cpu_particle_read_material(Alive, container, instance, system, first,
+                            batch, (uint)values.Length, out written);
+                }
                 internal NativeResult CpuParticleRead(byte[] containerId, ulong instance, byte[] systemId, uint first,
                     NativeCpuParticleSnapshot[] snapshots, NativeCpuParticleTiming[] timings, out uint written)
                 {

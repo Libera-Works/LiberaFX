@@ -30,7 +30,7 @@ bool pfinite(vec4 value)
         (bits.z & 0x7f800000u)!=0x7f800000u && (bits.w & 0x7f800000u)!=0x7f800000u;
 }
 float punit(uint h) { return float(h >> 8) / 16777215.0; }
-vec2 pfade(vec2 t) { return t*t*t*(t*(t*6-15)+10); }
+vec2 pfade(vec2 t) { return t*t*t*(t*(t*6.0-15.0)+10.0); }
 float pvalue(vec2 p, uint seed)
 {
     p = p - floor(p / 4096.0) * 4096.0;
@@ -53,12 +53,12 @@ float pgrad(vec2 p, uint seed)
     ivec2 i = ivec2(floor(p)); vec2 f=fract(p), t=pfade(f);
     return saturate(.5+.70710678118*mix(
         mix(dot(pgradient(phash(i,seed)),f),dot(pgradient(phash(i+ivec2(1,0),seed)),f-vec2(1,0)),t.x),
-        mix(dot(pgradient(phash(i+ivec2(0,1),seed)),f-vec2(0,1)),dot(pgradient(phash(i+ivec2(1,1),seed)),f-1),t.x),t.y));
+        mix(dot(pgradient(phash(i+ivec2(0,1),seed)),f-vec2(0,1)),dot(pgradient(phash(i+ivec2(1,1),seed)),f-1.0),t.x),t.y));
 }
 float pcell(vec2 p, uint seed, bool edge)
 {
     p = p - floor(p / 4096.0) * 4096.0;
-    ivec2 i=ivec2(floor(p)); float nearest=16,second=16;
+    ivec2 i=ivec2(floor(p)); float nearest=16.0,second=16.0;
      for(int y=-1;y<=1;++y)
     {
          for(int x=-1;x<=1;++x)
@@ -73,20 +73,25 @@ float pcell(vec2 p, uint seed, bool edge)
 }
 float psmooth(float lo,float hi,float value)
 {
-    float t=hi==lo?(value>=hi?1:0):saturate((value-lo)/(hi-lo)); return t*t*(3-2*t);
+    float t=hi==lo?(value>=hi?1.0:0.0):saturate((value-lo)/(hi-lo)); return t*t*(3.0-2.0*t);
 }
 float pfractal(vec2 uv,PixelOperation op,bool ridged)
 {
-    float result=0,weight=1,total=0;
-     for(uint i=0;i<min(uint(op.q.x),8u);++i)
+    float result=0.0,weight=1.0,total=0.0;
+     for(uint i=0u;i<min(uint(op.q.x),8u);++i)
     {
         float v=pvalue(uv,op.seed+i*0x9e3779b9u);
-        if(ridged) v=1-abs(2*v-1);
-        result+=weight*v; total+=weight; weight*=op.q.y; uv*=2;
+        if(ridged) v=1.0-abs(2.0*v-1.0);
+        result+=weight*v; total+=weight; weight*=op.q.y; uv*=2.0;
     }
     return result/max(total,1e-6);
 }
-vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b)
+struct ParticleMaterialValues { vec4 standard, color, custom0, custom1, custom2, custom3; };
+vec4 ParticleMaterialStandard(float age, float life, float seed)
+{
+    return vec4(life>0.0?saturate(age/life):0.0,age,life,seed);
+}
+vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMaterialValues particle)
 {
     vec4 v=a;
     vec2 uv=a.xy*op.p.xy+_LocalTime*op.p.zw;
@@ -104,9 +109,9 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b)
     }
     case 4: v=vec4(dot(a.xy,op.p.xy)+op.p.z); break;
     case 5: v=vec4(length(a.xy-op.p.xy)*op.p.z); break;
-    case 6: v=vec4(1-psmooth(op.p.w,op.p.w+max(op.q.x,1e-6),abs(length(a.xy-op.p.xy)-op.p.z))); break;
+    case 6: v=vec4(1.0-psmooth(op.p.w,op.p.w+max(op.q.x,1e-6),abs(length(a.xy-op.p.xy)-op.p.z))); break;
     case 7: v=vec4(.5+.5*sin((dot(a.xy,op.p.xy)+op.p.z)*6.28318530718)); break;
-    case 8: v=vec4(mod(abs(floor(a.x*op.p.x)+floor(a.y*op.p.y)),2)); break;
+    case 8: v=vec4(mod(abs(floor(a.x*op.p.x)+floor(a.y*op.p.y)),2.0)); break;
     case 9: v=vec4(pvalue(uv,op.seed)); break;
     case 10: v=vec4(pgrad(uv,op.seed)); break;
     case 11: v=vec4(pcell(uv,op.seed,false)); break;
@@ -124,11 +129,36 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b)
     case 22: v=mix(a,b,op.p.x); break;
     case 23: v=pow(max(a,vec4(1e-6)),vec4(clamp(op.p.x,-32.0,32.0))); break;
     case 24: v=saturate(a); break;
-    case 25: v=1-a; break;
+    case 25: v=1.0-a; break;
     case 26: v=vec4(psmooth(op.p.x,op.p.y,a.x),psmooth(op.p.x,op.p.y,a.y),psmooth(op.p.x,op.p.y,a.z),psmooth(op.p.x,op.p.y,a.w)); break;
     case 27: v=mix(op.p,op.q,psmooth(op.r.x,op.r.y,a.x)); break;
     case 28: v=vec4(a[min(uint(op.p.x),3u)]); break;
     case 29: v.w=a.w*b.x; break;
+    case 33: v=particle.standard.xxxx; break;
+    case 34: v=particle.standard.yyyy; break;
+    case 35: v=particle.standard.zzzz; break;
+    case 36: v=particle.standard.wwww; break;
+    case 37: v=particle.color; break;
+    case 38:
+    {
+        vec4 block=op.p.x<.5?particle.custom0:op.p.x<1.5?particle.custom1:op.p.x<2.5?particle.custom2:particle.custom3;
+        uint lane=min(uint(op.p.y),3u), width=min(uint(op.p.z),4u);
+        v=vec4(0,0,0,0);
+         for(uint c=0u;c<4u;++c)
+        {
+            v[c]=width==1u?block[lane]:c<width?block[min(lane+c,3u)]:0.0;
+        }
+        break;
+    }
+    case 39:
+    {
+        vec2 grid=max(floor(op.p.xy),vec2(1,1));
+        float cells=grid.x*grid.y, frame=floor(b.x)+op.p.w;
+        float cell=op.p.z>=.5?frame-floor(frame/cells)*cells:clamp(frame,0.0,cells-1.0);
+        float row=floor(cell/grid.x);
+        v.xy=(a.xy+vec2(cell-row*grid.x,row))/grid;
+        break;
+    }
     case 30:
         switch(uint(op.p.x))
         {
@@ -142,47 +172,53 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b)
     }
     return v;
 }
-float EvalHeightAt(vec2 suv, uint limit)
+float EvalHeightAt(vec2 suv, uint limit, ParticleMaterialValues particle)
 {
     if(limit==0u) return suv.x;
     vec4 sub[33]; sub[0]=vec4(suv,0,1);
-     for(uint j=0;j<min(limit,32u);++j)
+     for(uint j=0u;j<min(limit,32u);++j)
     {
         PixelOperation sop=_Operations[j];
-        vec4 sv=sop.kind==32u?sub[min(sop.inputA,j)]:EvalBasicPixelOp(sop,sub[0],sub[min(sop.inputA,j)],sub[min(sop.inputB,j)]);
-        sub[j+1]=pfinite(sv)?clamp(sv,-65504.0,65504.0):vec4(0,0,0,0);
+        vec4 sv=sop.kind==32u?sub[min(sop.inputA,j)]:EvalBasicPixelOp(sop,sub[0],sub[min(sop.inputA,j)],sub[min(sop.inputB,j)],particle);
+        sub[j+1u]=pfinite(sv)?clamp(sv,-65504.0,65504.0):vec4(0,0,0,0);
     }
     return sub[min(limit,32u)].x;
 }
-layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
-void main()
+vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 {
-    uvec3 id=gl_GlobalInvocationID; if(any(greaterThanEqual(id.xy,uvec2(_Resolution)))) return;
-    vec4 regs[33]; regs[0]=vec4((vec2(id.xy)+.5)/_Resolution,0,1);
-     for(uint i=0;i<min(_OperationCount,32u);++i)
+    vec4 regs[33]; regs[0]=vec4(uv,0,1);
+     for(uint i=0u;i<min(_OperationCount,32u);++i)
     {
         PixelOperation op=_Operations[i];
         vec4 v;
         if(op.kind==32u)
         {
             float strength=op.p.x;
-            float eps=clamp(op.p.y>0?op.p.y:.005,1e-4,.25);
-            float flipY=op.p.z>=.5?1:-1;
-            float hL=EvalHeightAt(regs[0].xy-vec2(eps,0),op.inputA);
-            float hR=EvalHeightAt(regs[0].xy+vec2(eps,0),op.inputA);
-            float hD=EvalHeightAt(regs[0].xy-vec2(0,eps),op.inputA);
-            float hU=EvalHeightAt(regs[0].xy+vec2(0,eps),op.inputA);
-            float3 n=normalize(float3(-(hR-hL)*strength,(hU-hD)*strength*flipY,1.0));
+            float eps=clamp(op.p.y>0.0?op.p.y:.005,1e-4,.25);
+            float flipY=op.p.z>=.5?1.0:-1.0;
+            float hL=EvalHeightAt(regs[0].xy-vec2(eps,0),op.inputA,particle);
+            float hR=EvalHeightAt(regs[0].xy+vec2(eps,0),op.inputA,particle);
+            float hD=EvalHeightAt(regs[0].xy-vec2(0,eps),op.inputA,particle);
+            float hU=EvalHeightAt(regs[0].xy+vec2(0,eps),op.inputA,particle);
+            vec3 n=normalize(vec3(-(hR-hL)*strength,(hU-hD)*strength*flipY,1.0));
             v=vec4(n*.5+.5,1.0);
         }
         else
         {
-            v=EvalBasicPixelOp(op,regs[0],regs[min(op.inputA,i)],regs[min(op.inputB,i)]);
+            v=EvalBasicPixelOp(op,regs[0],regs[min(op.inputA,i)],regs[min(op.inputB,i)],particle);
         }
         // Half-float storage has a finite range, even when intermediate arithmetic overflows.
-        regs[i+1]=pfinite(v)?clamp(v,vec4(-65504.0),vec4(65504.0)):vec4(0,0,0,0);
+        regs[i+1u]=pfinite(v)?clamp(v,vec4(-65504.0),vec4(65504.0)):vec4(0,0,0,0);
     }
-    imageStore(_Output,ivec2(id.xy),regs[min(_OutputRegister,_OperationCount)]);
+    return regs[min(min(_OutputRegister,_OperationCount),32u)];
+}
+layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
+void main()
+{
+    uvec3 id=gl_GlobalInvocationID; if(any(greaterThanEqual(id.xy,uvec2(_Resolution)))) return;
+    ParticleMaterialValues particle;
+    particle.standard=particle.color=particle.custom0=particle.custom1=particle.custom2=particle.custom3=vec4(0,0,0,0);
+    imageStore(_Output,ivec2(id.xy),EvaluatePixel((vec2(id.xy)+.5)/float(_Resolution),particle));
 }
 
 )PFXGLSL";

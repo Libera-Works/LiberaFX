@@ -1,5 +1,6 @@
 #include "liberafx/host/LbProceduralAdapter.h"
 #include "liberafx/host/LbProceduralCache.h"
+#include "liberafx/procedural/LbParticleMaterial.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -157,6 +158,58 @@ static void pixels()
     ops[1].inputA = 2;
     assert(libra_procedural_pixel_validate(&program, ops.data(), 2, &usesTime) == LIBRA_INVALID_ARGUMENT);
 }
+static void particlePixels()
+{
+    auto packedOp = LibraProceduralPixelOperation{};
+    packedOp.kind = LIBRA_PIXEL_PARTICLE_PARAM; packedOp.seed = 0xffffffffu;
+    const auto texels = liberafx::procedural::materialProgramTexels(&packedOp, 1);
+    const auto packed = static_cast<uint32_t>(texels[0]);
+    assert((packed & 63u) == LIBRA_PIXEL_PARTICLE_PARAM);
+    assert(((packed >> 6) | (static_cast<uint32_t>(texels[3]) << 16)) == 0xffffffffu);
+    for (const auto value : texels) { assert(std::isfinite(value)); }
+    auto program = LibraProceduralPixelProgram{1, 1, 1, LIBRA_PIXEL_DOMAIN_MATERIAL};
+    auto op = LibraProceduralPixelOperation{};
+    auto particle = LibraParticleMaterialValues{};
+    particle.standard[0] = .25f; particle.standard[1] = .5f; particle.standard[2] = 2; particle.standard[3] = .75f;
+    float rgba[4]{};
+    for (auto kind = static_cast<unsigned>(LIBRA_PIXEL_PARTICLE_NORMALIZED_AGE); kind <= LIBRA_PIXEL_PARTICLE_SEED; ++kind)
+    {
+        op.kind = kind;
+        assert(libra_procedural_pixel_sample_particle(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, &particle, rgba) == LIBRA_OK);
+        assert(rgba[0] == particle.standard[kind - LIBRA_PIXEL_PARTICLE_NORMALIZED_AGE]);
+        assert(libra_procedural_pixel_sample(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, rgba) == LIBRA_OK && rgba[0] == 0);
+    }
+    particle.custom[5] = .1f; particle.custom[6] = .2f; particle.custom[7] = .3f;
+    op.kind = LIBRA_PIXEL_PARTICLE_PARAM; op.values[0] = 1; op.values[1] = 1; op.values[2] = 3;
+    assert(libra_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBRA_OK);
+    assert(rgba[0] == .1f && rgba[1] == .2f && rgba[2] == .3f && rgba[3] == 0);
+    op.values[2] = 1;
+    assert(libra_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBRA_OK);
+    assert(rgba[0] == .1f && rgba[3] == .1f);
+    op.values[2] = 4;
+    auto usesTime = uint32_t{};
+    assert(libra_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBRA_INVALID_ARGUMENT);
+    auto ops = std::array<LibraProceduralPixelOperation, 2>{};
+    program.operationCount = program.outputRegister = 2;
+    ops[0].kind = LIBRA_PIXEL_PARTICLE_AGE;
+    ops[1].kind = LIBRA_PIXEL_FLIPBOOK_UV; ops[1].inputB = 1;
+    ops[1].values[0] = ops[1].values[1] = 2; ops[1].values[2] = 1;
+    particle.standard[1] = 1;
+    assert(libra_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBRA_OK);
+    assert(std::abs(rgba[0] - .6f) < 1e-6 && std::abs(rgba[1] - .2f) < 1e-6);
+    particle.standard[1] = 2;
+    assert(libra_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBRA_OK);
+    assert(std::abs(rgba[0] - .1f) < 1e-6 && std::abs(rgba[1] - .7f) < 1e-6);
+    particle.standard[1] = -1;
+    assert(libra_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBRA_OK);
+    assert(std::abs(rgba[0] - .6f) < 1e-6 && std::abs(rgba[1] - .7f) < 1e-6);
+    ops[1].values[2] = 0;
+    particle.standard[1] = 100;
+    assert(libra_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBRA_OK);
+    assert(std::abs(rgba[0] - .6f) < 1e-6 && std::abs(rgba[1] - .7f) < 1e-6);
+    program.domain = LIBRA_PIXEL_DOMAIN_TEXTURE;
+    assert(libra_procedural_pixel_validate(&program, ops.data(), 2, &usesTime) == LIBRA_INVALID_ARGUMENT);
+}
 static void contentSharing()
 {
     using namespace liberafx::procedural_adapter;
@@ -236,6 +289,7 @@ int main()
 #endif
     procedural_tests::shapesAndModifiers(); procedural_tests::animationAndIsolation();
     procedural_tests::pivotsAndBounds(); procedural_tests::pixels();
+    procedural_tests::particlePixels();
     procedural_tests::solidifyClosesSeams(); procedural_tests::contentSharing();
     std::cout << "Procedural resource contracts passed\n";
 }

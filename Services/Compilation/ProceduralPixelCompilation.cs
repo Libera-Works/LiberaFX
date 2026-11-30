@@ -12,7 +12,7 @@ internal static class ProceduralPixelCompilation
             if (register == 0 || used[register]) return;
             used[register] = true;
             var op = recipe.Operations[register - 1];
-            if (op.Kind is not (0 or 1 or 2)) Visit(op.InputA);
+            if (!ProceduralResourceSchema.IsPixelSource(op.Kind)) Visit(op.InputA);
             if (Binary(op.Kind)) Visit(op.InputB);
         }
         Visit(recipe.OutputRegister);
@@ -22,13 +22,13 @@ internal static class ProceduralPixelCompilation
         {
             Operations = recipe.Operations.Where((_, i) => used[i + 1]).Select(op => op with
             {
-                InputA = op.Kind is 0 or 1 or 2 ? 0 : mapping[op.InputA],
+                InputA = ProceduralResourceSchema.IsPixelSource(op.Kind) ? 0 : mapping[op.InputA],
                 InputB = Binary(op.Kind) ? mapping[op.InputB] : 0
             }).ToArray(),
             OutputRegister = mapping[recipe.OutputRegister]
         };
     }
-    private static bool Binary(uint kind) => kind is 16 or 17 or 18 or 19 or 20 or 21 or 22 or 29;
+    private static bool Binary(uint kind) => ProceduralResourceSchema.IsPixelBinary(kind);
     internal static HashSet<int> TextureSlots(GraphNodeSnapshot node, ProceduralRecipe recipe,
         ILookup<Guid, GraphConnectionSnapshot> incoming)
     {

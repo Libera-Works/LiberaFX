@@ -47,6 +47,7 @@ struct Kernel {
 };
 
 struct Emitter {
+    std::string proceduralMaterial;
     bool hasSpriteAnimation = false;
     ParticleSpriteAnimation spriteAnimation;
     std::array<Kernel, 2> kernels;

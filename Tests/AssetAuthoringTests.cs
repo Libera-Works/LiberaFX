@@ -38,69 +38,23 @@ internal static class AssetAuthoringTests
         }
         var definition = GraphNodeDefinition.All.Single(item => item.TypeName == typeName);
         var node = graph.CreateNode(definition.Kind);
-        var id = node.Id;
-        string PathValue() => graph.GetNode(id).GetParameterValue(
-            definition.Parameters.Single(parameter => parameter.Id == "assetPath")).GetString()!;
-        var original = PathValue();
-        var texture = new EngineAsset("/Game/Textures/T_Ribbon", "Ribbon", "texture", "Unreal",
-            Materials: [new(0, "/Game/Materials/M_Ribbon", "Ribbon", [])]);
-        var targets = ResourceAssignment.Targets(node, texture);
-        if (targets.Count != 1 || targets[0].Kind != ResourceTargetKind.RenderAsset ||
-            ResourceAssignment.AssetClassForParameter(node, "assetPath") != "texture")
-        {
-            throw new InvalidOperationException($"{typeName} must expose one typed primary texture target.");
-        }
-        ResourceAssignment.Assign(graph, node, texture, targets[0]);
-        if (PathValue() != texture.Path)
-        {
-            throw new InvalidOperationException($"{typeName} texture assignment failed.");
-        }
-        var material = new EngineAsset("/Game/Materials/M_Particle", "M_Particle", "material", "Unreal",
-            Materials: [new(0, "/Game/Materials/M_Particle", "M_Particle", [])]);
-        var matTargets = ResourceAssignment.Targets(graph.GetNode(id), material);
-        if (matTargets.Count != 1 || matTargets[0].Kind != ResourceTargetKind.RenderMaterial)
-        {
-            throw new InvalidOperationException($"{typeName} must expose a material slot 0 target.");
-        }
-        ResourceAssignment.Assign(graph, graph.GetNode(id), material, matTargets[0]);
-        if (RenderNodeSchema.ReadMaterials(definition, graph.GetNode(id).Parameters).Single().Path != material.Path)
-        {
-            throw new InvalidOperationException($"{typeName} material assignment must persist in materialSchema.");
-        }
-        graph.History.Undo();
-        if (PathValue() != texture.Path)
-        {
-            throw new InvalidOperationException($"{typeName} material assignment must be undoable.");
-        }
-        graph.History.Undo();
-        if (PathValue() != original)
-        {
-            throw new InvalidOperationException($"{typeName} texture assignment must be undoable.");
-        }
-        graph.History.Redo();
-        if (PathValue() != texture.Path)
-        {
-            throw new InvalidOperationException($"{typeName} texture assignment must be redoable.");
-        }
+        VerifyParticleMaterialTargets(node);
     }
 
     private static void VerifyGpuParticleMaterialAssignment()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "GpuParticle");
-        var node = graph.CreateNode(definition.Kind);
-        var material = new EngineAsset("/Game/Materials/M_GpuParticle", "M_GpuParticle", "material", "Unreal",
-            Materials: [new(0, "/Game/Materials/M_GpuParticle", "M_GpuParticle", [])]);
-        var matTargets = ResourceAssignment.Targets(node, material);
-        if (matTargets.Count != 1 || matTargets[0].Kind != ResourceTargetKind.RenderMaterial)
-        {
-            throw new InvalidOperationException("GpuParticle must expose an implicit material slot 0 target.");
-        }
-        ResourceAssignment.Assign(graph, node, material, matTargets[0]);
-        if (RenderNodeSchema.ReadMaterials(definition, graph.GetNode(node.Id).Parameters).Single().Path != material.Path)
-        {
-            throw new InvalidOperationException("GpuParticle material assignment must persist in materialSchema.");
-        }
+        VerifyParticleMaterialTargets(graph.CreateNode(new GraphNodeKind("GpuParticle")));
+    }
+
+    private static void VerifyParticleMaterialTargets(GraphNodeViewModel node)
+    {
+        var material = new EngineAsset("/Game/Materials/M_Particle", "Particle", "material", "Unreal");
+        var texture = new EngineAsset("/Game/Textures/T_Particle", "Particle", "texture", "Unreal");
+        if (ResourceAssignment.Targets(node, material).Count != 0 ||
+            ResourceAssignment.Targets(node, texture).Any(t => t.Kind != ResourceTargetKind.GpuTexture) ||
+            node.Definition.Parameters.Any(p => p.Id is "assetPath" or "materialSchema"))
+            throw new InvalidOperationException("Particle renderers must select material through the Material port.");
     }
 
     private static void VerifyFlexiblePlaneMaterialAssignment()

@@ -143,6 +143,7 @@ namespace LiberaFx.Unity
                             premultipliedAlpha = reference.outputId == "DyeOutput", generatedSource = source });
                     }
                     var gpuAdditive = gpu.additiveBlend;
+                    LiberaFxProceduralResource pixelMaterial = null;
                     var proceduralId = !string.IsNullOrEmpty(gpu.proceduralMaterial)
                         ? gpu.proceduralMaterial : gpu.proceduralTexture;
                     if (!string.IsNullOrEmpty(proceduralId))
@@ -154,6 +155,7 @@ namespace LiberaFx.Unity
                         if (!string.IsNullOrEmpty(gpu.proceduralMaterial))
                         {
                             gpuAdditive = proc.definition.recipe.blend == "additive";
+                            pixelMaterial = proc;
                         }
                     }
                     var gpuObject = new GameObject("Libera FX GPU " + gpu.nodeId);
@@ -162,7 +164,8 @@ namespace LiberaFx.Unity
                     var runtime = gpuObject.AddComponent<LibraGpuParticleRuntime>();
                     runtime.ConfigureForSpawnable(gpu.binding.computeShader, gpu.binding.metadata,
                         gpu.customMaterial ? gpu.customMaterial : gpu.binding.billboardMaterial, textures.ToArray(),
-                        SeedForProgram(seed, gpu.nodeId), gpu.spawnRate, gpu.sizeScale, gpuAdditive);
+                        SeedForProgram(seed, gpu.nodeId), gpu.spawnRate, gpu.sizeScale, gpuAdditive, pixelMaterial != null);
+                    runtime.SetProceduralMaterial(pixelMaterial);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
                     scope.gpuPrograms.Add(runtime);
                     scope.gpuDrawTransforms.Add(runtime, gpu);

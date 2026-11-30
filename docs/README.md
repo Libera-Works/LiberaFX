@@ -28,6 +28,7 @@ implementation contracts and development evidence for SDK contributors.
 - [Particle performance baseline and shared scheduling requirements](particle-performance.md)
 - [Prepared playback, shared simulation and persistent particle SoA](runtime-shared-simulation.md)
 - [Particle Sprite editor animations and engine acceptance](particle-sprite-animation.md)
+- [Particle materials, attributes and FlipbookUV](particle-material.md)
 
 - [SDK distribution and compatibility](sdk-distribution.md)
 - [Unity integration](../Runtime/Integrations/Unity/USAGE.txt), [Unreal integration](../Runtime/Integrations/Unreal/USAGE.txt), and [Godot integration](../Runtime/Integrations/Godot/USAGE.txt)

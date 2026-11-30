@@ -9,12 +9,15 @@ uniform sampler2D particle_state : filter_nearest, repeat_disable;
 uniform mat4 draw_matrix = mat4(1.0);
 uniform float particle_size_scale = 1.0;
 varying vec4 particle_color;
+varying vec4 particle_standard;
 
 void vertex() {
     ivec2 base = ivec2((INSTANCE_ID % 64) * 5, INSTANCE_ID / 64);
     vec4 position_age = texelFetch(particle_state, base, 0);
+    vec4 velocity_life = texelFetch(particle_state, base + ivec2(1,0), 0);
     vec4 size_rotation = texelFetch(particle_state, base + ivec2(3,0), 0);
     vec4 seed_alive = texelFetch(particle_state, base + ivec2(4,0), 0);
+    particle_standard=ParticleMaterialStandard(position_age.w,velocity_life.w,seed_alive.x);
     vec4 sprite_uv=vec4(0.0,0.0,1.0,1.0);vec2 sprite_offset=vec2(0.0),sprite_size=vec2(1.0);float sprite_angle=0.0;
     if(sprite_enabled){sprite_sample(int(UV2.x),position_age.w,sprite_uv,sprite_offset,sprite_size,sprite_angle);}
     UV=sprite_uv.xy+UV*sprite_uv.zw;
@@ -38,7 +41,10 @@ void vertex() {
 void fragment() {
     if (particle_color.a <= 0.0) discard;
     vec4 texel = vec4(1.0);
-    if (use_particle_texture) {
+    if (pixel_count>0) {
+        ParticleMaterialValues particle=ParticleMaterialValues(particle_standard,particle_color,vec4(0),vec4(0),vec4(0),vec4(0));
+        texel=EvaluatePixel(UV,particle);texel.rgb*=pixel_emission;
+    } else if (use_particle_texture) {
         vec2 uv = texture_flip_y ? vec2(UV.x, 1.0 - UV.y) : UV;
         texel = texture(particle_texture, uv);
         if (texture_premultiplied) texel.rgb /= max(texel.a, 0.000001);

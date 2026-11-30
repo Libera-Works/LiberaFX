@@ -7,6 +7,7 @@
 #include "RenderCommandFence.h"
 #include "SceneTypes.h"
 #include "UObject/StrongObjectPtr.h"
+#include "liberafx/LbProceduralPixel.h"
 
 class ULibraSpawnableComponent;
 class UStaticMesh;
@@ -23,9 +24,10 @@ public:
     bool CreateWithInstances(ULibraSpawnableComponent& owner, UStaticMesh* mesh,
         TArrayView<TObjectPtr<UMaterialInterface>> materials,
         TConstArrayView<FTransform> worldTransforms, TConstArrayView<FLinearColor> customData,
-        const FTransform& primitiveTransform);
+        const FTransform& primitiveTransform, TConstArrayView<LibraParticleMaterialValues> particleValues = {});
     bool Update(TConstArrayView<FTransform> worldTransforms,
-        TConstArrayView<FLinearColor> customData, const FTransform& primitiveTransform);
+        TConstArrayView<FLinearColor> customData, const FTransform& primitiveTransform,
+        TConstArrayView<LibraParticleMaterialValues> particleValues = {});
     void SetVisible(bool visible);
     void Remove();
     ~FLibraNativeInstancedMeshPrimitive();

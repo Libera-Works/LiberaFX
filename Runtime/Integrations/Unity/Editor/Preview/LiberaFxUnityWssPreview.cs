@@ -90,9 +90,9 @@ namespace LiberaFx.Unity
                 var delta = JsonUtility.FromJson<ParameterDeltaHeader>(Encoding.UTF8.GetString(jsonBytes));
                 if (delta == null || delta.type != "parameter_delta" || delta.sequence < 1 ||
                     (ulong)delta.sequence != next) return false;
-                if (effect.ApplyParameterDelta(jsonBytes) != LiberaFxNative.NativeResult.Ok) return false;
+                if (effect.ApplyParameterDelta(jsonBytes) != NativeResult.Ok) return false;
                 var refresh = effect.RefreshPreview();
-                if (refresh != LiberaFxNative.NativeResult.Ok)
+                if (refresh != NativeResult.Ok)
                     throw new InvalidOperationException("Could not refresh paused Unity preview after parameter delta: " + refresh);
                 sequence = next;
                 return true;

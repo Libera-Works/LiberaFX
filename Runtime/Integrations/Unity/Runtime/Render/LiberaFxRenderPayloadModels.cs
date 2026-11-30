@@ -36,7 +36,6 @@ namespace LiberaFx.Unity
     {
         public ParticleSpriteAnimation spriteAnimation;
         public bool __liberafxHasSpriteAnimation;
-        public ParticleAtlas flipbook;
         public string[] drawMatrixRowNodeIds;
         public string nodeId;
         public string assetPath;
@@ -303,7 +302,6 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxPreparedCpuParticleRenderer
     {
         public ParticleSpriteAnimation spriteAnimation;
-        public ParticleAtlas flipbook;
         public byte[][] drawRows;
         public string nodeId;
         public byte[] nodeIdBytes;

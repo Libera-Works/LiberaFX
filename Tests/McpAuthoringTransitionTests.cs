@@ -139,24 +139,8 @@ internal static class McpAuthoringTransitionTests
             var cpu = await Create("CpuParticle");
             using (await Call("libera_graph_enter", new { nodeId = cpu })) { }
             var cpuDraw = graph.Nodes.Single(node => CpuParticleSchema.Name(node.Definition.Kind) == "CpuParticleSpriteDraw").Id;
-            using (await Call("libera_graph_set_parameter", new { nodeId = cpuDraw, parameterId = "assetPath", value = "builtin:white" })) { }
-            using (await Call("libera_graph_set_parameter", new { nodeId = cpuDraw, parameterId = "atlasColumns", value = 2 })) { }
-            using (await Call("libera_graph_set_parameter", new { nodeId = cpuDraw, parameterId = "atlasRows", value = 2 })) { }
-            using (await Call("libera_graph_set_parameter", new { nodeId = cpuDraw, parameterId = "atlasFps", value = 4 })) { }
-            var beforeFlipbook = graph.CreateSnapshot();
-            using (await Call("libera_graph_set_parameter", new { nodeId = cpuDraw, parameterId = "flipbookEnabled", value = true })) { }
-            using (await Call("libera_graph_up", new { })) { }
-            using (var compiled = await Call("libera_graph_compile_spawnable", new { }))
-            {
-                using var render = JsonDocument.Parse(Convert.FromBase64String(compiled.RootElement.GetProperty("rootRenderConfigurationBase64").GetString()!));
-                var scene = render.RootElement;
-                Require(scene.GetProperty("cpuParticleVersion").GetInt32() == 3 &&
-                    scene.GetProperty("cpuParticles")[0].GetProperty("flipbook").GetProperty("columns").GetInt32() == 2,
-                    "MCP Flipbook edits must reach the compiled particle renderer.");
-            }
-            using (await Call("libera_graph_undo", new { })) { }
-            Require(GraphSnapshot.ContentEquals(beforeFlipbook, graph.CreateSnapshot()), "Flipbook enable must be an undoable document edit.");
-            using (await Call("libera_graph_enter",new {nodeId=cpu})) { }
+            Require(graph.GetNode(cpuDraw).Definition.Parameters.All(p => p.Id is "blendMode" or "drawScale"),
+                "CPU Draw must expose only material rendering controls.");
             var beforeSprite=graph.CreateSnapshot();
             string animDraw;
             using (var created = await Call("libera_graph_create_node", new { kind = "CpuParticleSpriteAnimationDraw", x = 720, y = 260 }))

@@ -679,12 +679,15 @@ public static class CpuParticleCompilation
         {
             var system = item.Node;
             JsonElement? OptionalParam(string id) => draw.Parameters?.FirstOrDefault(p => p.Id == id)?.Value;
-            var path = OptionalParam("assetPath") is { ValueKind: JsonValueKind.String } ap ? ap.GetString() ?? "" : "";
-            var textureSource = OptionalParam("textureSource") is { ValueKind: JsonValueKind.Number } ts ? ts.GetInt32() : 0;
-            path = textureSource switch { 0 => path, 1 => "builtin:white", 2 => "builtin:radial-glow",
-                _ => throw new InvalidDataException("Unsupported CPU particle texture source.") };
+            var isSpriteAnim = CpuParticleSchema.Name(draw.Kind) == "CpuParticleSpriteAnimationDraw";
+            var path = "builtin:white";
             var scope = resources?.GetInstancePath(draw.Id, item.Scope) ?? item.Scope;
-            if (textureSource == 0) path = resources?.ResolvePath(draw.Id, "assetPath", "texture", path, scope) ?? path;
+            if (isSpriteAnim && OptionalParam("assetPath") is { ValueKind: JsonValueKind.String } spritePath)
+            {
+                path = spritePath.GetString() ?? "builtin:white";
+                path = resources?.ResolvePath(draw.Id, "assetPath", "texture", path, scope) ?? path;
+                if (path != "builtin:white") EngineAssetPath.Validate(path);
+            }
 
             var materialEdge = system.ChildGraph.Connections.SingleOrDefault(e =>
                 e.TargetNodeId == draw.Id && e.TargetPortId == "material");
@@ -697,8 +700,7 @@ public static class CpuParticleCompilation
                 GraphNodeDefinition.Find(outerSrc.Kind)?.TypeName == "EngineMaterial"
                 ? outerSrc
                 : null;
-            var proceduralTexture = ProceduralProgramBindings.Source(system, "proceduralTexture", "ProceduralTexture",
-                flatNodes, flatIncoming, emptyScopes);
+            Guid? proceduralTexture = null;
             var proceduralMaterial = materialEdge is not null
                 ? ProceduralProgramBindings.Source(system, CpuParticleSchema.PortId(materialEdge.SourceNodeId),
                     "ProceduralMaterial", flatNodes, flatIncoming, emptyScopes)
@@ -711,8 +713,8 @@ public static class CpuParticleCompilation
                 : scope;
             var baseDrawDef = GraphNodeDefinition.All.Single(d => d.Kind == matSourceNode.Kind);
             var drawDef = RenderNodeSchema.Effective(baseDrawDef, matSourceNode.Parameters);
-            var materialEntries = RenderNodeSchema.Read(drawDef, matSourceNode.Parameters);
-            var materialSlots = RenderNodeSchema.ReadMaterials(drawDef, matSourceNode.Parameters);
+            var materialEntries = engineMaterialNode is null ? [] : RenderNodeSchema.Read(drawDef, matSourceNode.Parameters);
+            var materialSlots = engineMaterialNode is null ? [] : RenderNodeSchema.ReadMaterials(drawDef, matSourceNode.Parameters);
             var materials = materialSlots
                 .Where(slot => !string.IsNullOrEmpty(slot.Path) ||
                     resources?.HasResourceUse(matSourceNode.Id, $"material:{slot.Slot}", matScope) == true)
@@ -744,11 +746,12 @@ public static class CpuParticleCompilation
                     var defaults = entry.Kind == "scalar"
                         ? new[] { val.GetDouble() }
                         : val.EnumerateArray().Select(v => v.GetDouble()).ToArray();
+                    var source = flatIncoming[matSourceNode.Id].SingleOrDefault(e => e.TargetPortId == entry.Id);
                     return new
                     {
                         id = entry.Id,
                         width = defaults.Length,
-                        sourceNodeId = (Guid?)null,
+                        sourceNodeId = source is null ? (Guid?)null : source.SourceNodeId,
                         sourceComponent = 0,
                         defaults,
                         materialParameter = new
@@ -761,44 +764,20 @@ public static class CpuParticleCompilation
                     };
                 }).ToArray();
 
-            var isSpriteAnim = CpuParticleSchema.Name(draw.Kind) == "CpuParticleSpriteAnimationDraw" ||
-                OptionalParam("spriteAnimationEnabled")?.ValueKind == JsonValueKind.True;
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                if (proceduralMaterial is not null) path = "builtin:procedural-material";
-                else if (proceduralTexture is not null) path = "builtin:procedural-texture";
-                else if (materials.Length > 0 || engineMaterialNode is not null) path = "builtin:white";
-                else if (isSpriteAnim) path = "builtin:white";
-            }
-
-            if (path is not ("builtin:white" or "builtin:radial-glow" or "builtin:procedural-material" or "builtin:procedural-texture") &&
-                (resources is null || !resources.HasResourceUse(draw.Id, "assetPath", scope)))
-            {
-                EngineAssetPath.Validate(path);
-            }
+            if (proceduralMaterial is not null) path = "builtin:procedural-material";
             var blend = OptionalParam("blendMode") is { ValueKind: JsonValueKind.String } bm ? bm.GetString() : "Alpha";
             var scale = OptionalParam("drawScale") is { ValueKind: JsonValueKind.Number } ds ? ds.GetDouble() : 1.0;
             var spriteAnimation = isSpriteAnim ? ParticleSpriteAnimation.Compile(
                 SpriteAnimationData.Deserialize(OptionalParam("spriteData") ?? default),
                 SpriteCompositionData.Deserialize(OptionalParam("compositionData") ?? default)) : null;
-            var flipbook = new ParticleAtlasSettings(
-                OptionalParam("flipbookEnabled")?.ValueKind == JsonValueKind.True,
-                OptionalParam("atlasColumns") is { ValueKind: JsonValueKind.Number } ac ? ac.GetInt32() : 1,
-                OptionalParam("atlasRows") is { ValueKind: JsonValueKind.Number } ar ? ar.GetInt32() : 1,
-                OptionalParam("atlasFps") is { ValueKind: JsonValueKind.Number } af ? af.GetDouble() : 0,
-                OptionalParam("atlasLoop")?.ValueKind != JsonValueKind.False,
-                OptionalParam("atlasStartFrame") is { ValueKind: JsonValueKind.Number } asf ? asf.GetInt32() : 0,
-                OptionalParam("atlasOverLife")?.ValueKind == JsonValueKind.True);
-            if (!flipbook.IsValid) throw new InvalidDataException("Flipbook requires 1–64 columns/rows, at most 256 cells, a valid start cell and 0–1000 FPS.");
             if (path.Length == 0 || blend is not ("Alpha" or "Additive") || scale <= 0)
             {
-                throw new InvalidDataException("CPU Sprite Draw needs an explicit texture, Alpha/Additive blend and positive draw scale.");
+                throw new InvalidDataException("CPU Sprite Draw needs Alpha/Additive blend and positive draw scale.");
             }
             var rows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
                 ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
             return (object)new CpuParticleDrawDescriptor(
                 system.Id, path, blend, scale, true, rows,
-                spriteAnimation is null && flipbook.Enabled ? flipbook : null,
                 spriteAnimation,
                 proceduralTexture,
                 proceduralMaterial,
@@ -815,7 +794,6 @@ public static class CpuParticleCompilation
         [property: JsonPropertyName("drawScale")] double DrawScale,
         [property: JsonPropertyName("billboard")] bool Billboard,
         [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
-        [property: JsonPropertyName("flipbook")] ParticleAtlasSettings? Flipbook,
         [property: JsonPropertyName("spriteAnimation")] ParticleSpriteAnimation? SpriteAnimation,
         [property: JsonPropertyName("proceduralTexture"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProceduralTexture,
         [property: JsonPropertyName("proceduralMaterial"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProceduralMaterial,
@@ -866,7 +844,6 @@ public static class CpuParticleCompilation
             d?["proceduralMaterial"] is not null || d?["proceduralTexture"] is not null ||
             d?["materials"] is not null) ? 5 :
             draws.AsArray().Any(d => d?["spriteAnimation"] is not null) ? 4 :
-            draws.AsArray().Any(d => d?["flipbook"] is not null) ? 3 :
             draws.AsArray().Any(d => d?["drawMatrixRowNodeIds"] is not null) ? 2 : 1;
         root["cpuParticles"] = draws;
         var result=JsonSerializer.SerializeToUtf8Bytes(root);

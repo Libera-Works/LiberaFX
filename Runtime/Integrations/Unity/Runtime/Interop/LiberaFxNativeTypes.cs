@@ -94,6 +94,13 @@ namespace LiberaFx.Unity
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct NativeCpuParticleTiming { public double Age, Life; }
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeCpuParticleMaterialValues
+    {
+        public NativeParticleFloat4 standard, color, custom0, custom1, custom2, custom3;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeParticleFloat4 { public float x, y, z, w; }
 
     [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 88)]
     public unsafe struct CpuParticleEvent
@@ -205,6 +212,8 @@ namespace LiberaFx.Unity
                 Marshal.SizeOf<SpriteVertex>() != 36 ||
                 Marshal.SizeOf<CpuParticleEvent>() != 88 ||
                 Marshal.SizeOf<NativeCpuParticleSnapshot>() != 80 ||
+                Marshal.SizeOf<NativeCpuParticleMaterialValues>() != 96 ||
+                Marshal.OffsetOf<NativeCpuParticleMaterialValues>(nameof(NativeCpuParticleMaterialValues.custom0)).ToInt32() != 32 ||
                 Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.Id)).ToInt32() != 0 ||
                 Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.PositionX)).ToInt32() != 8 ||
                 Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.PositionY)).ToInt32() != 16 ||
@@ -332,6 +341,8 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_timing(ulong host, byte* containerId, ulong instance, byte* systemId, uint index, out double age, out double life);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, NativeCpuParticleSnapshot* snapshots, NativeCpuParticleTiming* timings, uint capacity, out uint written);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read_material(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, NativeCpuParticleMaterialValues* values, uint capacity, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_pop_event(ulong host, byte* containerId, ulong instance, out CpuParticleEvent particleEvent, out uint hasEvent);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

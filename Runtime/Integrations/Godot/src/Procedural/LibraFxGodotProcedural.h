@@ -2,6 +2,7 @@
 #include "liberafx/LbSpawnableHost.h"
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -22,6 +23,8 @@ public:
     auto resolveResourceTexture(const std::uint8_t* container, std::uint64_t instance,
                                 const std::string& resourceId, godot::Ref<godot::Texture2D>& outTexture,
                                 int& outBlend, bool& outDoubleSided, float& outEmission) const -> bool;
+    auto bindMaterial(const std::uint8_t* container, std::uint64_t instance,
+        const std::string& resourceId, const godot::Ref<godot::ShaderMaterial>& material) const -> bool;
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

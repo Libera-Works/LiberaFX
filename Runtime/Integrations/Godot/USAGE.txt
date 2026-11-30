@@ -606,3 +606,5 @@ require normal playback readback. Vorticity is a separate neighborhood force.
 Current engine acceptance targets remain Windows D3D11/SM5 (Unreal 5.7),
 Unity 7000-series D3D11 Built-in fallback, and Godot 4.7.2 Vulkan Mobile/Forward+.
 UE 5.8/5.9 are separate tracked compatibility work, not proven by UE 5.7 runs.
+
+Particle materials: CPU Draw accepts one Material input. Procedural Material supports standard CPU/GPU particle values, CPU named values and FlipbookUV. Legacy CPU Flipbook is removed without conversion. See source SDK docs/particle-material.md for limits and verified hosts.

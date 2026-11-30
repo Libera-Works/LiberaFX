@@ -12,6 +12,7 @@ struct FLibraGpuState;
 struct FLibraGpuFluid2DConfiguration;
 struct FStreamableHandle;
 class FLibraGpuViewExtension;
+struct FLibraProceduralMaterialBinding;
 namespace liberafx::gpu { struct Fluid2DSettings; }
 
 UCLASS(Transient)
@@ -66,6 +67,7 @@ public:
     bool SetDrawTransform(const FMatrix44f& drawTransform, bool connected);
     bool SetEmitterTransform(const FMatrix44f& matrix);
     void QueueBurst(uint32 count);
+    bool SetProceduralMaterial(const FLibraProceduralMaterialBinding& binding);
 
     void LoadSoftEffect();
 

@@ -34,6 +34,12 @@ namespace LiberaFx.Unity
         [SerializeField] TextAsset metadata;
         [SerializeField] Material billboardMaterial;
         Material ownedBillboardMaterial;
+        LiberaFxProceduralResource proceduralMaterial;
+        internal void SetProceduralMaterial(LiberaFxProceduralResource resource)
+        {
+            proceduralMaterial = resource;
+            resource?.BindFragment(billboardMaterial);
+        }
         [SerializeField] LibraGpuTextureBinding[] textures = Array.Empty<LibraGpuTextureBinding>();
         [SerializeField] bool playOnEnable = true;
         [SerializeField] bool automaticUpdate = true;
@@ -275,7 +281,7 @@ namespace LiberaFx.Unity
         // LiberaFxSpawnableComponent. They never use Unity's global frame delta.
         public void ConfigureForSpawnable(ComputeShader shader, TextAsset sourceMetadata,
             Material material, LibraGpuTextureBinding[] bindings, uint seed, float rate,
-            float sizeScale = 1, bool additiveBlend = false)
+            float sizeScale = 1, bool additiveBlend = false, bool ownMaterialCopy = false)
         {
             if (float.IsNaN(rate) || float.IsInfinity(rate) || rate < 0)
                 throw new ArgumentOutOfRangeException(nameof(rate), "Spawn rate must be finite and nonnegative.");
@@ -283,12 +289,12 @@ namespace LiberaFx.Unity
                 throw new ArgumentOutOfRangeException(nameof(sizeScale), "Billboard size scale must be finite and positive.");
             Material clonedMaterial = null;
             var effectiveMaterial = material;
-            if (additiveBlend && material != null &&
+            if ((additiveBlend || ownMaterialCopy) && material != null &&
                 material.HasProperty("_SrcBlend") && material.HasProperty("_DstBlend"))
             {
                 clonedMaterial = new Material(material);
                 clonedMaterial.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-                clonedMaterial.SetFloat("_DstBlend", (float)BlendMode.One);
+                clonedMaterial.SetFloat("_DstBlend", (float)(additiveBlend ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
                 effectiveMaterial = clonedMaterial;
             }
             try
@@ -409,6 +415,7 @@ namespace LiberaFx.Unity
 
         void StepInternal(float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition, Camera camera, bool circular)
         {
+            proceduralMaterial?.BindFragment(billboardMaterial);
             if (!IsConfigured) throw new InvalidOperationException("Configure the GPU particle runtime before stepping.");
             if (float.IsNaN(deltaTime) || float.IsInfinity(deltaTime) || deltaTime < 0 ||
                 float.IsNaN(emitterPosition.x) || float.IsInfinity(emitterPosition.x) ||

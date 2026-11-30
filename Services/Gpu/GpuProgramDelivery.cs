@@ -257,11 +257,13 @@ public static class GpuProgramDeliveryService
                     throw new InvalidDataException(
                         $"GPU resource '{resource.Id}' on node '{node.Id:D}' has no engine asset reference.");
 
-            var proceduralTexture = ProceduralProgramBindings.Source(node, "proceduralTexture", "ProceduralTexture",
-                flatNodes, flatIncoming, emptyScopes);
+            Guid? proceduralTexture = null;
             var proceduralMaterial = ProceduralProgramBindings.Source(node, "proceduralMaterial", "ProceduralMaterial",
                 flatNodes, flatIncoming, emptyScopes);
-            var drawMaterials = ReadMaterialBindings(node, resources);
+            var materialEdge = flatIncoming[node.Id].SingleOrDefault(e => e.TargetPortId == "proceduralMaterial");
+            var materialSource = materialEdge is not null ? flatNodes[materialEdge.SourceNodeId] : null;
+            var drawMaterials = materialSource is not null && GraphNodeDefinition.Find(materialSource.Kind)?.TypeName == "EngineMaterial"
+                ? ReadMaterialBindings(materialSource, resources, flatNodes, flatIncoming) : null;
             var unreal = CreateDelivery(node.Id, state, compiled, programSequence, ShaderFormat.Usf,
                 proceduralTexture, proceduralMaterial, drawMaterials);
             var unityShader = compiled.EmitUnityCompute();
@@ -289,7 +291,8 @@ public static class GpuProgramDeliveryService
 
     private sealed record GpuDrawMaterialData(object[] Materials, object[] Textures, object[] Inputs);
 
-    private static GpuDrawMaterialData? ReadMaterialBindings(GraphNodeSnapshot node, IRenderResourceBindingContext? resources)
+    private static GpuDrawMaterialData? ReadMaterialBindings(GraphNodeSnapshot node, IRenderResourceBindingContext? resources,
+        IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes, ILookup<Guid, GraphConnectionSnapshot> incoming)
     {
         var baseDef = GraphNodeDefinition.All.SingleOrDefault(d => d.Kind == node.Kind);
         if (baseDef is null) return null;
@@ -327,12 +330,20 @@ public static class GpuProgramDeliveryService
                 var defaults = entry.Kind == "scalar"
                     ? new[] { val.GetDouble() }
                     : val.EnumerateArray().Select(v => v.GetDouble()).ToArray();
+                var edge = incoming[node.Id].SingleOrDefault(e => e.TargetPortId == entry.Id);
+                var component = 0;
+                if (edge is not null && GraphNodeDefinition.Find(nodes[edge.SourceNodeId].Kind) is { } sourceDefinition &&
+                    sourceDefinition.TypeName.StartsWith("BreakVector", StringComparison.Ordinal))
+                {
+                    component = sourceDefinition.OutputPorts!.ToList().FindIndex(p => p.Id == edge.SourcePortId);
+                    if (component < 0) throw new InvalidDataException("Invalid engine material source component.");
+                }
                 return (object)new
                 {
                     id = entry.Id,
                     width = defaults.Length,
-                    sourceNodeId = (Guid?)null,
-                    sourceComponent = 0,
+                    sourceNodeId = edge is null ? (Guid?)null : edge.SourceNodeId,
+                    sourceComponent = component,
                     defaults,
                     materialParameter = new
                     {

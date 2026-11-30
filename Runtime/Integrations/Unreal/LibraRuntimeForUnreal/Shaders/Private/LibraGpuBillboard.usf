@@ -1,4 +1,5 @@
 #include "/Engine/Public/Platform.ush"
+#include "/LibraGpu/Private/LibraPixelMaterial.ush"
 
 struct LibraParticle
 {
@@ -25,12 +26,22 @@ float4 DrawRow2;
 Texture2D BillboardTexture;
 uint TextureFlags;
 SamplerState BillboardSampler;
+Texture2D PixelProgram;
+Texture2D PixelTexture0;
+Texture2D PixelTexture1;
+Texture2D PixelTexture2;
+Texture2D PixelTexture3;
+uint PixelCount;
+uint PixelOutput;
+float PixelTime;
+float PixelEmission;
 
 struct VertexOutput
 {
     float4 position : SV_Position;
     float2 uv : TEXCOORD0;
     float4 color : COLOR0;
+    float4 standard : TEXCOORD2;
 };
 
 VertexOutput MainVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
@@ -62,6 +73,7 @@ VertexOutput MainVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID
     output.position = particle.seedAlive.y != 0 ? mul(float4(world, 1), ViewProjection) : float4(0, 0, 0, 0);
     output.uv = spriteUv.xy+float2(corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5)*spriteUv.zw;
     output.color = particle.color;
+    output.standard = ParticleMaterialStandard(particle.positionAge.w, particle.velocityLifetime.w, float(particle.seedAlive.x >> 8) / 16777215.0);
     return output;
 }
 
@@ -69,7 +81,20 @@ float4 MainPS(VertexOutput input) : SV_Target0
 {
     float2 uv = input.uv;
     if ((TextureFlags & 2u) != 0u) uv.y = 1.0 - uv.y;
-    float4 texel = BillboardTexture.Sample(BillboardSampler, uv);
+    float4 texel;
+    if (PixelCount != 0)
+    {
+        ParticleMaterialValues particle;
+        particle.standard = input.standard; particle.color = input.color;
+        particle.custom0 = particle.custom1 = particle.custom2 = particle.custom3 = float4(0,0,0,0);
+        PixelProgramContext context;
+        context.count=PixelCount;context.outputRegister=PixelOutput;context.time=PixelTime;
+        texel = EvaluatePixel(uv, particle, context, PixelProgram, PixelTexture0, PixelTexture1, PixelTexture2, PixelTexture3, BillboardSampler); texel.rgb *= PixelEmission;
+    }
+    else
+    {
+        texel = BillboardTexture.Sample(BillboardSampler, uv);
+    }
     if ((TextureFlags & 1u) != 0u) texel.rgb /= max(texel.a, 0.000001);
     return texel * input.color;
 }

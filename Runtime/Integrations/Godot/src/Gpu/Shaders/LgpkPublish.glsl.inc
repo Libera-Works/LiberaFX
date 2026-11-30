@@ -19,6 +19,6 @@ void main() {
     imageStore(particleOutput, base + ivec2(1,0), p.velocityLifetime);
     imageStore(particleOutput, base + ivec2(2,0), p.color);
     imageStore(particleOutput, base + ivec2(3,0), p.sizeRotation);
-    imageStore(particleOutput, base + ivec2(4,0), vec4(p.seedAlive));
+    imageStore(particleOutput, base + ivec2(4,0), vec4(float(p.seedAlive.x>>8)/16777215.0,float(p.seedAlive.y),float(p.seedAlive.z),float(p.seedAlive.w)));
 }
 )LGPK"

@@ -21,6 +21,8 @@ public sealed record ProceduralPixelOperation
     public uint InputA { get; init; }
     public uint InputB { get; init; }
     public uint Seed { get; init; } = 1;
+    public string? ParameterName { get; init; }
+    public int ParameterWidth { get; init; } = 1;
     public float[] Values { get; init; } = new float[12];
 }
 
@@ -68,7 +70,10 @@ public static class ProceduralResourceSchema
     public static readonly string[] PixelNames = ["UV", "Constant", "Time", "TransformUV", "Linear", "Radial", "Ring",
         "Stripes", "Checker", "ValueNoise", "GradientNoise", "Cellular", "CellEdges", "Fractal", "Ridged", "Curl",
         "WarpUV", "Add", "Multiply", "Subtract", "Min", "Max", "Lerp", "Power", "Saturate", "Invert", "Smoothstep",
-        "ColorRamp", "Channel", "AlphaMask", "TextureSample", "Output", "NormalMap"];
+        "ColorRamp", "Channel", "AlphaMask", "TextureSample", "Output", "NormalMap",
+        "ParticleNormalizedAge", "ParticleAge", "ParticleLife", "ParticleSeed", "ParticleColor", "ParticleParam", "FlipbookUV"];
+    public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38;
+    public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or 39;
     public static string? Name(GraphNodeKind kind) => kind.Value switch
     {
         ModelId or "ProceduralModel" => "ProceduralModel",
@@ -113,8 +118,10 @@ public static class ProceduralResourceSchema
             case 26: p[1] = 1; break;
             case 27: p[4] = p[5] = p[6] = p[7] = p[9] = 1; break;
             case 32: p[0] = 2; p[1] = .005f; p[2] = 0; break;
+            case 38: p[2] = 1; break;
+            case 39: p[0] = p[1] = p[2] = 1; break;
         }
-        return new() { Kind = kind, InputA = input, Values = p };
+        return new() { Kind = kind, InputA = input, Values = p, ParameterName = kind == 38 ? "Parameter" : null };
     }
     public static ProceduralRecipe Default(string kind) => kind == "ProceduralModel" ? new() { Shape = 14 } :
         kind == "ProceduralMaterial" ? new()
@@ -221,7 +228,13 @@ public static class ProceduralResourceSchema
         {
             var op = r.Operations[i];
             if (op is null || op.Id == Guid.Empty || !ids.Add(op.Id) || op.Kind >= (uint)PixelNames.Length || op.InputA > i || op.InputB > i ||
-                !Finite(op.Values, 12) || op.Kind == 30 && kind != "ProceduralMaterial" ||
+                !Finite(op.Values, 12) || (op.Kind == 30 || op.Kind >= 33) && kind != "ProceduralMaterial" ||
+                op.Kind == 38 && (string.IsNullOrWhiteSpace(op.ParameterName) || op.ParameterName.Length > 64 ||
+                    op.ParameterName != op.ParameterName.Trim() || op.ParameterWidth is < 1 or > 4) ||
+                op.Kind == 39 && (op.Values[0] is < 1 or > 64 || op.Values[0] != MathF.Floor(op.Values[0]) ||
+                    op.Values[1] is < 1 or > 64 || op.Values[1] != MathF.Floor(op.Values[1]) ||
+                    op.Values[2] is not (0 or 1) || op.Values[3] < 0 || op.Values[3] >= op.Values[0] * op.Values[1] ||
+                    op.Values[3] != MathF.Floor(op.Values[3])) ||
                 op.Kind is 13 or 14 && (op.Values[4] is < 1 or > 8 || op.Values[4] != MathF.Floor(op.Values[4]) || op.Values[5] is < 0 or > 1) ||
                 op.Kind == 28 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 op.Kind == 30 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])))
@@ -308,7 +321,8 @@ public static class ProceduralResourceSchema
             >= 9 and <= 15 => ["FrequencyU", "FrequencyV", "SpeedU", "SpeedV"],
             16 => ["Amplitude", "Center"], 22 => ["Blend"], 23 => ["Power"], 26 => ["Lower", "Upper"],
             27 => ["StartRed", "StartGreen", "StartBlue", "StartAlpha", "EndRed", "EndGreen", "EndBlue", "EndAlpha", "Lower", "Upper"],
-            28 => ["Channel"], 30 => ["TextureSlot"], 32 => ["Strength", "Step", "FlipY"], _ => []
+            28 => ["Channel"], 30 => ["TextureSlot"], 32 => ["Strength", "Step", "FlipY"],
+            39 => ["Columns", "Rows", "Loop", "StartFrame"], _ => []
         };
         return index < names.Length ? names[index] : null;
     }
@@ -354,7 +368,7 @@ public static class ProceduralResourceSchema
                 if (slotNames.Length == 0) continue;
                 var key = Port(id, block);
                 var fullName = $"{label} · {string.Join(" / ", slotNames)}";
-                values.Add(new(key, fullName, "vector4", JsonSerializer.SerializeToElement(data.Skip(block * 4).Take(4))));
+                values.Add(new NodeParameterDefinition(key, fullName, "vector4", JsonSerializer.SerializeToElement(data.Skip(block * 4).Take(4))) { Hidden = true });
                 if (scalarPins)
                 {
                     for (var c = 0; c < 4; ++c)

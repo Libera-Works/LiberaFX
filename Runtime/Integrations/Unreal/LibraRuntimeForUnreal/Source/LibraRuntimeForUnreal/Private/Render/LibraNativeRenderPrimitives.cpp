@@ -21,8 +21,8 @@
 class FLibraMutableInstanceDataSceneProxy final : public FInstanceDataSceneProxy
 {
 public:
-    explicit FLibraMutableInstanceDataSceneProxy(FInstanceSceneDataBuffers&& buffers)
-        : FInstanceDataSceneProxy(MoveTemp(buffers))
+    explicit FLibraMutableInstanceDataSceneProxy(FInstanceSceneDataBuffers&& buffers, int32 stride = 4)
+        : FInstanceDataSceneProxy(MoveTemp(buffers)), CustomStride(stride)
     {
     }
 
@@ -65,14 +65,15 @@ private:
         view.PrevInstanceToPrimitiveRelative.Reset();
         view.InstanceCustomData.Reset();
         view.InstanceCustomData.Append(customData);
-        view.NumCustomDataFloats = 4;
+        view.NumCustomDataFloats = CustomStride;
         view.Flags.bHasPerInstanceCustomData = true;
         AllocatedInstanceCapacity.store(FMath::Min(
-            view.InstanceToPrimitiveRelative.Max(), view.InstanceCustomData.Max() / 4),
+            view.InstanceToPrimitiveRelative.Max(), view.InstanceCustomData.Max() / CustomStride),
             std::memory_order_relaxed);
         buffers.EndWriteAccess(writerTag);
     }
 
+    int32 CustomStride = 4;
     std::atomic<int32> AllocatedInstanceCapacity = 0;
 };
 
@@ -255,6 +256,7 @@ void SetInitialSceneState(FPrimitiveSceneDesc& sceneDesc, FPrimitiveSceneInfoDat
 
 struct FLibraNativeInstancedMeshPrimitive::FImpl
 {
+    int32 CustomStride = 4;
     struct FUploadBuffer
     {
         TArray<FRenderTransform> Transforms;
@@ -291,13 +293,14 @@ bool FLibraNativeInstancedMeshPrimitive::Create(ULibraSpawnableComponent& owner,
 bool FLibraNativeInstancedMeshPrimitive::CreateWithInstances(ULibraSpawnableComponent& owner,
     UStaticMesh* mesh, TArrayView<TObjectPtr<UMaterialInterface>> materials,
     TConstArrayView<FTransform> worldTransforms, TConstArrayView<FLinearColor> customData,
-    const FTransform& primitiveTransform)
+    const FTransform& primitiveTransform, TConstArrayView<LibraParticleMaterialValues> particleValues)
 {
     check(IsInGameThread());
     auto* actor = owner.GetOwner();
     auto* world = actor ? actor->GetWorld() : nullptr;
     if (!actor || !world || !world->Scene || !mesh || !mesh->GetRenderData() ||
-        materials.IsEmpty() || worldTransforms.Num() != customData.Num())
+        materials.IsEmpty() || worldTransforms.Num() != customData.Num() ||
+        (!particleValues.IsEmpty() && particleValues.Num() != worldTransforms.Num()))
     {
         return false;
     }
@@ -307,6 +310,7 @@ bool FLibraNativeInstancedMeshPrimitive::CreateWithInstances(ULibraSpawnableComp
     }
     Impl = MakeUnique<FImpl>();
     auto& impl = *Impl;
+    impl.CustomStride = particleValues.IsEmpty() ? 4 : 5;
     impl.Scene = world->Scene;
     impl.OwnerObject.Reset(&owner);
     impl.Mesh.Reset(mesh);
@@ -325,17 +329,17 @@ bool FLibraNativeInstancedMeshPrimitive::CreateWithInstances(ULibraSpawnableComp
     auto view = instanceBuffers.BeginWriteAccess(writerTag);
     instanceBuffers.SetPrimitiveLocalToWorld(primitiveTransform.ToMatrixWithScale(), writerTag);
     view.InstanceLocalBounds.Add(FRenderBounds(impl.MeshBounds));
-    view.NumCustomDataFloats = 4;
+    view.NumCustomDataFloats = impl.CustomStride;
     view.Flags.bHasPerInstanceCustomData = true;
     instanceBuffers.EndWriteAccess(writerTag);
     impl.InstanceDataProxy = MakeShared<FLibraMutableInstanceDataSceneProxy, ESPMode::ThreadSafe>(
-        MoveTemp(instanceBuffers));
+        MoveTemp(instanceBuffers), impl.CustomStride);
 
     auto initialTransforms = TArray<FRenderTransform>{};
     auto initialCustomData = TArray<float>{};
     auto localBounds = FBox(ForceInit);
     initialTransforms.Reserve(worldTransforms.Num());
-    initialCustomData.Reserve(worldTransforms.Num() * 4);
+    initialCustomData.Reserve(worldTransforms.Num() * impl.CustomStride);
     for (auto index = 0; index < worldTransforms.Num(); ++index)
     {
         const auto localTransform = worldTransforms[index].GetRelativeTransform(primitiveTransform);
@@ -346,6 +350,10 @@ bool FLibraNativeInstancedMeshPrimitive::CreateWithInstances(ULibraSpawnableComp
         initialCustomData.Add(static_cast<float>(color.G));
         initialCustomData.Add(static_cast<float>(color.B));
         initialCustomData.Add(static_cast<float>(color.A));
+        if (!particleValues.IsEmpty())
+        {
+            initialCustomData.Add(static_cast<float>(index));
+        }
     }
     if (!localBounds.IsValid)
     {
@@ -397,16 +405,19 @@ bool FLibraNativeInstancedMeshPrimitive::CreateWithInstances(ULibraSpawnableComp
     WorldBounds = impl.SceneDesc.Bounds;
     LiveInstanceCount = worldTransforms.Num();
     SubmittedBytes = uint64(LiveInstanceCount) *
-        (sizeof(FRenderTransform) + sizeof(float) * 4) + sizeof(FTransform) +
+        (sizeof(FRenderTransform) + sizeof(float) * impl.CustomStride) + sizeof(FTransform) +
         sizeof(FBoxSphereBounds) * 2;
     return true;
 }
 
 bool FLibraNativeInstancedMeshPrimitive::Update(TConstArrayView<FTransform> worldTransforms,
-    TConstArrayView<FLinearColor> customData, const FTransform& primitiveTransform)
+    TConstArrayView<FLinearColor> customData, const FTransform& primitiveTransform,
+    TConstArrayView<LibraParticleMaterialValues> particleValues)
 {
     check(IsInGameThread());
     if (!Impl || worldTransforms.Num() != customData.Num() ||
+        (!particleValues.IsEmpty() && particleValues.Num() != worldTransforms.Num()) ||
+        (!worldTransforms.IsEmpty() && Impl->CustomStride != (particleValues.IsEmpty() ? 4 : 5)) ||
         !Impl->InstanceDataProxy.IsValid() || !Impl->bAdded)
     {
         return false;
@@ -420,7 +431,7 @@ bool FLibraNativeInstancedMeshPrimitive::Update(TConstArrayView<FTransform> worl
     upload.Transforms.Reset();
     upload.CustomData.Reset();
     upload.Transforms.Reserve(worldTransforms.Num());
-    upload.CustomData.Reserve(worldTransforms.Num() * 4);
+    upload.CustomData.Reserve(worldTransforms.Num() * Impl->CustomStride);
     auto localBounds = FBox(ForceInit);
     for (auto index = 0; index < worldTransforms.Num(); ++index)
     {
@@ -432,6 +443,10 @@ bool FLibraNativeInstancedMeshPrimitive::Update(TConstArrayView<FTransform> worl
         upload.CustomData.Add(static_cast<float>(color.G));
         upload.CustomData.Add(static_cast<float>(color.B));
         upload.CustomData.Add(static_cast<float>(color.A));
+        if (!particleValues.IsEmpty())
+        {
+            upload.CustomData.Add(static_cast<float>(index));
+        }
     }
     if (!localBounds.IsValid)
     {
@@ -450,7 +465,7 @@ bool FLibraNativeInstancedMeshPrimitive::Update(TConstArrayView<FTransform> worl
     Impl->Scene->UpdatePrimitiveTransform(&Impl->SceneDesc);
     LiveInstanceCount = worldTransforms.Num();
     SubmittedBytes = uint64(LiveInstanceCount) *
-        (sizeof(FRenderTransform) + sizeof(float) * 4) + sizeof(FTransform) +
+        (sizeof(FRenderTransform) + sizeof(float) * Impl->CustomStride) + sizeof(FTransform) +
         sizeof(FBoxSphereBounds) * 2;
     return true;
 }

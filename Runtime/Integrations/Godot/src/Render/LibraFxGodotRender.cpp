@@ -1,10 +1,11 @@
 #include "LibraFxGodotRenderDetail.h"
 #include "LibraFxGodotRender.h"
 #include "LibraFxParticleSprite.h"
-#include "LibraFxGodotAtlas.h"
 #include "LibraFxGodotGpu.h"
 #include "LibraFxGodotCoordinates.h"
+#include "LibraProceduralMaterialShader.h"
 #include "liberafx/LbCpuParticles.h"
+#include "liberafx/procedural/LbParticleMaterial.h"
 #include "liberafx/LbSceneBindings.h"
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/image.hpp>
@@ -214,19 +215,6 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     material->set_billboard_mode(godot::BaseMaterial3D::BILLBOARD_ENABLED);
     material->set_flag(godot::BaseMaterial3D::FLAG_BILLBOARD_KEEP_SCALE, true);
     quad->set_material(material);
-    if (draw.atlas.enabled) {
-        auto shader = godot::Ref<godot::Shader>{}; shader.instantiate();
-        shader->set_code(godot::String("shader_type spatial; render_mode unshaded,cull_disabled,depth_draw_never,") +
-            (draw.additive ? "blend_add;" : "blend_mix;") +
-            "uniform sampler2D particle_texture : source_color,filter_linear,repeat_disable;"
-            "void vertex(){UV=INSTANCE_CUSTOM.xy+UV*INSTANCE_CUSTOM.zw;"
-            "MODELVIEW_MATRIX=VIEW_MATRIX*mat4(INV_VIEW_MATRIX[0]*length(MODEL_MATRIX[0].xyz),"
-            "INV_VIEW_MATRIX[1]*length(MODEL_MATRIX[1].xyz),INV_VIEW_MATRIX[2]*length(MODEL_MATRIX[2].xyz),MODEL_MATRIX[3]);}"
-            "void fragment(){vec4 tint=texture(particle_texture,UV)*COLOR;ALBEDO=tint.rgb;ALPHA=tint.a;}");
-        auto atlasMaterial=godot::Ref<godot::ShaderMaterial>{}; atlasMaterial.instantiate();
-        atlasMaterial->set_shader(shader); atlasMaterial->set_shader_parameter("particle_texture",draw.texture);
-        quad->set_material(atlasMaterial);
-    }
     if (draw.hasSpriteAnimation)
     {
         auto shader = godot::Ref<godot::Shader>{};
@@ -253,7 +241,34 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     {
         quad->set_material(draw.customMaterial);
     }
-    out.instanceStride = draw.atlas.enabled || draw.hasSpriteAnimation ? 20 : 16;
+    if (!draw.proceduralMaterial.empty())
+    {
+        auto shader = godot::Ref<godot::Shader>{}; shader.instantiate();
+        auto vertex = godot::String(
+            "void vertex(){particle_index=INSTANCE_ID;"
+            "MODELVIEW_MATRIX=VIEW_MATRIX*mat4(INV_VIEW_MATRIX[0]*length(MODEL_MATRIX[0].xyz),"
+            "INV_VIEW_MATRIX[1]*length(MODEL_MATRIX[1].xyz),INV_VIEW_MATRIX[2]*length(MODEL_MATRIX[2].xyz),MODEL_MATRIX[3]);}");
+        if (draw.hasSpriteAnimation)
+        {
+            vertex = godot::String(
+                "uniform mat4 particle_owner=mat4(1.0);uniform mat4 particle_owner_inverse=mat4(1.0);"
+                "void vertex(){particle_index=INSTANCE_ID;UV=INSTANCE_CUSTOM.xy+UV*INSTANCE_CUSTOM.zw;"
+                "mat4 local=particle_owner_inverse*MODEL_MATRIX;"
+                "vec2 offset=local[0].xy*VERTEX.x+local[1].xy*VERTEX.y+local[2].xy;"
+                "offset*=vec2(length(particle_owner[0].xyz),length(particle_owner[1].xyz));"
+                "VERTEX=(VIEW_MATRIX*vec4(MODEL_MATRIX[3].xyz,1.0)).xyz+vec3(offset,0.0);}");
+        }
+        shader->set_code(godot::String("shader_type spatial;render_mode unshaded,cull_disabled,depth_draw_never,") +
+            (draw.hasSpriteAnimation ? "skip_vertex_transform," : "") + (draw.additive ? "blend_add;" : "blend_mix;") +
+            procedural_shader::material +
+            "uniform sampler2D particle_material_values : filter_nearest,repeat_disable;varying flat int particle_index;"
+            "vec4 particle_value(int block){return texelFetch(particle_material_values,ivec2((particle_index%256)*6+block,particle_index/256),0);}" + vertex +
+            "void fragment(){ParticleMaterialValues p=ParticleMaterialValues(particle_value(0),particle_value(1),particle_value(2),particle_value(3),particle_value(4),particle_value(5));"
+            "vec4 value=EvaluatePixel(UV,p)*COLOR;ALBEDO=value.rgb*pixel_emission;ALPHA=value.a;}");
+        out.spriteMaterial.instantiate(); out.spriteMaterial->set_shader(shader);
+        quad->set_material(out.spriteMaterial);
+    }
+    out.instanceStride = draw.hasSpriteAnimation ? 20 : 16;
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || quad.is_null()) {
         return Result::InvalidArgument;
@@ -265,7 +280,7 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         return Result::InsufficientWork;
     }
     server->multimesh_allocate_data(out.multiMesh.get(), 1, godot::RenderingServer::MULTIMESH_TRANSFORM_3D, true,
-                                    draw.atlas.enabled || draw.hasSpriteAnimation);
+                                    draw.hasSpriteAnimation);
     server->multimesh_set_mesh(out.multiMesh.get(), quad->get_rid());
     server->multimesh_set_visible_instances(out.multiMesh.get(), 0);
     out.instance = OwnedRenderingRid(server->instance_create());
@@ -430,6 +445,14 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
     if (result != Result::Ok)
     {
         return result;
+    }
+    if (gpu_)
+    {
+        result = gpu_->bindProceduralMaterials(*procedural_);
+        if (result != Result::Ok)
+        {
+            return result;
+        }
     }
     if (!rootCpuParticles_.empty())
     {
@@ -770,7 +793,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             }
             server->multimesh_allocate_data(renderable.multiMesh.get(), static_cast<std::int32_t>(capacity),
                                             godot::RenderingServer::MULTIMESH_TRANSFORM_3D, true,
-                                            draw.atlas.enabled || draw.hasSpriteAnimation);
+                                            draw.hasSpriteAnimation);
             renderable.capacity = capacity;
         }
         if (count == 0) {
@@ -779,6 +802,16 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             renderable.activeCount = 0;
             renderable.boundsValid = false;
             continue;
+        }
+        if (!draw.proceduralMaterial.empty())
+        {
+            if (!procedural_->bindMaterial(scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr,
+                    scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))
+            {
+                return Result::InvalidBinary;
+            }
+            const auto rows = procedural::particleMaterialRows(count);
+            renderable.particleMaterialBytes.resize(static_cast<std::int64_t>(rows * procedural::particleMaterialColumns * sizeof(LibraParticleMaterialValues)));
         }
         auto* buffer = renderable.buffer.ptrw();
         const auto basis = drawTransform.basis;
@@ -791,6 +824,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         }
         std::array<CpuParticleSnapshot,256> particleBatch;
         std::array<CpuParticleTiming,256> timingBatch;
+        std::array<LibraParticleMaterialValues,256> materialBatch;
         for (auto part = std::size_t{}; part < parts; ++part)
         {
             for (auto particleIndex = std::size_t{}; particleIndex < sourceCount; ++particleIndex)
@@ -799,13 +833,26 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 {
                     std::size_t written = 0;
                     result = host.cpuParticleRead(scope, draw.nodeId.data(), particleIndex, particleBatch.data(),
-                                                  draw.atlas.enabled || draw.hasSpriteAnimation ? timingBatch.data()
+                                                  draw.hasSpriteAnimation ? timingBatch.data()
                                                                                                 : nullptr,
                                                   particleBatch.size(), written);
                     if (result != Result::Ok || written != std::min(std::size_t{256}, sourceCount - particleIndex))
                     {
                         return result == Result::Ok ? Result::InvalidBinary : result;
                     }
+                    if (!draw.proceduralMaterial.empty())
+                    {
+                        result = host.cpuParticleReadMaterial(scope, draw.nodeId.data(), particleIndex, materialBatch.data(), materialBatch.size(), written);
+                        if (result != Result::Ok || written != std::min(std::size_t{256}, sourceCount - particleIndex))
+                        {
+                            return result == Result::Ok ? Result::InvalidBinary : result;
+                        }
+                    }
+                }
+                if (!draw.proceduralMaterial.empty())
+                {
+                    const auto offset = (part * sourceCount + particleIndex) * sizeof(LibraParticleMaterialValues);
+                    std::memcpy(renderable.particleMaterialBytes.ptrw() + offset, &materialBatch[particleIndex % 256], sizeof(LibraParticleMaterialValues));
                 }
                 const auto &snapshot = particleBatch[particleIndex % 256];
                 if (snapshot.id == 0)
@@ -858,15 +905,6 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                         data[16 + lane] = static_cast<float>(sprite.uv[lane]);
                     }
                 }
-                else if (draw.atlas.enabled)
-                {
-                    const auto &timing = timingBatch[particleIndex % 256];
-                    const auto frame = draw.atlas.frame(timing.age, timing.life);
-                    data[16] = static_cast<float>(frame % draw.atlas.columns) / draw.atlas.columns;
-                    data[17] = static_cast<float>(frame / draw.atlas.columns) / draw.atlas.rows;
-                    data[18] = 1.0f / draw.atlas.columns;
-                    data[19] = 1.0f / draw.atlas.rows;
-                }
             }
         }
         auto* server = godot::RenderingServer::get_singleton();
@@ -874,6 +912,24 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             return Result::InvalidArgument;
         }
         renderable.activeCount = static_cast<std::uint32_t>(count);
+        if (!draw.proceduralMaterial.empty())
+        {
+            const auto image = godot::Image::create_from_data(procedural::particleMaterialWidth, static_cast<int>(procedural::particleMaterialRows(count)), false,
+                godot::Image::FORMAT_RGBAF, renderable.particleMaterialBytes);
+            if (renderable.particleMaterialTexture.is_null())
+            {
+                renderable.particleMaterialTexture = godot::ImageTexture::create_from_image(image);
+            }
+            else if (renderable.particleMaterialTexture->get_height() != image->get_height())
+            {
+                renderable.particleMaterialTexture->set_image(image);
+            }
+            else
+            {
+                renderable.particleMaterialTexture->update(image);
+            }
+            renderable.spriteMaterial->set_shader_parameter("particle_material_values", renderable.particleMaterialTexture);
+        }
         renderable.boundsValid = updateCpuBounds(renderable, basis);
         if (!renderable.boundsValid) {
             return Result::NonFinite;

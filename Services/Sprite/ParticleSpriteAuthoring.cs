@@ -63,28 +63,30 @@ public static class ParticleSpriteAuthoring
             return target;
         }
         IReadOnlyList<NodeParameterSnapshot> Update(IReadOnlyList<NodeParameterSnapshot>? old) =>
-            (old ?? []).Where(p => p.Id is not ("assetPath" or "textureSource" or "spriteData" or "compositionData" or "flipbookEnabled" or "spriteAnimationEnabled"))
+            (old ?? []).Where(p => p.Id is not ("assetPath" or "spriteData" or "compositionData"))
             .Concat(new NodeParameterSnapshot[] {
                 new("assetPath","string",JsonSerializer.SerializeToElement(asset.Path)),
-                new("textureSource","enum:ab42721e-d2c3-43e9-a96d-c80000000001",JsonSerializer.SerializeToElement(0)),
                 new("spriteData","spriteData",JsonSerializer.SerializeToElement(animation)),
-                new("compositionData","string",JsonSerializer.SerializeToElement(composition?.Serialize() ?? "")),
-                new("spriteAnimationEnabled","bool",JsonSerializer.SerializeToElement(true)),
-                new("flipbookEnabled","bool",JsonSerializer.SerializeToElement(false)) }).ToArray();
-        // Keep the authored sequence when toggled off; applying it enables it again.
+                new("compositionData","string",JsonSerializer.SerializeToElement(composition?.Serialize() ?? "")) }).ToArray();
+        var before=graph.CreateSnapshot();
+        var animationDraw = GraphNodeDefinition.All.Single(d => d.TypeName == "CpuParticleSpriteAnimationDraw");
+        GraphNodeSnapshot UpdateDraw(GraphNodeSnapshot draw) => draw with
+        {
+            Kind = animationDraw.Kind, Name = animationDraw.Name, Parameters = Update(draw.Parameters)
+        };
         if (!CpuParticleSchema.IsContainer(target.Definition.Kind))
         {
-            graph.History.Execute(new SetNodeParametersCommand(target,target.Parameters,Update(target.Parameters),"particle sprite"));
-            return target;
+            var changed = before with { Nodes = before.Nodes.Select(n => n.Id == target.Id ? UpdateDraw(n) : n).ToArray() };
+            graph.History.Execute(new ReplaceGraphSnapshotCommand(graph,before,changed,"Edit particle sprite"));
+            return graph.GetNode(target.Id);
         }
-        var before=graph.CreateSnapshot();
         var targetDraw = before.Nodes.Single(n => n.Id == target.Id).ChildGraph!.Nodes
             .FirstOrDefault(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpriteAnimationDraw")
             ?? before.Nodes.Single(n => n.Id == target.Id).ChildGraph!.Nodes
                 .First(n => CpuParticleSchema.IsRenderer(n.Kind));
         var after=before with { Nodes=before.Nodes.Select(n => n.Id!=target.Id ? n : n with
         { ChildGraph=n.ChildGraph! with { Nodes=n.ChildGraph!.Nodes.Select(draw => draw.Id != targetDraw.Id
-            ? draw : draw with { Parameters=Update(draw.Parameters) }).ToArray() } }).ToArray() };
+            ? draw : UpdateDraw(draw)).ToArray() } }).ToArray() };
         graph.History.Execute(new ReplaceGraphSnapshotCommand(graph,before,after,"Edit particle sprite"));
         return graph.Nodes.Single(n => n.Id==target.Id);
     }

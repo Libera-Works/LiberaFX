@@ -9,12 +9,15 @@
 #include "GameFramework/Actor.h"
 #include "Engine/World.h"
 #include "Engine/Texture2D.h"
+#include "liberafx/procedural/LbParticleMaterial.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 struct FLibraProceduralScope::FImpl
 {
     struct FResource
     {
+        TStrongObjectPtr<UTexture2D> Program;
+        float LocalTime = 0;
         liberafx::procedural_adapter::Identity Key;
         std::shared_ptr<FResource> RetainedDependencies[4];
         TUniquePtr<liberafx::procedural_adapter::Resource> Native;
@@ -50,6 +53,34 @@ struct FLibraProceduralScope::FImpl
     std::vector<FDraw> Draws;
     static FVector Convert(const float* value) { return FVector(value[0], value[2], value[1]) * 100; }
     static FVector3f Direction(const float* value) { return FVector3f(value[0], value[2], value[1]); }
+    static bool UploadProgram(FResource& resource)
+    {
+        const auto& operations = resource.Native->operations();
+        const auto texels = liberafx::procedural::materialProgramTexels(operations.data(), operations.size());
+        if (!resource.Program.IsValid())
+        {
+            auto* texture = UTexture2D::CreateTransient(4, 32, PF_A32B32G32R32F);
+            if (!texture)
+            {
+                return false;
+            }
+            texture->SRGB = false; texture->Filter = TF_Nearest;
+            texture->AddressX = texture->AddressY = TA_Clamp;
+            auto& mip = texture->GetPlatformData()->Mips[0];
+            auto* data = mip.BulkData.Lock(LOCK_READ_WRITE);
+            FMemory::Memcpy(data, texels.data(), sizeof(texels)); mip.BulkData.Unlock();
+            texture->UpdateResource(); resource.Program.Reset(texture);
+        }
+        else
+        {
+            auto* bytes = new uint8[sizeof(texels)];
+            FMemory::Memcpy(bytes, texels.data(), sizeof(texels));
+            auto* region = new FUpdateTextureRegion2D(0, 0, 0, 0, 4, 32);
+            resource.Program->UpdateTextureRegions(0, 1, region, 64, 16, bytes,
+                [](uint8* data, const FUpdateTextureRegion2D* regions) { delete[] data; delete regions; });
+        }
+        return true;
+    }
     bool Upload(FResource& resource)
     {
         auto view = LibraProceduralModelView{};
@@ -166,6 +197,11 @@ bool FLibraProceduralScope::Create(ULibraSpawnableComponent& owner,
                 {
                     return false;
                 }
+                if (phase == 2 && !FImpl::UploadProgram(*resource))
+                {
+                    error = TEXT("Cannot allocate procedural material program.");
+                    return false;
+                }
             }
             cache.insert(key, resource);
             Impl->Resources.emplace(id, std::move(resource));
@@ -220,6 +256,7 @@ bool FLibraProceduralScope::Update(const liberafx::procedural_adapter::Read& rea
             }
             auto dirty = false;
             const auto result = resource->Native->update(read, time, dirty);
+            resource->LocalTime = static_cast<float>(time);
             if (result != LIBRA_OK)
             {
                 error = FString::Printf(TEXT("Procedural evaluation failed (%d)."), result);
@@ -239,6 +276,10 @@ bool FLibraProceduralScope::Update(const liberafx::procedural_adapter::Read& rea
                 if (resource->Geometry ? !Impl->Upload(*resource) : !resource->Gpu->Update(operations.data(), operations.size(), time))
                 {
                     error = TEXT("Procedural upload capacity is busy or unavailable.");
+                    return false;
+                }
+                if (resource->Program.IsValid() && !FImpl::UploadProgram(*resource))
+                {
                     return false;
                 }
                 ++resource->Revision;
@@ -263,6 +304,10 @@ bool FLibraProceduralScope::Update(const liberafx::procedural_adapter::Read& rea
         draw.Local.SetTranslation(draw.Local.GetTranslation() - draw.Local.TransformVector(model.Pivot));
         draw.Primitive->SetLocalBounds(model.Bounds);
         draw.Material->SetVectorParameterValue(TEXT("Tint"), FLinearColor(values[3][0], values[3][1], values[3][2], values[3][3]));
+        if (!data.Material.IsEmpty())
+        {
+            BindMaterial(data.Material, draw.Material.Get());
+        }
     }
     SetPresentation(ownerTransform, visible);
     return true;
@@ -275,6 +320,42 @@ void FLibraProceduralScope::SetPresentation(const FTransform& transform, bool vi
     }
 }
 int32 FLibraProceduralScope::DrawCount() const { return Impl->Draws.size(); }
+bool FLibraProceduralScope::GetMaterialBinding(const FString& resourceId, FLibraProceduralMaterialBinding& output) const
+{
+    const auto found = Impl->Resources.find(resourceId);
+    if (found == Impl->Resources.end() || !found->second->Program.IsValid())
+    {
+        return false;
+    }
+    const auto& resource = *found->second;
+    const auto& definition = resource.Native->definition();
+    output.Program = resource.Program.Get(); output.Count = definition.pixel.operationCount;
+    output.OutputRegister = definition.pixel.outputRegister; output.Time = resource.LocalTime; output.Emission = definition.emission;
+    for (auto slot = 0; slot < 4; ++slot)
+    {
+        output.Textures[slot] = resource.RetainedDependencies[slot] ? resource.RetainedDependencies[slot]->Gpu->GetTexture() : LibraProceduralMaterial::WhiteTexture();
+    }
+    return true;
+}
+bool FLibraProceduralScope::BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material) const
+{
+    auto binding = FLibraProceduralMaterialBinding{};
+    if (!material || !GetMaterialBinding(resourceId, binding))
+    {
+        return false;
+    }
+    material->SetTextureParameterValue(TEXT("PixelProgram"), binding.Program);
+    material->SetScalarParameterValue(TEXT("PixelCount"), binding.Count);
+    material->SetScalarParameterValue(TEXT("PixelOutput"), binding.OutputRegister);
+    material->SetScalarParameterValue(TEXT("PixelTime"), binding.Time);
+    material->SetScalarParameterValue(TEXT("Emission"), binding.Emission);
+    for (auto slot = 0; slot < 4; ++slot)
+    {
+        material->SetTextureParameterValue(FName(*FString::Printf(TEXT("PixelTexture%d"), slot)), binding.Textures[slot]);
+    }
+    return true;
+}
+
 UTexture* FLibraProceduralScope::GetResourceTexture(const FString& resourceId) const
 {
     if (!Impl || resourceId.IsEmpty())

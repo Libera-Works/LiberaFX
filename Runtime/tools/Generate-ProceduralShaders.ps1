@@ -12,7 +12,7 @@ $glsl = $functions.Replace('[unroll]', '').Replace('[loop]', '')
 $glsl = $glsl.Replace('[numthreads(8,8,1)]', 'layout(local_size_x=8,local_size_y=8,local_size_z=1) in;')
 $glsl = $glsl.Replace('void Generate(uint3 id : SV_DispatchThreadID)', 'void main()')
 $glsl = $glsl.Replace('if(any(id.xy>=_Resolution)) return;', 'uvec3 id=gl_GlobalInvocationID; if(any(greaterThanEqual(id.xy,uvec2(_Resolution)))) return;')
-foreach ($type in @{float2='vec2';float4='vec4';int2='ivec2';uint3='uvec3';uint4='uvec4'}.GetEnumerator()) {
+foreach ($type in @{float2='vec2';float3='vec3';float4='vec4';int2='ivec2';uint3='uvec3';uint4='uvec4'}.GetEnumerator()) {
     $glsl = $glsl.Replace($type.Key, $type.Value)
 }
 $glsl = $glsl.Replace('lerp(', 'mix(').Replace('frac(', 'fract(').Replace('fmod(', 'mod(')
@@ -20,11 +20,39 @@ $glsl = $glsl.Replace('asuint(', 'floatBitsToUint(')
 $glsl = $glsl.Replace('_LocalTime.xxxx', 'vec4(_LocalTime)')
 $glsl = $glsl.Replace('all(isfinite(v))', '(!any(isnan(v)) && !any(isinf(v)))')
 $glsl = $glsl.Replace('clamp(v,-65504.0,65504.0)', 'clamp(v,vec4(-65504.0),vec4(65504.0))')
+$glsl = $glsl.Replace('clamp(frame,0.0,cells-1.0)', 'clamp(frame,0.0,cells-1.0)')
 $glsl = $glsl.Replace('max(a,1e-6)', 'max(a,vec4(1e-6))').Replace('clamp(op.p.x,-32,32)', 'clamp(op.p.x,-32.0,32.0)')
 $glsl = $glsl.Replace('pow(max(a,vec4(1e-6)),clamp(op.p.x,-32.0,32.0))', 'pow(max(a,vec4(1e-6)),vec4(clamp(op.p.x,-32.0,32.0)))')
 $glsl = [regex]::Replace($glsl, '(case (?:4|5|6|7|8|9|10|11|12|13|14|28): v=)(.*?);', '$1vec4($2);')
 $glsl = [regex]::Replace($glsl, '(_Texture[0-3])\.SampleLevel\(sampler_linear_repeat,a.xy,0\)', 'textureLod($1,a.xy,0.0)')
-$glsl = $glsl.Replace('_Output[id.xy]=regs[min(_OutputRegister,_OperationCount)];', 'imageStore(_Output,ivec2(id.xy),regs[min(_OutputRegister,_OperationCount)]);')
+$glsl = $glsl.Replace('_Output[id.xy]=EvaluatePixel((vec2(id.xy)+.5)/_Resolution,particle);', 'imageStore(_Output,ivec2(id.xy),EvaluatePixel((vec2(id.xy)+.5)/float(_Resolution),particle));')
+$spatialBody = $glsl.Substring(0, $glsl.IndexOf('layout(local_size_x'))
+$spatialBody = [regex]::Replace($spatialBody, '_Operations\[([ij])\]', 'ReadPixelOperation(int($1))')
+$spatialHeader = @'
+struct PixelOperation { uint kind; uint inputA; uint inputB; uint seed; vec4 p; vec4 q; vec4 r; };
+uniform sampler2D pixel_program : filter_nearest, repeat_disable;
+uniform int pixel_count=0;
+uniform int pixel_output=0;
+uniform float pixel_time=0.0;
+uniform float pixel_emission=1.0;
+uniform sampler2D _Texture0 : filter_linear, repeat_enable;
+uniform sampler2D _Texture1 : filter_linear, repeat_enable;
+uniform sampler2D _Texture2 : filter_linear, repeat_enable;
+uniform sampler2D _Texture3 : filter_linear, repeat_enable;
+float saturate(float x) { return clamp(x,0.0,1.0); }
+vec4 saturate(vec4 x) { return clamp(x,vec4(0),vec4(1)); }
+PixelOperation ReadPixelOperation(int i) {
+    vec4 header=texelFetch(pixel_program,ivec2(0,i),0);
+    uint packed=uint(header.x);
+    return PixelOperation(packed&63u,uint(header.y),uint(header.z),(packed>>6u)|(uint(header.w)<<16u),texelFetch(pixel_program,ivec2(1,i),0),texelFetch(pixel_program,ivec2(2,i),0),texelFetch(pixel_program,ivec2(3,i),0));
+}
+'@
+$spatialBody = $spatialBody.Replace('_OperationCount', 'uint(pixel_count)').Replace('_OutputRegister', 'uint(pixel_output)').Replace('_LocalTime', 'pixel_time')
+$spatialBody = [regex]::Replace($spatialBody, '(>>|<<)\s*(\d+)\b(?!u)', '${1}${2}u')
+$spatialBody = [regex]::Replace($spatialBody, 'case (\d+):', 'case ${1}u:')
+$spatialBody = $spatialBody.Replace('clamp(sv,-65504.0,65504.0)', 'clamp(sv,vec4(-65504.0),vec4(65504.0))')
+$spatialBody = $spatialBody.Replace('p, q, r;', 'p; vec4 q; vec4 r;').Replace('standard, color, custom0, custom1, custom2, custom3;', 'standard; vec4 color; vec4 custom0; vec4 custom1; vec4 custom2; vec4 custom3;')
+$godotSpatialContent = "${banner}#pragma once`nnamespace liberafx::godot_adapter::procedural_shader {`ninline constexpr auto material = R`"PFXSPATIAL(`n$spatialHeader`n$spatialBody`n)PFXSPATIAL`";`n}`n"
 $header = @'
 #version 450
 struct PixelOperation { uint kind, inputA, inputB, seed; vec4 p, q, r; };
@@ -46,6 +74,30 @@ $glsl = $header.Replace("`r`n", "`n") + "`n" + $glsl
 $godotContent = "${banner}#pragma once`nnamespace liberafx::godot_adapter::procedural_shader {`ninline constexpr auto source = R`"PFXGLSL(`n$glsl`n)PFXGLSL`";`n}`n"
 
 $unityContent = "${banner}$source"
+$fragment = $source.Substring(0, $source.IndexOf('[numthreads(8,8,1)]')).Replace('#pragma kernel Generate', '').Replace('RWTexture2D<float4> _Output;', '')
+$fragmentContent = "${banner}#ifndef LIBRA_PIXEL_PROGRAM_INCLUDED`n#define LIBRA_PIXEL_PROGRAM_INCLUDED`n${fragment}`n#endif`n"
+$unrealFragment = $functions.Substring(0, $functions.IndexOf('[numthreads(8,8,1)]'))
+$unrealFragment = $unrealFragment.Replace('ParticleMaterialValues particle)', 'ParticleMaterialValues particle, PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, SamplerState linearSampler)')
+$unrealFragment = $unrealFragment.Replace(',particle)', ',particle,context,program,texture0,texture1,texture2,texture3,linearSampler)')
+$unrealFragment = [regex]::Replace($unrealFragment, '_Operations\[([ij])\]', 'ReadPixelOperation(program,$1)')
+$unrealFragment = $unrealFragment.Replace('_LocalTime', 'context.time').Replace('_OperationCount', 'context.count').Replace('_OutputRegister', 'context.outputRegister')
+foreach ($slot in 0..3) { $unrealFragment = $unrealFragment.Replace("_Texture$slot", "texture$slot") }
+$unrealFragment = $unrealFragment.Replace('sampler_linear_repeat', 'linearSampler')
+$unrealFragmentHeader = @'
+struct PixelOperation { uint kind, inputA, inputB, seed; float4 p, q, r; };
+struct PixelProgramContext {
+    uint count, outputRegister;
+    float time;
+};
+PixelOperation ReadPixelOperation(Texture2D program, uint index) {
+    float4 h=program.Load(int3(0,index,0)); uint packed=uint(h.x);
+    PixelOperation op;
+    op.kind=packed&63u;op.inputA=uint(h.y);op.inputB=uint(h.z);op.seed=(packed>>6)|(uint(h.w)<<16);
+    op.p=program.Load(int3(1,index,0));op.q=program.Load(int3(2,index,0));op.r=program.Load(int3(3,index,0));
+    return op;
+}
+'@
+$unrealFragmentContent = "${banner}#ifndef LIBRA_PIXEL_MATERIAL_INCLUDED`n#define LIBRA_PIXEL_MATERIAL_INCLUDED`n$unrealFragmentHeader`n$unrealFragment`n#endif`n"
 
 $unrealBody = $source.Replace('#pragma kernel Generate', '#include "/Engine/Public/Platform.ush"')
 # UE's stable constant-buffer parser requires parameter names to start with a letter.
@@ -53,6 +105,9 @@ $unrealBody = [regex]::Replace($unrealBody, '\b_(OperationCount|OutputRegister|R
 $unrealContent = "${banner}$unrealBody"
 
 $targets = @(
+    @{ Path = (Join-Path $RuntimeRoot 'Integrations/Unreal/LibraRuntimeForUnreal/Shaders/Private/LibraPixelMaterial.ush'); Content = $unrealFragmentContent },
+    @{ Path = (Join-Path $RuntimeRoot 'Integrations/Godot/src/Procedural/LibraProceduralMaterialShader.h'); Content = $godotSpatialContent },
+    @{ Path = (Join-Path $RuntimeRoot 'Integrations/Unity/Runtime/Resources/LibraPixelProgram.hlsl'); Content = $fragmentContent },
     @{ Path = (Join-Path $RuntimeRoot 'Integrations/Unity/Runtime/Resources/LibraProcedural.compute'); Content = $unityContent },
     @{ Path = (Join-Path $RuntimeRoot 'Integrations/Godot/src/Procedural/LibraProceduralShaderSource.h'); Content = $godotContent },
     @{ Path = (Join-Path $RuntimeRoot 'Integrations/Unreal/LibraRuntimeForUnreal/Shaders/Private/LibraProcedural.usf'); Content = $unrealContent }

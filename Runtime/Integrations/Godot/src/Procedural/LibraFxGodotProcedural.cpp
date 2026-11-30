@@ -14,6 +14,8 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <map>
 #include "liberafx/host/LbProceduralCache.h"
+#include "liberafx/procedural/LbParticleMaterial.h"
+#include "LibraProceduralMaterialShader.h"
 
 namespace liberafx::godot_adapter {
 namespace procedural_godot {
@@ -276,6 +278,8 @@ static auto prepare(const std::vector<std::uint8_t>& bytes, Definition& output) 
 }
 struct Resource
 {
+    Ref<ImageTexture> programTexture;
+    double localTime = 0;
     procedural_adapter::Identity key;
     std::array<std::shared_ptr<Resource>, 4> retainedDependencies;
     std::unique_ptr<procedural_adapter::Resource> native;
@@ -385,6 +389,13 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
                     UtilityFunctions::push_error(error);
                     return Result::NotReady;
                 }
+                if (phase == 2)
+                {
+                    const auto texels = procedural::materialProgramTexels(data.native.operations.data(), data.native.operations.size());
+                    auto bytes = PackedByteArray{}; bytes.resize(sizeof(texels));
+                    std::memcpy(bytes.ptrw(), texels.data(), sizeof(texels));
+                    resource.programTexture = ImageTexture::create_from_image(Image::create_from_data(4, 32, false, Image::FORMAT_RGBAF, bytes));
+                }
             }
             cache.insert(key, retainedResource);
             scope->resources.emplace(id, std::move(retainedResource));
@@ -406,12 +417,13 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             shaders[shaderIndex].instantiate();
             const auto mode = String("shader_type spatial;\nrender_mode unshaded, shadows_disabled, depth_draw_never, ") +
                 (format.blend == 1 ? "blend_add, " : "blend_mix, ") + (format.doubleSided ? "cull_disabled;\n" : "cull_back;\n");
-            shaders[shaderIndex]->set_code(mode + String(R"(
+            shaders[shaderIndex]->set_code(mode + String(procedural_shader::material) + String(R"(
 uniform sampler2D generated_texture : filter_linear, repeat_enable;
 uniform vec4 tint = vec4(1.0);
 uniform float emission = 1.0;
 void fragment() {
-    vec4 value = texture(generated_texture, UV) * COLOR * tint;
+    ParticleMaterialValues particle=ParticleMaterialValues(vec4(0),vec4(0),vec4(0),vec4(0),vec4(0),vec4(0));
+    vec4 value = (pixel_count>0?EvaluatePixel(UV,particle):texture(generated_texture, UV)) * COLOR * tint;
     ALBEDO = value.rgb * emission;
     ALPHA = value.a;
 }
@@ -515,6 +527,7 @@ auto ProceduralPackageRenderer::update(SpawnableHost& host, double time) -> Resu
                 }
                 auto dirty = false;
                 const auto result = resource.native->update(read, localTime, dirty);
+                resource.localTime = localTime;
                 if (result != LIBRA_OK)
                 {
                     return static_cast<Result>(result);
@@ -543,12 +556,24 @@ auto ProceduralPackageRenderer::update(SpawnableHost& host, double time) -> Resu
                 {
                     return Result::NotReady;
                 }
+                if (resource.programTexture.is_valid())
+                {
+                    const auto& operations = resource.native->operations();
+                    const auto texels = procedural::materialProgramTexels(operations.data(), operations.size());
+                    auto bytes = PackedByteArray{}; bytes.resize(sizeof(texels));
+                    std::memcpy(bytes.ptrw(), texels.data(), sizeof(texels));
+                    resource.programTexture->update(Image::create_from_data(4, 32, false, Image::FORMAT_RGBAF, bytes));
+                }
                 ++resource.revision;
             }
         }
         for (auto i = std::size_t{}; i < scope->draws.size(); ++i)
         {
             const auto& definition = scope->definition->draws[i]; auto& draw = scope->draws[i];
+            if (!definition.material.empty())
+            {
+                bindMaterial(scope->instance == 0 ? nullptr : scope->container.data(), scope->instance, definition.material, draw.material);
+            }
             float values[4][4]{};
             for (auto input = 0u; input < 4; ++input)
             {
@@ -603,6 +628,47 @@ auto ProceduralPackageRenderer::drawCount() const -> std::size_t
     }
     return count;
 }
+auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std::uint64_t instance,
+    const std::string& resourceId, const godot::Ref<godot::ShaderMaterial>& material) const -> bool
+{
+    if (!impl_ || material.is_null())
+    {
+        return false;
+    }
+    auto target = procedural_godot::Id{};
+    if (container)
+    {
+        std::memcpy(target.data(), container, target.size());
+    }
+    for (const auto& scope : impl_->scopes)
+    {
+        if (scope->container != target || scope->instance != instance)
+        {
+            continue;
+        }
+        const auto found = scope->resources.find(resourceId);
+        if (found == scope->resources.end() || !found->second || found->second->programTexture.is_null())
+        {
+            return false;
+        }
+        const auto& resource = *found->second;
+        const auto& definition = resource.native->definition();
+        material->set_shader_parameter("pixel_program", resource.programTexture);
+        material->set_shader_parameter("pixel_count", static_cast<int>(definition.pixel.operationCount));
+        material->set_shader_parameter("pixel_output", static_cast<int>(definition.pixel.outputRegister));
+        material->set_shader_parameter("pixel_time", resource.localTime);
+        material->set_shader_parameter("pixel_emission", definition.emission);
+        for (auto slot = 0u; slot < 4; ++slot)
+        {
+            const auto texture = resource.retainedDependencies[slot] ?
+                godot::Ref<godot::Texture2D>(resource.retainedDependencies[slot]->gpu->texture()) : godot::Ref<godot::Texture2D>(impl_->white);
+            material->set_shader_parameter(godot::String("_Texture") + godot::String::num_uint64(slot), texture);
+        }
+        return true;
+    }
+    return false;
+}
+
 auto ProceduralPackageRenderer::resolveResourceTexture(const std::uint8_t* container, std::uint64_t instance,
     const std::string& resourceId, godot::Ref<godot::Texture2D>& outTexture,
     int& outBlend, bool& outDoubleSided, float& outEmission) const -> bool

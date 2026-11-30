@@ -14,6 +14,7 @@ class UMaterialInterface;
 class FLibraSpawnableRenderState;
 class FLibraSpawnableDebugState;
 class FLibraSkeletalPoseRuntime;
+struct LibraParticleMaterialValues;
 
 // Keep deletion of these private runtime types out of the UHT-generated
 // vtable-helper translation unit, where only forward declarations are visible.
@@ -260,6 +261,8 @@ public:
     ELibraRuntimeResult ReadCpuParticleBatch(FGuid containerId, int64 instanceId, FGuid systemId,
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, liberafx::CpuParticleTiming* timings,
         SIZE_T capacity, SIZE_T& written) const;
+    ELibraRuntimeResult ReadCpuParticleMaterialBatch(FGuid containerId, int64 instanceId, FGuid systemId,
+        SIZE_T first, LibraParticleMaterialValues* values, SIZE_T capacity, SIZE_T& written) const;
     ELibraRuntimeResult ReadCpuParticleAt(FGuid containerId, int64 instanceId,
         FGuid systemId, SIZE_T index, uint64& particleId,
         double& positionX, double& positionY, double& positionZ,

@@ -1,5 +1,4 @@
 #include "LibraFxGodotRenderDetail.h"
-#include "LibraFxGodotAtlas.h"
 #include "liberafx/LbRenderMath.h"
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -709,11 +708,6 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             auto spriteResult = readParticleSprite(item.get("spriteAnimation", godot::Variant{}),
                                                    draw.hasSpriteAnimation, draw.spriteAnimation);
             if (spriteResult != Result::Ok || (draw.hasSpriteAnimation && cpuVersion < 4))
-            {
-                return Result::InvalidBinary;
-            }
-            if (!readParticleAtlas(item.get("flipbook",godot::Variant{}),draw.atlas)) return Result::InvalidBinary;
-            if (draw.hasSpriteAnimation && draw.atlas.enabled)
             {
                 return Result::InvalidBinary;
             }

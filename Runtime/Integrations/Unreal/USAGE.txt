@@ -535,19 +535,20 @@ CPU particle Sprite billboards
   AssetBindings or package resource overrides, or use `builtin:white`.
 
   Bind a Translucent material as `builtin:cpu-particle-alpha`, or an Additive
-  material as `builtin:cpu-particle-additive`. CPU materials are not bundled.
+  material as `builtin:cpu-particle-additive` for the legacy default sprite path.
+  Procedural Material uses the bundled v3 Particle master materials directly.
+  Connect EngineMaterial to select an external CPU material explicitly.
   Use Unlit, Two Sided and Used with Instanced Static Meshes. Use a texture
   parameter named `Texture` at TexCoord 0. Read PerInstanceCustomData indices
   0–3 as R/G/B/A, pass them to the pixel shader via VertexInterpolator, then
   multiply texture RGB by instance RGB into Emissive and texture alpha by
   instance alpha into Opacity. Ordinary sprite Tint is not per-instance color.
 
-  CPU Flipbook (cpuParticleVersion 3) also requires vector parameter AtlasRect,
-  default (0,0,1,1). Sample Texture with TexCoord0 * AtlasRect.zw + AtlasRect.xy.
-  Cells are numbered left-to-right, top-to-bottom. Frame-specific dynamic
-  materials group particles into at most 256 instanced batches per emitter
-  scope. The matching native runtime supplies age/lifetime without changing
-  the 80-byte particle snapshot ABI.
+  Legacy CPU Flipbook has been removed. Procedural Material's FlipbookUV
+  evaluates per particle in the same batch. Sprite editor sequence/composition
+  materials still use AtlasRect (default 0,0,1,1) for their authored cells.
+  Shared material attributes use an additive 96-byte ABI; the 80-byte particle
+  snapshot is unchanged. See source SDK docs/particle-material.md.
 
   Native snapshots update the instanced planes on the game thread.
   `drawScale` multiplies effect-local position and XY size. The effect camera

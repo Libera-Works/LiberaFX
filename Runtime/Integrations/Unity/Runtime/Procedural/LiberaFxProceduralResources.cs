@@ -139,6 +139,7 @@ namespace LiberaFx.Unity
         private LibraPixelOperation[] operations;
         private readonly List<LiberaFxProceduralBinding> bindings = new List<LiberaFxProceduralBinding>();
         private readonly List<LiberaFxProceduralResource> dependencies = new List<LiberaFxProceduralResource>();
+        private readonly Texture[] fragmentTextures = new Texture[4];
         private readonly ulong[] dependencyRevisions = new ulong[4];
         private IntPtr native;
         private LibraProceduralVertex[] vertices;
@@ -247,6 +248,7 @@ namespace LiberaFx.Unity
                 {
                     compute = UnityEngine.Object.Instantiate(source); kernel = compute.FindKernel("Generate");
                     operationBuffer = new ComputeBuffer(operations.Length, 64, ComputeBufferType.Structured);
+                    operationBuffer.SetData(operations);
                     texture = new RenderTexture(recipe.resolution, recipe.resolution, 0, RenderTextureFormat.ARGBHalf,
                         RenderTextureReadWrite.Linear) { name = "Libera FX " + payload.kind, enableRandomWrite = true,
                         wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear, useMipMap = false };
@@ -284,6 +286,7 @@ namespace LiberaFx.Unity
                 if (model || reference.slot < 0 || reference.slot >= 4 || !resources.TryGetValue(reference.producerNodeId, out var source) ||
                     source.definition.kind != "ProceduralTexture") throw new InvalidOperationException("Invalid procedural texture reference.");
                 compute.SetTexture(kernel, "_Texture" + reference.slot, source.texture);
+                fragmentTextures[reference.slot] = source.texture;
                 textureMask |= 1u << reference.slot;
                 dependencies.Add(source); ++source.leases;
             }
@@ -341,6 +344,19 @@ namespace LiberaFx.Unity
                     if (operation.kind == 30 && (textureMask & (1u << (int)operation.a.x)) == 0)
                         throw new InvalidOperationException("Procedural material samples an unconnected texture slot.");
             }
+        }
+        internal void BindFragment(Material material)
+        {
+            if (model || definition.kind != "ProceduralMaterial")
+                throw new InvalidOperationException("Only ProceduralMaterial can bind a fragment program.");
+            material.SetInteger("_UsePixelProgram", 1);
+            material.SetBuffer("_Operations", operationBuffer);
+            material.SetInteger("_OperationCount", operations.Length);
+            material.SetInteger("_OutputRegister", (int)definition.recipe.outputRegister);
+            material.SetFloat("_LocalTime", double.IsNaN(previousTime) ? 0 : (float)previousTime);
+            material.SetFloat("_Emission", definition.recipe.emission);
+            for (var slot = 0; slot < 4; ++slot)
+                material.SetTexture("_Texture" + slot, fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
         }
         private void Upload(LibraProceduralView view)
         {

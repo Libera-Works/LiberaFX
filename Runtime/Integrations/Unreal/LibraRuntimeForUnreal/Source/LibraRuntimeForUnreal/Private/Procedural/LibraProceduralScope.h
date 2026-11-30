@@ -6,6 +6,8 @@ class FJsonObject;
 class UTexture;
 class ULibraSpawnableComponent;
 struct FLibraProceduralDefinition;
+struct FLibraProceduralMaterialBinding;
+class UMaterialInstanceDynamic;
 namespace LibraProcedural
 {
 bool Prepare(const TSharedPtr<FJsonObject>& config, TSharedPtr<FLibraProceduralDefinition>& output, FString& error);
@@ -23,6 +25,8 @@ public:
     void SetPresentation(const FTransform& transform, bool visible);
     int32 DrawCount() const;
     UTexture* GetResourceTexture(const FString& resourceId) const;
+    bool GetMaterialBinding(const FString& resourceId, FLibraProceduralMaterialBinding& output) const;
+    bool BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material) const;
 private:
     struct FImpl;
     TUniquePtr<FImpl> Impl;

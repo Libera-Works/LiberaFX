@@ -11,27 +11,15 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "inputPorts": [
-    { "id": "material", "name": "Material", "portType": "Material", "category": "Parameter" }
+    {
+      "id": "material",
+      "name": "Material",
+      "portType": "Material",
+      "category": "Parameter"
+    }
   ],
   "outputPorts": [],
   "parameters": [
-    {
-      "id": "textureSource",
-      "name": "Texture source",
-      "displayNameKey": "Cpu.Texture.Source",
-      "type": "enum:ab42721e-d2c3-43e9-a96d-c80000000001",
-      "defaultValue": 0
-    },
-    {
-      "id": "assetPath",
-      "name": "Texture",
-      "type": "string",
-      "defaultValue": "",
-      "enabledWhen": {
-        "parameter": "textureSource",
-        "equals": 0
-      }
-    },
     {
       "id": "blendMode",
       "name": "Blend (Alpha / Additive)",
@@ -59,79 +47,6 @@
       "name": "Draw scale",
       "type": "float",
       "defaultValue": 1
-    },
-    {
-      "id": "flipbookEnabled",
-      "name": "Flipbook",
-      "displayNameKey": "Cpu.Atlas.flipbookEnabled",
-      "type": "bool",
-      "defaultValue": false
-    },
-    {
-      "id": "atlasColumns",
-      "name": "Columns",
-      "displayNameKey": "Cpu.Atlas.atlasColumns",
-      "type": "int",
-      "defaultValue": 1,
-      "enabledWhen": {
-        "parameter": "flipbookEnabled",
-        "equals": true
-      }
-    },
-    {
-      "id": "atlasRows",
-      "name": "Rows",
-      "displayNameKey": "Cpu.Atlas.atlasRows",
-      "type": "int",
-      "defaultValue": 1,
-      "enabledWhen": {
-        "parameter": "flipbookEnabled",
-        "equals": true
-      }
-    },
-    {
-      "id": "atlasFps",
-      "name": "Frames per second",
-      "displayNameKey": "Cpu.Atlas.atlasFps",
-      "type": "float",
-      "defaultValue": 0,
-      "enabledWhen": {
-        "parameter": "flipbookEnabled",
-        "equals": true
-      }
-    },
-    {
-      "id": "atlasLoop",
-      "name": "Loop",
-      "displayNameKey": "Cpu.Atlas.atlasLoop",
-      "type": "bool",
-      "defaultValue": true,
-      "enabledWhen": {
-        "parameter": "flipbookEnabled",
-        "equals": true
-      }
-    },
-    {
-      "id": "atlasStartFrame",
-      "name": "First frame (zero-based)",
-      "displayNameKey": "Cpu.Atlas.atlasStartFrame",
-      "type": "int",
-      "defaultValue": 0,
-      "enabledWhen": {
-        "parameter": "flipbookEnabled",
-        "equals": true
-      }
-    },
-    {
-      "id": "atlasOverLife",
-      "name": "Fit animation to particle lifetime",
-      "displayNameKey": "Cpu.Atlas.atlasOverLife",
-      "type": "bool",
-      "defaultValue": false,
-      "enabledWhen": {
-        "parameter": "flipbookEnabled",
-        "equals": true
-      }
     }
   ]
 }

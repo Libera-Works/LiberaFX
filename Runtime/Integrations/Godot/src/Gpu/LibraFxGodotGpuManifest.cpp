@@ -690,7 +690,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, Emitter& 
         text(metadata, "purpose") != "SourceExport" || runtimeExecuted.get_type() != Variant::BOOL ||
         static_cast<bool>(runtimeExecuted) || text(metadata, "format") != "Usf" ||
         number(metadata, "particleStride") != particleStride || number(metadata, "uniformBufferBytes") != 48 ||
-        (number(delivery, "rendererBindingsVersion") != 1 && number(delivery, "rendererBindingsVersion") != 2))
+        (number(delivery, "rendererBindingsVersion") != 1 && number(delivery, "rendererBindingsVersion") != 2 && number(delivery, "rendererBindingsVersion") != 3))
     {
         return fail(error, "Unsupported packaged LGPK metadata or renderer ABI", Result::UnsupportedBinary);
     }
@@ -938,9 +938,19 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, Emitter& 
             Result::UnsupportedBinary);
     }
     emitter.additive = material == "builtin:unlit-additive";
+    if (renderer.get("proceduralMaterial", Variant{}).get_type() == Variant::STRING)
+    {
+        auto id = NodeId{};
+        const auto source = text(renderer, "proceduralMaterial");
+        if (!nodeId(source, id))
+        {
+            return fail(error, "Invalid procedural material identity");
+        }
+        emitter.proceduralMaterial = source.utf8().get_data();
+    }
     const auto spriteResult = readParticleSprite(renderer.get("spriteAnimation", Variant{}), emitter.hasSpriteAnimation,
                                                  emitter.spriteAnimation);
-    if (spriteResult != Result::Ok || (emitter.hasSpriteAnimation && number(delivery, "rendererBindingsVersion") != 2))
+    if (spriteResult != Result::Ok || (emitter.hasSpriteAnimation && number(delivery, "rendererBindingsVersion") < 2))
     {
         return fail(error, "Invalid GPU Sprite editor animation", Result::InvalidBinary);
     }

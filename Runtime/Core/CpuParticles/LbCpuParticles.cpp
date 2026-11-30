@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "liberafx/math/LbRandomMath.h"
 
 namespace liberafx {
 using namespace cpu_particle_detail;
@@ -260,6 +261,60 @@ auto CpuParticleWorld::read(const std::uint8_t systemId[16], std::size_t first,
             if (timings) timings[index]={system->particleData.age[slot],system->particleData.life[slot]};
         }
         written=count;
+        return Result::Ok;
+    }
+    return Result::InvalidHandle;
+}
+
+auto CpuParticleWorld::readMaterial(const std::uint8_t systemId[16], std::size_t first,
+    LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written) const noexcept -> Result
+{
+    written = 0;
+    if (!systemId || !values || capacity == 0)
+    {
+        return Result::InvalidArgument;
+    }
+    for (const auto& system : impl_->systems)
+    {
+        if (std::memcmp(systemId, system->id.data(), 16) != 0)
+        {
+            continue;
+        }
+        if (first > system->live)
+        {
+            return Result::InvalidArgument;
+        }
+        const auto count = std::min(capacity, system->live - first);
+        for (auto i = std::size_t{}; i < count; ++i)
+        {
+            const auto slot = system->activeIndices[first + i];
+            const auto& data = system->particleData;
+            auto out = LibraParticleMaterialValues{};
+            out.standard[0] = data.life[slot] > 0 ? static_cast<float>(std::clamp(data.age[slot] / data.life[slot], 0.0, 1.0)) : 0;
+            out.standard[1] = static_cast<float>(data.age[slot]);
+            out.standard[2] = static_cast<float>(data.life[slot]);
+            out.standard[3] = static_cast<float>(math::randomUnit(system->seed, static_cast<std::uint32_t>(data.id[slot]), 17));
+            for (auto c = 0u; c < 4; ++c)
+            {
+                out.color[c] = static_cast<float>(data.color[c][slot]);
+            }
+            for (auto c = std::size_t{}; c < std::min(std::size_t{16}, data.custom.size()); ++c)
+            {
+                out.custom[c] = static_cast<float>(data.custom[c][slot]);
+            }
+            for (const auto& block : {std::pair{out.standard, 4u}, std::pair{out.color, 4u}, std::pair{out.custom, 16u}})
+            {
+                for (auto c = 0u; c < block.second; ++c)
+                {
+                    if (!std::isfinite(block.first[c]))
+                    {
+                        return Result::NonFinite;
+                    }
+                }
+            }
+            values[i] = out;
+        }
+        written = count;
         return Result::Ok;
     }
     return Result::InvalidHandle;

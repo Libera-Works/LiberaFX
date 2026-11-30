@@ -1,7 +1,6 @@
 #include "ProgramFixture.h"
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbParticleAtlas.h"
 #include "../Core/CpuParticles/LbCpuParticlesInternal.h"
 #ifdef NDEBUG
 #undef NDEBUG
@@ -9,6 +8,7 @@
 #include <cassert>
 #include <fstream>
 #include <iterator>
+#include <iostream>
 
 namespace liberafx::cpu_particle_tests {
 using Bytes = std::vector<std::uint8_t>;
@@ -67,59 +67,6 @@ auto inlineJob(void*, Job job, void* context) noexcept -> bool
 }
 void poolTests()
 {
-    auto atlas = ParticleAtlas{};
-    atlas.enabled = true;
-    atlas.columns = 2;
-    atlas.rows = 2;
-    atlas.fps = 4;
-    assert(atlas.valid() && atlas.frame(0, 2) == 0 && atlas.frame(0.25, 2) == 1);
-    assert(atlas.frame(0.75, 2) == 3 && atlas.frame(1, 2) == 0);
-    atlas.startFrame = 1;
-    assert(atlas.frame(0, 2) == 1 && atlas.frame(0.75, 2) == 0);
-    atlas.loop = false;
-    assert(atlas.frame(-1, 2) == 1 && atlas.frame(0.5, 2) == 3 && atlas.frame(1e100, 2) == 3);
-    atlas.overLife = true;
-    assert(atlas.frame(0, 3) == 1 && atlas.frame(1, 3) == 2 && atlas.frame(2, 3) == 3);
-    assert(atlas.frame(3, 3) == 3 && atlas.frame(0, 0) == 1);
-    atlas.columns = 0;
-    assert(!atlas.valid() && atlas.frame(1, 2) == 0);
-    // C-01 parity vectors (matching Tests/ParticleAtlasTests.cs)
-    {
-        auto checkInvalid = [](std::uint32_t cols, std::uint32_t rows, std::uint32_t start, double fps) {
-            auto a = ParticleAtlas{};
-            a.enabled = true;
-            a.columns = cols;
-            a.rows = rows;
-            a.startFrame = start;
-            a.fps = fps;
-            assert(!a.valid() && a.frame(0.5, 1.0) == 0);
-        };
-        checkInvalid(0, 1, 0, 10);
-        checkInvalid(65, 1, 0, 10);
-        checkInvalid(16, 17, 0, 10);
-        checkInvalid(2, 2, 4, 10);
-        checkInvalid(2, 2, 0, -1);
-        checkInvalid(2, 2, 0, 1001);
-        checkInvalid(2, 2, 0, std::numeric_limits<double>::quiet_NaN());
-
-        auto a = ParticleAtlas{};
-        a.enabled = true;
-        a.columns = 2;
-        a.rows = 2;
-        a.startFrame = 3;
-        a.fps = 0;
-        assert(a.valid() && a.frame(1.5, 2.0) == 3);
-        a.fps = 4;
-        a.loop = false;
-        assert(a.frame(0.0, 2.0) == 3 && a.frame(10.0, 2.0) == 3);
-        a.startFrame = 1;
-        a.loop = true;
-        assert(a.frame(-0.5, 2.0) == 1);
-        assert(a.frame(std::numeric_limits<double>::quiet_NaN(), 2.0) == 0);
-        assert(a.frame(0.5, std::numeric_limits<double>::infinity()) == 0);
-        a.overLife = true;
-        assert(a.frame(1.0, 0.0) == 1 && a.frame(1.0, -2.0) == 1 && a.frame(-1.0, 2.0) == 1);
-    }
     auto bytes = payload(8, 3, 0);
     auto world = std::unique_ptr<CpuParticleWorld>{};
     assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::Ok);
@@ -144,6 +91,16 @@ void poolTests()
     assert(world->advance(root, 0, true, {}) == Result::Ok && world->activeCount() == 3);
     assert(world->advance(root, 1, false, {}) == Result::Ok && world->activeCount() == 3);
     assert(world->timing(id.data(), 0, timing) == Result::Ok && timing.age == 1 && timing.life == 2);
+    auto materialValues = std::array<LibraParticleMaterialValues, 3>{};
+    auto materialWritten = std::size_t{};
+    assert(world->readMaterial(id.data(), 0, materialValues.data(), materialValues.size(), materialWritten) == Result::Ok);
+    assert(materialWritten == 3 && materialValues[0].standard[0] == .5f && materialValues[0].standard[1] == 1 && materialValues[0].standard[2] == 2);
+    assert(materialValues[0].standard[3] != materialValues[1].standard[3] && materialValues[0].standard[3] >= 0 && materialValues[0].standard[3] <= 1);
+    assert(materialValues[0].color[3] == 1 && materialValues[0].custom[15] == 0);
+    auto repeatedMaterial = LibraParticleMaterialValues{};
+    assert(world->readMaterial(id.data(), 0, &repeatedMaterial, 1, materialWritten) == Result::Ok && materialWritten == 1);
+    assert(std::memcmp(&repeatedMaterial, &materialValues[0], sizeof(repeatedMaterial)) == 0);
+    assert(world->readMaterial(id.data(), 4, &repeatedMaterial, 1, materialWritten) == Result::InvalidArgument && materialWritten == 0);
     assert(world->timing(id.data(), 3, timing) != Result::Ok);
     assert(world->advance(root, 2, false, {}) == Result::Ok && world->activeCount() == 0);
     assert(world->advance(root, 1, true, {}) == Result::InvalidArgument);
@@ -205,6 +162,26 @@ void scopedNodeTests()
     assert(System::invoke(invocation) == Result::Ok);
     assert(System::invoke(invocation) == Result::QueueRejected);
 }
+void materialFixture(const char* path)
+{
+    auto stream = std::ifstream(path, std::ios::binary);
+    auto bytes = Bytes(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>{});
+    auto package = SpawnablePackage{};
+    assert(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
+    auto id = std::array<std::uint8_t, 16>{}; std::copy_n(package.cpuPrograms.data() + 8, 16, id.data());
+    auto host = std::unique_ptr<SpawnableHost>{};
+    assert(SpawnableHost::create(std::move(package), {}, host) == Result::Ok);
+    assert(host->advance(0, 0) == Result::Ok);
+    auto values = std::array<LibraParticleMaterialValues, 2>{}; auto written = std::size_t{};
+    assert(host->cpuParticleReadMaterial({}, id.data(), 0, values.data(), values.size(), written) == Result::Ok && written == 2);
+    for (auto i = 0u; i < 2; ++i)
+    {
+        auto particle = CpuParticleSnapshot{}; assert(host->cpuParticleAt(id.data(), i, particle) == Result::Ok);
+        std::cout << "material particle " << i << " x=" << particle.position[0] << " size=" << particle.size[0] << " value=" << values[i].custom[0] << std::endl;
+        assert(std::abs(particle.position[0] - (i == 0 ? -.6 : .6)) < 1e-6);
+        assert(values[i].custom[0] == (i == 0 ? .25f : .75f));
+    }
+}
 void compiledFixture(const char* path)
 {
     auto stream = std::ifstream(path, std::ios::binary);
@@ -264,6 +241,10 @@ auto main(int argc, char** argv) -> int
     if (argc == 2)
     {
         liberafx::cpu_particle_tests::compiledFixture(argv[1]);
+    }
+    if (argc == 3 && std::strcmp(argv[1], "--material") == 0)
+    {
+        liberafx::cpu_particle_tests::materialFixture(argv[2]);
     }
     return 0;
 }

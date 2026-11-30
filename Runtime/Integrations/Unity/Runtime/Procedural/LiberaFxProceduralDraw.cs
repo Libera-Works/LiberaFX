@@ -9,6 +9,7 @@ namespace LiberaFx.Unity
     {
         private readonly Transform parent;
         private readonly LiberaFxProceduralResource model;
+        private readonly LiberaFxProceduralResource pixelMaterial;
         private readonly LiberaFxRenderNodePayload definition;
         private readonly LiberaFxRenderSubmission submission;
         private readonly LiberaFxDrawPropertyState properties;
@@ -33,6 +34,8 @@ namespace LiberaFx.Unity
                     if (!resources.TryGetValue(draw.proceduralMaterial, out var producer) || producer.definition.kind != "ProceduralMaterial")
                         throw new InvalidOperationException("Procedural material is outside this resource scope.");
                     texture = producer.texture;
+                    pixelMaterial = producer;
+                    producer.BindFragment(material);
                     material.SetFloat("_DstBlend", producer.definition.recipe.blend == "additive" ? 1 : 10);
                     material.SetFloat("_Cull", producer.definition.recipe.doubleSided ? 0 : 2);
                     material.SetFloat("_Emission", producer.definition.recipe.emission);
@@ -49,6 +52,7 @@ namespace LiberaFx.Unity
         }
         internal void Update(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container, ulong instance)
         {
+            pixelMaterial?.BindFragment(material);
             var p = LiberaFxProceduralValues.Read(position, host, root, container, instance);
             var r = LiberaFxProceduralValues.Read(rotation, host, root, container, instance);
             var s = LiberaFxProceduralValues.Read(scale, host, root, container, instance);

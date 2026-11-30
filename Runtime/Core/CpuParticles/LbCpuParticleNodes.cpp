@@ -171,10 +171,10 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
     }
     if (operation == 0x27)
     {
-        if (!std::isfinite(call.inputs[0]) || !std::isfinite(call.inputs[1])) return Result::InvalidArgument;
+        if (!std::isfinite(call.inputs[0]) || !std::isfinite(call.inputs[4])) return Result::InvalidArgument;
         const auto slotIndex = static_cast<long long>(std::llround(call.inputs[0]));
         if (slotIndex < 0 || static_cast<std::size_t>(slotIndex) >= particleData.custom.size()) return Result::InvalidArgument;
-        particleData.custom[static_cast<std::size_t>(slotIndex)][particle] = call.inputs[1];
+        particleData.custom[static_cast<std::size_t>(slotIndex)][particle] = call.inputs[4];
         call.selectedBranch = 0;
         return Result::Ok;
     }

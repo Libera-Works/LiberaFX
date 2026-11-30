@@ -200,7 +200,9 @@ namespace LiberaFx.Unity
                     foreach (var texParam in item.textures ?? Array.Empty<LiberaFxRenderTexturePayload>())
                     {
                         if (texParam == null) continue;
-                        var propName = ResolveMappedPropertyName(matBinding, texParam.name, "texture", texParam.slot, texParam.association, texParam.index);
+                        ValidateUnityAssociation(texParam.association, texParam.index);
+                        var propName = ResolveMappedProperty(matBinding, texParam.name, texParam.slot, "texture");
+                        ValidateMappedPropertyType(customMaterial, propName, texParam.name, "texture");
                         if (!renderAssets.TryGetValue(texParam.path, out var texAsset) || !texAsset.texture)
                             throw new InvalidOperationException("No Unity Texture binding exists for CPU particle material texture '" + texParam.path + "'.");
                         texList.Add(Shader.PropertyToID(propName));
@@ -214,10 +216,15 @@ namespace LiberaFx.Unity
                     {
                         if (input?.materialParameter == null) continue;
                         var kind = input.defaults != null && input.defaults.Length == 1 ? "scalar" : "vector";
-                        var propName = ResolveMappedPropertyName(matBinding, input.materialParameter.name, kind,
-                            input.materialParameter.slot, input.materialParameter.association, input.materialParameter.index);
+                        ValidateUnityAssociation(input.materialParameter.association, input.materialParameter.index);
+                        var propName = ResolveMappedProperty(matBinding, input.materialParameter.name, input.materialParameter.slot, kind);
+                        ValidateMappedPropertyType(customMaterial, propName, input.materialParameter.name, kind);
                         paramIds.Add(Shader.PropertyToID(propName));
-                        paramDefaults.Add(input.defaults ?? new[] { 0f });
+                        paramDefaults.Add((input.defaults ?? new[] { 0d }).Select(value =>
+                        {
+                            if (!IsFiniteFloat(value)) throw new InvalidOperationException("CPU particle material default exceeds finite float range.");
+                            return (float)value;
+                        }).ToArray());
                     }
                     materialParameterPropertyIds = paramIds.ToArray();
                     materialParameterDefaults = paramDefaults.ToArray();
@@ -228,8 +235,6 @@ namespace LiberaFx.Unity
                 result[index] = new LiberaFxPreparedCpuParticleRenderer
                 {
                     spriteAnimation = item.spriteAnimation,
-                    flipbook = item.flipbook != null && item.flipbook.enabled
-                        ? item.flipbook.IsValid ? item.flipbook : throw new InvalidOperationException("Invalid CPU Flipbook settings.") : null,
                     nodeId = nodeId,
                     nodeIdBytes = new NativeSignal(nodeId).Id,
                     texture = texture,
@@ -784,8 +789,8 @@ namespace LiberaFx.Unity
                 if (particle==null) throw new InvalidOperationException("Missing CPU particle renderer.");
                 if (!particle.__liberafxHasSpriteAnimation) particle.spriteAnimation=null;
                 particle.spriteAnimation?.Validate();
-                if (particle.spriteAnimation!=null && (payload.cpuParticleVersion < 4 || particle.flipbook?.enabled==true))
-                    throw new InvalidOperationException("CPU sprite animation needs metadata version 4 or higher and cannot combine with Flipbook.");
+                if (particle.spriteAnimation!=null && (payload.cpuParticleVersion < 4))
+                    throw new InvalidOperationException("CPU sprite animation needs metadata version 4 or higher.");
             }
             if (payload.cpuParticleVersion != 1 && payload.cpuParticleVersion != 2 && payload.cpuParticleVersion != 3 && payload.cpuParticleVersion != 4 && payload.cpuParticleVersion != 5 && (payload.cpuParticleVersion != 0 || payload.cpuParticles.Length != 0))
                 throw new NotSupportedException("Unsupported CPU particle scene metadata version.");

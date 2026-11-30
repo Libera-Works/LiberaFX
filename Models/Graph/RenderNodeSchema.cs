@@ -25,10 +25,10 @@ public static class RenderNodeSchema
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public static bool IsRenderNode(GraphNodeDefinition definition) =>
-        definition.IsParticleRenderer ||
-        definition.TypeName is "EngineMaterial" or "ModelDraw" or "SpriteDraw" or "SpriteAnimation" or "SpriteComposition" or "FlexiblePlaneDraw" or "CpuParticleSpriteDraw" or "GpuParticle";
+        !definition.IsCpuRenderer && definition.TypeName != "GpuParticle" && (definition.IsParticleRenderer ||
+        definition.TypeName is "EngineMaterial" or "ModelDraw" or "SpriteDraw" or "SpriteAnimation" or "SpriteComposition" or "FlexiblePlaneDraw");
 
-    public static bool IsTextureOnlyDraw(GraphNodeDefinition definition) => false;
+    public static bool IsTextureOnlyDraw(GraphNodeDefinition definition) => definition.TypeName == "CpuParticleSpriteAnimationDraw";
 
     public static int MaterialAssociation(RenderMaterialParameter parameter) =>
         parameter.Association == 0 && parameter.Index == -1 ? 2 : parameter.Association;

@@ -10,6 +10,11 @@
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionComponentMask.h"
+#include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionTextureObjectParameter.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionPerInstanceCustomData.h"
+#include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "Engine/Texture2D.h"
 #include "Misc/PackageName.h"
 #include "UObject/SavePackage.h"
@@ -39,16 +44,16 @@ UTexture2D* WhiteTexture()
     }
     return white.Get();
 }
-UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error)
+UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, bool particle)
 {
-    static TStrongObjectPtr<UMaterialInterface> materials[4];
-    const auto index = (additive ? 2 : 0) + (doubleSided ? 0 : 1);
+    static TStrongObjectPtr<UMaterialInterface> materials[8];
+    const auto index = (particle ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 0 : 1);
     if (materials[index].IsValid())
     {
         return materials[index].Get();
     }
-    const auto name = FString::Printf(TEXT("M_Procedural_%s_%s"), additive ? TEXT("Additive") : TEXT("Alpha"),
-        doubleSided ? TEXT("Double") : TEXT("Single"));
+    const auto name = FString::Printf(TEXT("M_Procedural_v3_%s_%s_%s"), particle ? TEXT("Particle") : TEXT("Mesh"),
+        additive ? TEXT("Additive") : TEXT("Alpha"), doubleSided ? TEXT("Double") : TEXT("Single"));
     const auto packageName = TEXT("/LibraRuntimeForUnreal/Materials/") + name;
     auto* material = LoadObject<UMaterial>(nullptr, *(packageName + TEXT(".") + name), nullptr, LOAD_NoWarn);
 #if WITH_EDITOR
@@ -70,15 +75,88 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error)
         auto* emission = NewObject<UMaterialExpressionScalarParameter>(material); emission->ParameterName = TEXT("Emission");
         emission->DefaultValue = 1; expressions.AddExpression(emission);
         auto* color = NewObject<UMaterialExpressionVertexColor>(material); expressions.AddExpression(color);
+        auto* evaluator = NewObject<UMaterialExpressionCustom>(material);
+        evaluator->Inputs.Reset();
+        evaluator->OutputType = CMOT_Float4;
+        evaluator->IncludeFilePaths.Add(TEXT("/LibraGpu/Private/LibraPixelMaterial.ush"));
+        auto addInput = [&](const TCHAR* inputName, UMaterialExpression* expression, int32 output = 0)
+        {
+            auto input = FCustomInput{}; input.InputName = FName(inputName); input.Input.Connect(output, expression);
+            evaluator->Inputs.Add(input);
+        };
+        auto textureInput = [&](const TCHAR* inputName, const TCHAR* parameter)
+        {
+            auto* expression = NewObject<UMaterialExpressionTextureObjectParameter>(material);
+            expression->ParameterName = FName(parameter);
+            expression->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+            expression->AutoSetSampleType();
+            expressions.AddExpression(expression); addInput(inputName, expression);
+        };
+        textureInput(TEXT("Program"), TEXT("PixelProgram"));
+        textureInput(TEXT("Texture0"), TEXT("PixelTexture0")); textureInput(TEXT("Texture1"), TEXT("PixelTexture1"));
+        textureInput(TEXT("Texture2"), TEXT("PixelTexture2")); textureInput(TEXT("Texture3"), TEXT("PixelTexture3"));
+        if (particle)
+        {
+            textureInput(TEXT("ParticleValues"), TEXT("ParticleValues"));
+            auto* attribute = NewObject<UMaterialExpressionPerInstanceCustomData>(material);
+            attribute->DataIndex = 4; expressions.AddExpression(attribute);
+            auto* varying = NewObject<UMaterialExpressionVertexInterpolator>(material);
+            varying->Input.Connect(0, attribute); expressions.AddExpression(varying); addInput(TEXT("ParticleIndex"), varying);
+        }
+        auto scalarInput = [&](const TCHAR* inputName, const TCHAR* parameter)
+        {
+            auto* expression = NewObject<UMaterialExpressionScalarParameter>(material); expression->ParameterName = FName(parameter);
+            expressions.AddExpression(expression); addInput(inputName, expression);
+        };
+        scalarInput(TEXT("Count"), TEXT("PixelCount")); scalarInput(TEXT("Output"), TEXT("PixelOutput")); scalarInput(TEXT("LocalTime"), TEXT("PixelTime"));
+        auto* uv = NewObject<UMaterialExpressionTextureCoordinate>(material); expressions.AddExpression(uv); addInput(TEXT("UV"), uv);
+        evaluator->Code = TEXT("PixelProgramContext context;context.count=(uint)Count;context.outputRegister=(uint)Output;context.time=LocalTime; ParticleMaterialValues particle;");
+        for (auto block = 0; block < 6; ++block)
+        {
+            const TCHAR* fields[] = {TEXT("color"), TEXT("standard"), TEXT("custom0"), TEXT("custom1"), TEXT("custom2"), TEXT("custom3")};
+            if (particle)
+            {
+                // One interpolated instance index avoids reserving six TEXCOORD
+                // registers (including registers used by UE's hit-proxy pass).
+                const auto texel = block == 0 ? 1 : block == 1 ? 0 : block;
+                evaluator->Code += FString::Printf(TEXT("particle.%s=ParticleValues.Load(int3(((uint)ParticleIndex%%256u)*6u+%du,(uint)ParticleIndex/256u,0));"), fields[block], texel);
+                continue;
+            }
+            evaluator->Code += FString::Printf(TEXT("particle.%s=float4("), fields[block]);
+            for (auto lane = 0; lane < 4; ++lane)
+            {
+                evaluator->Code += TEXT("0.0");
+                evaluator->Code += lane == 3 ? TEXT(");") : TEXT(",");
+            }
+        }
+        evaluator->Code += particle
+            ? TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,Texture0Sampler)*particle.color:float4(1,1,1,1);")
+            : TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,Texture0Sampler):float4(1,1,1,1);");
+        expressions.AddExpression(evaluator);
         const auto multiply = [&](UMaterialExpression* a, int32 aOutput, UMaterialExpression* b, int32 bOutput)
         {
             auto* node = NewObject<UMaterialExpressionMultiply>(material);
             node->A.Connect(aOutput, a); node->B.Connect(bOutput, b); expressions.AddExpression(node); return node;
         };
-        auto* rgb = multiply(multiply(multiply(texture, 0, color, 0), 0, tint, 0), 0, emission, 0);
-        auto* alpha = multiply(multiply(texture, 4, color, 4), 0, tint, 4);
+        UMaterialExpression* particleTint = color;
+        auto* rgbMask = NewObject<UMaterialExpressionComponentMask>(material); rgbMask->Input.Connect(0, evaluator);
+        rgbMask->R = rgbMask->G = rgbMask->B = true; rgbMask->A = false; expressions.AddExpression(rgbMask);
+        auto* alphaMask = NewObject<UMaterialExpressionComponentMask>(material); alphaMask->Input.Connect(0, evaluator);
+        alphaMask->R = alphaMask->G = alphaMask->B = false; alphaMask->A = true; expressions.AddExpression(alphaMask);
+        auto* tintAlpha = NewObject<UMaterialExpressionComponentMask>(material); tintAlpha->Input.Connect(4, particleTint);
+        tintAlpha->A = false; tintAlpha->R = true; tintAlpha->G = tintAlpha->B = false; expressions.AddExpression(tintAlpha);
+        auto* tintRgb = NewObject<UMaterialExpressionComponentMask>(material); tintRgb->Input.Connect(0, particleTint);
+        tintRgb->R = tintRgb->G = tintRgb->B = true; tintRgb->A = false; expressions.AddExpression(tintRgb);
+        auto* rgb = multiply(multiply(multiply(rgbMask, 0, tintRgb, 0), 0, tint, 0), 0, emission, 0);
+        auto* alpha = multiply(multiply(alphaMask, 0, tintAlpha, 0), 0, tint, 4);
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, rgb);
         material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
+        material->UpdateCachedExpressionData();
+        if (particle)
+        {
+            auto needsRecompile = false;
+            material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+        }
         material->PostEditChange();
         // Populate the expression metadata and matching shader map before saving
         // a newly authored master. Loaded/cooked masters reuse that cached data.
@@ -103,6 +181,7 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error)
 #if WITH_EDITOR
     // Initialize expression metadata and the current platform shader map once
     // per editor process. This reuses DDC; effects and frames reuse the master.
+    material->UpdateCachedExpressionData();
     material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
 #endif
     materials[index].Reset(material);

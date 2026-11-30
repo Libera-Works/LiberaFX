@@ -18,6 +18,9 @@ enum LibraProceduralPixelKind {
     LIBRA_PIXEL_SMOOTHSTEP, LIBRA_PIXEL_COLOR_RAMP, LIBRA_PIXEL_CHANNEL,
     LIBRA_PIXEL_ALPHA_MASK, LIBRA_PIXEL_TEXTURE_SAMPLE, LIBRA_PIXEL_OUTPUT,
     LIBRA_PIXEL_NORMAL_MAP,
+    LIBRA_PIXEL_PARTICLE_NORMALIZED_AGE, LIBRA_PIXEL_PARTICLE_AGE,
+    LIBRA_PIXEL_PARTICLE_LIFE, LIBRA_PIXEL_PARTICLE_SEED, LIBRA_PIXEL_PARTICLE_COLOR,
+    LIBRA_PIXEL_PARTICLE_PARAM, LIBRA_PIXEL_FLIPBOOK_UV,
     LIBRA_PIXEL_KIND_COUNT
 };
 
@@ -43,6 +46,14 @@ typedef struct LibraProceduralPixelOperation {
 typedef struct LibraProceduralPixelProgram {
     uint32_t version, operationCount, outputRegister, domain;
 } LibraProceduralPixelProgram;
+
+/* Shared render ABI: standard = normalized age, age, life, normalized seed.
+   Named attributes occupy four Float4 blocks; absent particle data is zero. */
+typedef struct LibraParticleMaterialValues {
+    float standard[4];
+    float color[4];
+    float custom[16];
+} LibraParticleMaterialValues;
 #pragma pack(pop)
 
 /* CPU sampling is a numerical reference/explicit preview path, not normal
@@ -62,9 +73,16 @@ LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_pixel_sampl
     float u, float v, double time, LibraProceduralPixelSampleTexture sampleTexture,
     void* context, float rgba[4]);
 
+LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_pixel_sample_particle(
+    const LibraProceduralPixelProgram* program,
+    const LibraProceduralPixelOperation* operations, uint32_t operationCount,
+    float u, float v, double time, LibraProceduralPixelSampleTexture sampleTexture,
+    void* context, const LibraParticleMaterialValues* particle, float rgba[4]);
+
 #ifdef __cplusplus
 }
 static_assert(sizeof(LibraProceduralPixelOperation) == 64, "Procedural pixel operation ABI");
 static_assert(sizeof(LibraProceduralPixelProgram) == 16, "Procedural pixel program ABI");
+static_assert(sizeof(LibraParticleMaterialValues) == 96, "Particle material ABI");
 #endif
 #endif

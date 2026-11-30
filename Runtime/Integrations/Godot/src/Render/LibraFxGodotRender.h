@@ -5,7 +5,6 @@
 #include "LibraFxGodotGpu.h"
 #include "LibraFxGodotRenderServer.h"
 #include "liberafx/LbSpawnableHost.h"
-#include "liberafx/LbParticleAtlas.h"
 #include "liberafx/LbParticleSprite.h"
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include "liberafx/LbSceneBindings.h"
@@ -16,6 +15,7 @@
 #include <godot_cpp/classes/quad_mesh.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/classes/ref.hpp>
@@ -157,7 +157,6 @@ private:
     struct CpuParticleDraw final {
         bool hasSpriteAnimation = false;
         ParticleSpriteAnimation spriteAnimation;
-        ParticleAtlas atlas;
         std::vector<std::array<std::uint8_t, 16>> drawRows;
         std::array<std::uint8_t, 16> nodeId{};
         std::string nodeName;
@@ -187,6 +186,8 @@ private:
     };
     struct CpuParticleRenderInstance final {
         godot::Ref<godot::ShaderMaterial> spriteMaterial;
+        godot::Ref<godot::ImageTexture> particleMaterialTexture;
+        godot::PackedByteArray particleMaterialBytes;
         std::size_t instanceStride = 16;
         godot::Ref<godot::QuadMesh> quad;
         godot::Ref<godot::StandardMaterial3D> material;

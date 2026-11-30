@@ -3,6 +3,8 @@
 #include "LibraDebugDrawScope.h"
 #include "LibraFlexiblePlaneRenderer.h"
 #include "LibraProceduralScope.h"
+#include "LibraProceduralMaterial.h"
+#include "LibraProceduralGpu.h"
 #include "LibraNativeRenderPrimitives.h"
 
 #include "LibraSpawnableComponent.h"
@@ -38,9 +40,9 @@
 #include "LibraSpriteCompositionRender.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include <algorithm>
-#include "liberafx/LbParticleAtlas.h"
 #include "liberafx/LbRenderMath.h"
 #include "liberafx/LbCpuParticles.h"
+#include "liberafx/procedural/LbParticleMaterial.h"
 
 namespace LibraCpuParticleRendering
 {
@@ -51,29 +53,47 @@ struct FBatch
     TUniquePtr<FLibraNativeInstancedMeshPrimitive> Primitive;
     TArray<FTransform> Transforms;
     TArray<FLinearColor> Colors;
+    TArray<LibraParticleMaterialValues> ParticleValues;
+    TStrongObjectPtr<UTexture2D> ParticleValuesTexture;
 };
+bool UploadMaterialValues(FBatch& batch)
+{
+    using namespace liberafx::procedural;
+    const auto rows = static_cast<int32>(particleMaterialRows(batch.ParticleValues.Num()));
+    if (rows == 0)
+    {
+        return true;
+    }
+    const auto byteCount = particleMaterialWidth * rows * 16;
+    if (!batch.ParticleValuesTexture.IsValid() || batch.ParticleValuesTexture->GetSizeY() != rows)
+    {
+        auto* texture = UTexture2D::CreateTransient(particleMaterialWidth, rows, PF_A32B32G32R32F);
+        if (!texture)
+        {
+            return false;
+        }
+        texture->SRGB = false; texture->Filter = TF_Nearest; texture->AddressX = texture->AddressY = TA_Clamp;
+        auto& mip = texture->GetPlatformData()->Mips[0]; auto* pixels = mip.BulkData.Lock(LOCK_READ_WRITE);
+        FMemory::Memzero(pixels, byteCount); FMemory::Memcpy(pixels, batch.ParticleValues.GetData(), batch.ParticleValues.Num() * sizeof(LibraParticleMaterialValues));
+        mip.BulkData.Unlock(); texture->UpdateResource(); batch.ParticleValuesTexture.Reset(texture);
+    }
+    else
+    {
+        auto* bytes = new uint8[byteCount]{};
+        FMemory::Memcpy(bytes, batch.ParticleValues.GetData(), batch.ParticleValues.Num() * sizeof(LibraParticleMaterialValues));
+        auto* region = new FUpdateTextureRegion2D(0, 0, 0, 0, particleMaterialWidth, rows);
+        batch.ParticleValuesTexture->UpdateTextureRegions(0, 1, region, particleMaterialWidth * 16, 16, bytes,
+            [](uint8* data, const FUpdateTextureRegion2D* regions) { delete[] data; delete regions; });
+    }
+    batch.Material->SetTextureParameterValue(TEXT("ParticleValues"), batch.ParticleValuesTexture.Get());
+    return true;
+}
 template<class Batch, class Visit> void ForEach(Batch& batch, Visit visit)
 {
     visit(batch);
     for (auto& pair : batch.Frames) visit(*pair.Value);
 }
-bool ReadAtlas(const TSharedPtr<FJsonObject>& object, liberafx::ParticleAtlas& out)
-{
-    const auto value=object->TryGetField(TEXT("flipbook"));
-    if (!value.IsValid() || value->Type==EJson::Null) return true;
-    const auto atlas=value->Type==EJson::Object?value->AsObject():nullptr;
-    if (!atlas || !atlas->TryGetBoolField(TEXT("enabled"),out.enabled) ||
-        !atlas->TryGetBoolField(TEXT("loop"),out.loop) || !atlas->TryGetBoolField(TEXT("overLife"),out.overLife) ||
-        !atlas->TryGetNumberField(TEXT("fps"),out.fps)) return false;
-    for (const auto field : {TEXT("columns"),TEXT("rows"),TEXT("startFrame")}) {
-        double number=0;
-        if (!atlas->TryGetNumberField(field,number) || !liberafx::isValidAtlasGridValue(number)) return false;
-        if (FCString::Strcmp(field,TEXT("columns"))==0) out.columns=static_cast<uint32>(number);
-        if (FCString::Strcmp(field,TEXT("rows"))==0) out.rows=static_cast<uint32>(number);
-        if (FCString::Strcmp(field,TEXT("startFrame"))==0) out.startFrame=static_cast<uint32>(number);
-    }
-    return out.valid();
-}
+
 }
 
 namespace LibraOpaqueBatching
@@ -277,7 +297,6 @@ struct FCpuParticleDraw
 {
     bool HasSpriteAnimation = false;
     liberafx::ParticleSpriteAnimation SpriteAnimation;
-    liberafx::ParticleAtlas Atlas;
     TArray<FGuid> DrawRows;
     FGuid Id;
     float DrawScale = 1;
@@ -331,6 +350,7 @@ struct FDefinition
     TMap<FGuid, TArray<FGuid>> GpuDrawTransforms;
     TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
     TMap<FGuid, TPair<FGuid, FGuid>> GpuBurstTriggers;
+    TMap<FGuid, FString> GpuProceduralMaterials;
     uint64 GpuBytes = 0;
 };
 
@@ -878,9 +898,8 @@ struct FLibraSpawnableRenderState::FImpl
                 ids.Add(draw.Id);
                 draw.DrawScale = static_cast<float>(drawScale);
                 draw.bAdditive = blendMode == TEXT("Additive");
-                if (!LibraCpuParticleRendering::ReadAtlas(object,draw.Atlas)) return Fail(TEXT("Invalid CPU Flipbook settings."));
                 if (!LibraParticleSpriteData::Read(object, draw.HasSpriteAnimation, draw.SpriteAnimation) ||
-                    (draw.HasSpriteAnimation && (cpuVersion < 4 || draw.Atlas.enabled)))
+                    (draw.HasSpriteAnimation && (cpuVersion < 4)))
                 {
                     return Fail(TEXT("Invalid CPU Sprite editor animation; metadata version 4 is required."));
                 }
@@ -956,6 +975,13 @@ struct FLibraSpawnableRenderState::FImpl
                     draw.Material.Reset(customMaterial);
                     draw.bCustomMaterial = true;
                 }
+                else if (!draw.ProceduralMaterial.IsEmpty())
+                {
+                    auto error = FString{};
+                    auto* material = LibraProceduralMaterial::Resolve(draw.bAdditive, true, error, true);
+                    if (!material) return Fail(error);
+                    draw.Material.Reset(material);
+                }
                 else
                 {
                     const auto* materialIdentity = draw.bAdditive
@@ -974,11 +1000,11 @@ struct FLibraSpawnableRenderState::FImpl
                             TEXT("use the requested blend mode and expose a Texture parameter."));
                     }
                     draw.Material.Reset(material);
-                    if ((draw.Atlas.enabled || draw.HasSpriteAnimation) &&
+                    if ((draw.HasSpriteAnimation) &&
                         !HasParameter(material, FMaterialParameterInfo(TEXT("AtlasRect")), TEXT("vector")))
                     {
                         return Fail(TEXT(
-                            "CPU Flipbook material must expose AtlasRect (top-left UV offset in XY, cell size in ZW)."));
+                            "CPU Sprite animation material must expose AtlasRect (top-left UV offset in XY, cell size in ZW)."));
                     }
                 }
                 auto* plane = Resolve<UStaticMesh>(TEXT("/Engine/BasicShapes/Plane.Plane"),
@@ -1106,6 +1132,18 @@ struct FLibraSpawnableRenderState::FImpl
                 !expectedParticles.Remove(guid) || !object->TryGetObjectField(TEXT("unreal"), delivery))
                 return Fail(TEXT("Invalid executable GPU identity."));
             if (GUsingNullRHI) return Fail(TEXT("GPU execution requires a real SM5 graphics device, not NullRHI."));
+            const TArray<TSharedPtr<FJsonValue>>* rendererBindings = nullptr;
+            if ((*delivery)->TryGetArrayField(TEXT("rendererBindings"), rendererBindings))
+            {
+                for (const auto& value : *rendererBindings)
+                {
+                    auto materialId = FString{};
+                    if (value.IsValid() && value->Type == EJson::Object && value->AsObject()->TryGetStringField(TEXT("proceduralMaterial"), materialId))
+                    {
+                        definition.GpuProceduralMaterials.Add(guid, materialId);
+                    }
+                }
+            }
             const TSharedPtr<FJsonObject>* paths = nullptr;
             if (!(*delivery)->TryGetObjectField(TEXT("resourceAssetPaths"), paths))
                 return Fail(TEXT("GPU resource bindings are missing."));
@@ -1413,7 +1451,14 @@ struct FLibraSpawnableRenderState::FImpl
                 return Fail(TEXT("CPU particle rendering requires an actor root component."));
             }
             auto& batch = instance->CpuDraws.AddDefaulted_GetRef();
-            auto* material = UMaterialInstanceDynamic::Create(system.Material.Get(), &Owner);
+            auto* master = system.Material.Get();
+            if (!system.ProceduralMaterial.IsEmpty())
+            {
+                auto error = FString{};
+                master = LibraProceduralMaterial::Resolve(system.bAdditive, true, error, true);
+                if (!master) return Fail(error);
+            }
+            auto* material = UMaterialInstanceDynamic::Create(master, &Owner);
             if (!material)
             {
                 return Fail(TEXT("Could not create a CPU particle batch material."));
@@ -1939,6 +1984,10 @@ struct FLibraSpawnableRenderState::FImpl
                     {
                         batch.Material->SetTextureParameterValue(TEXT("Texture"), procTexture);
                     }
+                    if (!system.ProceduralMaterial.IsEmpty() && !instance->Procedural->BindMaterial(system.ProceduralMaterial, batch.Material.Get()))
+                    {
+                        return Fail(TEXT("Cannot bind CPU particle procedural material."));
+                    }
                 }
                 auto* world = Owner.GetWorld();
                 auto* controller = world ? world->GetFirstPlayerController() : nullptr;
@@ -1988,9 +2037,11 @@ struct FLibraSpawnableRenderState::FImpl
                 const auto count = static_cast<int32>(particleCount);
                 batch.Transforms.Reset();
                 batch.Colors.Reset();
-                for (auto& entry : batch.Frames) { entry.Value->Transforms.Reset(); entry.Value->Colors.Reset(); }
+                batch.ParticleValues.Reset();
+                for (auto& entry : batch.Frames) { entry.Value->Transforms.Reset(); entry.Value->Colors.Reset(); entry.Value->ParticleValues.Reset(); }
                 std::array<liberafx::CpuParticleSnapshot,256> particleBatch;
                 std::array<liberafx::CpuParticleTiming,256> timingBatch;
+                std::array<LibraParticleMaterialValues,256> materialBatch;
                 for (auto part = std::size_t{};
                      part < (system.HasSpriteAnimation ? system.SpriteAnimation.partCount() : 1); ++part)
                 {
@@ -2001,12 +2052,21 @@ struct FLibraSpawnableRenderState::FImpl
                             SIZE_T written = 0;
                             result = Owner.ReadCpuParticleBatch(
                                 instance->Container, instance->Id, system.Id, particleIndex, particleBatch.data(),
-                                system.Atlas.enabled || system.HasSpriteAnimation ? timingBatch.data() : nullptr,
+                                system.HasSpriteAnimation ? timingBatch.data() : nullptr,
                                 particleBatch.size(), written);
                             if (result != ELibraRuntimeResult::Ok ||
                                 written != static_cast<SIZE_T>(FMath::Min(256, count - particleIndex)))
                             {
                                 return Fail(TEXT("CPU particle batch read failed."));
+                            }
+                            if (!system.ProceduralMaterial.IsEmpty())
+                            {
+                                result = Owner.ReadCpuParticleMaterialBatch(instance->Container, instance->Id, system.Id,
+                                    particleIndex, materialBatch.data(), materialBatch.size(), written);
+                                if (result != ELibraRuntimeResult::Ok || written != static_cast<SIZE_T>(FMath::Min(256, count - particleIndex)))
+                                {
+                                    return Fail(TEXT("CPU particle material attribute read failed."));
+                                }
                             }
                         }
                         const auto &particle = particleBatch[particleIndex % 256];
@@ -2044,11 +2104,9 @@ struct FLibraSpawnableRenderState::FImpl
                             return Fail(TEXT("CPU particle snapshot exceeds Unreal's finite float range."));
                         }
                         auto *target = &batch;
-                        if (system.Atlas.enabled || system.HasSpriteAnimation)
+                        if (system.HasSpriteAnimation)
                         {
-                            const auto &timing = timingBatch[particleIndex % 256];
-                            const auto frame = system.HasSpriteAnimation ? static_cast<uint32>(part * 512) + sprite.cell
-                                                                         : system.Atlas.frame(timing.age, timing.life);
+                            const auto frame = static_cast<uint32>(part * 512) + sprite.cell;
                             auto &entry = batch.Frames.FindOrAdd(frame);
                             if (!entry)
                             {
@@ -2061,15 +2119,6 @@ struct FLibraSpawnableRenderState::FImpl
                                         TEXT("AtlasRect"),
                                         FLinearColor(sprite.uv[0], sprite.uv[1], sprite.uv[2], sprite.uv[3]));
                                 }
-                                else
-                                {
-                                    atlasMaterial->SetVectorParameterValue(
-                                        TEXT("AtlasRect"),
-                                        FLinearColor(
-                                            static_cast<float>(frame % system.Atlas.columns) / system.Atlas.columns,
-                                            static_cast<float>(frame / system.Atlas.columns) / system.Atlas.rows,
-                                            1.0f / system.Atlas.columns, 1.0f / system.Atlas.rows));
-                                }
                                 entry->Material.Reset(atlasMaterial);
                             }
                             target = entry.Get();
@@ -2078,6 +2127,11 @@ struct FLibraSpawnableRenderState::FImpl
                                                    FVector(scaledX / 100, scaledY / 100, 1));
                         target->Colors.Emplace(static_cast<float>(colorR), static_cast<float>(colorG),
                                                static_cast<float>(colorB), static_cast<float>(colorA));
+                        if (!system.ProceduralMaterial.IsEmpty())
+                        {
+                            target->ParticleValues.Add(materialBatch[particleIndex % 256]);
+                            instance->Procedural->BindMaterial(system.ProceduralMaterial, target->Material.Get());
+                        }
                     }
                 }
                 auto submitted = true;
@@ -2086,6 +2140,11 @@ struct FLibraSpawnableRenderState::FImpl
                     batch.Frames.KeySort([](uint32 a, uint32 b) { return a < b; });
                 }
                 LibraCpuParticleRendering::ForEach(batch,[&](auto& frameBatch) {
+                if (!frameBatch.ParticleValues.IsEmpty() && !LibraCpuParticleRendering::UploadMaterialValues(frameBatch))
+                {
+                    submitted = false;
+                    return;
+                }
                 if (!frameBatch.Primitive.IsValid() && !frameBatch.Transforms.IsEmpty())
                 {
                     frameBatch.Primitive = MakeUnique<FLibraNativeInstancedMeshPrimitive>();
@@ -2093,13 +2152,13 @@ struct FLibraSpawnableRenderState::FImpl
                         frameBatch.Material.Get()};
                     if (!frameBatch.Primitive->CreateWithInstances(Owner, system.Mesh.Get(),
                         MakeArrayView(materialOverrides), MakeArrayView(frameBatch.Transforms),
-                        MakeArrayView(frameBatch.Colors), ownerTransform))
+                        MakeArrayView(frameBatch.Colors), ownerTransform, MakeArrayView(frameBatch.ParticleValues)))
                     {
                         submitted = false;
                     }
                 }
                 else if (frameBatch.Primitive.IsValid() &&
-                    !frameBatch.Primitive->Update(frameBatch.Transforms, frameBatch.Colors, ownerTransform))
+                    !frameBatch.Primitive->Update(frameBatch.Transforms, frameBatch.Colors, ownerTransform, frameBatch.ParticleValues))
                 {
                     submitted = false;
                 }
@@ -2123,6 +2182,14 @@ struct FLibraSpawnableRenderState::FImpl
                 if (!gpu.IsValid())
                 {
                     return Fail(TEXT("An owned GPU runtime was destroyed externally."));
+                }
+                if (const auto* materialId = instance->Definition->GpuProceduralMaterials.Find(instance->GpuRuntimeNodeIds[gpuIndex]))
+                {
+                    auto binding = FLibraProceduralMaterialBinding{};
+                    if (!instance->Procedural || !instance->Procedural->GetMaterialBinding(*materialId, binding) || !gpu->SetProceduralMaterial(binding))
+                    {
+                        return Fail(TEXT("Cannot bind GPU particle procedural material."));
+                    }
                 }
                 auto drawTransform = FMatrix44f::Identity;
                 auto connected = false;

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-2100000000e2",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleSetMaterialVector3",
+  "name": "Set Material Param (Vector3)",
+  "group": "CPU Particles",
+  "groupNameKey": "Editor.NodeGroup.CpuParticles",
+  "portType": "Signal",
+  "portCategory": "Signal",
+  "inputPorts": [
+    {
+      "id": "signal",
+      "name": "Set",
+      "portType": "Signal",
+      "category": "Signal"
+    },
+    {
+      "id": "value",
+      "name": "Value",
+      "portType": "FloatX3",
+      "category": "Parameter"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "then",
+      "name": "Then",
+      "portType": "Signal",
+      "category": "Signal"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "parameterName",
+      "name": "Parameter name",
+      "type": "string",
+      "defaultValue": "Parameter",
+      "nameKey": "Cpu.Material.ParameterName"
+    },
+    {
+      "id": "value",
+      "name": "Value",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "displayNameKey": "Editor.Node.CpuParticleSetMaterialVector3"
+}

@@ -1,6 +1,8 @@
 #include "LibraFxGodotGpuInternal.h"
 #include "LibraFxGodotGpu.h"
 #include "LibraFxParticleSprite.h"
+#include "LibraFxGodotProcedural.h"
+#include "LibraProceduralMaterialShader.h"
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
@@ -648,7 +650,7 @@ void PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         shader->set_code(godot::String("shader_type spatial;\n"
                                        "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, "
                                        "skip_vertex_transform, ") +
-                         (emitter.additive ? "blend_add;\n" : "blend_mix;\n") + particleSpriteSource + billboardSource);
+                         (emitter.additive ? "blend_add;\n" : "blend_mix;\n") + procedural_shader::material + particleSpriteSource + billboardSource);
         auto material = godot::Ref<godot::ShaderMaterial>{};
         material.instantiate();
         material->set_shader(shader);
@@ -847,6 +849,23 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
     }
     return event.kind != SpawnableHostEventKind::Spawn && impl_->fluids
         ? impl_->fluids->handleEvent(event, error) : Result::Ok;
+}
+
+auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& procedural) -> Result
+{
+    for (auto& emitter : impl_->emitters)
+    {
+        if (emitter.proceduralMaterial.empty() || emitter.material.is_null())
+        {
+            continue;
+        }
+        if (!procedural.bindMaterial(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
+                emitter.instanceId, emitter.proceduralMaterial, emitter.material))
+        {
+            return Result::InvalidBinary;
+        }
+    }
+    return Result::Ok;
 }
 
 auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double delta,

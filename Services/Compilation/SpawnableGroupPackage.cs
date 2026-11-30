@@ -90,6 +90,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         VfxProgram.ValidateForCompilation(graph);
         GraphTypeDiagnostics.Validate(graph);
         graph = CpuParticleCompilation.LowerEmitters(graph);
+        graph = ParticleMaterialCompilation.Bind(graph);
         var templates = new List<SpawnableTemplate>();
         var destroyRoutes = new List<SpawnableDestroyRoute>();
         var signalRoutes = new List<SpawnableSignalRoute>();

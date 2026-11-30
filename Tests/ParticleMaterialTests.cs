@@ -1,0 +1,115 @@
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+
+namespace LiberaFx.Tests;
+
+internal static class ParticleMaterialTests
+{
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+    private static NodeParameterSnapshot Param(string name, string type, object value) =>
+        new(name, type, JsonSerializer.SerializeToElement(value));
+    private static GraphNodeSnapshot Node(string kind, params NodeParameterSnapshot[] parameters)
+    {
+        var d = GraphNodeDefinition.Find(new(kind))!;
+        return new(Guid.NewGuid(), d.Kind, d.Name, 0, 0, d.PortType, d.PortCategory, Parameters: parameters);
+    }
+    internal static void Run()
+    {
+        var draw = GraphNodeDefinition.Find(new("CpuParticleSpriteDraw"))!;
+        Require(draw.Parameters.Select(p => p.Id).SequenceEqual(new[] { "blendMode", "drawScale" }),
+            "Sprite Draw must expose only blend and scale; material is its only input.");
+        var material = Node("ProceduralMaterial");
+        var system = Node("CpuParticle") with { ChildGraph = CpuParticleSchema.CreateChild(new("CpuParticle")) };
+        var boundary = system.ChildGraph.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMaterial");
+        var spawn = system.ChildGraph.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpawn");
+        var output = spawn.ChildGraph!.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleAttributesOutput");
+        var scalar = Node("CpuParticleSetMaterialScalar", Param("parameterName", "string", "A"), Param("value", "float", .25));
+        var vector = Node("CpuParticleSetMaterialVector3", Param("parameterName", "string", "B"), Param("value", "vector3", new[] { .1, .2, .3 }));
+        spawn = spawn with { ChildGraph = spawn.ChildGraph with
+        {
+            Nodes = [.. spawn.ChildGraph.Nodes, scalar, vector],
+            Connections = [.. spawn.ChildGraph.Connections, new(output.Id, scalar.Id, "signal", "then"), new(scalar.Id, vector.Id, "signal", "then")]
+        } };
+        system = system with { ChildGraph = system.ChildGraph with
+        {
+            Nodes = system.ChildGraph.Nodes.Select(n => n.Id == spawn.Id ? spawn : n).ToArray()
+        } };
+        ProceduralPixelOperation Read(string name, int width) => ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = name, ParameterWidth = width };
+        var recipe = new ProceduralRecipe
+        {
+            Operations = [Read("A", 1), Read("B", 3), ProceduralResourceSchema.CreatePixel(17, 1) with { InputB = 2 }],
+            OutputRegister = 3
+        };
+        GraphSnapshot Graph(ProceduralRecipe r) => new([material with { Parameters = [Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(r))] }, system],
+            [new(material.Id, system.Id, CpuParticleSchema.PortId(boundary.Id), "value")]);
+        var graph = Graph(recipe);
+        var package = SpawnableGroupPackage.Compile(graph);
+        if (Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_FIXTURES") is { } fixtureDirectory)
+        {
+            Directory.CreateDirectory(fixtureDirectory);
+            File.WriteAllBytes(Path.Combine(fixtureDirectory, "Named.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
+            WriteRenderFixture(fixtureDirectory);
+        }
+        using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+        var root = render.RootElement;
+        var descriptor = root.GetProperty("cpuParticles")[0];
+        Require(!descriptor.TryGetProperty("flipbook", out _) && descriptor.GetProperty("proceduralMaterial").GetGuid() == material.Id,
+            "Draw must use the explicit material without a legacy flipbook descriptor.");
+        var ops = root.GetProperty("proceduralResources")[0].GetProperty("recipe").GetProperty("operations");
+        var a = ops[0].GetProperty("values"); var b = ops[1].GetProperty("values");
+        Require(a[0].GetInt32() == 0 && a[1].GetInt32() == 0 && a[2].GetInt32() == 1 &&
+            b[0].GetInt32() == 0 && b[1].GetInt32() == 1 && b[2].GetInt32() == 3,
+            "Named scalar and Vector3 must occupy x and yzw in the same block.");
+        var restored = SpawnableGroupPackage.Compile(JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(graph))!);
+        Require(restored.CpuPrograms.SequenceEqual(package.CpuPrograms) && restored.RootRenderConfiguration.SequenceEqual(package.RootRenderConfiguration),
+            "Packing and generated node IDs must remain stable across saves.");
+        try
+        {
+            SpawnableGroupPackage.Compile(Graph(recipe with { Operations = [Read("A", 2)], OutputRegister = 1 }));
+            throw new Exception("Conflicting parameter widths were accepted.");
+        }
+        catch (InvalidDataException) { }
+        var age = ProceduralResourceSchema.CreatePixel(33, 0);
+        var scale = ProceduralResourceSchema.CreatePixel(1, 0) with { Values = [4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 0, 0] };
+        var multiply = ProceduralResourceSchema.CreatePixel(18, 1) with { InputB = 2 };
+        var flipbook = ProceduralResourceSchema.CreatePixel(39, 0) with { InputB = 3, Values = [2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+        var flipRecipe = new ProceduralRecipe { Operations = [age, scale, multiply, flipbook], OutputRegister = 4 };
+        using var flipRender = JsonDocument.Parse(SpawnableGroupPackage.Compile(Graph(flipRecipe)).RootRenderConfiguration);
+        Require(flipRender.RootElement.GetProperty("proceduralResources")[0].GetProperty("recipe").GetProperty("operations").GetArrayLength() == 4,
+            "Pruning must preserve the FlipbookUV phase input and its particle age dependency.");
+        Console.WriteLine("Particle material packing, type checks and FlipbookUV compilation passed.");
+    }
+    private static void WriteRenderFixture(string directory)
+    {
+        var system = Node("CpuParticle", Param("capacity", "int", 8), Param("burst", "int", 2), Param("rate", "float", 0d));
+        var child = CpuParticleSchema.CreateChild(system.Kind);
+        var spawn = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpawn");
+        var update = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleUpdate");
+        var boundary = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMaterial");
+        var entry = Node("CpuParticleStageEvent"); var output = Node("CpuParticleAttributesOutput");
+        var id = Node("CpuParticleId"); var x = Node("Multiply", Param("b", "float", 1.2));
+        var offset = Node("Subtract", Param("b", "float", 1.8));
+        var compose = Node("ComposeVector4"); var position = Node("Vector4ToVector3");
+        var size = Node("FloatX2", Param("value", "vector2", new[] { .8, .8 }));
+        var life = Node("Float", Param("value", "float", 5d));
+        var brightness = Node("Multiply", Param("b", "float", .5));
+        var bias = Node("Subtract", Param("b", "float", .25));
+        var write = Node("CpuParticleSetMaterialScalar", Param("parameterName", "string", "Brightness"));
+        spawn = spawn with { ChildGraph = new([entry, output, id, x, offset, compose, position, size, life, brightness, bias, write],
+        [new(entry.Id, output.Id, "signal", "then"), new(output.Id, write.Id, "signal", "then"),
+            new(id.Id, x.Id, "a", "value"), new(x.Id, offset.Id, "a"), new(offset.Id, compose.Id, "r"),
+            new(compose.Id, position.Id, "a", "value"), new(position.Id, output.Id, "position"),
+            new(size.Id, output.Id, "size"), new(life.Id, output.Id, "life"),
+            new(id.Id, brightness.Id, "a", "value"), new(brightness.Id, bias.Id, "a"), new(bias.Id, write.Id, "value")]) };
+        update = update with { ChildGraph = new([Node("CpuParticleStageEvent")], []) };
+        system = system with { ChildGraph = child with { Nodes = child.Nodes.Select(n => n.Id == spawn.Id ? spawn : n.Id == update.Id ? update : n).ToArray() } };
+        var recipe = new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = "Brightness" }], OutputRegister = 1 };
+        var material = Node("ProceduralMaterial", Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)));
+        var graph = new GraphSnapshot([system, material], [new(material.Id, system.Id, CpuParticleSchema.PortId(boundary.Id), "value")]);
+        File.WriteAllBytes(Path.Combine(directory, "TwoParticles.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+    }
+}

@@ -48,6 +48,10 @@ extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_
     for (auto i = 0u; i < count; ++i)
     {
         const auto& op = operations[i];
+        if (op.kind >= LIBRA_PIXEL_PARTICLE_NORMALIZED_AGE && program->domain != LIBRA_PIXEL_DOMAIN_MATERIAL)
+        {
+            return LIBRA_INVALID_ARGUMENT;
+        }
         if (op.kind >= LIBRA_PIXEL_KIND_COUNT || op.inputA > i || op.inputB > i)
         {
             return LIBRA_INVALID_ARGUMENT;
@@ -72,6 +76,22 @@ extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_
         {
             return LIBRA_INVALID_ARGUMENT;
         }
+        if (op.kind == LIBRA_PIXEL_PARTICLE_PARAM &&
+            (op.values[0] < 0 || op.values[0] > 3 || op.values[0] != std::floor(op.values[0]) ||
+             op.values[1] < 0 || op.values[1] > 3 || op.values[1] != std::floor(op.values[1]) ||
+             op.values[2] < 1 || op.values[2] > 4 || op.values[2] != std::floor(op.values[2]) ||
+             op.values[1] + op.values[2] > 4))
+        {
+            return LIBRA_INVALID_ARGUMENT;
+        }
+        if (op.kind == LIBRA_PIXEL_FLIPBOOK_UV &&
+            (op.values[0] < 1 || op.values[0] > 64 || op.values[0] != std::floor(op.values[0]) ||
+             op.values[1] < 1 || op.values[1] > 64 || op.values[1] != std::floor(op.values[1]) ||
+             op.values[0] * op.values[1] > 4096 || (op.values[2] != 0 && op.values[2] != 1) ||
+             op.values[3] < 0 || op.values[3] >= op.values[0] * op.values[1] || op.values[3] != std::floor(op.values[3])))
+        {
+            return LIBRA_INVALID_ARGUMENT;
+        }
         if (op.kind == LIBRA_PIXEL_TIME ||
             ((op.kind >= LIBRA_PIXEL_VALUE_NOISE && op.kind <= LIBRA_PIXEL_CURL) &&
              (op.values[2] != 0 || op.values[3] != 0)))
@@ -86,7 +106,8 @@ extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_
 static auto evaluateRange(
     const LibraProceduralPixelProgram* program, const LibraProceduralPixelOperation* operations,
     uint32_t limitCount, float u, float v, double time, LibraProceduralPixelSampleTexture sampler,
-    void* context, int depth, std::array<liberafx::procedural_pixel::Pixel, LIBRA_PIXEL_MAX_OPERATIONS + 1>& registers) -> LibraResult
+    void* context, const LibraParticleMaterialValues* particle, int depth,
+    std::array<liberafx::procedural_pixel::Pixel, LIBRA_PIXEL_MAX_OPERATIONS + 1>& registers) -> LibraResult
 {
     using namespace liberafx::procedural_pixel;
     namespace noise = liberafx::procedural_noise;
@@ -105,6 +126,39 @@ static auto evaluateRange(
         case LIBRA_PIXEL_UV: result = registers[0]; break;
         case LIBRA_PIXEL_CONSTANT: result = {p[0], p[1], p[2], p[3]}; break;
         case LIBRA_PIXEL_TIME: result = scalar(static_cast<float>(time)); break;
+        case LIBRA_PIXEL_PARTICLE_NORMALIZED_AGE:
+        case LIBRA_PIXEL_PARTICLE_AGE:
+        case LIBRA_PIXEL_PARTICLE_LIFE:
+        case LIBRA_PIXEL_PARTICLE_SEED:
+            result = scalar(particle ? particle->standard[op.kind - LIBRA_PIXEL_PARTICLE_NORMALIZED_AGE] : 0);
+            break;
+        case LIBRA_PIXEL_PARTICLE_COLOR:
+            result = particle ? Pixel{particle->color[0], particle->color[1], particle->color[2], particle->color[3]} : Pixel{};
+            break;
+        case LIBRA_PIXEL_PARTICLE_PARAM:
+        {
+            result = {};
+            if (particle)
+            {
+                const auto offset = static_cast<unsigned>(p[0]) * 4 + static_cast<unsigned>(p[1]);
+                const auto width = static_cast<unsigned>(p[2]);
+                for (auto c = 0u; c < 4; ++c)
+                {
+                    result[c] = width == 1 ? particle->custom[offset] : c < width ? particle->custom[offset + c] : 0;
+                }
+            }
+            break;
+        }
+        case LIBRA_PIXEL_FLIPBOOK_UV:
+        {
+            // Phase is measured in frames: Time * FPS or NormalizedAge * frame count.
+            const auto cells = p[0] * p[1];
+            const auto frame = std::floor(b[0]) + p[3];
+            const auto cell = p[2] != 0 ? frame - std::floor(frame / cells) * cells : std::clamp(frame, 0.0f, cells - 1);
+            const auto row = std::floor(cell / p[0]);
+            result = {(a[0] + cell - row * p[0]) / p[0], (a[1] + row) / p[1], a[2], a[3]};
+            break;
+        }
         case LIBRA_PIXEL_TRANSFORM_UV:
         {
             const auto angle = p[4] * 0.0174532925199433f;
@@ -161,7 +215,7 @@ static auto evaluateRange(
                     return LIBRA_OK;
                 }
                 std::array<Pixel, LIBRA_PIXEL_MAX_OPERATIONS + 1> subRegs{};
-                const auto st = evaluateRange(program, operations, op.inputA, su, sv, time, sampler, context, depth + 1, subRegs);
+                const auto st = evaluateRange(program, operations, op.inputA, su, sv, time, sampler, context, particle, depth + 1, subRegs);
                 if (st != LIBRA_OK) return st;
                 outHeight = subRegs[op.inputA][0];
                 return LIBRA_OK;
@@ -222,6 +276,14 @@ extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_
     uint32_t count, float u, float v, double time, LibraProceduralPixelSampleTexture sampler,
     void* context, float rgba[4])
 {
+    return libra_procedural_pixel_sample_particle(program, operations, count, u, v, time, sampler, context, nullptr, rgba);
+}
+
+extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_pixel_sample_particle(
+    const LibraProceduralPixelProgram* program, const LibraProceduralPixelOperation* operations,
+    uint32_t count, float u, float v, double time, LibraProceduralPixelSampleTexture sampler,
+    void* context, const LibraParticleMaterialValues* particle, float rgba[4])
+{
     using namespace liberafx::procedural_pixel;
     uint32_t usesTime = 0;
     const auto validation = libra_procedural_pixel_validate(program, operations, count, &usesTime);
@@ -234,7 +296,7 @@ extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_
         return LIBRA_INVALID_ARGUMENT;
     }
     std::array<Pixel, LIBRA_PIXEL_MAX_OPERATIONS + 1> registers{};
-    const auto status = evaluateRange(program, operations, count, u, v, time, sampler, context, 0, registers);
+    const auto status = evaluateRange(program, operations, count, u, v, time, sampler, context, particle, 0, registers);
     if (status != LIBRA_OK)
     {
         return status;

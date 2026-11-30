@@ -1,5 +1,6 @@
 #pragma once
 #include "liberafx/LbVfxRuntime.h"
+#include "liberafx/LbProceduralPixel.h"
 #include <memory>
 
 namespace liberafx {
@@ -51,6 +52,8 @@ public:
     Result read(const std::uint8_t systemId[16], std::size_t first,
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings,
         std::size_t capacity, std::size_t& written) const noexcept;
+    Result readMaterial(const std::uint8_t systemId[16], std::size_t first,
+        LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written) const noexcept;
     bool popEvent(CpuParticleEvent& out) noexcept;
     std::size_t pendingEventCount() const noexcept;
     std::size_t activeCount() const noexcept;

@@ -12,6 +12,10 @@ namespace LiberaFx.Unity
         private readonly List<Vector2> uvs = new List<Vector2>();
         private readonly List<Vector2> offsets = new List<Vector2>();
         private readonly List<Color> colors = new List<Color>();
+        private readonly List<Vector4>[] materialChannels = {
+            new List<Vector4>(), new List<Vector4>(), new List<Vector4>(), new List<Vector4>(), new List<Vector4>() };
+        private readonly NativeCpuParticleMaterialValues[] materialBatch = new NativeCpuParticleMaterialValues[256];
+        private LiberaFxProceduralResource proceduralMaterial;
         private readonly List<int> indices = new List<int>();
         private readonly Transform parent;
         private readonly LiberaFxRenderStatisticsCounter statistics;
@@ -96,7 +100,10 @@ namespace LiberaFx.Unity
                             throw new InvalidOperationException("CPU particle procedural material/texture is outside this resource scope.");
                         activeTexture = producer.texture;
                         if (!string.IsNullOrEmpty(definition.proceduralMaterial))
+                        {
+                            instance.proceduralMaterial = producer;
                             additive = producer.definition.recipe.blend == "additive";
+                        }
                     }
                     instance.material = new Material(shader)
                     {
@@ -104,6 +111,7 @@ namespace LiberaFx.Unity
                         mainTexture = activeTexture
                     };
                     instance.ownsMaterial = true;
+                    instance.proceduralMaterial?.BindFragment(instance.material);
                     instance.material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
                     instance.material.SetInt("_DstBlend", (int)(additive
                         ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
@@ -143,6 +151,8 @@ namespace LiberaFx.Unity
             uvs.Clear();
             offsets.Clear();
             colors.Clear();
+            foreach (var channel in materialChannels) channel.Clear();
+            proceduralMaterial?.BindFragment(material);
             indices.Clear();
             var localToWorld = parent.localToWorldMatrix;
             if (definition.drawRows != null)
@@ -164,9 +174,15 @@ namespace LiberaFx.Unity
                 if (index % 256 == 0)
                 {
                     result = host.CpuParticleRead(containerId, instanceId, definition.nodeIdBytes, index,
-                        particleBatch, definition.flipbook != null || definition.spriteAnimation!=null ? timingBatch : null, out var written);
+                        particleBatch, definition.spriteAnimation!=null ? timingBatch : null, out var written);
                     if (result != NativeResult.Ok || written != Math.Min(256u,count-index))
                         throw new InvalidOperationException("Could not read CPU particle batch: " + result);
+                    if (proceduralMaterial != null)
+                    {
+                        result = host.CpuParticleReadMaterial(containerId, instanceId, definition.nodeIdBytes, index, materialBatch, out written);
+                        if (result != NativeResult.Ok || written != Math.Min(256u, count - index))
+                            throw new InvalidOperationException("Could not read CPU particle material attributes: " + result);
+                    }
                 }
                 var snapshot = particleBatch[index % 256];
                 if (snapshot.Id == 0)
@@ -192,15 +208,6 @@ namespace LiberaFx.Unity
                     radius=Math.Max(radius,(2*Math.Abs(x*sprite.x)+2*Math.Abs(y*sprite.y)+
                         Math.Sqrt(x*x*sprite.scaleX*sprite.scaleX+y*y*sprite.scaleY*sprite.scaleY))*localRadiusFactor);
                 }
-                else if (definition.flipbook != null)
-                {
-                    var atlas = definition.flipbook;
-                    var timing = timingBatch[index % 256];
-                    var frame = atlas.Frame(timing.Age,timing.Life);
-                    u0 = (float)(frame % atlas.columns)/atlas.columns;
-                    v0 = 1f-(float)(frame/atlas.columns+1)/atlas.rows;
-                    u1 = u0+1f/atlas.columns; v1=v0+1f/atlas.rows;
-                }
                 var cam = definition.billboardCamera ? definition.billboardCamera : Camera.main;
                 var invWorld = localToWorld.inverse;
                 var camRight = cam ? invWorld.MultiplyVector(cam.transform.right).normalized : Vector3.right;
@@ -217,6 +224,15 @@ namespace LiberaFx.Unity
                         ? center + camRight * ox + camUp * oy
                         : center;
                     AddVertex(pos,color,u,v,ox,oy);
+                    if (proceduralMaterial != null)
+                    {
+                        var values = materialBatch[index % 256];
+                        materialChannels[0].Add(Vector(values.standard));
+                        materialChannels[1].Add(Vector(values.custom0));
+                        materialChannels[2].Add(Vector(values.custom1));
+                        materialChannels[3].Add(Vector(values.custom2));
+                        materialChannels[4].Add(Vector(values.custom3));
+                    }
                 }
                 Vertex(u0,v0,-x,-y); Vertex(u1,v0,x,-y);
                 Vertex(u1,v1,x,y); Vertex(u0,v1,-x,y);
@@ -231,6 +247,11 @@ namespace LiberaFx.Unity
             mesh.SetUVs(0, uvs);
             mesh.SetUVs(1, offsets);
             mesh.SetColors(colors);
+            if (proceduralMaterial != null)
+            {
+                for (var channel = 0; channel < materialChannels.Length; ++channel)
+                    mesh.SetUVs(channel + 2, materialChannels[channel]);
+            }
             mesh.SetTriangles(indices, 0, true);
             var bounds = mesh.bounds;
             bounds.Expand(ToFloat(2 * radius));
@@ -257,6 +278,7 @@ namespace LiberaFx.Unity
                     "CPU particle snapshot cannot be represented as finite Unity floats.");
             return (float)value;
         }
+        private static Vector4 Vector(NativeParticleFloat4 value) => new Vector4(value.x, value.y, value.z, value.w);
 
         public void Dispose()
         {

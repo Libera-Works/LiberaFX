@@ -206,5 +206,19 @@
   "Procedural.IntegerRange": "Enter an integer within the supported range.",
   "Procedural.Description.ProceduralModel": "Choose a shape, stack modifiers and set its pivot. Double-click to edit the Flow, then connect to Model Draw.",
   "Procedural.Description.ProceduralTexture": "Build a texture with noise, gradients and masks. Double-click to edit the Flow. Identical static outputs are shared across effects.",
-  "Procedural.Description.ProceduralMaterial": "Combine procedural textures, color and opacity. Connect to Model Draw together with a Procedural Model."
+  "Procedural.Description.ProceduralMaterial": "Combine procedural textures, color and opacity. Connect to Model Draw together with a Procedural Model.",
+  "Procedural.Pixel.ParticleNormalizedAge": "Particle Normalized Age",
+  "Procedural.Pixel.ParticleAge": "Particle Age",
+  "Procedural.Pixel.ParticleLife": "Particle Life",
+  "Procedural.Pixel.ParticleSeed": "Particle Seed",
+  "Procedural.Pixel.ParticleColor": "Particle Color",
+  "Procedural.Pixel.ParticleParam": "Particle Param",
+  "Procedural.Pixel.FlipbookUV": "Flipbook UV",
+  "Procedural.Parameter.Columns": "Columns",
+  "Procedural.Parameter.Rows": "Rows",
+  "Procedural.Parameter.Loop": "Loop",
+  "Procedural.Parameter.StartFrame": "StartFrame",
+  "Procedural.ParameterName": "Parameter name",
+  "Procedural.Width": "Value type",
+  "Procedural.Phase": "Phase (frame)"
 }

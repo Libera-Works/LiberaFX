@@ -352,7 +352,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             for (var i = 0; i < choices.Length; ++i)
             {
                 var kind = i;
-                if (!Model && kind == 30 && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralMaterial") continue;
+                if (!Model && (kind == 30 || kind >= 33) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralMaterial") continue;
                 var add = new Button { Content = T((Model ? "Modifier." : "Pixel.") + choices[i]), HorizontalAlignment = HorizontalAlignment.Stretch };
                 add.Click += (_, _) => { _selected = Model ? Recipe.Modifiers.Length : Recipe.Operations.Length; _selectedStage = null; Add(kind); };
                 _palette.Children.Add(add);
@@ -420,8 +420,16 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     var op = r.Operations[index];
                     var sources = new[] { T("Pixel.UV") }.Concat(r.Operations.Take(slot).Select((source, i) =>
                         $"{i + 1}. {T("Pixel." + ProceduralResourceSchema.PixelNames[source.Kind])}")).ToArray();
-                    if (op.Kind is not (0 or 1 or 2)) Choice(stage, "InputA", sources, (int)op.InputA, v => Pixel(slot, x => x with { InputA = (uint)v }));
-                    if (op.Kind is 16 or >= 17 and <= 22 or 29) Choice(stage, "InputB", sources, (int)op.InputB, v => Pixel(slot, x => x with { InputB = (uint)v }));
+                    if (!ProceduralResourceSchema.IsPixelSource(op.Kind)) Choice(stage, "InputA", sources, (int)op.InputA, v => Pixel(slot, x => x with { InputA = (uint)v }));
+                    if (ProceduralResourceSchema.IsPixelBinary(op.Kind)) Choice(stage, op.Kind == 39 ? "Phase" : "InputB", sources, (int)op.InputB, v => Pixel(slot, x => x with { InputB = (uint)v }));
+                    if (op.Kind == 38)
+                    {
+                        var name = new TextBox { Text = op.ParameterName ?? "Parameter", PlaceholderText = T("ParameterName") };
+                        name.LostFocus += (_, _) => Pixel(slot, x => x with { ParameterName = name.Text ?? "" });
+                        stage.Children.Add(name);
+                        Choice(stage, "Width", new[] { "Scalar", "Vector2", "Vector3", "Vector4" }, op.ParameterWidth - 1,
+                            v => Pixel(slot, x => x with { ParameterWidth = v + 1 }));
+                    }
                     Number(stage, T("Seed"), op.Seed, v => Pixel(slot, x => x with { Seed = Whole(v, 1000000, true) }));
                 }
                 var data = Model ? r.Modifiers[index].Values : r.Operations[index].Values;

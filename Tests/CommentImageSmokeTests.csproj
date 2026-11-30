@@ -6,7 +6,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\Runtime\Integrations\Unity\Runtime\Render\LiberaFxParticleAtlas.cs" Link="Contracts\LiberaFxParticleAtlas.cs" />
     <Compile Include="..\Runtime\Integrations\Unity\Runtime\Render\LiberaFxParticleSpriteAnimation.cs" Link="Contracts\LiberaFxParticleSpriteAnimation.cs" />
     <Compile Include="..\Runtime\Integrations\Unity\Runtime\LiveGame\LiveGameDebugLease.cs"
              Link="Contracts\LiveGameDebugLease.cs" />

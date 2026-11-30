@@ -2,7 +2,6 @@ using System.Runtime.InteropServices;
 using LibraGpu.Core;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Sprite;
-using UnityAtlas = LiberaFx.Unity.ParticleAtlas;
 
 internal static class EngineParityAuditTests
 {
@@ -56,34 +55,13 @@ internal static class EngineParityAuditTests
         {
             var sampleAtlas = Marshal.GetDelegateForFunctionPointer<SampleSpriteAtlasDelegate>(
                 NativeLibrary.GetExport(lib, "libra_sample_sprite_atlas"));
+            for (var frame = 0; frame < 4; ++frame)
+            {
+                Require(sampleAtlas(frame, 2, 2, out var atlas) == 0 && atlas.index == frame &&
+                    atlas.u == (frame % 2) * .5f && atlas.v == (frame / 2) * .5f,
+                    "Sprite atlas coordinates must agree with Core.");
+            }
 
-            // Invalid settings (matching LbParticleAtlas.h::ParticleAtlas::valid())
-            Require(!new UnityAtlas { enabled = true, columns = 0, rows = 1, fps = 10 }.IsValid, "Zero columns must be invalid.");
-            Require(!new UnityAtlas { enabled = true, columns = 65, rows = 1, fps = 10 }.IsValid, "Columns > 64 must be invalid.");
-            Require(!new UnityAtlas { enabled = true, columns = 16, rows = 17, fps = 10 }.IsValid, "Total cells > 256 must be invalid.");
-            Require(!new UnityAtlas { enabled = true, columns = 2, rows = 2, startFrame = 4, fps = 10 }.IsValid, "startFrame >= total must be invalid.");
-
-            // FPS = 0 holds startFrame
-            var fpsZero = new UnityAtlas { enabled = true, columns = 2, rows = 2, startFrame = 2, fps = 0 };
-            var f0 = fpsZero.Frame(5.0, 1.0);
-            Require(f0 == 2, "FPS=0 must hold startFrame.");
-            Require(sampleAtlas(f0, 2, 2, out var nat0) == 0 && nat0.index == 2,
-                "C# and C++ atlas index must match at FPS=0.");
-
-            // Non-loop clamps to last frame
-            var nonLoop = new UnityAtlas { enabled = true, columns = 2, rows = 2, fps = 10, loop = false };
-            var fEnd = nonLoop.Frame(10.0, 1.0);
-            Require(fEnd == 3, "Non-loop must clamp to last frame.");
-            Require(sampleAtlas(fEnd, 2, 2, out var natEnd) == 0 && natEnd.index == 3,
-                "C# and C++ atlas index must match at final non-loop frame.");
-
-            // OverLife with life <= 0 clamps to startFrame
-            var overLife = new UnityAtlas { enabled = true, columns = 2, rows = 2, startFrame = 1, overLife = true, loop = false };
-            Require(overLife.Frame(0.5, 0.0) == 1, "OverLife with life <= 0 must clamp to startFrame.");
-
-            // Negative / non-finite age clamps to startFrame / 0
-            Require(nonLoop.Frame(-2.0, 1.0) == 0 && nonLoop.Frame(double.NaN, 1.0) == 0,
-                "Negative/NaN age must clamp cleanly.");
         }
         finally
         {

@@ -15,6 +15,7 @@
   ],
   "outputPorts": [],
   "parameters": [
+    { "id": "assetPath", "name": "Sprite source texture", "type": "string", "defaultValue": "builtin:white", "hidden": true },
     { "id": "spriteData", "name": "Sprite animation data", "type": "spriteData", "defaultValue": {} },
     { "id": "compositionData", "name": "Sprite composition data", "type": "string", "defaultValue": "" },
     {

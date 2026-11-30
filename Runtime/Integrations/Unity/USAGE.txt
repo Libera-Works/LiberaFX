@@ -15,13 +15,14 @@ Sprite editor animations (updated sources)
   Apply to selected node. Sequences retain arbitrary cells, per-frame durations,
   range and loop. Compositions retain visible part order and 2D transform keys.
   Each particle starts at age zero and follows the effect's time scale.
-  CPU Draw and GPU renderer settings can disable the authored animation without
-  deleting it. CPU metadata version 4 / GPU executable payload 4, renderer
+  CPU Sprite Animation Draw and GPU renderer settings retain authored timelines.
+  CPU metadata version 4 / GPU executable payload 4, renderer
   bindings 2, require matching updated adapters and billboard shaders.
   Source Texture dimensions must match the authored sheet. GPU samples the
   timeline in its vertex shader without particle readback; parts add geometry.
-  Regular-grid Flipbook remains available separately. Native/particle ABI and
-  compute packets are unchanged. Sprite timing uses FPS, not lifetime fitting.
+  Legacy CPU Flipbook has been removed. Use Procedural Material's FlipbookUV.
+  The base particle snapshot and compute packets are unchanged; material
+  attributes use an additive 96-byte ABI. Sprite timing uses FPS.
     All billboard steps in one Unity GPU program must share the same animation.
     GPU compute updates prepare retained output; Built-In pre-cull and SRP
     beginCameraRendering callbacks submit billboards for each eligible camera.

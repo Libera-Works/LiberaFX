@@ -113,14 +113,18 @@ ULibraSpawnableComponent::ULibraSpawnableComponent()
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.bStartWithTickEnabled = false;
     bAutoActivate = true;
-    for (const auto* blend : {TEXT("Alpha"), TEXT("Additive")})
+    for (const auto* domain : {TEXT("Mesh"), TEXT("Particle")})
     {
-        for (const auto* side : {TEXT("Double"), TEXT("Single")})
+        for (const auto* blend : {TEXT("Alpha"), TEXT("Additive")})
         {
-            const auto path = FString::Printf(TEXT("/LibraRuntimeForUnreal/Materials/M_Procedural_%s_%s.M_Procedural_%s_%s"), blend, side, blend, side);
-            if (auto* material = LoadObject<UMaterialInterface>(nullptr, *path, nullptr, LOAD_NoWarn))
+            for (const auto* side : {TEXT("Double"), TEXT("Single")})
             {
-                ProceduralMaterialMasters.Add(material);
+                const auto name = FString::Printf(TEXT("M_Procedural_v3_%s_%s_%s"), domain, blend, side);
+                const auto path = FString::Printf(TEXT("/LibraRuntimeForUnreal/Materials/%s.%s"), *name, *name);
+                if (auto* material = LoadObject<UMaterialInterface>(nullptr, *path, nullptr, LOAD_NoWarn))
+                {
+                    ProceduralMaterialMasters.Add(material);
+                }
             }
         }
     }
@@ -129,16 +133,19 @@ ULibraSpawnableComponent::ULibraSpawnableComponent()
 bool ULibraSpawnableComponent::EnsureProceduralMaterialMasters(FString& error)
 {
     auto* defaults = GetMutableDefault<ULibraSpawnableComponent>();
-    for (auto blend = 0; blend < 2; ++blend)
+    for (auto particle : {false, true})
     {
-        for (auto side = 0; side < 2; ++side)
+        for (auto blend = 0; blend < 2; ++blend)
         {
-            auto* material = LibraProceduralMaterial::Resolve(blend != 0, side == 0, error);
-            if (!material)
+            for (auto side = 0; side < 2; ++side)
             {
-                return false;
+                auto* material = LibraProceduralMaterial::Resolve(blend != 0, side == 0, error, particle);
+                if (!material)
+                {
+                    return false;
+                }
+                defaults->ProceduralMaterialMasters.AddUnique(material);
             }
-            defaults->ProceduralMaterialMasters.AddUnique(material);
         }
     }
     return true;
@@ -958,6 +965,22 @@ auto ULibraSpawnableComponent::ReadCpuParticleBatch(FGuid containerId, int64 ins
     auto scope=liberafx::SpawnableScope{};
     if (containerId.IsValid()) { scope.kind=liberafx::SpawnableScopeKind::Instance; LibraNodeIdBytes(containerId,scope.containerId); scope.instanceId=instanceId; }
     return ToLibraResult(NativeHost->cpuParticleRead(scope,bytes,first,snapshots,timings,capacity,written));
+}
+
+auto ULibraSpawnableComponent::ReadCpuParticleMaterialBatch(FGuid containerId, int64 instanceId, FGuid systemId,
+    SIZE_T first, LibraParticleMaterialValues* values, SIZE_T capacity, SIZE_T& written) const -> ELibraRuntimeResult
+{
+    check(IsInGameThread()); written = 0;
+    if (DebugJobPending()) return ELibraRuntimeResult::Busy;
+    if (!NativeHost) return ELibraRuntimeResult::NotReady;
+    if (!systemId.IsValid() || instanceId < 0 || containerId.IsValid() != (instanceId > 0)) return ELibraRuntimeResult::InvalidArgument;
+    uint8 bytes[16]{}; LibraNodeIdBytes(systemId, bytes);
+    auto scope = liberafx::SpawnableScope{};
+    if (containerId.IsValid())
+    {
+        scope.kind = liberafx::SpawnableScopeKind::Instance; LibraNodeIdBytes(containerId, scope.containerId); scope.instanceId = instanceId;
+    }
+    return ToLibraResult(NativeHost->cpuParticleReadMaterial(scope, bytes, first, values, capacity, written));
 }
 
 auto ULibraSpawnableComponent::ReadCpuParticleTiming(FGuid containerId, int64 instanceId,

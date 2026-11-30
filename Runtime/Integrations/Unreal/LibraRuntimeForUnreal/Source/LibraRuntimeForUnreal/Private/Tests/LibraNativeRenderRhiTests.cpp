@@ -2,6 +2,7 @@
 
 #include "LibraEffectComponent.h"
 #include "LibraNativeRenderPrimitives.h"
+#include "LibraProceduralMaterial.h"
 #include "LibraSpawnableAsset.h"
 #include "LibraSpawnableComponent.h"
 #include "Camera/CameraComponent.h"
@@ -168,9 +169,8 @@ auto HasAnyBrightPixels(const TArray<FColor>& pixels) -> bool
     });
 }
 
-auto WaitForShaderCompilation(FAutomationTestBase& test, const TCHAR* label) -> bool
+auto WaitForShaderCompilation(FAutomationTestBase& test, const TCHAR* label, double timeoutSeconds = 120.0) -> bool
 {
-    constexpr auto timeoutSeconds = 120.0;
     const auto deadline = FPlatformTime::Seconds() + timeoutSeconds;
     while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() &&
         FPlatformTime::Seconds() < deadline)
@@ -1104,6 +1104,72 @@ bool FLibraProceduralRealRhiTest::RunTest(const FString&)
         auto stopped = TArray<FColor>{}; CapturePixels(*world, capture, stopped);
         TestFalse(TEXT("Stopping removes procedural draw pixels"), HasAnyBrightPixels(stopped));
     }
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraParticleMaterialRealRhiTest,
+    "Libra.Runtime.ParticleMaterial.RealRhi", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLibraParticleMaterialRealRhiTest::RunTest(const FString&)
+{
+    using namespace LibraNativeRenderRhiTests;
+    auto fixtures = FString{}, output = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LibraParticleMaterialFixtures="), fixtures) ||
+        !FParse::Value(FCommandLine::Get(), TEXT("LibraParticleMaterialOutput="), output))
+    {
+        AddError(TEXT("Absolute particle material fixture/output paths are required.")); return false;
+    }
+    for (auto particle : {false, true})
+    for (auto additive : {false, true})
+    for (auto doubleSided : {false, true})
+    {
+        auto error = FString{};
+        if (!TestNotNull(TEXT("Procedural material master"), LibraProceduralMaterial::Resolve(additive, doubleSided, error, particle)))
+        {
+            AddError(error); return false;
+        }
+    }
+    if (!WaitForShaderCompilation(*this, TEXT("Particle material masters"), 600.0)) return false;
+    auto* world = CreateWorld(*this, TEXT("LibraParticleMaterialVerification"));
+    ON_SCOPE_EXIT { DestroyWorld(world); };
+    if (!world || !GDynamicRHI) return false;
+    auto* component = static_cast<ULibraEffectComponent*>(nullptr); auto* root = static_cast<USceneComponent*>(nullptr);
+    auto* actor = CreateEffectActor(*world, component, root);
+    if (!actor) return false;
+    auto bytes = TArray<uint8>{};
+    if (!TestTrue(TEXT("Particle material fixture loads"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(fixtures, TEXT("TwoParticles.lfxp"))))) return false;
+    auto* package = NewObject<ULibraSpawnableAsset>(actor);
+    if (!TestEqual(TEXT("Particle package validates"), package->SetPackageBytes(bytes), ELibraRuntimeResult::Ok)) return false;
+    component->Package = package;
+    auto capture = CreateCapture(*world, FVector::ZeroVector, 250);
+    capture.Actor->SetActorLocationAndRotation(FVector(-250, 0, 0), FRotator::ZeroRotator);
+    auto* camera = NewObject<UCameraComponent>(actor);
+    camera->SetupAttachment(root);
+    camera->RegisterComponent();
+    camera->SetWorldLocationAndRotation(capture.Actor->GetActorLocation(), capture.Actor->GetActorRotation());
+    component->EffectCameraOverride = camera;
+    if (!TestEqual(TEXT("Particle effect starts"), component->Play(), ELibraRuntimeResult::Ok))
+    {
+        AddError(component->LastError); return false;
+    }
+    component->TickComponent(.1f, LEVELTICK_All, nullptr); FlushRenderingCommands();
+    auto pixels = TArray<FColor>{};
+    if (!TestTrue(TEXT("Particle framebuffer capture"), CapturePixels(*world, capture, pixels))) return false;
+    SavePixels(output, TEXT("particle-material.png"), pixels);
+    auto left = uint64{}, right = uint64{};
+    for (auto y = 0; y < 256; ++y)
+    for (auto x = 0; x < 256; ++x)
+    {
+        (x < 128 ? left : right) += static_cast<uint64>(FLinearColor::FromSRGBColor(pixels[y * 256 + x]).R * 65535);
+    }
+    TestTrue(TEXT("Distinct named values in one batch"), FMath::Min(left, right) > 100 && FMath::Max(left, right) > FMath::Min(left, right) * 2);
+    auto logical = 0, primitives = 0, batches = 0, cpuBatches = 0, live = 0, capacity = 0;
+    auto bytesSubmitted = uint64{};
+    component->GetNativeRenderSubmissionStats(logical, primitives, batches, cpuBatches, live, capacity, bytesSubmitted);
+    TestEqual(TEXT("One CPU particle primitive"), cpuBatches, 1);
+    TestEqual(TEXT("Two live particles"), live, 2);
+    component->Stop(); auto stopped = TArray<FColor>{}; CapturePixels(*world, capture, stopped);
+    TestFalse(TEXT("Stop removes particle pixels"), HasAnyBrightPixels(stopped));
     return !HasAnyErrors();
 }
 
