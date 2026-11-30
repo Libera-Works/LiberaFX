@@ -484,7 +484,7 @@ public static class GpuParticleEditorService
                 throw new ArgumentException($"Attribute '{id}' already exists.");
             if (p.Attributes.Count >= new GpuLimits().MaxAttributes)
                 throw new ArgumentException("Custom attribute limit reached.");
-            p.Attributes.Add(new AttributeDeclaration(id, attr.Type));
+            p.Attributes.Add(new AttributeDeclaration(id, attr.Type) { Key = Guid.NewGuid() });
             return state;
         }
         if (edit.Action == "attribute-rename")
@@ -500,7 +500,7 @@ public static class GpuParticleEditorService
                 return state;
             if (p.Attributes.Any(a => string.Equals(a.Id, newId, StringComparison.Ordinal)))
                 throw new ArgumentException($"Attribute '{newId}' already exists.");
-            p.Attributes[attrIndex] = p.Attributes[attrIndex] with { Id = newId };
+            p.Attributes[attrIndex] = p.Attributes[attrIndex] with { Id = newId, Key = ParticleAbi.AttributeKey(p.Attributes[attrIndex]) };
             foreach (var kernel in p.Kernels)
             {
                 for (var wi = 0; wi < kernel.Writes.Count; wi++)
@@ -556,6 +556,7 @@ public static class GpuParticleEditorService
                         maps = new() { NodeIdsBySpan = emitted.NodeIdsBySpan, WriteIdsBySpan = emitted.WriteIdsBySpan };
                 }
                 catch (GpuValidationException) { }
+                maps = (maps ?? new()) with { AttributeDeclarations = p.Attributes };
                 var replacement = GpuDsl.Compile(text, k.Id, k.Stage, options: maps, resources: p.Resources);
                 var candidate = p with { Kernels = p.Kernels.Select(x => x.Id == k.Id ? replacement : x).ToList() };
                 var errors = GpuCompiler.Validate(candidate).Where(d => d.KernelId == k.Id).ToList();

@@ -105,7 +105,7 @@ auto SpawnableHost::cpuParticleRead(const SpawnableScope& scope, const std::uint
 }
 
 auto SpawnableHost::cpuParticleReadMaterial(const SpawnableScope& scope, const std::uint8_t id[16], std::size_t first,
-    LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written) const noexcept -> Result
+    LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written, const std::uint32_t* customSlots) const noexcept -> Result
 {
     written = 0;
     if (!id || !values || capacity == 0 || !spawnable_host_detail::validScope(scope))
@@ -122,11 +122,26 @@ auto SpawnableHost::cpuParticleReadMaterial(const SpawnableScope& scope, const s
     }
     if (scope.kind == SpawnableScopeKind::Effect)
     {
-        return impl_->cpuParticles ? impl_->cpuParticles->readMaterial(id, first, values, capacity, written) : Result::InvalidHandle;
+        return impl_->cpuParticles ? impl_->cpuParticles->readMaterial(id, first, values, capacity, written, customSlots) : Result::InvalidHandle;
     }
     const auto state = impl_->findTemplate(scope.containerId);
     const auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
-    return instance && instance->cpuParticles ? instance->cpuParticles->readMaterial(id, first, values, capacity, written) : Result::InvalidHandle;
+    return instance && instance->cpuParticles ? instance->cpuParticles->readMaterial(id, first, values, capacity, written, customSlots) : Result::InvalidHandle;
+}
+
+auto SpawnableHost::cpuParticleReadMaterialCustom(const SpawnableScope& scope, const std::uint8_t id[16], std::size_t first,
+    const std::uint32_t* slots, std::size_t slotCount, float* values,
+    std::size_t capacity, std::size_t& written) const noexcept -> Result
+{
+    written = 0;
+    if (!spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    if (impl_->failure != Result::Ok) return impl_->failure;
+    if (scope.kind == SpawnableScopeKind::Effect)
+        return impl_->cpuParticles ? impl_->cpuParticles->readMaterialCustom(id, first, slots, slotCount, values, capacity, written) : Result::InvalidHandle;
+    const auto state = impl_->findTemplate(scope.containerId);
+    const auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
+    return instance && instance->cpuParticles ? instance->cpuParticles->readMaterialCustom(id, first, slots, slotCount, values, capacity, written) : Result::InvalidHandle;
 }
 
 auto SpawnableHost::popCpuParticleEvent(CpuParticleEvent& out) noexcept -> bool

@@ -147,7 +147,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     auto cpuVersion = 0.0;
     if ((config.has("cpuParticleVersion") || !cpuNodes.is_empty()) &&
         (!readNumber(config.get("cpuParticleVersion", godot::Variant{}), cpuVersion) ||
-         (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 && cpuVersion != 5)))
+         (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 && cpuVersion != 5 && cpuVersion != 6)))
     {
         return Result::UnsupportedBinary;
     }
@@ -721,6 +721,17 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             draw.assetIdentity = assetIdentity.utf8().get_data();
             draw.additive = blendMode == "Additive";
             draw.drawScale = scale;
+            if (item.has("materialCustomSlots")) {
+                const auto rawSlots = item.get("materialCustomSlots", godot::Variant{});
+                if (cpuVersion < 6 || rawSlots.get_type() != godot::Variant::ARRAY) return Result::InvalidBinary;
+                const auto slots = static_cast<godot::Array>(rawSlots);
+                if (slots.size() < 16 || slots.size() > 1000000) return Result::InvalidBinary;
+                for (auto lane = 0; lane < slots.size(); ++lane) {
+                    auto source = 0.0;
+                    if (!readNumber(slots[lane], source) || source < 0 || source >= 1000000 || source != std::floor(source)) return Result::InvalidBinary;
+                    draw.materialCustomSlots.push_back(static_cast<std::uint32_t>(source));
+                }
+            }
             const auto rowValues = item.get("drawMatrixRowNodeIds", godot::Variant{});
             if (rowValues.get_type() != godot::Variant::NIL) {
                 if (cpuVersion < 2 || rowValues.get_type() != godot::Variant::ARRAY) return Result::InvalidBinary;

@@ -1,10 +1,26 @@
 #pragma once
 #include "liberafx/LbProceduralPixel.h"
 #include <array>
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 
 namespace liberafx::procedural {
+struct ParticleCustomTextureLayout final {
+    std::size_t width = 0, height = 0, floats = 0;
+    explicit operator bool() const noexcept { return width != 0 && height != 0; }
+};
+// Dense particle-major floats. Capacity follows the device's actual texture limits.
+inline auto particleCustomTextureLayout(std::size_t particles, std::size_t channels, std::size_t maxDimension)
+    -> ParticleCustomTextureLayout
+{
+    if (!particles || !channels || !maxDimension || particles > SIZE_MAX / channels) return {};
+    const auto floats = particles * channels;
+    const auto texels = floats / 4 + (floats % 4 != 0);
+    const auto width = std::min(texels, maxDimension);
+    const auto height = texels / width + (texels % width != 0);
+    return height <= maxDimension ? ParticleCustomTextureLayout{width, height, floats} : ParticleCustomTextureLayout{};
+}
 inline constexpr std::size_t particleMaterialColumns = 256;
 inline constexpr std::size_t particleMaterialTexels = sizeof(LibraParticleMaterialValues) / (4 * sizeof(float));
 inline constexpr std::size_t particleMaterialWidth = particleMaterialColumns * particleMaterialTexels;

@@ -162,7 +162,7 @@ void scopedNodeTests()
     assert(System::invoke(invocation) == Result::Ok);
     assert(System::invoke(invocation) == Result::QueueRejected);
 }
-void materialFixture(const char* path, unsigned slot = 0)
+void materialFixture(const char* path, unsigned slot = 0, bool high = false, bool dynamic = false)
 {
     auto stream = std::ifstream(path, std::ios::binary);
     auto bytes = Bytes(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>{});
@@ -173,14 +173,33 @@ void materialFixture(const char* path, unsigned slot = 0)
     assert(SpawnableHost::create(std::move(package), {}, host) == Result::Ok);
     assert(host->advance(0, 0) == Result::Ok);
     auto values = std::array<LibraParticleMaterialValues, 2>{}; auto written = std::size_t{};
-    assert(host->cpuParticleReadMaterial({}, id.data(), 0, values.data(), values.size(), written) == Result::Ok && written == 2);
+    auto slots = std::array<std::uint32_t, 16>{};
+    for (auto c = 0u; c < slots.size(); ++c) slots[c] = c;
+    if (high) slots[0] = 63;
+    assert(host->cpuParticleReadMaterial({}, id.data(), 0, values.data(), values.size(), written, high ? slots.data() : nullptr) == Result::Ok && written == 2);
     for (auto i = 0u; i < 2; ++i)
     {
         auto particle = CpuParticleSnapshot{}; assert(host->cpuParticleAt(id.data(), i, particle) == Result::Ok);
         std::cout << "material particle " << i << " x=" << particle.position[0] << " size=" << particle.size[0]
             << " custom=" << values[i].custom[0] << "," << values[i].custom[1] << "," << values[i].custom[2] << "," << values[i].custom[3] << std::endl;
         assert(std::abs(particle.position[0] - (i == 0 ? -.6 : .6)) < 1e-6);
-        assert(values[i].custom[slot] == (i == 0 ? .25f : .75f));
+        if (!dynamic) assert(values[i].custom[slot] == (i == 0 ? .25f : .75f));
+    }
+    if (high)
+    {
+        slots[0] = 62;
+        assert(host->cpuParticleReadMaterial({}, id.data(), 0, values.data(), values.size(), written, slots.data()) == Result::Ok && values[0].custom[0] == 0);
+        slots[0] = 63;
+        assert(host->cpuParticleReadMaterial({}, id.data(), 0, values.data(), values.size(), written, slots.data()) == Result::Ok && values[0].custom[0] == .25f);
+    }
+    if (dynamic)
+    {
+        const auto extraSlots = std::array<std::uint32_t, 4>{16, 17, 18, 63};
+        auto extra = std::array<float, 8>{};
+        assert(host->cpuParticleReadMaterialCustom({}, id.data(), 0, extraSlots.data(), extraSlots.size(), extra.data(), 2, written) == Result::Ok && written == 2);
+        assert(extra[3] == .25f && extra[7] == .75f);
+        assert(host->cpuParticleReadMaterialCustom({}, id.data(), 1, extraSlots.data(), extraSlots.size(), extra.data(), 2, written) == Result::Ok && written == 1 && extra[3] == .75f);
+        assert(host->cpuParticleReadMaterialCustom({}, id.data(), 2, extraSlots.data(), extraSlots.size(), extra.data(), 2, written) == Result::Ok && written == 0);
     }
 }
 void compiledFixture(const char* path)
@@ -250,6 +269,14 @@ auto main(int argc, char** argv) -> int
     if (argc == 3 && std::strcmp(argv[1], "--material-z") == 0)
     {
         liberafx::cpu_particle_tests::materialFixture(argv[2], 2);
+    }
+    if (argc == 3 && std::strcmp(argv[1], "--material-high") == 0)
+    {
+        liberafx::cpu_particle_tests::materialFixture(argv[2], 0, true);
+    }
+    if (argc == 3 && std::strcmp(argv[1], "--material-dynamic") == 0)
+    {
+        liberafx::cpu_particle_tests::materialFixture(argv[2], 0, false, true);
     }
     return 0;
 }

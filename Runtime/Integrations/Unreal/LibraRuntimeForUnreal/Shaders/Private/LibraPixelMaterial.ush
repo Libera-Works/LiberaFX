@@ -5,7 +5,12 @@ struct PixelOperation { uint kind, inputA, inputB, seed; float4 p, q, r; };
 struct PixelProgramContext {
     uint count, outputRegister;
     float time;
+    uint extraCount, extraWidth;
 };
+#if LIBRA_GPU_PARTICLE_CUSTOM
+StructuredBuffer<uint> PixelCustomData;
+uint PixelCustomStride;
+#endif
 PixelOperation ReadPixelOperation(Texture2D program, uint index) {
     float4 h=program.Load(int3(0,index,0)); uint packed=uint(h.x);
     PixelOperation op;
@@ -82,20 +87,49 @@ float pfractal(float2 uv,PixelOperation op,bool ridged)
     }
     return result/max(total,1e-6);
 }
-struct ParticleMaterialValues { float4 standard, color, custom0, custom1, custom2, custom3; };
-float ParticleMaterialLane(ParticleMaterialValues particle, uint channel)
+struct ParticleMaterialValues { float4 standard, color, custom0, custom1, custom2, custom3; float index; };
+float ParticleCustomDecodeBits(uint bits, uint kind)
+{
+    if(kind==1u) return float(asint(bits));
+    if(kind==2u) return float(bits);
+    if(kind==3u) return bits!=0u?1.0:0.0;
+    return asfloat(bits);
+}
+float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBits(asuint(raw),kind); }
+float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
+{
+    if(channel>=16u) return 0.0;
+    float4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
+    return lanes[channel%4u];
+}
+float ParticleMaterialCustom(ParticleMaterialValues particle, uint channel, uint kind, PixelProgramContext context, Texture2D extraTexture) {
+#if LIBRA_GPU_PARTICLE_CUSTOM
+    if(channel<3u) return particle.custom0[channel];
+    channel-=3u;
+    if(channel>=PixelCustomStride) return 0.0;
+    uint raw=PixelCustomData[uint(particle.index)*PixelCustomStride+channel];
+    return ParticleCustomDecodeBits(raw,kind);
+#else
+    if(channel<16u) return ParticleMaterialBuiltinCustom(particle,channel);
+    channel-=16u;
+    if(channel>=context.extraCount || context.extraWidth==0u) return 0.0;
+    uint scalar=uint(particle.index)*context.extraCount+channel;
+    uint texel=scalar/4u;
+    float raw=extraTexture.Load(int3(texel%context.extraWidth,texel/context.extraWidth,0))[scalar%4u];
+    return ParticleCustomDecode(raw,kind);
+#endif
+}
+float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind, PixelProgramContext context, Texture2D extraTexture)
 {
     if(channel<4u) return particle.standard[channel];
     if(channel<8u) return particle.color[channel-4u];
-    channel-=8u;
-    float4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
-    return lanes[channel%4u];
+    return ParticleMaterialCustom(particle,channel-8u,kind,context,extraTexture);
 }
 float4 ParticleMaterialStandard(float age, float life, float seed)
 {
     return float4(life>0.0?saturate(age/life):0.0,age,life,seed);
 }
-float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, ParticleMaterialValues particle, PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, SamplerState linearSampler)
+float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, ParticleMaterialValues particle, PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, Texture2D extraTexture, SamplerState linearSampler)
 {
     float4 v=a;
     float2 uv=a.xy*op.p.xy+context.time*op.p.zw;
@@ -153,7 +187,7 @@ float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, Part
             if(op.p.w!=2.0 && (width==1u || c<width))
             {
                 uint component=width==1u?0u:c;
-                v[c]=op.p.w==1.0?ParticleMaterialLane(particle,uint(op.q[component])):block[min(lane+component,3u)];
+                v[c]=op.p.w==1.0?ParticleMaterialLane(particle,uint(op.q[component]),uint(op.r[component]),context,extraTexture):block[min(lane+component,3u)];
             }
         }
         break;
@@ -181,7 +215,7 @@ float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, Part
     }
     return v;
 }
-float EvalHeightAt(float2 suv, uint limit, ParticleMaterialValues particle, PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, SamplerState linearSampler)
+float EvalHeightAt(float2 suv, uint limit, ParticleMaterialValues particle, PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, Texture2D extraTexture, SamplerState linearSampler)
 {
     if(limit==0u) return suv.x;
     float4 sub[33]; sub[0]=float4(suv,0,1);
@@ -191,12 +225,12 @@ float EvalHeightAt(float2 suv, uint limit, ParticleMaterialValues particle, Pixe
         float4 sv;
         if(sop.kind==41u || sop.kind==42u)
             sv=float4(sub[min(sop.inputA,j)].x,sub[min(sop.inputB,j)].x,sub[min(uint(sop.p.x),j)].x,sop.kind==42u?sub[min(uint(sop.p.y),j)].x:0.0);
-        else sv=sop.kind==32u?sub[min(sop.inputA,j)]:EvalBasicPixelOp(sop,sub[0],sub[min(sop.inputA,j)],sub[min(sop.inputB,j)],particle,context,program,texture0,texture1,texture2,texture3,linearSampler);
+        else sv=sop.kind==32u?sub[min(sop.inputA,j)]:EvalBasicPixelOp(sop,sub[0],sub[min(sop.inputA,j)],sub[min(sop.inputB,j)],particle,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler);
         sub[j+1u]=pfinite(sv)?clamp(sv,-65504.0,65504.0):float4(0,0,0,0);
     }
     return sub[min(limit,32u)].x;
 }
-float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle, PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, SamplerState linearSampler)
+float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle, PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, Texture2D extraTexture, SamplerState linearSampler)
 {
     float4 regs[33]; regs[0]=float4(uv,0,1);
     [loop] for(uint i=0u;i<min(context.count,32u);++i)
@@ -210,16 +244,16 @@ float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle, PixelProgramCon
             float strength=op.p.x;
             float eps=clamp(op.p.y>0.0?op.p.y:.005,1e-4,.25);
             float flipY=op.p.z>=.5?1.0:-1.0;
-            float hL=EvalHeightAt(regs[0].xy-float2(eps,0),op.inputA,particle,context,program,texture0,texture1,texture2,texture3,linearSampler);
-            float hR=EvalHeightAt(regs[0].xy+float2(eps,0),op.inputA,particle,context,program,texture0,texture1,texture2,texture3,linearSampler);
-            float hD=EvalHeightAt(regs[0].xy-float2(0,eps),op.inputA,particle,context,program,texture0,texture1,texture2,texture3,linearSampler);
-            float hU=EvalHeightAt(regs[0].xy+float2(0,eps),op.inputA,particle,context,program,texture0,texture1,texture2,texture3,linearSampler);
+            float hL=EvalHeightAt(regs[0].xy-float2(eps,0),op.inputA,particle,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler);
+            float hR=EvalHeightAt(regs[0].xy+float2(eps,0),op.inputA,particle,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler);
+            float hD=EvalHeightAt(regs[0].xy-float2(0,eps),op.inputA,particle,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler);
+            float hU=EvalHeightAt(regs[0].xy+float2(0,eps),op.inputA,particle,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler);
             float3 n=normalize(float3(-(hR-hL)*strength,(hU-hD)*strength*flipY,1.0));
             v=float4(n*.5+.5,1.0);
         }
         else
         {
-            v=EvalBasicPixelOp(op,regs[0],regs[min(op.inputA,i)],regs[min(op.inputB,i)],particle,context,program,texture0,texture1,texture2,texture3,linearSampler);
+            v=EvalBasicPixelOp(op,regs[0],regs[min(op.inputA,i)],regs[min(op.inputB,i)],particle,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler);
         }
         // Half-float storage has a finite range, even when intermediate arithmetic overflows.
         regs[i+1u]=pfinite(v)?clamp(v,-65504.0,65504.0):float4(0,0,0,0);
@@ -227,4 +261,8 @@ float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle, PixelProgramCon
     return regs[min(min(context.outputRegister,context.count),32u)];
 }
 
+float4 EvaluatePixel(float2 uv,ParticleMaterialValues particle,PixelProgramContext context,Texture2D program,Texture2D texture0,Texture2D texture1,Texture2D texture2,Texture2D texture3,SamplerState linearSampler) {
+    context.extraCount=0u;context.extraWidth=0u;particle.index=0.0;
+    return EvaluatePixel(uv,particle,context,program,texture0,texture1,texture2,texture3,texture0,linearSampler);
+}
 #endif

@@ -47,7 +47,7 @@ namespace LiberaFx.Unity
         [SerializeField] float billboardSizeScale = 1;
         [SerializeField] uint emitterSeed = 1;
         [SerializeField] Vector3 boundsSize = new Vector3(1000, 1000, 1000);
-        ComputeBuffer particles, args, fieldMappingBuffer;
+        ComputeBuffer particles, args, fieldMappingBuffer, customBuffer;
         ComputeBuffer spriteBuffer;
         ParticleSpriteAnimation spriteAnimation;
         LibraGpuBillboardSubmission billboardSubmission;
@@ -186,7 +186,7 @@ namespace LiberaFx.Unity
                         .Select(id => resourceIndices[id]).ToArray();
                 }
             }
-            ComputeBuffer nextParticles = null, nextArgs = null, nextMappings = null;
+            ComputeBuffer nextParticles = null, nextArgs = null, nextMappings = null, nextCustom = null;
             Mesh nextQuad = null;
             try
             {
@@ -194,13 +194,14 @@ namespace LiberaFx.Unity
                     nextMappings = new ComputeBuffer(256, 16, ComputeBufferType.Structured);
                 nextParticles = new ComputeBuffer(next.capacity, 80, ComputeBufferType.Structured);
                 nextParticles.SetData(new LibraGpuParticle[next.capacity]);
+                nextCustom = new ComputeBuffer(Math.Max(1, checked(next.capacity * next.customFloatStride)), sizeof(float), ComputeBufferType.Structured);
                 nextQuad = CreateQuad();
                 nextArgs = new ComputeBuffer(1, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
                 nextArgs.SetData(new uint[] { nextQuad.GetIndexCount(0), (uint)next.capacity, nextQuad.GetIndexStart(0), nextQuad.GetBaseVertex(0), 0 });
             }
             catch
             {
-                nextParticles?.Release(); nextArgs?.Release(); nextMappings?.Release();
+                nextParticles?.Release(); nextArgs?.Release(); nextMappings?.Release(); nextCustom?.Release();
                 if (nextQuad != null) DestroyOwnedObject(nextQuad);
                 throw;
             }
@@ -208,13 +209,16 @@ namespace LiberaFx.Unity
             compute = shader; metadata = sourceMetadata; billboardMaterial = material; textures = bindings;
             flowTextureFlags = nextTextureFlags;
             program = next; particles = nextParticles; args = nextArgs; quad = nextQuad;
-            if (next.version >= 3) spawnRate = next.spawnRate;
+            customBuffer = nextCustom;
+            if (next.version == 3 || next.version >= 4 && next.hasSpawnRate) spawnRate = next.spawnRate;
             flowKernels = nextKernels; flowTextures = nextTextures; resourceTextures = nextResourceTextures;
             fieldSources = nextFieldSources; hasFieldMappings = nextFieldSources.Any(source => source != null);
             fieldMappingBuffer = nextMappings;
             flowMapResourceIndices = nextFlowMapResourceIndices; particleId = Shader.PropertyToID(next.particleBuffer);
             properties = new MaterialPropertyBlock();
             properties.SetBuffer(DrawParticlesId, particles);
+            properties.SetBuffer("LibraGpuCustomBuffer", customBuffer);
+            properties.SetInt("LibraGpuCustomStride", next.customFloatStride);
             ConfigureSpriteAnimation(null);
             drawTransform = Matrix4x4.identity;
             drawTransformConnected = false;
@@ -462,6 +466,7 @@ namespace LiberaFx.Unity
                 {
                     int kernel = flowKernels[i];
                     compute.SetBuffer(kernel, particleId, particles);
+                    if (program.customFloatStride > 0) compute.SetBuffer(kernel, "LibraGpuCustomBuffer", customBuffer);
                     if (hasFieldMappings && flowMapResourceIndices[i].Any(index => fieldSources[index] != null))
                         compute.SetBuffer(kernel, Shader.PropertyToID(program.generatedFieldMappings.shaderName), fieldMappingBuffer);
                     foreach (var resourceIndex in flowMapResourceIndices[i])
@@ -609,6 +614,8 @@ namespace LiberaFx.Unity
             billboardSubmission = null;
             LibraGpuRetirement.Retire(particles, args, quad, submittedWork);
             LibraGpuRetirement.Retire(fieldMappingBuffer, null, null, submittedWork);
+            LibraGpuRetirement.Retire(customBuffer, null, null, submittedWork);
+            customBuffer = null;
             LibraGpuRetirement.Retire(spriteBuffer,null,null,submittedWork);
             spriteBuffer=null; spriteAnimation=null;
             fieldMappingBuffer = null;

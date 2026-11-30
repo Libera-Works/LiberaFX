@@ -155,6 +155,7 @@ private:
         bool batched = false;
     };
     struct CpuParticleDraw final {
+        std::vector<std::uint32_t> materialCustomSlots;
         bool hasSpriteAnimation = false;
         ParticleSpriteAnimation spriteAnimation;
         std::vector<std::array<std::uint8_t, 16>> drawRows;
@@ -188,6 +189,9 @@ private:
         godot::Ref<godot::ShaderMaterial> spriteMaterial;
         godot::Ref<godot::ImageTexture> particleMaterialTexture;
         godot::PackedByteArray particleMaterialBytes;
+        godot::Ref<godot::ImageTexture> particleExtraTexture;
+        godot::PackedByteArray particleExtraBytes;
+        std::vector<float> particleExtraBatch;
         std::size_t instanceStride = 16;
         godot::Ref<godot::QuadMesh> quad;
         godot::Ref<godot::StandardMaterial3D> material;

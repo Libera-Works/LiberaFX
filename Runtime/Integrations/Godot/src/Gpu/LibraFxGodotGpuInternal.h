@@ -47,6 +47,10 @@ struct Kernel {
 };
 
 struct Emitter {
+    std::uint32_t customFloatStride = 0;
+    std::uint32_t presentationColumns = 64;
+    std::uint32_t presentationStride = 5;
+    godot::RID customStorage;
     std::string proceduralMaterial;
     bool hasSpriteAnimation = false;
     ParticleSpriteAnimation spriteAnimation;

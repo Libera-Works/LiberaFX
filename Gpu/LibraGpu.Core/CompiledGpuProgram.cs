@@ -24,8 +24,15 @@ public sealed record KernelMetadata(string Id, KernelStage Stage, string EntryPo
 }
 public sealed record FlowMetadata(string Id, FlowKind Kind, string? KernelId, string? ResourceId);
 public sealed record GpuGeneratedFieldMappingMetadata(string ShaderName, int Register, int Elements, int Stride);
+public sealed record GpuCustomAttributeMetadata(string Id, Guid Key, GpuType Type, int FloatOffset);
 public sealed record GpuExportMetadata
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int CustomFloatStride { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasSpawnRate { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<GpuCustomAttributeMetadata>? CustomAttributes { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool EmitterMatrix { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -77,6 +84,8 @@ public sealed class CompiledGpuProgram
     public string ContentHash { get; }
     public uint Capacity { get; }
     public ulong ParticleBufferBytes => (ulong)Capacity * ParticleAbi.Stride;
+    public int CustomFloatStride => ParticleAbi.ComputeExtendedLayout(snapshot.Attributes).FloatStride;
+    public ulong CustomBufferBytes => (ulong)Capacity * (uint)CustomFloatStride * sizeof(float);
     public int ParticleStride => ParticleAbi.Stride;
     public int UniformBufferBytes => 48;
     public IReadOnlyList<KernelMetadata> Kernels { get; }
@@ -106,7 +115,7 @@ public sealed class CompiledGpuProgram
         Resources = Array.AsReadOnly(p.Resources.Select((r, i) =>
             new ResourceMetadata(r.Id, r.Kind, $"LibraGpuTexture_{i:D4}", i, r.Width, r.Height, r.FlowMap)).ToArray());
         Flow = Array.AsReadOnly(p.Flow.Select(f => new FlowMetadata(f.Id, f.Kind, f.Kernel, f.Resource)).ToArray());
-        RegisterKernels = Array.AsReadOnly(p.Kernels.Select(k => new CompiledRegisterKernel(k, p.Resources)).ToArray());
+        RegisterKernels = Array.AsReadOnly(p.Kernels.Select(k => new CompiledRegisterKernel(k, p.Resources, p.Attributes)).ToArray());
     }
     public ShaderSource EmitUsf(ShaderBindings? bindings = null) => ShaderEmitter.Emit(snapshot, Kernels, ShaderFormat.Usf, bindings ?? new());
     public ShaderSource EmitUnityCompute(ShaderBindings? bindings = null) => ShaderEmitter.Emit(snapshot, Kernels, ShaderFormat.UnityCompute, bindings ?? new());
@@ -126,7 +135,12 @@ public sealed class CompiledGpuProgram
             EmitterMatrix = snapshot.TransformEmitterShape ||
                 snapshot.Kernels.Any(k => k.Nodes.Any(n => n.Uniform?.StartsWith("emitterRow", StringComparison.Ordinal) == true)),
             EmitterDeltaMatrix = snapshot.Kernels.Any(k => k.Nodes.Any(n => n.Uniform?.StartsWith("emitterDelta", StringComparison.Ordinal) == true)),
-            Version = snapshot.SpawnRate is not null ? 3 : snapshot.TransformEmitterShape ? 2 : 1,
+            Version = CustomFloatStride > 0 ? 4 : snapshot.SpawnRate is not null ? 3 : snapshot.TransformEmitterShape ? 2 : 1,
+            CustomFloatStride = CustomFloatStride,
+            HasSpawnRate = CustomFloatStride > 0 && snapshot.SpawnRate is not null,
+            CustomAttributes = CustomFloatStride > 0 ? snapshot.Attributes.Where(a => !ParticleAbi.IsBuiltinAttribute(a.Id))
+                .OrderBy(a => a.Id, StringComparer.Ordinal).Select(a => new GpuCustomAttributeMetadata(a.Id, ParticleAbi.AttributeKey(a), a.Type,
+                    ParticleAbi.ComputeExtendedLayout(snapshot.Attributes).Offsets[a.Id].FloatOffset)).ToArray() : null,
             SpawnRate = snapshot.SpawnRate,
             ContentHash = ContentHash,
             SourceHash = source.ContentHash,

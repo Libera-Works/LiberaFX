@@ -536,7 +536,7 @@ CPU particle Sprite billboards
 
   Bind a Translucent material as `builtin:cpu-particle-alpha`, or an Additive
   material as `builtin:cpu-particle-additive` for the legacy default sprite path.
-  Procedural Material uses the bundled v3 Particle master materials directly.
+  Procedural Material uses the bundled v4 Particle master materials directly.
   Connect EngineMaterial to select an external CPU material explicitly.
   Use Unlit, Two Sided and Used with Instanced Static Meshes. Use a texture
   parameter named `Texture` at TexCoord 0. Read PerInstanceCustomData indices
@@ -607,7 +607,8 @@ coordinates use the producer plane transform and convert velocity into consumer
 simulation space. Source and consumer matrices must be invertible. Sampling
 clamps at the edge. Particle comparison opcodes 42/43 implement scalar float
 GreaterThan/LessThan, so density masks/probabilities can set Alive on the GPU.
-The LGPK packet envelope remains version 1; older interpreters reject new ops.
+LGPK uses envelope version 2 for extended custom attributes or particleId reads;
+programs without these features retain version 1. Older interpreters reject v2.
 
 Cell forces support up to eight ordered, explicitly connected nodes:
 Acceleration, Noise, CurlNoise, CellPosition, Time, Density, Temperature, Add,
@@ -620,3 +621,16 @@ require normal playback readback. Vorticity is a separate neighborhood force.
 Current engine acceptance targets remain Windows D3D11/SM5 (Unreal 5.7),
 Unity 7000-series D3D11 Built-in fallback, and Godot 4.7.2 Vulkan Mobile/Forward+.
 UE 5.8/5.9 are separate tracked compatibility work, not proven by UE 5.7 runs.
+
+Particle material custom links
+-----------------------------
+CPU renderer cards select the authored custom output names, including high slots.
+Direct links use a variable-length renderer stream with no fixed 16-value limit.
+GPU RenderBillboard cards also select declared typed custom attributes and source
+components. Stable attribute keys preserve links through renames. Custom storage
+is a GPU-owned uint sidecar (raw Float/Int/UInt/Bool bits), not a CPU readback.
+Metadata v4 declares its stride; LGPK v2 stores it at header byte 52. The shared
+80-byte particle and 48-byte uniform ABIs remain compatible. Program instruction,
+work-memory and device resource limits still apply. Update compiler, native Core
+and engine adapters together, and re-export generated Unity compute artifacts.
+See docs/particle-material.md in the source repository for contracts and evidence.

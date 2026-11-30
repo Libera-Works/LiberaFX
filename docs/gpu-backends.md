@@ -4,15 +4,16 @@ The Core Runtime remains required for an effect. It owns CPU execution, signals,
 object lifetimes and package scopes. A GPU backend executes the `GpuParticle`
 programs attached to those scopes; it is not an alternative Core Runtime. The
 authoring compiler validates and lowers the graph to common typed GPU IR before
-either engine consumes it.
+an engine adapter consumes it.
 
 | Backend ID | Input at runtime | ABI | Supported resource kinds |
 |---|---|---|---|
 | `unreal-lgpk` | Validated LGPK packets executed by the fixed USF interpreter | 1 | `Texture2D`, `FlowMap2D` |
+| `godot-lgpk` | Validated LGPK packets executed by the embedded GLSL interpreter | 1 | `Texture2D`, `FlowMap2D` |
 | `unity-compute` | Generated ComputeShader with matching export metadata | 1 | `Texture2D`, `FlowMap2D` |
 
-Both profiles cover GPU instruction IDs `0..41` (including noise and FlowMap
-sampling); changes to that list belong in `GpuBackendCapabilities`. Neither
+All three profiles cover GPU instruction IDs `0..43` (including noise and FlowMap
+sampling); changes to that list belong in `GpuBackendCapabilities`. No
 profile advertises writable storage textures or arbitrary buffers. Work memory
 is capped at 256 MiB per program in the compiler profiles. The Unreal profile
 also checks the 256-register limit and charges the declared scratch and packet
@@ -21,10 +22,15 @@ aggregate usage.
 
 ## ABI, resources, and ownership
 
-- LGPK v1 is little-endian, with a 64-byte header and 64-byte instructions.
+- LGPK v1/v2 are little-endian, with a 64-byte header and 64-byte instructions.
   `CompiledRegisterKernel` is the authoritative encoder; do not marshal
   host-language structs directly. The shared particle stride is 80 bytes
   (`ParticleAbi`), and the exported dispatch width is 64 threads.
+- Extended attributes use a deterministic uint sidecar with typed bit decoding,
+  included in the work-memory budget. Metadata v4 describes its stride and fields;
+  LGPK v2 records the stride at header byte 52 and uses attribute slots 12 onward
+  as sidecar word offsets. Legacy packets remain v1. See [particle materials](particle-material.md)
+  for renderer links, stable field identities and verification scope.
 - Resolve each declared resource by its binding in the selected project. Do not
   substitute a same-named asset. `FlowMap2D` stores linear RG vector data,
   decoded to signed XY with linear-clamp sampling. World projection uses the

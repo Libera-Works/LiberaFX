@@ -45,15 +45,16 @@ bool ValidatePacket(const FLibraGpuKernelPacket& packet, int32 capacity,
     auto fail = [&error](const TCHAR* message) { error = message; return false; };
     const auto& bytes = packet.Bytes;
     if (bytes.Num() < 64 || FMemory::Memcmp(bytes.GetData(), "LGPK", 4) != 0 ||
-        Word(bytes, 4) != 1 || Word(bytes, 8) != 64 || Word(bytes, 24) != 80 ||
+        (Word(bytes, 4) != 1 && Word(bytes, 4) != 2) || Word(bytes, 8) != 64 || Word(bytes, 24) != 80 ||
         Word(bytes, 28) != 48 || Word(bytes, 20) != uint32(packet.bUpdate) ||
-        Word(bytes, 48) > 1 || Word(bytes, 52) || Word(bytes, 56) || Word(bytes, 60))
+        Word(bytes, 48) > 1 || (Word(bytes, 4) == 1 && Word(bytes, 52)) || Word(bytes, 56) || Word(bytes, 60))
         return fail(TEXT("Invalid GPU packet header."));
     auto count = Word(bytes, 12);
     auto registers = Word(bytes, 16);
+    const auto customStride = Word(bytes, 52);
     if (registers > ULibraGpuEffectAsset::MaximumRegisters || count < registers ||
-        count > registers + liberafx::gpu::kGpuAttributeTypes.size() || uint64(count) * 64 + 64 != uint64(bytes.Num()) ||
-        uint64(capacity) * (80 + uint64(registers) * 16) > ULibraGpuEffectAsset::MaximumGpuBytes)
+        count > uint64(registers) + liberafx::gpu::kGpuAttributeTypes.size() + customStride || uint64(count) * 64 + 64 != uint64(bytes.Num()) ||
+        liberafx::gpu::gpuParticleStorageBytes(capacity, customStride) + uint64(capacity) * registers * 16 > ULibraGpuEffectAsset::MaximumGpuBytes)
         return fail(TEXT("GPU packet or scratch memory limit exceeded."));
 
     static constexpr auto attrTypes = liberafx::gpu::kGpuAttributeTypes;
@@ -61,6 +62,7 @@ bool ValidatePacket(const FLibraGpuKernelPacket& packet, int32 capacity,
     TArray<uint32> types;
     types.Reserve(registers);
     uint32 writes = 0;
+    TSet<uint32> customWrites;
     for (uint32 i = 0; i < count; ++i)
     {
         auto base = int32(64 + i * 64);
@@ -109,14 +111,14 @@ bool ValidatePacket(const FLibraGpuKernelPacket& packet, int32 capacity,
         }
         else if (op == 1 || op == 18)
         {
-            valid = aux < attrTypes.size() && type == attrTypes[aux];
+            valid = liberafx::gpu::validGpuAttribute(aux, type, customStride);
             if (op == 18 && valid)
             {
-                valid = types[args[0]] == type && (writes & (1u << aux)) == 0;
-                writes |= 1u << aux;
+                valid = types[args[0]] == type && (aux < attrTypes.size() ? (writes & (1u << aux)) == 0 : !customWrites.Contains(aux));
+                if (aux < attrTypes.size()) writes |= 1u << aux; else customWrites.Add(aux);
             }
         }
-        else if (op == 2) valid = aux < UE_ARRAY_COUNT(uniformTypes) && type == uniformTypes[aux];
+        else if (op == 2) valid = aux == 12 ? type == 0 : aux < UE_ARRAY_COUNT(uniformTypes) && type == uniformTypes[aux];
         else if ((op >= 3 && op <= 6) || (op >= 9 && op <= 11) || op == 24 ||
             op == 26 || op == 30 || op == 31)
         {
@@ -225,13 +227,15 @@ bool NameValid(const FString& value) { return !value.IsEmpty() && value.Len() <=
 bool LibraGpuBufferBudget(const TArray<FLibraGpuKernelPacket>& kernels, int32 capacity, FString& error)
 {
     uint32 registers = 0;
+    const auto customStride = kernels.IsEmpty() ? 0u : Word(kernels[0].Bytes, 52);
     uint64 programBytes = 0;
     for (const auto& kernel : kernels)
     {
+        if (Word(kernel.Bytes, 52) != customStride) { error = TEXT("GPU kernel custom layouts disagree."); return false; }
         registers = FMath::Max(registers, Word(kernel.Bytes, 16));
         programBytes += uint64(kernel.Bytes.Num());
     }
-    if (uint64(capacity) * (80 + uint64(registers) * 16) + programBytes > ULibraGpuEffectAsset::MaximumGpuBytes)
+    if (liberafx::gpu::gpuParticleStorageBytes(capacity, customStride) + uint64(capacity) * registers * 16 + programBytes > ULibraGpuEffectAsset::MaximumGpuBytes)
     {
         error = TEXT("Combined GPU particle, register, and instruction buffer budget exceeded.");
         return false;
@@ -258,6 +262,11 @@ bool BoundedJsonDepth(const FString& text)
     }
     return !quoted && depth == 0;
 }
+}
+
+uint32 ULibraGpuEffectAsset::GetCustomFloatStride() const
+{
+    return Kernels.IsEmpty() || Kernels[0].Bytes.Num() < 64 ? 0u : Word(Kernels[0].Bytes, 52);
 }
 
 bool ULibraGpuEffectAsset::ValidateProgram(FString& error) const
@@ -470,7 +479,7 @@ bool ULibraGpuEffectAsset::ImportBundle(const FString& json, FString& error)
     double capacityNumber = 0, stride = 0, uniformSize = 0;
     FString hash, sourceHash, format, metadataPurpose;
     bool metadataExecuted = true;
-    if (!(*metadata)->TryGetNumberField(TEXT("version"), version) || (version != 1 && version != 2 && version != 3) ||
+    if (!(*metadata)->TryGetNumberField(TEXT("version"), version) || (version != 1 && version != 2 && version != 3 && version != 4) ||
         !(*metadata)->TryGetNumberField(TEXT("capacity"), capacityNumber) ||
         capacityNumber < 1 || capacityNumber > double(MAX_int32) || FMath::FloorToDouble(capacityNumber) != capacityNumber ||
         !(*metadata)->TryGetNumberField(TEXT("particleStride"), stride) || stride != 80 ||
@@ -524,7 +533,9 @@ bool ULibraGpuEffectAsset::ImportBundle(const FString& json, FString& error)
         return false;
     }
     auto newSpawnRate = -1.0;
-    if (version >= 3 && (!(*metadata)->TryGetNumberField(TEXT("spawnRate"), newSpawnRate) ||
+    bool hasSpawnRate = false;
+    (*metadata)->TryGetBoolField(TEXT("hasSpawnRate"), hasSpawnRate);
+    if ((version == 3 || version >= 4 && hasSpawnRate) && (!(*metadata)->TryGetNumberField(TEXT("spawnRate"), newSpawnRate) ||
         !FMath::IsFinite(newSpawnRate) || newSpawnRate < 0 || newSpawnRate > 1000000))
     {
         error = TEXT("Invalid authored GPU spawn rate.");
@@ -746,6 +757,11 @@ bool ULibraGpuEffectAsset::ImportBundle(const FString& json, FString& error)
     for (const auto& packet : newKernels)
     {
         if (!ValidatePacket(packet, newCapacity, flowMapResources, error)) return false;
+        auto customStride = double{};
+        if (version >= 4 && (!(*metadata)->TryGetNumberField(TEXT("customFloatStride"), customStride) ||
+            !FMath::IsFinite(customStride) || customStride < 0 || customStride > MAX_uint32 || customStride != FMath::FloorToDouble(customStride) ||
+            Word(packet.Bytes, 52) != customStride)) { error = TEXT("GPU custom metadata and packet layout disagree."); return false; }
+        if (version < 4 && Word(packet.Bytes, 52) != 0) { error = TEXT("GPU custom buffers require metadata version 4."); return false; }
         for (auto offset = 64; offset < packet.Bytes.Num(); offset += 64)
         {
             if (Word(packet.Bytes, offset) != 41) continue;

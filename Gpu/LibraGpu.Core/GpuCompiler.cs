@@ -139,10 +139,13 @@ public static class GpuCompiler
             else if (!all.Add(id!)) Add("DuplicateId", $"Duplicate program-level ID '{id}'.");
         }
         var attributes = new Dictionary<string, GpuType>(StringComparer.Ordinal);
+        var attributeKeys = new HashSet<Guid>();
         foreach (var a in p.Attributes)
         {
             if (a is null || !ValidId(a.Id)) { Add("Attribute", "Invalid attribute declaration."); continue; }
             if (!attributes.TryAdd(a.Id, a.Type)) Add("DuplicateId", $"Duplicate attribute '{a.Id}'.");
+            if (!ParticleAbi.IsBuiltinAttribute(a.Id) && !attributeKeys.Add(ParticleAbi.AttributeKey(a)))
+                Add("DuplicateId", $"Duplicate custom attribute key for '{a.Id}'.");
             var abi = ParticleAbi.Attributes.FirstOrDefault(x => x.Id == a.Id);
             if (abi is not null && abi.Type != a.Type)
                 Add("AttributeAbi", $"Attribute '{a.Id}' does not match the fixed particle ABI.");

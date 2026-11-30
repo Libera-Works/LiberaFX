@@ -137,7 +137,11 @@ public:
     Result cpuParticleRead(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first,
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
     Result cpuParticleReadMaterial(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first,
-        LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written) const noexcept;
+        LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written,
+        const std::uint32_t* customSlots = nullptr) const noexcept;
+    Result cpuParticleReadMaterialCustom(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first,
+        const std::uint32_t* slots, std::size_t slotCount, float* values,
+        std::size_t capacity, std::size_t& written) const noexcept;
     bool popCpuParticleEvent(CpuParticleEvent& out) noexcept;
     Result cpuParticleCount(const SpawnableScope& scope,
                             const std::uint8_t systemId[16],

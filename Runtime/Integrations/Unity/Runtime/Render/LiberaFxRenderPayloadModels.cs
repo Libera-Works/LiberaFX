@@ -34,6 +34,7 @@ namespace LiberaFx.Unity
 
     [Serializable] internal sealed class LiberaFxCpuParticlePayload
     {
+        public int[] materialCustomSlots;
         public ParticleSpriteAnimation spriteAnimation;
         public bool __liberafxHasSpriteAnimation;
         public string[] drawMatrixRowNodeIds;
@@ -301,6 +302,7 @@ namespace LiberaFx.Unity
 
     internal sealed class LiberaFxPreparedCpuParticleRenderer
     {
+        public uint[] materialCustomSlots;
         public ParticleSpriteAnimation spriteAnimation;
         public byte[][] drawRows;
         public string nodeId;

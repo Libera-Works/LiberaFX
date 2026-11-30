@@ -86,14 +86,29 @@ float pfractal(vec2 uv,PixelOperation op,bool ridged)
     }
     return result/max(total,1e-6);
 }
-struct ParticleMaterialValues { vec4 standard, color, custom0, custom1, custom2, custom3; };
-float ParticleMaterialLane(ParticleMaterialValues particle, uint channel)
+struct ParticleMaterialValues { vec4 standard, color, custom0, custom1, custom2, custom3; float index; };
+float ParticleCustomDecodeBits(uint bits, uint kind)
+{
+    if(kind==1u) return float(int(bits));
+    if(kind==2u) return float(bits);
+    if(kind==3u) return bits!=0u?1.0:0.0;
+    return uintBitsToFloat(bits);
+}
+float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBits(floatBitsToUint(raw),kind); }
+float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
+{
+    if(channel>=16u) return 0.0;
+    vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
+    return lanes[channel%4u];
+}
+#ifndef LIBRA_PARTICLE_CUSTOM_READ
+#define LIBRA_PARTICLE_CUSTOM_READ(particle,channel,kind) ParticleMaterialBuiltinCustom(particle,channel)
+#endif
+float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind)
 {
     if(channel<4u) return particle.standard[channel];
     if(channel<8u) return particle.color[channel-4u];
-    channel-=8u;
-    vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
-    return lanes[channel%4u];
+    return LIBRA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
 vec4 ParticleMaterialStandard(float age, float life, float seed)
 {
@@ -157,7 +172,7 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMate
             if(op.p.w!=2.0 && (width==1u || c<width))
             {
                 uint component=width==1u?0u:c;
-                v[c]=op.p.w==1.0?ParticleMaterialLane(particle,uint(op.q[component])):block[min(lane+component,3u)];
+                v[c]=op.p.w==1.0?ParticleMaterialLane(particle,uint(op.q[component]),uint(op.r[component])):block[min(lane+component,3u)];
             }
         }
         break;
@@ -235,6 +250,7 @@ void main()
 {
     uvec3 id=gl_GlobalInvocationID; if(any(greaterThanEqual(id.xy,uvec2(_Resolution)))) return;
     ParticleMaterialValues particle;
+    particle.index=0.0;
     particle.standard=particle.color=particle.custom0=particle.custom1=particle.custom2=particle.custom3=vec4(0,0,0,0);
     imageStore(_Output,ivec2(id.xy),EvaluatePixel((vec2(id.xy)+.5)/float(_Resolution),particle));
 }

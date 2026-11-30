@@ -160,6 +160,10 @@ static void pixels()
 }
 static void particlePixels()
 {
+    const auto layout = liberafx::procedural::particleCustomTextureLayout(3, 5, 2);
+    assert(layout && layout.width == 2 && layout.height == 2 && layout.floats == 15);
+    assert(!liberafx::procedural::particleCustomTextureLayout(4, 5, 2));
+    assert(!liberafx::procedural::particleCustomTextureLayout(SIZE_MAX, 2, 4096));
     auto packedOp = LibraProceduralPixelOperation{};
     packedOp.kind = LIBRA_PIXEL_PARTICLE_PARAM; packedOp.seed = 0xffffffffu;
     const auto texels = liberafx::procedural::materialProgramTexels(&packedOp, 1);
@@ -219,8 +223,20 @@ static void particlePixels()
     op.values[2] = 1; op.values[4] = 1;
     assert(libra_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBRA_OK);
     assert(rgba[0] == particle.standard[1] && rgba[3] == particle.standard[1]);
-    op.values[4] = 24;
+    op.values[4] = 1000000;
     assert(libra_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBRA_INVALID_ARGUMENT);
+    op.values[4] = 27;
+    const auto extra = std::array<float, 4>{.1f, .2f, .3f, .75f};
+    assert(libra_procedural_pixel_sample_particle_custom(&program, &op, 1, 0, 0, 0, nullptr, nullptr,
+        &particle, extra.data(), extra.size(), rgba) == LIBRA_OK && rgba[0] == .75f && rgba[3] == .75f);
+    assert(libra_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBRA_OK && rgba[0] == 0);
+    auto typed = std::array<float, 1>{};
+    const auto signedValue = std::int32_t{-7};
+    std::memcpy(typed.data(), &signedValue, sizeof(signedValue));
+    op.values[4] = 24; op.values[8] = 1;
+    assert(libra_procedural_pixel_sample_particle_custom(&program, &op, 1, 0, 0, 0, nullptr, nullptr,
+        &particle, typed.data(), typed.size(), rgba) == LIBRA_OK && rgba[0] == -7);
+    op.values[8] = 0;
     op.values[4] = 0; op.values[3] = 2;
     assert(libra_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBRA_OK && rgba[0] == 0);
     auto compose = std::array<LibraProceduralPixelOperation, 3>{};

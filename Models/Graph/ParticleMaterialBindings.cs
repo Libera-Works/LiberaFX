@@ -7,9 +7,26 @@ public sealed record ParticleMaterialBinding(Guid ParameterId, string Attribute,
     string Components = "X", string? RendererId = null);
 
 public sealed record ParticleMaterialParameter(Guid Id, string Name, int Width);
+public sealed record ParticleMaterialCustomSource(string Attribute, int Slot, int Width, string Label, int ScalarKind = 0);
 
 public static class ParticleMaterialBindings
 {
+    public static ParticleMaterialCustomSource[] GpuSources(IReadOnlyList<LibraGpu.Core.AttributeDeclaration> attributes)
+    {
+        var layout = LibraGpu.Core.ParticleAbi.ComputeExtendedLayout(attributes);
+        return attributes.Where(a => !LibraGpu.Core.ParticleAbi.IsBuiltinAttribute(a.Id)).Select(a => new ParticleMaterialCustomSource(
+            $"GpuCustom:{LibraGpu.Core.ParticleAbi.AttributeKey(a):N}", 3 + layout.Offsets[a.Id].FloatOffset,
+            LibraGpu.Core.ParticleAbi.FloatComponentCount(a.Type), a.Id, (int)a.Type <= 3 ? (int)a.Type : 0)).ToArray();
+    }
+    public static ParticleMaterialBinding ResolveGpuSource(ParticleMaterialBinding binding, IReadOnlyList<ParticleMaterialCustomSource> sources)
+    {
+        if (binding.Attribute?.StartsWith("GpuCustom:", StringComparison.Ordinal) != true) return binding;
+        var source = sources.SingleOrDefault(s => s.Attribute == binding.Attribute)
+            ?? throw new InvalidDataException("A linked GPU custom attribute was removed. Clear its renderer link.");
+        if (binding.Components is null || binding.Components.Any(c => "XYZW".IndexOf(c) < 0 || "XYZW".IndexOf(c) >= source.Width))
+            throw new InvalidDataException("A linked GPU custom attribute changed type. Review its component selection.");
+        return binding with { Slot = source.Slot };
+    }
     public const string ParameterId = "particleMaterialBindings";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -53,13 +70,15 @@ public static class ParticleMaterialBindings
         var (start, count) = binding.Attribute switch
         {
             "NormalizedAge" => (0, 1), "Age" => (1, 1), "Life" => (2, 1), "Seed" => (3, 1),
-            "Color" => (4, 4), "Custom" when binding.Slot is >= 0 and < 16 => (8 + binding.Slot, Math.Min(4, 16 - binding.Slot)),
+            "Color" => (4, 4),
+            var name when (name == "Custom" || name?.StartsWith("GpuCustom:", StringComparison.Ordinal) == true) && binding.Slot is >= 0 and < 1000000
+                => (8 + binding.Slot, Math.Min(4, 1000000 - binding.Slot)),
             _ => throw new InvalidDataException("Unknown particle material source attribute.")
         };
         var indices = binding.Components.Select(c => "XYZW".IndexOf(c)).ToArray();
         if (indices.Any(c => c < 0 || c >= count)) throw new InvalidDataException("Particle material source component is out of range.");
         var result = indices.Select(c => start + c).ToArray();
-        if (gpu && result.Any(c => c > 10))
+        if (gpu && binding.Attribute == "Custom" && result.Any(c => c > 10))
             throw new InvalidDataException("GPU material links support the built-in Custom0, Custom1 and Custom2 attributes.");
         return result;
     }

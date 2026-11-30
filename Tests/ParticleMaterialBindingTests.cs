@@ -83,7 +83,31 @@ internal static class ParticleMaterialBindingTests
         try { ParticleMaterialBindings.Channels(new(read.Id, "Age", 0, "XY"), 2); throw new Exception("Invalid scalar swizzle accepted."); }
         catch (InvalidDataException) { }
         VerifyGpu(material, read.Id);
+        VerifyDynamicGpu();
+        VerifyDynamicGpu(typed: true);
         VerifyUi(snapshot, system.Id, first.Id, read.Id);
+        var highDraw = first with { Parameters = [new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null,
+            [new(read.Id, "Custom", 60, "WX")]))] };
+        var highSpawn = spawn with { ChildGraph = spawn.ChildGraph! with
+        {
+            Nodes = spawn.ChildGraph!.Nodes.Select(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleAttributesOutput"
+                ? n with { Parameters = [Param("customCount", "int", 64), Param("customNames", "string", "{\"custom63\":\"Dissolve\"}")] } : n).ToArray()
+        } };
+        var highSystem = system with { ChildGraph = system.ChildGraph! with
+        {
+            Nodes = system.ChildGraph!.Nodes.Select(n => n.Id == first.Id ? highDraw : n.Id == spawn.Id ? highSpawn : n).ToArray()
+        } };
+        var highSnapshot = snapshot with { Nodes = [material, highSystem] };
+        var context = ParticleMaterialBindingAuthoring.Resolve(highSnapshot, highDraw.Id)!;
+        Require(ParticleMaterialBindingAuthoring.CustomNames(context).Count == 64 && ParticleMaterialBindingAuthoring.CustomNames(context)[63] == "Dissolve",
+            "Renderer candidates must follow all authored output pins and their names, including slots above 16.");
+        using var highRender = JsonDocument.Parse(SpawnableGroupPackage.Compile(highSnapshot).RootRenderConfiguration);
+        var highDescriptor = highRender.RootElement.GetProperty("cpuParticles")[0];
+        var highSlots = highDescriptor.GetProperty("materialCustomSlots");
+        Require(highRender.RootElement.GetProperty("cpuParticleVersion").GetInt32() == 6 && highSlots[0].GetInt32() == 63 && highSlots[1].GetInt32() == 60,
+            "High source slots must be packed into renderer-local lanes.");
+        Require(!highRender.RootElement.GetProperty("cpuParticles")[1].TryGetProperty("materialCustomSlots", out _), "One renderer's packing must not change another renderer.");
+        VerifyUi(highSnapshot, highSystem.Id, highDraw.Id, read.Id, "WX");
         Console.WriteLine("Renderer material links: independent swizzles, native definitions, GPU delivery, rename, UI editing and Undo passed.");
     }
 
@@ -135,7 +159,106 @@ internal static class ParticleMaterialBindingTests
         }
     }
 
-    private static void VerifyUi(GraphSnapshot snapshot, Guid systemId, Guid drawId, Guid parameterId)
+    private static void VerifyDynamicGpu(bool typed = false)
+    {
+        var state = new GpuEditorState();
+        var attributes = state.Program.Attributes.Concat(Enumerable.Range(0, 20).Select(i => new LibraGpu.Core.AttributeDeclaration($"Data{i:D2}", LibraGpu.Core.GpuType.Float4) { Key = Guid.NewGuid() })).ToList();
+        if (typed) attributes.AddRange(new[] {
+            new LibraGpu.Core.AttributeDeclaration("Signed", LibraGpu.Core.GpuType.Int) { Key = Guid.NewGuid() },
+            new LibraGpu.Core.AttributeDeclaration("Count", LibraGpu.Core.GpuType.UInt) { Key = Guid.NewGuid() },
+            new LibraGpu.Core.AttributeDeclaration("Enabled", LibraGpu.Core.GpuType.Bool) { Key = Guid.NewGuid() } });
+        var options = new LibraGpu.Core.DslLoweringOptions { AttributeDeclarations = attributes };
+        var text = "@Position = float3(particleId * 1.2 - 0.6, 0, 0); @Velocity = float3(0,0,0); @Lifetime = 5; @Size = float2(0.8,0.8); @Color = float4(1,1,1,1);\n" +
+            string.Join("\n", Enumerable.Range(0, 20).Select(i => $"@Data{i:D2} = float4(0,0,0,{(i == 19 ? "particleId * 0.5 + 0.25" : "0")});"));
+        if (typed) text += "\n@Signed = -7i; @Count = 3u; @Enabled = true;";
+        var spawn = LibraGpu.Core.GpuDsl.Compile(text, "spawn", LibraGpu.Core.KernelStage.Spawn, options: options);
+        var updateText = "@Velocity = float3(0,0,0); @Data19 = @Data19;";
+        if (typed) updateText += " @Signed = @Signed; @Count = @Count; @Enabled = @Enabled;";
+        var update = LibraGpu.Core.GpuDsl.Compile(updateText, "update", LibraGpu.Core.KernelStage.Update, options: options);
+        state = state with { Program = state.Program with { Capacity = 8, InitialBurst = 0, SpawnRate = 0, Attributes = attributes, Kernels = [spawn, update] },
+            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
+        var compiled = GpuParticleEditorService.Compile(state);
+        Require(compiled.CustomFloatStride == (typed ? 83 : 80) && compiled.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 4) == 2),
+            "GPU custom vectors need a deterministic variable sidecar and LGPK v2.");
+        Require(compiled.EmitUnityCompute().Text.Contains("RWStructuredBuffer<uint> LibraGpuCustomBuffer", StringComparison.Ordinal),
+            "GPU custom storage must retain integer bits without floating denormal conversion.");
+        var fields = ParticleMaterialBindings.GpuSources(attributes);
+        var recipe = ParticleMaterialTests.ManyParameterRecipe();
+        if (typed)
+        {
+            var reads = new[] { "Data19", "Signed", "Count", "Enabled" }.Select(name =>
+                ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = name }).ToArray();
+            var constant = ProceduralResourceSchema.CreatePixel(1, 0);
+            var values = (float[])constant.Values.Clone(); Array.Fill(values, 4f, 0, 4);
+            recipe = new() { Operations = [.. reads, constant with { Values = values },
+                ProceduralResourceSchema.CreatePixel(17, 2) with { InputB = 3 },
+                ProceduralResourceSchema.CreatePixel(17, 6) with { InputB = 5 },
+                ProceduralResourceSchema.CreatePixel(18, 1) with { InputB = 4 },
+                ProceduralResourceSchema.CreatePixel(17, 7) with { InputB = 8 }], OutputRegister = 9 };
+        }
+        var links = recipe.Operations.Where(op => op.Kind == 38).Select((op, i) =>
+        {
+            var field = fields.Single(f => f.Label == (typed ? op.ParameterName : $"Data{i:D2}"));
+            return new ParticleMaterialBinding(op.Id, field.Attribute, field.Slot, field.Width == 4 ? "W" : "X");
+        }).ToArray();
+        var flow = state.Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderBillboard);
+        var material = Node("ProceduralMaterial", Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)));
+        var gpu = Node("GpuParticle", Param("burstCount", "float", 2d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
+            new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, links, flow.Id)));
+        var start = Node("OnStart"); var sequence = Node("Sequence"); var delay = Node("Delay", Param("seconds", "float", 5d));
+        var graph = new GraphSnapshot([material, gpu, start, sequence, delay],
+            [new(material.Id, gpu.Id, "proceduralMaterial", "value"), new(start.Id, sequence.Id, "signal", "then"),
+                new(sequence.Id, gpu.Id, "burstTrigger", "then_0"), new(sequence.Id, delay.Id, "signal", "then_1")]) { AutoDestroyWhenIdle = false };
+        var package = SpawnableGroupPackage.Compile(graph);
+        if (!typed) VerifyGpuUi(graph, gpu.Id, flow.Id, recipe.Operations[19].Id, links[19]);
+        using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+        Require(render.RootElement.GetProperty("proceduralResources").EnumerateArray().Any(r => r.GetProperty("recipe").GetProperty("operations").EnumerateArray()
+            .Any(op => op.GetProperty("kind").GetInt32() == 38 && op.GetProperty("values")[4].GetInt32() > 23)), "GPU material links must retain attributes beyond four Vector4 blocks.");
+        var old = attributes.Single(a => a.Id == (typed ? "Data19" : "Data00"));
+        var renamed = attributes.Select(a => a.Id == old.Id ? a with { Id = "Renamed", Key = LibraGpu.Core.ParticleAbi.AttributeKey(a) } : a).ToArray();
+        Require(ParticleMaterialBindings.ResolveGpuSource(links[0], ParticleMaterialBindings.GpuSources(renamed)).Slot != links[0].Slot,
+            "GPU source identity must survive a rename which changes storage offsets.");
+        if (Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_FIXTURES") is { } output)
+        {
+            var name = typed ? "GpuTyped" : "GpuDynamic";
+            File.WriteAllText(Path.Combine(output, name + ".compute"), compiled.EmitUnityCompute().Text);
+            File.WriteAllText(Path.Combine(output, name + ".json"), compiled.ExportMetadataJson(LibraGpu.Core.ShaderFormat.UnityCompute));
+            File.WriteAllText(Path.Combine(output, name + ".node.txt"), gpu.Id.ToString("D"));
+            File.WriteAllBytes(Path.Combine(output, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(package));
+        }
+    }
+
+    private static void VerifyGpuUi(GraphSnapshot snapshot, Guid node, string flow, Guid parameter, ParticleMaterialBinding original)
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager()); graph.InitializeFromSnapshot(snapshot);
+        var panel = new ParticleMaterialBindingsView(graph, node, flow);
+        var window = new Window { Content = panel, Width = 680, Height = 560 };
+        try
+        {
+            window.Show(); Dispatcher.UIThread.RunJobs();
+            var details = panel.GetVisualDescendants().OfType<Expander>().Last(); details.IsExpanded = true;
+            window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+            var source = details.GetVisualDescendants().OfType<ComboBox>().First();
+            Require(source.SelectedItem?.ToString() == "Data19", "GPU cards must show the authored custom name.");
+            source.SelectedItem = source.Items.Cast<object>().Single(item => item.ToString() == "Data00");
+            Dispatcher.UIThread.RunJobs();
+            Require(ParticleMaterialBindings.Read(graph.GetNode(node).Parameters, flow).Single(b => b.ParameterId == parameter).Attribute != original.Attribute,
+                "Selecting a GPU custom field must save its stable identity.");
+            graph.History.Undo(); Dispatcher.UIThread.RunJobs();
+            using var editor = new LiberaFx.ViewModels.Panels.GpuWorkspaceViewModel(graph, node);
+            editor.Edit(new() { Action = "attribute-rename", NodeId = "Data19", Text = "Brightness" });
+            Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
+            details = panel.GetVisualDescendants().OfType<Expander>().Last(); details.IsExpanded = true;
+            window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+            source = details.GetVisualDescendants().OfType<ComboBox>().First();
+            Require(source.SelectedItem?.ToString() == "Brightness" &&
+                ParticleMaterialBindings.Read(graph.GetNode(node).Parameters, flow).Single(b => b.ParameterId == parameter).Attribute == original.Attribute,
+                "GPU card links must survive attribute rename and storage reorder.");
+        }
+        finally { window.Close(); }
+    }
+
+    private static void VerifyUi(GraphSnapshot snapshot, Guid systemId, Guid drawId, Guid parameterId, string previousComponents = "XZ")
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager()); graph.InitializeFromSnapshot(snapshot);
         Require(graph.EnterGraph(graph.GetNode(systemId)), "CPU flow must open.");
@@ -151,9 +274,17 @@ internal static class ParticleMaterialBindingTests
             Dispatcher.UIThread.RunJobs();
             Require(ParticleMaterialBindings.Read(graph.GetNode(drawId).Parameters).Single().Attribute == "Age", "The renderer card must save attribute selection.");
             graph.History.Undo(); Dispatcher.UIThread.RunJobs();
-            Require(ParticleMaterialBindings.Read(graph.GetNode(drawId).Parameters).Single().Components == "XZ", "Undo must restore the prior source and swizzle.");
+            Require(ParticleMaterialBindings.Read(graph.GetNode(drawId).Parameters).Single().Components == previousComponents, "Undo must restore the prior source and swizzle.");
             var context = ParticleMaterialBindingAuthoring.Resolve(graph.CreateSnapshot(), drawId)!;
             Require(context.Parameters.Single().Id == parameterId, "The card must resolve the Material outside the CPU child graph.");
+            if (ParticleMaterialBindingAuthoring.CustomNames(context).ContainsKey(63))
+            {
+                source = panel.GetVisualDescendants().OfType<ComboBox>().First();
+                source.SelectedItem = source.Items.Cast<object>().Single(item => item.ToString() == "Dissolve · Custom 63");
+                Dispatcher.UIThread.RunJobs();
+                var selected = ParticleMaterialBindings.Read(graph.GetNode(drawId).Parameters).Single();
+                Require(selected.Slot == 63 && selected.Components == "XX", "Selecting an authored name must save its actual slot, with scalar broadcast.");
+            }
             if (Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_UI_PROOF") is { } output)
             {
                 Directory.CreateDirectory(output); window.UpdateLayout(); Dispatcher.UIThread.RunJobs();

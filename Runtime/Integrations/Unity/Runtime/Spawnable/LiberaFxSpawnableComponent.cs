@@ -608,7 +608,7 @@ namespace LiberaFx.Unity
                     error is ArgumentException ? NativeResult.InvalidArgument :
                     error is InvalidOperationException && error.Message.StartsWith("LiberaFx:", StringComparison.Ordinal)
                         ? NativeResult.InvalidBinary : NativeResult.InvalidArgument;
-                return FailPlayback(result, "Could not start LiberaFx effect: " + error.Message, candidate);
+                return FailPlayback(result, "Could not start LiberaFx effect: " + error, candidate);
             }
         }
 

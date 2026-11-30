@@ -13,6 +13,7 @@ struct LibraParticle
 };
 
 RWStructuredBuffer<LibraParticle> Particles;
+RWStructuredBuffer<uint> CustomData;
 RWStructuredBuffer<uint4> Registers;
 RWStructuredBuffer<uint4> Instructions;
 float4 FieldMappings[256];
@@ -118,8 +119,15 @@ bool FiniteParticle(LibraParticle p)
         Finite(p.color) && Finite(p.sizeRotation);
 }
 
-uint4 Attribute(LibraParticle p, uint slot)
+uint4 Attribute(LibraParticle p, uint slot, uint particleIndex, uint type)
 {
+    if(slot>=12u) {
+        uint4 result=0u;
+        uint base=particleIndex*Instructions[3].y+slot-12u;
+        for(uint c=0u;c<(type>=4u?type-2u:1u);++c) result[c]=CustomData[base+c];
+        if(type==3u) result.x=result.x!=0u?1u:0u;
+        return result;
+    }
     if (slot == 0) return asuint(float4(p.positionAge.xyz, 0));
     if (slot == 1) return asuint(float4(p.velocityLifetime.xyz, 0));
     if (slot == 2) return asuint(p.color);
@@ -134,8 +142,13 @@ uint4 Attribute(LibraParticle p, uint slot)
     return uint4(p.seedAlive.x, 0, 0, 0);
 }
 
-void StoreAttribute(inout LibraParticle p, uint slot, uint4 bits)
+void StoreAttribute(inout LibraParticle p, uint slot, uint4 bits, uint particleIndex, uint type)
 {
+    if(slot>=12u) {
+        uint base=particleIndex*Instructions[3].y+slot-12u;
+        for(uint c=0u;c<(type>=4u?type-2u:1u);++c) CustomData[base+c]=type==3u?uint(bits[c]!=0u):bits[c];
+        return;
+    }
     float4 v = asfloat(bits);
     if (slot == 0) p.positionAge.xyz = v.xyz;
     else if (slot == 1) p.velocityLifetime.xyz = v.xyz;
@@ -277,6 +290,7 @@ void MainCS(uint3 threadId : SV_DispatchThreadID)
         p.color = 1;
         p.sizeRotation = float4(1, 1, 0, 0);
         p.seedAlive = uint4(Hash(i ^ EmitterSeed ^ Hash(FrameIndex)), 1, 0, 0);
+        for(uint c=0u;c<Instructions[3].y;++c) CustomData[i*Instructions[3].y+c]=0u;
     }
     else
     {
@@ -303,12 +317,13 @@ void MainCS(uint3 threadId : SV_DispatchThreadID)
         uint4 d = op == 41 && type == 5 ? 0 : LoadRegister(i, dIndex);
         uint4 result = 0;
         if (op == 0) result = (type == 1 || type == 2 || type == 3) ? integer : immediate;
-        else if (op == 1) result = Attribute(p, aux);
+        else if (op == 1) result = Attribute(p, aux, i, type);
         else if (op == 2)
         {
             if (aux == 0) result = asuint(float4(DeltaTime, 0, 0, 0));
             else if (aux == 1) result = asuint(float4(Time, 0, 0, 0));
             else if (aux == 2) result = asuint(float4(EmitterPosition, 0));
+            else if (aux == 12) result = asuint(float4(float(i), 0, 0, 0));
             else result = asuint(EmitterRows[aux - 3]);
         }
         else if ((op >= 3 && op <= 6) || (op >= 9 && op <= 11))
@@ -366,7 +381,7 @@ void MainCS(uint3 threadId : SV_DispatchThreadID)
         else if (op == 15) result = a.x != 0 ? b : c;
         else if (op == 16) result.x = asuint(float(Hash(a.x) >> 8) * (1.0f / 16777216.0f));
         else if (op == 17) result.x = a[aux];
-        else if (op == 18) StoreAttribute(p, aux, a);
+        else if (op == 18) StoreAttribute(p, aux, a, i, type);
         else if ((op >= 19 && op <= 32) || op == 36)
         {
             if (type == 1)

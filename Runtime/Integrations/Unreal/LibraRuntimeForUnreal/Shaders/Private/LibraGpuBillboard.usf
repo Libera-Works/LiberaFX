@@ -1,4 +1,5 @@
 #include "/Engine/Public/Platform.ush"
+#define LIBRA_GPU_PARTICLE_CUSTOM 1
 #include "/LibraGpu/Private/LibraPixelMaterial.ush"
 
 struct LibraParticle
@@ -43,6 +44,7 @@ struct VertexOutput
     float4 color : COLOR0;
     float4 standard : TEXCOORD2;
     float4 custom0 : TEXCOORD3;
+    nointerpolation uint particleIndex : TEXCOORD4;
 };
 
 VertexOutput MainVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
@@ -75,6 +77,7 @@ VertexOutput MainVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID
     output.uv = spriteUv.xy+float2(corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5)*spriteUv.zw;
     output.color = particle.color;
     output.custom0 = float4(particle.sizeRotation.w, asfloat(particle.seedAlive.z), asfloat(particle.seedAlive.w), 0);
+    output.particleIndex = instanceId;
     output.standard = ParticleMaterialStandard(particle.positionAge.w, particle.velocityLifetime.w, float(particle.seedAlive.x >> 8) / 16777215.0);
     return output;
 }
@@ -87,12 +90,14 @@ float4 MainPS(VertexOutput input) : SV_Target0
     if (PixelCount != 0)
     {
         ParticleMaterialValues particle;
+        particle.index = float(input.particleIndex);
         particle.standard = input.standard; particle.color = input.color;
         particle.custom0 = input.custom0;
         particle.custom1 = particle.custom2 = particle.custom3 = float4(0,0,0,0);
         PixelProgramContext context;
         context.count=PixelCount;context.outputRegister=PixelOutput;context.time=PixelTime;
-        texel = EvaluatePixel(uv, particle, context, PixelProgram, PixelTexture0, PixelTexture1, PixelTexture2, PixelTexture3, BillboardSampler); texel.rgb *= PixelEmission;
+        context.extraCount=0u;context.extraWidth=0u;
+        texel = EvaluatePixel(uv, particle, context, PixelProgram, PixelTexture0, PixelTexture1, PixelTexture2, PixelTexture3, PixelTexture0, BillboardSampler); texel.rgb *= PixelEmission;
     }
     else
     {

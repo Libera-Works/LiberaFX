@@ -262,7 +262,9 @@ public:
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, liberafx::CpuParticleTiming* timings,
         SIZE_T capacity, SIZE_T& written) const;
     ELibraRuntimeResult ReadCpuParticleMaterialBatch(FGuid containerId, int64 instanceId, FGuid systemId,
-        SIZE_T first, LibraParticleMaterialValues* values, SIZE_T capacity, SIZE_T& written) const;
+        SIZE_T first, LibraParticleMaterialValues* values, SIZE_T capacity, SIZE_T& written, const uint32* customSlots = nullptr) const;
+    ELibraRuntimeResult ReadCpuParticleMaterialCustom(FGuid containerId, int64 instanceId, FGuid systemId,
+        SIZE_T first, const uint32* slots, SIZE_T slotCount, float* values, SIZE_T capacity, SIZE_T& written) const;
     ELibraRuntimeResult ReadCpuParticleAt(FGuid containerId, int64 instanceId,
         FGuid systemId, SIZE_T index, uint64& particleId,
         double& positionX, double& positionY, double& positionZ,

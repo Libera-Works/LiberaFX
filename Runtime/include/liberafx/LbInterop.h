@@ -105,6 +105,19 @@ LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu
     LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     const uint8_t systemId[16], uint32_t first, LibraCpuParticleMaterialValues* values,
     uint32_t capacity, uint32_t* written);
+/* customSlots is NULL (identity) or 16 source slot indices for renderer-local packing. */
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_read_material_mapped(
+    LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    const uint8_t systemId[16], uint32_t first, const uint32_t customSlots[16],
+    LibraCpuParticleMaterialValues* values, uint32_t capacity, uint32_t* written);
+/* Caller owns capacity * slotCount floats. Both count and capacity are explicit. */
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_particle_custom_texture_layout(
+    uint64_t particles, uint32_t channels, uint32_t maxDimension,
+    uint32_t* width, uint32_t* height, uint64_t* floats);
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_read_material_custom(
+    LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    const uint8_t systemId[16], uint32_t first, const uint32_t* slots, uint32_t slotCount,
+    float* values, uint32_t capacity, uint32_t* written);
 /* Caller-owned arrays, capacity 1..256. timings may be NULL. Root scope uses a
    zero container and instanceId=0. written may be shorter at the live range end. */
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_read(

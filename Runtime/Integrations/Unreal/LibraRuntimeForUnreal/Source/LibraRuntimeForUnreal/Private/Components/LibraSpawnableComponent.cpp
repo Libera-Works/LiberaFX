@@ -119,7 +119,7 @@ ULibraSpawnableComponent::ULibraSpawnableComponent()
         {
             for (const auto* side : {TEXT("Double"), TEXT("Single")})
             {
-                const auto name = FString::Printf(TEXT("M_Procedural_v3_%s_%s_%s"), domain, blend, side);
+                const auto name = FString::Printf(TEXT("M_Procedural_v4_%s_%s_%s"), domain, blend, side);
                 const auto path = FString::Printf(TEXT("/LibraRuntimeForUnreal/Materials/%s.%s"), *name, *name);
                 if (auto* material = LoadObject<UMaterialInterface>(nullptr, *path, nullptr, LOAD_NoWarn))
                 {
@@ -968,7 +968,7 @@ auto ULibraSpawnableComponent::ReadCpuParticleBatch(FGuid containerId, int64 ins
 }
 
 auto ULibraSpawnableComponent::ReadCpuParticleMaterialBatch(FGuid containerId, int64 instanceId, FGuid systemId,
-    SIZE_T first, LibraParticleMaterialValues* values, SIZE_T capacity, SIZE_T& written) const -> ELibraRuntimeResult
+    SIZE_T first, LibraParticleMaterialValues* values, SIZE_T capacity, SIZE_T& written, const uint32* customSlots) const -> ELibraRuntimeResult
 {
     check(IsInGameThread()); written = 0;
     if (DebugJobPending()) return ELibraRuntimeResult::Busy;
@@ -980,7 +980,20 @@ auto ULibraSpawnableComponent::ReadCpuParticleMaterialBatch(FGuid containerId, i
     {
         scope.kind = liberafx::SpawnableScopeKind::Instance; LibraNodeIdBytes(containerId, scope.containerId); scope.instanceId = instanceId;
     }
-    return ToLibraResult(NativeHost->cpuParticleReadMaterial(scope, bytes, first, values, capacity, written));
+    return ToLibraResult(NativeHost->cpuParticleReadMaterial(scope, bytes, first, values, capacity, written, customSlots));
+}
+
+auto ULibraSpawnableComponent::ReadCpuParticleMaterialCustom(FGuid containerId, int64 instanceId, FGuid systemId,
+    SIZE_T first, const uint32* slots, SIZE_T slotCount, float* values, SIZE_T capacity, SIZE_T& written) const -> ELibraRuntimeResult
+{
+    check(IsInGameThread()); written = 0;
+    if (DebugJobPending()) return ELibraRuntimeResult::Busy;
+    if (!NativeHost) return ELibraRuntimeResult::NotReady;
+    if (!systemId.IsValid() || instanceId < 0 || containerId.IsValid() != (instanceId > 0)) return ELibraRuntimeResult::InvalidArgument;
+    uint8 bytes[16]{}; LibraNodeIdBytes(systemId, bytes);
+    auto scope = liberafx::SpawnableScope{};
+    if (containerId.IsValid()) { scope.kind = liberafx::SpawnableScopeKind::Instance; LibraNodeIdBytes(containerId, scope.containerId); scope.instanceId = instanceId; }
+    return ToLibraResult(NativeHost->cpuParticleReadMaterialCustom(scope, bytes, first, slots, slotCount, values, capacity, written));
 }
 
 auto ULibraSpawnableComponent::ReadCpuParticleTiming(FGuid containerId, int64 instanceId,

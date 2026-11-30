@@ -19,6 +19,7 @@ public sealed record DslLoweringOptions
 {
     public IReadOnlyDictionary<TextSpan, string>? NodeIdsBySpan { get; init; }
     public IReadOnlyDictionary<TextSpan, string>? WriteIdsBySpan { get; init; }
+    public IReadOnlyList<AttributeDeclaration>? AttributeDeclarations { get; init; }
 }
 public sealed class DslSource
 {
@@ -230,6 +231,7 @@ public static class GpuDsl
         private readonly DslLoweringOptions options;
         private readonly IReadOnlyDictionary<string, ResourceDeclaration> resources;
         private readonly IReadOnlyList<ResourceDeclaration> resourceDeclarations;
+        private readonly IReadOnlyList<AttributeDeclaration> attributeDeclarations;
         private readonly List<GpuNode> nodes = [];
         private readonly Dictionary<string, GpuNode> locals = new(StringComparer.Ordinal);
         private readonly Dictionary<string, GpuNode> attributes = new(StringComparer.Ordinal);
@@ -241,6 +243,8 @@ public static class GpuDsl
         {
             this.id = id; this.stage = stage; this.limits = limits; this.options = options;
             resourceDeclarations = resources.ToArray();
+            attributeDeclarations = options.AttributeDeclarations ?? ParticleAbi.Attributes;
+            if (attributeDeclarations.Count > limits.MaxAttributes) throw Error("Attribute limit exceeded.", new(0, 0), id);
             this.resources = resources.Where(resource => resource is not null && resource.Id is not null)
                 .GroupBy(resource => resource.Id, StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
@@ -270,7 +274,7 @@ public static class GpuDsl
                 !(n.Op == GpuOp.ReadAttribute && !writes.ContainsKey(name) &&
                   options.NodeIdsBySpan is not null && options.NodeIdsBySpan.ContainsKey(span)))
                 return n;
-            var attr = ParticleAbi.Attributes.FirstOrDefault(a => a.Id == name) ?? throw Error($"Unknown attribute '{name}'.", span, id);
+            var attr = attributeDeclarations.FirstOrDefault(a => a.Id == name) ?? throw Error($"Unknown attribute '{name}'.", span, id);
             n = New(new() { Op = GpuOp.ReadAttribute, Type = attr.Type, Attribute = name }, span); attributes[name] = n; return n;
         }
         private GpuNode Binary(string op, GpuNode a, GpuNode b, TextSpan span)
@@ -406,7 +410,7 @@ public static class GpuDsl
                 }
                 else if (statement is DslAssign a)
                 {
-                    var abi = ParticleAbi.Attributes.FirstOrDefault(x => x.Id == a.Attribute) ?? throw Error("Unknown write attribute.", a.Span, id);
+                    var abi = attributeDeclarations.FirstOrDefault(x => x.Id == a.Attribute) ?? throw Error("Unknown write attribute.", a.Span, id);
                     var value = Expression(a.Value);
                     if (a.Components is not null)
                     {
@@ -431,7 +435,7 @@ public static class GpuDsl
                 else throw Error("Unsupported AST statement.", statement?.Span ?? new(0, 0), id);
             }
             var k = new KernelGraph { Id = id, Stage = stage, Nodes = nodes, Writes = writes.Values.OrderBy(w => w.Attribute, StringComparer.Ordinal).ToList() };
-            var p = new GpuProgram { Id = "__dsl_program", Resources = resourceDeclarations.ToList(),
+            var p = new GpuProgram { Id = "__dsl_program", Resources = resourceDeclarations.ToList(), Attributes = attributeDeclarations.ToList(),
                 Kernels = [k], Flow = [new() { Id = "__dsl_flow", Kind = stage == KernelStage.Spawn ? FlowKind.Spawn : FlowKind.Update, Kernel = id }] };
             var diagnostics = GpuCompiler.Validate(p, limits);
             if (diagnostics.Count != 0) throw new GpuValidationException(diagnostics);

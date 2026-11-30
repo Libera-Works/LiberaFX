@@ -40,6 +40,7 @@ Shader "Libra/GPU Particle Billboard"
             float _LibraSpriteEnabled;
             float4 LibraSpriteRead(uint index) { return _LibraSpriteData[index]; }
             #include "LibraParticleSprite.hlsl"
+            #include "Resources/LibraGpuParticleCustom.hlsl"
             #include "Resources/LibraPixelProgram.hlsl"
             int _UsePixelProgram; float _Emission;
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
@@ -49,7 +50,7 @@ Shader "Libra/GPU Particle Billboard"
             float4 _LibraGpuDrawMatrixRow0, _LibraGpuDrawMatrixRow1;
             float4 _LibraGpuDrawMatrixRow2, _LibraGpuDrawMatrixRow3;
             struct Input { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 part : TEXCOORD1; uint instanceID : SV_InstanceID; };
-            struct Output { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR0; float4 standard : TEXCOORD2; float4 particleColor : TEXCOORD3; float4 custom0 : TEXCOORD4; };
+            struct Output { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR0; float4 standard : TEXCOORD2; float4 particleColor : TEXCOORD3; float4 custom0 : TEXCOORD4; nointerpolation uint particleIndex : TEXCOORD5; };
             Output vert(Input v)
             {
                 Particle p = _LibraParticles[v.instanceID];
@@ -76,7 +77,7 @@ Shader "Libra/GPU Particle Billboard"
                 o.uv = float2(spriteUv.x+v.uv.x*spriteUv.z,1.0-spriteUv.y-(1.0-v.uv.y)*spriteUv.w);
                 o.color = p.color * _Color;
                 o.standard=ParticleMaterialStandard(p.positionAge.w,p.velocityLifetime.w,float(p.seedAlive.x>>8)/16777215.0);
-                o.particleColor=p.color; o.custom0=float4(p.sizeRotation.w,asfloat(p.seedAlive.z),asfloat(p.seedAlive.w),0);
+                o.particleIndex=v.instanceID; o.particleColor=p.color; o.custom0=float4(p.sizeRotation.w,asfloat(p.seedAlive.z),asfloat(p.seedAlive.w),0);
                 if (p.seedAlive.y == 0 || p.velocityLifetime.w <= 0 || p.positionAge.w >= p.velocityLifetime.w)
                     o.color.a = 0;
                 return o;
@@ -87,7 +88,7 @@ Shader "Libra/GPU Particle Billboard"
                 if (_LibraGpuTextureFlipY > 0.5) uv.y = 1.0 - uv.y;
                 ParticleMaterialValues particle;
                 particle.standard=i.standard; particle.color=i.particleColor;
-                particle.custom0=i.custom0; particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.index=float(i.particleIndex); particle.custom0=i.custom0; particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
                 float4 texel=_UsePixelProgram!=0?EvaluatePixel(uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
                 if (_UsePixelProgram!=0) texel.rgb*=_Emission;
                 if (_LibraGpuTexturePremultiplied > 0.5) texel.rgb /= max(texel.a, 0.000001);
@@ -118,6 +119,7 @@ Shader "Libra/GPU Particle Billboard"
             float _LibraSpriteEnabled;
             float4 LibraSpriteRead(uint index) { return _LibraSpriteData[index]; }
             #include "LibraParticleSprite.hlsl"
+            #include "Resources/LibraGpuParticleCustom.hlsl"
             #include "Resources/LibraPixelProgram.hlsl"
             int _UsePixelProgram; float _Emission;
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
@@ -127,7 +129,7 @@ Shader "Libra/GPU Particle Billboard"
             float4 _LibraGpuDrawMatrixRow0, _LibraGpuDrawMatrixRow1;
             float4 _LibraGpuDrawMatrixRow2, _LibraGpuDrawMatrixRow3;
             struct Input { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 part : TEXCOORD1; uint instanceID : SV_InstanceID; };
-            struct Output { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR0; float4 standard : TEXCOORD2; float4 particleColor : TEXCOORD3; float4 custom0 : TEXCOORD4; };
+            struct Output { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR0; float4 standard : TEXCOORD2; float4 particleColor : TEXCOORD3; float4 custom0 : TEXCOORD4; nointerpolation uint particleIndex : TEXCOORD5; };
             Output vert(Input v)
             {
                 Particle p = _LibraParticles[v.instanceID];
@@ -154,7 +156,7 @@ Shader "Libra/GPU Particle Billboard"
                 o.uv = float2(spriteUv.x+v.uv.x*spriteUv.z,1.0-spriteUv.y-(1.0-v.uv.y)*spriteUv.w);
                 o.color = p.color * _Color;
                 o.standard=ParticleMaterialStandard(p.positionAge.w,p.velocityLifetime.w,float(p.seedAlive.x>>8)/16777215.0);
-                o.particleColor=p.color; o.custom0=float4(p.sizeRotation.w,asfloat(p.seedAlive.z),asfloat(p.seedAlive.w),0);
+                o.particleIndex=v.instanceID; o.particleColor=p.color; o.custom0=float4(p.sizeRotation.w,asfloat(p.seedAlive.z),asfloat(p.seedAlive.w),0);
                 if (p.seedAlive.y == 0 || p.velocityLifetime.w <= 0 || p.positionAge.w >= p.velocityLifetime.w)
                     o.color.a = 0;
                 return o;
@@ -165,7 +167,7 @@ Shader "Libra/GPU Particle Billboard"
                 if (_LibraGpuTextureFlipY > 0.5) uv.y = 1.0 - uv.y;
                 ParticleMaterialValues particle;
                 particle.standard=i.standard; particle.color=i.particleColor;
-                particle.custom0=i.custom0; particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.index=float(i.particleIndex); particle.custom0=i.custom0; particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
                 float4 texel=_UsePixelProgram!=0?EvaluatePixel(uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
                 if (_UsePixelProgram!=0) texel.rgb*=_Emission;
                 if (_LibraGpuTexturePremultiplied > 0.5) texel.rgb /= max(texel.a, 0.000001);
@@ -193,6 +195,7 @@ Shader "Libra/GPU Particle Billboard"
             float _LibraSpriteEnabled;
             float4 LibraSpriteRead(uint index) { return _LibraSpriteData[index]; }
             #include "LibraParticleSprite.hlsl"
+            #include "Resources/LibraGpuParticleCustom.hlsl"
             #include "Resources/LibraPixelProgram.hlsl"
             int _UsePixelProgram; float _Emission;
             sampler2D _MainTex;
@@ -202,7 +205,7 @@ Shader "Libra/GPU Particle Billboard"
             float4 _LibraGpuDrawMatrixRow0, _LibraGpuDrawMatrixRow1;
             float4 _LibraGpuDrawMatrixRow2, _LibraGpuDrawMatrixRow3;
             struct Input { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 part : TEXCOORD1; uint instanceID : SV_InstanceID; };
-            struct Output { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR0; float4 standard : TEXCOORD2; float4 particleColor : TEXCOORD3; float4 custom0 : TEXCOORD4; };
+            struct Output { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR0; float4 standard : TEXCOORD2; float4 particleColor : TEXCOORD3; float4 custom0 : TEXCOORD4; nointerpolation uint particleIndex : TEXCOORD5; };
             Output vert(Input v)
             {
                 Particle p = _LibraParticles[v.instanceID];
@@ -229,7 +232,7 @@ Shader "Libra/GPU Particle Billboard"
                 o.uv = float2(spriteUv.x+v.uv.x*spriteUv.z,1.0-spriteUv.y-(1.0-v.uv.y)*spriteUv.w);
                 o.color = p.color * _Color;
                 o.standard=ParticleMaterialStandard(p.positionAge.w,p.velocityLifetime.w,float(p.seedAlive.x>>8)/16777215.0);
-                o.particleColor=p.color; o.custom0=float4(p.sizeRotation.w,asfloat(p.seedAlive.z),asfloat(p.seedAlive.w),0);
+                o.particleIndex=v.instanceID; o.particleColor=p.color; o.custom0=float4(p.sizeRotation.w,asfloat(p.seedAlive.z),asfloat(p.seedAlive.w),0);
                 if (p.seedAlive.y == 0 || p.velocityLifetime.w <= 0 || p.positionAge.w >= p.velocityLifetime.w)
                     o.color.a = 0;
                 return o;
@@ -240,7 +243,7 @@ Shader "Libra/GPU Particle Billboard"
                 if (_LibraGpuTextureFlipY > 0.5) uv.y = 1.0 - uv.y;
                 ParticleMaterialValues particle;
                 particle.standard=i.standard; particle.color=i.particleColor;
-                particle.custom0=i.custom0; particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.index=float(i.particleIndex); particle.custom0=i.custom0; particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
                 float4 texel=_UsePixelProgram!=0?EvaluatePixel(uv,particle):tex2D(_MainTex, uv);
                 if (_UsePixelProgram!=0) texel.rgb*=_Emission;
                 if (_LibraGpuTexturePremultiplied > 0.5) texel.rgb /= max(texel.a, 0.000001);

@@ -15,7 +15,8 @@ internal static class ParticleMaterialRenderCompilation
         SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.MaterialLinks.v1:{renderer:D}:{flow}:{material:D}")).AsSpan(0, 16), true);
 
     internal static Guid Specialize(JsonObject scene, Guid material, Guid renderer, string? flow,
-        IReadOnlyList<ParticleMaterialBinding> bindings, bool gpu = false)
+        IReadOnlyList<ParticleMaterialBinding> bindings, bool gpu = false, List<int>? customSlots = null,
+        IReadOnlyList<ParticleMaterialCustomSource>? gpuSources = null)
     {
         if (bindings.Count == 0) return material;
         var resources = scene["proceduralResources"]?.AsArray()
@@ -25,13 +26,38 @@ internal static class ParticleMaterialRenderCompilation
         var clone = source.DeepClone().AsObject();
         var recipe = clone["recipe"]!.Deserialize<ProceduralRecipe>(Json)!;
         var ops = recipe.Operations.ToArray();
+        if (gpu) bindings = bindings.Select(b => ParticleMaterialBindings.ResolveGpuSource(b, gpuSources ?? [])).ToArray();
+        var channelsByParameter = bindings.ToDictionary(b => b.ParameterId, b =>
+        {
+            var declaration = ops.FirstOrDefault(op => op.Kind == 38 && op.Id == b.ParameterId)
+                ?? throw new InvalidDataException("A linked material parameter was removed. Clear its renderer link.");
+            return ParticleMaterialBindings.Channels(b, declaration.ParameterWidth, gpu);
+        });
+        var slotMap = Enumerable.Range(0, 16).ToList();
+        var requested = channelsByParameter.Values.SelectMany(c => c).Where(c => c >= 8).Select(c => c - 8).Distinct().ToArray();
+        var occupied = requested.Where(slot => slot < 16).ToHashSet();
+        var linkedNames = ops.Where(op => channelsByParameter.ContainsKey(op.Id)).Select(op => op.ParameterName).ToHashSet();
+        foreach (var op in ops.Where(op => op.Kind == 38 && op.Values[3] == 0 && !linkedNames.Contains(op.ParameterName)))
+            for (var c = 0; c < op.ParameterWidth; ++c) occupied.Add((int)op.Values[0] * 4 + (int)op.Values[1] + c);
+        foreach (var slot in requested.Where(slot => !gpu && slot >= 16))
+        {
+            var lane = Enumerable.Range(0, 16).FirstOrDefault(lane => !occupied.Contains(lane), -1);
+            if (lane < 0) { lane = slotMap.Count; slotMap.Add(slot); }
+            else slotMap[lane] = slot;
+            occupied.Add(lane);
+        }
+        if (!gpu && requested.Any(slot => slot >= 16))
+        {
+            if (gpu || customSlots is null) throw new InvalidDataException("Custom slot remapping requires a CPU renderer.");
+            customSlots.AddRange(slotMap);
+        }
         var bound = new HashSet<string>(StringComparer.Ordinal);
         foreach (var binding in bindings)
         {
             var declaration = ops.FirstOrDefault(op => op.Kind == 38 && op.Id == binding.ParameterId);
             if (declaration is null)
                 throw new InvalidDataException("A linked material parameter was removed. Clear its renderer link.");
-            var channels = ParticleMaterialBindings.Channels(binding, declaration.ParameterWidth, gpu);
+            var channels = channelsByParameter[binding.ParameterId].Select(channel => gpu || channel < 8 ? channel : 8 + slotMap.IndexOf(channel - 8)).ToArray();
             if (!bound.Add(declaration.ParameterName!)) throw new InvalidDataException("A material parameter has duplicate renderer links.");
             for (var i = 0; i < ops.Length; ++i)
             {
@@ -41,6 +67,8 @@ internal static class ParticleMaterialRenderCompilation
                 var values = new float[12];
                 values[2] = declaration.ParameterWidth; values[3] = 1;
                 for (var c = 0; c < channels.Length; ++c) values[4 + c] = channels[c];
+                if (gpuSources?.SingleOrDefault(s => s.Attribute == binding.Attribute) is { } gpuSource)
+                    for (var c = 0; c < channels.Length; ++c) values[8 + c] = gpuSource.ScalarKind;
                 ops[i] = ops[i] with { Values = values };
                 foreach (var input in clone["inputs"]!.AsArray())
                     for (var block = 0; block < 3; ++block)
@@ -56,9 +84,9 @@ internal static class ParticleMaterialRenderCompilation
         var id = MaterialId(renderer, flow, material);
         clone["nodeId"] = JsonValue.Create(id);
         clone["recipe"] = JsonSerializer.SerializeToNode(recipe, Json);
-        var defaults = clone["inputs"]!.AsArray().Select(input => new NodeParameterSnapshot(
-            input!["id"]!.GetValue<string>(), "vector4", JsonSerializer.SerializeToElement(input["defaults"], Json))).ToArray();
-        var node = new GraphNodeSnapshot(id, new("ProceduralMaterial"), "Material", 0, 0, "Material", GraphPortCategory.Parameter, Parameters: defaults);
+        // The effective recipe already contains full default blocks. Retained
+        // inputs may have scalar widths, so they cannot be treated as Vector4s.
+        var node = new GraphNodeSnapshot(id, new("ProceduralMaterial"), "Material", 0, 0, "Material", GraphPortCategory.Parameter);
         clone["definition"] = ProceduralDefinitionWriter.Encode("ProceduralMaterial", recipe, node,
             Array.Empty<GraphConnectionSnapshot>().ToLookup(e => e.TargetNodeId));
         if (resources.Count >= 64) throw new InvalidDataException("Renderer material links exceed the 64 procedural resources per scope limit.");
@@ -83,7 +111,7 @@ internal static class ParticleMaterialRenderCompilation
                 var material = ProceduralProgramBindings.Source(node, "proceduralMaterial", "ProceduralMaterial", nodes,
                     incoming, new Dictionary<Guid, IReadOnlyList<Guid>>());
                 if (material is null) throw new InvalidDataException("Particle material links require a Procedural Material.");
-                Specialize(scene, material.Value, node.Id, flow.Id, bindings, gpu: true);
+                Specialize(scene, material.Value, node.Id, flow.Id, bindings, gpu: true, gpuSources: ParticleMaterialBindings.GpuSources(state.Program.Attributes));
                 changed = true;
             }
         }

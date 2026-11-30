@@ -95,7 +95,8 @@ namespace LiberaFx.Unity
                 for (var block = 0; block < values.Length / 4; ++block)
                 {
                     var input = payload.inputs.Single(p => p.id == "stage_" + Guid.Parse(id).ToString("N") + "_" + block);
-                    for (var c = 0; c < 4; ++c) values[block * 4 + c] = LiberaFxProceduralValues.Checked(input.defaults[c]);
+                    var value = Default(input);
+                    for (var c = 0; c < 4; ++c) values[block * 4 + c] = value[c];
                 }
             }
             if (payload.kind == "ProceduralModel")
@@ -274,7 +275,7 @@ namespace LiberaFx.Unity
             {
                 var key = "stage_" + id.ToString("N") + "_" + block;
                 var input = definition.inputs.SingleOrDefault(p => p.id == key);
-                if (input == null || input.width != 4) throw new InvalidOperationException("Missing procedural stage input.");
+                if (input == null || input.width < 1 || input.width > 4) throw new InvalidOperationException("Missing procedural stage input.");
                 bindings.Add(new LiberaFxProceduralBinding { input = input, stage = stage, block = block });
             }
         }

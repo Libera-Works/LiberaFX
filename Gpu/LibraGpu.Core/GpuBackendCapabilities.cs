@@ -88,7 +88,7 @@ public sealed class GpuBackendCapabilities
             }
         }
 
-        var bytes = program.ParticleBufferBytes + (Input == GpuBackendInput.RegisterPackets
+        var bytes = program.ParticleBufferBytes + program.CustomBufferBytes + (Input == GpuBackendInput.RegisterPackets
             ? packetBytes + (ulong)program.Capacity * registerCount * 16 : 0);
         if (bytes > MaxWorkBytes)
         {

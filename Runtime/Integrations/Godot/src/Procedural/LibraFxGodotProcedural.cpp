@@ -422,7 +422,7 @@ uniform sampler2D generated_texture : filter_linear, repeat_enable;
 uniform vec4 tint = vec4(1.0);
 uniform float emission = 1.0;
 void fragment() {
-    ParticleMaterialValues particle=ParticleMaterialValues(vec4(0),vec4(0),vec4(0),vec4(0),vec4(0),vec4(0));
+    ParticleMaterialValues particle=ParticleMaterialValues(vec4(0),vec4(0),vec4(0),vec4(0),vec4(0),vec4(0),0.0);
     vec4 value = (pixel_count>0?EvaluatePixel(UV,particle):texture(generated_texture, UV)) * COLOR * tint;
     ALBEDO = value.rgb * emission;
     ALPHA = value.a;

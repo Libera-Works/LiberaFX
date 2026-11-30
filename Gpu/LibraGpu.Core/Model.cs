@@ -44,7 +44,11 @@ public sealed record GpuProgram
     public List<KernelGraph> Kernels { get; init; } = [];
     public List<FlowStep> Flow { get; init; } = [];
 }
-public sealed record AttributeDeclaration(string Id, GpuType Type);
+public sealed record AttributeDeclaration(string Id, GpuType Type)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Guid Key { get; init; }
+}
 public sealed record ResourceDeclaration
 {
     public string Id { get; init; } = "";
@@ -228,6 +232,8 @@ public static class ParticleAbi
             ["emitterDeltaPosition"] = GpuType.Float3 });
 
     public static bool IsBuiltinAttribute(string id) => Attributes.Any(a => a.Id == id);
+    public static Guid AttributeKey(AttributeDeclaration attribute) => attribute.Key != Guid.Empty ? attribute.Key : new(
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("LibraGpu.Attribute.v1:" + attribute.Id)).AsSpan(0, 16), true);
 
     public static int FloatComponentCount(GpuType type) => type switch
     {

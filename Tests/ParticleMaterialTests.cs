@@ -129,5 +129,47 @@ internal static class ParticleMaterialTests
         } };
         File.WriteAllBytes(Path.Combine(directory, "RendererLinked.lfxp"), SpawnableGroupPackageBinary.Serialize(
             SpawnableGroupPackage.Compile(graph with { Nodes = [linked, material] })));
+        var highOutput = output with { Parameters = [Param("customCount", "int", 64), Param("customNames", "string", "{\"custom63\":\"Dissolve\"}")] };
+        var highSpawn = spawn with { ChildGraph = spawn.ChildGraph! with
+        {
+            Nodes = spawn.ChildGraph!.Nodes.Where(n => n.Id != write.Id).Select(n => n.Id == output.Id ? highOutput : n).ToArray(),
+            Connections = spawn.ChildGraph.Connections.Where(e => e.TargetNodeId != write.Id && e.SourceNodeId != write.Id)
+                .Append(new(bias.Id, output.Id, "custom63")).ToArray()
+        } };
+        var highSystem = system with { ChildGraph = system.ChildGraph! with
+        {
+            Nodes = system.ChildGraph!.Nodes.Select(n => n.Id == spawn.Id ? highSpawn : CpuParticleSchema.IsRenderer(n.Kind)
+                ? n with { Parameters = [new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null,
+                    [new(recipe.Operations[0].Id, "Custom", 63, "X")]))] } : n).ToArray()
+        } };
+        File.WriteAllBytes(Path.Combine(directory, "HighCustomSlot.lfxp"), SpawnableGroupPackageBinary.Serialize(
+            SpawnableGroupPackage.Compile(graph with { Nodes = [highSystem, material] })));
+        var manyRecipe = ManyParameterRecipe();
+        var manyMaterial = material with { Parameters = [Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(manyRecipe))] };
+        var manySystem = highSystem with { ChildGraph = highSystem.ChildGraph! with
+        {
+            Nodes = highSystem.ChildGraph!.Nodes.Select(n => CpuParticleSchema.IsRenderer(n.Kind)
+                ? n with { Parameters = [new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null,
+                    manyRecipe.Operations.Where(op => op.Kind == 38).Select((op, i) => new ParticleMaterialBinding(op.Id, "Custom", i == 19 ? 63 : i, "X")).ToArray()))] } : n).ToArray()
+        } };
+        File.WriteAllBytes(Path.Combine(directory, "DynamicCustom.lfxp"), SpawnableGroupPackageBinary.Serialize(
+            SpawnableGroupPackage.Compile(graph with { Nodes = [manySystem, manyMaterial] })));
+    }
+    internal static ProceduralRecipe ManyParameterRecipe()
+    {
+        var ops = Enumerable.Range(0, 20).Select(i => ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = $"Value{i:D2}" }).ToList();
+        for (var group = 0u; group < 5; ++group)
+        {
+            var compose = ProceduralResourceSchema.CreatePixel(42, group * 4 + 1) with { InputB = group * 4 + 2 };
+            compose = ProceduralResourceSchema.WithPixelInput(compose, 2, group * 4 + 3);
+            ops.Add(ProceduralResourceSchema.WithPixelInput(compose, 3, group * 4 + 4));
+        }
+        var channel = ProceduralResourceSchema.CreatePixel(28, 25); var channelValues = (float[])channel.Values.Clone(); channelValues[0] = 3;
+        ops.Add(channel with { Values = channelValues });
+        var fold = ProceduralResourceSchema.CreatePixel(42, 21) with { InputB = 22 };
+        fold = ProceduralResourceSchema.WithPixelInput(fold, 2, 23);
+        ops.Add(ProceduralResourceSchema.WithPixelInput(fold, 3, 24));
+        ops.Add(ProceduralResourceSchema.CreatePixel(17, 27) with { InputB = 26 });
+        return new() { Operations = ops.ToArray(), OutputRegister = (uint)ops.Count };
     }
 }

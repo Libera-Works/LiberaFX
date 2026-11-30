@@ -8,9 +8,15 @@ int main() {
     if (kGpuParticleStrideBytes != 80u || kGpuUniformBufferBytes != 48u ||
         kGpuInstructionBlockBytes != 64u || kGpuKernelThreadsX != 64u ||
         kGpuMaxRegisters != 128u || kGpuMaxFlowResources != 64u ||
-        kGpuPacketVersion != 1u || kGpuMaxMetadataVersion != 3u ||
+        kGpuPacketVersion != 1u || kGpuMaxMetadataVersion != 4u ||
         kGpuPacketMagic != "LGPK") {
         std::cerr << "GPU ABI layout constants mismatch\n";
+        return 1;
+    }
+    if (!validGpuAttribute(12u + 76u, 6u, 80u) || validGpuAttribute(12u + 77u, 6u, 80u) ||
+        gpuParticleStorageBytes(8u, 80u) != 3200u || gpuPresentationStride(83u) != 47u ||
+        gpuPresentationColumns(8u, 83u, 32u) != 0u || gpuPresentationColumns(8u, 83u, 4096u) != 8u) {
+        std::cerr << "GPU custom attribute bounds or presentation layout mismatch\n";
         return 1;
     }
     if (kGpuUniformNames.size() != kGpuUniformByteOffsets.size() ||

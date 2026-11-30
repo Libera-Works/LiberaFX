@@ -259,18 +259,35 @@ namespace LiberaFx.Unity
 
                 private static readonly byte[] CpuRootScopeContainer = new byte[16];
                 internal NativeResult CpuParticleReadMaterial(byte[] containerId, ulong instance, byte[] systemId, uint first,
-                    NativeCpuParticleMaterialValues[] values, out uint written)
+                    NativeCpuParticleMaterialValues[] values, out uint written, uint[] customSlots = null)
                 {
                     written = 0;
                     var scope = containerId ?? CpuRootScopeContainer;
                     if (scope.Length != 16 || systemId == null || systemId.Length != 16 || values == null ||
-                        values.Length < 1 || values.Length > 256)
+                        values.Length < 1 || values.Length > 256 || customSlots != null && customSlots.Length < 16)
                         return NativeResult.InvalidArgument;
                     fixed (byte* container = scope)
                     fixed (byte* system = systemId)
                     fixed (NativeCpuParticleMaterialValues* batch = values)
-                        return Native.libra_spawnable_host_scoped_cpu_particle_read_material(Alive, container, instance, system, first,
-                            batch, (uint)values.Length, out written);
+                    fixed (uint* slots = customSlots)
+                        return slots == null
+                            ? Native.libra_spawnable_host_scoped_cpu_particle_read_material(Alive, container, instance, system, first, batch, (uint)values.Length, out written)
+                            : Native.libra_spawnable_host_scoped_cpu_particle_read_material_mapped(Alive, container, instance, system, first, slots, batch, (uint)values.Length, out written);
+                }
+                internal NativeResult CpuParticleReadMaterialCustom(byte[] containerId, ulong instance, byte[] systemId, uint first,
+                    uint[] slots, float[] values, out uint written)
+                {
+                    written = 0;
+                    var scope = containerId ?? CpuRootScopeContainer;
+                    if (scope.Length != 16 || systemId == null || systemId.Length != 16 || slots == null || slots.Length == 0 ||
+                        values == null || values.Length % slots.Length != 0 || values.Length / slots.Length is < 1 or > 256)
+                        return NativeResult.InvalidArgument;
+                    fixed (byte* container = scope)
+                    fixed (byte* system = systemId)
+                    fixed (uint* sources = slots)
+                    fixed (float* output = values)
+                        return Native.libra_spawnable_host_scoped_cpu_particle_read_material_custom(Alive, container, instance, system, first,
+                            sources, (uint)slots.Length, output, (uint)(values.Length / slots.Length), out written);
                 }
                 internal NativeResult CpuParticleRead(byte[] containerId, ulong instance, byte[] systemId, uint first,
                     NativeCpuParticleSnapshot[] snapshots, NativeCpuParticleTiming[] timings, out uint written)

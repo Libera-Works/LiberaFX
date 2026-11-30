@@ -81,6 +81,11 @@ LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_pixel_sampl
     const LibraProceduralPixelOperation* operations, uint32_t operationCount,
     float u, float v, double time, LibraProceduralPixelSampleTexture sampleTexture,
     void* context, const LibraParticleMaterialValues* particle, float rgba[4]);
+LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_pixel_sample_particle_custom(
+    const LibraProceduralPixelProgram* program,
+    const LibraProceduralPixelOperation* operations, uint32_t operationCount,
+    float u, float v, double time, LibraProceduralPixelSampleTexture sampleTexture,
+    void* context, const LibraParticleMaterialValues* particle, const float* extraCustom, uint32_t extraCount, float rgba[4]);
 
 #ifdef __cplusplus
 }

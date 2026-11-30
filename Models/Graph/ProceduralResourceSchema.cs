@@ -255,7 +255,8 @@ public static class ProceduralResourceSchema
                 op.Kind == 38 && (string.IsNullOrWhiteSpace(op.ParameterName) || op.ParameterName.Length > 64 ||
                     op.ParameterName != op.ParameterName.Trim() || op.ParameterWidth is < 1 or > 4 ||
                     op.Values[3] is not (0 or 1 or 2) || op.Values[3] == 1 &&
-                    op.Values.Skip(4).Take(op.ParameterWidth).Any(c => c < 0 || c > 23 || c != MathF.Floor(c))) ||
+                    (op.Values.Skip(4).Take(op.ParameterWidth).Any(c => c < 0 || c >= 1000000 || c != MathF.Floor(c)) ||
+                     op.Values.Skip(8).Take(op.ParameterWidth).Any(c => c < 0 || c > 3 || c != MathF.Floor(c)))) ||
                 op.Kind == 39 && (op.Values[0] is < 1 or > 64 || op.Values[0] != MathF.Floor(op.Values[0]) ||
                     op.Values[1] is < 1 or > 64 || op.Values[1] != MathF.Floor(op.Values[1]) ||
                     op.Values[2] is not (0 or 1) || op.Values[3] < 0 || op.Values[3] >= op.Values[0] * op.Values[1] ||

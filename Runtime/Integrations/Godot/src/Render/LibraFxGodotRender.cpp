@@ -12,6 +12,7 @@
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/world3d.hpp>
@@ -261,9 +262,9 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         shader->set_code(godot::String("shader_type spatial;render_mode unshaded,cull_disabled,depth_draw_never,") +
             (draw.hasSpriteAnimation ? "skip_vertex_transform," : "") + (draw.additive ? "blend_add;" : "blend_mix;") +
             procedural_shader::material +
-            "uniform sampler2D particle_material_values : filter_nearest,repeat_disable;varying flat int particle_index;"
+            "uniform sampler2D particle_material_values : filter_nearest,repeat_disable;varying flat int particle_index;uniform int particle_source_count=1;"
             "vec4 particle_value(int block){return texelFetch(particle_material_values,ivec2((particle_index%256)*6+block,particle_index/256),0);}" + vertex +
-            "void fragment(){ParticleMaterialValues p=ParticleMaterialValues(particle_value(0),particle_value(1),particle_value(2),particle_value(3),particle_value(4),particle_value(5));"
+            "void fragment(){ParticleMaterialValues p=ParticleMaterialValues(particle_value(0),particle_value(1),particle_value(2),particle_value(3),particle_value(4),particle_value(5),float(particle_index%particle_source_count));"
             "vec4 value=EvaluatePixel(UV,p)*COLOR;ALBEDO=value.rgb*pixel_emission;ALPHA=value.a;}");
         out.spriteMaterial.instantiate(); out.spriteMaterial->set_shader(shader);
         quad->set_material(out.spriteMaterial);
@@ -814,6 +815,19 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             const auto rows = procedural::particleMaterialRows(count);
             renderable.particleMaterialBytes.resize(static_cast<std::int64_t>(rows * procedural::particleMaterialColumns * sizeof(LibraParticleMaterialValues)));
         }
+        const auto extraCount = draw.materialCustomSlots.size() > 16 ? draw.materialCustomSlots.size() - 16 : 0;
+        auto extraLayout = procedural::ParticleCustomTextureLayout{};
+        if (!draw.proceduralMaterial.empty() && extraCount)
+        {
+            auto* renderServer = godot::RenderingServer::get_singleton();
+            auto* device = renderServer ? renderServer->get_rendering_device() : nullptr;
+            if (!device) return Result::UnsupportedBinary;
+            extraLayout = procedural::particleCustomTextureLayout(sourceCount, extraCount, device->limit_get(godot::RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D));
+            if (!extraLayout) return Result::InsufficientWork;
+            renderable.particleExtraBytes.resize(extraLayout.width * extraLayout.height * 16);
+            renderable.particleExtraBytes.fill(0);
+            renderable.particleExtraBatch.resize(256 * extraCount);
+        }
         auto* buffer = renderable.buffer.ptrw();
         const auto basis = drawTransform.basis;
         if (!std::isfinite(basis.determinant()) || basis.determinant() == 0) {
@@ -843,10 +857,19 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                     }
                     if (!draw.proceduralMaterial.empty())
                     {
-                        result = host.cpuParticleReadMaterial(scope, draw.nodeId.data(), particleIndex, materialBatch.data(), materialBatch.size(), written);
+                        result = host.cpuParticleReadMaterial(scope, draw.nodeId.data(), particleIndex, materialBatch.data(), materialBatch.size(), written,
+                            draw.materialCustomSlots.empty() ? nullptr : draw.materialCustomSlots.data());
                         if (result != Result::Ok || written != std::min(std::size_t{256}, sourceCount - particleIndex))
                         {
                             return result == Result::Ok ? Result::InvalidBinary : result;
+                        }
+                        if (extraCount && part == 0)
+                        {
+                            result = host.cpuParticleReadMaterialCustom(scope, draw.nodeId.data(), particleIndex, draw.materialCustomSlots.data() + 16,
+                                extraCount, renderable.particleExtraBatch.data(), 256, written);
+                            if (result != Result::Ok || written != std::min(std::size_t{256}, sourceCount - particleIndex)) return result == Result::Ok ? Result::InvalidBinary : result;
+                            std::memcpy(renderable.particleExtraBytes.ptrw() + particleIndex * extraCount * sizeof(float),
+                                renderable.particleExtraBatch.data(), written * extraCount * sizeof(float));
                         }
                     }
                 }
@@ -930,6 +953,17 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 renderable.particleMaterialTexture->update(image);
             }
             renderable.spriteMaterial->set_shader_parameter("particle_material_values", renderable.particleMaterialTexture);
+            renderable.spriteMaterial->set_shader_parameter("particle_source_count", static_cast<int>(sourceCount));
+            renderable.spriteMaterial->set_shader_parameter("particle_extra_count", static_cast<int>(extraCount));
+            if (extraCount)
+            {
+                const auto extraImage = godot::Image::create_from_data(extraLayout.width, extraLayout.height, false, godot::Image::FORMAT_RGBAF, renderable.particleExtraBytes);
+                if (renderable.particleExtraTexture.is_null()) renderable.particleExtraTexture = godot::ImageTexture::create_from_image(extraImage);
+                else if (renderable.particleExtraTexture->get_width() != extraImage->get_width() || renderable.particleExtraTexture->get_height() != extraImage->get_height()) renderable.particleExtraTexture->set_image(extraImage);
+                else renderable.particleExtraTexture->update(extraImage);
+                renderable.spriteMaterial->set_shader_parameter("particle_extra_values", renderable.particleExtraTexture);
+                renderable.spriteMaterial->set_shader_parameter("particle_extra_width", static_cast<int>(extraLayout.width));
+            }
         }
         renderable.boundsValid = updateCpuBounds(renderable, basis);
         if (!renderable.boundsValid) {

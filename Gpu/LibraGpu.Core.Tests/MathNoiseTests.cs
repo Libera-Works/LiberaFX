@@ -13,11 +13,13 @@ internal static partial class Program
             Check(LibraGpu.Core.GpuCompiler.Validate(p).Count == 0, "Math fixture validates");
             var c = LibraGpu.Core.GpuCompiler.Compile(p);
             Check(c.Kernels.Count == 18, "All common math extension operations");
-            foreach (var op in LibraGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19))
+            foreach (var op in LibraGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o != LibraGpu.Core.GpuOp.ReadAttributeById))
             {
                 var defaults = LibraGpu.Core.GpuOperationRegistry.GetDefaultInputs(op);
                 Check(LibraGpu.Core.GpuOperationRegistry.TryInferType(op, defaults.Select(i => i.DefaultType).ToArray(), out _), $"Valid registry defaults {op}");
             }
+            Check(LibraGpu.Core.GpuOperationRegistry.TypesMatch(LibraGpu.Core.GpuOp.ReadAttributeById, LibraGpu.Core.GpuType.Float4, [LibraGpu.Core.GpuType.Float]),
+                "Read By ID gets its result type from the selected attribute.");
             Check(!LibraGpu.Core.GpuOperationRegistry.TryInferType(LibraGpu.Core.GpuOp.Lerp,
                 [LibraGpu.Core.GpuType.Float2, LibraGpu.Core.GpuType.Float3, LibraGpu.Core.GpuType.Float], out _), "Mixed dimensions rejected");
             Check(LibraGpu.Core.GpuOperationRegistry.TryInferType(LibraGpu.Core.GpuOp.Lerp,
@@ -117,7 +119,7 @@ internal static partial class Program
             var registry = new LibraGpu.Core.GpuBackendRegistry([limited]);
             var unsupported = registry.Validate(limited.Id, compiled);
             Check(registry.Profiles.Keys.ToHashSet(StringComparer.Ordinal)
-                    .SetEquals(["unreal-lgpk", "unity-compute", "sample-host"]) &&
+                    .SetEquals(["unreal-lgpk", "unity-compute", "godot-lgpk", "sample-host"]) &&
                 registry.Profiles[limited.Id].Resources.SetEquals([LibraGpu.Core.ResourceKind.Texture2D]),
                 "Capability discovery must expose the same registered profiles used to validate delivery");
             Check(registry.Validate("missing-host", compiled).Single().Code == "BackendUnknown",

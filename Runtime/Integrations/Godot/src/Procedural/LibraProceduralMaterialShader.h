@@ -88,14 +88,41 @@ float pfractal(vec2 uv,PixelOperation op,bool ridged)
     }
     return result/max(total,1e-6);
 }
-struct ParticleMaterialValues { vec4 standard; vec4 color; vec4 custom0; vec4 custom1; vec4 custom2; vec4 custom3; };
-float ParticleMaterialLane(ParticleMaterialValues particle, uint channel)
+struct ParticleMaterialValues { vec4 standard; vec4 color; vec4 custom0; vec4 custom1; vec4 custom2; vec4 custom3; float index; };
+float ParticleCustomDecodeBits(uint bits, uint kind)
+{
+    if(kind==1u) return float(int(bits));
+    if(kind==2u) return float(bits);
+    if(kind==3u) return bits!=0u?1.0:0.0;
+    return uintBitsToFloat(bits);
+}
+float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBits(floatBitsToUint(raw),kind); }
+float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
+{
+    if(channel>=16u) return 0.0;
+    vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
+    return lanes[channel%4u];
+}
+uniform sampler2D particle_extra_values : filter_nearest,repeat_disable;
+uniform int particle_extra_count=0;
+uniform int particle_extra_width=1;
+float ParticleExtraRaw(float index, uint lane) {
+    if(lane>=uint(particle_extra_count)) return 0.0;
+    uint scalar=uint(index)*uint(particle_extra_count)+lane;
+    uint texel=scalar/4u;
+    return texelFetch(particle_extra_values,ivec2(int(texel%uint(particle_extra_width)),int(texel/uint(particle_extra_width))),0)[scalar%4u];
+}
+#ifndef LIBRA_PARTICLE_CUSTOM_READ
+#define LIBRA_PARTICLE_CUSTOM_READ(particle,channel,kind) ((channel)<16u?ParticleMaterialBuiltinCustom(particle,channel):ParticleCustomDecode(ParticleExtraRaw(particle.index,(channel)-16u),kind))
+#endif
+#ifndef LIBRA_PARTICLE_CUSTOM_READ
+#define LIBRA_PARTICLE_CUSTOM_READ(particle,channel,kind) ParticleMaterialBuiltinCustom(particle,channel)
+#endif
+float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind)
 {
     if(channel<4u) return particle.standard[channel];
     if(channel<8u) return particle.color[channel-4u];
-    channel-=8u;
-    vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
-    return lanes[channel%4u];
+    return LIBRA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
 vec4 ParticleMaterialStandard(float age, float life, float seed)
 {
@@ -159,7 +186,7 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMate
             if(op.p.w!=2.0 && (width==1u || c<width))
             {
                 uint component=width==1u?0u:c;
-                v[c]=op.p.w==1.0?ParticleMaterialLane(particle,uint(op.q[component])):block[min(lane+component,3u)];
+                v[c]=op.p.w==1.0?ParticleMaterialLane(particle,uint(op.q[component]),uint(op.r[component])):block[min(lane+component,3u)];
             }
         }
         break;

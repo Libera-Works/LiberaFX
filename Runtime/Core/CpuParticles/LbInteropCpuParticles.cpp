@@ -1,4 +1,5 @@
 #include "../LbInteropInternal.h"
+#include "liberafx/procedural/LbParticleMaterial.h"
 
 using namespace liberafx::interop_detail;
 
@@ -185,6 +186,15 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_read_mat
     const uint8_t systemId[16], uint32_t first, LibraCpuParticleMaterialValues* values,
     uint32_t capacity, uint32_t* written)
 {
+    return libra_spawnable_host_scoped_cpu_particle_read_material_mapped(host, containerId, instanceId,
+        systemId, first, nullptr, values, capacity, written);
+}
+
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_read_material_mapped(
+    LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    const uint8_t systemId[16], uint32_t first, const uint32_t customSlots[16],
+    LibraCpuParticleMaterialValues* values, uint32_t capacity, uint32_t* written)
+{
     if (written)
     {
         *written = 0;
@@ -198,13 +208,41 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_read_mat
     return guardedSpawnable(host, [&]() -> LibraResult {
         std::array<LibraParticleMaterialValues, 256> batch;
         std::size_t count = 0;
-        const auto status = findSpawnableHost(host)->cpuParticleReadMaterial(scope, systemId, first, batch.data(), capacity, count);
+        const auto status = findSpawnableHost(host)->cpuParticleReadMaterial(scope, systemId, first, batch.data(), capacity, count, customSlots);
         if (status == liberafx::Result::Ok)
         {
             static_assert(sizeof(batch[0]) == sizeof(*values));
             std::memcpy(values, batch.data(), count * sizeof(*values));
             *written = static_cast<uint32_t>(count);
         }
+        return toLibraResult(status);
+    });
+}
+
+LibraResult LIBRA_INTEROP_CALL libra_particle_custom_texture_layout(
+    uint64_t particles, uint32_t channels, uint32_t maxDimension, uint32_t* width, uint32_t* height, uint64_t* floats)
+{
+    if (!width || !height || !floats || particles > SIZE_MAX) return LIBRA_INVALID_ARGUMENT;
+    *width = *height = 0; *floats = 0;
+    const auto layout = liberafx::procedural::particleCustomTextureLayout(static_cast<std::size_t>(particles), channels, maxDimension);
+    if (!layout) return LIBRA_INVALID_ARGUMENT;
+    *width = static_cast<uint32_t>(layout.width); *height = static_cast<uint32_t>(layout.height); *floats = layout.floats;
+    return LIBRA_OK;
+}
+
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_read_material_custom(
+    LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    const uint8_t systemId[16], uint32_t first, const uint32_t* slots, uint32_t slotCount,
+    float* values, uint32_t capacity, uint32_t* written)
+{
+    if (written) *written = 0;
+    auto scope = liberafx::SpawnableScope{};
+    if (!systemId || !slots || !values || !written || slotCount == 0 || slotCount > 1000000 || capacity == 0 || capacity > 256 ||
+        !readCpuParticleScope(containerId, instanceId, scope)) return LIBRA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LibraResult {
+        auto count = std::size_t{};
+        const auto status = findSpawnableHost(host)->cpuParticleReadMaterialCustom(scope, systemId, first, slots, slotCount, values, capacity, count);
+        if (status == liberafx::Result::Ok) *written = static_cast<uint32_t>(count);
         return toLibraResult(status);
     });
 }

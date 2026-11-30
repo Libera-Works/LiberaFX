@@ -68,6 +68,9 @@ constexpr auto particleSpriteSource =
 constexpr auto publishSource =
 #include "Shaders/LgpkPublish.glsl.inc"
 ;
+constexpr auto particleCustomSource =
+#include "Shaders/LgpkParticleCustom.gdshader.inc"
+;
 
 
 auto storageUniform(std::int32_t binding, const RID& resource) -> Ref<RDUniform>
@@ -166,9 +169,12 @@ auto publishParticleTexture(RenderingDevice& device, const RID& pipeline, const 
     device.compute_list_bind_compute_pipeline(list, pipeline);
     device.compute_list_bind_uniform_set(list, emitter.publishUniforms, 0);
     auto parameters = PackedByteArray{};
-    parameters.resize(4);
+    parameters.resize(16);
     putWord(parameters.ptrw(), emitter.capacity);
-    device.compute_list_set_push_constant(list, parameters, 4);
+    putWord(parameters.ptrw() + 4, emitter.customFloatStride);
+    putWord(parameters.ptrw() + 8, emitter.presentationColumns);
+    putWord(parameters.ptrw() + 12, emitter.presentationStride);
+    device.compute_list_set_push_constant(list, parameters, 16);
     device.compute_list_dispatch(list, (emitter.capacity + 63) / 64, 1, 1);
     device.compute_list_end();
     return true;
@@ -187,6 +193,10 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     if (!emitter.particles.is_valid()) {
         return fail(error, "Could not allocate Godot particle storage buffer", Result::NotReady);
     }
+    const auto customBytes = std::max(std::uint64_t{4}, std::uint64_t{emitter.capacity} * emitter.customFloatStride * sizeof(float));
+    initial.resize(customBytes); initial.fill(0);
+    emitter.customStorage = device.storage_buffer_create(static_cast<std::uint32_t>(customBytes), initial);
+    if (!emitter.customStorage.is_valid()) return fail(error, "Could not allocate Godot custom particle storage", Result::InsufficientWork);
     if (emitter.fieldMappingData.resize(4096) != OK) return fail(error, "Could not stage field mappings", Result::InsufficientWork);
     emitter.fieldMappingData.fill(0);
     emitter.fieldMappingStorage = device.storage_buffer_create(4096, emitter.fieldMappingData);
@@ -211,6 +221,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         }
         bindings.append(fields);
         bindings.append(storageUniform(4, emitter.fieldMappingStorage));
+        bindings.append(storageUniform(5, emitter.customStorage));
         kernel.uniforms = device.uniform_set_create(bindings, shader, 0);
         if (!kernel.uniforms.is_valid()) {
             return fail(error, "Could not bind LGPK packet " + kernel.id, Result::NotReady);
@@ -223,11 +234,15 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         return fail(error, "GPU particle presentation requires RGBA32Float storage and sampling", Result::UnsupportedBinary);
     }
     auto format = Ref<RDTextureFormat>{};
+    emitter.presentationColumns = liberafx::gpu::gpuPresentationColumns(emitter.capacity, emitter.customFloatStride,
+        device.limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D));
+    emitter.presentationStride = liberafx::gpu::gpuPresentationStride(emitter.customFloatStride);
+    if (!emitter.presentationColumns) return fail(error, "GPU particle data exceeds this device's texture limits", Result::InsufficientWork);
     format.instantiate();
     format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
     format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
-    format->set_width(5 * std::min(emitter.capacity, 64u));
-    format->set_height((emitter.capacity + 63u) / 64u);
+    format->set_width(emitter.presentationStride * emitter.presentationColumns);
+    format->set_height((emitter.capacity + emitter.presentationColumns - 1u) / emitter.presentationColumns);
     format->set_depth(1);
     format->set_array_layers(1);
     format->set_mipmaps(1);
@@ -247,6 +262,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(storageUniform(0, emitter.particles));
     bindings.append(image);
+    bindings.append(storageUniform(2, emitter.customStorage));
     emitter.publishUniforms = device.uniform_set_create(bindings, publishShader, 0);
     if (!emitter.publishUniforms.is_valid())
     {
@@ -390,6 +406,7 @@ struct PackageGpuRenderer::Impl {
                 device->free_rid(emitter.particles);
             }
             if (emitter.fieldMappingStorage.is_valid()) device->free_rid(emitter.fieldMappingStorage);
+            if (emitter.customStorage.is_valid()) device->free_rid(emitter.customStorage);
             if (emitter.output.is_valid())
             {
                 device->free_rid(emitter.output);
@@ -655,7 +672,7 @@ void PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         shader->set_code(godot::String("shader_type spatial;\n"
                                        "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, "
                                        "skip_vertex_transform, ") +
-                         (emitter.additive ? "blend_add;\n" : "blend_mix;\n") + procedural_shader::material + particleSpriteSource + billboardSource);
+                         (emitter.additive ? "blend_add;\n" : "blend_mix;\n") + particleCustomSource + procedural_shader::material + particleSpriteSource + billboardSource);
         auto material = godot::Ref<godot::ShaderMaterial>{};
         material.instantiate();
         material->set_shader(shader);
@@ -663,6 +680,9 @@ void PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         emitter.outputTexture.instantiate();
         emitter.outputTexture->set_texture_rd_rid(emitter.output);
         material->set_shader_parameter("particle_state", emitter.outputTexture);
+        material->set_shader_parameter("particle_state_columns", static_cast<int>(emitter.presentationColumns));
+        material->set_shader_parameter("particle_state_stride", static_cast<int>(emitter.presentationStride));
+        material->set_shader_parameter("particle_custom_stride", static_cast<int>(emitter.customFloatStride));
         material->set_shader_parameter("particle_size_scale", emitter.sizeScale);
         material->set_shader_parameter("sprite_enabled", emitter.hasSpriteAnimation);
         if (emitter.hasSpriteAnimation && !emitter.spriteAnimation.values().empty())

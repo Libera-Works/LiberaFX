@@ -54,6 +54,10 @@ struct FBatch
     TArray<FTransform> Transforms;
     TArray<FLinearColor> Colors;
     TArray<LibraParticleMaterialValues> ParticleValues;
+    TArray<float> ExtraValues;
+    TArray<float> ExtraReadBatch;
+    uint32 ExtraCount = 0;
+    TStrongObjectPtr<UTexture2D> ExtraTexture;
     TStrongObjectPtr<UTexture2D> ParticleValuesTexture;
 };
 bool UploadMaterialValues(FBatch& batch)
@@ -86,6 +90,32 @@ bool UploadMaterialValues(FBatch& batch)
             [](uint8* data, const FUpdateTextureRegion2D* regions) { delete[] data; delete regions; });
     }
     batch.Material->SetTextureParameterValue(TEXT("ParticleValues"), batch.ParticleValuesTexture.Get());
+    batch.Material->SetScalarParameterValue(TEXT("ParticleExtraCount"), batch.ExtraCount);
+    if (batch.ExtraCount)
+    {
+        const auto layout = particleCustomTextureLayout(batch.ParticleValues.Num(), batch.ExtraCount, GMaxTextureDimensions);
+        if (!layout || layout.width * layout.height * 16 > MAX_int32 || layout.floats != static_cast<SIZE_T>(batch.ExtraValues.Num())) return false;
+        const auto extraBytes = layout.width * layout.height * 16;
+        if (!batch.ExtraTexture.IsValid() || batch.ExtraTexture->GetSizeX() != layout.width || batch.ExtraTexture->GetSizeY() != layout.height)
+        {
+            auto* texture = UTexture2D::CreateTransient(layout.width, layout.height, PF_A32B32G32R32F);
+            if (!texture) return false;
+            texture->SRGB = false; texture->Filter = TF_Nearest; texture->AddressX = texture->AddressY = TA_Clamp;
+            auto& mip = texture->GetPlatformData()->Mips[0]; auto* pixels = mip.BulkData.Lock(LOCK_READ_WRITE);
+            FMemory::Memzero(pixels, extraBytes); FMemory::Memcpy(pixels, batch.ExtraValues.GetData(), layout.floats * sizeof(float));
+            mip.BulkData.Unlock(); texture->UpdateResource(); batch.ExtraTexture.Reset(texture);
+        }
+        else
+        {
+            auto* pixels = new uint8[extraBytes]{};
+            FMemory::Memcpy(pixels, batch.ExtraValues.GetData(), layout.floats * sizeof(float));
+            auto* region = new FUpdateTextureRegion2D(0, 0, 0, 0, layout.width, layout.height);
+            batch.ExtraTexture->UpdateTextureRegions(0, 1, region, layout.width * 16, 16, pixels,
+                [](uint8* data, const FUpdateTextureRegion2D* regions) { delete[] data; delete regions; });
+        }
+        batch.Material->SetTextureParameterValue(TEXT("ParticleExtraValues"), batch.ExtraTexture.Get());
+        batch.Material->SetScalarParameterValue(TEXT("ParticleExtraWidth"), layout.width);
+    }
     return true;
 }
 template<class Batch, class Visit> void ForEach(Batch& batch, Visit visit)
@@ -295,6 +325,7 @@ struct FDraw
 
 struct FCpuParticleDraw
 {
+    TArray<uint32> MaterialCustomSlots;
     bool HasSpriteAnimation = false;
     liberafx::ParticleSpriteAnimation SpriteAnimation;
     TArray<FGuid> DrawRows;
@@ -621,7 +652,7 @@ struct FLibraSpawnableRenderState::FImpl
         auto cpuVersion = double{};
         if ((root->HasField(TEXT("cpuParticleVersion")) || (cpuParticles && !cpuParticles->IsEmpty())) &&
             (!root->TryGetNumberField(TEXT("cpuParticleVersion"), cpuVersion) ||
-             (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 && cpuVersion != 5)))
+             (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 && cpuVersion != 5 && cpuVersion != 6)))
         {
             return Fail(TEXT("Unsupported CPU particle scene metadata version."));
         }
@@ -897,6 +928,19 @@ struct FLibraSpawnableRenderState::FImpl
                 }
                 // nodeId identifies the particle system; each renderer owns its batch.
                 draw.DrawScale = static_cast<float>(drawScale);
+                if (object->HasField(TEXT("materialCustomSlots")))
+                {
+                    const TArray<TSharedPtr<FJsonValue>>* slots = nullptr;
+                    if (cpuVersion < 6 || !object->TryGetArrayField(TEXT("materialCustomSlots"), slots) || slots->Num() < 16 || slots->Num() > 1000000)
+                        return Fail(TEXT("CPU material custom slot mapping is invalid."));
+                    for (const auto& sourceValue : *slots)
+                    {
+                        auto slot = double{};
+                        if (!sourceValue.IsValid() || !sourceValue->TryGetNumber(slot) || !FMath::IsFinite(slot) || slot < 0 || slot >= 1000000 || slot != FMath::FloorToDouble(slot))
+                            return Fail(TEXT("CPU material custom source slot is invalid."));
+                        draw.MaterialCustomSlots.Add(static_cast<uint32>(slot));
+                    }
+                }
                 draw.bAdditive = blendMode == TEXT("Additive");
                 if (!LibraParticleSpriteData::Read(object, draw.HasSpriteAnimation, draw.SpriteAnimation) ||
                     (draw.HasSpriteAnimation && (cpuVersion < 4)))
@@ -2041,7 +2085,10 @@ struct FLibraSpawnableRenderState::FImpl
                 batch.Transforms.Reset();
                 batch.Colors.Reset();
                 batch.ParticleValues.Reset();
-                for (auto& entry : batch.Frames) { entry.Value->Transforms.Reset(); entry.Value->Colors.Reset(); entry.Value->ParticleValues.Reset(); }
+                batch.ExtraValues.Reset();
+                for (auto& entry : batch.Frames) { entry.Value->Transforms.Reset(); entry.Value->Colors.Reset(); entry.Value->ParticleValues.Reset(); entry.Value->ExtraValues.Reset(); }
+                const auto extraCount = system.MaterialCustomSlots.Num() > 16 ? system.MaterialCustomSlots.Num() - 16 : 0;
+                auto& extraBatch = batch.ExtraReadBatch; extraBatch.SetNumUninitialized(256 * extraCount, EAllowShrinking::No);
                 std::array<liberafx::CpuParticleSnapshot,256> particleBatch;
                 std::array<liberafx::CpuParticleTiming,256> timingBatch;
                 std::array<LibraParticleMaterialValues,256> materialBatch;
@@ -2065,10 +2112,17 @@ struct FLibraSpawnableRenderState::FImpl
                             if (!system.ProceduralMaterial.IsEmpty())
                             {
                                 result = Owner.ReadCpuParticleMaterialBatch(instance->Container, instance->Id, system.Id,
-                                    particleIndex, materialBatch.data(), materialBatch.size(), written);
+                                    particleIndex, materialBatch.data(), materialBatch.size(), written, system.MaterialCustomSlots.GetData());
                                 if (result != ELibraRuntimeResult::Ok || written != static_cast<SIZE_T>(FMath::Min(256, count - particleIndex)))
                                 {
                                     return Fail(TEXT("CPU particle material attribute read failed."));
+                                }
+                                if (extraCount)
+                                {
+                                    result = Owner.ReadCpuParticleMaterialCustom(instance->Container, instance->Id, system.Id,
+                                        particleIndex, system.MaterialCustomSlots.GetData() + 16, extraCount, extraBatch.GetData(), 256, written);
+                                    if (result != ELibraRuntimeResult::Ok || written != static_cast<SIZE_T>(FMath::Min(256, count - particleIndex)))
+                                        return Fail(TEXT("CPU particle custom data read failed."));
                                 }
                             }
                         }
@@ -2133,6 +2187,8 @@ struct FLibraSpawnableRenderState::FImpl
                         if (!system.ProceduralMaterial.IsEmpty())
                         {
                             target->ParticleValues.Add(materialBatch[particleIndex % 256]);
+                            target->ExtraCount = extraCount;
+                            if (extraCount) target->ExtraValues.Append(extraBatch.GetData() + (particleIndex % 256) * extraCount, extraCount);
                             instance->Procedural->BindMaterial(system.ProceduralMaterial, target->Material.Get());
                         }
                     }

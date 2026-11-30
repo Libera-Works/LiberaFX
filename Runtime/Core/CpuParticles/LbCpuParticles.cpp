@@ -267,7 +267,7 @@ auto CpuParticleWorld::read(const std::uint8_t systemId[16], std::size_t first,
 }
 
 auto CpuParticleWorld::readMaterial(const std::uint8_t systemId[16], std::size_t first,
-    LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written) const noexcept -> Result
+    LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written, const std::uint32_t* customSlots) const noexcept -> Result
 {
     written = 0;
     if (!systemId || !values || capacity == 0)
@@ -298,9 +298,10 @@ auto CpuParticleWorld::readMaterial(const std::uint8_t systemId[16], std::size_t
             {
                 out.color[c] = static_cast<float>(data.color[c][slot]);
             }
-            for (auto c = std::size_t{}; c < std::min(std::size_t{16}, data.custom.size()); ++c)
+            for (auto c = std::size_t{}; c < 16; ++c)
             {
-                out.custom[c] = static_cast<float>(data.custom[c][slot]);
+                const auto source = customSlots ? customSlots[c] : c;
+                if (source < data.custom.size()) out.custom[c] = static_cast<float>(data.custom[source][slot]);
             }
             for (const auto& block : {std::pair{out.standard, 4u}, std::pair{out.color, 4u}, std::pair{out.custom, 16u}})
             {
@@ -314,6 +315,33 @@ auto CpuParticleWorld::readMaterial(const std::uint8_t systemId[16], std::size_t
             }
             values[i] = out;
         }
+        written = count;
+        return Result::Ok;
+    }
+    return Result::InvalidHandle;
+}
+
+auto CpuParticleWorld::readMaterialCustom(const std::uint8_t systemId[16], std::size_t first,
+    const std::uint32_t* slots, std::size_t slotCount, float* values,
+    std::size_t capacity, std::size_t& written) const noexcept -> Result
+{
+    written = 0;
+    if (!systemId || !slots || !values || slotCount == 0 || slotCount > 1000000 || capacity == 0 || capacity > SIZE_MAX / slotCount)
+        return Result::InvalidArgument;
+    for (const auto& system : impl_->systems)
+    {
+        if (std::memcmp(systemId, system->id.data(), 16) != 0) continue;
+        if (first > system->live) return Result::InvalidArgument;
+        const auto count = std::min(capacity, system->live - first);
+        for (auto i = std::size_t{}; i < count; ++i)
+            for (auto c = std::size_t{}; c < slotCount; ++c)
+            {
+                const auto source = slots[c];
+                const auto& data = system->particleData;
+                const auto value = source < data.custom.size() ? static_cast<float>(data.custom[source][system->activeIndices[first + i]]) : 0.0f;
+                if (!std::isfinite(value)) return Result::NonFinite;
+                values[i * slotCount + c] = value;
+            }
         written = count;
         return Result::Ok;
     }

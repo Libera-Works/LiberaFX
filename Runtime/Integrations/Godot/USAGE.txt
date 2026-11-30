@@ -207,7 +207,7 @@ GPU package playback
 The LGPK particle interpreter uses the global RenderingDevice on the render
 thread for supported root and Spawnable child emitters. Root GPU emitters require
 AutoDestroyWhenIdle to be disabled, as in Unity. Godot validates packaged
-Unreal-format LGPK v1 packets and runs the trusted embedded compute interpreter
+Unreal-format LGPK v1/v2 packets and runs the trusted embedded compute interpreter
 (opcodes 0–41, up to 128 registers); shader source from a package is never
 executed. A trusted GPU publication pass writes a five-texel-wide RGBA32Float
 state texture, sampled directly by the billboard vertex shader. Normal
@@ -593,7 +593,8 @@ coordinates use the producer plane transform and convert velocity into consumer
 simulation space. Source and consumer matrices must be invertible. Sampling
 clamps at the edge. Particle comparison opcodes 42/43 implement scalar float
 GreaterThan/LessThan, so density masks/probabilities can set Alive on the GPU.
-The LGPK packet envelope remains version 1; older interpreters reject new ops.
+LGPK uses envelope version 2 for extended custom attributes or particleId reads;
+programs without these features retain version 1. Older interpreters reject v2.
 
 Cell forces support up to eight ordered, explicitly connected nodes:
 Acceleration, Noise, CurlNoise, CellPosition, Time, Density, Temperature, Add,
@@ -608,3 +609,16 @@ Unity 7000-series D3D11 Built-in fallback, and Godot 4.7.2 Vulkan Mobile/Forward
 UE 5.8/5.9 are separate tracked compatibility work, not proven by UE 5.7 runs.
 
 Particle materials: CPU Draw accepts one Material input. Procedural Material supports standard CPU/GPU particle values, CPU named values and FlipbookUV. Legacy CPU Flipbook is removed without conversion. See source SDK docs/particle-material.md for limits and verified hosts.
+
+Particle material custom links
+-----------------------------
+CPU renderer cards select the authored custom output names, including high slots.
+Direct links use a variable-length renderer stream with no fixed 16-value limit.
+GPU RenderBillboard cards also select declared typed custom attributes and source
+components. Stable attribute keys preserve links through renames. Custom storage
+is a GPU-owned uint sidecar (raw Float/Int/UInt/Bool bits), not a CPU readback.
+Metadata v4 declares its stride; LGPK v2 stores it at header byte 52. The shared
+80-byte particle and 48-byte uniform ABIs remain compatible. Program instruction,
+work-memory and device resource limits still apply. Update compiler, native Core
+and engine adapters together, and re-export generated Unity compute artifacts.
+See docs/particle-material.md in the source repository for contracts and evidence.

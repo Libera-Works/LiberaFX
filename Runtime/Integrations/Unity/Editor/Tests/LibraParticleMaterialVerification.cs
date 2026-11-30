@@ -38,6 +38,7 @@ namespace LiberaFx.Unity.Editor
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_FIXTURES");
                 var output = Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_OUTPUT");
                 var gpu = Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_GPU") == "1";
+                var gpuPair = Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_GPU_PAIR") == "1";
                 Directory.CreateDirectory("Assets/ParticleMaterialFixtures"); Directory.CreateDirectory(output);
                 File.Copy(Path.Combine(directory, "TwoParticles.lfxp"), "Assets/ParticleMaterialFixtures/TwoParticles.lfxp", true);
                 if (gpu)
@@ -47,7 +48,12 @@ namespace LiberaFx.Unity.Editor
                 }
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 var shaders = new[] { Resources.Load<Shader>("LiberaFxCpuParticle"), Resources.Load<Shader>("LibraProcedural"), Shader.Find("Libra/GPU Particle Billboard") };
-                if (shaders.Any(s => !s || ShaderUtil.ShaderHasError(s))) throw new Exception("Particle material shader compilation failed.");
+                foreach (var shader in shaders)
+                {
+                    if (!shader) throw new Exception("Particle material shader is missing.");
+                    if (ShaderUtil.ShaderHasError(shader)) throw new Exception(shader.name + ": " +
+                        string.Join("\n", ShaderUtil.GetShaderMessages(shader).Select(message => message.message + " (" + message.file + ":" + message.line + ")")));
+                }
                 var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>("Assets/ParticleMaterialFixtures/TwoParticles.lfxp");
                 if (gpu)
                 {
@@ -95,7 +101,7 @@ namespace LiberaFx.Unity.Editor
                     for (var x = 0; x < 256; ++x)
                         if (x < 128) left += pixels[y * 256 + x].r; else right += pixels[y * 256 + x].r;
                 File.WriteAllBytes(Path.Combine(output, "particle-material.png"), image.EncodeToPNG());
-                if (gpu)
+                if (gpu && !gpuPair)
                 {
                     var center = pixels[128 * 256 + 128].r;
                     if (center < 20 || center > 240) throw new Exception($"GPU Custom2 mapping did not reach the fragment: {center}.");
@@ -103,7 +109,7 @@ namespace LiberaFx.Unity.Editor
                 else if (Math.Min(left, right) < 100 || Math.Max(left, right) < Math.Min(left, right) * 2) throw new Exception($"Named particle values were not distinct: {left}, {right}; draws={player.RenderStatistics.drawCalls}, submissions={player.RenderStatistics.activeSubmissions}.");
                 player.Stop(); await NextFrame(); Capture(camera, target, image);
                 if (image.GetPixels32().Any(c => c.r > 2 || c.g > 2 || c.b > 2)) throw new Exception("Stop left visible particles.");
-                File.WriteAllText(Path.Combine(output, "proof.txt"), $"PASS: one {(gpu ? "GPU" : "CPU")} batch through the camera submission callback, {(gpu ? "mapped Custom2" : "distinct particle values")}, real {SystemInfo.graphicsDeviceType}, stop disappearance.\n");
+                File.WriteAllText(Path.Combine(output, "proof.txt"), $"PASS: one {(gpu ? "GPU" : "CPU")} batch through the camera submission callback, {(gpu && !gpuPair ? "mapped Custom2" : "distinct particle values")}, real {SystemInfo.graphicsDeviceType}, stop disappearance.\n");
             }
             catch (Exception error) { Debug.LogException(error); exit = 1; }
             finally

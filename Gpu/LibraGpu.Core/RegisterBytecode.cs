@@ -64,11 +64,14 @@ public sealed class CompiledRegisterKernel
     public Guid KernelKey { get; }
     public KernelStage Stage { get; }
     public bool AdvanceDefaultAge { get; }
+    public uint CustomFloatStride { get; }
     public uint RegisterCount { get; }
     public IReadOnlyList<GpuInstruction> Instructions { get; }
     public IReadOnlyList<InstructionMapping> Mappings { get; }
-    internal CompiledRegisterKernel(KernelGraph k, IReadOnlyList<ResourceDeclaration> resources)
+    internal CompiledRegisterKernel(KernelGraph k, IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<AttributeDeclaration> attributes)
     {
+        var customLayout = ParticleAbi.ComputeExtendedLayout(attributes);
+        CustomFloatStride = (uint)customLayout.FloatStride;
         KernelId = k.Id; Stage = k.Stage;
         AdvanceDefaultAge = k.Stage == KernelStage.Update && !k.Writes.Any(w => w.Attribute == "Age");
         KernelKey = Guid.TryParse(k.Id, out var guid) ? guid : new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(k.Id)).AsSpan(0, 16), bigEndian: true);
@@ -122,17 +125,17 @@ public sealed class CompiledRegisterKernel
                 }
                 continue;
             }
-            static uint AttributeSlot(string name) =>
+            uint AttributeSlot(string name) =>
                 Enum.TryParse<GpuAttributeSlot>(name, out var slot)
                     ? (uint)slot
-                    : 100u + unchecked((uint)StringComparer.Ordinal.GetHashCode(name)) % 65000u;
+                    : 12u + (uint)customLayout.Offsets[name].FloatOffset;
             uint aux = n.Op switch
             {
                 GpuOp.ReadAttribute => AttributeSlot(n.Attribute!),
                 GpuOp.ReadUniform => n.Uniform switch { "deltaTime" => (uint)GpuUniformSlot.DeltaTime, "time" => (uint)GpuUniformSlot.Time, "emitterPosition" => (uint)GpuUniformSlot.EmitterPosition,
                     "emitterRow0" => 3, "emitterRow1" => 4, "emitterRow2" => 5, "emitterRow3" => 6,
                     "emitterDeltaRow0" => 7, "emitterDeltaRow1" => 8, "emitterDeltaRow2" => 9, "emitterDeltaRow3" => 10,
-                    "emitterDeltaPosition" => 11, _ => throw new InvalidOperationException() },
+                    "emitterDeltaPosition" => 11, "particleId" => 12, _ => throw new InvalidOperationException() },
                 GpuOp.Component => (uint)n.ComponentIndex!.Value,
                 GpuOp.SampleFlowMap => resourceIndices[n.Resource!],
                 _ => 0
@@ -165,7 +168,7 @@ public sealed class CompiledRegisterKernel
             mappings.Add(new(instructions.Count, w.Id, "value", w.SourceSpan));
             var slot = Enum.TryParse<GpuAttributeSlot>(w.Attribute, out var builtinSlot)
                 ? (uint)builtinSlot
-                : 100u + unchecked((uint)StringComparer.Ordinal.GetHashCode(w.Attribute)) % 65000u;
+                : 12u + (uint)customLayout.Offsets[w.Attribute].FloatOffset;
             instructions.Add(new(GpuInstructionOpcode.WriteAttribute, MissingRegister, registers[w.Value], MissingRegister, MissingRegister, MissingRegister,
                 lookup[w.Value].Type, slot, Vector4.Zero));
         }
@@ -189,10 +192,11 @@ public sealed class CompiledRegisterKernel
         var s = bytes.AsSpan();
         s[0] = (byte)'L'; s[1] = (byte)'G'; s[2] = (byte)'P'; s[3] = (byte)'K';
         void UInt(int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset, 4), value);
-        UInt(4, 1); UInt(8, 64); UInt(12, (uint)Instructions.Count); UInt(16, RegisterCount);
+        UInt(4, CustomFloatStride > 0 || Instructions.Any(i => i.Opcode == GpuInstructionOpcode.ReadUniform && i.Aux == 12) ? 2u : 1u); UInt(8, 64); UInt(12, (uint)Instructions.Count); UInt(16, RegisterCount);
         UInt(20, (uint)Stage); UInt(24, 80); UInt(28, 48);
         KernelKey.TryWriteBytes(s.Slice(32, 16), bigEndian: true, out _);
         UInt(48, AdvanceDefaultAge ? 1u : 0u);
+        UInt(52, CustomFloatStride);
         for (int i = 0; i < Instructions.Count; i++)
         {
             var n = Instructions[i]; int o = HeaderBytes + i * InstructionStride;

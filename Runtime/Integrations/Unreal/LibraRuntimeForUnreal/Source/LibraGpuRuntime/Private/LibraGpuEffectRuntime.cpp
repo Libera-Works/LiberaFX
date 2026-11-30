@@ -44,6 +44,7 @@ class FLibraGpuInterpreterCS : public FGlobalShader
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         SHADER_PARAMETER_ARRAY(FVector4f, FieldMappings, [256])
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LibraParticle>, Particles)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, CustomData)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, Registers)
         // Keep the 64 texture SRV slots available on shader models with a 64-SRV limit.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, Instructions)
@@ -364,6 +365,8 @@ class FLibraGpuBillboardPS : public FGlobalShader
         SHADER_PARAMETER_TEXTURE(Texture2D, PixelTexture2)
         SHADER_PARAMETER_TEXTURE(Texture2D, PixelTexture3)
         SHADER_PARAMETER(uint32, PixelCount)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, PixelCustomData)
+        SHADER_PARAMETER(uint32, PixelCustomStride)
         SHADER_PARAMETER(uint32, PixelOutput)
         SHADER_PARAMETER(float, PixelTime)
         SHADER_PARAMETER(float, PixelEmission)
@@ -401,6 +404,13 @@ static void AddLibraGpuBillboardRasterPass(FRDGBuilder &graph, FLibraGpuBillboar
         parameters->PS.PixelProgram = parameters->PS.PixelTexture0 = parameters->PS.PixelTexture1 =
             parameters->PS.PixelTexture2 = parameters->PS.PixelTexture3 = GWhiteTexture->TextureRHI;
         parameters->PS.PixelOutput = 0; parameters->PS.PixelTime = 0; parameters->PS.PixelEmission = 1;
+    }
+    if (!parameters->PS.PixelCustomData)
+    {
+        const auto zeroCustom = 0.0f;
+        auto empty = CreateStructuredBuffer(graph, TEXT("LibraGpu.EmptyCustom"), 4, 1, &zeroCustom, sizeof(zeroCustom));
+        parameters->PS.PixelCustomData = graph.CreateSRV(empty);
+        parameters->PS.PixelCustomStride = 0;
     }
     if (!spriteBuffer)
     {
@@ -631,6 +641,8 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
     int32 Capacity = 0;
     FString ProfileName;
     uint32 MaximumRegisters = 0;
+    uint32 CustomFloatStride = 0;
+    TRefCountPtr<FRDGPooledBuffer> CustomData;
     TArray<FLibraGpuKernelPacket> Kernels;
     TArray<FLibraGpuFlowStep> Flow;
     TArray<FLibraGpuRenderTexture> Textures;
@@ -837,6 +849,14 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
         FRDGBuilder graph(commandList);
         FRDGBufferRef particles;
         FRDGBufferRef registers;
+        FRDGBufferRef customData;
+        if (!CustomData)
+        {
+            customData = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, FMath::Max(1u, uint32(Capacity) * CustomFloatStride)), TEXT("LibraGpu.CustomData"));
+            AddClearUAVPass(graph, graph.CreateUAV(customData), 0);
+            CustomData = graph.ConvertToExternalBuffer(customData);
+        }
+        else customData = graph.RegisterExternalBuffer(CustomData);
         if (!Particles)
         {
 #if WITH_DEV_AUTOMATION_TESTS
@@ -877,6 +897,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 auto parameters = graph.AllocParameters<FLibraGpuInterpreterCS::FParameters>();
                 for (auto mapping = 0; mapping < 256; ++mapping) parameters->FieldMappings[mapping] = FVector4f(0, 0, 0, 0);
                 parameters->Particles = graph.CreateUAV(particles);
+                parameters->CustomData = graph.CreateUAV(customData);
                 parameters->Registers = graph.CreateUAV(registers);
                 parameters->Instructions = graph.CreateUAV(program);
                 for (auto textureIndex = 0; textureIndex < LibraGpuFlowMapTextureCount; ++textureIndex)
@@ -1106,6 +1127,11 @@ public:
             parameters->PS.PixelTexture2 = material->PixelTextures[2] ? material->PixelTextures[2]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
             parameters->PS.PixelTexture3 = material->PixelTextures[3] ? material->PixelTextures[3]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
             parameters->PS.PixelCount = material->PixelCount; parameters->PS.PixelOutput = material->PixelOutput;
+            if (State->CustomData)
+            {
+                parameters->PS.PixelCustomData = graph.CreateSRV(graph.RegisterExternalBuffer(State->CustomData));
+                parameters->PS.PixelCustomStride = State->CustomFloatStride;
+            }
             parameters->PS.PixelTime = material->PixelTime; parameters->PS.PixelEmission = material->PixelEmission;
             parameters->PS.BillboardSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
             parameters->PS.RenderTargets[0] = FRenderTargetBinding(output.Texture, ERenderTargetLoadAction::ELoad);
@@ -1402,6 +1428,7 @@ bool ULibraGpuEffectRuntime::ResetEffect()
             return false;
         }
         state->Capacity = Effect->GetCapacity();
+        state->CustomFloatStride = Effect->GetCustomFloatStride();
         state->Kernels = Effect->GetKernels();
         state->Flow = Effect->GetFlow();
         state->DrawTransform = DrawTransform;

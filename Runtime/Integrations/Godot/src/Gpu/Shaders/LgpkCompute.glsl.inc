@@ -14,6 +14,7 @@ layout(set = 0, binding = 1, std430) readonly buffer PacketBuffer { uvec4 code[]
 layout(set = 0, binding = 2, std430) readonly buffer FlowMapBuffer { uint flowData[]; };
 layout(set = 0, binding = 3) uniform sampler2D generatedFields[16];
 layout(set = 0, binding = 4, std430) readonly buffer FieldMappingBuffer { vec4 fieldMappings[]; };
+layout(set = 0, binding = 5, std430) buffer CustomBuffer { uint customValues[]; };
 layout(push_constant, std430) uniform Frame {
     uvec4 range; // capacity, count, spawnStart, spawnCount
     vec2 timing; // delta, time
@@ -41,7 +42,14 @@ bool finiteParticle(Particle p) {
     return finite4(p.positionAge) && finite4(p.velocityLifetime) &&
         finite4(p.color) && finite4(p.sizeRotation);
 }
-uvec4 attributeValue(Particle p, uint slot) {
+uvec4 attributeValue(Particle p, uint slot, uint particleIndex, uint type) {
+    if(slot>=12u) {
+        uvec4 result=uvec4(0u);
+        uint base=particleIndex*code[3].y+slot-12u;
+        for(uint c=0u;c<(type>=4u?type-2u:1u);++c) result[c]=customValues[base+c];
+        if(type==3u) result.x=uint(result.x!=0u);
+        return result;
+    }
     switch (slot) {
         case 0u: return floatBitsToUint(vec4(p.positionAge.xyz, 0));
         case 1u: return floatBitsToUint(vec4(p.velocityLifetime.xyz, 0));
@@ -57,7 +65,12 @@ uvec4 attributeValue(Particle p, uint slot) {
         default: return uvec4(p.seedAlive.x, 0, 0, 0);
     }
 }
-void storeAttribute(inout Particle p, uint slot, uvec4 bits) {
+void storeAttribute(inout Particle p, uint slot, uvec4 bits, uint particleIndex, uint type) {
+    if(slot>=12u) {
+        uint base=particleIndex*code[3].y+slot-12u;
+        for(uint c=0u;c<(type>=4u?type-2u:1u);++c) customValues[base+c]=type==3u?uint(bits[c]!=0u):bits[c];
+        return;
+    }
     vec4 v = uintBitsToFloat(bits);
     switch (slot) {
         case 0u: p.positionAge.xyz = v.xyz; break;
@@ -297,6 +310,7 @@ void main() {
         p.color = vec4(1);
         p.sizeRotation = vec4(1, 1, 0, 0);
         p.seedAlive = uvec4(hashSeed(i ^ frame.seed ^ hashSeed(frame.frameIndex)), 1, 0, 0);
+        for(uint c=0u;c<code[3].y;++c) customValues[i*code[3].y+c]=0u;
     } else {
         if (i >= frame.range.y || p.seedAlive.y == 0u) {
             return;
@@ -319,12 +333,13 @@ void main() {
         if (op == 0u) {
             result = code[base + (type >= 1u && type <= 3u ? 3u : 2u)];
         } else if (op == 1u) {
-            result = attributeValue(p, aux);
+            result = attributeValue(p, aux, i, type);
         } else if (op == 2u) {
             vec4 value = vec4(frame.emitterPosition.xyz, 0);
             if (aux < 2u) {
                 value = vec4(frame.timing[aux], 0, 0, 0);
             }
+            else if (aux == 12u) value = vec4(float(i), 0, 0, 0);
             else if (aux >= 3u) value = frame.emitterRows[aux - 3u];
             result = floatBitsToUint(value);
         } else if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u)) {
@@ -370,7 +385,7 @@ void main() {
         } else if (op == 17u) {
             result.x = a[aux];
         } else if (op == 18u) {
-            storeAttribute(p, aux, a);
+            storeAttribute(p, aux, a, i, type);
         } else if ((op >= 19u && op <= 32u) || op == 36u) {
             if (type == 1u) {
                 int x = int(a.x), y = int(b.x);

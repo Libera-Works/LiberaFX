@@ -39,7 +39,7 @@ internal static partial class ShaderEmitter
         var anyReadById = p.Kernels.Any(k => k.Nodes.Any(n => n.Op is GpuOp.ReadAttributeById or GpuOp.ReadParticleFound));
         if (customFloatStride > 0)
         {
-            Write($"RWStructuredBuffer<float> LibraGpuCustomBuffer : register(u{b.ParticleRegister + 1});");
+            Write($"RWStructuredBuffer<uint> LibraGpuCustomBuffer : register(u{b.ParticleRegister + 1});");
             Write($"static const uint LibraGpuCustomStride = {customFloatStride}u;");
         }
         Write($"cbuffer {b.UniformBuffer} : register(b{b.UniformRegister})");
@@ -201,9 +201,10 @@ internal static partial class ShaderEmitter
                     {
                         var storeVal = ext.Type switch
                         {
-                            GpuType.Bool => $"asfloat({reg} ? 1u : 0u)",
-                            GpuType.Int or GpuType.UInt => $"asfloat(uint({reg}))",
-                            _ => reg
+                            GpuType.Bool => $"({reg} ? 1u : 0u)",
+                            GpuType.Int => $"asuint({reg})",
+                            GpuType.UInt => reg,
+                            _ => $"asuint({reg})"
                         };
                         Mapped($"    LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {ext.FloatOffset}u] = {storeVal};", k, w.Id, "value");
                     }
@@ -212,7 +213,7 @@ internal static partial class ShaderEmitter
                         for (var c = 0; c < count; c++)
                         {
                             var comp = "xyzw"[c];
-                            Mapped($"    LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {ext.FloatOffset + c}u] = {reg}.{comp};", k, w.Id, "value");
+                            Mapped($"    LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {ext.FloatOffset + c}u] = asuint({reg}.{comp});", k, w.Id, "value");
                         }
                     }
                     continue;
@@ -232,6 +233,11 @@ internal static partial class ShaderEmitter
             Write("    uint i = dispatchThreadId.x;");
             Write($"    uint actualCapacity, actualStride; {b.ParticleBuffer}.GetDimensions(actualCapacity, actualStride);");
             Write("    if (i >= min(LibraGpuCapacity, actualCapacity) || actualStride != 80u) return;");
+            if (customFloatStride > 0)
+            {
+                Write("    uint customCapacity, customElementStride; LibraGpuCustomBuffer.GetDimensions(customCapacity, customElementStride);");
+                Write("    if(customElementStride!=4u || customCapacity/LibraGpuCustomStride<LibraGpuCapacity) return;");
+            }
             if (k.Stage == KernelStage.Spawn)
             {
                 Write("    if (i < LibraGpuSpawnStart || i - LibraGpuSpawnStart >= LibraGpuSpawnCount) return;");
@@ -243,7 +249,7 @@ internal static partial class ShaderEmitter
                 Write("    p.sizeRotation = float4(1.0f, 1.0f, 0.0f, 0.0f);");
                 Write("    p.seedAlive = uint4(LibraGpuHash(i ^ LibraGpuEmitterSeed ^ LibraGpuHash(LibraGpuFrameIndex)), 1u, 0u, 0u);");
                 if (customFloatStride > 0)
-                    Write("    for (uint ca = 0u; ca < LibraGpuCustomStride; ++ca) { LibraGpuCustomBuffer[i * LibraGpuCustomStride + ca] = 0.0f; }");
+                    Write("    for (uint ca = 0u; ca < LibraGpuCustomStride; ++ca) { LibraGpuCustomBuffer[i * LibraGpuCustomStride + ca] = 0u; }");
             }
             else
             {
@@ -295,17 +301,17 @@ internal static partial class ShaderEmitter
         "Custom2" => "p.seedAlive.w",
         _ => Attribute(id)
     };
-    private static string ReadExtendedAttribute(int offset, GpuType type) => type switch
+    private static string ReadExtendedAttribute(int offset, GpuType type)
     {
-        GpuType.Float => $"LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset}u]",
-        GpuType.Float2 => $"float2(LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset}u], LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset + 1}u])",
-        GpuType.Float3 => $"float3(LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset}u], LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset + 1}u], LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset + 2}u])",
-        GpuType.Float4 => $"float4(LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset}u], LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset + 1}u], LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset + 2}u], LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset + 3}u])",
-        GpuType.Int => $"asint(asuint(LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset}u]))",
-        GpuType.UInt => $"asuint(LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset}u])",
-        GpuType.Bool => $"(asuint(LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset}u]) != 0u)",
-        _ => throw new InvalidOperationException()
-    };
+        string Word(int lane) => $"LibraGpuCustomBuffer[particleIndex * LibraGpuCustomStride + {offset + lane}u]";
+        return type switch
+        {
+            GpuType.Int => $"asint({Word(0)})", GpuType.UInt => Word(0),
+            GpuType.Bool => $"({Word(0)} != 0u)",
+            GpuType.Float => $"asfloat({Word(0)})",
+            _ => $"{HlslType(type)}({string.Join(", ", Enumerable.Range(0, ParticleAbi.FloatComponentCount(type)).Select(c => $"asfloat({Word(c)})"))})"
+        };
+    }
 
     private static string Expression(GpuNode n, string[] a, GpuType[] types, IReadOnlyDictionary<string, int> resourceIndices,
         IReadOnlyDictionary<string, (int FloatOffset, GpuType Type)> extendedAttributes)

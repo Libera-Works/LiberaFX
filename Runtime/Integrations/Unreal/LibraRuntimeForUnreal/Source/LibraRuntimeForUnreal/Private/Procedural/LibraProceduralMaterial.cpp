@@ -52,7 +52,7 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
     {
         return materials[index].Get();
     }
-    const auto name = FString::Printf(TEXT("M_Procedural_v3_%s_%s_%s"), particle ? TEXT("Particle") : TEXT("Mesh"),
+    const auto name = FString::Printf(TEXT("M_Procedural_v4_%s_%s_%s"), particle ? TEXT("Particle") : TEXT("Mesh"),
         additive ? TEXT("Additive") : TEXT("Alpha"), doubleSided ? TEXT("Double") : TEXT("Single"));
     const auto packageName = TEXT("/LibraRuntimeForUnreal/Materials/") + name;
     auto* material = LoadObject<UMaterial>(nullptr, *(packageName + TEXT(".") + name), nullptr, LOAD_NoWarn);
@@ -95,6 +95,7 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
         textureInput(TEXT("Program"), TEXT("PixelProgram"));
         textureInput(TEXT("Texture0"), TEXT("PixelTexture0")); textureInput(TEXT("Texture1"), TEXT("PixelTexture1"));
         textureInput(TEXT("Texture2"), TEXT("PixelTexture2")); textureInput(TEXT("Texture3"), TEXT("PixelTexture3"));
+        textureInput(TEXT("ExtraValues"), TEXT("ParticleExtraValues"));
         if (particle)
         {
             textureInput(TEXT("ParticleValues"), TEXT("ParticleValues"));
@@ -109,8 +110,10 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
             expressions.AddExpression(expression); addInput(inputName, expression);
         };
         scalarInput(TEXT("Count"), TEXT("PixelCount")); scalarInput(TEXT("Output"), TEXT("PixelOutput")); scalarInput(TEXT("LocalTime"), TEXT("PixelTime"));
+        scalarInput(TEXT("ExtraCount"), TEXT("ParticleExtraCount")); scalarInput(TEXT("ExtraWidth"), TEXT("ParticleExtraWidth"));
         auto* uv = NewObject<UMaterialExpressionTextureCoordinate>(material); expressions.AddExpression(uv); addInput(TEXT("UV"), uv);
-        evaluator->Code = TEXT("PixelProgramContext context;context.count=(uint)Count;context.outputRegister=(uint)Output;context.time=LocalTime; ParticleMaterialValues particle;");
+        evaluator->Code = TEXT("PixelProgramContext context;context.count=(uint)Count;context.outputRegister=(uint)Output;context.time=LocalTime;context.extraCount=(uint)ExtraCount;context.extraWidth=(uint)ExtraWidth; ParticleMaterialValues particle;");
+        evaluator->Code += particle ? TEXT("particle.index=ParticleIndex;") : TEXT("particle.index=0.0;");
         for (auto block = 0; block < 6; ++block)
         {
             const TCHAR* fields[] = {TEXT("color"), TEXT("standard"), TEXT("custom0"), TEXT("custom1"), TEXT("custom2"), TEXT("custom3")};
@@ -130,8 +133,8 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
             }
         }
         evaluator->Code += particle
-            ? TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,Texture0Sampler)*particle.color:float4(1,1,1,1);")
-            : TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,Texture0Sampler):float4(1,1,1,1);");
+            ? TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler)*particle.color:float4(1,1,1,1);")
+            : TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler):float4(1,1,1,1);");
         expressions.AddExpression(evaluator);
         const auto multiply = [&](UMaterialExpression* a, int32 aOutput, UMaterialExpression* b, int32 bOutput)
         {

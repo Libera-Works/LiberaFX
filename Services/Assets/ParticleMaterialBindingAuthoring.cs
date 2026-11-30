@@ -51,17 +51,28 @@ public static class ParticleMaterialBindingAuthoring
         var result = new Dictionary<int, string>();
         if (context.System?.ChildGraph is not { } child) return result;
         foreach (var stage in child.Nodes.Where(n => CpuParticleSchema.IsStage(n.Kind)))
-        foreach (var node in stage.ChildGraph?.Nodes ?? [])
+        foreach (var node in (stage.ChildGraph?.Nodes ?? []).OrderBy(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleAttributesOutput" ? 1 : 0))
         {
+            if (CpuParticleSchema.Name(node.Kind) is not ("CpuParticleAttributesInput" or "CpuParticleAttributesOutput")) continue;
+            var count = node.Parameters?.FirstOrDefault(p => p.Id == "customCount")?.Value.GetInt32() ?? 0;
+            for (var slot = 0; slot < count; ++slot) result.TryAdd(slot, $"Custom {slot}");
             if (node.Parameters?.FirstOrDefault(p => p.Id == "customNames")?.Value is not { ValueKind: JsonValueKind.String } raw ||
                 string.IsNullOrEmpty(raw.GetString())) continue;
             foreach (var (key, name) in JsonSerializer.Deserialize<Dictionary<string, string>>(raw.GetString()!) ?? [])
             {
                 var digits = new string(key.Reverse().TakeWhile(char.IsDigit).Reverse().ToArray());
-                if (int.TryParse(digits, out var slot) && slot is >= 0 and < 16 && !string.IsNullOrWhiteSpace(name))
-                    result.TryAdd(slot, name);
+                if (int.TryParse(digits, out var slot) && slot >= 0 && slot < count && !string.IsNullOrWhiteSpace(name))
+                    result[slot] = name;
             }
         }
+        // Explicit custom read/write nodes can also author storage without stage pins.
+        foreach (var stage in child.Nodes.Where(n => CpuParticleSchema.IsStage(n.Kind)))
+        foreach (var node in stage.ChildGraph?.Nodes ?? [])
+            if (CpuParticleSchema.Name(node.Kind) is "CpuParticleCustomRead" or "CpuParticleCustomWrite")
+            {
+                var slot = node.Parameters?.FirstOrDefault(p => p.Id == "slot")?.Value.GetInt32() ?? 0;
+                if (slot >= 0) result.TryAdd(slot, $"Custom {slot}");
+            }
         return result;
     }
 

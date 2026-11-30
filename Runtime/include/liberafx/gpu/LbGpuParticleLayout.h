@@ -11,13 +11,14 @@ inline constexpr std::uint32_t kGpuUniformBufferBytes = 48u;
 inline constexpr std::uint32_t kGpuInstructionBlockBytes = 64u;
 inline constexpr std::uint32_t kGpuKernelThreadsX = 64u;
 inline constexpr std::uint32_t kGpuMaxRegisters = 128u;
+inline constexpr std::uint64_t kGpuMaxWorkBytes = 256ull * 1024ull * 1024ull;
 inline constexpr std::uint32_t kGpuMaxParticlesPerPlayer = 1'000'000u;
 inline constexpr std::uint32_t kGpuMaxFlowSteps = 64u;
 inline constexpr std::uint32_t kGpuMaxFlowResources = 64u;
 inline constexpr std::uint32_t kGpuMaxFlowBytes = 32u * 1024u * 1024u;
 inline constexpr std::uint32_t kGpuFlowHeaderBytes = kGpuMaxFlowResources * 16u;
 inline constexpr std::uint32_t kGpuPacketVersion = 1u;
-inline constexpr std::uint32_t kGpuMaxMetadataVersion = 3u;
+inline constexpr std::uint32_t kGpuMaxMetadataVersion = 4u;
 inline constexpr double kGpuMaxSpawnRate = 1'000'000.0;
 inline constexpr std::string_view kGpuPacketMagic = "LGPK";
 // LGPK slots: position, velocity, color, size, rotation, age, lifetime,
@@ -25,6 +26,28 @@ inline constexpr std::string_view kGpuPacketMagic = "LGPK";
 inline constexpr std::array<std::uint32_t, 12> kGpuAttributeTypes = {
     5u, 5u, 6u, 4u, 0u, 0u, 0u, 3u, 2u, 0u, 0u, 0u
 };
+inline constexpr auto gpuAttributeComponents(std::uint32_t type) -> std::uint32_t { return type >= 4 && type <= 6 ? type - 2 : 1; }
+inline constexpr auto validGpuAttribute(std::uint32_t slot, std::uint32_t type, std::uint32_t customStride) -> bool
+{
+    if (slot < kGpuAttributeTypes.size()) return kGpuAttributeTypes[slot] == type;
+    const auto offset = slot - static_cast<std::uint32_t>(kGpuAttributeTypes.size());
+    return type <= 6 && offset < customStride && gpuAttributeComponents(type) <= customStride - offset;
+}
+inline constexpr auto gpuParticleStorageBytes(std::uint32_t capacity, std::uint32_t customStride) -> std::uint64_t
+{
+    return std::uint64_t{capacity} * (kGpuParticleStrideBytes + std::uint64_t{customStride} * sizeof(float));
+}
+// Two words per RGBA32F texel, each encoded as two exact 16-bit integers.
+// This preserves integer bits without relying on floating denormals or NaNs.
+inline constexpr auto gpuPresentationStride(std::uint32_t customStride) -> std::uint32_t { return 5u + customStride / 2u + (customStride % 2u != 0); }
+inline constexpr auto gpuPresentationColumns(std::uint32_t capacity, std::uint32_t customStride, std::uint32_t maxDimension) -> std::uint32_t
+{
+    const auto stride = gpuPresentationStride(customStride);
+    auto columns = stride <= maxDimension ? maxDimension / stride : 0u;
+    if (columns > 64u) columns = 64u;
+    if (columns > capacity) columns = capacity;
+    return columns && (std::uint64_t{capacity} + columns - 1u) / columns <= maxDimension ? columns : 0u;
+}
 
 inline constexpr std::array<std::string_view, 10> kGpuUniformNames = {
     "capacity", "count", "spawnStart", "spawnCount", "deltaTime",

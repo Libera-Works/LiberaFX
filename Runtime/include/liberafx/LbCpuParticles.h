@@ -53,8 +53,13 @@ public:
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings,
         std::size_t capacity, std::size_t& written) const noexcept;
     Result readMaterial(const std::uint8_t systemId[16], std::size_t first,
-        LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written) const noexcept;
+        LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written,
+        const std::uint32_t* customSlots = nullptr) const noexcept;
     bool popEvent(CpuParticleEvent& out) noexcept;
+    // Caller owns capacity * slotCount floats, in active-particle-major order.
+    Result readMaterialCustom(const std::uint8_t systemId[16], std::size_t first,
+        const std::uint32_t* slots, std::size_t slotCount, float* values,
+        std::size_t capacity, std::size_t& written) const noexcept;
     std::size_t pendingEventCount() const noexcept;
     std::size_t activeCount() const noexcept;
     std::size_t reservedCapacity() const noexcept;

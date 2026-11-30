@@ -44,11 +44,12 @@ namespace LiberaFx.Unity
     [Serializable] public sealed class LibraGpuMetadata
     {
         public LibraGpuGeneratedFieldMappingMetadata generatedFieldMappings;
-        public int version, capacity, particleStride, uniformBufferBytes;
+        public int version, capacity, particleStride, uniformBufferBytes, customFloatStride;
         public string purpose, format, programId, contentHash, sourceHash, particleBuffer, uniformBuffer;
         public bool runtimeExecuted;
         public bool emitterMatrix;
         public bool emitterDeltaMatrix;
+        public bool hasSpawnRate;
         public float spawnRate;
         public LibraGpuKernelMetadata[] kernels;
         public LibraGpuFlowMetadata[] flow;
@@ -61,11 +62,14 @@ namespace LiberaFx.Unity
             LibraGpuMetadata m;
             try { m = JsonUtility.FromJson<LibraGpuMetadata>(json); }
             catch (Exception e) { throw new ArgumentException("Invalid GPU metadata JSON.", e); }
-            if (m == null || m.version < 1 || m.version > 3 || m.purpose != "SourceExport" || m.format != "UnityCompute" || m.runtimeExecuted ||
-                m.version == 3 && (float.IsNaN(m.spawnRate) || float.IsInfinity(m.spawnRate) || m.spawnRate < 0 || m.spawnRate > 1000000))
+            if (m == null || m.version < 1 || m.version > 4 || m.purpose != "SourceExport" || m.format != "UnityCompute" || m.runtimeExecuted ||
+                (m.version == 3 || m.version >= 4 && m.hasSpawnRate) && (float.IsNaN(m.spawnRate) || float.IsInfinity(m.spawnRate) || m.spawnRate < 0 || m.spawnRate > 1000000) ||
+                m.customFloatStride < 0 || m.customFloatStride > 0 && m.version < 4)
                 throw new ArgumentException("Expected version 1 UnityCompute SourceExport GPU metadata.");
             if (m.capacity <= 0 || m.capacity > 3355443 || m.particleStride != 80 || m.uniformBufferBytes != 48)
                 throw new ArgumentException("GPU capacity or particle/uniform ABI is invalid.");
+            if ((ulong)m.capacity * (80UL + (uint)m.customFloatStride * 4UL) > 256UL * 1024 * 1024)
+                throw new ArgumentException("GPU particle and custom attribute buffers exceed the memory budget.");
             if (string.IsNullOrEmpty(m.programId) || string.IsNullOrEmpty(m.contentHash) || string.IsNullOrEmpty(m.sourceHash) ||
                 string.IsNullOrEmpty(m.particleBuffer) || string.IsNullOrEmpty(m.uniformBuffer) || m.kernels == null || m.flow == null || m.resources == null || m.uniforms == null)
                 throw new ArgumentException("GPU metadata is missing required fields.");

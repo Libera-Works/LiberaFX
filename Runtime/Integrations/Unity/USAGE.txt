@@ -413,3 +413,16 @@ Flexible Plane uses the same direct camera submission route. Its native
 geometry generator must be exported by the installed `liberafx_native` plugin;
 the isolated public playback geometry/pixel check is
 `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunFlexiblePackage`.
+
+Particle material custom links
+-----------------------------
+CPU renderer cards select the authored custom output names, including high slots.
+Direct links use a variable-length renderer stream with no fixed 16-value limit.
+GPU RenderBillboard cards also select declared typed custom attributes and source
+components. Stable attribute keys preserve links through renames. Custom storage
+is a GPU-owned uint sidecar (raw Float/Int/UInt/Bool bits), not a CPU readback.
+Metadata v4 declares its stride; LGPK v2 stores it at header byte 52. The shared
+80-byte particle and 48-byte uniform ABIs remain compatible. Program instruction,
+work-memory and device resource limits still apply. Update compiler, native Core
+and engine adapters together, and re-export generated Unity compute artifacts.
+See docs/particle-material.md in the source repository for contracts and evidence.

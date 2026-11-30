@@ -168,7 +168,7 @@ namespace LiberaFx.Unity
             {
                 var item = payloads[index];
                 if (item == null || !TryCanonicalGuid(item.nodeId, out var nodeId) ||
-                    !ids.Add(nodeId) || string.IsNullOrWhiteSpace(item.assetPath) ||
+                    ids.Contains(nodeId) || string.IsNullOrWhiteSpace(item.assetPath) ||
                     item.assetPath.Length > 512 || item.blendMode != "Alpha" && item.blendMode != "Additive" ||
                     !item.billboard || double.IsNaN(item.drawScale) || double.IsInfinity(item.drawScale) ||
                     item.drawScale <= 0 || !IsFiniteFloat(item.drawScale))
@@ -234,6 +234,10 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("CPU particle sprite source image dimensions do not match its authored cells.");
                 result[index] = new LiberaFxPreparedCpuParticleRenderer
                 {
+                    materialCustomSlots = item.materialCustomSlots == null || item.materialCustomSlots.Length == 0 ? null
+                        : item.materialCustomSlots.Length >= 16 && item.materialCustomSlots.Length <= 1000000 && item.materialCustomSlots.All(slot => slot >= 0 && slot < 1000000)
+                            ? item.materialCustomSlots.Select(slot => (uint)slot).ToArray()
+                            : throw new InvalidOperationException("Invalid CPU material custom slot mapping."),
                     spriteAnimation = item.spriteAnimation,
                     nodeId = nodeId,
                     nodeIdBytes = new NativeSignal(nodeId).Id,
@@ -665,7 +669,7 @@ namespace LiberaFx.Unity
                 nodeId = nodeId,
                 binding = configured,
                 packageMetadata = packageMetadata,
-                spawnRate = packageMetadata.version >= 3 ? packageMetadata.spawnRate : configured.spawnRate,
+                spawnRate = packageMetadata.version == 3 || packageMetadata.version >= 4 && packageMetadata.hasSpawnRate ? packageMetadata.spawnRate : configured.spawnRate,
                 sizeScale = sizeScale,
                 additiveBlend = renderBindings.Length > 0 && renderBindings[0].material == "builtin:unlit-additive",
                 spriteAnimation=renderBindings.Length==0 ? null : renderBindings[0].spriteAnimation,
@@ -789,10 +793,12 @@ namespace LiberaFx.Unity
                 if (particle==null) throw new InvalidOperationException("Missing CPU particle renderer.");
                 if (!particle.__liberafxHasSpriteAnimation) particle.spriteAnimation=null;
                 particle.spriteAnimation?.Validate();
+                if (particle.materialCustomSlots != null && particle.materialCustomSlots.Length > 0 && payload.cpuParticleVersion < 6)
+                    throw new InvalidOperationException("CPU custom slot remapping needs metadata version 6 or higher.");
                 if (particle.spriteAnimation!=null && (payload.cpuParticleVersion < 4))
                     throw new InvalidOperationException("CPU sprite animation needs metadata version 4 or higher.");
             }
-            if (payload.cpuParticleVersion != 1 && payload.cpuParticleVersion != 2 && payload.cpuParticleVersion != 3 && payload.cpuParticleVersion != 4 && payload.cpuParticleVersion != 5 && (payload.cpuParticleVersion != 0 || payload.cpuParticles.Length != 0))
+            if (payload.cpuParticleVersion != 1 && payload.cpuParticleVersion != 2 && payload.cpuParticleVersion != 3 && payload.cpuParticleVersion != 4 && payload.cpuParticleVersion != 5 && payload.cpuParticleVersion != 6 && (payload.cpuParticleVersion != 0 || payload.cpuParticles.Length != 0))
                 throw new NotSupportedException("Unsupported CPU particle scene metadata version.");
             var drawTransforms = new Dictionary<string, LiberaFxGpuDrawTransformPayload>(StringComparer.Ordinal);
             foreach (var transform in payload.gpuDrawTransforms ?? Array.Empty<LiberaFxGpuDrawTransformPayload>())

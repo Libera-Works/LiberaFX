@@ -17,6 +17,8 @@ foreach ($type in @{float2='vec2';float3='vec3';float4='vec4';int2='ivec2';uint3
 }
 $glsl = $glsl.Replace('lerp(', 'mix(').Replace('frac(', 'fract(').Replace('fmod(', 'mod(')
 $glsl = $glsl.Replace('asuint(', 'floatBitsToUint(')
+$glsl = $glsl.Replace('asint(bits)', 'int(bits)').Replace('asfloat(', 'uintBitsToFloat(')
+$glsl = $glsl.Replace('asint(', 'floatBitsToInt(')
 $glsl = $glsl.Replace('_LocalTime.xxxx', 'vec4(_LocalTime)')
 $glsl = $glsl.Replace('all(isfinite(v))', '(!any(isnan(v)) && !any(isinf(v)))')
 $glsl = $glsl.Replace('clamp(v,-65504.0,65504.0)', 'clamp(v,vec4(-65504.0),vec4(65504.0))')
@@ -27,6 +29,21 @@ $glsl = [regex]::Replace($glsl, '(case (?:4|5|6|7|8|9|10|11|12|13|14|28): v=)(.*
 $glsl = [regex]::Replace($glsl, '(_Texture[0-3])\.SampleLevel\(sampler_linear_repeat,a.xy,0\)', 'textureLod($1,a.xy,0.0)')
 $glsl = $glsl.Replace('_Output[id.xy]=EvaluatePixel((vec2(id.xy)+.5)/_Resolution,particle);', 'imageStore(_Output,ivec2(id.xy),EvaluatePixel((vec2(id.xy)+.5)/float(_Resolution),particle));')
 $spatialBody = $glsl.Substring(0, $glsl.IndexOf('layout(local_size_x'))
+$spatialCustom = @'
+uniform sampler2D particle_extra_values : filter_nearest,repeat_disable;
+uniform int particle_extra_count=0;
+uniform int particle_extra_width=1;
+float ParticleExtraRaw(float index, uint lane) {
+    if(lane>=uint(particle_extra_count)) return 0.0;
+    uint scalar=uint(index)*uint(particle_extra_count)+lane;
+    uint texel=scalar/4u;
+    return texelFetch(particle_extra_values,ivec2(int(texel%uint(particle_extra_width)),int(texel/uint(particle_extra_width))),0)[scalar%4u];
+}
+#ifndef LIBRA_PARTICLE_CUSTOM_READ
+#define LIBRA_PARTICLE_CUSTOM_READ(particle,channel,kind) ((channel)<16u?ParticleMaterialBuiltinCustom(particle,channel):ParticleCustomDecode(ParticleExtraRaw(particle.index,(channel)-16u),kind))
+#endif
+'@
+$spatialBody = $spatialBody.Replace('#ifndef LIBRA_PARTICLE_CUSTOM_READ', "$spatialCustom`n#ifndef LIBRA_PARTICLE_CUSTOM_READ")
 $spatialBody = [regex]::Replace($spatialBody, '_Operations\[([ij])\]', 'ReadPixelOperation(int($1))')
 $spatialHeader = @'
 struct PixelOperation { uint kind; uint inputA; uint inputB; uint seed; vec4 p; vec4 q; vec4 r; };
@@ -77,8 +94,31 @@ $unityContent = "${banner}$source"
 $fragment = $source.Substring(0, $source.IndexOf('[numthreads(8,8,1)]')).Replace('#pragma kernel Generate', '').Replace('RWTexture2D<float4> _Output;', '')
 $fragmentContent = "${banner}#ifndef LIBRA_PIXEL_PROGRAM_INCLUDED`n#define LIBRA_PIXEL_PROGRAM_INCLUDED`n${fragment}`n#endif`n"
 $unrealFragment = $functions.Substring(0, $functions.IndexOf('[numthreads(8,8,1)]'))
-$unrealFragment = $unrealFragment.Replace('ParticleMaterialValues particle)', 'ParticleMaterialValues particle, PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, SamplerState linearSampler)')
-$unrealFragment = $unrealFragment.Replace(',particle)', ',particle,context,program,texture0,texture1,texture2,texture3,linearSampler)')
+$unrealCustom = @'
+float ParticleMaterialCustom(ParticleMaterialValues particle, uint channel, uint kind, PixelProgramContext context, Texture2D extraTexture) {
+#if LIBRA_GPU_PARTICLE_CUSTOM
+    if(channel<3u) return particle.custom0[channel];
+    channel-=3u;
+    if(channel>=PixelCustomStride) return 0.0;
+    uint raw=PixelCustomData[uint(particle.index)*PixelCustomStride+channel];
+    return ParticleCustomDecodeBits(raw,kind);
+#else
+    if(channel<16u) return ParticleMaterialBuiltinCustom(particle,channel);
+    channel-=16u;
+    if(channel>=context.extraCount || context.extraWidth==0u) return 0.0;
+    uint scalar=uint(particle.index)*context.extraCount+channel;
+    uint texel=scalar/4u;
+    float raw=extraTexture.Load(int3(texel%context.extraWidth,texel/context.extraWidth,0))[scalar%4u];
+    return ParticleCustomDecode(raw,kind);
+#endif
+}
+'@
+$unrealFragment = [regex]::Replace($unrealFragment, '(?s)#ifndef LIBRA_PARTICLE_CUSTOM_READ.*?#endif', $unrealCustom)
+$unrealFragment = $unrealFragment.Replace('LIBRA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind)', 'ParticleMaterialCustom(particle,channel-8u,kind,context,extraTexture)')
+$unrealFragment = $unrealFragment.Replace('uint channel, uint kind)', 'uint channel, uint kind, PixelProgramContext context, Texture2D extraTexture)')
+$unrealFragment = $unrealFragment.Replace('ParticleMaterialLane(particle,uint(op.q[component]),uint(op.r[component]))', 'ParticleMaterialLane(particle,uint(op.q[component]),uint(op.r[component]),context,extraTexture)')
+$unrealFragment = $unrealFragment.Replace('ParticleMaterialValues particle)', 'ParticleMaterialValues particle, PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, Texture2D extraTexture, SamplerState linearSampler)')
+$unrealFragment = $unrealFragment.Replace(',particle)', ',particle,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler)')
 $unrealFragment = [regex]::Replace($unrealFragment, '_Operations\[([ij])\]', 'ReadPixelOperation(program,$1)')
 $unrealFragment = $unrealFragment.Replace('_LocalTime', 'context.time').Replace('_OperationCount', 'context.count').Replace('_OutputRegister', 'context.outputRegister')
 foreach ($slot in 0..3) { $unrealFragment = $unrealFragment.Replace("_Texture$slot", "texture$slot") }
@@ -88,7 +128,12 @@ struct PixelOperation { uint kind, inputA, inputB, seed; float4 p, q, r; };
 struct PixelProgramContext {
     uint count, outputRegister;
     float time;
+    uint extraCount, extraWidth;
 };
+#if LIBRA_GPU_PARTICLE_CUSTOM
+StructuredBuffer<uint> PixelCustomData;
+uint PixelCustomStride;
+#endif
 PixelOperation ReadPixelOperation(Texture2D program, uint index) {
     float4 h=program.Load(int3(0,index,0)); uint packed=uint(h.x);
     PixelOperation op;
@@ -97,7 +142,13 @@ PixelOperation ReadPixelOperation(Texture2D program, uint index) {
     return op;
 }
 '@
-$unrealFragmentContent = "${banner}#ifndef LIBRA_PIXEL_MATERIAL_INCLUDED`n#define LIBRA_PIXEL_MATERIAL_INCLUDED`n$unrealFragmentHeader`n$unrealFragment`n#endif`n"
+$unrealCompatibility = @'
+float4 EvaluatePixel(float2 uv,ParticleMaterialValues particle,PixelProgramContext context,Texture2D program,Texture2D texture0,Texture2D texture1,Texture2D texture2,Texture2D texture3,SamplerState linearSampler) {
+    context.extraCount=0u;context.extraWidth=0u;particle.index=0.0;
+    return EvaluatePixel(uv,particle,context,program,texture0,texture1,texture2,texture3,texture0,linearSampler);
+}
+'@
+$unrealFragmentContent = "${banner}#ifndef LIBRA_PIXEL_MATERIAL_INCLUDED`n#define LIBRA_PIXEL_MATERIAL_INCLUDED`n$unrealFragmentHeader`n$unrealFragment`n$unrealCompatibility`n#endif`n"
 
 $unrealBody = $source.Replace('#pragma kernel Generate', '#include "/Engine/Public/Platform.ush"')
 # UE's stable constant-buffer parser requires parameter names to start with a letter.
@@ -115,6 +166,7 @@ $targets = @(
 
 $utf8NoBom = [Text.UTF8Encoding]::new($false)
 foreach ($target in $targets) {
+    $target.Content = $target.Content.Replace("`r`n", "`n")
     if ($Verify) {
         if (!(Test-Path -LiteralPath $target.Path)) {
             throw "Generated procedural shader missing: $($target.Path)"

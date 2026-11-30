@@ -1113,15 +1113,25 @@ bool FLibraProceduralRealRhiTest::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraParticleMaterialRealRhiTest,
     "Libra.Runtime.ParticleMaterial.RealRhi", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FLibraParticleMaterialRealRhiTest::RunTest(const FString&)
+bool FLibraParticleMaterialRealRhiTest::RunTest(const FString& testCase)
 {
     using namespace LibraNativeRenderRhiTests;
+    const auto suite = FParse::Param(FCommandLine::Get(), TEXT("LibraParticleMaterialSuite"));
+    if (suite && testCase.IsEmpty())
+        return RunTest(TEXT("cpu")) && RunTest(TEXT("gpu")) && RunTest(TEXT("typed"));
     auto fixtures = FString{}, output = FString{};
-    const auto gpuMaterial = FParse::Param(FCommandLine::Get(), TEXT("LibraParticleMaterialGpu"));
+    const auto gpuMaterial = suite ? testCase != TEXT("cpu") : FParse::Param(FCommandLine::Get(), TEXT("LibraParticleMaterialGpu"));
+    const auto gpuPair = suite || FParse::Param(FCommandLine::Get(), TEXT("LibraParticleMaterialGpuPair"));
     if (!FParse::Value(FCommandLine::Get(), TEXT("LibraParticleMaterialFixtures="), fixtures) ||
         !FParse::Value(FCommandLine::Get(), TEXT("LibraParticleMaterialOutput="), output))
     {
         AddError(TEXT("Absolute particle material fixture/output paths are required.")); return false;
+    }
+    if (suite)
+    {
+        fixtures = FPaths::Combine(fixtures, testCase + TEXT("-fixtures"));
+        output = FPaths::Combine(output, testCase);
+        AddInfo(TEXT("Particle material case: ") + testCase);
     }
     for (auto particle : {false, true})
     for (auto additive : {false, true})
@@ -1192,7 +1202,7 @@ bool FLibraParticleMaterialRealRhiTest::RunTest(const FString&)
     {
         (x < 128 ? left : right) += static_cast<uint64>(FLinearColor::FromSRGBColor(pixels[y * 256 + x]).R * 65535);
     }
-    if (gpuMaterial)
+    if (gpuMaterial && !gpuPair)
     {
         const auto center = pixels[128 * 256 + 128].R;
         TestTrue(TEXT("GPU Custom2 reaches fragment"), center > 20 && center < 240);

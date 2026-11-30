@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -16,6 +17,10 @@ namespace LiberaFx.Unity
             new List<Vector4>(), new List<Vector4>(), new List<Vector4>(), new List<Vector4>(), new List<Vector4>() };
         private readonly NativeCpuParticleMaterialValues[] materialBatch = new NativeCpuParticleMaterialValues[256];
         private LiberaFxProceduralResource proceduralMaterial;
+        private readonly List<Vector2> materialIndices = new List<Vector2>();
+        private uint[] extraSlots;
+        private float[] extraBatch, extraPixels;
+        private Texture2D extraTexture;
         private readonly List<int> indices = new List<int>();
         private readonly Transform parent;
         private readonly LiberaFxRenderStatisticsCounter statistics;
@@ -152,6 +157,24 @@ namespace LiberaFx.Unity
             offsets.Clear();
             colors.Clear();
             foreach (var channel in materialChannels) channel.Clear();
+            materialIndices.Clear();
+            var extraCount = Math.Max(0, (definition.materialCustomSlots?.Length ?? 0) - 16);
+            if (proceduralMaterial != null && extraCount > 0)
+            {
+                extraSlots ??= definition.materialCustomSlots.Skip(16).ToArray();
+                extraBatch ??= new float[checked(256 * extraCount)];
+                if (Native.libra_particle_custom_texture_layout(count, (uint)extraCount, (uint)SystemInfo.maxTextureSize,
+                    out var width, out var height, out _) != NativeResult.Ok)
+                    throw new InvalidOperationException("Particle custom data exceeds this graphics device's texture limits.");
+                if (!extraTexture || extraTexture.width != (int)width || extraTexture.height != (int)height)
+                {
+                    if (extraTexture) DestroyOwned(extraTexture);
+                    extraTexture = new Texture2D((int)width, (int)height, TextureFormat.RGBAFloat, false, true)
+                        { hideFlags = HideFlags.DontSave, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                    extraPixels = new float[checked((int)(width * height * 4))];
+                }
+                Array.Clear(extraPixels, 0, extraPixels.Length);
+            }
             proceduralMaterial?.BindFragment(material);
             indices.Clear();
             var localToWorld = parent.localToWorldMatrix;
@@ -179,9 +202,16 @@ namespace LiberaFx.Unity
                         throw new InvalidOperationException("Could not read CPU particle batch: " + result);
                     if (proceduralMaterial != null)
                     {
-                        result = host.CpuParticleReadMaterial(containerId, instanceId, definition.nodeIdBytes, index, materialBatch, out written);
+                        result = host.CpuParticleReadMaterial(containerId, instanceId, definition.nodeIdBytes, index, materialBatch, out written, definition.materialCustomSlots);
                         if (result != NativeResult.Ok || written != Math.Min(256u, count - index))
                             throw new InvalidOperationException("Could not read CPU particle material attributes: " + result);
+                        if (extraCount > 0 && part == 0)
+                        {
+                            result = host.CpuParticleReadMaterialCustom(containerId, instanceId, definition.nodeIdBytes, index, extraSlots, extraBatch, out written);
+                            if (result != NativeResult.Ok || written != Math.Min(256u, count - index))
+                                throw new InvalidOperationException("Could not read CPU particle custom data: " + result);
+                            Array.Copy(extraBatch, 0, extraPixels, checked((int)index * extraCount), checked((int)written * extraCount));
+                        }
                     }
                 }
                 var snapshot = particleBatch[index % 256];
@@ -227,6 +257,7 @@ namespace LiberaFx.Unity
                     if (proceduralMaterial != null)
                     {
                         var values = materialBatch[index % 256];
+                        materialIndices.Add(new Vector2(index, 0));
                         materialChannels[0].Add(Vector(values.standard));
                         materialChannels[1].Add(Vector(values.custom0));
                         materialChannels[2].Add(Vector(values.custom1));
@@ -251,6 +282,14 @@ namespace LiberaFx.Unity
             {
                 for (var channel = 0; channel < materialChannels.Length; ++channel)
                     mesh.SetUVs(channel + 2, materialChannels[channel]);
+                mesh.SetUVs(7, materialIndices);
+                material.SetInt("_ParticleExtraCount", extraCount);
+                if (extraCount > 0)
+                {
+                    extraTexture.SetPixelData(extraPixels, 0); extraTexture.Apply(false, false);
+                    material.SetTexture("_ParticleExtraValues", extraTexture);
+                    material.SetInt("_ParticleExtraWidth", extraTexture.width);
+                }
             }
             mesh.SetTriangles(indices, 0, true);
             var bounds = mesh.bounds;
@@ -287,6 +326,7 @@ namespace LiberaFx.Unity
             if (submission != null) submission.Dispose();
             submission = null;
             if (mesh) DestroyOwned(mesh);
+            if (extraTexture) DestroyOwned(extraTexture);
             if (ownsMaterial && material) DestroyOwned(material);
         }
 

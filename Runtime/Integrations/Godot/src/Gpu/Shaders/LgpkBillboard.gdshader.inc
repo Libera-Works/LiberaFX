@@ -5,15 +5,16 @@ uniform bool texture_premultiplied = false;
 uniform bool texture_flip_y = false;
 uniform bool use_draw_matrix = false;
 uniform bool draw_is_world = false;
-uniform sampler2D particle_state : filter_nearest, repeat_disable;
 uniform mat4 draw_matrix = mat4(1.0);
 uniform float particle_size_scale = 1.0;
 varying vec4 particle_color;
 varying vec4 particle_standard;
 varying vec4 particle_custom0;
+varying flat float gpu_particle_index;
 
 void vertex() {
-    ivec2 base = ivec2((INSTANCE_ID % 64) * 5, INSTANCE_ID / 64);
+    gpu_particle_index=float(INSTANCE_ID);
+    ivec2 base = ivec2((INSTANCE_ID % particle_state_columns) * particle_state_stride, INSTANCE_ID / particle_state_columns);
     vec4 position_age = texelFetch(particle_state, base, 0);
     vec4 velocity_life = texelFetch(particle_state, base + ivec2(1,0), 0);
     vec4 size_rotation = texelFetch(particle_state, base + ivec2(3,0), 0);
@@ -44,7 +45,7 @@ void fragment() {
     if (particle_color.a <= 0.0) discard;
     vec4 texel = vec4(1.0);
     if (pixel_count>0) {
-        ParticleMaterialValues particle=ParticleMaterialValues(particle_standard,particle_color,particle_custom0,vec4(0),vec4(0),vec4(0));
+        ParticleMaterialValues particle=ParticleMaterialValues(particle_standard,particle_color,particle_custom0,vec4(0),vec4(0),vec4(0),gpu_particle_index);
         texel=EvaluatePixel(UV,particle);texel.rgb*=pixel_emission;
     } else if (use_particle_texture) {
         vec2 uv = texture_flip_y ? vec2(UV.x, 1.0 - UV.y) : UV;

@@ -50,7 +50,8 @@ func run() -> void:
 			else:
 				right += image.get_pixel(x, y).r
 	image.save_png("res://particle-material.png")
-	if gpu:
+	var gpu_pair := OS.get_environment("LIBERAFX_PARTICLE_MATERIAL_GPU_PAIR") == "1"
+	if gpu and not gpu_pair:
 		var center := image.get_pixel(128, 128).r
 		if not check(center > 0.1 and center < 0.9, "GPU Custom2 mapping failed: %f" % center):
 			return
@@ -60,7 +61,7 @@ func run() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var stopped := viewport.get_texture().get_image()
-	if not check(stopped.get_pixel(128 if gpu else 166, 128).r < 0.01, "Stopped particle batch remained visible"):
+	if not check(stopped.get_pixel(128 if gpu and not gpu_pair else 166, 128).r < 0.01, "Stopped particle batch remained visible"):
 		return
-	print("PASS particle material: mapped Custom2, real Vulkan framebuffer, stop disappearance" if gpu else "PASS particle material: distinct scalar values in one CPU batch, real Vulkan framebuffer, stop disappearance")
+	print("PASS particle material: distinct values in one GPU batch, real Vulkan framebuffer, stop disappearance" if gpu_pair else "PASS particle material: mapped Custom2, real Vulkan framebuffer, stop disappearance" if gpu else "PASS particle material: distinct scalar values in one CPU batch, real Vulkan framebuffer, stop disappearance")
 	quit(0)

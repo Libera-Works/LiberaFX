@@ -113,6 +113,7 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "Libra GPU")
     int32 GetCapacity() const { return Capacity; }
+    uint32 GetCustomFloatStride() const;
 
     UFUNCTION(BlueprintPure, Category = "Libra GPU")
     ELibraGpuExecutionMode GetExecutionMode() const { return ELibraGpuExecutionMode::GpuRegisterInterpreter; }

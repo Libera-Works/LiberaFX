@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 
 namespace liberafx::procedural_pixel {
 using Pixel = std::array<float, 4>;
@@ -96,8 +97,9 @@ extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_
         if (op.kind == LIBRA_PIXEL_PARTICLE_PARAM && op.values[3] == 1)
         {
             for (auto c = 0u; c < static_cast<unsigned>(op.values[2]); ++c)
-                if (op.values[4 + c] < 0 || op.values[4 + c] > 23 ||
-                    op.values[4 + c] != std::floor(op.values[4 + c])) return LIBRA_INVALID_ARGUMENT;
+                if (op.values[4 + c] < 0 || op.values[4 + c] >= 1000000 ||
+                    op.values[4 + c] != std::floor(op.values[4 + c]) || op.values[8 + c] < 0 || op.values[8 + c] > 3 ||
+                    op.values[8 + c] != std::floor(op.values[8 + c])) return LIBRA_INVALID_ARGUMENT;
         }
         if (op.kind == LIBRA_PIXEL_FLIPBOOK_UV &&
             (op.values[0] < 1 || op.values[0] > 64 || op.values[0] != std::floor(op.values[0]) ||
@@ -121,7 +123,7 @@ extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_
 static auto evaluateRange(
     const LibraProceduralPixelProgram* program, const LibraProceduralPixelOperation* operations,
     uint32_t limitCount, float u, float v, double time, LibraProceduralPixelSampleTexture sampler,
-    void* context, const LibraParticleMaterialValues* particle, int depth,
+    void* context, const LibraParticleMaterialValues* particle, const float* extraCustom, uint32_t extraCount, int depth,
     std::array<liberafx::procedural_pixel::Pixel, LIBRA_PIXEL_MAX_OPERATIONS + 1>& registers) -> LibraResult
 {
     using namespace liberafx::procedural_pixel;
@@ -171,7 +173,14 @@ static auto evaluateRange(
                     {
                         const auto channel = static_cast<unsigned>(p[4 + component]);
                         result[c] = channel < 4 ? particle->standard[channel] : channel < 8
-                            ? particle->color[channel - 4] : particle->custom[channel - 8];
+                            ? particle->color[channel - 4] : channel < 24 ? particle->custom[channel - 8]
+                            : extraCustom && channel - 24 < extraCount ? extraCustom[channel - 24] : 0;
+                        if (channel >= 8 && p[8 + component] != 0)
+                        {
+                            std::uint32_t bits = 0; std::memcpy(&bits, &result[c], sizeof(bits));
+                            if (p[8 + component] == 1) { std::int32_t signedBits = 0; std::memcpy(&signedBits, &bits, sizeof(bits)); result[c] = static_cast<float>(signedBits); }
+                            else result[c] = p[8 + component] == 2 ? static_cast<float>(bits) : bits != 0 ? 1.0f : 0.0f;
+                        }
                     }
                     else result[c] = particle->custom[offset + component];
                 }
@@ -244,7 +253,7 @@ static auto evaluateRange(
                     return LIBRA_OK;
                 }
                 std::array<Pixel, LIBRA_PIXEL_MAX_OPERATIONS + 1> subRegs{};
-                const auto st = evaluateRange(program, operations, op.inputA, su, sv, time, sampler, context, particle, depth + 1, subRegs);
+                const auto st = evaluateRange(program, operations, op.inputA, su, sv, time, sampler, context, particle, extraCustom, extraCount, depth + 1, subRegs);
                 if (st != LIBRA_OK) return st;
                 outHeight = subRegs[op.inputA][0];
                 return LIBRA_OK;
@@ -313,6 +322,14 @@ extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_
     uint32_t count, float u, float v, double time, LibraProceduralPixelSampleTexture sampler,
     void* context, const LibraParticleMaterialValues* particle, float rgba[4])
 {
+    return libra_procedural_pixel_sample_particle_custom(program, operations, count, u, v, time, sampler, context, particle, nullptr, 0, rgba);
+}
+
+extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_pixel_sample_particle_custom(
+    const LibraProceduralPixelProgram* program, const LibraProceduralPixelOperation* operations,
+    uint32_t count, float u, float v, double time, LibraProceduralPixelSampleTexture sampler,
+    void* context, const LibraParticleMaterialValues* particle, const float* extraCustom, uint32_t extraCount, float rgba[4])
+{
     using namespace liberafx::procedural_pixel;
     uint32_t usesTime = 0;
     const auto validation = libra_procedural_pixel_validate(program, operations, count, &usesTime);
@@ -320,12 +337,12 @@ extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_
     {
         return validation;
     }
-    if (!rgba || !std::isfinite(u) || !std::isfinite(v) || !std::isfinite(time) || std::abs(time) > 1e9)
+    if (!rgba || (extraCount && !extraCustom) || !std::isfinite(u) || !std::isfinite(v) || !std::isfinite(time) || std::abs(time) > 1e9)
     {
         return LIBRA_INVALID_ARGUMENT;
     }
     std::array<Pixel, LIBRA_PIXEL_MAX_OPERATIONS + 1> registers{};
-    const auto status = evaluateRange(program, operations, count, u, v, time, sampler, context, particle, 0, registers);
+    const auto status = evaluateRange(program, operations, count, u, v, time, sampler, context, particle, extraCustom, extraCount, 0, registers);
     if (status != LIBRA_OK)
     {
         return status;

@@ -163,7 +163,7 @@ void putFloat(std::uint8_t* bytes, float value)
 auto isFloat(std::uint32_t type) -> bool { return type == 0 || (type >= 4 && type <= 6); }
 auto lanes(std::uint32_t type) -> std::uint32_t { return type >= 4 ? type - 2 : 1; }
 
-auto validatePacket(const Kernel& kernel, std::uint32_t stage,
+auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t customStride,
     std::array<bool, maxFlowResources>& flowUsed, String& error) -> Result
 {
     const auto& packet = kernel.packet;
@@ -171,15 +171,15 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage,
     if (packet.size() < blockBytes || std::memcmp(bytes, "LGPK", 4) != 0) {
         return fail(error, "Missing LGPK packet header");
     }
-    if (word(bytes + 4) != 1) {
-        return fail(error, "Godot GPU requires LGPK version 1", Result::UnsupportedBinary);
+    if (word(bytes + 4) != 1 && word(bytes + 4) != 2) {
+        return fail(error, "Godot GPU requires LGPK version 1 or 2", Result::UnsupportedBinary);
     }
     const auto count = word(bytes + 12);
     const auto registers = word(bytes + 16);
     if (word(bytes + 8) != blockBytes || word(bytes + 20) != stage ||
         word(bytes + 24) != particleStride || word(bytes + 28) != 48 ||
-        word(bytes + 48) > 1 || word(bytes + 52) || word(bytes + 56) || word(bytes + 60) ||
-        count < registers || count - registers > liberafx::gpu::kGpuAttributeTypes.size() ||
+        word(bytes + 48) > 1 || word(bytes + 52) != customStride || (word(bytes + 4) == 1 && customStride) || word(bytes + 56) || word(bytes + 60) ||
+        count < registers || count - registers > std::uint64_t{customStride} + liberafx::gpu::kGpuAttributeTypes.size() ||
         (std::uint64_t(count) + 1) * blockBytes != static_cast<std::uint64_t>(packet.size())) {
         return fail(error, "Invalid LGPK layout or stage");
     }
@@ -203,6 +203,7 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage,
     constexpr auto uniformTypes = std::array{0u, 0u, 5u, 6u, 6u, 6u, 6u};
     auto types = std::array<std::uint32_t, maxRegisters>{};
     auto writes = 0u;
+    auto customWrites = std::unordered_set<std::uint32_t>{};
     for (auto i = 0u; i < count; ++i) {
         const auto* instruction = bytes + blockBytes * (i + 1);
         const auto op = word(instruction);
@@ -253,14 +254,13 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage,
         if (op == 0) {
             valid = aux == 0 && (type != 3 || word(instruction + 48) <= 1);
         } else if (op == 1 || op == 18) {
-            valid = aux < attributeTypes.size() && type == attributeTypes[aux];
+            valid = liberafx::gpu::validGpuAttribute(aux, type, customStride);
             if (valid && op == 18) {
-                const auto mask = 1u << aux;
-                valid = argType(0) == type && (writes & mask) == 0;
-                writes |= mask;
+                valid = argType(0) == type && (aux < attributeTypes.size() ? (writes & (1u << aux)) == 0 : customWrites.count(aux) == 0);
+                if (aux < attributeTypes.size()) writes |= 1u << aux; else customWrites.insert(aux);
             }
         } else if (op == 2) {
-            valid = aux < uniformTypes.size() && type == uniformTypes[aux];
+            valid = aux == 12 ? type == 0 : aux < uniformTypes.size() && type == uniformTypes[aux];
         } else if (basicMath || op == 24 || op == 26 || op == 30 || op == 31) {
             valid = aux == 0 && ((op == 26 || op == 30 || op == 31) ? isFloat(type) : type != 3);
             auto exact = false;
@@ -686,7 +686,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, Emitter& 
     }
     const auto runtimeExecuted = metadata.get("runtimeExecuted", Variant{});
     const auto metadataVersion = number(metadata, "version");
-    if ((metadataVersion != 1 && metadataVersion != 2 && metadataVersion != 3) ||
+    if ((metadataVersion != 1 && metadataVersion != 2 && metadataVersion != 3 && metadataVersion != 4) ||
         text(metadata, "purpose") != "SourceExport" || runtimeExecuted.get_type() != Variant::BOOL ||
         static_cast<bool>(runtimeExecuted) || text(metadata, "format") != "Usf" ||
         number(metadata, "particleStride") != particleStride || number(metadata, "uniformBufferBytes") != 48 ||
@@ -695,7 +695,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, Emitter& 
         return fail(error, "Unsupported packaged LGPK metadata or renderer ABI", Result::UnsupportedBinary);
     }
     const auto canonical = text(delivery, "canonicalJson");
-    if (metadataVersion >= 3) {
+    if (metadataVersion == 3 || metadataVersion >= 4 && static_cast<bool>(metadata.get("hasSpawnRate", false))) {
         emitter.spawnRate = number(metadata, "spawnRate");
         if (!std::isfinite(emitter.spawnRate) || emitter.spawnRate < 0 || emitter.spawnRate > 1000000)
             return fail(error, "Invalid authored spawn rate");
@@ -716,6 +716,15 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, Emitter& 
             "two kernels and at most 1000000 particles", Result::UnsupportedBinary);
     }
     emitter.capacity = static_cast<std::uint32_t>(capacity);
+    if (metadataVersion >= 4)
+    {
+        const auto customStride = number(metadata, "customFloatStride");
+        if (!std::isfinite(customStride) || customStride < 0 || customStride > UINT32_MAX || customStride != std::floor(customStride))
+            return fail(error, "Invalid GPU custom attribute stride");
+        emitter.customFloatStride = static_cast<std::uint32_t>(customStride);
+    }
+    if (liberafx::gpu::gpuParticleStorageBytes(emitter.capacity, emitter.customFloatStride) > liberafx::gpu::kGpuMaxWorkBytes)
+        return fail(error, "GPU particle and custom attribute memory budget exceeded", Result::InsufficientWork);
     auto used = std::array<std::array<bool, maxFlowResources>, 2>{};
     for (auto i = 0; i < 2; ++i) {
         auto packet = Dictionary{};
@@ -727,7 +736,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, Emitter& 
         const auto encoded = text(packet, "base64");
         // Decode only bounded, canonical Base64; malformed text may otherwise
         // be partially decoded by platform parsers.
-        constexpr auto maxEncodedBytes = 4 * (((maxRegisters + 10) * blockBytes + 2) / 3);
+        const auto maxEncodedBytes = 4 * (((std::uint64_t{maxRegisters} + emitter.customFloatStride + 13) * blockBytes + 2) / 3);
         if (stage < 0 || !token(id) || !emitter.kernels[stage].id.is_empty() || encoded.is_empty()) {
             return fail(error, "Invalid or duplicate LGPK kernel ID or stage");
         }
@@ -745,7 +754,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, Emitter& 
         if (marshalls->raw_to_base64(kernel.packet) != encoded) {
             return fail(error, "Invalid Base64 LGPK packet");
         }
-        const auto result = validatePacket(kernel, static_cast<std::uint32_t>(stage), used[stage], error);
+        const auto result = validatePacket(kernel, static_cast<std::uint32_t>(stage), emitter.customFloatStride, used[stage], error);
         if (result != Result::Ok) {
             error = "Kernel " + id + ": " + error;
             return result;

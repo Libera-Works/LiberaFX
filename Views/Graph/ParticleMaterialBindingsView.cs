@@ -78,24 +78,34 @@ public sealed class ParticleMaterialBindingsView : UserControl
                 sources.Add(new(name, 0, name == "Color" ? 4 : 1, T(name)));
             if (context.IsGpu)
             {
+                var custom = ParticleMaterialBindings.GpuSources(LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(context.Renderer).Program.Attributes);
+                sources.AddRange(custom.Select(s => new Source(s.Attribute, s.Slot, s.Width, s.Label)));
+                bindings = bindings.Select(b => custom.FirstOrDefault(s => s.Attribute == b.Attribute) is { } source ? b with { Slot = source.Slot } : b).ToArray();
                 sources.Add(new("Custom", 0, 3, "Custom0 / Custom1 / Custom2"));
                 sources.Add(new("Custom", 1, 1, "Custom1"));
                 sources.Add(new("Custom", 2, 1, "Custom2"));
             }
             else
             {
-                for (var slot = 0; slot < 16; slot += 4)
+                foreach (var (slot, name) in names.OrderBy(pair => pair.Key)) sources.Add(new("Custom", slot, 1, name == $"Custom {slot}" ? name : $"{name} · Custom {slot}"));
+                var blocks = names.Keys.Select(slot => slot / 4 * 4)
+                    .Concat(bindings.Where(b => b.Attribute == "Custom").Select(b => b.Slot)).Distinct().Order();
+                foreach (var slot in blocks)
                 {
-                    var labels = names.Where(pair => pair.Key >= slot && pair.Key < slot + 4).OrderBy(pair => pair.Key).Select(pair => pair.Value);
+                    var end = Math.Max(names.Keys.DefaultIfEmpty(-1).Max() + 1,
+                        bindings.Where(b => b.Attribute == "Custom").Select(b => b.Slot + (b.Components?.Select(c => "XYZW".IndexOf(c) + 1).DefaultIfEmpty(1).Max() ?? 1)).DefaultIfEmpty(0).Max());
+                    var width = Math.Min(4, end - slot);
+                    if (width <= 1) continue;
+                    var labels = names.Where(pair => pair.Key >= slot && pair.Key < slot + width).OrderBy(pair => pair.Key).Select(pair => pair.Value);
                     var suffix = string.Join(", ", labels);
-                    sources.Add(new("Custom", slot, 4, $"Custom {slot}–{slot + 3}" + (suffix.Length == 0 ? "" : " · " + suffix)));
+                    sources.Add(new("Custom", slot, width, $"Custom {slot}–{slot + width - 1}" + (suffix.Length == 0 ? "" : " · " + suffix)));
                 }
-                foreach (var (slot, name) in names.OrderBy(pair => pair.Key)) sources.Add(new("Custom", slot, 1, name));
             }
             foreach (var parameter in context.Parameters)
             {
                 var binding = bindings.FirstOrDefault(b => b.ParameterId == parameter.Id);
-                var initialSource = sources.FirstOrDefault(s => s.Attribute == binding?.Attribute && s.Slot == binding.Slot) ?? sources[0];
+                var requiredWidth = binding?.Components?.Select(c => "XYZW".IndexOf(c) + 1).DefaultIfEmpty(1).Max() ?? 1;
+                var initialSource = sources.FirstOrDefault(s => s.Attribute == binding?.Attribute && s.Slot == binding.Slot && s.Width >= requiredWidth) ?? sources[0];
                 var initialChannels = binding?.Components ?? new string('X', parameter.Width);
                 if (binding is { Attribute: "Custom", Components: { } customComponents } custom && customComponents.All(c => c == 'X'))
                     initialSource = sources.LastOrDefault(s => s.Attribute == "Custom" && s.Slot == custom.Slot && s.Width == 1) ?? initialSource;
@@ -136,8 +146,16 @@ public sealed class ParticleMaterialBindingsView : UserControl
                 row.Children.Add(componentRow);
                 if (binding is not null)
                 {
-                    try { ParticleMaterialBindings.Channels(binding, parameter.Width, context.IsGpu); }
+                    try
+                    {
+                        if (!sources.Any(s => s.Attribute == binding.Attribute && s.Slot == binding.Slot && s.Width >= requiredWidth))
+                            throw new InvalidDataException("Particle source is unavailable.");
+                        ParticleMaterialBindings.Channels(binding, parameter.Width, context.IsGpu);
+                    }
                     catch (InvalidDataException) { row.Children.Add(Label(T("Invalid"))); }
+                    var clearLink = new Button { Content = T("Automatic") };
+                    clearLink.Click += (_, _) => Save(context, bindings.Where(b => b.ParameterId != parameter.Id).ToArray());
+                    row.Children.Add(clearLink);
                 }
                 sourceBox.SelectionChanged += (_, _) =>
                 {
