@@ -93,7 +93,9 @@ public partial class GpuWorkspaceView : UserControl
                 AddEmitterShapeControls(panel, vm, flow);
             else if (flow.Kind == FlowKind.RenderBillboard)
             {
-                panel.Children.Add(new LiberaFx.Views.Graph.ParticleMaterialBindingsView(vm.Graph, vm.ContainerId, flow.Id));
+                var inspect = Button(LocalizationService.Shared.Get("Cpu.Flow.InspectDraw"), () => InspectRenderFlow(flow.Id));
+                inspect.Name = "InspectParticleMaterial"; inspect.Tag = flow.Id;
+                panel.Children.Add(inspect);
                 if (flow.Kernel is not null)
                 {
                     panel.Children.Add(new TextBlock
@@ -173,6 +175,7 @@ public partial class GpuWorkspaceView : UserControl
             };
             border.PointerPressed += (_, e) =>
             {
+                if (flow.Kind == FlowKind.RenderBillboard) InspectRenderFlow(flow.Id);
                 if (e.ClickCount >= 2 && (flow.Kind is FlowKind.Spawn or FlowKind.Update) &&
                     step.Kernel is { } kernel)
                 {

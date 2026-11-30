@@ -36,7 +36,7 @@ public static class ParticleMaterialBindingAuthoring
                     var recipe = material is not null && ProceduralResourceSchema.Name(material.Kind) == "ProceduralMaterial"
                         ? ProceduralResourceSchema.ReadEffective(GraphNodeDefinition.Find(material.Kind)!, material.Parameters) : null;
                     return new(target, draw is null ? null : node, material,
-                        recipe is null ? [] : ParticleMaterialBindings.Parameters(ProceduralPixelCompilation.Prune(recipe)), flowId);
+                        recipe is null ? [] : ParticleMaterialBindings.Parameters(recipe), flowId);
                 }
                 if (node.ChildGraph is { } child && !CpuParticleSchema.IsContainer(node.Kind))
                     if (Visit(child) is { } result) return result;

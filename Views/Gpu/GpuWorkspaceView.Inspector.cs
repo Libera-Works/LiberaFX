@@ -16,10 +16,23 @@ namespace LiberaFx.Views.Gpu;
 
 public partial class GpuWorkspaceView : UserControl
 {
+    private void InspectRenderFlow(string flow)
+    {
+        _selectedRenderFlow = flow; _selection = null; BuildInspector();
+    }
+
     private void BuildInspector()
     {
         NodeInspector.Children.Clear();
         var vm = Workspace!;
+        if (vm.Kernel is not null) _selectedRenderFlow = null;
+        if (_selectedRenderFlow is { } flow && vm.State.Program.Flow.Any(f => f.Id == flow && f.Kind == FlowKind.RenderBillboard))
+        {
+            SelectionLabel.Text = "RenderBillboard · " + flow;
+            WritesSeparator.IsVisible = WritesHeading.IsVisible = WritesPanel.IsVisible = BindingsPanel.IsVisible = false;
+            NodeInspector.Children.Add(new LiberaFx.Views.Graph.ParticleMaterialBindingsView(vm.Graph, vm.ContainerId, flow));
+            return;
+        }
         var n = vm.Kernel?.Nodes.FirstOrDefault(n => n.Id == _selection);
         SelectionLabel.Text = n is null ? LocalizationService.Shared.Get("Gpu.SelectVisualNode") : NodeDisplayName(n);
         ToolTip.SetTip(SelectionLabel, n?.Id);

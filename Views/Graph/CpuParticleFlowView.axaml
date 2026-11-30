@@ -48,7 +48,6 @@
                                     <TextBlock Text="{Binding Node.DisplayName}"
                                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                                     <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" />
-                                    <ContentControl Content="{Binding BindingEditor}" IsVisible="{Binding IsDraw}" />
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <Button Content="{Binding ButtonText}" Tag="{Binding}"
                                                 AutomationProperties.Name="{Binding Title}"

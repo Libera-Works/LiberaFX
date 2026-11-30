@@ -10,14 +10,13 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Views.Graph;
 
-/// <summary>Shared CPU/GPU renderer card editor. No navigation to a kernel is required.</summary>
+/// <summary>Shared CPU/GPU renderer inspector. No navigation to a kernel is required.</summary>
 public sealed class ParticleMaterialBindingsView : UserControl
 {
     private readonly GraphWorkspaceViewModel _graph;
     private readonly Guid _renderer;
     private readonly string? _flow;
     private bool _attached, _refreshQueued;
-    private readonly HashSet<Guid> _expanded = [];
     private readonly Expander _expander = new() { HorizontalAlignment = HorizontalAlignment.Stretch, IsExpanded = true };
     private readonly StackPanel _rows = new() { Spacing = 8 };
     private string T(string key) => LocalizationService.Shared.Get("Particle.MaterialLinks." + key);
@@ -57,7 +56,7 @@ public sealed class ParticleMaterialBindingsView : UserControl
     {
         _expander.Header = T("Title");
         _rows.Children.Clear();
-        _rows.IsEnabled = !_graph.IsReadOnly;
+        _rows.IsEnabled = !_graph.IsReadOnly && _graph.Nodes.Any(n => n.Id == _renderer && !n.IsLocked);
         try
         {
             var context = ParticleMaterialBindingAuthoring.Resolve(_graph.CreateSnapshot(), _renderer, _flow);
@@ -109,41 +108,36 @@ public sealed class ParticleMaterialBindingsView : UserControl
                 var initialChannels = binding?.Components ?? new string('X', parameter.Width);
                 if (binding is { Attribute: "Custom", Components: { } customComponents } custom && customComponents.All(c => c == 'X'))
                     initialSource = sources.LastOrDefault(s => s.Attribute == "Custom" && s.Slot == custom.Slot && s.Width == 1) ?? initialSource;
-                var summary = binding is null
-                    ? T(ParticleMaterialBindingAuthoring.HasNamedWriter(context, parameter.Name) ? "NamedWriter" : "Unassigned")
-                    : initialSource.Label + " · " + binding.Components;
-                var row = new StackPanel { Spacing = 6 };
-                var details = new Expander
-                {
-                    Header = Label($"{parameter.Name} · {(parameter.Width == 1 ? "Scalar" : "Vector" + parameter.Width)} · {summary}"),
-                    HorizontalAlignment = HorizontalAlignment.Stretch, Content = row
-                };
-                details.IsExpanded = _expanded.Contains(parameter.Id);
-                details.PropertyChanged += (_, e) =>
-                {
-                    if (e.Property != Expander.IsExpandedProperty) return;
-                    if (details.IsExpanded) _expanded.Add(parameter.Id); else _expanded.Remove(parameter.Id);
-                };
-                _rows.Children.Add(details);
-                var sourceBox = new ComboBox { ItemsSource = sources, SelectedItem = initialSource, HorizontalAlignment = HorizontalAlignment.Stretch };
-                row.Children.Add(Label(T("Source"))); row.Children.Add(sourceBox);
-                var componentRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                var duplicate = context.Parameters.Count(p => p.Name == parameter.Name) > 1;
+                var ordinal = Array.FindIndex(context.Parameters.Where(p => p.Name == parameter.Name).ToArray(), p => p.Id == parameter.Id) + 1;
+                var displayName = parameter.Name + (duplicate ? $" ({ordinal})" : "");
+                var row = new Grid { Name = "ParticleMaterialParameterRow", Tag = parameter.Id,
+                    ColumnDefinitions = new ColumnDefinitions("100,*"), ColumnSpacing = 6, Margin = new Thickness(0, 3) };
+                var label = Label(displayName); label.VerticalAlignment = VerticalAlignment.Center;
+                ToolTip.SetTip(label, parameter.Width == 1 ? "Scalar" : "Vector" + parameter.Width);
+                row.Children.Add(label);
+                var editors = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 4 };
+                Grid.SetColumn(editors, 1); row.Children.Add(editors); _rows.Children.Add(row);
+                var sourceBox = new ComboBox { Name = "ParticleMaterialSource", Tag = parameter.Id,
+                    ItemsSource = sources, SelectedItem = initialSource, Width = 148, MaxWidth = 220 };
+                Avalonia.Automation.AutomationProperties.SetName(sourceBox, displayName + " · " + T("Source"));
+                ToolTip.SetTip(sourceBox, initialSource.Label);
+                editors.Children.Add(sourceBox);
+                var componentRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, IsEnabled = binding is not null };
                 var componentBoxes = new List<ComboBox>();
                 for (var lane = 0; lane < parameter.Width; ++lane)
                 {
-                    var component = lane;
-                    var choices = Enumerable.Range(0, initialSource.Width).Select(c =>
-                        initialSource.Attribute == "Custom" && names.TryGetValue(initialSource.Slot + c, out var name)
-                            ? $"{"XYZW"[c]} · {name}" : "XYZW"[c].ToString()).ToArray();
-                    var selected = component < initialChannels.Length ? "XYZW".IndexOf(initialChannels[component]) : 0;
-                    var box = new ComboBox { ItemsSource = choices, SelectedIndex = Math.Clamp(selected, 0, choices.Length - 1), MinWidth = 64, MaxWidth = 144 };
+                    var choices = Enumerable.Range(0, initialSource.Width).Select(c => "XYZW"[c].ToString()).ToArray();
+                    var selected = lane < initialChannels.Length ? "XYZW".IndexOf(initialChannels[lane]) : 0;
+                    var box = new ComboBox { ItemsSource = choices, SelectedIndex = Math.Clamp(selected, 0, choices.Length - 1),
+                        Width = 48, Padding = new Thickness(4, 2), Name = "ParticleMaterialComponent", Tag = lane };
+                    Avalonia.Automation.AutomationProperties.SetName(box, displayName + " · " + "XYZW"[lane]);
+                    ToolTip.SetTip(box, "XYZW"[lane] + " ← " + initialSource.Label);
                     componentBoxes.Add(box);
-                    var column = new StackPanel { Spacing = 3 };
-                    column.Children.Add(Label("XYZW"[lane].ToString())); column.Children.Add(box); componentRow.Children.Add(column);
+                    componentRow.Children.Add(box);
                     box.SelectionChanged += (_, _) => SaveSelection();
                 }
-                componentRow.IsVisible = binding is not null;
-                row.Children.Add(componentRow);
+                editors.Children.Add(componentRow);
                 if (binding is not null)
                 {
                     try
@@ -152,10 +146,7 @@ public sealed class ParticleMaterialBindingsView : UserControl
                             throw new InvalidDataException("Particle source is unavailable.");
                         ParticleMaterialBindings.Channels(binding, parameter.Width, context.IsGpu);
                     }
-                    catch (InvalidDataException) { row.Children.Add(Label(T("Invalid"))); }
-                    var clearLink = new Button { Content = T("Automatic") };
-                    clearLink.Click += (_, _) => Save(context, bindings.Where(b => b.ParameterId != parameter.Id).ToArray());
-                    row.Children.Add(clearLink);
+                    catch (InvalidDataException) { editors.Children.Add(Label(T("Invalid"))); }
                 }
                 sourceBox.SelectionChanged += (_, _) =>
                 {

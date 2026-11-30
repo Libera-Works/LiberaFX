@@ -60,8 +60,8 @@ public static class ParticleMaterialBindings
     }
 
     public static ParticleMaterialParameter[] Parameters(ProceduralRecipe recipe) => recipe.Operations
-        .Where(op => op.Kind == 38).GroupBy(op => op.ParameterName, StringComparer.Ordinal)
-        .Select(group => new ParticleMaterialParameter(group.First().Id, group.Key!, group.First().ParameterWidth)).ToArray();
+        .Where(op => op.Kind == 38)
+        .Select(op => new ParticleMaterialParameter(op.Id, op.ParameterName!, op.ParameterWidth)).ToArray();
 
     public static int[] Channels(ParticleMaterialBinding binding, int width, bool gpu = false)
     {

@@ -13,17 +13,55 @@ namespace LiberaFx.Views.Panels;
 public partial class NodePropertiesView : UserControl
 {
     private double _preferredLabelWidth = 124;
+    private NodePropertiesPaneViewModel? _observedPane;
+    private GraphWorkspaceViewModel? _materialGraph;
+    private Guid? _materialRenderer;
+    private bool _inspectorAttached;
 
     public NodePropertiesView()
     {
         InitializeComponent();
         AttachedToVisualTree += (_, _) =>
         {
+            _inspectorAttached = true;
             LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
             RefreshLocalizedText();
+            ObserveInspector();
         };
-        DetachedFromVisualTree += (_, _) => LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
-        DataContextChanged += (_, _) => RefreshLocalizedText();
+        DetachedFromVisualTree += (_, _) =>
+        {
+            _inspectorAttached = false;
+            LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
+            if (_observedPane is not null) _observedPane.PropertyChanged -= OnInspectorChanged;
+            _observedPane = null;
+        };
+        DataContextChanged += (_, _) => { RefreshLocalizedText(); ObserveInspector(); };
+    }
+
+    private void ObserveInspector()
+    {
+        if (_observedPane is not null) _observedPane.PropertyChanged -= OnInspectorChanged;
+        _observedPane = _inspectorAttached ? DataContext as NodePropertiesPaneViewModel : null;
+        if (_observedPane is not null) _observedPane.PropertyChanged += OnInspectorChanged;
+        RefreshMaterialInspector();
+    }
+
+    private void OnInspectorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(NodePropertiesPaneViewModel.InspectorNode) or nameof(NodePropertiesPaneViewModel.Graph))
+            RefreshMaterialInspector();
+    }
+
+    private void RefreshMaterialInspector()
+    {
+        var pane = DataContext as NodePropertiesPaneViewModel;
+        var node = pane?.InspectorNode;
+        var renderer = node is not null && LiberaFx.Models.Graph.CpuParticleSchema.IsRenderer(node.Definition.Kind) ? node.Id : (Guid?)null;
+        if (ReferenceEquals(_materialGraph, pane?.Graph) && _materialRenderer == renderer) return;
+        _materialGraph = pane?.Graph; _materialRenderer = renderer;
+        ParticleMaterialLinksHost.Content = renderer is { } id && pane is not null
+            ? new LiberaFx.Views.Graph.ParticleMaterialBindingsView(pane.Graph, id) : null;
+        ParticleMaterialLinksHost.IsVisible = renderer is not null;
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e) => RefreshLocalizedText();

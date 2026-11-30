@@ -510,7 +510,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         }
         else
         {
-            Save(r with { Operations = [.. r.Operations, ProceduralResourceSchema.CreatePixel((uint)kind, (uint)r.Operations.Length)], OutputRegister = (uint)r.Operations.Length + 1 });
+            Save(r with { Operations = [.. r.Operations, ProceduralResourceSchema.CreatePixel((uint)kind, (uint)r.Operations.Length, r.Operations)], OutputRegister = (uint)r.Operations.Length + 1 });
         }
     }
     private void MoveTo(int from, int to)

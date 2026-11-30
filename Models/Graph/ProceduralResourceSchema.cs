@@ -118,7 +118,8 @@ public static class ProceduralResourceSchema
             int.TryParse(portId.AsSpan(sep + 2), out index) && index is >= 0 and < 16;
     }
     public static string Encode(ProceduralRecipe recipe) => JsonSerializer.Serialize(recipe, JsonOptions);
-    public static ProceduralPixelOperation CreatePixel(uint kind, uint input)
+    public static ProceduralPixelOperation CreatePixel(uint kind, uint input) => CreatePixel(kind, input, null);
+    public static ProceduralPixelOperation CreatePixel(uint kind, uint input, IEnumerable<ProceduralPixelOperation>? existing)
     {
         var p = new float[12];
         switch (kind)
@@ -143,7 +144,13 @@ public static class ProceduralResourceSchema
             case 38: p[2] = 1; break;
             case 39: p[0] = p[1] = p[2] = 1; break;
         }
-        return new() { Kind = kind, InputA = input, Values = p, ParameterName = kind == 38 ? "Parameter" : null };
+        var name = "Parameter";
+        if (kind == 38 && existing is not null)
+        {
+            var names = existing.Where(op => op.Kind == 38).Select(op => op.ParameterName).ToHashSet(StringComparer.Ordinal);
+            for (var suffix = 2; names.Contains(name); ++suffix) name = "Parameter" + suffix;
+        }
+        return new() { Kind = kind, InputA = input, Values = p, ParameterName = kind == 38 ? name : null };
     }
     public static ProceduralRecipe Default(string kind) => kind == "ProceduralModel" ? new() { Shape = 14 } :
         kind == "ProceduralMaterial" ? new()

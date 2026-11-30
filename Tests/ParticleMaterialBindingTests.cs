@@ -108,7 +108,72 @@ internal static class ParticleMaterialBindingTests
             "High source slots must be packed into renderer-local lanes.");
         Require(!highRender.RootElement.GetProperty("cpuParticles")[1].TryGetProperty("materialCustomSlots", out _), "One renderer's packing must not change another renderer.");
         VerifyUi(highSnapshot, highSystem.Id, highDraw.Id, read.Id, "WX");
+        VerifyDeclaredParameters(snapshot, material, system, first, read);
         Console.WriteLine("Renderer material links: independent swizzles, native definitions, GPU delivery, rename, UI editing and Undo passed.");
+    }
+
+    private static void VerifyDeclaredParameters(GraphSnapshot snapshot, GraphNodeSnapshot material,
+        GraphNodeSnapshot system, GraphNodeSnapshot draw, ProceduralPixelOperation first)
+    {
+        var duplicate = ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = first.ParameterName, ParameterWidth = 2 };
+        var unused = ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = "Unused", ParameterWidth = 2 };
+        var recipe = new ProceduralRecipe { Operations = [first, duplicate, unused,
+            ProceduralResourceSchema.CreatePixel(17, 1) with { InputB = 2 }], OutputRegister = 4 };
+        var next = ProceduralResourceSchema.CreatePixel(38, 0, [ProceduralResourceSchema.CreatePixel(38, 0)]);
+        Require(next.ParameterName == "Parameter2", "New parameter nodes need distinct default names.");
+        material = material with { Parameters = [Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe))] };
+        ParticleMaterialBinding[] links = [new(first.Id, "Age", 0, "XX"), new(duplicate.Id, "Color", 0, "ZW"), new(unused.Id, "Seed", 0, "XX")];
+        draw = draw with { Parameters = [new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, links))] };
+        system = system with { ChildGraph = system.ChildGraph! with { Nodes = system.ChildGraph!.Nodes.Select(n => n.Id == draw.Id ? draw : n).ToArray() } };
+        snapshot = snapshot with { Nodes = [material, system] };
+        Require(ParticleMaterialBindingAuthoring.Resolve(snapshot, draw.Id)!.Parameters.Length == 3,
+            "Disconnected parameters and repeated names must remain separate inspector rows.");
+        void CheckPackage(SpawnableGroupPackage package)
+        {
+            using var json = JsonDocument.Parse(package.RootRenderConfiguration);
+            var specialized = json.RootElement.GetProperty("proceduralResources").EnumerateArray().Where(r => r.GetProperty("nodeId").GetGuid() != material.Id)
+                .Select(r => r.GetProperty("recipe").GetProperty("operations").EnumerateArray().Where(op => op.GetProperty("kind").GetInt32() == 38).ToArray())
+                .First(ops => ops.Length == 2 && ops.All(op => op.GetProperty("values")[3].GetInt32() == 1));
+            Require(specialized[0].GetProperty("values")[4].GetInt32() == 1 && specialized[1].GetProperty("values")[4].GetInt32() == 6,
+                "Two same-named Param nodes need independent compiled renderer links.");
+        }
+        CheckPackage(SpawnableGroupPackage.Compile(snapshot));
+        var state = new GpuEditorState();
+        state = state with { ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
+        var flow = state.Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderBillboard);
+        var gpu = Node("GpuParticle", new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
+            new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, links, flow.Id)));
+        CheckPackage(SpawnableGroupPackage.Compile(new([material, gpu], [new(material.Id, gpu.Id, "proceduralMaterial", "value")])));
+        // Selecting the disconnected node as output activates its retained link.
+        var active = material with { Parameters = [Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe with { OutputRegister = 3 }))] };
+        SpawnableGroupPackage.Compile(snapshot with { Nodes = [active, system] });
+
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager()); graph.InitializeFromSnapshot(snapshot);
+        graph.EnterGraph(graph.GetNode(system.Id)); graph.SelectNode(graph.GetNode(draw.Id));
+        using var pane = new LiberaFx.ViewModels.Panels.NodePropertiesPaneViewModel(new ActiveGraphProvider(graph));
+        var inspector = new LiberaFx.Views.Panels.NodePropertiesView { DataContext = pane };
+        var window = new Window { Content = inspector, Width = 420, Height = 800 };
+        try
+        {
+            window.Show(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+            var editor = inspector.GetVisualDescendants().OfType<ParticleMaterialBindingsView>().Single();
+            Require(editor.GetVisualDescendants().OfType<Grid>().Count(g => g.Name == "ParticleMaterialParameterRow") == 3,
+                "Selecting CPU Draw must show every parameter directly in the real inspector.");
+            var source = editor.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ParticleMaterialSource" && Equals(c.Tag, unused.Id));
+            source.SelectedIndex = 2; Dispatcher.UIThread.RunJobs();
+            Require(ParticleMaterialBindings.Read(graph.GetNode(draw.Id).Parameters).Single(b => b.ParameterId == unused.Id).Attribute == "Age",
+                "Disconnected parameters must remain editable in the inspector.");
+            graph.History.Undo(); Dispatcher.UIThread.RunJobs();
+            Require(ParticleMaterialBindings.Read(graph.GetNode(draw.Id).Parameters).Single(b => b.ParameterId == unused.Id).Attribute == "Seed",
+                "Inspector link edits must support Undo.");
+            if (Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_UI_PROOF") is { } output)
+            {
+                Directory.CreateDirectory(output); window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+                using var bitmap = new RenderTargetBitmap(new PixelSize(420, 800)); bitmap.Render(inspector);
+                bitmap.Save(Path.Combine(output, "particle-material-inspector.png"), PngBitmapEncoderOptions.Default);
+            }
+        }
+        finally { window.Close(); }
     }
 
     private static void VerifyGpu(GraphNodeSnapshot material, Guid parameter)
@@ -231,31 +296,38 @@ internal static class ParticleMaterialBindingTests
     private static void VerifyGpuUi(GraphSnapshot snapshot, Guid node, string flow, Guid parameter, ParticleMaterialBinding original)
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager()); graph.InitializeFromSnapshot(snapshot);
-        var panel = new ParticleMaterialBindingsView(graph, node, flow);
-        var window = new Window { Content = panel, Width = 680, Height = 560 };
+        var workspace = new LiberaFx.Views.Gpu.GpuWorkspaceView(); workspace.Open(graph, node);
+        const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var inspector = (ScrollViewer)(typeof(LiberaFx.Views.Gpu.GpuWorkspaceView).GetField("GpuInspectorHost", fields)?.GetValue(workspace)
+            ?? typeof(LiberaFx.Views.Gpu.GpuWorkspaceView).GetProperty("GpuInspectorHost", fields)!.GetValue(workspace)!);
+        var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("*,420") };
+        layout.Children.Add(workspace); Grid.SetColumn(inspector, 1); layout.Children.Add(inspector);
+        var window = new Window { Content = layout, Width = 1100, Height = 700 };
+        ParticleMaterialBindingsView Panel() => inspector.GetVisualDescendants().OfType<ParticleMaterialBindingsView>().Single();
         try
         {
             window.Show(); Dispatcher.UIThread.RunJobs();
-            var details = panel.GetVisualDescendants().OfType<Expander>().Last(); details.IsExpanded = true;
+            Require(!workspace.GetVisualDescendants().OfType<ParticleMaterialBindingsView>().Any(),
+                "GPU flow cards must leave the parameter table in the inspector.");
+            workspace.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "InspectParticleMaterial" && Equals(b.Tag, flow))
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
-            var source = details.GetVisualDescendants().OfType<ComboBox>().First();
+            var source = Panel().GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ParticleMaterialSource" && Equals(c.Tag, parameter));
             Require(source.SelectedItem?.ToString() == "Data19", "GPU cards must show the authored custom name.");
             source.SelectedItem = source.Items.Cast<object>().Single(item => item.ToString() == "Data00");
             Dispatcher.UIThread.RunJobs();
             Require(ParticleMaterialBindings.Read(graph.GetNode(node).Parameters, flow).Single(b => b.ParameterId == parameter).Attribute != original.Attribute,
                 "Selecting a GPU custom field must save its stable identity.");
             graph.History.Undo(); Dispatcher.UIThread.RunJobs();
-            using var editor = new LiberaFx.ViewModels.Panels.GpuWorkspaceViewModel(graph, node);
+            var editor = workspace.Workspace!;
             editor.Edit(new() { Action = "attribute-rename", NodeId = "Data19", Text = "Brightness" });
             Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
-            details = panel.GetVisualDescendants().OfType<Expander>().Last(); details.IsExpanded = true;
-            window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
-            source = details.GetVisualDescendants().OfType<ComboBox>().First();
+            source = Panel().GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ParticleMaterialSource" && Equals(c.Tag, parameter));
             Require(source.SelectedItem?.ToString() == "Brightness" &&
                 ParticleMaterialBindings.Read(graph.GetNode(node).Parameters, flow).Single(b => b.ParameterId == parameter).Attribute == original.Attribute,
                 "GPU card links must survive attribute rename and storage reorder.");
         }
-        finally { window.Close(); }
+        finally { workspace.CloseWorkspace(); window.Close(); }
     }
 
     private static void VerifyUi(GraphSnapshot snapshot, Guid systemId, Guid drawId, Guid parameterId, string previousComponents = "XZ")

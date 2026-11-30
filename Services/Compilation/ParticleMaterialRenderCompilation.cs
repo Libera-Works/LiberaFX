@@ -14,9 +14,15 @@ internal static class ParticleMaterialRenderCompilation
     internal static Guid MaterialId(Guid renderer, string? flow, Guid material) => new(
         SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.MaterialLinks.v1:{renderer:D}:{flow}:{material:D}")).AsSpan(0, 16), true);
 
+    internal static ParticleMaterialParameter[] DeclaredParameters(GraphSnapshot graph, Guid material)
+    {
+        var node = GroupBoundaryLowering.Lower(graph).Nodes.Single(n => n.Id == material);
+        return ParticleMaterialBindings.Parameters(ProceduralResourceSchema.ReadEffective(GraphNodeDefinition.Find(node.Kind)!, node.Parameters));
+    }
+
     internal static Guid Specialize(JsonObject scene, Guid material, Guid renderer, string? flow,
         IReadOnlyList<ParticleMaterialBinding> bindings, bool gpu = false, List<int>? customSlots = null,
-        IReadOnlyList<ParticleMaterialCustomSource>? gpuSources = null)
+        IReadOnlyList<ParticleMaterialCustomSource>? gpuSources = null, IReadOnlyList<ParticleMaterialParameter>? declaredParameters = null)
     {
         if (bindings.Count == 0) return material;
         var resources = scene["proceduralResources"]?.AsArray()
@@ -26,6 +32,16 @@ internal static class ParticleMaterialRenderCompilation
         var clone = source.DeepClone().AsObject();
         var recipe = clone["recipe"]!.Deserialize<ProceduralRecipe>(Json)!;
         var ops = recipe.Operations.ToArray();
+        var declarations = (declaredParameters ?? ParticleMaterialBindings.Parameters(recipe)).ToDictionary(p => p.Id);
+        foreach (var binding in bindings)
+        {
+            if (!declarations.TryGetValue(binding.ParameterId, out var declaration))
+                throw new InvalidDataException("A linked material parameter was removed. Clear its renderer link.");
+            ParticleMaterialBindings.Channels(binding, declaration.Width, gpu);
+        }
+        // Keep authoring links for disconnected parameters; transfer only live reads.
+        bindings = bindings.Where(b => ops.Any(op => op.Kind == 38 && op.Id == b.ParameterId)).ToArray();
+        if (bindings.Count == 0) return material;
         if (gpu) bindings = bindings.Select(b => ParticleMaterialBindings.ResolveGpuSource(b, gpuSources ?? [])).ToArray();
         var channelsByParameter = bindings.ToDictionary(b => b.ParameterId, b =>
         {
@@ -36,8 +52,7 @@ internal static class ParticleMaterialRenderCompilation
         var slotMap = Enumerable.Range(0, 16).ToList();
         var requested = channelsByParameter.Values.SelectMany(c => c).Where(c => c >= 8).Select(c => c - 8).Distinct().ToArray();
         var occupied = requested.Where(slot => slot < 16).ToHashSet();
-        var linkedNames = ops.Where(op => channelsByParameter.ContainsKey(op.Id)).Select(op => op.ParameterName).ToHashSet();
-        foreach (var op in ops.Where(op => op.Kind == 38 && op.Values[3] == 0 && !linkedNames.Contains(op.ParameterName)))
+        foreach (var op in ops.Where(op => op.Kind == 38 && op.Values[3] == 0 && !channelsByParameter.ContainsKey(op.Id)))
             for (var c = 0; c < op.ParameterWidth; ++c) occupied.Add((int)op.Values[0] * 4 + (int)op.Values[1] + c);
         foreach (var slot in requested.Where(slot => !gpu && slot >= 16))
         {
@@ -51,19 +66,15 @@ internal static class ParticleMaterialRenderCompilation
             if (gpu || customSlots is null) throw new InvalidDataException("Custom slot remapping requires a CPU renderer.");
             customSlots.AddRange(slotMap);
         }
-        var bound = new HashSet<string>(StringComparer.Ordinal);
         foreach (var binding in bindings)
         {
             var declaration = ops.FirstOrDefault(op => op.Kind == 38 && op.Id == binding.ParameterId);
             if (declaration is null)
                 throw new InvalidDataException("A linked material parameter was removed. Clear its renderer link.");
             var channels = channelsByParameter[binding.ParameterId].Select(channel => gpu || channel < 8 ? channel : 8 + slotMap.IndexOf(channel - 8)).ToArray();
-            if (!bound.Add(declaration.ParameterName!)) throw new InvalidDataException("A material parameter has duplicate renderer links.");
             for (var i = 0; i < ops.Length; ++i)
             {
-                if (ops[i].Kind != 38 || ops[i].ParameterName != declaration.ParameterName) continue;
-                if (ops[i].ParameterWidth != declaration.ParameterWidth)
-                    throw new InvalidDataException("Material parameters with the same name must have the same type.");
+                if (ops[i].Kind != 38 || ops[i].Id != binding.ParameterId) continue;
                 var values = new float[12];
                 values[2] = declaration.ParameterWidth; values[3] = 1;
                 for (var c = 0; c < channels.Length; ++c) values[4 + c] = channels[c];
@@ -111,7 +122,11 @@ internal static class ParticleMaterialRenderCompilation
                 var material = ProceduralProgramBindings.Source(node, "proceduralMaterial", "ProceduralMaterial", nodes,
                     incoming, new Dictionary<Guid, IReadOnlyList<Guid>>());
                 if (material is null) throw new InvalidDataException("Particle material links require a Procedural Material.");
-                Specialize(scene, material.Value, node.Id, flow.Id, bindings, gpu: true, gpuSources: ParticleMaterialBindings.GpuSources(state.Program.Attributes));
+                var materialNode = nodes[material.Value];
+                var parameters = ParticleMaterialBindings.Parameters(ProceduralResourceSchema.ReadEffective(
+                    GraphNodeDefinition.Find(materialNode.Kind)!, materialNode.Parameters));
+                Specialize(scene, material.Value, node.Id, flow.Id, bindings, gpu: true,
+                    gpuSources: ParticleMaterialBindings.GpuSources(state.Program.Attributes), declaredParameters: parameters);
                 changed = true;
             }
         }

@@ -6,12 +6,14 @@ CPU Sprite Draw の `Material` に `ProceduralMaterial` または `EngineMateria
 
 Procedural Material の Flow には `ParticleNormalizedAge`、`ParticleAge`、`ParticleLife`、`ParticleSeed`、`ParticleColor` を追加できます。CPU と GPU の標準属性を参照します。粒子を伴わないメッシュではゼロになります。Seed は粒子の生存期間中に変化しない 0–1 の値です。
 
-Render カードの「粒子の値 → マテリアル」で、Material に渡す属性と成分を選びます。
+Draw を選択し、インスペクターの「粒子の値 → マテリアル」で、Material に渡す属性と成分を選びます。
 
 1. Material の Flow に `ParticleParam` を追加し、名前と型を設定します。
-2. CPU の描画カード、または GPU の RenderBillboard カードを開きます。
-3. パラメータの行を開き、経過時間・寿命・カラー・Custom 属性などを選びます。ベクトルでは出力の各成分へ X／Y／Z／W を割り当てられます。
+2. CPU の描画カードで「インスペクター」を開くか、GPU の RenderBillboard カードを選択します。
+3. 一覧の各パラメータの横で、経過時間・寿命・カラー・Custom 属性などを選びます。ベクトルでは出力の各成分へ X／Y／Z／W を割り当てられます。
 4. 同じ Material を複数の CPU Render で使う場合も、各カードの割り当ては独立します。パラメータ名の変更で割り当ては切れません。型や使用する Material を変更した後は、行の状態を確認してください。削除されたパラメータへの割り当てはカードから解除できます。
+
+未接続の ParticleParam も一覧に表示され、割り当てを保存できます。マテリアルで使い始めると、その設定が描画に適用されます。同名のノードも別々の行で設定でき、新規ノードには重複しない初期名が付きます。
 
 CPU の候補は Spawn／Update の Particle Input／Output に追加したカスタム項目から作られ、付けた名前で選択できます。名前のない項目は Custom 番号で表示します。先頭16個以外（Custom 63 など）も選べます。選んだ項目を Render ごとに必要な長さで転送するため、粒子側に転送用 Buffer を追加する必要はありません。直接リンクに16個の固定上限はありません。GPU も既存の Custom0／Custom1／Custom2 に加え、Attributes で宣言した Float／Float2／Float3／Float4／Int／UInt／Bool を名前で選べます。属性名を変更してもリンクは維持されます。実際の容量は既存のマテリアル命令数、粒子メモリー予算、描画デバイスの容量に従います。EngineMaterial へ任意の粒子別カスタム値は渡しません。
 
@@ -29,12 +31,14 @@ Connect a `ProceduralMaterial` or `EngineMaterial` to CPU Sprite Draw's `Materia
 
 Procedural Material supports `ParticleNormalizedAge`, `ParticleAge`, `ParticleLife`, `ParticleSeed` and `ParticleColor` on CPU and GPU billboards. Meshes without particle data read zero. Seed is a stable value in the 0–1 range for the particle's lifetime.
 
-Use **Particle values → Material** on each renderer card:
+Select Draw and use **Particle values → Material** in the inspector:
 
 1. Add `ParticleParam` in the Material flow and choose its name and type.
-2. Open the CPU draw card or GPU RenderBillboard card.
-3. Expand the parameter row, choose its particle attribute, and select a source component for each destination component.
+2. Inspect the CPU draw card, or select the GPU RenderBillboard card.
+3. Choose each parameter's particle attribute and source components directly beside its name in the list.
 4. Different CPU renderers can map the same Material independently. Links survive parameter renames. After changing the parameter type or Material, review the row status and clear unused links from the card.
+
+Disconnected ParticleParam nodes remain listed and retain their links until used by the material. Same-named nodes have separate rows and independent links; newly added nodes receive distinct default names.
 
 CPU candidates follow the custom items added to Particle Input/Output in Spawn/Update, using their authored names or Custom slot numbers. Sources beyond the first 16 slots, such as Custom 63, are supported. Selected values use a variable-length stream per renderer, with no extra transfer buffer in the particle graph and no fixed 16-value limit for direct links. GPU links also expose declared Float/Float2/Float3/Float4/Int/UInt/Bool attributes by name, alongside existing Custom0/Custom1/Custom2. Links survive attribute renames. Capacity follows the existing material operation limit, particle memory budget and graphics device limits. Arbitrary particle custom values are not supplied to EngineMaterial.
 

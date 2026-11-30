@@ -26,6 +26,7 @@ public partial class GpuWorkspaceView : UserControl
         BackButton.IsVisible = Breadcrumb.IsVisible = false;
     }
     private string? _selection;
+    private string? _selectedRenderFlow;
     private string? _wireSource;
     private bool _refreshing;
     private bool _drafting;
@@ -166,6 +167,7 @@ public partial class GpuWorkspaceView : UserControl
     public void Open(GraphWorkspaceViewModel graph, Guid container)
     {
         DisposeWorkspace();
+        _selectedRenderFlow = null;
         Workspace = new(graph, container);
         Workspace.Refreshed += OnRefreshed;
         Workspace.LayoutChanged += OnLayoutChanged;

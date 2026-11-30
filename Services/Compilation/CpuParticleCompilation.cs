@@ -858,7 +858,8 @@ public static class CpuParticleCompilation
                 throw new InvalidDataException("Particle material links require a Procedural Material.");
             var customSlots = new List<int>();
             draws![index]!["proceduralMaterial"] = JsonValue.Create(ParticleMaterialRenderCompilation.Specialize(
-                root, material, descriptor.RendererId, null, descriptor.AttributeBindings, customSlots: customSlots));
+                root, material, descriptor.RendererId, null, descriptor.AttributeBindings, customSlots: customSlots,
+                declaredParameters: ParticleMaterialRenderCompilation.DeclaredParameters(graph, material)));
             if (customSlots.Count > 0) draws[index]!["materialCustomSlots"] = JsonSerializer.SerializeToNode(customSlots);
         }
         root["cpuParticleVersion"] = draws!.AsArray().Any(d => d?["materialCustomSlots"] is not null) ? 6 : draws.AsArray().Any(d =>
