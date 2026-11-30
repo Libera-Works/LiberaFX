@@ -74,7 +74,48 @@ internal static class ProceduralTexturePreviewTests
         if (materialFrame.Pixels.Length != materialFrame.Width * materialFrame.Height * 4)
             throw new InvalidOperationException("ProceduralMaterial default preview must render pixels.");
 
+        MissingNativeLibraryGracefulFallback();
+
         Console.WriteLine("Local procedural texture preview: runtime pixels, transparency, animation and UI lifetime passed.");
+    }
+
+    private static void MissingNativeLibraryGracefulFallback()
+    {
+        var previous = Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_NATIVE_LIBRARY");
+        var missingPath = Path.Combine(Path.GetTempPath(), "missing-liberafx-native-" + Guid.NewGuid().ToString("N") + ".dll");
+        var threw = false;
+        void OnFirstChance(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs args)
+        {
+            if (args.Exception is InvalidDataException) threw = true;
+        }
+        Environment.SetEnvironmentVariable("LIBERAFX_PREVIEW_NATIVE_LIBRARY", missingPath);
+        AppDomain.CurrentDomain.FirstChanceException += OnFirstChance;
+        try
+        {
+            var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+            var material = graph.CreateNode(new("ProceduralMaterial"));
+            var view = new ProceduralWorkspaceView();
+            var window = new Window { Content = view, Width = 1120, Height = 760 };
+            window.Show();
+            try
+            {
+                view.Open(graph, material.Id);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                if (threw)
+                    throw new InvalidOperationException("Opening a procedural material without a native DLL must not throw InvalidDataException.");
+            }
+            finally
+            {
+                view.CloseWorkspace();
+                window.Close();
+            }
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.FirstChanceException -= OnFirstChance;
+            Environment.SetEnvironmentVariable("LIBERAFX_PREVIEW_NATIVE_LIBRARY", previous);
+        }
     }
 
     private static void ParticleAttributes()

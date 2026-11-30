@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Preview;
 using LiberaFx.Services.Procedural;
 using LiberaFx.Views.Controls;
 
@@ -89,6 +90,13 @@ public sealed partial class ProceduralWorkspaceView
         _texturePreviewCancellation?.Dispose();
         var cancellation = _texturePreviewCancellation = new CancellationTokenSource();
         var generation = ++_texturePreviewGeneration;
+        if (!PreviewNativeLibrary.TryResolveLibraryPath(out _, out var nativeError))
+        {
+            _meshPreview.Show(null);
+            _textureImage.Source = null; _textureBitmap?.Dispose(); _textureBitmap = null;
+            _texturePreviewStatus.Text = T("PreviewUnavailable") + " " + nativeError;
+            return;
+        }
         var node = _node;
         var snapshot = new GraphNodeSnapshot(node.Id, node.BaseDefinition.Kind, node.Name, 0, 0,
             node.PortType, node.BaseDefinition.PortCategory, Parameters: node.Parameters);

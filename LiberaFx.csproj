@@ -11,6 +11,26 @@
     <RootNamespace>LiberaFx</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Brand\LibraFx.ico</ApplicationIcon>
+    <NativeRuntimeSourceDir>$(MSBuildThisFileDirectory)Runtime</NativeRuntimeSourceDir>
+    <NativeRuntimeBuildDir Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeSourceDir)\build-native</NativeRuntimeBuildDir>
+    <NativeRuntimeBuildDir Condition="!$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeSourceDir)\build-native\$(Configuration)</NativeRuntimeBuildDir>
+    <NativePreviewLibraryFileName Condition="$([MSBuild]::IsOSPlatform('Windows'))">liberafx_native.dll</NativePreviewLibraryFileName>
+    <NativePreviewLibraryFileName Condition="$([MSBuild]::IsOSPlatform('Linux'))">libliberafx_native.so</NativePreviewLibraryFileName>
+    <NativePreviewLibraryFileName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libliberafx_native.dylib</NativePreviewLibraryFileName>
+    <NativePreviewLibraryPath Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeBuildDir)\$(Configuration)\$(NativePreviewLibraryFileName)</NativePreviewLibraryPath>
+    <NativePreviewLibraryPath Condition="!$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeBuildDir)\$(NativePreviewLibraryFileName)</NativePreviewLibraryPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <Optimize>false</Optimize>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>portable</DebugType>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <Optimize>true</Optimize>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>portable</DebugType>
   </PropertyGroup>
 
   <ItemGroup>
@@ -36,16 +56,26 @@
     <None Update="Skills\**\*.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- Keep local editor outputs aligned with a rebuilt native preview runtime. -->
-    <None Remove="Runtime\build-native\Release\liberafx_native.dll;Runtime\build-native\libliberafx_native.so;Runtime\build-native\libliberafx_native.dylib" />
-    <None Include="Runtime\build-native\Release\liberafx_native.dll" Link="liberafx_native.dll" CopyToOutputDirectory="PreserveNewest"
-          Condition="$([MSBuild]::IsOSPlatform('Windows')) and Exists('Runtime\build-native\Release\liberafx_native.dll')" />
-    <None Include="Runtime\build-native\libliberafx_native.so" Link="libliberafx_native.so" CopyToOutputDirectory="PreserveNewest"
-          Condition="$([MSBuild]::IsOSPlatform('Linux')) and Exists('Runtime\build-native\libliberafx_native.so')" />
-    <None Include="Runtime\build-native\libliberafx_native.dylib" Link="libliberafx_native.dylib" CopyToOutputDirectory="PreserveNewest"
-          Condition="$([MSBuild]::IsOSPlatform('OSX')) and Exists('Runtime\build-native\libliberafx_native.dylib')" />
-  </ItemGroup>
+  <Target Name="BuildNativePreviewRuntime" BeforeTargets="AssignTargetPaths"
+          Condition="'$(SkipNativeRuntimeBuild)' != 'true' and '$(DesignTimeBuild)' != 'true' and '$(NativePreviewLibraryPath)' != ''">
+    <Exec Command="cmake --version" IgnoreExitCode="true" StandardOutputImportance="Low" StandardErrorImportance="Low" Condition="!Exists('$(NativePreviewLibraryPath)')">
+      <Output TaskParameter="ExitCode" PropertyName="CmakeCheckExitCode" />
+    </Exec>
+    <Warning Text="CMake was not found in PATH; skipping native runtime build ($(NativePreviewLibraryPath))."
+             Condition="!Exists('$(NativePreviewLibraryPath)') and '$(CmakeCheckExitCode)' != '0'" />
+    <Exec Command="cmake -S &quot;$(NativeRuntimeSourceDir)&quot; -B &quot;$(NativeRuntimeBuildDir)&quot; -DLIBERAFX_BUILD_TESTS=OFF -DLIBERAFX_BUILD_INTEROP=ON"
+          Condition="$([MSBuild]::IsOSPlatform('Windows')) and !Exists('$(NativeRuntimeBuildDir)\CMakeCache.txt') and '$(CmakeCheckExitCode)' == '0'" />
+    <Exec Command="cmake -S &quot;$(NativeRuntimeSourceDir)&quot; -B &quot;$(NativeRuntimeBuildDir)&quot; -DCMAKE_BUILD_TYPE=$(Configuration) -DLIBERAFX_BUILD_TESTS=OFF -DLIBERAFX_BUILD_INTEROP=ON"
+          Condition="!$([MSBuild]::IsOSPlatform('Windows')) and !Exists('$(NativeRuntimeBuildDir)/CMakeCache.txt') and '$(CmakeCheckExitCode)' == '0'" />
+    <Exec Command="cmake --build &quot;$(NativeRuntimeBuildDir)&quot; --config $(Configuration) --target liberafx_native --parallel"
+          Condition="$([MSBuild]::IsOSPlatform('Windows')) and !Exists('$(NativePreviewLibraryPath)') and '$(CmakeCheckExitCode)' == '0'" />
+    <Exec Command="cmake --build &quot;$(NativeRuntimeBuildDir)&quot; --target liberafx_native --parallel"
+          Condition="!$([MSBuild]::IsOSPlatform('Windows')) and !Exists('$(NativePreviewLibraryPath)') and '$(CmakeCheckExitCode)' == '0'" />
+    <ItemGroup Condition="Exists('$(NativePreviewLibraryPath)')">
+      <None Remove="$(NativePreviewLibraryPath);$(NativeRuntimeSourceDir)\build-native\Release\liberafx_native.dll;$(NativeRuntimeSourceDir)\build-native\Debug\liberafx_native.dll;$(NativeRuntimeSourceDir)\build-native\libliberafx_native.so;$(NativeRuntimeSourceDir)\build-native\libliberafx_native.dylib" />
+      <None Include="$(NativePreviewLibraryPath)" Link="$(NativePreviewLibraryFileName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="Samples\Extensions.Git\Extensions.Git.csproj"
