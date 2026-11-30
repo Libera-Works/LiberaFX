@@ -1,4 +1,12 @@
 <Solution>
+  <Folder Name="/Gpu/">
+    <Project Path="Gpu/LibraGpu.Core/LibraGpu.Core.csproj" />
+  </Folder>
+  <Folder Name="/Samples/">
+    <Project Path="Samples/BundledInspector.ColorRgb/BundledInspector.ColorRgb.csproj" />
+    <Project Path="Samples/Extensions.Git/Extensions.Git.csproj" />
+    <Project Path="Samples/Extensions.RedmineCrash/Extensions.RedmineCrash.csproj" />
+  </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/CommentImageSmokeTests.csproj" />
   </Folder>
@@ -6,5 +14,7 @@
   <Folder Name="/Tools/Converter/">
     <Project Path="Tools/Converter/LiberaFx.Converter.csproj" />
   </Folder>
+  <Project Path="LiberaFx.Extensions.Abstractions/LiberaFx.Extensions.Abstractions.csproj" />
+  <Project Path="LiberaFx.Inspector.Abstractions/LiberaFx.Inspector.Abstractions.csproj" />
   <Project Path="LiberaFx.csproj" />
 </Solution>
