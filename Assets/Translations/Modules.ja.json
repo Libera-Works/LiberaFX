@@ -127,5 +127,6 @@
   "Modules.MeshShell.Name": "メッシュ厚み (Mesh Shell)",
   "Modules.MeshShell.Description": "メッシュ表面位置を法線方向に Thickness Min〜Max の範囲でオフセットし、厚みを持たせます。",
   "Modules.Inputs.MeshShell": "Surface Position (Vector3), Surface Normal (Vector3), Thickness Min (Float), Thickness Max (Float)",
-  "Modules.Outputs.MeshShell": "Position (Vector3)"
+  "Modules.Outputs.MeshShell": "Position (Vector3)",
+  "Modules.Units.InitialPosition": "位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。"
 }

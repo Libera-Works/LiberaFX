@@ -127,5 +127,6 @@
   "Modules.MeshShell.Name": "Mesh Shell",
   "Modules.MeshShell.Description": "Offsets a mesh surface position along its normal between Thickness Min and Thickness Max.",
   "Modules.Inputs.MeshShell": "Surface Position (Vector3), Surface Normal (Vector3), Thickness Min (Float), Thickness Max (Float).",
-  "Modules.Outputs.MeshShell": "Position (Vector3)."
+  "Modules.Outputs.MeshShell": "Position (Vector3).",
+  "Modules.Units.InitialPosition": "Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors."
 }
