@@ -14,6 +14,7 @@ internal static class ProceduralTexturePreviewTests
 {
     public static void Run()
     {
+        ParticleAttributes();
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var node = graph.CreateNode(new("ProceduralTexture"));
         graph.ApplyProceduralRecipe(node, new ProceduralRecipe
@@ -26,10 +27,12 @@ internal static class ProceduralTexturePreviewTests
         if (frame.UsesTime || frame.Pixels[center + 3] < 245 || frame.Pixels[3] != 0 ||
             frame.Pixels[center] > frame.Pixels[center + 3])
             throw new InvalidOperationException($"Local preview must use the runtime radial mask and premultiplied transparency: animated={frame.UsesTime}, center={string.Join(',', frame.Pixels.Skip(center).Take(4))}, corner={string.Join(',', frame.Pixels.Take(4))}.");
-        var animated = ProceduralTexturePreview.Render(new GraphNodeSnapshot(Guid.NewGuid(), new("ProceduralTexture"), "Animated", 0, 0,
-            node.PortType, node.Definition.PortCategory), 0, CancellationToken.None);
-        var later = ProceduralTexturePreview.Render(new GraphNodeSnapshot(Guid.NewGuid(), new("ProceduralTexture"), "Animated", 0, 0,
-            node.PortType, node.Definition.PortCategory), 1, CancellationToken.None);
+        var animatedNode = new GraphNodeSnapshot(Guid.NewGuid(), new("ProceduralTexture"), "Animated", 0, 0,
+            node.PortType, node.Definition.PortCategory, Parameters: [new("proceduralState", "proceduralState",
+                System.Text.Json.JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(new ProceduralRecipe
+                { Operations = [ProceduralResourceSchema.CreatePixel(2, 0)], OutputRegister = 1 })))]);
+        var animated = ProceduralTexturePreview.Render(animatedNode, 0, CancellationToken.None);
+        var later = ProceduralTexturePreview.Render(animatedNode, 1, CancellationToken.None);
         if (!animated.UsesTime || animated.Pixels.SequenceEqual(later.Pixels))
             throw new InvalidOperationException("Local preview must reflect procedural animation time.");
         var view = new ProceduralWorkspaceView();
@@ -72,5 +75,22 @@ internal static class ProceduralTexturePreviewTests
             throw new InvalidOperationException("ProceduralMaterial default preview must render pixels.");
 
         Console.WriteLine("Local procedural texture preview: runtime pixels, transparency, animation and UI lifetime passed.");
+    }
+
+    private static void ParticleAttributes()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var materialNode = graph.CreateNode(new("ProceduralMaterial"));
+        foreach (var kind in new uint[] { 34, 33, 35, 36, 37, 38 })
+        {
+            graph.ApplyProceduralRecipe(materialNode, new ProceduralRecipe
+            {
+                Operations = [ProceduralResourceSchema.CreatePixel(kind, 0)], OutputRegister = 1
+            });
+            var particleFrame = ProceduralTexturePreview.Render(graph.CreateSnapshot().Nodes.Single(n => n.Id == materialNode.Id), 1, CancellationToken.None, 16);
+            if (particleFrame.Pixels.Any(value => value != 0))
+                throw new InvalidOperationException("Particle attributes must preview as zero without a particle instance.");
+        }
+
     }
 }

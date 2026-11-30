@@ -21,7 +21,8 @@ internal static class ProceduralTexturePreview
         var recipe = ProceduralPixelCompilation.Prune(ProceduralResourceSchema.ReadEffective(definition, node.Parameters));
         var bytes = Convert.FromBase64String(ProceduralDefinitionWriter.Encode(kind, recipe, node,
             Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)));
-        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        var libraryPath = PreviewNativeLibrary.ResolveLibraryPath();
+        var library = NativeLibrary.Load(libraryPath);
         var memory = Marshal.AllocHGlobal(bytes.Length);
         try
         {
@@ -31,8 +32,10 @@ internal static class ProceduralTexturePreview
             var program = memory + 32;
             var operations = program + 16;
             var count = (uint)recipe.Operations.Length;
-            if (validate(program, operations, count, out var usesTime) != 0)
-                throw new InvalidDataException("The procedural pixel program is incomplete.");
+            var validation = validate(program, operations, count, out var usesTime);
+            if (validation != 0)
+                throw new InvalidDataException($"The native preview runtime rejected this pixel program (result {validation}). " +
+                    $"Rebuild the native runtime and restart the editor if its DLL is older than the editor. Loaded: {libraryPath}");
             SampleTexture sampler = (_, slot, u, v, rgbaPtr) =>
             {
                 var tex = textures is not null && slot < (uint)textures.Count ? textures[(int)slot] : null;

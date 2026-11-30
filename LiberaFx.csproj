@@ -37,6 +37,17 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Keep local editor outputs aligned with a rebuilt native preview runtime. -->
+    <None Remove="Runtime\build-native\Release\liberafx_native.dll;Runtime\build-native\libliberafx_native.so;Runtime\build-native\libliberafx_native.dylib" />
+    <None Include="Runtime\build-native\Release\liberafx_native.dll" Link="liberafx_native.dll" CopyToOutputDirectory="PreserveNewest"
+          Condition="$([MSBuild]::IsOSPlatform('Windows')) and Exists('Runtime\build-native\Release\liberafx_native.dll')" />
+    <None Include="Runtime\build-native\libliberafx_native.so" Link="libliberafx_native.so" CopyToOutputDirectory="PreserveNewest"
+          Condition="$([MSBuild]::IsOSPlatform('Linux')) and Exists('Runtime\build-native\libliberafx_native.so')" />
+    <None Include="Runtime\build-native\libliberafx_native.dylib" Link="libliberafx_native.dylib" CopyToOutputDirectory="PreserveNewest"
+          Condition="$([MSBuild]::IsOSPlatform('OSX')) and Exists('Runtime\build-native\libliberafx_native.dylib')" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="Samples\Extensions.Git\Extensions.Git.csproj"
                       ReferenceOutputAssembly="false" />
     <ProjectReference Include="Samples\BundledInspector.ColorRgb\BundledInspector.ColorRgb.csproj"
