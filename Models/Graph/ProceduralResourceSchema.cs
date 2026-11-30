@@ -71,9 +71,31 @@ public static class ProceduralResourceSchema
         "Stripes", "Checker", "ValueNoise", "GradientNoise", "Cellular", "CellEdges", "Fractal", "Ridged", "Curl",
         "WarpUV", "Add", "Multiply", "Subtract", "Min", "Max", "Lerp", "Power", "Saturate", "Invert", "Smoothstep",
         "ColorRamp", "Channel", "AlphaMask", "TextureSample", "Output", "NormalMap",
-        "ParticleNormalizedAge", "ParticleAge", "ParticleLife", "ParticleSeed", "ParticleColor", "ParticleParam", "FlipbookUV"];
+        "ParticleNormalizedAge", "ParticleAge", "ParticleLife", "ParticleSeed", "ParticleColor", "ParticleParam", "FlipbookUV", "ComposeVector2", "ComposeVector3", "ComposeVector4"];
     public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38;
-    public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or 39;
+    public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42;
+    public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind == 41 ? 3 : IsPixelBinary(kind) ? 2 : 1;
+    // Compose3/4 retain the 64-byte native ABI: values[0/1] hold Z/W source registers.
+    public static uint PixelInput(ProceduralPixelOperation op, int component) => component switch
+    {
+        0 => op.InputA, 1 => op.InputB, 2 or 3 => (uint)op.Values[component - 2],
+        _ => throw new ArgumentOutOfRangeException(nameof(component))
+    };
+    public static ProceduralPixelOperation WithPixelInput(ProceduralPixelOperation op, int component, uint source)
+    {
+        if (component == 0) return op with { InputA = source };
+        if (component == 1) return op with { InputB = source };
+        if (component is < 2 or > 3) throw new ArgumentOutOfRangeException(nameof(component));
+        var values = (float[])op.Values.Clone(); values[component - 2] = source;
+        return op with { Values = values };
+    }
+    public static ProceduralPixelOperation MapPixelInputs(ProceduralPixelOperation op, Func<uint, uint> map)
+    {
+        var count = PixelInputCount(op.Kind);
+        var result = op with { InputA = count > 0 ? map(op.InputA) : 0, InputB = count > 1 ? map(op.InputB) : 0 };
+        for (var c = 2; c < count; ++c) result = WithPixelInput(result, c, map(PixelInput(op, c)));
+        return result;
+    }
     public static string? Name(GraphNodeKind kind) => kind.Value switch
     {
         ModelId or "ProceduralModel" => "ProceduralModel",
@@ -228,9 +250,12 @@ public static class ProceduralResourceSchema
         {
             var op = r.Operations[i];
             if (op is null || op.Id == Guid.Empty || !ids.Add(op.Id) || op.Kind >= (uint)PixelNames.Length || op.InputA > i || op.InputB > i ||
-                !Finite(op.Values, 12) || (op.Kind == 30 || op.Kind >= 33) && kind != "ProceduralMaterial" ||
+                !Finite(op.Values, 12) || (op.Kind == 30 || op.Kind is >= 33 and <= 39) && kind != "ProceduralMaterial" ||
+                op.Kind is 41 or 42 && op.Values.Take(op.Kind == 41 ? 1 : 2).Any(v => v < 0 || v > i || v != MathF.Floor(v)) ||
                 op.Kind == 38 && (string.IsNullOrWhiteSpace(op.ParameterName) || op.ParameterName.Length > 64 ||
-                    op.ParameterName != op.ParameterName.Trim() || op.ParameterWidth is < 1 or > 4) ||
+                    op.ParameterName != op.ParameterName.Trim() || op.ParameterWidth is < 1 or > 4 ||
+                    op.Values[3] is not (0 or 1 or 2) || op.Values[3] == 1 &&
+                    op.Values.Skip(4).Take(op.ParameterWidth).Any(c => c < 0 || c > 23 || c != MathF.Floor(c))) ||
                 op.Kind == 39 && (op.Values[0] is < 1 or > 64 || op.Values[0] != MathF.Floor(op.Values[0]) ||
                     op.Values[1] is < 1 or > 64 || op.Values[1] != MathF.Floor(op.Values[1]) ||
                     op.Values[2] is not (0 or 1) || op.Values[3] < 0 || op.Values[3] >= op.Values[0] * op.Values[1] ||

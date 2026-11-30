@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Nodes;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
@@ -783,7 +784,11 @@ public static class CpuParticleCompilation
                 proceduralMaterial,
                 materials.Length > 0 ? materials : null,
                 textures.Length > 0 ? textures : null,
-                inputs.Length > 0 ? inputs : null);
+                inputs.Length > 0 ? inputs : null)
+            {
+                RendererId = draw.Id,
+                AttributeBindings = ParticleMaterialBindings.Read(draw.Parameters)
+            };
         })).ToArray();
     }
 
@@ -799,7 +804,11 @@ public static class CpuParticleCompilation
         [property: JsonPropertyName("proceduralMaterial"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProceduralMaterial,
         [property: JsonPropertyName("materials"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object[]? Materials,
         [property: JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object[]? Textures,
-        [property: JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object[]? Inputs);
+        [property: JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object[]? Inputs)
+    {
+        [JsonIgnore] public Guid RendererId { get; init; }
+        [JsonIgnore] public IReadOnlyList<ParticleMaterialBinding> AttributeBindings { get; init; } = [];
+    }
 
     public static byte[] AddDraws(byte[] scene, GraphSnapshot graph, IRenderResourceBindingContext? resources, VfxCompileOptions? options = null)
     {
@@ -808,7 +817,8 @@ public static class CpuParticleCompilation
             return scene;
         }
         var root = System.Text.Json.Nodes.JsonNode.Parse(scene)!.AsObject();
-        var draws = JsonSerializer.SerializeToNode(Draws(graph, resources, options));
+        var descriptors = Draws(graph, resources, options).Cast<CpuParticleDrawDescriptor>().ToArray();
+        var draws = JsonSerializer.SerializeToNode(descriptors);
         if (draws!.AsArray().Any(d => d?["proceduralMaterial"] is not null || d?["proceduralTexture"] is not null))
         {
             var flat = GroupBoundaryLowering.Lower(graph);
@@ -839,6 +849,15 @@ public static class CpuParticleCompilation
                     }
                 }
             }
+        }
+        for (var index = 0; index < descriptors.Length; ++index)
+        {
+            var descriptor = descriptors[index];
+            if (descriptor.AttributeBindings.Count == 0) continue;
+            if (descriptor.ProceduralMaterial is not { } material)
+                throw new InvalidDataException("Particle material links require a Procedural Material.");
+            draws![index]!["proceduralMaterial"] = JsonValue.Create(ParticleMaterialRenderCompilation.Specialize(
+                root, material, descriptor.RendererId, null, descriptor.AttributeBindings));
         }
         root["cpuParticleVersion"] = draws!.AsArray().Any(d =>
             d?["proceduralMaterial"] is not null || d?["proceduralTexture"] is not null ||

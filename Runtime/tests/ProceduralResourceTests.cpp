@@ -209,6 +209,65 @@ static void particlePixels()
     assert(std::abs(rgba[0] - .6f) < 1e-6 && std::abs(rgba[1] - .7f) < 1e-6);
     program.domain = LIBRA_PIXEL_DOMAIN_TEXTURE;
     assert(libra_procedural_pixel_validate(&program, ops.data(), 2, &usesTime) == LIBRA_INVALID_ARGUMENT);
+
+    program = {1, 1, 1, LIBRA_PIXEL_DOMAIN_MATERIAL};
+    op = {}; op.kind = LIBRA_PIXEL_PARTICLE_PARAM;
+    op.values[2] = 2; op.values[3] = 1; op.values[4] = 15; op.values[5] = 13;
+    // Arbitrary swizzles (Custom 4..7: W,Y) are renderer-local reads.
+    assert(libra_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBRA_OK);
+    assert(rgba[0] == particle.custom[7] && rgba[1] == particle.custom[5] && rgba[2] == 0);
+    op.values[2] = 1; op.values[4] = 1;
+    assert(libra_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBRA_OK);
+    assert(rgba[0] == particle.standard[1] && rgba[3] == particle.standard[1]);
+    op.values[4] = 24;
+    assert(libra_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBRA_INVALID_ARGUMENT);
+    op.values[4] = 0; op.values[3] = 2;
+    assert(libra_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBRA_OK && rgba[0] == 0);
+    auto compose = std::array<LibraProceduralPixelOperation, 3>{};
+    compose[0].kind = LIBRA_PIXEL_PARTICLE_AGE; compose[1].kind = LIBRA_PIXEL_TIME;
+    compose[2].kind = LIBRA_PIXEL_COMPOSE_VECTOR2; compose[2].inputA = 1; compose[2].inputB = 2;
+    program.operationCount = program.outputRegister = 3;
+    assert(libra_procedural_pixel_sample_particle(&program, compose.data(), 3, 0, 0, 3.5, nullptr, nullptr, &particle, rgba) == LIBRA_OK);
+    assert(rgba[0] == particle.standard[1] && rgba[1] == 3.5f && rgba[2] == 0);
+}
+static void vectorComposition()
+{
+    auto ops = std::array<LibraProceduralPixelOperation, 6>{};
+    for (auto i = 0u; i < 4; ++i)
+    {
+        ops[i].kind = LIBRA_PIXEL_CONSTANT;
+        ops[i].values[0] = (i + 1) * .125f;
+        ops[i].values[1] = 99; // Each source contributes its scalar/X lane.
+    }
+    auto& compose = ops[4]; compose.inputA = 1; compose.inputB = 2;
+    compose.values[0] = 3; compose.values[1] = 4;
+    auto program = LibraProceduralPixelProgram{1, 5, 5, LIBRA_PIXEL_DOMAIN_TEXTURE};
+    float rgba[4]{}; uint32_t usesTime{};
+    for (const auto kind : {LIBRA_PIXEL_COMPOSE_VECTOR2, LIBRA_PIXEL_COMPOSE_VECTOR3, LIBRA_PIXEL_COMPOSE_VECTOR4})
+    {
+        compose.kind = kind;
+        assert(libra_procedural_pixel_sample(&program, ops.data(), 5, 0, 0, 0, nullptr, nullptr, rgba) == LIBRA_OK);
+        const auto width = kind - LIBRA_PIXEL_COMPOSE_VECTOR2 + 2;
+        for (auto c = 0; c < 4; ++c) assert(rgba[c] == (c < width ? (c + 1) * .125f : 0));
+    }
+    ops[5].kind = LIBRA_PIXEL_CHANNEL; ops[5].inputA = 5;
+    program.operationCount = program.outputRegister = 6;
+    for (auto channel = 0; channel < 4; ++channel)
+    {
+        ops[5].values[0] = static_cast<float>(channel);
+        assert(libra_procedural_pixel_sample(&program, ops.data(), 6, 0, 0, 0, nullptr, nullptr, rgba) == LIBRA_OK);
+        for (const auto value : rgba) assert(value == (channel + 1) * .125f);
+    }
+    for (auto component = 0; component < 2; ++component)
+    {
+        const auto original = compose.values[component];
+        for (const auto invalid : {-1.0f, .5f, 5.0f})
+        {
+            compose.values[component] = invalid;
+            assert(libra_procedural_pixel_validate(&program, ops.data(), 6, &usesTime) == LIBRA_INVALID_ARGUMENT);
+        }
+        compose.values[component] = original;
+    }
 }
 static void contentSharing()
 {
@@ -290,6 +349,7 @@ int main()
     procedural_tests::shapesAndModifiers(); procedural_tests::animationAndIsolation();
     procedural_tests::pivotsAndBounds(); procedural_tests::pixels();
     procedural_tests::particlePixels();
+    procedural_tests::vectorComposition();
     procedural_tests::solidifyClosesSeams(); procedural_tests::contentSharing();
     std::cout << "Procedural resource contracts passed\n";
 }

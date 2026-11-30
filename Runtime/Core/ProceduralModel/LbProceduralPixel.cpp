@@ -48,7 +48,8 @@ extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_
     for (auto i = 0u; i < count; ++i)
     {
         const auto& op = operations[i];
-        if (op.kind >= LIBRA_PIXEL_PARTICLE_NORMALIZED_AGE && program->domain != LIBRA_PIXEL_DOMAIN_MATERIAL)
+        if (op.kind >= LIBRA_PIXEL_PARTICLE_NORMALIZED_AGE && op.kind <= LIBRA_PIXEL_FLIPBOOK_UV &&
+            program->domain != LIBRA_PIXEL_DOMAIN_MATERIAL)
         {
             return LIBRA_INVALID_ARGUMENT;
         }
@@ -62,6 +63,13 @@ extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_
             {
                 return LIBRA_NON_FINITE;
             }
+        }
+        if (op.kind == LIBRA_PIXEL_COMPOSE_VECTOR3 || op.kind == LIBRA_PIXEL_COMPOSE_VECTOR4)
+        {
+            const auto extra = op.kind == LIBRA_PIXEL_COMPOSE_VECTOR3 ? 1u : 2u;
+            for (auto c = 0u; c < extra; ++c)
+                if (op.values[c] < 0 || op.values[c] > i || op.values[c] != std::floor(op.values[c]))
+                    return LIBRA_INVALID_ARGUMENT;
         }
         if ((op.kind == LIBRA_PIXEL_FRACTAL || op.kind == LIBRA_PIXEL_RIDGED) &&
             (op.values[4] < 1 || op.values[4] > static_cast<float>(LIBRA_PIXEL_MAX_OCTAVES) ||
@@ -77,12 +85,19 @@ extern "C" LIBRA_PROCEDURAL_API LibraResult LIBRA_INTEROP_CALL libra_procedural_
             return LIBRA_INVALID_ARGUMENT;
         }
         if (op.kind == LIBRA_PIXEL_PARTICLE_PARAM &&
-            (op.values[0] < 0 || op.values[0] > 3 || op.values[0] != std::floor(op.values[0]) ||
+            (op.values[3] < 0 || op.values[3] > 2 || op.values[3] != std::floor(op.values[3]) ||
+             op.values[0] < 0 || op.values[0] > 3 || op.values[0] != std::floor(op.values[0]) ||
              op.values[1] < 0 || op.values[1] > 3 || op.values[1] != std::floor(op.values[1]) ||
              op.values[2] < 1 || op.values[2] > 4 || op.values[2] != std::floor(op.values[2]) ||
              op.values[1] + op.values[2] > 4))
         {
             return LIBRA_INVALID_ARGUMENT;
+        }
+        if (op.kind == LIBRA_PIXEL_PARTICLE_PARAM && op.values[3] == 1)
+        {
+            for (auto c = 0u; c < static_cast<unsigned>(op.values[2]); ++c)
+                if (op.values[4 + c] < 0 || op.values[4 + c] > 23 ||
+                    op.values[4 + c] != std::floor(op.values[4 + c])) return LIBRA_INVALID_ARGUMENT;
         }
         if (op.kind == LIBRA_PIXEL_FLIPBOOK_UV &&
             (op.values[0] < 1 || op.values[0] > 64 || op.values[0] != std::floor(op.values[0]) ||
@@ -126,6 +141,12 @@ static auto evaluateRange(
         case LIBRA_PIXEL_UV: result = registers[0]; break;
         case LIBRA_PIXEL_CONSTANT: result = {p[0], p[1], p[2], p[3]}; break;
         case LIBRA_PIXEL_TIME: result = scalar(static_cast<float>(time)); break;
+        case LIBRA_PIXEL_COMPOSE_VECTOR2: result = {a[0], b[0], 0, 0}; break;
+        case LIBRA_PIXEL_COMPOSE_VECTOR3:
+        case LIBRA_PIXEL_COMPOSE_VECTOR4:
+            result = {a[0], b[0], registers[static_cast<uint32_t>(p[0])][0],
+                op.kind == LIBRA_PIXEL_COMPOSE_VECTOR4 ? registers[static_cast<uint32_t>(p[1])][0] : 0};
+            break;
         case LIBRA_PIXEL_PARTICLE_NORMALIZED_AGE:
         case LIBRA_PIXEL_PARTICLE_AGE:
         case LIBRA_PIXEL_PARTICLE_LIFE:
@@ -138,13 +159,21 @@ static auto evaluateRange(
         case LIBRA_PIXEL_PARTICLE_PARAM:
         {
             result = {};
-            if (particle)
+            if (particle && p[3] != 2)
             {
                 const auto offset = static_cast<unsigned>(p[0]) * 4 + static_cast<unsigned>(p[1]);
                 const auto width = static_cast<unsigned>(p[2]);
                 for (auto c = 0u; c < 4; ++c)
                 {
-                    result[c] = width == 1 ? particle->custom[offset] : c < width ? particle->custom[offset + c] : 0;
+                    if (width != 1 && c >= width) continue;
+                    const auto component = width == 1 ? 0 : c;
+                    if (p[3] == 1)
+                    {
+                        const auto channel = static_cast<unsigned>(p[4 + component]);
+                        result[c] = channel < 4 ? particle->standard[channel] : channel < 8
+                            ? particle->color[channel - 4] : particle->custom[channel - 8];
+                    }
+                    else result[c] = particle->custom[offset + component];
                 }
             }
             break;

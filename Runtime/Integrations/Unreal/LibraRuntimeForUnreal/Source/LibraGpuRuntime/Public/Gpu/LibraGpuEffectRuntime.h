@@ -12,6 +12,7 @@ struct FLibraGpuState;
 struct FLibraGpuFluid2DConfiguration;
 struct FStreamableHandle;
 class FLibraGpuViewExtension;
+class ISceneViewExtension;
 struct FLibraProceduralMaterialBinding;
 namespace liberafx::gpu { struct Fluid2DSettings; }
 
@@ -47,6 +48,8 @@ public:
 
     bool GetPreviewBounds(FBox& outBounds) const;
     bool HasRuntimeState() const { return State.IsValid(); }
+    // SceneCapture components explicitly opt in to this billboard extension.
+    TSharedPtr<ISceneViewExtension, ESPMode::ThreadSafe> GetSceneViewExtension() const;
     double GetSimulationTime() const { return Elapsed; }
 
     bool SetEffect(ULibraGpuEffectAsset* newEffect);
@@ -67,7 +70,7 @@ public:
     bool SetDrawTransform(const FMatrix44f& drawTransform, bool connected);
     bool SetEmitterTransform(const FMatrix44f& matrix);
     void QueueBurst(uint32 count);
-    bool SetProceduralMaterial(const FLibraProceduralMaterialBinding& binding);
+    bool SetProceduralMaterial(const FLibraProceduralMaterialBinding& binding, const FString& flowId = FString());
 
     void LoadSoftEffect();
 

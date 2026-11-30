@@ -20,6 +20,8 @@ internal static class ParticleMaterialCompilation
     internal static GraphSnapshot Bind(GraphSnapshot graph)
     {
         var widths = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var writtenNames = new HashSet<string>(StringComparer.Ordinal);
+        var reads = new List<(string Name, int Width)>();
         var numericSlots = 0;
         void Declare(string? name, int width)
         {
@@ -39,7 +41,9 @@ internal static class ParticleMaterialCompilation
             {
                 if (WriterWidth(node.Kind) is > 0 and var width)
                 {
-                    Declare(node.Parameters?.FirstOrDefault(p => p.Id == "parameterName")?.Value.GetString() ?? "Parameter", width);
+                    var name = node.Parameters?.FirstOrDefault(p => p.Id == "parameterName")?.Value.GetString() ?? "Parameter";
+                    Declare(name, width);
+                    writtenNames.Add(name);
                 }
                 if (CpuParticleSchema.Name(node.Kind) is "CpuParticleCustomRead" or "CpuParticleCustomWrite")
                 {
@@ -64,7 +68,7 @@ internal static class ParticleMaterialCompilation
                     var recipe = ProceduralResourceSchema.ReadEffective(GraphNodeDefinition.Find(node.Kind)!, node.Parameters);
                     foreach (var op in recipe.Operations.Where(op => op.Kind == 38))
                     {
-                        Declare(op.ParameterName, op.ParameterWidth);
+                        reads.Add((op.ParameterName!, op.ParameterWidth));
                     }
                 }
                 if (node.ChildGraph is { } child)
@@ -74,7 +78,9 @@ internal static class ParticleMaterialCompilation
             }
         }
         Collect(graph);
-        if (widths.Count == 0)
+        foreach (var (name, width) in reads)
+            if (writtenNames.Contains(name)) Declare(name, width);
+        if (widths.Count == 0 && reads.Count == 0)
         {
             return graph;
         }
@@ -83,6 +89,9 @@ internal static class ParticleMaterialCompilation
         var offsets = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var (name, width) in widths)
         {
+            // Explicit renderer links read raw attributes directly. Unwritten
+            // named values are zero and do not consume particle storage.
+            if (!writtenNames.Contains(name)) continue;
             var offset = -1;
             for (var i = 0; i + width <= 16; ++i)
             {
@@ -117,9 +126,13 @@ internal static class ParticleMaterialCompilation
                         {
                             return op;
                         }
-                        var offset = offsets[op.ParameterName!];
                         var values = (float[])op.Values.Clone();
-                        values[0] = offset / 4; values[1] = offset % 4; values[2] = op.ParameterWidth;
+                        values[2] = op.ParameterWidth;
+                        if (offsets.TryGetValue(op.ParameterName!, out var offset))
+                        {
+                            values[0] = offset / 4; values[1] = offset % 4; values[3] = 0;
+                        }
+                        else values[3] = 2;
                         return op with { Values = values };
                     }).ToArray() };
                     var parameters = (node.Parameters ?? []).Where(p => p.Id != "proceduralState" &&

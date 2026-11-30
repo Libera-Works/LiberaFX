@@ -21,6 +21,7 @@ enum LibraProceduralPixelKind {
     LIBRA_PIXEL_PARTICLE_NORMALIZED_AGE, LIBRA_PIXEL_PARTICLE_AGE,
     LIBRA_PIXEL_PARTICLE_LIFE, LIBRA_PIXEL_PARTICLE_SEED, LIBRA_PIXEL_PARTICLE_COLOR,
     LIBRA_PIXEL_PARTICLE_PARAM, LIBRA_PIXEL_FLIPBOOK_UV,
+    LIBRA_PIXEL_COMPOSE_VECTOR2, LIBRA_PIXEL_COMPOSE_VECTOR3, LIBRA_PIXEL_COMPOSE_VECTOR4,
     LIBRA_PIXEL_KIND_COUNT
 };
 
@@ -37,7 +38,9 @@ enum {
 #pragma pack(push, 8)
 /* A/B are zero (the incoming UV register) or one-based earlier op registers.
    Bounded opcodes select trusted shader behavior, never delivered shader text.
-   values are three Float4 vectors, shared by HLSL, GLSL and the CPU oracle. */
+   values are three Float4 vectors, shared by HLSL, GLSL and the CPU oracle.
+   ComposeVector3/4 use values[0/1] for Z/W's earlier source registers; each
+   selected source contributes its X component. Unused output components are zero. */
 typedef struct LibraProceduralPixelOperation {
     uint32_t kind, inputA, inputB, seed;
     float values[12];

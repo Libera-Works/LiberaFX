@@ -93,6 +93,7 @@ public partial class GpuWorkspaceView : UserControl
                 AddEmitterShapeControls(panel, vm, flow);
             else if (flow.Kind == FlowKind.RenderBillboard)
             {
+                panel.Children.Add(new LiberaFx.Views.Graph.ParticleMaterialBindingsView(vm.Graph, vm.ContainerId, flow.Id));
                 if (flow.Kernel is not null)
                 {
                     panel.Children.Add(new TextBlock

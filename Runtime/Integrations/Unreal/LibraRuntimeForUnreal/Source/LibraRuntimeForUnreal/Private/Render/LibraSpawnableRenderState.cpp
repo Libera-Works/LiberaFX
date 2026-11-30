@@ -350,7 +350,7 @@ struct FDefinition
     TMap<FGuid, TArray<FGuid>> GpuDrawTransforms;
     TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
     TMap<FGuid, TPair<FGuid, FGuid>> GpuBurstTriggers;
-    TMap<FGuid, FString> GpuProceduralMaterials;
+    TMap<FGuid, TMap<FString, FString>> GpuProceduralMaterials;
     uint64 GpuBytes = 0;
 };
 
@@ -885,7 +885,7 @@ struct FLibraSpawnableRenderState::FImpl
                 auto drawScale = double{};
                 auto billboard = false;
                 if (!object || !object->TryGetStringField(TEXT("nodeId"), id) ||
-                    !FGuid::Parse(id, draw.Id) || !draw.Id.IsValid() || ids.Contains(draw.Id) ||
+                    !FGuid::Parse(id, draw.Id) || !draw.Id.IsValid() ||
                     !object->TryGetStringField(TEXT("assetPath"), asset) || asset.IsEmpty() ||
                     asset.Len() > 512 || !object->TryGetStringField(TEXT("blendMode"), blendMode) ||
                     (blendMode != TEXT("Alpha") && blendMode != TEXT("Additive")) ||
@@ -895,7 +895,7 @@ struct FLibraSpawnableRenderState::FImpl
                 {
                     return Fail(TEXT("CPU particle Sprite descriptor is invalid or unsupported."));
                 }
-                ids.Add(draw.Id);
+                // nodeId identifies the particle system; each renderer owns its batch.
                 draw.DrawScale = static_cast<float>(drawScale);
                 draw.bAdditive = blendMode == TEXT("Additive");
                 if (!LibraParticleSpriteData::Read(object, draw.HasSpriteAnimation, draw.SpriteAnimation) ||
@@ -1138,9 +1138,12 @@ struct FLibraSpawnableRenderState::FImpl
                 for (const auto& value : *rendererBindings)
                 {
                     auto materialId = FString{};
+                    auto flowId = FString{};
                     if (value.IsValid() && value->Type == EJson::Object && value->AsObject()->TryGetStringField(TEXT("proceduralMaterial"), materialId))
                     {
-                        definition.GpuProceduralMaterials.Add(guid, materialId);
+                        if (!value->AsObject()->TryGetStringField(TEXT("flowId"), flowId) || flowId.IsEmpty())
+                            return Fail(TEXT("GPU procedural material requires a renderer flow ID."));
+                        definition.GpuProceduralMaterials.FindOrAdd(guid).Add(flowId, materialId);
                     }
                 }
             }
@@ -2183,12 +2186,15 @@ struct FLibraSpawnableRenderState::FImpl
                 {
                     return Fail(TEXT("An owned GPU runtime was destroyed externally."));
                 }
-                if (const auto* materialId = instance->Definition->GpuProceduralMaterials.Find(instance->GpuRuntimeNodeIds[gpuIndex]))
+                if (const auto* materials = instance->Definition->GpuProceduralMaterials.Find(instance->GpuRuntimeNodeIds[gpuIndex]))
                 {
-                    auto binding = FLibraProceduralMaterialBinding{};
-                    if (!instance->Procedural || !instance->Procedural->GetMaterialBinding(*materialId, binding) || !gpu->SetProceduralMaterial(binding))
+                    for (const auto& material : *materials)
                     {
-                        return Fail(TEXT("Cannot bind GPU particle procedural material."));
+                        auto binding = FLibraProceduralMaterialBinding{};
+                        if (!instance->Procedural || !instance->Procedural->GetMaterialBinding(material.Value, binding) || !gpu->SetProceduralMaterial(binding, material.Key))
+                        {
+                            return Fail(TEXT("Cannot bind GPU particle procedural material."));
+                        }
                     }
                 }
                 auto drawTransform = FMatrix44f::Identity;

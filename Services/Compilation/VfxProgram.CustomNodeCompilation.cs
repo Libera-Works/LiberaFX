@@ -512,9 +512,9 @@ public sealed partial class VfxProgram
                         _ => throw new InvalidDataException($"Custom input '{port.Id}' is not numeric.")
                     };
                     var parameter = definition.Parameters.FirstOrDefault(item =>
-                        item.Id == port.Id && item.Type == parameterType);
+                        item.Id == port.Id && (item.Type == parameterType || parameterType == "float" && item.Type == "int"));
                     var value = parameter is null ? port.DefaultValue :
-                        node.Parameters?.FirstOrDefault(item => item.Id == port.Id && item.Type == parameterType)?.Value
+                        node.Parameters?.FirstOrDefault(item => item.Id == port.Id && item.Type == parameter.Type)?.Value
                         ?? parameter.DefaultValue;
                     if (value is { } portDefault)
                     {

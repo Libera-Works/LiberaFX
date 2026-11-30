@@ -3,6 +3,7 @@
 #include "LibraFxParticleSprite.h"
 #include "LibraFxGodotProcedural.h"
 #include "LibraProceduralMaterialShader.h"
+#include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
@@ -164,6 +165,10 @@ auto publishParticleTexture(RenderingDevice& device, const RID& pipeline, const 
     }
     device.compute_list_bind_compute_pipeline(list, pipeline);
     device.compute_list_bind_uniform_set(list, emitter.publishUniforms, 0);
+    auto parameters = PackedByteArray{};
+    parameters.resize(4);
+    putWord(parameters.ptrw(), emitter.capacity);
+    device.compute_list_set_push_constant(list, parameters, 4);
     device.compute_list_dispatch(list, (emitter.capacity + 63) / 64, 1, 1);
     device.compute_list_end();
     return true;
@@ -862,6 +867,7 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
         if (!procedural.bindMaterial(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
                 emitter.instanceId, emitter.proceduralMaterial, emitter.material))
         {
+            godot::UtilityFunctions::push_error(godot::String("GPU Procedural Material is unavailable in this scope: ") + emitter.proceduralMaterial.c_str());
             return Result::InvalidBinary;
         }
     }

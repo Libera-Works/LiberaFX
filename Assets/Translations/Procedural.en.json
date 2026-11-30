@@ -122,7 +122,7 @@
   "Procedural.Pixel.Invert": "Invert",
   "Procedural.Pixel.Smoothstep": "Smoothstep",
   "Procedural.Pixel.ColorRamp": "ColorRamp",
-  "Procedural.Pixel.Channel": "Channel",
+  "Procedural.Pixel.Channel": "Channel / Break to Scalar",
   "Procedural.Pixel.AlphaMask": "AlphaMask",
   "Procedural.Pixel.TextureSample": "TextureSample",
   "Procedural.Pixel.Output": "Output",
@@ -183,7 +183,7 @@
   "Procedural.Parameter.Power": "Exponent",
   "Procedural.Parameter.Lower": "Lower edge",
   "Procedural.Parameter.Upper": "Upper edge",
-  "Procedural.Parameter.Channel": "Channel (R=0, G=1, B=2, A=3)",
+  "Procedural.Parameter.Channel": "Component",
   "Procedural.Parameter.TextureSlot": "Texture slot (0–3)",
   "Procedural.Parameter.StartRed": "Start red",
   "Procedural.Parameter.EndRed": "End red",
@@ -220,5 +220,12 @@
   "Procedural.Parameter.StartFrame": "StartFrame",
   "Procedural.ParameterName": "Parameter name",
   "Procedural.Width": "Value type",
-  "Procedural.Phase": "Phase (frame)"
+  "Procedural.Phase": "Phase (frame)",
+  "Procedural.Pixel.ComposeVector2": "Compose Vector2",
+  "Procedural.ComponentX": "X (U)",
+  "Procedural.ComponentY": "Y (V)",
+  "Procedural.Pixel.ComposeVector3": "Compose Vector3",
+  "Procedural.Pixel.ComposeVector4": "Compose Vector4",
+  "Procedural.ComponentZ": "Z (B)",
+  "Procedural.ComponentW": "W (A)"
 }

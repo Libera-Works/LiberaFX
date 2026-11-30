@@ -123,6 +123,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             var program = VfxProgram.CompileForPackage(RemoveLocalRoutes(parentWithSignalInputs, routedDelays),
                 out var render, signalTypes, scopeResources, options);
             render = CpuParticleCompilation.AddDraws(render, cpuSource, scopeResources, options);
+            render = ParticleMaterialRenderCompilation.ApplyGpu(render, cpuSource);
 
             var nodes = flat.Nodes.ToDictionary(node => node.Id);
             foreach (var node in flat.Nodes.Where(item => item.Kind == GraphNodeKind.SpawnableGroup))

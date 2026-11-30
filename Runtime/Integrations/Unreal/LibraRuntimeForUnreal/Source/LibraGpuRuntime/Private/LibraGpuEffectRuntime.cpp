@@ -26,6 +26,7 @@
 #include "RHIGPUReadback.h"
 #include "SceneView.h"
 #include "SceneViewExtension.h"
+#include "UObject/StrongObjectPtr.h"
 #include "ScreenPass.h"
 #include "ShaderParameterStruct.h"
 #include "liberafx/gpu/LbFluid2D.h"
@@ -617,11 +618,16 @@ static void AddLibraFluidComputePass(FRDGBuilder& graph,
         FIntVector(FMath::DivideAndRoundUp(width, 8u), FMath::DivideAndRoundUp(height, 8u), 1));
 }
 
-struct FLibraGpuState
+struct FLibraGpuPixelMaterial
 {
     FTextureReferenceRHIRef PixelProgram, PixelTextures[4];
     uint32 PixelCount = 0, PixelOutput = 0;
     float PixelTime = 0, PixelEmission = 1;
+};
+
+struct FLibraGpuState : FLibraGpuPixelMaterial
+{
+    TMap<FString, FLibraGpuPixelMaterial> RendererMaterials;
     int32 Capacity = 0;
     FString ProfileName;
     uint32 MaximumRegisters = 0;
@@ -1017,7 +1023,7 @@ UTexture* ULibraGpuEffectRuntime::GetFluidOutputTexture(const FString& outputId)
 }
 
 
-bool ULibraGpuEffectRuntime::SetProceduralMaterial(const FLibraProceduralMaterialBinding& binding)
+bool ULibraGpuEffectRuntime::SetProceduralMaterial(const FLibraProceduralMaterialBinding& binding, const FString& flowId)
 {
     if (!State || !binding.Program || binding.Count == 0 || binding.Count > 32)
     {
@@ -1025,16 +1031,20 @@ bool ULibraGpuEffectRuntime::SetProceduralMaterial(const FLibraProceduralMateria
         return false;
     }
     auto state = State;
-    auto program = binding.Program->TextureReference.TextureReferenceRHI;
-    FTextureReferenceRHIRef textures[4];
+    TArray<TStrongObjectPtr<UTexture>> retained;
+    retained.Emplace(binding.Program);
     for (auto i = 0; i < 4; ++i)
     {
         if (!binding.Textures[i]) return false;
-        textures[i] = binding.Textures[i]->TextureReference.TextureReferenceRHI;
+        retained.Emplace(binding.Textures[i]);
     }
-    ENQUEUE_RENDER_COMMAND(LibraGpuMaterialBinding)([state, program, binding, t0=textures[0], t1=textures[1], t2=textures[2], t3=textures[3]](FRHICommandListImmediate&) {
-        state->PixelProgram=program; state->PixelTextures[0]=t0;state->PixelTextures[1]=t1;state->PixelTextures[2]=t2;state->PixelTextures[3]=t3;
-        state->PixelCount=binding.Count;state->PixelOutput=binding.OutputRegister;state->PixelTime=binding.Time;state->PixelEmission=binding.Emission;
+    ENQUEUE_RENDER_COMMAND(LibraGpuMaterialBinding)([state, binding, flowId, retained=MoveTemp(retained)](FRHICommandListImmediate&) {
+        // Transient textures may still have queued InitRHI work. Resolve their
+        // references on this queue after initialization, retaining the UObjects.
+        auto& material = flowId.IsEmpty() ? static_cast<FLibraGpuPixelMaterial&>(*state) : state->RendererMaterials.FindOrAdd(flowId);
+        material.PixelProgram=retained[0]->TextureReference.TextureReferenceRHI;
+        for (auto i = 0; i < 4; ++i) material.PixelTextures[i]=retained[i+1]->TextureReference.TextureReferenceRHI;
+        material.PixelCount=binding.Count;material.PixelOutput=binding.OutputRegister;material.PixelTime=binding.Time;material.PixelEmission=binding.Emission;
     });
     return true;
 }
@@ -1088,13 +1098,15 @@ public:
             parameters->VS.SizeScale = step.SizeScale;
             parameters->PS.BillboardTexture = State->Textures[step.Index].GetTexture();
             parameters->PS.TextureFlags = State->Textures[step.Index].bGenerated ? (State->Textures[step.Index].bGeneratedStraight ? 0u : State->Textures[step.Index].bGeneratedFields ? 2u : 3u) : 0u;
-            parameters->PS.PixelProgram = State->PixelProgram ? State->PixelProgram->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
-            parameters->PS.PixelTexture0 = State->PixelTextures[0] ? State->PixelTextures[0]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
-            parameters->PS.PixelTexture1 = State->PixelTextures[1] ? State->PixelTextures[1]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
-            parameters->PS.PixelTexture2 = State->PixelTextures[2] ? State->PixelTextures[2]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
-            parameters->PS.PixelTexture3 = State->PixelTextures[3] ? State->PixelTextures[3]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
-            parameters->PS.PixelCount = State->PixelCount; parameters->PS.PixelOutput = State->PixelOutput;
-            parameters->PS.PixelTime = State->PixelTime; parameters->PS.PixelEmission = State->PixelEmission;
+            const auto* material = State->RendererMaterials.Find(step.Id);
+            if (!material) material = &State.Get();
+            parameters->PS.PixelProgram = material->PixelProgram ? material->PixelProgram->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
+            parameters->PS.PixelTexture0 = material->PixelTextures[0] ? material->PixelTextures[0]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
+            parameters->PS.PixelTexture1 = material->PixelTextures[1] ? material->PixelTextures[1]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
+            parameters->PS.PixelTexture2 = material->PixelTextures[2] ? material->PixelTextures[2]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
+            parameters->PS.PixelTexture3 = material->PixelTextures[3] ? material->PixelTextures[3]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
+            parameters->PS.PixelCount = material->PixelCount; parameters->PS.PixelOutput = material->PixelOutput;
+            parameters->PS.PixelTime = material->PixelTime; parameters->PS.PixelEmission = material->PixelEmission;
             parameters->PS.BillboardSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
             parameters->PS.RenderTargets[0] = FRenderTargetBinding(output.Texture, ERenderTargetLoadAction::ELoad);
             AddLibraGpuBillboardRasterPass(graph, parameters, output.ViewRect, State->Capacity, view.GetFeatureLevel(),
@@ -1136,6 +1148,11 @@ private:
 ULibraGpuEffectRuntime::ULibraGpuEffectRuntime() = default;
 
 ULibraGpuEffectRuntime::~ULibraGpuEffectRuntime() = default;
+
+TSharedPtr<ISceneViewExtension, ESPMode::ThreadSafe> ULibraGpuEffectRuntime::GetSceneViewExtension() const
+{
+    return ViewExtension;
+}
 
 bool ULibraGpuEffectRuntime::SetEffect(ULibraGpuEffectAsset* newEffect)
 {
@@ -1627,12 +1644,14 @@ bool ULibraGpuEffectRuntime::VerifyGpuSmoke(FString& report)
         return false;
     }
     auto alive = 0;
+    auto firstCustom2 = 0.0f;
     for (auto i = 0; i < sampleCount; ++i)
     {
         uint32 live = 0;
         FMemory::Memcpy(&live, bytes.GetData() + i * 80 + 68, sizeof(live));
         if (live == 0) continue;
         ++alive;
+        if (alive == 1) FMemory::Memcpy(&firstCustom2, bytes.GetData() + i * 80 + 76, sizeof(firstCustom2));
         for (auto offset = 0; offset < 64; offset += 4)
         {
             uint32 bits = 0;
@@ -1644,8 +1663,8 @@ bool ULibraGpuEffectRuntime::VerifyGpuSmoke(FString& report)
             }
         }
     }
-    report = FString::Printf(TEXT("GpuRegisterInterpreter capacity=%d sampled=%d alive=%d nativeTextures=%d"),
-        state->Capacity, sampleCount, alive, state->Textures.Num());
+    report = FString::Printf(TEXT("GpuRegisterInterpreter capacity=%d sampled=%d alive=%d nativeTextures=%d custom2=%.3f pixelCount=%u"),
+        state->Capacity, sampleCount, alive, state->Textures.Num(), firstCustom2, state->PixelCount);
     return alive > 0;
 }
 

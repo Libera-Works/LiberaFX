@@ -128,6 +128,9 @@ uint4 Attribute(LibraParticle p, uint slot)
     if (slot == 5) return asuint(float4(p.positionAge.w, 0, 0, 0));
     if (slot == 6) return asuint(float4(p.velocityLifetime.w, 0, 0, 0));
     if (slot == 7) return uint4(p.seedAlive.y != 0, 0, 0, 0);
+    if (slot == 9) return asuint(float4(p.sizeRotation.w, 0, 0, 0));
+    if (slot == 10) return uint4(p.seedAlive.z, 0, 0, 0);
+    if (slot == 11) return uint4(p.seedAlive.w, 0, 0, 0);
     return uint4(p.seedAlive.x, 0, 0, 0);
 }
 
@@ -142,6 +145,9 @@ void StoreAttribute(inout LibraParticle p, uint slot, uint4 bits)
     else if (slot == 5) p.positionAge.w = v.x;
     else if (slot == 6) p.velocityLifetime.w = v.x;
     else if (slot == 7) p.seedAlive.y = bits.x != 0;
+    else if (slot == 9) p.sizeRotation.w = v.x;
+    else if (slot == 10) p.seedAlive.z = bits.x;
+    else if (slot == 11) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
 }
 

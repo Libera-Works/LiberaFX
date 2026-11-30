@@ -51,6 +51,9 @@ uvec4 attributeValue(Particle p, uint slot) {
         case 5u: return uvec4(floatBitsToUint(p.positionAge.w), 0, 0, 0);
         case 6u: return uvec4(floatBitsToUint(p.velocityLifetime.w), 0, 0, 0);
         case 7u: return uvec4(uint(p.seedAlive.y != 0u), 0, 0, 0);
+        case 9u: return uvec4(floatBitsToUint(p.sizeRotation.w), 0, 0, 0);
+        case 10u: return uvec4(p.seedAlive.z, 0, 0, 0);
+        case 11u: return uvec4(p.seedAlive.w, 0, 0, 0);
         default: return uvec4(p.seedAlive.x, 0, 0, 0);
     }
 }
@@ -65,6 +68,9 @@ void storeAttribute(inout Particle p, uint slot, uvec4 bits) {
         case 5u: p.positionAge.w = v.x; break;
         case 6u: p.velocityLifetime.w = v.x; break;
         case 7u: p.seedAlive.y = uint(bits.x != 0u); break;
+        case 9u: p.sizeRotation.w = v.x; break;
+        case 10u: p.seedAlive.z = bits.x; break;
+        case 11u: p.seedAlive.w = bits.x; break;
         default: p.seedAlive.x = bits.x; break;
     }
 }

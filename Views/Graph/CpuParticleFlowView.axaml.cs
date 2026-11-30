@@ -13,6 +13,7 @@ public sealed record CpuParticleFlowStage(GraphNodeViewModel? Node, string Title
     bool IsDraw = false, bool CanRemove = false)
 {
     public bool CanActivate => Node is not null;
+    public Control? BindingEditor { get; init; }
 }
 
 public partial class CpuParticleFlowView : UserControl
@@ -106,7 +107,10 @@ public partial class CpuParticleFlowView : UserControl
                 ? text.Get("Cpu.Flow.DrawDetail")
                 : $"{draw.CpuSpriteDrawSummary} — {text.Get("Cpu.Flow.DrawDetail")}";
             items.Add(new(draw, title, detail, text.Get("Cpu.Flow.InspectDraw"), true,
-                ReferenceEquals(draw, graph.SelectedNode), IsDraw: true, CanRemove: draws.Length > 1 && !graph.IsReadOnly));
+                ReferenceEquals(draw, graph.SelectedNode), IsDraw: true, CanRemove: draws.Length > 1 && !graph.IsReadOnly)
+            {
+                BindingEditor = new ParticleMaterialBindingsView(graph, draw.Id)
+            });
         }
         StageList.ItemsSource = items;
 

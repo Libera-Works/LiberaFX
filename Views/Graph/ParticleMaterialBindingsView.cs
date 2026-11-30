@@ -1,0 +1,190 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
+using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
+
+namespace LiberaFx.Views.Graph;
+
+/// <summary>Shared CPU/GPU renderer card editor. No navigation to a kernel is required.</summary>
+public sealed class ParticleMaterialBindingsView : UserControl
+{
+    private readonly GraphWorkspaceViewModel _graph;
+    private readonly Guid _renderer;
+    private readonly string? _flow;
+    private bool _attached, _refreshQueued;
+    private readonly HashSet<Guid> _expanded = [];
+    private readonly Expander _expander = new() { HorizontalAlignment = HorizontalAlignment.Stretch, IsExpanded = true };
+    private readonly StackPanel _rows = new() { Spacing = 8 };
+    private string T(string key) => LocalizationService.Shared.Get("Particle.MaterialLinks." + key);
+    private sealed record Source(string Attribute, int Slot, int Width, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    public ParticleMaterialBindingsView(GraphWorkspaceViewModel graph, Guid renderer, string? flow = null)
+    {
+        _graph = graph; _renderer = renderer; _flow = flow;
+        _expander.Content = _rows; Content = _expander;
+        AttachedToVisualTree += (_, _) =>
+        {
+            _attached = true;
+            _graph.History.StateChanged += OnChanged;
+            LocalizationService.Shared.LanguageChanged += OnChanged;
+            Refresh();
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            _attached = false;
+            _graph.History.StateChanged -= OnChanged;
+            LocalizationService.Shared.LanguageChanged -= OnChanged;
+        };
+        Refresh();
+    }
+
+    private void OnChanged(object? sender, EventArgs e)
+    {
+        if (_refreshQueued) return;
+        _refreshQueued = true;
+        Dispatcher.UIThread.Post(() => { _refreshQueued = false; if (_attached) Refresh(); });
+    }
+
+    private void Refresh()
+    {
+        _expander.Header = T("Title");
+        _rows.Children.Clear();
+        _rows.IsEnabled = !_graph.IsReadOnly;
+        try
+        {
+            var context = ParticleMaterialBindingAuthoring.Resolve(_graph.CreateSnapshot(), _renderer, _flow);
+            if (context is null) return;
+            var bindings = ParticleMaterialBindings.Read(context.Renderer.Parameters, _flow);
+            if (context.Material is null || ProceduralResourceSchema.Name(context.Material.Kind) != "ProceduralMaterial")
+            {
+                _rows.Children.Add(Label(T("ConnectMaterial"))); ClearUnavailable(); return;
+            }
+            _rows.Children.Add(Label(context.Material.Name));
+            if (context.Parameters.Length == 0)
+            {
+                _rows.Children.Add(Label(T("NoParameters"))); ClearUnavailable(); return;
+            }
+            var names = ParticleMaterialBindingAuthoring.CustomNames(context);
+            var sources = new List<Source> { new("", 0, 1, T("Automatic")) };
+            foreach (var name in new[] { "NormalizedAge", "Age", "Life", "Seed", "Color" })
+                sources.Add(new(name, 0, name == "Color" ? 4 : 1, T(name)));
+            if (context.IsGpu)
+            {
+                sources.Add(new("Custom", 0, 3, "Custom0 / Custom1 / Custom2"));
+                sources.Add(new("Custom", 1, 1, "Custom1"));
+                sources.Add(new("Custom", 2, 1, "Custom2"));
+            }
+            else
+            {
+                for (var slot = 0; slot < 16; slot += 4)
+                {
+                    var labels = names.Where(pair => pair.Key >= slot && pair.Key < slot + 4).OrderBy(pair => pair.Key).Select(pair => pair.Value);
+                    var suffix = string.Join(", ", labels);
+                    sources.Add(new("Custom", slot, 4, $"Custom {slot}–{slot + 3}" + (suffix.Length == 0 ? "" : " · " + suffix)));
+                }
+                foreach (var (slot, name) in names.OrderBy(pair => pair.Key)) sources.Add(new("Custom", slot, 1, name));
+            }
+            foreach (var parameter in context.Parameters)
+            {
+                var binding = bindings.FirstOrDefault(b => b.ParameterId == parameter.Id);
+                var initialSource = sources.FirstOrDefault(s => s.Attribute == binding?.Attribute && s.Slot == binding.Slot) ?? sources[0];
+                var initialChannels = binding?.Components ?? new string('X', parameter.Width);
+                if (binding is { Attribute: "Custom", Components: { } customComponents } custom && customComponents.All(c => c == 'X'))
+                    initialSource = sources.LastOrDefault(s => s.Attribute == "Custom" && s.Slot == custom.Slot && s.Width == 1) ?? initialSource;
+                var summary = binding is null
+                    ? T(ParticleMaterialBindingAuthoring.HasNamedWriter(context, parameter.Name) ? "NamedWriter" : "Unassigned")
+                    : initialSource.Label + " · " + binding.Components;
+                var row = new StackPanel { Spacing = 6 };
+                var details = new Expander
+                {
+                    Header = Label($"{parameter.Name} · {(parameter.Width == 1 ? "Scalar" : "Vector" + parameter.Width)} · {summary}"),
+                    HorizontalAlignment = HorizontalAlignment.Stretch, Content = row
+                };
+                details.IsExpanded = _expanded.Contains(parameter.Id);
+                details.PropertyChanged += (_, e) =>
+                {
+                    if (e.Property != Expander.IsExpandedProperty) return;
+                    if (details.IsExpanded) _expanded.Add(parameter.Id); else _expanded.Remove(parameter.Id);
+                };
+                _rows.Children.Add(details);
+                var sourceBox = new ComboBox { ItemsSource = sources, SelectedItem = initialSource, HorizontalAlignment = HorizontalAlignment.Stretch };
+                row.Children.Add(Label(T("Source"))); row.Children.Add(sourceBox);
+                var componentRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                var componentBoxes = new List<ComboBox>();
+                for (var lane = 0; lane < parameter.Width; ++lane)
+                {
+                    var component = lane;
+                    var choices = Enumerable.Range(0, initialSource.Width).Select(c =>
+                        initialSource.Attribute == "Custom" && names.TryGetValue(initialSource.Slot + c, out var name)
+                            ? $"{"XYZW"[c]} · {name}" : "XYZW"[c].ToString()).ToArray();
+                    var selected = component < initialChannels.Length ? "XYZW".IndexOf(initialChannels[component]) : 0;
+                    var box = new ComboBox { ItemsSource = choices, SelectedIndex = Math.Clamp(selected, 0, choices.Length - 1), MinWidth = 64, MaxWidth = 144 };
+                    componentBoxes.Add(box);
+                    var column = new StackPanel { Spacing = 3 };
+                    column.Children.Add(Label("XYZW"[lane].ToString())); column.Children.Add(box); componentRow.Children.Add(column);
+                    box.SelectionChanged += (_, _) => SaveSelection();
+                }
+                componentRow.IsVisible = binding is not null;
+                row.Children.Add(componentRow);
+                if (binding is not null)
+                {
+                    try { ParticleMaterialBindings.Channels(binding, parameter.Width, context.IsGpu); }
+                    catch (InvalidDataException) { row.Children.Add(Label(T("Invalid"))); }
+                }
+                sourceBox.SelectionChanged += (_, _) =>
+                {
+                    if (sourceBox.SelectedItem is not Source source) return;
+                    var updated = source.Attribute.Length == 0 ? null : new ParticleMaterialBinding(parameter.Id,
+                        source.Attribute, source.Slot, new string(Enumerable.Range(0, parameter.Width)
+                            .Select(c => "XYZW"[Math.Min(c, source.Width - 1)]).ToArray()));
+                    Save(context, bindings.Where(b => b.ParameterId != parameter.Id).Concat(updated is null ? [] : new[] { updated }).ToArray());
+                };
+                void SaveSelection()
+                {
+                    if (sourceBox.SelectedItem is not Source { Attribute.Length: > 0 } source) return;
+                    var channels = new string(componentBoxes.Select(box => "XYZW"[Math.Max(0, box.SelectedIndex)]).ToArray());
+                    if (channels.Length != parameter.Width) return;
+                    Save(context, bindings.Where(b => b.ParameterId != parameter.Id).Append(
+                        new(parameter.Id, source.Attribute, source.Slot, channels)).ToArray());
+                }
+            }
+            var parameterIds = context.Parameters.Select(p => p.Id).ToHashSet();
+            if (bindings.Any(b => !parameterIds.Contains(b.ParameterId)))
+            {
+                var clear = new Button { Content = T("ClearStale") };
+                clear.Click += (_, _) => Save(context, bindings.Where(b => parameterIds.Contains(b.ParameterId)).ToArray());
+                _rows.Children.Add(Label(T("Stale"))); _rows.Children.Add(clear);
+            }
+            _rows.Children.Add(Label(T("Hint")));
+            void ClearUnavailable()
+            {
+                if (bindings.Count == 0) return;
+                var clear = new Button { Content = T("ClearStale") };
+                clear.Click += (_, _) => Save(context, []);
+                _rows.Children.Add(Label(T("Stale"))); _rows.Children.Add(clear);
+            }
+        }
+        catch (Exception error) when (error is InvalidDataException or System.Text.Json.JsonException)
+        {
+            _rows.Children.Add(Label(T("Invalid")));
+        }
+    }
+
+    private void Save(ParticleMaterialBindingContext context, IReadOnlyList<ParticleMaterialBinding> bindings)
+    {
+        if (_graph.IsReadOnly || !_graph.Nodes.Any(n => n.Id == _renderer)) return;
+        var target = _graph.GetNode(_renderer);
+        _graph.SetParameter(target, ParticleMaterialBindings.ParameterId,
+            ParticleMaterialBindings.Write(target.Parameters, bindings, _flow));
+    }
+
+    private static TextBlock Label(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+}

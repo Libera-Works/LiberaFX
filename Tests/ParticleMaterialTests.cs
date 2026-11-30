@@ -20,7 +20,7 @@ internal static class ParticleMaterialTests
     internal static void Run()
     {
         var draw = GraphNodeDefinition.Find(new("CpuParticleSpriteDraw"))!;
-        Require(draw.Parameters.Select(p => p.Id).SequenceEqual(new[] { "blendMode", "drawScale" }),
+        Require(draw.Parameters.Where(p => !p.Hidden).Select(p => p.Id).SequenceEqual(new[] { "blendMode", "drawScale" }),
             "Sprite Draw must expose only blend and scale; material is its only input.");
         var material = Node("ProceduralMaterial");
         var system = Node("CpuParticle") with { ChildGraph = CpuParticleSchema.CreateChild(new("CpuParticle")) };
@@ -82,6 +82,7 @@ internal static class ParticleMaterialTests
         Require(flipRender.RootElement.GetProperty("proceduralResources")[0].GetProperty("recipe").GetProperty("operations").GetArrayLength() == 4,
             "Pruning must preserve the FlipbookUV phase input and its particle age dependency.");
         Console.WriteLine("Particle material packing, type checks and FlipbookUV compilation passed.");
+        ParticleMaterialBindingTests.Run();
     }
     private static void WriteRenderFixture(string directory)
     {
@@ -111,5 +112,22 @@ internal static class ParticleMaterialTests
         var material = Node("ProceduralMaterial", Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)));
         var graph = new GraphSnapshot([system, material], [new(material.Id, system.Id, CpuParticleSchema.PortId(boundary.Id), "value")]);
         File.WriteAllBytes(Path.Combine(directory, "TwoParticles.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        var packedValue = Node("ComposeVector4");
+        var packedWriter = Node("CpuParticleSetMaterialVector4", Param("parameterName", "string", "Packed"),
+            Param("value", "vector4", new[] { 0d, 0d, 0d, 0d })) with { Id = write.Id };
+        var packedSpawn = spawn with { ChildGraph = spawn.ChildGraph! with
+        {
+            Nodes = spawn.ChildGraph!.Nodes.Select(n => n.Id == write.Id ? packedWriter : n).Append(packedValue).ToArray(),
+            Connections = spawn.ChildGraph.Connections.Where(e => e.TargetNodeId != write.Id || e.TargetPortId != "value")
+                .Concat([new(bias.Id, packedValue.Id, "b"), new(packedValue.Id, write.Id, "value", "value")]).ToArray()
+        } };
+        var linked = system with { ChildGraph = system.ChildGraph! with
+        {
+            Nodes = system.ChildGraph!.Nodes.Select(n => n.Id == spawn.Id ? packedSpawn : CpuParticleSchema.IsRenderer(n.Kind)
+                ? n with { Parameters = [new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null,
+                    [new(recipe.Operations[0].Id, "Custom", 0, "Z")]))] } : n).ToArray()
+        } };
+        File.WriteAllBytes(Path.Combine(directory, "RendererLinked.lfxp"), SpawnableGroupPackageBinary.Serialize(
+            SpawnableGroupPackage.Compile(graph with { Nodes = [linked, material] })));
     }
 }

@@ -352,7 +352,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             for (var i = 0; i < choices.Length; ++i)
             {
                 var kind = i;
-                if (!Model && (kind == 30 || kind >= 33) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralMaterial") continue;
+                if (!Model && (kind == 30 || kind is >= 33 and <= 39) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralMaterial") continue;
                 var add = new Button { Content = T((Model ? "Modifier." : "Pixel.") + choices[i]), HorizontalAlignment = HorizontalAlignment.Stretch };
                 add.Click += (_, _) => { _selected = Model ? Recipe.Modifiers.Length : Recipe.Operations.Length; _selectedStage = null; Add(kind); };
                 _palette.Children.Add(add);
@@ -420,8 +420,15 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     var op = r.Operations[index];
                     var sources = new[] { T("Pixel.UV") }.Concat(r.Operations.Take(slot).Select((source, i) =>
                         $"{i + 1}. {T("Pixel." + ProceduralResourceSchema.PixelNames[source.Kind])}")).ToArray();
-                    if (!ProceduralResourceSchema.IsPixelSource(op.Kind)) Choice(stage, "InputA", sources, (int)op.InputA, v => Pixel(slot, x => x with { InputA = (uint)v }));
-                    if (ProceduralResourceSchema.IsPixelBinary(op.Kind)) Choice(stage, op.Kind == 39 ? "Phase" : "InputB", sources, (int)op.InputB, v => Pixel(slot, x => x with { InputB = (uint)v }));
+                    for (var c = 0; c < ProceduralResourceSchema.PixelInputCount(op.Kind); ++c)
+                    {
+                        var component = c;
+                        var label = op.Kind is >= 40 and <= 42 ? "Component" + "XYZW"[c] : c == 0 ? "InputA" : op.Kind == 39 ? "Phase" : "InputB";
+                        Choice(stage, label, sources, (int)ProceduralResourceSchema.PixelInput(op, c),
+                            v => Pixel(slot, x => ProceduralResourceSchema.WithPixelInput(x, component, (uint)v)));
+                    }
+                    if (op.Kind == 28) Choice(stage, "Parameter.Channel", new[] { "X / R", "Y / G", "Z / B", "W / A" },
+                        (int)op.Values[0], v => Pixel(slot, x => x with { Values = x.Values.Select((value, i) => i == 0 ? (float)v : value).ToArray() }));
                     if (op.Kind == 38)
                     {
                         var name = new TextBox { Text = op.ParameterName ?? "Parameter", PlaceholderText = T("ParameterName") };
@@ -436,7 +443,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 for (var j = 0; j < data.Length; ++j)
                 {
                     var parameter = Model ? ModelParameter(kind, j) : PixelParameter(kind, j);
-                    if (parameter is null || Model && (j == 15 || j >= 12 && (r.Modifiers[index].Flags & 2) == 0)) continue;
+                    if (parameter is null || !Model && kind == 28 && j == 0 || Model && (j == 15 || j >= 12 && (r.Modifiers[index].Flags & 2) == 0)) continue;
                     var component = j;
                     Number(stage, parameter is null ? T("Value") + " " + j : T("Parameter." + parameter), data[j], v =>
                     {
@@ -565,11 +572,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         var output = Map(old.OutputRegister, (uint)next.Length);
         Save(old with
         {
-            Operations = next.Select((op, i) => op with
-            {
-                InputA = Map(op.InputA, (uint)i),
-                InputB = Map(op.InputB, (uint)i)
-            }).ToArray(),
+            Operations = next.Select((op, i) => ProceduralResourceSchema.MapPixelInputs(op, source => Map(source, (uint)i))).ToArray(),
             OutputRegister = output != 0 ? output : (uint)next.Length
         });
     }

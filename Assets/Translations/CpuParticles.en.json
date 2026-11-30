@@ -102,5 +102,21 @@
   "Editor.Node.CpuParticleSetMaterialScalar": "Set Material Param (Scalar)",
   "Editor.Node.CpuParticleSetMaterialVector2": "Set Material Param (Vector2)",
   "Editor.Node.CpuParticleSetMaterialVector3": "Set Material Param (Vector3)",
-  "Editor.Node.CpuParticleSetMaterialVector4": "Set Material Param (Vector4)"
+  "Editor.Node.CpuParticleSetMaterialVector4": "Set Material Param (Vector4)",
+  "Particle.MaterialLinks.Title": "Particle values → Material",
+  "Particle.MaterialLinks.ConnectMaterial": "Connect a Procedural Material to assign particle values.",
+  "Particle.MaterialLinks.NoParameters": "Add ParticleParam in the Material flow to expose a value here.",
+  "Particle.MaterialLinks.Automatic": "Automatic (matching name)",
+  "Particle.MaterialLinks.NamedWriter": "Automatic · matching writer",
+  "Particle.MaterialLinks.Unassigned": "Unassigned · 0",
+  "Particle.MaterialLinks.Source": "Particle attribute",
+  "Particle.MaterialLinks.NormalizedAge": "Normalized Age",
+  "Particle.MaterialLinks.Age": "Age",
+  "Particle.MaterialLinks.Life": "Lifetime",
+  "Particle.MaterialLinks.Seed": "Seed",
+  "Particle.MaterialLinks.Color": "Color",
+  "Particle.MaterialLinks.Invalid": "This link no longer matches the parameter type or available components. Select its source and components again.",
+  "Particle.MaterialLinks.Stale": "A linked parameter was removed or is no longer used by this Material.",
+  "Particle.MaterialLinks.ClearStale": "Clear unused links",
+  "Particle.MaterialLinks.Hint": "Combine values in the Material flow. For UV scroll, use Compose Vector2 to combine Age and Time."
 }

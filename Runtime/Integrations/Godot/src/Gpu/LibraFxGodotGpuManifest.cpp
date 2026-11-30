@@ -179,7 +179,7 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage,
     if (word(bytes + 8) != blockBytes || word(bytes + 20) != stage ||
         word(bytes + 24) != particleStride || word(bytes + 28) != 48 ||
         word(bytes + 48) > 1 || word(bytes + 52) || word(bytes + 56) || word(bytes + 60) ||
-        count < registers || count - registers > 9 ||
+        count < registers || count - registers > liberafx::gpu::kGpuAttributeTypes.size() ||
         (std::uint64_t(count) + 1) * blockBytes != static_cast<std::uint64_t>(packet.size())) {
         return fail(error, "Invalid LGPK layout or stage");
     }
@@ -199,7 +199,7 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage,
         return fail(error, "LGPK kernel identity does not match its declared ID");
     }
 
-    constexpr auto attributeTypes = std::array{5u, 5u, 6u, 4u, 0u, 0u, 0u, 3u, 2u};
+    constexpr auto attributeTypes = liberafx::gpu::kGpuAttributeTypes;
     constexpr auto uniformTypes = std::array{0u, 0u, 5u, 6u, 6u, 6u, 6u};
     auto types = std::array<std::uint32_t, maxRegisters>{};
     auto writes = 0u;

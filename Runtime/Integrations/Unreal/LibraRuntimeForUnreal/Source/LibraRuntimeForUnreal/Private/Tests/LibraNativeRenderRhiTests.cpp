@@ -5,6 +5,9 @@
 #include "LibraProceduralMaterial.h"
 #include "LibraSpawnableAsset.h"
 #include "LibraSpawnableComponent.h"
+#include "LibraGpuEffectRuntime.h"
+#include "UObject/UObjectHash.h"
+#include "SceneViewExtension.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
@@ -1114,6 +1117,7 @@ bool FLibraParticleMaterialRealRhiTest::RunTest(const FString&)
 {
     using namespace LibraNativeRenderRhiTests;
     auto fixtures = FString{}, output = FString{};
+    const auto gpuMaterial = FParse::Param(FCommandLine::Get(), TEXT("LibraParticleMaterialGpu"));
     if (!FParse::Value(FCommandLine::Get(), TEXT("LibraParticleMaterialFixtures="), fixtures) ||
         !FParse::Value(FCommandLine::Get(), TEXT("LibraParticleMaterialOutput="), output))
     {
@@ -1142,7 +1146,13 @@ bool FLibraParticleMaterialRealRhiTest::RunTest(const FString&)
     if (!TestEqual(TEXT("Particle package validates"), package->SetPackageBytes(bytes), ELibraRuntimeResult::Ok)) return false;
     component->Package = package;
     auto capture = CreateCapture(*world, FVector::ZeroVector, 250);
+    if (gpuMaterial) component->bUseSharedSimulation = false;
     capture.Actor->SetActorLocationAndRotation(FVector(-250, 0, 0), FRotator::ZeroRotator);
+    if (gpuMaterial)
+    {
+        capture.Component->ShowFlags.SetPostProcessing(true);
+        capture.Component->UnlitViewmode = ESceneCaptureUnlitViewmode::Disabled;
+    }
     auto* camera = NewObject<UCameraComponent>(actor);
     camera->SetupAttachment(root);
     camera->RegisterComponent();
@@ -1153,6 +1163,26 @@ bool FLibraParticleMaterialRealRhiTest::RunTest(const FString&)
         AddError(component->LastError); return false;
     }
     component->TickComponent(.1f, LEVELTICK_All, nullptr); FlushRenderingCommands();
+    if (gpuMaterial)
+    {
+        AddInfo(FString::Printf(TEXT("GPU package time=%.3f playing=%d error=%s"), component->TimeSeconds, component->bIsPlaying, *component->LastError));
+        TestEqual(TEXT("GPU package advance succeeds"), component->LastResult, ELibraRuntimeResult::Ok);
+        TArray<UObject*> objects;
+        GetObjectsWithOuter(actor, objects, true);
+        for (auto* object : objects)
+        {
+            if (auto* runtime = Cast<ULibraGpuEffectRuntime>(object))
+            {
+                auto report = FString{};
+                TestTrue(TEXT("GPU package produces live particles"), runtime->VerifyGpuSmoke(report));
+                AddInfo(report);
+                if (auto extension = runtime->GetSceneViewExtension())
+                    capture.Component->SceneViewExtensions.Add(extension);
+            }
+        }
+        // Scene captures opt in to view extensions; normal game viewports
+        // gather these automatically. Include the package's billboard pass.
+    }
     auto pixels = TArray<FColor>{};
     if (!TestTrue(TEXT("Particle framebuffer capture"), CapturePixels(*world, capture, pixels))) return false;
     SavePixels(output, TEXT("particle-material.png"), pixels);
@@ -1162,12 +1192,21 @@ bool FLibraParticleMaterialRealRhiTest::RunTest(const FString&)
     {
         (x < 128 ? left : right) += static_cast<uint64>(FLinearColor::FromSRGBColor(pixels[y * 256 + x]).R * 65535);
     }
-    TestTrue(TEXT("Distinct named values in one batch"), FMath::Min(left, right) > 100 && FMath::Max(left, right) > FMath::Min(left, right) * 2);
+    if (gpuMaterial)
+    {
+        const auto center = pixels[128 * 256 + 128].R;
+        TestTrue(TEXT("GPU Custom2 reaches fragment"), center > 20 && center < 240);
+    }
+    else TestTrue(TEXT("Distinct named values in one batch"), FMath::Min(left, right) > 100 && FMath::Max(left, right) > FMath::Min(left, right) * 2);
     auto logical = 0, primitives = 0, batches = 0, cpuBatches = 0, live = 0, capacity = 0;
     auto bytesSubmitted = uint64{};
     component->GetNativeRenderSubmissionStats(logical, primitives, batches, cpuBatches, live, capacity, bytesSubmitted);
-    TestEqual(TEXT("One CPU particle primitive"), cpuBatches, 1);
-    TestEqual(TEXT("Two live particles"), live, 2);
+    if (!gpuMaterial)
+    {
+        TestEqual(TEXT("One CPU particle primitive"), cpuBatches, 1);
+        TestEqual(TEXT("Two live particles"), live, 2);
+    }
+    else TestEqual(TEXT("GPU render instance exists"), component->GetGpuInstanceCount(), 1);
     component->Stop(); auto stopped = TArray<FColor>{}; CapturePixels(*world, capture, stopped);
     TestFalse(TEXT("Stop removes particle pixels"), HasAnyBrightPixels(stopped));
     return !HasAnyErrors();

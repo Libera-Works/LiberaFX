@@ -47,6 +47,13 @@
       "name": "Draw scale",
       "type": "float",
       "defaultValue": 1
+    },
+    {
+      "id": "particleMaterialBindings",
+      "name": "Particle material links",
+      "type": "string",
+      "defaultValue": "[]",
+      "hidden": true
     }
   ]
 }

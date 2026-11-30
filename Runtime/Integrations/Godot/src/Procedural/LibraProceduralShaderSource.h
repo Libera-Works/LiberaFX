@@ -87,6 +87,14 @@ float pfractal(vec2 uv,PixelOperation op,bool ridged)
     return result/max(total,1e-6);
 }
 struct ParticleMaterialValues { vec4 standard, color, custom0, custom1, custom2, custom3; };
+float ParticleMaterialLane(ParticleMaterialValues particle, uint channel)
+{
+    if(channel<4u) return particle.standard[channel];
+    if(channel<8u) return particle.color[channel-4u];
+    channel-=8u;
+    vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
+    return lanes[channel%4u];
+}
 vec4 ParticleMaterialStandard(float age, float life, float seed)
 {
     return vec4(life>0.0?saturate(age/life):0.0,age,life,seed);
@@ -146,10 +154,15 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMate
         v=vec4(0,0,0,0);
          for(uint c=0u;c<4u;++c)
         {
-            v[c]=width==1u?block[lane]:c<width?block[min(lane+c,3u)]:0.0;
+            if(op.p.w!=2.0 && (width==1u || c<width))
+            {
+                uint component=width==1u?0u:c;
+                v[c]=op.p.w==1.0?ParticleMaterialLane(particle,uint(op.q[component])):block[min(lane+component,3u)];
+            }
         }
         break;
     }
+    case 40: v=vec4(a.x,b.x,0,0); break;
     case 39:
     {
         vec2 grid=max(floor(op.p.xy),vec2(1,1));
@@ -179,7 +192,10 @@ float EvalHeightAt(vec2 suv, uint limit, ParticleMaterialValues particle)
      for(uint j=0u;j<min(limit,32u);++j)
     {
         PixelOperation sop=_Operations[j];
-        vec4 sv=sop.kind==32u?sub[min(sop.inputA,j)]:EvalBasicPixelOp(sop,sub[0],sub[min(sop.inputA,j)],sub[min(sop.inputB,j)],particle);
+        vec4 sv;
+        if(sop.kind==41u || sop.kind==42u)
+            sv=vec4(sub[min(sop.inputA,j)].x,sub[min(sop.inputB,j)].x,sub[min(uint(sop.p.x),j)].x,sop.kind==42u?sub[min(uint(sop.p.y),j)].x:0.0);
+        else sv=sop.kind==32u?sub[min(sop.inputA,j)]:EvalBasicPixelOp(sop,sub[0],sub[min(sop.inputA,j)],sub[min(sop.inputB,j)],particle);
         sub[j+1u]=pfinite(sv)?clamp(sv,-65504.0,65504.0):vec4(0,0,0,0);
     }
     return sub[min(limit,32u)].x;
@@ -191,7 +207,9 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     {
         PixelOperation op=_Operations[i];
         vec4 v;
-        if(op.kind==32u)
+        if(op.kind==41u || op.kind==42u)
+            v=vec4(regs[min(op.inputA,i)].x,regs[min(op.inputB,i)].x,regs[min(uint(op.p.x),i)].x,op.kind==42u?regs[min(uint(op.p.y),i)].x:0.0);
+        else if(op.kind==32u)
         {
             float strength=op.p.x;
             float eps=clamp(op.p.y>0.0?op.p.y:.005,1e-4,.25);

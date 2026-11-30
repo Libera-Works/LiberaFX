@@ -20,6 +20,11 @@ inline constexpr std::uint32_t kGpuPacketVersion = 1u;
 inline constexpr std::uint32_t kGpuMaxMetadataVersion = 3u;
 inline constexpr double kGpuMaxSpawnRate = 1'000'000.0;
 inline constexpr std::string_view kGpuPacketMagic = "LGPK";
+// LGPK slots: position, velocity, color, size, rotation, age, lifetime,
+// alive, seed, Custom0 (sizeRotation.w), Custom1/2 (seedAlive.z/w float bits).
+inline constexpr std::array<std::uint32_t, 12> kGpuAttributeTypes = {
+    5u, 5u, 6u, 4u, 0u, 0u, 0u, 3u, 2u, 0u, 0u, 0u
+};
 
 inline constexpr std::array<std::string_view, 10> kGpuUniformNames = {
     "capacity", "count", "spawnStart", "spawnCount", "deltaTime",

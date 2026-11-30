@@ -23,10 +23,73 @@ internal static class ProceduralResourceTests
     {
         if (!condition) throw new InvalidOperationException(message);
     }
+    private static void VectorComposition()
+    {
+        var sources = Enumerable.Range(0, 5).Select(_ => ProceduralResourceSchema.CreatePixel(1, 0)).ToArray();
+        var compose = ProceduralResourceSchema.CreatePixel(42, 1) with { InputB = 3 };
+        compose = ProceduralResourceSchema.WithPixelInput(compose, 2, 4);
+        compose = ProceduralResourceSchema.WithPixelInput(compose, 3, 5);
+        var recipe = new ProceduralRecipe { Operations = [.. sources, compose], OutputRegister = 6 };
+        ProceduralResourceSchema.Validate(recipe, "ProceduralTexture");
+        var pruned = ProceduralPixelCompilation.Prune(recipe);
+        Require(pruned.Operations.Length == 5 && pruned.Operations.Take(4).Select(o => o.Id)
+            .SequenceEqual(new[] { sources[0].Id, sources[2].Id, sources[3].Id, sources[4].Id }),
+            "All four composition sources must survive pruning, including sources used only by Z/W.");
+        Require(Enumerable.Range(0, 4).Select(c => ProceduralResourceSchema.PixelInput(pruned.Operations[^1], c))
+            .SequenceEqual(new uint[] { 1, 2, 3, 4 }), "Pruning must remap every composition input.");
+        Require(JsonSerializer.Deserialize<ProceduralRecipe>(ProceduralResourceSchema.Encode(pruned), new JsonSerializerOptions(JsonSerializerDefaults.Web))!.Operations[^1].Values[1] == 4,
+            "Composition references must survive persistence.");
+        var moved = ProceduralResourceSchema.MapPixelInputs(compose, source => source == 5 ? 0 : source);
+        Require(ProceduralResourceSchema.PixelInput(moved, 3) == 0 && ProceduralResourceSchema.PixelInput(compose, 3) == 5,
+            "Removing a source must disconnect W without mutating the previous recipe for Undo.");
+        var invalid = recipe with { Operations = [.. sources, ProceduralResourceSchema.WithPixelInput(compose, 3, 6)] };
+        try { ProceduralResourceSchema.Validate(invalid, "ProceduralTexture"); throw new Exception("Forward W reference accepted."); }
+        catch (InvalidDataException) { }
+        var sample = ProceduralSamples.Create("Slash");
+        var material = sample.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralMaterial");
+        material = material with { Parameters = [new("proceduralState", "proceduralState", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))] };
+        var package = SpawnableGroupPackage.Compile(sample with
+        {
+            Nodes = sample.Nodes.Select(n => n.Id == material.Id ? material : n).ToArray(),
+            Connections = sample.Connections.Where(e => e.TargetNodeId != material.Id).ToArray()
+        });
+        using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+        var resource = render.RootElement.GetProperty("proceduralResources").EnumerateArray().Single(r => r.GetProperty("nodeId").GetGuid() == material.Id);
+        var definition = Convert.FromBase64String(resource.GetProperty("definition").GetString()!);
+        Require(BinaryPrimitives.ReadSingleLittleEndian(definition.AsSpan(64 + 4 * 64)) == 3 &&
+            BinaryPrimitives.ReadSingleLittleEndian(definition.AsSpan(68 + 4 * 64)) == 4,
+            "Native PFX1 must use remapped Z/W registers.");
+        var defaults = resource.GetProperty("inputs").EnumerateArray().Single(input => input.GetProperty("id").GetString() == ProceduralResourceSchema.Port(compose.Id, 0)).GetProperty("defaults");
+        Require(defaults[0].GetSingle() == 3 && defaults[1].GetSingle() == 4, "Retained input defaults must match native composition references.");
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(new GraphSnapshot([material], []));
+        var workspace = new ProceduralWorkspaceView();
+        var window = new Window { Content = workspace, Width = 1000, Height = 760 };
+        try
+        {
+            window.Show(); workspace.Open(graph, material.Id); Dispatcher.UIThread.RunJobs();
+            var flow = workspace.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "FlowPanel");
+            flow.Children.OfType<Button>().Single(b => Equals(b.Content, "6. " + LocalizationService.Shared.Get("Procedural.Pixel.ComposeVector4")))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var inspector = workspace.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "NodeInspector");
+            var inputs = inspector.GetVisualDescendants().OfType<ComboBox>().ToArray();
+            Require(inputs.Length == 4 && inputs.Select(input => input.SelectedIndex).SequenceEqual(new[] { 1, 3, 4, 5 }),
+                "Compose Vector4 must show independent X/Y/Z/W selectors.");
+            inputs[3].SelectedIndex = 2; Dispatcher.UIThread.RunJobs();
+            Require(ProceduralResourceSchema.Read(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters).Operations[^1].Values[1] == 2,
+                "Editing W must persist its source register.");
+            Require(graph.History.Undo(), "Editing W must support Undo.");
+            Require(ProceduralResourceSchema.Read(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters).Operations[^1].Values[1] == 5,
+                "Undo must restore W's previous source.");
+        }
+        finally { workspace.CloseWorkspace(); window.Close(); }
+    }
     public static void Run()
     {
         _ = new ThemeSettingsService();
         UntouchedProducers();
+        VectorComposition();
         foreach (var name in new[] { "Slash", "Shockwave", "Beam" })
         {
             var sample = ProceduralSamples.Create(name);

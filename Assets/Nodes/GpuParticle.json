@@ -19,6 +19,7 @@
   "outputPorts": [],
   "parameters": [
     { "id": "burstCount", "name": "Burst count", "displayNameKey": "Cpu.Port.BurstCount", "type": "float", "defaultValue": 0 },
-    { "id": "gpuState", "name": "GPU workspace", "type": "gpuState", "defaultValue": {} }
+    { "id": "gpuState", "name": "GPU workspace", "type": "gpuState", "defaultValue": {} },
+    { "id": "particleMaterialBindings", "name": "Particle material links", "type": "string", "defaultValue": "[]", "hidden": true }
   ]
 }

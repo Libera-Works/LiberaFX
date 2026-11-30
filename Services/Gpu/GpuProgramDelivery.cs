@@ -265,7 +265,7 @@ public static class GpuProgramDeliveryService
             var drawMaterials = materialSource is not null && GraphNodeDefinition.Find(materialSource.Kind)?.TypeName == "EngineMaterial"
                 ? ReadMaterialBindings(materialSource, resources, flatNodes, flatIncoming) : null;
             var unreal = CreateDelivery(node.Id, state, compiled, programSequence, ShaderFormat.Usf,
-                proceduralTexture, proceduralMaterial, drawMaterials);
+                proceduralTexture, proceduralMaterial, drawMaterials, node.Parameters);
             var unityShader = compiled.EmitUnityCompute();
             return new GpuExecutableProgram(node.Id, unreal,
                 compiled.ExportMetadataJson(ShaderFormat.UnityCompute), unityShader.Text);
@@ -362,7 +362,7 @@ public static class GpuProgramDeliveryService
     private static GpuProgramDelivery CreateDelivery(Guid nodeId, GpuEditorState state,
         CompiledGpuProgram compiled, long programSequence, ShaderFormat format,
         Guid? proceduralTexture = null, Guid? proceduralMaterial = null,
-        GpuDrawMaterialData? drawMaterials = null)
+        GpuDrawMaterialData? drawMaterials = null, IReadOnlyList<NodeParameterSnapshot>? nodeParameters = null)
     {
         var shader = format switch
         {
@@ -380,7 +380,8 @@ public static class GpuProgramDeliveryService
             return new GpuRendererBinding(f.Id, "builtin:billboard", settings.Material, settings.SizeScale,
                 sprite,
                 proceduralTexture,
-                proceduralMaterial,
+                proceduralMaterial is { } material && ParticleMaterialBindings.Read(nodeParameters, f.Id).Count > 0
+                    ? ParticleMaterialRenderCompilation.MaterialId(nodeId, f.Id, material) : proceduralMaterial,
                 hasMaterials ? drawMaterials!.Materials : null,
                 drawMaterials?.Textures.Length > 0 ? drawMaterials.Textures : null,
                 drawMaterials?.Inputs.Length > 0 ? drawMaterials.Inputs : null);

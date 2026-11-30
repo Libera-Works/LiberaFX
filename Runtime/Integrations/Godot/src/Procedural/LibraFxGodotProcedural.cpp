@@ -628,6 +628,12 @@ auto ProceduralPackageRenderer::drawCount() const -> std::size_t
     }
     return count;
 }
+
+auto ProceduralPackageRenderer::hasResources() const -> bool
+{
+    return !impl_->rootDefinition.resources.empty() || std::any_of(impl_->templates.begin(), impl_->templates.end(),
+        [](const auto& item) { return !item.second.resources.empty(); });
+}
 auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std::uint64_t instance,
     const std::string& resourceId, const godot::Ref<godot::ShaderMaterial>& material) const -> bool
 {

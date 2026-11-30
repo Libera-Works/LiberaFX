@@ -33,12 +33,14 @@ func run() -> void:
 	if not check(player.play_package(FileAccess.get_file_as_bytes("res://TwoParticles.lfxp")) == 0, "Particle package failed: " + player.get_gpu_error()):
 		return
 	player.set_process(false)
-	if not check(player.advance(0.1) == 0, "Particle advance failed: " + player.get_gpu_error()):
+	var advanced: int = player.advance(0.1)
+	if not check(advanced == 0, "Particle advance failed (%d): " % advanced + player.get_gpu_error()):
 		return
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var image := viewport.get_texture().get_image()
+	var gpu := OS.get_environment("LIBERAFX_PARTICLE_MATERIAL_GPU") == "1"
 	var left := 0.0
 	var right := 0.0
 	for y in range(256):
@@ -48,13 +50,17 @@ func run() -> void:
 			else:
 				right += image.get_pixel(x, y).r
 	image.save_png("res://particle-material.png")
-	if not check(left > 10.0 and right > left * 2.0, "Named per-particle values did not reach a single batch: left=%f right=%f" % [left, right]):
+	if gpu:
+		var center := image.get_pixel(128, 128).r
+		if not check(center > 0.1 and center < 0.9, "GPU Custom2 mapping failed: %f" % center):
+			return
+	elif not check(left > 10.0 and right > left * 2.0, "Named per-particle values did not reach a single batch: left=%f right=%f" % [left, right]):
 		return
 	player.stop()
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var stopped := viewport.get_texture().get_image()
-	if not check(stopped.get_pixel(166, 128).r < 0.01, "Stopped particle batch remained visible"):
+	if not check(stopped.get_pixel(128 if gpu else 166, 128).r < 0.01, "Stopped particle batch remained visible"):
 		return
-	print("PASS particle material: distinct named scalar values in one CPU batch, real Vulkan framebuffer, stop disappearance")
+	print("PASS particle material: mapped Custom2, real Vulkan framebuffer, stop disappearance" if gpu else "PASS particle material: distinct scalar values in one CPU batch, real Vulkan framebuffer, stop disappearance")
 	quit(0)

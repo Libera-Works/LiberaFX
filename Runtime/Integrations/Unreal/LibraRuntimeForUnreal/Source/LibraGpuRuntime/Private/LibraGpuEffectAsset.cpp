@@ -1,5 +1,6 @@
 #include "LibraGpuEffectAsset.h"
 #include "LibraParticleSpriteData.h"
+#include "liberafx/gpu/LbGpuParticleLayout.h"
 
 #include "Dom/JsonObject.h"
 #include "Engine/Texture2D.h"
@@ -51,11 +52,11 @@ bool ValidatePacket(const FLibraGpuKernelPacket& packet, int32 capacity,
     auto count = Word(bytes, 12);
     auto registers = Word(bytes, 16);
     if (registers > ULibraGpuEffectAsset::MaximumRegisters || count < registers ||
-        count > registers + 9 || uint64(count) * 64 + 64 != uint64(bytes.Num()) ||
+        count > registers + liberafx::gpu::kGpuAttributeTypes.size() || uint64(count) * 64 + 64 != uint64(bytes.Num()) ||
         uint64(capacity) * (80 + uint64(registers) * 16) > ULibraGpuEffectAsset::MaximumGpuBytes)
         return fail(TEXT("GPU packet or scratch memory limit exceeded."));
 
-    static constexpr uint32 attrTypes[] = {5, 5, 6, 4, 0, 0, 0, 3, 2};
+    static constexpr auto attrTypes = liberafx::gpu::kGpuAttributeTypes;
     static constexpr uint32 uniformTypes[] = {0, 0, 5, 6, 6, 6, 6};
     TArray<uint32> types;
     types.Reserve(registers);
@@ -108,7 +109,7 @@ bool ValidatePacket(const FLibraGpuKernelPacket& packet, int32 capacity,
         }
         else if (op == 1 || op == 18)
         {
-            valid = aux < UE_ARRAY_COUNT(attrTypes) && type == attrTypes[aux];
+            valid = aux < attrTypes.size() && type == attrTypes[aux];
             if (op == 18 && valid)
             {
                 valid = types[args[0]] == type && (writes & (1u << aux)) == 0;

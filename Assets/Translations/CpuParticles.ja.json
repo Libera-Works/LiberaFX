@@ -102,5 +102,21 @@
   "Editor.Node.CpuParticleSetMaterialScalar": "マテリアル値を設定 (Scalar)",
   "Editor.Node.CpuParticleSetMaterialVector2": "マテリアル値を設定 (Vector2)",
   "Editor.Node.CpuParticleSetMaterialVector3": "マテリアル値を設定 (Vector3)",
-  "Editor.Node.CpuParticleSetMaterialVector4": "マテリアル値を設定 (Vector4)"
+  "Editor.Node.CpuParticleSetMaterialVector4": "マテリアル値を設定 (Vector4)",
+  "Particle.MaterialLinks.Title": "粒子の値 → マテリアル",
+  "Particle.MaterialLinks.ConnectMaterial": "Procedural Material を接続すると、渡す粒子の値を設定できます。",
+  "Particle.MaterialLinks.NoParameters": "Material のフローに ParticleParam を追加すると、ここで値を割り当てられます。",
+  "Particle.MaterialLinks.Automatic": "自動（同じ名前の値）",
+  "Particle.MaterialLinks.NamedWriter": "自動 · 同名の書き込みあり",
+  "Particle.MaterialLinks.Unassigned": "未設定 · 0",
+  "Particle.MaterialLinks.Source": "渡す粒子属性",
+  "Particle.MaterialLinks.NormalizedAge": "正規化年齢",
+  "Particle.MaterialLinks.Age": "経過時間",
+  "Particle.MaterialLinks.Life": "寿命",
+  "Particle.MaterialLinks.Seed": "シード",
+  "Particle.MaterialLinks.Color": "カラー",
+  "Particle.MaterialLinks.Invalid": "型または成分が一致していません。粒子属性と成分を選び直してください。",
+  "Particle.MaterialLinks.Stale": "割り当て先のパラメータが削除されたか、この Material では使われていません。",
+  "Particle.MaterialLinks.ClearStale": "使われていない割り当てを解除",
+  "Particle.MaterialLinks.Hint": "値の組み合わせは Material のフローで編集します。UV スクロールには Compose Vector2 で Age と Time を組み合わせられます。"
 }

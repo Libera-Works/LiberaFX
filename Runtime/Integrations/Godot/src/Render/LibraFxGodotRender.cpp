@@ -386,7 +386,8 @@ auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& co
     coordinateFrame_ = frame;
     auto anyChildDraws = std::any_of(templates_.begin(), templates_.end(),
         [](const auto& item) { return !item.draws.empty() || !item.cpuParticles.empty(); });
-    if (rootDraws_.empty() && rootCpuParticles_.empty() && !anyChildDraws && !procedural_->hasDraws()) {
+    if (rootDraws_.empty() && rootCpuParticles_.empty() && !anyChildDraws && !procedural_->hasDraws() &&
+        !procedural_->hasResources()) {
         return Result::Ok;
     }
     root_ = memnew(LibraRenderScopeNode);

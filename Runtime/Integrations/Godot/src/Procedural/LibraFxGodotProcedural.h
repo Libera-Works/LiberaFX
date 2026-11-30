@@ -19,6 +19,7 @@ public:
     auto update(SpawnableHost& host, double time) -> Result;
     void synchronize(bool visible, bool exiting);
     auto hasDraws() const -> bool;
+    auto hasResources() const -> bool;
     auto drawCount() const -> std::size_t;
     auto resolveResourceTexture(const std::uint8_t* container, std::uint64_t instance,
                                 const std::string& resourceId, godot::Ref<godot::Texture2D>& outTexture,

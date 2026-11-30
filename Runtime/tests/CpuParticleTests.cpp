@@ -162,7 +162,7 @@ void scopedNodeTests()
     assert(System::invoke(invocation) == Result::Ok);
     assert(System::invoke(invocation) == Result::QueueRejected);
 }
-void materialFixture(const char* path)
+void materialFixture(const char* path, unsigned slot = 0)
 {
     auto stream = std::ifstream(path, std::ios::binary);
     auto bytes = Bytes(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>{});
@@ -177,9 +177,10 @@ void materialFixture(const char* path)
     for (auto i = 0u; i < 2; ++i)
     {
         auto particle = CpuParticleSnapshot{}; assert(host->cpuParticleAt(id.data(), i, particle) == Result::Ok);
-        std::cout << "material particle " << i << " x=" << particle.position[0] << " size=" << particle.size[0] << " value=" << values[i].custom[0] << std::endl;
+        std::cout << "material particle " << i << " x=" << particle.position[0] << " size=" << particle.size[0]
+            << " custom=" << values[i].custom[0] << "," << values[i].custom[1] << "," << values[i].custom[2] << "," << values[i].custom[3] << std::endl;
         assert(std::abs(particle.position[0] - (i == 0 ? -.6 : .6)) < 1e-6);
-        assert(values[i].custom[0] == (i == 0 ? .25f : .75f));
+        assert(values[i].custom[slot] == (i == 0 ? .25f : .75f));
     }
 }
 void compiledFixture(const char* path)
@@ -245,6 +246,10 @@ auto main(int argc, char** argv) -> int
     if (argc == 3 && std::strcmp(argv[1], "--material") == 0)
     {
         liberafx::cpu_particle_tests::materialFixture(argv[2]);
+    }
+    if (argc == 3 && std::strcmp(argv[1], "--material-z") == 0)
+    {
+        liberafx::cpu_particle_tests::materialFixture(argv[2], 2);
     }
     return 0;
 }

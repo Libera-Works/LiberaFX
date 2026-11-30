@@ -122,7 +122,7 @@
   "Procedural.Pixel.Invert": "反転",
   "Procedural.Pixel.Smoothstep": "滑らかな段階",
   "Procedural.Pixel.ColorRamp": "色のグラデーション",
-  "Procedural.Pixel.Channel": "チャンネル",
+  "Procedural.Pixel.Channel": "チャンネル分解（Scalar）",
   "Procedural.Pixel.AlphaMask": "アルファマスク",
   "Procedural.Pixel.TextureSample": "テクスチャ参照",
   "Procedural.Pixel.Output": "出力",
@@ -183,7 +183,7 @@
   "Procedural.Parameter.Power": "指数",
   "Procedural.Parameter.Lower": "下限",
   "Procedural.Parameter.Upper": "上限",
-  "Procedural.Parameter.Channel": "チャンネル（R=0、G=1、B=2、A=3）",
+  "Procedural.Parameter.Channel": "取り出す成分",
   "Procedural.Parameter.TextureSlot": "テクスチャスロット（0～3）",
   "Procedural.Parameter.StartRed": "開始色 赤",
   "Procedural.Parameter.EndRed": "終了色 赤",
@@ -220,5 +220,12 @@
   "Procedural.Parameter.StartFrame": "開始フレーム",
   "Procedural.ParameterName": "パラメータ名",
   "Procedural.Width": "値の型",
-  "Procedural.Phase": "位相（フレーム）"
+  "Procedural.Phase": "位相（フレーム）",
+  "Procedural.Pixel.ComposeVector2": "Vector2 を合成",
+  "Procedural.ComponentX": "X（U）",
+  "Procedural.ComponentY": "Y（V）",
+  "Procedural.Pixel.ComposeVector3": "Vector3 を合成",
+  "Procedural.Pixel.ComposeVector4": "Vector4 を合成",
+  "Procedural.ComponentZ": "Z（B）",
+  "Procedural.ComponentW": "W（A）"
 }

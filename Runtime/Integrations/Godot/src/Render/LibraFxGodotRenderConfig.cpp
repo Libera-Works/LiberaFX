@@ -714,9 +714,6 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             if (!parseId(idText, draw.nodeId) ||
                 std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) {
                     return existing.nodeId == draw.nodeId;
-                }) ||
-                std::any_of(particleDraws.begin(), particleDraws.end(), [&draw](const auto& existing) {
-                    return existing.nodeId == draw.nodeId;
                 })) {
                 return Result::InvalidBinary;
             }
