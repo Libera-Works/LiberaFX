@@ -11,11 +11,10 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "inputPorts": [
-    { "id": "material", "name": "Material", "portType": "ProceduralMaterial", "category": "Parameter" }
+    { "id": "material", "name": "Material", "portType": "Material", "category": "Parameter" }
   ],
   "outputPorts": [],
   "parameters": [
-    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" },
     {
       "id": "textureSource",
       "name": "Texture source",

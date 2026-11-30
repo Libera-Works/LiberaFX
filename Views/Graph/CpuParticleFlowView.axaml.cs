@@ -176,7 +176,7 @@ public partial class CpuParticleFlowView : UserControl
         {
             var inputTypeName = port.PortType switch
             {
-                "ProceduralMaterial" => "CpuParticleInputMaterial",
+                "Material" or "ProceduralMaterial" => "CpuParticleInputMaterial",
                 _ => null
             };
             if (inputTypeName is null) continue;

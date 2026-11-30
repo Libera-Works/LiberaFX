@@ -101,8 +101,8 @@ internal static class CpuParticleFlowTests
             graph.NavigateToGraph(0);
             Pump();
             var cpuNode = graph.Nodes.Single(n => n.Id == cpu.Id);
-            Require(cpuNode.Definition.InputPorts?.Count(p => p.PortType == "ProceduralMaterial") == 1,
-                "A default CpuParticle node must automatically expose 1 ProceduralMaterial input port for its Sprite Draw.");
+            Require(cpuNode.Definition.InputPorts?.Count(p => p.PortType is "Material" or "ProceduralMaterial") == 1,
+                "A default CpuParticle node must automatically expose 1 Material input port for its Sprite Draw.");
             graph.EnterGraph(cpuNode);
             Pump();
             var addRendererBtn = editor.GetVisualDescendants().OfType<Button>()
@@ -123,7 +123,7 @@ internal static class CpuParticleFlowTests
             graph.NavigateToGraph(0);
             Pump();
             cpuNode = graph.Nodes.Single(n => n.Id == cpu.Id);
-            var materialPorts = cpuNode.Definition.InputPorts?.Where(p => p.PortType == "ProceduralMaterial").ToArray() ?? [];
+            var materialPorts = cpuNode.Definition.InputPorts?.Where(p => p.PortType is "Material" or "ProceduralMaterial").ToArray() ?? [];
             Require(materialPorts.Length == 2 && materialPorts[0].Name != materialPorts[1].Name &&
                 materialPorts.Any(p => p.Name.Contains("#1", StringComparison.Ordinal)) &&
                 materialPorts.Any(p => p.Name.Contains("#2", StringComparison.Ordinal)),

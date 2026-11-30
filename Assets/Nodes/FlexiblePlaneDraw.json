@@ -12,7 +12,7 @@
   "portCategory": "Parameter",
   "inputPorts": [
     { "id": "points", "name": "Points", "displayNameKey": "FlexiblePlane.Points", "portType": "FlexiblePlanePoints" },
-    { "id": "proceduralMaterial", "name": "Procedural Material", "displayNameKey": "FlexiblePlane.ProceduralMaterial", "portType": "ProceduralMaterial" },
+    { "id": "proceduralMaterial", "name": "Material", "displayNameKey": "FlexiblePlane.ProceduralMaterial", "portType": "Material" },
     { "id": "width", "name": "Width multiplier", "displayNameKey": "FlexiblePlane.WidthMultiplier", "portType": "Float" },
     { "id": "tint", "name": "Tint", "displayNameKey": "FlexiblePlane.Tint", "portType": "FloatX4" }
   ],

@@ -26,6 +26,8 @@
   "Editor.Node.CpuParticleUpdate":"Update",
   "Editor.Node.CpuParticleSpriteDraw":"CPU Particle Sprite Draw",
   "Editor.Node.CpuParticleSpriteAnimationDraw":"CPU Particle Sprite Animation Draw",
+  "Editor.Node.EngineMaterial":"Engine Material",
+  "EngineMaterial.Description":"Bind an engine material asset and its dynamic parameters to a renderer Material input.",
   "Editor.Node.CpuParticleStageEvent":"CPU Stage Event",
   "Editor.Node.CpuParticlePosition":"Particle Position",
   "Editor.Node.CpuParticleVelocity":"Particle Velocity",

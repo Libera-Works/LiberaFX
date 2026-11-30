@@ -14,7 +14,7 @@
     { "id": "burstCount", "name": "Burst count", "displayNameKey": "Cpu.Port.BurstCount", "portType": "Float", "category": "Parameter", "defaultValue": 0 },
     { "id": "emitterMatrix", "name": "Emitter Matrix", "displayNameKey": "Gpu.EmitterMatrix", "portType": "Matrix" },
     { "id": "drawMatrix", "name": "Draw Matrix", "displayNameKey": "Gpu.DrawMatrix", "portType": "Matrix" },
-    { "id": "proceduralMaterial", "name": "Procedural Material", "portType": "ProceduralMaterial" }
+    { "id": "proceduralMaterial", "name": "Material", "portType": "Material" }
   ],
   "outputPorts": [],
   "parameters": [

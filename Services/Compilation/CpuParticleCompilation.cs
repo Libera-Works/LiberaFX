@@ -688,6 +688,15 @@ public static class CpuParticleCompilation
 
             var materialEdge = system.ChildGraph.Connections.SingleOrDefault(e =>
                 e.TargetNodeId == draw.Id && e.TargetPortId == "material");
+            var outerPortId = materialEdge is not null
+                ? CpuParticleSchema.PortId(materialEdge.SourceNodeId)
+                : "proceduralMaterial";
+            var outerMatEdge = flatIncoming[system.Id].FirstOrDefault(e => e.TargetPortId == outerPortId);
+            var engineMaterialNode = outerMatEdge is not null &&
+                flatNodes.TryGetValue(outerMatEdge.SourceNodeId, out var outerSrc) &&
+                GraphNodeDefinition.Find(outerSrc.Kind)?.TypeName == "EngineMaterial"
+                ? outerSrc
+                : null;
             var proceduralTexture = ProceduralProgramBindings.Source(system, "proceduralTexture", "ProceduralTexture",
                 flatNodes, flatIncoming, emptyScopes);
             var proceduralMaterial = materialEdge is not null
@@ -696,29 +705,33 @@ public static class CpuParticleCompilation
                 : ProceduralProgramBindings.Source(system, "proceduralMaterial", "ProceduralMaterial",
                     flatNodes, flatIncoming, emptyScopes);
 
-            var baseDrawDef = GraphNodeDefinition.All.Single(d => d.Kind == draw.Kind);
-            var drawDef = RenderNodeSchema.Effective(baseDrawDef, draw.Parameters);
-            var materialEntries = RenderNodeSchema.Read(drawDef, draw.Parameters);
-            var materialSlots = RenderNodeSchema.ReadMaterials(drawDef, draw.Parameters);
+            var matSourceNode = engineMaterialNode ?? draw;
+            var matScope = engineMaterialNode is not null
+                ? (resources?.GetInstancePath(engineMaterialNode.Id, item.Scope) ?? item.Scope)
+                : scope;
+            var baseDrawDef = GraphNodeDefinition.All.Single(d => d.Kind == matSourceNode.Kind);
+            var drawDef = RenderNodeSchema.Effective(baseDrawDef, matSourceNode.Parameters);
+            var materialEntries = RenderNodeSchema.Read(drawDef, matSourceNode.Parameters);
+            var materialSlots = RenderNodeSchema.ReadMaterials(drawDef, matSourceNode.Parameters);
             var materials = materialSlots
                 .Where(slot => !string.IsNullOrEmpty(slot.Path) ||
-                    resources?.HasResourceUse(draw.Id, $"material:{slot.Slot}", scope) == true)
+                    resources?.HasResourceUse(matSourceNode.Id, $"material:{slot.Slot}", matScope) == true)
                 .Select(slot => new
                 {
                     slot = slot.Slot,
-                    path = resources?.ResolvePath(draw.Id, $"material:{slot.Slot}", "material",
-                        slot.Path, scope) ?? slot.Path
+                    path = resources?.ResolvePath(matSourceNode.Id, $"material:{slot.Slot}", "material",
+                        slot.Path, matScope) ?? slot.Path
                 }).ToArray();
             var textures = materialEntries.Where(entry => entry.Kind == "texture")
                 .Select(entry =>
                 {
-                    var rawTex = draw.Parameters?.FirstOrDefault(p => p.Id == entry.Id)?.Value.GetString()
+                    var rawTex = matSourceNode.Parameters?.FirstOrDefault(p => p.Id == entry.Id)?.Value.GetString()
                         ?? drawDef.Parameters.Single(p => p.Id == entry.Id).DefaultValue.GetString() ?? "";
                     return new
                     {
                         name = entry.Name,
                         slot = entry.Slot,
-                        path = resources?.ResolvePath(draw.Id, "texture:" + entry.Id, "texture", rawTex, scope) ?? rawTex,
+                        path = resources?.ResolvePath(matSourceNode.Id, "texture:" + entry.Id, "texture", rawTex, matScope) ?? rawTex,
                         association = RenderNodeSchema.MaterialAssociation(entry),
                         index = entry.Index
                     };
@@ -727,7 +740,7 @@ public static class CpuParticleCompilation
                 .Select(entry =>
                 {
                     var declared = drawDef.Parameters.Single(p => p.Id == entry.Id);
-                    var val = draw.Parameters?.FirstOrDefault(p => p.Id == entry.Id)?.Value ?? declared.DefaultValue;
+                    var val = matSourceNode.Parameters?.FirstOrDefault(p => p.Id == entry.Id)?.Value ?? declared.DefaultValue;
                     var defaults = entry.Kind == "scalar"
                         ? new[] { val.GetDouble() }
                         : val.EnumerateArray().Select(v => v.GetDouble()).ToArray();
@@ -754,7 +767,7 @@ public static class CpuParticleCompilation
             {
                 if (proceduralMaterial is not null) path = "builtin:procedural-material";
                 else if (proceduralTexture is not null) path = "builtin:procedural-texture";
-                else if (materials.Length > 0) path = "builtin:white";
+                else if (materials.Length > 0 || engineMaterialNode is not null) path = "builtin:white";
                 else if (isSpriteAnim) path = "builtin:white";
             }
 

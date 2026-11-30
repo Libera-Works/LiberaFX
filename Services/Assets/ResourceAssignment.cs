@@ -65,7 +65,7 @@ public static class ResourceAssignment
             return targets;
         }
         var expected = node.Definition.TypeName == "ModelDraw" ? "model" : "texture";
-        if (asset.AssetClass == expected && node.Definition.TypeName != "GpuParticle")
+        if (asset.AssetClass == expected && node.Definition.TypeName is not ("GpuParticle" or "EngineMaterial"))
             targets.Add(new(node.Id, ResourceTargetKind.RenderAsset, "assetPath",
                 LocalizationService.Shared.Get("Resources.RenderTarget", node.Name)));
         if (RenderNodeSchema.IsTextureOnlyDraw(node.Definition))
@@ -75,7 +75,7 @@ public static class ResourceAssignment
         if (asset.AssetClass == "material")
         {
             var materials = RenderNodeSchema.ReadMaterials(node.Definition, node.Parameters);
-            if (materials.Count == 0 && node.Definition.TypeName is "CpuParticleSpriteDraw" or "GpuParticle")
+            if (materials.Count == 0 && node.Definition.TypeName is "CpuParticleSpriteDraw" or "GpuParticle" or "EngineMaterial")
             {
                 targets.Add(new(node.Id, ResourceTargetKind.RenderMaterial,
                     RenderNodeSchema.MaterialSlotId(0),

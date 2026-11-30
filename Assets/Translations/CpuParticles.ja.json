@@ -26,6 +26,8 @@
   "Editor.Node.CpuParticleUpdate":"更新",
   "Editor.Node.CpuParticleSpriteDraw":"CPU パーティクル Sprite Draw",
   "Editor.Node.CpuParticleSpriteAnimationDraw":"CPU パーティクル Sprite Animation Draw",
+  "Editor.Node.EngineMaterial":"エンジンマテリアル (Engine Material)",
+  "EngineMaterial.Description":"エンジン側のマテリアルアセットと動的パラメーターを、Renderer の Material ピンへ接続します。",
   "Editor.Node.CpuParticleStageEvent":"CPU ステージイベント",
   "Editor.Node.CpuParticlePosition":"粒子の位置",
   "Editor.Node.CpuParticleVelocity":"粒子の速度",

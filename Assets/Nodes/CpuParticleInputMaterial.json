@@ -8,11 +8,11 @@
   "displayNameKey": "Editor.Node.CpuParticleInputMaterial",
   "group": "CPU Particles",
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
-  "portType": "ProceduralMaterial",
+  "portType": "Material",
   "portCategory": "Parameter",
   "inputPorts": [],
   "outputPorts": [
-    { "id": "value", "name": "Material", "portType": "ProceduralMaterial", "category": "Parameter" }
+    { "id": "value", "name": "Material", "portType": "Material", "category": "Parameter" }
   ],
   "parameters": []
 }

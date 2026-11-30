@@ -453,19 +453,21 @@ public static class CpuParticleCompilationTests
         var procMat = Node("ProceduralMaterial");
         var system = Node("CpuParticle");
         var child = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind);
-        var draw = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpriteDraw");
         var inputMat = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMaterial");
         var matSchema = RenderNodeSchema.EncodeMaterials([new(0, "/Game/Materials/M_CpuMat", "M_CpuMat", [])]);
-        system = system with
+        var engineMat = Node("EngineMaterial", Parameter("materialSchema", "string", matSchema));
+        system = system with { ChildGraph = child };
+        var engineGraph = new GraphSnapshot([engineMat, system],
+            [new(engineMat.Id, system.Id, CpuParticleSchema.PortId(inputMat.Id), "value")]);
+        var enginePkg = SpawnableGroupPackage.Compile(engineGraph);
+        using (var engineRender = JsonDocument.Parse(enginePkg.RootRenderConfiguration))
         {
-            ChildGraph = child with
-            {
-                Nodes = child.Nodes.Select(n => n.Id != draw.Id ? n : n with
-                {
-                    Parameters = [Parameter("materialSchema", "string", matSchema)]
-                }).ToArray()
-            }
-        };
+            var item = engineRender.RootElement.GetProperty("cpuParticles")[0];
+            Require(item.GetProperty("materials")[0].GetProperty("path").GetString() == "/Game/Materials/M_CpuMat",
+                "EngineMaterial connected to CpuParticle Material pin must emit its material path.");
+            Require(!item.TryGetProperty("proceduralMaterial", out _),
+                "EngineMaterial-wired CPU particle must not emit proceduralMaterial.");
+        }
         var cpuGraph = new GraphSnapshot([procTex, procMat, system],
             [new(procTex.Id, procMat.Id, "texture0", "value"), new(procMat.Id, system.Id, CpuParticleSchema.PortId(inputMat.Id), "value")]);
         var cpuPkg = SpawnableGroupPackage.Compile(cpuGraph);
@@ -475,8 +477,8 @@ public static class CpuParticleCompilationTests
             Require(root.GetProperty("cpuParticleVersion").GetInt32() == 5, "CPU particle materials require version 5.");
             var item = root.GetProperty("cpuParticles")[0];
             Require(item.GetProperty("proceduralMaterial").GetGuid() == procMat.Id, "CPU particle must emit proceduralMaterial.");
-            Require(item.GetProperty("materials")[0].GetProperty("path").GetString() == "/Game/Materials/M_CpuMat",
-                "CPU particle must emit engine material slot 0.");
+            Require(!item.TryGetProperty("materials", out _),
+                "ProceduralMaterial-wired CPU particle must not emit engine materials.");
             Require(root.GetProperty("proceduralResources").EnumerateArray()
                 .Any(r => r.GetProperty("nodeId").GetGuid() == procMat.Id),
                 "CPU particle proceduralMaterial must be included in proceduralResources.");

@@ -13,6 +13,13 @@ internal static class ProceduralProgramBindings
     {
         var edges = incoming[consumer.Id].Where(e => e.TargetPortId == port).ToArray();
         if (edges.Length == 0) return null;
+        if (edges.Length == 1 && nodes.TryGetValue(edges[0].SourceNodeId, out var engineSource) &&
+            expected == "ProceduralMaterial" && GraphNodeDefinition.Find(engineSource.Kind)?.TypeName == "EngineMaterial" &&
+            edges[0].SourcePortId == "value" &&
+            (scopes.GetValueOrDefault(consumer.Id) ?? []).SequenceEqual(scopes.GetValueOrDefault(engineSource.Id) ?? []))
+        {
+            return null;
+        }
         if (edges.Length != 1 || !nodes.TryGetValue(edges[0].SourceNodeId, out var source) ||
             ProceduralResourceSchema.Name(source.Kind) != expected || edges[0].SourcePortId != "value" ||
             !(scopes.GetValueOrDefault(consumer.Id) ?? []).SequenceEqual(scopes.GetValueOrDefault(source.Id) ?? []))
