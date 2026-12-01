@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -27,6 +28,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     Require(GraphicsSettings.currentRenderPipeline != null, "The isolated project's SRP is not active.");
                 }
+                VerifyCpuMeshInputCopy();
                 var shader = Shader.Find("Hidden/LiberaFx/Verification/InstancedUnlit");
                 if (!shader || !shader.isSupported)
                 {
@@ -650,6 +652,32 @@ namespace LiberaFx.Unity.Editor
                 width = defaults.Length,
                 defaults = defaults
             };
+        }
+
+        // CPU mesh storage only: this says nothing about a submitted draw's
+        // final GPU use or when its Mesh may be retired.
+        private static void VerifyCpuMeshInputCopy()
+        {
+            var mesh = new Mesh { name = "Libera FX CPU mesh copy verification" };
+            try
+            {
+                var vertices = new List<Vector3> { Vector3.zero, Vector3.right, Vector3.up };
+                var indices = new List<int> { 0, 1, 2 };
+                mesh.SetVertices(vertices);
+                mesh.SetTriangles(indices, 0);
+                vertices[0] = new Vector3(9, 0, 0);
+                indices[0] = 2;
+                var copiedVertices = new List<Vector3>();
+                mesh.GetVertices(copiedVertices);
+                var copiedIndices = mesh.GetIndices(0);
+                Require(copiedVertices.Count == 3 && copiedVertices[0] == Vector3.zero &&
+                    copiedIndices.Length == 3 && copiedIndices[0] == 0,
+                    "Mesh input collections were not copied into CPU mesh storage.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(mesh);
+            }
         }
 
         private static Mesh CreateQuad()

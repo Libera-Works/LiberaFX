@@ -787,6 +787,26 @@ auto RunFlexiblePlaneAcceptance(FAutomationTestBase& test, const FString& fixtur
         texture->RemoveFromRoot();
         return false;
     }
+    // A second independent view must receive the same indexed geometry; this
+    // covers the dynamic-mesh builder path, not CPU Ribbon or GPU retirement.
+    auto secondCapture = CreateCapture(*world, FVector(1.0, 0.0, 0.0), 8.0);
+    if (!test.TestNotNull(TEXT("Second FlexiblePlane scene capture"), secondCapture.Component))
+    {
+        component->Stop();
+        texture->RemoveFromRoot();
+        return false;
+    }
+    secondCapture.Actor->SetActorLocationAndRotation(FVector(1.0, 0.0, 8.0), FRotator(-90.0, 0.0, 0.0));
+    auto secondPixels = TArray<FColor>{};
+    if (!test.TestTrue(TEXT("Second FlexiblePlane capture is readable"),
+            CapturePixels(*world, secondCapture, secondPixels)) ||
+        !test.TestTrue(TEXT("Second view receives FlexiblePlane indexed colors"),
+            HasRedPixels(secondPixels) && HasGreenPixels(secondPixels)))
+    {
+        component->Stop();
+        texture->RemoveFromRoot();
+        return false;
+    }
     component->Stop();
     FlushRenderingCommands();
     component->GetNativeRenderSubmissionStats(logical, primitives, batches,
@@ -797,6 +817,10 @@ auto RunFlexiblePlaneAcceptance(FAutomationTestBase& test, const FString& fixtur
             CapturePixels(*world, capture, pixels)) ||
         !test.TestTrue(TEXT("FlexiblePlane Stop/flush removes its rendered colors"),
             !HasRedPixels(pixels) && !HasGreenPixels(pixels)) ||
+        !test.TestTrue(TEXT("Second stopped FlexiblePlane capture is readable"),
+            CapturePixels(*world, secondCapture, secondPixels)) ||
+        !test.TestTrue(TEXT("FlexiblePlane Stop/flush removes second view colors"),
+            !HasRedPixels(secondPixels) && !HasGreenPixels(secondPixels)) ||
         !test.TestTrue(TEXT("FlexiblePlane stopped evidence is saved"),
             SavePixels(outputDirectory, TEXT("flexible-plane-stopped.png"), pixels)))
     {

@@ -8,6 +8,8 @@
 #include "InstanceDataSceneProxy.h"
 #include "InstancedStaticMeshSceneProxyDesc.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialRenderProxy.h"
+#include "MaterialShared.h"
 #include "Misc/EngineVersionComparison.h"
 #include "PrimitiveSceneProxy.h"
 #include "PrimitiveSceneProxyDesc.h"
@@ -17,6 +19,7 @@
 #include "SceneView.h"
 #include "StaticMeshSceneProxy.h"
 #include "StaticMeshSceneProxyDesc.h"
+#include <utility>
 
 class FLibraMutableInstanceDataSceneProxy final : public FInstanceDataSceneProxy
 {
@@ -138,8 +141,10 @@ class FLibraFlexiblePlaneSceneProxy final : public FPrimitiveSceneProxy
 {
 public:
     FLibraFlexiblePlaneSceneProxy(const FPrimitiveSceneProxyDesc& description,
-        UMaterialInterface& material, TSharedPtr<FLibraProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry)
-        : FPrimitiveSceneProxy(description), ProceduralGeometry(MoveTemp(proceduralGeometry))
+        UMaterialInterface& material, TSharedPtr<FLibraProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry,
+        std::shared_ptr<std::atomic<bool>> exactMaterialFailure)
+        : FPrimitiveSceneProxy(description), ProceduralGeometry(MoveTemp(proceduralGeometry)),
+          ExactMaterialFailure(std::move(exactMaterialFailure))
     {
         MaterialProxy = material.GetRenderProxy();
 #if UE_VERSION_OLDER_THAN(5, 7, 0)
@@ -164,19 +169,32 @@ public:
             {
                 continue;
             }
+            if (ExactMaterialFailure)
+            {
+                if (ExactMaterialFailure->load(std::memory_order_acquire))
+                {
+                    continue;
+                }
+                const auto* exact = MaterialProxy ? MaterialProxy->GetMaterialNoFallback(views[viewIndex]->GetFeatureLevel()) : nullptr;
+                if (!exact || !exact->IsRenderingThreadShaderMapComplete())
+                {
+                    ExactMaterialFailure->store(true, std::memory_order_release);
+                    continue;
+                }
+            }
             if (ProceduralGeometry)
             {
                 ProceduralGeometry->Draw(*this, MaterialProxy, viewIndex, collector);
                 continue;
             }
-            auto builder = FDynamicMeshBuilder(views[viewIndex]->GetFeatureLevel());
-            builder.AddVertices(Vertices);
-            for (auto triangle = 0; triangle < Indices.Num(); triangle += 3)
+            if (Vertices.IsEmpty())
             {
-                builder.AddTriangle(static_cast<int32>(Indices[triangle]),
-                    static_cast<int32>(Indices[triangle + 1]),
-                    static_cast<int32>(Indices[triangle + 2]));
+                continue;
             }
+            auto builder = FDynamicMeshBuilder(views[viewIndex]->GetFeatureLevel());
+            builder.ReserveVertices(Vertices.Num());
+            builder.AddVertices(Vertices);
+            builder.AddTriangles(Indices);
             builder.GetMesh(GetLocalToWorld(), MaterialProxy, SDPG_World, true, false,
                 viewIndex, collector);
         }
@@ -217,6 +235,7 @@ private:
     FMaterialRelevance MaterialRelevance;
     std::atomic<bool> bOwnerVisible = true;
     TSharedPtr<FLibraProceduralGeometry, ESPMode::ThreadSafe> ProceduralGeometry;
+    std::shared_ptr<std::atomic<bool>> ExactMaterialFailure;
 };
 
 struct FLibraFlexiblePlaneSceneProxyDesc final : FPrimitiveSceneProxyDesc
@@ -630,7 +649,8 @@ FLibraNativeMeshPrimitive::~FLibraNativeMeshPrimitive()
 
 bool FLibraNativeFlexiblePlanePrimitive::Create(ULibraSpawnableComponent& owner,
     UMaterialInterface* material, const FTransform& worldTransform,
-    TSharedPtr<FLibraProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry)
+    TSharedPtr<FLibraProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry,
+    std::shared_ptr<std::atomic<bool>> exactMaterialFailure)
 {
     check(IsInGameThread());
     auto* actor = owner.GetOwner();
@@ -658,7 +678,8 @@ bool FLibraNativeFlexiblePlanePrimitive::Create(ULibraSpawnableComponent& owner,
     MaterialObject.Reset(material);
     LibraNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData,
         CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds);
-    SceneData.SceneProxy = new FLibraFlexiblePlaneSceneProxy(proxyDesc, *material, MoveTemp(proceduralGeometry));
+    SceneData.SceneProxy = new FLibraFlexiblePlaneSceneProxy(proxyDesc, *material,
+        MoveTemp(proceduralGeometry), std::move(exactMaterialFailure));
     if (!SceneData.SceneProxy)
     {
         return false;
@@ -668,10 +689,15 @@ bool FLibraNativeFlexiblePlanePrimitive::Create(ULibraSpawnableComponent& owner,
     return true;
 }
 
-void FLibraNativeFlexiblePlanePrimitive::SetGeometry(TArray<FDynamicMeshVertex>& vertices,
+bool FLibraNativeFlexiblePlanePrimitive::SetGeometry(TArray<FDynamicMeshVertex>& vertices,
     TArray<uint32>& indices, FRenderCommandFence& uploadFence, const FTransform& worldTransform)
 {
     check(IsInGameThread());
+    auto* proxy = static_cast<FLibraFlexiblePlaneSceneProxy*>(SceneDesc.GetSceneProxy());
+    if (!bAdded || !Scene || !proxy || !uploadFence.IsFenceComplete())
+    {
+        return false;
+    }
     const auto geometryBytes = uint64(vertices.Num()) * sizeof(FDynamicMeshVertex) +
         uint64(indices.Num()) * sizeof(uint32);
     auto bounds = FBox(ForceInit);
@@ -686,15 +712,13 @@ void FLibraNativeFlexiblePlanePrimitive::SetGeometry(TArray<FDynamicMeshVertex>&
     LocalBounds = FBoxSphereBounds(bounds);
     SetTransform(worldTransform);
     SubmittedBytes += geometryBytes;
-    if (auto* proxy = static_cast<FLibraFlexiblePlaneSceneProxy*>(SceneDesc.GetSceneProxy()))
-    {
-        ENQUEUE_RENDER_COMMAND(LibraFlexiblePlaneGeometry)(
-            [proxy, &vertices, &indices](FRHICommandListImmediate&)
-            {
-                proxy->SetGeometry(vertices, indices);
-            });
-        uploadFence.BeginFence();
-    }
+    ENQUEUE_RENDER_COMMAND(LibraFlexiblePlaneGeometry)(
+        [proxy, &vertices, &indices](FRHICommandListImmediate&)
+        {
+            proxy->SetGeometry(vertices, indices);
+        });
+    uploadFence.BeginFence();
+    return true;
 }
 
 void FLibraNativeFlexiblePlanePrimitive::SetLocalBounds(const FBoxSphereBounds& bounds)

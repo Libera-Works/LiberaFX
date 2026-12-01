@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
+using Avalonia.Controls;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
@@ -10,6 +12,7 @@ using LiberaFx.Services.Project;
 using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Graph;
 using LiberaFx.Services.Compilation;
 
 internal static class MatrixNodeTests
@@ -17,6 +20,7 @@ internal static class MatrixNodeTests
     public static void Run(string? fixtureDirectory = null)
     {
         VerifyAuthoring();
+        VerifyCpuEmitterDeltaAuthoring();
         VerifyLowering(fixtureDirectory);
         VerifyParentInput(fixtureDirectory);
         VerifyDefaultsAndFailures(fixtureDirectory);
@@ -34,6 +38,216 @@ internal static class MatrixNodeTests
         Require(bundled.Nodes.Count == dedicated.Nodes.Count, "The delivered compact sample must match the dedicated graph.");
         _ = VfxProgram.Compile(bundled);
         VerifySolarFixtures(bundled, fixtureDirectory);
+    }
+
+    private static void VerifyCpuEmitterDeltaAuthoring()
+    {
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var provider = new ActiveGraphProvider(workspace);
+        var system = workspace.CreateNode(new("CpuParticle"));
+        Require(workspace.EnterGraph(system), "CPU container must open.");
+        var update = workspace.Nodes.Single(node => node.Definition.TypeName == "CpuParticleUpdate");
+        Require(workspace.EnterGraph(update), "CPU Update must open.");
+
+        var catalog = new NodeCatalogViewModel(provider) { SearchText = "Emitter Delta Row" };
+        Require(catalog.Groups.SelectMany(group => group.Nodes).Count() == 0,
+            "The editor node search must not expose legacy delta rows.");
+        for (var row = 0; row < 4; row++)
+        {
+            var definition = GraphNodeDefinition.Core.Single(item => item.TypeName == $"CpuParticleDeltaRow{row}");
+            Require(definition.IsInternalRuntime && !workspace.AvailableNodeDefinitions.Contains(definition) &&
+                    GraphNodeDefinition.Find(definition.Kind) == definition &&
+                    definition.TypeId == Guid.Parse($"7c7e1000-2521-4bdb-b8a0-2100000000{0x5c + row:x2}") &&
+                    definition.OutputPorts!.Single().Id == "value",
+                "Legacy delta rows must remain registered but unavailable for creation.");
+            try
+            {
+                workspace.CreateNode(definition.Kind);
+                throw new InvalidOperationException("A legacy delta row was created from the editor.");
+            }
+            catch (ArgumentException) { }
+            foreach (var identifier in new[] { definition.Kind.Value, definition.QualifiedName, definition.TypeId.ToString("D") })
+            {
+                var create = LiberaFxMcpTools.CreateNode(provider, identifier);
+                Dispatcher.UIThread.RunJobs();
+                try
+                {
+                    create.GetAwaiter().GetResult();
+                    throw new InvalidOperationException("MCP created a legacy delta row.");
+                }
+                catch (ModelContextProtocol.McpException) { }
+            }
+        }
+        var list = LiberaFxMcpTools.ListNodeTypes(provider, query: "CpuParticleDeltaRow", limit: 100);
+        Dispatcher.UIThread.RunJobs();
+        using (var result = JsonDocument.Parse(list.GetAwaiter().GetResult()))
+            Require(result.RootElement.GetArrayLength() == 0, "MCP must not list legacy delta rows.");
+
+        var emitter = workspace.CreateNode(new("CpuParticleEmitterInput"));
+        var point = workspace.CreateNode(new("TransformPoint"));
+        var deltaPort = emitter.OutputPorts.Single(port => port.Id == "deltaMatrix");
+        var unwired = workspace.CreateCurrentSnapshot();
+        Require(deltaPort.PortType == "Matrix" &&
+                deltaPort.Name == LocalizationService.Shared.GetNodeLabel("Cpu.EmitterInput.DeltaMatrix", "Delta Matrix") &&
+                workspace.TryConnectNodes(emitter, point, out _, "matrix", "deltaMatrix"),
+            "Emitter Input Delta Matrix must connect directly to a Matrix consumer.");
+        var emitterId = emitter.Id;
+        var pointId = point.Id;
+        var wired = workspace.CreateCurrentSnapshot();
+        Require(wired.Connections.Any(edge => edge.SourceNodeId == emitterId && edge.SourcePortId == "deltaMatrix" &&
+                edge.TargetNodeId == pointId && edge.TargetPortId == "matrix"),
+            "The named Delta Matrix connection must be present.");
+        Require(workspace.History.Undo() && GraphSnapshot.ContentEquals(unwired, workspace.CreateCurrentSnapshot()) &&
+                !workspace.CreateCurrentSnapshot().Connections.Any(edge =>
+                    edge.SourceNodeId == emitterId && edge.SourcePortId == "deltaMatrix" &&
+                    edge.TargetNodeId == pointId && edge.TargetPortId == "matrix"),
+            "Undo must remove the Delta Matrix connection.");
+        Require(workspace.History.Redo() && GraphSnapshot.ContentEquals(wired, workspace.CreateCurrentSnapshot()) &&
+                workspace.CreateCurrentSnapshot().Connections.Any(edge =>
+                    edge.SourceNodeId == emitterId && edge.SourcePortId == "deltaMatrix" &&
+                    edge.TargetNodeId == pointId && edge.TargetPortId == "matrix"),
+            "Redo must restore the Delta Matrix connection.");
+        emitter = workspace.GetNode(emitterId);
+        point = workspace.GetNode(pointId);
+        var ports = LiberaFxMcpTools.DescribeNodePorts(provider, emitter.Id.ToString("D"));
+        Dispatcher.UIThread.RunJobs();
+        using (var result = JsonDocument.Parse(ports.GetAwaiter().GetResult()))
+            Require(result.RootElement.GetProperty("outputPorts").EnumerateArray().Any(port =>
+                    port.GetProperty("id").GetString() == "deltaMatrix" &&
+                    port.GetProperty("portType").GetString() == "Matrix"),
+                "MCP must expose the named Matrix output.");
+        var attributes = workspace.Nodes.Single(node => node.Definition.TypeName == "CpuParticleAttributesOutput");
+        var input = workspace.Nodes.Single(node => node.Definition.TypeName == "CpuParticleAttributesInput");
+        workspace.DisconnectConnection(workspace.Connections.Single(edge =>
+            edge.Target.Id == attributes.Id && edge.TargetPortId == "position"));
+        Require(workspace.TryConnectNodes(input, point, out _, "point", "position") &&
+                workspace.TryConnectNodes(point, attributes, out _, "position", "value"),
+            "The transformed particle position must feed the Update output.");
+        var noEmitterPackage = SpawnableGroupPackage.Compile(workspace.CreateSnapshot());
+        for (var row = 0; row < 4; row++)
+        {
+            var definition = GraphNodeDefinition.Core.Single(item => item.TypeName == $"CpuParticleDeltaRow{row}");
+            Require(noEmitterPackage.CpuPrograms.AsSpan().IndexOf(definition.TypeId.ToByteArray(bigEndian: true)) >= 0,
+                "The Matrix output must lower to all four native delta-row operations.");
+        }
+        workspace.SetSelection([workspace.GetNode(emitter.Id), workspace.GetNode(point.Id)]);
+        workspace.PasteSnapshot(workspace.CreateSelectionSnapshot(), 900, 600);
+        Require(workspace.CreateSelectionSnapshot().Connections.Any(edge =>
+                edge.SourcePortId == "deltaMatrix" && edge.TargetPortId == "matrix"),
+            "Copy/paste must preserve the Delta Matrix connection.");
+
+        var oldRows = Enumerable.Range(0, 4).Select(row =>
+            Node($"CpuParticleDeltaRow{row}", $"Emitter Delta Row {row}")).ToArray();
+        var rowTarget = Node("MatrixCompose", "Legacy compose");
+        workspace.PasteSnapshot(new GraphSnapshot([.. oldRows, rowTarget],
+            oldRows.Select((row, index) =>
+                new GraphConnectionSnapshot(row.Id, rowTarget.Id, $"row{index}", "value")).ToArray()), 1300, 600);
+        Require(workspace.SelectedNodes.Count(node => node.Definition.TypeName.StartsWith("CpuParticleDeltaRow", StringComparison.Ordinal) &&
+                node.Description == LocalizationService.Shared.Get("Cpu.Help.LegacyDeltaRow")) == 4,
+            "All four retained legacy nodes must explain the replacement.");
+        var legacy = workspace.SelectedNodes.Single(node => node.Definition.TypeName == "CpuParticleDeltaRow0");
+        VerifyCpuEmitterLanguageSwitch(workspace, provider, workspace.GetNode(emitterId), workspace.GetNode(pointId), legacy);
+        var beforeSave = workspace.CreateSnapshot();
+        GraphValidator.ValidateDocument(beforeSave);
+        _ = SpawnableGroupPackage.Compile(beforeSave);
+        using var stream = new MemoryStream();
+        new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
+        stream.Position = 0;
+        var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
+        Require(GraphSnapshot.ContentEquals(beforeSave, loaded.Graph),
+            "Nested legacy rows and named Matrix connections must survive project round-trip.");
+        var restored = new GraphWorkspaceViewModel(new UndoRedoManager());
+        restored.InitializeFromSnapshot(loaded.Graph);
+        Require(restored.EnterGraph(restored.GetNode(system.Id)) && restored.EnterGraph(restored.GetNode(update.Id)),
+            "The saved CPU Update graph must remain navigable.");
+        Require(restored.Nodes.Any(node => node.Definition.TypeName == "CpuParticleDeltaRow0" &&
+                node.Description == LocalizationService.Shared.Get("Cpu.Help.LegacyDeltaRow")),
+            "A loaded legacy row must show the replacement guidance.");
+        _ = SpawnableGroupPackage.Compile(loaded.Graph);
+        workspace.NavigateToGraph(0);
+        var transform = workspace.CreateNode(new("Transform"));
+        Require(workspace.TryConnectNodes(transform, workspace.GetNode(system.Id), out _, "emitterMatrix", "value"),
+            "A parent transform must connect to the CPU emitter.");
+        _ = SpawnableGroupPackage.Compile(workspace.CreateSnapshot());
+    }
+
+    private static void VerifyCpuEmitterLanguageSwitch(GraphWorkspaceViewModel workspace,
+        ActiveGraphProvider provider, GraphNodeViewModel emitter, GraphNodeViewModel point, GraphNodeViewModel legacy)
+    {
+        var text = LocalizationService.Shared;
+        var previousLanguage = text.SelectedLanguage;
+        var previousNodeLanguage = text.SelectedNodeLanguage;
+        var originalGraph = workspace.CreateSnapshot();
+        var originalHistoryNode = workspace.History.CurrentNodeId;
+        var view = new GraphNodeView { DataContext = emitter };
+        var legacyView = new GraphNodeView { DataContext = legacy };
+        var window = new Window
+        {
+            Width = 900,
+            Height = 600,
+            Content = new StackPanel { Children = { view, legacyView } }
+        };
+        var outputRefreshed = false;
+        emitter.PropertyChanged += (_, e) => outputRefreshed |= e.PropertyName == nameof(emitter.OutputPorts);
+        window.Show();
+        try
+        {
+            string? baselineOutput = null;
+            string? baselineInput = null;
+            foreach (var uiLanguage in new[] { "en", "ja" })
+            foreach (var nodeLanguage in new[] { "en", "ja" })
+            {
+                text.SelectedLanguage = text.Languages.Single(item => item.Id == uiLanguage);
+                text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == nodeLanguage);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                var expectedDelta = nodeLanguage == "ja" ? "差分行列" : "Delta Matrix";
+                var expectedLegacy = nodeLanguage == "ja" ? "エミッター差分行 0（旧）" : "Emitter Delta Row 0 (Legacy)";
+                Require(emitter.OutputPorts.Single(port => port.Id == "deltaMatrix").Name == expectedDelta &&
+                        view.GetVisualDescendants().OfType<TextBlock>().Any(block =>
+                            block.IsEffectivelyVisible && block.Text == expectedDelta) &&
+                        legacy.DisplayName == expectedLegacy &&
+                        legacyView.GetVisualDescendants().OfType<TextBlock>().Any(block =>
+                            block.IsEffectivelyVisible && block.Text == expectedLegacy) &&
+                        legacy.HeaderHelp.Contains(uiLanguage == "ja" ? "エミッター入力 → 差分行列" : "Emitter Input → Delta Matrix",
+                            StringComparison.Ordinal),
+                    "The rendered Matrix output and legacy guidance must follow their respective language settings.");
+
+                var emitterPorts = LiberaFxMcpTools.DescribeNodePorts(provider, emitter.Id.ToString("D"));
+                var pointPorts = LiberaFxMcpTools.DescribeNodePorts(provider, point.Id.ToString("D"));
+                var catalog = LiberaFxMcpTools.ListNodeTypes(provider, kinds: [emitter.Definition.Kind.Value], summaryOnly: false);
+                Dispatcher.UIThread.RunJobs();
+                using var emitterJson = JsonDocument.Parse(emitterPorts.GetAwaiter().GetResult());
+                using var pointJson = JsonDocument.Parse(pointPorts.GetAwaiter().GetResult());
+                using var catalogJson = JsonDocument.Parse(catalog.GetAwaiter().GetResult());
+                var outputs = emitterJson.RootElement.GetProperty("outputPorts");
+                var inputs = pointJson.RootElement.GetProperty("inputPorts");
+                var delta = outputs.EnumerateArray().Single(port => port.GetProperty("id").GetString() == "deltaMatrix");
+                var matrix = inputs.EnumerateArray().Single(port => port.GetProperty("id").GetString() == "matrix");
+                var catalogDelta = catalogJson.RootElement[0].GetProperty("outputPorts").EnumerateArray()
+                    .Single(port => port.GetProperty("id").GetString() == "deltaMatrix");
+                Require(delta.GetProperty("name").GetString() == "Delta Matrix" &&
+                        delta.GetProperty("portType").GetString() == "Matrix" &&
+                        matrix.GetProperty("name").GetString() == "Matrix" &&
+                        matrix.GetProperty("portType").GetString() == "Matrix" &&
+                        catalogDelta.GetProperty("name").GetString() == "Delta Matrix",
+                    "MCP input and output names and stable IDs must not change with either language setting.");
+                baselineOutput ??= outputs.GetRawText();
+                baselineInput ??= inputs.GetRawText();
+                Require(outputs.GetRawText() == baselineOutput && inputs.GetRawText() == baselineInput,
+                    "MCP port descriptions must remain language-independent.");
+                Require(GraphSnapshot.ContentEquals(originalGraph, workspace.CreateSnapshot()) &&
+                        workspace.History.CurrentNodeId == originalHistoryNode,
+                    "Language changes must not modify graph data or history.");
+            }
+            Require(outputRefreshed, "A live language switch must notify the view about translated output pins.");
+        }
+        finally
+        {
+            text.SelectedNodeLanguage = previousNodeLanguage;
+            text.SelectedLanguage = previousLanguage;
+            window.Close();
+        }
     }
 
     private static void VerifyTransformOrders(string? directory)

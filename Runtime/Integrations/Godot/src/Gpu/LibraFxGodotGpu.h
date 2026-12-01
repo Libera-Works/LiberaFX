@@ -33,6 +33,8 @@ public:
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textureBindings,
         std::unique_ptr<PackageGpuRenderer>& out, godot::String& error) -> Result;
     ~PackageGpuRenderer();
+    PackageGpuRenderer(const PackageGpuRenderer&) = delete;
+    auto operator=(const PackageGpuRenderer&) -> PackageGpuRenderer& = delete;
 
     // create() succeeds without a renderer when the package has no GPU payload.
     auto attach(godot::Node& owner, godot::String& error) -> Result;
@@ -49,6 +51,9 @@ public:
         const godot::String& output) const -> godot::Ref<godot::Texture2D>;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     auto testReadParticleState(std::size_t emitterIndex, godot::Dictionary& fields, godot::String& error) -> Result;
+    // Private opaque offscreen scene. Returns CPU copies/statistics only, NEVER
+    // native RIDs, nodes, materials or texture wrappers. Not authored playback.
+    auto testSelectedSpatial(std::uint32_t operation, godot::Dictionary& fields, godot::String& error) -> Result;
     auto testReadFluidFields(godot::Dictionary& fields, godot::String& error) -> Result;
     auto testDisableFluidSourceAndZeroForces(godot::String& error) -> Result;
     auto testSetFluidPressureIterations(std::uint32_t iterations, godot::String& error) -> Result;
@@ -58,8 +63,13 @@ public:
 
 private:
     struct Impl;
-    explicit PackageGpuRenderer(std::unique_ptr<Impl> impl) noexcept;
-    std::unique_ptr<Impl> impl_;
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+    struct SpatialVerification;
+    struct SpatialControl;
+    std::shared_ptr<SpatialControl> spatialControl_;
+#endif
+    explicit PackageGpuRenderer(std::shared_ptr<Impl> impl) noexcept;
+    std::shared_ptr<Impl> impl_;
 };
 
 }

@@ -37,8 +37,9 @@ auto releasePooledSpawnableHost(LibraSpawnableHostHandle handle) -> LibraResult 
 }
 }
 using namespace liberafx::interop_detail;
-LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_pool_create(const uint8_t* bytes,uint64_t byteCount,
-    const LibraSpawnableHostPoolOptions* configuration,LibraSpawnableHostPoolHandle* outPool) {
+static auto createSpawnableHostPool(const uint8_t* bytes,uint64_t byteCount,
+    const LibraSpawnableHostPoolOptions* configuration, const LibraCpuTopologyJournalOptions* journal,
+    LibraSpawnableHostPoolHandle* outPool) -> LibraResult {
     if (!outPool) return LIBRA_INVALID_ARGUMENT;
     *outPool=0;
     if (!bytes || !byteCount || byteCount>std::numeric_limits<std::size_t>::max()) return LIBRA_INVALID_ARGUMENT;
@@ -68,6 +69,12 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_pool_create(const uint8_t* b
                 options.host.eventCapacity = configuration->eventCapacity;
                 options.host.instructionBudget = configuration->instructionBudget;
             }
+            if (journal)
+            {
+                options.host.cpuTopologyJournal = true;
+                options.host.cpuTopologyJournalCapacityPerSystem = journal->eventCapacityPerSystem;
+                options.host.cpuTopologyMaxStreamsPerEpoch = journal->maxStreamsPerEpoch;
+            }
             auto owner = std::make_shared<NativeSpawnableHostPool>();
             result = liberafx::SpawnableHostPool::create(package, options, owner->pool);
             if (result != liberafx::Result::Ok)
@@ -94,6 +101,25 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_pool_create(const uint8_t* b
             *outPool = handle;
             return LIBRA_OK;
         });
+}
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_pool_create(const uint8_t* bytes, uint64_t byteCount,
+    const LibraSpawnableHostPoolOptions* configuration, LibraSpawnableHostPoolHandle* outPool)
+{
+    return createSpawnableHostPool(bytes, byteCount, configuration, nullptr, outPool);
+}
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_pool_create_with_cpu_topology(
+    const uint8_t* bytes, uint64_t byteCount, const LibraSpawnableHostPoolOptions* configuration,
+    const LibraCpuTopologyJournalOptions* journal, LibraSpawnableHostPoolHandle* outPool)
+{
+    if (outPool)
+    {
+        *outPool = 0;
+    }
+    if (!journal || journal->version != 1 || journal->reserved != 0)
+    {
+        return LIBRA_INVALID_ARGUMENT;
+    }
+    return createSpawnableHostPool(bytes, byteCount, configuration, journal, outPool);
 }
 LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_pool_acquire(LibraSpawnableHostPoolHandle poolHandle,
     LibraSpawnableHostHandle* outHost) {

@@ -248,6 +248,16 @@ auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
 }
 
 auto SpawnableHost::Impl::beginAutoEnd(double at) -> Result {
+  auto began = false;
+  const auto result = tryBeginAutoEnd(at, began);
+  if (result != Result::Ok || !began) {
+    return result;
+  }
+  return finishIfQuiescent();
+}
+
+auto SpawnableHost::Impl::tryBeginAutoEnd(double at, bool &began) -> Result {
+  began = false;
   if (rootEnding || rootFinished || !packageData.autoDestroyWhenIdle ||
       (templates.empty() && packageData.cpuPrograms.empty())) {
     return Result::Ok;
@@ -255,6 +265,16 @@ auto SpawnableHost::Impl::beginAutoEnd(double at) -> Result {
   if (cpuParticles && (cpuParticles->canEmit() || cpuParticles->activeCount() != 0 ||
       cpuParticles->hasPendingRoutes()))
   {
+    return Result::Ok;
+  }
+  // A connected rate may become positive later. Preserve the running scope
+  // until its authored lifetime or explicit termination, even while rate is 0.
+  if (packageData.dynamicEmissionKeepAlive ||
+      std::any_of(templates.begin(), templates.end(), [](const auto &state) {
+        return state->data->dynamicEmissionKeepAlive &&
+               std::any_of(state->instances.begin(), state->instances.end(),
+                           [](const auto &instance) { return !instance.retiring; });
+      })) {
     return Result::Ok;
   }
   if (!scheduledRoutes.empty()) {
@@ -270,137 +290,371 @@ auto SpawnableHost::Impl::beginAutoEnd(double at) -> Result {
     return result;
   }
   rootEnding = true;
+  markRootEmissionEnd(at);
   result = notifyOwnerDestroy(at);
   if (result == Result::Ok) {
-    result = finishIfQuiescent();
+    began = true;
   }
   return result;
 }
 
 auto SpawnableHost::Impl::finishIfQuiescent() -> Result {
-  auto result = finishRetiredInstances();
-  if (result != Result::Ok) {
-    return result;
-  }
-  if (!rootEnding) {
-    result = beginAutoEnd(rootAge);
+  // AutoEnd can request one inner finish, after setting rootEnding. An inner
+  // finish cannot start auto-end again. Keep both call frames as values.
+  auto localFrames = std::array<FinishCursor, 2>{};
+  auto localDepth = std::size_t{};
+  auto &frames = topologyContinuation ? topologyContinuation->scheduler().finish : localFrames;
+  auto &depth = topologyContinuation ? topologyContinuation->scheduler().finishDepth : localDepth;
+  frames = {};
+  depth = 0;
+  for (;;) {
+    auto nestedFinish = false;
+    const auto result = finishIfQuiescent(frames[depth], nestedFinish);
     if (result != Result::Ok) {
       return result;
     }
-  }
-  if (!rootEnding || rootFinished || activeCount() != 0 ||
-      !scheduledRoutes.empty() || (cpuParticles && cpuParticles->hasPendingRoutes())) {
-    return Result::Ok;
-  }
-  auto due = double{};
-  result = nextDeferredTime(due);
-  if (result != Result::Ok) {
-    return result;
-  }
-  if (std::isfinite(due)) {
-    return Result::Ok;
-  }
-  if (!rootDestroySent && packageData.onDestroyNodeId) {
-    result = lifecycle->destroy(packageData.onDestroyNodeId->data(),
-                                options.instructionBudget);
-    if (result != Result::Ok) {
-      return result;
+    if (nestedFinish) {
+      if (depth + 1 >= frames.size()) {
+        return Result::InstructionBudgetExceeded;
+      }
+      ++depth;
+      frames[depth] = {};
+      continue;
     }
-    rootDestroySent = true;
-    result = pump(rootAge);
-    if (result == Result::Ok) {
-      result = dispatchScheduled(rootAge);
-    }
-    if (result == Result::Ok) {
-      result = notifyOwnerDestroy(rootAge);
-    }
-    if (result != Result::Ok) {
-      return result;
-    }
-    if (activeCount() != 0 || !scheduledRoutes.empty()) {
+    if (depth == 0) {
       return Result::Ok;
     }
-    result = nextDeferredTime(due);
-    if (result != Result::Ok || std::isfinite(due)) {
-      return result;
-    }
+    --depth;
   }
-  result = lifecycle->finish();
-  if (result == Result::Ok) {
-    rootFinished = true;
-  }
-  return result;
 }
 
-auto SpawnableHost::Impl::finishRetiredInstances() -> Result {
-  for (auto round = 0u; round < 128; ++round) {
-    auto finalized = false;
-    for (auto &statePointer : templates) {
-      auto &state = *statePointer;
-      for (const auto &instance : state.instances) {
-        if (!instance.retiring) {
-          continue;
-        }
-        auto hasDescendants = false;
-        for (const auto &candidate : templates) {
-          hasDescendants = hasDescendants ||
-              std::any_of(candidate->instances.begin(), candidate->instances.end(),
-                          [&](const auto &child) {
-                            return child.ownerTag == instance.scopeTag;
-                          });
-        }
-        const auto hasContinuations = std::any_of(
-            scheduledRoutes.begin(), scheduledRoutes.end(),
-            [&](const auto &route) { return route.ownerTag == instance.scopeTag; });
-        if (hasDescendants || hasContinuations ||
-            (instance.cpuParticles &&
-             (instance.cpuParticles->activeCount() != 0 ||
-              instance.cpuParticles->hasPendingRoutes()))) {
-          continue;
-        }
-        auto mutableInstance = findInstance(state, instance.id);
-        if (!mutableInstance) {
-          return Result::InvalidHandle;
-        }
-        auto result = preserveCpuEvents(state, *mutableInstance);
-        if (result != Result::Ok) {
-          return result;
-        }
-        if (!mutableInstance->destroyPublished) {
-          result = publishNaturalDestroy(state, *mutableInstance, rootAge,
-                                         mutableInstance->retirementSeed);
-          if (result != Result::Ok) {
-            return result;
-          }
-          mutableInstance->destroyPublished = true;
-        }
-        result = state.pool->finalize(instance.id);
-        if (result == Result::QueueRejected) {
-          continue;
-        }
-        if (result != Result::Ok) {
-          return result;
-        }
-        finalized = true;
+// Used by the synchronous scheduler. A phase returning an error may already
+// have side effects; the cursor is not a failure-retry or suspension token.
+auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFinish) -> Result {
+  nestedFinish = false;
+  using Phase = FinishCursor::Phase;
+  while (cursor.phase != Phase::Done) {
+    switch (cursor.phase) {
+    case Phase::Retire: {
+      const auto result = finishRetiredInstances(cursor.retirement);
+      if (result != Result::Ok) {
+        return result;
       }
+      cursor.phase = Phase::AutoEnd;
+      break;
     }
-    if (!finalized) {
-      return Result::Ok;
+    case Phase::AutoEnd: {
+      auto began = false;
+      if (!rootEnding) {
+        const auto result = tryBeginAutoEnd(rootAge, began);
+        if (result != Result::Ok) {
+          return result;
+        }
+      }
+      cursor.phase = Phase::CheckIdle;
+      if (began) {
+        nestedFinish = true;
+        return Result::Ok;
+      }
+      break;
     }
-    auto result = pump(rootAge);
-    if (result != Result::Ok) {
-      return result;
+    case Phase::CheckIdle:
+      cursor.phase = !rootEnding || rootFinished || activeCount() != 0 ||
+                             !scheduledRoutes.empty() ||
+                             (cpuParticles && cpuParticles->hasPendingRoutes())
+                         ? Phase::Done : Phase::ReadDue;
+      break;
+    case Phase::ReadDue: {
+      const auto result = nextDeferredTime(cursor.due);
+      if (result != Result::Ok) {
+        return result;
+      }
+      cursor.phase = std::isfinite(cursor.due) ? Phase::Done : Phase::Destroy;
+      break;
     }
-    auto due = double{};
-    result = nextScheduledTime(due);
-    if (result == Result::Ok && due == rootAge) {
-      result = dispatchScheduled(rootAge);
+    case Phase::Destroy:
+      if (!rootDestroySent && packageData.onDestroyNodeId) {
+        const auto result = lifecycle->destroy(packageData.onDestroyNodeId->data(),
+                                               options.instructionBudget);
+        if (result != Result::Ok) {
+          return result;
+        }
+        rootDestroySent = true;
+        cursor.phase = Phase::Pump;
+      } else {
+        cursor.phase = Phase::CheckJournal;
+      }
+      break;
+    case Phase::Pump: {
+      const auto result = pump(rootAge);
+      if (result != Result::Ok) {
+        return result;
+      }
+      cursor.phase = Phase::Dispatch;
+      break;
     }
-    if (result != Result::Ok) {
-      return result;
+    case Phase::Dispatch: {
+      const auto result = dispatchScheduled(rootAge);
+      if (result != Result::Ok) {
+        return result;
+      }
+      cursor.phase = Phase::Notify;
+      break;
+    }
+    case Phase::Notify: {
+      const auto result = notifyOwnerDestroy(rootAge);
+      if (result != Result::Ok) {
+        return result;
+      }
+      cursor.phase = Phase::CheckAfterDestroy;
+      break;
+    }
+    case Phase::CheckAfterDestroy:
+      cursor.phase = activeCount() != 0 || !scheduledRoutes.empty()
+                         ? Phase::Done : Phase::ReadDueAfterDestroy;
+      break;
+    case Phase::ReadDueAfterDestroy: {
+      const auto result = nextDeferredTime(cursor.due);
+      if (result != Result::Ok) {
+        return result;
+      }
+      cursor.phase = std::isfinite(cursor.due) ? Phase::Done : Phase::CheckJournal;
+      break;
+    }
+    case Phase::CheckJournal:
+      if (options.cpuTopologyRequireCoordinator && cpuParticles) {
+        auto pendingTopology = false;
+        const auto result = cpuParticles->lifecycleJournalsPending(pendingTopology);
+        if (result != Result::Ok) {
+          return result;
+        }
+        if (pendingTopology) {
+          if (cpuRibbonFailOnPending) {
+            const auto maintenance = runCpuRibbonBarrier({}, *cpuParticles);
+            if (maintenance != Result::Ok) {
+              return maintenance;
+            }
+            cursor.phase = Phase::FinishLifecycle;
+            break;
+          }
+          cursor.phase = Phase::Done;
+          break;
+        }
+      }
+      cursor.phase = Phase::FinishLifecycle;
+      break;
+    case Phase::FinishLifecycle: {
+      const auto result = lifecycle->finish();
+      if (result != Result::Ok) {
+        return result;
+      }
+      rootFinished = true;
+      cursor.phase = Phase::Done;
+      break;
+    }
+    default:
+      return Result::InvalidArgument;
     }
   }
-  return Result::InstructionBudgetExceeded;
+  return Result::Ok;
+}
+
+auto SpawnableHost::Impl::runCpuRibbonBarrier(
+    const SpawnableScope &scope, const CpuParticleWorld &world) noexcept -> Result {
+  if (!operationActive || !cpuRibbonFailOnPending || !cpuRibbonBarrierCallback ||
+      !cpuRibbonBarrierContext || cpuRibbonBarrierActive || cpuRibbonAuthorizedSource ||
+      topologyCaptureToken || pendingPump || failure != Result::Ok) {
+    return Result::NotReady;
+  }
+  invalidateTopologyEpoch();
+  if (failure != Result::Ok) {
+    return failure;
+  }
+  cpuRibbonBarrierTarget = {debugGeneration, scope};
+  cpuRibbonBarrierActive = true;
+  const auto status = cpuRibbonBarrierCallback(cpuRibbonBarrierContext, cpuRibbonBarrierTarget, world);
+  cpuRibbonAuthorizedSource = nullptr;
+  cpuRibbonBarrierActive = false;
+  if (status != Result::Ok) {
+    cpuRibbonOutputQuarantined = true;
+    failure = status;
+    clearTopologyCapture();
+    return status;
+  }
+  auto pending = false;
+  const auto check = world.lifecycleJournalsPending(pending);
+  if (check != Result::Ok || pending || topologyCaptureToken) {
+    cpuRibbonOutputQuarantined = true;
+    failure = check != Result::Ok ? check : Result::NotReady;
+    clearTopologyCapture();
+    return failure;
+  }
+  return Result::Ok;
+}
+
+// A single scan item, including its existing side effects. This separation
+// does not make the item transactional or resumable: publication and route
+// dispatch can still precede a failure. The enclosing scan owns its order.
+auto SpawnableHost::Impl::finishRetiredInstance(
+    TemplateState &state, const InstanceInfo &instance, bool &finalized) -> Result {
+  if (!instance.retiring) {
+    return Result::Ok;
+  }
+  auto hasDescendants = false;
+  for (const auto &candidate : templates) {
+    hasDescendants = hasDescendants ||
+        std::any_of(candidate->instances.begin(), candidate->instances.end(),
+                    [&](const auto &child) {
+                      return child.ownerTag == instance.scopeTag;
+                    });
+  }
+  const auto hasContinuations = std::any_of(
+      scheduledRoutes.begin(), scheduledRoutes.end(),
+      [&](const auto &route) { return route.ownerTag == instance.scopeTag; });
+  if (hasDescendants || hasContinuations ||
+      (instance.cpuParticles &&
+       (instance.cpuParticles->activeCount() != 0 ||
+        instance.cpuParticles->hasPendingRoutes()))) {
+    return Result::Ok;
+  }
+  if (options.cpuTopologyRequireCoordinator && instance.cpuParticles) {
+    auto pendingTopology = false;
+    const auto status = instance.cpuParticles->lifecycleJournalsPending(pendingTopology);
+    if (status != Result::Ok) {
+      return status;
+    }
+    if (pendingTopology) {
+      if (cpuRibbonFailOnPending) {
+        auto scope = SpawnableScope{};
+        scope.kind = SpawnableScopeKind::Instance;
+        std::copy_n(state.data->containerId.data(), 16, scope.containerId);
+        scope.instanceId = instance.id;
+        const auto maintenance = runCpuRibbonBarrier(scope, *instance.cpuParticles);
+        if (maintenance != Result::Ok) {
+          return maintenance;
+        }
+      } else {
+        return Result::Ok;
+      }
+    }
+  }
+  auto mutableInstance = findInstance(state, instance.id);
+  if (!mutableInstance) {
+    return Result::InvalidHandle;
+  }
+  auto result = preserveCpuEvents(state, *mutableInstance);
+  if (result != Result::Ok) {
+    return result;
+  }
+  if (!mutableInstance->destroyPublished) {
+    result = publishNaturalDestroy(state, *mutableInstance, rootAge,
+                                   mutableInstance->retirementSeed);
+    if (result != Result::Ok) {
+      return result;
+    }
+    mutableInstance->destroyPublished = true;
+  }
+  result = state.pool->finalize(instance.id);
+  if (result == Result::QueueRejected) {
+    return Result::Ok;
+  }
+  if (result != Result::Ok) {
+    return result;
+  }
+  finalized = true;
+  return Result::Ok;
+}
+
+// This fixed-size cursor drives the existing synchronous path. A non-Ok
+// phase may already have consumed events or published Destroy; its saved
+// position is not a transaction and must not be resumed after failure.
+auto SpawnableHost::Impl::finishRetiredInstances(RetirementCursor &cursor) -> Result {
+  using Phase = RetirementCursor::Phase;
+  while (cursor.phase != Phase::Done) {
+    switch (cursor.phase) {
+    case Phase::BeginTemplate:
+      if (cursor.templateIndex == templates.size()) {
+        cursor.phase = cursor.finalized ? Phase::Pump : Phase::Done;
+        break;
+      }
+      if (cursor.templateIndex > templates.size()) {
+        return Result::InvalidHandle;
+      }
+      cursor.instanceIndex = 0;
+      cursor.instanceCount = templates[cursor.templateIndex]->instances.size();
+      cursor.instanceId = 0;
+      cursor.phase = Phase::VisitInstance;
+      break;
+    case Phase::VisitInstance: {
+      if (cursor.templateIndex >= templates.size()) {
+        return Result::InvalidHandle;
+      }
+      auto &state = *templates[cursor.templateIndex];
+      if (cursor.instanceIndex == cursor.instanceCount) {
+        ++cursor.templateIndex;
+        cursor.phase = Phase::BeginTemplate;
+        break;
+      }
+      if (cursor.instanceIndex >= cursor.instanceCount ||
+          cursor.instanceIndex >= state.instances.size()) {
+        return Result::InvalidHandle;
+      }
+      auto &instance = state.instances[cursor.instanceIndex];
+      if (!cursor.instanceId) {
+        cursor.instanceId = instance.id;
+      }
+      if (!cursor.instanceId || cursor.instanceId != instance.id) {
+        return Result::InvalidHandle;
+      }
+      const auto result = finishRetiredInstance(state, instance, cursor.finalized);
+      if (result != Result::Ok) {
+        return result;
+      }
+      cursor.instanceId = 0;
+      ++cursor.instanceIndex;
+      break;
+    }
+    case Phase::Pump: {
+      const auto result = pump(rootAge);
+      if (result != Result::Ok) {
+        return result;
+      }
+      cursor.phase = Phase::ReadDue;
+      break;
+    }
+    case Phase::ReadDue: {
+      const auto result = nextScheduledTime(cursor.due);
+      if (result != Result::Ok) {
+        return result;
+      }
+      cursor.phase = cursor.due == rootAge ? Phase::DispatchDue : Phase::NextRound;
+      break;
+    }
+    case Phase::DispatchDue: {
+      const auto result = dispatchScheduled(rootAge);
+      if (result != Result::Ok) {
+        return result;
+      }
+      cursor.phase = Phase::NextRound;
+      break;
+    }
+    case Phase::NextRound:
+      if (cursor.round == 127) {
+        return Result::InstructionBudgetExceeded;
+      }
+      ++cursor.round;
+      cursor.templateIndex = 0;
+      cursor.instanceIndex = 0;
+      cursor.instanceCount = 0;
+      cursor.instanceId = 0;
+      cursor.finalized = false;
+      cursor.phase = Phase::BeginTemplate;
+      break;
+    default:
+      return Result::InvalidArgument;
+    }
+  }
+  return Result::Ok;
 }
 
 auto SpawnableHost::Impl::preserveCpuEvents(TemplateState &state,
@@ -477,6 +731,9 @@ auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
   if (scope.kind == SpawnableScopeKind::Effect) {
     if (host.rootForced) {
       return Result::Ok;
+    }
+    if (host.topologyContinuation) {
+      host.topologyContinuation->cancel();
     }
     // No asynchronous pool job can exist here: pools are private and all
     // evaluations complete inline inside guarded owner operations.

@@ -44,7 +44,7 @@ public sealed partial class DockFactory : Factory
             Id = "NodeList",
             Title = LocalizationService.Shared.Get("Messages.Tool.NodeList")
         };
-        var properties = new NodePropertiesPaneViewModel(_activeGraph, _main.Playback, _main.AssetBrowser, _main.ExecutionDebugger)
+        var properties = new NodePropertiesPaneViewModel(_activeGraph, _main.Playback, _main.AssetBrowser, _main.ExecutionDebugger, _main.ExportCpuRibbonDiagnosticCommand, _main.ExportCpuSpriteTopologyCommand)
         {
             Id = "Properties",
             Title = LocalizationService.Shared.Get("Messages.Tool.Properties")
@@ -82,7 +82,7 @@ public sealed partial class DockFactory : Factory
         {
             var id = $"Properties{slot}";
             var key = $"Messages.Tool.{id}";
-            var inspector = new NodePropertiesPaneViewModel(_activeGraph, _main.Playback, _main.AssetBrowser, _main.ExecutionDebugger)
+            var inspector = new NodePropertiesPaneViewModel(_activeGraph, _main.Playback, _main.AssetBrowser, _main.ExecutionDebugger, _main.ExportCpuRibbonDiagnosticCommand, _main.ExportCpuSpriteTopologyCommand)
             {
                 Id = id,
                 Title = LocalizationService.Shared.Get(key)

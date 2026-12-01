@@ -1,0 +1,145 @@
+PRIVATE UE GPU Cross Ribbon source integration
+==============================================
+Later independent per-particle position-history Trail v14/v15:
+GPU-PARTICLE-TRAIL-PRIVATE.txt (source-only, writer/UI handoff pending).
+Later explicit v12/v13 profile/wave extension:
+GPU-RIBBON-WIDTH-PROFILE-PRIVATE.txt. The unsupported width/profile statements
+below still apply to this document's old raw/v8/v9/v10/v11 contracts.
+Source-only. NO build, UHT/HLSL compilation, tests or UE launch performed.
+Pixels, author workflow, shader ABI, actual indirect execution, retirement and
+performance are UNVERIFIED. UE5.8/DX12/single-GPU only; no Unity/Godot claim.
+
+Author / wire
+-------------
+Author chooses Cross (two locally orthogonal ribbon planes), saves, exports
+explicit diagnostic or cooked material candidate, imports the corresponding
+asset and uses its existing approved playback entry. Same RendererId, source
+canonical2, metadata6, LGPK, width/color/UV and topology lifecycle policy.
+Editor owner implements optional saved RibbonMode=Cross, Single omitted,
+Undo/save/MCP/project18/group9 rejection. Source/writer changes are NOT pixels.
+
+LFXP version10/schema1 = Cross material-free PIE diagnostic.
+LFXP version11/schema1 = Cross actual-material immutable cooked candidate.
+Single stays v8/v9, strictly Single; raw LFGD stays Single. No migration or
+silent mode downgrade. v10/v11 require descriptor.mode="Cross" EXACTLY;
+v8/v9 require "Single"; malformed/unknown modes or mismatched header reject.
+Header24 + u32 UTF8 length, total=28+payload, reserved0, whole16MiB,
+companion64KiB, depth32/exact UTF8/no raw NUL are unchanged.
+Inner LFGD-PIE v1 descriptor18/program7, or LFGD v1 descriptor21/program9,
+exact companion7/9, original whole-container hash, contracts unchanged.
+No new field is added to the inner canonical program or metadata.
+Normal export and other carrier purposes remain gated/rejected.
+
+Cross uses the same diagnostic consent vs independent trusted-file/material/
+immutable cooked/native-code owner declaration distinction as Single.
+v11 uses the existing Libra Effect.GpuEffect slot and cooked GPU asset;
+v10 uses the existing color-only diagnostic source/consent path.
+Neither Cross purpose authorizes actual-material Editor/PIE. Hash is NOT a
+signature, compiler provenance or ownership. Reimport withdraws/revokes before
+replacement, retains old bytes/path on failure, never auto resumes.
+See GPU-RIBBON-LFXP-V9-COOKED-PRIVATE.txt and
+GPU-PIE-VERTEX-RGBA-PREVIEW-PRIVATE.txt; their Single-specific version text
+is extended by this separate Cross carrier contract.
+
+GPU geometry / bounds
+---------------------
+Native descriptor Planes=1/2 is derived from the exact header+descriptor mode,
+not inferred from graph arithmetic or a draw setting. Begin freezes it into
+state and every recorded generation. Previous generation plane mismatch
+rejects before recording; shader ancestry also validates mode.
+Root/World/upY/Stretch/ParticleSizeX/ParticleRgba, capacity 1..256, explicit
+finite static authored rate, existing birth/death/no-reconnect policy1 remain.
+
+Existing ordered producer runs ONCE. Per live linked point:
+- reuse the Single smoothed centerline tangent and primarySide/fallback axis;
+- compute secondarySide = unit(cross(tangent, primarySide)) ONCE;
+- validate finite offsets of both signs for both planes;
+- store primary/secondary side metrics; compute arc-length U once per path;
+- emit both quads using the SAME center, full particle sizeX width, endpoint
+  RGBA, normalized path arc-length U and per-plane V0..1.
+Secondary side is locally orthogonal at each point, not globally two rigid
+planes on a curved path. No second tangent/topology/distance pass.
+No stored particle/color/UV/ID modification or arithmetic-wiring workaround.
+
+One edge = 2 quads = 12 NONINDEXED vertices = 4 triangles.
+Maximum capacity256 ->255 edges ->3060 used vertices; allocate3072.
+Single remains 6 vertices/edge, max1530, allocate1536.
+Vertex stride remains48 bytes (three float4s); no index buffer.
+Metrics allocate C*Planes float4; vertices C*18*Planes float4.
+Topology output storage: Single C*320+112 bytes; Cross C*624+128 bytes,
+excluding the existing particle/register/source data and allocator overhead.
+The per-generation/pair guard accounts for this increase before recording.
+Global physical8/backlog2 and asynchronous/quarantine retirement are unchanged.
+No truncation, partial success, stale source publication or CPU readback.
+
+Publication / indirect draw
+---------------------------
+MeshState remains20 words, state16=topology lifecycle policy1 unchanged.
+state18 = Planes-1 (Single0/Cross1); state19=0. state14 counts edges,
+state15=edges*6*Planes; edge count must be <Capacity. Unknown mode rejects.
+Single's buffer sizes/word values remain unchanged.
+
+Single Guard remains8 words, prefix word6=1.
+Cross Guard is12 words, prefix word6=2 (presentation plane count, NOT a new
+birth/death policy). Prefix preserves exact scope/nonce/selector/capacity and
+Ready/ancestor checks. Appended words8..11 are native nonindexed draw args:
+{vertexCount, instanceCount=1, firstVertex=0, firstInstance=0}.
+This buffer has BUF_DrawIndirect as well as structured SRV/UAV usage.
+Clear makes all args zero before the existing Guard dispatch. Only complete
+valid topology/receipt/lineage writes args, barriers and publishes exact Ready.
+CAS rejection zeros vertex count and rejects Guard. Descendants validate
+previous Cross args against previous MeshState, not merely a ready prefix.
+VS rechecks exact mode, prefix, receipt/state/count and all four args.
+Wrong/failed mode or partial geometry cannot become a valid draw.
+
+Current Single historically uses one bounded DrawPrimitive(C*2 triangles)
+with GPU VS rejection of unused vertices; it is NOT an indirect implementation.
+Cross uses one DrawPrimitiveIndirect from Guard byte offset32, including
+zero vertices for an empty valid root. No extra production dispatch, draw or
+buffer is introduced: the existing Guard grows by16 bytes.
+RDG explicitly declares SRV + IndirectArgs accesses on that same buffer;
+producer UAV -> indirect/VS reads are dependencies, not GT readiness guesses.
+Actual material and color-only passes both use this same Cross geometry and
+indirect path. Material sorting/view/platform restrictions remain unchanged.
+
+Draw admission/scope/immutable generations retain the existing producer/read/
+actual consumer fences, native owner/material refs and RHI buffers. Indirect
+args reside in the same retained Guard, so they cannot retire before its draw.
+Stop withdraws only future admission; submitted work retires asynchronously.
+No fence wait/drain/readback or all-retired callback is added to production.
+Do not unload code or mutate assets on Stop without the existing host lifetime
+guarantee. Cross doubles vertex payload and adds one side vector/point;
+shader/bandwidth/overdraw cost is UNMEASURED, not a speedup promise.
+
+Unsupported
+-----------
+No Trail/branch/parent/multi-root/reconnect, arbitrary up/space/UV/sort,
+dynamic spawn/burst/warmup or general material compatibility is added.
+CPU's new distance-normalized width multiplier/curve/subdivision LFRD6/7 and
+time waves are NOT GPU features. Do not copy their schemas/flags/guarantees
+into this GPU carrier. GPU exact descriptor/program fields reject profile
+extensions rather than silently ignoring them. Particle sizeX remains width.
+Cross intersection alpha blending/ordinary transparent sorting is not solved.
+Unknown/nonfinite/overflow/unsupported input fails closed; no Single fallback.
+
+Focused source checks / deferred acceptance
+-------------------------------------------
+Unexecuted code:
+- GPU neutral metadata tests: Single/Cross mode binding, guard args, empty/full
+  edge counts, capacity/overflow and corrupted fields.
+- Native synthetic v11/v10 pair decode/snapshot, raw and v8/v9 wrong-mode
+  rejection, wrong-purpose rejection; not compiler provenance or real rendering.
+- Explicit opt-in Libra.GPU.Ribbon.CrossGpuGeometryAndIndirect:
+  loads an isolated white verification fixture; runs Single receipt/mesh-count/
+  pixel regression plus Cross geometry checks (not a downloaded Single/Cross
+  vertex-by-vertex numerical comparison);
+  GPU Guard/mesh/args + first-edge staged positions verify equal centers,
+  orthogonal equal widths, matching color/UV and an actual nonempty framebuffer.
+  Staging/waits are DEV VERIFICATION ONLY and never feed production geometry.
+  The opt-in was NOT invoked; it is not acceptance of current source.
+
+After user builds: run writer-produced v10/v11 through Native, save/reload and
+Undo author workflow, both diagnostic/cooked actual-material views, empty/full/
+dead-gap/overflow/mode mismatch/revoke/Stop/fence retirement, observe geometry
+from both sides and measure actual GPU bandwidth/time/overdraw. The headless
+oracle alone is not a real material/PIE UI/cooked host acceptance.

@@ -1,0 +1,175 @@
+// Actual-adapter prepare -> real simulation -> seal -> candidate-local finalize.
+// FrameSelector is not a global active selector and does not publish on the CPU.
+struct ReceiptParticle { uint4 a; uint4 b; uint4 c; uint4 d; uint4 e; };
+StructuredBuffer<ReceiptParticle> SourceParticles;
+StructuredBuffer<ReceiptParticle> CandidateParticles;
+StructuredBuffer<uint2> SourceIds;
+StructuredBuffer<uint> SourceReceipt;
+StructuredBuffer<uint2> ExecutionTrace;
+RWStructuredBuffer<uint2> CandidateIds;
+RWStructuredBuffer<uint> ExpectedBirths;
+RWStructuredBuffer<uint> Receipt;
+RWStructuredBuffer<uint> FrameSelector;
+uint Capacity, SpawnStart, SpawnCount, ExpectedPasses, Bootstrap, SourceSelector, Phase;
+uint2 Scope, Nonce, SourceNonce;
+
+bool IdLe(uint2 a, uint2 b)
+{
+    return a.y < b.y || (a.y == b.y && a.x <= b.x);
+}
+void FailReceipt()
+{
+    uint ignored;
+    InterlockedOr(Receipt[0], 2u, ignored);
+}
+bool Shapes()
+{
+    uint n, stride;
+    SourceParticles.GetDimensions(n, stride);
+    if (n != Capacity || stride != 80u) return false;
+    CandidateParticles.GetDimensions(n, stride);
+    if (n != Capacity || stride != 80u) return false;
+    CandidateIds.GetDimensions(n, stride);
+    if (n != Capacity || stride != 8u) return false;
+    ExpectedBirths.GetDimensions(n, stride);
+    if (n != Capacity || stride != 4u) return false;
+    ExecutionTrace.GetDimensions(n, stride);
+    if (n != Capacity + 1u || stride != 8u) return false;
+    SourceReceipt.GetDimensions(n, stride);
+    if (n != 9u || stride != 4u) return false;
+    SourceIds.GetDimensions(n, stride);
+    return stride == 8u && n == (Bootstrap != 0u ? 1u : Capacity);
+}
+[numthreads(1, 1, 1)]
+void MainCS(uint3 group : SV_GroupID)
+{
+    uint n, stride;
+    Receipt.GetDimensions(n, stride);
+    if (n != 9u || stride != 4u) return;
+    FrameSelector.GetDimensions(n, stride);
+    if (n != 1u || stride != 4u) return;
+    // Frozen candidates are immutable. Replays must not damage their receipt.
+    if (FrameSelector[0] != 0u) return;
+    if (any(group != 0u)) { if (Phase != 2u) FailReceipt(); return; }
+    if (Capacity == 0u || Capacity > 4096u || SpawnStart >= Capacity || SpawnCount > Capacity ||
+        ExpectedPasses == 0u || (Scope.x | Scope.y) == 0u || (Nonce.x | Nonce.y) == 0u ||
+        (SourceSelector >> 1u) == 0u || (SourceSelector >> 1u) == 0x7fffffffu ||
+        (Bootstrap != 0u && SourceSelector != 2u) || !Shapes())
+    {
+        if (Phase != 2u) FailReceipt();
+        return;
+    }
+    if (Phase == 2u)
+    {
+        if (Receipt[0] != 1u || Receipt[1] != Scope.x || Receipt[2] != Scope.y ||
+            Receipt[6] != SourceSelector || Receipt[7] != Nonce.x || Receipt[8] != Nonce.y)
+            return;
+        uint previous;
+        uint next = (((SourceSelector >> 1u) + 1u) << 1u) | ((SourceSelector & 1u) ^ 1u);
+        DeviceMemoryBarrier();
+        InterlockedCompareExchange(FrameSelector[0], 0u, next, previous);
+        return;
+    }
+    if (Phase == 0u)
+    {
+        uint previous;
+        InterlockedCompareExchange(Receipt[0], 0u, 4u, previous);
+        if (previous != 0u) { FailReceipt(); return; }
+        uint2 last = uint2(0u, 0u);
+        if (Bootstrap == 0u)
+        {
+            uint parent = SourceReceipt[6];
+            uint selected = (((parent >> 1u) + 1u) << 1u) | ((parent & 1u) ^ 1u);
+            if (SourceReceipt[0] != 1u || SourceReceipt[1] != Scope.x || SourceReceipt[2] != Scope.y ||
+                (parent >> 1u) == 0u || selected != SourceSelector ||
+                (SourceReceipt[7] | SourceReceipt[8]) == 0u ||
+                any(uint2(SourceReceipt[7], SourceReceipt[8]) != SourceNonce) ||
+                all(uint2(SourceReceipt[7], SourceReceipt[8]) == Nonce))
+            {
+                FailReceipt(); return;
+            }
+            last = uint2(SourceReceipt[3], SourceReceipt[4]);
+        }
+        if (last.y > 0x7fffffffu) { FailReceipt(); return; }
+        for (uint i = 0u; i < Capacity; ++i)
+        {
+            uint alive = SourceParticles[i].e.y;
+            uint2 id = uint2(0u, 0u);
+            if (Bootstrap == 0u) id = SourceIds[i];
+            // Legacy live particles have no stable identity: never invent one.
+            if (alive > 1u || (Bootstrap != 0u && alive != 0u) || !IdLe(id, last) ||
+                (alive != 0u && (id.x | id.y) == 0u))
+            {
+                FailReceipt(); return;
+            }
+            CandidateIds[i] = id;
+            ExpectedBirths[i] = 0u;
+        }
+        uint births = 0u;
+        for (uint j = 0u; j < SpawnCount; ++j)
+        {
+            uint i = (SpawnStart + j) % Capacity;
+            if (SourceParticles[i].e.y != 0u) continue;
+            if (last.x == 0xffffffffu && last.y == 0x7fffffffu) { FailReceipt(); return; }
+            ++last.x;
+            if (last.x == 0u) ++last.y;
+            CandidateIds[i] = last;
+            ExpectedBirths[i] = 1u;
+            ++births;
+        }
+        Receipt[1] = Scope.x; Receipt[2] = Scope.y;
+        Receipt[3] = last.x; Receipt[4] = last.y; Receipt[5] = births;
+        Receipt[6] = SourceSelector; Receipt[7] = Nonce.x; Receipt[8] = Nonce.y;
+        DeviceMemoryBarrier();
+        InterlockedCompareExchange(Receipt[0], 4u, 8u, previous);
+        if (previous != 4u) FailReceipt();
+        return;
+    }
+    if (Phase != 1u || Receipt[0] != 8u || Receipt[1] != Scope.x || Receipt[2] != Scope.y ||
+        Receipt[6] != SourceSelector || Receipt[7] != Nonce.x || Receipt[8] != Nonce.y ||
+        any(ExecutionTrace[Capacity] != uint2(0u, 0u)))
+    {
+        FailReceipt(); return;
+    }
+    uint births = 0u;
+    uint2 last = uint2(Receipt[3], Receipt[4]);
+    for (uint i = 0u; i < Capacity; ++i)
+    {
+        uint2 trace = ExecutionTrace[i];
+        uint planned = ExpectedBirths[i];
+        uint2 id = CandidateIds[i];
+        uint alive = CandidateParticles[i].e.y;
+        uint expected = ((i + Capacity - SpawnStart) % Capacity < SpawnCount && SourceParticles[i].e.y == 0u) ? 1u : 0u;
+        uint2 inherited = uint2(0u, 0u);
+        if (Bootstrap == 0u) inherited = SourceIds[i];
+        if (planned > 1u || trace.x != ExpectedPasses || trace.y != planned ||
+            SourceParticles[i].e.y > 1u || (Bootstrap != 0u && SourceParticles[i].e.y != 0u) ||
+            planned != expected || (planned == 0u && any(id != inherited)) ||
+            alive > 1u || !IdLe(id, last) || (alive != 0u && (id.x | id.y) == 0u))
+        {
+            FailReceipt(); return;
+        }
+        births += planned; // Includes births killed by the real Spawn/Update.
+    }
+    if (births != Receipt[5]) { FailReceipt(); return; }
+    uint2 next = uint2(0u, 0u);
+    if (Bootstrap == 0u)
+    {
+        if (SourceReceipt[0] != 1u) { FailReceipt(); return; }
+        next = uint2(SourceReceipt[3], SourceReceipt[4]);
+    }
+    for (uint j = 0u; j < SpawnCount; ++j)
+    {
+        uint i = (SpawnStart + j) % Capacity;
+        if (ExpectedBirths[i] == 0u) continue;
+        if (next.x == 0xffffffffu && next.y == 0x7fffffffu) { FailReceipt(); return; }
+        ++next.x;
+        if (next.x == 0u) ++next.y;
+        if (any(CandidateIds[i] != next)) { FailReceipt(); return; }
+    }
+    if (any(next != last)) { FailReceipt(); return; }
+    DeviceMemoryBarrier();
+    uint previous;
+    InterlockedCompareExchange(Receipt[0], 8u, 1u, previous);
+    if (previous != 8u) FailReceipt();
+}

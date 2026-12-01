@@ -661,7 +661,7 @@ auto stageIndex(const String& stage) -> int
     return stage == "Spawn" ? 0 : stage == "Update" ? 1 : -1;
 }
 
-auto readEmitter(const Dictionary& delivery, const Textures& textures, Emitter& emitter,
+auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterConfig& emitter,
     String& error) -> Result
 {
     auto metadata = Dictionary{};
@@ -686,7 +686,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, Emitter& 
     }
     const auto runtimeExecuted = metadata.get("runtimeExecuted", Variant{});
     const auto metadataVersion = number(metadata, "version");
-    if ((metadataVersion != 1 && metadataVersion != 2 && metadataVersion != 3 && metadataVersion != 4) ||
+    if ((metadataVersion != 1 && metadataVersion != 2 && metadataVersion != 3 && metadataVersion != 4 && metadataVersion != 5) ||
         text(metadata, "purpose") != "SourceExport" || runtimeExecuted.get_type() != Variant::BOOL ||
         static_cast<bool>(runtimeExecuted) || text(metadata, "format") != "Usf" ||
         number(metadata, "particleStride") != particleStride || number(metadata, "uniformBufferBytes") != 48 ||
@@ -694,6 +694,10 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, Emitter& 
     {
         return fail(error, "Unsupported packaged LGPK metadata or renderer ABI", Result::UnsupportedBinary);
     }
+    const auto dynamicRate = metadata.get("dynamicSpawnRate", false);
+    if (dynamicRate.get_type() != Variant::BOOL || (metadataVersion == 5) != static_cast<bool>(dynamicRate))
+        return fail(error, "Invalid dynamic GPU spawn rate metadata");
+    emitter.dynamicSpawnRate = static_cast<bool>(dynamicRate);
     const auto canonical = text(delivery, "canonicalJson");
     if (metadataVersion == 3 || metadataVersion >= 4 && static_cast<bool>(metadata.get("hasSpawnRate", false))) {
         emitter.spawnRate = number(metadata, "spawnRate");
@@ -1079,7 +1083,7 @@ auto readGeneratedDrawBindings(const Bytes& manifest, const Bytes& renderConfig,
 }
 
 auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig,
-    const Textures& textureBindings, std::vector<Emitter>& emitters,
+    const Textures& textureBindings, std::vector<EmitterConfig>& emitters,
     std::vector<Fluid2DProgram>& fluids, String& error) -> Result
 {
     auto ids = std::vector<NodeId>{};
@@ -1100,6 +1104,8 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
     if (result != Result::Ok) return result;
     struct BurstBinding { NodeId id; NodeId countNode; NodeId valueNode; };
     auto burstBindings = std::vector<BurstBinding>{};
+    struct RateBinding { NodeId id; NodeId source; std::uint32_t component = 0; };
+    auto rateBindings = std::vector<RateBinding>{};
     if (!renderConfig.empty()) {
         auto cfg = Dictionary{};
         if (object(parseJson(renderConfig), cfg) && cfg.has("gpuBurstTriggers")) {
@@ -1114,6 +1120,21 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
                     return fail(error, "Invalid GPU burst trigger binding");
                 }
                 burstBindings.push_back(b);
+            }
+        }
+        if (object(parseJson(renderConfig), cfg) && cfg.has("gpuSpawnRates")) {
+            auto arr = Array{};
+            if (!array(cfg, "gpuSpawnRates", arr) || arr.size() > 16)
+                return fail(error, "Invalid GPU spawn rate bindings");
+            for (auto i = 0; i < arr.size(); ++i) {
+                auto entry = Dictionary{};
+                auto binding = RateBinding{};
+                if (!object(arr[i], entry) || !nodeId(text(entry, "nodeId"), binding.id) ||
+                    !nodeId(text(entry, "sourceNodeId"), binding.source) ||
+                    !unsignedSetting(entry, "sourceComponent", binding.component) || binding.component > 3 ||
+                    std::any_of(rateBindings.begin(), rateBindings.end(), [&](const auto& item) { return item.id == binding.id; }))
+                    return fail(error, "Invalid GPU spawn rate binding");
+                rateBindings.push_back(binding);
             }
         }
     }
@@ -1132,11 +1153,19 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
             return fail(error, "GPU program does not match a unique emitter snapshot");
         }
         ids.erase(matching);
-        auto emitter = Emitter{};
+        auto emitter = EmitterConfig{};
         result = readEmitter(delivery, textureBindings, emitter, error);
         if (result != Result::Ok) {
             error = "GPU emitter " + text(program, "nodeId") + ": " + error;
             return result;
+        }
+        const auto rateBinding = std::find_if(rateBindings.begin(), rateBindings.end(), [&](const auto& item) { return item.id == id; });
+        if (emitter.dynamicSpawnRate != (rateBinding != rateBindings.end()))
+            return fail(error, "GPU spawn rate metadata and scope binding do not match");
+        if (rateBinding != rateBindings.end()) {
+            emitter.spawnRateNode = rateBinding->source;
+            emitter.spawnRateComponent = rateBinding->component;
+            rateBindings.erase(rateBinding);
         }
         if (emitter.capacity > maxParticles - particleTotal) {
             return fail(error, "Godot GPU scope capacity exceeds 1000000 particles",
@@ -1162,6 +1191,7 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
         }
         emitters.push_back(std::move(emitter));
     }
+    if (!rateBindings.empty()) return fail(error, "GPU spawn rate requires an executable particle container");
     result = readFluid2DPrograms(fluidPrograms, ids, bindings, fluids, error);
     if (result != Result::Ok) {
         return result;

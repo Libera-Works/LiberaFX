@@ -331,9 +331,19 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
         }
         Nodes.CollectionChanged += OnNodesChanged;
         DeleteSelectedNodeCommand = new RelayCommand(DeleteSelectedNode, () => HasAnySelection);
-        Connections.CollectionChanged += (_, _) =>
+        Connections.CollectionChanged += (_, e) =>
         {
             if (_restoringGraph) return;
+            if (e.Action == NotifyCollectionChangedAction.Reset)
+                RefreshAdvancedConnections();
+            else
+            {
+                var changed = (e.OldItems?.Cast<GraphConnectionViewModel>() ?? [])
+                    .Concat(e.NewItems?.Cast<GraphConnectionViewModel>() ?? []);
+                foreach (var node in changed.SelectMany(connection => new[] { connection.Source, connection.Target })
+                             .Distinct().Where(node => Nodes.Contains(node) && node.HasAdvanced))
+                    node.RefreshAdvancedPresentation();
+            }
             RefreshSelectedConnections();
             RefreshTypeDiagnostics();
             RefreshSignalOrder();
@@ -345,6 +355,12 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
         }
 
         MessageLocalization.Observe(this, static graph => graph.RefreshLocalizedText());
+    }
+
+    private void RefreshAdvancedConnections()
+    {
+        foreach (var node in Nodes.Where(node => node.HasAdvanced))
+            node.RefreshAdvancedPresentation();
     }
 
     private void RefreshSignalOrder()

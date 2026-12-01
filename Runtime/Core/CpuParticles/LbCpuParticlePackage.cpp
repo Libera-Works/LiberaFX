@@ -78,7 +78,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
     auto reader = Reader(bytes, count);
     auto version = std::uint32_t{};
     auto systemCount = std::uint32_t{};
-    if (!reader.u32(version) || version != 2 || !reader.u32(systemCount) || systemCount > 1024)
+    if (!reader.u32(version) || (version != 2 && version != 3) || !reader.u32(systemCount) || systemCount > 1024)
     {
         return Result::InvalidBinary;
     }
@@ -96,6 +96,11 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
             !reader.id(system->emissionSource) || !reader.u32(system->emissionComponent) ||
             system->emissionComponent > 3 ||
             !reader.u32(system->customCount) || system->customCount > 1000000)
+        {
+            return Result::InvalidBinary;
+        }
+        if (version == 3 && (!reader.id(system->rateSource) || !reader.u32(system->rateComponent) ||
+            system->rateComponent > 3 || (nonzero(system->rateSource) && nonzero(system->emissionSource))))
         {
             return Result::InvalidBinary;
         }

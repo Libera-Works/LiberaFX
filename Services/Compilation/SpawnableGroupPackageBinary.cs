@@ -2,12 +2,14 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Compilation;
 
 public static class SpawnableGroupPackageBinary
 {
     private const ushort FormatVersion = 5;
+    private const ushort DynamicEmissionFormatVersion = 6;
     private const ushort HeaderSize = 24;
     private const int MaximumPackageBytes = 512 * 1024 * 1024;
     private const int MaximumBlobBytes = 256 * 1024 * 1024;
@@ -24,11 +26,14 @@ public static class SpawnableGroupPackageBinary
     {
         ArgumentNullException.ThrowIfNull(package);
         ValidateHierarchy(package.Templates);
+        RejectUnsupportedTopology(package.RootGpuContainers, package.Templates);
 
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
         writer.Write(Magic);
-        writer.Write(FormatVersion);
+        var dynamicEmission = package.DynamicEmissionKeepAlive ||
+            package.Templates.Any(template => template.DynamicEmissionKeepAlive);
+        writer.Write(dynamicEmission ? DynamicEmissionFormatVersion : FormatVersion);
         writer.Write(HeaderSize);
         writer.Write(0L);
         writer.Write(package.Version);
@@ -73,6 +78,12 @@ public static class SpawnableGroupPackageBinary
             WriteOptionalGuid(writer, template.ParentContainerId);
             WriteBlob(writer, template.CpuPrograms);
         }
+        if (dynamicEmission)
+        {
+            writer.Write(package.DynamicEmissionKeepAlive);
+            foreach (var template in package.Templates)
+                writer.Write(template.DynamicEmissionKeepAlive);
+        }
 
         writer.Flush();
         if (stream.Length > MaximumPackageBytes)
@@ -100,7 +111,7 @@ public static class SpawnableGroupPackageBinary
         using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
         _ = reader.ReadBytes(4);
         var formatVersion = reader.ReadUInt16();
-        if (formatVersion != FormatVersion || reader.ReadUInt16() != HeaderSize)
+        if (formatVersion is not (FormatVersion or DynamicEmissionFormatVersion) || reader.ReadUInt16() != HeaderSize)
             throw new InvalidDataException("Unsupported Spawnable binary package format.");
         if (reader.ReadInt64() != bytes.Length)
             throw new InvalidDataException("Spawnable binary package length mismatch.");
@@ -128,7 +139,6 @@ public static class SpawnableGroupPackageBinary
             var delayNodeId = ReadOptionalGuid(reader);
             destroyRoutes[index] = new(sourceContainerId, targetContainerId, ReadCaptures(reader), delayNodeId);
         }
-
         var signalRoutes = new SpawnableSignalRoute[ReadCount(reader)];
         for (var index = 0; index < signalRoutes.Length; index++)
             signalRoutes[index] = new(ReadGuid(reader), ReadGuid(reader), ReadGuid(reader));
@@ -150,9 +160,19 @@ public static class SpawnableGroupPackageBinary
                 CpuPrograms = templateCpuPrograms
             };
         }
+        var dynamicEmissionKeepAlive = false;
+        if (formatVersion == DynamicEmissionFormatVersion)
+        {
+            dynamicEmissionKeepAlive = ReadBoolean(reader);
+            for (var index = 0; index < templates.Length; index++)
+                templates[index] = templates[index] with { DynamicEmissionKeepAlive = ReadBoolean(reader) };
+            if (!dynamicEmissionKeepAlive && !templates.Any(template => template.DynamicEmissionKeepAlive))
+                throw new InvalidDataException("Dynamic emission format requires a keep-alive scope.");
+        }
         if (stream.Position != stream.Length)
             throw new InvalidDataException("Unexpected trailing data in Spawnable binary package.");
         ValidateHierarchy(templates);
+        RejectUnsupportedTopology(rootGpuContainers, templates);
         return new(parentBytecode, Array.AsReadOnly(templates))
         {
             AutoDestroyWhenIdle = autoDestroyWhenIdle,
@@ -166,8 +186,27 @@ public static class SpawnableGroupPackageBinary
             RootRenderConfiguration = rootRenderConfiguration,
             RootGpuContainers = Array.AsReadOnly(rootGpuContainers),
             RootGpuPrograms = rootGpuPrograms,
-            CpuPrograms = cpuPrograms
+            CpuPrograms = cpuPrograms,
+            DynamicEmissionKeepAlive = dynamicEmissionKeepAlive
         };
+    }
+
+    private static void RejectUnsupportedTopology(IReadOnlyList<GraphNodeSnapshot> root,
+        IReadOnlyList<SpawnableTemplate> templates)
+    {
+        foreach (var node in root.Concat(templates.SelectMany(template => template.GpuContainers)))
+        {
+            if (node is null) throw new InvalidDataException("Invalid GPU container metadata.");
+            ParticleTopology.RejectUnsupported(node.Parameters);
+            if (GpuParticleEditorService.IsGpu(node.Kind) && GpuParticleEditorService.ReadState(node).RibbonTrail is not null)
+                throw new InvalidDataException("GPU Trail requires a private Unreal Ribbon carrier.");
+            if (node.ChildGraph is { } child)
+            {
+                ParticleTopology.RejectUnsupported(child);
+                if (GpuParticleEditorService.ContainsRibbonTrail(child))
+                    throw new InvalidDataException("GPU Trail requires a private Unreal Ribbon carrier.");
+            }
+        }
     }
 
     private static void WriteTemplate(BinaryWriter writer, SpawnableTemplate template)

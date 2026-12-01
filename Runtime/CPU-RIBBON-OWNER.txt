@@ -1,0 +1,1222 @@
+CPU Ribbon owner: internal integration stage only
+=================================================
+
+UE private scene adapter, in progress
+-------------------------------------
+The experimental UE-only v7/LFRD import and Component Play/Tick/Stop path is
+connected in source, not a released or verified authoring feature. Its
+companion manifest binds the exact package SHA-256 to project, system,
+renderer and portable material identifiers, but is not independent authority.
+Editor import also checks the configured project identity and a unique,
+independently approved `ULibraRibbonMaterialAuthority` asset. The imported asset
+retains the authority, material, binding, project/resource IDs, digest and base
+material StateId for cooked runtime checks. A project owner must additionally
+assign a separate `ULibraRibbonProjectAuthority` asset to the actual
+`ULibraEffectComponent` (or its internal Spawnable component). It contains the
+independently selected project GUID and material approvals; the current import
+snapshot must resolve to exactly one matching CPU approval in this asset.
+Neither package nor companion chooses the component's project authority.
+`ExperimentalCpuRibbonPackage.SaveDelivery` is a private explicit writer for
+the `.lfxp` / same-base `.lfxribbon.json` pair; it does not enable public
+export. Two files cannot be committed atomically, and crash/concurrent-write
+orphans remain possible. Import must check the exact SHA and independent
+authority rather than assume that a same-named pair is valid.
+Both references are hard UE asset references for cooking. This is a
+project-owner configured trust anchor, not cryptographic protection against a
+project owner changing both assets. Runtime rechecks the anchor and material
+binding before each frame and on presentation updates.
+SHA-256 uses the existing plugin
+OpenSSL provider where enabled, and otherwise fails closed. Reimport or
+authority changes invalidate the playing source. Normal v5/v6 import remains
+separate; normal reader does not interpret v7. UI/converter delivery is not
+connected, and this UE-only path is not a claim of Unity/Godot parity.
+
+The project owner's `TranslucentVertexRgbaUv0V1` approval is an explicit
+assertion, not automatic shader analysis. Only a translucent base material
+is accepted, without material instances or fallback. Editor import rejects
+referenced material functions because StateId cannot prove their revision;
+other shader dependencies remain an approval responsibility. Shader readiness
+is checked separately. The private SceneProxy skips the affected view and
+atomically reports failure if its render-thread `GetMaterialNoFallback` is
+absent or its rendering shader map is incomplete; the next owner update
+removes the primitive and retires the Host. This check is not proof that all
+later UE mesh-pass shader selection avoids fallback under recompilation or
+unsupported vertex factories; that needs engine execution and inspection.
+UE 5.8 BasePassRendering.cpp explicitly follows GetFallback when
+TryAddMeshBatch fails, even when a shader map exists. The legacy CPU
+material contract is therefore not admitted for private Component playback.
+The new direct contract targets a separate scene pass, still under source
+implementation; no UE build, shader compilation, cooked playback or pixels
+have been established. The Editor Component/pixel fixture cannot exercise
+the restricted cooked-only direct path.
+Safe end-to-end operation, cooked StateId persistence,
+source-reimport atomicity, and the complete dependency contract remain
+unverified; do not enable the normal authoring gate on this basis.
+`GpuUnlitTranslucentVertexRgbaUv0V1` is a separate authority kind, never an
+implicit conversion from CPU approval. It does not by itself issue a GPU
+approval or start playback: GPU manifest and expected identity checks, native
+approval transfer, and reliable revocation on edits/reimport are outstanding.
+Authority/project-authority PreEditChange and PreEditUndo revoke currently
+tracked GPU approvals before those particular edits, but other material,
+texture, graph, native-mutation and transaction paths remain unproven. These
+hooks alone are not authorization to issue or begin GPU playback.
+
+CPU direct material contract investigation (UE 5.8 source)
+----------------------------------------------------------
+`FDynamicMeshBuilder::GetMesh` constructs a mesh batch with a dynamic local
+vertex factory and the supplied proxy; it does not select the final pass
+shaders. `FBasePassMeshProcessor::AddMeshBatch` calls
+`GetMaterialNoFallback`, then `TryAddMeshBatch`, and calls `GetFallback` if
+the pass cannot add that mesh. `GetBasePassShaders` uses
+`FMaterial::TryGetShaders` for the actual pass permutations and vertex factory.
+Thus a complete shader map, or checking only the material before handing the
+batch to the renderer, does not itself prevent fallback. Returning null from
+a proxy's `GetFallback` is not a generally safe workaround:
+`FMaterialRenderProxy::GetMaterialWithFallback` asserts that a fallback exists.
+The relevant renderer pass types and permutations are engine internals, and
+other view modes and passes can have different requirements.
+
+A separate hidden authority enum,
+`CpuDirectUnlitTranslucentVertexRgbaUv0V1`, represents an explicit prospective
+CPU direct-pass owner assertion. It is not the legacy CPU contract, nor the GPU
+contract; authorizing one does not authorize either of the others. Validation
+requires the existing exact base-material path and identity plus unlit Surface
+and Translucent. This is only a mapping check: it does not prove actual graph
+RGBA/UV0 use, the absence of unsupported dependencies or a usable shader, and
+it does not authorize starting playback. The LFRD v2 descriptor and companion
+manifest must both name `unreal.cpu-unlit-translucent-rgba-uv0-v1`; the UE
+importer requires the distinct authority and stores that contract in the
+imported snapshot. LFRD v1 remains the legacy contract. Neither descriptor
+nor manifest is an independent approval, and no auto-upgrade occurs.
+
+For real user-material rendering without the base-pass fallback chain, a
+dedicated material shader and explicit scene raster pass must select the exact
+`FMaterial` and its own shader from the render-thread shader map; missing,
+incomplete, changed or unsupported material/shader/target must fail visibly
+without submitting a draw. It must bind the actual approved material, not use
+a fixed diagnostic shader as if it were the user's material. CPU frame data
+must be copied into bounded render-owned resources, and frame/scope retirement
+must protect material, textures and draw resources until the GPU consumer is
+finished. An independent CPU-specific epoch or an explicitly immutable cooked
+host subset is still needed; the GPU approval/epoch must not be borrowed.
+The owner must explicitly register the source asset, system, renderer, material
+resource and exact SHA-256 in `CpuDirectArtifacts` and assert the
+`bCpuDirectImmutableCookedHostApproved` promise. This registry is independent
+of the package/manifest digest and is never automatically populated by import.
+Cooked flags alone do not prove immutability; unnotified arbitrary native or
+Blueprint mutation is outside this trust contract. The owner additionally
+promises that source and authority native classes/modules remain loaded
+until all submitted render resources have retired. The adapter only attempts
+direct playback outside the Editor with cooked source, project authority,
+material authority and material. A separate per-play CPU epoch controls stop.
+
+The CPU Host copies effect-local geometry with linear float RGBA and UV0 into
+bounded arrays; the explicit local-to-world transform applies the configured
+coordinate basis and actor placement exactly once. It publishes the detached
+Core copy before submitting the independent render-owned frame. Submit and
+paused presentation changes share a strictly increasing serial. Budget or
+submission failures after Host advance terminate the scope, not retry an
+already advanced frame or display an old success. The direct scene consumer's
+admission/recorded-draw status is not a GPU completion or pixel receipt;
+submitted draws can outlive Stop until fence retirement. The separate scene
+consumer and its shader, view/target checks and retirement logic now have
+source implementations, but have not been compiled or executed.
+This direct pass is not UE's normal translucency mesh pass: inter-effect and
+other-scene translucency sorting is not guaranteed. It must not be presented
+as equivalent to the legacy material contract. Matching scene captures,
+stereo, MSAA, path tracing and unsupported postprocessing targets are rejected;
+other scenes are left untouched. UE 5.8/DX12 shader compilation, fence
+behavior and actual rendered pixels remain unverified.
+The editor and public export gate remain closed; this does not establish an
+editable preview, cooked execution, pixels, or Unity/Godot parity.
+
+The public UE Effect component forwards this explicit project authority to its
+private Spawnable component. Fixed-up-Y geometry is effect-local; scene views
+provide the normal camera and projection, not camera-facing Ribbon geometry.
+Actor transform changes are sent to the direct pass as a complete affine
+matrix, including shear and reflections; non-finite, singular or non-affine
+matrices are rejected. The older `GetDrawSnapshots` FTransform API cannot
+represent shear; it omits that snapshot and logs a warning rather than
+returning a fabricated transform.
+Changing basis, approval, imported digest, or selected material while playing
+stops scene admission and retires the private Host. Paused presentation also
+revalidates. Ordinary restart constructs a new Host; it does not reuse an old
+particle identity domain.
+
+`Libra.Runtime.Private.CpuRibbonComponentFixture` is an opt-in source test
+requiring `LibraCpuRibbonFixtureAsset` and `LibraCpuRibbonProjectAuthority`
+paths from an isolated UE project and a long-lived authored fixture. It checks
+multi-frame Component playback, actor transform, stop/restart and revocation;
+without both inputs it explicitly skips. It runs in an Editor world and thus
+cannot establish the direct cooked-only path. Its historical optional
+SceneCapture assertion is incompatible with the direct pass, which rejects
+scene captures; do not treat it as direct-pass evidence. The test does not
+import the source files or prove cooked behavior. Those boundaries need
+separate real-engine checks with a real RHI after explicit user authorization.
+The separate opt-in `Libra.Editor.Private.CpuRibbonImportFixture` takes
+`LibraCpuRibbonFixtureFile` and `LibraCpuRibbonProjectAuthority`, exercises
+the editor factory against the saved pair, rejects altered bytes and creates
+only a transient import asset. It also explicitly skips without inputs and
+has not been compiled or run. It is not a cooked-runtime verification.
+
+The legacy `FLibraCpuRibbonSceneRenderer` path, given an already validated,
+exclusive consumer and resolved translucent UE material, reserves one of two
+bounded staging slots before advancing, copies the fixed-up/Single/stretch
+sequential strips, and submits them to the existing Flexible Plane SceneProxy.
+It is not the admitted direct material path. Its upload fence
+protects the staging arrays until the render-thread swap; only then may a slot
+be reused. A successful detached-copy publish is not GPU completion. Destroying
+the primitive waits for its removal command before destroying the slots.
+SceneProxy and UE retain their own render resources.
+
+The adapter rejects unsupported draw metadata, non-finite/out-of-range colors,
+invalid strip indices, capacity excess and singular transforms. The legacy
+FDynamicMeshVertex copy quantizes colors to eight bits; the direct-pass input
+instead preserves the original linear floats. HDR color is not supported.
+Its material must independently be verified to consume vertex color and UVs.
+Array swaps can return smaller buffers to a slot, so reservation may allocate
+again before advance; no performance or allocation-free claim is made.
+Failures after uncertain advance/prepare hide the scene primitive and leave
+the private consumer quarantined. `discardDetachedForTeardown` provides
+destructive owner-thread retirement for the exclusive detached-copy path:
+the adapter must first remove future scene admission and ensure callbacks
+have returned and no engine object borrows Core storage. It rejects every
+outstanding GPU ticket, discards pending events, attempts Host shutdown and
+destroys the exclusive Host even if shutdown fails; that result is reported
+separately. It is not a GPU fence, ordinary Stop event delivery, or permission
+to continue playback. GPU-ticket failures still retain the owner. UE
+`FLibraCpuRibbonSceneRenderer::Discard` removes its primitive before requesting
+this retirement. This cleanup has source-level tests only.
+
+`FLibraSpawnableRenderState::ResolvePrivateRibbonMaterial` applies the normal
+component binding / package override / object-path lookup, rejects duplicate
+component bindings and wrong types, and leaves output unchanged on failure.
+Resolution alone does not establish portable UUID-to-binding identity or the
+shader contract and must not enable playback.
+
+The private writer/reader conservatively require an empty root VM; its CPU
+program has exactly one system, no stage boundary IO, and no externally
+connected emission/rate source. Root script instructions and burst signal
+calls are rejected rather than inferred safe. The experimental component rejects Game IO, child/routed scopes and CPU
+particle events, and does not implement external signal/property delivery.
+Busy before advance preserves elapsed time; a changed rate while time is
+pending is rejected. Terminal failure removes the primitive and destructively
+retires detached Core storage. Natural root finish delivers the committed
+events, stops scene admission and retires the Host; restart creates a
+new Host. Component-owned hard pins keep the source, project authority and
+material alive until scene removal has been drained. The normal UE
+`ULibraSpawnableAsset::SetPackageBytes` rejects format 7. The
+editor project identity depends on its project config and local clone-policy
+marker. Cooked runtime consumes the saved, independently approved asset
+snapshot; it does not treat the companion's self-reported identity as proof.
+UE 5.8's material
+translator tracks vertex-color usage internally, but its editor-only material
+analysis aggregates several vertex-data uses and does not by itself prove the
+required vertex RGBA and UV shader contract in a cooked runtime. Those missing
+contracts cannot be replaced by the package's own IDs or BlendMode alone.
+The private writer validates source renderer/system/material relationships
+before replacing the accepted base scene with a validated empty scene. Never
+infer renderer identity from the CPU system nodeId or silently suppress other
+draws. Unity/Godot parity is still outstanding.
+The focused adapter copy test is source only. No build, test execution, UE
+launch, pixels, performance or usability has been verified.
+
+LbCpuRibbonOwner connects one serialized CPU scope/system source to journal
+capture, conversion, incremental sequential state, matching current particle
+width/color, buildRibbon and commit. It publishes only after all steps and
+commit succeed. One owner holds bounded, preallocated double-buffered topology
+state and one geometry packet; multiple Draws synchronously visit that packet
+without another drain. Each visit validates the host epoch. Once an epoch is
+committed, changing widthScale, RibbonMode, plane options, profile keys or
+sampling rebuilds geometry from that
+epoch's retained topology and particle snapshot; no journal is drained again.
+An identical, still-published key is a no-op unless the revision is exhausted.
+Every successful rebuild increments an
+owner-lifetime-local `geometryRevision`, including within one epoch; a
+consumer caching geometry must distinguish domain, epoch and revision, and
+must schedule all Draws of a shared submission against the same revision.
+Revision is not a global ID, and does not make old or asynchronously queued
+packets safe. Packet pointers remain borrowed only during a visit. If the
+revision counter is exhausted, the next update, even with an unchanged key,
+permanently closes the owner with CounterOverflow before capture or capacity
+preflight rather than retrying forever. It releases the used coordinator
+fail-closed, affecting the live host and its other systems. A new host lifetime
+is required; a snapshot cannot reconstruct the lost history. The last packet
+may still be visited until that next update.
+
+The current internal geometry key combines widthScale, RibbonMode, all plane options and
+the captured root effect time, with epoch/scope checked separately. The clock
+is obtained from `SpawnableHost::timeSnapshot().effectTime` at the serialized
+capture boundary before commit, not from wall time or a later Draw. It is
+cached with the captured particles and used for every rebuild of that epoch.
+The static profile overload compares every key field by value, plus sampling
+segments and normalized step. It copies keys into bounded owner storage and
+never retains the caller's pointer. When keys fit, the candidate copy is
+validated and used for the entire update. Oversized keys are instead validated
+in caller storage before reporting key-capacity shortage. Caller keys must
+remain immutable for the duration of update, and be supplied again for a new
+update. Following a
+committed geometry-capacity failure and grow, retryGeometry() uses the owned
+keys/sampling without borrowing the original array; it rejects a stale epoch
+instead of capturing again. A key-capacity preflight failure occurs before
+copying and still requires the caller to supply the keys on retry. Sampling's
+effectTime argument must be finite but does not affect the static curve or
+cache identity; the captured root effect clock is passed to the evaluator.
+No dynamically time-varying profile or traveling wave is implemented. Timing
+semantics for a child-local clock and future dynamic profiles remain
+unspecified. This cache is not project persistence.
+
+`createForHost` and `createForPool` exclusively claim the strict host
+coordinator; hosts without `cpuTopologyRequireCoordinator` are rejected.
+Both factories retain a real shared owner of the host or pool. For a pool use
+the pool factory and a valid lease, not an aliasing shared pointer to a pooled
+host: the source looks up the lease before every access and never accesses a
+host after release. Host and pool operations, owner operations, `retire` and
+destruction must be serialized on the proper owner/job thread (pool lookup is
+restricted to the pool owner thread). Concurrent calls or destruction are not
+supported. Also keep a separate strong host/pool reference alive throughout
+each host operation, including callbacks that destroy the owner.
+
+Each owner retains its source and coordinator. Failed construction or teardown
+before capture starts releases the unused reservation, leaving journal history
+intact and allowing a new owner. Factories reset `out` first; replacing an
+already-used owner through `out` therefore fails its live host closed.
+Once capture starts, explicit `retire` or
+destruction of the owner fails a still-live host closed; the next owner cannot
+reconstruct the missing history. Same-thread teardown from a host callback
+defers an unused release or immediately latches failure for a used reservation,
+even while the host operation is active. The in-progress host operation may
+still return its own result; subsequent validation/execution sees the latch.
+Never destroy an owner inside its own `update`/visitor callback; `retire`
+returns Busy while the owner is active. A host failure takes precedence over
+abandonment. Stop/force retire affected scopes; pool release/reset invalidates
+the old lease and generation before reuse, and stale owner destruction cannot
+affect the replacement lease. Retire owners at serialized boundaries and
+discard renderer-owned resources on every scope retirement/reset attempt.
+`createUnmanagedForTesting` is an unsafe test-double seam, not a host adapter.
+
+`CpuRibbonLifetime` is a scope/system-level holder for that same owner and
+strict claim. A host adapter must keep its strong reference from before the
+first capture through scope retirement/reset, independently of any renderer.
+Lifetime factories require an empty output reference and reject replacing an
+existing one, so a failed creation cannot silently destroy a used lifetime.
+It must call maintain() or update() at every required boundary even with no
+renderer, so the bounded journal cannot silently overflow while detached.
+`attach()` produces
+weak renderer handles: detach, copies and destruction of those handles do not
+release history. Reattach to the retained lifetime, never create a second
+coordinator or infer history from the live snapshot. Handles lock only for an
+operation, return InvalidHandle when expired, and must be serialized with the
+host and scope owner. Keep an independent strong lifetime reference during
+each lifetime operation; never destroy it from its own update/visitor.
+All Draws sharing a packet must agree on geometry inputs and revision; two
+attachments do not grant independent geometry configurations.
+The synchronous queue accepts either the lifetime or a weak attachment;
+neither queue submission nor detach transfers ownership of history.
+The host adapter owns this lifetime explicitly; the host and engine adapters
+do not yet install or automatically update it. Releasing the last lifetime
+after capture while its scope remains live still fails the host closed. Stop,
+force and pool release/reset invalidate handles through normal source
+validation; adapters must remove the old holder and renderer resources at
+the serialized invalidation boundary before binding a replacement generation.
+Actual in-flight tokens, host failure and reentrancy retain the existing
+Busy/fail-closed behavior; attachments do not transfer a token.
+
+`CpuRibbonLifetime::maintain()` (and the underlying owner method) captures,
+converts, snapshots particles/time and commits the same strict journal without
+building geometry or requiring plane options, profile keys, path, point,
+vertex or index capacity. Events, nodes, edges and group storage remain
+bounded; its capacity diagnosis describes this topology-only preflight.
+It uses the same serialized host owner/job boundary, and failures must be
+observed and resolved before advancing again. After a successful new-epoch
+maintenance there is intentionally no drawable packet. A later update builds
+from the retained same-epoch snapshot, without another capture. Repeated
+maintenance in the same epoch does not drain again and, if validation succeeds,
+preserves the current packet and geometry-capacity diagnostic. A source
+validation Busy suppresses any previous packet; once the source is available,
+another successful same-epoch maintain does not republish it. The caller must
+invoke update with the intended mode/profile to rebuild without recapture.
+Reentrant Busy instead returns before changing the in-progress operation.
+An earlier geometry-capacity failure remains eligible for grow/retryGeometry
+only while its diagnostic and epoch remain valid; maintain alone does not
+rebuild it. A new-epoch preflight failure suppresses the old packet without
+consuming the new journal. It does not repair earlier missing history, and
+successful maintenance is not proof that geometry is drawable.
+
+NotReady is not by itself a retryable readiness signal: a commit failure can
+return NotReady after capture and permanently terminate the owner, while a
+pre-capture host condition may also return NotReady. In particular, maintain
+must not turn commit failure into success. After any non-Ok result, the host
+must not publish old geometry or advance on the assumption that history was
+preserved. Inspect the immediate diagnostic stage (Commit identifies a
+commit-stage error) and independently authoritative host/lease state; an
+ambiguous NotReady is not permission to retry indefinitely. If the caller
+cannot prove that capture did not begin and that the source is safely
+retryable, stop and replace the affected host lifetime. Never recover missing
+history from a live particle snapshot.
+
+Experimental Core playback building block
+-----------------------------------------
+`SpawnableHost::cpuTopologyStreams` copies the current live root and all child
+scope/system identities, including retiring children with retained CPU worlds;
+the root is absent after stop, force or finish. It checks all included journal
+statuses, the host failure latch, outstanding capture and pending pump before
+returning a snapshot. On too-small storage it returns InsufficientWork with
+the full required count, no partial output and written=0; other failures also
+produce no entries and no usable required count. The caller must serialize
+host execution, all callbacks and workers; this method takes no lock and is
+not a reservation. The list is only current at that boundary, not a lifecycle
+event log: a scope born and retired inside an operation with no lifecycle
+events is not listed.
+
+In the direct strict coordinator host API, natural retirement of a root or a child with a CPU
+world is held while any committed lifecycle journal is undrained. This includes
+a child that would otherwise be born and naturally retired in one operation:
+it remains enumerable until capture/commit, and a later host operation can
+complete retirement. A failed or partial journal is an error, not an empty
+journal. If capture is outstanding, host execution remains blocked; draining
+alone does not authorize retirement until commit. A held scope retains its
+CPU world and other state, consuming bounded host capacity, and it may require
+a subsequent time-advancing operation to finalize. Exhausting journal, active
+instance, coordinator or stream budgets still fails explicitly. Force and
+stop are explicit destructive termination operations, not natural retirement:
+they may discard the target scope and invalidate render work. Adapters must
+invalidate those resources and drain first if they require its final history.
+
+IMPORTANT: holding the journal does not preserve the child's natural Destroy
+and OnDestroy route semantics yet. `finishRetiredInstances` publishes at the
+current rootAge, so a coordinator-delayed child can publish later than it would
+without the hold, after other events or routes. A same-time/delta-zero advance
+can leave that child (or a held root) unfinalized. An advance spanning multiple
+boundaries can progress beyond a held child before the facade can drain it.
+Backdating only the event is unsafe: `publishNaturalDestroy` evaluates the
+parent and captures route inputs, and route scheduling cannot safely replay an
+earlier time after other work has run. The unpublished private playback has
+an experimental synchronous retirement barrier: on its owner thread it binds
+preallocated owners, preflights every system, drains/commits and continues on
+the same scheduler stack. It does not change this direct public-host behavior,
+and does not implement a suspended/retryable scheduler. Failure, including
+partial commit, quarantines the entire playback. Equivalence tests have been
+added but not executed; do not expose this as verified lifecycle behavior.
+See CPU-RIBBON-SCHEDULER-DESIGN.txt for constraints and remaining work.
+
+`CpuRibbonPlayback` in LbCpuRibbonPlaybackInternal.h is an experimental
+engine-neutral owner around a truly shared host or pool and a bounded set of
+strong scope/system lifetimes. `createForPreparedHost` can transfer the actual
+`host::PlaybackHost` used by native adapters: for a pool it validates and
+retains the real pool/lease and destroys holders before releasing that lease;
+for a standalone host it transfers genuine ownership into a shared pointer.
+Failed preparation leaves the supplied prepared owner intact. It reconciles
+the complete current list and maintains every journal independently of Draw.
+`advance`, `stop` and `forceTerminate` reconcile before and after the operation,
+retiring holders only after authoritative scope removal. The legacy `transact`
+entry rejects every non-null callback with NotReady without invoking it;
+null is InvalidArgument and reentrant calls return Busy. No signal or other
+arbitrary operation is exposed through this facade. This change applies only to
+the unpublished experimental facade, not the public host API.
+The facade prepares one private, non-attachable `CpuRibbonOwner` and its full
+buffer set per stream slot at creation or explicit stream-capacity growth.
+It binds a slot to a scope/system only after claiming its coordinator and
+returns it to the free bank after scope retirement. Rebinding resets identity,
+sequential state and packet metadata; it never reuses a public lifetime or
+weak renderer attachment. Stream growth preallocates all new slots before
+publishing the new capacity. A failed allocation does not enlarge the bank.
+Per-owner explicit growth may leave that slot larger when it is later reused.
+This bounds owner allocation by the configured number of slots and their
+individual limits; it does not reserve additional CPU worlds.
+Before a completed-operation reconciliation drains any stream, all listed
+owners are bound and inspected, their topology capacities checked, and the
+aggregate number of new captures checked against the host epoch table.
+Unexpected failures after the first capture remain terminal, not rollback.
+Calls to copyStreams, update, retryGeometry, visit and event pops are
+gated until all streams are maintained; holders and strong references are not
+exposed. Cleanup events can be read after a successful ordinary shutdown, but
+not after a terminal failure or abandoned post-operation reconciliation.
+Reentrant calls return Busy. The host or pool does not own the playback object,
+so no host/owner reference cycle is introduced. Pool lookup always uses the
+lease; a released/reused lease permanently fails the old playback.
+
+This is not yet wired to actual engine playback and does not itself enforce
+exclusive host ownership for arbitrary aliases. A private playback now holds an
+atomic Host execution reservation. Direct advance/stop/force and pool reset,
+EffectWorld admission, and strict Host input/signal/debug-hook mutation
+return Busy while that reservation is held.
+EffectWorld reserves all hosts until its worker jobs have joined; creating
+private playback while a job is reserved returns Busy. Successful shutdown
+releases the reservation only after stop and owner retirement; destroying the
+playback also releases it after owner teardown. Pool release during playback
+returns Busy instead of invalidating a live private owner.
+This is not a general Host lock: journal/coordinator operations, external
+ribbon sources, getters, event consumers, borrowed Host references and
+renderer access still require one externally serialized ownership boundary;
+existing raw/shared host references must not operate independently. The playback object must outlive
+its operations and must not be destroyed from a callback. Before destroying
+it, stop/force the host at the boundary (or use shutdown, including after a
+terminal operation failure), retire engine resources and join workers;
+dropping a used holder for a live scope intentionally fails the host
+closed. Pool release/reset belongs after serialized stop/retirement and is
+rejected while the private playback reservation is held.
+The experimental facade cannot cancel already submitted render copies, wait on
+GPU fences, serialize engine threads, or observe a zero-event scope that starts
+and retires within an operation. These limitations preclude enabling Ribbon or
+claiming complete history/retirement integration. Normal GPU and Unity/Unreal/Godot playback, UI and MCP remain unconnected;
+the isolated diagnostic adapters described below are not normal playback.
+
+Stream list shortage is retryable only when requiredStreams exceeds the
+current bound. Grow the list explicitly, budget the peak old-plus-new buffers,
+then synchronize without advancing. Owner storage is preallocated; nevertheless
+the wider host execution path is not proven allocation-free or real-time-safe.
+Size it and enforce an adapter-owned memory budget before use.
+An owner preflight shortage can be grown only when the immediate diagnostic
+proves OwnerCapacity, requiredValid and growRetrySafe. Claim-table/allocation
+shortage has no precise cause and requires bounded external recovery; never
+blindly grow owner geometry or spin. A full host epoch stream table is not
+growable by this facade; since advancing with undrained history is unsafe,
+that playback is closed rather than silently losing events. Journal overflow
+and ambiguous NotReady are terminal. A failed operation or exception, including
+QueueRejected, is terminal because there is no complete resumable frame
+checkpoint. Even a pre-pop queue-capacity failure may occur inside
+evaluateFrame after rootAge and some CPU scopes have advanced: the host's
+pending-pump retry can skip the remaining scopes at the same age. A capacity
+marker alone therefore cannot establish a safe playback retry. Implement and
+verify exact continuation of all scopes before adopting the existing adapters'
+retry contract. A retryable post-operation reconcile failure blocks further
+advance, stop and forceTerminate until explicit synchronize
+succeeds; grow alone does not clear that block. It requires grow/synchronize,
+not repeating the completed step. This only handles a host operation that has
+already completed, not a suspended scheduler. Full scope birth/death
+observation, host-wide worker exclusion, engine queue cancellation and bounded
+automatic scheduling remain future integration work.
+
+The experimental playback preflights the existing host queue state before
+reconciliation. If `pendingPump` is set, it returns terminal QueueRejected
+without enumerating or capturing journals and without executing the requested
+host operation. It does not interpret queue backpressure as a topology pause.
+The existing public stream and journal APIs retain their NotReady behavior for
+`pendingPump`. The caller must still join workers and serialize every host
+access; the preflight is not a lock or proof of a scheduler continuation.
+
+The host-backed ribbon source reads particle styles and effect time through
+private capture-scoped methods. Those methods require the source's exact
+outstanding token, target, system and coordinator, and reject pending queue work.
+They are used by the existing owner during capture; they do not themselves
+block public particle reads or enable a scheduler pause.
+
+On a private barrier or playback failure the Host latches quarantine until
+successful pool reset. In addition to event and CPU-particle reads, root/child
+value, instance property and scope emission reads are blocked in this state.
+The host event/particle/value publication gate is also closed from private
+playback creation and throughout each operation or incomplete reconciliation;
+only successful complete reconciliation reopens it. This prevents a direct
+event pop from consuming a post-operation batch while a retryable preflight
+shortage is unresolved. The playback gates copyStreams, update and visit until
+complete reconciliation succeeds; terminal failure never exposes previously
+built packets. An owner update/visit also checks the host failure latch before
+returning and terminally quarantines an observed failure. The packet borrow
+ends with visit.
+Previously copied buffers, submitted queue batches, active engine objects and
+GPU consumers cannot be revoked by this interface. Adapters need an explicit
+resource invalidation/consumer-drain contract before enabling any renderer;
+this is not implemented and the interop draft remains disabled.
+Legacy scalar/status accessors such as timeSnapshot(), activeCount() and
+rootFinished() cannot represent an unavailable result and are not a safe
+publication interface during or after an uncommitted operation. The private
+owner contract prohibits independently reading them through a Host alias.
+The fixture-only post-commit fault injection checks this terminal boundary for
+a multi-system retirement, but has not been run.
+
+Diagnostic firstFailure and lastFailure survive reconcile and terminal reads;
+the first shutdown failure and latest shutdown result are separately retained.
+Shutdown is terminal even if stop or retirement fails. Already retired entries are removed;
+remaining entries are retained. Before stop, the facade queries the host's
+serialized completed-destructive-cleanup state; successful prior stop or root
+force is not repeated. The query does not classify an arbitrary NotReady as a
+stopped host and does not erase any earlier operation failure. An
+already-successful stop is not repeated when teardown is retried. After
+shutdown has confirmed the host stopped, ordinary non-failure cleanup events
+may be read. A terminal failure or abandoned post-operation reconciliation
+keeps events quarantined even after stop; there is no cleanup-event exception.
+If stop has not been confirmed, event pops remain unavailable. A failed stop
+or a latched host failure may still prevent clean retirement or require pool
+quarantine. Destruction remains
+serialized; no error is converted into successful playback.
+
+`grow()` allocates complete replacement buffers and then atomically swaps
+them, preserving previous nodes, edges, tombstone tails, particle styles,
+packet, revision and the same coordinator. Capacities can only increase.
+The caller sets the budget and must account for both old and new allocations
+coexisting at peak; failed allocation leaves old state unchanged. It is Busy
+inside an owner operation, and does not undo a host failure, retire a scope,
+extend host journal/stream/coordinator tables, or enable concurrent access.
+Grow validates the coordinator and returns Busy during host execution or an
+outstanding capture, even one belonging to a different scope. Retired scopes,
+old pool leases and host failures reject grow. No capture token is retained
+outside an owner update.
+After a committed geometry-capacity failure, grow allows the same geometry
+key to rebuild from the retained snapshot without another drain.
+
+The SpawnableHost source reads particles while its capture token blocks
+simulation. Fixed capacities must cover peak sequential intermediates and all
+path geometry. Systems without a Draw are also journaled and must be drained
+or will overflow. Replacing an owner after another consumer has drained
+history cannot reconstruct missing events.
+Geometry failure or invalid style values commit the valid topology history but
+suppress the packet; a different geometry key can retry in the same epoch or
+a later epoch can retry after another capture. The same failed key returns the
+cached error without draining. A rejected non-finite/negative scale or invalid
+plane option suppresses the previous packet; a corrected update can rebuild
+from the retained snapshot. Width validation happens first. With a valid
+width, an unsupported mode returns InvalidArgument and suppresses the old
+packet without capture;
+a subsequent valid mode can rebuild from the retained snapshot. Mode is
+validated before plane options. Any failed rebuild after preflight suppresses
+the old packet.
+Snapshot mismatches and earlier post-capture failures abort and permanently
+close the owner and the entire host, including other systems and particle
+reads; recreate the host lifetime.
+Before capture, serialized non-destructive inspection checks capture buffers
+and conservative sequential and Single/Cross path/geometry bounds: every
+pending event could be a birth; CPU conversion uses group zero; at most one
+path and two path points per edge are assumed. This can reject a capacity
+that would actually suffice.
+
+After an update returns InsufficientWork, inspect capacityDiagnostic() on the
+owner, lifetime or attachment. It is a historical snapshot of the last
+update, not a reservation or live health check. Rejected update inputs reset
+it to the Validate stage. Busy from source validation also resets the diagnostic
+and suppresses the packet until a later successful update; reentrant Busy
+returns before changing either. Grow, visit, retirement and later host changes
+do not refresh it;
+never apply it to a different update, scope, generation, epoch or geometry key.
+Check the update result and current lifetime before acting.
+
+HostStreamTableFull means the bounded host-wide per-epoch stream table was
+proven full. Counts include pending events, live nodes, streams used, capacity,
+and streamsRequired for this additional stream. No capture was performed.
+Increasing owner buffers cannot fix it; retrying unchanged in the same epoch
+cannot free a stream entry. The table is set at host creation and resets on
+epoch change; recreate/reconfigure the host as necessary. Advancing to the
+next epoch can accumulate more events in this undrained journal and overflow
+it, permanently failing the host; it is not a generally safe recovery.
+Never silently skip a system or reconstruct history from a snapshot. If
+recovery cannot preserve history within budget, report the failure and stop.
+
+OwnerCapacity plus growRetrySafe and requiredValid permits a bounded grow
+and retry at the same serialized boundary. The shortage bitmask names every
+insufficient events/nodes/edges/groups/paths/pathIndices/points/vertices/
+indices/profileKeys/preparedPoints bound; available and required use CpuRibbonLimits. Capture nodes,
+sequential nodes, particle/style/path work and queue share the nodes limit;
+edges cover sequential and path work. Before capture, profile geometry
+requirements are not yet known: requiredComplete=false means the reported
+preflight bound only addresses this stage. After a profile geometry shortage,
+the owner probes all paths if possible and reports exact prepared-point maximum
+and vertex/index totals; firstRequiredPreparedPoints separately reports the
+first failing path, not necessarily the maximum. If a later invalid path
+prevents full probing, requiredComplete remains false and a retry may discover
+another shortage or error. These are counts, not a recommended budget. Grow
+to the componentwise maximum of available and required, enforcing
+the adapter's peak old-plus-new memory budget. At a committed same-epoch
+geometry failure, grow retries the same key without another capture. A failed
+allocation, unchanged capacity, repeated shortage without progress or any
+changed host state must stop the retry loop and be surfaced; use an explicit
+finite retry budget. A partial diagnosis is not a guarantee of success.
+
+Unknown is not evidence that grow will help: it includes an unclassified
+source failure, unexpected capture shortage or a host that has already latched
+InsufficientWork. Unrepresentable means even the conservative bound overflowed
+size_t; requiredValid is false and grow is not a recovery. A reported first
+prepared-point requirement is informational and cannot override that result.
+countsValid and
+streamCountsValid distinguish available observations from zero counts.
+Required bounds on a full host table are informational only, not permission
+to grow. Unexpected post-capture failure aborts and fails closed; even a
+capacity diagnosis then has growRetrySafe=false. Successful update clears the
+previous diagnosis. The stream and pending counts are read together under the
+host owner/job boundary, not a reservation; serialize inspection and capture
+without intervening host mutation.
+
+The explicit static profile uses normalized arc distance independently per
+split path. Each particle's size[0] times widthScale supplies the base width;
+interpolated base widths are multiplied by the curve. Sampling subdivides
+straight centerline edges, preserving original centers and endpoints. See
+RIBBON-PROFILE-PREPARATION.txt for limits and sampling semantics. Invalid
+profile, width, mode and plane inputs, and a source Busy during update,
+suppress the previous packet; a corrected
+update can rebuild, even if it matches the last successful key. A reentrant
+Busy response does not mutate an in-progress operation. This suppression does
+not revoke previously submitted asynchronous work.
+Zero profile capacities preserve the legacy profile-free behavior but make
+the explicit overload report shortages. Each owner allocates two key arrays
+of profileKeys capacity and one preparedPoints scratch array; grow temporarily
+holds both old and replacement allocations.
+Style does not include material channels, transforms or per-Draw style
+differences. CPU journal conversion supplies one sequential group, not
+authored branches.
+
+The internal owner supports Single and Cross; the original update overload
+selects Single. A packet identifies its mode. Cross's two perpendicular strips
+share a path range and use the particle widths/colors from the same capture.
+Do not assume one plane when sizing adapter buffers: point/path/vertex/index
+capacities must cover the selected geometry, subdivision and every split strip.
+Profile/subdivision values participate in the shared-packet identity so all
+Draws and engines receive the same intended geometry; incompatible Draw styles
+must not silently reuse a packet. No new UI or MCP is exposed.
+
+Future authoring should keep the common width-curve workflow simple while
+allowing advanced composition, with purpose-built convenience nodes for
+representative effects such as a traveling width wave instead of requiring
+authors to assemble low-level arithmetic. Node interfaces, persistence,
+metadata and CPU/GPU compiler/runtime semantics are not decided here.
+
+Packets are borrowed only during a synchronous owner-thread visitor. Existing
+engine queues and GPU resources are not connected, canceled, retired or
+synchronized by this owner. An asynchronous engine adapter must implement
+immutable copies, submission-time epoch checks, renderer cleanup and proper
+GPU-fence retirement before exposing any feature. Already-submitted commands
+cannot be retracted by the owner. Never retain a packet pointer past the visit.
+LbCpuRibbonQueue additionally converts the validated packet to one indexed
+triangle command and submits a temporary RenderQueue synchronously. Cross
+passes both complete strips and their global indices in that same command.
+An undersized queue buffer rejects submission without invalidating the owner;
+an undersized owner geometry buffer suppresses the old packet until recovery.
+An empty
+packet submits an empty batch so the adapter can clear old resources. Queue
+rejection discards that temporary queue; both the owner and queue status must
+be checked. This bridge does not install an engine render callback or make
+asynchronous queueing safe. It now rejects overlapping written vertex/index
+spans and overlap with the packet arrays or DrawCommand before copying; it
+cannot discover aliases through arbitrary callback context.
+
+The actual consumer paths are not interchangeable. Unreal's
+`FLibraRenderDispatcher::Submit` snapshots a generic RenderQueue batch into
+owned arrays and enqueues a render command; its submission result describes
+the render-thread backend call, not a CPU Ribbon generation lease or actual
+GPU completion. Its flexible-plane primitive separately retains upload
+arrays through an `FRenderCommandFence`, which is not established here as a
+GPU completion fence. Unity's flexible-plane path writes a Mesh and later calls
+`Graphics.RenderMesh`/`DrawMesh`; Godot updates RenderingServer mesh regions
+in three separate calls. None is wired to the private playback, nor supplies
+the same proven generation-bound admission, in-flight completion, stop/force/
+reset invalidation and retirement contract. A copied batch survives source
+retirement; it is not canceled by an epoch check. The interop draft remains
+disabled by its explicit compile-time guard. Hooking only one of these paths
+or treating queue callback return as GPU completion would be unsafe and would
+create a platform difference.
+
+Runtime/CMakeLists includes CpuRibbonOwnerOptional.cmake for the internal owner
+and its focused tests; it does not expose a renderer. The fixture test requires
+LIBERAFX_CPU_RIBBON_FIXTURE pointing to a compiler-made
+root CPU package with at least two distinct live positions. Without it, that
+test skips. Unreal forwards the owner, queue and internal playback sources;
+these translation units alone do not integrate an Unreal renderer. No Unity
+C ABI, Godot or Unreal submission, compiler
+renderer kind, authoring UI or MCP feature is exposed.
+
+Focused source tests cover simulated root/child identities, single shared
+capture, Single/Cross switching, queue data and capacity recovery, death breaks,
+same-epoch options, invalidation, reentrancy, overflow,
+commit and style failure. Host fixtures cover strict claim, construction
+failure, teardown, stop, pool reuse, and callback teardown; the separate
+optional fixture needs a suitable package. No build, test,
+engine run, pixels or authoring interactions have been verified.
+The queue test also exercises overlapping output rejection before writes,
+owner reentry rejection during synchronous copying, and the fact that a copy
+made before retirement remains intact afterward. It is not a consumer/GPU
+completion test.
+
+Private owned-Host CPU consumer slice
+-------------------------------------
+`Core/LbCpuRibbonCpuConsumerInternal.h` is not an engine or public interop
+interface. Its factory constructs the Host itself with only built-in emitter
+descriptors and never returns a Host or pool reference. It drives the existing
+private playback, snapshots each validated packet into fixed-capacity owned
+CPU arrays, then submits those arrays through a real synchronous RenderQueue.
+The packet is copied before invoking any external consumer. A successful
+callback acknowledges only that its CPU batch has been consumed or copied;
+a rejecting callback must retain and submit nothing. The arrays are borrowed
+until that callback returns and cannot be retained by it. The callback also
+receives the Host/scope/system, epoch, geometry revision and monotonically
+increasing CPU copy serial. The serial is not a GPU fence, and is never reset
+when the private Host is replaced; exhaustion rejects delivery. Each later consume
+revalidates and recopies the current stream; it cannot retry a stale queue.
+An owner-thread gate rejects callback reentry into advance, update, stop,
+force, reset, shutdown or another consume. A strong self-reference keeps the private
+Host and staging arrays alive through the callback, including when the caller
+drops its last reference during that callback. All references, operations and
+destruction must still stay on the creating thread; this is not a general
+Host-alias lock. This factory accepts no existing Host, pool or callback
+registry. Stop/force retire future admissions but cannot retract copies
+already accepted by a consumer. Reset first shuts down that Host, then creates
+a distinct standalone Host; failure leaves the old Host stopped, and old
+generation identities cannot target the replacement. No submitted consumer
+copy is canceled by reset. There is deliberately no pool reset, exposed
+parameter/input, event delivery or asynchronous GPU lease in this slice.
+
+The CPU callback acknowledgement does not acknowledge rendering or permit
+freeing consumer-owned engine/GPU resources. Unity's current direct
+`Graphics.RenderMesh`/`DrawMesh` path exposes no per-submission completion
+token through this adapter; a fence would need to follow the actual final
+draw for every camera/pipeline. Unreal's existing `FRenderCommandFence` marks
+render-thread progress, not execution of all GPU draws of the scene proxy;
+the existing proxy path has no associated final-use GPU fence. Godot's three
+`RenderingServer::mesh_surface_update_*_region` calls provide no completion
+receipt through this path and do not identify the last scene draw of that
+mesh. The separate private offscreen GPU verifier's device-specific wait is
+not a completion proof for an ordinary scene mesh. Therefore none of these
+paths is connected to this CPU consumer, and no UI, C ABI or engine feature
+is enabled. A future adapter must bind an immutable consumer-owned cohort to
+an actual final-use completion mechanism before resource retirement. The
+focused fixture-free source test covers CPU reentry, worker rejection,
+copy/rejection, force/stop/reset and last-owner callback destruction only; it
+does not establish engine behavior, GPU completion or observed pixels. The
+optional compiler-produced fixture additionally exercises nonempty copied
+geometry and CPU capacity rejection; it has not been run.
+
+Existing engine CPU upload boundaries (source inspection; not executed)
+-----------------------------------------------------------------------
+Unity Flexible Plane converts native vertices/indices to managed Lists, calls
+Mesh.SetVertices/SetUVs/SetColors/SetTriangles and later submits the Mesh from
+the camera rendering callbacks. Unity 6000.5 documentation says SetVertices
+copies its input into Mesh internal storage:
+https://docs.unity.com/en-us/engine/6000.5/script-reference/unityengine/mesh/setvertices
+The added editor regression checks vertex and index input mutation after the
+calls, but has not been run and does not prove a GPU completion boundary.
+The package minimum is Unity 6000.0; the linked documentation is 6000.5 and
+must not be treated as verification of every supported Unity version.
+Unity's RenderMesh documentation explicitly says submission is deferred and
+may involve all cameras:
+https://docs.unity.com/en-us/engine/6000.6/script-reference/unityengine/graphics/rendermesh
+The normal adapter draws at beginCameraRendering/onPreCull and does not record
+a fence after the actual final draw for all participating cameras.
+
+Unreal Flexible Plane's SetGeometry enqueues a render command capturing its
+upload arrays by reference, and the renderer waits on the corresponding
+FRenderCommandFence before reusing them. The render-thread proxy swaps those
+arrays into its own storage; GetDynamicMeshElements later builds per-view
+meshes from it. That fence establishes this render-command CPU ownership
+handoff, not completion of later GPU draws. The generic FLibraRenderDispatcher
+instead snapshots the batch into independently owned arrays before enqueueing;
+its completion is the backend's render-thread return only. The existing UE
+adapter test now also checks the index snapshot and the pending interval;
+neither check is a GPU fence, and neither has been run.
+
+Godot Flexible Plane fills owned PackedByteArrays and calls three separate
+RenderingServer mesh_surface_update_*_region methods, whose void returns give
+this adapter no receipt tying the data to the final scene draw. The inspected
+adapter does not establish whether the server retains or immediately copies
+those PackedByteArrays; do not infer CPU release or GPU completion from return.
+The documented global RenderingDevice is distinct from a local device:
+https://docs.godotengine.org/en/stable/classes/class_renderingdevice.html
+The offscreen verification path's local-device completion is not the global
+scene mesh's final-use completion. The adapter targets Godot 4.7; the API
+documentation link is for the current stable version, not a runtime test.
+
+Private Unity offscreen fixture (implemented, never built or executed)
+---------------------------------------------------------------------
+The CPU source is now shared by the three fixtures in the portable Core
+`cpuRibbonFixtureCopy` / `cpuRibbonFixtureRelease` internal interface. The
+Unity C ABI wrapper remains behind its default-OFF switch. The common source
+does not depend on engine SDKs or graphics APIs.
+The optional LIBERAFX_BUILD_CPU_RIBBON_OFFSCREEN_FIXTURE CMake switch is OFF
+by default. It adds a private, fixture-only native bridge, not the disabled
+ordinary-Host interop. Given a compiler-produced root CPU fixture, it creates
+an exclusive standalone strict Host, advances it twice at zero time, chooses
+the fixture's first root CPU system, builds one Ribbon with fixed verification
+settings, and copies a non-empty packet into caller-owned arrays. It pins the
+Host behind a private owner-thread handle; malformed data, short/overlapping
+buffers and wrong-thread release fail. CPU copy acceptance is not a GPU fence.
+The bridge exposes no Host, event callback, engine resource or normal player.
+Its private fixture advance/restart and stop/force requests are ticket-gated;
+they are not public playback controls. Release stops and shuts down its Host; a
+failed release leaves it pinned. No Sprite or asset fallback is performed.
+
+The separately guarded UNITY_EDITOR && LIBERAFX_CPU_RIBBON_EXPERIMENTAL_OFFSCREEN
+editor code consumes two successive packets from one private playback,
+then requests restart with the old tickets still outstanding and submits two
+more from a distinct private Host. Each generation advances by 1/60 second
+for its second packet. It creates a separate Mesh,
+64x64 RenderTexture, CommandBuffer, DrawMesh, AsyncGPUReadback and
+AllGPUOperations fence for each packet, retaining the shared material and
+all four frame cohorts. The renderer has no camera, Scene object,
+external RID or resource alias. The fixture
+projection fits the geometry to the target solely to check rasterization; it
+is NOT authored transform, material, color or engine-basis support. It retains
+the meshes, material, targets, command buffers and Host until each frame's
+fence and readback callback complete. After the replacement is created it
+checks that the old Core generation rejects new frame admission. A failed/ambiguous submit, timeout, polling
+exception or Host release failure quarantines the cohort, not a successful
+retirement. No general Scene last-submit hook is assumed.
+
+This is deliberately unavailable in normal builds and normal editors. The
+explicitly opted-in test requires an isolated Unity batch editor,
+LIBERAFX_CPU_RIBBON_ISOLATED=1 and an absolute LIBERAFX_CPU_RIBBON_FIXTURE
+path. LIBERAFX_CPU_RIBBON_FORCE=1 requests force rather than stop for the new
+generation. It locks editor assembly reload before creating native/engine ownership
+and unlocks only after safe release. On unknown completion it intentionally
+remains locked and retains the cohort; do not use it in a user's editor.
+External process termination, device loss and forced editor shutdown have no
+proved completion contract. The harness must keep the isolated editor alive
+for the asynchronous update/readback; starting it with immediate quit would not
+be a successful check. The C++ fixture regression checks ABI layout, bounded
+copy and exclusive release, but has not been run. Shader compilation, actual
+pixels, fence ordering and supported Unity versions are unverified.
+
+Private UE offscreen fixture (implemented, never built or executed)
+------------------------------------------------------------------
+The developer-automation-only CPU Ribbon fixture takes the same portable
+fixture packets, creates owned structured vertex/index buffers and private
+64x64 RDG targets, and uses the indices in a dedicated raster shader. It
+queues two separately owned graphs, waits until their raster lambdas have
+recorded, then restarts the Host without waiting for their GPU fences and
+queues two graphs for the replacement. Within each generation the second
+packet follows a private 1/60-second playback advance. The
+projection and white material are diagnostics, not authored rendering.
+All physical buffers and the target are converted to external ownership
+before graph execution. Each draw occurs in its own executed raster lambda;
+each writes an actual GPU fence after DrawPrimitive. A latent poll
+enqueues a render-thread check of that fence and the actual texture readback.
+Only after all four complete does the owner thread release both Hosts and
+drop the cohort. Culled pass, timeout, exception or unknown completion retain
+the whole cohort; a render-command fence or FlushRenderingCommands is never
+treated as GPU completion. On an unknown result the latent command stays
+pending rather than voluntarily exiting the isolated process. The test
+requires an absolute fixture path,
+LIBERAFX_CPU_RIBBON_ISOLATED=1 and a real SM5 device in an isolated UE editor.
+The optional -LibraCpuRibbonForce flag requests force instead of stop for
+the replacement generation.
+External process/module shutdown or device loss has no proved recovery.
+
+Private Godot offscreen fixture (implemented, never built or executed)
+---------------------------------------------------------------------
+Only the existing opt-in LIBERAFX_GODOT_TEST_HOOKS build registers the
+separate CPU fixture class. It requires LIBERAFX_CPU_RIBBON_ISOLATED=1,
+Godot 4.7.0 stable and a healthy global RenderingDevice. It uses the common
+CPU packets separated by a private 1/60-second playback advance and the same
+fit-to-screen diagnostic projection, retaining separate PackedArrays,
+ArrayMeshes and isolated viewport/scenario/camera/instance families plus the
+shared shader, material, witness buffer and Host. No RID, mesh, material
+or viewport is exported. Each one-shot viewport renders one packet. The
+private restart first closes Core admission and detaches the old viewport
+families on the render thread, retains their resources and witness, then
+creates a fresh Host and two new viewport families. Explicit finish disables
+and detaches the new families, then performs a global-device 4-byte
+buffer_get_data on that same thread before retiring either generation. The
+smoke requests both generations' pixel buffers and also exercises finish_force;
+LIBERAFX_CPU_RIBBON_FORCE=1 additionally chooses force for the replacement.
+Only Godot 4.7.0 stable's inspected all-frame driver wait is considered the
+GPU drain; force_sync is only CPU work acknowledgement. A failed/ambiguous
+operation permanently quarantines the entire cohort and rejects further
+operations. The smoke keeps the isolated process alive on an unknown drain
+instead of claiming success. Other Godot versions, normal SceneTree assets,
+foreign aliases, local RenderingDevices and engine shutdown are unsupported.
+
+Private fixture ticket admission (source implementation, unverified)
+--------------------------------------------------------------------
+The fixture has 16 bounded, owner-issued, serial-numbered tickets. Recording
+starts only while admission is open, on the actual recording thread; recording
+acknowledgement must use that same thread. Owner-thread completion is valid
+only after an adapter independently verifies its GPU completion. An issued but
+unrecorded ticket can be abandoned on the owner thread only after any queued
+callback has ended and non-submission is known. Ticket state cannot prove
+either fact; trusted adapters are responsible. Stale and duplicate tickets,
+wrong-thread operations and exhausted capacity fail. Close permanently shuts
+admission; stop or force also closes admission, latches that action and returns
+Busy until all tickets retire. An opposing pending operation is rejected.
+Host operation failure quarantines the record instead of retrying an
+ambiguous or partially committed operation. Numeric IDs are not security
+capabilities and this is not an API for arbitrary process components.
+
+The three isolated consumers reserve a separate ticket for each private
+playback frame and retain the whole cohort. Unity submits four command buffers
+with independent targets and fences across two generations; UE enqueues four
+separate RDG graphs and admits each in its executed raster pass; Godot
+activates two isolated one-shot viewports per generation with separate scenes
+and packet meshes. Godot's recorded
+acknowledgement represents admitted viewport work, not proof that a GPU draw
+has occurred. Stop closes Core
+admission while tickets remain; it does not cancel submitted work.
+Unity's last-command fence and readback, UE's actual raster GPU fence and
+readback, and Godot's viewport/instance detach followed by its restricted
+all-frame drain are the respective adapter-side completion requirements.
+After the corresponding proof each adapter completes its tickets and only
+releases the Host/cohort after all complete. Godot drains both generations at once;
+Unity and UE poll the frame fences independently. Unknown submission,
+completion or action remains quarantined. The portable test uses simulated
+completions and cannot prove GPU behavior.
+
+`cpuRibbonFixtureAdvanceCopy` advances the existing private playback and
+returns a fresh CPU packet and monotonically increasing frame serial. A
+frame-specific ticket can be acquired only for the current serial; previously
+copied packets must already have tickets, and their adapter-owned storage is
+not reused. Any failed post-advance operation permanently closes this
+generation; it does not pretend the host operation rolled back. The initial
+copy is frame 1. `cpuRibbonFixtureRestart` closes and requests stop of the
+old generation first and creates a separate private Host; old submitted
+tickets remain owned until completion. Only one replacement attempt is
+allowed per old generation, including a failed attempt. The caller must retain
+and retire the old handle separately and close any engine-owned future
+submission paths before publishing a replacement: the Core gate alone cannot
+disable a viewport, camera, scene alias or already admitted callback. These
+portable mechanisms and their simulated tests do not establish engine reset safety.
+
+Private bounded playback consumers (source only, not verified)
+-------------------------------------------------------------
+`cpuRibbonFixtureReserveNext` reserves one of the same sixteen fixed ticket
+slots before changing playback. A full table returns InsufficientWork without
+advancing. Only one next-frame reservation may exist; other acquisition is
+Busy until it is consumed or abandoned. `cpuRibbonFixtureAdvanceReserved`
+requires all older tickets to be Submitted or empty; Issued or Recording
+returns Busy without changing playback, allowing queued render callbacks to
+finish before owner-thread advance. A successful advance converts that
+reservation to an issued ticket; failed post-advance operations quarantine
+the generation, never silently roll it back. A reserved but unrecorded ticket
+can be abandoned by its owner. This avoids treating a render callback rejected
+because the Host is currently advancing as a completed GPU consumer.
+Adapters must separately reserve a physical engine slot before calling it.
+The portable regression cycles two simulated slots 64 times and checks a full
+table, the queued-recording barrier, stale IDs, and stop with a reservation.
+These simulated completions do not prove any GPU work.
+
+Unity's opt-in `LiberaFxCpuRibbonBoundedVerification` uses two owned frame
+slots and at most one retiring plus one current Host. Its editor update pump
+submits independently owned mesh/target/command buffers, polls each actual
+graphics fence and readback, and only then completes its ticket and reuses the
+slot. Full slots cause backpressure rather than allocations. Private
+RequestReset closes the current Host immediately even if both slots are full;
+restart waits for a slot and retains the old Host until its last ticket
+retires. RequestStop selects stop or force, closes admission and drains. A
+second reset while a prior generation is still retiring returns Busy.
+The isolated Run uses LIBERAFX_CPU_RIBBON_FRAME_COUNT (4..100000; default 32)
+to exercise repeated frames and one restart; this count is a diagnostic limit,
+not the physical capacity. This managed path remains limited to an isolated
+batch editor and does not prove reload, forced shutdown or device-loss safety.
+Its update pump is asynchronous: do not use automatic batch `-quit` before
+the completion log, and do not terminate a quarantined process as though
+retirement had succeeded.
+
+The UE developer automation `Libra.Private.CpuRibbon.BoundedPlayback` uses two
+frame slots, separate RDG graphs, per-draw GPU fences and texture readbacks,
+and polls before ticket completion and slot reuse. It exercises reset halfway
+through -LibraCpuRibbonFrames= (4..100000; default 32) and stops or forces the
+replacement. A queued pass whose Begin is rejected writes its GPU fence
+without drawing; the ticket is abandoned only after the graph callback has
+finished and both its GPU fence and readback complete. The test retains both
+Hosts/resources on uncertainty. Its controls are automation-only, not a
+general UE component or exposed playback API.
+
+The Godot test-hook fixture exposes `retire_frame` and `advance_frame` for
+its two private slots. A full requested slot returns InsufficientWork before
+playback advance. Retirement detaches that slot on the rendering thread,
+performs the restricted Godot 4.7.0 stable global all-frame drain, completes
+its ticket, then clears its mesh and arrays; other slots remain owned.
+Advance reserves a ticket, advances/copies and creates a fresh isolated
+viewport submission in the free slot. The smoke exercises four reuse cycles,
+backpressure and restart, in addition to the two initial and replacement
+frames. Reset allows only one retained predecessor per fixture. After the
+replacement retires a slot, its detach and global drain also cover the already
+detached predecessor; the owner then completes the predecessor's tickets,
+releases its Host and removes it from retention. Another reset is then
+admissible. Any failure in this sequence closes the current admission and
+keeps the affected cohort quarantined. The focused smoke includes a second
+reset after that drain, and the portable fixture test models eight successive
+replacements; neither is execution evidence. These per-slot global drains are
+blocking and are not an efficient production rendering solution or proof for
+arbitrary scene aliases.
+
+These are private fixture-driven consumers, not normal engine playback.
+The supplied compiler-produced fixture must retain drawable, non-degenerate
+root geometry for the full selected test duration; empty or invalid geometry
+fails rather than substituting a placeholder. Unity/UE drive time automatically;
+Godot's private caller supplies it, so normal playback/input parity is not
+established. Tests retain old tickets across restart but do not prove the GPU
+was actually executing at the instant of restart. None
+supports public stop, force or reset during in-flight work, an existing Host,
+engine transform/material/input plumbing, child event delivery, general
+Scene, arbitrary camera/view aliases or reusable playback. A new Godot test
+fixture after finish is a new Host, not reset of the old one. Failure and
+domain/device/module shutdown parity is not established. The added focused
+tests, shader compilation, graphics API behavior, readback pixels and all
+three end-to-end paths have not been built or executed. CPU Ribbon remains
+non-public until parity and real execution have been established.
+These fixtures assume a trusted isolated test process: the internal numeric
+fixture handle is not an authorization boundary against arbitrary in-process
+code, and must not be shared with another component.
+
+Remaining private playback integration blockers (not implemented)
+---------------------------------------------------------------
+The fixtures create a separate private Host, use a fixed plane and material,
+and require non-empty drawable geometry. They do not own an engine player's
+existing Host, capture its actual per-update input snapshot, or deliver its
+Host and Game IO events. In particular, changing the diagnostic frame count
+or calling its frame method from an engine tick is not a playback integration.
+The Unity, UE and Godot player paths currently publish inputs and advance
+their own Hosts; the exclusive CpuRibbonPlayback reservation cannot safely
+be layered on top while those paths or a shared worker still use that Host.
+
+Before any real-player connection, one owner must reserve both an engine
+slot and a Core ticket before applying inputs or moving clock, retain each
+rejected update and its ordered signals at the producer, and explicitly
+backpressure rather than discard or coalesce them. The producer's retry and
+capacity policy, input publication/partial-commit behavior, and bounded event
+delivery/acknowledgement require an actual contract across all three engines.
+In particular, Host QueueRejected can occur after partial advance and is not
+safe to replay, and the strict journal retirement hold does not yet preserve
+general child Destroy/route ordering. Neither a CPU copy ACK nor a synthetic
+test event proves completion, exactly-once delivery, or a retryable frame.
+Until these gaps and each engine's completion boundary are addressed and
+verified, keep ordinary playback and general Scene rendering fail-closed.
+
+Private owned-Host frame API (source only, not engine-connected)
+----------------------------------------------------------------
+`CpuRibbonCpuConsumer` constructs and exclusively owns its Host; the private
+headers are under `liberafx/internal`, not a supported player API. Its new
+frame path admits only packages without child templates, child routes or
+child deferred signals, and limits Game IO names to 127 bytes. It reserves
+one of two Core tickets after the adapter has reserved a physical engine
+slot. Busy/InsufficientWork before advance leave input and clock untouched;
+the producer must retain the exact update and ordered inputs for retry.
+One successful `advanceReserved` applies at most 64 root Game IO property
+values in the supplied order and the optional time scale under the same Host
+reservation, then advances once. Input signals, owner transforms, spatial
+properties and parameter deltas are not implemented. They must be
+rejected by a future adapter rather than silently omitted. Input snapshots
+are borrowed synchronously, never retained.
+
+`prepareFrame` synchronously copies the selected root system's actual
+RenderBatch into the adapter's reserved slot. Empty batches are valid. The
+copy callback must not submit graphics work or retain Core pointers. Only a
+successfully copied frame can enter `beginFrame`/`recordedFrame`; another
+advance cannot overtake an advanced, issued or recording frame. Tickets are
+scoped to the particular consumer object: render callbacks must retain that
+exact object, not resolve a token against a replacement generation.
+The portable object also pins itself while a ticket, unacknowledged output or
+pending stop/force is held; terminal failure stays pinned. This retains only
+the Host-side owner, not engine meshes, materials, targets or callbacks;
+the adapter must independently retain the complete graphics cohort.
+`completeFrame` is legal only after independently proved GPU completion;
+`abandonFrame` after a committed frame requires closed admission and proof
+that any callback and associated GPU work are finished. A post-input,
+post-advance or packet-copy failure closes admission and quarantines the
+frame owner, not a retry of the same update. Unexpected locking/exception
+results are also unknown and the adapter must retain the full cohort.
+
+Lifecycle and Game IO output are separate FIFO channels; a peek copies one
+event into a stable bounded lease until its matching serial is acknowledged.
+Events from a frame are withheld until its packet has been copied and its
+consumer has recorded submission (or the closed, unsubmitted frame has been
+abandoned). Recording is not GPU completion.
+The next advance is refused until both channels were drained and all leases
+acknowledged. The current Host does not provide a global interleaving between
+the channels, so no such order is claimed. Stop/force close admission and
+return Busy while tickets or output leases remain; they must not be interpreted
+as completed operations, and forced same-tick priority with pending output
+is not yet integrated with an engine player. In frame mode force accepts only
+the whole effect root; a child target is explicitly rejected before admission
+changes. A pending stop/force is latched and an opposing action or shutdown is
+rejected until it resolves. Retrying the same completed action after output
+drain is idempotent and does not apply the operation again. Reset of this mode requires
+creating a separate owner and retaining the old one until all tickets and
+events are settled. The existing diagnostic fixture continues to use its
+older separate ticket mechanism.
+
+The admitted input snapshot also permits a HostQualitySnapshot, applied after
+the ordered root properties and before advance. A failure at that point can
+follow successful property mutations and therefore quarantines the owner. UE
+still has to capture and pass its real quality/camera inputs; this addition
+does not connect or expose its component.
+
+Performance is not measured. The sequential topology implementation documents
+O((events + 1) * (nodes + edges + groups)) worst-case work; batching and the
+bounded two-slot reuse do not by themselves remove this cost. The owner uses
+bounded reusable geometry storage, while the adapter still needs measured
+copy/upload/draw/synchronization costs and a safe batched material strategy.
+
+UE Scene investigation (source inspection only, 5.8 installed headers/source):
+`FLibraFlexiblePlaneSceneProxy::GetDynamicMeshElements` loops over visible
+views. `FDynamicMeshBuilder::AddVertices` copies into the builder; `GetMesh`
+initializes resources and hands a mesh to `FMeshElementCollector::AddMesh`.
+The 5.8 collector records mesh batches for later renderer processing, not a
+draw or an after-draw callback. The engine's one-frame builder resources own
+their RHI buffers and release them through the renderer's own lifecycle.
+That observation is not a proof of a consumer fence for this package, nor
+permission to release a Core GPU ticket at mesh collection time.
+
+`FLibraNativeFlexiblePlanePrimitive::SetGeometry` swaps CPU arrays on a
+render command; its `FRenderCommandFence` witnesses that command, not the
+last view's GPU draw. `Remove` calls `FScene::RemovePrimitive`; in the 5.8
+engine source the render command enqueues deferred scene deletion. A following
+render-thread fence does not by itself prove final Scene use or GPU execution.
+`ISceneViewExtension::PostRenderViewFamily_RenderThread` supplies an RDG
+builder per family; construction of a late pass alone does not establish
+which families, captures, queues or future submissions use a particular
+generation. `WriteGPUFence` from `GetDynamicMeshElements`, an upload command,
+or an unrelated postprocess pass would therefore be a false completion.
+
+The current required change is a renderer-integrated admission/receipt
+boundary: close admission for an exact immutable generation, account for every
+actual view/family and mesh consumer, order a non-culled receipt after its
+real draws on the same graphics queue (with explicit cross-queue dependencies
+where applicable), retain material/geometry/cohort until every receipt
+signals, and handle no-view, Scene teardown, multiple captures and failures
+without treating a missing receipt as success. If public UE plugin hooks cannot
+identify or order that final consumer, an engine renderer hook or a dedicated
+RDG scene renderer that owns both draw and fence is required. The latter must
+also implement the real material, depth, transform and multi-view contract;
+the existing GPU color-only experiment is not that implementation. No such
+hook or CPU Ribbon package/normal player integration exists yet.
+
+The existing Flexible Plane Scene path now skips builder setup for empty CPU
+geometry and uses the engine's bulk triangle append. Its separate scene-capture
+acceptance source includes a second view; neither change is evidence of Ribbon,
+GPU completion, measured speed, or runtime support on any UE version.
+
+UE engine-owned copy alternative (5.8 source inspection, not execution):
+the builder appends its own vertex/index arrays and transfers buffer objects,
+vertex factory and uniform buffer to the collector's one-frame resources.
+The default mesh allocator returns RHI buffers to an engine pool with three
+safe-frame buckets (`DynamicMeshBuilder.cpp`, `ResourcePool.h`), not to a
+Libra-owned GPU allocation. `FRHIResource::Release` queues deletion and
+the RHI command-list machinery processes that queue; the D3D12 buddy
+allocator further defers block reuse until its frame fence is complete.
+`UMaterialInstance::BeginDestroy` also queues render-proxy release. The
+engine, rather than a Core ticket, owns those resources once handed to its
+normal renderer. This is not a GPU fence receipt and does not establish
+support for other RHIs or versions.
+
+The private consumer now has an explicitly separate `reserveDetachedCopy` /
+`publishDetachedCopy` path. Its ticket protects only the synchronous Core
+snapshot and host frame ordering; publication is legal only after an adapter
+has successfully handed a complete immutable deep copy to a separately
+owned renderer. That renderer must hold staging, scene proxy, materials and
+engine resources independently, prevent future admission after stop, and
+refrain from reusing staging until its own render-thread copy is complete.
+The adapter must not pass Core buffers or Host references to the engine.
+Publishing this copy is not `completeFrame`, does not indicate GPU completion,
+and must not retire a GPU ticket. Conversely a GPU ticket cannot be published
+as a detached copy. Any ambiguous handoff remains retained and fail-closed.
+The normal UE component and scene proxy do not call this new path yet.
+The portable private factory can set and validate the host coordinate basis
+before reservation; output geometry remains in effect space. UE must apply
+the actual effect-to-host and owner transform and convert spatial inputs.
+
+The existing UE `FLibraNativeFlexiblePlanePrimitive::SetGeometry` now returns
+false when its Scene/proxy is unavailable. A true result means only that the
+CPU-array swap was enqueued; the upload fence protects the caller-owned arrays
+until that swap finishes, not the later GPU draw. The ordinary Flexible Plane
+renderer propagates rejection. No Ribbon caller uses it yet.
+
+UE priority: the ordinary `ULibraSpawnableComponent` still owns and advances
+its own Host, publishes frame inputs before advance, and drains events through
+its existing path. It does not call the private owned-Host frame API above.
+Its `FLibraFlexiblePlaneSceneProxy::GetDynamicMeshElements` submits through
+`FDynamicMeshBuilder` and view-dependent `FMeshElementCollector`; the existing
+`FRenderCommandFence` establishes render-thread progress, not the last GPU
+draw across views and future Scene submissions. Do not equate upload, mesh
+collector completion or CPU-copy ACK with GPU completion. An actual UE player
+integration needs exclusive adoption of the Host, bounded input/event delivery,
+authored material/transform binding, admission closure and an engine-supported
+last-consumer GPU receipt or an independently owned, provably bounded render
+scope. The existing RDG fixture has a real raster-pass fence but its fitted
+clip-space white offscreen draw is not that player renderer. Do not connect
+the general Scene path until the lifetime proof exists. Unity/Godot parity
+remains required; UE 5.8 and DX12 are not verified.

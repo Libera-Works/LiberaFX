@@ -15,6 +15,27 @@ Most editor tools are dockable panels rather than separate windows. Open them fr
 document tab. Menu names use the English UI. Captions identify localized captures. Screenshots show
 the editor with bundled sample data, not engine rendering.
 
+For graph node definitions that mark fields as advanced, use **Advanced** on the
+node or its inspector to reveal them. Connected input and output pins remain
+visible when collapsed, as do the associated advanced parameters in the
+inspector and inline on the node. The node labels the displayed value as the
+fallback used when disconnected, not the live connected value. The summary counts modified advanced values, advanced
+connections and field errors; node diagnostics are reported separately. Opening
+or closing this view does not change the project or undo history. This applies to
+the ordinary graph editor, not the separate GPU kernel editor.
+Field errors belong to the inspector draft: discarding that editor or replacing
+the value clears its error without clearing a different inspector's draft.
+
+Project node definitions can set `advanced: true` on a parameter or an input or
+output port. An input with the same ID as an advanced parameter is advanced too.
+Omitting the flag means basic; `hidden` still denotes implementation data and is
+not revealed by **Advanced**. MCP catalog and port descriptions include advanced
+items regardless of the display state, and edits use their normal IDs.
+`libera_graph_describe_node_ports` excludes hidden implementation parameters;
+the existing full node-type definition can still contain that metadata. GPU
+Particle's container pins are described consistently; this does not add
+advanced support to GPU kernels.
+
 [Workspace and editing](#workspace-and-editing) · [Animation](#animation) ·
 [Engine connection and diagnostics](#engine-connection-and-diagnostics) ·
 [First launch and settings](#first-launch-and-settings)

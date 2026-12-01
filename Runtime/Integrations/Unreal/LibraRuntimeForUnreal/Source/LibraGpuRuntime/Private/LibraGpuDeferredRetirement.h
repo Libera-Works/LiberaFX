@@ -1,0 +1,16 @@
+#pragma once
+
+#include "RenderGraphResources.h"
+#include "RHIResources.h"
+#include "liberafx/gpu/LbGpuVerificationHost.h"
+#include <memory>
+
+namespace LibraGpuPrivate {
+// UE adapter storage, not a Core/API/asset-format assumption.
+inline constexpr auto retirementCapacity = 8u;
+void enqueueRetirement(TArray<TRefCountPtr<FRDGPooledBuffer>> buffers,
+    TArray<FGPUFenceRHIRef> consumers, liberafx::gpu::VerificationHostFrame::Frame host,
+    std::shared_ptr<void> physicalBudget, std::shared_ptr<void> materialLifetime = {});
+void pollRetirements();
+void shutdownRetirements();
+}

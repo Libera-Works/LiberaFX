@@ -1,4 +1,8 @@
 {
+  "Panels.Advanced": "Advanced",
+  "Panels.AdvancedConnectedFallback": "Connected · fallback {0}",
+  "Panels.AdvancedSummary": "Advanced: {0} modified, {1} connections, {2} field errors",
+  "Panels.AdvancedNodeDiagnostic": "Node has diagnostics; inspect details.",
   "Panels.InspectorLock": "Lock inspector to this node",
   "Panels.InspectorUnlock": "Follow graph selection",
   "Panels.InspectorResize": "Drag to resize parameter columns",

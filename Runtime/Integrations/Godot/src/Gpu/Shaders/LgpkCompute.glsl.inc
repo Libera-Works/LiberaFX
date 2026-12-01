@@ -1,5 +1,8 @@
 R"LGPK(
 #version 450
+#ifndef LIBRA_GPU_TRANSACTION
+#define LIBRA_GPU_TRANSACTION 0
+#endif
 layout(local_size_x = 64) in;
 
 struct Particle {
@@ -15,6 +18,9 @@ layout(set = 0, binding = 2, std430) readonly buffer FlowMapBuffer { uint flowDa
 layout(set = 0, binding = 3) uniform sampler2D generatedFields[16];
 layout(set = 0, binding = 4, std430) readonly buffer FieldMappingBuffer { vec4 fieldMappings[]; };
 layout(set = 0, binding = 5, std430) buffer CustomBuffer { uint customValues[]; };
+#if LIBRA_GPU_TRANSACTION
+layout(set = 0, binding = 6, std430) buffer ExecutionBuffer { uvec2 executionTrace[]; };
+#endif
 layout(push_constant, std430) uniform Frame {
     uvec4 range; // capacity, count, spawnStart, spawnCount
     vec2 timing; // delta, time
@@ -22,6 +28,9 @@ layout(push_constant, std430) uniform Frame {
     uint frameIndex;
     vec4 emitterPosition;
     vec4 emitterRows[4];
+#if LIBRA_GPU_TRANSACTION
+    uvec4 execution; // x: one-based dispatch ordinal, private 128-byte variant.
+#endif
 } frame;
 
 // Each lane owns its own SSA registers; no cross-lane memory or barriers.
@@ -293,7 +302,7 @@ vec2 sampleFlow(uint slot, vec2 uv, uint encoding) {
 
 )LGPK"
 R"LGPK(
-void main() {
+void runParticle() {
     uint i = gl_GlobalInvocationID.x;
     if (i >= frame.range.x) {
         return;
@@ -305,6 +314,11 @@ void main() {
         if (offset >= frame.range.w || p.seedAlive.y != 0u) {
             return;
         }
+#if LIBRA_GPU_TRANSACTION
+        if (atomicAdd(executionTrace[i].y, 1u) != 0u) {
+            atomicOr(executionTrace[frame.range.x].x, 1u);
+        }
+#endif
         p.positionAge = vec4(frame.emitterPosition.xyz, 0);
         p.velocityLifetime = vec4(0, 0, 0, 1);
         p.color = vec4(1);
@@ -466,5 +480,24 @@ void main() {
         p.seedAlive.y = 0u;
     }
     particles[i] = p;
+}
+
+void main() {
+#if LIBRA_GPU_TRANSACTION
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= frame.range.x || frame.range.x == 0u ||
+        uint(executionTrace.length()) != frame.range.x + 1u) {
+        return;
+    }
+#endif
+    runParticle();
+#if LIBRA_GPU_TRANSACTION
+    // Not a queue fence; consumers still require RenderingDevice dependencies.
+    memoryBarrierBuffer();
+    uint previous = atomicCompSwap(executionTrace[i].x, frame.execution.x - 1u, frame.execution.x);
+    if (frame.execution.x == 0u || previous != frame.execution.x - 1u) {
+        atomicOr(executionTrace[frame.range.x].x, 1u);
+    }
+#endif
 }
 )LGPK"

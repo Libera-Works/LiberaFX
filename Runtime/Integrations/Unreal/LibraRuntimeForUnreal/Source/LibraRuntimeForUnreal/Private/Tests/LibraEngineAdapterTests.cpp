@@ -45,16 +45,19 @@ bool FLibraEngineRenderTest::RunTest(const FString&)
     public:
         bool onRenderThread = false;
         float position = 0;
+        uint32 firstIndex = 0;
         bool Submit(FRHICommandListImmediate&, liberafx::RenderBatch batch) override
         {
             onRenderThread = IsInRenderingThread();
             position = batch.commands[0].vertices[0].position[0];
+            firstIndex = batch.commands[0].indices[0];
             return true;
         }
     };
     auto backend = MakeShared<FBackend, ESPMode::ThreadSafe>();
     auto storage = std::array<liberafx::DrawCommand, 1>{};
     auto vertices = std::array<liberafx::RenderVertex, 2>{};
+    auto indices = std::array<std::uint32_t, 2>{0, 1};
     vertices[0].position[0] = 3;
     auto queue = liberafx::RenderQueue{};
     queue.initialize(storage.data(), storage.size());
@@ -64,6 +67,8 @@ bool FLibraEngineRenderTest::RunTest(const FString&)
     command.material.value = 1;
     command.vertices = vertices.data();
     command.vertexCount = vertices.size();
+    command.indices = indices.data();
+    command.indexCount = indices.size();
     queue.append(command);
     queue.seal();
     auto result = TSharedPtr<FLibraRenderSubmission, ESPMode::ThreadSafe>{};
@@ -76,7 +81,13 @@ bool FLibraEngineRenderTest::RunTest(const FString&)
     }
     TestEqual(TEXT("Engine takes an owned snapshot"),
         FLibraRenderDispatcher::Submit(queue, backend, result), liberafx::RenderResult::Ok);
+    if (GIsThreadedRendering && result)
+    {
+        TestEqual(TEXT("CPU snapshot acceptance is not render-thread completion"),
+            result->GetResult(), liberafx::RenderResult::NotReady);
+    }
     vertices[0].position[0] = 99;
+    indices[0] = 1;
     gate->Trigger();
     FlushRenderingCommands();
     FPlatformProcess::ReturnSynchEventToPool(gate);
@@ -84,6 +95,7 @@ bool FLibraEngineRenderTest::RunTest(const FString&)
     TestEqual(TEXT("Snapshot submission completes"), result->GetResult(), liberafx::RenderResult::Ok);
     TestTrue(TEXT("Backend is called on engine render thread"), backend->onRenderThread);
     TestEqual(TEXT("Borrowed vertex storage is not retained"), backend->position, 3.0f);
+    TestEqual(TEXT("Borrowed index storage is not retained"), backend->firstIndex, uint32{0});
     TestEqual(TEXT("Core storage is reusable"), queue.begin(), liberafx::RenderResult::Ok);
     return true;
 }

@@ -9,23 +9,41 @@
 #include "LibraNativeState.h"
 #include "LibraNativeNodesInternal.h"
 #include "LibraSpawnableAsset.h"
+#include "LibraCpuSpriteTopologyPackage.h"
+#include "LibraRibbonProjectAuthority.h"
 #include "LibraSpawnableRenderState.h"
+#include "LibraCpuRibbonSceneRenderer.h"
 #include "LibraSkeletalPoseRuntime.h"
 #include "LibraQualityContext.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
 #include "EngineGlobals.h"
+#include "MaterialShared.h"
+#include "Materials/Material.h"
+#include "Misc/EngineVersionComparison.h"
+#include "SceneInterface.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/PlatformProperties.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 #include "liberafx/LbCpuParticles.h"
+#include "liberafx/internal/LbCpuRibbonPackageInternal.h"
+#include "liberafx/internal/LbCpuSpriteTopologyFrameInternal.h"
 #include "Misc/ScopeExit.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "UObject/Package.h"
 
 #include <array>
 #include <memory>
+
+#if WITH_EDITOR
+#include "Engine/GameViewportClient.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
+#endif
 
 namespace {
 auto PublishLibraQuality(liberafx::SpawnableHost& host) -> liberafx::Result
@@ -105,6 +123,205 @@ auto LibraGuid(const uint8 bytes[16]) -> FGuid
 auto LibraIoEventKind(liberafx::NamedIoKind kind) -> ELibraGameIoEventKind
 {
     return static_cast<ELibraGameIoEventKind>(kind);
+}
+}
+
+class FLibraCpuRibbonComponentState final
+{
+public:
+    ~FLibraCpuRibbonComponentState()
+    {
+        if (Scene)
+        {
+            Scene->Remove();
+        }
+#if WITH_EDITOR
+        if (auto* viewport = PreviewViewport.Get(); viewport && PreviewBadge.IsValid())
+        {
+            viewport->RemoveViewportWidgetContent(PreviewBadge.ToSharedRef());
+        }
+        PreviewBadge.Reset();
+#endif
+        if (Consumer)
+        {
+            auto shutdownStatus = liberafx::Result::NotReady;
+            // Only detached tickets are ever issued by this component. A
+            // pre-frame failure has no self-retention and needs no discard.
+            const auto retirement = Consumer->discardDetachedForTeardown(shutdownStatus);
+            if (retirement != liberafx::Result::Ok || shutdownStatus != liberafx::Result::Ok)
+            {
+                UE_LOG(LogTemp, Error, TEXT("Private CPU Ribbon Host retirement failed (%d, %d)."),
+                    static_cast<int32>(retirement), static_cast<int32>(shutdownStatus));
+            }
+        }
+        Scene.Reset();
+        Consumer.reset();
+    }
+
+    std::shared_ptr<liberafx::topology::CpuRibbonCpuConsumer> Consumer;
+    TUniquePtr<FLibraCpuRibbonSceneRenderer> Scene;
+    TUniquePtr<FLibraSpawnableRenderState> MaterialResolver;
+    liberafx::topology::internal::CpuRibbonPackageDescriptor Descriptor;
+    TWeakObjectPtr<ULibraSpawnableAsset> Source;
+    TWeakObjectPtr<ULibraRibbonProjectAuthority> ProjectAuthority;
+    TWeakObjectPtr<UMaterialInterface> Material;
+    TWeakObjectPtr<UWorld> World;
+    FString PackageSha256;
+    FString MaterialBinding;
+    liberafx::DrawCommand Draw;
+    double PendingDelta = 0;
+    double PendingRate = 1;
+    bool InitialPending = true;
+    int32 EventCapacity = 1;
+    FIntVector Axes;
+    double Units = 0;
+    bool ColorPreview = false;
+#if WITH_EDITOR
+    TWeakObjectPtr<UGameViewportClient> PreviewViewport;
+    TSharedPtr<SWidget> PreviewBadge;
+#endif
+};
+
+class FLibraCpuSpriteTopologyState final
+{
+public:
+    ~FLibraCpuSpriteTopologyState()
+    {
+        if (Playback)
+        {
+            const auto status = Playback->shutdown();
+            if (status != liberafx::Result::Ok)
+            {
+                UE_LOG(LogTemp, Error, TEXT("CPU Sprite topology Host retirement failed (%d)."),
+                    static_cast<int32>(status));
+            }
+        }
+    }
+
+    std::unique_ptr<liberafx::topology::CpuRibbonPlayback> Playback;
+    std::unique_ptr<liberafx::topology::internal::CpuSpriteTopologyFrame> Frame;
+    liberafx::topology::internal::CpuSpriteTopologyDescriptor Descriptor;
+    TWeakObjectPtr<ULibraSpawnableAsset> Source;
+    TWeakObjectPtr<UWorld> World;
+    uint64 SourceRevision = 0;
+    FIntVector Axes;
+    double Units = 0;
+    double PendingDelta = 0;
+    double PendingRate = 1;
+    int32 EventCapacity = 0;
+    TArray<FLibraSpawnableHostEvent> StagedEvents;
+};
+
+namespace {
+bool PrivateRibbonTransform(const ULibraSpawnableComponent& effect, FMatrix& output, bool& visible)
+{
+    const auto* actor = effect.GetOwner();
+    const auto basis = liberafx::CoordinateBasis{
+        {effect.EffectAxes.X, effect.EffectAxes.Y, effect.EffectAxes.Z}, effect.HostUnitsPerMetre};
+    if (!actor || !liberafx::validCoordinateBasis(basis))
+    {
+        return false;
+    }
+    const auto* root = actor->GetRootComponent();
+    const auto parent = root ? root->GetComponentTransform() : actor->GetActorTransform();
+    const auto matrix = effect.EffectToHostMatrix() * parent.ToMatrixWithScale();
+    if (parent.ContainsNaN() || !FLibraCpuRibbonSceneRenderer::IsSupportedDirectTransform(matrix))
+    {
+        return false;
+    }
+    output = matrix;
+    visible = !actor->IsHidden() && (!root || root->IsVisible());
+    return true;
+}
+
+bool PrivateRibbonMaterialReady(ULibraSpawnableComponent& effect, UMaterialInterface& material)
+{
+    auto* world = effect.GetWorld();
+    auto* base = material.GetMaterial();
+    if (!world || !world->Scene || !base || base->MaterialDomain != MD_Surface)
+    {
+        return false;
+    }
+#if UE_VERSION_OLDER_THAN(5, 7, 0)
+    auto* resource = material.GetMaterialResource(world->Scene->GetFeatureLevel());
+#else
+    auto* resource = material.GetMaterialResource(world->Scene->GetShaderPlatform());
+#endif
+    auto* shaderMap = resource ? resource->GetGameThreadShaderMap() : nullptr;
+    return shaderMap && shaderMap->IsValidForRendering();
+}
+
+bool PrivateRibbonBindingCurrent(ULibraSpawnableComponent& effect,
+    const FLibraCpuRibbonComponentState& state, FString& error)
+{
+    auto* material = state.Material.Get();
+    if (!effect.Package || effect.Package != state.Source.Get() ||
+        !state.Scene || !effect.PrivateRibbonProjectAuthority ||
+        effect.PrivateRibbonProjectAuthority != state.ProjectAuthority.Get() ||
+        !effect.GetWorld() || effect.GetWorld() != state.World.Get())
+    {
+        error = TEXT("CPU Ribbon source, project authority, material or registered world changed.");
+        return false;
+    }
+    if (state.Scene && state.Scene->HasMaterialFailure())
+    {
+        error = state.Scene->GetDirectError();
+        if (error.IsEmpty())
+        {
+            error = TEXT("CPU Ribbon render-thread material or shader map is unavailable; drawing stopped.");
+        }
+        return false;
+    }
+#if WITH_EDITOR
+    if (state.ColorPreview)
+    {
+        if (!effect.bExperimentalCpuRibbonColorPreview ||
+            effect.Package->GetPrivateRibbonSha256() != state.PackageSha256 ||
+            effect.PrivateRibbonProjectAuthority->ProjectId != LibraGuid(state.Descriptor.projectId.data()) ||
+            !state.PreviewViewport.IsValid() ||
+            effect.GetWorld()->GetGameViewport() != state.PreviewViewport.Get() ||
+            !state.PreviewBadge.IsValid() || !state.PreviewBadge->GetParentWidget().IsValid())
+        {
+            error = TEXT("CPU Ribbon color-only preview source, project, mode or diagnostic banner changed.");
+            return false;
+        }
+        return true;
+    }
+#endif
+    if (!material)
+    {
+        error = TEXT("CPU Ribbon authored material is no longer available.");
+        return false;
+    }
+    auto approvedDigest = FString{};
+    if (effect.Package->GetPrivateRibbonContract() !=
+            ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1 ||
+        !effect.PrivateRibbonProjectAuthority->AuthorizesCpuDirectArtifact(
+            LibraGuid(state.Descriptor.projectId.data()), LibraGuid(state.Descriptor.systemId.data()),
+            LibraGuid(state.Descriptor.rendererId.data()), LibraGuid(state.Descriptor.materialResourceId.data()),
+            effect.Package, state.PackageSha256, approvedDigest, error))
+    {
+        return false;
+    }
+    if (effect.Package->GetPrivateRibbonSha256() != state.PackageSha256 ||
+        !effect.Package->IsPrivateRibbonAuthorizedBy(effect.PrivateRibbonProjectAuthority, error) ||
+        !effect.Package->IsPrivateRibbonAuthorityCurrent(material, error) ||
+        !PrivateRibbonMaterialReady(effect, *material))
+    {
+        return false;
+    }
+    auto* resolved = static_cast<UMaterialInterface*>(nullptr);
+    if (!state.MaterialResolver || !state.MaterialResolver->ResolvePrivateRibbonMaterial(state.MaterialBinding, resolved, material))
+    {
+        error = effect.LastError;
+        return false;
+    }
+    if (resolved != material)
+    {
+        error = TEXT("CPU Ribbon material binding no longer resolves to the approved material.");
+        return false;
+    }
+    return true;
 }
 }
 
@@ -202,6 +419,15 @@ void FLibraSkeletalPoseRuntimeDeleter::operator()(FLibraSkeletalPoseRuntime* val
     delete value;
 }
 
+void FLibraCpuRibbonComponentStateDeleter::operator()(FLibraCpuRibbonComponentState* value) const
+{
+    delete value;
+}
+void FLibraCpuSpriteTopologyStateDeleter::operator()(FLibraCpuSpriteTopologyState* value) const
+{
+    delete value;
+}
+
 ULibraSpawnableComponent::~ULibraSpawnableComponent() = default;
 
 int64 ULibraSpawnableComponent::GetDebuggerGeneration() const
@@ -214,6 +440,7 @@ auto ULibraSpawnableComponent::AttachExecutionDebugger(int64 generation, FGuid c
     int64 instanceId, const FString& invitation) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
+    if (PrivateSpriteTopology) return ELibraRuntimeResult::UnsupportedBinary;
 #if PLATFORM_WINDOWS
     if (!NativeHost) return ELibraRuntimeResult::NotReady;
     if (bSourceInitialAdvancePending) return ELibraRuntimeResult::Busy;
@@ -287,13 +514,29 @@ void ULibraSpawnableComponent::DetachExecutionDebugger()
 void ULibraSpawnableComponent::BeginPlay()
 {
     Super::BeginPlay();
-    if (bUsePreparedHosts) { PrewarmEffect(); }
+    if (bUsePreparedHosts && Package)
+    {
+        const auto bytes = Package->GetPackageBytes();
+        const auto isPrivate = bytes.Num() >= 6 &&
+            FMemory::Memcmp(bytes.GetData(), "LFXP", 4) == 0 &&
+            (bytes[4] == 7 || bytes[4] == 16) && bytes[5] == 0;
+        if (!isPrivate)
+        {
+            PrewarmEffect();
+        }
+    }
     if (bAutoPlay) Play();
 }
 
 void ULibraSpawnableComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
 {
-    Stop();
+    const auto stopResult = Stop();
+    if (stopResult != ELibraRuntimeResult::Ok && (PrivateRibbon || PrivateSpriteTopology))
+    {
+        // Even a reentrant/failed normal stop must revoke scene admission
+        // before the owning component's world is torn down.
+        ReleaseHost();
+    }
     Super::EndPlay(endPlayReason);
 }
 
@@ -305,6 +548,10 @@ void ULibraSpawnableComponent::BeginDestroy()
 
 void ULibraSpawnableComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 {
+    if (HasPrivateCpuSpriteEventBatch())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("CPU Sprite topology component destroyed with an unaccepted event batch; events were lost."));
+    }
     ReleaseHost();
     Super::OnComponentDestroyed(bDestroyingHierarchy);
 }
@@ -312,26 +559,78 @@ void ULibraSpawnableComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 auto ULibraSpawnableComponent::Play(bool bRestart) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
+    if (bPrivateSpriteOperation || HasPrivateCpuSpriteEventBatch() || PrivateCpuSpriteLossId())
+    {
+        return ELibraRuntimeResult::Busy;
+    }
     const auto coordinates = liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre};
     if (!liberafx::validCoordinateBasis(coordinates)) return Report(ELibraRuntimeResult::InvalidArgument);
     if (!IsRegistered()) return Report(ELibraRuntimeResult::NotReady);
     if (!Package) return Report(ELibraRuntimeResult::InvalidArgument);
     if (bStopping) return Report(ELibraRuntimeResult::Busy);
-    if (NativeHost && !bRestart)
+    if ((NativeHost || PrivateRibbon || PrivateSpriteTopology) && !bRestart)
     {
         if (bRootFinished) return Report(ELibraRuntimeResult::NotReady);
+        if (PrivateRibbon)
+        {
+            auto error = FString{};
+            if (!PrivateRibbonBindingCurrent(*this, *PrivateRibbon, error))
+            {
+                LastError = error.IsEmpty() ? TEXT("CPU Ribbon direct playback is no longer authorized.") : error;
+                ReleaseHost();
+                return Report(ELibraRuntimeResult::NotReady);
+            }
+        }
+        if (PrivateSpriteTopology &&
+            (!IsValid(Package) || Package != PrivateSpriteTopology->Source.Get() ||
+             Package->GetPrivateSpriteTopologyRevision() != PrivateSpriteTopology->SourceRevision ||
+             GetWorld() != PrivateSpriteTopology->World.Get() ||
+             EffectAxes != PrivateSpriteTopology->Axes || HostUnitsPerMetre != PrivateSpriteTopology->Units ||
+             !RenderState || !RenderState->PrivateCpuSpriteMaterialCurrent()))
+        {
+            LastError = TEXT("CPU Sprite topology package or material changed while paused.");
+            ReleaseHost();
+            return Report(ELibraRuntimeResult::NotReady);
+        }
         bIsPlaying = true;
         SetComponentTickEnabled(true);
         return ELibraRuntimeResult::Ok;
     }
-    if (NativeHost)
+    if (NativeHost || PrivateRibbon || PrivateSpriteTopology)
     {
         auto stopResult = Stop();
         if (stopResult != ELibraRuntimeResult::Ok) return stopResult;
+        if (HasPrivateCpuSpriteEventBatch())
+        {
+            return ELibraRuntimeResult::Busy;
+        }
     }
 
     auto package = liberafx::SpawnablePackage{};
     auto packageBytes = Package->GetPackageBytes();
+    if (Package->IsPrivateRibbonColorPreviewOnly() &&
+        !(packageBytes.Num() >= 6 && FMemory::Memcmp(packageBytes.GetData(), "LFXP", 4) == 0 &&
+          packageBytes[4] == 7 && packageBytes[5] == 0))
+    {
+        LastError = TEXT("Preview-only CPU Ribbon asset cannot be used for ordinary playback.");
+        return Report(ELibraRuntimeResult::UnsupportedBinary);
+    }
+    if (packageBytes.Num() >= 6 && FMemory::Memcmp(packageBytes.GetData(), "LFXP", 4) == 0 &&
+        packageBytes[4] == 7 && packageBytes[5] == 0)
+    {
+        auto colorPreview = false;
+#if WITH_EDITOR
+        // The preview toggle permits a preview-only asset; it must not
+        // redirect an authored-material package to the diagnostic reader.
+        colorPreview = Package->IsPrivateRibbonColorPreviewOnly() && bExperimentalCpuRibbonColorPreview;
+#endif
+        return PlayPrivateRibbon(colorPreview);
+    }
+    if (packageBytes.Num() >= 6 && FMemory::Memcmp(packageBytes.GetData(), "LFXP", 4) == 0 &&
+        packageBytes[4] == 16 && packageBytes[5] == 0)
+    {
+        return PlayPrivateCpuSpriteTopology();
+    }
     auto result = liberafx::loadSpawnablePackage(packageBytes.GetData(), packageBytes.Num(), package);
     if (result != liberafx::Result::Ok) return Report(ToLibraResult(result));
     LastError.Reset();
@@ -432,16 +731,1052 @@ auto ULibraSpawnableComponent::Play(bool bRestart) -> ELibraRuntimeResult
     return LastResult;
 }
 
+auto ULibraSpawnableComponent::PlayPrivateCpuSpriteTopology() -> ELibraRuntimeResult
+{
+    auto package = liberafx::SpawnablePackage{};
+    auto descriptor = liberafx::topology::internal::CpuSpriteTopologyDescriptor{};
+    auto error = FString{};
+    if (!LibraReadCpuSpriteTopologyPackage(Package->GetPackageBytes(), package, descriptor, error))
+    {
+        LastError = error;
+        return Report(ELibraRuntimeResult::InvalidBinary);
+    }
+    if (!FMath::IsFinite(PlayRate) || PlayRate < 0 || PlayRate > 1000000 ||
+        EventCapacity < 1 || EventCapacity > 4096)
+    {
+        LastError = TEXT("CPU Sprite topology rate or event capacity is outside its supported bound.");
+        return Report(ELibraRuntimeResult::InvalidArgument);
+    }
+    auto rendering = FLibraSpawnableRenderStatePtr(new FLibraSpawnableRenderState(*this));
+    if (!rendering->PreparePrivateCpuSpriteTopology(package) ||
+        !rendering->Spawn(FGuid{}, 0, 0, 0))
+    {
+        return Report(rendering->FailureResult());
+    }
+    const auto& cpuBytes = package.cpuPrograms;
+    const auto particleCapacity = static_cast<std::size_t>(cpuBytes[24]) |
+        (static_cast<std::size_t>(cpuBytes[25]) << 8) |
+        (static_cast<std::size_t>(cpuBytes[26]) << 16) |
+        (static_cast<std::size_t>(cpuBytes[27]) << 24);
+    const auto journalCapacity = particleCapacity * 2;
+    const auto topologyCapacity = particleCapacity + journalCapacity;
+    auto options = liberafx::SpawnableHostOptions{};
+    options.maxActivePerTemplate = static_cast<std::size_t>(FMath::Max(1, MaxActivePerTemplate));
+    options.memoryBudgetBytesPerTemplate = static_cast<std::size_t>(FMath::Max<int64>(1024, MemoryBudgetBytesPerTemplate));
+    options.eventCapacity = static_cast<std::size_t>(EventCapacity);
+    options.instructionBudget = static_cast<std::size_t>(FMath::Max(1, InstructionBudget));
+    options.cpuTopologyJournal = true;
+    options.cpuTopologyJournalCapacityPerSystem = journalCapacity;
+    options.cpuTopologyRequireCoordinator = true;
+    options.cpuTopologyMaxStreamsPerEpoch = 1;
+    auto descriptorCount = std::size_t{};
+    const auto* descriptors = liberafx::cpuEmitterNodes(descriptorCount);
+    auto raw = std::unique_ptr<liberafx::SpawnableHost>{};
+    auto status = liberafx::SpawnableHost::create(MoveTemp(package), options, descriptors, descriptorCount, raw);
+    const auto basis = liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre};
+    if (status == liberafx::Result::Ok)
+    {
+        status = raw->setCoordinateBasis(basis);
+    }
+    auto state = FLibraCpuSpriteTopologyStatePtr(new FLibraCpuSpriteTopologyState());
+    if (status == liberafx::Result::Ok)
+    {
+        auto prepared = liberafx::host::PlaybackHost{};
+        prepared.reset(raw.release());
+        const auto limits = liberafx::topology::CpuRibbonLimits{
+            journalCapacity, topologyCapacity, topologyCapacity, 1, 0, 0, 0, 0, 0};
+        status = liberafx::topology::CpuRibbonPlayback::createForPreparedHost(prepared, 1, limits, 1, state->Playback);
+    }
+    if (status != liberafx::Result::Ok)
+    {
+        LastError = TEXT("CPU Sprite topology shared Host creation failed.");
+        return Report(ToLibraResult(status));
+    }
+    state->Frame = std::make_unique<liberafx::topology::internal::CpuSpriteTopologyFrame>();
+    state->Descriptor = descriptor;
+    state->Source = Package;
+    state->SourceRevision = Package->GetPrivateSpriteTopologyRevision();
+    state->World = GetWorld();
+    state->Axes = EffectAxes;
+    state->Units = HostUnitsPerMetre;
+    state->EventCapacity = EventCapacity;
+    state->StagedEvents.Reserve(EventCapacity);
+    ++HostGeneration;
+    LastError.Reset();
+    PrivateSpriteTopologyPinnedSource = Package;
+    PrivateSpriteTopology = MoveTemp(state);
+    RenderState = MoveTemp(rendering);
+    TimeSeconds = RealTimeSeconds = 0;
+    bRootFinished = bForceTerminated = false;
+    bIsPlaying = true;
+    LastSimulationBatchSize = 1;
+    PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
+    SetComponentTickEnabled(true);
+    const auto result = AdvancePrivateCpuSpriteTopology(0, 0);
+    if (result == ELibraRuntimeResult::Busy && PrivateSpriteTopology)
+    {
+        LastError = TEXT("CPU Sprite topology initial frame was not admitted.");
+        ReleaseHost();
+        return Report(result);
+    }
+    return result;
+}
+
+auto ULibraSpawnableComponent::ConfigurePrivateCpuSpriteEventConsumer(UObject* consumer) -> ELibraRuntimeResult
+{
+    if (!IsInGameThread() || bPrivateSpriteOperation)
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    if (consumer && !IsValid(consumer))
+    {
+        return ELibraRuntimeResult::InvalidArgument;
+    }
+    if (bPrivateSpritePullEvents && consumer && PrivateSpriteEventConsumer.Get() != consumer)
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    if (HasPrivateCpuSpriteEventBatch() || PrivateCpuSpriteLossId() || PrivateSpriteTopology || NativeHost || PrivateRibbon)
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    bPrivateSpritePullEvents = consumer != nullptr;
+    PrivateSpriteEventConsumer = consumer;
+    return ELibraRuntimeResult::Ok;
+}
+
+auto ULibraSpawnableComponent::TakePrivateCpuSpriteEventBatch(UObject* consumer,
+    FLibraPrivateCpuSpriteEventBatch& batch, bool& hasBatch) -> ELibraRuntimeResult
+{
+    hasBatch = false;
+    if (!IsInGameThread() || bPrivateSpriteOperation)
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    if (!bPrivateSpritePullEvents || !IsValid(consumer) || PrivateSpriteEventConsumer.Get() != consumer)
+    {
+        return ELibraRuntimeResult::InvalidArgument;
+    }
+    if (HasPrivateCpuSpriteEventBatch())
+    {
+        auto* source = PrivateSpriteBatchSource.Get();
+        if (bPrivateSpriteBatchInvalid || !IsValid(source) || source != Package ||
+            source->GetPrivateSpriteTopologyRevision() != PrivateSpriteBatchSourceRevision ||
+            !PrivateSpriteBatchWorld.IsValid() || GetWorld() != PrivateSpriteBatchWorld.Get() ||
+            EffectAxes != PrivateSpriteBatchAxes || HostUnitsPerMetre != PrivateSpriteBatchUnits ||
+            (PrivateSpriteTopology &&
+                (GetWorld() != PrivateSpriteTopology->World.Get() ||
+                 EffectAxes != PrivateSpriteTopology->Axes || HostUnitsPerMetre != PrivateSpriteTopology->Units ||
+                 !RenderState || !RenderState->PrivateCpuSpriteMaterialCurrent())))
+        {
+            LastError = TEXT("CPU Sprite topology event batch source or presentation is stale; abandon it explicitly.");
+            bPrivateSpriteBatchInvalid = true;
+            ReleaseHost();
+            LastResult = ELibraRuntimeResult::NotReady;
+            return ELibraRuntimeResult::NotReady;
+        }
+        batch = MoveTemp(PrivateSpriteEventBatch);
+        PrivateSpriteEventBatch = {};
+        PrivateSpriteBatchSource.Reset();
+        PrivateSpriteBatchWorld.Reset();
+        PrivateSpriteBatchSourceRevision = 0;
+        hasBatch = true;
+    }
+    return ELibraRuntimeResult::Ok;
+}
+
+auto ULibraSpawnableComponent::AbandonPrivateCpuSpriteEventBatch() -> ELibraRuntimeResult
+{
+    if (!IsInGameThread() || bPrivateSpriteOperation)
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    if (!bPrivateSpritePullEvents)
+    {
+        return ELibraRuntimeResult::InvalidArgument;
+    }
+    if (!PrivateSpriteTopology && !HasPrivateCpuSpriteEventBatch() && (NativeHost || PrivateRibbon))
+    {
+        return ELibraRuntimeResult::UnsupportedBinary;
+    }
+    const auto hadBatch = HasPrivateCpuSpriteEventBatch();
+    if (hadBatch && PrivateCpuSpriteLossId())
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    if (hadBatch)
+    {
+        RecordPrivateCpuSpriteEventLoss(ELibraPrivateCpuSpriteEventLossReason::Abandoned,
+            PrivateSpriteEventBatch.Operation, PrivateSpriteEventBatch.HostGeneration,
+            PrivateSpriteEventBatch.BatchId, PrivateSpriteEventBatch.Events.Num(), true);
+    }
+    ReleaseHost();
+    PrivateSpriteEventBatch = {};
+    PrivateSpriteBatchSource.Reset();
+    PrivateSpriteBatchWorld.Reset();
+    PrivateSpriteBatchSourceRevision = 0;
+    PrivateSpriteEventConsumer.Reset();
+    bPrivateSpritePullEvents = false;
+    bPrivateSpriteBatchInvalid = false;
+    LastError = hadBatch ? TEXT("CPU Sprite topology event batch was explicitly abandoned, not accepted.")
+        : TEXT("CPU Sprite topology pull event profile was explicitly disabled.");
+    LastResult = ELibraRuntimeResult::Ok;
+    return LastResult;
+}
+
+auto ULibraSpawnableComponent::TakePrivateCpuSpriteEventLoss(
+    FLibraPrivateCpuSpriteEventLoss& loss, bool& hasLoss) -> ELibraRuntimeResult
+{
+    hasLoss = false;
+    if (!IsInGameThread() || bPrivateSpriteOperation)
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    if (PrivateCpuSpriteLossId())
+    {
+        loss = PrivateSpriteEventLoss;
+        PrivateSpriteEventLoss = {};
+        hasLoss = true;
+    }
+    return ELibraRuntimeResult::Ok;
+}
+
+auto ULibraSpawnableComponent::RetirePrivateCpuSpriteEventBatchForTeardown() -> ELibraRuntimeResult
+{
+    if (!IsInGameThread() || bPrivateSpriteOperation)
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    if (!HasPrivateCpuSpriteEventBatch())
+    {
+        return ELibraRuntimeResult::Ok;
+    }
+    if (PrivateCpuSpriteLossId())
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    RecordPrivateCpuSpriteEventLoss(ELibraPrivateCpuSpriteEventLossReason::Teardown,
+        PrivateSpriteEventBatch.Operation, PrivateSpriteEventBatch.HostGeneration,
+        PrivateSpriteEventBatch.BatchId, PrivateSpriteEventBatch.Events.Num(), true);
+    ReleaseHost();
+    PrivateSpriteEventBatch = {};
+    PrivateSpriteBatchSource.Reset();
+    PrivateSpriteBatchWorld.Reset();
+    PrivateSpriteBatchSourceRevision = 0;
+    return ELibraRuntimeResult::Ok;
+}
+
+void ULibraSpawnableComponent::RecordPrivateCpuSpriteEventLoss(
+    ELibraPrivateCpuSpriteEventLossReason reason, ELibraPrivateCpuSpriteEventOperation operation,
+    uint64 generation, uint64 batchId, int32 knownCount, bool countExact)
+{
+    if (!bPrivateSpritePullEvents || PrivateSpriteEventLoss.LossId != 0)
+    {
+        return;
+    }
+    PrivateSpriteEventLoss.LossId = PrivateSpriteNextLossId++;
+    PrivateSpriteEventLoss.HostGeneration = generation;
+    PrivateSpriteEventLoss.BatchId = batchId;
+    PrivateSpriteEventLoss.Reason = reason;
+    PrivateSpriteEventLoss.Operation = operation;
+    PrivateSpriteEventLoss.KnownEventCount = knownCount;
+    PrivateSpriteEventLoss.bCountExact = countExact;
+}
+
+void ULibraSpawnableComponent::InvalidatePrivateCpuSpritePlayback()
+{
+    check(IsInGameThread());
+    if (bPrivateSpriteOperation)
+    {
+        return;
+    }
+    if (HasPrivateCpuSpriteEventBatch())
+    {
+        bPrivateSpriteBatchInvalid = true;
+    }
+    ReleaseHost();
+    LastError = TEXT("CPU Sprite topology playback was invalidated; any pending batch is quarantined.");
+    LastResult = ELibraRuntimeResult::NotReady;
+}
+
+auto ULibraSpawnableComponent::PreparePrivateCpuSpriteBatch() -> ELibraRuntimeResult
+{
+    if (!bPrivateSpritePullEvents)
+    {
+        return ELibraRuntimeResult::Ok;
+    }
+    if (!PrivateSpriteEventConsumer.IsValid() || PrivateSpriteNextBatchId == MAX_uint64 ||
+        PrivateSpriteNextLossId == MAX_uint64)
+    {
+        LastError = TEXT("CPU Sprite topology batch consumer or batch identity is invalid.");
+        return ELibraRuntimeResult::NotReady;
+    }
+    if (HasPrivateCpuSpriteEventBatch())
+    {
+        LastError = TEXT("CPU Sprite topology event batch must be taken before playback can continue.");
+        return ELibraRuntimeResult::Busy;
+    }
+    PrivateSpriteEventBatch.Events.Reserve(PrivateSpriteTopology->EventCapacity);
+    return ELibraRuntimeResult::Ok;
+}
+
+void ULibraSpawnableComponent::CommitPrivateCpuSpriteBatch(TArray<FLibraSpawnableHostEvent>& events,
+    ELibraPrivateCpuSpriteEventOperation operation, uint64 generation, uint64 epoch, bool hasEpoch)
+{
+    if (events.IsEmpty())
+    {
+        return;
+    }
+    check(bPrivateSpritePullEvents && !HasPrivateCpuSpriteEventBatch());
+    PrivateSpriteEventBatch.HostGeneration = generation;
+    PrivateSpriteEventBatch.BatchId = PrivateSpriteNextBatchId++;
+    PrivateSpriteEventBatch.TopologyEpoch = epoch;
+    PrivateSpriteEventBatch.bHasTopologyEpoch = hasEpoch;
+    PrivateSpriteEventBatch.Operation = operation;
+    bPrivateSpriteBatchInvalid = false;
+    PrivateSpriteBatchSource = PrivateSpriteTopology->Source;
+    PrivateSpriteBatchWorld = PrivateSpriteTopology->World;
+    PrivateSpriteBatchAxes = PrivateSpriteTopology->Axes;
+    PrivateSpriteBatchUnits = PrivateSpriteTopology->Units;
+    PrivateSpriteBatchSourceRevision = PrivateSpriteTopology->SourceRevision;
+    Swap(PrivateSpriteEventBatch.Events, events);
+}
+
+bool ULibraSpawnableComponent::CollectPrivateCpuSpriteEvents(TArray<FLibraSpawnableHostEvent>& events)
+{
+    if (!PrivateSpriteTopology)
+    {
+        return false;
+    }
+    events.Reset();
+    for (auto index = 0; index <= PrivateSpriteTopology->EventCapacity; ++index)
+    {
+        auto source = liberafx::SpawnableHostEvent{};
+        auto available = false;
+        const auto status = PrivateSpriteTopology->Playback->popEvent(source, available);
+        if (status != liberafx::Result::Ok || (available && index == PrivateSpriteTopology->EventCapacity))
+        {
+            LastError = TEXT("CPU Sprite topology Host events could not be collected atomically.");
+            return false;
+        }
+        if (!available)
+        {
+            break;
+        }
+        auto event = FLibraSpawnableHostEvent{};
+        event.Kind = static_cast<ELibraSpawnableHostEventKind>(source.kind);
+        event.ContainerId = LibraGuid(source.containerId);
+        event.InstanceId = static_cast<int64>(source.instanceId);
+        event.TimeSeconds = source.time;
+        event.Seed = static_cast<int64>(source.seed);
+        event.SignalNodeId = LibraGuid(source.signalNodeId);
+        if (source.kind < liberafx::SpawnableHostEventKind::Spawn ||
+            source.kind > liberafx::SpawnableHostEventKind::ForceTerminated ||
+            event.ContainerId.IsValid() || event.InstanceId != 0 ||
+            !FMath::IsFinite(event.TimeSeconds))
+        {
+            LastError = TEXT("CPU Sprite topology produced an unsupported scoped event.");
+            return false;
+        }
+        events.Add(MoveTemp(event));
+    }
+    auto io = liberafx::NamedIoEvent{};
+    auto available = false;
+    const auto status = PrivateSpriteTopology->Playback->popGameIoEvent(io, available);
+    if (status != liberafx::Result::Ok || available)
+    {
+        LastError = TEXT("CPU Sprite topology produced an unsupported Game IO event.");
+        return false;
+    }
+    // The existing delegate publishes one event at a time and may destroy or
+    // restart the component from a callback. It cannot atomically publish a
+    // multi-event frame, so reject it before broadcasting any of its events.
+    if (!bPrivateSpritePullEvents && events.Num() > 1)
+    {
+        LastError = TEXT("CPU Sprite topology cannot atomically publish multiple Host events in one frame.");
+        return false;
+    }
+    return true;
+}
+
+auto ULibraSpawnableComponent::AdvancePrivateCpuSpriteTopology(double at, double delta) -> ELibraRuntimeResult
+{
+    if (bPrivateSpriteOperation)
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    TGuardValue<bool> operationGuard(bPrivateSpriteOperation, true);
+    if (!PrivateSpriteTopology || !RenderState)
+    {
+        return Report(ELibraRuntimeResult::NotReady);
+    }
+    const auto admission = PreparePrivateCpuSpriteBatch();
+    if (admission != ELibraRuntimeResult::Ok)
+    {
+        if (admission != ELibraRuntimeResult::Busy)
+        {
+            ReleaseHost();
+            return Report(admission);
+        }
+        LastResult = admission;
+        return admission;
+    }
+    auto& state = *PrivateSpriteTopology;
+    if (!IsValid(Package) || Package != state.Source.Get() ||
+        Package->GetPrivateSpriteTopologyRevision() != state.SourceRevision ||
+        GetWorld() != state.World.Get() || EffectAxes != state.Axes || HostUnitsPerMetre != state.Units ||
+        !RenderState->PrivateCpuSpriteMaterialCurrent())
+    {
+        LastError = TEXT("CPU Sprite topology package, material, world or coordinate basis changed.");
+        ReleaseHost();
+        return Report(ELibraRuntimeResult::NotReady);
+    }
+    auto inputs = liberafx::topology::CpuRibbonFrameInputs{};
+    inputs.hasTimeScale = true;
+    inputs.timeScale = PlayRate;
+    inputs.hasQuality = true;
+    const auto quality = ReadLibraQualitySnapshot(GFrameCounter, inputs.quality);
+    if (quality == liberafx::Result::Busy)
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    if (quality != liberafx::Result::Ok)
+    {
+        LastError = TEXT("CPU Sprite topology quality snapshot is invalid.");
+        ReleaseHost();
+        return Report(ToLibraResult(quality));
+    }
+    state.Frame->valid = false;
+    LastError.Reset();
+    auto status = state.Playback->advanceWithInputs(at, delta, inputs);
+    auto time = liberafx::EffectTimeSnapshot{};
+    auto finished = false;
+    if (status == liberafx::Result::Ok)
+    {
+        status = state.Playback->timeSnapshot(time, finished);
+    }
+    auto legacyEvents = TArray<FLibraSpawnableHostEvent>{};
+    auto& events = bPrivateSpritePullEvents ? state.StagedEvents : legacyEvents;
+    if (status == liberafx::Result::Ok && !CollectPrivateCpuSpriteEvents(events))
+    {
+        status = liberafx::Result::UnsupportedBinary;
+    }
+    if (status == liberafx::Result::Ok && !finished)
+    {
+        auto stream = liberafx::SpawnableCpuTopologyStream{};
+        auto written = std::size_t{}, required = std::size_t{};
+        status = state.Playback->copyStreams(&stream, 1, written, required);
+        if (status == liberafx::Result::Ok &&
+            (written != 1 || required != 1 ||
+             FMemory::Memcmp(stream.systemId, state.Descriptor.systemId.data(), 16) != 0))
+        {
+            status = liberafx::Result::InvalidHandle;
+        }
+        if (status == liberafx::Result::Ok)
+        {
+            status = liberafx::topology::internal::captureCpuSpriteTopologyFrame(
+                *state.Playback, stream, state.Descriptor.operation, *state.Frame);
+        }
+        if (status == liberafx::Result::Ok &&
+            !RenderState->UpdatePrivateCpuSpriteTopology(time.effectTime, *state.Frame,
+                LibraGuid(state.Descriptor.systemId.data())))
+        {
+            status = liberafx::Result::NotReady;
+        }
+    }
+    if (status != liberafx::Result::Ok)
+    {
+        RecordPrivateCpuSpriteEventLoss(ELibraPrivateCpuSpriteEventLossReason::OperationFailed,
+            ELibraPrivateCpuSpriteEventOperation::Advance, HostGeneration, 0, 0, false);
+        if (LastError.IsEmpty())
+        {
+            LastError = TEXT("CPU Sprite topology frame failed; playback was retired without event publication.");
+        }
+        ReleaseHost();
+        return Report(ToLibraResult(status));
+    }
+    if (bPrivateSpritePullEvents &&
+        (!PrivateSpriteEventConsumer.IsValid() || !IsValid(Package) || Package != state.Source.Get() ||
+         Package->GetPrivateSpriteTopologyRevision() != state.SourceRevision ||
+         GetWorld() != state.World.Get() || EffectAxes != state.Axes || HostUnitsPerMetre != state.Units ||
+         !RenderState || !RenderState->PrivateCpuSpriteMaterialCurrent()))
+    {
+        LastError = TEXT("CPU Sprite topology consumer or presentation changed before frame commit.");
+        RecordPrivateCpuSpriteEventLoss(ELibraPrivateCpuSpriteEventLossReason::OperationFailed,
+            ELibraPrivateCpuSpriteEventOperation::Advance, HostGeneration, 0, 0, false);
+        ReleaseHost();
+        return Report(ELibraRuntimeResult::NotReady);
+    }
+    state.PendingDelta = 0;
+    TimeSeconds = time.effectTime;
+    RealTimeSeconds = time.realTime;
+    bRootFinished = finished;
+    if (bPrivateSpritePullEvents)
+    {
+        CommitPrivateCpuSpriteBatch(events, ELibraPrivateCpuSpriteEventOperation::Advance,
+            HostGeneration, finished ? 0 : state.Frame->epoch, !finished);
+    }
+    if (finished)
+    {
+        ReleaseHost();
+        bRootFinished = true;
+    }
+    const auto generation = HostGeneration;
+    if (bPrivateSpritePullEvents)
+    {
+        LastError.Reset();
+        LastResult = ELibraRuntimeResult::Ok;
+        return LastResult;
+    }
+    ++EventDrainDepth;
+    ON_SCOPE_EXIT { --EventDrainDepth; };
+    for (const auto& event : events)
+    {
+        if (generation != HostGeneration)
+        {
+            return LastResult;
+        }
+        OnHostEvent.Broadcast(event);
+    }
+    if (generation != HostGeneration)
+    {
+        return LastResult;
+    }
+    LastError.Reset();
+    LastResult = ELibraRuntimeResult::Ok;
+    return LastResult;
+}
+
+auto ULibraSpawnableComponent::StopPrivateCpuSpriteTopology(bool force) -> ELibraRuntimeResult
+{
+    if (bPrivateSpriteOperation)
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    TGuardValue<bool> operationGuard(bPrivateSpriteOperation, true);
+    if (!PrivateSpriteTopology)
+    {
+        return ELibraRuntimeResult::NotReady;
+    }
+    if (bStopping)
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    if (!IsValid(Package) || Package != PrivateSpriteTopology->Source.Get() ||
+        Package->GetPrivateSpriteTopologyRevision() != PrivateSpriteTopology->SourceRevision ||
+        GetWorld() != PrivateSpriteTopology->World.Get() ||
+        EffectAxes != PrivateSpriteTopology->Axes || HostUnitsPerMetre != PrivateSpriteTopology->Units ||
+        !RenderState || !RenderState->PrivateCpuSpriteMaterialCurrent())
+    {
+        LastError = TEXT("CPU Sprite topology stop refused a stale source or presentation.");
+        ReleaseHost();
+        return Report(ELibraRuntimeResult::NotReady);
+    }
+    const auto admission = PreparePrivateCpuSpriteBatch();
+    if (admission != ELibraRuntimeResult::Ok)
+    {
+        if (admission != ELibraRuntimeResult::Busy)
+        {
+            ReleaseHost();
+            return Report(admission);
+        }
+        LastResult = admission;
+        return admission;
+    }
+    TGuardValue<bool> stopping(bStopping, true);
+    RenderState.Reset();
+    PrivateSpriteTopology->Frame->valid = false;
+    const auto status = force ? PrivateSpriteTopology->Playback->forceForPrivateFrame({})
+        : PrivateSpriteTopology->Playback->stopForPrivateFrame();
+    auto legacyEvents = TArray<FLibraSpawnableHostEvent>{};
+    auto& events = bPrivateSpritePullEvents ? PrivateSpriteTopology->StagedEvents : legacyEvents;
+    if (status != liberafx::Result::Ok || !CollectPrivateCpuSpriteEvents(events))
+    {
+        LastError = TEXT("CPU Sprite topology stop failed; the Host was retired without event publication.");
+        RecordPrivateCpuSpriteEventLoss(ELibraPrivateCpuSpriteEventLossReason::OperationFailed,
+            force ? ELibraPrivateCpuSpriteEventOperation::Force : ELibraPrivateCpuSpriteEventOperation::Stop,
+            HostGeneration, 0, 0, false);
+        ReleaseHost();
+        return Report(status == liberafx::Result::Ok ? ELibraRuntimeResult::UnsupportedBinary : ToLibraResult(status));
+    }
+    if (bPrivateSpritePullEvents &&
+        (!PrivateSpriteEventConsumer.IsValid() || !IsValid(Package) ||
+         Package != PrivateSpriteTopology->Source.Get() ||
+         Package->GetPrivateSpriteTopologyRevision() != PrivateSpriteTopology->SourceRevision ||
+         GetWorld() != PrivateSpriteTopology->World.Get() ||
+         EffectAxes != PrivateSpriteTopology->Axes || HostUnitsPerMetre != PrivateSpriteTopology->Units))
+    {
+        LastError = TEXT("CPU Sprite topology consumer or source changed before stop commit.");
+        RecordPrivateCpuSpriteEventLoss(ELibraPrivateCpuSpriteEventLossReason::OperationFailed,
+            force ? ELibraPrivateCpuSpriteEventOperation::Force : ELibraPrivateCpuSpriteEventOperation::Stop,
+            HostGeneration, 0, 0, false);
+        ReleaseHost();
+        return Report(ELibraRuntimeResult::NotReady);
+    }
+    if (bPrivateSpritePullEvents)
+    {
+        CommitPrivateCpuSpriteBatch(events,
+            force ? ELibraPrivateCpuSpriteEventOperation::Force : ELibraPrivateCpuSpriteEventOperation::Stop,
+            HostGeneration, 0, false);
+    }
+    ReleaseHost();
+    bRootFinished = force;
+    bForceTerminated = force;
+    TimeSeconds = RealTimeSeconds = 0;
+    const auto generation = HostGeneration;
+    if (bPrivateSpritePullEvents)
+    {
+        LastError.Reset();
+        return Report(ELibraRuntimeResult::Ok);
+    }
+    ++EventDrainDepth;
+    ON_SCOPE_EXIT { --EventDrainDepth; };
+    for (const auto& event : events)
+    {
+        if (generation != HostGeneration)
+        {
+            return LastResult;
+        }
+        OnHostEvent.Broadcast(event);
+    }
+    if (generation != HostGeneration)
+    {
+        return LastResult;
+    }
+    LastError.Reset();
+    return Report(ELibraRuntimeResult::Ok);
+}
+
+auto ULibraSpawnableComponent::PlayPrivateRibbon(bool colorPreview) -> ELibraRuntimeResult
+{
+    if (Package->IsPrivateRibbonColorPreviewOnly() && !colorPreview)
+    {
+        LastError = TEXT("This CPU Ribbon asset is color-only preview, not authored material. Enable the experimental PIE preview explicitly.");
+        return Report(ELibraRuntimeResult::UnsupportedBinary);
+    }
+    auto package = liberafx::SpawnablePackage{};
+    auto descriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
+    auto* material = static_cast<UMaterialInterface*>(nullptr);
+    auto error = FString{};
+    if (colorPreview)
+    {
+#if WITH_EDITOR
+        if (!IsValid(PrivateRibbonProjectAuthority) || !GetWorld() ||
+            GetWorld()->WorldType != EWorldType::PIE ||
+            !Package->LoadPrivateCpuRibbonColorPreview(PrivateRibbonProjectAuthority->ProjectId,
+                package, descriptor, error))
+        {
+            LastError = error.IsEmpty() ? TEXT("CPU Ribbon color-only preview requires a matching PIE project.") : error;
+            return Report(ELibraRuntimeResult::UnsupportedBinary);
+        }
+#else
+        LastError = TEXT("CPU Ribbon color-only preview is not available in this build.");
+        return Report(ELibraRuntimeResult::UnsupportedBinary);
+#endif
+    }
+    else if (!Package->LoadPrivateCpuRibbon(package, descriptor, material, error) ||
+        !Package->IsPrivateRibbonAuthorizedBy(PrivateRibbonProjectAuthority, error))
+    {
+        LastError = error;
+        return Report(ELibraRuntimeResult::UnsupportedBinary);
+    }
+    if (!package.gameIoPorts.empty() || !package.templates.empty() ||
+        !package.destroyRoutes.empty() || !package.signalRoutes.empty() || package.hasChildDeferredSignals)
+    {
+        LastError = TEXT("Private CPU Ribbon supports one root and no Game IO, child or routed scopes.");
+        return Report(ELibraRuntimeResult::UnsupportedBinary);
+    }
+    const auto converted = FUTF8ToTCHAR(descriptor.materialBinding.data(),
+        static_cast<int32>(descriptor.materialBinding.size()));
+    const auto binding = FString(converted.Length(), converted.Get());
+    auto* materialAuthority = Package->GetPrivateRibbonAuthority();
+    auto approvedDigest = FString{};
+    auto materialResolver = TUniquePtr<FLibraSpawnableRenderState>{};
+    if (!colorPreview)
+    {
+        materialResolver = MakeUnique<FLibraSpawnableRenderState>(*this);
+        auto* resolved = static_cast<UMaterialInterface*>(nullptr);
+        if (!materialResolver->ResolvePrivateRibbonMaterial(binding, resolved, material) || resolved != material)
+        {
+            LastError = TEXT("CPU Ribbon resolved material differs from its approved import authority.");
+            return Report(ELibraRuntimeResult::InvalidValueType);
+        }
+        if (!PrivateRibbonMaterialReady(*this, *material))
+        {
+            LastError = TEXT("CPU Ribbon material shader is not ready or its domain is unsupported.");
+            return Report(ELibraRuntimeResult::NotReady);
+        }
+        if (Package->GetPrivateRibbonContract() !=
+            ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1 ||
+            !IsValid(materialAuthority) ||
+            !PrivateRibbonProjectAuthority->AuthorizesCpuDirectArtifact(
+                LibraGuid(descriptor.projectId.data()), LibraGuid(descriptor.systemId.data()),
+                LibraGuid(descriptor.rendererId.data()), LibraGuid(descriptor.materialResourceId.data()),
+                Package, Package->GetPrivateRibbonSha256(), approvedDigest, error))
+        {
+            LastError = error.IsEmpty() ? TEXT("CPU Ribbon direct material or independent artifact approval is missing.") : error;
+            return Report(ELibraRuntimeResult::UnsupportedBinary);
+        }
+        if (GIsEditor || !FPlatformProperties::RequiresCookedData() ||
+            !Package->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
+            !PrivateRibbonProjectAuthority->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
+            !materialAuthority->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
+            !material->GetOutermost()->HasAnyPackageFlags(PKG_Cooked))
+        {
+            LastError = TEXT("CPU Ribbon direct playback requires an explicitly approved immutable cooked host.");
+            return Report(ELibraRuntimeResult::NotReady);
+        }
+    }
+
+    auto transform = FMatrix::Identity;
+    auto visible = false;
+    if (!PrivateRibbonTransform(*this, transform, visible) ||
+        !FMath::IsFinite(PlayRate) || PlayRate < 0 || PlayRate > 1000000)
+    {
+        LastError = TEXT("CPU Ribbon transform or playback rate is invalid.");
+        return Report(ELibraRuntimeResult::InvalidArgument);
+    }
+    auto state = FLibraCpuRibbonComponentStatePtr(new FLibraCpuRibbonComponentState());
+    state->MaterialResolver = MoveTemp(materialResolver);
+#if WITH_EDITOR
+    if (colorPreview)
+    {
+        auto* viewport = GetWorld()->GetGameViewport();
+        if (!viewport || !viewport->GetGameViewportWidget().IsValid())
+        {
+            LastError = TEXT("CPU Ribbon color-only preview requires a PIE viewport for its diagnostic banner.");
+            return Report(ELibraRuntimeResult::NotReady);
+        }
+        state->PreviewViewport = viewport;
+        state->PreviewBadge = SNew(SOverlay)
+            .Visibility(EVisibility::HitTestInvisible)
+            + SOverlay::Slot()
+            .HAlign(HAlign_Center)
+            .VAlign(VAlign_Top)
+            [
+                SNew(SBorder)
+                .Padding(FMargin(12.0f, 6.0f))
+                .BorderBackgroundColor(FLinearColor(0.06f, 0.06f, 0.06f, 0.95f))
+                [
+                    SNew(STextBlock)
+                    .ColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.15f, 1.0f)))
+                    .Text(NSLOCTEXT("LibraFx", "CpuRibbonColorPreviewBanner",
+                        "CPU RIBBON: VERTEX COLOR ONLY - NOT AUTHOR MATERIAL\n"
+                        "\u9802\u70b9\u8272\u306e\u307f\u30fb\u5b9f\u7d20\u6750\u3067\u306f\u3042\u308a\u307e\u305b\u3093"))
+                ]
+            ];
+        viewport->AddViewportWidgetContent(state->PreviewBadge.ToSharedRef(), MAX_int32);
+        if (!state->PreviewBadge->GetParentWidget().IsValid())
+        {
+            LastError = TEXT("CPU Ribbon color-only preview diagnostic banner could not be attached.");
+            return Report(ELibraRuntimeResult::NotReady);
+        }
+    }
+#endif
+    auto options = liberafx::SpawnableHostOptions{};
+    options.maxActivePerTemplate = static_cast<std::size_t>(FMath::Max(1, MaxActivePerTemplate));
+    options.memoryBudgetBytesPerTemplate = static_cast<std::size_t>(FMath::Max<int64>(1024, MemoryBudgetBytesPerTemplate));
+    options.eventCapacity = static_cast<std::size_t>(FMath::Max(1, EventCapacity));
+    options.instructionBudget = static_cast<std::size_t>(FMath::Max(1, InstructionBudget));
+    options.cpuTopologyJournal = true;
+    options.cpuTopologyJournalCapacityPerSystem = 1024;
+    options.cpuTopologyRequireCoordinator = true;
+    options.cpuTopologyMaxStreamsPerEpoch = 1;
+    const auto basis = liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre};
+    const auto profiled = !descriptor.profileKeys.empty();
+    const auto vertexCapacity = profiled ? 10240 : 1024;
+    const auto indexCapacity = profiled ? 30720 : 3072;
+    const auto limits = liberafx::topology::CpuRibbonLimits{1024, 256, 256, 8, 256, 512, 256,
+        static_cast<std::size_t>(vertexCapacity), static_cast<std::size_t>(indexCapacity),
+        profiled ? liberafx::topology::internal::cpuRibbonProfileMaxKeys : 0, profiled ? 512u : 0u};
+    const auto status = liberafx::topology::CpuRibbonCpuConsumer::createWithCoordinateBasis(
+        MoveTemp(package), options, basis, descriptor.relation, limits, 1,
+        vertexCapacity, indexCapacity, state->Consumer);
+    if (status != liberafx::Result::Ok)
+    {
+        LastError = TEXT("CPU Ribbon private Host creation failed.");
+        return Report(ToLibraResult(status));
+    }
+    if (descriptor.trailEnabled)
+    {
+        const auto trailStatus = state->Consumer->configureTrail(descriptor.trailMaxParticles,
+            descriptor.trailMaxPoints, descriptor.trailMinDistance);
+        if (trailStatus != liberafx::Result::Ok)
+        {
+            LastError = TEXT("CPU Trail history configuration failed.");
+            return Report(ToLibraResult(trailStatus));
+        }
+    }
+    state->Scene = MakeUnique<FLibraCpuRibbonSceneRenderer>();
+    auto approval = FLibraPrivateCpuRibbonMaterialApproval{};
+    approval.Revision = 1;
+    approval.Epoch = CreatePrivateCpuRibbonApprovalEpoch(approval.Revision);
+    if (!approval.Epoch)
+    {
+        LastError = TEXT("CPU Ribbon direct approval epoch could not be created.");
+        return Report(ELibraRuntimeResult::NotReady);
+    }
+    auto sceneCreated = false;
+    if (colorPreview)
+    {
+#if WITH_EDITOR
+        sceneCreated = state->Scene->CreateColorPreview(*this, Package, PrivateRibbonProjectAuthority,
+            approval.Epoch, vertexCapacity, indexCapacity, error);
+#endif
+    }
+    else
+    {
+        approval.ProjectId = LibraGuid(descriptor.projectId.data());
+        approval.MaterialResourceId = LibraGuid(descriptor.materialResourceId.data());
+        approval.MaterialStateId = material->GetMaterial()->StateId;
+        approval.BindingValue = binding;
+        approval.Contract = TEXT("unreal.cpu-unlit-translucent-rgba-uv0-v1");
+        approval.ApprovedArtifactSha256 = approvedDigest;
+        approval.HostAdmission = ELibraPrivateCpuRibbonHostAdmission::TrustedImmutableCookedV1;
+        approval.SourceOwner = Package;
+        approval.ProjectAuthority = PrivateRibbonProjectAuthority;
+        approval.Authority = materialAuthority;
+        approval.Material = material;
+        sceneCreated = state->Scene->CreateDirect(*this, approval, vertexCapacity, indexCapacity, error);
+    }
+    if (!sceneCreated)
+    {
+        LastError = error.IsEmpty() ? TEXT("CPU Ribbon direct scene registration failed.") : error;
+        return Report(ELibraRuntimeResult::NotReady);
+    }
+    state->Descriptor = MoveTemp(descriptor);
+    state->Source = Package;
+    state->ProjectAuthority = PrivateRibbonProjectAuthority;
+    state->Material = material;
+    state->ColorPreview = colorPreview;
+    state->World = GetWorld();
+    state->PackageSha256 = Package->GetPrivateRibbonSha256();
+    state->MaterialBinding = binding;
+    state->Axes = EffectAxes;
+    state->Units = HostUnitsPerMetre;
+    state->EventCapacity = FMath::Max(1, EventCapacity);
+    // Core's private draw descriptor requires a nonzero local token. In
+    // color-only preview it is NOT a resolved or rendered material; the
+    // explicitly selected diagnostic shader ignores the authored binding.
+    state->Draw.material.value = 1;
+    ++HostGeneration;
+    PrivateRibbonPinnedSource = Package;
+    PrivateRibbonPinnedProject = PrivateRibbonProjectAuthority;
+    PrivateRibbonPinnedMaterial = material;
+    PrivateRibbon = MoveTemp(state);
+    LastError.Reset();
+    TimeSeconds = RealTimeSeconds = 0;
+    bRootFinished = bForceTerminated = false;
+    bIsPlaying = true;
+    SetComponentTickEnabled(true);
+    const auto initialResult = AdvancePrivateRibbon(0, 0);
+    if (initialResult == ELibraRuntimeResult::Busy && PrivateRibbon)
+    {
+        LastError = TEXT("CPU Ribbon initial frame could not be admitted; playback was stopped.");
+        ReleaseHost();
+        return Report(initialResult);
+    }
+    return initialResult;
+}
+
+auto ULibraSpawnableComponent::AdvancePrivateRibbon(double at, double delta) -> ELibraRuntimeResult
+{
+    if (!PrivateRibbon)
+    {
+        return Report(ELibraRuntimeResult::NotReady);
+    }
+    auto generation = HostGeneration;
+    auto transform = FMatrix::Identity;
+    auto visible = false;
+    auto error = FString{};
+    if (!PrivateRibbonBindingCurrent(*this, *PrivateRibbon, error) ||
+        EffectAxes != PrivateRibbon->Axes || HostUnitsPerMetre != PrivateRibbon->Units ||
+        !PrivateRibbonTransform(*this, transform, visible))
+    {
+        LastError = error.IsEmpty() ? TEXT("CPU Ribbon authority, material or transform changed.") : error;
+        ReleaseHost();
+        return Report(ELibraRuntimeResult::NotReady);
+    }
+    auto inputs = liberafx::topology::CpuRibbonFrameInputs{};
+    inputs.hasTimeScale = true;
+    inputs.timeScale = PlayRate;
+    inputs.hasQuality = true;
+    const auto quality = ReadLibraQualitySnapshot(GFrameCounter, inputs.quality);
+    if (quality == liberafx::Result::Busy)
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    auto retryable = false;
+    const auto status = PrivateRibbon->Scene->Advance(*PrivateRibbon->Consumer,
+        PrivateRibbon->Descriptor.systemId.data(), PrivateRibbon->Descriptor.widthScale, PrivateRibbon->Descriptor.mode,
+        PrivateRibbon->Descriptor.profileKeys, PrivateRibbon->Descriptor.waveEnabled, PrivateRibbon->Descriptor.wave,
+        PrivateRibbon->Draw, inputs, at, delta, transform, visible, retryable);
+    if (status != liberafx::Result::Ok)
+    {
+        if (retryable)
+        {
+            return ToLibraResult(status);
+        }
+        LastError = PrivateRibbon->Scene->GetDirectError();
+        if (LastError.IsEmpty())
+        {
+            LastError = TEXT("CPU Ribbon frame failed; playback was stopped.");
+        }
+        ReleaseHost();
+        return Report(ToLibraResult(status));
+    }
+    if (PrivateRibbon->InitialPending)
+    {
+        PrivateRibbon->InitialPending = false;
+    }
+    else
+    {
+        PrivateRibbon->PendingDelta = 0;
+    }
+    auto time = liberafx::EffectTimeSnapshot{};
+    auto finished = false;
+    const auto timeStatus = PrivateRibbon->Consumer->timeSnapshot(time, finished);
+    if (timeStatus != liberafx::Result::Ok)
+    {
+        LastError = TEXT("CPU Ribbon clock could not be read.");
+        ReleaseHost();
+        return Report(ToLibraResult(timeStatus));
+    }
+    TimeSeconds = time.effectTime;
+    RealTimeSeconds = time.realTime;
+    if (!DrainPrivateRibbonEvents() || HostGeneration != generation)
+    {
+        return LastResult;
+    }
+    bRootFinished = finished;
+    if (finished)
+    {
+        // The last detached copy is independent of Core. Stop admission and
+        // retire the scene/Host after event delivery, without retaining a
+        // hidden primitive or its material indefinitely.
+        ReleaseHost();
+        bRootFinished = true;
+    }
+    LastResult = ELibraRuntimeResult::Ok;
+    return LastResult;
+}
+
+bool ULibraSpawnableComponent::DrainPrivateRibbonEvents()
+{
+    if (!PrivateRibbon)
+    {
+        return false;
+    }
+    auto consumer = PrivateRibbon->Consumer;
+    const auto generation = HostGeneration;
+    auto events = TArray<FLibraSpawnableHostEvent>{};
+    const auto eventCapacity = PrivateRibbon->EventCapacity;
+    for (auto count = 0; count <= eventCapacity; ++count)
+    {
+        auto event = liberafx::SpawnableHostEvent{};
+        auto serial = std::uint64_t{};
+        auto available = false;
+        const auto status = consumer->peekHostEvent(event, serial, available);
+        if (status != liberafx::Result::Ok || (available && count == eventCapacity))
+        {
+            LastError = TEXT("CPU Ribbon Host event delivery failed.");
+            ReleaseHost();
+            Report(status == liberafx::Result::Ok ? ELibraRuntimeResult::InsufficientWork : ToLibraResult(status));
+            return false;
+        }
+        if (!available)
+        {
+            break;
+        }
+        auto translated = FLibraSpawnableHostEvent{};
+        translated.Kind = static_cast<ELibraSpawnableHostEventKind>(event.kind);
+        translated.ContainerId = LibraGuid(event.containerId);
+        translated.InstanceId = static_cast<int64>(event.instanceId);
+        translated.TimeSeconds = event.time;
+        translated.Seed = static_cast<int64>(event.seed);
+        translated.SignalNodeId = LibraGuid(event.signalNodeId);
+        if (consumer->acknowledgeHostEvent(serial) != liberafx::Result::Ok)
+        {
+            LastError = TEXT("CPU Ribbon Host event acknowledgement failed.");
+            ReleaseHost();
+            Report(ELibraRuntimeResult::NotReady);
+            return false;
+        }
+        events.Add(MoveTemp(translated));
+    }
+    auto io = liberafx::NamedIoEvent{};
+    auto serial = std::uint64_t{};
+    auto available = false;
+    const auto ioStatus = consumer->peekGameIoEvent(io, serial, available);
+    if (ioStatus != liberafx::Result::Ok || available)
+    {
+        LastError = TEXT("CPU Ribbon produced an unsupported Game IO event.");
+        ReleaseHost();
+        Report(ioStatus == liberafx::Result::Ok ? ELibraRuntimeResult::UnsupportedBinary : ToLibraResult(ioStatus));
+        return false;
+    }
+    ++EventDrainDepth;
+    ON_SCOPE_EXIT { --EventDrainDepth; };
+    for (const auto& event : events)
+    {
+        if (HostGeneration != generation)
+        {
+            return false;
+        }
+        OnHostEvent.Broadcast(event);
+    }
+    return HostGeneration == generation;
+}
+
+auto ULibraSpawnableComponent::StopPrivateRibbon(bool force) -> ELibraRuntimeResult
+{
+    if (!PrivateRibbon)
+    {
+        return ELibraRuntimeResult::NotReady;
+    }
+    if (bStopping)
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    TGuardValue<bool> stopping(bStopping, true);
+    auto consumer = PrivateRibbon->Consumer;
+    const auto generation = HostGeneration;
+    PrivateRibbon->Scene->Remove();
+    const auto status = force ? consumer->forceTerminate({}) : consumer->stop();
+    if (status != liberafx::Result::Ok)
+    {
+        LastError = TEXT("CPU Ribbon stop failed; the private Host was retired.");
+        ReleaseHost();
+        return Report(ToLibraResult(status));
+    }
+    if (!DrainPrivateRibbonEvents() || HostGeneration != generation)
+    {
+        return LastResult;
+    }
+    ReleaseHost();
+    bRootFinished = force;
+    bForceTerminated = force;
+    TimeSeconds = RealTimeSeconds = 0;
+    LastError.Reset();
+    return Report(ELibraRuntimeResult::Ok);
+}
+
 void ULibraSpawnableComponent::Pause()
 {
     check(IsInGameThread());
+    if (bPrivateSpriteOperation)
+    {
+        LastResult = ELibraRuntimeResult::Busy;
+        return;
+    }
     bIsPlaying = false;
-    SetComponentTickEnabled(DebugJobPending());
+    SetComponentTickEnabled(DebugJobPending() || PrivateRibbon.IsValid() || PrivateSpriteTopology.IsValid());
 }
 
 auto ULibraSpawnableComponent::RequestNaturalEnd() -> ELibraRuntimeResult
 {
     check(IsInGameThread());
+    if (PrivateRibbon || PrivateSpriteTopology) return Report(ELibraRuntimeResult::UnsupportedBinary);
     if (!NativeHost) return Report(ELibraRuntimeResult::NotReady);
 #if PLATFORM_WINDOWS
     if (DebugState) {
@@ -476,6 +1811,18 @@ auto ULibraSpawnableComponent::ForceTerminateScope(FGuid containerId, int64 inst
     bool wholeEffect) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
+    if (bPrivateSpriteOperation || HasPrivateCpuSpriteEventBatch() || PrivateCpuSpriteLossId())
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    if (PrivateRibbon)
+    {
+        return wholeEffect ? StopPrivateRibbon(true) : Report(ELibraRuntimeResult::UnsupportedBinary);
+    }
+    if (PrivateSpriteTopology)
+    {
+        return wholeEffect ? StopPrivateCpuSpriteTopology(true) : Report(ELibraRuntimeResult::UnsupportedBinary);
+    }
     if (!NativeHost) return Report(ELibraRuntimeResult::NotReady);
     if (DebugJobPending()) return ELibraRuntimeResult::Busy;
     auto scope = liberafx::SpawnableScope{};
@@ -533,6 +1880,7 @@ auto ULibraSpawnableComponent::NotifyEndRequestScope(FGuid containerId, int64 in
     FGuid userSignalNodeId, bool wholeEffect) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
+    if (PrivateRibbon || PrivateSpriteTopology) return Report(ELibraRuntimeResult::UnsupportedBinary);
     if (!NativeHost) return Report(ELibraRuntimeResult::NotReady);
     if (!userSignalNodeId.IsValid()) return Report(ELibraRuntimeResult::InvalidArgument);
     auto scope = liberafx::SpawnableScope{};
@@ -566,6 +1914,12 @@ auto ULibraSpawnableComponent::NotifyEndRequestScope(FGuid containerId, int64 in
 auto ULibraSpawnableComponent::Stop() -> ELibraRuntimeResult
 {
     check(IsInGameThread());
+    if (bPrivateSpriteOperation || HasPrivateCpuSpriteEventBatch() || PrivateCpuSpriteLossId())
+    {
+        return ELibraRuntimeResult::Busy;
+    }
+    if (PrivateRibbon) return StopPrivateRibbon(false);
+    if (PrivateSpriteTopology) return StopPrivateCpuSpriteTopology(false);
     if (!NativeHost)
     {
         bIsPlaying = false;
@@ -606,6 +1960,7 @@ auto ULibraSpawnableComponent::Stop() -> ELibraRuntimeResult
 auto ULibraSpawnableComponent::DispatchSignal(FGuid nodeId) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
+    if (PrivateRibbon || PrivateSpriteTopology) return Report(ELibraRuntimeResult::UnsupportedBinary);
     if (!NativeHost) return Report(ELibraRuntimeResult::NotReady);
     if (!nodeId.IsValid()) return Report(ELibraRuntimeResult::InvalidArgument);
     auto generation = HostGeneration;
@@ -631,6 +1986,7 @@ auto ULibraSpawnableComponent::DispatchSignal(FGuid nodeId) -> ELibraRuntimeResu
 auto ULibraSpawnableComponent::FireGameSignal(const FString& name) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
+    if (PrivateRibbon || PrivateSpriteTopology) return Report(ELibraRuntimeResult::UnsupportedBinary);
     if (!NativeHost) return Report(ELibraRuntimeResult::NotReady);
     if (name.IsEmpty()) return Report(ELibraRuntimeResult::InvalidArgument);
     auto generation = HostGeneration;
@@ -656,6 +2012,7 @@ auto ULibraSpawnableComponent::FireGameSignal(const FString& name) -> ELibraRunt
 auto ULibraSpawnableComponent::SetGameProperty(const FString& name, const TArray<double>& values) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
+    if (PrivateRibbon || PrivateSpriteTopology) return Report(ELibraRuntimeResult::UnsupportedBinary);
     if (!NativeHost) return Report(ELibraRuntimeResult::NotReady);
     if (name.IsEmpty() || values.IsEmpty()) return Report(ELibraRuntimeResult::InvalidArgument);
     if (DebugJobPending()) return ELibraRuntimeResult::Busy;
@@ -684,6 +2041,7 @@ auto ULibraSpawnableComponent::SetGameBoolProperty(const FString& name, bool val
 auto ULibraSpawnableComponent::SetOwnerMatrix(const TArray<double>& values) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
+    if (PrivateSpriteTopology) return Report(ELibraRuntimeResult::UnsupportedBinary);
     if (!NativeHost) return Report(ELibraRuntimeResult::NotReady);
     if (values.Num() != 16) return Report(ELibraRuntimeResult::InvalidArgument);
     if (DebugJobPending()) return ELibraRuntimeResult::Busy;
@@ -694,6 +2052,9 @@ auto ULibraSpawnableComponent::SetTimeScale(double ratio) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
     if (!FMath::IsFinite(ratio) || ratio < 0 || ratio > 1000000) return Report(ELibraRuntimeResult::InvalidArgument);
+    if ((PrivateRibbon && PrivateRibbon->PendingDelta > 0) ||
+        (PrivateSpriteTopology && PrivateSpriteTopology->PendingDelta > 0))
+        return Report(ELibraRuntimeResult::Busy);
     if (NativeHost) {
         const auto result = NativeHost->setTimeScale(ratio);
         if (result != liberafx::Result::Ok) return Report(ToLibraResult(result));
@@ -722,6 +2083,7 @@ auto ULibraSpawnableComponent::SetNodeParameters(
 {
     check(IsInGameThread());
     if (!updates && updateCount != 0) return ELibraRuntimeResult::InvalidArgument;
+    if (PrivateSpriteTopology) return ELibraRuntimeResult::UnsupportedBinary;
     if (!NativeHost) return ELibraRuntimeResult::NotReady;
     if (DebugJobPending()) return ELibraRuntimeResult::Busy;
     auto* current = NativeHost.Get();
@@ -860,6 +2222,24 @@ auto ULibraSpawnableComponent::ReadChildValue(FGuid containerId, int64 instanceI
     value = FVector4(values[0], values[1], values[2], values[3]);
     componentCount = width;
     return ELibraRuntimeResult::Ok;
+}
+
+auto ULibraSpawnableComponent::ReadScopeEmissionEnd(FGuid containerId, int64 instanceId,
+    double& endTime) const -> ELibraRuntimeResult
+{
+    check(IsInGameThread());
+    endTime = 0;
+    if (DebugJobPending()) return ELibraRuntimeResult::Busy;
+    if (!NativeHost) return ELibraRuntimeResult::NotReady;
+    auto scope = liberafx::SpawnableScope{};
+    if (containerId.IsValid())
+    {
+        if (instanceId <= 0) return ELibraRuntimeResult::InvalidArgument;
+        scope.kind = liberafx::SpawnableScopeKind::Instance;
+        LibraNodeIdBytes(containerId, scope.containerId);
+        scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instanceId);
+    }
+    return ToLibraResult(NativeHost->scopeEmissionEnd(scope, endTime));
 }
 
 ELibraRuntimeResult ULibraSpawnableComponent::PopCpuParticleEvent(
@@ -1069,10 +2449,14 @@ auto ULibraSpawnableComponent::ReadCpuParticleAt(FGuid containerId, int64 instan
     return ELibraRuntimeResult::Ok;
 }
 
-int32 ULibraSpawnableComponent::GetRenderObjectCount() const { return RenderState ? RenderState->DrawCount() : 0; }
+int32 ULibraSpawnableComponent::GetRenderObjectCount() const
+{
+    return PrivateRibbon ? 1 : RenderState ? RenderState->DrawCount() : 0;
+}
 int32 ULibraSpawnableComponent::GetNativeDrawPrimitiveCount() const
 {
-    return RenderState ? RenderState->NativeDrawPrimitiveCount() : 0;
+    // The direct Ribbon view extension has no FPrimitiveSceneProxy.
+    return PrivateRibbon ? 0 : RenderState ? RenderState->NativeDrawPrimitiveCount() : 0;
 }
 
 void ULibraSpawnableComponent::GetNativeRenderSubmissionStats(int32& logicalRenderObjects,
@@ -1092,11 +2476,52 @@ void ULibraSpawnableComponent::GetNativeRenderSubmissionStats(int32& logicalRend
             opaqueBatches, cpuParticleBatches, liveCpuParticles, allocatedInstanceCapacity,
             submittedBytes);
     }
+    else if (PrivateRibbon)
+    {
+        logicalRenderObjects = 1;
+        nativePrimitives = 0;
+    }
 }
 
 void ULibraSpawnableComponent::UpdateOwnerPresentation()
 {
     check(IsInGameThread());
+    if (bPrivateSpriteOperation)
+    {
+        return;
+    }
+    if (PrivateSpriteTopology &&
+        (!IsValid(Package) || Package != PrivateSpriteTopology->Source.Get() ||
+         Package->GetPrivateSpriteTopologyRevision() != PrivateSpriteTopology->SourceRevision ||
+         GetWorld() != PrivateSpriteTopology->World.Get() ||
+         EffectAxes != PrivateSpriteTopology->Axes || HostUnitsPerMetre != PrivateSpriteTopology->Units ||
+         !RenderState || !RenderState->PrivateCpuSpriteMaterialCurrent()))
+    {
+        InvalidatePrivateCpuSpritePlayback();
+        LastError = TEXT("CPU Sprite topology package, material or presentation changed.");
+        Report(ELibraRuntimeResult::NotReady);
+        return;
+    }
+    if (PrivateRibbon)
+    {
+        auto transform = FMatrix::Identity;
+        auto visible = false;
+        auto error = FString{};
+        if (!PrivateRibbonBindingCurrent(*this, *PrivateRibbon, error) ||
+            EffectAxes != PrivateRibbon->Axes || HostUnitsPerMetre != PrivateRibbon->Units ||
+            !PrivateRibbonTransform(*this, transform, visible) ||
+            !PrivateRibbon->Scene->SetPresentation(transform, visible && !bRootFinished))
+        {
+            if (error.IsEmpty())
+            {
+                error = PrivateRibbon->Scene->GetDirectError();
+            }
+            LastError = error.IsEmpty() ? TEXT("CPU Ribbon authority, material or presentation changed.") : error;
+            ReleaseHost();
+            Report(ELibraRuntimeResult::InvalidArgument);
+        }
+        return;
+    }
     if (RenderState)
     {
         RenderState->UpdateOwnerPresentation();
@@ -1115,6 +2540,19 @@ void ULibraSpawnableComponent::GetDrawSnapshots(TArray<FTransform>& transforms,
     if (RenderState)
     {
         RenderState->GetDrawSnapshots(transforms, bounds, drawIds, containerIds, instanceIds);
+    }
+    else if (PrivateRibbon)
+    {
+        auto transform = FTransform{};
+        auto worldBounds = FBoxSphereBounds{};
+        if (PrivateRibbon->Scene->GetPresentation(transform, worldBounds))
+        {
+            transforms.Add(transform);
+            bounds.Add(worldBounds);
+            drawIds.Add(LibraGuid(PrivateRibbon->Descriptor.rendererId.data()));
+            containerIds.Add(FGuid{});
+            instanceIds.Add(0);
+        }
     }
 }
 int32 ULibraSpawnableComponent::GetGpuInstanceCount() const { return RenderState ? RenderState->GpuCount() : 0; }
@@ -1187,6 +2625,91 @@ void ULibraSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTyp
     TRACE_CPUPROFILER_EVENT_SCOPE(Libra_SpawnableAdvance);
     Super::TickComponent(deltaTime, tickType, tickFunction);
     if (DebugState) { TickDebugger(deltaTime); return; }
+    if (PrivateSpriteTopology)
+    {
+        if (bPrivateSpriteOperation)
+        {
+            LastResult = ELibraRuntimeResult::Busy;
+            return;
+        }
+        if (bPrivateSpritePullEvents && !PrivateSpriteEventConsumer.IsValid())
+        {
+            LastError = TEXT("CPU Sprite topology batch consumer was lost.");
+            InvalidatePrivateCpuSpritePlayback();
+            Report(ELibraRuntimeResult::NotReady);
+            return;
+        }
+        if (HasPrivateCpuSpriteEventBatch())
+        {
+            UpdateOwnerPresentation();
+            if (PrivateSpriteTopology)
+            {
+                LastError = TEXT("CPU Sprite topology event batch must be taken before playback can continue.");
+                LastResult = ELibraRuntimeResult::Busy;
+            }
+            return;
+        }
+        if (!bIsPlaying)
+        {
+            UpdateOwnerPresentation();
+            return;
+        }
+        if (!FMath::IsFinite(deltaTime) || deltaTime < 0 ||
+            !FMath::IsFinite(PlayRate) || PlayRate < 0 || PlayRate > 1000000 ||
+            (PrivateSpriteTopology->PendingDelta > 0 && PrivateSpriteTopology->PendingRate != PlayRate))
+        {
+            LastError = TEXT("CPU Sprite topology frame delta or rate is invalid.");
+            ReleaseHost();
+            Report(ELibraRuntimeResult::InvalidArgument);
+            return;
+        }
+        PrivateSpriteTopology->PendingRate = PlayRate;
+        PrivateSpriteTopology->PendingDelta += static_cast<double>(deltaTime);
+        const auto pending = PrivateSpriteTopology->PendingDelta;
+        if (!FMath::IsFinite(pending) || !FMath::IsFinite(RealTimeSeconds + pending))
+        {
+            LastError = TEXT("CPU Sprite topology frame time overflowed.");
+            ReleaseHost();
+            Report(ELibraRuntimeResult::NonFinite);
+            return;
+        }
+        AdvancePrivateCpuSpriteTopology(RealTimeSeconds + pending, pending);
+        return;
+    }
+    if (PrivateRibbon)
+    {
+        if (!bIsPlaying)
+        {
+            UpdateOwnerPresentation();
+            return;
+        }
+        if (!FMath::IsFinite(deltaTime) || deltaTime < 0 ||
+            !FMath::IsFinite(PlayRate) || PlayRate < 0 || PlayRate > 1000000 ||
+            (PrivateRibbon->PendingDelta > 0 && PrivateRibbon->PendingRate != PlayRate))
+        {
+            ReleaseHost();
+            Report(ELibraRuntimeResult::InvalidArgument);
+            return;
+        }
+        PrivateRibbon->PendingRate = PlayRate;
+        PrivateRibbon->PendingDelta += static_cast<double>(deltaTime);
+        const auto pending = PrivateRibbon->PendingDelta;
+        if (!FMath::IsFinite(pending) || !FMath::IsFinite(RealTimeSeconds + pending))
+        {
+            ReleaseHost();
+            Report(ELibraRuntimeResult::NonFinite);
+            return;
+        }
+        if (PrivateRibbon->InitialPending)
+        {
+            AdvancePrivateRibbon(0, 0);
+        }
+        else
+        {
+            AdvancePrivateRibbon(RealTimeSeconds + pending, pending);
+        }
+        return;
+    }
     if (!bIsPlaying || !NativeHost) return;
     if (!FMath::IsFinite(PlayRate) || PlayRate < 0)
     {
@@ -1293,7 +2816,13 @@ void ULibraSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* curr
 
 ELibraRuntimeResult ULibraSpawnableComponent::PrewarmEffect()
 {
-    if (!IsInGameThread() || !Package) { return ELibraRuntimeResult::NotReady; }
+    if (!IsInGameThread() || !Package || Package->IsPrivateRibbonColorPreviewOnly()) { return ELibraRuntimeResult::NotReady; }
+    const auto packageBytes = Package->GetPackageBytes();
+    if (packageBytes.Num() >= 6 && FMemory::Memcmp(packageBytes.GetData(), "LFXP", 4) == 0 &&
+        packageBytes[4] == 16 && packageBytes[5] == 0)
+    {
+        return ELibraRuntimeResult::UnsupportedBinary;
+    }
     const auto registry=LibraNativeNodeSnapshot();
     const auto projectNodes = registry->ProjectDescriptors();
     auto options=liberafx::SpawnableHostPoolOptions{};
@@ -1327,8 +2856,9 @@ bool ULibraSpawnableComponent::RefreshRendering()
     if (!NativeHost || DebugJobPending()) return false;
     if (RenderState && !RenderState->Update(TimeSeconds, NativeHost->rootFinished()))
     {
+        const auto failure = RenderState->FailureResult();
         ReleaseHost();
-        Report(ELibraRuntimeResult::InvalidValueType);
+        Report(failure);
         return false;
     }
     bRootFinished = NativeHost->rootFinished();
@@ -1449,9 +2979,15 @@ void ULibraSpawnableComponent::ReleaseHost()
     ReleaseDebugger();
     if (SkeletalPoseState) SkeletalPoseState->RemoveTickPrerequisites(*this);
     SkeletalPoseState.Reset();
+    PrivateRibbon.Reset();
+    PrivateRibbonPinnedMaterial = nullptr;
+    PrivateRibbonPinnedProject = nullptr;
+    PrivateRibbonPinnedSource = nullptr;
     bSourceInitialAdvancePending = false;
     PrimaryComponentTick.TickGroup = TG_PrePhysics;
     RenderState.Reset();
+    PrivateSpriteTopology.Reset();
+    PrivateSpriteTopologyPinnedSource = nullptr;
     NativeHost.Reset();
     LastSimulationBatchSize = 0;
     bIsPlaying = false;

@@ -1317,8 +1317,27 @@ auto PackageRenderRenderer::handleEvents(SpawnableHost& host, PackageGpuRenderer
     godot::String& gpuError) -> Result
 {
     auto event = SpawnableHostEvent{};
+    auto events = std::vector<SpawnableHostEvent>{};
     while (host.popEvent(event)) {
-        auto result = handleEvent(event, gpu, gpuError);
+        events.push_back(event);
+    }
+    for (auto index = std::size_t{}; index < events.size(); ++index) {
+        const auto& item = events[index];
+        // Only a terminal that follows the Spawn in this batch cancels it; an
+        // earlier terminal belongs to a previous scope (e.g. a restarted root).
+        if (item.kind == SpawnableHostEventKind::Spawn &&
+            std::any_of(events.begin() + static_cast<std::ptrdiff_t>(index) + 1, events.end(), [&](const auto& terminal) {
+                if (terminal.kind == SpawnableHostEventKind::ForceTerminated && terminal.instanceId == 0)
+                    return true;
+                return (terminal.kind == SpawnableHostEventKind::Stop ||
+                        terminal.kind == SpawnableHostEventKind::Destroy ||
+                        terminal.kind == SpawnableHostEventKind::ForceTerminated) &&
+                    terminal.instanceId == item.instanceId &&
+                    std::memcmp(terminal.containerId, item.containerId, 16) == 0;
+            })) {
+            continue;
+        }
+        auto result = handleEvent(item, gpu, gpuError);
         if (result != Result::Ok) {
             return result;
         }

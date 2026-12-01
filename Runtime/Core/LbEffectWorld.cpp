@@ -52,7 +52,7 @@ struct EffectWorld::Impl final
             auto &frame = frames[order[task].index];
             try
             {
-                frame.result = frame.host->advance(frame.time, frame.delta);
+                frame.result = frame.host->advanceForEffectWorld(frame.time, frame.delta);
             }
             catch (...)
             {
@@ -142,10 +142,6 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         {
             return Result::InvalidArgument;
         }
-        if (!frames[i].host->supportsSharedExecution())
-        {
-            return Result::Busy;
-        }
         impl.unique[i] = frames[i].host;
     }
     std::sort(impl.unique.begin(), impl.unique.begin() + count, std::less<SpawnableHost *>{});
@@ -154,6 +150,34 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         if (impl.unique[i] == impl.unique[i - 1])
         {
             return Result::InvalidArgument;
+        }
+    }
+    // Reserve all hosts before inspecting or scheduling any of them. The
+    // private CPU Ribbon playback holds the mutually exclusive reservation
+    // for its lifetime, and cannot be created while these jobs are joined.
+    struct Reservations final
+    {
+        std::vector<SpawnableHost *>& hosts;
+        std::size_t count = 0;
+        ~Reservations()
+        {
+            for (auto index = std::size_t{}; index < count; ++index)
+            {
+                hosts[index]->releaseEffectWorldExecution();
+            }
+        }
+    };
+    auto reservations = Reservations{impl.unique};
+    for (auto i = std::size_t{}; i < count; ++i)
+    {
+        if (!impl.unique[i]->reserveEffectWorldExecution())
+        {
+            return Result::Busy;
+        }
+        ++reservations.count;
+        if (!impl.unique[i]->supportsSharedExecution())
+        {
+            return Result::Busy;
         }
     }
     impl.lastEffects = count;
@@ -226,7 +250,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         auto &frame = frames[impl.ownerIndices[index]];
         try
         {
-            frame.result = frame.host->advance(frame.time, frame.delta);
+            frame.result = frame.host->advanceForEffectWorld(frame.time, frame.delta);
         }
         catch (...)
         {

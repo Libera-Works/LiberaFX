@@ -44,6 +44,14 @@
                           Command="{Binding ExportVfxCommand}">
                     <MenuItem.Icon><viewsControls:EditorIconView Icon="Export" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="{DynamicResource Text.Cpu.Diagnostic.Menu}"
+                          ToolTip.Tip="{DynamicResource Text.Cpu.Diagnostic.Help}"
+                          Command="{Binding ExportCpuRibbonDiagnosticCommand}" />
+                <MenuItem Header="{DynamicResource Text.Cpu.MaterialExperiment.Menu}"
+                          ToolTip.Tip="{DynamicResource Text.Cpu.MaterialExperiment.Help}"
+                          AutomationProperties.Name="{DynamicResource Text.Cpu.MaterialExperiment.Menu}"
+                          AutomationProperties.HelpText="{DynamicResource Text.Cpu.MaterialExperiment.Help}"
+                          Command="{Binding ExportCpuRibbonMaterialCommand}" />
                 <Separator />
                 <MenuItem Header="{DynamicResource Text.Editor.CloseDocument}"
                           Click="OnCloseDocumentClick">

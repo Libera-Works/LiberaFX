@@ -1,0 +1,95 @@
+#pragma once
+
+#include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/LbTopologyRibbon.h"
+
+namespace liberafx::topology::internal {
+
+// Private root-only sequential CPU experiment. This is not a supported package
+// or an authoring capability. The adapter must resolve the binding, validate
+// the complete Host and suppress all other rendering before starting playback.
+// LFRD policy 1 is CPU root/group 0, journal-ordered births/deaths with
+// incident-edge removal and dead-tail breaks, fixed up Y, stretch UV,
+// effect-local. It is not the GPU policy with the same numeric value.
+// It requires a translucent material verified to consume UV and linear vertex
+// RGBA, with channels in [0,1]; a successful lookup alone is not proof.
+// The private loader validates CPU programs without a project-node registry,
+// so project-specific CPU nodes are not accepted by this subset.
+// v7 wraps a length-prefixed v5/v6 package and a length-prefixed LFRD
+// section. Schema 1 implies the legacy contract; schema 2 appends a nonempty
+// short UTF-8 material contract. Schema 3 has the same layout but names the
+// Unreal PIE vertex-color diagnostic and is accepted only by its own reader,
+// never by the normal private reader. Schemas 1/2/3 require flags=0 and Single.
+// Schema 4 (direct material) and 5 (color-only diagnostic) require flags=1
+// and Cross; all other flag bits are rejected. The contract is unchanged.
+// Schema 6/7 carry an explicit static distance profile after the contract:
+// u32 key count (1..32), followed by six f64 and one u32 interpolation per
+// key in RibbonProfileKey field order. Flags bit 0 selects Cross. Width scale
+// is explicit, and the fixed sampling is 1 segment/edge, max step 1/16.
+// Schema 8/9 add an explicitly enabled wave after the same profile: four
+// little-endian f64 (amplitude, distanceCycles, cyclesPerSecond, phaseCycles).
+// Schema 10/11 use Trail policy 2, never sequential Chain policy 1. Bit 0
+// selects Cross, bit 1 enables the profile block, bit 2 enables the wave
+// block (only with a profile); other bits are invalid. After those optional
+// blocks: u32 maxParticles, u32 maxPoints, f64 minDistance. No trailing data.
+// The host must explicitly match a material contract
+// against independent authority before playback. Integers and f64 are
+// little-endian; UUIDs use canonical byte order.
+struct CpuRibbonPackageDescriptor final {
+    std::array<std::uint8_t, 16> systemId{}, rendererId{}, materialResourceId{}, projectId{};
+    std::uint16_t schemaVersion = 0;
+    RibbonMode mode = RibbonMode::Single;
+    std::uint32_t relation = 0;
+    double widthScale = 0;
+    std::vector<RibbonProfileKey> profileKeys;
+    bool waveEnabled = false;
+    RibbonWidthWave wave{};
+    bool trailEnabled = false;
+    std::uint32_t trailMaxParticles = 0, trailMaxPoints = 0;
+    double trailMinDistance = 0;
+    std::string engine, bindingFormat, materialBinding, materialContract;
+};
+
+inline constexpr auto cpuRibbonProfileMaxKeys = std::size_t{32};
+inline constexpr auto cpuRibbonProfileSampling = RibbonProfileSampling{1, 1.0 / 16.0, 0};
+
+LIBRA_RUNTIME_CORE_API auto loadCpuRibbonPrivatePackage(
+    const std::uint8_t* bytes, std::size_t byteCount,
+    const char* expectedEngine, const char* expectedBindingFormat,
+    const std::uint8_t expectedProjectId[16], SpawnablePackage& package,
+    CpuRibbonPackageDescriptor& descriptor) noexcept -> Result;
+
+// Dedicated editor diagnostic only. Accepts schema 3/5/7/9 and the exact diagnostic
+// contract, project and narrow relation/width profile; never approves material.
+LIBRA_RUNTIME_CORE_API auto loadCpuRibbonColorPreviewPackage(
+    const std::uint8_t* bytes, std::size_t byteCount,
+    const char* expectedEngine, const char* expectedBindingFormat,
+    const std::uint8_t expectedProjectId[16], SpawnablePackage& package,
+    CpuRibbonPackageDescriptor& descriptor) noexcept -> Result;
+
+// Experimental Unity/Godot material descriptors only (LFRD 12/13).
+// Schema 12 is Chain/policy 1; schema 13 is Trail/policy 2. Flags are
+// bit 0 Cross, bit 1 profile and bit 2 wave; wave requires profile.
+// Optional blocks have the same ordering and fixed sampling as schema 10.
+// Only Trail appends u32 maxParticles, u32 maxPoints, f64 minDistance.
+// Relation is 1. The engine/format/contract tuple must be exactly:
+// Unity / unity.asset-guid-local-id.v1 / unity.cpu-unlit-translucent-rgba-uv0-v1
+// Godot / godot.res-path.v1 / godot.cpu-unlit-translucent-rgba-uv0-v1
+// The project ID must match; bytes contain no authority or permission.
+// Parsing is not project/material approval or evidence of scene support.
+// The ordinary and Unreal readers do not accept these schemas. The adapter
+// must independently authorize the exact project, material and contract.
+LIBRA_RUNTIME_CORE_API auto loadCpuRibbonEngineMaterialPackage(
+    const std::uint8_t* bytes, std::size_t byteCount,
+    const char* expectedEngine, const char* expectedBindingFormat,
+    const std::uint8_t expectedProjectId[16], SpawnablePackage& package,
+    CpuRibbonPackageDescriptor& descriptor) noexcept -> Result;
+
+// Separate LFRD 14/15 vertex-color-only diagnostic. Resource fields are
+// graph provenance, never material authorization or an engine asset lookup.
+LIBRA_RUNTIME_CORE_API auto loadCpuRibbonEngineDiagnosticPackage(
+    const std::uint8_t* bytes, std::size_t byteCount, const char* expectedEngine,
+    const char* expectedBindingFormat, const std::uint8_t expectedProjectId[16],
+    SpawnablePackage& package, CpuRibbonPackageDescriptor& descriptor) noexcept -> Result;
+
+}

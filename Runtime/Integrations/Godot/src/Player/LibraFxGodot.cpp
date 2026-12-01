@@ -6,6 +6,10 @@
 #include "liberafx/host/LbPreparedPlayback.h"
 #include "LibraFxGodotRender.h"
 #include "LibraFxGodotGpu.h"
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+#include "LibraFxCpuRibbonOffscreenFixture.h"
+#include "LibraFxCpuRibbonPrivateOffscreen.h"
+#endif
 #include "LibraFxGodotDebugPlayback.h"
 #include "LibraFxGodotFluid2D.h"
 #include <godot_cpp/classes/node.hpp>
@@ -107,6 +111,15 @@ public:
             result["real_time"] = time.realTime; result["effect_time"] = time.effectTime;
             result["real_delta"] = time.realDelta; result["effect_delta"] = time.effectDelta;
         }
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+        if (cpuRibbonDiagnosticId_)
+        {
+            result["real_time"] = cpuRibbonRealTime_;
+            result["effect_time"] = cpuRibbonTime_;
+            result["real_delta"] = cpuRibbonRealDelta_;
+            result["effect_delta"] = cpuRibbonEffectDelta_;
+        }
+#endif
         result["time_scale"] = timeScale_;
         return result;
     }
@@ -149,6 +162,12 @@ public:
         if (!Thread::is_main_thread() || !is_inside_tree()) {
             return code(Result::InvalidArgument);
         }
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+        if (cpuRibbonDiagnosticId_)
+        {
+            return code(Result::Busy);
+        }
+#endif
 
         gpuError_ = String{};
         auto lifetime = Lifetime::infinite();
@@ -351,6 +370,21 @@ public:
     {
         if (Thread::is_main_thread()) {
             paused_ = false;
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+            if (cpuRibbonDiagnosticId_)
+            {
+                auto* diagnostic = godot::Object::cast_to<LibraCpuRibbonPrivateOffscreen>(
+                    godot::ObjectDB::get_instance(cpuRibbonDiagnosticId_));
+                if (diagnostic && !diagnostic->finish())
+                {
+                    godot::UtilityFunctions::push_error(
+                        "CPU Ribbon diagnostic retirement or Host teardown is unproven; cohort retained.");
+                }
+                if (diagnostic) diagnostic->queue_free();
+                cpuRibbonDiagnosticId_ = 0;
+                cpuRibbonFrame_ = false;
+            }
+#endif
             if (playback_) {
                 ++playbackGeneration_;
             }
@@ -363,7 +397,11 @@ public:
     int pause()
     {
         if (!Thread::is_main_thread()) return code(Result::InvalidArgument);
-        if (!playback_) return code(Result::NotReady);
+        if (!playback_
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+            && !cpuRibbonDiagnosticId_
+#endif
+            ) return code(Result::NotReady);
         paused_ = true;
         set_process(false);
         return code(Result::Ok);
@@ -372,15 +410,106 @@ public:
     int resume()
     {
         if (!Thread::is_main_thread()) return code(Result::InvalidArgument);
-        if (!playback_) return code(Result::NotReady);
+        if (!playback_
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+            && !cpuRibbonDiagnosticId_
+#endif
+            ) return code(Result::NotReady);
         paused_ = false;
-        set_process(true);
+        if (playback_) set_process(true);
         return code(Result::Ok);
     }
 
-    bool is_paused() const { return Thread::is_main_thread() && playback_ != nullptr && paused_; }
+    bool is_paused() const { return Thread::is_main_thread() && paused_ && (playback_ != nullptr
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+        || cpuRibbonDiagnosticId_ != 0
+#endif
+        ); }
 
-    bool is_playing() const { return Thread::is_main_thread() && playback_ != nullptr; }
+    bool is_playing() const { return Thread::is_main_thread() && (playback_ != nullptr
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+        || cpuRibbonDiagnosticId_ != 0
+#endif
+        ); }
+
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+    // Manually driven, isolated offscreen color diagnostic; this is not
+    // regular scene playback and never uses an authored material.
+    int play_cpu_ribbon_color_diagnostic(const PackedByteArray& package,
+        const PackedByteArray& projectId)
+    {
+        if (!Thread::is_main_thread() || !is_inside_tree()) return code(Result::InvalidArgument);
+        stop();
+        auto* candidate = memnew(LibraCpuRibbonPrivateOffscreen);
+        add_child(candidate);
+        if (!candidate->startDiagnostic(package, projectId))
+        {
+            candidate->queue_free();
+            return code(Result::UnsupportedBinary);
+        }
+        cpuRibbonDiagnosticId_ = candidate->get_instance_id();
+        cpuRibbonFrame_ = false;
+        cpuRibbonTime_ = 0;
+        cpuRibbonRealTime_ = cpuRibbonRealDelta_ = cpuRibbonEffectDelta_ = 0;
+        paused_ = false;
+        godot::UtilityFunctions::push_warning(
+            "LIBERA FX private CPU Ribbon vertex-color diagnostic: offscreen only, not the authored material or normal Scene.");
+        return code(Result::Ok);
+    }
+
+    int advance_cpu_ribbon_color_diagnostic(double delta, Node3D* anchor, Camera3D* camera)
+    {
+        if (!Thread::is_main_thread() || !cpuRibbonDiagnosticId_ || paused_)
+            return code(Result::NotReady);
+        auto* diagnostic = godot::Object::cast_to<LibraCpuRibbonPrivateOffscreen>(
+            godot::ObjectDB::get_instance(cpuRibbonDiagnosticId_));
+        if (!diagnostic || diagnostic->get_parent() != this || !diagnostic->is_inside_tree() ||
+            diagnostic->is_queued_for_deletion())
+        {
+            stop();
+            return code(Result::NotReady);
+        }
+        if (!anchor || !anchor->is_inside_tree() || !camera || !camera->is_inside_tree() ||
+            !std::isfinite(delta) || delta < 0 || !std::isfinite(timeScale_) || timeScale_ < 0)
+            return code(Result::InvalidArgument);
+        const auto scaled = delta * timeScale_;
+        const auto time = cpuRibbonTime_ + scaled;
+        const auto realTime = cpuRibbonRealTime_ + delta;
+        if (!std::isfinite(scaled) || !std::isfinite(time) || !std::isfinite(realTime))
+            return code(Result::InvalidArgument);
+        if (cpuRibbonFrame_)
+        {
+            if (!diagnostic->retire())
+            {
+                stop();
+                return code(Result::NotReady);
+            }
+            cpuRibbonFrame_ = false;
+        }
+        diagnostic->set_global_transform(anchor->get_global_transform());
+        if (!diagnostic->advance(time, scaled, camera))
+        {
+            stop();
+            return code(Result::NotReady);
+        }
+        cpuRibbonFrame_ = true;
+        cpuRibbonTime_ = time;
+        cpuRibbonRealTime_ = realTime;
+        cpuRibbonRealDelta_ = delta;
+        cpuRibbonEffectDelta_ = scaled;
+        return code(Result::Ok);
+    }
+
+    PackedByteArray cpu_ribbon_color_diagnostic_pixels()
+    {
+        if (!Thread::is_main_thread() || !cpuRibbonDiagnosticId_ || !cpuRibbonFrame_) return {};
+        auto* diagnostic = godot::Object::cast_to<LibraCpuRibbonPrivateOffscreen>(
+            godot::ObjectDB::get_instance(cpuRibbonDiagnosticId_));
+        if (!diagnostic || diagnostic->get_parent() != this || !diagnostic->is_inside_tree() ||
+            diagnostic->is_queued_for_deletion()) return {};
+        return diagnostic->pixels();
+    }
+#endif
 
     Dictionary pop_cpu_particle_event()
     {
@@ -444,6 +573,21 @@ public:
     String get_gpu_error() const { return Thread::is_main_thread() ? gpuError_ : String{}; }
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
+    Dictionary _test_selected_gpu_spatial(std::int64_t operation)
+    {
+        auto fields = Dictionary{};
+        if (!Thread::is_main_thread() || !playback_ || !playback_->gpu || operation < 0 || operation > 22)
+        {
+            fields["result"] = code(Result::NotReady);
+            return fields;
+        }
+        auto detail = String{};
+        const auto result = playback_->gpu->testSelectedSpatial(static_cast<std::uint32_t>(operation), fields, detail);
+        fields["result"] = code(result);
+        fields["error"] = detail;
+        return fields;
+    }
+
     Dictionary _test_read_gpu_particles(std::int64_t emitter)
     {
         auto fields = Dictionary{};
@@ -912,6 +1056,14 @@ protected:
         godot::ClassDB::bind_method(godot::D_METHOD("resume"), &LibraEffectPlayer::resume);
         godot::ClassDB::bind_method(godot::D_METHOD("is_paused"), &LibraEffectPlayer::is_paused);
         godot::ClassDB::bind_method(godot::D_METHOD("is_playing"), &LibraEffectPlayer::is_playing);
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+        godot::ClassDB::bind_method(godot::D_METHOD("play_cpu_ribbon_color_diagnostic", "package", "project_id"),
+            &LibraEffectPlayer::play_cpu_ribbon_color_diagnostic);
+        godot::ClassDB::bind_method(godot::D_METHOD("advance_cpu_ribbon_color_diagnostic", "delta", "anchor", "camera"),
+            &LibraEffectPlayer::advance_cpu_ribbon_color_diagnostic);
+        godot::ClassDB::bind_method(godot::D_METHOD("cpu_ribbon_color_diagnostic_pixels"),
+            &LibraEffectPlayer::cpu_ribbon_color_diagnostic_pixels);
+#endif
         godot::ClassDB::bind_method(godot::D_METHOD("pop_cpu_particle_event"), &LibraEffectPlayer::pop_cpu_particle_event);
         godot::ClassDB::bind_method(godot::D_METHOD("pop_scoped_cpu_particle_event", "container_id", "instance_id"),
             &LibraEffectPlayer::pop_scoped_cpu_particle_event);
@@ -947,6 +1099,8 @@ protected:
         godot::ClassDB::bind_method(godot::D_METHOD("clear_material_binding", "asset_identity"), &LibraEffectPlayer::clear_material_binding);
         godot::ClassDB::bind_method(godot::D_METHOD("get_gpu_error"), &LibraEffectPlayer::get_gpu_error);
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
+        godot::ClassDB::bind_method(godot::D_METHOD("_test_selected_gpu_spatial", "operation"),
+            &LibraEffectPlayer::_test_selected_gpu_spatial);
         godot::ClassDB::bind_method(godot::D_METHOD("_test_read_gpu_particles", "emitter"),
             &LibraEffectPlayer::_test_read_gpu_particles);
         godot::ClassDB::bind_method(godot::D_METHOD("_test_read_fluid_fields"),
@@ -1192,6 +1346,12 @@ private:
     }
 
     std::unique_ptr<Playback> playback_;
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+    std::uint64_t cpuRibbonDiagnosticId_ = 0;
+    bool cpuRibbonFrame_ = false;
+    double cpuRibbonTime_ = 0;
+    double cpuRibbonRealTime_ = 0, cpuRibbonRealDelta_ = 0, cpuRibbonEffectDelta_ = 0;
+#endif
     CoordinateBasis coordinateBasis_ = CoordinateBasis::godot();
     double timeScale_ = 1;
     bool paused_ = false;
@@ -1264,6 +1424,10 @@ void initialize(godot::ModuleInitializationLevel level)
         registerFluid2DClasses();
         godot::ClassDB::register_internal_class<LibraSharedEffectWorld>();
         godot::ClassDB::register_class<LibraEffectPlayer>();
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+        registerCpuRibbonOffscreenFixture();
+        registerCpuRibbonPrivateOffscreen();
+#endif
         registerGodotDebugPlayback();
     }
 }

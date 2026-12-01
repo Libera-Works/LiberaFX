@@ -102,6 +102,7 @@ public sealed partial class VfxProgram
         }
         Shape(graph, 0);
         GraphValidator.Validate(graph);
+        ParticleTopology.RejectUnsupported(graph);
     }
 
     private static GraphSnapshot LowerLifecycle(GraphSnapshot graph, bool hasLife)

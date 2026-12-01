@@ -449,6 +449,9 @@ public partial class GpuWorkspaceView : UserControl
         DiagnosticText.Text = string.Join("\n", vm.Diagnostics.Select(d =>
             $"{d.Code} · {d.KernelId}/{d.NodeId}/{d.PinId}\n{d.Message}" +
             (d.Span is { } span ? $" [text {span.Start}:{span.Length}]" : "")));
+        if (LiberaFx.Models.Graph.ParticleTopology.Read(vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId)?.Parameters) is not null)
+            DiagnosticText.Text += (DiagnosticText.Text.Length == 0 ? "" : "\n") +
+               LocalizationService.Shared.Get("Particle.TopologyDraftWarning");
     }
     private void BuildBindings()
     {
@@ -704,6 +707,11 @@ public partial class GpuWorkspaceView : UserControl
         try
         {
             var format = (string)ExportFormat.SelectedItem!;
+            if (vm.TopologyErrorMessage is { } topologyError)
+            {
+                Status.Text = topologyError;
+                return;
+            }
             var source = GpuParticleEditorService.Export(vm.State, format);
             var file = await top.StorageProvider.SaveFilePickerAsync(new()
             {
@@ -723,7 +731,7 @@ public partial class GpuWorkspaceView : UserControl
             }
             Status.Text = LocalizationService.Shared.Get("Gpu.ExportedSource");
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or GpuValidationException or ArgumentException)
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or GpuValidationException or ArgumentException)
         { Status.Text = error is GpuValidationException gpu ? string.Join("\n", gpu.Diagnostics.Select(d => d.Message)) : error.Message; }
     }
 }

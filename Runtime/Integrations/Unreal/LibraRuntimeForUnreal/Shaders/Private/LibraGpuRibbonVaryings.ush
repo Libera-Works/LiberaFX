@@ -1,0 +1,9 @@
+#pragma once
+struct RibbonOutput
+{
+    float4 position : SV_POSITION;
+    float4 color : COLOR0;
+    float valid : TEXCOORD0;
+    float2 uv : TEXCOORD1;
+    float3 translatedWorld : TEXCOORD2;
+};

@@ -121,6 +121,10 @@ internal static class SpawnablePackageBinaryTests
         var unsupportedVersion = binary.ToArray();
         unsupportedVersion[4] = 255;
         Reject(() => SpawnableGroupPackageBinary.Deserialize(unsupportedVersion), "unknown portable package format");
+        var futureVersion = binary.ToArray();
+        BinaryPrimitives.WriteUInt16LittleEndian(futureVersion.AsSpan(4), 7);
+        Reject(() => SpawnableGroupPackageBinary.Deserialize(futureVersion),
+            "future package version must not be interpreted as the current payload");
         var invalidBoolean = binary.ToArray();
         invalidBoolean[24] = 2;
         Reject(() => SpawnableGroupPackageBinary.Deserialize(invalidBoolean), "invalid portable package boolean");

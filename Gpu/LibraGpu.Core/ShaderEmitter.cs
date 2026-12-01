@@ -30,7 +30,11 @@ internal static partial class ShaderEmitter
         void Mapped(string text, KernelGraph k, string id, string? pin)
         { mappings.Add(new(line, k.Id, id, pin, k.Nodes.FirstOrDefault(n => n.Id == id)?.SourceSpan ?? k.Writes.FirstOrDefault(w => w.Id == id)?.SourceSpan)); Write(text); }
         if (format == ShaderFormat.UnityCompute)
-            foreach (var k in kernels) Write($"#pragma kernel {k.EntryPoint}");
+            foreach (var k in kernels)
+            {
+                Write($"#pragma kernel {k.EntryPoint}");
+                Write($"#pragma kernel {k.EntryPoint}_Trace LIBRA_GPU_TRANSACTION=1");
+            }
         if (format == ShaderFormat.HlslInclude) { Write("#ifndef LIBRA_GPU_GENERATED_INCLUDED"); Write("#define LIBRA_GPU_GENERATED_INCLUDED"); }
         Write("// Generated engine-neutral particle compute source; dispatch in declared flow order.");
         Write("struct LibraGpuParticle { float4 positionAge; float4 velocityLifetime; float4 color; float4 sizeRotation; uint4 seedAlive; };");
@@ -42,6 +46,8 @@ internal static partial class ShaderEmitter
             Write($"RWStructuredBuffer<uint> LibraGpuCustomBuffer : register(u{b.ParticleRegister + 1});");
             Write($"static const uint LibraGpuCustomStride = {customFloatStride}u;");
         }
+        if (format == ShaderFormat.UnityCompute)
+            foreach (var traceLine in GpuExecutionTraceHlsl.Source.Split('\n')) Write(traceLine.TrimEnd('\r'));
         Write($"cbuffer {b.UniformBuffer} : register(b{b.UniformRegister})");
         Write("{");
         Write("    uint LibraGpuCapacity; uint LibraGpuCount; uint LibraGpuSpawnStart; uint LibraGpuSpawnCount;");
@@ -227,21 +233,41 @@ internal static partial class ShaderEmitter
                 Mapped($"    {WriteAttributeTarget(w.Attribute)} = {rhs};", k, w.Id, "value");
             }
             Write("}");
-            Write("[numthreads(64, 1, 1)]");
-            Write($"void {meta.EntryPoint}(uint3 dispatchThreadId : SV_DispatchThreadID)");
+            var traceEnabled = format == ShaderFormat.UnityCompute;
+            if (!traceEnabled) Write("[numthreads(64, 1, 1)]");
+            Write(traceEnabled ? $"void {meta.EntryPoint}_Body(uint i)" :
+                $"void {meta.EntryPoint}(uint3 dispatchThreadId : SV_DispatchThreadID)");
             Write("{");
-            Write("    uint i = dispatchThreadId.x;");
+            if (!traceEnabled) Write("    uint i = dispatchThreadId.x;");
             Write($"    uint actualCapacity, actualStride; {b.ParticleBuffer}.GetDimensions(actualCapacity, actualStride);");
+            if (traceEnabled)
+            {
+                Write("#if LIBRA_GPU_TRANSACTION");
+                Write("    if (actualCapacity < LibraGpuCapacity || actualStride != 80u) { LibraGpuTraceFail(LibraGpuCapacity); return; }");
+                Write("#endif");
+            }
             Write("    if (i >= min(LibraGpuCapacity, actualCapacity) || actualStride != 80u) return;");
             if (customFloatStride > 0)
             {
                 Write("    uint customCapacity, customElementStride; LibraGpuCustomBuffer.GetDimensions(customCapacity, customElementStride);");
+                if (traceEnabled)
+                {
+                    Write("#if LIBRA_GPU_TRANSACTION");
+                    Write("    if(customElementStride!=4u || customCapacity/LibraGpuCustomStride<LibraGpuCapacity) { LibraGpuTraceFail(LibraGpuCapacity); return; }");
+                    Write("#endif");
+                }
                 Write("    if(customElementStride!=4u || customCapacity/LibraGpuCustomStride<LibraGpuCapacity) return;");
             }
             if (k.Stage == KernelStage.Spawn)
             {
                 Write("    if (i < LibraGpuSpawnStart || i - LibraGpuSpawnStart >= LibraGpuSpawnCount) return;");
                 Write($"    if ({b.ParticleBuffer}[i].seedAlive.y != 0u) return;");
+                if (traceEnabled)
+                {
+                    Write("#if LIBRA_GPU_TRANSACTION");
+                    Write("    LibraGpuTraceBirth(i, LibraGpuCapacity);");
+                    Write("#endif");
+                }
                 Write("    LibraGpuParticle p;");
                 Write("    p.positionAge = float4(LibraGpuEmitterPosition, 0.0f);");
                 Write("    p.velocityLifetime = float4(0.0f, 0.0f, 0.0f, 1.0f);");
@@ -271,6 +297,20 @@ internal static partial class ShaderEmitter
             Write("    p.seedAlive.y = p.seedAlive.y != 0u ? 1u : 0u;");
             Write($"    {b.ParticleBuffer}[i] = p;");
             Write("}");
+            if (traceEnabled)
+            {
+                Write("[numthreads(64, 1, 1)]");
+                Write($"void {meta.EntryPoint}(uint3 id : SV_DispatchThreadID) {{ {meta.EntryPoint}_Body(id.x); }}");
+                Write("#if LIBRA_GPU_TRANSACTION");
+                Write("[numthreads(64, 1, 1)]");
+                Write($"void {meta.EntryPoint}_Trace(uint3 id : SV_DispatchThreadID)");
+                Write("{");
+                Write("    if (id.x >= LibraGpuCapacity || !LibraGpuTraceAdmission(LibraGpuCapacity)) return;");
+                Write($"    {meta.EntryPoint}_Body(id.x);");
+                Write("    LibraGpuTraceComplete(id.x, LibraGpuCapacity);");
+                Write("}");
+                Write("#endif");
+            }
         }
         if (format == ShaderFormat.HlslInclude) Write("#endif");
         return new(format, s.ToString(), mappings, b, p.Resources.Select((r, i) =>

@@ -25,7 +25,7 @@ public class LibraRuntimeForUnreal : ModuleRules
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "LibraRuntimeCore", "LibraGpuRuntime" });
         PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "RHI", "Json" });
         if (Target.bBuildEditor)
-            PrivateDependencyModuleNames.Add("UnrealEd");
+            PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "Slate", "SlateCore" });
         var supportsEditorTransport =
             Target.Platform == UnrealTargetPlatform.Win64 ||
             Target.Platform == UnrealTargetPlatform.Mac ||

@@ -21,6 +21,11 @@ struct PreparedPlaybackCache::Impl final
         if (a.eventCapacity != b.eventCapacity || a.instructionBudget != b.instructionBudget ||
             a.cpuParticleBatching != b.cpuParticleBatching || a.maxActivePerTemplate != b.maxActivePerTemplate ||
             a.memoryBudgetBytesPerTemplate != b.memoryBudgetBytesPerTemplate ||
+            a.cpuTopologyJournal != b.cpuTopologyJournal ||
+            a.cpuTopologyJournalCapacityPerSystem != b.cpuTopologyJournalCapacityPerSystem ||
+            a.cpuTopologyMaxStreamsPerEpoch != b.cpuTopologyMaxStreamsPerEpoch ||
+            a.cpuTopologyRequireCoordinator != b.cpuTopologyRequireCoordinator ||
+            a.cpuTopologyMaxCoordinators != b.cpuTopologyMaxCoordinators ||
             a.customNodePolicies.size() != b.customNodePolicies.size())
         {
             return false;

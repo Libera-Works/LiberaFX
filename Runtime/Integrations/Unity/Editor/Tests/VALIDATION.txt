@@ -1,6 +1,86 @@
 Real Unity Editor verification
 ==============================
 
+Private actual particle receipt additions (UNBUILT / UNRUN)
+----------------------------------------------------------
+The existing GPU PlayMode verification now checks real inactive circular births,
+stable IDs and nine-word Ready receipts, then a real chained Update preserving
+IDs/scope with a new nonce/source generation and advanced private uniform clocks.
+It also checks legacy live-source rejection and frozen duplicate-seal refusal
+without changing the finalized receipt or its candidate-local selector.
+These checks require matching regenerated trace-capable compute/metadata fixtures.
+They do NOT establish full failure-matrix coverage. Existing historical results below
+must not be treated as verification of these changes. No build/test/engine
+launch was performed for this implementation batch.
+The PlayMode entry also runs CPU-only scope/physical-owner separation checks.
+Null buffers are never bound or submitted; these checks do NOT fabricate Ready
+receipts. Root/intermediate retirement must preserve descendant scope admission;
+origin mismatch, scope invalidation and terminal close must reject it.
+Legacy draw/readback still explicitly reject raw recorded owners.
+
+The same PlayMode verifier now has opt-in asynchronous private selected-frame
+phases. In a dedicated project, set LIBRA_GPU_SELECTED_VERIFICATION=1 and select
+a real fence/async-compute-capable D3D12 device. The legacy D3D11 run stays legacy
+only; its PASS reports private checks as "not requested", not verified. The
+private opt-in fails visibly if required hardware capabilities are unavailable.
+These call the REAL adapter's inactive recording, AsyncGPUReadback and graphics
+fence, commit CPU clock/cursor/fractions/burst and resource/selector snapshot,
+then exercise the actual camera callback and public diagnostic readback branch.
+Only a fresh, paused static builtin-white billboard without sampled simulation
+textures, generated inputs, custom attributes, sprites or pixel program qualifies.
+Production cannot enter this private coordinator; no UI/MCP/runtime toggle exists.
+The three billboard passes have a local shader variant which gates submission
+on the candidate's immutable Ready/selector descriptor.
+
+Added assertions (all UNRUN): completed receipt/fence before CPU commit; abort
+retains pending burst and old snapshot; sibling rejection; two concurrent leases;
+old bytes retained until the final lease and then a real retirement fence;
+input cancellation, Stop and fresh-resource Reset followed by legacy playback.
+Aborted asynchronous readbacks retain source/candidate physical pins until all
+callbacks have finished; main-thread pin cleanup and actual GPU-fence retirement
+are separate gates. Missing callbacks do not authorize resource reuse.
+The non-exact-Ready CPU gate case changes a COPY of a real readback to status 3;
+it is NOT a GPU-generated failure-path check. The new framebuffer assertions
+await execution and do not establish observed pixels. URP/HDRP variants,
+player/IL2CPP, device loss, shutdown/domain reload and other APIs are unverified.
+
+CPU topology interop (not renderer verification)
+-----------------------------------------------
+In a dedicated Unity project with matching Runtime, Editor and native plugin,
+set LIBERAFX_ROOT_CPU_FIXTURE and LIBERAFX_SCOPED_CPU_FIXTURE to absolute
+paths of compiler-produced root and scoped CPU fixture packages. Invoke
+LiberaFx.Unity.Editor.LiberaFxTopologyInteropVerification.Run with
+-batchmode -nographics -executeMethod. The check covers snapshot and journal
+binding identity, capture/commit/abort, child retirement and pool reuse; it
+does not build sequential topology or render. The new journal cases have not
+been compiled or run. Do not use a normal user project or replace its plugin.
+
+GPU topology preparation prototype (not runtime support)
+--------------------------------------------------------
+In a dedicated Unity project containing Runtime and Editor, use a real GPU
+and invoke LiberaFx.Unity.Editor.LibraGpuTopologyPrepareVerification.Run
+with -executeMethod. The test shader is Editor-only and is not player
+Resources. This synchronous readback check is unverified on current changes;
+it checks prepare only, not topology playback or rendering.
+
+Identity commit-candidate prototype (not runtime support)
+---------------------------------------------------------
+In the same dedicated project, invoke
+LiberaFx.Unity.Editor.LibraGpuTopologyCommitCandidateVerification.Run on a
+real GPU. It checks synthetic failure cases and a prepare-to-candidate chain.
+The current changes have not been compiled or run. A candidate is not a
+particle spawn, active snapshot publication or rendering test.
+
+Generation selector prototype (not runtime support)
+---------------------------------------------------
+LibraGpuTopologyPublishPrototypeVerification.Run checks synthetic receipts,
+failure and stale selector cases, including recycled-descriptor invalid.
+The exhausted report case uses synthetic ready receipts: the real candidate
+rejects the terminal source generation. LibraGpuTopologyCommitCandidateVerification
+also submits the prepare/candidate/publish test chain, but its particle receipt
+is synthetic. These changes have not been compiled or run; they do not prove
+real particle staging, engine barrier correctness or generation-gated draws.
+
 Sprite editor particle animations and normal camera submission
 ------------------------------------------------------------
 Generate a new absolute fixture directory with the editor smoke runner's
@@ -296,3 +376,61 @@ Int32 native interop in Unity 7:
   Unity 7000.0.0a16 passed the compiler-produced Int32 arithmetic and explicit
   conversion contracts, error results, and signed Group-boundary output.
   This exercises the editor's native plugin, not player or IL2CPP deployment.
+
+GPU topology particle stage prototype (unrun):
+  LibraGpuTopologyParticleStageVerification.Run is a test-only GPU readback
+  check. In a dedicated project import the generated Emitter.compute and
+  Emitter.json from the existing GPU fixture into
+  Assets/LibraFXGPUValidation/Fixtures/ or Assets/Fixtures/. The spawn fixture
+  must have no resources, custom float buffer, or emitter matrix bindings.
+  Run the method only after the user builds and authorizes a dedicated Unity
+  Editor/GPU session. It dispatches the generated spawn shader against an
+  inactive particle buffer, then validates the stage receipt and selector;
+  identity, plans and descriptors are synthetic. It does not exercise runtime
+  playback, rendering, production barriers or retirement. No result or Unity
+  version has yet been established for this check.
+
+Single-payload resource owner refactor (unrun):
+  Existing LibraGpuVerification and LibraGpuMathNoiseVerification diagnostic
+  injection now resolves the buffer through the runtime's private scope owner.
+  LibraGpuPlayModeVerification also replaces the sprite/mesh/indirect bundle
+  while draws are pending and requires a distinct owner on reconfigure.
+  Existing rendering and retirement assertions remain. These changes do not
+  by themselves add a generation selector or a new GPU completion fence.
+  See Runtime/Integrations/GPU-PARTICLE-RESOURCES.txt for backend limitations.
+
+Private inactive adapter recording (unrun):
+  LibraGpuPlayModeVerification now also calls the adapter-private recording
+  boundary. Include the matching Runtime/Resources/LibraParticlePayloadCopy
+  compute asset and metadata in the dedicated verification project.
+  Before normal automatic playback it requests real circular-range births in
+  inactive storage, then verifies that active particles/clocks/counters remain
+  unchanged. Later it checks payload copy independence and real generated
+  inactive Update. Returned owners retire through the existing fence policy.
+  Without graphics-fence AND async-compute support, only explicit rejection is
+  checked; inactive simulation must NOT silently use frame-delay fallback.
+  None of these additions has been compiled, run, or observed as pixels.
+  No production caller, completed stage receipt, generation selector, atomic
+  publication or GPU last-consumer retirement has been enabled by this check.
+
+Actual-kernel trace evidence (unrun):
+  Regenerate the normal fixture compute+metadata pair with the current
+  converter: private recording now requires separately compiled _Trace entries.
+  Normal playback continues using the original entries and old matching assets.
+  The PlayMode check reads a fresh per-lane GPU trace after real inactive
+  execution, requiring all dispatch ordinals and exact circular birth marks.
+  A stillborn birth is marked at spawn admission, not inferred from final alive.
+  Trace stamps are NOT a scope/generation-bound ParticleState receipt and do not
+  enable ID-sidecar publication. No build, shader compilation, GPU test or pixels
+  have been established for these changes.
+
+Private generation lifetime additions (not run):
+- Initial inactive-birth verification acquires an immutable owned-payload lease,
+  rejects another ordinary mutation, revokes it with Stop, and verifies Reset
+  changes only the original active buffer. Retirement waits for the final CPU
+  consumer, then queues strict fence cleanup; lease expiry is not GPU completion.
+- Reflective RecordInactiveCopy calls supply BOTH arguments (including the
+  optional captureExecution argument), as MethodInfo.Invoke does not fill it.
+- Strict private cleanup quarantines missing/throwing fences. Normal playback
+  keeps its existing policy. No device-loss, all-camera selector, stable-ID
+  receipt or generation reuse acceptance is claimed by these unexecuted checks.

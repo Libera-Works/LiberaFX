@@ -1,0 +1,271 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace LiberaFx.Models.Graph;
+
+[JsonConverter(typeof(JsonStringEnumConverter<ParticleTopologyMode>))]
+public enum ParticleTopologyMode { Trail, Chain, SequentialDiagnostic }
+
+[JsonConverter(typeof(JsonStringEnumConverter<ParticleRibbonMode>))]
+public enum ParticleRibbonMode { Single, Cross }
+
+[JsonConverter(typeof(JsonStringEnumConverter<ParticleTopologyBackend>))]
+public enum ParticleTopologyBackend { CPU, GPU }
+
+public sealed record ParticleTopologySettings(int Version, ParticleTopologyMode Topology, ParticleRibbonMode Ribbon, double Width)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FCurveSnapshot? WidthCurve { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CpuRibbonWidthWave? WidthWave { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CpuRibbonTrailSettings? TrailSettings { get; init; }
+}
+public sealed record ParticleTopologyDraftDiagnostic(Guid NodeId, IReadOnlyList<Guid> ContainerPath,
+    ParticleTopologyBackend Backend, ParticleTopologySettings Settings);
+
+public static class ParticleTopology
+{
+    public const string ParameterId = "liberafxParticleTopologyDraft";
+    public const string ParameterType = "particleTopology";
+    public const int CurrentVersion = 1;
+    public const int DiagnosticVersion = 2;
+    public const int CrossDiagnosticVersion = 3;
+    public const int WidthProfileVersion = 4;
+    public const int WidthWaveVersion = 5;
+    public const int TrailVersion = 6;
+    public const double MaxWidth = 10000;
+    public const string UnsupportedMessage = "Trail/Chain Ribbon compilation and playback are not supported yet for Unreal, Unity or Godot. Remove the topology draft before compiling.";
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public static bool IsContainer(GraphNodeKind kind) =>
+        CpuParticleSchema.IsContainer(kind) || Services.Gpu.GpuParticleEditorService.IsGpu(kind);
+
+    public static ParticleTopologySettings? Parse(JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Null) return null;
+        if (value.ValueKind != JsonValueKind.Object || value.GetRawText().Length > 16384)
+            throw new InvalidDataException("Particle topology must be null or a supported versioned settings object.");
+        var properties = value.EnumerateObject().ToArray();
+        if (properties.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() != properties.Length ||
+            properties.Any(p => p.Name is not ("version" or "topology" or "ribbon" or "width" or "widthCurve" or "widthWave" or "trailSettings")) ||
+            !value.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
+            !version.TryGetInt32(out var v) || v is not (CurrentVersion or DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion) ||
+            (v == TrailVersion ? properties.Length is < 5 or > 7 :
+                properties.Length != (v == WidthWaveVersion ? 6 : v == WidthProfileVersion ? 5 : 4)) ||
+            !value.TryGetProperty("topology", out var topology) || topology.ValueKind != JsonValueKind.String ||
+            topology.GetString() is not ("Trail" or "Chain" or "SequentialDiagnostic") ||
+            !value.TryGetProperty("ribbon", out var ribbon) || ribbon.ValueKind != JsonValueKind.String ||
+            ribbon.GetString() is not ("Single" or "Cross") ||
+            !value.TryGetProperty("width", out var width) || width.ValueKind != JsonValueKind.Number ||
+            !width.TryGetDouble(out var w))
+            throw new InvalidDataException("Particle topology requires supported versioned fields and a finite width.");
+        FCurveSnapshot? curve = null;
+        CpuRibbonWidthWave? wave = null;
+        CpuRibbonTrailSettings? trail = null;
+        if (v is WidthProfileVersion or WidthWaveVersion || v == TrailVersion && value.TryGetProperty("widthCurve", out _))
+        {
+            if (!value.TryGetProperty("widthCurve", out var curveValue) || curveValue.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("A CPU Ribbon width profile requires a curve.");
+            var curveProperties = curveValue.EnumerateObject().ToArray();
+            if (curveProperties.Length != 1 || curveProperties[0].Name != "keys" ||
+                curveProperties[0].Value.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("Invalid CPU Ribbon width curve fields.");
+            foreach (var key in curveProperties[0].Value.EnumerateArray())
+            {
+                if (key.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException("Invalid CPU Ribbon width key.");
+                var fields = key.EnumerateObject().ToArray();
+                if (fields.Length is < 6 or > 8 ||
+                    fields.Select(field => field.Name).Distinct(StringComparer.Ordinal).Count() != fields.Length ||
+                    fields.Any(field => field.Name is not ("Id" or "TimeSeconds" or "Value" or "InSlope" or "OutSlope" or "Interpolation" or "InWeight" or "OutWeight")) ||
+                    !key.TryGetProperty("Id", out _) || !key.TryGetProperty("TimeSeconds", out _) ||
+                    !key.TryGetProperty("Value", out _) || !key.TryGetProperty("InSlope", out _) ||
+                    !key.TryGetProperty("OutSlope", out _) || !key.TryGetProperty("Interpolation", out _) ||
+                    key.TryGetProperty("InWeight", out var inWeight) && inWeight.ValueKind != JsonValueKind.Number ||
+                    key.TryGetProperty("OutWeight", out var outWeight) && outWeight.ValueKind != JsonValueKind.Number)
+                    throw new InvalidDataException("Invalid CPU Ribbon width key fields.");
+            }
+            try { curve = JsonSerializer.Deserialize<FCurveSnapshot>(curveValue.GetRawText(), Json); }
+            catch (JsonException ex) { throw new InvalidDataException("Invalid CPU Ribbon width curve.", ex); }
+            if (curve is null) throw new InvalidDataException("A CPU Ribbon width profile requires a curve.");
+        }
+        if (v == WidthWaveVersion || v == TrailVersion && value.TryGetProperty("widthWave", out _))
+        {
+            if (!value.TryGetProperty("widthWave", out var waveValue) || waveValue.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("An enabled CPU Ribbon width wave is required.");
+            var waveFields = waveValue.EnumerateObject().ToArray();
+            if (waveFields.Length != 4 || waveFields.Select(field => field.Name).Distinct(StringComparer.Ordinal).Count() != 4 ||
+                waveFields.Any(field => field.Name is not ("amplitude" or "distanceCycles" or "cyclesPerSecond" or "phaseCycles") ||
+                    field.Value.ValueKind != JsonValueKind.Number))
+                throw new InvalidDataException("Invalid CPU Ribbon wave fields.");
+            try { wave = JsonSerializer.Deserialize<CpuRibbonWidthWave>(waveValue.GetRawText(), Json); }
+            catch (JsonException ex) { throw new InvalidDataException("Invalid CPU Ribbon wave.", ex); }
+            if (wave is null) throw new InvalidDataException("An enabled CPU Ribbon width wave is required.");
+        }
+        if (v == TrailVersion)
+        {
+            if (!value.TryGetProperty("trailSettings", out var trailValue) || trailValue.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("An explicit CPU Ribbon Trail configuration is required.");
+            var fields = trailValue.EnumerateObject().ToArray();
+            if (fields.Length != 3 || fields.Select(field => field.Name).Distinct(StringComparer.Ordinal).Count() != 3 ||
+                fields.Any(field => field.Name is not ("maxParticles" or "maxPoints" or "minDistance") ||
+                    field.Value.ValueKind != JsonValueKind.Number))
+                throw new InvalidDataException("Invalid CPU Ribbon Trail fields.");
+            try { trail = JsonSerializer.Deserialize<CpuRibbonTrailSettings>(trailValue.GetRawText(), Json); }
+            catch (JsonException ex) { throw new InvalidDataException("Invalid CPU Ribbon Trail settings.", ex); }
+            if (trail is null) throw new InvalidDataException("An explicit CPU Ribbon Trail configuration is required.");
+        }
+        return Validate(new ParticleTopologySettings(v,
+            topology.GetString() switch
+            {
+                "Trail" => ParticleTopologyMode.Trail,
+                "Chain" => ParticleTopologyMode.Chain,
+                _ => ParticleTopologyMode.SequentialDiagnostic
+            },
+            ribbon.GetString() == "Single" ? ParticleRibbonMode.Single : ParticleRibbonMode.Cross, w)
+            { WidthCurve = curve, WidthWave = wave, TrailSettings = trail });
+    }
+
+    public static JsonElement Encode(ParticleTopologySettings? settings)
+    {
+        if (settings is not null) Validate(settings);
+        if (settings is { Version: WidthProfileVersion or WidthWaveVersion or TrailVersion })
+        {
+            var encoded = JsonSerializer.SerializeToNode(new
+            {
+                version = settings.Version,
+                topology = settings.Topology.ToString(),
+                ribbon = settings.Ribbon.ToString(),
+                width = settings.Width
+            })!.AsObject();
+            if (settings.WidthCurve is { } curve)
+                encoded["widthCurve"] = JsonSerializer.SerializeToNode(new
+                {
+                    keys = curve.Keys.Select(key => new
+                    {
+                        key.Id, key.TimeSeconds, key.Value, key.InSlope, key.OutSlope,
+                        Interpolation = (int)key.Interpolation, key.InWeight, key.OutWeight
+                    }).ToArray()
+                });
+            if (settings.WidthWave is { } wave)
+                encoded["widthWave"] = JsonSerializer.SerializeToNode(wave, Json);
+            if (settings.TrailSettings is { } trail)
+                encoded["trailSettings"] = JsonSerializer.SerializeToNode(trail, Json);
+            return JsonSerializer.SerializeToElement(encoded);
+        }
+        return JsonSerializer.SerializeToElement(settings, Json);
+    }
+
+    private static ParticleTopologySettings Validate(ParticleTopologySettings settings)
+    {
+        if (!(settings.Version == CurrentVersion &&
+                (settings.Topology is ParticleTopologyMode.Trail or ParticleTopologyMode.Chain) ||
+              settings.Version == DiagnosticVersion && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
+                settings.Ribbon == ParticleRibbonMode.Single && settings.Width == 1 ||
+              settings.Version == CrossDiagnosticVersion && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
+                settings.Ribbon == ParticleRibbonMode.Cross && settings.Width == 1 ||
+              settings.Version == WidthProfileVersion && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
+                settings.WidthCurve is not null && settings.WidthWave is null ||
+              settings.Version == WidthWaveVersion && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
+                settings.WidthCurve is not null && settings.WidthWave is not null ||
+              settings.Version == TrailVersion && settings.Topology == ParticleTopologyMode.Trail &&
+                settings.TrailSettings is not null && (settings.WidthWave is null || settings.WidthCurve is not null)) ||
+            settings.Ribbon is not (ParticleRibbonMode.Single or ParticleRibbonMode.Cross) ||
+            !double.IsFinite(settings.Width) || settings.Width < 0 || settings.Width > MaxWidth ||
+            settings.Version is not (WidthProfileVersion or WidthWaveVersion or TrailVersion) && (settings.WidthCurve is not null || settings.WidthWave is not null) ||
+            settings.Version != TrailVersion && settings.TrailSettings is not null)
+            throw new InvalidDataException("Invalid particle topology settings.");
+        if (settings.WidthCurve is not null)
+            CpuRibbonWidthProfile.Validate(new(settings.Width, settings.WidthCurve!));
+        if (settings.WidthWave is { } wave) CpuRibbonWidthProfile.ValidateWave(wave);
+        if (settings.TrailSettings is { } trail) CpuRibbonTrailSettings.Validate(trail);
+        return settings;
+    }
+
+    public static ParticleTopologySettings? Read(IReadOnlyList<NodeParameterSnapshot>? parameters)
+    {
+        NodeParameterSnapshot? parameter = null;
+        if (parameters is not null)
+            foreach (var item in parameters)
+            {
+                if (item is null) throw new InvalidDataException("Invalid particle parameters.");
+                if (item.Id != ParameterId) continue;
+                if (parameter is not null) throw new InvalidDataException("Duplicate particle topology parameter.");
+                parameter = item;
+            }
+        if (parameter is null) return null;
+        if (parameter.Type != ParameterType) throw new InvalidDataException("Invalid particle topology parameter type.");
+        return Parse(parameter.Value);
+    }
+
+    public static void RejectUnsupported(IReadOnlyList<NodeParameterSnapshot>? parameters)
+    {
+        if (CpuSpriteTopology.Read(parameters) is not null)
+            throw new InvalidDataException(CpuSpriteTopology.UnsupportedMessage);
+        var settings = Read(parameters);
+        if (settings is not null)
+            throw new InvalidDataException(settings.Version is DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion
+                ? "The experimental CPU Ribbon diagnostic cannot use normal compilation or export."
+                : UnsupportedMessage);
+    }
+
+    public static void RejectUnsupported(GraphSnapshot graph)
+    {
+        CpuSpriteTopology.RejectUnsupported(graph);
+        var draft = EnumerateDrafts(graph).FirstOrDefault();
+        if (draft is not null)
+            throw new InvalidDataException(draft.Settings.Version is DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion
+                ? $"The experimental CPU Ribbon diagnostic cannot use normal compilation or export. Particle node: {draft.NodeId:D}."
+                : $"{UnsupportedMessage} Particle node: {draft.NodeId:D}.");
+    }
+
+    public static IReadOnlyList<ParticleTopologyDraftDiagnostic> DescribeDrafts(GraphSnapshot graph) =>
+        Array.AsReadOnly(EnumerateDrafts(graph).ToArray());
+
+    private static IEnumerable<ParticleTopologyDraftDiagnostic> EnumerateDrafts(GraphSnapshot graph)
+    {
+        var path = new List<Guid>();
+        return Visit(graph, 0);
+
+        IEnumerable<ParticleTopologyDraftDiagnostic> Visit(GraphSnapshot current, int depth)
+        {
+            if (current is null || current.Nodes is null || depth > 12)
+                throw new InvalidDataException("Invalid particle topology graph hierarchy.");
+            foreach (var node in current.Nodes)
+            {
+                if (node is null) throw new InvalidDataException("Invalid particle topology graph node.");
+                if (IsContainer(node.Kind) && Read(node.Parameters) is { } settings)
+                    yield return new(node.Id, path.ToArray(),
+                        Services.Gpu.GpuParticleEditorService.IsGpu(node.Kind)
+                            ? ParticleTopologyBackend.GPU : ParticleTopologyBackend.CPU, settings);
+                if (node.ChildGraph is not { } child) continue;
+                path.Add(node.Id);
+                foreach (var draft in Visit(child, depth + 1)) yield return draft;
+                path.RemoveAt(path.Count - 1);
+            }
+        }
+    }
+
+    public static bool ContainsDraft(GraphSnapshot graph) => graph.Nodes.Any(node =>
+        IsContainer(node.Kind) && Read(node.Parameters) is not null ||
+        node.ChildGraph is { } child && ContainsDraft(child));
+
+    public static bool ContainsDiagnostic(GraphSnapshot graph) => graph.Nodes.Any(node =>
+        IsContainer(node.Kind) && Read(node.Parameters) is { Version: DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion } ||
+        node.ChildGraph is { } child && ContainsDiagnostic(child));
+
+    public static bool ContainsCrossDiagnostic(GraphSnapshot graph) => graph.Nodes.Any(node =>
+        IsContainer(node.Kind) && Read(node.Parameters) is { Version: CrossDiagnosticVersion } ||
+        node.ChildGraph is { } child && ContainsCrossDiagnostic(child));
+
+    public static bool ContainsWidthProfile(GraphSnapshot graph) => graph.Nodes.Any(node =>
+        IsContainer(node.Kind) && Read(node.Parameters) is { Version: WidthProfileVersion or WidthWaveVersion } ||
+        node.ChildGraph is { } child && ContainsWidthProfile(child));
+    public static bool ContainsWidthWave(GraphSnapshot graph) => graph.Nodes.Any(node =>
+        IsContainer(node.Kind) && Read(node.Parameters) is { WidthWave: not null } ||
+        node.ChildGraph is { } child && ContainsWidthWave(child));
+    public static bool ContainsCpuTrail(GraphSnapshot graph) => graph.Nodes.Any(node =>
+        IsContainer(node.Kind) && Read(node.Parameters) is { Version: TrailVersion } ||
+        node.ChildGraph is { } child && ContainsCpuTrail(child));
+}

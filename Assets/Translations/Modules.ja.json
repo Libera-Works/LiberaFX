@@ -108,7 +108,7 @@
   "Modules.Inputs.TransformSpawn": "Local Position (Vector3), Local Velocity (Vector3), Apply Scale (Float 0..1)",
   "Modules.Outputs.TransformSpawn": "Position (Vector3), Velocity (Vector3)",
   "Modules.FollowEmitter.Name": "エミッター追従 (Follow Emitter)",
-  "Modules.FollowEmitter.Description": "Emitter Input の Delta Matrix を使ってワールド空間の粒子をエミッターの動きへ追従させます（Follow Weight 0..1）。",
+  "Modules.FollowEmitter.Description": "エミッター入力の差分行列を使ってワールド空間の粒子をエミッターの動きへ追従させます（Follow Weight 0..1）。",
   "Modules.Inputs.FollowEmitter": "Position (Vector3), Follow Weight (Float 0..1)",
   "Modules.SphereLocation.Name": "球ロケーション (Sphere Location)",
   "Modules.SphereLocation.Description": "ローカル空間の球ボリューム／殻の位置（Inner Radius Ratio 0..1）と法線を生成します。",

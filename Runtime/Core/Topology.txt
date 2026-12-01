@@ -1,0 +1,571 @@
+# CPU topology core
+
+This is a renderer-independent, caller-buffer C++ API, not an automatically
+executed particle feature. It does not own particles, schedule jobs, serialize
+definitions, or connect to a renderer, GPU, editor, or material system.
+For paths, ribbon geometry, and CPU particle style alignment, see
+`Runtime/TOPOLOGY-PATHS.txt`.
+
+## Snapshot and identity
+
+`SpawnableHost::cpuTopologySnapshot` is an explicit, whole-system snapshot
+into caller-owned `topology::Node` storage. Supply a `SpawnableDebugTarget`
+with the current `debugGeneration()` and desired effect or instance scope at an
+owner/job boundary. `debugTarget()` can supply this while its stricter debugger
+lifecycle rules permit it; otherwise construct the target from those two public
+values. Snapshot access follows the existing CPU read scope rules.
+Use `cpuParticleCount` to size the buffer; insufficient capacity is an error,
+not truncation. No host memory is retained and no topology is built per frame.
+Nodes are sorted by NodeRef, with simulation-space position, group 0 and order
+equal to the CPU particle spawn ID (not the pool slot). Callers may change
+group/order in their copy before building. Zero capacity and a null pointer
+are accepted for an empty system. On error written is zero; output is
+unspecified.
+
+`SpawnableHost::debugGeneration()` supplies scope within one runtime
+module/process lifetime: creation and successful host-pool reset allocate a
+new value from `nextHostGeneration`, which reports overflow rather than
+wrapping. `SpawnableDebugTarget` also contains the effect/instance scope. For
+instance scopes, the API maps its container UUID and `GeneratorInstanceId` to
+`owner` and `instance`; the effect scope uses zero owner/instance. Generation
+is 1 within this host-owned world lifetime. Child CPU worlds can be recycled
+while the host generation stays unchanged; a new child instance ID separates
+them. A stale host generation or absent scope/system returns InvalidHandle.
+An existing world can be read before start, after finish, or while a child
+retires, just like `cpuParticleRead`; stop/force may clear root particles or
+remove child worlds. The snapshot does not invent a stopped-state failure.
+
+Standalone `CpuParticleWorld::topologySnapshot` accepts an identity prefix;
+the caller must guarantee a nonzero scope/generation and must change identity
+whenever particle IDs can restart. Pool reuse resets `nextId` to 1. Debug
+generations alone are not suitable for persisted or cross-process/module
+identity. Do not mix separately allocated scope domains without a collision-free
+host policy.
+
+The opt-in snapshot is also exposed by
+`libra_spawnable_host_cpu_topology_snapshot` and Unity
+`NativeSpawnableHostBase.CpuTopologySnapshot`. Both require the current host
+generation and separate caller-owned output and scratch. The C ABI uses
+8-byte-aligned raw scratch of at least 104 bytes per output-capacity entry;
+Unity pins a caller-owned `ulong[]` for the duration and checks alignment
+in native code. These are whole-system reads, not paginated 256-node batches.
+Capacity failure is explicit; failed reads return zero written and do not alter
+the output array. The ABI validates the host before constructing temporary
+nodes and constructs only the live count, under one registry/owner guard.
+Callers must also exclude direct concurrent native host access. Scratch still
+requires capacity-sized storage. See the C header and managed method for full contracts.
+The Unity binding needs a matching native plugin with the new entry point;
+an older plugin is not silently substituted with legacy particle reads.
+Interop compilation, ABI execution and Unity runtime behavior are unverified;
+this snapshot alone does not connect a renderer, GPU backend or authoring UI.
+
+With host journal capture enabled, pool reset invalidates the old host
+generation before resetting simulation state, including on failure. Without
+capture, the legacy reset path publishes a new generation only on success.
+A failed reset may have mutated state; pool release quarantines that host.
+Discard snapshots on every reset attempt/failure regardless of capture mode.
+
+CPU IDs provide spawn order only within one system lifetime, not across
+systems. GPU slot indices cannot serve as particle IDs: a separate stable
+generation/identity scheme is needed before GPU integration.
+
+## Shared Chain data for CPU attribute experiments
+
+`CpuRibbonOwner::visitChain`, and the corresponding lifetime/attachment methods,
+expose the existing committed sequential Chain and the particle snapshot
+captured with it, without a second journal drain or any geometry build. The
+owner/lifetime must already be maintained for the current host epoch. This is
+a synchronous, serialized, non-reentrant borrow; pointers expire on return.
+The host epoch and scope are checked before each callback. Retired, failed,
+reset or advanced scopes must not publish the old data. The owner remains the
+sole lifecycle coordinator even if multiple consumers visit. Adapters must
+invalidate their own detached copies at every relevant lifecycle boundary and
+provide their own render-thread/GPU retirement. Source particle order is not
+NodeRef order: align by domain and ID, not array index.
+
+The exposed state is specifically the existing sequential Chain, including
+relation and death semantics of its configured owner. Even if Trail is enabled,
+this is not a Trail history view. No new topology is inferred from particles.
+At the same capture boundary, a caller can use `alignCpuRibbonStyles` and
+`propagateNeighbors` with explicitly supplied direction, relation, aggregation,
+self, empty-neighbor policy and search budget. For example, the focused source
+test computes one synchronous neighbor average of captured alpha, excluding
+self and retaining the input for an isolated node. This is a C++ API example,
+not an authored/default mapping. Its searches cost V*(E+1), plus validation
+and sorting as specified in `LbTopology.h`. Compute an operation once per
+snapshot and share its immutable result across consumers; do not make a new
+topology owner or independently drain the journal per renderer.
+
+The ordinary UE Sprite host and the private Ribbon host remain separate.
+The separate experimental Sprite-only path described below does not merge
+ordinary Sprite and Ribbon playback or establish a production authoring
+workflow. CPU Mesh Draw and other engine adapters remain unsupported.
+
+The private `evaluateCpuTopologyAlpha` C++ profile now composes identity
+alignment and a synchronous scalar propagation into one bounded operation.
+The source and destination must both be explicit: captured particle alpha to
+the copied Sprite instance color alpha. Direction, relation, aggregate,
+empty policy, self inclusion and budget are explicit. Only relation 1,
+0..256 particles, 0..256 edges and budget 1..65792 are admitted. Inputs and
+results must be finite in [0,1]; a sum exceeding that range fails, not clamps.
+The output preserves CPU active order and changes only the alpha of copied
+particles, never the simulation, Ribbon styles or other attributes. Caller
+buffers are checked for overlap; no output is changed on failure. Workspace
+is preallocated by the caller and can be reused. There is no operation,
+allocation or behavioral change when the profile is not used.
+
+An internal LFXP16/LFSA1 parser also reads this explicit contract and validates
+the root CPU subset. Its embedded scene is opaque to Core: each adapter must
+validate it independently before creating a host.
+An ordinary reader rejects LFXP16, rather than ignoring the requested
+operation. The private C# writer is not connected to the public export or UI.
+The experimental playback owner also offers `visitSharedFrame`: after its
+normal maintenance barrier it synchronously lends the same scope/system Chain
+and a const view of its reserved Host to one callback, so timing and material
+reads can be copied at that same boundary. It neither creates a second Host
+nor permits independent Host mutation, callback reentry, engine submission or
+retention of borrowed references.
+`captureCpuSpriteTopologyFrame` is an additional private, fixed-capacity
+adapter staging operation. It reads particle timing and evaluates alpha within
+that same borrow, checks root stream identity, epoch, time, count, particle
+identity and copied source data, and invalidates its frame on failure. It
+does not submit a draw or drain events, and must be discarded on any later
+playback operation.
+
+The UE source now contains a private LFXP16 path: asset import validates scene 7,
+its unique root Sprite and matching system/renderer IDs, and the component
+transfers the actual non-pooled Host lease to the topology playback owner.
+Advance, event collection and the bounded alpha snapshot use that owner; the
+snapshot is then passed to the existing Sprite batch. Failure retires the Host
+and render state rather than drawing an unmodified fallback. The component
+invalidates playback when its source revision, material binding, world or
+coordinate basis changes. The ordinary LFXP5/6 playback path is not migrated.
+The supported experimental profile is root-only, one CPU system and one
+Sprite, builtin:white, capacity 1..256, with explicit LFSA1 parameters.
+Prewarming, pooled/batched simulation, Game IO, debugger and multiple draws
+are not supported in this path. Scene validation additionally rejects positive
+drawScale values which underflow to zero as float.
+The LFSA16 carrier reader also rejects nonzero CPU system warmupTime before
+Host creation: multiple warmup simulation steps within a single advance can
+exceed the journal budget. This restriction does not change CPU Ribbon or
+ordinary package acceptance.
+
+The author's experimental editor export is a separate private .lfxp, not the
+ordinary export. Import it using the ordinary Unreal package factory, assign
+the resulting asset to the Root Effect Component's Package and select Play.
+UE assets accept at most 128 MiB. For the one scene's blend mode, explicitly
+bind a persistent material to builtin:cpu-particle-alpha or
+builtin:cpu-particle-additive, through the package resource override or the
+component asset bindings. The material must be two-sided, use the matching
+translucent/additive blend, support instanced static meshes, and expose a
+Texture parameter. To observe alpha, its shader must actually read per-instance
+custom data index 3 and use it in the appropriate output; these structural
+checks do not establish that the shader does so. Color RGB uses indices 0..2.
+This is not a supplied or automatically selected material, and missing or
+changed bindings fail rather than falling back.
+
+The focused `Libra.Runtime.Private.CpuSpriteTopologyAuthorImport` automation
+is source-only and not yet executed. In an isolated UE project with an
+authorized build and graphics RHI, provide
+`-LibraCpuSpriteTopologyFixtureFile=<editor-produced .lfxp>` and
+`-LibraCpuSpriteTopologyMaterial=<persistent material object path>`.
+Use an explicitly authored fixture with a live particle at the first tick and
+legacy-compatible events. The test imports a transient asset from those exact
+bytes, binds the selected material, plays via the Root Component, checks CPU
+batch submission and stops. It neither saves the source nor proves pixels,
+opacity wiring, cooking or render-thread/GPU atomicity. A skipped fixture is
+not a pass of these acceptance conditions.
+
+Asset/material extension investigation (not an admitted profile): the existing
+CPU Sprite primitive writes RGBA to per-instance custom-data floats 0..3;
+it does not write those values to mesh VertexColor. A material that reads
+VertexColor Alpha therefore does not receive topology alpha from this path.
+UE 5.7's material translator warns that direct pixel-stage custom-data access
+has vertex-factory limitations; a vertex interpolator is a candidate route,
+not evidence of pixels on a particular backend. A translucent material can
+use `Texture.A * VertexInterpolator(PerInstanceCustomData[3])` as opacity.
+For additive, changing opacity alone does not establish that alpha affects
+emissive RGB; it needs a separately specified and tested contract.
+
+The editor-module `LibraInspectCpuSpriteAlphaCandidate` is only a narrow,
+read-only structural diagnostic for that translucent opacity expression. It
+rejects other opacity shapes, direct pixel access, VertexColor and additive; it
+does not validate the rest of the graph, resource bindings or compiled
+shaders, authorize a project, or change playback. Its focused automation is
+unbuilt and unexecuted. In particular a candidate result must never authorize
+an asset, imply opacity was rendered, or be serialized as material approval.
+
+The existing LFSA1 scene still permits only builtin:white and remains
+experimental; its old material acceptance is not a verified material
+contract. Non-white texture and material delivery remain closed: the ordinary
+CPU Sprite Draw compiler currently emits builtin:white, whereas the separate
+Sprite Animation Draw accepts an asset path. The current LFSA descriptor
+contains no independent project or texture identity. The Ribbon authority
+asserts a different vertex-color contract and cannot be reused as proof of
+Sprite per-instance data. A future explicit profile must bind independent
+project/source/renderer/material/texture identities and artifact digest,
+validate material graph and all dependencies, pin their lifetime and
+invalidation, and distinguish translucent from additive. It must also obtain
+real engine shader/framebuffer evidence and cooked lifetime checks before
+claiming alpha reaches pixels. No fallback or automatic upgrade from LFSA1
+is defined.
+
+Work-in-progress private external carrier: LFXP16/LFSA schema 2 uses a
+108-byte LFSA section. Bytes 0..59 retain the LFSA1 operation layout, except
+schema=2; bytes 60..75, 76..91 and 92..107 carry respectively nonzero project,
+texture resource and material resource UUIDs in canonical big-endian byte
+order. The two resource IDs must differ. All other LFSA1 operation bounds
+still apply. Core parsing accepts this descriptor but proves no scene, asset
+or authority. Its output changes only on success.
+
+The proposed scene 8 contains the same root fields and one Sprite as scene 7,
+with `assetPath` equal to `libera:resource:<texture UUID>` and one extra field
+`materials:[{"slot":0,"path":"libera:resource:<material UUID>"}]`. UUID text
+is lowercase hyphenated canonical format and must match the descriptor. Only
+Alpha blend, billboard, a representable positive drawScale and null animation
+and draw matrix are admitted by the structural inspector. Unknown and duplicate
+fields are rejected. Inspection is not authorization. UE's actual asset
+validation/import and Play continue to reject schema 2 before creating a Host.
+Writer, UI and MCP do not produce or expose it.
+
+This separation is deliberate, not completed external-material playback.
+The existing UE native Sprite primitive retains its UObject/material and waits
+for render-thread removal, but that wait alone is not proof of completion of
+the last GPU consumer. An independent project/source/material/texture approval
+must bind the precise artifact and asset revisions, validated shader contract,
+and lifetime to the actual GPU submission and retirement; source or dependency
+changes must close admission. A new component route must also use the existing
+asset resolver without permitting an override to bypass that approval. Until
+those requirements are implemented and verified, schema 2 stays fail-closed.
+In UE 5.7, FRenderCommandFence's deeper RHIThread mode establishes command
+submission rather than GPU completion; Swapchain mode is not universally
+supported and can fall back to RHIThread. Neither alone establishes the required
+last-consumer GPU lifetime. No actual external-material route exists yet.
+
+Event delivery is an explicit host-side choice, not a change to LFSA1 or the
+editor. The default legacy profile retains the existing single-event delegate:
+an operation producing multiple events fails before broadcasting any of them.
+The experimental pull profile registers exactly one live UObject consumer on
+the game thread before playback. It never broadcasts those Host
+events to the legacy delegate. An advance/stop/force first reserves bounded
+staging and an empty single-batch slot. Host events are popped in original
+order, validated and staged up to EventCapacity (1..4096). An advance commits
+the whole nonempty batch only after Host advance, event and Game IO validation,
+same-epoch alpha capture and Sprite update succeed; stop/force commits after
+the respective Host operation succeeds and the scene is retired. No events
+produces no batch. The consumer must take the entire slot in one game-thread
+operation; only its registered identity can take it. A successful move is
+ownership acceptance, not proof of persistence, downstream side effects or
+exactly-once execution. There is no consumer callback inside publication.
+The component's C++ methods are `ConfigurePrivateCpuSpriteEventConsumer`,
+`TakePrivateCpuSpriteEventBatch`, `TakePrivateCpuSpriteEventLoss` and
+`AbandonPrivateCpuSpriteEventBatch`; the consumer's lifetime must be managed
+by the caller. The Root Effect Component also has explicitly experimental,
+development-only Blueprint diagnostics. Disable Auto Play and register the
+consumer before Play. IDs and epochs are decimal strings, so Blueprint does
+not truncate unsigned values. Taking a batch moves the complete ordered array
+to the caller; mutating that array cannot change the internal slot.
+`OnExperimentalCpuSpriteEventStatusChanged` is a deferred game-thread hint
+to poll status and take a batch or loss, not an event callback or a delivery
+acknowledgement. No batch is sent via both that hint and `OnHostEvent`.
+Batch ID is monotonic for this component's lifetime; the batch also carries
+the Host generation and operation. An active captured advance carries the
+actual topology epoch; a completed advance, stop or force explicitly reports
+that no topology epoch is available, rather than fabricating one.
+
+While a batch is pending, advancement and stop/force/restart or package/GPU
+replacement return Busy before another Host operation; tick time is frozen,
+not accumulated, and Busy is not a successful new frame. Previously committed
+batch data is retained. The consumer must remain alive; invalidated source,
+binding, world, basis or GPU selection quarantines the batch and retires the
+scene. Overflow, unsupported events/Game IO, or failure after destructive
+Host pop retires playback without exposing a partial new batch; events from
+that failed operation may be lost and are not replayed. A stale/quarantined
+batch requires explicit abandonment, which loses it and retires playback, not
+acceptance. A bounded loss slot distinguishes exact discarded batch count from
+an operation failure where the number of lost events is unknown; a failed Host
+operation may have produced none. The game must take this diagnostic before
+restart or changing event mode. The loss slot is not a replay log and taking it
+does not repair events. A quarantined batch is not called lost until explicitly
+discarded. Runtime-error callbacks from an active pull operation are deferred
+until the operation unwinds. During status callbacks mutating playback is Busy;
+take and diagnostic inspection are allowed.
+
+EndPlay makes a best-effort loss notification for a pending batch before the
+Root destroys its internal component. Abrupt component destruction, reentry,
+shutdown or an unavailable listener can prevent this notification; neither
+the slot nor the hint survives component destruction. Callers must take batches
+before teardown. Different consumers, reentrant operations and off-thread calls
+cannot consume them. The bounded staging frame still has fixed upper-bound
+storage even for small systems.
+
+This source connection is unbuilt and unexecuted. In particular, cooked
+asset and material lifetime, callbacks and render-thread retirement still
+require real UE verification. CPU publication requires successful Host
+operation and event validation; a nonterminal advance additionally requires
+same-epoch alpha capture and acceptance by the Sprite update path. That
+acceptance does not mean the render thread or GPU has
+consumed the submission. Event slot publication and render-thread execution
+are not a cross-thread/GPU atomic transaction: a submission can become visible
+before a later CPU-side invalidation retires it, and no instantaneous
+event/pixel equivalence is promised. The existing Sprite consumer passes color alpha
+as PerInstanceCustomData index 3, not mesh vertex color, and its material may
+ignore it; material opacity, visible pixels and an authoring workflow are not
+established. Do not treat this private profile as released engine support.
+
+## Sequential lifecycle producer and C++ host boundary
+
+`updateSequential` requires the complete ordered birth/death history, including
+births and deaths between snapshots. Neither CPU particle snapshots nor the
+existing Property/Signal event queue provide that history. The standalone
+`CpuParticleWorld` now offers an opt-in bounded per-system lifecycle journal;
+see `LbCpuParticles.h` for its serialized ownership, capacity and failure
+contract. The C++ SpawnableHost opt-in capture boundary also has C ABI and
+explicit Unity managed bindings. Other engine adapters, renderers and MCP do
+not consume the journal. The independent legacy snapshot interop is not a journal.
+Do not feed snapshot differences to `updateSequential` as a complete stream.
+
+`SpawnableHostOptions::cpuTopologyJournal` enables bounded per-system capture
+before the first tick of root and child worlds. Prepared worlds retain their
+reservation across reuse. One coordinator per scope/system captures events
+and a matching snapshot with `captureCpuTopologyJournal`; short buffers do not
+drain. Only one capture may be outstanding per host; simulation is Busy until
+`commitCpuTopologyJournal` acknowledges the exact token. Keep the captured
+batch for sequential-update capacity retries. `abortCpuTopologyJournal`
+invalidates the entire host stream, requiring a new host lifetime.
+If failure is already latched, commit/abort discard the pending token and
+return that failure. While a capture is outstanding, force-terminating any
+child, even an unrelated one, cancels the token and permanently invalidates
+the whole host topology as NotReady.
+In journal-enabled hosts, a failed force request latches its result globally,
+including InvalidHandle for an unknown child container.
+Each scope/system may be captured only once per epoch; duplicate drains are
+rejected even after commit. A fixed-length per-host stream table is reserved
+using `cpuTopologyMaxStreamsPerEpoch`. Exceeding that distinct-stream budget
+returns InsufficientWork before consuming history, without failing other
+streams. Retry in a later epoch; meanwhile the journal can still overflow.
+
+The optional C++-only `cpuTopologyRequireCoordinator` mode additionally
+reserves `cpuTopologyMaxCoordinators` lifetime slots per host and enforces a
+single claimed bearer identity per live scope/system across epochs. An unused
+reservation can be abandoned and claimed again with a distinct identity;
+short-buffer and other preflight failures do not consume the journal. It
+requires the journal and rejects the legacy unowned transaction overloads.
+Wrong identities do not affect a valid pending capture; claim during any
+capture is Busy. A full table returns retryable InsufficientWork without
+changing history; serial exhaustion latches host-wide failure. Retired
+scope slots are reclaimed lazily; host generation changes before pool reset
+can reuse instance IDs, including if a subsequent reset step fails. A Busy,
+unsupported or generation-exhausted reset returns before mutation; callers
+must discard their state on every attempt. Once capture starts snapshot/drain,
+abandon latches NotReady for the whole host and cancels any outstanding
+capture, even after an empty capture or commit. Before capture starts, abandon
+only releases the reservation and does not disturb another pending capture.
+Unclaimed/released/retired tokens return InvalidHandle unless a host failure
+has already been latched. Stop/force clear pending capture identity and prune
+retired coordinator identities. An unannounced lost bearer is not
+detectable: its owner must abandon before dropping it. The strict registry
+is used by the internal C++ Ribbon owner factories, but is not connected to
+the C ABI or engine adapters; legacy journal mode still depends on callers to
+enforce lifetime uniqueness.
+For memory and transaction details see `Runtime/TOPOLOGY-PATHS.txt` and
+`LbSpawnableHost.h`. This is not a renderer or authoring feature.
+
+Each consumer must call `validateCpuTopologyJournal` for the capture's epoch
+at a serialized owner/job boundary immediately before submission; Busy and
+all other non-Ok results prohibit old-geometry submission. Epoch invalidation
+is conservative, including operations on sibling scopes. In legacy journal
+mode natural retirement may discard unread history; strict coordinator mode
+holds natural retirement until committed events are drained, with unresolved
+Destroy timing and ordering limitations documented in `Runtime/CPU-RIBBON-OWNER.txt`.
+Stop, force and reset may discard unread history in either mode. Invalidate
+geometry rather than trying to drain an already retired scope.
+The C ABI uses versioned options and 8-byte-aligned caller-owned output and
+scratch, with 40 bytes per lifecycle event and 104 bytes per snapshot node.
+Unity uses `ulong[]` scratch, pins buffers only during the call, and exposes
+canonical UUID conversion via `NativeSignal.ToCanonicalBytes()`. A matching
+new native plugin is required; an older plugin is not silently substituted.
+No C ABI or managed sequential builder is provided, so a coordinator must
+implement or bridge that update before committing a capture. See
+`Runtime/TOPOLOGY-PATHS.txt`, `LbInterop.h` and `LbSpawnableHost.h` for full
+transaction, scope, failure and ownership rules. None of these APIs submit rendering.
+
+The standalone journal reserves world-owned bounded storage when enabled; it
+commits only after a successful whole-world `advance`, including warmup, and
+drains into caller storage. With capture disabled there is no journal
+allocation or event copying, but lifecycle sites still perform an enable check.
+Within an update phase, death order is unspecified and may differ between
+scalar and batch paths; phase/substep order, birth order, and each particle's
+birth-before-death relationship are preserved. Update deaths precede births
+in the following spawn phase. It does not consume Property/Signal queues.
+Overflow or a partially failed simulation operation
+must latch an explicit invalid-stream status, prevent further successful
+reads, and require a new lifetime/subscription; retrying a snapshot cannot
+recover missing transient events. Simulation state itself is not rolled back;
+do not treat a snapshot after a failed advance as a valid replacement history.
+Overflow returns InsufficientWork and stops future advances until reset; the
+same result can originate from simulation failure and does not identify which
+occurred. `clear()` changes the latched status to NotReady and also stops
+future advances; it can therefore replace the original failure reason.
+Host journal validation rejects pending-pump queue backpressure with NotReady;
+it must not be interpreted as a current snapshot. Host simulation failure or
+overflow invalidates every consumer. Implementation and focused tests have
+only been inspected statically, not compiled or executed. Before claiming
+engine or authoring support, verify scalar and batched execution,
+speculative fallback, same-step birth/death, warmup and multiple substeps,
+overflow and partial failures, QueueRejected retries, child retirement,
+stop/force, pool reset and isolation from Property/Signal delivery.
+
+Node and edge arrays form one immutable snapshot; the caller owns their storage
+and serializes mutation versus readers. Builders use caller-owned scratch and
+do not intentionally allocate. Edge indices are snapshot-local and each edge
+also stores both endpoint references. `validate` detects reuse of an index for
+a different identity. `rebindSurvivors` copies edges between still-live
+identities and drops edges incident to missing members, without reconnecting.
+It does not check the actual simulation: the host must supply an accurate live
+snapshot and must not consume an old snapshot as though it were current.
+On the next simulation step, the old snapshot is historical. Capture new live
+nodes and rebind/rebuild before consuming; discard snapshots on host release,
+reset attempt/failure or scope retirement.
+
+## Implemented subset
+
+- One ordering/group key per node, deterministic sequential builder, explicit
+  edges, and directed nearest-K radius edges via a rebuilt uniform grid.
+- Group members, unique incoming/outgoing/either neighbors, Euclidean distance,
+  bounded multi-source hop or nonnegative weighted graph distances, scalar
+  linear/smoothstep/constant falloff, scalar blends, neighbor aggregates and
+  bounded synchronous whole-snapshot scalar neighbor propagation.
+- `LbTopologyComponents.h` provides budgeted weak connected components with
+  optional relation filtering and deterministic snapshot-local labels. Directed
+  edges are treated as undirected; isolated nodes form individual components.
+- Builders report zero written on failure; their output memory is unspecified.
+  Graph-distance output is unspecified on failure. Spatial candidate checks
+  and graph selection/edge inspections use explicit budgets. Search budgets do
+  not include input validation, sorting or spatial cell lookups. A nearest-K
+  limit selects K; it is not an overflow diagnostic.
+- Explicit builder, neighbors and scalar neighbor aggregation use caller-owned
+  index scratch and sorting rather than quadratic duplicate scans. Propagation
+  reuses that collection/reduction path without revalidating the view per node.
+  Explicit builder requires one index per input edge; neighbor queries/aggregates need
+  one per matching edge (plus self for the aggregate). Insufficient scratch
+  is an explicit error. These calls have no time budget; validation and sorting
+  still cost O(V + E log E). Spatial and distance budgets likewise exclude
+  validation and sorting and are not whole-call wall-time limits.
+- `group` is an ordering/query key, not a complete multiple-membership model.
+  Edge relation IDs are caller-defined. Unreachable distance is distinct from
+  zero; equal-distance sources and nearest neighbors use NodeRef order.
+  Coordinates and distances use caller-supplied space and units.
+
+## Scalar attribute propagation (standalone CPU operation)
+
+Authoring intent: spread a scalar such as heat or intensity by one neighborhood
+step, without particles later in snapshot order reading already updated values.
+`propagateNeighbors` implements ONLY the Core operation for this intent. It is
+not wired to an authored attribute, particle stream, compiler, host scheduler,
+engine adapter, editor node, or GPU. No visual result or engine/UI workflow has
+been established. No GPU capability is claimed.
+
+The caller supplies immutable View and scalar input arrays, separate scalar
+output, index scratch, explicit options and a per-call search budget. For every
+snapshot index i:
+
+1. Select neighbors relative to i using Direction and optional relation ID.
+   Incoming reads predecessors; Outgoing reads successors. Undirected edges
+   are traversable in both directions for every Direction.
+2. Optionally add i itself, then sort by snapshot index and deduplicate.
+   Parallel edges (same/different relations, opposite directed edges, mixed
+   directed/undirected edges) never multiply a selected neighbor. Edge weights
+   are ignored, though validate still requires finite nonnegative weights.
+   Self edges in View remain InvalidHandle, even when filtered out or when
+   includeSelf is true. includeSelf adds the current input exactly once.
+3. Reduce selected INPUT scalars using Sum, Average, Minimum or Maximum, in
+   ascending snapshot index / NodeRef order. No read uses output. Average uses
+   checked sum divided by unique count; it can report ArithmeticOverflow even
+   when a mathematically rearranged average would be finite. There is no
+   compensated-sum or arbitrary-precision promise. Finite negative scalars
+   are valid.
+4. An empty set follows the required EmptyNeighbors policy, for all reductions:
+   Error -> InvalidArgument, KeepInput -> values[i], Zero -> explicit scalar 0.
+   No silent identity value for Sum/Minimum/Maximum or implicit empty average.
+
+This is one unweighted pass, not blending with a rate, recursive diffusion,
+multi-hop reachability, iteration to convergence or event propagation. The
+caller can alternate two owned scalar arrays for successive passes, accepting
+each only on Ok and supplying a fresh explicit budget. Do not copy partial
+results back into the input or read a buffer while a pass is writing it.
+
+### Storage, validation and failure
+
+- valueCount and output capacity must each be >= nodeCount; shorter buffers
+  return InsufficientWork before any output/scratch write. Extra scalar input
+  and output capacity are ignored (including nonfinite input suffixes).
+- Scratch capacity is the maximum number of matching incident EDGES for any
+  one node, plus one if includeSelf, before deduplication. Reused for each node,
+  not multiplied by nodeCount. Providing edgeCount + includeSelf entries is a
+  conservative bound if that addition is representable; compute it with
+  checked arithmetic. Short scratch returns InsufficientWork during processing;
+  it can fail even when the final unique neighborhood would fit.
+- All nonempty active spans need nonnull pointers. The checked spans are the
+  node and edge arrays, first nodeCount input/output scalars, and the ENTIRE
+  declared scratchCount index range. All must be pairwise disjoint; exact and
+  partial aliasing, including in-place input/output, return InvalidArgument.
+  Byte-length/address overflow also returns InvalidArgument. Buffers must be
+  valid objects of the declared size/type; range checking cannot validate
+  arbitrary pointers. written is a separate caller-owned scalar and must not
+  alias any span. No storage is retained and no dynamic storage is allocated.
+- Preflight order: validate option enums, check scalar capacities, check
+  pointers/ranges/overlap BEFORE dereferencing the View, validate the whole View,
+  then check ALL nodeCount input scalars for finiteness. NonFinite is returned
+  even for an isolated node or a
+  scalar excluded by filtering/Zero policy. Invalid/stale edges are rejected
+  even if a relation filter would exclude them. This stage writes neither
+  output nor scratch. As with other APIs, written is set to zero at entry.
+- Processing can fail on budget exhaustion, scratch shortage, Error policy,
+  or accumulation overflow. On ANY failure written=0; output may contain an
+  already-written prefix, scratch is unspecified, and the WHOLE output must be
+  discarded. There is no transactional rollback or resumable prefix.
+  Success writes exactly nodeCount outputs and sets written=nodeCount.
+  Output beyond nodeCount and scratch beyond scratchCount are untouched.
+- Empty View with valid options accepts null/zero buffers and zero budget,
+  returns Ok and written=0, including Error/includeSelf. An isolated node with
+  includeSelf needs one scratch entry and returns its own finite input.
+
+### Cost and search bound
+
+Every node begun consumes one budget unit and every inspected edge consumes
+one, BEFORE relation/incidence filtering. A complete pass therefore consumes
+exactly V*(E+1) units, including isolated nodes and filters matching no edges.
+The implementation decrements a remaining counter rather than multiplying
+counts, avoiding budget arithmetic overflow. Zero budget on a nonempty valid
+snapshot returns InstructionBudgetExceeded; exactly sufficient budget succeeds
+if other contracts hold. Insufficient scratch may stop a node before all its
+edges are inspected. Competing failures are not a retry/continuation protocol.
+
+The search budget is NOT a wall-time or whole-call instruction bound. One
+O(V+E) View validation and O(V) scalar validation are outside it, as are sorting
+and reduction. Total worst-case work is
+O(V+E + V*E + sum(k_i * log(k_i+1))), with k_i the pre-dedup candidate count
+including self; caller scratch is O(max k_i). Edges are rescanned per node:
+this is not an adjacency-index implementation and should not be advertised as
+linear-time propagation on large graphs. Callers must bound snapshot sizes,
+scratch capacity AND search budget. No hidden repeated passes occur.
+
+Focused source coverage in TopologyTests.cpp includes a two-pass chain proving
+snapshot rather than in-place cascading behavior; all four reductions; relation
+and direction handling; undirected and parallel edges; self inclusion; isolated
+nodes/empty View; explicit empty policies; deterministic, cancellation-sensitive
+edge reordering; exact/short budgets; guarded scratch/output capacities; null,
+nonfinite, stale and invalid input; partial output failures; overlap and byte
+range overflow; and finite Sum/Average overflow. These changes have only been
+inspected statically: builds, test execution and engine startup were prohibited.
+Runtime correctness remains to be established by the user's build and focused
+test execution. No engine/UI or GPU acceptance criterion is closed by this work.
+
+Not implemented: automatic topology scheduling, standalone enforced scope
+allocation, definition serialization and capability metadata, multiple group
+membership, event/attribute adapters, incremental spatial updates, reconnect or
+history policies, general path/strong-component queries, geodesic distance, vector or
+color operations, weighted propagation, and multi-pass/convergence scheduling.
+Neither renderer consumption nor actual authoring workflow is established by
+this API.

@@ -21,6 +21,7 @@ public partial class GraphNodeView : UserControl
     {
         if (e.Source is Visual source &&
             (ReferenceEquals(source, DetailsToggle) || source.GetVisualAncestors().Contains(DetailsToggle) ||
+             ReferenceEquals(source, AdvancedToggle) || source.GetVisualAncestors().Contains(AdvancedToggle) ||
              source.GetSelfAndVisualAncestors().OfType<Button>().Any()))
             return;
 

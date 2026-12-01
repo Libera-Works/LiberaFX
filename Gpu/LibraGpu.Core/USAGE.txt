@@ -41,6 +41,12 @@ Editable ReadUniform ops: deltaTime, time, emitterPosition.
 Host must initially zero particle storage, supply finite uniforms, bind the actual
 80-byte StructuredBuffer, and dispatch ordered flow with required UAV barriers.
 numthreads(64,1,1), capacity-based ceil(capacity/64) dispatch-group metadata.
+Unity source also contains private, separately compiled <entry>_Trace variants
+for adapter inactive recording. These write actual spawn admission and ordered
+per-lane execution witnesses; normal entry points do not require those bindings.
+They are not advertised as topology support or a completed particle receipt.
+See Runtime/Integrations/GPU-PARTICLE-RESOURCES.txt for the unimplemented
+identity/source-ticket seal, selector, CPU commit and last-consumer boundaries.
 Spawn bounds by actual/capacity and spawnStart/spawnCount (overflow-safe).
 Spawn touches only dead slots and initializes Position=emitterPosition, Age=0,
 Velocity=0, Lifetime=1, Color=1, Size=1, Rotation=0, Alive=1, deterministic Seed.
@@ -259,6 +265,250 @@ Shared frontends / support / verification:
     noise cases and54 math cases across18 kernels, guard/seed/range checks and
     curl central-difference divergence -1.0e-5. The library remains source-export;
     runtime execution belongs to that backend, not CompiledGpuProgram itself.
+
+Internal topology preparation contract (not connected or supported):
+  The Editor/Tests/Resources Unity compute file is the HLSL source, excluded
+    from Unity player Resources; GpuTopologyPrepareShaderExport strips its
+    kernel pragmas and adds the Unreal platform include. The Godot GLSL is a
+    separately maintained port; direct GPU readback parity remains required.
+  A nonzero emitter-lifetime scope is supplied by the future host. The logical
+    range is start..capacity-1 then 0..; occupied slots consume no ID. Each
+    eligible slot gets a unique increasing nonzero birth ID up to INT64_MAX.
+    Frame index and GPU lane scheduling do not determine order.
+  For N requested slots and G=ceil(N/64), scan uses G groups of 64, six
+    shared-memory prefix steps per group, then one lane scans G group totals.
+    Clear, reserve and seal are each single-lane O(G); scan and plan are O(N).
+    Scratch is 16*N + 4*G bytes, plus 32 bytes state; the future committed
+    sidecar requires another 8*capacity bytes. Account for all allocations,
+    checked bounds, aggregate/device limits and existing program work memory.
+  Shared status contract (HLSL/GLSL): Idle=0, Ready=1, Failed bit=2,
+    Scanning=4, Planning=8. Status access is atomic. Only exact Ready after
+    Seal and its subsequent GPU-visible barrier permits consuming *scratch*
+    proposals. Failed is sticky; proposal/ID scratch may be partially written
+    on failure and is never an observable committed result. Clear transitions
+    Idle->Scanning; Reserve transitions Scanning->Planning; Plan marks each
+    completed group only after all its lanes finish; Seal checks every marker
+    and transitions Planning->Ready. Missing scan/plan groups are detected.
+    An already-completed group marker or group offset above Count fails that
+    group before it writes planned IDs. A repeated Plan separated by the
+    required barrier fails; a partial earlier Plan followed by another may
+    still write other groups' scratch before failure is visible. Over-dispatch
+    sets Failed; a concurrent in-range group may still write
+    scratch. No consumer may run concurrently or rely on a flag mid-dispatch.
+  Host MUST validate an 8-word state buffer, all bindings, strides, checked
+    allocation sizes, nonaliasing, capacities, device dispatch and budget
+    limits before submission. An invalid state buffer cannot report failure.
+    Count is at most 4,194,240 (65,535 groups); device limits may be lower.
+    Capacity must be nonzero, Start < Capacity, Count <= Capacity; group
+    dispatch is one-dimensional. Clear/Reserve/Seal use exactly (1,1,1);
+    Scan/Plan use exactly (ceil(Count/64),1,1), skipped only when Count=0.
+    Bind the same non-overlapping resources and identical parameters to every
+    pass; particles, scope and committed counter must remain unchanged.
+    Each invocation starts with a fresh Idle state and scope/counter snapshot.
+    Clear -> Scan -> Reserve -> Plan -> Seal, with a GPU-visible barrier
+    before the first pass, between every pass and after Seal, before any
+    consumer. Never overlap invocations or dispatches, including duplicate
+    Plan calls: the marker check is not a cross-dispatch synchronization
+    primitive and cannot make an omitted barrier safe. The host must submit
+    each required pass exactly once in order, and must not
+    accept a stale Ready from an earlier invocation or omit Seal. Missing all
+    work or using the wrong buffers cannot be detected by the shader itself.
+    Retain resources until all queued work and consumers retire. No CPU wait
+    is inherent; isolated backend tests perform synchronous readback.
+  These passes do not commit particles/IDs, suppress draws, allocate scopes,
+    notify the host, or manage retirement. They are not exposed through
+    authoring or MCP. Future enablement requires those pieces for all three
+    engines, plus generated-source, package/version, device and MCP checks.
+  GPU Particle UI/UX is not considered complete: after topology, the first
+    GPU Particle release also needs CPU-aligned authoring, multiple renderer
+    addition, progressive disclosure and MCP authoring. Field is later work;
+    this prototype must not preclude those directions.
+  Focused, unverified GPU checks: Unity Editor entry point
+    LiberaFx.Unity.Editor.LibraGpuTopologyPrepareVerification.Run (see Editor
+    Tests/VALIDATION.txt); Unreal automation
+    Libra.GPU.Compute.TopologyPrepareReadback (WITH_DEV_AUTOMATION_TESTS);
+    Godot Tests/RunGpuTopologyPrepare.ps1 using a new isolated artifact path.
+    Tests/Verify-GpuTopologyPrepareSources.ps1 checks HLSL mirroring and the
+    status wire values of the independent GLSL port. These checks do not prove
+    execution, backend parity, rendering, or package behavior until run.
+
+Internal identity commit-candidate prototype (not spawn or playback):
+  Separately compiled Editor-only Unity / Unreal test shader and Godot GLSL
+    build a complete *inactive* identity sidecar from a sealed preparation.
+    No particles, live sidecar, committed counter, scope allocator or draw
+    arguments are modified. This is a staged candidate, NOT a committed birth.
+  Exactly one lane validates the entire active sidecar's live slots (nonzero
+    IDs <= committed last), and rechecks every plan against current liveness,
+    eligibility, strict circular birth order, nonzero 63-bit counter overflow,
+    total and proposed last. It then copies the old sidecar and overlays
+    births in the inactive buffer. Dead slots outside the range retain stale
+    IDs and must not be interpreted without liveness. An existing live ID's
+    uniqueness and scope membership are host invariants, not proven by this
+    pass. A preexisting alive slot without an identity fails; migrating existing
+    GPU particles into a topology scope is deliberately not implemented.
+  Candidate state is nine uint32 words: status, scope low/high, proposed last
+    low/high, count, source selector, transaction nonce low/high.
+    A seven-word immutable SourceTicket is captured before preparation:
+    source selector, scope low/high, committed last low/high, nonce low/high.
+    The shader checks ticket scope/counter against preparation and stamps the
+    selector and nonzero nonce into candidate state. A ticket is only valid
+    when the host binds it to the actual same immutable source resources.
+    Idle=0, Ready=1, Failed bit=2, Writing=4. Fresh separate
+    state and nonaliasing resources are mandatory. Invalid state capacity
+    cannot report failure. The host checks dimensions/strides, allocation
+    arithmetic, all device limits and source snapshot identity on admission.
+    The active sidecar, preparation scope and committed counter MUST be from
+    the same unchanged scope/generation; the shader cannot prove freshness.
+    Keep particles, all inputs and parameters immutable through both passes.
+  Order: full preparation -> barrier -> candidate (1,1,1) -> barrier -> examine
+    exact Ready. Never examine candidate data before dispatch completes; a
+    duplicate or overdispatch can leave partial candidate bytes and sticky
+    Failed. Missing dispatch cannot be detected from uninitialized/stale state;
+    submit exactly once and use a fresh Idle state. A bad input detected by the
+    single lane is rejected before candidate data or metadata writes.
+    Neither Ready nor the status word atomically swaps an active snapshot.
+  A future real transaction must also stage particle initialization, counter,
+    topology and indirect draw state, then publish ONE generation only after
+    every stage succeeds and all required GPU barriers complete. Failed or
+    incomplete work must leave the previous generation visible; handle
+    allocation/device loss, scope reuse, death/rebirth and retirement. A
+    GPU-only status gate or validated indirect submission is required before
+    consumers; CPU readback alone is not production synchronization.
+  This intentionally serial O(capacity + count) correctness prototype rejects
+    capacity > 4096; it is not a scalable runtime algorithm. Memory accounting
+    adds two distinct 8*capacity sidecars, 36 candidate-state bytes and
+    28 ticket bytes to prepare scratch, with checked totals and device limits.
+    A future parallel
+    design needs group completion and transaction-wide failure gating.
+  Unrun focused checks: Unity
+    LibraGpuTopologyCommitCandidateVerification.Run, Unreal
+    Libra.GPU.Compute.TopologyCommitCandidateReadback and Godot
+    RunGpuTopologyPrepare.ps1 cover synthetic candidate inputs, including
+    liveness/identity/plan/count/terminal bounds and ticket failure cases.
+    All three also have a prepare-to-candidate-to-publish test chain below.
+    Source parity checks cover exact HLSL mirroring and GLSL constants, not
+    semantic equivalence. No feature is exposed in UI, MCP or runtime.
+
+Internal generation-selector publication prototype (not runtime support):
+  The isolated publish shader admits only exact Ready identity and particle
+    receipts with matching scope, proposed last, birth count, source selector
+    and nonzero 64-bit transaction nonce. It checks both immutable descriptor
+    records, the 63-bit counter addition and then conditionally changes ONE
+    uint32 selector with compare-exchange. Existing prepare-to-publish chains
+    use synthetic particle receipts. A separate limited stage prototype below
+    can produce a receipt, but neither establishes a production commit.
+  Selector bit 0 selects a host-bound snapshot slot; the upper 31 bits are a
+    nonzero monotonically increasing generation. Candidate stamps the old
+    selector; publish requires that exact old selector and flips the slot
+    while incrementing generation. Generation 0 is invalid; generation
+    0x7fffffff is terminal. Candidate rejects a ticket at that terminal
+    generation, so publisher report=exhausted is reachable in current tests
+    only with synthetic ready receipts, not from a real candidate chain.
+    Never wrap or reset/reuse a selector while ANY
+    old producer, consumer, readback or resource may still exist. A new
+    lifetime must retire all old GPU work and use fresh storage. Nonces are
+    host-issued, nonzero and never reused within that lifetime.
+  Each eight-word descriptor is selector, scope low/high, last low/high, nonce
+    low/high, birth count. For the proposed descriptor, all fields must match
+    both receipts and the next selector. The source descriptor must match
+    the old selector, scope and committed last (which plus count must equal
+    proposed last). Neither descriptor nor particle data is written by the
+    publisher. The host must bind identity, particle and descriptor data to
+    exactly the same nonce, source generation, scope, range and transaction.
+    Receipts are not cryptographic proofs and do not validate actual payloads.
+  The single-word CAS is the sole publication point, not the report. The
+    separate fresh report word is idle=0, success=1, invalid=2, stale=3,
+    exhausted=4, busy=5; malformed report capacity cannot signal failure.
+    Extra groups are inert; a duplicate using the same report is inert. A
+    missing dispatch leaves idle, not success. Never reuse/reset a report
+    while its work is pending. A second report against the same immutable
+    descriptors after the first CAS gets stale; once two or more generations
+    have advanced, a recycled source or target descriptor can instead fail
+    the earlier validation and report invalid. Both leave the selector
+    unchanged. Descriptor validation precedes CAS, so report=invalid does not
+    prove that the candidate was current, and report=stale is not guaranteed
+    for every obsolete candidate. The recycled-descriptor test is synthetic;
+    it does not permit recycling while real work remains in flight.
+    Status/report only becomes meaningful after
+    the dispatch and its GPU-visible barrier, and device loss is not success.
+  Crucial host prerequisites are NOT implemented: reserve an inactive slot
+    exclusively before any staging writes and keep it inaccessible to all
+    old readers; never overwrite a currently selected or in-flight slot,
+    even when staging a stale transaction. Keep BOTH slots, descriptors and
+    tickets immutable for every reader/producer until proper GPU retirement.
+    CAS prevents stale selection, but cannot undo an earlier unsafe slot
+    overwrite. Do not overlap transactions or mutate their bindings without
+    an explicit scheduler/ownership protocol. Consumers must read the
+    selector once and use that one generation for every particle, ID,
+    topology, counter, indirect argument and draw input; the existing draws
+    do not do this.
+  Required backend order is preparation -> visibility barrier -> candidate
+    and real particle/topology staging -> completion/visibility barriers ->
+    publish -> visibility barrier -> generation-gated consumers/draw. Queue
+    ownership, UAV/resource transitions and cross-queue fences must match
+    each API; no shader flag substitutes for these barriers. Unity dispatches,
+    Unreal RDG passes, and Godot compute/presentation need explicit reviewed
+    integration, including failure handling, resource allocation, device loss,
+    scope teardown and retirement. None is supplied by this test-only shader.
+  Unrun readback tests: Unity LibraGpuTopologyPublishPrototypeVerification.Run
+    plus the prepare-to-candidate-to-selector chain in
+    LibraGpuTopologyCommitCandidateVerification.Run; Unreal
+    Libra.GPU.Compute.TopologyPublishPrototypeReadback and
+    Libra.GPU.Compute.TopologyPrepareCandidatePublishReadback; Godot
+    RunGpuTopologyPrepare.ps1. Each chain uses real prepare and candidate
+    dispatches plus a synthetic particle receipt; Unreal and Godot also
+    include an overflow chain that must not publish. Standalone publisher
+    tests use synthetic identity and particle receipts. Godot chains one
+    local compute list with a barrier between every pass; Unreal declares RDG
+    read/write dependencies in one graph; Unity uses ordered dispatches.
+    Test buffer uploads precede these submissions; they do not establish or
+    validate production cross-submission or cross-queue barriers.
+    These are test-local submissions, not proof of production cross-queue or
+    draw barriers, resource retirement, or production particle staging.
+    Tests/Verify-GpuTopologyPrepareSources.ps1 includes HLSL mirroring and a
+    GLSL CAS spelling check, not semantic or barrier verification.
+
+Internal spawn-only particle stage prototype (not runtime support):
+  Init and Seal use one GPU lane, capacity 1..4096, and the same nine-word
+    status/metadata layout as identity state. Init requires a fresh idle
+    receipt, validates identity/ticket and buffer lengths, copies all 80-byte
+    active particles into separate inactive storage, then stamps metadata.
+    After the host's ordered spawn work and a GPU visibility barrier, Seal
+    checks the same identity/ticket, circular eligible flags, sequential
+    planned and candidate IDs, count and last ID. Every birth must be alive,
+    finite and have valid age/lifetime; occupied and out-of-range particles
+    and IDs must remain bitwise unchanged. Seal changes writing=4 to ready=1
+    only if all checks pass; failed has bit 2. Short receipt buffers cannot
+    report failure. Only an exact ready status after the final dispatch and
+    its barrier is consumable. Duplicate dispatch or extra groups fail, but
+    scratch may already be partly written, so never expose it on failure.
+  The seal checks a narrow payload invariant, NOT proof that the intended
+    shader ran or completed. A missing spawn can pass if staged payloads were
+    otherwise made to satisfy it, and zero births cannot prove execution.
+    The host must allocate fresh nonaliasing resources, initialize the receipt,
+    reserve the inactive slot, bind the exact same immutable resources and
+    nonce throughout, order every dispatch, and enforce GPU visibility. No
+    overlapping transaction or in-flight consumer may reuse these resources.
+    Init/Seal do not isolate custom buffers, textures, global side effects,
+    update stages, stillborn particles or other simulation resources.
+  Unrun readback checks: Unity
+    LibraGpuTopologyParticleStageVerification.Run dispatches the generated
+    Emitter.compute spawn into staged storage with synthetic identity,
+    plan and descriptors, followed by Seal and publisher. The fixture must
+    be resource-free, custom-free, and not require emitter matrices. Unreal
+    Libra.GPU.Compute.TopologyParticleStageReadback uses a test-only synthetic
+    GPU spawn mutation between RDG Init and Seal; it does not dispatch the
+    interpreter. Godot RunGpuTopologyPrepare.ps1 uses CPU-uploaded synthetic
+    staged particles after a test-only submission/sync boundary, not the
+    interpreter. Both use synthetic identity, plan and descriptors. These
+    checks are not yet executed and do not validate production synchronization.
+    Source parity checks mirror HLSL and compare GLSL wire constants only.
+  Production simulation and draw remain entirely unconnected. A safe route
+    additionally needs atomic slot reservation, generation-scoped particle
+    and custom/other resources, real dispatch completion evidence, supported
+    death/update semantics, fail-closed scheduling, API and cross-queue
+    barriers, a single selector read for all draw and indirect resources,
+    and retirement, teardown and device-loss handling.
 
 Implemented: all common math, four noise ops and SampleFlowMap listed above; graph/DSL/packet
   lowering, metadata and shader source. Future: clamped five-bound Fit convenience,

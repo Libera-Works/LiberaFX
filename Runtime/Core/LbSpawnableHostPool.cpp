@@ -6,6 +6,27 @@
 namespace liberafx {
 using namespace spawnable_host_detail;
 
+bool SpawnableHost::reserveEffectWorldExecution() noexcept
+{
+    auto expected = Impl::ExecutionReservation::None;
+    return impl_->executionReservation.compare_exchange_strong(expected, Impl::ExecutionReservation::EffectWorld,
+        std::memory_order_acq_rel, std::memory_order_acquire);
+}
+void SpawnableHost::releaseEffectWorldExecution() noexcept
+{
+    impl_->executionReservation.store(Impl::ExecutionReservation::None, std::memory_order_release);
+}
+bool SpawnableHost::reserveCpuRibbonExecution() noexcept
+{
+    auto expected = Impl::ExecutionReservation::None;
+    return impl_->executionReservation.compare_exchange_strong(expected, Impl::ExecutionReservation::CpuRibbon,
+        std::memory_order_acq_rel, std::memory_order_acquire);
+}
+void SpawnableHost::releaseCpuRibbonExecution() noexcept
+{
+    impl_->executionReservation.store(Impl::ExecutionReservation::None, std::memory_order_release);
+}
+
 bool SpawnableHost::supportsPoolReuse() const noexcept
 {
     return impl_->callbackReuseSafe;
@@ -16,7 +37,8 @@ bool SpawnableHost::supportsWorkerExecution() const noexcept
 }
 bool SpawnableHost::supportsSharedExecution() const noexcept
 {
-    if (impl_->operationActive || impl_->executionDebugAttached)
+    if (impl_->executionReservation.load(std::memory_order_acquire) == Impl::ExecutionReservation::CpuRibbon ||
+        impl_->operationActive || impl_->executionDebugAttached)
     {
         return false;
     }
@@ -58,12 +80,34 @@ std::size_t SpawnableHost::simulationWorkEstimate() const noexcept
 Result SpawnableHost::resetForPoolReuse() noexcept
 {
     auto& host=*impl_;
+    auto reservation = Impl::DirectReservation{host.executionReservation};
+    if (!reservation.acquired)
+    {
+        return Result::Busy;
+    }
     if (host.operationActive) return Result::Busy;
     if (!supportsPoolReuse()) return Result::UnsupportedBinary;
     auto operation=OwnerOperation(host.operationActive);
     auto generation=std::uint64_t{};
     auto status=nextHostGeneration(generation);
     if (status!=Result::Ok) return status;
+    // Invalidate all old targets before any world can be reset or recycled,
+    // even if a later reset operation fails and the slot is quarantined.
+    if (host.options.cpuTopologyJournal)
+    {
+        if (host.options.cpuTopologyRequireCoordinator)
+        {
+            host.cpuRibbonOutputQuarantined = true;
+        }
+        if (host.topologyContinuation)
+        {
+            host.topologyContinuation->cancel();
+        }
+        host.debugGeneration = generation;
+        host.failure = Result::NotReady;
+        host.clearTopologyCapture();
+        host.clearTopologyCoordinators();
+    }
     for (auto &state : host.templates)
     {
         status = state->pool->resetForPoolReuse();
@@ -99,6 +143,10 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     if (numericBytes) std::memset(host.rootWork.data,0,numericBytes);
     status=host.rootInstance->enableForceRequests();
     if (status==Result::Ok && host.cpuParticles) status=host.cpuParticles->resetForPoolReuse();
+    if (status==Result::Ok && host.cpuParticles && host.options.cpuTopologyJournal)
+    {
+        status=host.cpuParticles->enableAllLifecycleJournals(host.options.cpuTopologyJournalCapacityPerSystem);
+    }
     if (status==Result::Ok && host.gameIo) status=host.gameIo->resetBindings();
     if (status!=Result::Ok) { host.failure=status; return status; }
     if (host.gameIo) host.lifecycle.emplace(*host.rootInstance,*host.gameIo);
@@ -113,8 +161,13 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     host.nextToken=host.nextScopeTag=1; host.currentOwnerTag=0;
     host.activeCpuParticles=nullptr;
     host.started=host.rootEnding=host.rootFinished=host.rootStopped=false;
+    host.rootEmissionEnd=std::numeric_limits<double>::infinity();
     host.rootDestroySent=host.pendingPump=host.rootForced=false;
-    host.failure=Result::Ok; host.debugGeneration=generation;
+    host.failure=Result::Ok; host.cpuRibbonOutputQuarantined=false; host.cpuRibbonPublicationBlocked=false;
+    host.debugGeneration=generation; host.topologyEpoch=1;
+    host.topologyCaptureSequence=host.topologyCaptureToken=0;
+    host.topologyCoordinatorSequence=host.topologyCaptureCoordinator=0;
+    host.topologyStreamCount=0;
     host.executionDebugAttached=false;
     return Result::Ok;
 }

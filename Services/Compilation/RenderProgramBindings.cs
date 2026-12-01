@@ -135,9 +135,24 @@ public static class RenderProgramBindings
         var gpuDrawTransforms = new List<object>();
         var gpuEmitterTransforms = new List<object>();
         var gpuBurstTriggers = new List<object>();
+        var gpuSpawnRates = new List<object>();
         foreach (var node in nodes.Values.Where(node => GpuParticleEditorService.IsGpu(node.Kind)))
         {
             if (options?.HiddenPreviewNodeIds?.Contains(node.Id) == true) continue;
+            var spawnRate = connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == "spawnRate");
+            if (spawnRate is not null)
+            {
+                if (!allowSourceMetadata) throw new InvalidDataException("A connected GPU spawn rate requires effect-package playback.");
+                if (GpuParticleEditorService.ReadState(node).Fluid2D is not null)
+                    throw new InvalidDataException("GPU spawn rate cannot drive a Fluid2D simulation.");
+                var source = nodes[spawnRate.SourceNodeId];
+                var sourceDefinition = GraphNodeDefinition.Find(source.Kind)
+                    ?? throw new InvalidDataException("GPU spawn rate source definition is missing.");
+                var component = sourceDefinition.TypeName.StartsWith("BreakVector", StringComparison.Ordinal)
+                    ? sourceDefinition.OutputPorts!.ToList().FindIndex(port => port.Id == spawnRate.SourcePortId) : 0;
+                if (component is < 0 or > 3) throw new InvalidDataException("Invalid GPU spawn rate source component.");
+                gpuSpawnRates.Add(new { nodeId = node.Id, sourceNodeId = source.Id, sourceComponent = component });
+            }
             var burstCounter = connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == "burstCounterNode");
             var burstValue = connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == "burstValueNode");
             if (burstCounter is not null && burstValue is not null)
@@ -423,6 +438,12 @@ public static class RenderProgramBindings
             {
                 var document = JsonNode.Parse(bytes)!;
                 document["gpuBurstTriggers"] = JsonSerializer.SerializeToNode(gpuBurstTriggers, JsonOptions);
+                bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
+            }
+            if (gpuSpawnRates.Count != 0)
+            {
+                var document = JsonNode.Parse(bytes)!;
+                document["gpuSpawnRates"] = JsonSerializer.SerializeToNode(gpuSpawnRates, JsonOptions);
                 bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
             }
             if (proceduralResources.Length != 0)

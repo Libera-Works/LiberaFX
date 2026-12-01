@@ -9,11 +9,15 @@
 
 namespace liberafx { class SpawnableHost; class SpawnableHostPool; struct CpuParticleSnapshot; struct CpuParticleTiming; namespace host { struct ParameterDeltaUpdate; } }
 class ULibraSpawnableAsset;
+class ULibraRibbonProjectAuthority;
 class UCameraComponent;
 class UMaterialInterface;
+class UWorld;
 class FLibraSpawnableRenderState;
 class FLibraSpawnableDebugState;
 class FLibraSkeletalPoseRuntime;
+class FLibraCpuRibbonComponentState;
+class FLibraCpuSpriteTopologyState;
 struct LibraParticleMaterialValues;
 
 // Keep deletion of these private runtime types out of the UHT-generated
@@ -40,11 +44,108 @@ struct FLibraSkeletalPoseRuntimeDeleter
 {
     void operator()(FLibraSkeletalPoseRuntime* value) const;
 };
+struct FLibraCpuRibbonComponentStateDeleter
+{
+    void operator()(FLibraCpuRibbonComponentState* value) const;
+};
+struct FLibraCpuSpriteTopologyStateDeleter
+{
+    void operator()(FLibraCpuSpriteTopologyState* value) const;
+};
 
 using FLibraSpawnableHostPtr = TUniquePtr<liberafx::SpawnableHost, FLibraSpawnableHostDeleter>;
 using FLibraSpawnableRenderStatePtr = TUniquePtr<FLibraSpawnableRenderState, FLibraSpawnableRenderStateDeleter>;
 using FLibraSpawnableDebugStatePtr = TUniquePtr<FLibraSpawnableDebugState, FLibraSpawnableDebugStateDeleter>;
 using FLibraSkeletalPoseRuntimePtr = TUniquePtr<FLibraSkeletalPoseRuntime, FLibraSkeletalPoseRuntimeDeleter>;
+using FLibraCpuRibbonComponentStatePtr = TUniquePtr<FLibraCpuRibbonComponentState, FLibraCpuRibbonComponentStateDeleter>;
+using FLibraCpuSpriteTopologyStatePtr = TUniquePtr<FLibraCpuSpriteTopologyState, FLibraCpuSpriteTopologyStateDeleter>;
+
+// Experimental pull contract. A take is not an external side-effect guarantee.
+UENUM(BlueprintType)
+enum class ELibraPrivateCpuSpriteEventOperation : uint8
+{
+    Advance,
+    Stop,
+    Force
+};
+
+UENUM(BlueprintType)
+enum class ELibraPrivateCpuSpriteEventLossReason : uint8
+{
+    OperationFailed,
+    Abandoned,
+    Teardown
+};
+
+UENUM(BlueprintType)
+enum class ELibraCpuSpriteEventDiagnosticStatus : uint8
+{
+    Empty,
+    BatchReady,
+    BatchQuarantined,
+    LossPending
+};
+
+struct FLibraPrivateCpuSpriteEventLoss
+{
+    uint64 LossId = 0;
+    uint64 HostGeneration = 0;
+    uint64 BatchId = 0;
+    ELibraPrivateCpuSpriteEventLossReason Reason = ELibraPrivateCpuSpriteEventLossReason::OperationFailed;
+    ELibraPrivateCpuSpriteEventOperation Operation = ELibraPrivateCpuSpriteEventOperation::Advance;
+    int32 KnownEventCount = 0;
+    bool bCountExact = false;
+};
+
+struct FLibraPrivateCpuSpriteEventBatch
+{
+    uint64 HostGeneration = 0;
+    uint64 BatchId = 0;
+    uint64 TopologyEpoch = 0;
+    bool bHasTopologyEpoch = false;
+    ELibraPrivateCpuSpriteEventOperation Operation = ELibraPrivateCpuSpriteEventOperation::Advance;
+    TArray<FLibraSpawnableHostEvent> Events;
+};
+
+USTRUCT(BlueprintType)
+struct FLibraCpuSpriteEventBatchDiagnostic
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libra Runtime|Experimental")
+    FString HostGeneration;
+    UPROPERTY(BlueprintReadOnly, Category = "Libra Runtime|Experimental")
+    FString BatchId;
+    UPROPERTY(BlueprintReadOnly, Category = "Libra Runtime|Experimental")
+    FString TopologyEpoch;
+    UPROPERTY(BlueprintReadOnly, Category = "Libra Runtime|Experimental")
+    bool bHasTopologyEpoch = false;
+    UPROPERTY(BlueprintReadOnly, Category = "Libra Runtime|Experimental")
+    ELibraPrivateCpuSpriteEventOperation Operation = ELibraPrivateCpuSpriteEventOperation::Advance;
+    UPROPERTY(BlueprintReadOnly, Category = "Libra Runtime|Experimental")
+    TArray<FLibraSpawnableHostEvent> Events;
+};
+
+USTRUCT(BlueprintType)
+struct FLibraCpuSpriteEventLossDiagnostic
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libra Runtime|Experimental")
+    FString LossId;
+    UPROPERTY(BlueprintReadOnly, Category = "Libra Runtime|Experimental")
+    FString HostGeneration;
+    UPROPERTY(BlueprintReadOnly, Category = "Libra Runtime|Experimental")
+    FString BatchId;
+    UPROPERTY(BlueprintReadOnly, Category = "Libra Runtime|Experimental")
+    ELibraPrivateCpuSpriteEventLossReason Reason = ELibraPrivateCpuSpriteEventLossReason::OperationFailed;
+    UPROPERTY(BlueprintReadOnly, Category = "Libra Runtime|Experimental")
+    ELibraPrivateCpuSpriteEventOperation Operation = ELibraPrivateCpuSpriteEventOperation::Advance;
+    UPROPERTY(BlueprintReadOnly, Category = "Libra Runtime|Experimental")
+    int32 KnownEventCount = 0;
+    UPROPERTY(BlueprintReadOnly, Category = "Libra Runtime|Experimental")
+    bool bCountExact = false;
+};
 
 USTRUCT(BlueprintType)
 struct FLibraSpawnableAssetBinding
@@ -93,6 +194,23 @@ class LIBRARUNTIMEFORUNREAL_API ULibraSpawnableComponent : public UActorComponen
 
 public:
     void ClearPreviewDebugDraw();
+    bool IsPrivateCpuRibbonActive() const { return PrivateRibbon.IsValid(); }
+    bool IsPrivateCpuSpriteTopologyActive() const { return PrivateSpriteTopology.IsValid(); }
+    // Explicit, one-consumer, game-thread-only mode. nullptr selects the
+    // previous single-event delegate profile. Never changes ordinary LFXP.
+    ELibraRuntimeResult ConfigurePrivateCpuSpriteEventConsumer(UObject* consumer);
+    ELibraRuntimeResult TakePrivateCpuSpriteEventBatch(UObject* consumer,
+        FLibraPrivateCpuSpriteEventBatch& batch, bool& hasBatch);
+    // Explicitly loses a pending batch and retires playback; not an acceptance.
+    ELibraRuntimeResult AbandonPrivateCpuSpriteEventBatch();
+    ELibraRuntimeResult TakePrivateCpuSpriteEventLoss(FLibraPrivateCpuSpriteEventLoss& loss, bool& hasLoss);
+    ELibraRuntimeResult RetirePrivateCpuSpriteEventBatchForTeardown();
+    bool HasPrivateCpuSpriteEventBatch() const { return !PrivateSpriteEventBatch.Events.IsEmpty(); }
+    uint64 PrivateCpuSpriteBatchId() const { return HasPrivateCpuSpriteEventBatch() ? PrivateSpriteEventBatch.BatchId : 0; }
+    uint64 PrivateCpuSpriteLossId() const { return PrivateSpriteEventLoss.LossId; }
+    bool IsPrivateCpuSpriteBatchQuarantined() const { return HasPrivateCpuSpriteEventBatch() && bPrivateSpriteBatchInvalid; }
+    bool IsPrivateCpuSpriteOperationInProgress() const { return bPrivateSpriteOperation; }
+    void InvalidatePrivateCpuSpritePlayback();
     bool IsPreviewDebugDrawSuppressed() const { return bSuppressPreviewDebugDraw; }
     ULibraSpawnableComponent();
     static bool EnsureProceduralMaterialMasters(FString& error);
@@ -108,6 +226,19 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libra Runtime")
     TObjectPtr<ULibraSpawnableAsset> Package;
+
+    // Independent project-owner trust anchor, not supplied by the LFXP file.
+    // Required only for the experimental private CPU Ribbon playback path.
+    UPROPERTY(EditAnywhere, Category = "Libra Runtime|Private Ribbon")
+    TObjectPtr<ULibraRibbonProjectAuthority> PrivateRibbonProjectAuthority;
+
+#if WITH_EDITORONLY_DATA
+    // Explicit diagnostic, never artist-material rendering or a shipping mode.
+    UPROPERTY(EditAnywhere, Category = "Libra Runtime|Private Ribbon",
+        meta = (DisplayName = "Experimental PIE Color-Only Ribbon Preview",
+            ToolTip = "PIE only. Draws vertex color, not the authored material or textures. Unsupported sorting/views; no shipping approval. Do not unload the plugin or use Live Coding in this Editor session."))
+    bool bExperimentalCpuRibbonColorPreview = false;
+#endif
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libra Runtime|Rendering")
     TArray<FLibraSpawnableAssetBinding> AssetBindings;
@@ -250,6 +381,9 @@ public:
     ELibraRuntimeResult ReadChildValue(FGuid containerId, int64 instanceId, FGuid nodeId,
         FVector4& value, int32& componentCount) const;
 
+    // Effect time after which the scope creates no new particles (+inf while open).
+    // An invalid container reads the root scope.
+    ELibraRuntimeResult ReadScopeEmissionEnd(FGuid containerId, int64 instanceId, double& endTime) const;
     ELibraRuntimeResult ReadCpuParticleCount(FGuid systemId, uint32& count) const;
     ELibraRuntimeResult PopCpuParticleEvent(FLibraCpuParticleEvent& particleEvent, bool& hasEvent);
     ELibraRuntimeResult PopScopedCpuParticleEvent(FGuid containerId, int64 instanceId,
@@ -325,12 +459,36 @@ private:
     // Hard references on the component CDO keep the shipped masters in cooked builds.
     UPROPERTY()
     TArray<TObjectPtr<UMaterialInterface>> ProceduralMaterialMasters;
+    // Keep SceneProxy's material and approved assets alive until primitive
+    // removal has completed, even if public properties change during play.
+    UPROPERTY(Transient)
+    TObjectPtr<ULibraSpawnableAsset> PrivateRibbonPinnedSource;
+    UPROPERTY(Transient)
+    TObjectPtr<ULibraRibbonProjectAuthority> PrivateRibbonPinnedProject;
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInterface> PrivateRibbonPinnedMaterial;
+    UPROPERTY(Transient)
+    TObjectPtr<ULibraSpawnableAsset> PrivateSpriteTopologyPinnedSource;
     bool bSuppressPreviewDebugDraw = false;
     ELibraRuntimeResult ForceTerminateScope(FGuid containerId, int64 instanceId, bool wholeEffect);
     ELibraRuntimeResult NotifyEndRequestScope(FGuid containerId, int64 instanceId,
         FGuid userSignalNodeId, bool wholeEffect);
     ELibraRuntimeResult Report(ELibraRuntimeResult result);
     void DrainEvents();
+    bool DrainPrivateRibbonEvents();
+    ELibraRuntimeResult PlayPrivateRibbon(bool colorPreview);
+    ELibraRuntimeResult AdvancePrivateRibbon(double at, double delta);
+    ELibraRuntimeResult StopPrivateRibbon(bool force);
+    ELibraRuntimeResult PlayPrivateCpuSpriteTopology();
+    ELibraRuntimeResult AdvancePrivateCpuSpriteTopology(double at, double delta);
+    ELibraRuntimeResult StopPrivateCpuSpriteTopology(bool force);
+    bool CollectPrivateCpuSpriteEvents(TArray<FLibraSpawnableHostEvent>& events);
+    ELibraRuntimeResult PreparePrivateCpuSpriteBatch();
+    void CommitPrivateCpuSpriteBatch(TArray<FLibraSpawnableHostEvent>& events,
+        ELibraPrivateCpuSpriteEventOperation operation, uint64 generation, uint64 epoch, bool hasEpoch);
+    void RecordPrivateCpuSpriteEventLoss(ELibraPrivateCpuSpriteEventLossReason reason,
+        ELibraPrivateCpuSpriteEventOperation operation, uint64 generation, uint64 batchId,
+        int32 knownCount, bool countExact);
     void ReleaseHost();
     bool RefreshRendering();
     bool DebugJobPending() const;
@@ -340,6 +498,21 @@ private:
     FLibraSpawnableRenderStatePtr RenderState;
     FLibraSpawnableDebugStatePtr DebugState;
     FLibraSkeletalPoseRuntimePtr SkeletalPoseState;
+    FLibraCpuRibbonComponentStatePtr PrivateRibbon;
+    FLibraCpuSpriteTopologyStatePtr PrivateSpriteTopology;
+    TWeakObjectPtr<UObject> PrivateSpriteEventConsumer;
+    FLibraPrivateCpuSpriteEventBatch PrivateSpriteEventBatch;
+    TWeakObjectPtr<ULibraSpawnableAsset> PrivateSpriteBatchSource;
+    TWeakObjectPtr<UWorld> PrivateSpriteBatchWorld;
+    FIntVector PrivateSpriteBatchAxes;
+    double PrivateSpriteBatchUnits = 0;
+    uint64 PrivateSpriteBatchSourceRevision = 0;
+    uint64 PrivateSpriteNextBatchId = 1;
+    uint64 PrivateSpriteNextLossId = 1;
+    FLibraPrivateCpuSpriteEventLoss PrivateSpriteEventLoss;
+    bool bPrivateSpritePullEvents = false;
+    bool bPrivateSpriteOperation = false;
+    bool bPrivateSpriteBatchInvalid = false;
     uint64 DebugPackageIdentity = 0;
     uint64 HostGeneration = 0;
     bool bStopping = false;

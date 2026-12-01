@@ -59,7 +59,10 @@ namespace LiberaFx.Unity.Editor
                 color = Vector4.one, sizeRotation = new Vector4(1, 1, 0, 0), seed = seed, alive = 1
             };
         static ComputeBuffer TestBuffer(LibraGpuParticleRuntime runtime)
-            => (ComputeBuffer)typeof(LibraGpuParticleRuntime).GetField("particles", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(runtime);
+        {
+            var owner = typeof(LibraGpuParticleRuntime).GetField("resources", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(runtime);
+            return (ComputeBuffer)owner.GetType().GetField("particles", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(owner);
+        }
         static ComputeShader LoadShader(string name)
         {
             var shader = AssetDatabase.LoadAssetAtPath<ComputeShader>(Fixture(name + ".compute"));

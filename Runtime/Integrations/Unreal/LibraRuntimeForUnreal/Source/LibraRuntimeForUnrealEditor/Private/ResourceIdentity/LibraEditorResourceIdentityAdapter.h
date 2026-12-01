@@ -8,4 +8,6 @@ class FLibraEditorResourceIdentityAdapter final
 {
 public:
     static FString ProcessRequest(const FString& RequestText);
+    // Read-only: never creates an identity or decides clone policy.
+    static bool GetReadyProjectIdentity(FGuid& id, FString& error);
 };

@@ -1,22 +1,37 @@
 #include "LibraGpuEffectRuntime.h"
+#include "LibraGpuDeferredRetirement.h"
+#include "LibraGpuRibbonApprovalRegistry.h"
+#include "Gpu/LibraGpuRibbonPreviewApproval.h"
 #include "LibraProceduralGpu.h"
 #include "LibraFluidOutputTexture.h"
 #include "TextureResource.h"
 #include "UObject/Package.h"
 
 #include "CommonRenderResources.h"
+#include "Async/TaskGraphInterfaces.h"
 #include "DynamicRHI.h"
 #include "Engine/AssetManager.h"
+#include "Engine/Engine.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GlobalShader.h"
 #include "GlobalRenderResources.h"
+#include "FXRenderingUtils.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialRenderProxy.h"
+#include "MaterialShader.h"
 #include "HAL/PlatformProcess.h"
+#include "HAL/PlatformTime.h"
+#include "HAL/PlatformProperties.h"
+#include "MultiGPU.h"
+#include "Misc/EngineVersion.h"
 #include "LibraGpuEffectAsset.h"
 #include "PipelineStateCache.h"
 #include "PostProcess/PostProcessMaterialInputs.h"
+#include "PostProcess/PostProcessInputs.h"
+#include "SceneTexturesConfig.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "RenderGraphBuilder.h"
 #include "RenderGraphEvent.h"
@@ -31,6 +46,13 @@
 #include "ShaderParameterStruct.h"
 #include "liberafx/gpu/LbFluid2D.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
+#include "liberafx/gpu/LbGpuGenerationEpoch.h"
+#include "liberafx/gpu/LbGpuVerificationHost.h"
+#include "liberafx/gpu/LbGpuVerificationTopology.h"
+#include "liberafx/gpu/LbGpuRibbonWire.h"
+#include <array>
+#include <atomic>
+#include <mutex>
 
 static constexpr int32 LibraGpuFlowMapTextureCount = static_cast<int32>(liberafx::gpu::kGpuMaxFlowResources);
 
@@ -40,6 +62,8 @@ class FLibraGpuInterpreterCS : public FGlobalShader
 {
     DECLARE_GLOBAL_SHADER(FLibraGpuInterpreterCS);
     SHADER_USE_PARAMETER_STRUCT(FLibraGpuInterpreterCS, FGlobalShader);
+    class FTransactionTrace : SHADER_PERMUTATION_BOOL("LIBRA_GPU_TRANSACTION");
+    using FPermutationDomain = TShaderPermutationDomain<FTransactionTrace>;
 
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         SHADER_PARAMETER_ARRAY(FVector4f, FieldMappings, [256])
@@ -48,6 +72,8 @@ class FLibraGpuInterpreterCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, Registers)
         // Keep the 64 texture SRV slots available on shader models with a 64-SRV limit.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, Instructions)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint2>, LibraGpuExecutionTrace)
+        SHADER_PARAMETER(uint32, LibraGpuTracePass)
         LIBRA_GPU_FLOWMAP_PARAMETER(0)
         LIBRA_GPU_FLOWMAP_PARAMETER(1)
         LIBRA_GPU_FLOWMAP_PARAMETER(2)
@@ -220,6 +246,38 @@ static void BindFlowMapTexture(FLibraGpuInterpreterCS::FParameters& parameters, 
 
 IMPLEMENT_GLOBAL_SHADER(FLibraGpuInterpreterCS, "/LibraGpu/Private/LibraGpuInterpreter.usf", "MainCS", SF_Compute);
 
+class FLibraGpuRecordedReceiptCS : public FGlobalShader
+{
+    DECLARE_GLOBAL_SHADER(FLibraGpuRecordedReceiptCS);
+    SHADER_USE_PARAMETER_STRUCT(FLibraGpuRecordedReceiptCS, FGlobalShader);
+    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<ReceiptParticle>, SourceParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<ReceiptParticle>, CandidateParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, SourceIds)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, SourceReceipt)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, ExecutionTrace)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint2>, CandidateIds)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, ExpectedBirths)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, Receipt)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, FrameSelector)
+        SHADER_PARAMETER(uint32, Capacity)
+        SHADER_PARAMETER(uint32, SpawnStart)
+        SHADER_PARAMETER(uint32, SpawnCount)
+        SHADER_PARAMETER(uint32, ExpectedPasses)
+        SHADER_PARAMETER(uint32, Bootstrap)
+        SHADER_PARAMETER(uint32, SourceSelector)
+        SHADER_PARAMETER(uint32, Phase)
+        SHADER_PARAMETER(FUintVector2, Scope)
+        SHADER_PARAMETER(FUintVector2, Nonce)
+        SHADER_PARAMETER(FUintVector2, SourceNonce)
+    END_SHADER_PARAMETER_STRUCT()
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
+    {
+        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
+    }
+};
+IMPLEMENT_GLOBAL_SHADER(FLibraGpuRecordedReceiptCS, "/LibraGpu/Private/LibraGpuRecordedReceipt.usf", "MainCS", SF_Compute);
+
 #define LIBRA_FLUID_PARAMETERS \
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LibraFluidRead0) \
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LibraFluidRead1) \
@@ -333,8 +391,13 @@ class FLibraGpuBillboardVS : public FGlobalShader
 {
     DECLARE_GLOBAL_SHADER(FLibraGpuBillboardVS);
     SHADER_USE_PARAMETER_STRUCT(FLibraGpuBillboardVS, FGlobalShader);
+    class FSelected : SHADER_PERMUTATION_BOOL("LIBRA_GPU_SELECTED");
+    using FPermutationDomain = TShaderPermutationDomain<FSelected>;
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LibraParticle>, ParticleData)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, SelectedReceipt)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, SelectedSelector)
+        SHADER_PARAMETER(uint32, ExpectedSelector)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, SpriteData)
         SHADER_PARAMETER(uint32, SpriteEnabled)
         SHADER_PARAMETER(FMatrix44f, ViewProjection)
@@ -387,13 +450,23 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLibraGpuBillboardPassParameters, )
     SHADER_PARAMETER_STRUCT_INCLUDE(FLibraGpuBillboardPS::FParameters, PS)
 END_SHADER_PARAMETER_STRUCT()
 
+struct FLibraGpuParticleConsumerLease;
+static auto CanSubmitLibraGpuConsumer(
+    const TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>& consumer) -> bool;
+static auto LibraGpuSelectedSelector(
+    const TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>& consumer) -> uint32;
+static auto RegisterLibraGpuSelectedConsumer(
+    const TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>& consumer,
+    const FGPUFenceRHIRef& completion) -> bool;
+
 static void AddLibraGpuBillboardRasterPass(FRDGBuilder &graph, FLibraGpuBillboardPassParameters *parameters,
                                            FIntRect rect, int32 count, ERHIFeatureLevel::Type featureLevel,
                                            const TCHAR *profileName,
                                            ELibraGpuBillboardBlend blend = ELibraGpuBillboardBlend::Alpha,
                                            const FMatrix44f *drawTransform = nullptr,
                                            FRDGBufferRef spriteBuffer = nullptr, uint32 spriteParts = 1,
-                                           bool spriteEnabled = false)
+                                           bool spriteEnabled = false,
+                                           TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe> consumer = nullptr)
 {
     if (spriteEnabled && spriteParts == 0)
     {
@@ -424,13 +497,34 @@ static void AddLibraGpuBillboardRasterPass(FRDGBuilder &graph, FLibraGpuBillboar
     parameters->VS.DrawRow1 = FVector4f(matrix.M[1][0], matrix.M[1][1], matrix.M[1][2], matrix.M[1][3]);
     parameters->VS.DrawRow2 = FVector4f(matrix.M[2][0], matrix.M[2][1], matrix.M[2][2], matrix.M[2][3]);
     auto shaderMap = GetGlobalShaderMap(featureLevel);
-    TShaderMapRef<FLibraGpuBillboardVS> vertexShader(shaderMap);
+    parameters->VS.ExpectedSelector = LibraGpuSelectedSelector(consumer);
+    if (parameters->VS.ExpectedSelector == 0)
+    {
+        parameters->VS.SelectedReceipt = nullptr;
+        parameters->VS.SelectedSelector = nullptr;
+    }
+    auto permutation = FLibraGpuBillboardVS::FPermutationDomain{};
+    permutation.Set<FLibraGpuBillboardVS::FSelected>(parameters->VS.ExpectedSelector != 0);
+    TShaderMapRef<FLibraGpuBillboardVS> vertexShader(shaderMap, permutation);
     TShaderMapRef<FLibraGpuBillboardPS> pixelShader(shaderMap);
+    const auto completion = parameters->VS.ExpectedSelector != 0 ?
+        RHICreateGPUFence(TEXT("LibraGpu.SelectedConsumer")) : FGPUFenceRHIRef{};
     RDG_EVENT_SCOPE(graph, "LibraGpu.Billboards");
     graph.AddPass(
         RDG_EVENT_NAME("%s.Billboards", profileName), parameters, ERDGPassFlags::Raster,
-        [parameters, vertexShader, pixelShader, rect, count, blend, spriteParts](FRHICommandList &commandList)
+        [parameters, vertexShader, pixelShader, rect, count, blend, spriteParts, consumer, completion](FRHICommandList &commandList)
         {
+            // Register only executed passes: a culled RDG pass never writes
+            // its fence and must not leave an unwritten retirement dependency.
+            if (parameters->VS.ExpectedSelector != 0 && !RegisterLibraGpuSelectedConsumer(consumer, completion))
+            {
+                return; // Cannot submit a selected consumer without a GPU fence.
+            }
+            if (consumer && !CanSubmitLibraGpuConsumer(consumer))
+            {
+                if (completion) commandList.WriteGPUFence(completion);
+                return; // Scope closed after acquisition; retain but do not submit.
+            }
             FGraphicsPipelineStateInitializer pipeline;
             commandList.ApplyCachedRenderTargets(pipeline);
             pipeline.BlendState = blend == ELibraGpuBillboardBlend::Additive ?
@@ -449,6 +543,7 @@ static void AddLibraGpuBillboardRasterPass(FRDGBuilder &graph, FLibraGpuBillboar
             SetShaderParameters(commandList, pixelShader, pixelShader.GetPixelShader(), parameters->PS);
             commandList.SetStreamSource(0, nullptr, 0);
             commandList.DrawPrimitive(0, 2 * spriteParts, count);
+            if (completion) commandList.WriteGPUFence(completion);
         });
 }
 
@@ -505,6 +600,10 @@ static void AddLibraFluidPlaneRasterPass(FRDGBuilder& graph,
             commandList.DrawPrimitive(0, triangles, 1);
         });
 }
+
+#include "LibraGpuOrderedRibbon.inc"
+#include "LibraGpuRibbonMaterial.inc"
+#include "LibraGpuRibbonPreviewShaders.inc"
 
 namespace
 {
@@ -635,19 +734,330 @@ struct FLibraGpuPixelMaterial
     float PixelTime = 0, PixelEmission = 1;
 };
 
+BEGIN_SHADER_PARAMETER_STRUCT(FLibraGpuRecordedFenceParameters, )
+    RDG_BUFFER_ACCESS(Particles, ERHIAccess::SRVCompute)
+    RDG_BUFFER_ACCESS(CustomData, ERHIAccess::SRVCompute)
+    RDG_BUFFER_ACCESS(Registers, ERHIAccess::SRVCompute)
+    RDG_BUFFER_ACCESS(Guard, ERHIAccess::SRVCompute)
+END_SHADER_PARAMETER_STRUCT()
+
+// Existing single-generation payload. RDG consumers acquire this owner once,
+// then register all payload resources from it. No slot reuse/selector yet.
+static void RetireRecordedParticleBuffers(TArray<TRefCountPtr<FRDGPooledBuffer>> buffers,
+    TArray<FGPUFenceRHIRef> consumers = {}, liberafx::gpu::VerificationHostFrame::Frame host = {},
+    std::shared_ptr<void> physicalBudget = {}, std::shared_ptr<void> materialLifetime = {})
+{
+    if (physicalBudget || materialLifetime)
+    {
+        // Continuous private Ribbon path: bounded, asynchronous whole-cohort
+        // retirement. No per-generation GPU flush, sleep or render-thread wait.
+        LibraGpuPrivate::enqueueRetirement(MoveTemp(buffers),MoveTemp(consumers),
+            std::move(host),std::move(physicalBudget),std::move(materialLifetime));
+        return;
+    }
+    auto retire = [buffers = MoveTemp(buffers), consumers = MoveTemp(consumers), host = std::move(host),
+        physicalBudget=std::move(physicalBudget)](FRHICommandListImmediate& commands) mutable
+    {
+        const auto fence = RHICreateGPUFence(TEXT("LibraGpu.LastRecordedConsumer"));
+        if (fence)
+        {
+            commands.WriteGPUFence(fence);
+            commands.SubmitCommandsAndFlushGPU();
+            commands.ImmediateFlush(EImmediateFlushType::FlushRHIThread);
+            const auto deadline = FPlatformTime::Seconds() + 5.0;
+            const auto completed = [&]()
+            {
+                if (!fence->Poll()) return false;
+                for (const auto& consumer : consumers)
+                {
+                    if (!consumer || !consumer->Poll()) return false;
+                }
+                return true;
+            };
+            while (!completed() && FPlatformTime::Seconds() < deadline)
+            {
+                FPlatformProcess::SleepNoStats(0.001f);
+            }
+            if (completed())
+            {
+                buffers.Reset(); // GPU completion, not RHI-thread flush alone.
+                host.reset(); // Same cohort's immutable portable CPU state.
+                physicalBudget.reset(); // Admission returns ONLY after final GPU completion.
+                return;
+            }
+        }
+        // No callback into an expired State/module owner. Intentionally retain
+        // failed retirements until process teardown, never recycle them.
+        static auto* quarantine = new TArray<TArray<TRefCountPtr<FRDGPooledBuffer>>>();
+        static auto* quarantinedFences = new TArray<TArray<FGPUFenceRHIRef>>();
+        static auto* quarantinedHosts = new TArray<liberafx::gpu::VerificationHostFrame::Frame>();
+        static auto* quarantinedBudgets = new TArray<std::shared_ptr<void>>();
+        quarantine->Add(MoveTemp(buffers));
+        quarantinedFences->Add(MoveTemp(consumers));
+        quarantinedHosts->Add(std::move(host));
+        quarantinedBudgets->Add(std::move(physicalBudget));
+        UE_LOG(LogTemp, Error, TEXT("Libra GPU private retirement fence failed/timed out; buffers quarantined."));
+    };
+    // Never block from an RDG pass destructor: its parallel command list may
+    // still need the current render command to finish before submission.
+    // ENQUEUE_RENDER_COMMAND can execute inline when already on RT.
+    FFunctionGraphTask::CreateAndDispatchWhenReady(
+        [retire = MoveTemp(retire)]() mutable
+        {
+            retire(FRHICommandListExecutor::GetImmediateCommandList());
+        }, TStatId(), nullptr, ENamedThreads::GetRenderThread());
+}
+
+struct FLibraGpuParticleResources
+{
+    explicit FLibraGpuParticleResources(std::shared_ptr<liberafx::gpu::GenerationEpoch> scopeEpoch,
+        liberafx::gpu::GenerationTicket sourceTicket = {})
+        : ScopeEpoch(MoveTemp(scopeEpoch)), SourceTicket(MoveTemp(sourceTicket))
+    {
+    }
+    void RetirePhysical() const
+    {
+        // Admission closes before the final CPU lease. Buffer destruction and
+        // its GPU fence remain deferred until the last physical owner drops.
+        Epoch->close();
+    }
+    ~FLibraGpuParticleResources()
+    {
+        RetirePhysical(); // Must NOT revoke the shared scope.
+        if (ParticleReceipt || bStrictRetirement)
+        {
+            auto retired = TArray<TRefCountPtr<FRDGPooledBuffer>>{
+                MoveTemp(Particles), MoveTemp(CustomData), MoveTemp(Registers),
+                MoveTemp(ExecutionTrace), MoveTemp(IdentityIds), MoveTemp(ExpectedBirths), MoveTemp(ParticleReceipt),
+                MoveTemp(FrameSelector)};
+            retired.Add(MoveTemp(RibbonLinks)); retired.Add(MoveTemp(RibbonMetrics));
+            retired.Add(MoveTemp(RibbonVertices)); retired.Add(MoveTemp(RibbonState));
+            retired.Add(MoveTemp(RibbonGuard));
+            retired.Add(MoveTemp(RibbonTrailMeta)); retired.Add(MoveTemp(RibbonTrailSamples));
+            retired.Append(MoveTemp(RecordedPrograms));
+            RetireRecordedParticleBuffers(MoveTemp(retired), MoveTemp(ConsumerFences), std::move(VerificationHost),
+                std::move(PhysicalBudget),std::move(MaterialLifetime));
+        }
+    }
+    FLibraGpuParticleResources(const FLibraGpuParticleResources&) = delete;
+    auto operator=(const FLibraGpuParticleResources&) -> FLibraGpuParticleResources& = delete;
+    TRefCountPtr<FRDGPooledBuffer> Particles;
+    TRefCountPtr<FRDGPooledBuffer> CustomData;
+    TRefCountPtr<FRDGPooledBuffer> Registers;
+    TRefCountPtr<FRDGPooledBuffer> ExecutionTrace;
+    TRefCountPtr<FRDGPooledBuffer> IdentityIds, ExpectedBirths, ParticleReceipt, FrameSelector;
+    TRefCountPtr<FRDGPooledBuffer> RibbonLinks, RibbonMetrics, RibbonVertices, RibbonState;
+    uint32 RibbonPlanes = 1; // Immutable generation metadata, never read back.
+    uint32 RibbonProfile = 0;
+    uint32 RibbonTrailPoints = 0;
+    TRefCountPtr<FRDGPooledBuffer> RibbonTrailMeta, RibbonTrailSamples;
+    TRefCountPtr<FRDGPooledBuffer> RibbonGuard;
+    bool bBuildRibbon = false;
+    // Shared immutable input refs, retained even if recording later aborts.
+    TArray<TRefCountPtr<FRDGPooledBuffer>> RecordedPrograms;
+    liberafx::gpu::VerificationHostFrame::Frame VerificationHost;
+    std::shared_ptr<void> PhysicalBudget;
+    std::shared_ptr<void> MaterialLifetime;
+    uint64 RecordedScope = 0, RecordedNonce = 0;
+    uint32 RecordedSourceSelector = 2;
+    uint32 ExecutionPasses = 0;
+    // This token belongs to the logical scope, not this physical payload. A
+    // descendant keeps it alive after its source payload/state has retired.
+    const std::shared_ptr<liberafx::gpu::GenerationEpoch> ScopeEpoch;
+    const std::shared_ptr<liberafx::gpu::GenerationEpoch> Epoch = std::make_shared<liberafx::gpu::GenerationEpoch>();
+    // Scope revision used to record this candidate; never a source-owner Epoch.
+    const liberafx::gpu::GenerationTicket SourceTicket;
+    bool bWriteSealed = false;
+    bool bStrictRetirement = false;
+    mutable std::mutex ConsumerMutex;
+    mutable TArray<FGPUFenceRHIRef> ConsumerFences;
+    auto RegisterConsumer(const FGPUFenceRHIRef& fence) const -> bool
+    {
+        const auto lock = std::lock_guard<std::mutex>(ConsumerMutex);
+        ConsumerFences.RemoveAll([](const FGPUFenceRHIRef& completed)
+        {
+            return completed && completed->Poll();
+        });
+        if (ConsumerFences.Num() >= 1024)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Libra GPU selected consumer fence budget exhausted; draw rejected."));
+            return false;
+        }
+        // A missing/unwritten fence deliberately prevents retirement.
+        ConsumerFences.Add(fence);
+        return bool(fence);
+    }
+};
+
+// Const physical owner retained until the RDG consumer finishes CPU recording.
+// RDG/RHI retention is still required afterwards; shared ownership is NOT a fence.
+struct FLibraGpuParticleConsumerLease final
+{
+    explicit FLibraGpuParticleConsumerLease(TSharedRef<FLibraGpuParticleResources, ESPMode::ThreadSafe> owner,
+        liberafx::gpu::GenerationTicket selected = {}, uint32 selector = 0)
+        : Owner(owner), Ticket(liberafx::gpu::captureGeneration(owner->Epoch)),
+          ScopeTicket(owner->SourceTicket.origin ? owner->SourceTicket : liberafx::gpu::captureGeneration(owner->ScopeEpoch)),
+          SelectedTicket(MoveTemp(selected)), Selector(selector)
+    {
+    }
+    TSharedRef<const FLibraGpuParticleResources, ESPMode::ThreadSafe> Owner;
+    liberafx::gpu::GenerationTicket Ticket;
+    liberafx::gpu::GenerationTicket ScopeTicket;
+    const liberafx::gpu::GenerationTicket SelectedTicket;
+    const uint32 Selector;
+    auto IsCurrent() const -> bool
+    {
+        return Ticket.isCurrent() && ScopeTicket.origin == Owner->ScopeEpoch && ScopeTicket.isCurrent();
+    }
+    auto IsImmutable() const -> bool
+    {
+        return Owner->bWriteSealed;
+    }
+    auto CanSubmit() const -> bool
+    {
+        if (Selector != 0)
+        {
+            return IsCurrent() && IsImmutable() && SelectedTicket.isCurrent();
+        }
+        // GT may already be scheduling N+1 while RT records frame N. A normal
+        // mutable draw is NOT an immutable generation lease: revision changes
+        // cannot drop it. Terminal stop/physical close still prevents new work.
+        return !Owner->bWriteSealed && !Owner->ParticleReceipt && !Owner->SourceTicket.origin &&
+            Ticket.origin && Ticket.origin->value() != 0 &&
+            ScopeTicket.origin == Owner->ScopeEpoch && ScopeTicket.origin && ScopeTicket.origin->value() != 0;
+    }
+    // Legacy rendering/readback share one acquisition boundary. Recorded
+    // candidates remain private until a real completion/receipt commit exists.
+    static auto AcquireLegacy(TSharedRef<FLibraGpuParticleResources, ESPMode::ThreadSafe> owner)
+        -> TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>
+    {
+        if (owner->bWriteSealed || owner->ParticleReceipt || owner->SourceTicket.origin)
+        {
+            return nullptr;
+        }
+        const auto lease = MakeShared<FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>(owner);
+        if (!lease->CanSubmit()) return nullptr;
+        return lease;
+    }
+    // Recording lease only: immutability is NOT proof of receipt status Ready
+    // or GPU completion. Never use this to publish a candidate.
+    static auto AcquireImmutable(TSharedRef<FLibraGpuParticleResources, ESPMode::ThreadSafe> owner)
+        -> TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>
+    {
+        if (!owner->bWriteSealed || owner->SourceTicket.origin != owner->ScopeEpoch ||
+            !owner->SourceTicket.isCurrent() ||
+            !liberafx::gpu::captureGeneration(owner->Epoch).isCurrent())
+        {
+            return nullptr;
+        }
+        return MakeShared<FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>(owner);
+    }
+};
+
+// Immutable selected cohort. std::atomic shared_ptr operations are the GT/RT
+// publication boundary; TSharedPtr's reference counting is not that boundary.
+struct FLibraGpuSelectedFrame final
+{
+    liberafx::gpu::VerificationHostFrame::Frame Host;
+    liberafx::gpu::VerificationTopologyFrame::Frame Topology;
+    TSharedRef<FLibraGpuParticleResources, ESPMode::ThreadSafe> Owner;
+    const std::shared_ptr<liberafx::gpu::GenerationEpoch> Admission =
+        std::make_shared<liberafx::gpu::GenerationEpoch>();
+    liberafx::gpu::GenerationTicket Scope;
+    std::array<uint32, 9> Receipt{};
+    std::array<uint32, 9> RequiredReceipt{};
+    uint32 Selector = 0, Cursor = 0, Frame = 0, PendingBurst = 0;
+    double Elapsed = 0, Remainder = 0;
+    FLibraGpuFrame Inputs;
+    double InputRate = 0;
+    uint32 InputBurst = 0;
+    bool bDynamicInputRate = false;
+    bool bGpuRibbon = false;
+    explicit FLibraGpuSelectedFrame(TSharedRef<FLibraGpuParticleResources, ESPMode::ThreadSafe> owner)
+        : Owner(owner), Scope(liberafx::gpu::captureGeneration(owner->ScopeEpoch)) {}
+};
+
+static auto CanSubmitLibraGpuConsumer(
+    const TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>& consumer) -> bool
+{
+    return consumer && consumer->CanSubmit();
+}
+
+static auto LibraGpuSelectedSelector(
+    const TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>& consumer) -> uint32
+{
+    return consumer ? consumer->Selector : 0u;
+}
+
+static auto RegisterLibraGpuSelectedConsumer(
+    const TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>& consumer,
+    const FGPUFenceRHIRef& completion) -> bool
+{
+    return consumer && consumer->Selector != 0 && consumer->Owner->RegisterConsumer(completion);
+}
+
+static auto LibraGpuRibbonPhysicalLive() -> std::shared_ptr<std::atomic<uint32>>
+{
+    static const auto live=std::make_shared<std::atomic<uint32>>(0);
+    return live; // Backend-wide: reset/new effect cannot bypass quarantined capacity.
+}
+
+// Common wire/policy remains portable; this is the UE scheduling adapter only.
+struct FLibraGpuRibbonPlaybackControl final
+{
+    // GT-only RECORDED frontier, never a GPU acceptance/CPU Host clock.
+    double Time=0, Remainder=0;
+    uint32 Cursor=0, Frame=0;
+    std::atomic<uint32> InFlight{0}, Failure{0};
+    std::atomic<bool> MaterialReady{false};
+    FSceneInterface* TargetScene = nullptr;
+    TWeakObjectPtr<AActor> TargetOwner; // Set/read on GT only, never RT dereferenced.
+    std::shared_ptr<std::atomic<uint32>> PhysicalLive=LibraGpuRibbonPhysicalLive();
+    std::shared_ptr<liberafx::gpu::GenerationEpoch> Admission=
+        std::make_shared<liberafx::gpu::GenerationEpoch>();
+    // RT-only descriptor transport. GPU Guard selects visibility.
+    TSharedPtr<FLibraGpuParticleResources,ESPMode::ThreadSafe> Source;
+    uint32 RecordedFrame=0;
+    std::shared_ptr<FLibraGpuRibbonMaterialScope> Material;
+    std::shared_ptr<FLibraGpuRibbonPreviewScope> Preview;
+    TWeakObjectPtr<UObject> PreviewSource, PreviewProject, PreviewAuthority; // GT only.
+};
+
 struct FLibraGpuState : FLibraGpuPixelMaterial
 {
+    FLibraGpuState() = default;
+    FLibraGpuState(const FLibraGpuState&) = delete;
+    auto operator=(const FLibraGpuState&) -> FLibraGpuState& = delete;
+    // Enabled only by the private automation friend. No public playback toggle.
+    std::atomic<bool> PrivateSelection{false};
+    std::shared_ptr<const FLibraGpuSelectedFrame> Selected;
+    std::atomic<bool> PrivateGpuRibbonPlayback{false};
+    std::shared_ptr<FLibraGpuRibbonPlaybackControl> GpuRibbonPlayback;
+    const std::shared_ptr<liberafx::gpu::GenerationEpoch> SelectionInputs =
+        std::make_shared<liberafx::gpu::GenerationEpoch>();
     TMap<FString, FLibraGpuPixelMaterial> RendererMaterials;
     int32 Capacity = 0;
+    uint32 RibbonPlanes = 1;
+    uint32 RibbonProfile = 0;
+    uint32 RibbonTrailPoints = 0;
+    float RibbonTrailMinDistance = 0;
+    TArray<float> RibbonWidthKeys;
+    float RibbonWidthScale = 1;
+    uint32 RibbonWidthWaveEnabled = 0;
+    FVector4f RibbonWidthWave = FVector4f(0,0,0,0);
     FString ProfileName;
     uint32 MaximumRegisters = 0;
     uint32 CustomFloatStride = 0;
-    TRefCountPtr<FRDGPooledBuffer> CustomData;
+    // Constructed once, never reassigned. GT cancellation must not read the
+    // render-thread-selected ParticleResources (future adoption can replace it).
+    const std::shared_ptr<liberafx::gpu::GenerationEpoch> ScopeEpoch =
+        std::make_shared<liberafx::gpu::GenerationEpoch>();
+    TSharedRef<FLibraGpuParticleResources, ESPMode::ThreadSafe> ParticleResources =
+        MakeShared<FLibraGpuParticleResources, ESPMode::ThreadSafe>(ScopeEpoch);
     TArray<FLibraGpuKernelPacket> Kernels;
     TArray<FLibraGpuFlowStep> Flow;
     TArray<FLibraGpuRenderTexture> Textures;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
-    TRefCountPtr<FRDGPooledBuffer> Particles;
     TMap<FString, TRefCountPtr<FRDGPooledBuffer>> SpriteBuffers;
     FRDGBufferRef SpriteBuffer(FRDGBuilder &graph, const FLibraGpuFlowStep &step)
     {
@@ -664,7 +1074,6 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
         }
         return graph.RegisterExternalBuffer(stored);
     }
-    TRefCountPtr<FRDGPooledBuffer> Registers;
     TArray<TRefCountPtr<FRDGPooledBuffer>> Programs;
     bool bFluid2D = false;
     liberafx::gpu::Fluid2DSettings FluidSettings;
@@ -679,6 +1088,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
     double FluidSimulationTime = 0;
 #if WITH_DEV_AUTOMATION_TESTS
     TArray<uint8> TestInitialParticles;
+    uint32 TestTraceFirstOrdinal = 0;
 #endif
 
     void DispatchFluid(FRHICommandListImmediate& commandList, double delta)
@@ -846,32 +1256,286 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
             DispatchFluid(commandList, frame.Delta);
             return;
         }
+        DispatchParticles(commandList, frame, ParticleResources);
+    }
+
+    // Private command-recording boundary, not a selectable playback mode.
+    // Records a ParticleState receipt, NOT active-owner replacement, draw or CPU commit.
+    auto RecordInactiveFrame(FRHICommandListImmediate& commandList, const FLibraGpuFrame& frame, FString& error,
+        TSharedPtr<FLibraGpuParticleResources, ESPMode::ThreadSafe> sourceOverride = nullptr,
+        liberafx::gpu::VerificationHostFrame::Frame preparedHost = {}, bool gpuRibbon = false,
+        std::shared_ptr<void> physicalBudget = {})
+        -> TSharedPtr<FLibraGpuParticleResources, ESPMode::ThreadSafe>
+    {
+        error.Reset();
+        if (!IsInRenderingThread())
+        {
+            error = TEXT("Inactive particle recording requires the render thread.");
+            return nullptr; // Do not read the mutable selected owner on GT.
+        }
+        const auto source = sourceOverride ? sourceOverride.ToSharedRef() : ParticleResources;
+        if (gpuRibbon && ((RibbonPlanes != 1 && RibbonPlanes != 2) || RibbonProfile > 1 ||
+            (RibbonTrailPoints && (RibbonTrailPoints < 2 || RibbonTrailPoints > 8 || Capacity > 64 ||
+                !FMath::IsFinite(RibbonTrailMinDistance) || RibbonTrailMinDistance < .0001f || RibbonTrailMinDistance > 10000)) ||
+            (RibbonProfile && (RibbonWidthKeys.Num() < 8 || RibbonWidthKeys.Num() > 256 || RibbonWidthKeys.Num() % 8)) ||
+            Capacity > int32(liberafx::gpu::OrderedRibbonWire::maxCapacity) ||
+            (source->ParticleReceipt && (!source->RibbonState || !source->RibbonGuard ||
+                source->RibbonPlanes != RibbonPlanes || source->RibbonProfile != RibbonProfile ||
+                source->RibbonTrailPoints != RibbonTrailPoints ||
+                (RibbonTrailPoints && (!source->RibbonTrailMeta || !source->RibbonTrailSamples))))))
+        {
+            error = TEXT("GPU Ribbon needs bounded complete previous topology; no live bootstrap.");
+            return nullptr;
+        }
+        if (source->ScopeEpoch != ScopeEpoch ||
+            !liberafx::gpu::captureGeneration(ScopeEpoch).isCurrent() ||
+            !liberafx::gpu::captureGeneration(source->Epoch).isCurrent() ||
+            (source->bWriteSealed && !source->ParticleReceipt) ||
+            (source->SourceTicket.origin && source->SourceTicket.origin != ScopeEpoch) ||
+            (source->SourceTicket.origin && !source->SourceTicket.isCurrent()) ||
+            bFluid2D || Capacity <= 0 || Capacity > 4096 || !source->Particles || !source->CustomData || !source->Registers ||
+            Programs.Num() != Kernels.Num() || Programs.IsEmpty() ||
+            frame.SpawnStart > uint32(Capacity) || frame.SpawnCount > uint32(Capacity) ||
+            (frame.SpawnStart == uint32(Capacity) && frame.SpawnCount != 0) ||
+            !FMath::IsFinite(frame.Delta) || frame.Delta < 0 ||
+            !FMath::IsFinite(frame.Time) || frame.Time < 0)
+        {
+            error = TEXT("Inactive particle recording requires initialized storage and valid frame inputs.");
+            return nullptr;
+        }
+        const auto customCount = FMath::Max(uint64(1), uint64(Capacity) * CustomFloatStride);
+        const auto registerCount = FMath::Max(uint64(1), uint64(Capacity) * MaximumRegisters);
+        constexpr auto maxBytes = 128ull * 1024 * 1024;
+        // This is a per-pair buffer bound, not an engine-wide memory budget.
+        if (customCount > maxBytes / 4 || registerCount > maxBytes / 16 ||
+            uint64(Capacity) * 80 + customCount * 4 + registerCount * 16 +
+                (uint64(Capacity) + 1) * 8 + uint64(Capacity) * 12 + 84 +
+                (gpuRibbon ? uint64(Capacity) * (16 + 16 * (RibbonPlanes + RibbonProfile) +
+                    288 * RibbonPlanes * (RibbonProfile ? 16 : 1) * (RibbonTrailPoints ? RibbonTrailPoints - 1 : 1)) +
+                    (RibbonTrailPoints ? uint64(Capacity+1)*16 + uint64(Capacity)*RibbonTrailPoints*32 : 0) +
+                    80 + (RibbonPlanes == 2 || RibbonProfile || RibbonTrailPoints ? 48 : 32) +
+                    (RibbonProfile ? RibbonWidthKeys.Num() * 4 : 0) : 0) > maxBytes)
+        {
+            error = TEXT("Active and inactive particle buffers exceed the 256 MiB per-pair bound.");
+            return nullptr;
+        }
+        const auto sourceLease = FLibraGpuParticleConsumerLease(source);
+        const auto pending = MakeShared<FLibraGpuParticleResources, ESPMode::ThreadSafe>(ScopeEpoch, sourceLease.ScopeTicket);
+        pending->VerificationHost = std::move(preparedHost);
+        pending->PhysicalBudget=std::move(physicalBudget);
+        pending->MaterialLifetime=source->MaterialLifetime;
+        pending->bBuildRibbon = gpuRibbon;
+        pending->RibbonPlanes = RibbonPlanes;
+        pending->RibbonProfile = RibbonProfile;
+        pending->RibbonTrailPoints = RibbonTrailPoints;
+        pending->RecordedNonce = liberafx::gpu::allocateRecordedNonce();
+        pending->RecordedScope = source->ParticleReceipt ? source->RecordedScope : pending->RecordedNonce;
+        pending->RecordedSourceSelector = source->ParticleReceipt ?
+            (((source->RecordedSourceSelector >> 1u) + 1u) << 1u) | ((source->RecordedSourceSelector & 1u) ^ 1u) : 2u;
+        if (pending->RecordedNonce == 0 || (pending->RecordedSourceSelector >> 1u) == 0x7fffffffu)
+        {
+            error = TEXT("Private receipt scope/generation exhausted.");
+            return nullptr;
+        }
+        if (!sourceLease.IsCurrent() ||
+            !DispatchParticles(commandList, frame, pending, &sourceLease.Owner.Get()) ||
+            !sourceLease.IsCurrent())
+        {
+            error = TEXT("Inactive particle recording aborted because its source scope or physical payload was revoked.");
+            return nullptr;
+        }
+        pending->bWriteSealed = true; // Producer recorded, NOT a GPU completion receipt.
+        return pending;
+    }
+
+    // The optional copy and all real interpreter passes share an RDG graph:
+    // RDG tracks copy-destination -> UAV dependencies before spawn/update.
+    auto DispatchParticles(FRHICommandListImmediate& commandList, const FLibraGpuFrame& frame,
+        const TSharedRef<FLibraGpuParticleResources, ESPMode::ThreadSafe> resourceOwner,
+        const FLibraGpuParticleResources* copySource = nullptr) -> bool
+    {
+        const auto preview = GpuRibbonPlayback ? GpuRibbonPlayback->Preview : nullptr;
+        if (preview && (!preview->current() || !commandList.GetGPUMask().HasSingleIndex()))
+        {
+            return false;
+        }
+        if (resourceOwner->ScopeEpoch != ScopeEpoch ||
+            !liberafx::gpu::captureGeneration(ScopeEpoch).isCurrent())
+        {
+            return false; // Stop/reset revoked this scope, including queued dispatches.
+        }
+        if (resourceOwner->bWriteSealed || !liberafx::gpu::captureGeneration(resourceOwner->Epoch).isCurrent() ||
+            (!copySource && resourceOwner->ExecutionTrace))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Cannot mutate an evidence-bearing Libra GPU candidate through legacy dispatch."));
+            return false;
+        }
+        if (!copySource)
+        {
+            // Direct legacy dispatches (including private verification) mutate
+            // the scope too. Inactive writes must not revoke their own source.
+            if (resourceOwner->PhysicalBudget)
+            {
+                if (resourceOwner->Particles)
+                {
+                    return false; // Immutable private bootstrap, never reset in-place.
+                }
+            }
+            else
+            {
+                ScopeEpoch->invalidate();
+            }
+        }
+        resourceOwner->Epoch->invalidate();
+        if (!liberafx::gpu::captureGeneration(ScopeEpoch).isCurrent() ||
+            !liberafx::gpu::captureGeneration(resourceOwner->Epoch).isCurrent())
+        {
+            return false; // Epoch exhaustion is terminal, never reopen admission.
+        }
         FRDGBuilder graph(commandList);
         FRDGBufferRef particles;
         FRDGBufferRef registers;
         FRDGBufferRef customData;
-        if (!CustomData)
+        auto executionTrace = FRDGBufferRef{};
+        auto identityIds = FRDGBufferRef{};
+        auto expectedBirths = FRDGBufferRef{};
+        auto receipt = FRDGBufferRef{};
+        auto frameSelector = FRDGBufferRef{};
+        auto sourceParticles = FRDGBufferRef{};
+        auto sourceIds = FRDGBufferRef{};
+        auto sourceReceipt = FRDGBufferRef{};
+        auto ribbonGuard = FRDGBufferRef{};
+        if (copySource)
         {
-            customData = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, FMath::Max(1u, uint32(Capacity) * CustomFloatStride)), TEXT("LibraGpu.CustomData"));
-            AddClearUAVPass(graph, graph.CreateUAV(customData), 0);
-            CustomData = graph.ConvertToExternalBuffer(customData);
-        }
-        else customData = graph.RegisterExternalBuffer(CustomData);
-        if (!Particles)
-        {
+            check(&resourceOwner.Get() != copySource);
+            check(!resourceOwner->Particles && !resourceOwner->CustomData && !resourceOwner->Registers);
+            executionTrace = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(8, uint32(Capacity) + 1),
+                TEXT("LibraGpu.ExecutionTrace"));
+            AddClearUAVPass(graph, graph.CreateUAV(executionTrace), 0);
+            resourceOwner->ExecutionTrace = graph.ConvertToExternalBuffer(executionTrace);
 #if WITH_DEV_AUTOMATION_TESTS
-            if (TestInitialParticles.Num() == Capacity * 80)
-                particles = CreateStructuredBuffer(graph, TEXT("LibraGpu.TestParticles"), 80, Capacity,
-                    TestInitialParticles.GetData(), TestInitialParticles.Num());
-            else
+            resourceOwner->ExecutionPasses = TestTraceFirstOrdinal;
 #endif
+            const auto copy = [&](const TRefCountPtr<FRDGPooledBuffer>& source,
+                const FRDGBufferDesc& description, const TCHAR* name, uint64 bytes)
             {
-                particles = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, Capacity), TEXT("LibraGpu.Particles"));
-                AddClearUAVPass(graph, graph.CreateUAV(particles), 0);
+                auto target = graph.CreateBuffer(description, name);
+                AddCopyBufferPass(graph, target, 0, graph.RegisterExternalBuffer(source), 0, bytes);
+                return target;
+            };
+            const auto customCount = FMath::Max(1u, uint32(Capacity) * CustomFloatStride);
+            const auto registerCount = FMath::Max(1u, uint32(Capacity) * MaximumRegisters);
+            particles = copy(copySource->Particles, FRDGBufferDesc::CreateStructuredDesc(80, Capacity),
+                TEXT("LibraGpu.InactiveParticles"), uint64(Capacity) * 80);
+            customData = copy(copySource->CustomData, FRDGBufferDesc::CreateStructuredDesc(4, customCount),
+                TEXT("LibraGpu.InactiveCustom"), uint64(customCount) * 4);
+            registers = copy(copySource->Registers, FRDGBufferDesc::CreateStructuredDesc(16, registerCount),
+                TEXT("LibraGpu.InactiveRegisters"), uint64(registerCount) * 16);
+            resourceOwner->Particles = graph.ConvertToExternalBuffer(particles);
+            resourceOwner->CustomData = graph.ConvertToExternalBuffer(customData);
+            resourceOwner->Registers = graph.ConvertToExternalBuffer(registers);
+            sourceParticles = graph.RegisterExternalBuffer(copySource->Particles);
+            identityIds = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(8, Capacity), TEXT("LibraGpu.IdentityIds"));
+            expectedBirths = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, Capacity), TEXT("LibraGpu.ExpectedBirths"));
+            receipt = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 9), TEXT("LibraGpu.ParticleReceipt"));
+            frameSelector = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 1), TEXT("LibraGpu.FrameSelector"));
+            AddClearUAVPass(graph, graph.CreateUAV(receipt), 0);
+            AddClearUAVPass(graph, graph.CreateUAV(frameSelector), 0);
+            resourceOwner->IdentityIds = graph.ConvertToExternalBuffer(identityIds);
+            resourceOwner->ExpectedBirths = graph.ConvertToExternalBuffer(expectedBirths);
+            resourceOwner->ParticleReceipt = graph.ConvertToExternalBuffer(receipt);
+            resourceOwner->FrameSelector = graph.ConvertToExternalBuffer(frameSelector);
+            if (copySource->ParticleReceipt)
+            {
+                sourceIds = graph.RegisterExternalBuffer(copySource->IdentityIds);
+                sourceReceipt = graph.RegisterExternalBuffer(copySource->ParticleReceipt);
             }
-            registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, FMath::Max(1u, uint32(Capacity) * MaximumRegisters)), TEXT("LibraGpu.Registers"));
-            Particles = graph.ConvertToExternalBuffer(particles);
-            Registers = graph.ConvertToExternalBuffer(registers);
+            else
+            {
+                const auto zeroId = uint64{};
+                const auto zeroReceipt = std::array<uint32, 9>{};
+                sourceIds = CreateStructuredBuffer(graph, TEXT("LibraGpu.EmptyIdentity"), 8, 1, &zeroId, 8);
+                sourceReceipt = CreateStructuredBuffer(graph, TEXT("LibraGpu.EmptyReceipt"), 4, 9, zeroReceipt.data(), 36);
+            }
+        }
+        else
+        {
+            if (!resourceOwner->CustomData)
+            {
+                customData = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, FMath::Max(1u, uint32(Capacity) * CustomFloatStride)), TEXT("LibraGpu.CustomData"));
+                AddClearUAVPass(graph, graph.CreateUAV(customData), 0);
+                resourceOwner->CustomData = graph.ConvertToExternalBuffer(customData);
+            }
+            else
+            {
+                customData = graph.RegisterExternalBuffer(resourceOwner->CustomData);
+            }
+            if (!resourceOwner->Particles)
+            {
+#if WITH_DEV_AUTOMATION_TESTS
+                if (TestInitialParticles.Num() == Capacity * 80)
+                {
+                    particles = CreateStructuredBuffer(graph, TEXT("LibraGpu.TestParticles"), 80, Capacity,
+                        TestInitialParticles.GetData(), TestInitialParticles.Num());
+                }
+                else
+#endif
+                {
+                    particles = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, Capacity), TEXT("LibraGpu.Particles"));
+                    AddClearUAVPass(graph, graph.CreateUAV(particles), 0);
+                }
+                registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, FMath::Max(1u, uint32(Capacity) * MaximumRegisters)), TEXT("LibraGpu.Registers"));
+                resourceOwner->Particles = graph.ConvertToExternalBuffer(particles);
+                resourceOwner->Registers = graph.ConvertToExternalBuffer(registers);
+            }
+            else
+            {
+                particles = graph.RegisterExternalBuffer(resourceOwner->Particles);
+                registers = graph.RegisterExternalBuffer(resourceOwner->Registers);
+            }
+        }
+        const auto recordReceipt = [&](uint32 phase)
+        {
+            auto parameters = graph.AllocParameters<FLibraGpuRecordedReceiptCS::FParameters>();
+            parameters->SourceParticles = graph.CreateSRV(sourceParticles);
+            parameters->CandidateParticles = graph.CreateSRV(particles);
+            parameters->SourceIds = graph.CreateSRV(sourceIds);
+            parameters->SourceReceipt = graph.CreateSRV(sourceReceipt);
+            parameters->ExecutionTrace = graph.CreateSRV(executionTrace);
+            parameters->CandidateIds = graph.CreateUAV(identityIds);
+            parameters->ExpectedBirths = graph.CreateUAV(expectedBirths);
+            parameters->Receipt = graph.CreateUAV(receipt);
+            parameters->FrameSelector = graph.CreateUAV(frameSelector);
+            parameters->Capacity = Capacity;
+            parameters->SpawnStart = frame.SpawnStart == uint32(Capacity) ? 0u : frame.SpawnStart;
+            parameters->SpawnCount = frame.SpawnCount;
+            parameters->ExpectedPasses = phase == 0 ? 1u : resourceOwner->ExecutionPasses;
+            parameters->Bootstrap = copySource->ParticleReceipt ? 0u : 1u;
+            parameters->SourceSelector = resourceOwner->RecordedSourceSelector;
+            parameters->Phase = phase;
+            parameters->Scope = FUintVector2(uint32(resourceOwner->RecordedScope), uint32(resourceOwner->RecordedScope >> 32));
+            parameters->Nonce = FUintVector2(uint32(resourceOwner->RecordedNonce), uint32(resourceOwner->RecordedNonce >> 32));
+            parameters->SourceNonce = FUintVector2(uint32(copySource->RecordedNonce), uint32(copySource->RecordedNonce >> 32));
+            if (preview)
+            {
+                preview->receipt.compute(graph, RDG_EVENT_NAME("LibraGpu.RealReceipt.%u", phase),
+                    parameters, FIntVector(1, 1, 1), preview);
+            }
+            else
+            {
+                TShaderMapRef<FLibraGpuRecordedReceiptCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+                FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LibraGpu.RealReceipt.%u", phase),
+                    shader, parameters, FIntVector(1, 1, 1));
+            }
+        };
+        if (copySource)
+        {
+            recordReceipt(0);
+        }
+        // Program packets are immutable scope inputs, not per-payload scratch.
+        // Binding another payload must not append duplicate program resources.
+        if (Programs.IsEmpty())
+        {
             Programs.Reserve(Kernels.Num());
             for (const auto& kernel : Kernels)
             {
@@ -880,12 +1544,17 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 Programs.Add(graph.ConvertToExternalBuffer(program));
             }
         }
-        else
+        if (copySource || resourceOwner->bStrictRetirement)
         {
-            particles = graph.RegisterExternalBuffer(Particles);
-            registers = graph.RegisterExternalBuffer(Registers);
+            resourceOwner->RecordedPrograms = Programs;
         }
-        TShaderMapRef<FLibraGpuInterpreterCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+        auto permutation = FLibraGpuInterpreterCS::FPermutationDomain{};
+        permutation.Set<FLibraGpuInterpreterCS::FTransactionTrace>(executionTrace != nullptr);
+        auto shader = TShaderRef<FLibraGpuInterpreterCS>{};
+        if (!preview)
+        {
+            shader = TShaderMapRef<FLibraGpuInterpreterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel), permutation);
+        }
         for (const auto& step : Flow)
         {
             if (step.Kind != TEXT("Spawn") && step.Kind != TEXT("Update")) continue;
@@ -900,6 +1569,8 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 parameters->CustomData = graph.CreateUAV(customData);
                 parameters->Registers = graph.CreateUAV(registers);
                 parameters->Instructions = graph.CreateUAV(program);
+                parameters->LibraGpuExecutionTrace = executionTrace ? graph.CreateUAV(executionTrace) : nullptr;
+                parameters->LibraGpuTracePass = executionTrace ? ++resourceOwner->ExecutionPasses : 0;
                 for (auto textureIndex = 0; textureIndex < LibraGpuFlowMapTextureCount; ++textureIndex)
                 {
                     auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;
@@ -949,8 +1620,17 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 parameters->InstructionCount = ComponentPacketWord(kernel.Bytes, 12);
                 parameters->Stage = kernel.bUpdate ? 1 : 0;
                 parameters->DefaultAge = ComponentPacketWord(kernel.Bytes, 48);
-                FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.Interpret.%s", *ProfileName, *kernel.Id),
-                    shader, parameters, FIntVector(FMath::DivideAndRoundUp(Capacity, 64), 1, 1));
+                if (preview)
+                {
+                    (executionTrace ? preview->traced : preview->interpreter).compute(graph,
+                        RDG_EVENT_NAME("%s.Interpret.%s", *ProfileName, *kernel.Id), parameters,
+                        FIntVector(FMath::DivideAndRoundUp(Capacity, 64), 1, 1), preview);
+                }
+                else
+                {
+                    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.Interpret.%s", *ProfileName, *kernel.Id),
+                        shader, parameters, FIntVector(FMath::DivideAndRoundUp(Capacity, 64), 1, 1));
+                }
             };
             if (step.Kind == TEXT("Spawn"))
             {
@@ -960,8 +1640,203 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
             }
             else dispatch(0, 0);
         }
+        if (copySource)
+        {
+            recordReceipt(1);
+            recordReceipt(2);
+            if (resourceOwner->bBuildRibbon)
+            {
+                auto parameters = graph.AllocParameters<FLibraGpuOrderedRibbonCS::FParameters>();
+                parameters->SourceParticles = graph.CreateSRV(sourceParticles);
+                parameters->Particles = graph.CreateSRV(particles);
+                parameters->SourceIds = graph.CreateSRV(sourceIds);
+                parameters->Ids = graph.CreateSRV(identityIds);
+                parameters->Births = graph.CreateSRV(expectedBirths);
+                parameters->ParticleReceipt = graph.CreateSRV(receipt);
+                parameters->ParticleSelector = graph.CreateSRV(frameSelector);
+                parameters->PreviousReceipt = graph.CreateSRV(sourceReceipt);
+                auto previousLinks = RibbonTrailPoints ? nullptr : copySource->RibbonLinks ? graph.RegisterExternalBuffer(copySource->RibbonLinks) :
+                    graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, 1), TEXT("Ribbon.EmptyLinks"));
+                auto previousState = copySource->RibbonState ? graph.RegisterExternalBuffer(copySource->RibbonState) :
+                    graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 20), TEXT("Ribbon.EmptyState"));
+                if (!copySource->RibbonState)
+                {
+                    if (previousLinks)
+                    {
+                        AddClearUAVPass(graph, graph.CreateUAV(previousLinks), 0);
+                    }
+                    AddClearUAVPass(graph, graph.CreateUAV(previousState), 0);
+                }
+                parameters->PreviousLinks = previousLinks ? graph.CreateSRV(previousLinks) : nullptr;
+                parameters->PreviousState = graph.CreateSRV(previousState);
+                auto links = RibbonTrailPoints ? nullptr : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, Capacity), TEXT("Ribbon.Links"));
+                auto metrics = RibbonTrailPoints ? nullptr : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, Capacity * (RibbonPlanes + RibbonProfile)), TEXT("Ribbon.Metrics"));
+                auto vertices = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, Capacity * 18 * RibbonPlanes * (RibbonProfile ? 16 : 1) *
+                    (RibbonTrailPoints ? RibbonTrailPoints - 1 : 1)), TEXT("Ribbon.Vertices"));
+                auto ribbonState = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 20), TEXT("Ribbon.State"));
+                AddClearUAVPass(graph, graph.CreateUAV(ribbonState), 0);
+                parameters->Links = links ? graph.CreateUAV(links) : nullptr;
+                parameters->Metrics = metrics ? graph.CreateUAV(metrics) : nullptr;
+                parameters->Vertices = graph.CreateUAV(vertices); parameters->State = graph.CreateUAV(ribbonState);
+                parameters->Capacity = Capacity; parameters->Start = frame.SpawnStart % uint32(Capacity);
+                parameters->Count = frame.SpawnCount; parameters->Bootstrap = copySource->ParticleReceipt ? 0u : 1u;
+                parameters->Planes = RibbonPlanes;
+                parameters->Profile = RibbonProfile;
+                parameters->WidthKeyCount = RibbonProfile ? RibbonWidthKeys.Num() / 8 : 0;
+                parameters->WidthScale = RibbonWidthScale;
+                parameters->WidthTime = frame.Time; // Captured scope intent; NOT a GPU ACK clock.
+                parameters->WidthWaveEnabled = RibbonProfile ? RibbonWidthWaveEnabled : 0;
+                parameters->WidthWave = RibbonWidthWave;
+                parameters->TrailPoints = RibbonTrailPoints;
+                parameters->TrailMinDistance = RibbonTrailMinDistance;
+                parameters->PreviousTrailMeta = nullptr;
+                parameters->PreviousTrailSamples = nullptr;
+                parameters->TrailMeta = nullptr;
+                parameters->TrailSamples = nullptr;
+                FRDGBufferRef previousTrailMeta = nullptr;
+                FRDGBufferRef trailMeta = nullptr, trailSamples = nullptr;
+                if (RibbonTrailPoints)
+                {
+                    previousTrailMeta = copySource->RibbonTrailMeta ? graph.RegisterExternalBuffer(copySource->RibbonTrailMeta) :
+                        graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16,Capacity+1),TEXT("Trail.EmptyMeta"));
+                    auto previousTrailSamples = copySource->RibbonTrailSamples ? graph.RegisterExternalBuffer(copySource->RibbonTrailSamples) :
+                        graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16,Capacity*RibbonTrailPoints*2),TEXT("Trail.EmptySamples"));
+                    if (!copySource->RibbonTrailMeta)
+                    {
+                        AddClearUAVPass(graph,graph.CreateUAV(previousTrailMeta),0);
+                        AddClearUAVPass(graph,graph.CreateUAV(previousTrailSamples),0);
+                    }
+                    trailMeta = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16,Capacity+1),TEXT("Trail.Meta"));
+                    trailSamples = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16,Capacity*RibbonTrailPoints*2),TEXT("Trail.Samples"));
+                    parameters->PreviousTrailMeta = graph.CreateSRV(previousTrailMeta);
+                    parameters->PreviousTrailSamples = graph.CreateSRV(previousTrailSamples);
+                    parameters->TrailMeta = graph.CreateUAV(trailMeta);
+                    parameters->TrailSamples = graph.CreateUAV(trailSamples);
+                }
+                auto widthKeys = RibbonProfile ?
+                    CreateStructuredBuffer(graph, TEXT("Ribbon.WidthKeys"), 16, RibbonWidthKeys.Num()/4,
+                        RibbonWidthKeys.GetData(), RibbonWidthKeys.Num()*sizeof(float)) :
+                    (RibbonTrailPoints ? previousTrailMeta : previousLinks); // Dimensions-only alias when disabled.
+                parameters->WidthKeys = graph.CreateSRV(widthKeys);
+                if (RibbonTrailPoints && preview)
+                {
+                    preview->trail.compute(graph, RDG_EVENT_NAME("LibraGpu.TrailRibbon"),
+                        parameters, FIntVector(1,1,1), preview);
+                }
+                else if (RibbonTrailPoints)
+                {
+                    TShaderMapRef<FLibraGpuTrailRibbonCS> trailShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+                    FComputeShaderUtils::AddPass(graph,RDG_EVENT_NAME("LibraGpu.TrailRibbon"),trailShader,parameters,FIntVector(1,1,1));
+                }
+                else if (preview)
+                {
+                    preview->ordered.compute(graph, RDG_EVENT_NAME("LibraGpu.OrderedRibbon"),
+                        parameters, FIntVector(1, 1, 1), preview);
+                }
+                else
+                {
+                    TShaderMapRef<FLibraGpuOrderedRibbonCS> ribbonShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+                    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LibraGpu.OrderedRibbon"), ribbonShader,
+                        parameters, FIntVector(1,1,1));
+                }
+                // RDG UAV->SRV transitions are part of this dependency graph.
+                if (links)
+                {
+                    resourceOwner->RibbonLinks = graph.ConvertToExternalBuffer(links);
+                    resourceOwner->RibbonMetrics = graph.ConvertToExternalBuffer(metrics);
+                    graph.SetBufferAccessFinal(links, ERHIAccess::SRVMask);
+                    graph.SetBufferAccessFinal(metrics, ERHIAccess::SRVMask);
+                }
+                if (trailMeta)
+                {
+                    resourceOwner->RibbonTrailMeta = graph.ConvertToExternalBuffer(trailMeta);
+                    resourceOwner->RibbonTrailSamples = graph.ConvertToExternalBuffer(trailSamples);
+                    graph.SetBufferAccessFinal(trailMeta, ERHIAccess::SRVMask);
+                    graph.SetBufferAccessFinal(trailSamples, ERHIAccess::SRVMask);
+                }
+                resourceOwner->RibbonVertices = graph.ConvertToExternalBuffer(vertices);
+                resourceOwner->RibbonState = graph.ConvertToExternalBuffer(ribbonState);
+                graph.SetBufferAccessFinal(vertices, ERHIAccess::SRVMask);
+                graph.SetBufferAccessFinal(ribbonState, ERHIAccess::SRVMask);
+                auto guardDesc = FRDGBufferDesc::CreateStructuredDesc(4, RibbonPlanes == 2 || RibbonProfile || RibbonTrailPoints ? 12 : 8);
+                if (RibbonPlanes == 2 || RibbonProfile || RibbonTrailPoints)
+                {
+                    guardDesc.Usage |= BUF_DrawIndirect;
+                }
+                auto guard = graph.CreateBuffer(guardDesc,TEXT("Ribbon.Guard"));
+                AddClearUAVPass(graph,graph.CreateUAV(guard),0);
+                auto previousGuard = copySource->RibbonGuard ? graph.RegisterExternalBuffer(copySource->RibbonGuard) :
+                    graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4,RibbonPlanes == 2 || RibbonProfile || RibbonTrailPoints ? 12 : 8),TEXT("Ribbon.EmptyGuard"));
+                if (!copySource->RibbonGuard)
+                {
+                    AddClearUAVPass(graph,graph.CreateUAV(previousGuard),0);
+                }
+                auto guardParameters=graph.AllocParameters<FLibraGpuRibbonGuardCS::FParameters>();
+                guardParameters->MeshState=graph.CreateSRV(ribbonState);
+                guardParameters->ParticleReceipt=graph.CreateSRV(receipt);
+                guardParameters->ParticleSelector=graph.CreateSRV(frameSelector);
+                guardParameters->PreviousGuard=graph.CreateSRV(previousGuard);
+                guardParameters->PreviousMeshState=graph.CreateSRV(previousState);
+                guardParameters->PreviousReceipt=graph.CreateSRV(sourceReceipt);
+                guardParameters->Guard=graph.CreateUAV(guard);
+                guardParameters->ExpectedScopeNonce=FUintVector4(uint32(resourceOwner->RecordedScope),
+                    uint32(resourceOwner->RecordedScope>>32),uint32(resourceOwner->RecordedNonce),
+                    uint32(resourceOwner->RecordedNonce>>32));
+                guardParameters->Capacity=Capacity;
+                guardParameters->Planes=RibbonPlanes;
+                guardParameters->Profile=RibbonProfile;
+                guardParameters->TrailPoints=RibbonTrailPoints;
+                guardParameters->ExpectedSelector=(((resourceOwner->RecordedSourceSelector>>1)+1)<<1) |
+                    ((resourceOwner->RecordedSourceSelector&1)^1);
+                guardParameters->Bootstrap=copySource->ParticleReceipt?0u:1u;
+                if (preview)
+                {
+                    preview->guard.compute(graph, RDG_EVENT_NAME("LibraGpu.RibbonGuard"),
+                        guardParameters, FIntVector(1, 1, 1), preview);
+                }
+                else
+                {
+                    TShaderMapRef<FLibraGpuRibbonGuardCS> guardShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+                    FComputeShaderUtils::AddPass(graph,RDG_EVENT_NAME("LibraGpu.RibbonGuard"),guardShader,
+                        guardParameters,FIntVector(1,1,1));
+                }
+                resourceOwner->RibbonGuard=graph.ConvertToExternalBuffer(guard);
+                ribbonGuard=guard;
+                graph.SetBufferAccessFinal(guard,ERHIAccess::SRVMask);
+            }
+            graph.SetBufferAccessFinal(identityIds, ERHIAccess::SRVMask);
+            graph.SetBufferAccessFinal(expectedBirths, ERHIAccess::SRVMask);
+            graph.SetBufferAccessFinal(receipt, ERHIAccess::SRVMask);
+            graph.SetBufferAccessFinal(frameSelector, ERHIAccess::SRVMask);
+            graph.SetBufferAccessFinal(executionTrace, ERHIAccess::SRVMask);
+        }
+        if (resourceOwner->PhysicalBudget || resourceOwner->bBuildRibbon)
+        {
+            const auto completion=RHICreateGPUFence(TEXT("LibraGpu.RibbonProducerAndSourceRead"));
+            if (!resourceOwner->RegisterConsumer(completion) ||
+                (copySource && !copySource->RegisterConsumer(completion)))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Private GPU Ribbon producer fence unavailable; recording rejected."));
+                return false;
+            }
+            auto parameters=graph.AllocParameters<FLibraGpuRecordedFenceParameters>();
+            parameters->Particles=particles;
+            parameters->CustomData=customData;
+            parameters->Registers=registers;
+            parameters->Guard=ribbonGuard;
+            graph.AddPass(RDG_EVENT_NAME("LibraGpu.RibbonProducerCompletion"),parameters,
+                ERDGPassFlags::Compute|ERDGPassFlags::NeverCull,
+                [completion](FRHICommandList& commands)
+                {
+                    // Executed after the tracked writes AND source-copy/mesh
+                    // reads, not merely after CPU graph construction.
+                    commands.WriteGPUFence(completion);
+                });
+        }
         graph.Execute();
+        return true; // Command recording only, NOT GPU completion.
     }
+
 };
 
 class FLibraFluidOutputResource final : public FTextureResource
@@ -1046,6 +1921,7 @@ UTexture* ULibraGpuEffectRuntime::GetFluidOutputTexture(const FString& outputId)
 
 bool ULibraGpuEffectRuntime::SetProceduralMaterial(const FLibraProceduralMaterialBinding& binding, const FString& flowId)
 {
+    if (RejectSelectedMutation()) return false;
     if (!State || !binding.Program || binding.Count == 0 || binding.Count > 32)
     {
         LastError = TEXT("Invalid procedural particle material binding.");
@@ -1059,7 +1935,10 @@ bool ULibraGpuEffectRuntime::SetProceduralMaterial(const FLibraProceduralMateria
         if (!binding.Textures[i]) return false;
         retained.Emplace(binding.Textures[i]);
     }
+    InvalidateParticleScope();
     ENQUEUE_RENDER_COMMAND(LibraGpuMaterialBinding)([state, binding, flowId, retained=MoveTemp(retained)](FRHICommandListImmediate&) {
+        if (!liberafx::gpu::captureGeneration(state->ScopeEpoch).isCurrent()) return;
+        state->ScopeEpoch->invalidate();
         // Transient textures may still have queued InitRHI work. Resolve their
         // references on this queue after initialization, retaining the UObjects.
         auto& material = flowId.IsEmpty() ? static_cast<FLibraGpuPixelMaterial&>(*state) : state->RendererMaterials.FindOrAdd(flowId);
@@ -1083,6 +1962,16 @@ FRHITexture* FLibraGpuRenderTexture::GetTexture() const
     return Reference.GetReference();
 }
 
+#if WITH_DEV_AUTOMATION_TESTS
+static void AddLibraGpuRibbonScenePass(FRDGBuilder& graph,
+    const TSharedRef<FLibraGpuParticleResources,ESPMode::ThreadSafe>& owner,int32 capacity,
+    const FMatrix44f& projection,const FVector3f& translation,FRDGTextureRef target,FIntRect rect,
+    liberafx::gpu::GenerationTicket admission={});
+#endif
+
+#include "LibraGpuRibbonMaterialScene.inc"
+#include "LibraGpuRibbonPreviewScene.inc"
+
 class FLibraGpuViewExtension final : public FSceneViewExtensionBase
 {
 public:
@@ -1090,9 +1979,65 @@ public:
         TSharedRef<FLibraGpuState, ESPMode::ThreadSafe> state, FSceneInterface* scene)
         : FSceneViewExtensionBase(autoRegister), State(MoveTemp(state)), Scene(scene) {}
 
+    void SetupViewFamily(FSceneViewFamily& family) override
+    {
+        check(IsInGameThread());
+        const auto control = State->GpuRibbonPlayback;
+        if (family.Scene == Scene && control && (control->Material || control->Preview))
+        {
+            const auto targetOwner = control->TargetOwner.Get();
+            if (!IsValid(targetOwner) || !targetOwner->GetWorld() ||
+                targetOwner->GetWorld()->Scene != control->TargetScene || targetOwner->IsHidden() ||
+                !targetOwner->GetActorTransform().Equals(FTransform::Identity, 0.0) ||
+                (control->Material && !control->Material->MatchesOnGameThread()) ||
+                (control->Preview && (!control->Preview->current() || !control->PreviewSource.IsValid() ||
+                    !control->PreviewProject.IsValid() || !control->PreviewAuthority.IsValid())))
+            {
+                // Component/game pause or user-disabled ticking must not retain
+                // a visible old placement/approval. Independent GT view guard;
+                // closes admission without RT UObject access or GPU waiting.
+                auto expected = uint32(0);
+                control->Failure.compare_exchange_strong(expected, 21);
+                control->Admission->close();
+                State->ScopeEpoch->close();
+            }
+        }
+        if (family.Scene == Scene && control && (control->Material || control->Preview) &&
+            (!family.EngineShowFlags.PostProcessing || family.EngineShowFlags.PathTracing ||
+                !family.EngineShowFlags.Materials))
+        {
+            control->Failure.store(14);
+            control->Admission->close();
+            State->ScopeEpoch->close();
+        }
+    }
+
+    void PrePostProcessPass_RenderThread(FRDGBuilder& graph, const FSceneView& view,
+        const FPostProcessingInputs& inputs) override
+    {
+        if (view.Family && view.Family->Scene == Scene && State->PrivateGpuRibbonPlayback.load())
+        {
+            const auto control = State->GpuRibbonPlayback;
+            if (control && control->Preview && control->Source && control->Failure.load() == 0)
+            {
+                AddLibraGpuRibbonPreviewScenePass(graph, view, inputs, State);
+            }
+            else if (control && control->Material && control->Source && control->Failure.load() == 0)
+            {
+                AddLibraGpuRibbonMaterialScenePass(graph, view, inputs, State);
+            }
+        }
+    }
+
     void SubscribeToPostProcessingPass(EPostProcessingPass pass, const FSceneView& view,
         FPostProcessingPassDelegateArray& callbacks, bool enabled) override
     {
+        const auto control = State->GpuRibbonPlayback;
+        if (State->PrivateGpuRibbonPlayback.load() && control && (control->Material || control->Preview))
+        {
+            return; // Real material lane is pre-postprocess only: no extra
+                    // post-tonemap full-scene copy per effect/view.
+        }
         if (pass == EPostProcessingPass::Tonemap && view.Family && view.Family->Scene == Scene)
             callbacks.Add(FPostProcessingPassDelegate::CreateRaw(this, &FLibraGpuViewExtension::Render));
     }
@@ -1105,13 +2050,45 @@ public:
             output = FScreenPassRenderTarget::CreateFromInput(graph, sceneColor, ERenderTargetLoadAction::ENoAction, TEXT("LibraGpu.Billboards"));
         if (sceneColor.Texture != output.Texture)
             AddDrawTexturePass(graph, FScreenPassViewInfo(view), sceneColor, output);
-        auto particles = State->Particles ? graph.RegisterExternalBuffer(State->Particles) : nullptr;
+        if (State->PrivateGpuRibbonPlayback.load())
+        {
+#if WITH_DEV_AUTOMATION_TESTS
+            const auto control=State->GpuRibbonPlayback;
+            if (control && !control->Material && !control->Preview && control->Source && control->Failure.load()==0)
+            {
+                AddLibraGpuRibbonScenePass(graph,control->Source.ToSharedRef(),State->Capacity,
+                    FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix()),
+                    FVector3f(view.ViewMatrices.GetPreViewTranslation()),output.Texture,output.ViewRect,
+                    liberafx::gpu::captureGeneration(control->Admission));
+            }
+#endif
+            return output; // No billboard fallback on failed/unsupported GPU policy.
+        }
+        auto consumer = TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>{};
+        if (State->PrivateSelection.load())
+        {
+            const auto selected = std::atomic_load(&State->Selected);
+            if (!selected || !selected->Host || selected->Host->terminal() || selected->Selector == 0 ||
+                selected->bGpuRibbon) return output; // No billboard fallback for a GPU Ribbon cohort.
+            consumer = MakeShared<FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>(selected->Owner,
+                liberafx::gpu::captureGeneration(selected->Admission), selected->Selector);
+            if (!consumer->CanSubmit()) return output;
+        }
+        else consumer = FLibraGpuParticleConsumerLease::AcquireLegacy(State->ParticleResources);
+        if (!consumer) return output;
+        const auto resourceOwner = consumer->Owner;
+        auto particles = resourceOwner->Particles ? graph.RegisterExternalBuffer(resourceOwner->Particles) : nullptr;
         for (const auto& step : State->Flow)
         {
             if (!particles || step.Kind != TEXT("RenderBillboard") || !State->Textures.IsValidIndex(step.Index) ||
                 !State->Textures[step.Index].GetTexture()) continue;
             auto parameters = graph.AllocParameters<FLibraGpuBillboardPassParameters>();
             parameters->VS.ParticleData = graph.CreateSRV(particles);
+            if (consumer->Selector != 0)
+            {
+                parameters->VS.SelectedReceipt = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->ParticleReceipt));
+                parameters->VS.SelectedSelector = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->FrameSelector));
+            }
             parameters->VS.ViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix());
             parameters->VS.PreViewTranslation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
             parameters->VS.CameraRight = FVector3f(view.ViewMatrices.GetInvViewMatrix().GetUnitAxis(EAxis::X));
@@ -1127,9 +2104,9 @@ public:
             parameters->PS.PixelTexture2 = material->PixelTextures[2] ? material->PixelTextures[2]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
             parameters->PS.PixelTexture3 = material->PixelTextures[3] ? material->PixelTextures[3]->GetReferencedTexture() : GWhiteTexture->TextureRHI.GetReference();
             parameters->PS.PixelCount = material->PixelCount; parameters->PS.PixelOutput = material->PixelOutput;
-            if (State->CustomData)
+            if (resourceOwner->CustomData)
             {
-                parameters->PS.PixelCustomData = graph.CreateSRV(graph.RegisterExternalBuffer(State->CustomData));
+                parameters->PS.PixelCustomData = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->CustomData));
                 parameters->PS.PixelCustomStride = State->CustomFloatStride;
             }
             parameters->PS.PixelTime = material->PixelTime; parameters->PS.PixelEmission = material->PixelEmission;
@@ -1138,7 +2115,7 @@ public:
             AddLibraGpuBillboardRasterPass(graph, parameters, output.ViewRect, State->Capacity, view.GetFeatureLevel(),
                                            *State->ProfileName, step.BillboardBlend, &State->DrawTransform,
                                            State->SpriteBuffer(graph, step),
-                                           step.bSpriteAnimation ? step.SpritePartCount : 1, step.bSpriteAnimation);
+                                           step.bSpriteAnimation ? step.SpritePartCount : 1, step.bSpriteAnimation, consumer);
         }
         if (State->bFluid2D && State->bFluidVisible && State->FluidOutput)
         {
@@ -1174,6 +2151,31 @@ private:
 ULibraGpuEffectRuntime::ULibraGpuEffectRuntime() = default;
 
 ULibraGpuEffectRuntime::~ULibraGpuEffectRuntime() = default;
+
+double ULibraGpuEffectRuntime::GetSimulationTime() const
+{
+    if (State && State->PrivateGpuRibbonPlayback.load() && State->GpuRibbonPlayback)
+    {
+        return State->GpuRibbonPlayback->Time; // GT recorded intent, NOT GPU ACK.
+    }
+    if (State && State->PrivateSelection.load())
+    {
+        const auto selected = std::atomic_load(&State->Selected);
+        return selected ? selected->Elapsed : 0;
+    }
+    return Elapsed;
+}
+
+bool ULibraGpuEffectRuntime::RejectSelectedMutation()
+{
+    if (!State || !State->PrivateSelection.load())
+    {
+        return false;
+    }
+    check(IsInGameThread());
+    LastError = TEXT("Private selected verification freezes renderer/simulation inputs; reset before changing them.");
+    return true;
+}
 
 TSharedPtr<ISceneViewExtension, ESPMode::ThreadSafe> ULibraGpuEffectRuntime::GetSceneViewExtension() const
 {
@@ -1252,6 +2254,7 @@ bool ULibraGpuEffectRuntime::IsFluid2D() const
 bool ULibraGpuEffectRuntime::BindGeneratedTexture(const FString& resourceId,
     ULibraGpuEffectRuntime* producer, const FString& outputId)
 {
+    if (RejectSelectedMutation()) return false;
     check(IsInGameThread());
     const auto* binding = Effect ? Effect->GetTextures().FindByPredicate(
         [&](const auto& texture) { return texture.Id == resourceId && texture.IsGenerated(); }) : nullptr;
@@ -1277,22 +2280,40 @@ bool ULibraGpuEffectRuntime::BindGeneratedTexture(const FString& resourceId,
 
 bool ULibraGpuEffectRuntime::ConfigureEmitter(float emitterSpawnRate, int32 seed, bool canonicalSimulation)
 {
+    if (RejectSelectedMutation()) return false;
     if (!FMath::IsFinite(emitterSpawnRate) || emitterSpawnRate < 0)
     {
         LastError = TEXT("GPU spawn rate must be finite and nonnegative.");
         return false;
     }
+    InvalidateParticleScope();
     SpawnPerSecond = Effect && Effect->GetAuthoredSpawnRate() >= 0 ? Effect->GetAuthoredSpawnRate() : emitterSpawnRate;
+    DynamicSpawnRate = -1;
     EmitterSeed = seed;
     bCanonicalSimulation = canonicalSimulation;
     LastError.Reset();
     return true;
 }
 
+bool ULibraGpuEffectRuntime::SetDynamicSpawnRate(double rate)
+{
+    if ((!State || !State->PrivateGpuRibbonPlayback.load()) && RejectSelectedMutation()) return false;
+    if (!FMath::IsFinite(rate) || rate < 0 || rate > 1000000)
+    {
+        LastError = TEXT("GPU spawn rate must be finite and between 0 and 1000000.");
+        return false;
+    }
+    InvalidateParticleScope();
+    DynamicSpawnRate = rate;
+    return true;
+}
+
 bool ULibraGpuEffectRuntime::SetEmitterTransform(const FMatrix44f& matrix)
 {
+    if ((!State || !State->PrivateGpuRibbonPlayback.load()) && RejectSelectedMutation()) return false;
     check(IsInGameThread());
     if (!IsFiniteAffineDrawTransform(matrix)) { LastError = TEXT("Emitter Matrix must be finite and affine."); return false; }
+    InvalidateParticleScope();
     EmitterTransform = matrix;
     return true;
 }
@@ -1302,11 +2323,32 @@ void ULibraGpuEffectRuntime::QueueBurst(uint32 count)
     check(IsInGameThread());
     if (!State) return;
     const auto remaining = uint64(State->Capacity) > uint64(PendingBurst) ? uint64(State->Capacity) - uint64(PendingBurst) : 0ull;
-    PendingBurst += static_cast<uint32>(FMath::Min<uint64>(remaining, count));
+    const auto admitted = static_cast<uint32>(FMath::Min<uint64>(remaining, count));
+    if (admitted != 0) InvalidateParticleScope();
+    PendingBurst += admitted;
+}
+
+void ULibraGpuEffectRuntime::ClearPendingBursts()
+{
+    if (PendingBurst != 0) InvalidateParticleScope();
+    PendingBurst = 0;
+}
+
+void ULibraGpuEffectRuntime::InvalidateParticleScope()
+{
+    check(IsInGameThread());
+    if (State && State->PrivateSelection.load())
+    {
+        State->SelectionInputs->invalidate(); // Keep committed scope/draw alive.
+        return;
+    }
+    // Never inspect the render-thread-selected physical owner from GT.
+    if (State) State->ScopeEpoch->invalidate();
 }
 
 bool ULibraGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, bool connected)
 {
+    if (RejectSelectedMutation()) return false;
     check(IsInGameThread());
     TRACE_CPUPROFILER_EVENT_SCOPE(LibraGpu_SetDrawTransform);
     if (connected && !IsFiniteAffineDrawTransform(drawTransform))
@@ -1344,6 +2386,7 @@ bool ULibraGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, b
         LastError = TEXT("Generated field sampling requires an invertible consumer Matrix.");
         return false;
     }
+    InvalidateParticleScope();
     AuthoredDrawTransform = nextAuthoredTransform;
     DrawTransform = nextDrawTransform;
     bHasDrawTransform = connected;
@@ -1354,6 +2397,8 @@ bool ULibraGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, b
         ENQUEUE_RENDER_COMMAND(LibraGpuSetDrawTransform)([state, nextTransform](FRHICommandListImmediate&)
         {
             TRACE_CPUPROFILER_EVENT_SCOPE(LibraGpu_ApplyDrawTransform);
+            if (!liberafx::gpu::captureGeneration(state->ScopeEpoch).isCurrent()) return;
+            state->ScopeEpoch->invalidate();
             state->DrawTransform = nextTransform;
         });
     }
@@ -1384,6 +2429,9 @@ void ULibraGpuEffectRuntime::LoadSoftEffect()
 
 bool ULibraGpuEffectRuntime::ResetEffect()
 {
+    // Even a rejected reset attempt aborts outstanding candidates. The old
+    // scope is closed only once a replacement has passed validation below.
+    InvalidateParticleScope();
     auto owner = Owner.Get();
     if (!owner || !owner->GetWorld())
     {
@@ -1463,6 +2511,19 @@ bool ULibraGpuEffectRuntime::ResetEffect()
         for (const auto& kernel : state->Kernels)
             state->MaximumRegisters = FMath::Max(state->MaximumRegisters, ComponentPacketWord(kernel.Bytes, 16));
     }
+    if (State)
+    {
+        const auto previous = std::atomic_load(&State->Selected);
+        if (previous)
+        {
+            previous->Admission->close();
+            if (previous->Host)
+            {
+                previous->Host->cancelScope();
+            }
+        }
+        State->ScopeEpoch->close();
+    }
     State = MoveTemp(state);
     ViewExtension.Reset();
     if (owner->GetWorld()->Scene)
@@ -1476,12 +2537,34 @@ bool ULibraGpuEffectRuntime::ResetEffect()
 
 bool ULibraGpuEffectRuntime::Play()
 {
+    if (State && State->PrivateGpuRibbonPlayback.load() && State->GpuRibbonPlayback &&
+        (State->GpuRibbonPlayback->Material || State->GpuRibbonPlayback->Preview))
+    {
+        auto error = FString{};
+        if (GetPrivateRibbonFailure(error))
+        {
+            LastError = error;
+            bIsPlaying = false;
+            return false;
+        }
+    }
     if (!State && !ResetEffect()) return false;
     bIsPlaying = true;
     return true;
 }
 
-void ULibraGpuEffectRuntime::Pause() { bIsPlaying = false; }
+void ULibraGpuEffectRuntime::Pause()
+{
+    if (State && State->PrivateGpuRibbonPlayback.load() && State->GpuRibbonPlayback &&
+        (State->GpuRibbonPlayback->Material || State->GpuRibbonPlayback->Preview))
+    {
+        check(IsInGameThread());
+        bIsPlaying = false; // Preserve immutable display/scope; Tick still validates it.
+        return;
+    }
+    InvalidateParticleScope();
+    bIsPlaying = false;
+}
 
 bool ULibraGpuEffectRuntime::GetPreviewBounds(FBox& outBounds) const
 {
@@ -1501,6 +2584,31 @@ bool ULibraGpuEffectRuntime::GetPreviewBounds(FBox& outBounds) const
 
 void ULibraGpuEffectRuntime::Stop()
 {
+    if (State)
+    {
+        if (State->PrivateSelection.load()) check(IsInGameThread());
+        const auto ribbon = State->GpuRibbonPlayback;
+        if (ribbon && ribbon->Material)
+        {
+            RevokePrivateRibbonApprovalEpoch(ribbon->Material->Approval.Epoch);
+        }
+        if (ribbon && ribbon->Preview)
+        {
+            RevokePrivateRibbonApprovalEpoch(ribbon->Preview->epoch);
+        }
+        const auto selected = std::atomic_load(&State->Selected);
+        if (selected)
+        {
+            selected->Admission->close();
+            if (selected->Host)
+            {
+                selected->Host->cancelScope();
+            }
+        }
+        // Immediate cross-thread admission revocation. Already queued leases
+        // keep the OLD physical owner; never rewrite their buffers on Stop.
+        State->ScopeEpoch->close();
+    }
     bIsPlaying = false;
     ++LoadGeneration;
     if (LoadHandle) LoadHandle->CancelHandle();
@@ -1545,10 +2653,19 @@ void ULibraGpuEffectRuntime::Initialize(AActor* owner)
     }
 }
 
-void ULibraGpuEffectRuntime::Tick(float deltaTime)
+void ULibraGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(LibraGpu_SubmitFrame);
-    if (!bIsPlaying || !State || !FMath::IsFinite(deltaTime) || deltaTime < 0)
+    if (State && State->PrivateGpuRibbonPlayback.load())
+    {
+        if (bIsPlaying)
+        {
+            TickGpuRibbonPlayback(deltaTime,emissionDelta);
+        }
+        return;
+    }
+    if (!bIsPlaying || !State || !FMath::IsFinite(deltaTime) || deltaTime < 0 ||
+        !FMath::IsFinite(emissionDelta) || emissionDelta < 0)
     {
         return;
     }
@@ -1570,15 +2687,27 @@ void ULibraGpuEffectRuntime::Tick(float deltaTime)
         return;
     }
     if (!FMath::IsFinite(SpawnPerSecond) || SpawnPerSecond < 0) return;
+#if WITH_DEV_AUTOMATION_TESTS
+    if (State->PrivateSelection.load())
+    {
+        TickSelectedVerification(deltaTime, emissionDelta);
+        return;
+    }
+#endif
     auto position = bCanonicalSimulation ? FVector3f::ZeroVector : FVector3f(owner->GetActorLocation());
     if (!FMath::IsFinite(position.X) || !FMath::IsFinite(position.Y) || !FMath::IsFinite(position.Z))
     {
         return;
     }
+    const auto emitting = FMath::Min(emissionDelta, deltaTime);
+    const auto amount = SpawnRemainder + (DynamicSpawnRate >= 0 ? DynamicSpawnRate : double(SpawnPerSecond)) * emitting;
+    if (!FMath::IsFinite(amount)) { LastError = TEXT("GPU spawn count overflow."); return; }
+    InvalidateParticleScope();
     Elapsed += deltaTime;
-    SpawnRemainder = FMath::Min(SpawnRemainder + double(SpawnPerSecond) * deltaTime, double(State->Capacity));
-    auto count = uint32(SpawnRemainder);
-    SpawnRemainder -= count;
+    const auto bounded = DynamicSpawnRate >= 0 ? amount : FMath::Min(amount, double(State->Capacity));
+    const auto whole = FMath::FloorToDouble(bounded);
+    auto count = uint32(FMath::Min(whole, double(State->Capacity)));
+    SpawnRemainder = bounded - whole;
     if (PendingBurst > 0)
     {
         const auto room = uint32(State->Capacity) > count ? uint32(State->Capacity) - count : 0u;
@@ -1633,6 +2762,12 @@ static bool WaitForLibraGpuReadback(FRHICommandListImmediate& commandList, FRHIG
     return true;
 }
 
+#include "LibraGpuSelectedVerification.inc"
+#endif
+
+#include "LibraGpuRibbonPresentation.inc"
+
+#if !UE_BUILD_SHIPPING
 bool ULibraGpuEffectRuntime::VerifyGpuSmoke(FString& report)
 {
     if (!State || GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
@@ -1647,15 +2782,29 @@ bool ULibraGpuEffectRuntime::VerifyGpuSmoke(FString& report)
     auto copied = false;
     ENQUEUE_RENDER_COMMAND(LibraGpuDevelopmentReadback)([state, &bytes, &copied](FRHICommandListImmediate& commandList)
     {
-        if (!state->Particles) return;
+        auto consumer = TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>{};
+        if (state->PrivateSelection.load())
+        {
+            const auto selected = std::atomic_load(&state->Selected);
+            if (!selected || selected->Selector == 0) return;
+#if WITH_DEV_AUTOMATION_TESTS
+            copied = ReadLibraGpuSelectedDiagnostic(commandList, selected, bytes);
+#endif
+            return;
+        }
+        else consumer = FLibraGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
+        if (!consumer || !consumer->CanSubmit()) return;
+        const auto resourceOwner = consumer->Owner;
+        if (!resourceOwner->Particles) return;
         FRHIGPUBufferReadback readback(TEXT("LibraGpu.DevelopmentSmoke"));
         FRDGBuilder graph(commandList);
-        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(state->Particles), bytes.Num());
+        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->Particles), bytes.Num());
         graph.Execute();
         if (!WaitForLibraGpuReadback(commandList, readback))
         {
             return;
         }
+        if (!consumer->IsCurrent()) return;
         auto data = readback.Lock(bytes.Num());
         if (data)
         {
@@ -1703,7 +2852,10 @@ bool ULibraGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
     bool resolved = false;
     ENQUEUE_RENDER_COMMAND(LibraGpuGeneratedFramebuffer)([state, &colored, &resolved](FRHICommandListImmediate& commandList)
     {
-        if (!state->Particles || state->Textures.Num() != 1 || !state->Textures[0].bGenerated) return;
+        const auto consumer = FLibraGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
+        if (!consumer) return;
+        const auto resourceOwner = consumer->Owner;
+        if (!resourceOwner->Particles || state->Textures.Num() != 1 || !state->Textures[0].bGenerated) return;
         auto owner = state->Textures[0].GeneratedOwner;
         if (!owner || owner->bFluidVisible || !state->Textures[0].GetTexture()) return;
         resolved = true;
@@ -1714,7 +2866,7 @@ bool ULibraGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
             TEXT("LibraGpu.GeneratedFramebuffer"));
         AddClearRenderTargetPass(graph, target);
         auto draw = graph.AllocParameters<FLibraGpuBillboardPassParameters>();
-        draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(state->Particles));
+        draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->Particles));
         draw->VS.ViewProjection = FMatrix44f(FPlane4f(.008f, 0, 0, 0), FPlane4f(0, .008f, 0, 0),
             FPlane4f(0, 0, 0, 0), FPlane4f(0, 0, .5f, 1));
         draw->VS.PreViewTranslation = FVector3f::ZeroVector;
@@ -1729,10 +2881,11 @@ bool ULibraGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
                                        TEXT("LibraGpu.GeneratedConsumer"), state->Flow.Last().BillboardBlend, nullptr,
                                        state->SpriteBuffer(graph, state->Flow.Last()),
                                        state->Flow.Last().bSpriteAnimation ? state->Flow.Last().SpritePartCount : 1,
-                                       state->Flow.Last().bSpriteAnimation);
+                                       state->Flow.Last().bSpriteAnimation, consumer);
         AddEnqueueCopyPass(graph, &readback, target);
         graph.Execute();
         if (!WaitForLibraGpuReadback(commandList, readback)) return;
+        if (!consumer->IsCurrent()) return;
         int32 pitch = 0;
         if (auto pixels = static_cast<const uint8*>(readback.Lock(pitch)))
             for (auto y = 0; y < 128; ++y)
@@ -2011,6 +3164,125 @@ TSharedRef<FLibraGpuState, ESPMode::ThreadSafe> TestState(float movement)
 }
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuScopeLifetimeTest,
+    "Libra.GPU.Scope.PhysicalRetirementDoesNotRevokeDescendants",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLibraGpuScopeLifetimeTest::RunTest(const FString& parameters)
+{
+    // CPU admission/ownership only. No RHI buffers, receipts, shader execution,
+    // or synthetic GPU Ready state is created by this test.
+    auto state = TSharedPtr<FLibraGpuState, ESPMode::ThreadSafe>(
+        MakeShared<FLibraGpuState, ESPMode::ThreadSafe>());
+    const auto scope = state->ScopeEpoch;
+    auto root = TSharedPtr<FLibraGpuParticleResources, ESPMode::ThreadSafe>(state->ParticleResources);
+    auto rootLease = FLibraGpuParticleConsumerLease::AcquireLegacy(root.ToSharedRef());
+    if (!TestTrue(TEXT("Live legacy scope admits an initial lease"), rootLease.IsValid())) return false;
+    auto child = TSharedPtr<FLibraGpuParticleResources, ESPMode::ThreadSafe>(
+        MakeShared<FLibraGpuParticleResources, ESPMode::ThreadSafe>(scope, rootLease->ScopeTicket));
+    auto childLease = TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>(
+        MakeShared<FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>(child.ToSharedRef()));
+    const auto descendant = MakeShared<FLibraGpuParticleResources, ESPMode::ThreadSafe>(scope, childLease->ScopeTicket);
+    const auto descendantLease = FLibraGpuParticleConsumerLease(descendant);
+    const auto rootWeak = TWeakPtr<FLibraGpuParticleResources, ESPMode::ThreadSafe>(root);
+    const auto childWeak = TWeakPtr<FLibraGpuParticleResources, ESPMode::ThreadSafe>(child);
+    TestTrue(TEXT("Descendant inherits the scope origin, not its ancestor physical epoch"),
+        descendantLease.ScopeTicket.origin == scope && descendantLease.ScopeTicket.origin != root->Epoch &&
+        descendantLease.ScopeTicket.origin != child->Epoch);
+    TestFalse(TEXT("Candidate provenance cannot enter legacy draw/readback before commit"),
+        FLibraGpuParticleConsumerLease::AcquireLegacy(child.ToSharedRef()).IsValid());
+
+    root->RetirePhysical();
+    TestFalse(TEXT("Retiring a physical owner revokes its own lease"), rootLease->IsCurrent());
+    TestTrue(TEXT("Root physical close preserves child and descendant admission"),
+        childLease->IsCurrent() && descendantLease.IsCurrent());
+    rootLease.Reset();
+    root.Reset();
+    state.Reset();
+    TestFalse(TEXT("Descendants do not retain their physical root or State"), rootWeak.IsValid());
+    TestTrue(TEXT("Root destruction does not close the logical scope"), descendantLease.IsCurrent());
+
+    child->Epoch->invalidate();
+    TestFalse(TEXT("Local physical mutation revokes that owner's old lease"), childLease->IsCurrent());
+    TestTrue(TEXT("Intermediate physical mutation does not revoke descendants"), descendantLease.IsCurrent());
+    childLease.Reset();
+    child.Reset();
+    TestFalse(TEXT("Intermediate physical owner can retire independently"), childWeak.IsValid());
+    TestTrue(TEXT("Descendant remains current after all ancestors retire"), descendantLease.IsCurrent());
+
+    scope->invalidate();
+    TestFalse(TEXT("Normal scope mutation revokes inherited leases"), descendantLease.IsCurrent());
+    const auto fresh = MakeShared<FLibraGpuParticleResources, ESPMode::ThreadSafe>(scope);
+    const auto freshLease = FLibraGpuParticleConsumerLease::AcquireLegacy(fresh);
+    TestTrue(TEXT("Nonterminal scope mutation admits a fresh legacy revision"),
+        freshLease && freshLease->IsCurrent());
+    scope->invalidate(); // GT is ahead of the RT's normal mutable frame.
+    TestTrue(TEXT("GT admission revocation does not drop an already-recorded normal RT draw"),
+        freshLease && !freshLease->IsCurrent() && freshLease->CanSubmit());
+    const auto foreign = std::make_shared<liberafx::gpu::GenerationEpoch>();
+    foreign->invalidate();
+    foreign->invalidate(); // Same numeric revision as scope, different origin.
+    TestEqual(TEXT("Foreign-origin fixture uses the same numeric scope revision"), foreign->value(), scope->value());
+    const auto mismatched = MakeShared<FLibraGpuParticleResources, ESPMode::ThreadSafe>(
+        scope, liberafx::gpu::captureGeneration(foreign));
+    TestFalse(TEXT("Equal numeric revisions from another scope are not interchangeable"),
+        FLibraGpuParticleConsumerLease(mismatched).IsCurrent());
+    scope->close();
+    TestTrue(TEXT("Terminal scope close suppresses even an already-recorded normal draw"),
+        freshLease && !freshLease->CanSubmit());
+    TestTrue(TEXT("Scope close revokes leases but does not close a physical epoch"),
+        freshLease && !freshLease->IsCurrent() && liberafx::gpu::captureGeneration(fresh->Epoch).isCurrent());
+    TestFalse(TEXT("Closed scope refuses new draw/readback acquisition"),
+        FLibraGpuParticleConsumerLease::AcquireLegacy(fresh).IsValid());
+    scope->invalidate();
+    TestEqual(TEXT("Closed scope cannot be reopened by normal mutation"), scope->value(), std::uint64_t{0});
+
+    // Actual GT Stop must close the stable scope handle, not whichever physical
+    // owner the render thread might have selected after initialization.
+    auto runtime = TStrongObjectPtr<ULibraGpuEffectRuntime>(NewObject<ULibraGpuEffectRuntime>());
+    runtime->State = MakeShared<FLibraGpuState, ESPMode::ThreadSafe>();
+    runtime->State->Capacity = 8;
+    const auto expectScopeRevoked = [&](const TCHAR* label, auto mutate)
+    {
+        const auto ticket = liberafx::gpu::captureGeneration(runtime->State->ScopeEpoch);
+        mutate();
+        TestFalse(label, ticket.isCurrent());
+    };
+    expectScopeRevoked(TEXT("Emitter configuration revokes pending scope work"), [&]()
+    {
+        TestTrue(TEXT("Emitter configuration accepted"), runtime->ConfigureEmitter(10, 7));
+    });
+    expectScopeRevoked(TEXT("Dynamic rate revokes pending scope work"), [&]()
+    {
+        TestTrue(TEXT("Dynamic rate accepted"), runtime->SetDynamicSpawnRate(5));
+    });
+    expectScopeRevoked(TEXT("Emitter Matrix revokes pending scope work"), [&]()
+    {
+        TestTrue(TEXT("Emitter Matrix accepted"), runtime->SetEmitterTransform(FMatrix44f::Identity));
+    });
+    expectScopeRevoked(TEXT("Queued burst revokes pending scope work"), [&]() { runtime->QueueBurst(1); });
+    expectScopeRevoked(TEXT("Clearing a burst revokes pending scope work"), [&]() { runtime->ClearPendingBursts(); });
+    expectScopeRevoked(TEXT("Pause revokes pending scope work"), [&]() { runtime->Pause(); });
+    expectScopeRevoked(TEXT("A failed reset still aborts pending scope work"), [&]()
+    {
+        TestFalse(TEXT("Reset without a live owner is rejected"), runtime->ResetEffect());
+    });
+    TestTrue(TEXT("Rejected reset preserves the old scope for subsequent legacy playback"),
+        liberafx::gpu::captureGeneration(runtime->State->ScopeEpoch).isCurrent());
+    const auto stoppedPhysical = runtime->State->ParticleResources;
+    const auto stoppedLease = FLibraGpuParticleConsumerLease::AcquireLegacy(stoppedPhysical);
+    const auto stoppedChild = MakeShared<FLibraGpuParticleResources, ESPMode::ThreadSafe>(
+        runtime->State->ScopeEpoch, liberafx::gpu::captureGeneration(runtime->State->ScopeEpoch));
+    const auto stoppedChildLease = FLibraGpuParticleConsumerLease(stoppedChild);
+    runtime->Stop();
+    TestFalse(TEXT("Stop detaches the runtime state on GT"), runtime->HasRuntimeState());
+    TestTrue(TEXT("Stop revokes both selected and descendant admission"),
+        stoppedLease && !stoppedLease->IsCurrent() && !stoppedChildLease.IsCurrent());
+    TestTrue(TEXT("Stop does not retire or rewrite a retained physical payload"),
+        liberafx::gpu::captureGeneration(stoppedPhysical->Epoch).isCurrent());
+    return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuInterpreterShaderCompileTest,
     "Libra.GPU.Compute.InterpreterShaderCompilation",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -2042,7 +3314,8 @@ bool FLibraGpuInterpreterReadbackTest::RunTest(const FString& parameters)
         {
             FRHIGPUBufferReadback readback(TEXT("LibraGpu.TestReadback"));
             FRDGBuilder graph(commandList);
-            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(state->Particles), sizeof(FTestParticle));
+            const auto resourceOwner = state->ParticleResources;
+            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->Particles), sizeof(FTestParticle));
             graph.Execute();
             if (!WaitForLibraGpuReadback(commandList, readback))
             {
@@ -2074,6 +3347,222 @@ bool FLibraGpuInterpreterReadbackTest::RunTest(const FString& parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuInactiveRecordingTest,
+    "Libra.GPU.Compute.InactiveRecording",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLibraGpuInactiveRecordingTest::RunTest(const FString& parameters)
+{
+    if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+    {
+        AddError(TEXT("A real SM5 GPU is required for inactive recording."));
+        return false;
+    }
+    const auto state = TestState(1);
+    state->Capacity = 3; // Active lane, new birth, and untouched dead lane.
+    auto rejected = false;
+    auto independent = false;
+    auto unchanged = false;
+    auto preserved = false;
+    auto simulated = false;
+    auto witnessed = false;
+    auto invalidOrder = false;
+    auto leased = false;
+    auto identitySealed = false;
+    auto legacyIdentityRejected = false;
+    auto physicalIndependent = false;
+    auto legacyMutationRevoked = false;
+    auto selectorFinalized = false;
+    auto selectorRejected = false;
+    ENQUEUE_RENDER_COMMAND(LibraGpuInactiveRecording)(
+        [state, &rejected, &independent, &unchanged, &preserved, &simulated, &witnessed, &invalidOrder, &leased, &identitySealed,
+            &legacyIdentityRejected, &physicalIndependent, &legacyMutationRevoked, &selectorFinalized, &selectorRejected](FRHICommandListImmediate& commandList)
+    {
+        auto error = FString{};
+        auto frame = FLibraGpuFrame{};
+        frame.Delta = 0.125f;
+        frame.SpawnCount = 1;
+        const auto source = state->ParticleResources;
+        rejected = !state->RecordInactiveFrame(commandList, frame, error) && !error.IsEmpty();
+        auto emptyFrame = frame;
+        emptyFrame.SpawnCount = 0;
+        state->Dispatch(commandList, emptyFrame); // Real empty initialized scope.
+        const auto firstIdentity = state->RecordInactiveFrame(commandList, frame, error);
+        const auto secondIdentity = firstIdentity ?
+            state->RecordInactiveFrame(commandList, emptyFrame, error, firstIdentity) : nullptr;
+        const auto descendantLease = secondIdentity ?
+            FLibraGpuParticleConsumerLease::AcquireImmutable(secondIdentity.ToSharedRef()) : nullptr;
+        if (firstIdentity && descendantLease && descendantLease->IsCurrent())
+        {
+            firstIdentity->RetirePhysical(); // Physical source retirement only.
+            physicalIndependent = descendantLease->IsCurrent();
+        }
+        state->Dispatch(commandList, frame);
+        legacyMutationRevoked = descendantLease && !descendantLease->IsCurrent();
+        {
+            FRDGBuilder graph(commandList);
+            // Unused custom placeholder and register lanes carry nonzero bits.
+            AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(source->CustomData)), 0x12345678u);
+            AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(source->Registers)), 0x9abcdef0u);
+            graph.Execute();
+        }
+        const auto read = [&](const TRefCountPtr<FRDGPooledBuffer>& buffer, uint32 bytes, TArray<uint8>& output)
+        {
+            FRHIGPUBufferReadback readback(TEXT("LibraGpu.InactiveReadback"));
+            FRDGBuilder graph(commandList);
+            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(buffer), bytes);
+            graph.Execute();
+            if (!WaitForLibraGpuReadback(commandList, readback))
+            {
+                return false;
+            }
+            const auto* data = readback.Lock(bytes);
+            if (!data)
+            {
+                return false;
+            }
+            output.SetNumUninitialized(bytes);
+            FMemory::Memcpy(output.GetData(), data, bytes);
+            readback.Unlock();
+            return true;
+        };
+        auto before = TArray<uint8>{};
+        if (firstIdentity && secondIdentity)
+        {
+            auto first = TArray<uint8>{}, second = TArray<uint8>{}, ids = TArray<uint8>{}, nextIds = TArray<uint8>{};
+            auto firstSelector = TArray<uint8>{}, secondSelector = TArray<uint8>{};
+            if (read(firstIdentity->ParticleReceipt, 36, first) && read(secondIdentity->ParticleReceipt, 36, second) &&
+                read(firstIdentity->IdentityIds, 3 * 8, ids) && read(secondIdentity->IdentityIds, 3 * 8, nextIds) &&
+                read(firstIdentity->FrameSelector, 4, firstSelector) && read(secondIdentity->FrameSelector, 4, secondSelector))
+            {
+                auto a = std::array<uint32, 9>{}, b = std::array<uint32, 9>{};
+                FMemory::Memcpy(a.data(), first.GetData(), 36);
+                FMemory::Memcpy(b.data(), second.GetData(), 36);
+                auto birthId = uint64{};
+                FMemory::Memcpy(&birthId, ids.GetData(), 8);
+                identitySealed = a[0] == 1 && b[0] == 1 && a[3] == 1 && a[4] == 0 && a[5] == 1 &&
+                    a[6] == 2 && b[6] == 5 && b[3] == 1 && b[4] == 0 && b[5] == 0 && a[1] == b[1] && a[2] == b[2] &&
+                    (a[7] != b[7] || a[8] != b[8]) && birthId == 1 && ids == nextIds;
+                auto selectedA = uint32{}, selectedB = uint32{};
+                FMemory::Memcpy(&selectedA, firstSelector.GetData(), 4);
+                FMemory::Memcpy(&selectedB, secondSelector.GetData(), 4);
+                selectorFinalized = identitySealed && selectedA == 5 && selectedB == 6 &&
+                    a[1] == uint32(firstIdentity->RecordedScope) && a[2] == uint32(firstIdentity->RecordedScope >> 32) &&
+                    a[7] == uint32(firstIdentity->RecordedNonce) && a[8] == uint32(firstIdentity->RecordedNonce >> 32) &&
+                    b[1] == uint32(secondIdentity->RecordedScope) && b[2] == uint32(secondIdentity->RecordedScope >> 32) &&
+                    b[7] == uint32(secondIdentity->RecordedNonce) && b[8] == uint32(secondIdentity->RecordedNonce >> 32);
+            }
+        }
+        auto custom = TArray<uint8>{};
+        auto registers = TArray<uint8>{};
+        if (!read(source->Particles, 3 * 80, before) || !read(source->CustomData, 4, custom) ||
+            !read(source->Registers, 3 * 3 * 16, registers))
+        {
+            return;
+        }
+        frame.SpawnStart = 1;
+        const auto programCount = state->Programs.Num();
+        auto pending = state->RecordInactiveFrame(commandList, frame, error);
+        if (!pending || !error.IsEmpty())
+        {
+            return;
+        }
+        independent = pending->Particles.GetReference() != source->Particles.GetReference() &&
+            pending->CustomData.GetReference() != source->CustomData.GetReference() &&
+            pending->Registers.GetReference() != source->Registers.GetReference() &&
+            &state->ParticleResources.Get() == &source.Get() &&
+            state->Programs.Num() == programCount;
+        auto after = TArray<uint8>{};
+        auto pendingParticles = TArray<uint8>{};
+        auto pendingCustom = TArray<uint8>{};
+        auto pendingRegisters = TArray<uint8>{};
+        auto afterCustom = TArray<uint8>{};
+        auto afterRegisters = TArray<uint8>{};
+        if (!read(source->Particles, 3 * 80, after) ||
+            !read(source->CustomData, 4, afterCustom) || !read(source->Registers, 3 * 3 * 16, afterRegisters) ||
+            !read(pending->Particles, 3 * 80, pendingParticles) || !read(pending->CustomData, 4, pendingCustom) ||
+            !read(pending->Registers, 3 * 3 * 16, pendingRegisters))
+        {
+            return;
+        }
+        unchanged = before == after && custom == afterCustom && registers == afterRegisters;
+        preserved = custom == pendingCustom &&
+            FMemory::Memcmp(registers.GetData() + 6 * 16, pendingRegisters.GetData() + 6 * 16, 3 * 16) == 0;
+        auto previous = FTestParticle{};
+        auto updated = FTestParticle{};
+        auto born = FTestParticle{};
+        FMemory::Memcpy(&previous, before.GetData(), 80);
+        FMemory::Memcpy(&updated, pendingParticles.GetData(), 80);
+        FMemory::Memcpy(&born, pendingParticles.GetData() + 80, 80);
+        simulated = updated.PositionAge.W > previous.PositionAge.W && born.SeedAlive.Y == 1;
+        auto trace = TArray<uint8>{};
+        auto rejectedReceipt = TArray<uint8>{};
+        if (read(pending->ParticleReceipt, 36, rejectedReceipt))
+        {
+            auto status = uint32{};
+            FMemory::Memcpy(&status, rejectedReceipt.GetData(), 4);
+            legacyIdentityRejected = (status & 2u) != 0;
+            auto rejectedSelector = TArray<uint8>{};
+            if (read(pending->FrameSelector, 4, rejectedSelector))
+            {
+                auto selected = uint32{};
+                FMemory::Memcpy(&selected, rejectedSelector.GetData(), 4);
+                selectorRejected = legacyIdentityRejected && selected == 0;
+            }
+        }
+        if (read(pending->ExecutionTrace, 4 * 8, trace))
+        {
+            auto words = std::array<uint32, 8>{};
+            FMemory::Memcpy(words.data(), trace.GetData(), sizeof(words));
+            witnessed = pending->ExecutionPasses == 2 && words[0] == 2 && words[2] == 2 && words[4] == 2 &&
+                words[1] == 0 && words[3] == 1 && words[5] == 0 && words[6] == 0 && words[7] == 0 &&
+                !source->ExecutionTrace;
+        }
+        frame.SpawnCount = uint32(state->Capacity) + 1;
+        rejected = rejected && !state->RecordInactiveFrame(commandList, frame, error) && !error.IsEmpty();
+        frame.SpawnCount = 1;
+        state->TestTraceFirstOrdinal = 1; // Skip ordinal one on the REAL interpreter path.
+        const auto invalid = state->RecordInactiveFrame(commandList, frame, error);
+        state->TestTraceFirstOrdinal = 0;
+        if (invalid && read(invalid->ExecutionTrace, 4 * 8, trace) && read(source->Particles, 3 * 80, after))
+        {
+            auto failure = uint32{};
+            FMemory::Memcpy(&failure, trace.GetData() + 3 * 8, 4);
+            invalidOrder = failure != 0 && before == after;
+        }
+        const auto consumer = FLibraGpuParticleConsumerLease::AcquireImmutable(pending.ToSharedRef());
+        if (consumer && consumer->IsImmutable() && consumer->IsCurrent())
+        {
+            const auto weak = TWeakPtr<FLibraGpuParticleResources, ESPMode::ThreadSafe>(pending);
+            pending.Reset(); // The consumer, not the producer, now owns this payload.
+            state->ScopeEpoch->invalidate();
+            auto retained = TArray<uint8>{};
+            leased = weak.IsValid() && !consumer->IsCurrent() &&
+                read(consumer->Owner->Particles, 3 * 80, retained) && retained == pendingParticles;
+            state->ScopeEpoch->close();
+            leased = leased && !consumer->IsCurrent() &&
+                !state->RecordInactiveFrame(commandList, frame, error) && !error.IsEmpty();
+        }
+        // All waits above are test readbacks, not production stage receipts.
+    });
+    FlushRenderingCommands();
+    TestTrue(TEXT("Uninitialized and invalid frames reject with a reason"), rejected);
+    TestTrue(TEXT("Inactive payloads are independent and never selected"), independent);
+    TestTrue(TEXT("Active particle/custom/register bytes are unchanged"), unchanged);
+    TestTrue(TEXT("Custom and untouched register data survive the copy"), preserved);
+    TestTrue(TEXT("Real interpreter spawn AND update execute on inactive data"), simulated);
+    TestTrue(TEXT("Every real kernel lane completed in order and only the admitted birth was marked"), witnessed);
+    TestTrue(TEXT("Real ready receipts finalize their candidate-local selectors"), selectorFinalized);
+    TestTrue(TEXT("A failed receipt cannot finalize its candidate selector"), selectorRejected);
+    TestTrue(TEXT("Missing first ordinal sets sticky GPU failure without changing the source"), invalidOrder);
+    TestTrue(TEXT("Const consumer retains its payload after producer release and source revocation"), leased);
+    TestTrue(TEXT("Real prepare/spawn/update/seal chain binds stable birth IDs to scope/generation/nonce"), identitySealed);
+    TestTrue(TEXT("Untracked legacy live particles never acquire invented birth identities"), legacyIdentityRejected);
+    TestTrue(TEXT("Actual recorded descendant survives its parent's physical retirement"), physicalIndependent);
+    TestTrue(TEXT("Actual legacy dispatch revokes recorded descendant admission"), legacyMutationRevoked);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuBillboardReadbackTest,
     "Libra.GPU.Render.BillboardFramebuffer",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -2101,7 +3590,8 @@ bool FLibraGpuBillboardReadbackTest::RunTest(const FString& parameters)
                 TexCreate_RenderTargetable | TexCreate_ShaderResource), TEXT("LibraGpu.TestFramebuffer"));
             AddClearRenderTargetPass(graph, target);
             auto draw = graph.AllocParameters<FLibraGpuBillboardPassParameters>();
-            draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(renderState->Particles));
+            const auto resourceOwner = renderState->ParticleResources;
+            draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->Particles));
             draw->VS.ViewProjection = FMatrix44f::Identity;
             draw->VS.PreViewTranslation = FVector3f::ZeroVector;
             draw->VS.CameraRight = FVector3f(1, 0, 0);
@@ -2264,7 +3754,8 @@ bool LibraGpuEvaluateReferences(ULibraGpuEffectAsset* asset, const FString& kern
         FRHIGPUBufferReadback readback(TEXT("LibraGpu.CanonicalReference"));
         FRDGBuilder graph(commandList);
         auto bytes = outputs.Num() * sizeof(FTestParticle);
-        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(state->Particles), bytes);
+        const auto resourceOwner = state->ParticleResources;
+        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->Particles), bytes);
         graph.Execute();
         if (!WaitForLibraGpuReadback(commandList, readback))
         {
@@ -2292,6 +3783,9 @@ bool LibraGpuReferenceClose(FAutomationTestBase& test, const FString& label, con
     return passed;
 }
 }
+
+#include "LibraGpuRibbonPresentationTests.inc"
+#include "LibraGpuRibbonPreviewTests.inc"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuDefaultEmitterRendererTest,
     "Libra.GPU.Render.AuthoredDefaultEmitterBuiltinWhite",
@@ -2334,10 +3828,11 @@ bool FLibraGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
         copied = false;
         ENQUEUE_RENDER_COMMAND(LibraGpuStarterParticle)([&copied, &first, state](FRHICommandListImmediate& commandList)
         {
-            if (!state->Particles) return;
+            const auto resourceOwner = state->ParticleResources;
+            if (!resourceOwner->Particles) return;
             FRHIGPUBufferReadback readback(TEXT("LibraGpu.StarterParticle"));
             FRDGBuilder graph(commandList);
-            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(state->Particles), sizeof(first));
+            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->Particles), sizeof(first));
             graph.Execute();
             if (!WaitForLibraGpuReadback(commandList, readback))
             {
@@ -2372,7 +3867,8 @@ bool FLibraGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
                 TEXT("LibraGpu.StarterFramebuffer"));
             AddClearRenderTargetPass(graph, target);
             auto draw = graph.AllocParameters<FLibraGpuBillboardPassParameters>();
-            draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(state->Particles));
+            const auto resourceOwner = state->ParticleResources;
+            draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->Particles));
             // Perspective at 200 UE units, 90-degree FOV, Y-forward/Z-up: not an identity/huge-quad test.
             draw->VS.ViewProjection = FMatrix44f(
                 FPlane4f(1, 0, 0, 0), FPlane4f(0, 0, 0, 1),
@@ -2426,6 +3922,8 @@ bool FLibraGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
     readParticle();
     TestTrue(TEXT("Resume advances real GPU age"), copied && first.PositionAge.W > paused.PositionAge.W);
     auto previousState = TWeakPtr<FLibraGpuState, ESPMode::ThreadSafe>(state);
+    auto previousResources = TWeakPtr<FLibraGpuParticleResources, ESPMode::ThreadSafe>(state->ParticleResources);
+    auto consumerResources = TSharedPtr<FLibraGpuParticleResources, ESPMode::ThreadSafe>(state->ParticleResources);
     FString editedBundle;
     if (FFileHelper::LoadFileToString(editedBundle, *LibraGpuFixturePath(TEXT("white-emitter.lfxgpu"))))
     {
@@ -2433,6 +3931,12 @@ bool FLibraGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
         auto alphaAsset = ULibraGpuEffectAsset::CreateInMemory(actor, editedBundle, error);
         TestTrue(TEXT("Accepted material edit can replace the GPU runtime effect"), alphaAsset && runtime->SetEffect(alphaAsset));
         TestTrue(TEXT("Material edit starts a fresh renderer snapshot"), runtime->Play() && runtime->State != state);
+        TestEqual(TEXT("Effect replacement closes the old scope independently of retained physical resources"),
+            consumerResources->ScopeEpoch->value(), std::uint64_t{0});
+        TestTrue(TEXT("Effect replacement allocates a different scope token"),
+            runtime->State && runtime->State->ScopeEpoch != consumerResources->ScopeEpoch);
+        TestTrue(TEXT("Replacement owns a separate particle payload"),
+            runtime->State && &runtime->State->ParticleResources.Get() != consumerResources.Get());
         if (runtime->State)
             TestEqual(TEXT("Replacement actually selects alpha instead of additive"),
                 runtime->State->Flow.Last().BillboardBlend, ELibraGpuBillboardBlend::Alpha);
@@ -2441,10 +3945,208 @@ bool FLibraGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
     state.Reset();
     FlushRenderingCommands();
     TestFalse(TEXT("Replacing the effect releases the previous render state"), previousState.IsValid());
+    TestTrue(TEXT("An acquired consumer retains its payload without retaining the old effect state"),
+        previousResources.IsValid() && consumerResources->Particles && consumerResources->CustomData);
+    consumerResources.Reset();
+    TestFalse(TEXT("Payload owner releases after its last CPU consumer"), previousResources.IsValid());
     FBox bounds;
     TestFalse(TEXT("No invented dynamic particle bounds"), runtime->GetPreviewBounds(bounds));
     runtime->LocalPreviewBounds = FBox(FVector(-100), FVector(100));
     TestTrue(TEXT("Explicit conservative framing bounds are available"), runtime->GetPreviewBounds(bounds));
+    const auto resetScope = runtime->State->ScopeEpoch;
+    TestTrue(TEXT("Explicit reset of the current effect is accepted"), runtime->ResetEffect());
+    TestEqual(TEXT("Explicit reset closes the old scope"), resetScope->value(), std::uint64_t{0});
+    TestTrue(TEXT("Explicit reset installs a new scope identity"),
+        runtime->State && runtime->State->ScopeEpoch != resetScope);
+    TestTrue(TEXT("Private static-white selection can begin on the fresh real adapter"), runtime->BeginSelectedVerification());
+    const auto selectedState = runtime->State;
+    const auto bootstrap = std::atomic_load(&selectedState->Selected);
+    runtime->QueueBurst(1);
+    runtime->RejectNextSelectedForVerification = true; // Abort AFTER real GPU completion, not a synthetic Ready receipt.
+    runtime->Tick(0.125f, 0);
+    TestTrue(TEXT("Completed GPU proposal abort preserves the selected CPU frame and pending burst"),
+        std::atomic_load(&selectedState->Selected) == bootstrap && runtime->GetSimulationTime() == 0 &&
+        runtime->PendingBurst == 1 && runtime->FrameIndex == 0);
+    runtime->Tick(0.125f, 0);
+    const auto committed = std::atomic_load(&selectedState->Selected);
+    TestTrue(TEXT("GT commit publishes receipt/selector/clock/cursor/burst together"),
+        committed && committed != bootstrap && committed->Selector == 5 && committed->Frame == 1 &&
+        committed->Cursor == 1 && committed->Elapsed == 0.125 && runtime->GetSimulationTime() == 0.125 &&
+        runtime->PendingBurst == 0 && runtime->FrameIndex == 1 && runtime->SpawnCursor == 1);
+    TestTrue(TEXT("Selected real Host/VM shares the GPU cohort and immutable source lineage"),
+        committed && bootstrap && committed->Host && bootstrap->Host &&
+        committed->Host->isPreparedFrom(bootstrap->Host) &&
+        committed->Host->stamp().generation == bootstrap->Host->stamp().generation &&
+        committed->Host->stamp().revision == bootstrap->Host->stamp().revision + 1 &&
+        committed->Host->clock().effectTime == 0.125 && bootstrap->Host->clock().effectTime == 0 &&
+        committed->Owner->VerificationHost == committed->Host && committed->Host->pendingEvents() == 0);
+    if (committed && committed->Selector != 0)
+    {
+        FString selectedReport;
+        TestTrue(TEXT("Actual diagnostic readback acquires the selected cohort"), runtime->VerifyGpuSmoke(selectedReport));
+        const auto lease = MakeShared<FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>(
+            committed->Owner, liberafx::gpu::captureGeneration(committed->Admission), committed->Selector);
+        auto recordedConsumer = false;
+        ENQUEUE_RENDER_COMMAND(LibraGpuSelectedRasterConsumer)(
+            [selectedState, committed, lease, &recordedConsumer](FRHICommandListImmediate& commands)
+            {
+                FRDGBuilder graph(commands);
+                auto target = graph.CreateTexture(FRDGTextureDesc::Create2D(FIntPoint(4, 4), PF_R8G8B8A8,
+                    FClearValueBinding::Black, TexCreate_RenderTargetable | TexCreate_ShaderResource),
+                    TEXT("LibraGpu.SelectedConsumerTarget"));
+                AddClearRenderTargetPass(graph, target);
+                auto draw = graph.AllocParameters<FLibraGpuBillboardPassParameters>();
+                draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(committed->Owner->Particles));
+                draw->VS.SelectedReceipt = graph.CreateSRV(graph.RegisterExternalBuffer(committed->Owner->ParticleReceipt));
+                draw->VS.SelectedSelector = graph.CreateSRV(graph.RegisterExternalBuffer(committed->Owner->FrameSelector));
+                draw->VS.ViewProjection = FMatrix44f::Identity;
+                draw->VS.PreViewTranslation = FVector3f::ZeroVector;
+                draw->VS.CameraRight = FVector3f(1, 0, 0); draw->VS.CameraUp = FVector3f(0, 1, 0);
+                draw->VS.SizeScale = 1;
+                draw->PS.PixelCount = 0; draw->PS.TextureFlags = 0;
+                draw->PS.BillboardTexture = GWhiteTexture->TextureRHI;
+                draw->PS.BillboardSampler = TStaticSamplerState<SF_Point>::GetRHI();
+                draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
+                AddLibraGpuBillboardRasterPass(graph, draw, FIntRect(0, 0, 4, 4), selectedState->Capacity,
+                    GMaxRHIFeatureLevel, TEXT("LibraGpu.SelectedConsumer"), ELibraGpuBillboardBlend::Alpha,
+                    nullptr, nullptr, 1, false, lease);
+                TRefCountPtr<IPooledRenderTarget> retainedTarget;
+                graph.QueueTextureExtraction(target, &retainedTarget);
+                graph.Execute();
+                commands.SubmitCommandsAndFlushGPU();
+                commands.ImmediateFlush(EImmediateFlushType::FlushRHIThread);
+                const auto lock = std::lock_guard<std::mutex>(committed->Owner->ConsumerMutex);
+                recordedConsumer = !committed->Owner->ConsumerFences.IsEmpty();
+            });
+        FlushRenderingCommands(); // Recording assertion only; not a pixel/GPU completion claim.
+        TestTrue(TEXT("Actual selected raster records a tracked final-consumer GPU fence"), recordedConsumer);
+        runtime->Tick(0.125f, 0);
+        const auto second = std::atomic_load(&selectedState->Selected);
+        TestTrue(TEXT("Next real generation revokes old admission without cancelling descendants"),
+            second && second->Selector == 6 && second->Frame == 2 && second->Elapsed == 0.25 &&
+            second->Host && second->Host->isCurrent() && second->Host->isPreparedFrom(committed->Host) &&
+            second->Host->clock().effectTime == 0.25 && committed->Host->clock().effectTime == 0.125 &&
+            !lease->CanSubmit() && committed->Scope.isCurrent() && committed->Owner->Particles);
+        runtime->Pause();
+        runtime->Tick(0.25f, 0);
+        TestTrue(TEXT("Private pause cancels proposals, not the committed frame"),
+            second && std::atomic_load(&selectedState->Selected) == second && second->Scope.isCurrent() &&
+            runtime->GetSimulationTime() == 0.25);
+        TestTrue(TEXT("Private resume retains the selected scope"), runtime->Play());
+        TestFalse(TEXT("Unsupported material/input mutation is visible, not partially applied"),
+            runtime->SetDrawTransform(FMatrix44f::Identity, false));
+        runtime->QueueBurst(1);
+        runtime->RejectNextSelectedForVerification = true;
+        runtime->TickSelectedVerification(0, 0, true);
+        TestTrue(TEXT("Aborted REAL root force/GPU candidate preserves source and queued burst"),
+            std::atomic_load(&selectedState->Selected) == second && runtime->PendingBurst == 1 &&
+            second->Host->emissionOpen() && second->Host->pendingEvents() == 0);
+        runtime->TickSelectedVerification(0, 0, true);
+        const auto terminal = std::atomic_load(&selectedState->Selected);
+        TestTrue(TEXT("Terminal cohort owns actual Host force event and zero-birth GPU receipt"),
+            terminal && terminal != second && terminal->Host->terminal() && !terminal->Host->emissionOpen() &&
+            terminal->Host->pendingEvents() == 1 && terminal->Receipt[5] == 0 &&
+            terminal->Elapsed == second->Elapsed && runtime->PendingBurst == 0);
+        auto cursor = liberafx::gpu::VerificationEventCursor{};
+        auto event = liberafx::SpawnableHostEvent{};
+        TestTrue(TEXT("Current selected adapter claims owned REAL Host event; second claim is Busy"),
+            ClaimLibraSelectedHost(selectedState.ToSharedRef(), cursor, event) == liberafx::Result::Ok &&
+            event.kind == liberafx::SpawnableHostEventKind::ForceTerminated && event.instanceId == 0 &&
+            event.time == terminal->Elapsed && cursor.sequence == 1 &&
+            ClaimLibraSelectedHost(selectedState.ToSharedRef(), cursor, event) == liberafx::Result::Busy);
+        auto wrongCursor = cursor;
+        ++wrongCursor.sequence;
+        TestTrue(TEXT("Future ACK rejected; real current ACK and duplicate consume no GPU proof"),
+            AcknowledgeLibraSelectedHost(selectedState.ToSharedRef(), wrongCursor) == liberafx::Result::NotReady &&
+            AcknowledgeLibraSelectedHost(selectedState.ToSharedRef(), cursor) == liberafx::Result::Ok &&
+            AcknowledgeLibraSelectedHost(selectedState.ToSharedRef(), cursor) == liberafx::Result::Ok &&
+            terminal->Host->pendingEvents() == 0 &&
+            ClaimLibraSelectedHost(selectedState.ToSharedRef(), cursor, event) == liberafx::Result::NotReady);
+        runtime->Tick(0.125f, 0);
+        TestTrue(TEXT("Terminal cohort cannot resume VM/GPU stepping after ACK"),
+            std::atomic_load(&selectedState->Selected) == terminal);
+        TestFalse(TEXT("Terminal diagnostic does not fabricate empty particles"), runtime->VerifyGpuSmoke(selectedReport));
+        TestTrue(TEXT("Reset returns private selection to a fresh legacy scope"), runtime->ResetEffect());
+        TestTrue(TEXT("Reset invalidates even duplicate old real-event ACK"),
+            AcknowledgeLibraSelectedHost(selectedState.ToSharedRef(), cursor) == liberafx::Result::NotReady);
+        TestTrue(TEXT("Reset revokes the old selected scope while retained leases pin its buffers"),
+            !committed->Scope.isCurrent() && committed->Owner->Particles &&
+            !committed->Host->isCurrent() &&
+            !runtime->State->PrivateSelection.load());
+        TestTrue(TEXT("Fresh root-only fixture can begin after terminal reset"), runtime->BeginSelectedVerification());
+        const auto stopState = runtime->State;
+        runtime->TickSelectedVerification(0, 0, true);
+        TestTrue(TEXT("A real in-flight event is invalidated on explicit stop"),
+            ClaimLibraSelectedHost(stopState.ToSharedRef(), cursor, event) == liberafx::Result::Ok);
+        runtime->Stop();
+        TestTrue(TEXT("Stop rejects stale in-flight ACK without claiming GPU completion"),
+            AcknowledgeLibraSelectedHost(stopState.ToSharedRef(), cursor) == liberafx::Result::NotReady);
+        TestTrue(TEXT("Restore fresh ordinary scope for existing teardown check"), runtime->ResetEffect());
+        if (runtime->Play() && runtime->BeginSelectedVerification(true))
+        {
+            const auto eventState = runtime->State;
+            const auto eventRoot = std::atomic_load(&eventState->Selected);
+            runtime->QueueBurst(1);
+            runtime->RejectNextSelectedForVerification = true;
+            runtime->TickSelectedVerification(0.0078125f, 0, false, true);
+            TestTrue(TEXT("Aborted actual normal event/GPU proposal preserves the source and input"),
+                std::atomic_load(&eventState->Selected) == eventRoot &&
+                eventRoot->Host->pendingEvents() == 0 && runtime->PendingBurst == 1);
+            runtime->TickSelectedVerification(0.0078125f, 0, false, true);
+            const auto spawned = std::atomic_load(&eventState->Selected);
+            TestTrue(TEXT("Normal actual Spawn owns the same GPU lifecycle topology cohort"),
+                spawned && spawned != eventRoot && spawned->Topology &&
+                spawned->Topology->receipt() == spawned->Receipt && !spawned->Host->terminal() &&
+                spawned->Host->pendingEvents() == 1 && spawned->Inputs.SpawnCount == 1 &&
+                spawned->InputBurst == 1 && spawned->Inputs.Seed == uint32(runtime->EmitterSeed) &&
+                spawned->bDynamicInputRate == (runtime->DynamicSpawnRate >= 0));
+            auto eventCursor = liberafx::gpu::VerificationEventCursor{};
+            auto progressEvent = liberafx::SpawnableHostEvent{};
+            TestTrue(TEXT("Claim actual progressing Spawn"), ClaimLibraSelectedHost(eventState.ToSharedRef(),
+                eventCursor, progressEvent) == liberafx::Result::Ok &&
+                progressEvent.kind == liberafx::SpawnableHostEventKind::Spawn);
+            runtime->Tick(0.25f, 0);
+            TestTrue(TEXT("Normal pending event blocks another VM/GPU frame"),
+                std::atomic_load(&eventState->Selected) == spawned);
+            TestTrue(TEXT("ACK actual Spawn"), AcknowledgeLibraSelectedHost(eventState.ToSharedRef(), eventCursor) ==
+                liberafx::Result::Ok);
+            auto ribbon = liberafx::gpu::VerificationTopologyFrame::RibbonCopy{};
+            TestTrue(TEXT("Actual GPU topology reaches core Ribbon CPU copy, not a draw ACK"),
+                CopyLibraSelectedRibbon(eventState.ToSharedRef(), ribbon) == liberafx::Result::Ok &&
+                ribbon.vertices.empty() && ribbon.indices.empty()); // Single-node topology.
+            runtime->Tick(0.25f, 0);
+            TestTrue(TEXT("Actual expiry emits ordered Destroy then cleanup Stop"),
+                ClaimLibraSelectedHost(eventState.ToSharedRef(), eventCursor, progressEvent) == liberafx::Result::Ok &&
+                progressEvent.kind == liberafx::SpawnableHostEventKind::Destroy &&
+                AcknowledgeLibraSelectedHost(eventState.ToSharedRef(), eventCursor) == liberafx::Result::Ok &&
+                ClaimLibraSelectedHost(eventState.ToSharedRef(), eventCursor, progressEvent) == liberafx::Result::Ok &&
+                progressEvent.kind == liberafx::SpawnableHostEventKind::Stop);
+            TestTrue(TEXT("Reset while actual normal batch is in flight"), runtime->ResetEffect());
+            TestTrue(TEXT("Reset permanently invalidates old normal cursor"),
+                AcknowledgeLibraSelectedHost(eventState.ToSharedRef(), eventCursor) == liberafx::Result::NotReady);
+            if (runtime->Play() && runtime->BeginSelectedVerification(true))
+            {
+                const auto normalStopState = runtime->State;
+                runtime->TickSelectedVerification(0, 0, false, true);
+                TestTrue(TEXT("Fresh normal Spawn can be claimed before stop"),
+                    ClaimLibraSelectedHost(normalStopState.ToSharedRef(), eventCursor, progressEvent) ==
+                        liberafx::Result::Ok);
+                runtime->Stop();
+                TestTrue(TEXT("Stop invalidates a normal in-flight cursor"),
+                    AcknowledgeLibraSelectedHost(normalStopState.ToSharedRef(), eventCursor) ==
+                        liberafx::Result::NotReady);
+                TestTrue(TEXT("Restore ordinary playback after normal-event stop"), runtime->Play());
+            }
+            else
+            {
+                AddError(TEXT("Normal-progress stop scenario could not start."));
+            }
+        }
+        else
+        {
+            AddError(TEXT("Bounded real lifecycle verification could not start."));
+        }
+    }
     auto finalState = TWeakPtr<FLibraGpuState, ESPMode::ThreadSafe>(runtime->State);
     TestTrue(TEXT("A live renderer exists before Stop"), finalState.IsValid());
     runtime->Tick(0.1f);
@@ -3324,13 +5026,14 @@ bool FLibraGpuFluid2DFieldConsumersTest::RunTest(const FString& parameters)
             const auto state = consumer->State;
             ENQUEUE_RENDER_COMMAND(LibraGpuFieldConsumerReadback)([state, &bytes, &copied](FRHICommandListImmediate& commands)
             {
-                if (!state || !state->Particles)
+                if (!state || !state->ParticleResources->Particles)
                 {
                     return;
                 }
                 FRHIGPUBufferReadback readback(TEXT("LibraGpu.FieldConsumer"));
                 FRDGBuilder graph(commands);
-                AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(state->Particles), bytes.Num());
+                const auto resourceOwner = state->ParticleResources;
+                AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->Particles), bytes.Num());
                 graph.Execute();
                 if (WaitForLibraGpuReadback(commands, readback))
                 {

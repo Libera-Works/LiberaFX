@@ -1,4 +1,5 @@
 #include "LibraSpawnableRenderState.h"
+#include "liberafx/internal/LbCpuSpriteTopologyFrameInternal.h"
 #include "LibraParticleSpriteData.h"
 #include "LibraDebugDrawScope.h"
 #include "LibraFlexiblePlaneRenderer.h"
@@ -381,6 +382,7 @@ struct FDefinition
     TMap<FGuid, TArray<FGuid>> GpuDrawTransforms;
     TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
     TMap<FGuid, TPair<FGuid, FGuid>> GpuBurstTriggers;
+    TMap<FGuid, TPair<FGuid, int32>> GpuSpawnRates;
     TMap<FGuid, TMap<FString, FString>> GpuProceduralMaterials;
     uint64 GpuBytes = 0;
 };
@@ -392,6 +394,8 @@ struct FInstance
     FGuid Container;
     int64 Id = 0;
     double Started = 0, Previous = 0;
+    double GpuEmissionSeconds = 0;
+    bool bGpuEmissionOpen = true;
     FTransform PresentationRootTransform = FTransform::Identity;
     bool bHasPresentationRootTransform = false;
     FDefinition* Definition = nullptr;
@@ -422,11 +426,17 @@ struct FInstance
 struct FLibraSpawnableRenderState::FImpl
 {
     ULibraSpawnableComponent& Owner;
+    bool PrivateSpriteTopology = false;
+    const liberafx::topology::internal::CpuSpriteTopologyFrame* SpriteTopologyFrame = nullptr;
+    FGuid SpriteTopologySystem;
+    FGuid SpriteMaterialState;
     TMap<FGuid, TUniquePtr<FDefinition>> Definitions;
     TArray<TUniquePtr<FInstance>> Instances;
     uint64 GpuBytes = 0;
+    ELibraRuntimeResult Failure = ELibraRuntimeResult::InvalidValueType;
     explicit FImpl(ULibraSpawnableComponent& owner) : Owner(owner) {}
-    bool Fail(const FString& message) { Owner.LastError = message; return false; }
+    bool Fail(const FString& message, ELibraRuntimeResult result = ELibraRuntimeResult::InvalidValueType)
+    { Failure = result; Owner.LastError = message; return false; }
 
     FString DrawBatchKey(const FDraw& draw) const
     {
@@ -652,7 +662,8 @@ struct FLibraSpawnableRenderState::FImpl
         auto cpuVersion = double{};
         if ((root->HasField(TEXT("cpuParticleVersion")) || (cpuParticles && !cpuParticles->IsEmpty())) &&
             (!root->TryGetNumberField(TEXT("cpuParticleVersion"), cpuVersion) ||
-             (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 && cpuVersion != 5 && cpuVersion != 6)))
+             (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 && cpuVersion != 5 &&
+              cpuVersion != 6 && !(PrivateSpriteTopology && cpuVersion == 7))))
         {
             return Fail(TEXT("Unsupported CPU particle scene metadata version."));
         }
@@ -707,6 +718,28 @@ struct FLibraSpawnableRenderState::FImpl
                     !FGuid::Parse(valueText, valueId) || !valueId.IsValid())
                     return Fail(TEXT("Invalid or duplicate GPU Burst trigger binding."));
                 definition.GpuBurstTriggers.Add(nodeId, TPair<FGuid, FGuid>(countId, valueId));
+            }
+        }
+        const TArray<TSharedPtr<FJsonValue>>* gpuSpawnRates = nullptr;
+        if (root->HasField(TEXT("gpuSpawnRates")) && !root->TryGetArrayField(TEXT("gpuSpawnRates"), gpuSpawnRates))
+            return Fail(TEXT("GPU spawn rate bindings must be an array."));
+        if (gpuSpawnRates)
+        {
+            if (gpuSpawnRates->Num() > 16) return Fail(TEXT("Too many GPU spawn rate bindings."));
+            for (const auto& value : *gpuSpawnRates)
+            {
+                auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+                auto id = FString{}, source = FString{};
+                auto nodeId = FGuid{}, sourceId = FGuid{};
+                auto component = double{};
+                if (!object || !object->TryGetStringField(TEXT("nodeId"), id) ||
+                    !FGuid::Parse(id, nodeId) || !nodeId.IsValid() || definition.GpuSpawnRates.Contains(nodeId) ||
+                    !object->TryGetStringField(TEXT("sourceNodeId"), source) ||
+                    !FGuid::Parse(source, sourceId) || !sourceId.IsValid() ||
+                    !object->TryGetNumberField(TEXT("sourceComponent"), component) ||
+                    !FMath::IsFinite(component) || component < 0 || component > 3 || FMath::FloorToDouble(component) != component)
+                    return Fail(TEXT("Invalid GPU spawn rate binding."));
+                definition.GpuSpawnRates.Add(nodeId, TPair<FGuid, int32>(sourceId, static_cast<int32>(component)));
             }
         }
         auto ids = TSet<FGuid>{};
@@ -1350,6 +1383,12 @@ struct FLibraSpawnableRenderState::FImpl
         for (const auto& transform : definition.GpuEmitterTransforms)
             if (!definition.GpuNodeIds.Contains(transform.Key))
                 return Fail(TEXT("Emitter Matrix requires an executable particle container."));
+        for (auto index = 0; index < definition.Gpu.Num(); ++index)
+            if (definition.Gpu[index]->HasDynamicSpawnRate() != definition.GpuSpawnRates.Contains(definition.GpuNodeIds[index]))
+                return Fail(TEXT("GPU spawn rate metadata and scope binding do not match."));
+        for (const auto& rate : definition.GpuSpawnRates)
+            if (!definition.GpuNodeIds.Contains(rate.Key))
+                return Fail(TEXT("GPU spawn rate requires an executable particle container."));
         return true;
     }
 
@@ -1754,8 +1793,62 @@ struct FLibraSpawnableRenderState::FImpl
 
     bool Update(double time)
     {
+        // Same rule in every engine adapter: births are limited to the part of
+        // [previous, current] before the host emission end; a step that starts at
+        // or after it neither samples emission inputs nor emits. Released child
+        // scopes whose Stop is still queued are treated as already ended.
         for (auto& instance : Instances)
         {
+            if (instance->Gpu.Num() == 0) continue;
+            auto endTime = 0.0;
+            const auto endResult = Owner.ReadScopeEmissionEnd(instance->Container, instance->Id, endTime);
+            if (endResult == ELibraRuntimeResult::InvalidHandle && instance->Container.IsValid())
+                endTime = -TNumericLimits<double>::Max();
+            else if (endResult != ELibraRuntimeResult::Ok || FMath::IsNaN(endTime))
+                return Fail(TEXT("GPU scope emission end could not be read."),
+                    endResult == ELibraRuntimeResult::Ok ? ELibraRuntimeResult::InvalidArgument : endResult);
+            const auto previous = FMath::Max(instance->Previous, instance->Started);
+            instance->bGpuEmissionOpen = previous < endTime;
+            instance->GpuEmissionSeconds = instance->bGpuEmissionOpen
+                ? FMath::Max(0.0, FMath::Min(time, endTime) - previous) : 0.0;
+        }
+        // Validate every dynamic rate before publishing or advancing any instance.
+        for (auto& instance : Instances)
+        {
+            if (instance->GpuRuntimeNodeIds.Num() != instance->Gpu.Num())
+                return Fail(TEXT("GPU runtime identities do not match their prepared programs."));
+            for (auto gpuIndex = 0; gpuIndex < instance->Gpu.Num(); ++gpuIndex)
+            {
+                auto& gpu = instance->Gpu[gpuIndex];
+                if (!gpu.IsValid()) return Fail(TEXT("An owned GPU runtime was destroyed externally."));
+                if (!instance->bGpuEmissionOpen) continue;
+                if (const auto* rate = instance->Definition->GpuSpawnRates.Find(instance->GpuRuntimeNodeIds[gpuIndex]))
+                {
+                    auto value = FVector4{};
+                    auto width = int32{};
+                    const auto result = instance->Container.IsValid()
+                        ? Owner.ReadChildValue(instance->Container, instance->Id, rate->Key, value, width)
+                        : Owner.ReadRootValue(rate->Key, value, width);
+                    if (result != ELibraRuntimeResult::Ok || width < 1 || width > 4 || rate->Value >= width)
+                        return Fail(TEXT("GPU spawn rate source is invalid or could not be read."));
+                    const auto sampledRate = value[rate->Value];
+                    if (!FMath::IsFinite(sampledRate))
+                        return Fail(TEXT("GPU spawn rate is not finite."), ELibraRuntimeResult::NonFinite);
+                    if (sampledRate < 0 || sampledRate > 1000000)
+                        return Fail(TEXT("GPU spawn rate is outside 0..1000000."), ELibraRuntimeResult::InvalidArgument);
+                    if (!gpu->SetDynamicSpawnRate(sampledRate))
+                        return Fail(gpu->LastError, ELibraRuntimeResult::InvalidArgument);
+                }
+            }
+        }
+        for (auto& instance : Instances)
+        {
+            if (PrivateSpriteTopology &&
+                (!SpriteTopologyFrame || !SpriteTopologyFrame->valid ||
+                    !FMath::IsFinite(time) || time < instance->Previous || time - instance->Previous > MAX_flt))
+            {
+                return Fail(TEXT("CPU Sprite topology frame or time is invalid."));
+            }
             if (instance->Procedural)
             {
                 auto* actor = Owner.GetOwner();
@@ -2004,8 +2097,21 @@ struct FLibraSpawnableRenderState::FImpl
             {
                 const auto& system = instance->Definition->CpuParticles[systemIndex];
                 auto particleCount = uint32{};
-                auto result = Owner.ReadCpuParticleCount(instance->Container, instance->Id,
-                    system.Id, particleCount);
+                auto result = ELibraRuntimeResult::Ok;
+                if (PrivateSpriteTopology)
+                {
+                    if (instance->Container.IsValid() || instance->Id != 0 ||
+                        system.Id != SpriteTopologySystem || SpriteTopologyFrame->count > 256)
+                    {
+                        return Fail(TEXT("CPU Sprite topology scope or system changed."));
+                    }
+                    particleCount = static_cast<uint32>(SpriteTopologyFrame->count);
+                }
+                else
+                {
+                    result = Owner.ReadCpuParticleCount(instance->Container, instance->Id,
+                        system.Id, particleCount);
+                }
                 if (result != ELibraRuntimeResult::Ok)
                 {
                     return Fail(TEXT("CPU particle count read failed with runtime result ") +
@@ -2100,10 +2206,20 @@ struct FLibraSpawnableRenderState::FImpl
                         if (particleIndex % 256 == 0)
                         {
                             SIZE_T written = 0;
-                            result = Owner.ReadCpuParticleBatch(
-                                instance->Container, instance->Id, system.Id, particleIndex, particleBatch.data(),
-                                system.HasSpriteAnimation ? timingBatch.data() : nullptr,
-                                particleBatch.size(), written);
+                            if (PrivateSpriteTopology)
+                            {
+                                written = FMath::Min<std::size_t>(particleBatch.size(),
+                                    SpriteTopologyFrame->count - static_cast<std::size_t>(particleIndex));
+                                std::copy_n(SpriteTopologyFrame->particles.begin() + particleIndex,
+                                    written, particleBatch.begin());
+                            }
+                            else
+                            {
+                                result = Owner.ReadCpuParticleBatch(
+                                    instance->Container, instance->Id, system.Id, particleIndex, particleBatch.data(),
+                                    system.HasSpriteAnimation ? timingBatch.data() : nullptr,
+                                    particleBatch.size(), written);
+                            }
                             if (result != ELibraRuntimeResult::Ok ||
                                 written != static_cast<SIZE_T>(FMath::Min(256, count - particleIndex)))
                             {
@@ -2224,6 +2340,11 @@ struct FLibraSpawnableRenderState::FImpl
                 });
                 if (!submitted) return Fail(TEXT("Could not submit CPU particle atlas batches."));
             }
+            if (PrivateSpriteTopology)
+            {
+                instance->Previous = time;
+                continue;
+            }
             auto delta = time - instance->Previous;
             if (!FMath::IsFinite(delta) || delta < 0 || delta > MAX_flt) return Fail(TEXT("Invalid GPU local time."));
             auto* ownerActor = Owner.GetOwner();
@@ -2277,7 +2398,9 @@ struct FLibraSpawnableRenderState::FImpl
                         ? TEXT("GPU draw Matrix binding is invalid.") : gpu->LastError);
                 }
                 auto triggeredBurst = uint32{0};
-                if (const auto* burstPair = instance->Definition->GpuBurstTriggers.Find(instance->GpuRuntimeNodeIds[gpuIndex]))
+                const auto* burstPair = instance->bGpuEmissionOpen
+                    ? instance->Definition->GpuBurstTriggers.Find(instance->GpuRuntimeNodeIds[gpuIndex]) : nullptr;
+                if (burstPair)
                 {
                     auto countVec = FVector4{}, valVec = FVector4{};
                     auto countWidth = int32{}, valWidth = int32{};
@@ -2298,7 +2421,9 @@ struct FLibraSpawnableRenderState::FImpl
                         if (triggeredBurst > 0) gpu->QueueBurst(triggeredBurst);
                     }
                 }
-                if (delta > 0 || triggeredBurst > 0) gpu->Tick(static_cast<float>(delta));
+                if (!instance->bGpuEmissionOpen) gpu->ClearPendingBursts();
+                if (delta > 0 || triggeredBurst > 0)
+                    gpu->Tick(static_cast<float>(delta), static_cast<float>(FMath::Min(delta, instance->GpuEmissionSeconds)));
             }
             instance->PresentationRootTransform = ownerTransform;
             instance->bHasPresentationRootTransform = true;
@@ -2310,6 +2435,53 @@ struct FLibraSpawnableRenderState::FImpl
 
 FLibraSpawnableRenderState::FLibraSpawnableRenderState(ULibraSpawnableComponent& owner) : Impl(MakeUnique<FImpl>(owner)) {}
 FLibraSpawnableRenderState::~FLibraSpawnableRenderState() = default;
+
+bool FLibraSpawnableRenderState::ResolvePrivateRibbonMaterial(const FString& binding,
+    UMaterialInterface*& material, UMaterialInterface* approvedMaterial)
+{
+    check(IsInGameThread());
+    if (!FPackageName::IsValidObjectPath(binding))
+    {
+        return Impl->Fail(TEXT("CPU Ribbon material binding is not a valid Unreal object path."));
+    }
+    auto identities = TSet<FString>{};
+    auto hasBinding = false;
+    for (const auto& entry : Impl->Owner.AssetBindings)
+    {
+        if (entry.Identity.IsEmpty() || !entry.Asset || identities.Contains(entry.Identity))
+        {
+            return Impl->Fail(TEXT("Invalid or duplicate engine asset binding."));
+        }
+        identities.Add(entry.Identity);
+        hasBinding = hasBinding || entry.Identity == binding;
+    }
+    if (Impl->Owner.Package &&
+        !Impl->Owner.Package->HasUniqueResourceOverride(binding, EKind::Material))
+    {
+        return Impl->Fail(TEXT("Duplicate or invalid CPU Ribbon package material override."));
+    }
+    auto* overrideAsset = Impl->Owner.Package
+        ? Impl->Owner.Package->FindResourceOverride(binding, EKind::Material) : nullptr;
+    auto* resolved = static_cast<UMaterialInterface*>(nullptr);
+    if (!hasBinding && !overrideAsset && approvedMaterial)
+    {
+        if (!IsValid(approvedMaterial) || approvedMaterial->GetPathName() != binding)
+        {
+            return Impl->Fail(TEXT("The approved CPU Ribbon material no longer matches the binding path."));
+        }
+        resolved = approvedMaterial;
+    }
+    else
+    {
+        resolved = Impl->Resolve<UMaterialInterface>(binding, EKind::Material);
+    }
+    if (!resolved)
+    {
+        return Impl->Fail(TEXT("Missing or invalid CPU Ribbon material binding: ") + binding);
+    }
+    material = resolved;
+    return true;
+}
 
 bool FLibraSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& package)
 {
@@ -2326,7 +2498,8 @@ bool FLibraSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& packa
     auto root = MakeUnique<FDefinition>();
     if (!Impl->ReadDraws(package.rootRenderConfiguration, *root) ||
         !Impl->ReadGpu(package.rootGpuContainersJson, package.rootGpuProgramsJson, *root)) return false;
-    if ((!root->Gpu.IsEmpty() || !root->FluidPrograms.IsEmpty()) && package.autoDestroyWhenIdle)
+    if ((!root->Gpu.IsEmpty() || !root->FluidPrograms.IsEmpty()) && package.autoDestroyWhenIdle &&
+        !package.dynamicEmissionKeepAlive)
         return Impl->Fail(TEXT("Root GPU auto-idle draining is unsupported. Disable AutoDestroyWhenIdle and use RequestNaturalEnd or Stop."));
     Impl->Definitions.Add(FGuid{}, MoveTemp(root));
     for (const auto& entry : package.templates)
@@ -2339,6 +2512,86 @@ bool FLibraSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& packa
         Impl->Definitions.Add(id, MoveTemp(definition));
     }
     return true;
+}
+
+bool FLibraSpawnableRenderState::PreparePrivateCpuSpriteTopology(const liberafx::SpawnablePackage& package)
+{
+    Impl->PrivateSpriteTopology = true;
+    if (!Prepare(package))
+    {
+        return false;
+    }
+    const auto* root = Impl->Definitions.Find(FGuid{});
+    if (Impl->Definitions.Num() != 1 || !root || !root->IsValid() ||
+        (*root)->CpuParticles.Num() != 1 || !(*root)->Draws.IsEmpty() ||
+        !(*root)->FlexiblePlanes.IsEmpty() || !(*root)->Gpu.IsEmpty() ||
+        !(*root)->FluidPrograms.IsEmpty() || (*root)->DebugConfiguration)
+    {
+        return Impl->Fail(TEXT("CPU Sprite topology requires exactly one Sprite renderer."));
+    }
+    const auto& draw = (*root)->CpuParticles[0];
+    auto* material = draw.Material.Get();
+    if (!IsValid(material) || !IsValid(material->GetMaterial()) || draw.HasSpriteAnimation ||
+        !draw.DrawRows.IsEmpty() || !draw.ProceduralMaterial.IsEmpty() ||
+        !draw.ProceduralTexture.IsEmpty() || draw.bCustomMaterial)
+    {
+        return Impl->Fail(TEXT("CPU Sprite topology material or renderer is unsupported."));
+    }
+    Impl->SpriteMaterialState = material->GetMaterial()->StateId;
+    return PrivateCpuSpriteMaterialCurrent() ||
+        Impl->Fail(TEXT("CPU Sprite topology material binding is ambiguous or invalid."));
+}
+
+bool FLibraSpawnableRenderState::PrivateCpuSpriteMaterialCurrent() const
+{
+    if (!Impl->PrivateSpriteTopology)
+    {
+        return false;
+    }
+    const auto* root = Impl->Definitions.Find(FGuid{});
+    if (!root || !root->IsValid() || (*root)->CpuParticles.Num() != 1)
+    {
+        return false;
+    }
+    const auto& draw = (*root)->CpuParticles[0];
+    auto* material = draw.Material.Get();
+    const auto* identity = draw.bAdditive ? TEXT("builtin:cpu-particle-additive")
+        : TEXT("builtin:cpu-particle-alpha");
+    auto matches = 0;
+    for (const auto& binding : Impl->Owner.AssetBindings)
+    {
+        if (binding.Identity == identity)
+        {
+            if (!IsValid(binding.Asset.Get()) || ++matches != 1)
+            {
+                return false;
+            }
+        }
+    }
+    if (Impl->Owner.Package &&
+        !Impl->Owner.Package->HasUniqueResourceOverride(identity, ELibraPackageResourceKind::Material))
+    {
+        return false;
+    }
+    return IsValid(material) && IsValid(material->GetMaterial()) &&
+        material->GetMaterial()->StateId == Impl->SpriteMaterialState &&
+        material->GetBlendMode() == (draw.bAdditive ? BLEND_Additive : BLEND_Translucent) &&
+        material->IsTwoSided() &&
+        Impl->Resolve<UMaterialInterface>(identity, ELibraPackageResourceKind::Material) == material;
+}
+
+bool FLibraSpawnableRenderState::UpdatePrivateCpuSpriteTopology(double time,
+    const liberafx::topology::internal::CpuSpriteTopologyFrame& frame, FGuid systemId)
+{
+    if (!Impl->PrivateSpriteTopology || !frame.valid || !systemId.IsValid() ||
+        Impl->SpriteTopologyFrame || !PrivateCpuSpriteMaterialCurrent())
+    {
+        return Impl->Fail(TEXT("CPU Sprite topology frame or material binding is invalid."));
+    }
+    TGuardValue<const liberafx::topology::internal::CpuSpriteTopologyFrame*> guard(
+        Impl->SpriteTopologyFrame, &frame);
+    TGuardValue<FGuid> systemGuard(Impl->SpriteTopologySystem, systemId);
+    return Impl->Update(time);
 }
 
 bool FLibraSpawnableRenderState::Spawn(FGuid container, int64 instance, double time, uint64 seed)
@@ -2361,6 +2614,8 @@ bool FLibraSpawnableRenderState::Update(double time, bool rootFinished)
     if (rootFinished) Stop(FGuid{}, 0);
     return Impl->Update(time);
 }
+
+ELibraRuntimeResult FLibraSpawnableRenderState::FailureResult() const { return Impl->Failure; }
 
 void FLibraSpawnableRenderState::UpdateOwnerPresentation()
 {

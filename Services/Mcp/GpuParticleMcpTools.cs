@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text.Json;
 using Avalonia.Threading;
 using LibraGpu.Core;
+using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.ViewModels.Graph;
 using ModelContextProtocol.Server;
@@ -28,6 +29,16 @@ public sealed class GpuParticleMcpTools
         operations = GpuOperationRegistry.Operations.Values,
         attributes = ParticleAbi.Attributes, uniforms = ParticleAbi.Uniforms, limits = new GpuLimits(),
         flowKinds = new[] { "Spawn", "Update", "RenderBillboard" },
+        trailChain = ParticleAuthoringCapabilities.TrailChain,
+        sequentialRibbonDiagnostic = new
+        {
+            experimental = true, verified = false, target = "Unreal PIE vertex RGBA diagnostic or separately approved cooked-only material experiment",
+            capacityMax = 256, staticSpawnRateRequired = true, materialDisplayed = false,
+            modes = new[] { "Single", "Cross" }, widthProfile = "1..32 normalized-distance keys; UE-only, float precision",
+            widthWave = "optional amplitude/distanceCycles/cyclesPerSecond/phaseCycles",
+            trail = "optional per-particle actual history, UE root identity only; maxParticles must equal capacity 1..64, maxPoints 2..8, minDistance 0.0001..10000; seek unsupported",
+            normalExport = false
+        },
         futureUnsupported = new[] { "RenderStartTexture", "ComputePass", "Quaternion" },
         resourceKinds = Enum.GetNames<ResourceKind>(),
         resourcePlanKinds = Enum.GetNames<GpuFlowResourceKind>(),
@@ -70,6 +81,79 @@ public sealed class GpuParticleMcpTools
         }
     });
 
+    [McpServerTool(Name = "gpu_enable_ribbon_diagnostic", Destructive = false, OpenWorld = false)]
+    [Description("Enable the unverified experimental root GPU sequential Ribbon source as one undoable edit. Requires capacity <=256, explicit rate, and the unmodified default billboard and emitter shape; those defaults are replaced. Separate exports select either Unreal PIE vertex RGBA without material, or independently approved cooked-only material. No normal export.")]
+    public static Task<string> EnableRibbonDiagnostic(ActiveGraphProvider activeGraph,
+        [Description("Root GPU Particle GUID.")] string nodeId) =>
+        OnUi(() =>
+        {
+            var id = Guid.Parse(nodeId);
+            GpuParticleEditorService.EnableRibbonDiagnostic(activeGraph.Graph, id);
+            var state = GpuParticleEditorService.ReadState(activeGraph.Graph.GetNode(id));
+            return Json(new
+            {
+                nodeId, rendererId = state.Program.Flow[2].RendererId,
+                verified = false, materialDisplayed = false, normalExport = false
+            });
+        });
+
+    [McpServerTool(Name = "gpu_set_ribbon_mode", Destructive = false, OpenWorld = false)]
+    [Description("Set an enabled root GPU experimental Ribbon source to Single or Cross as one undoable edit, preserving Chain or Trail. Unreal PIE diagnostic and separately approved cooked material only; unverified, no normal export.")]
+    public static Task<string> SetRibbonMode(ActiveGraphProvider activeGraph,
+            [Description("Root GPU Particle GUID.")] string nodeId,
+            [Description("Exact mode: Single or Cross.")] string mode) =>
+            OnUi(() =>
+            {
+                var id = Guid.Parse(nodeId);
+                GpuParticleEditorService.SetRibbonMode(activeGraph.Graph, id, mode);
+                return Json(new { nodeId, mode, verified = false, normalExport = false });
+            });
+
+    [McpServerTool(Name = "gpu_set_ribbon_trail", Destructive = false, OpenWorld = false)]
+    [Description("Select per-particle GPU Trail or sequential Chain, or edit Trail limits as one undoable edit. Unreal root identity only; runtime unverified, no normal export or seek. GPU maxParticles must equal capacity, unlike CPU.")]
+    public static Task<string> SetRibbonTrail(ActiveGraphProvider activeGraph,
+        [Description("Root GPU Particle GUID.")] string nodeId,
+        [Description("True enables or updates Trail; false selects Chain.")] bool enabled,
+        [Description("Trail maximum, exactly the current GPU capacity, 1..64.")] int maxParticles,
+        [Description("Points per particle, 2..8.")] int maxPoints = 8,
+        [Description("Minimum movement, finite 0.0001..10000.")] double minDistance = 0.1) =>
+        OnUi(() =>
+        {
+            var id = Guid.Parse(nodeId);
+            GpuParticleEditorService.SetRibbonTrail(activeGraph.Graph, id,
+                enabled ? new(maxParticles, maxPoints, minDistance) : null);
+            var state = GpuParticleEditorService.ReadState(activeGraph.Graph.GetNode(id));
+            return Json(new { nodeId, state.RibbonTrail, state.Program.Capacity, verified = false, seekSupported = false, normalExport = false });
+        });
+
+    [McpServerTool(Name = "gpu_set_ribbon_width_profile", Destructive = false, OpenWorld = false)]
+    [Description("Set or remove the experimental UE GPU Ribbon width profile and optional wave in one undoable edit. Null profile with a wave explicitly uses an identity profile; both null disable the feature. GPU float conversion and distance ordering are validated; normal export and other engines are unsupported.")]
+    public static Task<string> SetRibbonWidthProfile(ActiveGraphProvider activeGraph,
+        [Description("Root GPU Particle GUID.")] string nodeId,
+        [Description("Null or {widthScale,keys:[{distance,value,inSlope,outSlope,inWeight,outWeight,interpolation}]} with interpolation integer 0..2.")] JsonElement? profile = null,
+        [Description("Null or {amplitude,distanceCycles,cyclesPerSecond,phaseCycles}.")] JsonElement? wave = null) =>
+        OnUi(() =>
+        {
+            var profileValue = profile is { ValueKind: JsonValueKind.Null } ? null : profile;
+            var waveValue = wave is { ValueKind: JsonValueKind.Null } ? null : wave;
+            var actualProfile = profileValue is null && waveValue is not null
+                ? JsonSerializer.SerializeToElement(GpuRibbonWidthProfile.Identity(), GpuParticleEditorService.Json)
+                : profileValue;
+            var shape = JsonSerializer.SerializeToElement(new
+            {
+                ribbonWidthProfile = actualProfile,
+                ribbonWidthWave = waveValue
+            });
+            if (!GpuRibbonWidthValidation.ValidShape(shape))
+                throw new InvalidDataException("Invalid GPU Ribbon width profile or wave fields.");
+            var parsedProfile = actualProfile?.Deserialize<GpuRibbonWidthProfile>(GpuParticleEditorService.Json);
+            var parsedWave = waveValue?.Deserialize<GpuRibbonWidthWave>(GpuParticleEditorService.Json);
+            var id = Guid.Parse(nodeId);
+            GpuParticleEditorService.SetRibbonWidthProfile(activeGraph.Graph, id, parsedProfile, parsedWave);
+            var state = GpuParticleEditorService.ReadState(activeGraph.Graph.GetNode(id));
+            return Json(new { nodeId, state.RibbonWidthProfile, state.RibbonWidthWave, verified = false, normalExport = false });
+        });
+
     [McpServerTool(Name = "gpu_create_particle"), Description("Create a persistent GPU Particle CPU container with valid Spawn/Update/Billboard starter IR. Returns stable node ID; no GPU execution.")]
     public static async Task<string> Create(ActiveGraphProvider activeGraph,
         [Description("Horizontal graph coordinate.")] double x = 80,
@@ -85,8 +169,11 @@ public sealed class GpuParticleMcpTools
         [Description("GUID of a GPU container node in the active graph.")] string nodeId) =>
         await OnUi(() =>
         {
-            var state = GpuParticleEditorService.ReadState(activeGraph.Graph.GetNode(Guid.Parse(nodeId)));
-            return Json(new { nodeId, state, diagnostics = GpuParticleEditorService.Diagnostics(state) });
+            var node = activeGraph.Graph.GetNode(Guid.Parse(nodeId));
+            var state = GpuParticleEditorService.ReadState(node);
+            var draft = ParticleTopology.Read(node.Parameters);
+            return Json(new { nodeId, state, diagnostics = GpuParticleEditorService.Diagnostics(state),
+                trailChainDraft = draft, warning = draft is null ? null : ParticleTopology.UnsupportedMessage });
         });
 
     [McpServerTool(Name = "gpu_apply_plan"), Description("Apply a bounded JSON array of GPU edits as one undo operation. Read editSchema from gpu_describe before constructing the plan. Invalid typed visual graphs may be retained; requireValid rejects the entire plan. Failed text replacement preserves original IR plus draft diagnostics.")]
@@ -100,8 +187,11 @@ public sealed class GpuParticleMcpTools
                 throw new ArgumentException("Plan exceeds byte limit.");
             var edits = JsonSerializer.Deserialize<List<GpuEdit>>(editsJson, GpuParticleEditorService.Json)
                 ?? throw new ArgumentException("An edit array is required.");
+            if (requireValid) ParticleTopology.RejectUnsupported(activeGraph.Graph.GetNode(Guid.Parse(nodeId)).Parameters);
             var state = GpuParticleEditorService.Apply(activeGraph.Graph, Guid.Parse(nodeId), edits, requireValid);
-            return Json(new { nodeId, diagnostics = GpuParticleEditorService.Diagnostics(state), runtimeExecuted = false });
+            var draft = ParticleTopology.Read(activeGraph.Graph.GetNode(Guid.Parse(nodeId)).Parameters);
+            return Json(new { nodeId, diagnostics = GpuParticleEditorService.Diagnostics(state),
+                warning = draft is null ? null : ParticleTopology.UnsupportedMessage, runtimeExecuted = false });
         });
 
     [McpServerTool(Name = "gpu_compile"), Description("Validate/compile one GPU Particle for SourceExport only. Returns node-specific errors, hashes and export metadata; source included only if requested. Does not execute GPU or send unknown engine commands.")]
@@ -111,7 +201,9 @@ public sealed class GpuParticleMcpTools
         [Description("Include generated shader text in addition to metadata.")] bool includeSource = false) =>
         await OnUi(() =>
         {
-            var state = GpuParticleEditorService.ReadState(activeGraph.Graph.GetNode(Guid.Parse(nodeId)));
+            var node = activeGraph.Graph.GetNode(Guid.Parse(nodeId));
+            ParticleTopology.RejectUnsupported(node.Parameters);
+            var state = GpuParticleEditorService.ReadState(node);
             var errors = GpuParticleEditorService.Diagnostics(state);
             if (errors.Count != 0) return Json(new { nodeId, success = false, diagnostics = errors, runtimeExecuted = false });
             var shaderFormat = format switch
@@ -143,7 +235,9 @@ public sealed class GpuParticleMcpTools
         [Description("Output format: json for IR; usf, hlsl or compute for shader source; resources for the resource-plan source contract.")] string format = "json") =>
         await OnUi(() =>
         {
-            var state = GpuParticleEditorService.ReadState(activeGraph.Graph.GetNode(Guid.Parse(nodeId)));
+            var node = activeGraph.Graph.GetNode(Guid.Parse(nodeId));
+            ParticleTopology.RejectUnsupported(node.Parameters);
+            var state = GpuParticleEditorService.ReadState(node);
             var source = GpuParticleEditorService.Export(state, format);
             return Json(new { nodeId, format, source,
                 suggestedFileName = GpuParticleEditorService.SafeFileName(state.Program.Id) + "." + format,

@@ -48,7 +48,10 @@ public static class GpuProgramDeliveryService
 {
     private static GpuEditorState StateForDelivery(GraphSnapshot graph, GraphNodeSnapshot node)
     {
+        ParticleTopology.RejectUnsupported(node.Parameters);
         var state = GpuParticleEditorService.ReadState(node);
+        if (state.RibbonTrail is not null)
+            throw new InvalidDataException("GPU Trail requires a private Unreal Ribbon carrier.");
         bool Connected(GraphSnapshot scope) => scope.Connections.Any(e => e.TargetNodeId == node.Id && e.TargetPortId == "emitterMatrix") ||
             scope.Nodes.Any(n => n.Kind != GraphNodeKind.SpawnableGroup && n.ChildGraph is { } child && Connected(child));
         if (!Connected(graph)) return state;
@@ -71,10 +74,20 @@ public static class GpuProgramDeliveryService
         }
     }
     public static IReadOnlyList<GpuContainerDiagnostic> Validate(GraphSnapshot graph) =>
-        Containers(graph).SelectMany(node =>
-            GpuParticleEditorService.Diagnostics(GpuParticleEditorService.ReadState(node))
-                .Select(d => new GpuContainerDiagnostic(node.Id, d))).Concat(ValidateGeneratedResources(graph))
+        Containers(graph).SelectMany(ValidateContainer)
+            .Concat(ValidateGeneratedResources(graph))
             .Concat(GeneratedDrawBindings(graph, out _)).ToArray();
+
+    private static IEnumerable<GpuContainerDiagnostic> ValidateContainer(GraphNodeSnapshot node)
+    {
+        var state = GpuParticleEditorService.ReadState(node);
+        foreach (var diagnostic in GpuParticleEditorService.Diagnostics(state))
+            yield return new(node.Id, diagnostic);
+        if (state.RibbonTrail is not null)
+            yield return new(node.Id, new GpuDiagnostic("GpuTrailPrivateOnly", "GPU Trail requires a private Unreal Ribbon carrier."));
+        if (ParticleTopology.Read(node.Parameters) is not null)
+            yield return new(node.Id, new GpuDiagnostic("ParticleTopologyUnsupported", ParticleTopology.UnsupportedMessage));
+    }
 
     public static IReadOnlyList<GpuGeneratedRenderTexture> GeneratedDrawBindings(GraphSnapshot graph)
     {
@@ -172,6 +185,9 @@ public static class GpuProgramDeliveryService
     public static IReadOnlyList<GpuProgramDelivery> Create(GraphSnapshot graph, long programSequence,
         ShaderFormat format = ShaderFormat.Usf)
     {
+        if (GroupBoundaryLowering.Lower(graph).Connections.Any(edge =>
+                edge.TargetPortId == "spawnRate" && Containers(graph).Any(node => node.Id == edge.TargetNodeId)))
+            throw new InvalidDataException("A connected GPU spawn rate requires whole-effect package delivery.");
         return Containers(graph).Select(node =>
         {
             var state = StateForDelivery(graph, node);
@@ -204,6 +220,9 @@ public static class GpuProgramDeliveryService
         var flat = GroupBoundaryLowering.Lower(graph);
         var flatNodes = flat.Nodes.ToDictionary(n => n.Id);
         var flatIncoming = flat.Connections.ToLookup(e => e.TargetNodeId);
+        foreach (var node in containers.Where(node => flatIncoming[node.Id].Any(edge => edge.TargetPortId == "spawnRate")))
+            if (GpuParticleEditorService.ReadState(node).Fluid2D is not null)
+                throw new InvalidDataException("GPU spawn rate cannot drive a Fluid2D simulation.");
         var emptyScopes = new Dictionary<Guid, IReadOnlyList<Guid>>();
 
         var states = containers.Select(node => (Node: node, State: StateForDelivery(graph, node))).ToArray();
@@ -267,8 +286,20 @@ public static class GpuProgramDeliveryService
             var unreal = CreateDelivery(node.Id, state, compiled, programSequence, ShaderFormat.Usf,
                 proceduralTexture, proceduralMaterial, drawMaterials, node.Parameters);
             var unityShader = compiled.EmitUnityCompute();
+            var dynamicRate = flatIncoming[node.Id].Any(edge => edge.TargetPortId == "spawnRate");
+            GpuExportMetadata Metadata(ShaderFormat format)
+            {
+                var metadata = compiled.GetExportMetadata(format);
+                return dynamicRate ? metadata with
+                {
+                    Version = 5, DynamicSpawnRate = true, HasSpawnRate = state.Program.SpawnRate is not null,
+                    CustomFloatStride = compiled.CustomFloatStride
+                } : metadata;
+            }
+            if (dynamicRate) unreal = unreal with { Metadata = Metadata(ShaderFormat.Usf) };
             return new GpuExecutableProgram(node.Id, unreal,
-                compiled.ExportMetadataJson(ShaderFormat.UnityCompute), unityShader.Text);
+                dynamicRate ? JsonSerializer.Serialize(Metadata(ShaderFormat.UnityCompute), PayloadJson) :
+                    compiled.ExportMetadataJson(ShaderFormat.UnityCompute), unityShader.Text);
         }).ToArray();
         const int version = 4;
         return JsonSerializer.SerializeToUtf8Bytes(new GpuExecutablePayload(version, programs)

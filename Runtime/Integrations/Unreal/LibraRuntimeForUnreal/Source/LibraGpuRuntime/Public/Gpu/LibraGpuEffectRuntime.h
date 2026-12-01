@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
+#include <memory>
 #include "LibraGpuEffectRuntime.generated.h"
 
 class AActor;
@@ -14,6 +15,8 @@ struct FStreamableHandle;
 class FLibraGpuViewExtension;
 class ISceneViewExtension;
 struct FLibraProceduralMaterialBinding;
+struct FLibraGpuRibbonMaterialApproval;
+struct FLibraGpuRibbonPreviewApproval;
 namespace liberafx::gpu { struct Fluid2DSettings; }
 
 UCLASS(Transient)
@@ -26,7 +29,10 @@ public:
     virtual ~ULibraGpuEffectRuntime() override;
 
     void Initialize(AActor* owner);
-    void Tick(float deltaTime);
+    void Tick(float deltaTime) { Tick(deltaTime, deltaTime); }
+    // emissionDelta (clamped to deltaTime) limits continuous births to the part
+    // of the step before the owning scope's emission end.
+    void Tick(float deltaTime, float emissionDelta);
 
     UPROPERTY(Transient)
     TObjectPtr<ULibraGpuEffectAsset> Effect;
@@ -50,11 +56,23 @@ public:
     bool HasRuntimeState() const { return State.IsValid(); }
     // SceneCapture components explicitly opt in to this billboard extension.
     TSharedPtr<ISceneViewExtension, ESPMode::ThreadSafe> GetSceneViewExtension() const;
-    double GetSimulationTime() const { return Elapsed; }
+    double GetSimulationTime() const;
 
     bool SetEffect(ULibraGpuEffectAsset* newEffect);
+    // Native/private only. Success admits initialization recording, not GPU
+    // completion or a Host ACK. Missing/stale shader approval closes the scope.
+    bool BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
+        const FLibraGpuRibbonMaterialApproval& approval);
+    // GT observation of asynchronous initialization/producer/material failure.
+    // Ready means initialization recorded on RT, never pixels or gameplay ACK.
+    bool GetPrivateRibbonFailure(FString& error) const;
+    bool IsPrivateRibbonMaterialReady() const;
+    bool BeginPrivateRibbonPreview(ULibraGpuEffectAsset* effect,
+        const FLibraGpuRibbonPreviewApproval& approval);
+    bool IsPrivateRibbonPreviewReady() const;
 
     bool ConfigureEmitter(float emitterSpawnRate, int32 seed, bool canonicalSimulation = false);
+    bool SetDynamicSpawnRate(double rate);
 
     // Fluid scopes use the shipped LibraFluid2D global shader and an engine-owned
     // RGBA16F output texture. No author-created component or user shader is used.
@@ -70,6 +88,7 @@ public:
     bool SetDrawTransform(const FMatrix44f& drawTransform, bool connected);
     bool SetEmitterTransform(const FMatrix44f& matrix);
     void QueueBurst(uint32 count);
+    void ClearPendingBursts();
     bool SetProceduralMaterial(const FLibraProceduralMaterialBinding& binding, const FString& flowId = FString());
 
     void LoadSoftEffect();
@@ -94,7 +113,24 @@ public:
     virtual void BeginDestroy() override;
 
 private:
+    void InvalidateParticleScope();
+    bool RejectSelectedMutation();
+    void TickGpuRibbonPlayback(float deltaTime,float emissionDelta);
 #if WITH_DEV_AUTOMATION_TESTS
+    bool BeginSelectedVerification(bool lifecycleEvents = false, bool gpuRibbon = false,
+        std::shared_ptr<void> physicalBudget = {});
+    // Private offscreen GPU-only presentation; CPU Host/events remain unadvanced.
+    bool VerifyGpuRibbonPresentation(bool validation = false, bool cross = false,
+        bool profile = false, bool wave = false, bool trail = false);
+    // PRIVATE explicit sequential-root policy; no authored branch/Host events.
+    // Ordinary Tick drives this adapter after opt-in. Not Blueprint/capability exposure.
+    bool BeginGpuRibbonPlaybackVerification();
+    void TickSelectedVerification(float deltaTime, float emissionDelta, bool forceRoot = false,
+        bool lifecyclePulse = false);
+    bool RejectNextSelectedForVerification = false;
+    friend class FLibraGpuScopeLifetimeTest;
+    friend class FLibraGpuRibbonPlaybackTest;
+    friend class FLibraGpuCrossPresentationTest;
     friend class FLibraGpuDefaultEmitterRendererTest;
     friend class FLibraGpuFluid2DExecutionTest;
     friend class FLibraGpuFluid2DVorticityTest;
@@ -113,6 +149,7 @@ private:
     uint32 FrameIndex = 0;
     double Elapsed = 0;
     double SpawnRemainder = 0;
+    double DynamicSpawnRate = -1;
     uint32 PendingBurst = 0;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;

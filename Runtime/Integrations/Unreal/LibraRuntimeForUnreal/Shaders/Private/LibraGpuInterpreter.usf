@@ -276,15 +276,18 @@ float4 SampleFlowMap(uint textureIndex, float2 uv)
     }
 }
 
-[numthreads(64, 1, 1)]
-void MainCS(uint3 threadId : SV_DispatchThreadID)
+#include "LibraGpuExecutionTrace.ush"
+
+void LibraGpuRunParticle(uint i)
 {
-    uint i = threadId.x;
     if (i >= Capacity) return;
     LibraParticle p = Particles[i];
     if (Stage == 0)
     {
         if (i < SpawnStart || i - SpawnStart >= SpawnCount || p.seedAlive.y != 0) return;
+#if LIBRA_GPU_TRANSACTION
+        LibraGpuTraceBirth(i, Capacity);
+#endif
         p.positionAge = float4(EmitterPosition, 0);
         p.velocityLifetime = float4(0, 0, 0, 1);
         p.color = 1;
@@ -483,4 +486,16 @@ void MainCS(uint3 threadId : SV_DispatchThreadID)
         p.seedAlive.y = 0;
     p.seedAlive.y = p.seedAlive.y != 0;
     Particles[i] = p;
+}
+
+[numthreads(64, 1, 1)]
+void MainCS(uint3 threadId : SV_DispatchThreadID)
+{
+#if LIBRA_GPU_TRANSACTION
+    if (threadId.x >= Capacity || !LibraGpuTraceAdmission(Capacity)) return;
+#endif
+    LibraGpuRunParticle(threadId.x);
+#if LIBRA_GPU_TRANSACTION
+    LibraGpuTraceComplete(threadId.x, Capacity);
+#endif
 }

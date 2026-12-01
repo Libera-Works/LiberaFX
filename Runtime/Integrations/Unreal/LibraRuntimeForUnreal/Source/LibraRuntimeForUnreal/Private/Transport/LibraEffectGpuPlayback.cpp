@@ -3,18 +3,32 @@
 #include "GameFramework/Actor.h"
 #include "LibraGpuEffectAsset.h"
 #include "LibraGpuEffectRuntime.h"
+#include "Assets/LibraGpuRibbonCookedAsset.h"
 
 auto ULibraEffectComponent::SetGpuEffect(ULibraGpuEffectAsset* newEffect) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
-    if (bStopping)
+    if (bStopping || bPrivateSpriteNoticeInProgress || bPrivateSpriteDeferredRuntimeError ||
+        (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress))
     {
         return LastResult = ELibraRuntimeResult::Busy;
+    }
+    if (PackagePlayback && (PackagePlayback->HasPrivateCpuSpriteEventBatch() || PackagePlayback->PrivateCpuSpriteLossId() ||
+        PackagePlayback->IsPrivateCpuSpriteOperationInProgress()))
+    {
+        return LastResult = ELibraRuntimeResult::Busy;
+    }
+    if (HasCookedGpuRibbonPlayback())
+    {
+        ReleaseGpuPlayback(); // Failed replacement must not leave the old material drawing.
+        bIsPlaying = false;
+        SetComponentTickEnabled(false);
     }
     if (newEffect)
     {
         FString error;
-        if (!newEffect->ValidateProgram(error))
+        const auto ribbon = Cast<ULibraGpuRibbonCookedAsset>(newEffect);
+        if (!(ribbon ? ribbon->ValidateCookedSource(error) : newEffect->ValidateProgram(error)))
         {
             LastError = MoveTemp(error);
             return LastResult = ELibraRuntimeResult::InvalidArgument;
@@ -24,6 +38,10 @@ auto ULibraEffectComponent::SetGpuEffect(ULibraGpuEffectAsset* newEffect) -> ELi
     if (Package && LastResult != ELibraRuntimeResult::Ok)
     {
         return LastResult;
+    }
+    if (PackagePlayback && (PackagePlayback->HasPrivateCpuSpriteEventBatch() || PackagePlayback->PrivateCpuSpriteLossId()))
+    {
+        return LastResult = ELibraRuntimeResult::Busy;
     }
     Package = nullptr;
     if (PackagePlayback)
@@ -47,6 +65,10 @@ auto ULibraEffectComponent::EnsureGpuPlayback() -> ELibraRuntimeResult
     if (!actor)
     {
         return ELibraRuntimeResult::NotReady;
+    }
+    if (HasCookedGpuRibbonPlayback())
+    {
+        ReleaseGpuPlayback();
     }
     if (!GpuPlayback)
     {
@@ -73,6 +95,11 @@ void ULibraEffectComponent::ReleaseGpuPlayback()
 {
     auto playback = GpuPlayback;
     GpuPlayback = nullptr;
+    if (CookedGpuRibbonSource)
+    {
+        PrimaryComponentTick.bTickEvenWhenPaused = bCookedSavedTickWhenPaused;
+    }
+    CookedGpuRibbonSource = nullptr;
     if (playback)
     {
         playback->Stop();

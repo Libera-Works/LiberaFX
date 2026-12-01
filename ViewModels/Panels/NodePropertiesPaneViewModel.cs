@@ -1,12 +1,15 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Globalization;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Mvvm.Controls;
 using LiberaFx.Models.Appearance;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Extensions;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
@@ -30,6 +33,221 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     public bool HasGpuInspector => _activeGraph.ActiveGpuInspector is not null;
     public GraphNodeViewModel? InspectorNode => _node;
     public bool HasInspectorTarget => _node is not null;
+    public bool HasUnsupportedParticleTopology => !ParticleAuthoringCapabilities.TrailChainAvailable && _node is not null &&
+        ParticleTopology.IsContainer(_node.Definition.Kind) &&
+        ParticleTopology.Read(_node.Parameters) is { Version: ParticleTopology.CurrentVersion };
+    public bool ShowCpuRibbonDiagnostic => _node is not null &&
+        CpuParticleSchema.IsContainer(_node.Definition.Kind);
+    public bool ShowCpuSpriteTopology => ShowCpuRibbonDiagnostic;
+    public bool HasCpuSpriteTopology => ShowCpuSpriteTopology && CpuSpriteTopology.Read(_node!.Parameters) is not null;
+    public bool CanEditCpuSpriteTopology => ShowCpuSpriteTopology && _node is not null &&
+        _graph.Nodes.Contains(_node) && !_graph.IsReadOnly && !_node.IsLocked &&
+        !_node.IsParameterLocked(CpuSpriteTopology.ParameterId) && (_graph.IsRootGraph || HasCpuSpriteTopology);
+    public bool CanApplyCpuSpriteTopology => CanEditCpuSpriteTopology && _graph.IsRootGraph;
+    private int _spriteDirection = -1, _spriteAggregate = -1, _spriteEmpty = -1, _spriteSelf = -1;
+    private string _spriteBudget = "";
+    public int SpriteDirection { get => _spriteDirection; set => SetProperty(ref _spriteDirection, value); }
+    public int SpriteAggregate { get => _spriteAggregate; set => SetProperty(ref _spriteAggregate, value); }
+    public int SpriteEmpty { get => _spriteEmpty; set => SetProperty(ref _spriteEmpty, value); }
+    public int SpriteSelf { get => _spriteSelf; set => SetProperty(ref _spriteSelf, value); }
+    public string SpriteBudget { get => _spriteBudget; set => SetProperty(ref _spriteBudget, value); }
+    public IRelayCommand ApplyCpuSpriteTopologyCommand { get; }
+    public IRelayCommand RemoveCpuSpriteTopologyCommand { get; }
+    public ICommand? ExportCpuSpriteTopologyCommand { get; }
+    public bool CanExportCpuSpriteTopology => ExportCpuSpriteTopologyCommand is not null && HasCpuSpriteTopology &&
+        _graph.IsRootGraph && _graph.SelectedNodes.Count == 1 && ReferenceEquals(_graph.SelectedNode, _node);
+
+    private void RefreshCpuSpriteTopology()
+    {
+        var settings = _node is not null && CpuParticleSchema.IsContainer(_node.Definition.Kind)
+            ? CpuSpriteTopology.Read(_node.Parameters) : null;
+        SpriteDirection = settings is null ? -1 : Array.IndexOf(new[] { "Outgoing", "Incoming", "Either" }, settings.Direction);
+        SpriteAggregate = settings is null ? -1 : Array.IndexOf(new[] { "Sum", "Average", "Minimum", "Maximum" }, settings.Aggregate);
+        SpriteEmpty = settings is null ? -1 : Array.IndexOf(new[] { "Error", "KeepInput", "Zero" }, settings.Empty);
+        SpriteSelf = settings is null ? -1 : settings.IncludeSelf ? 1 : 0;
+        SpriteBudget = settings?.Budget.ToString(CultureInfo.InvariantCulture) ?? "";
+        OnPropertyChanged(nameof(ShowCpuSpriteTopology));
+        OnPropertyChanged(nameof(HasCpuSpriteTopology));
+        OnPropertyChanged(nameof(CanEditCpuSpriteTopology));
+        OnPropertyChanged(nameof(CanApplyCpuSpriteTopology));
+        OnPropertyChanged(nameof(CanExportCpuSpriteTopology));
+    }
+    public bool HasCpuRibbonDiagnostic => ShowCpuRibbonDiagnostic &&
+        ParticleTopology.Read(_node!.Parameters) is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion };
+    public bool CanChangeCpuRibbonDiagnostic => ShowCpuRibbonDiagnostic && _node is not null &&
+        _graph.Nodes.Contains(_node) && !_graph.IsReadOnly && !_node.IsLocked &&
+        !_node.IsParameterLocked(ParticleTopology.ParameterId) &&
+        (HasCpuRibbonDiagnostic || _graph.IsRootGraph && ParticleTopology.Read(_node.Parameters) is null);
+    public string CpuRibbonDiagnosticAction => LocalizationService.Shared.Get(
+        HasCpuRibbonDiagnostic ? "Cpu.Diagnostic.Disable" : "Cpu.Diagnostic.Enable");
+    public IRelayCommand ToggleCpuRibbonDiagnosticCommand { get; }
+    public bool ShowGpuRibbonDiagnostic => _node is not null &&
+        GpuParticleEditorService.IsGpu(_node.Definition.Kind);
+    public bool HasGpuRibbonDiagnostic => ShowGpuRibbonDiagnostic &&
+        GpuParticleEditorService.ReadState(_node!).Program is { Version: 2 } program &&
+        program.Flow.Any(flow => flow.Kind == LibraGpu.Core.FlowKind.RenderRibbon && flow.RendererId is not null);
+    public bool CanEnableGpuRibbonDiagnostic => ShowGpuRibbonDiagnostic && _graph.IsRootGraph && !HasGpuRibbonDiagnostic &&
+        _node is not null && _graph.Nodes.Contains(_node) && !_graph.IsReadOnly && !_node.IsLocked &&
+        !_node.IsParameterLocked(GpuParticleEditorService.ParameterId);
+    public bool ShowRibbonDiagnostic => ShowCpuRibbonDiagnostic || ShowGpuRibbonDiagnostic;
+    public bool HasRibbonDiagnostic => HasCpuRibbonDiagnostic || HasGpuRibbonDiagnostic;
+    public ICommand? ExportRibbonDiagnosticCommand { get; }
+    public bool CanExportRibbonDiagnostic => ExportRibbonDiagnosticCommand is not null && HasRibbonDiagnostic &&
+        _graph.IsRootGraph && _graph.SelectedNodes.Count == 1 && ReferenceEquals(_graph.SelectedNode, _node);
+    public string RibbonTopologyStatus => LocalizationService.Shared.Get(
+        HasCpuRibbonTrail || HasGpuRibbonTrail ? "Particle.RibbonTopology.Trail" : "Particle.RibbonTopology.Chain");
+    public string RibbonDiagnosticTitle => LocalizationService.Shared.Get(
+        ShowGpuRibbonDiagnostic ? "Gpu.Diagnostic.AuthorTitle" : "Cpu.Diagnostic.AuthorTitle");
+    public string RibbonDiagnosticHelp => LocalizationService.Shared.Get(
+        ShowGpuRibbonDiagnostic ? "Gpu.Diagnostic.AuthorHelp" : "Cpu.Diagnostic.AuthorHelp");
+    public string RibbonDiagnosticEnabled => LocalizationService.Shared.Get(
+        ShowGpuRibbonDiagnostic ? "Gpu.Diagnostic.Enabled" : "Cpu.Diagnostic.Enabled");
+    public string RibbonDiagnosticAction => ShowGpuRibbonDiagnostic
+        ? LocalizationService.Shared.Get("Gpu.Diagnostic.Enable") : CpuRibbonDiagnosticAction;
+    public bool ShowRibbonDiagnosticAction => !ShowGpuRibbonDiagnostic || !HasGpuRibbonDiagnostic;
+    public bool ShowRibbonDiagnosticLocked => ShowRibbonDiagnosticAction && !CanChangeRibbonDiagnostic;
+    public bool CanChangeRibbonDiagnostic => ShowGpuRibbonDiagnostic ? CanEnableGpuRibbonDiagnostic : CanChangeCpuRibbonDiagnostic;
+    public string RibbonDiagnosticLocked => LocalizationService.Shared.Get(
+        ShowGpuRibbonDiagnostic ? "Gpu.Diagnostic.Locked" : "Cpu.Diagnostic.Locked");
+    public IRelayCommand ChangeRibbonDiagnosticCommand { get; }
+    public bool CanChangeRibbonMode => HasRibbonDiagnostic && _graph.IsRootGraph && _node is not null &&
+        _graph.Nodes.Contains(_node) && !_graph.IsReadOnly && !_node.IsLocked &&
+        !_node.IsParameterLocked(ShowGpuRibbonDiagnostic ? GpuParticleEditorService.ParameterId : ParticleTopology.ParameterId);
+    public bool IsCrossRibbon => _node is not null && (ShowGpuRibbonDiagnostic
+        ? GpuParticleEditorService.ReadState(_node).RibbonMode == "Cross"
+        : HasCpuRibbonDiagnostic && ParticleTopology.Read(_node.Parameters)?.Ribbon == ParticleRibbonMode.Cross);
+    public string RibbonModeStatus => LocalizationService.Shared.Get(IsCrossRibbon ? "Particle.RibbonModeCross" : "Particle.RibbonModeSingle");
+    public string RibbonModeAction => LocalizationService.Shared.Get(IsCrossRibbon ? "Particle.RibbonModeUseSingle" : "Particle.RibbonModeUseCross");
+    public IRelayCommand ChangeRibbonModeCommand { get; }
+    public bool HasCpuRibbonTrail => HasCpuRibbonDiagnostic &&
+        ParticleTopology.Read(_node!.Parameters) is { Version: ParticleTopology.TrailVersion };
+    public string CpuTrailAction => LocalizationService.Shared.Get(HasCpuRibbonTrail ? "Cpu.Trail.UseChain" : "Cpu.Trail.UseTrail");
+    public string CpuTrailMaxParticles
+    {
+        get => (CpuTrail()?.MaxParticles ?? CpuRibbonTrailSettings.Default.MaxParticles).ToString(CultureInfo.InvariantCulture);
+        set => EditCpuTrail(value, (trail, number) => trail with { MaxParticles = checked((int)number) }, true);
+    }
+    public string CpuTrailMaxPoints
+    {
+        get => (CpuTrail()?.MaxPoints ?? CpuRibbonTrailSettings.Default.MaxPoints).ToString(CultureInfo.InvariantCulture);
+        set => EditCpuTrail(value, (trail, number) => trail with { MaxPoints = checked((int)number) }, true);
+    }
+    public string CpuTrailMinDistance
+    {
+        get => GpuWidthNumber(CpuTrail()?.MinDistance ?? CpuRibbonTrailSettings.Default.MinDistance);
+        set => EditCpuTrail(value, (trail, number) => trail with { MinDistance = number }, false);
+    }
+    public IRelayCommand ToggleCpuRibbonTrailCommand { get; }
+    public bool HasGpuRibbonTrail => HasGpuRibbonDiagnostic && _node is { } node &&
+        GpuParticleEditorService.ReadState(node).RibbonTrail is not null;
+    public bool CanChangeGpuRibbonTrail => ShowGpuRibbonDiagnostic && CanChangeRibbonMode &&
+        _node is { } node && (HasGpuRibbonTrail || GpuParticleEditorService.ReadState(node).Program.Capacity <= 64);
+    public bool ShowGpuTrailCapacityWarning => HasGpuRibbonDiagnostic && !HasGpuRibbonTrail &&
+        _node is { } node && GpuParticleEditorService.ReadState(node).Program.Capacity > 64;
+    public string GpuTrailAction => LocalizationService.Shared.Get(HasGpuRibbonTrail ? "Gpu.Trail.UseChain" : "Gpu.Trail.UseTrail");
+    public string GpuTrailCapacity => _node is { } node && ShowGpuRibbonDiagnostic
+        ? GpuParticleEditorService.ReadState(node).Program.Capacity.ToString(CultureInfo.InvariantCulture) : "";
+    public string GpuTrailMaxPoints
+    {
+        get => (GpuTrail()?.MaxPoints ?? 8).ToString(CultureInfo.InvariantCulture);
+        set => EditGpuTrail(value, (trail, number) => trail with { MaxPoints = checked((int)number) }, true);
+    }
+    public string GpuTrailMinDistance
+    {
+        get => GpuWidthNumber(GpuTrail()?.MinDistance ?? 0.1);
+        set => EditGpuTrail(value, (trail, number) => trail with { MinDistance = number }, false);
+    }
+    public IRelayCommand ToggleGpuRibbonTrailCommand { get; }
+    public bool ShowCpuRibbonWidth => HasCpuRibbonDiagnostic;
+    public bool CanEditCpuRibbonWidth => ShowCpuRibbonWidth && CanChangeRibbonMode;
+    public ObservableCollection<CpuRibbonWidthKeyViewModel> CpuRibbonWidthKeys { get; } = [];
+    public string CpuRibbonWidthScale
+    {
+        get => (ParticleTopology.Read(_node?.Parameters)?.Width ?? 1).ToString("G17", CultureInfo.InvariantCulture);
+        set
+        {
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var width))
+            {
+                _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.RibbonWidth.Invalid"));
+                OnPropertyChanged(nameof(CpuRibbonWidthScale));
+                return;
+            }
+            if (_node is not { } node || !CanEditCpuRibbonWidth) return;
+            ApplyCpuRibbonWidth(node, width, ParticleTopology.Read(node.Parameters)?.WidthCurve);
+        }
+    }
+    public IRelayCommand AddCpuRibbonWidthKeyCommand { get; }
+    public bool CanAddCpuRibbonWidthKey => CanEditCpuRibbonWidth && CpuRibbonWidthKeys.Count < CpuRibbonWidthProfile.MaximumKeys;
+    public bool HasCpuRibbonWidthProfile => ShowCpuRibbonWidth && _node is { } node &&
+        ParticleTopology.Read(node.Parameters)?.WidthCurve is not null;
+    public bool HasCpuRibbonWave => ShowCpuRibbonWidth && _node is { } node &&
+        ParticleTopology.Read(node.Parameters)?.WidthWave is not null;
+    public string CpuWaveAction => LocalizationService.Shared.Get(HasCpuRibbonWave ? "Cpu.RibbonWidth.DisableWave" : "Cpu.RibbonWidth.EnableWave");
+    public string CpuWaveAmplitude
+    {
+        get => GpuWidthNumber(CpuParticleWave()?.Amplitude ?? 0.5);
+        set => EditCpuWaveNumber(value, (wave, number) => wave with { Amplitude = number });
+    }
+    public string CpuWaveDistanceCycles
+    {
+        get => GpuWidthNumber(CpuParticleWave()?.DistanceCycles ?? 1);
+        set => EditCpuWaveNumber(value, (wave, number) => wave with { DistanceCycles = number });
+    }
+    public string CpuWaveCyclesPerSecond
+    {
+        get => GpuWidthNumber(CpuParticleWave()?.CyclesPerSecond ?? 1);
+        set => EditCpuWaveNumber(value, (wave, number) => wave with { CyclesPerSecond = number });
+    }
+    public string CpuWavePhaseCycles
+    {
+        get => GpuWidthNumber(CpuParticleWave()?.PhaseCycles ?? 0);
+        set => EditCpuWaveNumber(value, (wave, number) => wave with { PhaseCycles = number });
+    }
+    public IRelayCommand ToggleCpuRibbonWaveCommand { get; }
+    public IRelayCommand RemoveCpuRibbonWidthProfileCommand { get; }
+    public bool ShowGpuRibbonWidth => HasGpuRibbonDiagnostic;
+    public bool CanEditGpuRibbonWidth => ShowGpuRibbonWidth && CanChangeRibbonMode;
+    public ObservableCollection<CpuRibbonWidthKeyViewModel> GpuRibbonWidthKeys { get; } = [];
+    public bool CanAddGpuRibbonWidthKey => CanEditGpuRibbonWidth && GpuRibbonWidthKeys.Count < 32;
+    public bool HasGpuRibbonWidthProfile => ShowGpuRibbonWidth && _node is { } node &&
+        GpuParticleEditorService.ReadState(node).RibbonWidthProfile is not null;
+    public bool HasGpuRibbonWave => ShowGpuRibbonWidth && _node is { } node &&
+        GpuParticleEditorService.ReadState(node).RibbonWidthWave is not null;
+    public string GpuRibbonWidthScale
+    {
+        get => GpuWidthNumber(GpuParticleWidth()?.WidthScale ?? 1);
+        set => EditGpuWidthNumber(value, (profile, wave, number) => (profile with { WidthScale = number }, wave));
+    }
+    public string GpuWaveAmplitude
+    {
+        get => GpuWidthNumber(GpuParticleWave()?.Amplitude ?? 0.5);
+        set => EditGpuWidthNumber(value, (profile, wave, number) => (profile, wave! with { Amplitude = number }), requireWave: true);
+    }
+    public string GpuWaveDistanceCycles
+    {
+        get => GpuWidthNumber(GpuParticleWave()?.DistanceCycles ?? 1);
+        set => EditGpuWidthNumber(value, (profile, wave, number) => (profile, wave! with { DistanceCycles = number }), requireWave: true);
+    }
+    public string GpuWaveCyclesPerSecond
+    {
+        get => GpuWidthNumber(GpuParticleWave()?.CyclesPerSecond ?? 1);
+        set => EditGpuWidthNumber(value, (profile, wave, number) => (profile, wave! with { CyclesPerSecond = number }), requireWave: true);
+    }
+    public string GpuWavePhaseCycles
+    {
+        get => GpuWidthNumber(GpuParticleWave()?.PhaseCycles ?? 0);
+        set => EditGpuWidthNumber(value, (profile, wave, number) => (profile, wave! with { PhaseCycles = number }), requireWave: true);
+    }
+    public string GpuWaveAction => LocalizationService.Shared.Get(HasGpuRibbonWave ? "Gpu.RibbonWidth.DisableWave" : "Gpu.RibbonWidth.EnableWave");
+    public IRelayCommand AddGpuRibbonWidthKeyCommand { get; }
+    public IRelayCommand ToggleGpuRibbonWaveCommand { get; }
+    public IRelayCommand RemoveGpuRibbonWidthProfileCommand { get; }
+    public bool CanRemoveUnsupportedParticleTopology => HasUnsupportedParticleTopology &&
+        _node is not null && _graph.Nodes.Contains(_node) && !_graph.IsReadOnly &&
+        !_node.IsLocked && !_node.IsParameterLocked(ParticleTopology.ParameterId);
+    public string RemoveUnsupportedParticleTopologyHint => LocalizationService.Shared.Get(
+        CanRemoveUnsupportedParticleTopology ? "Particle.TopologyRemoveHelp" : "Particle.TopologyRemoveUnavailable");
+    public IRelayCommand RemoveUnsupportedParticleTopologyCommand { get; }
     public bool ShowRootEffectSettings => _graph.IsRootGraph && !HasInspectorTarget;
     public bool IsPinned => _pinnedNode is not null;
     public bool CanTogglePin => IsPinned || (_node is not null && _graph.Nodes.Contains(_node));
@@ -60,6 +278,8 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     public bool CanCloneGroup => CanManageGroup && IsStandardGroup && _graph.GroupAssets?.HasLibraryDirectory == true;
     public bool CanConfigureGroupItems => HasExposedItems && !IsInspectingContainingSpawnable && !IsPinned;
     public ObservableCollection<NodeParameterEditorViewModel> Parameters { get; } = [];
+    public IReadOnlyList<NodeParameterEditorViewModel> VisibleParameters =>
+        Parameters.Where(parameter => !parameter.IsAdvanced || _node?.IsAdvancedExpanded == true || parameter.HasConnection).ToArray();
     public string GroupExposedDiagnostics => string.Join(Environment.NewLine,
         _unavailableExposedItems.Select(name => LocalizationService.Shared.Get("Panels.GroupExposedUnavailable", name)));
     public IRelayCommand SaveGroupCommand { get; }
@@ -119,13 +339,48 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     }
 
     public NodePropertiesPaneViewModel(ActiveGraphProvider activeGraph, EditorPlayback? playback = null,
-        AssetBrowserCoordinator? assetBrowser = null, ExecutionDebugPaneViewModel? debugger = null)
+        AssetBrowserCoordinator? assetBrowser = null, ExecutionDebugPaneViewModel? debugger = null,
+        ICommand? exportRibbonDiagnostic = null, ICommand? exportCpuSpriteTopology = null)
     {
         _activeGraph = activeGraph;
         _playback = playback;
         _assetBrowser = assetBrowser;
         _debugger = debugger;
+        ExportRibbonDiagnosticCommand = exportRibbonDiagnostic;
+        ExportCpuSpriteTopologyCommand = exportCpuSpriteTopology;
         _graph = activeGraph.Graph;
+        ApplyCpuSpriteTopologyCommand = new RelayCommand(() =>
+        {
+            if (!CanEditCpuSpriteTopology || !_graph.IsRootGraph || _node is not { } node) return;
+            var renderers = node.ChildGraph?.Nodes.Where(n => CpuParticleSchema.IsRenderer(n.Kind)).ToArray();
+            if (renderers is not { Length: 1 } ||
+                CpuParticleSchema.Name(renderers[0].Kind) != "CpuParticleSpriteDraw" ||
+                SpriteDirection is < 0 or > 2 || SpriteAggregate is < 0 or > 3 ||
+                SpriteEmpty is < 0 or > 2 || SpriteSelf is < 0 or > 1 ||
+                !ulong.TryParse(SpriteBudget, NumberStyles.None, CultureInfo.InvariantCulture, out var budget) ||
+                budget is < 1 or > 65792)
+            {
+                _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.SpriteTopology.Invalid"));
+                return;
+            }
+            try
+            {
+                _graph.SetCpuSpriteTopology(node, new(renderers[0].Id,
+                    new[] { "Outgoing", "Incoming", "Either" }[SpriteDirection],
+                    new[] { "Sum", "Average", "Minimum", "Maximum" }[SpriteAggregate],
+                    new[] { "Error", "KeepInput", "Zero" }[SpriteEmpty], SpriteSelf == 1, budget));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or ArgumentException)
+            { _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.SpriteTopology.Invalid")); }
+        });
+        RemoveCpuSpriteTopologyCommand = new RelayCommand(() =>
+        {
+            if (!CanEditCpuSpriteTopology || _node is not { } node) return;
+            try { _graph.SetCpuSpriteTopology(node, null); }
+            catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or ArgumentException)
+            { _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.SpriteTopology.Invalid")); }
+        });
+        Parameters.CollectionChanged += (_, _) => OnPropertyChanged(nameof(VisibleParameters));
         SaveGroupCommand = new RelayCommand(() => RunGroupAction(_graph.SaveSelectedGroupAsset),
             () => CanManageGroup && _graph.GroupAssets?.HasLibraryDirectory == true &&
                   (!IsLinkedGroup || CurrentAsset is { Locked: false, Origin: GroupAssetOrigin.Project }));
@@ -138,6 +393,76 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
             () => CanManageGroup && IsLinkedGroup);
         PublishCurvesCommand = new RelayCommand(() => RunGroupAction(() => _graph.PublishGroupCurves()),
             () => CanPublishCurves);
+        RemoveUnsupportedParticleTopologyCommand = new RelayCommand(() =>
+        {
+            if (CanRemoveUnsupportedParticleTopology && _node is { } node)
+                _graph.SetParticleTopology(node, ParticleTopology.Encode(null));
+        }, () => CanRemoveUnsupportedParticleTopology);
+        ToggleCpuRibbonDiagnosticCommand = new RelayCommand(() =>
+        {
+            if (CanChangeCpuRibbonDiagnostic && _node is { } node)
+                _graph.SetCpuRibbonDiagnostic(node, !HasCpuRibbonDiagnostic);
+        }, () => CanChangeCpuRibbonDiagnostic);
+        ChangeRibbonDiagnosticCommand = new RelayCommand(() =>
+        {
+            if (ShowCpuRibbonDiagnostic) ToggleCpuRibbonDiagnosticCommand.Execute(null);
+            else if (CanEnableGpuRibbonDiagnostic && _node is { } node)
+                try { GpuParticleEditorService.EnableRibbonDiagnostic(_graph, node.Id); }
+                catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or
+                                           ArgumentException or LibraGpu.Core.GpuValidationException)
+                { _graph.ReportStatus(LocalizationService.Shared.Get("Gpu.Diagnostic.EnableFailed", ex.Message)); }
+        }, () => CanChangeRibbonDiagnostic);
+        ChangeRibbonModeCommand = new RelayCommand(() =>
+        {
+            if (!CanChangeRibbonMode || _node is not { } node) return;
+            try
+            {
+                if (ShowGpuRibbonDiagnostic)
+                    GpuParticleEditorService.SetRibbonMode(_graph, node.Id, IsCrossRibbon ? "Single" : "Cross");
+                else
+                    _graph.SetCpuRibbonMode(node, IsCrossRibbon ? ParticleRibbonMode.Single : ParticleRibbonMode.Cross);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException)
+            { _graph.ReportStatus(LocalizationService.Shared.Get("Particle.RibbonModeFailed", ex.Message)); }
+        }, () => CanChangeRibbonMode);
+        ToggleCpuRibbonTrailCommand = new RelayCommand(() =>
+        {
+            if (!CanChangeRibbonMode || _node is not { } node || !ShowCpuRibbonDiagnostic) return;
+            try { _graph.SetCpuRibbonTrail(node, HasCpuRibbonTrail ? null : CpuRibbonTrailSettings.Default); }
+            catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException)
+            { _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.Trail.Invalid")); }
+        }, () => CanChangeRibbonMode && ShowCpuRibbonDiagnostic);
+        ToggleGpuRibbonTrailCommand = new RelayCommand(() =>
+        {
+            if (!CanChangeGpuRibbonTrail || _node is not { } node) return;
+            try
+            {
+                var capacity = GpuParticleEditorService.ReadState(node).Program.Capacity;
+                GpuParticleEditorService.SetRibbonTrail(_graph, node.Id,
+                    HasGpuRibbonTrail ? null : new((int)capacity, 8, 0.1));
+            }
+            catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException)
+            { _graph.ReportStatus(LocalizationService.Shared.Get("Gpu.Trail.Invalid")); }
+        }, () => CanChangeGpuRibbonTrail);
+        AddCpuRibbonWidthKeyCommand = new RelayCommand(AddCpuRibbonWidthKey, () => CanAddCpuRibbonWidthKey);
+        ToggleCpuRibbonWaveCommand = new RelayCommand(() =>
+        {
+            if (!CanEditCpuRibbonWidth || _node is not { } node) return;
+            ApplyCpuRibbonWave(node, CpuParticleWave() is null ? new(0.5, 1, 1, 0) : null);
+        }, () => CanEditCpuRibbonWidth);
+        RemoveCpuRibbonWidthProfileCommand = new RelayCommand(() =>
+        {
+            if (!CanEditCpuRibbonWidth || _node is not { } node) return;
+            try { _graph.RemoveCpuRibbonWidthProfile(node); }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException)
+            { _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.RibbonWidth.Invalid")); }
+        }, () => CanEditCpuRibbonWidth && HasCpuRibbonWidthProfile);
+        AddGpuRibbonWidthKeyCommand = new RelayCommand(AddGpuRibbonWidthKey, () => CanAddGpuRibbonWidthKey);
+        ToggleGpuRibbonWaveCommand = new RelayCommand(ToggleGpuRibbonWave, () => CanEditGpuRibbonWidth);
+        RemoveGpuRibbonWidthProfileCommand = new RelayCommand(() =>
+        {
+            if (_node is { } node && CanEditGpuRibbonWidth) ApplyGpuRibbonWidth(node, null, null);
+        }, () => CanEditGpuRibbonWidth && HasGpuRibbonWidthProfile);
         ToggleNodeLockCommand = new RelayCommand(() =>
         {
             if (_node is not null && CanToggleNodeLock)
@@ -213,10 +538,22 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.InspectorNode) && !IsPinned) RefreshNode();
-        if (e.PropertyName == nameof(GraphWorkspaceViewModel.IsRootGraph)) OnPropertyChanged(nameof(ShowRootEffectSettings));
+        if (e.PropertyName == nameof(GraphWorkspaceViewModel.SelectedNode))
+        {
+            OnPropertyChanged(nameof(CanExportRibbonDiagnostic));
+            OnPropertyChanged(nameof(CanExportCpuSpriteTopology));
+        }
+        if (e.PropertyName == nameof(GraphWorkspaceViewModel.IsRootGraph))
+        {
+            OnPropertyChanged(nameof(ShowRootEffectSettings));
+            RefreshNodeLockState();
+        }
+        if (e.PropertyName == nameof(GraphWorkspaceViewModel.IsReadOnly)) RefreshNodeLockState();
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.SelectionCount))
         {
             OnPropertyChanged(nameof(CanPublishCurves));
+            OnPropertyChanged(nameof(CanExportRibbonDiagnostic));
+            OnPropertyChanged(nameof(CanExportCpuSpriteTopology));
             PublishCurvesCommand.NotifyCanExecuteChanged();
         }
     }
@@ -228,6 +565,9 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
             _pinnedNode = null;
             RefreshNode();
         }
+        else if (_node is { } node && (e.Action == NotifyCollectionChangedAction.Reset ||
+                 e.OldItems?.Contains(node) == true || e.NewItems?.Contains(node) == true))
+            RefreshNodeLockState();
     }
 
     public void TogglePin()
@@ -239,6 +579,8 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
 
     private void OnNodeChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(GraphNodeViewModel.IsAdvancedExpanded) or nameof(GraphNodeViewModel.VisibleInlineParameters))
+            OnPropertyChanged(nameof(VisibleParameters));
         if (e.PropertyName == nameof(GraphNodeViewModel.Definition))
         {
             RefreshNode();
@@ -246,6 +588,8 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         }
         if (e.PropertyName is nameof(GraphNodeViewModel.Parameters) or nameof(GraphNodeViewModel.GroupOverrides))
         {
+            RefreshCpuSpriteTopology();
+            OnPropertyChanged(nameof(HasUnsupportedParticleTopology));
             RefreshNodeLockState();
             foreach (var parameter in Parameters) parameter.Refresh();
         }
@@ -258,6 +602,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     {
         OnPropertyChanged(nameof(ShowSelectedConnections));
         foreach (var parameter in Parameters) parameter.Refresh();
+        OnPropertyChanged(nameof(VisibleParameters));
     }
 
     private void OnGroupAssetsChanged(object? sender, EventArgs e) => RefreshGroupState();
@@ -276,11 +621,302 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
 
     private void RefreshNodeLockState()
     {
+        OnPropertyChanged(nameof(CanEditCpuSpriteTopology));
+        OnPropertyChanged(nameof(CanApplyCpuSpriteTopology));
+        OnPropertyChanged(nameof(CanExportCpuSpriteTopology));
         OnPropertyChanged(nameof(IsNodeLocked));
         OnPropertyChanged(nameof(CanToggleNodeLock));
         OnPropertyChanged(nameof(NodeLockIcon));
         OnPropertyChanged(nameof(NodeLockHint));
+        OnPropertyChanged(nameof(CanRemoveUnsupportedParticleTopology));
+        OnPropertyChanged(nameof(RemoveUnsupportedParticleTopologyHint));
+        OnPropertyChanged(nameof(ShowCpuRibbonDiagnostic));
+        OnPropertyChanged(nameof(HasCpuRibbonDiagnostic));
+        OnPropertyChanged(nameof(CanChangeCpuRibbonDiagnostic));
+        OnPropertyChanged(nameof(CpuRibbonDiagnosticAction));
+        ToggleCpuRibbonDiagnosticCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(ShowGpuRibbonDiagnostic));
+        OnPropertyChanged(nameof(HasGpuRibbonDiagnostic));
+        OnPropertyChanged(nameof(CanEnableGpuRibbonDiagnostic));
+        OnPropertyChanged(nameof(ShowRibbonDiagnostic));
+        OnPropertyChanged(nameof(HasRibbonDiagnostic));
+        OnPropertyChanged(nameof(CanExportRibbonDiagnostic));
+        OnPropertyChanged(nameof(RibbonTopologyStatus));
+        OnPropertyChanged(nameof(CanChangeRibbonMode));
+        OnPropertyChanged(nameof(IsCrossRibbon));
+        OnPropertyChanged(nameof(RibbonModeStatus));
+        OnPropertyChanged(nameof(RibbonModeAction));
+        ChangeRibbonModeCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(HasCpuRibbonTrail));
+        OnPropertyChanged(nameof(CpuTrailAction));
+        OnPropertyChanged(nameof(CpuTrailMaxParticles));
+        OnPropertyChanged(nameof(CpuTrailMaxPoints));
+        OnPropertyChanged(nameof(CpuTrailMinDistance));
+        ToggleCpuRibbonTrailCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(HasGpuRibbonTrail));
+        OnPropertyChanged(nameof(CanChangeGpuRibbonTrail));
+        OnPropertyChanged(nameof(ShowGpuTrailCapacityWarning));
+        OnPropertyChanged(nameof(GpuTrailAction));
+        OnPropertyChanged(nameof(GpuTrailCapacity));
+        OnPropertyChanged(nameof(GpuTrailMaxPoints));
+        OnPropertyChanged(nameof(GpuTrailMinDistance));
+        ToggleGpuRibbonTrailCommand.NotifyCanExecuteChanged();
+        RefreshCpuRibbonWidth();
+        RefreshGpuRibbonWidth();
+        OnPropertyChanged(nameof(RibbonDiagnosticTitle));
+        OnPropertyChanged(nameof(RibbonDiagnosticHelp));
+        OnPropertyChanged(nameof(RibbonDiagnosticEnabled));
+        OnPropertyChanged(nameof(RibbonDiagnosticAction));
+        OnPropertyChanged(nameof(ShowRibbonDiagnosticAction));
+        OnPropertyChanged(nameof(ShowRibbonDiagnosticLocked));
+        OnPropertyChanged(nameof(CanChangeRibbonDiagnostic));
+        OnPropertyChanged(nameof(RibbonDiagnosticLocked));
+        ChangeRibbonDiagnosticCommand.NotifyCanExecuteChanged();
+        RemoveUnsupportedParticleTopologyCommand.NotifyCanExecuteChanged();
         ToggleNodeLockCommand.NotifyCanExecuteChanged();
+    }
+
+    private CpuRibbonTrailSettings? CpuTrail() => ParticleTopology.Read(_node?.Parameters)?.TrailSettings;
+
+    private GpuRibbonTrailSettings? GpuTrail() => _node is { } node && ShowGpuRibbonDiagnostic
+        ? GpuParticleEditorService.ReadState(node).RibbonTrail : null;
+
+    private void EditGpuTrail(string value, Func<GpuRibbonTrailSettings, double, GpuRibbonTrailSettings> change, bool integer)
+    {
+        if (!HasGpuRibbonTrail || !CanChangeGpuRibbonTrail || _node is not { } node) return;
+        try
+        {
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ||
+                !double.IsFinite(number) || integer && number != Math.Truncate(number))
+                throw new InvalidDataException();
+            GpuParticleEditorService.SetRibbonTrail(_graph, node.Id, change(GpuTrail()!, number));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException or OverflowException)
+        {
+            _graph.ReportStatus(LocalizationService.Shared.Get("Gpu.Trail.Invalid"));
+            OnPropertyChanged(nameof(GpuTrailMaxPoints));
+            OnPropertyChanged(nameof(GpuTrailMinDistance));
+        }
+    }
+
+    private void EditCpuTrail(string value, Func<CpuRibbonTrailSettings, double, CpuRibbonTrailSettings> change, bool integer)
+    {
+        if (!HasCpuRibbonTrail || !CanChangeRibbonMode || _node is not { } node) return;
+        try
+        {
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ||
+                !double.IsFinite(number) || integer && number != Math.Truncate(number))
+                throw new InvalidDataException();
+            _graph.SetCpuRibbonTrail(node, change(CpuTrail()!, number));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException or OverflowException)
+        {
+            _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.Trail.Invalid"));
+            OnPropertyChanged(nameof(CpuTrailMaxParticles));
+            OnPropertyChanged(nameof(CpuTrailMaxPoints));
+            OnPropertyChanged(nameof(CpuTrailMinDistance));
+        }
+    }
+
+    private void RefreshCpuRibbonWidth()
+    {
+        CpuRibbonWidthKeys.Clear();
+        if (ShowCpuRibbonWidth && _node is { } node)
+        {
+            var settings = ParticleTopology.Read(node.Parameters)!;
+            var curve = settings.WidthCurve ?? CpuRibbonWidthProfile.Identity(1).Curve;
+            foreach (var key in curve.Keys)
+                CpuRibbonWidthKeys.Add(new CpuRibbonWidthKeyViewModel(key, CanEditCpuRibbonWidth,
+                    curve.Keys.Count > 1, (replacement, remove) => ChangeCpuRibbonWidthKey(node, curve, key.Id, replacement, remove),
+                    () => { _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.RibbonWidth.Invalid")); RefreshCpuRibbonWidth(); }));
+        }
+        OnPropertyChanged(nameof(ShowCpuRibbonWidth));
+        OnPropertyChanged(nameof(CanEditCpuRibbonWidth));
+        OnPropertyChanged(nameof(CpuRibbonWidthScale));
+        OnPropertyChanged(nameof(CanAddCpuRibbonWidthKey));
+        AddCpuRibbonWidthKeyCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(HasCpuRibbonWidthProfile));
+        OnPropertyChanged(nameof(HasCpuRibbonWave));
+        OnPropertyChanged(nameof(CpuWaveAction));
+        OnPropertyChanged(nameof(CpuWaveAmplitude));
+        OnPropertyChanged(nameof(CpuWaveDistanceCycles));
+        OnPropertyChanged(nameof(CpuWaveCyclesPerSecond));
+        OnPropertyChanged(nameof(CpuWavePhaseCycles));
+        ToggleCpuRibbonWaveCommand.NotifyCanExecuteChanged();
+        RemoveCpuRibbonWidthProfileCommand.NotifyCanExecuteChanged();
+    }
+
+    private void ChangeCpuRibbonWidthKey(GraphNodeViewModel node, FCurveSnapshot original, Guid id, FCurveKey replacement, bool remove)
+    {
+        if (!ReferenceEquals(node, _node) || !CanEditCpuRibbonWidth) return;
+        var current = ParticleTopology.Read(node.Parameters)!;
+        var currentCurve = current.WidthCurve;
+        if (currentCurve is not null && !currentCurve.Keys.SequenceEqual(original.Keys)) return;
+        var keys = original.Keys.Where(key => !remove || key.Id != id)
+            .Select(key => !remove && key.Id == id ? replacement : key)
+            .OrderBy(key => key.TimeSeconds).ToArray();
+        ApplyCpuRibbonWidth(node, current.Width, new(keys));
+    }
+
+    private void AddCpuRibbonWidthKey()
+    {
+        if (!CanAddCpuRibbonWidthKey || _node is not { } node) return;
+        var settings = ParticleTopology.Read(node.Parameters)!;
+        var curve = settings.WidthCurve ?? CpuRibbonWidthProfile.Identity(1).Curve;
+        var boundaries = new[] { 0d }.Concat(curve.Keys.Select(key => key.TimeSeconds)).Concat([1d]).ToArray();
+        var best = Enumerable.Range(0, boundaries.Length - 1).MaxBy(i => boundaries[i + 1] - boundaries[i]);
+        var distance = (boundaries[best] + boundaries[best + 1]) / 2;
+        var value = FCurve.Evaluate(curve, distance);
+        if (!double.IsFinite(value) || value < 0 || value > 1_000_000)
+        {
+            _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.RibbonWidth.Invalid"));
+            return;
+        }
+        var key = new FCurveKey(Guid.NewGuid(), distance, value, 0, 0, CurveInterpolation.Linear);
+        ApplyCpuRibbonWidth(node, settings.Width, new(curve.Keys.Append(key).OrderBy(item => item.TimeSeconds).ToArray()));
+    }
+
+    private void ApplyCpuRibbonWidth(GraphNodeViewModel node, double width, FCurveSnapshot? curve)
+    {
+        try { _graph.SetCpuRibbonWidthProfile(node, width, curve); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException)
+        {
+            _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.RibbonWidth.Invalid"));
+            RefreshCpuRibbonWidth();
+        }
+
+        private CpuRibbonWidthWave? CpuParticleWave() =>
+            ShowCpuRibbonWidth && _node is { } node ? ParticleTopology.Read(node.Parameters)?.WidthWave : null;
+
+        private void EditCpuWaveNumber(string text, Func<CpuRibbonWidthWave, double, CpuRibbonWidthWave> update)
+        {
+            if (!CanEditCpuRibbonWidth || _node is not { } node || CpuParticleWave() is not { } wave) return;
+            if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+            {
+                _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.RibbonWidth.Invalid"));
+                RefreshCpuRibbonWidth();
+                return;
+            }
+            ApplyCpuRibbonWave(node, update(wave, value));
+        }
+
+        private void ApplyCpuRibbonWave(GraphNodeViewModel node, CpuRibbonWidthWave? wave)
+        {
+            try { _graph.SetCpuRibbonWidthWave(node, wave); }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException)
+            {
+                _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.RibbonWidth.Invalid"));
+                RefreshCpuRibbonWidth();
+            }
+        }
+    }
+
+    private GpuRibbonWidthProfile? GpuParticleWidth() =>
+        ShowGpuRibbonWidth && _node is { } node ? GpuParticleEditorService.ReadState(node).RibbonWidthProfile : null;
+    private GpuRibbonWidthWave? GpuParticleWave() =>
+        ShowGpuRibbonWidth && _node is { } node ? GpuParticleEditorService.ReadState(node).RibbonWidthWave : null;
+    private static string GpuWidthNumber(double value) => value.ToString("G17", CultureInfo.InvariantCulture);
+
+    private void RefreshGpuRibbonWidth()
+    {
+        GpuRibbonWidthKeys.Clear();
+        if (ShowGpuRibbonWidth && _node is { } node)
+        {
+            var profile = GpuParticleWidth() ?? GpuRibbonWidthProfile.Identity();
+            for (var index = 0; index < profile.Keys.Count; index++)
+            {
+                var position = index;
+                var item = profile.Keys[index];
+                var key = new FCurveKey(Guid.NewGuid(), item.Distance, item.Value, item.InSlope, item.OutSlope,
+                    (CurveInterpolation)item.Interpolation, item.InWeight, item.OutWeight);
+                GpuRibbonWidthKeys.Add(new CpuRibbonWidthKeyViewModel(key, CanEditGpuRibbonWidth, profile.Keys.Count > 1,
+                    (replacement, remove) => ChangeGpuRibbonWidthKey(node, profile, position, replacement, remove),
+                    () => { _graph.ReportStatus(LocalizationService.Shared.Get("Gpu.RibbonWidth.Invalid")); RefreshGpuRibbonWidth(); }));
+            }
+        }
+        OnPropertyChanged(nameof(ShowGpuRibbonWidth));
+        OnPropertyChanged(nameof(CanEditGpuRibbonWidth));
+        OnPropertyChanged(nameof(HasGpuRibbonWidthProfile));
+        OnPropertyChanged(nameof(HasGpuRibbonWave));
+        OnPropertyChanged(nameof(CanAddGpuRibbonWidthKey));
+        OnPropertyChanged(nameof(GpuRibbonWidthScale));
+        OnPropertyChanged(nameof(GpuWaveAmplitude));
+        OnPropertyChanged(nameof(GpuWaveDistanceCycles));
+        OnPropertyChanged(nameof(GpuWaveCyclesPerSecond));
+        OnPropertyChanged(nameof(GpuWavePhaseCycles));
+        OnPropertyChanged(nameof(GpuWaveAction));
+        AddGpuRibbonWidthKeyCommand.NotifyCanExecuteChanged();
+        ToggleGpuRibbonWaveCommand.NotifyCanExecuteChanged();
+        RemoveGpuRibbonWidthProfileCommand.NotifyCanExecuteChanged();
+    }
+
+    private void ChangeGpuRibbonWidthKey(GraphNodeViewModel node, GpuRibbonWidthProfile original,
+        int index, FCurveKey replacement, bool remove)
+    {
+        if (!ReferenceEquals(node, _node) || !CanEditGpuRibbonWidth) return;
+        var state = GpuParticleEditorService.ReadState(node);
+        var current = state.RibbonWidthProfile ?? GpuRibbonWidthProfile.Identity();
+        if (current.WidthScale != original.WidthScale || !current.Keys.SequenceEqual(original.Keys)) return;
+        var keys = current.Keys.ToList();
+        if (remove) keys.RemoveAt(index);
+        else keys[index] = new(replacement.TimeSeconds, replacement.Value, replacement.InSlope, replacement.OutSlope,
+            replacement.InWeight, replacement.OutWeight, (int)replacement.Interpolation);
+        ApplyGpuRibbonWidth(node, current with { Keys = keys.OrderBy(key => key.Distance).ToArray() }, state.RibbonWidthWave);
+    }
+
+    private void AddGpuRibbonWidthKey()
+    {
+        if (!CanAddGpuRibbonWidthKey || _node is not { } node) return;
+        var state = GpuParticleEditorService.ReadState(node);
+        var profile = state.RibbonWidthProfile ?? GpuRibbonWidthProfile.Identity();
+        var boundaries = new[] { 0d }.Concat(profile.Keys.Select(key => key.Distance)).Concat([1d]).ToArray();
+        var best = Enumerable.Range(0, boundaries.Length - 1).MaxBy(i => boundaries[i + 1] - boundaries[i]);
+        var distance = (boundaries[best] + boundaries[best + 1]) / 2;
+        var curve = new FCurveSnapshot(profile.Keys.Select(key => new FCurveKey(Guid.NewGuid(), key.Distance, key.Value,
+            key.InSlope, key.OutSlope, (CurveInterpolation)key.Interpolation, key.InWeight, key.OutWeight)).ToArray());
+        var value = FCurve.Evaluate(curve, distance);
+        if (!double.IsFinite(value) || value < 0 || value > 1_000_000)
+        {
+            _graph.ReportStatus(LocalizationService.Shared.Get("Gpu.RibbonWidth.Invalid"));
+            return;
+        }
+        var added = new GpuRibbonWidthKey(distance, value, 0, 0, FCurve.DefaultTangentWeight, FCurve.DefaultTangentWeight, 1);
+        ApplyGpuRibbonWidth(node, profile with { Keys = profile.Keys.Append(added).OrderBy(key => key.Distance).ToArray() }, state.RibbonWidthWave);
+    }
+
+    private void ToggleGpuRibbonWave()
+    {
+        if (!CanEditGpuRibbonWidth || _node is not { } node) return;
+        var state = GpuParticleEditorService.ReadState(node);
+        var wave = state.RibbonWidthWave is null ? new GpuRibbonWidthWave(0.5, 1, 1, 0) : null;
+        ApplyGpuRibbonWidth(node, state.RibbonWidthProfile ?? GpuRibbonWidthProfile.Identity(), wave);
+    }
+
+    private void EditGpuWidthNumber(string text,
+        Func<GpuRibbonWidthProfile, GpuRibbonWidthWave?, double, (GpuRibbonWidthProfile, GpuRibbonWidthWave?)> update,
+        bool requireWave = false)
+    {
+        if (!CanEditGpuRibbonWidth || _node is not { } node) return;
+        var state = GpuParticleEditorService.ReadState(node);
+        if (requireWave && state.RibbonWidthWave is null) return;
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+        {
+            _graph.ReportStatus(LocalizationService.Shared.Get("Gpu.RibbonWidth.Invalid"));
+            RefreshGpuRibbonWidth();
+            return;
+        }
+        var (profile, wave) = update(state.RibbonWidthProfile ?? GpuRibbonWidthProfile.Identity(), state.RibbonWidthWave, value);
+        ApplyGpuRibbonWidth(node, profile, wave);
+    }
+
+    private void ApplyGpuRibbonWidth(GraphNodeViewModel node, GpuRibbonWidthProfile? profile, GpuRibbonWidthWave? wave)
+    {
+        try { GpuParticleEditorService.SetRibbonWidthProfile(_graph, node.Id, profile, wave); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException)
+        {
+            _graph.ReportStatus(LocalizationService.Shared.Get("Gpu.RibbonWidth.Invalid"));
+            RefreshGpuRibbonWidth();
+        }
     }
 
     private void RefreshGroupState()
@@ -327,10 +963,13 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         var selectionGeneration = ++_selectionGeneration;
         if (_node is not null) _node.PropertyChanged -= OnNodeChanged;
         _node = _pinnedNode ?? _graph.InspectorNode;
+        RefreshCpuSpriteTopology();
+        foreach (var parameter in Parameters) parameter.Dispose();
         Parameters.Clear();
         _unavailableExposedItems.Clear();
         OnPropertyChanged(nameof(GroupExposedDiagnostics));
         OnPropertyChanged(nameof(InspectorNode));
+        OnPropertyChanged(nameof(HasUnsupportedParticleTopology));
         OnPropertyChanged(nameof(HasInspectorTarget));
         OnPropertyChanged(nameof(ShowRootEffectSettings));
         OnPropertyChanged(nameof(IsPinned));
@@ -412,7 +1051,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
                 "text" => new NodeParameterEditorDefinition("text", null, null, null),
                 _ => definition.Editor
             };
-            var display = definition with { Name = displayName, DisplayNameKey = null, DefaultValue = initial.Clone(), Editor = editor };
+            var display = definition with { Name = displayName, DisplayNameKey = null, DefaultValue = initial.Clone(), Editor = editor, Advanced = false };
             Parameters.Add(new NodeParameterEditorViewModel(graph, selectedNode, display, item, IsCurrentTarget,
                 itemMetadata?.DescriptionKey, _assetBrowser));
         }
@@ -431,6 +1070,8 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         _graph.Connections.CollectionChanged -= OnConnectionsChanged;
         if (_graph.GroupAssets is { } catalog) catalog.Changed -= OnGroupAssetsChanged;
         if (_node is { } node) node.PropertyChanged -= OnNodeChanged;
+        foreach (var parameter in Parameters) parameter.Dispose();
+        Parameters.Clear();
         _selectionGeneration++;
     }
 }

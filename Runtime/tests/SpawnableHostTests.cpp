@@ -1,4 +1,5 @@
 #include "liberafx/LbSpawnableHost.h"
+#include "../Core/LbCpuRibbonPlaybackInternal.h"
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -70,6 +71,18 @@ auto createHost(const std::vector<std::uint8_t>& bytes, const liberafx::Spawnabl
             std::to_string(static_cast<unsigned>(result)));
 }
 
+auto emissionEnd(const liberafx::SpawnableHost& host, const Id* container, liberafx::GeneratorInstanceId instance,
+    double& endTime) -> liberafx::Result
+{
+    auto scope = liberafx::SpawnableScope{};
+    if (container) {
+        scope.kind = liberafx::SpawnableScopeKind::Instance;
+        std::memcpy(scope.containerId, container->data(), 16);
+        scope.instanceId = instance;
+    }
+    return host.scopeEmissionEnd(scope, endTime);
+}
+
 void verifyNaturalLifecycle(const std::vector<std::uint8_t>& bytes, const std::array<Id, 11>& ids)
 {
     auto host = std::unique_ptr<liberafx::SpawnableHost>{};
@@ -84,6 +97,11 @@ void verifyNaturalLifecycle(const std::vector<std::uint8_t>& bytes, const std::a
     require(host->advance(1, 1) == liberafx::Result::Ok,
         "SpawnableHost failed to advance the compiler-produced Launch.");
     requireValue(*host, ids[1], launchSpawn.instanceId, ids[5], {0, 0, 140});
+    auto endTime = 0.0;
+    require(emissionEnd(*host, nullptr, 0, endTime) == liberafx::Result::Ok && std::isinf(endTime) && endTime > 0,
+        "A running root must report an open emission window.");
+    require(emissionEnd(*host, &ids[1], launchSpawn.instanceId, endTime) == liberafx::Result::Ok && endTime == 2,
+        "A child emission window must close at start + Life Time.");
 
     require(host->advance(2, 1) == liberafx::Result::Ok && host->activeCount() == 1,
         "Launch expiry must route one sibling Burst at its exact deadline.");
@@ -101,10 +119,16 @@ void verifyNaturalLifecycle(const std::vector<std::uint8_t>& bytes, const std::a
         "Launch Destroy, Stop and Burst Spawn events are not ordered or timed correctly.");
     requireValue(*host, ids[6], burstSpawn.instanceId, ids[9], {0, 0, 260});
     requireValue(*host, ids[6], burstSpawn.instanceId, ids[10], {0, 0, 260});
+    require(emissionEnd(*host, &ids[1], launchSpawn.instanceId, endTime) == liberafx::Result::InvalidHandle,
+        "A released child must not keep a readable emission window.");
+    require(emissionEnd(*host, &ids[6], burstSpawn.instanceId, endTime) == liberafx::Result::Ok && endTime == 3.5,
+        "A sibling child emission window must use its own spawn time and Life Time.");
 
     require(host->advance(3.5, 1.5) == liberafx::Result::Ok &&
         host->activeCount() == 0 && host->rootFinished(),
         "SpawnableHost must naturally finish after the final child Destroy.");
+    require(emissionEnd(*host, nullptr, 0, endTime) == liberafx::Result::Ok && std::isfinite(endTime) && endTime <= 3.5,
+        "A naturally finished root must report a closed emission window.");
     const auto burstDestroy = nextEvent(*host);
     const auto burstStop = nextEvent(*host);
     require(burstDestroy.kind == liberafx::SpawnableHostEventKind::Destroy &&
@@ -129,11 +153,50 @@ void verifyManualStop(const std::vector<std::uint8_t>& bytes)
         "Manual-stop fixture did not spawn its child.");
     require(host->stop() == liberafx::Result::Ok && host->activeCount() == 0,
         "Manual Stop did not release active child instances.");
+    auto endTime = 0.0;
+    require(host->scopeEmissionEnd(liberafx::SpawnableScope{}, endTime) == liberafx::Result::Ok &&
+        std::isfinite(endTime) && endTime <= 0,
+        "Manual Stop must close the root emission window at the stop time.");
     auto event = liberafx::SpawnableHostEvent{};
     auto foundDestroy = false;
     while (host->popEvent(event))
         foundDestroy = foundDestroy || event.kind == liberafx::SpawnableHostEventKind::Destroy;
     require(!foundDestroy, "Manual Stop must not publish natural Destroy events.");
+}
+
+void verifyDynamicKeepAlive(const std::vector<std::uint8_t>& bytes, const std::array<Id, 11>& ids)
+{
+    auto package = liberafx::SpawnablePackage{};
+    require(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) == liberafx::Result::Ok,
+        "Could not decode keep-alive fixture.");
+    package.dynamicEmissionKeepAlive = true;
+    auto root = std::unique_ptr<liberafx::SpawnableHost>{};
+    require(liberafx::SpawnableHost::create(package, {}, root) == liberafx::Result::Ok,
+        "Could not create root keep-alive host.");
+    require(root->advance(0, 0) == liberafx::Result::Ok &&
+        root->advance(3.5, 3.5) == liberafx::Result::Ok && !root->rootFinished(),
+        "Root dynamic emission must remain alive when no particles are currently emitted.");
+    auto endTime = 0.0;
+    require(root->scopeEmissionEnd(liberafx::SpawnableScope{}, endTime) == liberafx::Result::Ok && std::isinf(endTime),
+        "A kept-alive root must keep its emission window open.");
+    require(root->requestNaturalEnd() == liberafx::Result::Ok && root->rootFinished(),
+        "Explicit natural end must override root dynamic keep-alive.");
+    require(root->scopeEmissionEnd(liberafx::SpawnableScope{}, endTime) == liberafx::Result::Ok && endTime == 3.5,
+        "Natural end must close root emission at the request time.");
+
+    package.dynamicEmissionKeepAlive = false;
+    auto found = false;
+    for (auto& entry : package.templates)
+        if (entry.containerId == ids[1]) { entry.dynamicEmissionKeepAlive = true; found = true; }
+    require(found, "Could not find dynamic child fixture.");
+    auto child = std::unique_ptr<liberafx::SpawnableHost>{};
+    require(liberafx::SpawnableHost::create(package, {}, child) == liberafx::Result::Ok &&
+        child->advance(0, 0) == liberafx::Result::Ok && child->activeCount() == 1,
+        "Could not start dynamic child.");
+    auto unknown = Id{};
+    unknown.fill(0xff);
+    require(child->dispatchSignal(unknown.data()) == liberafx::Result::NodeNotFound,
+        "A live dynamic child must keep the root running rather than draining.");
 }
 
 void verifyCustomNodes(const std::vector<std::uint8_t>& bytes, const Id& container)
@@ -207,6 +270,33 @@ void verifyEventBackpressure(const std::vector<std::uint8_t>& bytes, const std::
         host->activeCount() == 1,
         "Draining and retrying a backpressured lifecycle must resume without replay or event loss.");
 }
+
+void verifyRibbonPlaybackBackpressure(const std::vector<std::uint8_t>& bytes)
+{
+    using namespace liberafx;
+    auto options = SpawnableHostOptions{};
+    options.eventCapacity = 1;
+    options.cpuTopologyJournal = true;
+    options.cpuTopologyRequireCoordinator = true;
+    options.cpuTopologyJournalCapacityPerSystem = 64;
+    auto raw = std::unique_ptr<SpawnableHost>{};
+    createHost(bytes, options, raw);
+    auto host = std::shared_ptr<SpawnableHost>{std::move(raw)};
+    auto playback = std::unique_ptr<topology::CpuRibbonPlayback>{};
+    const auto limits = topology::CpuRibbonLimits{64, 64, 64, 8, 64, 128, 64, 256, 768};
+    require(topology::CpuRibbonPlayback::createForHost(host, 7, limits, 128, playback) == Result::Ok &&
+                playback->advance(0, 0) == Result::Ok &&
+                playback->advance(2, 0) == Result::QueueRejected,
+            "Playback did not expose host event backpressure.");
+    require(playback->diagnostic().terminal &&
+                playback->advance(2, 0) == Result::QueueRejected &&
+                playback->synchronize() == Result::QueueRejected,
+            "Playback must fail closed when a frame has no resumable checkpoint.");
+    const auto teardown = playback->shutdown();
+    require(playback->diagnostic().shutdownAttempted &&
+                playback->diagnostic().lastShutdownResult == teardown,
+            "Playback must retain its teardown result.");
+}
 }
 
 auto main(int argc, char** argv) -> int
@@ -218,7 +308,9 @@ auto main(int argc, char** argv) -> int
         const auto ids = readIds(folder + "Fireworks.native-fixture");
         verifyNaturalLifecycle(package, ids);
         verifyManualStop(package);
+        verifyDynamicKeepAlive(package, ids);
         verifyEventBackpressure(package, ids);
+        verifyRibbonPlaybackBackpressure(package);
         verifyCustomNodes(read(folder + "CustomSpawnable.lfxp"), ids[1]);
         std::cout << "Compiler-produced LFXP SpawnableHost lifecycle checks passed.\n";
         return 0;

@@ -1,9 +1,16 @@
 #pragma once
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LbTopology.h"
 #include <memory>
 
 namespace liberafx {
+
+class CpuParticleWorld;
+namespace topology::internal {
+// Internal validation hook for the deliberately restricted CPU Ribbon profile.
+LIBRA_RUNTIME_CORE_API Result validateCpuRibbonParticleProfile(const CpuParticleWorld& world) noexcept;
+}
 
 struct CpuParticleSnapshot final {
     std::uint64_t id = 0;
@@ -27,6 +34,14 @@ struct CpuParticleEvent final {
 };
 static_assert(sizeof(CpuParticleEvent) == 88);
 
+enum class CpuParticleLifecycleKind : std::uint8_t { Birth, Death };
+struct CpuParticleLifecycleEvent final {
+    CpuParticleLifecycleKind kind = CpuParticleLifecycleKind::Birth;
+    std::uint64_t particleId = 0;
+    // Birth position after the successful spawn/initial update; unused for death.
+    double position[3]{};
+};
+
 // Whole-effect owner creates this once. All particles use contiguous caller
 // (effect-host)-owned work/default slabs; no per-node/per-frame allocations.
 // Descriptors and payload must outlive the world. Calls are serialized by the
@@ -38,6 +53,10 @@ public:
         std::unique_ptr<CpuParticleWorld>& out, bool enableBatching = true) noexcept;
     ~CpuParticleWorld();
     const CustomNodeDescriptor* signalDescriptors(std::size_t& count) const noexcept;
+    // Serialized host boundary only. IDs are copied, not borrowed; system
+    // ordering is stable for the lifetime of this world.
+    std::size_t systemCount() const noexcept;
+    Result systemIdAt(std::size_t index, std::uint8_t out[16]) const noexcept;
     // At a new effect step, deliver previous step's explicit LastById reductions
     // before root evaluation, and signals after it. Inputs are then sampled once.
     Result prepare(Instance& root) noexcept;
@@ -52,6 +71,66 @@ public:
     Result read(const std::uint8_t systemId[16], std::size_t first,
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings,
         std::size_t capacity, std::size_t& written) const noexcept;
+    // Explicit, complete snapshot sorted by NodeRef. identity must contain a
+    // nonzero scope/generation, this systemId and particle=0. The caller owns
+    // the identity domain and must change it before IDs can restart. Nodes use
+    // position in simulation space, group=0, order=particle ID. No partial
+    // success: capacity below the live count returns InsufficientWork.
+    // A null output is valid only when capacity=0. On error written=0 and the
+    // output is unspecified. No simulation or topology building is performed.
+    Result topologySnapshot(const std::uint8_t systemId[16], const topology::NodeRef& identity,
+        topology::Node* nodes, std::size_t capacity, std::size_t& written) const noexcept;
+    // Opt in per system before the world's first advance. Reserves capacity
+    // events here, including both undrained and currently staged records;
+    // no journal allocation occurs during simulation. Zero is allowed.
+    // Calls must be serialized and non-reentrant, including from callbacks.
+    // A successful world advance commits all its systems' warmup/substeps.
+    // Failure after starting simulation or overflow invalidates every enabled
+    // journal; advance/drain then fail until a successful pool reset. The
+    // simulation itself is not rolled back. clear() invalidates journals
+    // without synthesizing deaths; reset disables them and starts a new ID
+    // lifetime. Draining and reenabling cannot recover lost history.
+    // A successful zero-life spawn emits Birth followed by Death. IDs are
+    // recorded in spawn order; within each update phase the order of Death
+    // events is unspecified and may differ between scalar and batch paths.
+    // Update-phase deaths precede the following spawn phase; a birth precedes
+    // that particle's death and phase/substep order is preserved.
+    // Overflow returns InsufficientWork; the same result can also indicate a
+    // simulation failure, so status alone does not distinguish those causes.
+    // clear() changes the latched status to NotReady and advance then stops.
+    // IDs are system-local and restart on pool reset. For a standalone world,
+    // the caller must use a different nonzero domain generation after each
+    // reset, without wrapping or reusing one within the same scope/owner.
+    // Identity domains and conversion to topology events remain the caller's
+    // duty. SpawnableHost provides a separate C++ capture/commit boundary for
+    // host-owned worlds; do not drain those worlds directly. Explicit C ABI
+    // and Unity bindings expose this host boundary, not a renderer.
+    Result enableLifecycleJournal(const std::uint8_t systemId[16], std::size_t capacity) noexcept;
+    // Enables all systems before first advance, with capacity per system.
+    // Any already enabled system returns InvalidArgument, and a closed
+    // configuration returns NotReady. Allocation failure changes no journal.
+    // Successful pool reset disables journals but retains reserved storage;
+    // reenabling with capacity <= each retained capacity allocates nothing.
+    // This also applies to the per-system enable call. Logical size may be
+    // reinitialized in O(capacity); retained storage is released with the world.
+    // An empty world succeeds without allocation.
+    Result enableAllLifecycleJournals(std::size_t capacity) noexcept;
+    // Any enabled latch failure wins (first in system order); otherwise
+    // NotReady if any system is disabled, Ok if all enabled or world is empty.
+    Result lifecycleJournalsStatus() const noexcept;
+    // At a serialized step boundary, report whether any system has committed
+    // undrained lifecycle history. A partial or failed journal is an error;
+    // pending is false on every error.
+    Result lifecycleJournalsPending(bool& pending) const noexcept;
+    // On success reports the number of committed, undrained events. On a
+    // latched overflow/failure returns that result and sets pending=0; this
+    // distinguishes a failed journal from a too-small drain buffer.
+    Result lifecycleJournalStatus(const std::uint8_t systemId[16], std::size_t& pending) const noexcept;
+    // Complete non-paginated drain; insufficient capacity leaves the journal
+    // and output unchanged, with written=0. Output is never retained and must
+    // not overlap written or the input UUID.
+    Result drainLifecycleJournal(const std::uint8_t systemId[16],
+        CpuParticleLifecycleEvent* events, std::size_t capacity, std::size_t& written) noexcept;
     Result readMaterial(const std::uint8_t systemId[16], std::size_t first,
         LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written,
         const std::uint32_t* customSlots = nullptr) const noexcept;
@@ -70,6 +149,7 @@ public:
     bool usesDescriptor(const CustomNodeDescriptor &) const noexcept;
     Result resetForPoolReuse() noexcept;
 private:
+    friend Result topology::internal::validateCpuRibbonParticleProfile(const CpuParticleWorld& world) noexcept;
     struct Impl;
     explicit CpuParticleWorld(std::unique_ptr<Impl> impl) noexcept;
     std::unique_ptr<Impl> impl_;

@@ -19,8 +19,17 @@ namespace LiberaFx.Unity
         public LiberaFxGpuDrawTransformPayload[] gpuDrawTransforms;
         public LiberaFxGpuDrawTransformPayload[] gpuEmitterTransforms;
         public LiberaFxGpuBurstTriggerPayload[] gpuBurstTriggers;
+        public LiberaFxGpuSpawnRatePayload[] gpuSpawnRates;
         public int proceduralVersion;
         public LiberaFxProceduralResourcePayload[] proceduralResources;
+    }
+
+    [Serializable] internal sealed class LiberaFxGpuSpawnRatePayload
+    {
+        public string nodeId;
+        public string sourceNodeId;
+        public int sourceComponent;
+        [NonSerialized] public byte[] sourceNodeBytes;
     }
 
     [Serializable] internal sealed class LiberaFxGpuBurstTriggerPayload
@@ -275,6 +284,8 @@ namespace LiberaFx.Unity
         public byte[][] emitterMatrixRowNodeBytes;
         public byte[] burstCountNodeBytes;
         public byte[] burstValueNodeBytes;
+        public byte[] spawnRateNodeBytes;
+        public int spawnRateComponent;
         internal LiberaFxGeneratedGpuResource[] generatedResources = Array.Empty<LiberaFxGeneratedGpuResource>();
         public string proceduralTexture, proceduralMaterial;
         public Material customMaterial;

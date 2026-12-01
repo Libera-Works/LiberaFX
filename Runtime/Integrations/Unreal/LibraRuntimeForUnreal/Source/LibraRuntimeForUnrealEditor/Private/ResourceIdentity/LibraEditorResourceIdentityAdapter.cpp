@@ -1,4 +1,6 @@
 #include "LibraEditorResourceIdentityAdapter.h"
+#include "Assets/LibraGpuRibbonDiagnosticAsset.h"
+#include "LibraPrivateCpuRibbonScene.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/StaticMesh.h"
@@ -348,6 +350,13 @@ namespace
 
     bool ApplyIdentityPolicy(const FString& operation, FString& error)
     {
+        if (operation == TEXT("initialize") || operation == TEXT("keep") || operation == TEXT("fork"))
+        {
+            // Withdraw diagnostic admission BEFORE either config/marker write,
+            // including failed policy changes. Submitted work retires normally.
+            ULibraGpuRibbonDiagnosticAsset::RevokeAllDiagnostics();
+            RevokeAllPrivateCpuRibbonColorPreviews();
+        }
         const auto current = ReadProjectIdentity();
         if (operation == TEXT("initialize"))
         {
@@ -376,6 +385,21 @@ namespace
         error = TEXT("Unsupported project identity operation.");
         return false;
     }
+}
+
+bool FLibraEditorResourceIdentityAdapter::GetReadyProjectIdentity(FGuid& id, FString& error)
+{
+    const auto state = ReadProjectIdentity();
+    auto candidate = FGuid{};
+    if (state.Status != TEXT("Ready") ||
+        !FGuid::ParseExact(state.ProjectId, EGuidFormats::DigitsWithHyphens, candidate) ||
+        !candidate.IsValid())
+    {
+        error = state.Detail.IsEmpty() ? TEXT("Unreal project identity is not ready.") : state.Detail;
+        return false;
+    }
+    id = candidate;
+    return true;
 }
 
 FString FLibraEditorResourceIdentityAdapter::ProcessRequest(const FString& requestText)

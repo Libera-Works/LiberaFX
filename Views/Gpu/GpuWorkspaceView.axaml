@@ -47,7 +47,7 @@
           <Separator />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
             <ComboBox x:Name="ExportFormat" HorizontalAlignment="Stretch" />
-            <viewsControls:IconButton Grid.Column="1" Classes="editor-tool" Icon="Export" Click="OnExport"
+            <viewsControls:IconButton x:Name="ExportSourceButton" Grid.Column="1" Classes="editor-tool" Icon="Export" Click="OnExport"
                               ToolTip.Tip="{DynamicResource Text.Gpu.Export}"
                               AutomationProperties.Name="{DynamicResource Text.Gpu.Export}" />
           </Grid>

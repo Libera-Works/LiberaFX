@@ -781,6 +781,12 @@ internal static class Program
             Console.WriteLine("Spawnable Group checks passed.");
             return;
         }
+        if (args is ["--particle-dynamic-rate"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ParticleDynamicRateTests.Run();
+            return;
+        }
         if (args is ["--gpu-editor"])
         {
             LiberaFx.Tests.GpuParticleEditorTests.Run();

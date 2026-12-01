@@ -1,0 +1,229 @@
+PRIVATE GPU Ribbon: explicit PIE vertex-color diagnostic
+=======================================================
+2026-12-02. SOURCE IMPLEMENTATION ONLY.
+No build, UHT/HLSL compilation, focused test, UE launch or observed UI/pixel run.
+Performance is UNMEASURED. No production-readiness or usability acceptance.
+
+Current designer path: diagnostic LFXP v8, NOT legacy LFGD v1
+----------------------------------------------------------
+The author creates/exports the explicit GPU Ribbon diagnostic using the Editor
+UI/MCP path owned by the UI implementer. ExperimentalGpuRibbonDiagnostic emits
+one .lfxp and same-base .lfxribbon.json. It requires one root GPU system, no
+external inputs/material connection, source v2 and saved renderer UUID.
+Ordinary compile/export/material gates remain closed.
+
+UE Tools > LIBERA FX diagnostics >
+"Import GPU PIE vertex-color diagnostic..." opens a diagnostic-only .lfxp
+dialog, followed by explicit snapshot-import consent. Ordinary automatic .lfxp
+import NEVER selects the GPU diagnostic factory. An internal .lfgd source or
+CPU/ordinary .lfxp is rejected; renaming an extension does not convert it.
+
+The optional ProjectAuthority selector may be left empty. In that case the
+importer creates an owned diagnostic-only anchor using the INDEPENDENT ready
+Unreal project settings/clone-policy marker, never the incoming JSON's identity.
+Existing authority selection must match that same ready project. This neither
+initializes/forks project identity nor populates materials/cooked-host flags/
+production artifact ledgers. No manual UUID/SHA entry or UMaterial is required.
+New assets appear beneath /Game/LibraFXDiagnostics and require the user's save.
+
+Add "Libra GPU Ribbon (Limited PIE Preview)" to a visible identity-transform
+actor. Select its Diagnostic asset, enable Limited PIE Preview and explicitly
+accept restricted diagnostic host conditions. In PIE, select that component:
+- "Play / restart PIE vertex-color diagnostic" creates a fresh GPU epoch/runtime.
+- "Stop PIE vertex-color diagnostic" withdraws admission without waiting for GPU.
+- "Reimport diagnostic .lfxp from file..." stops, validates the selected pair,
+  and requires explicit Play again even after success.
+Enabled BeginPlay may start the configured diagnostic with the same checks.
+Host acceptance is transient (not persisted as trust in saved maps/assets);
+the diagnostic/source choice and enabled-preview configuration are persisted.
+Do not use the legacy PreviewSource/PreviewOwner fields; custom Details hides
+them, and choosing Diagnostic clears them. No artist-material fallback exists.
+
+This is the IMPLEMENTED SOURCE workflow, not an observed successful tutorial.
+Public English/Japanese author steps are maintained by the UI/docs implementer.
+No bundled sample/test project or screenshot was generated in this increment.
+
+Appearance / supported host / explicit exclusions
+-------------------------------------------------
+UE5.8 / DX12 / single GPU / Editor PIE world ONLY, not edit viewport,
+EditorPreview world, standalone cooked play, stereo, capture, reflection,
+path tracing, MSAA or unsupported targets/debug/postprocessing views.
+Root World/Single/upY/Stretch/ParticleSizeX/ParticleRgba, capacity 1..256.
+Actor must remain visible with EXACT identity world transform. No basis/unit/
+arbitrary actor transform mapping or parent-follow behavior is implied.
+Explicit static authored spawn rate is required, finite 0..1000000, dynamic
+false, initialBurst/warmup zero. Missing rate is not a default. Rate zero is
+valid but produces no new particles. A moving, nondegenerate shape and suitable
+camera are needed for visible ribbon edges; initialization is not pixel proof.
+
+The engine-adapter-owned global unlit PS draws GENERATED GPU vertices with
+linear straight vertex RGBA, RGB multiplied by View.PreExposure; straight-alpha
+blend, both-sided, scene depth read/no write, preserve SceneColor alpha.
+ARTIST MATERIAL IS NOT DISPLAYED. No material/texture/asset appearance, UV
+evaluation, lighting/shadows, normal UE transparency or cross-effect sorting.
+CPU diagnostic has similar appearance limits, but separate geometry/shader/
+tokens/scene/retirement. CPU tokens NEVER authorize GPU or vice versa.
+
+No Live Coding, manual module unload, global shader replacement/recompilation,
+or device reset/loss while work may remain, INCLUDING retirement after Stop
+or PIE end. Owning native code must remain loaded for the editor process.
+There is NO all-retired acknowledgment permitting early unload. The shared
+SupportsDynamicReloading(false) is only a standard-reload defense, not OS code
+pinning, prevention of every unload path or proof of engine replacement safety.
+An owner unable to maintain these conditions MUST NOT enable the diagnostic.
+Direct unnotified native edits/external identity-file edits during playback
+are unsupported; identity changes must use sanctioned pre-revoking operations.
+
+Exact wire shared with ExperimentalGpuRibbonDiagnostic
+-----------------------------------------------------
+Little-endian 24-byte fixed header:
+offset0 "LFXP", offset4 u16 version8, offset6 u16 headerBytes24,
+offset8 i64 totalLength, offset16 u32 payloadSchema1, offset20 u32 reserved0.
+Then offset24 u32 JSON UTF8 byteLength; JSON starts at28.
+totalLength == byte array length == 28 + JSON byteLength. No suffix/padding.
+WHOLE container <=16777216 bytes; JSON <=16777188 bytes.
+Exact UTF8 conversion, raw NUL rejection, JSON depth<=32.
+The same-base companion file <=65536 UTF8 bytes, depth<=32, exact UTF8/no NUL.
+
+JSON root exact4 keys: format="LFGD-PIE", version=1, descriptor, program.
+descriptor exact18 keys:
+projectId,systemId,rendererId,rendererFlowId,programId,contentHash,sourceHash,
+capacity,scope,space,policy,mode,up,uv,width,color,engine,diagnosticContract.
+Identity GUIDs are canonical lowercase nonzero UUIDs. Values:
+scope Root; space World; policy gpu-sequential-root-spawn-update-v1;
+mode Single; up Y; uv Stretch; width ParticleSizeX; color ParticleRgba;
+engine Unreal; diagnosticContract unreal.gpu-pie-vertex-rgba-preview-v1.
+contentHash/sourceHash are lowercase SHA256 of canonicalJson/shaderSource.
+NO materialResourceId, bindingFormat, bindingValue or materialContract.
+
+program exact7 keys:
+programSequence,nodeId,canonicalJson,metadata,shaderSource,registerKernels,
+resourceAssetPaths. Sequence integer0..2^53-1, nodeId matches systemId;
+resourceAssetPaths={}; source2/metadata6; two ordered referenced LGPK kernels;
+Spawn -> Update -> RenderRibbon only; renderer UUID/flow/program/capacity/hash
+match source/metadata/descriptor. No rendererBindingsVersion/rendererBindings,
+resources, generated fields or external inputs. Imported shaderSource is
+validated text/hash, NOT compiled as an arbitrary Unreal shader; the adapter's
+fixed interpreter runs validated register packets. Existing packet/register/
+work-memory validation remains in force. SHA consistency is not compiler
+provenance or a proof of source/packet semantic equivalence.
+
+companion exact7 keys:
+version=1, project={engine:"Unreal",projectId}, evidence=
+"caller-supplied-snapshot-not-live", packageSha256, diagnosticContract,systemId,
+rendererId. packageSha256 hashes ALL binary .lfxp bytes INCLUDING the header.
+No resource/use/material approval fields. Project/system/renderer cross-match.
+CPU/normal v7 and older LFGD readers must reject this v8/format combination.
+
+Consent, replacement, project withdrawal and diagnostics
+-------------------------------------------------------
+ULibraGpuRibbonDiagnosticFactory imports a separate diagnostic asset, never a
+ULibraGpuRibbonAuthority material/cooked approval. A staged source validates
+both captured files before destination replacement; destination re-decodes
+that SAME snapshot, with no second file read between staging and commit.
+Raw binary package/companion persist and re-decode at native Begin. Owned
+source is instanced, not only an import-evidence cache. Diagnostic source
+validation checks its diagnostic structure rather than ordinary GPU admission.
+Decoded scratch snapshots live in TransientPackage, NOT underneath the runtime/
+actor/world; their GC revocation hook cannot accidentally match a world cleanup
+key and stop live/unrelated previews. Caller/source-key separation has a focused
+synthetic lookup assertion; actual GC/frame execution remains unverified.
+World registry keys additionally match exact world cleanup only, not every
+unrelated UObject descendant's mutation/destruction; asset-authority child
+lookup remains intact. A synthetic uninitialized-world-key test covers this.
+
+ULibraGpuRibbonDiagnosticAsset holds the snapshot/project consent, separate
+diagnostic marker and observed byte digests. IssuePreview needs explicit
+component restricted-host acceptance, a live GT ready-project validator,
+matching project/tuple/raw byte identity and the diagnostic-only transfer.
+It never issues actual-material approval; the old owner issuer explicitly
+rejects diagnostic sources. Native Begin requires token/source diagnostic
+markers to agree and keeps MaterialResourceId invalid for this lane.
+Fresh GPU close-only epochs are tracked even before native submission.
+The diagnostic import is explicit permission to inspect selected bounded data,
+NOT independent compiler trust or production approval from a self-hash.
+
+Reimport locks to the PREVIOUS accepted project/system and rechecks the ready
+project. Pre-revoke precedes file reads/validation and even failed path changes.
+Failed replacement retains old saved bytes, identity and source path, displays
+LastImportError, and never resumes old playback. Pending invalid path cannot
+silently fall back to a successful old-file reimport. Successful replacement
+also requires explicit Play. Modal callbacks recheck weak component/source
+selection before mutating; a changed/deleted selection cancels.
+
+Source/project/consent edit or Undo pre-revokes active scopes. Identity
+initialize/keep/fork calls BOTH GPU diagnostic revoke and CPU diagnostic-only
+revoke BEFORE config/marker writes, even failed mutations; actual material/
+cooked approvals are not granted or converted. Validator removal/module
+shutdown closes diagnostics. Native playback uses GT weak keys and epoch
+checks; component detects project/source mismatch, hiding/moving, failure,
+unregister/deactivate/EndPlay/destroy and stops. Paused validation runs without
+advancing simulation. Stop does not synchronously drain submitted work.
+
+Details shows initialization/stopped/import/admission/runtime errors. Shader
+absence fails, unsupported matching views close admission; unrelated scenes
+pass through. "RT initialized" NEVER means GPU receipt success, visible pixels,
+physics/gameplay ACK or an accepted CPU simulation clock. GPU Guard rejection
+blanks output without readback; not every GPU-only failure is a CPU diagnosis.
+
+Lifetime / cost
+---------------
+Native RT/fence-retained preview scope contains NO UObject/material/texture/
+proxy. It deep-copies bindings ONCE and retains actual RHI refs for interpreter
+normal/traced, receipt, ordered topology, Guard, VS and preview PS. Delayed
+private callbacks pin that scope, not a mutable global shader map reference.
+Ordinary engine utility shaders retain engine-owned behavior.
+No added GPU wait/flush/sleep/readback/synchronous drain. Native source/root/
+candidate owners and every EXECUTED draw retain all-consumer fences; unknown
+completion quarantines the whole cohort. Existing global8 physical tokens,
+backlog2/capacity256 include retirement, so replay can reject until capacity
+is genuinely available. NeverParallel trades parallel recording for ownership.
+Import/start/reimport decode/hash/snapshot work is not repeated per Tick.
+Ready-project disk reads occur at admission, not per particle or every Tick.
+Memory/latency/throughput/PSO costs and actual fence behavior are UNMEASURED.
+
+Focused source checks, NOT EXECUTED
+----------------------------------
+Final read-only text inspection: 41 GPU-related source files (including the
+shared identity-policy hook) passed UTF-8/NUL, trailing whitespace, preprocessor
+nesting, lexical delimiter and generated-header-last checks. Scoped tracked
+diff whitespace inspection was clean. These are NOT C++/UHT/HLSL validation.
+- PieDiagnosticV8StructuralDecoder: material-free synthetic structure, full
+  container SHA/snapshot, ordinary/CPU material/CPU diagnostic reader v8
+  rejection at the version boundary, GPU diagnostic reader
+  v7/renamed LFGD rejection, 24 header/profile/field/rate/hash/identity/size mutations,
+  and prior-byte retention. Synthetic valid packets are not compiler evidence.
+- ExplicitGpuDiagnosticSnapshotLifecycleFixture: optional supplied REAL writer
+  pair via -LibraGpuDiagnosticFixture, independent expected project/system via
+  -LibraGpuDiagnosticProject/-LibraGpuDiagnosticSystem; requires normal Editor
+  ready-project validator, never replaces settings/validator with test trust.
+  Host opt-in/default denial, separate no-material token, fresh issuance,
+  project-wide revocation before submission, failed replacement/old bytes,
+  and actual-material denial. Missing explicit fixture inputs => SKIPPED.
+- PrivateGpuRibbonImportBoundary: no automatic diagnostic routing, no raw source
+  or fake path after rejected unconfigured reimport. Registry/frozen-bindings
+  mechanics tests from the earlier increment remain separate.
+No tests prove positive factory UI/save/reload, compiled native/shader ABI,
+real PIE frames/Stop/replay/reimport, pixels, actual fences/resource lifetime,
+module/replacement/device paths, usable shape, usability or performance.
+
+Legacy fixture / production boundary
+-------------------------------------
+ExperimentalGpuRibbonDelivery (.lfgd/LFGD v1 with material descriptor and nine
+field companion) stays an INTERNAL source/fixture API, NOT designer diagnostic
+output or the .lfxp compile-package format. Its automatic Editor importer is
+disabled. The old independently populated PreviewArtifacts/raw owner API
+remains separate C++ compatibility scaffolding, not this designer workflow.
+See GPU-RIBBON-LFGD-V1.txt for that actual-material/cooked contract.
+Actual UMaterial Editor/PIE remains DENIED; no notification-freeze checkbox
+has been relabeled as proof. Unity/Godot adapters are not implemented/verified
+by this UE-specific diagnostic increment; no three-engine parity is claimed.
+
+Safe future review (only with build/execution authorization)
+-----------------------------------------------------------
+After the user's build, use a NEW isolated UE5.8/DX12 project, explicit ready
+clone policy and reviewed diagnostic sample. Goal: export/import a GPU color
+diagnostic, select/play its PIE component, stop/replay, update/reimport and
+reject wrong/missing companions or changed project identity. Observe actual
+pixels and clear errors, not an MCP return or initialization flag. Keep real
+user settings/projects untouched. No such run has occurred here.

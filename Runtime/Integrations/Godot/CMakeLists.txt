@@ -37,9 +37,12 @@ target_include_directories(liberafx_godot PRIVATE
     src/Procedural)
 target_link_libraries(liberafx_godot PRIVATE godot::cpp LibraRuntimeCore)
 target_compile_features(liberafx_godot PRIVATE cxx_std_17)
-option(LIBERAFX_GODOT_TEST_HOOKS "Compile isolated Fluid2D GPU verification hooks" OFF)
+option(LIBERAFX_GODOT_TEST_HOOKS "Compile isolated GPU and CPU Ribbon verification hooks" OFF)
 if(LIBERAFX_GODOT_TEST_HOOKS)
     target_compile_definitions(liberafx_godot PRIVATE LIBERAFX_GODOT_TEST_HOOKS=1)
+    target_sources(liberafx_godot PRIVATE
+        src/Render/LibraFxCpuRibbonOffscreenFixture.cpp
+        src/Render/LibraFxCpuRibbonPrivateOffscreen.cpp)
 endif()
 if(LIBERAFX_PROJECT_NODE_SOURCES)
     target_sources(liberafx_godot PRIVATE ${LIBERAFX_PROJECT_NODE_SOURCES})

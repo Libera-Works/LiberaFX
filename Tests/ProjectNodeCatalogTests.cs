@@ -15,8 +15,10 @@ using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
+using LiberaFx.ViewModels.Panels;
 using LiberaFx.Views.Controls;
 using LiberaFx.Views.Graph;
+using LiberaFx.Views.Panels;
 using LiberaFx.Views.Windows;
 
 internal static class ProjectNodeCatalogTests
@@ -47,6 +49,8 @@ internal static class ProjectNodeCatalogTests
         File.WriteAllText(firstFile, Definition(firstType, "First", "Shared"));
         var secondJson = Definition(secondType, "Second", "Shared");
         File.WriteAllText(secondFile, secondJson);
+        var advancedType = Guid.NewGuid();
+        File.WriteAllText(Path.Combine(secondDirectory, "advanced.json"), AdvancedDefinition(advancedType));
         if (!profiles.Save(null, "First project", "", firstDirectory))
             throw new InvalidOperationException(profiles.Status);
         var firstProfile = profiles.Active.Id;
@@ -59,6 +63,7 @@ internal static class ProjectNodeCatalogTests
             throw new InvalidOperationException("Project node directories did not persist.");
 
         using var catalog = new NodeDefinitionCatalog(reloaded);
+        VerifyAdvanced(catalog, advancedType);
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), nodeDefinitions: catalog);
         var provider = new ActiveGraphProvider(graph);
         var nodeList = new NodeCatalogViewModel(provider);
@@ -222,4 +227,375 @@ internal static class ProjectNodeCatalogTests
         inputPorts = Array.Empty<object>(),
         parameters = new[] { new { id = "value", name = "Value", type = "float", defaultValue = 1 } }
     });
+
+    private static string AdvancedDefinition(Guid id) => JsonSerializer.Serialize(new
+    {
+        schemaVersion = 1, typeId = id, @namespace = "CatalogTest", kind = "AdvancedFixture",
+        name = "Advanced fixture", group = "Project examples", portType = "Float", portCategory = "Parameter",
+        inputPorts = new object[]
+        {
+            new { id = "basic", name = "Basic" },
+            new { id = "value", name = "Value", displayNameKey = "Panels.Advanced" },
+            new { id = "extra", name = "Extra", advanced = true }
+        },
+        outputPorts = new object[]
+        {
+            new { id = "result", name = "Result" },
+            new { id = "extra", name = "Extra", advanced = true }
+        },
+        parameters = new object[]
+        {
+            new { id = "basic", name = "Basic", type = "float", defaultValue = 1 },
+            new { id = "value", name = "Value", type = "float", defaultValue = 2, advanced = true },
+            new { id = "internalData", name = "Internal", type = "float", defaultValue = 0, hidden = true }
+        }
+    });
+
+    private static void VerifyAdvanced(NodeDefinitionCatalog catalog, Guid typeId)
+    {
+        VerifyAdvancedDraftErrors(catalog, typeId);
+        VerifyAdvancedRestore(catalog, typeId);
+        VerifyConnectedAdvancedParameters(catalog, typeId);
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), nodeDefinitions: catalog);
+        var provider = new ActiveGraphProvider(graph);
+        var kind = new GraphNodeKind(typeId.ToString("D"));
+        var source = graph.CreateNode(kind);
+        var target = graph.CreateNode(kind);
+        var existing = graph.CreateNode(GraphNodeKind.Float);
+        if (existing.HasAdvanced || existing.Definition.Parameters.Any(p => p.Advanced))
+            throw new InvalidOperationException("Existing unannotated definitions must remain basic.");
+        graph.SelectNode(target);
+        using var pane = new NodePropertiesPaneViewModel(provider);
+        if (!target.HasAdvanced || target.IsAdvancedExpanded ||
+            target.VisibleInputPorts.Select(p => p.Id).SequenceEqual(["basic"]) == false ||
+            target.VisibleOutputPorts.Select(p => p.Id).SequenceEqual(["result"]) == false ||
+            pane.VisibleParameters.Select(p => p.Id).SequenceEqual(["basic"]) == false)
+            throw new InvalidOperationException("Basic view did not hide advanced fields or preserve hidden data.");
+
+        var before = graph.CreateSnapshot();
+        var history = graph.History.CurrentNodeId;
+        target.IsAdvancedExpanded = true;
+        if (pane.VisibleParameters.All(p => p.Id != "value") ||
+            target.VisibleInputPorts.Count != 3 || target.VisibleOutputPorts.Count != 2 ||
+            graph.History.CurrentNodeId != history || !GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) ||
+            source.IsAdvancedExpanded)
+            throw new InvalidOperationException("Advanced display changed graph history, another node, or failed to reveal fields.");
+        target.IsAdvancedExpanded = false;
+
+        var typesTask = LiberaFxMcpTools.ListNodeTypes(provider, kinds: [kind.Value], summaryOnly: false);
+        WaitFor(() => typesTask.IsCompleted);
+        using (var types = JsonDocument.Parse(typesTask.GetAwaiter().GetResult()))
+        {
+            var definition = types.RootElement[0];
+            if (!definition.GetProperty("parameters").EnumerateArray().Single(p => p.GetProperty("id").GetString() == "value")
+                    .GetProperty("advanced").GetBoolean() ||
+                !definition.GetProperty("inputPorts").EnumerateArray().Single(p => p.GetProperty("id").GetString() == "value")
+                    .GetProperty("advanced").GetBoolean() ||
+                !definition.GetProperty("parameters").EnumerateArray().Any(p =>
+                    p.GetProperty("id").GetString() == "internalData" && p.GetProperty("hidden").GetBoolean()))
+                throw new InvalidOperationException("MCP omitted advanced metadata.");
+        }
+        var gpuTypes = LiberaFxMcpTools.ListNodeTypes(provider, kinds: ["GpuParticle"], summaryOnly: false);
+        WaitFor(() => gpuTypes.IsCompleted);
+        using (var gpu = JsonDocument.Parse(gpuTypes.GetAwaiter().GetResult()))
+        {
+            var gpuGraph = new GraphWorkspaceViewModel(new UndoRedoManager(), nodeDefinitions: catalog);
+            var gpuNode = gpuGraph.CreateNode(new GraphNodeKind("GpuParticle"));
+            var gpuPorts = LiberaFxMcpTools.DescribeNodePorts(new ActiveGraphProvider(gpuGraph), gpuNode.Id.ToString("D"));
+            WaitFor(() => gpuPorts.IsCompleted);
+            using var instance = JsonDocument.Parse(gpuPorts.GetAwaiter().GetResult());
+            var catalogInputs = gpu.RootElement[0].GetProperty("inputPorts");
+            var instanceInputs = instance.RootElement.GetProperty("inputPorts");
+            if (catalogInputs.GetArrayLength() == 0 ||
+                !catalogInputs.EnumerateArray().Select(p => p.GetProperty("id").GetString())
+                    .SequenceEqual(instanceInputs.EnumerateArray().Select(p => p.GetProperty("id").GetString())) ||
+                gpu.RootElement[0].GetProperty("outputPorts").GetArrayLength() != 0 ||
+                instance.RootElement.GetProperty("outputPorts").GetArrayLength() != 0)
+                throw new InvalidOperationException("GPU catalog and instance must agree on actual container input/output pins.");
+        }
+        var edit = LiberaFxMcpTools.SetParameter(provider, target.Id.ToString("D"), "value", JsonSerializer.SerializeToElement(4));
+        WaitFor(() => edit.IsCompleted);
+        _ = edit.GetAwaiter().GetResult();
+        target.IsAdvancedExpanded = true;
+        var editor = pane.VisibleParameters.Single(p => p.Id == "value");
+        editor.ValueText = "not a number";
+        target.IsAdvancedExpanded = false;
+        if (string.IsNullOrEmpty(editor.Status) || !target.AdvancedSummary.Contains("1"))
+            throw new InvalidOperationException("Collapsed advanced field errors must remain discoverable.");
+        editor.ValueText = "4";
+        var connect = LiberaFxMcpTools.ConnectNodes(provider, source.Id.ToString("D"), target.Id.ToString("D"), "value", "extra");
+        WaitFor(() => connect.IsCompleted);
+        _ = connect.GetAwaiter().GetResult();
+        if (!target.VisibleInputPorts.Any(p => p.Id == "value") || !source.VisibleOutputPorts.Any(p => p.Id == "extra") ||
+            target.VisibleInputPorts.Any(p => p.Id == "extra"))
+            throw new InvalidOperationException("Connected advanced endpoints must remain visible while collapsed.");
+        var ports = LiberaFxMcpTools.DescribeNodePorts(provider, target.Id.ToString("D"));
+        WaitFor(() => ports.IsCompleted);
+        using (var result = JsonDocument.Parse(ports.GetAwaiter().GetResult()))
+        {
+            if (!result.RootElement.GetProperty("inputPorts").EnumerateArray()
+                    .Any(p => p.GetProperty("id").GetString() == "extra" && p.GetProperty("advanced").GetBoolean()) ||
+                !result.RootElement.GetProperty("parameters").EnumerateArray()
+                    .Any(p => p.GetProperty("id").GetString() == "value" && p.GetProperty("advanced").GetBoolean()) ||
+                result.RootElement.GetProperty("parameters").EnumerateArray()
+                    .Any(p => p.GetProperty("id").GetString() == "internalData"))
+                throw new InvalidOperationException("MCP omitted a collapsed unconnected pin.");
+        }
+
+        var otherGraph = new GraphWorkspaceViewModel(new UndoRedoManager(), nodeDefinitions: catalog);
+        var other = otherGraph.CreateNode(kind);
+        var view = new GraphEditorView { DataContext = graph };
+        var otherView = new GraphEditorView { DataContext = otherGraph };
+        var inspector = new NodePropertiesView { DataContext = pane };
+        var window = new Window
+        {
+            Width = 1400, Height = 800,
+            Content = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,*,300"),
+                Children = { view, otherView, inspector }
+            }
+        };
+        Grid.SetColumn(otherView, 1);
+        Grid.SetColumn(inspector, 2);
+        var localization = LocalizationService.Shared;
+        var oldUi = localization.SelectedLanguage;
+        var oldNodes = localization.SelectedNodeLanguage;
+        window.Show();
+        try
+        {
+            target.IsAdvancedExpanded = true;
+            if (other.IsAdvancedExpanded) throw new InvalidOperationException("Workspaces share advanced display state.");
+            target.IsAdvancedExpanded = false;
+            foreach (var language in new[] { "en", "ja" })
+            {
+                localization.SelectedLanguage = localization.Languages.Single(item => item.Id == language);
+                localization.SelectedNodeLanguage = localization.Languages.Single(item => item.Id == language);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                var input = target.VisibleInputPorts.Single(p => p.Id == "value");
+                if (input.Name != localization.GetNodeLabel("Panels.Advanced", "Value") ||
+                    !graph.Connections.Single().Description.Contains(input.Name, StringComparison.Ordinal))
+                    throw new InvalidOperationException("Connected advanced pin localization did not refresh.");
+                var targetView = view.GetVisualDescendants().OfType<GraphNodeView>()
+                    .Single(item => ReferenceEquals(item.DataContext, target));
+                var inline = target.VisibleInlineParameters.Single(p => p.Id == "value");
+                if (!targetView.GetVisualDescendants().OfType<Control>().Any(item =>
+                        item.IsEffectivelyVisible && item.Tag is GraphInputPortDefinition pin && pin.Id == "value") ||
+                    !targetView.GetVisualDescendants().OfType<TextBlock>().Any(item =>
+                        item.IsEffectivelyVisible && item.Text == inline.InlineDisplayValue) ||
+                    !pane.VisibleParameters.Any(p => p.Id == "value" && p.HasConnection))
+                    throw new InvalidOperationException("Connected advanced pin and value must be rendered in each language.");
+            }
+        }
+        finally
+        {
+            localization.SelectedNodeLanguage = oldNodes;
+            localization.SelectedLanguage = oldUi;
+            window.Close();
+        }
+
+        var saved = graph.CreateSnapshot();
+        using (var stream = new MemoryStream())
+        {
+            new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
+            stream.Position = 0;
+            var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
+            if (!GraphSnapshot.ContentEquals(saved, loaded.Graph))
+                throw new InvalidOperationException("Advanced edits did not round-trip.");
+        }
+        if (!graph.History.Undo() || graph.Connections.Count != 0 ||
+            !graph.History.Redo() || graph.Connections.Count != 1)
+            throw new InvalidOperationException("Advanced connection undo/redo failed.");
+        var restoredTarget = graph.GetNode(target.Id);
+        var restoredSource = graph.GetNode(source.Id);
+        if (!restoredTarget.VisibleInputPorts.Any(p => p.Id == "value") ||
+            !restoredSource.VisibleOutputPorts.Any(p => p.Id == "extra"))
+            throw new InvalidOperationException("Restored advanced connections lost their visible endpoints.");
+    }
+
+    private static void VerifyAdvancedDraftErrors(NodeDefinitionCatalog catalog, Guid typeId)
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), nodeDefinitions: catalog);
+        var target = graph.CreateNode(new GraphNodeKind(typeId.ToString("D")));
+        var other = graph.CreateNode(GraphNodeKind.Float);
+        graph.SelectNode(target);
+        var provider = new ActiveGraphProvider(graph);
+        using var first = new NodePropertiesPaneViewModel(provider);
+        using var second = new NodePropertiesPaneViewModel(provider);
+        second.TogglePin();
+        target.IsAdvancedExpanded = true;
+        var firstEditor = first.VisibleParameters.Single(p => p.Id == "value");
+        var secondEditor = second.VisibleParameters.Single(p => p.Id == "value");
+        firstEditor.ValueText = "invalid";
+        secondEditor.ValueText = "invalid";
+        graph.SelectNode(other);
+        graph.SelectNode(target);
+        firstEditor.ValueText = "invalid again";
+        if (!string.IsNullOrEmpty(firstEditor.Status) || string.IsNullOrEmpty(secondEditor.Status) ||
+            target.AdvancedSummary != LocalizationService.Shared.Get("Panels.AdvancedSummary", 0, 0, 1))
+            throw new InvalidOperationException("Discarding one inspector draft must not retain its error or erase another draft.");
+
+        var same = LiberaFxMcpTools.SetParameter(provider, target.Id.ToString("D"), "value", JsonSerializer.SerializeToElement(2));
+        WaitFor(() => same.IsCompleted);
+        _ = same.GetAwaiter().GetResult();
+        if (!string.IsNullOrEmpty(secondEditor.Status) ||
+            target.AdvancedSummary != LocalizationService.Shared.Get("Panels.AdvancedSummary", 0, 0, 0))
+            throw new InvalidOperationException("A valid no-op MCP correction must clear stale errors in all inspectors.");
+
+        var current = first.VisibleParameters.Single(p => p.Id == "value");
+        current.ValueText = "invalid";
+        graph.SetParameter(target, "basic", JsonSerializer.SerializeToElement(3));
+        if (string.IsNullOrEmpty(current.Status))
+            throw new InvalidOperationException("An unrelated parameter edit must not erase a draft error.");
+        var edit = LiberaFxMcpTools.SetParameter(provider, target.Id.ToString("D"), "value", JsonSerializer.SerializeToElement(4));
+        WaitFor(() => edit.IsCompleted);
+        _ = edit.GetAwaiter().GetResult();
+        if (!string.IsNullOrEmpty(current.Status) ||
+            target.AdvancedSummary != LocalizationService.Shared.Get("Panels.AdvancedSummary", 1, 0, 0))
+            throw new InvalidOperationException("An external correction must clear the old draft error.");
+        current.ValueText = "invalid";
+        if (!graph.History.Undo()) throw new InvalidOperationException("Undo fixture failed.");
+        var restored = graph.GetNode(target.Id);
+        if (restored.AdvancedSummary != LocalizationService.Shared.Get("Panels.AdvancedSummary", 0, 0, 0))
+            throw new InvalidOperationException("Undo restored an obsolete advanced draft error.");
+    }
+
+    private static void VerifyConnectedAdvancedParameters(NodeDefinitionCatalog catalog, Guid typeId)
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), nodeDefinitions: catalog);
+        var kind = new GraphNodeKind(typeId.ToString("D"));
+        var source = graph.CreateNode(kind);
+        var target = graph.CreateNode(kind);
+        var targetId = target.Id;
+        var definition = target.Definition.Parameters.Single(p => p.Id == "value");
+        graph.SetParameter(target, "value", JsonSerializer.SerializeToElement(4));
+        graph.SelectNode(target);
+        var provider = new ActiveGraphProvider(graph);
+        using var first = new NodePropertiesPaneViewModel(provider);
+        using var second = new NodePropertiesPaneViewModel(provider);
+        second.TogglePin();
+        var firstNotifications = 0;
+        var secondNotifications = 0;
+        first.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(first.VisibleParameters)) firstNotifications++; };
+        second.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(second.VisibleParameters)) secondNotifications++; };
+        if (first.VisibleParameters.Any(p => p.Id == "value") ||
+            target.VisibleInlineParameters.Any(p => p.Id == "value"))
+            throw new InvalidOperationException("Unconnected advanced parameters should be collapsed.");
+        if (!graph.TryConnectNodes(source, target, out _, "value", "extra"))
+            throw new InvalidOperationException("Advanced parameter connection fixture failed.");
+        if (firstNotifications == 0 || secondNotifications == 0)
+            throw new InvalidOperationException("Both inspectors must be notified when a parameter becomes connected.");
+        AssertConnectedParameter(target, first, second, 4);
+        if (target.IsDetailsExpanded || !target.ShowConnectedAdvancedInlineParameters ||
+            !target.ConnectedAdvancedInlineParameters.Any(p => p.Id == "value"))
+            throw new InvalidOperationException("Connected advanced values must remain visible even with node details closed.");
+        target.IsDetailsExpanded = true;
+        if (target.ShowConnectedAdvancedInlineParameters ||
+            !target.VisibleInlineParameters.Any(p => p.Id == "value"))
+            throw new InvalidOperationException("Connected advanced values must appear once in expanded node details.");
+        target.IsDetailsExpanded = false;
+        graph.DisconnectConnection(graph.Connections.Single());
+        if (first.VisibleParameters.Any(p => p.Id == "value") || second.VisibleParameters.Any(p => p.Id == "value") ||
+            target.VisibleInlineParameters.Any(p => p.Id == "value") || target.ShowConnectedAdvancedInlineParameters ||
+            target.GetParameterValue(definition).GetDouble() != 4)
+            throw new InvalidOperationException("Disconnect must collapse the advanced value without changing its fallback.");
+        if (!graph.History.Undo()) throw new InvalidOperationException("Disconnect undo failed.");
+        target = graph.GetNode(targetId);
+        AssertConnectedParameter(target, first, second, 4);
+        if (!target.ShowConnectedAdvancedInlineParameters)
+            throw new InvalidOperationException("Restoring a connection must reveal its inline value.");
+        if (!graph.History.Redo()) throw new InvalidOperationException("Disconnect redo failed.");
+        target = graph.GetNode(targetId);
+        if (first.VisibleParameters.Any(p => p.Id == "value") ||
+            second.VisibleParameters.Any(p => p.Id == "value") ||
+            target.VisibleInlineParameters.Any(p => p.Id == "value"))
+            throw new InvalidOperationException("Redo must hide the disconnected advanced parameter.");
+    }
+
+    private static void AssertConnectedParameter(GraphNodeViewModel node, NodePropertiesPaneViewModel first,
+        NodePropertiesPaneViewModel second, double expectedFallback)
+    {
+        var a = first.VisibleParameters.Single(p => p.Id == "value");
+        var b = second.VisibleParameters.Single(p => p.Id == "value");
+        var inline = node.VisibleInlineParameters.Single(p => p.Id == "value");
+        if (!a.HasConnection || !b.HasConnection || !inline.HasConnection || a.CanEditValue || b.CanEditValue ||
+            node.GetParameterValue(node.Definition.Parameters.Single(p => p.Id == "value")).GetDouble() != expectedFallback ||
+            inline.InlineDisplayValue != LocalizationService.Shared.Get("Panels.AdvancedConnectedFallback", inline.DisplayValue))
+            throw new InvalidOperationException("Connected advanced parameter visibility or fallback state is incorrect.");
+    }
+
+    private static void VerifyAdvancedRestore(NodeDefinitionCatalog catalog, Guid typeId)
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), nodeDefinitions: catalog);
+        var kind = new GraphNodeKind(typeId.ToString("D"));
+        var source = graph.CreateNode(kind, 30, 50);
+        var target = graph.CreateNode(kind, 450, 50);
+        var group = graph.CreateNode(GraphNodeKind.GraphGroup, 30, 300);
+        if (!graph.TryConnectNodes(source, target, out _, "value", "extra"))
+            throw new InvalidOperationException("Advanced restore fixture connection failed.");
+        var targetId = target.Id;
+        var sourceId = source.Id;
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Width = 1100, Height = 700, Content = view };
+        window.Show();
+        try
+        {
+            if (!graph.EnterGraph(group)) throw new InvalidOperationException("Could not enter restore fixture group.");
+            var refreshes = 0;
+            var duringReset = -1;
+            target.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(GraphNodeViewModel.VisibleInputPorts)) refreshes++;
+            };
+            graph.Connections.CollectionChanged += (_, _) =>
+            {
+                if (graph.Nodes.Contains(target)) duringReset = refreshes;
+            };
+            graph.NavigateToGraph(0);
+            if (duringReset != 0 || refreshes != 1)
+                throw new InvalidOperationException("Cached restore must refresh advanced presentation once, after connection replacement.");
+            AssertAdvancedAnchors(window, view, graph, sourceId, targetId);
+
+            graph.SetSelection([graph.GetNode(sourceId), graph.GetNode(targetId)]);
+            var copy = graph.CreateSelectionSnapshot();
+            graph.PasteSnapshot(copy, 30, 450);
+            if (refreshes != 1)
+                throw new InvalidOperationException("Pasting unrelated connections must not refresh existing advanced nodes.");
+            var pasted = graph.Connections.Single(edge => edge.Source.Id != sourceId);
+            AssertAdvancedAnchors(window, view, graph, pasted.Source.Id, pasted.Target.Id);
+            if (!graph.History.Undo() || !graph.History.Redo())
+                throw new InvalidOperationException("Advanced paste undo/redo failed.");
+            pasted = graph.Connections.Single(edge => edge.Source.Id != sourceId);
+            AssertAdvancedAnchors(window, view, graph, pasted.Source.Id, pasted.Target.Id);
+            AssertAdvancedAnchors(window, view, graph, sourceId, targetId);
+        }
+        finally { window.Close(); }
+    }
+
+    private static void AssertAdvancedAnchors(Window window, GraphEditorView view, GraphWorkspaceViewModel graph,
+        Guid sourceId, Guid targetId)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var edge = graph.Connections.Single(c => c.Source.Id == sourceId && c.Target.Id == targetId);
+        var nodeViews = view.GetVisualDescendants().OfType<GraphNodeView>().ToArray();
+        var sourceView = nodeViews.Single(v => ReferenceEquals(v.DataContext, edge.Source));
+        var targetView = nodeViews.Single(v => ReferenceEquals(v.DataContext, edge.Target));
+        var output = sourceView.GetVisualDescendants().OfType<Control>().Single(c =>
+            c.IsEffectivelyVisible && c.Tag is GraphOutputPortDefinition { Id: "extra" });
+        var input = targetView.GetVisualDescendants().OfType<Control>().Single(c =>
+            c.IsEffectivelyVisible && c.Tag is GraphInputPortDefinition { Id: "value" });
+        var outputPoint = output.TranslatePoint(new Point(output.Bounds.Width / 2, output.Bounds.Height / 2), sourceView);
+        var inputPoint = input.TranslatePoint(new Point(input.Bounds.Width / 2, input.Bounds.Height / 2), targetView);
+        if (outputPoint is not { } a || inputPoint is not { } b ||
+            Math.Abs(edge.StartX - edge.Source.DisplayX - a.X) > 1 ||
+            Math.Abs(edge.StartY - edge.Source.DisplayY - a.Y) > 1 ||
+            Math.Abs(edge.EndX - edge.Target.DisplayX - b.X) > 1 ||
+            Math.Abs(edge.EndY - edge.Target.DisplayY - b.Y) > 1)
+            throw new InvalidOperationException("An advanced connection is not anchored to its visible pins.");
+    }
 }

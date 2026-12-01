@@ -11,6 +11,72 @@ internal static class PreviewResourceBindings
         graph.ResourceIdentities is { } document && (document.Uses.Count > 0 || document.ParameterUses.Count > 0) ||
         ResourceIdentityExport.HasEmbeddedMetadata(graph);
 
+    internal static async Task<EngineProjectIdentity> ResolveGpuDiagnosticProjectAsync(
+        PreviewAssetStore assets, Guid peer, CancellationToken cancellation)
+    {
+        if (!assets.Supports(peer, "resourceIdentity"))
+            throw new InvalidDataException("A resource-identity capable Unreal peer is required.");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        try
+        {
+            var state = await assets.EngineProjectAsync(peer, cancellation: timeout.Token);
+            if (state.ProjectState != "Ready" || state.Project is not { Engine: "Unreal" } project)
+                throw new InvalidDataException("A ready Unreal project identity is required.");
+            return project;
+        }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+        {
+            throw new InvalidDataException("Live project identity resolution timed out.");
+        }
+    }
+
+    internal static async Task<ResourceIdentityResolver> ResolveCpuRibbonDiagnosticAsync(
+        GraphSnapshot graph, Guid materialNodeId, PreviewAssetStore assets, Guid peer, CancellationToken cancellation,
+        string engine = "Unreal")
+    {
+        var bindingFormat = engine switch
+        {
+            "Unreal" => "unreal.object-path",
+            "Unity" => "unity.asset-guid-local-id.v1",
+            "Godot" => "godot.res-path.v1",
+            _ => throw new InvalidDataException("Unsupported CPU color diagnostic engine.")
+        };
+        var document = graph.ResourceIdentities
+            ?? throw new InvalidDataException("A registered material mapping is required.");
+        ResourceIdentityStore.Validate(document);
+        if (ResourceIdentityExport.HasEmbeddedMetadata(graph) || document.ParameterUses.Count != 0 ||
+            document.Uses.Count != 1 || document.Uses[0].NodeId != materialNodeId ||
+            document.Uses[0].Location != "material:0" ||
+            !ResourceIdentityScope.Equal(document.Uses[0].InstancePath, null) ||
+            !assets.Supports(peer, "resourceIdentity"))
+            throw new InvalidDataException($"The Ribbon export requires one root material mapping and a compatible {engine} peer.");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        try
+        {
+            var state = await assets.EngineProjectAsync(peer, cancellation: timeout.Token);
+            if (state.ProjectState != "Ready" || state.Project is not { } project || project.Engine != engine)
+                throw new InvalidDataException($"A ready {engine} project identity is required.");
+            var mapping = document.ResourceBindings.SingleOrDefault(item =>
+                item.Project == project && item.ResourceId == document.Uses[0].ResourceId &&
+                item.Kind == "material" && item.Binding.Format == bindingFormat)
+                ?? throw new InvalidDataException($"The {engine} material provenance binding is not registered for this project.");
+            var result = await assets.ProbeResourceAsync(peer, project, mapping.Binding, timeout.Token);
+            var latest = await assets.EngineProjectAsync(peer, cancellation: timeout.Token);
+            if (latest.ProjectState != "Ready" || latest.Project != project)
+                throw new InvalidDataException($"The {engine} project changed during material resolution.");
+            var resolver = new ResourceIdentityResolver(document, project, new LiveProbe(project,
+                new() { [mapping.Binding] = result }, new()));
+            RequireResolved(resolver.ResolveResource(document.Uses[0].ResourceId, "material"), "material:0");
+            return resolver;
+        }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+        {
+            throw new InvalidDataException("Live resource binding resolution timed out.");
+        }
+    }
+
     public static async Task<ResourceIdentityRenderContext> ResolveAsync(GraphSnapshot graph,
         PreviewAssetStore assets, Guid peer, CancellationToken cancellation)
     {

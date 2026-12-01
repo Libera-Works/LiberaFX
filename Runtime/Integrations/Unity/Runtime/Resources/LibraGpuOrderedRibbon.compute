@@ -1,0 +1,326 @@
+#pragma kernel MainCS
+#include "LibraGpuRibbonWidth.hlsl"
+// PRIVATE sequential-root policy, not inferred authored topology.
+// One serial invocation is deliberately bounded to 256 slots. No CPU particle
+// data, append-buffer overflow, global selector write or partial draw is used.
+struct RibbonParticle { float4 positionAge, velocityLifetime, color, sizeRotation; uint4 seedAlive; };
+StructuredBuffer<RibbonParticle> SourceParticles, Particles;
+StructuredBuffer<uint2> SourceIds, Ids;
+StructuredBuffer<uint> Births, ParticleReceipt, ParticleSelector, PreviousReceipt;
+StructuredBuffer<uint4> PreviousLinks;
+StructuredBuffer<uint> PreviousState;
+RWStructuredBuffer<uint4> Links;
+RWStructuredBuffer<float4> Metrics, Vertices;
+RWStructuredBuffer<uint> State;
+uint Capacity, Start, Count, Bootstrap, Planes;
+
+bool eq2(uint2 a, uint2 b) { return all(a == b); }
+bool lessId(uint2 a, uint2 b) { return a.y < b.y || (a.y == b.y && a.x < b.x); }
+bool finite4(float4 a) { return all(isfinite(a)); }
+void failRibbon() { uint ignored; InterlockedOr(State[0],2u,ignored); }
+uint selected(uint parent) { return (((parent >> 1u) + 1u) << 1u) | ((parent & 1u) ^ 1u); }
+float3 unitVector(float3 a) { float n = length(a); return n <= 1e-12 ? float3(0,0,0) : a / n; }
+bool shapes()
+{
+    uint n, s;
+    State.GetDimensions(n,s); if (n != 20u || s != 4u) return false;
+    SourceParticles.GetDimensions(n,s); if (n != Capacity || s != 80u) return false;
+    Particles.GetDimensions(n,s); if (n != Capacity || s != 80u) return false;
+    Ids.GetDimensions(n,s); if (n != Capacity || s != 8u) return false;
+    SourceIds.GetDimensions(n,s); if (n != (Bootstrap != 0u ? 1u : Capacity) || s != 8u) return false;
+    Births.GetDimensions(n,s); if (n != Capacity || s != 4u) return false;
+    ParticleReceipt.GetDimensions(n,s); if (n != 9u || s != 4u) return false;
+    PreviousReceipt.GetDimensions(n,s); if (n != 9u || s != 4u) return false;
+    ParticleSelector.GetDimensions(n,s); if (n != 1u || s != 4u) return false;
+    PreviousLinks.GetDimensions(n,s); if (n != (Bootstrap != 0u ? 1u : Capacity) || s != 16u) return false;
+    PreviousState.GetDimensions(n,s); if (n != 20u || s != 4u) return false;
+    Links.GetDimensions(n,s); if (n != Capacity || s != 16u) return false;
+    Metrics.GetDimensions(n,s); if (n != Capacity*(Planes+Profile) || s != 16u) return false;
+    Vertices.GetDimensions(n,s); return n == Capacity*18u*Planes*(Profile!=0u?16u:1u) && s == 16u;
+}
+void writeVertex(uint index, uint slot, float sign, float v,uint plane)
+{
+    float4 metric = Metrics[slot];
+    float3 p = Particles[slot].positionAge.xyz + Metrics[plane*Capacity+slot].xyz * (Particles[slot].sizeRotation.x * 0.5 * sign);
+    Vertices[index * 3u] = float4(p, metric.w);
+    Vertices[index * 3u + 1u] = Particles[slot].color;
+    Vertices[index * 3u + 2u] = float4(v,0,0,0);
+}
+float3 widthSide(float3 tangent)
+{
+    float3 side=unitVector(cross(tangent,float3(0,1,0)));
+    if (length(side)<=1e-12)
+    {
+        float3 a=abs(tangent);
+        float3 axis=a.x<=a.y && a.x<=a.z?float3(1,0,0):a.y<=a.z?float3(0,1,0):float3(0,0,1);
+        side=unitVector(cross(tangent,axis));
+    }
+    return side;
+}
+struct WidthPoint { float3 center,side,secondary; float4 color; float width,u; };
+bool widthPoint(uint a,uint b,uint j,uint pieces,float3 side,float3 secondary,out WidthPoint p)
+{
+    float t=float(j)/float(pieces);
+    p.center=j==0u?Particles[a].positionAge.xyz:j==pieces?Particles[b].positionAge.xyz:
+        Particles[a].positionAge.xyz+(Particles[b].positionAge.xyz-Particles[a].positionAge.xyz)*t;
+    p.color=j==0u?Particles[a].color:j==pieces?Particles[b].color:
+        Particles[a].color+(Particles[b].color-Particles[a].color)*t;
+    float4 arcA=Metrics[Planes*Capacity+a],arcB=Metrics[Planes*Capacity+b];
+    p.u=j==0u?Metrics[a].w:j==pieces?Metrics[b].w:(arcA.x+arcB.z*t)/arcB.y;
+    float baseWidth=j==0u?Particles[a].sizeRotation.x:j==pieces?Particles[b].sizeRotation.x:
+        lerp(Particles[a].sizeRotation.x,Particles[b].sizeRotation.x,t);
+    p.side=j==0u?Metrics[a].xyz:j==pieces?Metrics[b].xyz:side;
+    p.secondary=Planes==2u?(j==0u?Metrics[Capacity+a].xyz:j==pieces?Metrics[Capacity+b].xyz:secondary):float3(0,0,0);
+    if (!profiledWidth(baseWidth,p.u,p.width) || !finite4(p.color) || !finite4(float4(p.center,p.u)) ||
+        p.u<0 || p.u>1 || !finite4(float4(p.side,0)) ||
+        !finite4(float4(p.center+p.side*(p.width*.5),0)) || !finite4(float4(p.center-p.side*(p.width*.5),0))) return false;
+    return Planes==1u || (finite4(float4(p.secondary,0)) &&
+        finite4(float4(p.center+p.secondary*(p.width*.5),0)) && finite4(float4(p.center-p.secondary*(p.width*.5),0)));
+}
+void writeWidthVertex(uint index,WidthPoint p,float sign,float v,uint plane)
+{
+    float3 side=plane==0u?p.side:p.secondary;
+    Vertices[index*3u]=float4(p.center+side*(p.width*.5*sign),p.u);
+    Vertices[index*3u+1u]=p.color; Vertices[index*3u+2u]=float4(v,0,0,0);
+}
+[numthreads(1,1,1)]
+void MainCS(uint3 group : SV_GroupID)
+{
+    uint n,s; State.GetDimensions(n,s);
+    if (n != 20u || s != 4u) return;
+    // Frozen candidates are write-once. A repeated dispatch cannot revoke a
+    // selected mesh. Host must issue exactly one group.
+    if (State[0] == 1u) return;
+    if (any(group != 0u) || Capacity == 0u || Capacity > 256u ||
+        Start >= Capacity || Count > Capacity || Bootstrap > 1u ||
+        (Planes!=1u && Planes!=2u) || !validWidthInput() || !shapes())
+    { failRibbon(); return; }
+    uint previous;
+    InterlockedCompareExchange(State[0],0u,4u,previous);
+    if (previous != 0u) { failRibbon(); return; }
+    if (ParticleReceipt[0] != 1u || ParticleReceipt[2] > 0x7fffffffu ||
+        (ParticleReceipt[1] | ParticleReceipt[2]) == 0u ||
+        ParticleReceipt[4] > 0x7fffffffu || ParticleReceipt[8] > 0x7fffffffu ||
+        (ParticleReceipt[7] | ParticleReceipt[8]) == 0u ||
+        (ParticleReceipt[6] >> 1u) == 0u || (ParticleReceipt[6] >> 1u) == 0x7fffffffu ||
+        ParticleSelector[0] != selected(ParticleReceipt[6]))
+    { failRibbon(); return; }
+    uint tail = 0u;
+    uint2 tailId = uint2(0,0), last = uint2(0,0);
+    if (Bootstrap != 0u)
+    {
+        if (ParticleReceipt[6] != 2u) { failRibbon(); return; }
+    }
+    else
+    {
+        if (PreviousState[0] != 1u || PreviousState[10] != ParticleReceipt[6] ||
+            PreviousState[16] != 1u || PreviousState[17] != Capacity ||
+            PreviousState[18] != Planes-1u || PreviousState[19] != Profile ||
+            PreviousReceipt[0] != 1u || PreviousReceipt[1] != ParticleReceipt[1] ||
+            PreviousReceipt[2] != ParticleReceipt[2] ||
+            selected(PreviousReceipt[6]) != ParticleReceipt[6] ||
+            eq2(uint2(PreviousReceipt[7],PreviousReceipt[8]),uint2(ParticleReceipt[7],ParticleReceipt[8])))
+        { failRibbon(); return; }
+        for (uint j=0u;j<9u;++j)
+            if (PreviousState[1u+j] != PreviousReceipt[j]) { failRibbon(); return; }
+        tail = PreviousState[11];
+        tailId = uint2(PreviousState[12],PreviousState[13]);
+        last = uint2(PreviousReceipt[3],PreviousReceipt[4]);
+        if (tail > Capacity || !eq2(tailId,last) ||
+            ((tail == 0u) != ((last.x | last.y) == 0u)))
+        { failRibbon(); return; }
+        if (tail != 0u)
+            if (!eq2(SourceIds[tail-1u],tailId)) { failRibbon(); return; }
+    }
+    bool tailAvailable = false;
+    if (tail != 0u) tailAvailable = SourceParticles[tail-1u].seedAlive.y == 1u;
+    uint sourceEdges = 0u;
+    for (uint i=0u;i<Capacity;++i)
+    {
+        uint before = SourceParticles[i].seedAlive.y, alive = Particles[i].seedAlive.y;
+        uint expected = before == 0u && (i + Capacity - Start) % Capacity < Count ? 1u : 0u;
+        uint2 inherited = uint2(0,0);
+        uint4 link = uint4(0,0,0,0);
+        if (Bootstrap == 0u) { inherited = SourceIds[i]; link = PreviousLinks[i]; }
+        if (before > 1u || alive > 1u || (Bootstrap != 0u && before != 0u) ||
+            Births[i] != expected || (expected == 0u && !eq2(Ids[i],inherited)) ||
+            (alive != 0u && (Ids[i].x | Ids[i].y) == 0u) ||
+            (before == 0u && expected == 0u && alive != 0u) || link.x > Capacity || link.w > Capacity)
+        { failRibbon(); return; }
+        if (before == 0u && any(link != uint4(0,0,0,0))) { failRibbon(); return; }
+        if (link.x == 0u && (link.y | link.z) != 0u) { failRibbon(); return; }
+        if (link.x != 0u)
+        {
+            uint p = link.x-1u;
+            if (SourceParticles[p].seedAlive.y != 1u || !eq2(SourceIds[p],link.yz) ||
+                !lessId(link.yz,inherited) || PreviousLinks[p].w != i+1u)
+            { failRibbon(); return; }
+            ++sourceEdges;
+        }
+        if (link.w != 0u)
+        {
+            uint child = link.w-1u;
+            if (SourceParticles[child].seedAlive.y != 1u ||
+                PreviousLinks[child].x != i+1u || !eq2(PreviousLinks[child].yz,inherited))
+            { failRibbon(); return; }
+        }
+        Links[i] = uint4(link.xyz,0u);
+    }
+    if (Bootstrap == 0u)
+        if (sourceEdges != PreviousState[14] || PreviousState[15]<sourceEdges*6u*Planes ||
+            PreviousState[15]>sourceEdges*6u*Planes*(Profile!=0u?16u:1u) || PreviousState[15]%(6u*Planes)!=0u)
+        { failRibbon(); return; }
+    uint births = 0u;
+    for (uint offset=0u;offset<Count;++offset)
+    {
+        uint i=(Start+offset)%Capacity;
+        if (Births[i] == 0u) continue;
+        if (last.x == 0xffffffffu && last.y == 0x7fffffffu) { failRibbon(); return; }
+        ++last.x; if (last.x == 0u) ++last.y;
+        if (!eq2(Ids[i],last)) { failRibbon(); return; }
+        Links[i] = tailAvailable ? uint4(tail,tailId,0u) : uint4(0,0,0,0);
+        tail=i+1u; tailId=last; tailAvailable=true; ++births;
+    }
+    if (births != ParticleReceipt[5] || !eq2(last,uint2(ParticleReceipt[3],ParticleReceipt[4])))
+    { failRibbon(); return; }
+    // Remove every incident edge on death, including stillborn intermediate
+    // births. Never sort surviving IDs and reconnect over a missing parent.
+    for (uint i=0u;i<Capacity;++i)
+    {
+        uint4 link=Links[i];
+        if (Particles[i].seedAlive.y == 0u) { Links[i]=uint4(0,0,0,0); continue; }
+        if (!finite4(Particles[i].positionAge) || !finite4(Particles[i].color) ||
+            !finite4(Particles[i].sizeRotation) || Particles[i].sizeRotation.x < 0)
+        { failRibbon(); return; }
+        if (link.x != 0u && Particles[link.x-1u].seedAlive.y == 0u) link=uint4(0,0,0,0);
+        Links[i]=link;
+    }
+    uint edges=0u;
+    for (uint i=0u;i<Capacity;++i)
+    {
+        uint4 link=Links[i];
+        if (link.x == 0u) continue;
+        uint p=link.x-1u;
+        if (!eq2(Ids[p],link.yz) || !lessId(link.yz,Ids[i]) || Links[p].w != 0u ||
+            !(length(Particles[i].positionAge.xyz-Particles[p].positionAge.xyz) > 1e-6))
+        { failRibbon(); return; } // Fork / stale parent / collapsed edge.
+        uint4 parent=Links[p]; parent.w=i+1u; Links[p]=parent; ++edges;
+    }
+    for (uint i=0u;i<Capacity;++i)
+    {
+        uint4 link=Links[i]; float3 p=Particles[i].positionAge.xyz;
+        if (Particles[i].seedAlive.y == 0u || (link.x | link.w) == 0u) continue;
+        uint before=link.x == 0u ? i : link.x-1u, after=link.w == 0u ? i : link.w-1u;
+        float3 direction=after != i ? Particles[after].positionAge.xyz-p : p-Particles[before].positionAge.xyz;
+        if (before != i && after != i)
+        {
+            float3 smooth=Particles[after].positionAge.xyz-Particles[before].positionAge.xyz;
+            if (length(smooth) > 1e-12) direction=smooth;
+        }
+        float3 tangent=unitVector(direction), side=unitVector(cross(tangent,float3(0,1,0)));
+        if (length(side) <= 1e-12)
+        {
+            float3 a=abs(tangent);
+            float3 axis=a.x <= a.y && a.x <= a.z ? float3(1,0,0) :
+                a.y <= a.z ? float3(0,1,0) : float3(0,0,1);
+            side=unitVector(cross(tangent,axis));
+        }
+        float4 metric=float4(side,0);
+        if (!finite4(metric) ||
+            !finite4(float4(p+side*(Particles[i].sizeRotation.x*0.5),0)) ||
+            !finite4(float4(p-side*(Particles[i].sizeRotation.x*0.5),0)))
+        { failRibbon(); return; }
+        Metrics[i]=metric;
+        if (Planes==2u)
+        {
+            float3 secondary=unitVector(cross(tangent,side));
+            if (!finite4(float4(secondary,0)) ||
+                !finite4(float4(p+secondary*(Particles[i].sizeRotation.x*.5),0)) ||
+                !finite4(float4(p-secondary*(Particles[i].sizeRotation.x*.5),0))) { failRibbon(); return; }
+            Metrics[Capacity+i]=float4(secondary,0);
+        }
+    }
+    // Validated strictly increasing IDs and single successors make disjoint
+    // paths. Two walks PER COMPONENT, not two walks per point: O(Capacity+edges).
+    // Metrics.w is unpublished prefix scratch until the final State CAS.
+    for (uint root=0u;root<Capacity;++root)
+    {
+        if (Links[root].x != 0u || Links[root].w == 0u) continue;
+        uint cursor=root, steps=0u;
+        float total=0;
+        for (;;)
+        {
+            float4 metric=Metrics[cursor]; metric.w=total; Metrics[cursor]=metric;
+            if (Profile!=0u)
+            {
+                uint parent=Links[cursor].x;
+                float incoming=parent==0u?0:length(Particles[cursor].positionAge.xyz-Particles[parent-1u].positionAge.xyz);
+                Metrics[Planes*Capacity+cursor]=float4(total,0,incoming,0);
+            }
+            uint next=Links[cursor].w;
+            if (next == 0u) break;
+            uint child=next-1u;
+            total+=length(Particles[child].positionAge.xyz-Particles[cursor].positionAge.xyz);
+            cursor=child;
+            if (++steps >= Capacity) { failRibbon(); return; }
+        }
+        if (!(total > 1e-6) || !isfinite(total)) { failRibbon(); return; }
+        cursor=root; steps=0u;
+        for (;;)
+        {
+            float4 metric=Metrics[cursor]; metric.w/=total;
+            if (!finite4(metric)) { failRibbon(); return; }
+            Metrics[cursor]=metric;
+            if (Profile!=0u)
+            {
+                float4 arc=Metrics[Planes*Capacity+cursor]; arc.y=total; Metrics[Planes*Capacity+cursor]=arc;
+            }
+            uint next=Links[cursor].w;
+            if (next == 0u) break;
+            cursor=next-1u;
+            if (++steps >= Capacity) { failRibbon(); return; }
+        }
+    }
+    uint vertex=0u;
+    for (uint i=0u;i<Capacity;++i)
+    {
+        if (Links[i].x == 0u) continue;
+        uint p=Links[i].x-1u;
+        if (Profile==0u)
+        {
+            for (uint plane=0u;plane<Planes;++plane)
+            {
+                writeVertex(vertex++,p,-1,0,plane); writeVertex(vertex++,p,1,1,plane); writeVertex(vertex++,i,-1,0,plane);
+                writeVertex(vertex++,i,-1,0,plane); writeVertex(vertex++,p,1,1,plane); writeVertex(vertex++,i,1,1,plane);
+            }
+        }
+        else
+        {
+            float4 arc=Metrics[Planes*Capacity+i]; float ratio=arc.z/arc.y;
+            if (!isfinite(ratio) || ratio<=0 || ratio>1) { failRibbon(); return; }
+            uint pieces=uint(max(1.0,ceil(ratio*16)));
+            if (pieces>16u || vertex+pieces*6u*Planes>Capacity*6u*Planes*16u) { failRibbon(); return; }
+            float3 tangent=unitVector(Particles[i].positionAge.xyz-Particles[p].positionAge.xyz);
+            float3 side=widthSide(tangent),secondary=unitVector(cross(tangent,side));
+            WidthPoint a,b;
+            if (!widthPoint(p,i,0u,pieces,side,secondary,a)) { failRibbon(); return; }
+            for (uint j=1u;j<=pieces;++j)
+            {
+                if (!widthPoint(p,i,j,pieces,side,secondary,b) || !(length(b.center-a.center)>1e-6) ||
+                    !(b.u>a.u)) { failRibbon(); return; }
+                for (uint plane=0u;plane<Planes;++plane)
+                {
+                    writeWidthVertex(vertex++,a,-1,0,plane); writeWidthVertex(vertex++,a,1,1,plane); writeWidthVertex(vertex++,b,-1,0,plane);
+                    writeWidthVertex(vertex++,b,-1,0,plane); writeWidthVertex(vertex++,a,1,1,plane); writeWidthVertex(vertex++,b,1,1,plane);
+                }
+                a=b;
+            }
+        }
+    }
+    for (uint j=0u;j<9u;++j) State[1u+j]=ParticleReceipt[j];
+    State[10]=ParticleSelector[0]; State[11]=tail; State[12]=tailId.x; State[13]=tailId.y;
+    State[14]=edges; State[15]=vertex; State[16]=1u; State[17]=Capacity; State[18]=Planes-1u; State[19]=Profile;
+    DeviceMemoryBarrier();
+    InterlockedCompareExchange(State[0],4u,1u,previous);
+    if (previous != 4u) failRibbon(); // ONLY exact Ready admits the consumer.
+}

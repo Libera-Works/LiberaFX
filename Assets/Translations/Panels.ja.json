@@ -1,4 +1,8 @@
 {
+  "Panels.Advanced": "詳細",
+  "Panels.AdvancedConnectedFallback": "接続中 · 未接続時の値 {0}",
+  "Panels.AdvancedSummary": "詳細: 変更 {0}、接続 {1}、入力エラー {2}",
+  "Panels.AdvancedNodeDiagnostic": "ノードに診断があります。内容を確認してください。",
   "Panels.InspectorLock": "このノードにインスペクターを固定",
   "Panels.InspectorUnlock": "固定を解除してグラフの選択に追従",
   "Panels.InspectorResize": "ドラッグしてパラメーター列の幅を調整",

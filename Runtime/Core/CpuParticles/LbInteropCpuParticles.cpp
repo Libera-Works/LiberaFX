@@ -31,6 +31,295 @@ auto readCpuParticleScope(const uint8_t containerId[16], uint64_t instanceId,
     return true;
 }
 
+namespace {
+struct JournalBuffer final {
+    void* data;
+    std::size_t bytes;
+};
+
+auto journalBuffersValid(const std::array<JournalBuffer, 4>& buffers) noexcept -> bool
+{
+    for (auto index = std::size_t{}; index < buffers.size(); ++index)
+    {
+        const auto address = reinterpret_cast<std::uintptr_t>(buffers[index].data);
+        const auto bytes = buffers[index].bytes;
+        if (!bytes)
+        {
+            continue;
+        }
+        if (!buffers[index].data || address % 8 ||
+            bytes > std::numeric_limits<std::uintptr_t>::max() - address)
+        {
+            return false;
+        }
+        for (auto other = std::size_t{}; other < index; ++other)
+        {
+            const auto otherBytes = buffers[other].bytes;
+            if (!otherBytes)
+            {
+                continue;
+            }
+            const auto otherAddress = reinterpret_cast<std::uintptr_t>(buffers[other].data);
+            if (address < otherAddress + otherBytes && otherAddress < address + bytes)
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+}
+
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_topology_capture(
+    LibraSpawnableHostHandle host, uint64_t hostGeneration, const uint8_t containerId[16],
+    uint64_t instanceId, const uint8_t systemId[16],
+    LibraCpuTopologyLifecycleEvent* events, uint32_t eventCapacity,
+    void* eventScratch, uint64_t eventScratchBytes, uint32_t* eventCount,
+    LibraCpuTopologyNode* nodes, uint32_t nodeCapacity,
+    void* nodeScratch, uint64_t nodeScratchBytes, uint32_t* nodeCount,
+    uint64_t* epoch, uint64_t* token)
+{
+    using NativeEvent = liberafx::CpuParticleLifecycleEvent;
+    using Node = liberafx::topology::Node;
+    static_assert(sizeof(LibraCpuTopologyLifecycleEvent) == 40 &&
+        alignof(LibraCpuTopologyLifecycleEvent) == 8);
+    static_assert(offsetof(LibraCpuTopologyLifecycleEvent, particle) == 8 &&
+        offsetof(LibraCpuTopologyLifecycleEvent, position) == 16);
+    static_assert(sizeof(NativeEvent) == 40 && alignof(NativeEvent) <= 8 &&
+        std::is_trivially_destructible_v<NativeEvent>);
+    static_assert(sizeof(Node) == sizeof(LibraCpuTopologyNode) && alignof(Node) <= 8 &&
+        std::is_trivially_copyable_v<Node> && std::is_trivially_destructible_v<Node>);
+    if (eventCount) { *eventCount = 0; }
+    if (nodeCount) { *nodeCount = 0; }
+    if (epoch) { *epoch = 0; }
+    if (token) { *token = 0; }
+    auto scope = liberafx::SpawnableScope{};
+    if (!eventCount || !nodeCount || !epoch || !token || !systemId ||
+        !readCpuParticleScope(containerId, instanceId, scope) ||
+        (eventCapacity && (!events || !eventScratch)) ||
+        (nodeCapacity && (!nodes || !nodeScratch)))
+    {
+        return LIBRA_INVALID_ARGUMENT;
+    }
+    auto systemCopy = std::array<std::uint8_t, 16>{};
+    std::memcpy(systemCopy.data(), systemId, systemCopy.size());
+    if (eventCapacity > std::numeric_limits<std::size_t>::max() / sizeof(NativeEvent) ||
+        nodeCapacity > std::numeric_limits<std::size_t>::max() / sizeof(Node))
+    {
+        return LIBRA_ARITHMETIC_OVERFLOW;
+    }
+    const auto eventBytes = static_cast<std::size_t>(eventCapacity) * sizeof(NativeEvent);
+    const auto nodeBytes = static_cast<std::size_t>(nodeCapacity) * sizeof(Node);
+    if (eventScratchBytes < eventBytes || nodeScratchBytes < nodeBytes)
+    {
+        return LIBRA_INSUFFICIENT_WORK;
+    }
+    if (!journalBuffersValid({{{events, eventBytes}, {eventScratch, eventBytes},
+        {nodes, nodeBytes}, {nodeScratch, nodeBytes}}}))
+    {
+        return LIBRA_INVALID_ARGUMENT;
+    }
+    return guardedSpawnable(host, [&]() -> LibraResult
+    {
+        // Array new establishes the array lifetime required for indexing.
+        // Zero overhead relies on CWG 2382 and the MSVC/Itanium ABIs.
+        auto nativeEvents = eventCapacity ? ::new (eventScratch) NativeEvent[eventCapacity] : nullptr;
+        auto nativeNodes = nodeCapacity ? ::new (nodeScratch) Node[nodeCapacity] : nullptr;
+        auto nativeEventCount = std::size_t{};
+        auto nativeNodeCount = std::size_t{};
+        auto nativeEpoch = std::uint64_t{};
+        auto nativeToken = std::uint64_t{};
+        const auto target = liberafx::SpawnableDebugTarget{hostGeneration, scope};
+        const auto result = findSpawnableHost(host)->captureCpuTopologyJournal(target, systemCopy.data(),
+            nativeEvents, eventCapacity, nativeEventCount, nativeNodes, nodeCapacity,
+            nativeNodeCount, nativeEpoch, nativeToken);
+        if (result == liberafx::Result::Ok)
+        {
+            for (auto index = std::size_t{}; index < nativeEventCount; ++index)
+            {
+                auto converted = LibraCpuTopologyLifecycleEvent{};
+                converted.kind = static_cast<std::uint32_t>(nativeEvents[index].kind);
+                converted.particle = nativeEvents[index].particleId;
+                if (nativeEvents[index].kind == liberafx::CpuParticleLifecycleKind::Birth)
+                {
+                    for (auto axis = 0u; axis < 3; ++axis)
+                    {
+                        converted.position[axis] = nativeEvents[index].position[axis];
+                    }
+                }
+                events[index] = converted;
+            }
+            if (nativeNodeCount)
+            {
+                std::memcpy(nodes, nativeNodes, nativeNodeCount * sizeof(*nodes));
+            }
+            *eventCount = static_cast<std::uint32_t>(nativeEventCount);
+            *nodeCount = static_cast<std::uint32_t>(nativeNodeCount);
+            *epoch = nativeEpoch;
+            *token = nativeToken;
+        }
+        for (auto index = std::size_t{}; index < eventCapacity; ++index)
+        {
+            nativeEvents[index].~NativeEvent();
+        }
+        for (auto index = std::size_t{}; index < nodeCapacity; ++index)
+        {
+            nativeNodes[index].~Node();
+        }
+        return toLibraResult(result);
+    });
+}
+
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_topology_commit(
+    LibraSpawnableHostHandle host, uint64_t generation, const uint8_t container[16],
+    uint64_t instance, const uint8_t system[16], uint64_t token)
+{
+    auto scope = liberafx::SpawnableScope{};
+    if (!system || !readCpuParticleScope(container, instance, scope))
+    {
+        return LIBRA_INVALID_ARGUMENT;
+    }
+    return guardedSpawnable(host, [&]() -> LibraResult {
+        return toLibraResult(findSpawnableHost(host)->commitCpuTopologyJournal({generation, scope}, system, token));
+    });
+}
+
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_topology_abort(
+    LibraSpawnableHostHandle host, uint64_t generation, const uint8_t container[16],
+    uint64_t instance, const uint8_t system[16], uint64_t token)
+{
+    auto scope = liberafx::SpawnableScope{};
+    if (!system || !readCpuParticleScope(container, instance, scope))
+    {
+        return LIBRA_INVALID_ARGUMENT;
+    }
+    return guardedSpawnable(host, [&]() -> LibraResult {
+        return toLibraResult(findSpawnableHost(host)->abortCpuTopologyJournal({generation, scope}, system, token));
+    });
+}
+
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_topology_validate(
+    LibraSpawnableHostHandle host, uint64_t generation, const uint8_t container[16],
+    uint64_t instance, const uint8_t system[16], uint64_t epoch)
+{
+    auto scope = liberafx::SpawnableScope{};
+    if (!system || !readCpuParticleScope(container, instance, scope))
+    {
+        return LIBRA_INVALID_ARGUMENT;
+    }
+    return guardedSpawnable(host, [&]() -> LibraResult {
+        return toLibraResult(findSpawnableHost(host)->validateCpuTopologyJournal({generation, scope}, system, epoch));
+    });
+}
+
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_topology_snapshot(
+    LibraSpawnableHostHandle host, uint64_t hostGeneration, const uint8_t containerId[16],
+    uint64_t instanceId, const uint8_t systemId[16], LibraCpuTopologyNode* nodes,
+    uint32_t capacity, void* scratch, uint64_t scratchBytes, uint32_t* written)
+{
+    using Node = liberafx::topology::Node;
+    using NodeRef = liberafx::topology::NodeRef;
+    static_assert(std::is_standard_layout_v<Node> && std::is_standard_layout_v<NodeRef>);
+    static_assert(std::is_trivially_copyable_v<Node> && std::is_trivially_destructible_v<Node>);
+    static_assert(sizeof(Node) == sizeof(LibraCpuTopologyNode) && alignof(Node) <= 8);
+    static_assert(offsetof(Node, ref) == 0 && offsetof(NodeRef, scope) == offsetof(LibraCpuTopologyNode, scope));
+    static_assert(offsetof(NodeRef, owner) == offsetof(LibraCpuTopologyNode, owner));
+    static_assert(offsetof(NodeRef, instance) == offsetof(LibraCpuTopologyNode, instance));
+    static_assert(offsetof(NodeRef, generation) == offsetof(LibraCpuTopologyNode, generation));
+    static_assert(offsetof(NodeRef, system) == offsetof(LibraCpuTopologyNode, system));
+    static_assert(offsetof(NodeRef, particle) == offsetof(LibraCpuTopologyNode, particle));
+    static_assert(offsetof(Node, position) == offsetof(LibraCpuTopologyNode, position));
+    static_assert(offsetof(Node, group) == offsetof(LibraCpuTopologyNode, group));
+    static_assert(offsetof(Node, order) == offsetof(LibraCpuTopologyNode, order));
+    if (written)
+    {
+        *written = 0;
+    }
+    auto scope = liberafx::SpawnableScope{};
+    if (!written || !systemId || !readCpuParticleScope(containerId, instanceId, scope) ||
+        (capacity && (!nodes || !scratch)))
+    {
+        return LIBRA_INVALID_ARGUMENT;
+    }
+    auto systemCopy = std::array<std::uint8_t, 16>{};
+    std::memcpy(systemCopy.data(), systemId, systemCopy.size());
+    if (capacity > std::numeric_limits<std::size_t>::max() / sizeof(Node))
+    {
+        return LIBRA_ARITHMETIC_OVERFLOW;
+    }
+    auto bytes = static_cast<std::size_t>(capacity) * sizeof(Node);
+    if (scratchBytes < bytes)
+    {
+        return LIBRA_INSUFFICIENT_WORK;
+    }
+    if (capacity)
+    {
+        auto scratchAddress = reinterpret_cast<std::uintptr_t>(scratch);
+        auto outputAddress = reinterpret_cast<std::uintptr_t>(nodes);
+        auto maxAddress = std::numeric_limits<std::uintptr_t>::max();
+        if (scratchAddress % 8 != 0 || outputAddress % alignof(LibraCpuTopologyNode) != 0 ||
+            bytes > maxAddress - scratchAddress || bytes > maxAddress - outputAddress)
+        {
+            return LIBRA_INVALID_ARGUMENT;
+        }
+        if (scratchAddress < outputAddress + bytes && outputAddress < scratchAddress + bytes)
+        {
+            return LIBRA_INVALID_ARGUMENT;
+        }
+    }
+    return guardedSpawnable(host, [&]() -> LibraResult
+    {
+        auto target = liberafx::SpawnableDebugTarget{hostGeneration, scope};
+        auto nativeHost = findSpawnableHost(host);
+        auto count = std::size_t{};
+        // A zero-capacity snapshot validates the generation, host state and
+        // scope using the snapshot's own rules, before scratch is touched.
+        // InsufficientWork here means that this valid system has live nodes.
+        auto result = nativeHost->cpuTopologySnapshot(target, systemCopy.data(), nullptr, 0, count);
+        if (result != liberafx::Result::InsufficientWork)
+        {
+            return toLibraResult(result);
+        }
+        auto liveCount = std::size_t{};
+        result = nativeHost->cpuParticleCount(scope, systemCopy.data(), liveCount);
+        if (result != liberafx::Result::Ok)
+        {
+            return toLibraResult(result);
+        }
+        if (!liveCount)
+        {
+            return LIBRA_INTERNAL_ERROR;
+        }
+        if (liveCount > capacity)
+        {
+            return LIBRA_INSUFFICIENT_WORK;
+        }
+        // guardedSpawnable holds the registry lock across validation, count
+        // and copy, checks the owner and excludes pending debug jobs. No host
+        // operation or callback runs between these reads.
+        // Zero overhead relies on CWG 2382 and the MSVC/Itanium ABIs.
+        auto nativeNodes = ::new (scratch) Node[liveCount];
+        result = nativeHost->cpuTopologySnapshot(target, systemCopy.data(), nativeNodes, liveCount, count);
+        if (result == liberafx::Result::Ok && count != liveCount)
+        {
+            result = liberafx::Result::NotReady;
+        }
+        if (result == liberafx::Result::Ok)
+        {
+            std::memcpy(nodes, nativeNodes, count * sizeof(*nodes));
+        }
+        for (auto index = std::size_t{}; index < liveCount; ++index)
+        {
+            nativeNodes[index].~Node();
+        }
+        if (result == liberafx::Result::Ok)
+        {
+            *written = static_cast<std::uint32_t>(count);
+        }
+        return toLibraResult(result);
+    });
+}
+
 LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_particle_count(
     LibraSpawnableHostHandle host, const uint8_t* id, uint32_t* outCount)
 {

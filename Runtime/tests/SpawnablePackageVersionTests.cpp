@@ -34,6 +34,22 @@ int main()
     auto package = liberafx::SpawnablePackage{};
     require(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) == liberafx::Result::Ok);
     require(package.packageVersion == 13 && package.templates.empty());
+    auto future = bytes;
+    put(future.data() + 4, 7, 2);
+    package.parentBytecode = {42};
+    require(liberafx::loadSpawnablePackage(future.data(), future.size(), package) ==
+        liberafx::Result::UnsupportedBinary);
+    require(package.parentBytecode == std::vector<std::uint8_t>{42});
+    auto dynamic = bytes;
+    dynamic.push_back(1); // Root keep-alive flag, no child templates.
+    put(dynamic.data() + 4, 6, 2);
+    put(dynamic.data() + 8, dynamic.size(), 8);
+    require(liberafx::loadSpawnablePackage(dynamic.data(), dynamic.size(), package) == liberafx::Result::Ok);
+    require(package.dynamicEmissionKeepAlive);
+    dynamic.back() = 0;
+    require(liberafx::loadSpawnablePackage(dynamic.data(), dynamic.size(), package) == liberafx::Result::InvalidBinary);
+    dynamic.back() = 2;
+    require(liberafx::loadSpawnablePackage(dynamic.data(), dynamic.size(), package) == liberafx::Result::InvalidBinary);
     for (auto version = 1u; version < 5; ++version)
     {
         put(bytes.data() + 4, version, 2);

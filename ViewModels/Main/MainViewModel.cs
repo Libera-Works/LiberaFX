@@ -201,6 +201,9 @@ public partial class MainViewModel : ViewModelBase
     public IAsyncRelayCommand SaveProjectAsCommand { get; }
 
     public IAsyncRelayCommand ExportVfxCommand { get; }
+    public IAsyncRelayCommand ExportCpuRibbonDiagnosticCommand { get; }
+    public IAsyncRelayCommand ExportCpuSpriteTopologyCommand { get; }
+    public IAsyncRelayCommand ExportCpuRibbonMaterialCommand { get; }
 
     public IReadOnlyList<string> ColorSchemes => _themeSettings.ColorSchemes;
     public string AppearanceWarnings => _themeSettings.LoadWarnings;
@@ -257,6 +260,9 @@ public partial class MainViewModel : ViewModelBase
             if (e.PropertyName == nameof(ActiveGraphProvider.Graph)) OnPropertyChanged(nameof(Graph));
         };
         Extensions = new EditorExtensionHost(ActiveGraphProvider);
+        ExportCpuRibbonDiagnosticCommand = new AsyncRelayCommand(ExportCpuRibbonDiagnosticAsync, () => ActiveDocument is not null);
+        ExportCpuSpriteTopologyCommand = new AsyncRelayCommand(ExportCpuSpriteTopologyAsync, () => ActiveDocument is not null);
+        ExportCpuRibbonMaterialCommand = new AsyncRelayCommand(ExportCpuRibbonMaterialAsync, () => ActiveDocument is not null);
         _dockFactory = new DockFactory(ActiveGraphProvider, initialDocument, this);
         Layout = _dockFactory.CreateLayout();
         _dockFactory.InitLayout(Layout);
@@ -330,6 +336,9 @@ public partial class MainViewModel : ViewModelBase
         SaveProjectCommand?.NotifyCanExecuteChanged();
         SaveProjectAsCommand?.NotifyCanExecuteChanged();
         ExportVfxCommand?.NotifyCanExecuteChanged();
+        ExportCpuRibbonDiagnosticCommand?.NotifyCanExecuteChanged();
+        ExportCpuSpriteTopologyCommand?.NotifyCanExecuteChanged();
+        ExportCpuRibbonMaterialCommand?.NotifyCanExecuteChanged();
         ForceRefreshPreviewCommand?.NotifyCanExecuteChanged();
     }
 

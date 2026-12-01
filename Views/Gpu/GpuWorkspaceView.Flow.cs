@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -9,9 +10,11 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LibraGpu.Core;
+using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Panels;
+using LiberaFx.Views.Graph;
 
 namespace LiberaFx.Views.Gpu;
 
@@ -21,7 +24,8 @@ public partial class GpuWorkspaceView : UserControl
     {
         var vm = Workspace!;
         FlowPanel.Children.Clear();
-        var map = GpuFlowVisualization.Create(vm.State);
+        var topologyDraft = ParticleTopology.Read(vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId)?.Parameters);
+        var map = GpuFlowVisualization.Create(vm.State, allowSourceCompilation: topologyDraft is null);
         var resourceText = LocalizationService.Shared;
         var resources = new StackPanel { Spacing = 6 };
         resources.Children.Add(new TextBlock { Text = resourceText.Get("Gpu.ResourcesTargets"), FontWeight = FontWeight.SemiBold });
@@ -47,6 +51,18 @@ public partial class GpuWorkspaceView : UserControl
             MaxWidth = 640,
             Foreground = ThemeSettingsService.EditorBrush("GraphParameter")
         });
+        if (!ParticleAuthoringCapabilities.TrailChainAvailable)
+            FlowPanel.Children.Add(new TextBlock
+            {
+                Name = "TrailChainUnavailable",
+                Text = resourceText.Get("Particle.TrailChainUnavailable"),
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 640,
+                Foreground = ThemeSettingsService.EditorBrush("GraphParameter")
+            });
+        else
+            FlowPanel.Children.Add(new ParticleTopologyEditorView(vm.Graph, vm.ContainerId));
+        AddTopologyDraftNotice(vm);
         for (var i = 0; i < map.Steps.Count; i++)
         {
             var step = map.Steps[i];
@@ -250,6 +266,44 @@ public partial class GpuWorkspaceView : UserControl
                 FlowPanel.Children.Add(new TextBlock { Text = $"… {map.Diagnostics.Count - 8} more diagnostics" });
         }
     }
+
+    private void AddTopologyDraftNotice(GpuWorkspaceViewModel vm)
+    {
+        if (ParticleAuthoringCapabilities.TrailChainAvailable ||
+            vm.TopologyStatus != GpuTopologyStatus.DraftUnsupported) return;
+        var text = LocalizationService.Shared;
+        FlowPanel.Children.Add(new TextBlock
+        {
+            Name = "TopologyDraftWarning",
+            Text = text.Get("Particle.TopologyDraftWarning"),
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 640
+        });
+        var remove = new Button
+        {
+            Name = "RemoveParticleTopologyDraft", Content = text.Get("Particle.TopologyRemoveDraft"),
+            IsEnabled = vm.CanRemoveTopologyDraft, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
+        };
+        var hint = text.Get(vm.CanRemoveTopologyDraft ? "Particle.TopologyRemoveHelp" : "Particle.TopologyRemoveUnavailable");
+        ToolTip.SetTip(remove, hint);
+        AutomationProperties.SetName(remove, text.Get("Particle.TopologyRemoveDraft"));
+        AutomationProperties.SetHelpText(remove, hint);
+        remove.Click += (_, _) =>
+        {
+            if (!ReferenceEquals(Workspace, vm) || !vm.CanRemoveTopologyDraft) return;
+            try { vm.Graph.SetParticleTopology(vm.Graph.GetNode(vm.ContainerId), ParticleTopology.Encode(null)); }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
+            { Status.Text = LocalizationService.Shared.Get("Particle.TopologyEditUnavailable"); }
+        };
+        FlowPanel.Children.Add(remove);
+        if (!vm.CanRemoveTopologyDraft)
+            FlowPanel.Children.Add(new TextBlock
+            {
+                Text = text.Get("Particle.TopologyRemoveUnavailable"),
+                TextWrapping = TextWrapping.Wrap, MaxWidth = 640
+            });
+    }
+
     private void AddEmitterShapeControls(StackPanel panel, GpuWorkspaceViewModel vm, FlowStep flow)
     {
         var current = flow.SpawnShape ?? new GpuSpawnShapeSettings();

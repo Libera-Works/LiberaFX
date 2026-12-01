@@ -14,6 +14,9 @@ namespace LiberaFx.Services.Compilation;
 /// <summary>Compiles normal CPU VM programs, not the GPU language. Stage UUIDs remain document state.</summary>
 public static class CpuParticleCompilation
 {
+    private static readonly Guid SpriteDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000004");
+    private static readonly Guid SpriteAnimationDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000064");
+
     public static GraphSnapshot LowerEmitters(GraphSnapshot graph)
     {
         var counters = new Dictionary<Guid, Guid>();
@@ -57,6 +60,7 @@ public static class CpuParticleCompilation
     public static (GraphSnapshot Graph, byte[] Payload, IReadOnlyDictionary<Guid, Guid> SignalTypes) Lower(
         GraphSnapshot original, IRenderResourceBindingContext? resources, VfxCompileOptions? options)
     {
+        ParticleTopology.RejectUnsupported(original);
         CpuParticleSchema.ValidateContext(original);
         var graph = GroupBoundaryLowering.Lower(original);
         var systems = graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)).ToArray();
@@ -97,7 +101,9 @@ public static class CpuParticleCompilation
         }
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
-        writer.Write(2u);
+        var dynamicRate = systems.Any(system => graph.Connections.Any(edge =>
+            edge.TargetNodeId == system.Id && edge.TargetPortId == "rate"));
+        writer.Write(dynamicRate ? 3u : 2u);
         writer.Write(systems.Length);
         foreach (var system in systems)
         {
@@ -165,6 +171,20 @@ public static class CpuParticleCompilation
                 }
             }
             writer.Write((uint)customCount);
+            if (dynamicRate)
+            {
+                var rateEdge = graph.Connections.SingleOrDefault(edge =>
+                    edge.TargetNodeId == system.Id && edge.TargetPortId == "rate");
+                if (rateEdge is not null && emission is not null)
+                    throw new InvalidDataException("CPU Particle cannot use both rate and emitted inputs.");
+                if (rateEdge is not null && ids.Contains(rateEdge.SourceNodeId))
+                    throw new InvalidDataException("CPU Particle rate must come from an ordinary outer Float node.");
+                var component = rateEdge is null ? 0 : Component(graph, rateEdge);
+                if (component is < 0 or > 3)
+                    throw new InvalidDataException("Invalid CPU Particle rate source component.");
+                GuidId(writer, rateEdge?.SourceNodeId ?? Guid.Empty);
+                writer.Write(component);
+            }
             foreach (var (stage, stageGraph, entry, loweredAttrs) in stageEntries)
             {
                 var io = new List<Io>();
@@ -223,6 +243,18 @@ public static class CpuParticleCompilation
                     LowerBoundaries(loweredAttrs), stage.Id,
                     emitterRows[system.Id], out var matrixBindings, system);
                 io.AddRange(matrixBindings.Select(binding => new Io(0, 4, binding.Inner, binding.Outer, 0)));
+                if (dynamicRate && graph.Connections.SingleOrDefault(edge =>
+                        edge.TargetNodeId == system.Id && edge.TargetPortId == "rate") is { } rateInput)
+                {
+                    foreach (var emitter in loweredAttrs.Nodes.Where(node =>
+                        CpuParticleSchema.Name(node.Kind) == "CpuParticleEmitterInput" &&
+                        loweredAttrs.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == "rate")))
+                    {
+                        var inner = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(
+                            $"LiberaFx.cpu-emitter.v1:{emitter.Id:D}:emitter-in-rate")).AsSpan(0, 16), true);
+                        io.Add(new Io(0, 1, inner, rateInput.SourceNodeId, Component(graph, rateInput)));
+                    }
+                }
                 var program = VfxProgram.CompileForPackage(lowered, out var render, resourceContext: resources, options: options);
                 if (render.Length != 0 && lowered.Nodes.Any(node => RenderProgramBindings.IsRenderNode(node.Kind)))
                 {
@@ -646,6 +678,12 @@ public static class CpuParticleCompilation
 
     public static object[] Draws(GraphSnapshot graph, IRenderResourceBindingContext? resources, VfxCompileOptions? options = null)
     {
+        ParticleTopology.RejectUnsupported(graph);
+        return CollectDraws(graph, resources, options);
+    }
+
+    private static object[] CollectDraws(GraphSnapshot graph, IRenderResourceBindingContext? resources, VfxCompileOptions? options)
+    {
         var flat = GroupBoundaryLowering.Lower(ProceduralLowering.Lower(graph));
         var systems = new List<(GraphNodeSnapshot Node, IReadOnlyList<Guid> Scope)>();
         void Visit(GraphSnapshot current, IReadOnlyList<Guid> scope)
@@ -667,6 +705,20 @@ public static class CpuParticleCompilation
             }
         }
         Visit(graph, []);
+        foreach (var item in systems)
+        {
+            foreach (var draw in item.Node.ChildGraph!.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)))
+            {
+                var renderer = GraphNodeDefinition.Find(draw.Kind);
+                if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != SpriteAnimationDrawTypeId))
+                {
+                    var type = renderer?.QualifiedName ?? draw.Kind.Value;
+                    throw new InvalidDataException(
+                        $"CPU renderer '{type}' (node {draw.Id:D}) is not supported by this compiler. " +
+                        "Replace it with CPU Particle Sprite Draw or CPU Particle Sprite Animation Draw.");
+                }
+            }
+        }
         var flatNodes = flat.Nodes.ToDictionary(n => n.Id);
         var flatIncoming = flat.Connections.ToLookup(e => e.TargetNodeId);
         var emptyScopes = new Dictionary<Guid, IReadOnlyList<Guid>>();
@@ -680,7 +732,7 @@ public static class CpuParticleCompilation
         {
             var system = item.Node;
             JsonElement? OptionalParam(string id) => draw.Parameters?.FirstOrDefault(p => p.Id == id)?.Value;
-            var isSpriteAnim = CpuParticleSchema.Name(draw.Kind) == "CpuParticleSpriteAnimationDraw";
+            var isSpriteAnim = GraphNodeDefinition.Find(draw.Kind)!.TypeId == SpriteAnimationDrawTypeId;
             var path = "builtin:white";
             var scope = resources?.GetInstancePath(draw.Id, item.Scope) ?? item.Scope;
             if (isSpriteAnim && OptionalParam("assetPath") is { ValueKind: JsonValueKind.String } spritePath)
@@ -812,12 +864,13 @@ public static class CpuParticleCompilation
 
     public static byte[] AddDraws(byte[] scene, GraphSnapshot graph, IRenderResourceBindingContext? resources, VfxCompileOptions? options = null)
     {
+        ParticleTopology.RejectUnsupported(graph);
         if (!Contains(graph))
         {
             return scene;
         }
         var root = System.Text.Json.Nodes.JsonNode.Parse(scene)!.AsObject();
-        var descriptors = Draws(graph, resources, options).Cast<CpuParticleDrawDescriptor>().ToArray();
+        var descriptors = CollectDraws(graph, resources, options).Cast<CpuParticleDrawDescriptor>().ToArray();
         var draws = JsonSerializer.SerializeToNode(descriptors);
         if (draws!.AsArray().Any(d => d?["proceduralMaterial"] is not null || d?["proceduralTexture"] is not null))
         {

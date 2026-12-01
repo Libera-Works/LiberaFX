@@ -36,7 +36,11 @@ internal static class ChatSourceTests
         Reject(() => new OpenAiCompatibleChatAdapter("https://key@example.com/v1/chat/completions", "model", ""));
         if (!ChatMcpClient.NeedsConfirmation("libera_graph_enter") ||
             !ChatMcpClient.NeedsConfirmation("libera_graph_create_node") ||
-            ChatMcpClient.NeedsConfirmation("libera_graph_read"))
+            !ChatMcpClient.NeedsConfirmation("libera_graph_set_particle_topology") ||
+            ChatMcpClient.NeedsConfirmation("libera_graph_read") ||
+            ChatMcpClient.NeedsConfirmation("libera_graph_particle_capabilities") ||
+            ChatMcpClient.NeedsConfirmation("libera_graph_read_particle_topology") ||
+            ChatMcpClient.NeedsConfirmation("libera_graph_inspect_particle_topology"))
             throw new Exception("Chat must confirm all graph-changing/navigation tools.");
 
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());

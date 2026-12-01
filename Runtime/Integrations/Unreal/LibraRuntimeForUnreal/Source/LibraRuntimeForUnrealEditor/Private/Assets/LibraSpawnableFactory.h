@@ -21,8 +21,11 @@ public:
     virtual bool CanReimport(UObject* object, TArray<FString>& outFilenames) override;
     virtual void SetReimportPaths(UObject* object, const TArray<FString>& newPaths) override;
     virtual EReimportResult::Type Reimport(UObject* object) override;
+    void BeginManagedReimport(UObject* object);
+    void EndManagedReimport(UObject* object, bool succeeded);
 
 private:
+    TMap<TWeakObjectPtr<UObject>, FString> managedCpuDirectPreviousPaths;
     static bool ReadPackage(const FString& filename, TArray<uint8>& bytes);
     static void UpdateImportData(ULibraSpawnableAsset& asset, const FString& filename);
 };

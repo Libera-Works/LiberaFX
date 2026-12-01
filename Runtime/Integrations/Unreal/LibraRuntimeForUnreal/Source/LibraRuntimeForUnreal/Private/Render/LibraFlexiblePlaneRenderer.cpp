@@ -449,7 +449,11 @@ bool FLibraFlexiblePlaneRenderer::Update(double time, const FTransform& worldTra
     {
         upload.Indices.Add(geometry_.indices()[index]);
     }
-    primitive_->SetGeometry(upload.Vertices, upload.Indices, upload.Fence, worldTransform);
+    if (!primitive_->SetGeometry(upload.Vertices, upload.Indices, upload.Fence, worldTransform))
+    {
+        error = TEXT("Flexible Plane scene geometry was not accepted.");
+        return false;
+    }
     nextGeometryUploadBuffer_ = (nextGeometryUploadBuffer_ + 1) %
         UE_ARRAY_COUNT(geometryUploadBuffers_);
     return true;

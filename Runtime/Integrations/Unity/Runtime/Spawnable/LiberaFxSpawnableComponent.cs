@@ -116,7 +116,11 @@ namespace LiberaFx.Unity
 
         public bool IsRootFinished => rootFinished;
         public bool IsForceTerminated => effectForced;
-        public bool IsPaused => paused && host != null && !rootFinished && !effectForced;
+        public bool IsPaused => paused && (host != null
+#if LIBERAFX_CPU_RIBBON_EXPERIMENTAL_COMPONENTS
+            || cpuRibbonDiagnostic
+#endif
+            ) && !rootFinished && !effectForced;
         private bool paused;
         public double ElapsedTime => elapsed;
         public double RealElapsedTime => realElapsed;
@@ -514,6 +518,14 @@ namespace LiberaFx.Unity
 
         public NativeResult Play(bool restart = true)
         {
+#if LIBERAFX_CPU_RIBBON_EXPERIMENTAL_COMPONENTS
+            if (cpuRibbonDiagnostic)
+            {
+                if (!restart) return Report(NativeResult.Busy, "Stop the private diagnostic before normal playback.");
+                var diagnosticStop = Stop();
+                if (diagnosticStop != NativeResult.Ok) return diagnosticStop;
+            }
+#endif
             if (!effect || effect.PackageBytes == null || effect.PackageBytes.Length == 0)
                 return Report(NativeResult.InvalidArgument, "Assign a nonempty LiberaFx Spawnable package.");
             if (host != null && !restart)
@@ -861,6 +873,9 @@ namespace LiberaFx.Unity
         public NativeResult Pause()
         {
             UnityInstanceSession.RequireMainThread();
+#if LIBERAFX_CPU_RIBBON_EXPERIMENTAL_COMPONENTS
+            if (cpuRibbonDiagnostic) { paused = true; return NativeResult.Ok; }
+#endif
             if (host == null || rootFinished || effectForced) return NativeResult.NotReady;
             paused = true;
             return NativeResult.Ok;
@@ -869,6 +884,9 @@ namespace LiberaFx.Unity
         public NativeResult Resume()
         {
             UnityInstanceSession.RequireMainThread();
+#if LIBERAFX_CPU_RIBBON_EXPERIMENTAL_COMPONENTS
+            if (cpuRibbonDiagnostic) { paused = false; return NativeResult.Ok; }
+#endif
             if (host == null || rootFinished || effectForced) return NativeResult.NotReady;
             paused = false;
             return NativeResult.Ok;
@@ -877,6 +895,17 @@ namespace LiberaFx.Unity
         public NativeResult Stop()
         {
             paused = false;
+#if LIBERAFX_CPU_RIBBON_EXPERIMENTAL_COMPONENTS
+            if (cpuRibbonDiagnostic)
+            {
+                var diagnostic = cpuRibbonDiagnostic;
+                cpuRibbonDiagnostic = null;
+                cpuRibbonSource = null;
+                var closed = diagnostic.StopPrivate();
+                Destroy(diagnostic);
+                if (!closed) return Report(NativeResult.NotReady, "CPU Ribbon diagnostic retirement or Host teardown is unproven.");
+            }
+#endif
             var current = host;
             if (current == null)
             {
@@ -920,16 +949,17 @@ namespace LiberaFx.Unity
             var containersResult = candidate.GetRootPayload(
                 SpawnableTemplatePayloadKind.GpuContainers, out var containers);
             var rootContainers = GetPayload(containersResult, containers);
-            if (autoDestroyWhenIdle && LiberaFxUnityBindingLookup.HasGpuContainers(rootContainers))
+            var countResult = candidate.GetTemplateCount(out var count);
+            if (countResult != NativeResult.Ok || count > MaximumTemplates)
+                throw new InvalidOperationException("Native template count is invalid or exceeds " + MaximumTemplates + ".");
+            var rootKeepAlive = ReadRootDynamicEmissionKeepAlive(packageBytes, count);
+            if (autoDestroyWhenIdle && !rootKeepAlive && LiberaFxUnityBindingLookup.HasGpuContainers(rootContainers))
                 throw new NotSupportedException(
                     "Root GPU programs cannot auto-drain with AutoDestroyWhenIdle. Set AutoDestroyWhenIdle=false " +
                     "and call RequestNaturalEnd or Stop explicitly.");
             var rootPrograms = GetGpuProgramsPayload(candidate, null, rootContainers);
             var root = bindings.Prepare("root", rootRender, rootContainers, rootPrograms, true);
 
-            var countResult = candidate.GetTemplateCount(out var count);
-            if (countResult != NativeResult.Ok || count > MaximumTemplates)
-                throw new InvalidOperationException("Native template count is invalid or exceeds " + MaximumTemplates + ".");
             var templates = new Dictionary<string, LiberaFxPreparedScope>(StringComparer.Ordinal);
             for (ulong index = 0; index < count; ++index)
             {
@@ -1011,9 +1041,19 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Spawnable package header is invalid.");
             var format = package[4] | package[5] << 8;
             var headerSize = package[6] | package[7] << 8;
-            if (format < 1 || format > 5 || headerSize != 24 || package[24] > 1)
+            if (format < 1 || format > 6 || headerSize != 24 || package[24] > 1)
                 throw new InvalidOperationException("Spawnable package header version or flags are unsupported.");
             return package[24] != 0;
+        }
+
+        private static bool ReadRootDynamicEmissionKeepAlive(byte[] package, ulong templateCount)
+        {
+            var format = package[4] | package[5] << 8;
+            if (format != 6) return false;
+            var position = (long)package.Length - (long)templateCount - 1;
+            if (position < 25 || package[(int)position] > 1)
+                throw new InvalidOperationException("Invalid dynamic emission keep-alive metadata.");
+            return package[(int)position] != 0;
         }
 
         private void OnDisable()

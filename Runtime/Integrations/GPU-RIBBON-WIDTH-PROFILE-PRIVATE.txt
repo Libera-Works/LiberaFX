@@ -1,0 +1,139 @@
+PRIVATE GPU Ribbon width profile and wave — source-only v12/v13
+================================================================
+Independent per-particle position-history Trail v14/v15:
+GPU-PARTICLE-TRAIL-PRIVATE.txt. Not an implicit migration of this Chain policy;
+Trail writer/UI acceptance remains pending at its source checkpoint.
+NO build, UHT/HLSL compilation, tests or UE launch performed. NO observed pixels,
+runtime/retirement proof, CPU/GPU numerical equivalence or performance evidence.
+UE5.8 DX12 singleGPU only. Unity/Godot consumer NOT connected here.
+
+Author goal: scale particle width, taper/shape it along each connected ordered
+path, optionally animate ONLY width using captured effect-scope time. Single
+and Cross share centers, endpoint RGBA, normalized path UV, full width and
+the SAME evaluated width samples. No CPU particle/geometry readback.
+
+Wire / compatibility
+--------------------
+LFXP v12/schema1 = material-free diagnostic; v13/schema1 = cooked GPU material.
+Unchanged header24+length4 / whole16MiB / companion64KiB / JSONdepth32 / exact
+UTF8 / no raw NUL / whole-container SHA (not provenance/signature/approval).
+v12 root LFGD-PIE v1 descriptor20/program7/companion7.
+v13 root LFGD v1 descriptor23/program9/companion9.
+Same source canonical2, metadata6, LGPK, RendererId, material bindings/contracts.
+New versions accept descriptor.mode Single OR Cross; derive Planes from this
+strict value, never infer from a shader/old asset/filename.
+Exactly two additional REQUIRED descriptor fields:
+  widthProfile: {widthScale:number, keys:[key,...]}
+  widthWave: null OR {amplitude,distanceCycles,cyclesPerSecond,phaseCycles}
+key EXACT fields {distance,value,inSlope,outSlope,inWeight,outWeight,interpolation}.
+widthScale0..10000, keys1..32, strictly ascending normalized distance0..1,
+value0..1e6, slopes±1e6, weights.01...99, integer interpolation0/1/2 =
+Constant/Linear/Cubic (Core FCurve numbering, NOT GPU LUT numbering).
+Wave: A0..1,F0..2,R±10,P0..1; all numbers finite. Unknown fields/modes,
+empty/oversized keys, float overflow/nonzero->zero underflow, nonzero subnormal
+coefficients (DX12 flush-to-zero is not a supported numeric contract) and float-rounded
+distance collisions reject before commit. Input remains immutable.
+Core's double default-weight decision abs(w-1/3)<1e-9 is packed as in/out bits
+BEFORE float conversion; weighted Bezier uses 8 Newton/bisection iterations.
+The internal GPU key ABI is two float4/key (last lane flags), NOT Core ABI.
+
+Old raw/v8/v9/v10/v11 remain exact old descriptor shapes and reject any new
+profile/wave field, even an identity value. Default disabled source/writer
+bytes stay old versions. Explicit scale-only/wave-only feature uses a flat1
+profile and new carrier. Null wave does not evaluate sin/time modulation.
+Normal export/material authority/diagnostic consent gates remain unchanged.
+v13 follows the existing approved cooked asset -> Libra Effect.GpuEffect
+entrypoint, not an actual-material Editor/PIE or raw-preview bypass.
+
+GPU geometry / numerical scope
+------------------------------
+Birth ordering/IDs/links/death/no-reconnect lifecycle remains policy1. It is
+the existing sequential particle chain, NOT per-particle position-history
+Trail. Authored branches/children/other scope clocks remain unsupported.
+Every surviving connected path restarts distance0..1 after a dead gap; no
+joining across missing particles. The existing per-path arc walks are reused.
+Original centers/endpoints stay on the original piecewise-linear centerline.
+Each original edge uses n=max(1,ceil((edgeLength/pathTotal)*16)) equal segments.
+Store raw prefix,total,incomingLength in one extra Metrics float4/slot;
+do NOT subtract rounded normalized prefixes to calculate n. Retain original
+endpoint normalized U exactly. Interior U=(rawPrefix+edgeLength*t)/total.
+RGBA and particle sizeX are linearly interpolated along original edges before
+applying the static profile/wave. Full width =
+  (particle sizeX * widthScale) * max(0,curve(s)) *
+  max(0,1 + A*sin(2*pi*fmod(F*s - temporalCycles + P,1)))
+temporalCycles=fmod(capturedTime,1/abs(R))*R for R!=0, with finite-overflow
+fallback for an infinite reciprocal, matching the Core algorithm in float.
+The wave changes no center/tangent/topology/UV/color. Zero full width is valid.
+No clamping of an invalid input or NaN to a seemingly successful zero.
+Reject nonfinite profile/width/offset/color/position, count overflow or adjacent
+prepared float centers at distance<=1e-6; Guard never publishes partial output.
+Original point side bases preserve the existing GPU smoothed tangent;
+interior points use the original edge tangent/upY/fallback basis. Secondary
+Cross side remains locally orthogonal. Width/profile/wave are evaluated once
+per prepared sample, shared by both planes, NOT once per vertex/plane.
+Fixed1/16 sampling is NOT shape/approximation-error preservation.
+
+CPU Core evaluates distance/curve/wave in double until float output. GPU uses
+float: ceil boundaries/Bezier tolerance/FMA/libm/subnormal handling and large
+time precision can DIFFER. Mathematical semantics, NOT bitwise numerical
+equivalence or identical prepared point counts across CPU/GPU, are connected.
+GPU normalized distances that cannot advance in float fail rather than merge.
+
+Clock / pause
+-------------
+WidthTime is immutable frame.Time captured with the same private root-scope
+frame recorded for particles. This is GT recording intent, NOT GPU accepted
+clock/Host ACK/wall-clock/child-local time. No integration of wave phase.
+Private pause holds the displayed sealed generation and its width. Same
+captured geometry+s+time yields the same pure width function; this does NOT
+add seek/replay support or establish simulation equivalence on seeking.
+The existing main ULibraEffectComponent::EvaluateAtTime explicitly returns
+UnsupportedBinary with the forward-only error for Package OR GpuEffect.
+The low-level private GPU runtime exposes no seek setter. Static inspection,
+not observed Blueprint/transport interaction.
+Child/nested/group topology is still rejected by Root-only source contract.
+CPU rootAge and GPU frame.Time are not claimed numerically interchangeable.
+
+Memory / publication / draw
+--------------------------
+At most16 prepared segments/original edge. Capacity<=256 -> edges<=255 ->
+4080 used segments; allocate16*C=4096. Cross maximum48960 used vertices,
+49152 allocated; Single24480/24576. Nonindexed triangle list, stride48.
+Profile output storage = C*(32 + 4624*Planes) +128 +32*keyCount bytes
+(links, primary/secondary + arc scratch metrics, vertices, State80, Guard48,
+readonly key upload; excludes existing particle/register/program/allocator).
+cap256/Cross/32keys <=2376832 bytes. Included in existing per-pair128MiB-side
+bound before recording; global physical8/backlog2 admission remains.
+One ordered geometry CS, existing one Guard CS, one indirect draw. One small
+profile-only key upload; no extra compute dispatch or geometry readback.
+Disabled profile reuses a dimensions-only existing SRV; no new legacy upload
+or buffer. Profile increases vertex/bandwidth/overdraw cost: UNMEASURED.
+
+State20 words: state14 ORIGINAL topology edges, state15 ACTUAL prepared vertex
+count, state16 lifecycle1, state18=Planes-1, state19=Profile0/1.
+All producers/Guard/VS/neutral metadata validate lower/upper count bounds,
+triangle grouping, mode/profile ancestry, scope/nonce/selector/receipt.
+Profile Single ALSO uses Guard12 (prefix8 + args at byte32), as does Cross.
+Args={state15,1,0,0}; clear zero, publish only after complete valid geometry.
+Old Single stays Guard8 and bounded direct draw; old Cross Guard12 indirect.
+Both material/diagnostic consumers declare SRV+IndirectArgs dependencies.
+Native generations carry immutable mode/profile metadata, current and ancestor
+validation rejects mismatches. Buffers/args stay in existing owners and real
+producer/source-read/draw fences through asynchronous retirement. Stop/reimport
+revokes admission, NOT synchronous drain or permission to unload/mutate code.
+
+Unexecuted focused code / remaining acceptance
+----------------------------------------------
+Native pair tests cover v12/v13 snapshots, both modes, flat/zero width, strict
+key/curve/wave validation, wrong purpose/old-version rejection. Neutral metadata
+tests cover variable segment count, empty/full/bad grouping/bounds/profile.
+Opt-in DEV GPU oracle expands Single/Cross to static taper and moving-wave
+taper, stages first16-segment edge, checks pure width formula, centers, UV,
+zero tip, orthogonal equal Cross widths plus args/count and framebuffer.
+Its historical capacity4096 fixture is explicitly made bounded64 with fresh
+synthetic consistency hash; each case uses a FRESH scope after Stop.
+This DEV staging/wait is NOT production dataflow and is NOT writer evidence.
+NONE EXECUTED. Real C# pair -> Native -> saved asset -> approved host, weighted
+cubic/Constant boundary CPU comparisons, unequal-length/dead-gap/multi-path,
+large time/pause, extreme width/rounding, max budget/retirement, actual material,
+UI task and measured GPU cost await user build + execution authorization.

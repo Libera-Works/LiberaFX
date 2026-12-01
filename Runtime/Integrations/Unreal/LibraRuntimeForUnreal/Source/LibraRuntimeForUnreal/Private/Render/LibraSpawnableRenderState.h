@@ -3,7 +3,10 @@
 #include "CoreMinimal.h"
 
 class ULibraSpawnableComponent;
+class UMaterialInterface;
+enum class ELibraRuntimeResult : uint8;
 namespace liberafx { struct SpawnablePackage; }
+namespace liberafx::topology::internal { struct CpuSpriteTopologyFrame; }
 
 class FLibraSpawnableRenderState final
 {
@@ -11,9 +14,19 @@ public:
     explicit FLibraSpawnableRenderState(ULibraSpawnableComponent& owner);
     ~FLibraSpawnableRenderState();
     bool Prepare(const liberafx::SpawnablePackage& package);
+    // Only after strict LFSA16 scene/identity validation by the component.
+    bool PreparePrivateCpuSpriteTopology(const liberafx::SpawnablePackage& package);
+    bool UpdatePrivateCpuSpriteTopology(double time,
+        const liberafx::topology::internal::CpuSpriteTopologyFrame& frame, FGuid systemId);
+    bool PrivateCpuSpriteMaterialCurrent() const;
+    // Resolution only: callers must independently prove the project/resource
+    // mapping and material shader contract before publishing Ribbon work.
+    bool ResolvePrivateRibbonMaterial(const FString& binding, UMaterialInterface*& material,
+        UMaterialInterface* approvedMaterial = nullptr);
     bool Spawn(FGuid container, int64 instance, double time, uint64 seed);
     void Stop(FGuid container, int64 instance);
     bool Update(double time, bool rootFinished);
+    ELibraRuntimeResult FailureResult() const;
     void UpdateOwnerPresentation();
     int32 DrawCount() const;
     int32 NativeDrawPrimitiveCount() const;

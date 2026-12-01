@@ -1,11 +1,13 @@
 #pragma once
 
+#include "LbCpuTopologyContinuationInternal.h"
 #include "liberafx/LbBuiltinSignals.h"
 #include "liberafx/LbEffectLifecycle.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbVfxRuntime.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -159,6 +161,32 @@ auto passthroughDescriptor(CustomNodeDescriptor &out) noexcept -> void;
 
 namespace liberafx {
 struct SpawnableHost::Impl final {
+  enum class ExecutionReservation : std::uint8_t { None, DirectAdvance, EffectWorld, CpuRibbon };
+  // EffectWorld and private CPU playback admission, plus the explicitly
+  // guarded strict input methods. Not a general Host or renderer lock.
+  std::atomic<ExecutionReservation> executionReservation{ExecutionReservation::None};
+  struct DirectReservation final {
+    std::atomic<ExecutionReservation> &reservation;
+    bool acquired = false;
+    bool ownsReservation = false;
+    explicit DirectReservation(std::atomic<ExecutionReservation> &value, bool enabled = true) noexcept : reservation(value) {
+      if (!enabled) {
+        acquired = true;
+        return;
+      }
+      auto expected = ExecutionReservation::None;
+      acquired = reservation.compare_exchange_strong(expected, ExecutionReservation::DirectAdvance,
+          std::memory_order_acq_rel, std::memory_order_acquire);
+      ownsReservation = acquired;
+    }
+    DirectReservation(const DirectReservation &) = delete;
+    DirectReservation &operator=(const DirectReservation &) = delete;
+    ~DirectReservation() {
+      if (ownsReservation) {
+        reservation.store(ExecutionReservation::None, std::memory_order_release);
+      }
+    }
+  };
   struct InstanceInfo final {
     GeneratorInstanceId id = 0;
     double start = 0;
@@ -227,6 +255,17 @@ struct SpawnableHost::Impl final {
     GeneratorInstanceId instanceId = 0;
     CpuParticleEvent event{};
   };
+  struct TopologyStream final {
+    SpawnableDebugTarget target{};
+    std::array<std::uint8_t, 16> system{};
+  };
+  struct TopologyCoordinatorEntry final {
+    SpawnableDebugTarget target{};
+    std::array<std::uint8_t, 16> system{};
+    std::uint64_t serial = 0;
+    bool captureStarted = false;
+    bool releaseRequested = false;
+  };
 
   spawnable_host_detail::CurveStore rootCurveOverrides;
   SpawnablePackage packageData;
@@ -274,16 +313,120 @@ struct SpawnableHost::Impl final {
   std::uint64_t nextScopeTag = 1;
   std::uint64_t currentOwnerTag = 0;
   std::uint64_t debugGeneration = 0;
+  std::uint64_t topologyEpoch = 1;
+  std::uint64_t topologyCaptureSequence = 0;
+  std::uint64_t topologyCaptureToken = 0;
+  std::uint64_t topologyCaptureCoordinator = 0;
+  std::uint64_t topologyCoordinatorSequence = 0;
+  SpawnableDebugTarget topologyCaptureTarget{};
+  std::array<std::uint8_t, 16> topologyCaptureSystem{};
+  std::vector<TopologyStream> topologyStreams;
+  std::vector<TopologyCoordinatorEntry> topologyCoordinators;
+  // Strict-mode storage for scheduler value cursors. This alone does not
+  // authorize suspension or retry after a phase with partial side effects.
+  std::unique_ptr<topology::detail::CpuTopologyContinuation> topologyContinuation;
+  std::size_t topologyStreamCount = 0;
   bool started = false;
   bool rootEnding = false;
+  // Effect time at which the root stopped creating particles (natural end
+  // request or expiry); +infinity while emitting. Read by GPU adapters.
+  double rootEmissionEnd = std::numeric_limits<double>::infinity();
+  void markRootEmissionEnd(double at) noexcept {
+    if (rootEnding && !(rootEmissionEnd <= at)) rootEmissionEnd = at;
+  }
   bool rootFinished = false;
   bool rootStopped = false;
   bool rootDestroySent = false;
   bool pendingPump = false;
   bool operationActive = false;
+  // Only while the private ribbon playback advances. An unserviced strict
+  // journal at retirement is terminal there, not a delayed successful step.
+  bool cpuRibbonFailOnPending = false;
+  // Only the trusted synchronous maintenance frame sets this pointer.
+  // Public APIs always pass null and remain blocked during execution.
+  const topology::SpawnableCpuRibbonSource *cpuRibbonAuthorizedSource = nullptr;
+  using CpuRibbonBarrier = Result (*)(void *, const SpawnableDebugTarget &,
+                                      const CpuParticleWorld &) noexcept;
+  CpuRibbonBarrier cpuRibbonBarrierCallback = nullptr;
+  void *cpuRibbonBarrierContext = nullptr;
+  SpawnableDebugTarget cpuRibbonBarrierTarget{};
+  bool cpuRibbonBarrierActive = false;
+  bool cpuRibbonOutputQuarantined = false;
+  bool cpuRibbonPublicationBlocked = false;
   bool rootForced = false;
   bool retainForPool = false;
   Result failure = Result::Ok;
+
+  auto cpuRibbonOutputStatus() const noexcept -> Result {
+    if (cpuRibbonFailOnPending && operationActive) {
+      return Result::Busy;
+    }
+    if (cpuRibbonOutputQuarantined) {
+      return failure == Result::Ok ? Result::NotReady : failure;
+    }
+    if (cpuRibbonPublicationBlocked) {
+      return failure == Result::Ok ? Result::NotReady : failure;
+    }
+    return Result::Ok;
+  }
+
+  // Strict capture is a transaction: inputs cannot change between snapshot
+  // and commit. This is not a scheduler pause or a synchronization lock.
+  auto strictTopologyMutationBlocked() const noexcept -> bool {
+    return options.cpuTopologyRequireCoordinator &&
+           (operationActive || topologyCaptureToken != 0);
+  }
+
+  void invalidateTopologyEpoch() noexcept {
+    if (!options.cpuTopologyJournal) {
+      return;
+    }
+    if (topologyEpoch == std::numeric_limits<std::uint64_t>::max()) {
+      failure = Result::CounterOverflow;
+      return;
+    }
+    ++topologyEpoch;
+    topologyStreamCount = 0;
+  }
+
+  auto topologyCaptureBlocksExecution() noexcept -> bool {
+    if (!topologyCaptureToken) {
+      return false;
+    }
+    if (failure != Result::Ok) {
+      clearTopologyCapture();
+      return false;
+    }
+    return true;
+  }
+
+  void clearTopologyCapture() noexcept {
+    topologyCaptureToken = 0;
+    topologyCaptureCoordinator = 0;
+    topologyCaptureTarget = {};
+    topologyCaptureSystem = {};
+  }
+
+  void clearTopologyCoordinators() noexcept {
+    for (auto &entry : topologyCoordinators) {
+      entry = {};
+    }
+  }
+
+  auto hasTopologyStream(const SpawnableDebugTarget &target,
+                         const std::uint8_t systemId[16]) const noexcept -> bool {
+    for (auto index = std::size_t{}; index < topologyStreamCount; ++index) {
+      const auto &stream = topologyStreams[index];
+      if (stream.target.hostGeneration == target.hostGeneration &&
+          stream.target.scope.kind == target.scope.kind &&
+          stream.target.scope.instanceId == target.scope.instanceId &&
+          spawnable_host_detail::sameId(stream.target.scope.containerId, target.scope.containerId) &&
+          spawnable_host_detail::sameId(stream.system.data(), systemId)) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   Impl(SpawnablePackage value, const SpawnableHostOptions &configuration)
       : packageData(std::move(value)), options(configuration),
@@ -307,6 +450,57 @@ struct SpawnableHost::Impl final {
       }
     }
     return nullptr;
+  }
+
+  auto findTopologyCoordinator(const SpawnableDebugTarget &target,
+      const std::uint8_t systemId[16], CpuTopologyCoordinator coordinator) noexcept
+      -> TopologyCoordinatorEntry * {
+    if (!coordinator.serial || coordinator.hostGeneration != target.hostGeneration ||
+        target.hostGeneration != debugGeneration) {
+      return nullptr;
+    }
+    for (auto &entry : topologyCoordinators) {
+      if (!entry.releaseRequested && entry.serial == coordinator.serial &&
+          entry.target.hostGeneration == target.hostGeneration &&
+          entry.target.scope.kind == target.scope.kind &&
+          entry.target.scope.instanceId == target.scope.instanceId &&
+          spawnable_host_detail::sameId(entry.target.scope.containerId, target.scope.containerId) &&
+          spawnable_host_detail::sameId(entry.system.data(), systemId)) {
+        return &entry;
+      }
+    }
+    return nullptr;
+  }
+
+  auto topologyCoordinatorMatches(const SpawnableDebugTarget &target,
+      const std::uint8_t systemId[16], CpuTopologyCoordinator coordinator) noexcept -> bool {
+    if (!options.cpuTopologyRequireCoordinator) {
+      return !coordinator.hostGeneration && !coordinator.serial;
+    }
+    return findTopologyCoordinator(target, systemId, coordinator) != nullptr;
+  }
+
+  void reclaimRetiredTopologyCoordinators() noexcept {
+    for (auto &entry : topologyCoordinators) {
+      if (!entry.serial) {
+        continue;
+      }
+      if (entry.releaseRequested && !entry.captureStarted) {
+        entry = {};
+        continue;
+      }
+      auto live = entry.target.hostGeneration == debugGeneration && !rootStopped && !rootForced;
+      if (live && entry.target.scope.kind == SpawnableScopeKind::Effect) {
+        live = !rootFinished && static_cast<bool>(cpuParticles);
+      } else if (live) {
+        auto state = findTemplate(entry.target.scope.containerId);
+        auto instance = state ? findInstance(*state, entry.target.scope.instanceId) : nullptr;
+        live = instance && static_cast<bool>(instance->cpuParticles);
+      }
+      if (!live) {
+        entry = {};
+      }
+    }
   }
 
   auto findScope(std::uint64_t tag, TemplateState *&state,
@@ -499,6 +693,20 @@ struct SpawnableHost::Impl final {
   }
 
   auto initialize() -> Result;
+  auto topologyJournalWorld(const SpawnableDebugTarget &target,
+                            const std::uint8_t systemId[16],
+                            CpuParticleWorld *&world,
+                            std::size_t &pending,
+                            const topology::SpawnableCpuRibbonSource *source = nullptr) noexcept -> Result;
+  auto topologyCapturedWorld(const SpawnableDebugTarget &target,
+                             const std::uint8_t systemId[16],
+                             CpuTopologyCoordinator coordinator, std::uint64_t token,
+                             CpuParticleWorld *&world,
+                             const topology::SpawnableCpuRibbonSource *source = nullptr) noexcept -> Result;
+  auto runCpuRibbonBarrier(const SpawnableScope &scope,
+                           const CpuParticleWorld &world) noexcept -> Result;
+  using StartBoundaryPhase = topology::detail::CpuTopologyContinuation::StartBoundaryPhase;
+  auto startRootBoundary(StartBoundaryPhase &phase) -> Result;
   auto startRoot(double initialFrameDelta) -> Result;
   auto evaluateParent(double at) -> Result;
   auto evaluateFrame(double at) -> Result;
@@ -514,10 +722,22 @@ struct SpawnableHost::Impl final {
   auto nextDeferredTime(double &out) -> Result;
   auto nextChildDeferredTime(double &out) -> Result;
   auto nextScheduledTime(double &out) -> Result;
+  using AdvanceBoundaryPhase = topology::detail::CpuTopologyContinuation::AdvanceBoundaryPhase;
+  using AdvanceFramesCursor = topology::detail::CpuTopologyContinuation::AdvanceFramesCursor;
+  using AdvanceParentPhase = topology::detail::CpuTopologyContinuation::AdvanceParentPhase;
+  auto advanceFrameBoundary(double at, AdvanceBoundaryPhase &phase) -> Result;
+  auto advanceFrames(double at) -> Result;
+  auto advanceStrictDriver() -> Result;
   auto notifyOwnerDestroy(double at) -> Result;
   auto beginAutoEnd(double at) -> Result;
+  auto tryBeginAutoEnd(double at, bool &began) -> Result;
+  using RetirementCursor = topology::detail::CpuTopologyContinuation::RetirementCursor;
+  using FinishCursor = topology::detail::CpuTopologyContinuation::FinishCursor;
   auto finishIfQuiescent() -> Result;
-  auto finishRetiredInstances() -> Result;
+  auto finishIfQuiescent(FinishCursor &cursor, bool &nestedFinish) -> Result;
+  auto finishRetiredInstances(RetirementCursor &cursor) -> Result;
+  auto finishRetiredInstance(TemplateState &state, const InstanceInfo &instance,
+                             bool &finalized) -> Result;
   auto preserveCpuEvents(TemplateState &state,
                          InstanceInfo &instance) -> Result;
   auto applyCaptures(

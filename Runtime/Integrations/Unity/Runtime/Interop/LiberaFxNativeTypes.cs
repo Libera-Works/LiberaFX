@@ -92,6 +92,57 @@ namespace LiberaFx.Unity
         [FieldOffset(72)] public double SizeY;
     }
 
+    // Caller-owned copy in CPU simulation space. UUIDs use the same byte
+    // order as NativeSignal.Id; the complete identity includes all fields.
+    [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 104)]
+    public unsafe struct CpuTopologyNode
+    {
+        [FieldOffset(0)] public ulong Scope;
+        [FieldOffset(8)] public fixed byte Owner[16];
+        [FieldOffset(24)] public ulong Instance;
+        [FieldOffset(32)] public ulong Generation;
+        [FieldOffset(40)] public fixed byte System[16];
+        [FieldOffset(56)] public ulong Particle;
+        [FieldOffset(64)] public double PositionX;
+        [FieldOffset(72)] public double PositionY;
+        [FieldOffset(80)] public double PositionZ;
+        [FieldOffset(88)] public ulong Group;
+        [FieldOffset(96)] public long Order;
+
+        public Guid OwnerId { get { fixed (byte* id = Owner) return ReadGuid(id); } }
+        public Guid SystemId { get { fixed (byte* id = System) return ReadGuid(id); } }
+
+        private static Guid ReadGuid(byte* id) => new Guid(
+            id[0] << 24 | id[1] << 16 | id[2] << 8 | id[3],
+            unchecked((short)(id[4] << 8 | id[5])), unchecked((short)(id[6] << 8 | id[7])),
+            id[8], id[9], id[10], id[11], id[12], id[13], id[14], id[15]);
+    }
+
+    [StructLayout(LayoutKind.Explicit, Pack = 4, Size = 16)]
+    public struct CpuTopologyJournalOptions
+    {
+        [FieldOffset(0)] public uint Version;
+        [FieldOffset(4)] public uint EventCapacityPerSystem;
+        [FieldOffset(8)] public uint MaxStreamsPerEpoch;
+        [FieldOffset(12)] public uint Reserved;
+
+        public static CpuTopologyJournalOptions Create(uint eventCapacityPerSystem, uint maxStreamsPerEpoch) =>
+            new CpuTopologyJournalOptions { Version = 1, EventCapacityPerSystem = eventCapacityPerSystem,
+                MaxStreamsPerEpoch = maxStreamsPerEpoch, Reserved = 0 };
+    }
+
+    // Kind: Birth=0, Death=1; position is simulation space and unused for Death.
+    [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 40)]
+    public struct CpuTopologyLifecycleEvent
+    {
+        [FieldOffset(0)] public uint Kind;
+        [FieldOffset(4)] public uint Reserved;
+        [FieldOffset(8)] public ulong Particle;
+        [FieldOffset(16)] public double PositionX;
+        [FieldOffset(24)] public double PositionY;
+        [FieldOffset(32)] public double PositionZ;
+    }
+
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct NativeCpuParticleTiming { public double Age, Life; }
     [StructLayout(LayoutKind.Sequential)]
@@ -212,6 +263,26 @@ namespace LiberaFx.Unity
                 Marshal.SizeOf<SpriteVertex>() != 36 ||
                 Marshal.SizeOf<CpuParticleEvent>() != 88 ||
                 Marshal.SizeOf<NativeCpuParticleSnapshot>() != 80 ||
+                Marshal.SizeOf<CpuTopologyNode>() != 104 ||
+                Marshal.SizeOf<CpuTopologyJournalOptions>() != 16 ||
+                Marshal.OffsetOf<CpuTopologyJournalOptions>(nameof(CpuTopologyJournalOptions.EventCapacityPerSystem)).ToInt32() != 4 ||
+                Marshal.OffsetOf<CpuTopologyJournalOptions>(nameof(CpuTopologyJournalOptions.MaxStreamsPerEpoch)).ToInt32() != 8 ||
+                Marshal.OffsetOf<CpuTopologyJournalOptions>(nameof(CpuTopologyJournalOptions.Reserved)).ToInt32() != 12 ||
+                Marshal.SizeOf<CpuTopologyLifecycleEvent>() != 40 ||
+                Marshal.OffsetOf<CpuTopologyLifecycleEvent>(nameof(CpuTopologyLifecycleEvent.Particle)).ToInt32() != 8 ||
+                Marshal.OffsetOf<CpuTopologyLifecycleEvent>(nameof(CpuTopologyLifecycleEvent.PositionX)).ToInt32() != 16 ||
+                Marshal.OffsetOf<CpuTopologyLifecycleEvent>(nameof(CpuTopologyLifecycleEvent.PositionZ)).ToInt32() != 32 ||
+                Marshal.OffsetOf<CpuTopologyNode>(nameof(CpuTopologyNode.Scope)).ToInt32() != 0 ||
+                Marshal.OffsetOf<CpuTopologyNode>(nameof(CpuTopologyNode.Owner)).ToInt32() != 8 ||
+                Marshal.OffsetOf<CpuTopologyNode>(nameof(CpuTopologyNode.Instance)).ToInt32() != 24 ||
+                Marshal.OffsetOf<CpuTopologyNode>(nameof(CpuTopologyNode.Generation)).ToInt32() != 32 ||
+                Marshal.OffsetOf<CpuTopologyNode>(nameof(CpuTopologyNode.System)).ToInt32() != 40 ||
+                Marshal.OffsetOf<CpuTopologyNode>(nameof(CpuTopologyNode.Particle)).ToInt32() != 56 ||
+                Marshal.OffsetOf<CpuTopologyNode>(nameof(CpuTopologyNode.PositionX)).ToInt32() != 64 ||
+                Marshal.OffsetOf<CpuTopologyNode>(nameof(CpuTopologyNode.PositionY)).ToInt32() != 72 ||
+                Marshal.OffsetOf<CpuTopologyNode>(nameof(CpuTopologyNode.PositionZ)).ToInt32() != 80 ||
+                Marshal.OffsetOf<CpuTopologyNode>(nameof(CpuTopologyNode.Group)).ToInt32() != 88 ||
+                Marshal.OffsetOf<CpuTopologyNode>(nameof(CpuTopologyNode.Order)).ToInt32() != 96 ||
                 Marshal.SizeOf<NativeCpuParticleMaterialValues>() != 96 ||
                 Marshal.OffsetOf<NativeCpuParticleMaterialValues>(nameof(NativeCpuParticleMaterialValues.custom0)).ToInt32() != 32 ||
                 Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.Id)).ToInt32() != 0 ||
@@ -280,6 +351,10 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_create(byte* bytes, ulong count, uint maxActivePerTemplate, ulong memoryBudgetBytesPerTemplate, uint eventCapacity, uint instructionBudget, out ulong host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_spawnable_host_create_with_cpu_topology(byte* bytes, ulong count,
+            uint maxActivePerTemplate, ulong memoryBudgetBytesPerTemplate, uint eventCapacity, uint instructionBudget,
+            ref CpuTopologyJournalOptions journal, out ulong host);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_release(ulong host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_advance(ulong host, double time, double frameDelta);
@@ -342,6 +417,25 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, NativeCpuParticleSnapshot* snapshots, NativeCpuParticleTiming* timings, uint capacity, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_spawnable_host_cpu_topology_snapshot(ulong host, ulong generation,
+            byte* containerId, ulong instance, byte* systemId, CpuTopologyNode* nodes,
+            uint capacity, void* scratch, ulong scratchBytes, out uint written);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_spawnable_host_cpu_topology_capture(ulong host, ulong generation,
+            byte* containerId, ulong instance, byte* systemId, CpuTopologyLifecycleEvent* events, uint eventCapacity,
+            void* eventScratch, ulong eventScratchBytes, out uint eventCount, CpuTopologyNode* nodes,
+            uint nodeCapacity, void* nodeScratch, ulong nodeScratchBytes, out uint nodeCount,
+            out ulong epoch, out ulong token);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_spawnable_host_cpu_topology_commit(ulong host, ulong generation,
+            byte* containerId, ulong instance, byte* systemId, ulong token);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_spawnable_host_cpu_topology_abort(ulong host, ulong generation,
+            byte* containerId, ulong instance, byte* systemId, ulong token);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_spawnable_host_cpu_topology_validate(ulong host, ulong generation,
+            byte* containerId, ulong instance, byte* systemId, ulong epoch);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read_material(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, NativeCpuParticleMaterialValues* values, uint capacity, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read_material_mapped(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, uint* customSlots, NativeCpuParticleMaterialValues* values, uint capacity, out uint written);
@@ -364,6 +458,9 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_root_finished(ulong host, out uint finished);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_spawnable_host_scope_emission_end(ulong host, uint scopeKind,
+            byte* containerId, ulong instance, out double endTime);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_template_count(ulong host, out ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_template_id(ulong host, ulong index, byte* containerId);
@@ -384,6 +481,9 @@ namespace LiberaFx.Unity
             for (var i = 0; i < 16; ++i)
                 Id[i] = byte.Parse(hex.Substring(i * 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         }
+
+        // Scoped CPU topology calls use canonical UUID order, not Guid.ToByteArray().
+        public byte[] ToCanonicalBytes() => (byte[])Id.Clone();
     }
 
 }

@@ -28,7 +28,7 @@ namespace LiberaFx.Unity
     }
 
     [DisallowMultipleComponent]
-    public sealed class LibraGpuParticleRuntime : MonoBehaviour, IDisposable
+    public sealed partial class LibraGpuParticleRuntime : MonoBehaviour, IDisposable
     {
         [SerializeField] ComputeShader compute;
         [SerializeField] TextAsset metadata;
@@ -37,6 +37,8 @@ namespace LiberaFx.Unity
         LiberaFxProceduralResource proceduralMaterial;
         internal void SetProceduralMaterial(LiberaFxProceduralResource resource)
         {
+            RejectSelectedMutation();
+            resources?.InvalidateScope();
             proceduralMaterial = resource;
             resource?.BindFragment(billboardMaterial);
         }
@@ -44,14 +46,13 @@ namespace LiberaFx.Unity
         [SerializeField] bool playOnEnable = true;
         [SerializeField] bool automaticUpdate = true;
         [SerializeField] float spawnRate = 64;
+        double dynamicSpawnRate = -1;
         [SerializeField] float billboardSizeScale = 1;
         [SerializeField] uint emitterSeed = 1;
         [SerializeField] Vector3 boundsSize = new Vector3(1000, 1000, 1000);
-        ComputeBuffer particles, args, fieldMappingBuffer, customBuffer;
-        ComputeBuffer spriteBuffer;
+        LibraGpuParticleResources resources;
         ParticleSpriteAnimation spriteAnimation;
         LibraGpuBillboardSubmission billboardSubmission;
-        Mesh quad;
         MaterialPropertyBlock properties;
         Matrix4x4 drawTransform = Matrix4x4.identity;
         Matrix4x4 emitterTransform = Matrix4x4.identity;
@@ -61,11 +62,13 @@ namespace LiberaFx.Unity
         readonly Vector4[] emitterDeltaRows = new Vector4[4];
         public void SetEmitterTransform(Matrix4x4 matrix)
         {
+            RejectSelectedMutation();
             for (var row = 0; row < 4; row++)
                 for (var column = 0; column < 4; column++)
                     if (float.IsNaN(matrix[row, column]) || float.IsInfinity(matrix[row, column]))
                         throw new ArgumentException("Emitter Matrix must be finite.");
             if (matrix.GetRow(3) != new Vector4(0, 0, 0, 1)) throw new ArgumentException("Emitter Matrix must be affine.");
+            resources?.InvalidateScope();
             emitterTransform = matrix;
         }
         bool drawTransformConnected;
@@ -81,8 +84,9 @@ namespace LiberaFx.Unity
         int particleId;
         uint cursor, frame;
         float elapsed, spawnFraction;
-        bool running, submittedWork, spawnableStepMode;
-        public bool IsConfigured => particles != null;
+        double dynamicSpawnFraction;
+        bool running, spawnableStepMode;
+        public bool IsConfigured => resources != null;
         public bool IsRunning => running;
         public bool RuntimeExecuted { get; private set; }
         public string SourceContentHash => program == null ? null : program.contentHash;
@@ -208,23 +212,22 @@ namespace LiberaFx.Unity
             Release();
             compute = shader; metadata = sourceMetadata; billboardMaterial = material; textures = bindings;
             flowTextureFlags = nextTextureFlags;
-            program = next; particles = nextParticles; args = nextArgs; quad = nextQuad;
-            customBuffer = nextCustom;
+            program = next;
+            resources = new LibraGpuParticleResources(nextParticles, nextCustom, nextMappings, nextArgs, nextQuad);
             if (next.version == 3 || next.version >= 4 && next.hasSpawnRate) spawnRate = next.spawnRate;
             flowKernels = nextKernels; flowTextures = nextTextures; resourceTextures = nextResourceTextures;
             fieldSources = nextFieldSources; hasFieldMappings = nextFieldSources.Any(source => source != null);
-            fieldMappingBuffer = nextMappings;
             flowMapResourceIndices = nextFlowMapResourceIndices; particleId = Shader.PropertyToID(next.particleBuffer);
             properties = new MaterialPropertyBlock();
-            properties.SetBuffer(DrawParticlesId, particles);
-            properties.SetBuffer("LibraGpuCustomBuffer", customBuffer);
+            properties.SetBuffer(DrawParticlesId, resources.particles);
+            properties.SetBuffer("LibraGpuCustomBuffer", resources.custom);
             properties.SetInt("LibraGpuCustomStride", next.customFloatStride);
             ConfigureSpriteAnimation(null);
             drawTransform = Matrix4x4.identity;
             drawTransformConnected = false;
             billboardSizeScale = 1;
-            cursor = frame = 0; elapsed = spawnFraction = 0;
-            RuntimeExecuted = submittedWork = false; DispatchCount = DrawCount = 0;
+            cursor = frame = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1;
+            RuntimeExecuted = false; DispatchCount = DrawCount = 0;
             billboardSubmission = new LibraGpuBillboardSubmission(transform, DrawBillboards);
         }
 
@@ -323,6 +326,7 @@ namespace LiberaFx.Unity
         // simulation and spawn continue to operate on the authored particle positions.
         public void SetDrawTransform(Matrix4x4 matrix, bool connected)
         {
+            RejectSelectedMutation();
             if (connected)
             {
                 if (!IsFiniteAffine(matrix))
@@ -330,8 +334,19 @@ namespace LiberaFx.Unity
                 if (!HasDrawTransformProperties(billboardMaterial))
                     throw new InvalidOperationException("GPU billboard Material must expose all four _LibraGpuDrawMatrixRow0..Row3 properties for a connected Matrix input.");
             }
+
+            resources?.InvalidateScope();
             drawTransform = connected ? matrix : Matrix4x4.identity;
             drawTransformConnected = connected;
+        }
+
+        internal void SetDynamicSpawnRate(double value)
+        {
+            RejectSelectedMutation();
+            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0 || value > 1000000)
+                throw new ArgumentOutOfRangeException(nameof(value), "GPU spawn rate must be finite and between 0 and 1000000.");
+            resources?.InvalidateScope();
+            dynamicSpawnRate = value;
         }
 
         static bool IsFiniteAffine(Matrix4x4 matrix)
@@ -399,27 +414,58 @@ namespace LiberaFx.Unity
 
         // Advances one isolated Spawnable GPU scope. Fractional births and circular
         // buffer position belong to this component instance and reset on configure.
-        public void StepSpawnable(float effectLocalDelta, Vector3 emitterPosition, Camera camera = null, uint extraBurst = 0)
+        // emissionDelta (<= effectLocalDelta) limits continuous births to the part of
+        // the step before the scope's emission end; null keeps the whole step.
+        public void StepSpawnable(float effectLocalDelta, Vector3 emitterPosition, Camera camera = null, uint extraBurst = 0,
+            float? emissionDelta = null)
         {
+            RejectSelectedMutation();
             if (!spawnableStepMode)
                 throw new InvalidOperationException("Configure this GPU runtime for a Spawnable scope before stepping it.");
             if (!running)
                 throw new InvalidOperationException("Start the Spawnable GPU simulation before stepping it.");
             if (float.IsNaN(effectLocalDelta) || float.IsInfinity(effectLocalDelta) || effectLocalDelta < 0)
                 throw new ArgumentOutOfRangeException(nameof(effectLocalDelta), "Effect-local delta must be finite and nonnegative.");
-            var amount = (double)spawnRate * effectLocalDelta + spawnFraction;
+            var emitting = emissionDelta ?? effectLocalDelta;
+            if (float.IsNaN(emitting) || float.IsInfinity(emitting) || emitting < 0)
+                throw new ArgumentOutOfRangeException(nameof(emissionDelta), "Emission delta must be finite and nonnegative.");
+            emitting = Math.Min(emitting, effectLocalDelta);
+            var amount = dynamicSpawnRate >= 0
+                ? dynamicSpawnRate * emitting + dynamicSpawnFraction
+                : (double)spawnRate * emitting + spawnFraction;
             if (double.IsNaN(amount) || double.IsInfinity(amount))
                 throw new ArgumentOutOfRangeException(nameof(effectLocalDelta), "Spawn count overflowed.");
             var whole = Math.Floor(amount);
             var count = (uint)Math.Min(whole + extraBurst, program.capacity);
-            spawnFraction = (float)(amount - whole);
+            // Revoke proposals before changing scheduler state, even if a later
+            // legacy dispatch validation throws. This is not GPU commit.
+            resources.InvalidateScope();
+            if (dynamicSpawnRate >= 0) dynamicSpawnFraction = amount - whole;
+            else spawnFraction = (float)(amount - whole);
             StepCircular(effectLocalDelta, cursor, count, emitterPosition, camera);
             cursor = (cursor + count) % (uint)program.capacity;
         }
 
         void StepInternal(float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition, Camera camera, bool circular)
         {
+            RejectSelectedMutation();
+            if (proceduralMaterial != null) resources?.InvalidateScope();
             proceduralMaterial?.BindFragment(billboardMaterial);
+            ValidateSimulationFrame(deltaTime, spawnStart, spawnCount, emitterPosition, circular);
+            var state = resources;
+            state.BeginMutation();
+            elapsed += deltaTime;
+            BindSimulationFrame(state, deltaTime, elapsed, ref frame, emitterPosition,
+                fieldMappings, emitterRows, emitterDeltaRows);
+            prevEmitterTransform = emitterTransform;
+            hasPrevEmitterTransform = true;
+            DispatchSimulation(state, spawnStart, spawnCount);
+            RuntimeExecuted = true;
+            billboardSubmission.Update(emitterPosition, camera);
+        }
+
+        void ValidateSimulationFrame(float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition, bool circular)
+        {
             if (!IsConfigured) throw new InvalidOperationException("Configure the GPU particle runtime before stepping.");
             if (float.IsNaN(deltaTime) || float.IsInfinity(deltaTime) || deltaTime < 0 ||
                 float.IsNaN(emitterPosition.x) || float.IsInfinity(emitterPosition.x) ||
@@ -430,45 +476,184 @@ namespace LiberaFx.Unity
                 (!circular && spawnCount > (uint)program.capacity - spawnStart))
                 throw new ArgumentOutOfRangeException(nameof(spawnCount), "Spawn range must fit capacity.");
             if (float.IsInfinity(elapsed + deltaTime)) throw new ArgumentOutOfRangeException(nameof(deltaTime), "GPU time overflow.");
-            elapsed += deltaTime;
+        }
+
+        void BindSimulationFrame(LibraGpuParticleResources state, float deltaTime, float time, ref uint frameIndex,
+            Vector3 emitterPosition, Vector4[] mappingsData, Vector4[] matrixRows, Vector4[] deltaRows,
+            Matrix4x4? previousOverride = null, uint? seedOverride = null, Matrix4x4? emitterOverride = null)
+        {
+            state.EnsureWritable();
             if (hasFieldMappings)
             {
                 var consumerToWorld = drawTransformConnected ? RelativeToEmitter(drawTransform, emitterPosition) : Matrix4x4.identity;
                 for (var index = 0; index < fieldSources.Length; index++)
                     if (fieldSources[index] != null)
-                        fieldSources[index].GetMapping(consumerToWorld, out fieldMappings[index * 4], out fieldMappings[index * 4 + 1],
-                            out fieldMappings[index * 4 + 2], out fieldMappings[index * 4 + 3]);
-                fieldMappingBuffer.SetData(fieldMappings);
+                        fieldSources[index].GetMapping(consumerToWorld, out mappingsData[index * 4], out mappingsData[index * 4 + 1],
+                            out mappingsData[index * 4 + 2], out mappingsData[index * 4 + 3]);
+                state.mappings.SetData(mappingsData);
             }
             compute.SetInt(CapacityId, program.capacity); compute.SetInt(CountId, program.capacity);
-            compute.SetFloat(DeltaId, deltaTime); compute.SetFloat(TimeId, elapsed);
-            compute.SetInt(SeedId, unchecked((int)emitterSeed)); compute.SetInt(FrameId, unchecked((int)frame++));
+            compute.SetFloat(DeltaId, deltaTime); compute.SetFloat(TimeId, time);
+            compute.SetInt(SeedId, unchecked((int)(seedOverride ?? emitterSeed))); compute.SetInt(FrameId, unchecked((int)frameIndex++));
             compute.SetVector(PositionId, emitterPosition); compute.SetInt(PaddingId, 0);
             if (program.emitterMatrix)
             {
-                for (var row = 0; row < 4; row++) emitterRows[row] = emitterTransform.GetRow(row);
-                compute.SetVectorArray("LibraGpuEmitterRows", emitterRows);
+                for (var row = 0; row < 4; row++) matrixRows[row] = (emitterOverride ?? emitterTransform).GetRow(row);
+                compute.SetVectorArray("LibraGpuEmitterRows", matrixRows);
             }
             if (program.emitterDeltaMatrix)
             {
-                var delta = hasPrevEmitterTransform
-                    ? emitterTransform * prevEmitterTransform.inverse
+                var previous = previousOverride ?? prevEmitterTransform;
+                var delta = previousOverride.HasValue || hasPrevEmitterTransform
+                    ? (emitterOverride ?? emitterTransform) * previous.inverse
                     : Matrix4x4.identity;
-                for (var row = 0; row < 4; row++) emitterDeltaRows[row] = delta.GetRow(row);
-                compute.SetVectorArray("LibraGpuEmitterDeltaRows", emitterDeltaRows);
+                for (var row = 0; row < 4; row++) deltaRows[row] = delta.GetRow(row);
+                compute.SetVectorArray("LibraGpuEmitterDeltaRows", deltaRows);
             }
-            prevEmitterTransform = emitterTransform;
-            hasPrevEmitterTransform = true;
-            submittedWork = true;
+        }
+
+        // Adapter-private recording boundary, intentionally not a playback mode.
+        // Caller owns the returned pending payload and must Retire it. It has
+        // a real particle receipt and candidate-local selector, not adoption.
+        LibraGpuParticleResources RecordInactiveFrame(float deltaTime, uint spawnStart, uint spawnCount,
+            Vector3 emitterPosition)
+        {
+            return RecordInactiveFrameFrom(resources, deltaTime, spawnStart, spawnCount, emitterPosition);
+        }
+
+        LibraGpuParticleResources RecordInactiveFrameFrom(LibraGpuParticleResources source, float deltaTime,
+            uint spawnStart, uint spawnCount, Vector3 emitterPosition, float? preparedTime = null,
+            LibraGpuVerificationHost preparedHost = null, uint? preparedSeed = null, Matrix4x4? preparedEmitter = null,
+            bool gpuRibbon = false, bool rejectSealForVerification=false, bool forceTerminal=false)
+        {
+            ValidateSimulationFrame(deltaTime, spawnStart, spawnCount, emitterPosition, true);
+            ComputeShader terminator=null;
+            int terminationKernel=-1;
+            if (forceTerminal)
+            {
+                if (!gpuRibbon || !gpuPresentationOnly || deltaTime!=0 || spawnCount!=0)
+                    throw new NotSupportedException("GPU root termination requires private zero-time zero-birth Ribbon.");
+                terminator=Resources.Load<ComputeShader>("LibraGpuRootTermination");
+                if (terminator==null || !terminator.HasKernel("ClearRootCS"))
+                    throw new NotSupportedException("GPU root termination shader is unavailable.");
+                terminationKernel=terminator.FindKernel("ClearRootCS");
+                terminator.GetKernelThreadGroupSizes(terminationKernel,out uint x,out uint y,out uint z);
+                if (x!=64 || y!=1 || z!=1)
+                    throw new NotSupportedException("GPU root termination kernel must be 64x1x1.");
+            }
+            if (source == null || !ReferenceEquals(source.scopeEpoch, resources.scopeEpoch))
+                throw new InvalidOperationException("Inactive recording cannot cross particle scopes.");
+            if (!SystemInfo.supportsGraphicsFence || !SystemInfo.supportsAsyncCompute)
+                throw new NotSupportedException("Inactive particle recording requires fence-backed cleanup.");
+            var traceKernels = new int[program.flow.Length];
+            for (int i = 0; i < program.flow.Length; ++i)
+            {
+                if (program.flow[i].kind == "RenderBillboard") continue;
+                var kernel = Array.Find(program.kernels, value => value.id == program.flow[i].kernelId);
+                var name = kernel.entryPoint + "_Trace";
+                if (!compute.HasKernel(name))
+                    throw new NotSupportedException("Inactive execution evidence requires a freshly generated trace kernel: " + name);
+                traceKernels[i] = compute.FindKernel(name);
+                compute.GetKernelThreadGroupSizes(traceKernels[i], out uint x, out uint y, out uint z);
+                if (x != 64 || y != 1 || z != 1)
+                    throw new NotSupportedException("Transaction trace kernel group dimensions must be 64x1x1.");
+            }
+            var copier = Resources.Load<ComputeShader>("LibraParticlePayloadCopy");
+            var sealer = Resources.Load<ComputeShader>("LibraParticleReceipt");
+            if (sealer == null || !sealer.HasKernel("MainCS"))
+                throw new NotSupportedException("The private particle receipt shader is unavailable.");
+            if (program.capacity > 4096)
+                throw new NotSupportedException("Private identity sealing is bounded to 4096 particles.");
+            using var sourceLease = source.AcquireConsumer(source.receipt != null);
+            var ribbonSettings = gpuRibbon ? (gpuPresentationOnly?gpuRibbonSettings:source.ribbon?.settings) : null;
+            var ribbonShader = gpuRibbon ? Resources.Load<ComputeShader>(
+                ribbonSettings!=null && ribbonSettings.trailPoints>0?"LibraGpuTrailRibbon":"LibraGpuOrderedRibbon") : null;
+            var guardShader = gpuRibbon ? Resources.Load<ComputeShader>("LibraGpuRibbonGuard") : null;
+            if (gpuRibbon && (program.capacity > LibraGpuOrderedRibbon.MaxCapacity ||
+                source.particles.count!=program.capacity || !LibraGpuOrderedRibbon.HasCapacity ||
+                ribbonShader == null || !ribbonShader.HasKernel("MainCS") ||
+                guardShader == null || !guardShader.HasKernel(ribbonSettings!=null && ribbonSettings.Indirect?"IndirectCS":"MainCS") ||
+                (source.receipt != null && source.ribbon == null)))
+                throw new NotSupportedException("Private GPU Ribbon requires bounded complete prior topology.");
+            if (ribbonSettings != null && (ribbonSettings.capacity != program.capacity ||
+                (source.receipt != null && !ReferenceEquals(source.ribbon.settings, ribbonSettings))))
+                throw new NotSupportedException("Private GPU Ribbon generation settings changed or are unsupported.");
+            if (!sourceLease.IsCurrent)
+                throw new InvalidOperationException("The private particle source was revoked.");
+            float candidateTime = preparedTime ?? ((source.receipt == null ? elapsed : source.recordedTime) + deltaTime);
+            if (float.IsNaN(candidateTime) || float.IsInfinity(candidateTime) || candidateTime<0 ||
+                (gpuRibbon && source.receipt!=null && candidateTime<source.recordedTime))
+                throw new ArgumentOutOfRangeException(nameof(deltaTime), "Private GPU time is invalid, overflowed or reversed.");
+            var pending = source.RecordInactiveCopy(copier, true);
+            pending.verificationHost = preparedHost;
+            try
+            {
+                pending.receipt = new LibraGpuRecordedReceipt(program.capacity, source.receipt);
+                if (gpuRibbon) pending.ribbon = new LibraGpuOrderedRibbon(program.capacity, source.receipt == null,
+                    ribbonSettings,source.ribbon);
+                var pendingFrame = source.receipt == null ? frame : source.recordedFrame;
+                BindSimulationFrame(pending, deltaTime, candidateTime, ref pendingFrame, emitterPosition,
+                    (Vector4[])fieldMappings.Clone(), new Vector4[4], new Vector4[4],
+                    source.receipt == null ? (Matrix4x4?)null : source.recordedEmitter, preparedSeed, preparedEmitter);
+                pending.recordedFrame = pendingFrame;
+                pending.recordedTime = candidateTime;
+                pending.recordedEmitter = preparedEmitter ?? emitterTransform;
+                pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 0);
+                DispatchSimulation(pending, spawnStart, spawnCount, false, traceKernels);
+                if (forceTerminal)
+                {
+                    if (pending.executionPasses==0 || pending.executionPasses==uint.MaxValue)
+                        throw new InvalidOperationException("GPU root termination trace exhausted.");
+                    terminator.SetInt("Capacity",program.capacity);
+                    terminator.SetInt("PreviousPass",unchecked((int)pending.executionPasses));
+                    terminator.SetBuffer(terminationKernel,"Particles",pending.particles);
+                    terminator.SetBuffer(terminationKernel,"ExecutionTrace",pending.executionTrace);
+                    pending.executionPasses=checked(pending.executionPasses+1);
+                    pending.MarkSubmitted();
+                    terminator.Dispatch(terminationKernel,(program.capacity+63)/64,1,1);
+                }
+                pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 1,rejectSealForVerification);
+                pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 2);
+                pending.ribbon?.Record(ribbonShader, source, pending, spawnStart, spawnCount, guardShader);
+                if (!sourceLease.IsCurrent)
+                    throw new InvalidOperationException("The private particle transaction was revoked while recording.");
+                pending.SealRecorded();
+                return pending;
+            }
+            catch
+            {
+                pending.Retire();
+                throw;
+            }
+        }
+
+        // All simulation payload bindings come from the supplied owner. The
+        // normal path supplies the active owner; inactive recording never selects it.
+        void DispatchSimulation(LibraGpuParticleResources state, uint spawnStart, uint spawnCount, bool countDiagnostics = true,
+            int[] traceKernels = null)
+        {
+            if (state.executionTrace != null && traceKernels == null)
+                throw new InvalidOperationException("A traced candidate cannot be updated through the normal simulation path.");
+            if (traceKernels == null) state.BeginMutation();
+            else state.BeginRecordedMutation();
+            state.MarkSubmitted();
             for (int i = 0; i < program.flow.Length; i++)
             {
                 if (program.flow[i].kind != "RenderBillboard")
                 {
-                    int kernel = flowKernels[i];
-                    compute.SetBuffer(kernel, particleId, particles);
-                    if (program.customFloatStride > 0) compute.SetBuffer(kernel, "LibraGpuCustomBuffer", customBuffer);
+                    int kernel = traceKernels == null ? flowKernels[i] : traceKernels[i];
+                    void BeginPass()
+                    {
+                        if (traceKernels == null) return;
+                        if (state.executionTrace == null || state.executionPasses == uint.MaxValue)
+                            throw new InvalidOperationException("Inactive execution evidence is unavailable or exhausted.");
+                        compute.SetBuffer(kernel, "LibraGpuExecutionTrace", state.executionTrace);
+                        compute.SetInt("LibraGpuTracePass", unchecked((int)++state.executionPasses));
+                    }
+                    compute.SetBuffer(kernel, particleId, state.particles);
+                    if (program.customFloatStride > 0) compute.SetBuffer(kernel, "LibraGpuCustomBuffer", state.custom);
                     if (hasFieldMappings && flowMapResourceIndices[i].Any(index => fieldSources[index] != null))
-                        compute.SetBuffer(kernel, Shader.PropertyToID(program.generatedFieldMappings.shaderName), fieldMappingBuffer);
+                        compute.SetBuffer(kernel, Shader.PropertyToID(program.generatedFieldMappings.shaderName), state.mappings);
                     foreach (var resourceIndex in flowMapResourceIndices[i])
                     {
                         var resource = program.resources[resourceIndex];
@@ -477,27 +662,38 @@ namespace LiberaFx.Unity
                     uint first = Math.Min(spawnCount, (uint)program.capacity - spawnStart);
                     compute.SetInt(SpawnStartId, (int)spawnStart);
                     compute.SetInt(SpawnCountId, (int)first);
+                    BeginPass();
                     compute.Dispatch(kernel, (program.capacity + 63) / 64, 1, 1);
-                    DispatchCount++;
+                    if (countDiagnostics) DispatchCount++;
                     if (program.flow[i].kind == "Spawn" && first < spawnCount)
                     {
                         compute.SetInt(SpawnStartId, 0);
                         compute.SetInt(SpawnCountId, (int)(spawnCount - first));
+                        BeginPass();
                         compute.Dispatch(kernel, (program.capacity + 63) / 64, 1, 1);
-                        DispatchCount++;
+                        if (countDiagnostics) DispatchCount++;
                     }
                 }
             }
-            RuntimeExecuted = true;
-            billboardSubmission.Update(emitterPosition, camera);
         }
 
         private void DrawBillboards(Camera camera, Vector3 emitterPosition)
         {
+            if (selectedFrame != null)
+            {
+                DrawSelectedFrame(camera);
+                return;
+            }
             if (!IsConfigured || spriteAnimation?.partCount == 0)
             {
                 return;
             }
+            using var consumer = resources.AcquireLegacyConsumer();
+            var state = consumer.Owner;
+            var presentation = consumer.Draw;
+            properties.SetBuffer(DrawParticlesId, state.particles);
+            properties.SetBuffer("LibraGpuCustomBuffer", state.custom);
+            properties.SetBuffer("_LibraSpriteData", presentation.sprite);
             var appliedDrawTransform = drawTransformConnected
                 ? RelativeToEmitter(drawTransform, emitterPosition) : Matrix4x4.identity;
             if (HasDrawTransformProperties(billboardMaterial))
@@ -520,31 +716,57 @@ namespace LiberaFx.Unity
                 properties.SetTexture(TextureId, flowTextures[i]);
                 properties.SetFloat("_LibraGpuTexturePremultiplied", (flowTextureFlags[i] & 1) != 0 ? 1 : 0);
                 properties.SetFloat("_LibraGpuTextureFlipY", (flowTextureFlags[i] & 2) != 0 ? 1 : 0);
-                Graphics.DrawMeshInstancedIndirect(quad, 0, billboardMaterial, bounds, args, 0, properties,
+                state.MarkSubmitted();
+                Graphics.DrawMeshInstancedIndirect(presentation.quad, 0, billboardMaterial, bounds, presentation.args, 0, properties,
                     ShadowCastingMode.Off, false, gameObject.layer, camera);
-                submittedWork = true;
                 DrawCount++;
             }
         }
 
-        public void StartSimulation() { if (!IsConfigured) throw new InvalidOperationException("GPU runtime is not configured."); running = true; }
+        public void StartSimulation() { RejectSelectedMutation(); if (!IsConfigured) throw new InvalidOperationException("GPU runtime is not configured."); running = true; }
         public void StopSimulation()
         {
-            running = false;
-            billboardSubmission?.Clear();
+            AbortSelectedProposals();
+            try { selectedFrame?.host.Cancel(); }
+            finally
+            {
+                resources?.InvalidateScope();
+                running = false;
+                billboardSubmission?.Clear();
+            }
         }
         public void ResetSimulation()
         {
+            if (selectedFrame != null)
+            {
+                ResetSelectedFrame();
+                return;
+            }
             if (!IsConfigured) throw new InvalidOperationException("GPU runtime is not configured.");
-            particles.SetData(new LibraGpuParticle[program.capacity]);
+            var state = resources;
+            state.BeginMutation();
+            state.particles.SetData(new LibraGpuParticle[program.capacity]);
             billboardSubmission?.Clear();
-            cursor = frame = 0; elapsed = spawnFraction = 0; RuntimeExecuted = false; DispatchCount = DrawCount = 0;
+            cursor = frame = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1; RuntimeExecuted = false; DispatchCount = DrawCount = 0;
         }
         // Explicit diagnostics only; never called by the simulation or renderer.
         public void ReadbackForDiagnostics(LibraGpuParticle[] destination)
         {
             if (!IsConfigured || destination == null || destination.Length < program.capacity) throw new ArgumentException("Diagnostic destination must fit capacity.");
-            particles.GetData(destination, 0, 0, program.capacity);
+            if (selectedFrame != null)
+            {
+                using var generation = AcquireSelectedFrame();
+                generation.snapshot.owner.MarkSubmitted();
+                var values = new LibraGpuParticle[generation.snapshot.owner.particles.count];
+                generation.snapshot.owner.particles.GetData(values);
+                if (!generation.IsCurrent) throw new InvalidOperationException("Selected diagnostic generation was revoked.");
+                Array.Copy(values, destination, values.Length);
+                return;
+            }
+            using var consumer = resources.AcquireLegacyConsumer();
+            var state = consumer.Owner;
+            state.MarkSubmitted();
+            state.particles.GetData(destination, 0, 0, program.capacity);
         }
         void OnEnable()
         {
@@ -560,6 +782,7 @@ namespace LiberaFx.Unity
             float delta = Time.deltaTime;
             float amount = Mathf.Max(0, spawnRate) * delta + spawnFraction;
             uint count = (uint)Mathf.Min(program.capacity, Mathf.Floor(amount));
+            resources.InvalidateScope();
             spawnFraction = amount - Mathf.Floor(amount);
             StepCircular(delta, cursor, count, transform.position);
             cursor = (cursor + count) % (uint)program.capacity;
@@ -567,6 +790,7 @@ namespace LiberaFx.Unity
         void OnDisable() => Release();
         internal void ConfigureSpriteAnimation(ParticleSpriteAnimation animation)
         {
+            RejectSelectedMutation();
             animation?.ValidateGpuPrecision();
             if (animation!=null && !billboardMaterial.HasProperty("_LibraSpriteEnabled"))
                 throw new InvalidOperationException("GPU sprite animation requires the updated Libra billboard shader.");
@@ -579,15 +803,26 @@ namespace LiberaFx.Unity
             for (var i=0;i<(values?.Length ?? 0);i+=4)
                 data[i/4]=new Vector4((float)values[i],(float)values[i+1],(float)values[i+2],(float)values[i+3]);
             var next=new ComputeBuffer(data.Length,16,ComputeBufferType.Structured);
-            try { next.SetData(data); }
-            catch { next.Release(); throw; }
-            LibraGpuRetirement.Retire(spriteBuffer,null,null,submittedWork);
-            spriteBuffer=next; spriteAnimation=animation;
-            var nextQuad=CreateSpriteQuad(Math.Max(1,animation?.partCount ?? 1));
-            LibraGpuRetirement.Retire(null,null,quad,submittedWork);
-            quad=nextQuad;
-            args.SetData(new uint[] {quad.GetIndexCount(0),(uint)program.capacity,quad.GetIndexStart(0),quad.GetBaseVertex(0),0});
-            properties.SetBuffer("_LibraSpriteData",spriteBuffer);
+            Mesh nextQuad = null;
+            ComputeBuffer nextArgs = null;
+            try
+            {
+                next.SetData(data);
+                nextQuad = CreateSpriteQuad(Math.Max(1,animation?.partCount ?? 1));
+                nextArgs = new ComputeBuffer(1, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
+                nextArgs.SetData(new uint[] {nextQuad.GetIndexCount(0),(uint)program.capacity,nextQuad.GetIndexStart(0),nextQuad.GetBaseVertex(0),0});
+            }
+            catch
+            {
+                next.Release();
+                nextArgs?.Release();
+                if (nextQuad != null) DestroyOwnedObject(nextQuad);
+                throw;
+            }
+            var state = resources;
+            state.ReplacePresentation(new LibraGpuParticleResources.Presentation(nextArgs, next, nextQuad));
+            spriteAnimation=animation;
+            properties.SetBuffer("_LibraSpriteData",state.Draw.sprite);
             properties.SetFloat("_LibraSpriteEnabled",animation==null ? 0 : 1);
         }
         void OnDestroy() => Release();
@@ -609,17 +844,15 @@ namespace LiberaFx.Unity
         public void Dispose() => Release();
         void Release()
         {
+            CloseSelectedFrame();
             running = false;
             billboardSubmission?.Dispose();
             billboardSubmission = null;
-            LibraGpuRetirement.Retire(particles, args, quad, submittedWork);
-            LibraGpuRetirement.Retire(fieldMappingBuffer, null, null, submittedWork);
-            LibraGpuRetirement.Retire(customBuffer, null, null, submittedWork);
-            customBuffer = null;
-            LibraGpuRetirement.Retire(spriteBuffer,null,null,submittedWork);
-            spriteBuffer=null; spriteAnimation=null;
-            fieldMappingBuffer = null;
-            particles = null; args = null; quad = null;
+            var previous = resources;
+            resources = null; // No new consumer can acquire the retired scope.
+            previous?.CloseScope();
+            previous?.Retire();
+            spriteAnimation=null;
             program = null; flowKernels = null; flowTextures = null; properties = null;
             drawTransform = Matrix4x4.identity;
             drawTransformConnected = false;
@@ -632,7 +865,7 @@ namespace LiberaFx.Unity
                 DestroyOwnedObject(ownedBillboardMaterial);
                 ownedBillboardMaterial = null;
             }
-            DrawCount = 0; submittedWork = false;
+            DrawCount = 0;
         }
         static void DestroyOwnedObject(UnityEngine.Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
     }

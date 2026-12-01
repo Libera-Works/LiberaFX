@@ -41,13 +41,14 @@ public static class CpuParticleBinaryOptimizer
         }
         void WriteBlob(byte[] blob) { writer.Write(blob.Length); writer.Write(blob); }
         var version = Integer();
-        if (version != 2) throw new InvalidDataException("Unsupported CPU particle payload version.");
+        if (version is not (2 or 3)) throw new InvalidDataException("Unsupported CPU particle payload version.");
         var count = Integer();
         if (count < 0 || count > 1024) throw new InvalidDataException("Invalid CPU system count.");
         writer.Write(version); writer.Write(count);
         for (var system = 0; system < count; system++)
         {
             writer.Write(Read(72)); // ID, capacity, seed, queue, rate, burst, warmupTime, emitter source/component, customCount.
+            if (version == 3) writer.Write(Read(20)); // Dynamic rate source UUID and component.
             for (var stage = 0; stage < 2; stage++)
             {
                 writer.Write(Read(16)); // Entry UUID remains stable.

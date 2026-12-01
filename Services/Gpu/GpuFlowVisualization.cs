@@ -59,15 +59,18 @@ public sealed record GpuFlowVisualization(
             ? loc.Get(key, args)
             : (args.Length == 0 ? fallback : string.Format(System.Globalization.CultureInfo.InvariantCulture, fallback, args));
 
-    public static GpuFlowVisualization Create(GpuEditorState state)
+    public static GpuFlowVisualization Create(GpuEditorState state, bool allowSourceCompilation = true)
     {
         ArgumentNullException.ThrowIfNull(state);
         var program = state.Program ?? throw new ArgumentException("GPU program is missing.", nameof(state));
         var authoredFlows = program.Flow ?? [];
         CompiledGpuProgram? compiled = null;
         IReadOnlyList<GpuDiagnostic> diagnostics = Array.Empty<GpuDiagnostic>();
-        try { compiled = GpuParticleEditorService.Compile(state); }
-        catch (GpuValidationException error) { diagnostics = error.Diagnostics; }
+        if (allowSourceCompilation)
+        {
+            try { compiled = GpuParticleEditorService.Compile(state); }
+            catch (GpuValidationException error) { diagnostics = error.Diagnostics; }
+        }
 
         var kernels = (program.Kernels ?? []).GroupBy(kernel => kernel.Id, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);

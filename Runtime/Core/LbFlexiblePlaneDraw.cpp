@@ -1,27 +1,11 @@
 #include "liberafx/LbFlexiblePlaneDraw.h"
+#include "LbFlexiblePlaneFrame.h"
 #include <cmath>
 #include <cfloat>
 #include <cstring>
 
 namespace liberafx::flexible_plane {
 
-struct Vec3 { double x, y, z; };
-auto subtract(Vec3 a, Vec3 b) -> Vec3 { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-auto cross(Vec3 a, Vec3 b) -> Vec3
-{
-    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
-}
-auto length(Vec3 a) -> double { return std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); }
-auto position(const LibraFlexiblePoint& p) -> Vec3 { return {p.x, p.y, p.z}; }
-auto normalized(Vec3 value) -> Vec3
-{
-    auto magnitude = length(value);
-    if (magnitude <= 1e-12)
-    {
-        return {};
-    }
-    return {value.x / magnitude, value.y / magnitude, value.z / magnitude};
-}
 auto finitePoint(const LibraFlexiblePoint& p) -> bool
 {
     return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z) &&
@@ -70,27 +54,7 @@ auto generatePass(const LibraFlexiblePoint* points, uint32_t pointCount,
     while (true)
     {
         auto p = position(points[current]);
-        auto direction = next < pointCount ? subtract(position(points[next]), p)
-                                           : subtract(p, position(points[previous]));
-        if (current != 0 && next < pointCount)
-        {
-            auto smooth = subtract(position(points[next]), position(points[previous]));
-            if (length(smooth) > 1e-12)
-            {
-                direction = smooth;
-            }
-        }
-        auto tangent = normalized(direction);
-        auto reference = options.facing == 0 ? Vec3{options.upX, options.upY, options.upZ}
-            : subtract(Vec3{options.cameraX, options.cameraY, options.cameraZ}, p);
-        auto side = normalized(cross(tangent, reference));
-        if (length(side) <= 1e-12)
-        {
-            auto axis = std::abs(tangent.x) <= std::abs(tangent.y) &&
-                std::abs(tangent.x) <= std::abs(tangent.z) ? Vec3{1, 0, 0}
-                : std::abs(tangent.y) <= std::abs(tangent.z) ? Vec3{0, 1, 0} : Vec3{0, 0, 1};
-            side = normalized(cross(tangent, axis));
-        }
+        auto side = frame(points, previous, current, next < pointCount ? next : current, options).side;
         auto half = static_cast<double>(points[current].width) * 0.5;
         auto u = options.uvMode == 0 ? distance / total : distance / options.repeatLength;
         auto left = Vec3{p.x - side.x * half, p.y - side.y * half, p.z - side.z * half};

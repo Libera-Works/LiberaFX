@@ -1,0 +1,140 @@
+using System.Buffers.Binary;
+using System.Text.Json;
+using Avalonia.Threading;
+using LiberaFx.Models.Commands;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Mcp;
+using LiberaFx.Services.Project;
+using LiberaFx.Services.Samples;
+using LiberaFx.ViewModels.Graph;
+using ModelContextProtocol;
+
+namespace LiberaFx.Tests;
+
+// The low-level lowering fixtures deliberately bypass editor pin validation;
+// authoring assertions separately ensure that the unfinished pins stay hidden.
+internal static class ParticleDynamicRateTests
+{
+    public static void Run()
+    {
+        VerifyCpuPackage();
+        VerifyGpuPackage();
+        VerifyHistory("CpuParticle", "rate");
+        VerifyHistory("GpuParticle", "spawnRate");
+    }
+
+    private static void VerifyCpuPackage()
+    {
+        var source = Float();
+        var graph = ParticleSamples.Create("CpuFountain");
+        var emitter = graph.Nodes.Single(n => CpuParticleSchema.IsContainer(n.Kind));
+        var unchanged = SpawnableGroupPackage.Compile(graph);
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(unchanged.CpuPrograms) == 2, "Unconnected CPU payload must remain v2.");
+        var connected = Connect(graph, source, emitter, "rate");
+        var unoptimized = CpuParticleCompilation.Lower(connected, null,
+            new VfxCompileOptions { OptimizeCpuParticleKernels = false }).Payload;
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(unoptimized) == 3, "Connected CPU payload must be v3.");
+        var draft = unchanged with { CpuPrograms = unoptimized, DynamicEmissionKeepAlive = true };
+        var encoded = SpawnableGroupPackageBinary.Serialize(draft);
+        Require(BinaryPrimitives.ReadUInt16LittleEndian(encoded.AsSpan(4)) == 6, "Dynamic package must use v6.");
+        var optimized = SpawnableGroupPackageBinary.Deserialize(CpuParticleBinaryOptimizer.OptimizePackage(encoded));
+        Require(optimized.CpuPrograms.AsSpan(80, 20).SequenceEqual(unoptimized.AsSpan(80, 20)),
+            "CPU optimization must preserve the rate binding.");
+        var restored = SpawnableGroupPackageBinary.Deserialize(encoded);
+        Require(restored.DynamicEmissionKeepAlive && restored.CpuPrograms.SequenceEqual(unoptimized),
+            "CPU rate package did not round-trip.");
+    }
+
+    private static void VerifyGpuPackage()
+    {
+        var source = Float();
+        var graph = ParticleSamples.Create("GpuCurl100k");
+        var gpu = graph.Nodes.Single(n => n.KindDomain == "GpuParticle");
+        var connected = Connect(graph, source, gpu, "spawnRate");
+        var render = RenderProgramBindings.CreateSceneForPackage(connected, 0);
+        var programs = GpuProgramDeliveryService.CreateExecutablePayload(connected);
+        using var configuration = JsonDocument.Parse(render);
+        var binding = configuration.RootElement.GetProperty("gpuSpawnRates").EnumerateArray().Single();
+        Require(binding.GetProperty("nodeId").GetGuid() == gpu.Id &&
+            binding.GetProperty("sourceNodeId").GetGuid() == source.Id &&
+            binding.GetProperty("sourceComponent").GetInt32() == 0, "GPU rate binding is incorrect.");
+        using var payload = JsonDocument.Parse(programs);
+        var program = payload.RootElement.GetProperty("programs").EnumerateArray().Single();
+        var metadata = program.GetProperty("unreal").GetProperty("metadata");
+        Require(metadata.GetProperty("version").GetInt32() == 5 &&
+            metadata.GetProperty("dynamicSpawnRate").GetBoolean() &&
+            metadata.TryGetProperty("customFloatStride", out _), "GPU v5 metadata is incomplete.");
+        using var unity = JsonDocument.Parse(program.GetProperty("unityMetadataJson").GetString()!);
+        Require(unity.RootElement.GetProperty("version").GetInt32() == 5 &&
+            unity.RootElement.GetProperty("dynamicSpawnRate").GetBoolean(), "Unity rate metadata is incomplete.");
+        var baseline = SpawnableGroupPackage.Compile(graph);
+        var draft = baseline with { RootRenderConfiguration = render, RootGpuPrograms = programs, DynamicEmissionKeepAlive = true };
+        var restored = SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(draft));
+        Require(restored.DynamicEmissionKeepAlive && restored.RootRenderConfiguration.SequenceEqual(render) &&
+            restored.RootGpuPrograms.SequenceEqual(programs), "GPU rate package did not round-trip.");
+    }
+
+    private static void VerifyHistory(string nodeKind, string pin)
+    {
+        var history = new UndoRedoManager();
+        var graph = new GraphWorkspaceViewModel(history);
+        var source = graph.CreateNode(GraphNodeKind.Float);
+        var target = graph.CreateNode(new GraphNodeKind(nodeKind));
+        var provider = new ActiveGraphProvider(graph);
+        using var ports = JsonDocument.Parse(Complete(LiberaFxMcpTools.DescribeNodePorts(provider, target.Id.ToString())));
+        Require(!ports.RootElement.GetProperty("inputPorts").EnumerateArray().Any(port =>
+            port.GetProperty("id").GetString() == pin), "MCP must not expose the unfinished rate pin.");
+        var before = graph.CreateSnapshot();
+        Require(!graph.TryConnectNodes(source, target, out _, pin), "Unfinished rate pin must reject connections.");
+        var mcpRejected = false;
+        try { Complete(LiberaFxMcpTools.ConnectNodes(provider, source.Id.ToString(), target.Id.ToString(), pin)); }
+        catch (McpException) { mcpRejected = true; }
+        Require(mcpRejected, "MCP must reject the unfinished rate pin.");
+        Require(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "Rejected connection changed the graph.");
+        Complete(LiberaFxMcpTools.ConnectNodes(provider, source.Id.ToString(), target.Id.ToString(), "burstCount"));
+        var connected = graph.CreateSnapshot();
+        var saved = JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(connected))!;
+        Require(GraphSnapshot.ContentEquals(connected, saved), "Existing connection did not serialize.");
+        using (var stream = new MemoryStream())
+        {
+            var files = new ProjectFileService();
+            Complete(files.SaveAsync(stream, graph));
+            stream.Position = 0;
+            var project = Complete(files.LoadAsync(stream));
+            Require(GraphSnapshot.ContentEquals(connected, project.Graph), "Project save/load changed an existing connection.");
+        }
+        Require(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "Existing connection undo failed.");
+        Require(history.Redo() && GraphSnapshot.ContentEquals(connected, graph.CreateSnapshot()), "Existing connection redo failed.");
+    }
+
+    private static GraphNodeSnapshot Float()
+    {
+        var definition = GraphNodeDefinition.Core.Single(n => n.Kind == GraphNodeKind.Float);
+        return new(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80, definition.PortType,
+            definition.PortCategory, Parameters: [new("value", "float", JsonSerializer.SerializeToElement(12.5))]);
+    }
+
+    private static GraphSnapshot Connect(GraphSnapshot graph, GraphNodeSnapshot source, GraphNodeSnapshot target, string pin) =>
+        graph with { Nodes = graph.Nodes.Append(source).ToArray(),
+            Connections = graph.Connections.Append(new GraphConnectionSnapshot(source.Id, target.Id, pin)).ToArray() };
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static T Complete<T>(Task<T> task)
+    {
+        if (!task.IsCompleted)
+        {
+            var frame = new DispatcherFrame();
+            using var timeout = DispatcherTimer.RunOnce(() => frame.Continue = false, TimeSpan.FromSeconds(10));
+            _ = task.ContinueWith(_ => Dispatcher.UIThread.Post(() => frame.Continue = false), TaskScheduler.Default);
+            Dispatcher.UIThread.PushFrame(frame);
+        }
+        if (!task.IsCompleted) throw new TimeoutException("Particle rate MCP operation timed out.");
+        return task.GetAwaiter().GetResult();
+    }
+}

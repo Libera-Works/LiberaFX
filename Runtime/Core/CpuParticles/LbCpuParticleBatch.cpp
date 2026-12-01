@@ -231,7 +231,12 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
             const auto slot = cursor++;
             if (!particleData.active[slot]) continue;
             if (!customUpdateAge) particleData.age[slot] += stepDelta;
-            if (particleData.age[slot] >= particleData.life[slot]) { particleData.active[slot] = false; --live; }
+            if (particleData.age[slot] >= particleData.life[slot])
+            {
+                lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+                particleData.active[slot] = false;
+                --live;
+            }
             else particles[size++] = slot;
         }
         if (size == 0) continue;
@@ -243,16 +248,32 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
             for (auto p=0u;p<size;++p) {
                 const auto status=run(particles[p],1,time,quality);
                 if (status!=Result::Ok) return status;
-                if (particleData.age[particles[p]]>=particleData.life[particles[p]]) { particleData.active[particles[p]]=false; --live; }
+                if (particleData.age[particles[p]]>=particleData.life[particles[p]])
+                {
+                    lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, particles[p]);
+                    particleData.active[particles[p]]=false;
+                    --live;
+                }
             }
             for (;cursor<capacity;++cursor) {
                 const auto slot=cursor;
                 if (!particleData.active[slot]) continue;
                 if (!customUpdateAge) particleData.age[slot]+=stepDelta;
-                if (particleData.age[slot]>=particleData.life[slot]) { particleData.active[slot]=false; --live; continue; }
+                if (particleData.age[slot]>=particleData.life[slot])
+                {
+                    lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+                    particleData.active[slot]=false;
+                    --live;
+                    continue;
+                }
                 const auto status=run(slot,1,time,quality);
                 if (status!=Result::Ok) return status;
-                if (particleData.age[slot]>=particleData.life[slot]) { particleData.active[slot]=false; --live; }
+                if (particleData.age[slot]>=particleData.life[slot])
+                {
+                    lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+                    particleData.active[slot]=false;
+                    --live;
+                }
             }
             return Result::Ok;
         };
@@ -368,7 +389,12 @@ auto System::evaluateBatch(const ParticleBatchPlan& plan, const std::uint32_t* p
                 }
             }
         }
-        if (commandsStarted && particleData.age[slot]>=particleData.life[slot]) { particleData.active[slot]=false; --live; }
+        if (commandsStarted && particleData.age[slot]>=particleData.life[slot])
+        {
+            lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+            particleData.active[slot]=false;
+            --live;
+        }
     }
     return Result::Ok;
 }
@@ -409,12 +435,22 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
                 status=run(slot,0,time,quality);
                 if (status==Result::Ok && particleData.life[slot]>0) status=run(slot,1,time,quality);
                 if (status!=Result::Ok) return status;
+                lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
+                if (particleData.life[slot]<=0)
+                {
+                    lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+                }
                 particleData.active[slot]=particleData.life[slot]>0;
                 live+=particleData.active[slot] ? 1 : 0;
             }
         } else {
             for (auto p=0u;p<size;++p) {
                 const auto slot=particles[p];
+                lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
+                if (particleData.life[slot]<=0)
+                {
+                    lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+                }
                 particleData.active[slot]=particleData.life[slot]>0;
                 live+=particleData.active[slot] ? 1 : 0;
             }

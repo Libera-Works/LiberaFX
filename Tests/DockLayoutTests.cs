@@ -43,6 +43,8 @@ internal static class DockLayoutTests
             var inspectors = factory.Tools.OfType<NodePropertiesPaneViewModel>().ToArray();
             Check(inspectors.Length == 4 && inspectors.Skip(1).All(pane => !Walk(main.Layout).Contains(pane)),
                 "Additional inspectors must be available without changing the default layout.");
+            Check(inspectors.All(pane => ReferenceEquals(pane.ExportRibbonDiagnosticCommand, main.ExportCpuRibbonDiagnosticCommand)),
+                "Every inspector must receive the initialized color-test command.");
             var graph = main.Graph;
             var first = graph.CreateNode(GraphNodeKind.Float);
             var second = graph.CreateNode(GraphNodeKind.Float);

@@ -1,0 +1,49 @@
+// Used only by the adapter's non-published inactive recording path.
+#pragma kernel CopyParticles
+#pragma kernel CopyWords
+#pragma kernel CopyVectors
+
+struct Particle
+{
+    uint4 a;
+    uint4 b;
+    uint4 c;
+    uint4 d;
+    uint4 e;
+};
+StructuredBuffer<Particle> SourceParticles;
+RWStructuredBuffer<Particle> TargetParticles;
+StructuredBuffer<uint> SourceWords;
+RWStructuredBuffer<uint> TargetWords;
+StructuredBuffer<uint4> SourceVectors;
+RWStructuredBuffer<uint4> TargetVectors;
+uint Elements;
+uint FirstElement;
+
+[numthreads(64, 1, 1)]
+void CopyParticles(uint3 id : SV_DispatchThreadID)
+{
+    uint index = FirstElement + id.x;
+    if (index < Elements)
+    {
+        TargetParticles[index] = SourceParticles[index];
+    }
+}
+[numthreads(64, 1, 1)]
+void CopyWords(uint3 id : SV_DispatchThreadID)
+{
+    uint index = FirstElement + id.x;
+    if (index < Elements)
+    {
+        TargetWords[index] = SourceWords[index];
+    }
+}
+[numthreads(64, 1, 1)]
+void CopyVectors(uint3 id : SV_DispatchThreadID)
+{
+    uint index = FirstElement + id.x;
+    if (index < Elements)
+    {
+        TargetVectors[index] = SourceVectors[index];
+    }
+}

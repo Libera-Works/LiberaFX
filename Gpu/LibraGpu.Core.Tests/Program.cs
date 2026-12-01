@@ -53,6 +53,72 @@ internal static partial class Program
                 Check(Marshal.SizeOf<LibraGpuUniforms>() == 48, "Uniform stride");
                 Check(Marshal.OffsetOf<LibraGpuUniforms>(nameof(LibraGpuUniforms.EmitterPosition)).ToInt32() == 32, "Emitter offset");
             });
+            Run("topology preparation shader export", () =>
+            {
+                const string source = "#pragma kernel LibraTopologyClear\n#pragma kernel LibraTopologyScan\n" +
+                    "#pragma kernel LibraTopologyReserve\n#pragma kernel LibraTopologyPlan\n" +
+                    "#pragma kernel LibraTopologySeal\nbody\n";
+                Check(GpuTopologyPrepareShaderExport.EmitUnreal(source) == "#include \"/Engine/Public/Platform.ush\"\nbody\n",
+                    "Unreal platform header and Unity pragma removal");
+                try
+                {
+                    GpuTopologyPrepareShaderExport.EmitUnreal(source + "#pragma kernel LibraTopologyScan\n");
+                    throw new InvalidOperationException("Duplicate topology kernel was accepted");
+                }
+                catch (ArgumentException) { }
+                try
+                {
+                    GpuTopologyPrepareShaderExport.EmitUnreal("#pragma kernel LibraTopologyScan\n");
+                    throw new InvalidOperationException("Missing topology kernels were accepted");
+                }
+                catch (ArgumentException) { }
+            });
+            Run("private GPU Ribbon source and packet profile", () =>
+            {
+                var sample = GpuSamples.CreateEmitter(128);
+                var rendererId = Guid.NewGuid();
+                var program = sample with
+                {
+                    Version = 2,
+                    SpawnRate = 10,
+                    Resources = [],
+                    Kernels = [sample.Kernels[0] with { Id = "zSpawn" }, sample.Kernels[1] with { Id = "aUpdate" }],
+                    Flow =
+                    [
+                        sample.Flow[0] with { Kernel = "zSpawn", SpawnShape = null },
+                        sample.Flow[1] with { Kernel = "aUpdate" },
+                        new() { Id = "ribbon", Kind = FlowKind.RenderRibbon, RendererId = rendererId }
+                    ]
+                };
+                Reject(program, "Version");
+                Reject(program with { Version = 1 }, "UnsupportedPass");
+                var compiled = GpuCompiler.CompilePrivateRibbon(program);
+                var source = JsonNode.Parse(compiled.CanonicalJson)!;
+                var metadata = JsonNode.Parse(compiled.ExportMetadataJson(ShaderFormat.Usf))!;
+                Check(source["version"]!.GetValue<int>() == 2 &&
+                    source["kernels"]![0]!["id"]!.GetValue<string>() == "zSpawn" &&
+                    metadata["version"]!.GetValue<int>() == 6 &&
+                    metadata["customFloatStride"]!.GetValue<int>() == 0 &&
+                    metadata["flow"]![2]!["rendererId"]!.GetValue<string>() == rendererId.ToString("D") &&
+                    metadata["hasSpawnRate"]!.GetValue<bool>() == true &&
+                    metadata["spawnRate"]!.GetValue<double>() == 10 &&
+                    metadata["dynamicSpawnRate"]!.GetValue<bool>() == false &&
+                    compiled.RegisterKernels.Select(k => k.KernelId).SequenceEqual(new[] { "zSpawn", "aUpdate" }),
+                    "Private canonical source, metadata and packets retain authored identity and order");
+                JsonReject(compiled.CanonicalJson, "Version");
+                void PrivateReject(GpuProgram invalid)
+                {
+                    try { GpuCompiler.CompilePrivateRibbon(invalid); throw new InvalidOperationException("Invalid private profile accepted."); }
+                    catch (GpuValidationException) { }
+                }
+                PrivateReject(program with { Capacity = 257 });
+                PrivateReject(program with { SpawnRate = null });
+                PrivateReject(program with { Flow = [program.Flow[0], program.Flow[1],
+                    program.Flow[2] with { RendererId = Guid.Empty }] });
+                PrivateReject(program with { Kernels = [program.Kernels[1], program.Kernels[0]] });
+                PrivateReject(program with { Resources = sample.Resources });
+                PrivateReject(program with { Flow = [program.Flow[0] with { SpawnShape = new() }, program.Flow[1], program.Flow[2]] });
+            });
             Run("roundtrip deterministic exports and metadata isolation", () =>
             {
                 var p = GpuSamples.CreateEmitter();
@@ -65,6 +131,16 @@ internal static partial class Program
                 Check(c.EmitUsf().Text == other.EmitUsf().Text, "Deterministic SSA");
                 Check(!c.EmitUsf().Text.Contains("#pragma"), "USF excludes Unity directives");
                 Check(c.EmitUnityCompute().Text.Contains("#pragma kernel LibraGpuKernel_0000"), "Unity kernels");
+                var traced = c.EmitUnityCompute().Text;
+                Check(traced.Contains("#pragma kernel LibraGpuKernel_0000_Trace LIBRA_GPU_TRANSACTION=1"),
+                    "Private trace entry is separately compiled, not enabled on a normal kernel");
+                Check(traced.Contains("LibraGpuTraceBirth(i, LibraGpuCapacity)") &&
+                    traced.Contains("LibraGpuTraceComplete(id.x, LibraGpuCapacity)") &&
+                    traced.Contains("InterlockedCompareExchange(LibraGpuExecutionTrace[i].x"),
+                    "Actual spawn admission and all early-return paths require execution evidence");
+                Check(!c.EmitUsf().Text.Contains("LibraGpuExecutionTrace") &&
+                    !c.EmitHlslInclude().Text.Contains("LibraGpuExecutionTrace"),
+                    "Unity trace ABI must not leak into other generated shader bindings");
                 Check(c.EmitHlslInclude().Text.Contains("#ifndef"), "Self-contained include guard");
                 Check(c.Kernels.All(k => k.ThreadsX == 64 && k.DispatchGroupsX == 64), "Dispatch metadata");
                 Check(c.ParticleBufferBytes == 4096UL * 80 && !c.RuntimeExecuted, "Export-only metadata");
@@ -290,6 +366,11 @@ internal static partial class Program
             RunExtensionTests();
             RunFluid2DTests();
             RunResourcePlanTests();
+            if (args.Length == 3 && args[0] == "--export-topology-unreal")
+            {
+                var source = File.ReadAllText(args[1]);
+                File.WriteAllText(args[2], GpuTopologyPrepareShaderExport.EmitUnreal(source));
+            }
             if (args.Length == 2 && args[0] == "--export-fluid")
             {
                 ExportFluid2D(args[1]);

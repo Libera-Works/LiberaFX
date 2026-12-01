@@ -80,7 +80,8 @@ bool FLibraNativeRenderPrimitiveTest::RunTest(const FString&)
         vertices.Emplace(FVector3f(0, 20, 30), FVector3f(1, 0, 0), FVector3f(0, 0, 1),
             FVector2f(1, 1), FColor::White);
         auto indices = TArray<uint32>{0, 1, 2};
-        plane->SetGeometry(vertices, indices, renderFence, FTransform::Identity);
+        TestTrue(TEXT("FlexiblePlane scene geometry enqueues"),
+            plane->SetGeometry(vertices, indices, renderFence, FTransform::Identity));
         TestTrue(TEXT("FlexiblePlane proxy publishes calculated bounds"),
             plane->WorldBounds.BoxExtent.SizeSquared() > 0 && !plane->WorldBounds.ContainsNaN());
         TestTrue(TEXT("FlexiblePlane geometry transfer is counted"),
@@ -89,6 +90,8 @@ bool FLibraNativeRenderPrimitiveTest::RunTest(const FString&)
         actor->GetComponents(components);
         TestEqual(TEXT("FlexiblePlane rendering creates no ISM Component"), components.Num(), 0);
         plane->Remove();
+        TestFalse(TEXT("Removed FlexiblePlane rejects scene geometry"),
+            plane->SetGeometry(vertices, indices, renderFence, FTransform::Identity));
         primitive->Remove();
         plane.Reset();
         primitive.Reset();

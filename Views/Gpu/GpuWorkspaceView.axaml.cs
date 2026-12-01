@@ -254,6 +254,7 @@ public partial class GpuWorkspaceView : UserControl
             if (fluid)
             {
                 BuildFluidFlow();
+                AddTopologyDraftNotice(vm);
             }
             else if (vm.Kernel is null)
             {

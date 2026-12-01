@@ -12,12 +12,12 @@
   "portCategory": "Parameter",
   "inputPorts": [],
   "outputPorts": [
-    { "id": "matrix", "name": "Emitter Matrix", "portType": "Matrix", "category": "Parameter" },
-    { "id": "deltaMatrix", "name": "Delta Matrix", "portType": "Matrix", "category": "Parameter" },
-    { "id": "time", "name": "Effect Time", "portType": "Float", "category": "Parameter" },
-    { "id": "seed", "name": "Seed", "portType": "Float", "category": "Parameter" },
-    { "id": "rate", "name": "Rate", "portType": "Float", "category": "Parameter" },
-    { "id": "capacity", "name": "Capacity", "portType": "Float", "category": "Parameter" }
+    { "id": "matrix", "name": "Emitter Matrix", "displayNameKey": "Cpu.EmitterInput.Matrix", "portType": "Matrix", "category": "Parameter" },
+    { "id": "deltaMatrix", "name": "Delta Matrix", "displayNameKey": "Cpu.EmitterInput.DeltaMatrix", "portType": "Matrix", "category": "Parameter" },
+    { "id": "time", "name": "Effect Time", "displayNameKey": "Cpu.EmitterInput.Time", "portType": "Float", "category": "Parameter" },
+    { "id": "seed", "name": "Seed", "displayNameKey": "Cpu.EmitterInput.Seed", "portType": "Float", "category": "Parameter" },
+    { "id": "rate", "name": "Rate", "displayNameKey": "Cpu.EmitterInput.Rate", "portType": "Float", "category": "Parameter" },
+    { "id": "capacity", "name": "Capacity", "displayNameKey": "Cpu.EmitterInput.Capacity", "portType": "Float", "category": "Parameter" }
   ],
   "parameters": []
 }

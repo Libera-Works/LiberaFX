@@ -19,7 +19,7 @@ public enum GpuOp
     ReadAttributeById = 46, ReadParticleFound = 47
 }
 public enum KernelStage { Spawn, Update }
-public enum FlowKind { Spawn, Update, RenderBillboard, RenderStartTexture, ComputePass }
+public enum FlowKind { Spawn, Update, RenderBillboard, RenderStartTexture, ComputePass, RenderRibbon }
 public enum ResourceKind { Texture2D, StorageTexture2D, Buffer, FlowMap2D }
 public enum GpuAxis { X, Y, Z }
 public enum FlowMapEncoding { SignedNormalized, FloatVelocity, FloatDensity }
@@ -151,6 +151,8 @@ public sealed record FlowStep
     public FlowKind Kind { get; init; }
     public string? Kernel { get; init; }
     public string? Resource { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? RendererId { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuSpawnShapeSettings? SpawnShape { get; init; }
 }

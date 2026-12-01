@@ -165,7 +165,51 @@ struct Outbound final {
     CpuParticleEvent event;
     Id target{};
 };
+struct LifecycleJournal final {
+    std::vector<CpuParticleLifecycleEvent> events;
+    std::size_t committed = 0, used = 0;
+    Result failure = Result::Ok;
+    bool enabled = false;
+
+    void record(CpuParticleLifecycleKind kind, const ParticleStorage& data, std::uint32_t slot) noexcept
+    {
+        if (!enabled || failure != Result::Ok)
+        {
+            return;
+        }
+        if (used == events.size())
+        {
+            failure = Result::InsufficientWork;
+            return;
+        }
+        auto event = CpuParticleLifecycleEvent{};
+        event.kind = kind;
+        event.particleId = data.id[slot];
+        if (kind == CpuParticleLifecycleKind::Birth)
+        {
+            for (auto axis = 0u; axis < 3; ++axis)
+            {
+                event.position[axis] = data.position[axis][slot];
+                if (!std::isfinite(event.position[axis]))
+                {
+                    failure = Result::NonFinite;
+                    return;
+                }
+            }
+        }
+        events[used++] = event;
+    }
+    void invalidate(Result reason) noexcept
+    {
+        if (enabled)
+        {
+            used = committed;
+            failure = reason;
+        }
+    }
+};
 struct System;
+auto validatePrivateRibbonSystem(const System& system) noexcept -> Result;
 struct Callback final {
     System* system = nullptr;
     Id node{};
@@ -190,8 +234,8 @@ struct System final {
     // Particle callbacks borrow an immutable snapshot for the complete step.
     std::shared_ptr<const MeshEmissionSurface> emitterSurface;
     Result refreshEmitter(double time);
-    Id id{}, emissionSource{};
-    std::uint32_t capacity = 0, seed = 0, queueCapacity = 0, burst = 0, emissionComponent = 0, customCount = 0;
+    Id id{}, emissionSource{}, rateSource{};
+    std::uint32_t capacity = 0, seed = 0, queueCapacity = 0, burst = 0, emissionComponent = 0, customCount = 0, rateComponent = 0;
     double rate = 0, warmupTime = 0, warmupRemaining = 0, remainder = 0, lastTotal = 0, lastTime = -1, stepDelta = 0;
     double frameDelta = 0;
     double realTime = 0, realDelta = 0;
@@ -232,6 +276,7 @@ struct System final {
     std::size_t pendingCount = 0, deliveryCount = 0;
     std::vector<CpuParticleEvent> events;
     std::size_t eventHead = 0, eventCount = 0;
+    LifecycleJournal lifecycleJournal;
     Result failure = Result::Ok;
 
     Result initialize(const CustomNodeDescriptor* registry, std::size_t registryCount, bool enableBatching = false);
@@ -256,5 +301,7 @@ namespace liberafx {
 struct CpuParticleWorld::Impl final {
     std::vector<std::unique_ptr<cpu_particle_detail::System>> systems;
     std::vector<CustomNodeDescriptor> signals;
+    bool lifecycleConfigurationOpen = true;
+    bool lifecycleJournalsEnabled = false;
 };
 }

@@ -38,6 +38,13 @@ typedef struct LIBRA_INTEROP_ALIGN(4) LibraSpawnableHostPoolOptions {
 typedef struct LIBRA_INTEROP_ALIGN(4) LibraSpawnableHostPoolStats {
     uint32_t capacity, active, available, preparationWorkers;
 } LibraSpawnableHostPoolStats;
+/* Explicit journal opt-in. Version must be 1, reserved must be zero.
+   Capacities are per CPU system and per host respectively; zero is allowed
+   and fails closed on the first event/stream. See the C++ host options for
+   memory budgeting across all systems, worlds and prepared pool slots. */
+typedef struct LIBRA_INTEROP_ALIGN(4) LibraCpuTopologyJournalOptions {
+    uint32_t version, eventCapacityPerSystem, maxStreamsPerEpoch, reserved;
+} LibraCpuTopologyJournalOptions;
 /* Preparation only: bounded workers initialize independent Core instances.
    Hierarchies and Core procedural mesh emitters are supported; project callbacks
    require explicit reuse policies. Worker/preparation permissions are separate.
@@ -47,6 +54,9 @@ typedef struct LIBRA_INTEROP_ALIGN(4) LibraSpawnableHostPoolStats {
 LIBRA_INTEROP_API int32_t LIBRA_INTEROP_CALL libra_spawnable_host_pool_create(
     const uint8_t* bytes, uint64_t byteCount, const LibraSpawnableHostPoolOptions* options,
     LibraSpawnableHostPoolHandle* outPool);
+LIBRA_INTEROP_API int32_t LIBRA_INTEROP_CALL libra_spawnable_host_pool_create_with_cpu_topology(
+    const uint8_t* bytes, uint64_t byteCount, const LibraSpawnableHostPoolOptions* options,
+    const LibraCpuTopologyJournalOptions* journal, LibraSpawnableHostPoolHandle* outPool);
 LIBRA_INTEROP_API int32_t LIBRA_INTEROP_CALL libra_spawnable_host_pool_acquire(
     LibraSpawnableHostPoolHandle pool, LibraSpawnableHostHandle* outHost);
 LIBRA_INTEROP_API int32_t LIBRA_INTEROP_CALL libra_spawnable_host_pool_stats(
@@ -101,6 +111,104 @@ typedef struct LIBRA_INTEROP_ALIGN(8) LibraCpuParticleSnapshot {
 } LibraCpuParticleSnapshot;
 typedef struct LIBRA_INTEROP_ALIGN(8) LibraCpuParticleTiming { double age, life; } LibraCpuParticleTiming;
 typedef struct LibraCpuParticleMaterialValues { float standard[4], color[4], custom[16]; } LibraCpuParticleMaterialValues;
+
+/* Snapshot record, independent of the C++ topology ABI. UUID byte order is
+   the same 16-byte order accepted by the other scoped particle calls. */
+#pragma pack(push, 8)
+typedef struct LIBRA_INTEROP_ALIGN(8) LibraCpuTopologyNode {
+    uint64_t scope;
+    uint8_t owner[16];
+    uint64_t instance;
+    uint64_t generation;
+    uint8_t system[16];
+    uint64_t particle;
+    double position[3];
+    uint64_t group;
+    int64_t order;
+} LibraCpuTopologyNode;
+#pragma pack(pop)
+
+/* Complete per-system lifecycle records; Birth=0, Death=1. Death position is
+   zero and unused. UUIDs are supplied separately, in canonical network byte
+   order as for LibraCpuTopologyNode and other scoped calls. */
+typedef struct LIBRA_INTEROP_ALIGN(8) LibraCpuTopologyLifecycleEvent {
+    uint32_t kind, reserved;
+    uint64_t particle;
+    double position[3];
+} LibraCpuTopologyLifecycleEvent;
+
+/* Explicitly opt in at construction; the legacy constructor is unchanged. */
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_create_with_cpu_topology(
+    const uint8_t* bytes, uint64_t byteCount, uint32_t maxActivePerTemplate,
+    uint64_t memoryBudgetBytesPerTemplate, uint32_t eventCapacity,
+    uint32_t instructionBudget, const LibraCpuTopologyJournalOptions* journal,
+    LibraSpawnableHostHandle* outHost);
+
+/* One coordinator per scope/system captures once per epoch. Each output buffer
+   and scratch buffer is caller-owned, aligned to 8, distinct and nonoverlapping
+   with all other buffers and scalar outputs. The system UUID may overlap
+   scratch: it is copied before scratch construction. Other input/output alias
+   combinations remain prohibited. Scratch storage is raw,
+   writable, at least eventCapacity*40 and nodeCapacity*104 bytes respectively.
+   Zero capacity allows NULL for the corresponding output and scratch. Buffers
+   are borrowed only for this call and no topology is built. On error counts,
+   epoch and token are zero, outputs unchanged, scratch unspecified. Short
+   output/scratch capacity never drains. A successful capture blocks stepping
+   and other captures until commit/abort. Retain the batch and matching nodes
+   during sequential-update retries; commit only after the update succeeds.
+   Abort marks the host NotReady. Each Draw validates the shared capture's
+   epoch before submitting; Busy or any error forbids old geometry. Retirement,
+   reset, stop, force, failure and generation changes invalidate old state.
+   The host does not expose a non-draining pending event count here: temporary
+   C++ objects are constructed and destroyed for the full output capacities,
+   so each call costs O(eventCapacity + nodeCapacity) in addition to host work.
+   Owner thread/job boundary only; no concurrent direct native host access. */
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_topology_capture(
+    LibraSpawnableHostHandle host, uint64_t hostGeneration, const uint8_t containerId[16],
+    uint64_t instanceId, const uint8_t systemId[16],
+    LibraCpuTopologyLifecycleEvent* events, uint32_t eventCapacity,
+    void* eventScratch, uint64_t eventScratchBytes, uint32_t* eventCount,
+    LibraCpuTopologyNode* nodes, uint32_t nodeCapacity,
+    void* nodeScratch, uint64_t nodeScratchBytes, uint32_t* nodeCount,
+    uint64_t* epoch, uint64_t* token);
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_topology_commit(
+    LibraSpawnableHostHandle host, uint64_t hostGeneration, const uint8_t containerId[16],
+    uint64_t instanceId, const uint8_t systemId[16], uint64_t token);
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_topology_abort(
+    LibraSpawnableHostHandle host, uint64_t hostGeneration, const uint8_t containerId[16],
+    uint64_t instanceId, const uint8_t systemId[16], uint64_t token);
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_topology_validate(
+    LibraSpawnableHostHandle host, uint64_t hostGeneration, const uint8_t containerId[16],
+    uint64_t instanceId, const uint8_t systemId[16], uint64_t epoch);
+
+/* Opt-in complete topology snapshot, sorted by identity. Call only at an
+   owner/job boundary, with no concurrent direct native host access.
+   The ABI owner/registry guard covers generation validation, live-count
+   lookup and snapshot copy as one operation; pending debug jobs are rejected.
+   hostGeneration must be the value obtained from
+   libra_spawnable_debug_generation for this host lifetime. Zero container and
+   instance select root; a child requires both nonzero. No fallback is made
+   for stale generations or missing scopes/systems.
+
+   Caller owns distinct, non-overlapping nodes, scratch, input UUIDs and
+   written storage throughout the call, except systemId may overlap scratch.
+   For capacity > 0, scratch must be
+   writable raw storage suitable for C++17 placement objects, aligned to 8
+   bytes, and contain
+   at least capacity * sizeof(LibraCpuTopologyNode) bytes. NULL nodes/scratch
+   are allowed only at capacity=0. Capacity must cover the entire live system;
+   this is not a paginated read. On any failure *written=0 and nodes is
+   unchanged. Scratch is always unspecified after the call; temporary C++
+   objects are constructed only for the live count after host validation and
+   are destroyed before return. The snapshot is
+   historical after a simulation step; rebind/rebuild before consuming it and
+   discard it on reset/release or scope retirement. Position is simulation
+   space, group=0, order=particle spawn ID. No memory is retained by the host. */
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_topology_snapshot(
+    LibraSpawnableHostHandle host, uint64_t hostGeneration, const uint8_t containerId[16],
+    uint64_t instanceId, const uint8_t systemId[16], LibraCpuTopologyNode* nodes,
+    uint32_t capacity, void* scratch, uint64_t scratchBytes, uint32_t* written);
+
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_read_material(
     LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     const uint8_t systemId[16], uint32_t first, LibraCpuParticleMaterialValues* values,
@@ -282,6 +390,24 @@ typedef struct LIBRA_INTEROP_ALIGN(8) LibraSpawnableHostEvent {
 #ifdef LIBRA_INTEROP_ASSERT
 LIBRA_INTEROP_ASSERT(sizeof(LibraValue) == 40 && LIBRA_INTEROP_ALIGNOF(LibraValue) == 8);
 LIBRA_INTEROP_ASSERT(sizeof(LibraCpuParticleSnapshot) == 80 && offsetof(LibraCpuParticleSnapshot, color) == 32);
+LIBRA_INTEROP_ASSERT(sizeof(LibraCpuTopologyJournalOptions) == 16 &&
+    LIBRA_INTEROP_ALIGNOF(LibraCpuTopologyJournalOptions) == 4 &&
+    offsetof(LibraCpuTopologyJournalOptions, version) == 0 &&
+    offsetof(LibraCpuTopologyJournalOptions, eventCapacityPerSystem) == 4 &&
+    offsetof(LibraCpuTopologyJournalOptions, maxStreamsPerEpoch) == 8 &&
+    offsetof(LibraCpuTopologyJournalOptions, reserved) == 12);
+LIBRA_INTEROP_ASSERT(sizeof(LibraCpuTopologyLifecycleEvent) == 40 &&
+    LIBRA_INTEROP_ALIGNOF(LibraCpuTopologyLifecycleEvent) == 8 &&
+    offsetof(LibraCpuTopologyLifecycleEvent, kind) == 0 &&
+    offsetof(LibraCpuTopologyLifecycleEvent, reserved) == 4 &&
+    offsetof(LibraCpuTopologyLifecycleEvent, particle) == 8 &&
+    offsetof(LibraCpuTopologyLifecycleEvent, position) == 16);
+LIBRA_INTEROP_ASSERT(sizeof(LibraCpuTopologyNode) == 104 && LIBRA_INTEROP_ALIGNOF(LibraCpuTopologyNode) == 8);
+LIBRA_INTEROP_ASSERT(offsetof(LibraCpuTopologyNode, scope) == 0 &&
+    offsetof(LibraCpuTopologyNode, owner) == 8 && offsetof(LibraCpuTopologyNode, instance) == 24 &&
+    offsetof(LibraCpuTopologyNode, generation) == 32 && offsetof(LibraCpuTopologyNode, system) == 40 &&
+    offsetof(LibraCpuTopologyNode, particle) == 56 && offsetof(LibraCpuTopologyNode, position) == 64 &&
+    offsetof(LibraCpuTopologyNode, group) == 88 && offsetof(LibraCpuTopologyNode, order) == 96);
 LIBRA_INTEROP_ASSERT(sizeof(LibraCpuParticleTiming) == 16 && LIBRA_INTEROP_ALIGNOF(LibraCpuParticleTiming) == 8);
 LIBRA_INTEROP_ASSERT(sizeof(LibraCpuParticleMaterialValues) == 96 && offsetof(LibraCpuParticleMaterialValues, custom) == 32);
 LIBRA_INTEROP_ASSERT(sizeof(LibraCpuParticleEvent) == 88 && offsetof(LibraCpuParticleEvent, values) == 48);
@@ -659,6 +785,13 @@ LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_root_value
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_child_value(
     LibraSpawnableHostHandle host, const uint8_t containerId[16],
     LibraGeneratorInstance instance, const uint8_t nodeId[16], LibraValue* outValue);
+/* Additive: effect time after which the scope creates no new particles, or
+   +infinity while no end is known (root natural end/stop/finish; child Life
+   Time deadline). Released child scopes return INVALID_HANDLE. Do not sample
+   emission inputs for a frame starting at or after this time. */
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scope_emission_end(
+    LibraSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16],
+    LibraGeneratorInstance instance, double* outEndTime);
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_next_event(
     LibraSpawnableHostHandle host, LibraSpawnableHostEvent* outEvent, uint32_t* hasEvent);
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_next_game_io_event(

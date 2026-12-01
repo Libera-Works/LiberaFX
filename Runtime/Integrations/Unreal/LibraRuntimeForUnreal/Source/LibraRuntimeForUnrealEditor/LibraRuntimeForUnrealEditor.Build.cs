@@ -15,7 +15,7 @@ public class LibraRuntimeForUnrealEditor : ModuleRules
         PrivateDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "UnrealEd", "AssetRegistry", "AssetTools", "Json",
             "Slate", "SlateCore", "InputCore", "EditorStyle", "EditorFramework", "PropertyEditor",
-            "AdvancedPreviewScene", "ToolMenus", "ApplicationCore", "RenderCore", "RHI",
+            "AdvancedPreviewScene", "ToolMenus", "ApplicationCore", "ContentBrowser", "DesktopPlatform", "RenderCore", "RHI",
             "LibraRuntimeCore", "LibraRuntimeForUnreal", "LibraGpuRuntime"
         });
         if (Target.Platform == UnrealTargetPlatform.Win64)

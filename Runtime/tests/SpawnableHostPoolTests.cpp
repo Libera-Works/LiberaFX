@@ -186,6 +186,22 @@ void fixture(const char* path,bool batching) {
         }
         check(preparedHosts[i]->advance(0,0)); check(reference->advance(0,0));
         compare(*preparedHosts[i],*reference,id);
+        if (!preparedHosts[i]->rootFinished())
+        {
+            auto count = std::size_t{};
+            check(preparedHosts[i]->cpuParticleCount(id.data(), count));
+            auto nodes = std::vector<topology::Node>(count);
+            auto target = SpawnableDebugTarget{};
+            check(preparedHosts[i]->debugTarget({}, target));
+            auto written = std::size_t{};
+            const auto beforeSnapshot = allocation_check::count.load();
+            allocation_check::enabled = true;
+            const auto status = preparedHosts[i]->cpuTopologySnapshot(target, id.data(), nodes.data(), nodes.size(), written);
+            allocation_check::enabled = false;
+            check(status, "topology snapshot");
+            require(written == count && allocation_check::count.load() == beforeSnapshot,
+                "Topology snapshot allocated or changed its count.");
+        }
     }
     for (const auto& lease:preparedLeases) check(pool->release(lease));
     for (auto playback=0;playback<8;++playback) {

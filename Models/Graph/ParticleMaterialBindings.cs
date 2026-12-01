@@ -32,6 +32,9 @@ public static class ParticleMaterialBindings
 
     public static IReadOnlyList<ParticleMaterialBinding> Read(IReadOnlyList<NodeParameterSnapshot>? parameters,
         string? rendererId = null)
+        => ReadAll(parameters).Where(b => b.RendererId == rendererId).ToArray();
+
+    public static IReadOnlyList<ParticleMaterialBinding> ReadAll(IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
         var value = parameters?.FirstOrDefault(p => p.Id == ParameterId)?.Value;
         if (value is null || value.Value.ValueKind == JsonValueKind.Null) return [];
@@ -44,7 +47,7 @@ public static class ParticleMaterialBindings
         if (result.Length > 512 || result.Any(b => b is null || b.ParameterId == Guid.Empty) ||
             result.GroupBy(b => (b.RendererId, b.ParameterId)).Any(g => g.Count() != 1))
             throw new InvalidDataException("Particle material bindings must have unique parameter IDs per renderer.");
-        return result.Where(b => b.RendererId == rendererId).ToArray();
+        return result;
     }
 
     public static JsonElement Write(IReadOnlyList<NodeParameterSnapshot>? parameters,

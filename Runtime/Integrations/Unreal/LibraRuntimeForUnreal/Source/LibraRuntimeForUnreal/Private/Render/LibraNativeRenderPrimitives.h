@@ -8,6 +8,8 @@
 #include "SceneTypes.h"
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/LbProceduralPixel.h"
+#include <atomic>
+#include <memory>
 
 class ULibraSpawnableComponent;
 class UStaticMesh;
@@ -80,9 +82,13 @@ class FLibraNativeFlexiblePlanePrimitive final
 public:
     bool Create(ULibraSpawnableComponent& owner, UMaterialInterface* material,
         const FTransform& worldTransform,
-        TSharedPtr<FLibraProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry = nullptr);
+        TSharedPtr<FLibraProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry = nullptr,
+        std::shared_ptr<std::atomic<bool>> exactMaterialFailure = {});
     void SetLocalBounds(const FBoxSphereBounds& bounds);
-    void SetGeometry(TArray<FDynamicMeshVertex>& vertices, TArray<uint32>& indices,
+    // Success means the CPU array swap was enqueued, not that it ran or that
+    // any draw completed. Arrays remain owned by the caller through the fence;
+    // an already-busy upload fence is rejected without waiting.
+    bool SetGeometry(TArray<FDynamicMeshVertex>& vertices, TArray<uint32>& indices,
         FRenderCommandFence& uploadFence, const FTransform& worldTransform);
     void SetTransform(const FTransform& worldTransform);
     void SetVisible(bool visible);

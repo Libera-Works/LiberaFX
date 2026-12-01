@@ -4,11 +4,13 @@
 
 using namespace liberafx::interop_detail;
 
-LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_create(
+static auto createSpawnableHost(
     const uint8_t *bytes, uint64_t byteCount, uint32_t maxActivePerTemplate,
     uint64_t memoryBudgetBytesPerTemplate, uint32_t eventCapacity,
-    uint32_t instructionBudget, LibraSpawnableHostHandle *outHost) {
+    uint32_t instructionBudget, const LibraCpuTopologyJournalOptions* journal,
+    LibraSpawnableHostHandle *outHost) -> LibraResult {
   if (!outHost || !bytes || !byteCount ||
+      byteCount > std::numeric_limits<std::size_t>::max() ||
       memoryBudgetBytesPerTemplate > std::numeric_limits<std::size_t>::max())
     return LIBRA_INVALID_ARGUMENT;
   *outHost = 0;
@@ -24,6 +26,12 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_create(
         static_cast<std::size_t>(memoryBudgetBytesPerTemplate);
     options.eventCapacity = eventCapacity;
     options.instructionBudget = instructionBudget;
+    if (journal)
+    {
+      options.cpuTopologyJournal = true;
+      options.cpuTopologyJournalCapacityPerSystem = journal->eventCapacityPerSystem;
+      options.cpuTopologyMaxStreamsPerEpoch = journal->maxStreamsPerEpoch;
+    }
     auto host = std::unique_ptr<liberafx::SpawnableHost>{};
     const auto projectNodes = liberafx::host::projectNodes();
     if (projectNodes.policyCount && !projectNodes.policies)
@@ -49,6 +57,29 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_create(
     *outHost = handle;
     return LIBRA_OK;
   });
+}
+
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_create(
+    const uint8_t *bytes, uint64_t byteCount, uint32_t maxActivePerTemplate,
+    uint64_t memoryBudgetBytesPerTemplate, uint32_t eventCapacity,
+    uint32_t instructionBudget, LibraSpawnableHostHandle *outHost) {
+  return createSpawnableHost(bytes, byteCount, maxActivePerTemplate, memoryBudgetBytesPerTemplate,
+      eventCapacity, instructionBudget, nullptr, outHost);
+}
+
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_create_with_cpu_topology(
+    const uint8_t *bytes, uint64_t byteCount, uint32_t maxActivePerTemplate,
+    uint64_t memoryBudgetBytesPerTemplate, uint32_t eventCapacity,
+    uint32_t instructionBudget, const LibraCpuTopologyJournalOptions *journal,
+    LibraSpawnableHostHandle *outHost) {
+  if (outHost) {
+    *outHost = 0;
+  }
+  if (!journal || journal->version != 1 || journal->reserved != 0) {
+    return LIBRA_INVALID_ARGUMENT;
+  }
+  return createSpawnableHost(bytes, byteCount, maxActivePerTemplate, memoryBudgetBytesPerTemplate,
+      eventCapacity, instructionBudget, journal, outHost);
 }
 
 LibraResult LIBRA_INTEROP_CALL
@@ -493,6 +524,28 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_child_value(
         native->childValue(containerId, instance, nodeId, values.data(), width);
     if (result == liberafx::Result::Ok)
       *outValue = {values[0], values[1], values[2], values[3], width, 0};
+    return toLibraResult(result);
+  });
+}
+
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scope_emission_end(
+    LibraSpawnableHostHandle host, uint32_t scopeKind,
+    const uint8_t containerId[16], LibraGeneratorInstance instance,
+    double *outEndTime) {
+  if (!outEndTime)
+    return LIBRA_INVALID_ARGUMENT;
+  *outEndTime = 0;
+  auto scope = liberafx::SpawnableScope{};
+  if (!readSpawnableScope(scopeKind, containerId, instance, scope))
+    return LIBRA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LibraResult {
+    auto native = findSpawnableHost(host);
+    if (!native)
+      return LIBRA_INVALID_HANDLE;
+    auto endTime = 0.0;
+    const auto result = native->scopeEmissionEnd(scope, endTime);
+    if (result == liberafx::Result::Ok)
+      *outEndTime = endTime;
     return toLibraResult(result);
   });
 }

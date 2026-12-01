@@ -99,7 +99,9 @@ public:
 
     // The host consumes on its render thread, or snapshots here before enqueueing
     // engine-owned render work. Borrowed buffers must be consumed/copied before return.
-    // A rejection retains the batch for retry; no buffers may be reused until a submission succeeds.
+    // A rejecting callback must not partially submit or retain any buffers.
+    // The queue retains the batch for retry; no buffers may be reused until a
+    // submission succeeds. Acceptance is not an engine or GPU completion.
     RenderResult submit(SubmitRenderBatch submitBatch, void* context) noexcept
     {
         if (submitBatch == nullptr) return RenderResult::InvalidArgument;

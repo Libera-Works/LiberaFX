@@ -115,6 +115,9 @@ namespace LiberaFx.Unity
             var authoredGpuIds = ParseGpuContainerIds(gpuContainerBytes);
             var gpuPrograms = ParseGpuPrograms(gpuProgramBytes, authoredGpuIds,
                 renderConfiguration.gpuDrawTransforms, out var fluidPrograms, out var generatedDrawBindings);
+            if ((renderConfiguration.gpuSpawnRates ?? Array.Empty<LiberaFxGpuSpawnRatePayload>())
+                .Any(rate => !gpuPrograms.Any(program => program.nodeId == rate.nodeId)))
+                throw new InvalidOperationException("GPU spawn rate binding does not match an executable particle.");
             var renderIds = renderNodes.ToDictionary(node => CanonicalGuid(node.nodeId), StringComparer.Ordinal);
             foreach (var binding in generatedDrawBindings)
                 if (!renderIds.ContainsKey(binding.nodeId)) throw new InvalidOperationException("Generated texture target is outside this render scope.");
@@ -137,6 +140,12 @@ namespace LiberaFx.Unity
                         .SingleOrDefault(trigger => trigger.nodeId == prepared.nodeId);
                     prepared.burstCountNodeBytes = burstTrigger?.countNodeBytes;
                     prepared.burstValueNodeBytes = burstTrigger?.valueNodeBytes;
+                    var rate = renderConfiguration.gpuSpawnRates?
+                        .SingleOrDefault(item => item.nodeId == prepared.nodeId);
+                    prepared.spawnRateNodeBytes = rate?.sourceNodeBytes;
+                    prepared.spawnRateComponent = rate?.sourceComponent ?? 0;
+                    if (prepared.packageMetadata.dynamicSpawnRate != (rate != null))
+                        throw new InvalidOperationException("GPU spawn rate metadata and scope binding do not match.");
                     if (prepared.packageMetadata.emitterMatrix != (prepared.emitterMatrixRowNodeBytes != null))
                         throw new InvalidOperationException("Emitter Matrix shader and scope binding do not match.");
                     return prepared;
@@ -846,6 +855,19 @@ namespace LiberaFx.Unity
                 trigger.countNodeBytes = new NativeSignal(countNodeId).Id;
                 trigger.valueNodeBytes = new NativeSignal(valueNodeId).Id;
             }
+            var rateIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var rate in payload.gpuSpawnRates ?? Array.Empty<LiberaFxGpuSpawnRatePayload>())
+            {
+                if (rate == null || !TryCanonicalGuid(rate.nodeId, out var nodeId) ||
+                    !rateIds.Add(nodeId) || !TryCanonicalGuid(rate.sourceNodeId, out var sourceId) ||
+                    rate.sourceComponent < 0 || rate.sourceComponent > 3)
+                    throw new InvalidOperationException("Invalid GPU spawn rate binding.");
+                rate.nodeId = nodeId;
+                rate.sourceNodeId = sourceId;
+                rate.sourceNodeBytes = new NativeSignal(sourceId).Id;
+            }
+            if (rateIds.Count > 16)
+                throw new InvalidOperationException("Too many GPU spawn rate bindings.");
             return payload;
         }
 

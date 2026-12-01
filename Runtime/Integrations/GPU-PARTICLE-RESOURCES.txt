@@ -1,0 +1,724 @@
+Particle adapter resource ownership (internal implementation status)
+==================================================================
+
+Current increment: GPU-ORDERED-RIBBON-PRESENTATION.txt supersedes the older
+UE/private-controller status below. UE-first GPU-only Tick/Scene Raster uses
+Guard8, producer/source-read and actual consumer fences, no display readback.
+Eight whole physical tokens include retiring/quarantined owners; nonblocking
+EndFrameRT polling is cadence, not completion. Only this budgeted lane bypasses
+the older blocking retirement drain. CPU Host/events/accepted clock remain at
+the root. Godot Raster, authored descriptor and general capability are missing.
+No package/metadata version was changed. No builds/execution occurred.
+
+Normal playback still uses the existing SINGLE mutable payload per effect/scope.
+Private adapter methods can now record copies and real simulation into separate
+storage. Unity now also has a private validation-only selected-frame transaction
+in its actual camera/readback path; Godot has a diagnostic-only selected output
+transaction and a strictly exclusive native offscreen spatial verification path
+(NOT ordinary SceneTree attachment). Unreal now has a restricted private,
+blocking GT/RT selected-frame transaction in its actual Tick/draw/readback.
+No public topology opt-in, format, catalog or UI capability
+is enabled. CPU scheduler and editor
+authoring are unchanged.
+
+Real consumer boundary
+----------------------
+Unity LibraGpuParticleResources owns particles, custom values and generated
+field mappings. Its Presentation bundle holds sprite data, mesh and indirect
+arguments together. StepInternal acquires the current owner and passes it to
+DispatchSimulation; every spawn/update payload binding uses that owner. Draw
+acquires one owner and one Presentation, rebinding particle/custom/sprite inputs
+from them before submission. Reset and diagnostic readback use the same owner.
+
+Sprite changes allocate the complete new presentation bundle before replacing
+it. In particular, indirect arguments already referenced by queued draws are
+no longer overwritten to describe the new mesh. Previous presentation resources
+retire together. Reconfigure/disable/dispose first detach new consumer access,
+then retire the captured particle owner as a unit. Retire is idempotent.
+Shader, textures and normal-mode material lifecycle remain outside this payload
+owner. Private Unity selected frames additionally own a material clone; its
+release is covered by the same strict retirement fence as that frame's buffers.
+
+Unreal FLibraGpuState is noncopyable and holds a shared
+FLibraGpuParticleResources (particles, custom data, register scratch).
+Dispatch acquires that owner by value through DispatchParticles. Production
+postprocess rendering and diagnostic/test RDG submissions acquire one owner
+before registering its external payload buffers. Immutable program packets and
+sprite caches remain effect inputs; packet initialization is independent of
+payload allocation, so recording against a different owner cannot append a
+second set of program packets. The existing active-owner path is the only one
+selected by normal playback.
+
+Godot Emitter::particleResources returns the existing move-only scope owner.
+setupEmitter binds interpreter and presentation uniform sets from it; the real
+recordParticleSimulation helper takes this owner explicitly for spawn/update.
+Presentation texture publication, visual attachment and readback use the same
+owner boundary. Normal acquisitions remain synchronous references under the
+main-thread/render-thread queue lifecycle. Private recorded owners additionally
+have const shared leases, described below; normal scene draws do NOT use them.
+See Godot/src/Gpu/EMITTER_OWNERSHIP.txt for template borrowing and cleanup.
+
+CPU source revocation and recorded-payload leases
+------------------------------------------------
+LbGpuGenerationEpoch.h and its managed counterpart supply CPU admission
+tickets. Identity is the retained epoch OBJECT plus a revision, not an address
+which can be recycled. Invalidate revokes previous revisions; Close is terminal.
+Revisions stop at INT64_MAX and become zero rather than wrapping. This is NOT
+the GPU selector's 31-bit generation or the 63-bit stable birth ID counter.
+The portable helper includes no engine API, GPU waits, allocations per node,
+format change, or completion receipt.
+
+Private inactive factories capture the exact logical-scope revision and seal
+the candidate against further ordinary simulation recording after the producer
+commands are recorded. Sealed does not mean GPU-complete, successful or Ready.
+They accept an initialized legacy source or a sealed private receipt owner.
+Private descendants inherit the ORIGINAL scope ticket, not any physical
+parent's epoch. Each resource owner has its own physical epoch AND a reference
+to the shared logical scope epoch. Physical retirement closes only the former;
+root/intermediate retirement cannot revoke a descendant's scope ticket.
+Logical stop/removal closes the scope explicitly; accepted input changes,
+ordinary simulation and reset invalidate its revision. Token origin as well
+as revision must match. A CPU ticket is admission only, not GPU validation.
+
+Unity's controller closes the scope on dispose/reconfigure separately from
+resource Retire. UE's State owns a stable const ScopeEpoch handle so GT Stop
+never reads the mutable RT ParticleResources pointer. Godot's controller
+release(emitter) closes the logical scope before physical releaseOwned;
+releaseOwned and retirePhysical themselves NEVER close the logical scope.
+Moves transfer resource references without cancelling the shared scope.
+Normal sources remain MUTABLE; a legacy consumer lease is never advertised as
+an immutable frame. Only the private, separately allocated owned payload is
+write-sealed. Public mutable uniforms and borrowed producer outputs are still
+not covered by a complete transaction-input snapshot.
+
+Unity Draw, copy-source and diagnostics now hold an explicit ConsumerLease.
+It captures one Presentation bundle and pins both it and the particle owner.
+Presentation replacement and owner Retire wait for all CPU recording leases
+before scheduling backend cleanup. Existing leases can retain old physical
+storage after source revocation; IsCurrent is false and new immutable admission
+fails. Ordinary Step/reset invalidate source revisions; Stop invalidates without
+reopening a candidate on Start; dispose/reconfigure close the old owner.
+The candidate's retirement additionally REQUIRES a real graphics fence after
+the last CPU lease and submission delay. Missing/throwing fences quarantine the
+release callback and report an error, never fall back to a frame-count release.
+Normal playback keeps its previous backend policy.
+
+Unreal has a const physical-owner lease; production postprocess raster passes
+capture it through RDG pass execution, not just graph construction. Private
+inactive copy and readback verification use the same owner boundary. Particle
+Tick invalidates admission on the game thread and actual mutation on the render
+thread; Stop closes it immediately before detaching State/view extension.
+Already queued owners remain alive. An immutable lease is available only for
+a sealed candidate with a current source ticket. Normal RT draws explicitly
+remain legacy MUTABLE consumers: GT scheduling N+1 invalidates speculative
+tickets but must not drop RT's frame N. CanSubmit's legacy branch checks open physical/
+scope domains and refuses recorded candidates; it does not pretend the
+legacy draw is an immutable generation. Terminal Stop still suppresses new
+submissions. Private receipt owners now
+retire through an actual RHI GPU fence after the final CPU owner is released.
+The render command owns the pooled buffers, writes/submits the fence, flushes
+the RHI thread and releases ONLY after Poll succeeds. Missing/failed fences or
+a five-second timeout quarantine resources and report an error. This blocking,
+private-only path now additionally collects a fence from each EXECUTED selected
+raster command list (not culled passes). Final release requires those fences AND
+the immediate retirement fence; missing/timeout quarantines. Retirement is
+explicitly task-queued, since ENQUEUE_RENDER_COMMAND may execute inline on RT.
+Parallel/multiview execution remains unverified; reusable slots are not added.
+
+Godot private candidates are heap-owned independently of emitter-vector moves.
+Their final main-thread shared lease destroys the emitter while a retained Impl
+still owns the callback target, shared FlowMaps, shader and pipelines. Controller
+stop closes/releases normal owners and detaches visible wrappers immediately;
+it does not wait for private leases to hide normal visuals. Cleanup context is
+dropped after emitter cleanup, even if weak diagnostic handles remain. Private
+readback holds a const RecordedConsumerLease. Ordinary advance invalidates
+source revisions; child removal/stop close them. Private VERIFICATION cleanup
+uses synchronous buffer_get_data before RID free. In Godot 4.7-stable this
+drains all frames and waits actual GPU fences; force_sync alone does not.
+Receipt recording and this blocking wait are guarded by
+LIBERAFX_GODOT_TEST_HOOKS. A non-validation receipt owner cannot silently fall
+back to blocking readback or ordinary free: cleanup fails visibly and retains
+native resources. No production asynchronous generation retirement exists yet.
+The controller remains noncopyable. Final release is MAIN-THREAD ONLY; neither
+force_sync nor a shared_ptr allows destruction after RenderingServer shutdown.
+
+Focused checks were extended, not run: native GPU-contract tests cover scope
+identity/revision/terminal close; Unity covers frozen mutation rejection,
+Stop/reset preserving leased candidate bytes and deferred fence scheduling;
+UE and Godot read real candidate buffers after producer ownership is dropped
+and source admission is revoked. These do not establish device-loss recovery,
+cross-queue completion or a published whole-frame transaction.
+
+Actual-kernel execution evidence (private; not a publish receipt)
+---------------------------------------------------------------
+Inactive recording now uses instrumented variants of the REAL kernels on all
+three engines. This replaces inference from CPU dispatch counts or surviving
+particle liveness with GPU writes at the actual spawn admission point and after
+the interpreter/generated body returns, including legitimate early returns.
+
+The fresh, zero-initialized trace is (capacity + 1) pairs of uint32:
+  [slot].x = last completed one-based dispatch ordinal;
+  [slot].y = number of actual spawn admissions during this recording;
+  [capacity].x = sticky failure; [capacity].y is reserved zero.
+Each pass covers every in-capacity lane, including dead/out-of-spawn-range
+lanes. A lane completes its body, issues a device-buffer memory barrier and
+CASes ordinal-1 -> ordinal. Duplicate/out-of-order completion sets failure.
+A second birth in one slot sets failure rather than hiding a death/rebirth.
+A normal stillborn birth retains its birth mark even when Update kills it.
+Out-of-capacity padding invocations never acknowledge an in-capacity lane.
+
+Unity emits separate <entry>_Trace kernels using the per-kernel
+LIBRA_GPU_TRANSACTION define. Normal entries do not bind or write trace data.
+Private recording rejects old generated assets missing these entries before
+copy/dispatch. Regenerate matching compute AND metadata fixtures; do not edit
+their source hashes manually. HlslInclude/Usf exports retain their old bindings.
+Unreal uses a separate shader permutation and a fresh RDG external trace buffer
+in the existing copy/simulation graph. Normal dispatch uses permutation zero.
+Godot lazily compiles a separate interpreter pipeline, adding descriptor binding
+6 and a 128-byte push-constant layout only to that variant (the normal ABI stays
+112 bytes). Its existing compute-list barriers separate successive ordinals.
+Trace buffers retire with their candidate resource owner and are never copied
+as evidence for another frame. Unity/UE reject uninstrumented legacy simulation
+of an evidence-bearing candidate.
+
+The raw witnesses are not themselves a ParticleState receipt. The actual
+adapter receipt shaders described below now reduce them on the GPU after the
+real kernels. CPU executionPasses remains only the expected ordinal count.
+DeviceMemoryBarrier is NOT a queue fence or completion of presentation/draws.
+
+The current focused checks read back the trace and compare expected ordinals
+and birth positions. Unity/Godot also replay an acknowledged ordinal through
+their real bound kernels; UE's test-only injection skips ordinal one through
+the actual interpreter dispatch. They require sticky GPU failure and unchanged
+source data even if later scratch writes complete. This is GPU observation only when those checks are run;
+they have NOT been run for this change. The normal path never calls a trace
+readback. Source parity checks for the HLSL/GLSL witnesses were added to the
+existing Verify-GpuTopologyPrepareSources script, also NOT run.
+The born-then-killed/ID-overflow, scope/nonce mismatch and lifecycle cancellation
+matrix is not fully covered by real-receipt tests; prototype and raw-trace
+tests must not be reported as satisfying that matrix.
+
+Actual adapter identity receipt (private, NOT publication)
+---------------------------------------------------------
+LibraParticleReceipt.compute, LibraGpuRecordedReceipt.usf and
+LgpkRecordedReceipt.glsl.inc run prepare -> real simulation -> seal in the
+actual inactive adapter paths. Unity/UE HLSL bodies mirror each other; Godot
+uses the same GLSL contract with nine bindings and 64-byte push constants.
+Capacity is limited to 4096; validation is a single-thread scan, not a scalable
+public topology feature.
+
+The candidate owns stable uint2 IDs, a birth-plan mask and nine uint words:
+  status, scopeLo, scopeHi, lastIdLo, lastIdHi, birthCount,
+  sourceSelector, nonceLo, nonceHi.
+Only status == 1 is Ready. Failure ORs bit 2 and can produce 3/6/10; testing
+the Ready bit alone is unsafe. Idle0 -> Writing4 -> Prepared8 -> Ready1 is
+single-use. Receipt nonce and scope are nonzero monotonic CPU transaction
+identities; stable particle IDs are assigned ONLY on the GPU.
+
+Bootstrap rejects ANY live legacy particle instead of inventing an ID.
+An empty legacy source starts source selector 2 and last ID zero. A private
+chain retains scope, advances source generation/slot, uses a fresh nonce and
+requires the parent's exact Ready receipt and expected parent nonce.
+The encoded selector is generation<<1 | slot. Generation zero and terminal
+source generation 0x7fffffff are rejected; a terminal TARGET may be produced
+but cannot be used for another source.
+
+Prepare validates source liveness/IDs and assigns births in circular spawn
+order, not slot order. Overflow beyond 63 bits fails without Ready. Seal
+checks all lane ordinals, exact actual birth marks, sticky/reserved trace,
+recomputed plan/IDs, inherited IDs, final live IDs and proposed count/last.
+Stillborn admissions consume IDs. A failed candidate may contain scratch
+writes but cannot become Ready or change the active owner/counters.
+
+This receipt attests ParticleState ONLY. Godot presentation publication occurs
+after seal; it is NOT covered by this receipt. Chains are speculative data
+chains, not proof that an upstream generation was ever selected.
+
+Candidate finalization and private selected-frame subsets (UNBUILT / UNRUN)
+-------------------------------------------------------------------------
+Authoring goal: a billboard must keep its previous coherent particle frame if
+the next generation fails; elapsed/cursor/burst cannot advance independently
+of the selected particle/identity/status/presentation cohort. The following
+private subsets are prerequisites, not an available authoring feature.
+
+All three actual receipt shaders now have phase 2 and a fresh candidate-owned
+FrameSelector uint[1]. After exact Ready/scope/nonce/source validation, a buffer
+barrier and CAS set zero -> next(sourceSelector). A nonzero selector freezes
+the descriptor: replay cannot change its receipt. This is NOT a global active
+selector; a failed/aborted proposal cannot revoke the old frame's GPU descriptor
+before CPU acknowledgement. Recording a finalize command is NOT GPU completion.
+
+Unity LibraGpuParticleRuntime.Selected.cs is entered only by private development/
+Editor verification methods, in Play Mode on the owning main thread. It stages
+through the REAL RecordInactiveFrameFrom and instrumented generated kernels.
+Async readback callbacks copy the receipt, selector and source liveness while
+native callback storage remains valid. TryCommit never waits: it requires all
+copies and the actual graphics fence to complete, derives expected birth count/
+last ID from the source snapshot and circular admission, validates ALL nine
+receipt words and target, and rechecks input/scope/source snapshot identity.
+Timeout, readback/fence failure, non-exact Ready, mismatched identities or a
+stale proposal abort without changing selected CPU state or consuming burst.
+Source AND candidate consumer pins outlive aborted readback requests. A
+main-thread retirement callback waits for every readback callback to relinquish
+native data before dropping those pins, and still waits for an actual GPU fence.
+Missing callbacks retain resources; neither abort nor CPU callback completion
+alone is a GPU-reuse proof.
+
+The only commit point is one reference exchange of CPU scheduling/history,
+resource owner, selector/receipt and frozen presentation inputs. Legacy scalar
+mirrors are changed in the same main-thread-only critical section. Actual
+DrawBillboards and ReadbackForDiagnostics acquire that snapshot, not an
+independently selected buffer. All three builtin billboard passes have a local
+private variant checking the exact Ready/target descriptor before particle use.
+Each generation owns its own material clone, particle/custom/sprite/args/mesh,
+ID/receipt/selector storage. Old admission closes without cancelling the shared
+scope; multiple CPU consumers retain physical storage, then strict retirement
+waits beyond queued camera submission and for an actual graphics fence.
+
+This Unity subset explicitly rejects generated producers, sampled simulation
+textures, custom attributes, sprites, pixel programs and matrix-enabled inputs.
+Its only admitted render texture is the actual builtin white binding; it does
+not replace an unsupported authored asset with white. At most two pending
+proposals are admitted. Legacy mutations/Start are refused until Reset or
+reconfigure. Stop disposes pending candidates and revokes source admission.
+Private Reset allocates an entire fresh empty legacy payload before replacing
+the old frame; allocation rejection preserves the committed snapshot. Successful
+reset closes the old scope and permits normal playback. Release/disable also
+cancel pending work. There is no public runtime toggle or general live mode.
+
+Godot's TEST_HOOKS-only CommittedFrame is caller-owned (Impl ownership would
+cycle through candidate deleters). It selects a complete EmitterFrame, immutable
+owner, receipt/selector and actual presentation output RID after the Godot 4.7
+all-frame fence-backed synchronous readback. Its real interpreter/publish path
+is used, but only for an explicitly constructed static-white fixture; the normal
+emitter vector and attached spatial draw do NOT adopt it. The selected readback
+uses the same snapshot and checks the entire tuple and output size. Final lease
+cleanup uses the validation GPU wait, not force_sync as a fence.
+The selected Godot descriptor also retains elapsed/delta separately from
+EmitterFrame (that legacy type does not own the caller's clock). Staging checks
+the exact private clock successor and only commit selects it. This is not a
+commit of the normal external SpawnableHost clock.
+
+Unreal's automation-friend-only BeginSelectedVerification now accepts a fresh,
+capacity<=4096 static builtin-white, identity-presentation, no-custom/sprite/
+pixel/material subset. Actual TickSelectedVerification stages against the
+expected owner without consuming CPU state, runs RecordInactiveFrame, waits
+real RHI fence/readback readiness, validates all nine receipt words, circular
+birth admission/last ID and exact selector, then rechecks scope/input/source
+identity before atomic shared_ptr publication plus GT scalar mirrors.
+The postprocess renderer and VerifyGpuSmoke acquire that same snapshot; the
+selected VS permutation guards Ready/selector before particle access.
+Heap readbacks retain both payloads/programs even on timeout quarantine. Old
+admission/physical owner close without cancelling descendants. Pause/burst
+cancel pending inputs, not the current selected scope; Stop/reset close it.
+Unsupported material/generated/matrix/configuration mutation is explicit.
+The GT->RT->GPU->GT wait is expensive private validation, not public gameplay.
+General input/presentation snapshots and asynchronous acknowledgement remain
+missing. Frozen State tables are admitted only by the narrow guards. Full
+requirements/retirement limitations are in Private/Docs/GpuScopeLifetime.txt.
+
+Godot attachEmitter now explicitly refuses privateValidation, receipt-bearing,
+sealed or recorded-provenance owners before allocating a material/Texture2DRD/
+MultiMesh. Errors propagate to root/child attachment; a failed off-tree root
+is deleted. The selected fixture requires this rejection with no partial scene
+resources. The normal spatial sampler image remains unchanged. Private actual publish now
+adds a cleared header row carrying the full receipt/selector as exact u16 float
+pairs, validates it during commit/readback, and prepares a guarded per-generation
+material/Texture2DRD without attachment. GPU seal failure publishes zero candidate
+image bytes, while the selected old image remains untouched. Frozen general
+presentation/producer inputs and an API/lifecycle
+that closes every scene/viewport/generated consumer before final GPU wait are
+prerequisites. Godot force_sync drains CPU tasks, not future spatial submissions.
+Diagnostic all-frame readback cannot establish that no later cached scene
+consumer will submit the RID. Therefore no unsafe spatial adoption was added.
+Godot private inactive interpreter bindings now snapshot the actual uploaded
+FlowMap bytes into a distinct, budgeted owned RID. That RID follows candidate
+move/partial-failure/strict GPU retirement, instead of borrowing the Impl buffer.
+This does not freeze generated producer textures or complete general inputs.
+External scope-clock commit is also blocked by the current shared Host API:
+Player complete_shared stores the host's already-advanced clock before GPU
+advance. GPU failure cannot roll back its VM/child/event side effects through
+the current API. A host-level prepare/commit/abort input/clock transaction is
+required, not an adapter-only scalar rewind. Unity/UE remain their existing
+restricted private subsets; this change does not establish backend parity.
+
+Bounded private Host/VM transaction (2026-12-01; UNBUILT/UNRUN):
+LbGpuVerificationHost.h now prepares a wholly separate REAL SpawnableHost from
+the complete bounded deterministic input history. The Godot diagnostic
+CommittedFrame selects that immutable Host/VM and owned event ledger in the
+same exchange as the actual validated GPU receipt/selector/owner and CPU frame.
+An opaque parent identity prevents unrelated same-clock VM substitution;
+scope cancellation revokes candidates without tying it to physical retirement.
+No shared Host implementation, scheduler or ordinary Player flow is modified.
+Only audited v11 parameter-only time/captured-lifetime roots are admitted;
+project callbacks, children/CPU worlds, I/O, signals/routes/lifecycle entries and
+opaque render/GPU payloads are rejected. Limits: 1024 nodes, 1 MiB bytecode,
+256 commands/events. Replay costs O(history) and per-effect allocation.
+This explicit synthetic-root fixture is NOT authored-Host adoption, generic
+state cloning, general event transaction coverage or Unity/UE parity. The
+normal already-advanced Host/child/event blocker and final spatial admission/
+completion blocker remain. See Godot/src/Gpu/EMITTER_OWNERSHIP.txt for exact
+restrictions, concrete next ownership/hook requirements and unexecuted checks.
+
+Godot exclusive native spatial path (2026-12-01; UNBUILT/UNRUN):
+LibraFxGodotGpuSpatial.inc now creates actual private RenderingServer 3D
+viewport/scenario/camera/instance consumers of the selected real simulation
+image using the existing guarded billboard shader. No native handle/resource
+escapes and the viewport never attaches to a screen/foreign viewport.
+CommittedFrame selects that consumer with the SAME Host/VM, CPU scheduling,
+owner, receipt and selector; readback returns matching native scene CPU pixels.
+This is not a new independent shader prototype or an authored-host fallback.
+Final lease release first removes all those known native consumers on RT,
+then executes the real all-frame driver drain, and only then unpins the whole
+cohort. Stop closes native admission with old leases still pinned. Failed/
+unacknowledged retirement retains the complete resources/context and reports
+spatial_retirements_unproved; it is NOT successful retirement or slot reuse.
+Heap-owned spatial callbacks avoid stack captures if acknowledgement is lost.
+The controller, not Impl, owns the private session to avoid a strong cycle.
+Only Godot 4.7.0 stable and a live healthy global device are admitted. Blocking
+validation has no device-loss/timeout recovery. Normal escaping SceneTree/
+material/texture/generated consumers remain rejected. General Host events,
+Unity/UE Host lifetime handles and cross-engine parity still require the shared
+prepared-state/event-acknowledgement contract recorded in EMITTER_OWNERSHIP.txt.
+The Host/CPU scheduler implementation files were not edited.
+
+The private Godot path now registers known native material/image aliases in a
+generation-bound SceneConsumerRegistry (owner/Host/receipt/selector; four
+monotonic, non-reusable slots). Replacement denies old alias admission/read;
+stop detaches all registered consumers, and final consumer release still needs
+the real GPU drain before its owner/Host pin is released. Untracked SceneTree/
+resource escape and foreign provenance are refused before native allocation.
+Heap SpatialControl pins the session/Impl across callback-driven controller
+destruction and rejects recursive private entry. Source tests cover shared
+pixels, stale aliases, stop/last-alias retirement, slot limits and entry gating;
+no actual callback-driven destruction or GPU pixels have been observed.
+This is STILL ONLY Godot 4.7.0-stable exclusive offscreen, not general Scene
+support or backend parity. A controlled Scene publication/final-submission
+interface and generic prepared Host remain blockers.
+PREPARED-PLAYBACK-CONTRACT.txt specifies proposed concrete ownership, no-fail
+publication, event ACK and reentry boundaries. It explicitly does NOT reuse the
+CPU owner's private in-place synchronous barrier as a Host transaction.
+
+Root-only Host binding update (2026-12-01; SOURCE ONLY, UNBUILT/UNRUN):
+All three PRIVATE selected paths now bind the same real independently replayed
+VerificationHostFrame, full clock and generation/frame/input/scope stamps to
+their receipt/selector before publication. Unity uses a new native verification
+bridge; UE prepares on GT, never RT; Godot keeps its private offscreen subset.
+The common event batch reserves 256 owned entries before VM work, seals before
+publication, excludes history events, and implements ordered one-claim/ACK,
+duplicate-ACK isolation and scope cancellation. Ordinary real root clock frames
+remain empty; the explicit zero-time terminal control now captures one actual
+Host-generated ForceTerminated batch in all three private selected paths.
+Multi-entry tests still use synthetic DATA; authored/general callbacks remain
+unsupported. Generic Host/context/CPU child state still fails closed.
+Native owner pins follow final GPU retirement; source physical release never
+cancels descendant Host scope. See PREPARED-PLAYBACK-CONTRACT.txt for the exact
+private boundary, Unity retirement reservation limit, required new native
+exports and remaining unsupported general Host/Scene/engine parity.
+
+Terminal control update (SOURCE ONLY, UNBUILT/UNRUN): a private whole-root force
+prepares an isolated real Host, records zero births through the real inactive
+GPU kernels, validates the actual receipt/fence and publishes the terminal Host
+and its owned event with the cohort. New selected particle draw/readback and
+further prepares are forbidden, NOT faked as successful empty GPU contents.
+Queued burst cancellation occurs only at successful terminal commit. Source
+abort does not consume events/input. Unity requires matching verification native
+ABI 2 and freezes seed/spawn mode/emitter matrix in the selected CPU snapshot.
+Godot detaches every known private current/held/alias native scene before
+admitting event copy-out; a detach failure after publication isolates the scope,
+never claims rollback. The successful terminal Host scope remains live solely
+for event claim/ordered ACK; explicit stop/reset invalidates old cursors.
+CPU event ACK never substitutes for final-consumer GPU fence/drain or resource
+retirement. General Scene/Host/child/callback/hot-reload support is not implied.
+See PREPARED-PLAYBACK-CONTRACT.txt, "Real root terminal event control frame".
+
+Verification additions are source only: Unity's actual PlayMode camera/readback,
+async commit/abort/fork/input/Stop/reset and two-consumer retirement assertions;
+Godot's actual selected output/tuple/frozen-replay tests and smoke contracts;
+UE's actual candidate selector reads and selected Tick commit/CPU-abort/retry,
+selected diagnostic/raster-fence registration/Pause/reset assertions. The added
+UE raster check records an extracted 4x4 target; it is NOT pixel observation or
+an assertion of GPU-fence completion. Unity's status-3 CPU gate
+case deliberately mutates a COPY of a real receipt readback: it is not evidence
+of a GPU-generated failure. No tests, builds, shader compilers or engines ran.
+GPU behavior, observed pixels, usability and cross-engine completion equivalence
+remain unestablished. Do not promote historical verification to these changes.
+
+Shared meaning and limits
+-------------------------
+All three adapters now obtain payload resources from a single scope owner
+instead of independently selecting mutable resource fields in each consumer.
+Normal playback still simulates the active payload IN PLACE and advances the
+existing CPU clocks/cursors. A CPU owner reference is not an immutable frame, a
+GPU selector, a completion receipt, or permission to recycle GPU storage.
+
+Normal backend lifetime policies are preserved: Unity's frame/fence retirement,
+Unreal pooled/RDG/RHI resource retention, and Godot's queued global-device frees.
+Private candidates use the stricter completion paths above. In particular,
+Unity's normal no-fence fallback, Unreal CPU reference-count expiry and
+Godot RenderingServer.force_sync must not be used as generation-reuse fences.
+
+Private inactive command recording (NOT playback support)
+---------------------------------------------------------
+All three paths allocate fresh storage, record work through the actual adapter
+simulation helper and never replace the active owner. The only callers added
+so far are focused engine verification paths. The recording helpers themselves
+do not adopt the result; only the private selected-frame subsets above do so.
+There is deliberately no public runtime toggle or reusable slot.
+Returning an owner/Result::Ok means COMMANDS RECORDED, not GPU work completed.
+The ParticleState receipt does not cover transaction-wide presentation/input
+failure, so recorded storage must NOT be consumed as a valid published frame.
+
+Unity RecordInactiveFrame -> RecordInactiveCopy -> BindSimulationFrame ->
+DispatchSimulation uses the actual generated spawn/update kernels. The copy
+shader is Runtime/Resources/LibraParticlePayloadCopy.compute, not an isolated
+topology test shader. It copies particle words (including dead-slot/NaN bits),
+custom words, generated mappings and sprite vectors on the GPU. Large custom
+copies split at the 65535 X-group dispatch limit. Mesh and constant indirect
+arguments are cloned/rebuilt into a separate presentation bundle; args are not
+rebound as an incorrectly strided structured buffer. Original field-mapping
+arrays, time/frame/cursor/fractions, emitter history and execution counters are
+not advanced by the inactive method. It uses a local frame counter with the
+same binding helper as normal playback. The pending owner is retired on a
+recording exception; the caller must Retire a successfully returned owner too.
+Source copy reads also mark the source as submitted. This private path rejects
+devices without BOTH graphics-fence and async-compute support before allocation
+instead of opting into the existing no-fence retirement fallback. This does not
+add device-loss/shutdown or multi-camera generation-retirement guarantees.
+
+Unreal RecordInactiveFrame requires an initialized active particle/custom/
+register owner and program packets. DispatchParticles records AddCopyBufferPass
+for all three buffers followed by the real interpreter passes in ONE RDG graph,
+so resource dependencies cover copy -> spawn -> update. Programs and immutable
+sprite caches stay scope inputs. Invalid/uninitialized frames and oversized
+pairs return no candidate and an error string. Recording never replaces
+ParticleResources or changes the caller's frame. Private receipt buffers use
+the fence retirement above; normal RDG/RHI lifetime is unchanged. Initial
+active-payload admission for a future generation mode is not supplied here.
+
+Godot recordInactiveFrame accepts a separate, copyable EmitterFrame snapshot.
+The source is const; only the candidate's cursor/remainder/frame/burst advance.
+setupEmitter allocates distinct particle/custom/mapping buffers, packet storage,
+interpreter uniform sets, output image and presentation uniform set. Packet
+bytes previously cleared from live CPU configs are copied GPU-to-GPU using
+KernelResources.packetBytes, not shared with a second owner or read back to
+reconstruct packets. Mapping upload and real spawn/barrier/update/barrier go
+through the existing global-device queue. The real publish shader then writes
+the candidate's OWN output image. Logical records are regenerated, not copied
+from the visible texture; unused padding texels have no new defined value.
+The candidate has no Texture2DRD wrapper, material, MultiMesh or attached visual.
+Only candidate images request copy-from capability for focused test readback;
+normal presentation usage flags remain unchanged. Failed/aborted candidates use
+the existing main-thread/render-thread RID cleanup. Returned private leases pin
+Impl until emitter cleanup finishes. force_sync still only drains the CPU
+render-task boundary, not the last GPU consumer. Strict private cleanup uses
+the separate synchronous GPU readback wait described below.
+
+These are per-pair recording bounds of at most 128 MiB per listed payload
+(256 MiB active+candidate), NOT global allocator reservations or complete engine
+memory accounting. Unity does not include mesh/shader/texture assets in that
+bound; UE excludes shared programs/sprites; Godot includes its copied packets
+and output image. Other instances and in-flight retirements are not accounted.
+Allocation can still fail and must remain visible.
+Private byte bounds include identity IDs (8*capacity), plan (4*capacity),
+receipt (36), selector (4) and conservative bootstrap dummy allowance (44):
+12*capacity+84,
+in addition to the trace/payload/presentation counts already listed.
+
+Imported textures, generated-field producer outputs, materials and host
+presentation settings are NOT frozen generation snapshots by these helpers.
+Borrowed generated Texture2DRD/texture inputs are not immutable GPU contents or
+asynchronous RID leases. Only the existing ordered recording context is used.
+The Unity private subset freezes only its admitted static inputs; general Unity
+and UE CPU/presentation inputs still need retained transaction records. None of
+these helpers can become a general live mode by assigning a returned owner.
+
+Remaining connected implementation, in dependency order
+-------------------------------------------------------
+1. Attach the recorded payload AND pending adapter frame/history/presentation
+   metadata to an exact source ticket, scope, nonce and proposed generation.
+   Hold all required inputs/producer outputs through their actual consumers.
+   Include first-frame initialization and allocation/recording failure/retry,
+   not just the already-initialized-owner verification case.
+2. Extend the implemented birth plans/identity sidecars to a whole-frame
+   transaction without exposing partial custom/presentation results. CPU counters must
+   commit only with a valid selected generation, not on successful recording.
+3. Instrument the actual generated Unity kernels and UE/Godot interpreters with
+   transaction-wide completion/failure evidence. The raw per-lane evidence above
+   and identity/scope/generation/nonce GPU seal are implemented. The
+   previous spawn-only stage cannot seal real update: it forbids changes to
+   occupied particles and rejects stillborn births which normal playback permits.
+   Do not silently drop Update or change normal death/ID semantics.
+4. Bind particle/custom/ID/status and draw/indirect/presentation inputs through
+   one validated generation selection. Existing per-camera/postprocess/texture
+   consumers must retain the selected generation, not reread mutable active
+   fields or expose a partly written output texture.
+5. Add last-producer AND last-consumer completion tracking across all cameras,
+   graphs and submissions, with backend-correct barriers, stop/device-loss
+   behavior and retirement. Only then enable slot reuse or internal opt-in.
+
+Concrete lifetime/commit gaps which still prevent connecting a live selector:
+- Normal source owners are still mutable in place. CPU revocation tickets and
+  sealed candidate storage are implemented, but do not yet span the GPU
+  prepare/seal/publication/CPU-acknowledgement transaction. A current CPU ticket
+  must not be substituted for an ID/scope/generation-bound GPU receipt.
+- RESOLVED prerequisite: inherited tickets now belong to the separate logical
+  scope domain. Root/intermediate physical retirement does not close it.
+  This does NOT yet commit a GPU selector or pending CPU scheduling snapshot.
+  A successful adoption must invalidate old selected-generation admission
+  without revoking the shared cancellation scope used by its descendants.
+- Unity's limited private static cohort now retains a complete CPU commit
+  record, but general input/producer/material updates remain unsupported.
+  UE's GT host commit still lives outside the particle state. Godot's diagnostic
+  snapshot has source-reference validation, but not atomic spatial visual
+  adoption. Recording success alone cannot commit any pending CPU state.
+- Normal consumers still acquire the normal owner. Unity private camera/
+  readback select a full cohort; UE's postprocess RDG graph and Godot's attached
+  Texture2DRD still need that connection. A private Godot output readback is not
+  selection by a spatial draw.
+- CPU shared-ref expiry and Godot force_sync alone do not close the last GPU
+  presentation consumer. Private serial completion is implemented, but a camera/
+  parallel-graph selected-generation completion contract,
+  including teardown and device loss, must precede reuse. Until those boundaries
+  exist, treating the candidate CAS as a global publication would expose an
+  unsafe rollback/retire path.
+
+Boundary for the current implementation batch
+---------------------------------------------
+Completed here: real payload leases, producer write seals, CPU source revocation,
+actual identity-bound GPU receipts and private retirement (Unity strict fence,
+UE submitted/polled RHI fence, Godot TEST_HOOKS-only all-frame GPU wait).
+Only the expressly bounded private diagnostic subsets above may select their
+own complete snapshots. There is NO permission to select them in normal
+playback or to reuse their storage.
+Logical/physical lifetime separation is complete at the source level, including
+recording-abort rechecks and foreign-origin rejection. Compilation/execution
+have NOT established its behavior. Physical admission may close before the
+last CPU lease; actual bytes remain owned until CPU release then GPU completion.
+Force-stop paths which destroy/reset the GPU adapter reach the above close/
+invalidate boundaries; no CPU host/scheduler termination semantics were changed.
+
+The next connected path still has to be:
+  immutable source ticket + pending complete CPU frame
+  -> actual identity plan and candidate sidecar
+  -> real spawn/update evidence + ordered identity/scope/generation GPU seal
+  -> status-gated whole-cohort selector used by every draw/readback
+  -> producer and every final consumer GPU completion
+  -> CPU acknowledgement and safe physical retirement/reuse.
+
+UE selected draws must retain their cohort through all later parallel/multiview
+submissions before placing a final fence. Current private consumers are serial.
+Godot's strict wait is based specifically on 4.7-stable RenderingDevice source:
+https://github.com/godotengine/godot/blob/4.7-stable/servers/rendering/rendering_device.cpp
+buffer_get_data calls _flush_and_stall_for_all_frames, which executes/drains
+frames and reaches driver->fence_wait via _stall_for_frame. A four-byte result
+is required before freeing private validation RIDs; failure reports/leaks rather than
+reuses them. This is intentionally blocking, NOT force_sync and NOT a claim
+about arbitrary future/custom engine versions or server shutdown. Normal RID
+cleanup is unchanged. The drain exists only in the verification build. A
+production path needs asynchronous completion and submission ownership; the
+blocking validation mechanism must not be used to implement playback.
+No private candidate is attached to a spatial draw.
+Borrowed producer outputs still need retained/frozen generation relationships.
+
+Rejected shortcuts: two buffers plus frame delay does not prove reuse safety;
+replacing a CPU pointer after dispatch does not prove GPU publication; fresh
+allocation every frame removes reuse races but not partial publication, failed
+frame bookkeeping or teardown. Test-local RenderingDevice.submit/sync is not
+a global Godot presentation queue contract. No such shortcuts are enabled.
+
+Focused source coverage (UNRUN)
+------------------------------
+Unity existing verification/math tests access their explicit diagnostic buffer
+through the new owner. PlayMode verification also replaces a presentation while
+draws are pending and requires a distinct particle owner on reconfigure, while
+retaining its existing pixel, pause/lifecycle and retirement checks.
+Unreal existing spawn/update and framebuffer tests use the owner. The canonical
+starter lifecycle test additionally retains an independent payload consumer
+across effect replacement, checking CPU ownership without retaining old state.
+Godot existing scope smoke/readback checks also exercise consistent const and
+mutable owner acquisition without aliasing a sibling.
+
+Inactive recording checks additionally include:
+- Unity PlayMode: circular real generated births before automatic playback,
+  active time/frame/history/counter preservation, copy/readback of particle,
+  custom, mapping (when present) and sprite data, independent mesh/args, real
+  inactive Update, invalid-input rejection and explicit no-fence rejection.
+  The ordinary fixture need not contain generated mappings or authored custom
+  attributes; this is NOT full custom-operation or large-copy boundary coverage.
+- Unreal Libra.GPU.Compute.InactiveRecording: uninitialized/invalid rejection,
+  real inactive birth + update, active particle/custom/register byte equality,
+  preservation of a nonzero custom placeholder and untouched dead-lane register
+  sentinels, distinct ownership and unchanged immutable-program count.
+- Godot existing test-only particle diagnostic hook now also records a candidate
+  and returns inactive_recording_contract, inactive_update_observed and explicit
+  birth-request/birth-observation fields. A test-local pending CPU burst requests
+  a real birth when a dead slot exists; an all-live source reports no requested
+  birth rather than claiming it was tested. The check reads back cloned packet
+  bytes, mappings, candidate particles/output and unchanged active buffers/
+  clocks. Scope smoke requires this contract before its existing visible-pixel
+  check and again across replays. No candidate is attached to the scene.
+
+Real receipt checks additionally cover empty-source birth -> chained Update,
+scope/nonce/source generation and stable ID preservation; live legacy sources
+must fail rather than gain fabricated identities. Unity also checks repeated
+seal rejection and private uniform clock advancement. Godot checks the final
+private lease reaches its strict completion wait. All remain UNRUN.
+Scope lifetime additions (also UNRUN):
+- Unity's PlayMode entry runs CPU-only null-buffer admission checks, never GPU
+  binding: root/intermediate Retire preserve descendant tickets, foreign scope
+  identity is rejected, explicit cancellation/terminal close revoke admission,
+  and legacy draw/readback cannot acquire private recorded provenance.
+- UE Libra.GPU.Scope.PhysicalRetirementDoesNotRevokeDescendants exercises actual
+  scope setters/Stop/reset and separates IsCurrent from CanSubmitLegacy.
+  The real inactive recording fixture also closes its physical parent admission.
+- Godot inactive_scope_lifetime_contract closes physical admission with a CPU
+  lease still alive: no cleanup yet, descendant remains admissible; the final
+  lease then performs the validation GPU wait/free. Root physical release is
+  checked separately from logical stop, and further real generations are
+  recorded after intermediate retirement.
+Readback observations do not synthesize Ready. Synchronous private retirement
+readback is the distinct GPU lifetime operation described above.
+These checks do not inject device-allocation failure,
+validate all custom operations, test generation publication, prove GPU storage
+reclamation or demonstrate the candidate's pixels via a selected production
+draw. The old topology prototype receipt tests remain separate and unconnected.
+
+No build, shader compilation, test, application or engine launch was performed.
+Static source inspection/diff checks are not GPU behavior or pixel acceptance.
+
+2026-12-01 current private normal-progress / topology milestone (UNRUN)
+--------------------------------------------------------------------
+See PREPARED-PLAYBACK-CONTRACT.txt, final "Bounded normal-progress / GPU topology
+connection" section. It supersedes earlier clock-only/ABI2 restrictions ONLY
+for an exact audited lifecycle VM-pool fixture, not general child packages.
+Unity private native ABI3 and all three selected adapters now connect actual
+completed particle/uint2-ID/birth-plan readbacks to an owned SequentialState
+before the single Host/events/CPU/GPU selection. Only one Spawn then one Update
+is admitted, preserving transient births and dead-tail breaks.
+
+Current selected nonterminal consumers can call Core buildRibbon to obtain
+owned CPU geometry. This is not a GPU Ribbon renderer, final-consumer receipt,
+GPU retirement acknowledgement or prevalidated atomic mesh publication.
+Actual engine test sources reach the legitimate single-node/empty mesh case;
+nonempty decoder and ABI mesh checks explicitly use synthetic readback bytes.
+Do not treat them as nonempty actual GPU rendering or observed pixel evidence.
+
+Unity accepts explicit private position/rate/seed input snapshots and cancels
+stale proposals on replacement. Mode/matrix/presentation remain frozen.
+UE retains and finally rechecks rate mode/matrix as well as rate/seed/burst/
+position. Godot retains its copyable EmitterFrame/immutable-owner boundary.
+Real normal Host batches have prepare backpressure, ordered claim/ACK and
+stop/reset invalidation; they do not prove any GPU consumer has finished.
+No ordinary Scene/Host, editor/MCP feature or production execution is enabled.
+Matching Unity native plugin deployment and compilation/runtime/pixel checks
+remain pending; no build/test/shader compiler/engine has been run.
+
+Private GPU policy-1 additions: see GPU-ORDERED-RIBBON-PRIVATE.txt for complete
+wire/layout/barrier/lifetime and verification limits. Candidate mesh buffers
+are owned with particle resources (Unity final Release, UE fenced retired
+bundle, Godot RID swap/cleanup). Selected source generations stay immutable.
+Unity's dedicated offscreen draw retains its own target/material/command
+buffer and SelectedLease until the draw's same-buffer GPU fence passes;
+ambiguous execution retains all of them. UE/Godot Ribbon raster is refused.
+CPU readback/oracle selection is still mandatory, not a production scheduler.

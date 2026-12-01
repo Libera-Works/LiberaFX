@@ -347,6 +347,7 @@ public sealed record GraphNodeDefinition(
         (TypeName.StartsWith("MatrixRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("LifecycleRuntime", StringComparison.Ordinal) ||
          TypeName is "RuntimeEffectAge" or "RealEffectAge" or "RealInstanceAge" or "RealDeltaTime" ||
+         TypeName is "CpuParticleDeltaRow0" or "CpuParticleDeltaRow1" or "CpuParticleDeltaRow2" or "CpuParticleDeltaRow3" ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
     public string? DisplayNameKey { get; init; }
     public string? DescriptionKey { get; init; }
@@ -368,6 +369,15 @@ public sealed record GraphNodeDefinition(
 
     public GraphPortCategory GetOutputPortCategory(string? portId) =>
         OutputPorts?.FirstOrDefault(port => port.Id == portId)?.Category ?? PortCategory;
+
+    public bool IsAdvancedInput(string? portId) =>
+        InputPorts?.FirstOrDefault(port => port.Id == portId)?.Advanced == true ||
+        (portId is null && InputPorts is null && Parameters.Count == 1
+            ? Parameters[0].Advanced
+            : Parameters.Any(parameter => parameter.Id == portId && parameter.Advanced));
+
+    public bool IsAdvancedOutput(string? portId) =>
+        OutputPorts?.FirstOrDefault(port => port.Id == portId)?.Advanced == true;
 
     public string? GetInputPortType(string? portId)
     {
@@ -548,7 +558,8 @@ public sealed record GraphNodeDefinition(
                     throw new InvalidDataException("Custom parameter input ports require a numeric type and valid default.");
                 if (node.Runtime is not null && portCategory == GraphPortCategory.Signal && portType != "Signal")
                     throw new InvalidDataException("Signal input ports must use the Signal type.");
-                inputs.Add(new GraphInputPortDefinition(port.Id!, port.Name, port.PortType, portCategory, defaultValue));
+                inputs.Add(new GraphInputPortDefinition(port.Id!, port.Name, port.PortType, portCategory, defaultValue)
+                    { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced });
             }
         }
         List<GraphOutputPortDefinition>? outputs = null;
@@ -568,7 +579,8 @@ public sealed record GraphNodeDefinition(
                 var portType = port.PortType ?? node.PortType;
                 if (node.Runtime is not null && portCategory == GraphPortCategory.Signal && portType != "Signal")
                     throw new InvalidDataException("Signal output ports must use the Signal type.");
-                outputs.Add(new GraphOutputPortDefinition(port.Id!, port.Name, port.PortType, portCategory));
+                outputs.Add(new GraphOutputPortDefinition(port.Id!, port.Name, port.PortType, portCategory)
+                    { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced });
             }
             if (node.RendererTarget is not (null or "Cpu" or "Gpu" or "Both"))
                 throw new InvalidDataException("RendererTarget must be Cpu, Gpu, or Both.");
@@ -626,7 +638,8 @@ public sealed record GraphNodeDefinition(
             parameters.Add(new NodeParameterDefinition(parameter.Id!, parameter.Name, parameter.Type,
                 parameter.DefaultValue.Clone())
             {
-                Editor = editor, EnabledWhen = condition, DisplayNameKey = parameter.DisplayNameKey, Hidden = parameter.Hidden
+                Editor = editor, EnabledWhen = condition, DisplayNameKey = parameter.DisplayNameKey,
+                Hidden = parameter.Hidden, Advanced = parameter.Advanced
             });
         }
         List<DynamicPinGroupDefinition>? dynamicPins = null;
@@ -772,6 +785,8 @@ public sealed record GraphNodeDefinition(
     {
         public string? Id { get; set; }
         public string? Name { get; set; }
+        public string? DisplayNameKey { get; set; }
+        public bool Advanced { get; set; }
         public string? PortType { get; set; }
         public string? Category { get; set; }
         public JsonElement DefaultValue { get; set; }
@@ -781,6 +796,8 @@ public sealed record GraphNodeDefinition(
     {
         public string? Id { get; set; }
         public string? Name { get; set; }
+        public string? DisplayNameKey { get; set; }
+        public bool Advanced { get; set; }
         public string? PortType { get; set; }
         public string? Category { get; set; }
     }
@@ -795,6 +812,7 @@ public sealed record GraphNodeDefinition(
     private sealed class NodeParameterFile
     {
         public bool Hidden { get; set; }
+        public bool Advanced { get; set; }
         public string? Id { get; set; }
         public string? Name { get; set; }
         public string? DisplayNameKey { get; set; }
@@ -826,8 +844,14 @@ public sealed record GraphInputPortDefinition(
     JsonElement? DefaultValue = null, string? GroupHeader = null)
 {
     private readonly string? _toolTip;
+    public string? DisplayNameKey { get; init; }
+    public bool Advanced { get; init; }
     public string ToolTip { get => _toolTip ?? Name; init => _toolTip = value; }
     public bool HasGroupHeader => !string.IsNullOrEmpty(GroupHeader);
 }
 public sealed record GraphOutputPortDefinition(
-    string Id, string Name, string? PortType = null, GraphPortCategory? Category = null);
+    string Id, string Name, string? PortType = null, GraphPortCategory? Category = null)
+{
+    public string? DisplayNameKey { get; init; }
+    public bool Advanced { get; init; }
+}

@@ -1,0 +1,516 @@
+Unity private GPU Ribbon checkpoint
+===================================
+SOURCE ONLY. No build, shader compilation, Unity launch, GPU dispatch, readback,
+pixel observation, timing or usability review was performed at this checkpoint.
+This is NOT a public capability, package format, ordinary Scene or real-material
+implementation. UE LFXP14/15 contracts are NOT Unity delivery contracts.
+
+Authoring goal and entry
+-----------------------
+Intended eventual scenario: retain each actual particle's moving trail, choose
+Single/Cross, and shape/animate its width without rebuilding arithmetic wiring.
+Current entry is explicit EDITOR/DEVELOPMENT reflection-only presentation on a
+caller-owned fresh configured GPU runtime, NOT Editor authoring or normal export.
+Chain/Trail x Single/Cross x plain/profile/profile+wave are source-connected.
+BeginGpuRibbonPresentationWithSettings freezes one LibraGpuRibbonSettings object;
+descendants require the exact same object and physical slot capacity.
+
+Begin still constructs the private native verification Host and needs matching
+native ABI. It does NOT advance/adopt a CPU Host, selected frame or event cohort.
+StageSelectedFrameCore AND TryCommitSelectedFrame reject GPU-only proposals.
+No fence is treated as proof that a receipt/Guard succeeded. GPU-only IMAGE
+selection/fallback is now source-connected below. Accepted particle-source
+selection, atomic CPU Host/CPU clock/events/target adoption remain UNIMPLEMENTED;
+the GPU image record is explicitly NOT that Host transaction.
+LATER OPT-IN: the separate control-receipt clock-fixture path below introduces
+64-byte async acknowledgements and its own commit gate, not a bypass of these
+non-readback/CPU-topology verification guards.
+Root/no-parent and exact identity object/emitter transforms, actual Spawn then
+Update, static-white builtin resources, finite nonnegative/nondecreasing time,
+explicit simulation position and engine-thread ownership remain required.
+AsyncGPUReadback is NOT required to begin/record/draw/retire this private path;
+CPU-selected verification and the opt-in oracles are separate readback consumers.
+
+Producer semantics and bounds
+-----------------------------
+Chain: C1..256, birth-ordered links from actual receipt IDs. Death removes incident
+edges; stillborn births do not permit reconnection over the missing birth.
+Trail: C1..64, P2..8, minDistance original double .0001..10000 before normal-float
+conversion. Actual particle ID owns bounded saved position/full sizeX/RGBA
+history, not a Chain between particles. Minimum-distance anchors, oldest drop,
+live head following, near-head endpoint style and full-history geometry omission
+follow the UE/Godot policy. Dead histories clear identity AND all sample storage;
+slot reuse requires fresh monotonic 63-bit identity and starts one saved point.
+Overflow, invalid values, bad dimensions/ancestry/selector, reverse clock and
+missing history refuse Ready. A failed ancestor cannot produce a Ready child.
+History and geometry share one State CAS; never publish history separately.
+
+Profile: 1..32 copied keys, original-double default-weight decision, normal-float
+conversion, strict distances after conversion, Constant/Linear/Hermite/weighted
+cubic with eight inversion iterations. Profiled edges subdivide ceil(ratio*16).
+Wave requires profile: A0..1, F0..2, R-10..10, P0..1, frozen time input.
+Profileless settings use private widthScale=0 sentinel; shader ignores it.
+Raw widths remain full widths. RGBA interpolates; positions/UV/width and rounded
+subdivision advancement must be finite/valid. CPU double vs GPU float, fmod/sin,
+threshold/ceil boundaries and cross-platform numerical agreement are UNVERIFIED.
+
+Buffers / Guard / raster
+------------------------
+State20 retains receipt/selector/tail plus edge/vertex counts and
+mode=Chain1/Trail2, C, planes-1, profile|(P<<8).
+Guard8 legacy Single Chain; Guard12 for Trail, Cross or profile, with logical
+draw args words8..11={actualVertexCount,1,0,0}. Checks include previous mesh state,
+receipt and Guard ancestry, not merely last Ready. Modes cannot be mixed.
+Unity DX11 IndirectArguments UAV is typed R32_UINT, NOT structured. Therefore:
+  Guard remains Structured uint[12]; a SEPARATE IndirectArguments uint[4] is
+  bound as RWBuffer<uint> only in IndirectCS. Both are written from the same
+  validated State in the same Guard dispatch, separated from draw by graphics
+  queue ordering. CAS failure zeroes both vertex counts. No readback/CPU copy.
+  MainCS legacy variant has no typed UAV; no unused indirect allocation.
+This is an adapter representation of the logical Guard12 contract, not a new
+portable Core layout. Unity typed-UAV/API/backend compilation remains untested.
+
+Immediate simulation/receipt/geometry/Guard Dispatch calls stay on the graphics
+queue; no async-compute queue or inferred cross-queue barrier is introduced.
+The exclusive 64x64 ARGB32 diagnostic target consumes REAL GPU vertex, receipt,
+selector, State and Guard buffers. Shader checks scope/nonce/generation/policy,
+counts, identity bounds and finite vertices before emitting a valid fragment.
+Advanced draw uses that same generation's typed args at byte0 (logical Guard
+args start at byte32); legacy draw remains direct C*6. Fixed owned vertex-color
+shader/material only; no external textures/materials/borrowed target/camera use.
+
+Failure and ownership
+---------------------
+A proposal draw has its OWN target. Failure/failed ancestry renders no valid
+geometry into that target; standalone RibbonDraw still has no fallback.
+The separate explicit GpuRibbonImage path below chooses/copies an entire prior
+image automatically ON GPU when an offer fails. Neither path publishes CPU Host.
+Draw pins the immutable source generation. Final AllGPUOperations fence belongs
+to the SAME exclusive CommandBuffer AFTER draw. Dispose schedules polling of
+that recorded fence, then releases target/material/command/source lease together.
+Ambiguous Execute or unknown/throwing completion quarantines the complete cohort,
+never guessed frame-delay release. Static bounded retention keeps unknown work
+alive even if the caller drops references. No diagnostic readback in retirement.
+Particle generations retain their existing strict retirement after final pins.
+Width keys share one GPU upload across immutable descendants, dropped only after
+the last owner retires. No in-flight storage is overwritten/recycled.
+Profileless WidthKeys dimension checks alias read-only PARENT/bootstrap storage,
+never current Links/TrailMeta UAV storage; no simultaneous SRV/UAV alias is used.
+
+GPU-only immutable image selection (later continuation)
+------------------------------------------------------
+BeginGpuRibbonImageSelection creates a canonical transparent empty image with
+hasFrame=0. CPU initializes only that known empty baseline, NEVER a successful
+particle receipt. OfferGpuRibbonImageSelection(previous,proposal,projection)
+returns a submitted image cohort, NOT an accepted CPU frame or success bool.
+Both methods remain EDITOR/DEVELOPMENT private; normal Scene/material is closed.
+
+The owned 12-uint selection record is adapter-private and not a saved/wire ABI:
+ [0] prepared, [1..2] GPU-selected scope, [3] GPU-selected selector,
+ [4..5] selected receipt nonce, [6] selected float time bits, [7] hasFrame,
+ [8] this offer usedCandidate, [9..10] offered nonce, [11] frozen policy tag.
+policy = C | ((planes-1)<<9) | (profile<<10) | (P<<11).
+Root scope/nonce/time are zero and selector2 is an empty-image marker, NOT a
+published particle frame. Failed offers can change trace offeredNonce but MUST
+preserve selected scope/selector/nonce/time/hasFrame/policy and all old pixels.
+
+Sequence is graphics-queue simulation/receipt/geometry/Guard, owned candidate
+RibbonDraw, then ONE image CommandBuffer: ClearCS -> ChooseCS -> ComposeCS -> final
+AllGPUOperations fence. No ExecuteCommandBufferAsync/async-compute queue or
+CPU/GPU readback is used. Compute kernel group sizes are checked before submit.
+ChooseCS defaults to the previous GPU record, then validates the candidate's
+whole State/receipt/selector/Guard, nominal parent nonce/selector against the
+PREVIOUS GPU-selected record, scope/mode/counts/time and ALL vertex/UV/RGBA and
+projected positions. This prevents a Ready-but-stale offer from regressing the
+display and prevents adopting partially invalid projected geometry.
+Valid empty/dead geometry adopts its clear image; it is NOT a failure.
+ComposeCS reads the immutable decision in a separate dispatch and copies either
+the entire previous image or the entire candidate image into a NEW 64x64 linear
+UNorm UAV target, no blending/read-write alias. Fallback can therefore survive
+multiple rejected descendants. A deterministic retry from a retained actual
+selected parent may advance; a child of a failed particle source stays rejected.
+ClearCS initializes only the new UAV image; the image CommandBuffer never binds
+that output as an RTV. Candidate draw has its own saved/restored render targets.
+No simultaneous RTV/UAV alias or external target is used by this image consumer.
+
+The record is prepared BEFORE composition and is NOT independently consumable.
+Image+record are one private immutable cohort; only ordered later commands or
+post-final-fence diagnostic reads may consume it. This is queue-ordered
+presentation coherence, NOT a cross-resource CPU/GPU atomic publication or
+permission for an external queue/camera to sample a pending texture.
+GPU selection does NOT multiplex future simulation buffers/history. Caller
+nominal proposals still have explicit retained sources; there is no automatic
+particle-source retry/recovery after a failed source. Images may outlive their
+particle generations precisely because they own copied pixels and record.
+
+Each child pins its previous image until the child's FINAL COMPOSITION fence,
+not the earlier candidate DRAW fence. Candidate draw target/material/particle
+pin also stay alive until that composition fence. Afterwards commands and
+dependencies drop even while the output image remains held; no unbounded history
+of parent targets is retained. Disposed parent handles are reclaimed only after
+their own completion AND all later image readers finish. Ambiguous Execute,
+unknown fence or dependency-retirement error retains the entire bounded cohort.
+Recorded-fence polling now notifies the owner on unknown completion so it cannot
+admit further consumers as if healthy. Scope, baseline admission and input epoch
+are captured in proposals and images; input replacement/reset revokes future
+offers but does not mutate prior immutable pixels. Unknown cohorts are not reused.
+
+Why CPU Host publication stays refused
+--------------------------------------
+A successful Guard and a rejected Guard can BOTH complete their command stream
+and signal an indistinguishable GraphicsFence. Fence.passed proves completion,
+NOT which shader branch executed, live count, accepted selector, particle IDs
+or event outcomes. Submission success and nominal CPU nonce/time do not supply
+that missing observation. No current Unity API/host authority here supplies a
+non-readback CPU success receipt. Consequently, success-dependent CPU clock/
+events/topology cannot be jointly adopted with the GPU choice from this evidence.
+Neither an invented CPU bool nor unconditional Host clock advancement is added.
+The CPU Host remains at its baseline; the selected GPU image clock is NOT exposed
+as an accepted CPU Host time. Diagnostics may read the GPU record after its fence
+only for assertions; none feed the production/private selection algorithm.
+Full Host adoption needs a separately designed trustworthy CPU-observable
+acknowledgement (readback is one option, explicitly NOT made a production
+requirement here) or an explicitly agreed different Host/event contract.
+
+Opt-in 64-byte asynchronous control plane (later continuation)
+-------------------------------------------------------------
+BeginGpuRibbonControlClock(settings,maxDelaySeconds) is an EXPLICIT PRIVATE
+EDITOR/DEVELOPMENT alternative. Deadline must be finite (0,10] seconds, supplied
+by the caller. Requires async readback support, existing native verification
+ABI3 plus ADDITIVE libra_gpu_control_clock_abi_version()==1.
+The installed native plugin MUST be rebuilt by the user to provide the additive
+exports. Missing/mismatched exports throw; there is no success fallback.
+This CLOCK ABI only admits the native clockFixture with EMPTY EVENTS. It is not a general
+authored Host, lifecycle/particle-event implementation, CPU topology mirror, new
+export/carrier/capability or general Scene/material path.
+
+StageGpuRibbonControlClock records a CPU native Host candidate, real GPU
+simulation/geometry/Guard/owned raster/image selection, then ReceiptCS AFTER
+ComposeCS and before the final fence. It reads back ONLY its own 16-uint buffer:
+ [0] ready, [1] usedCandidate, [2..10] GPU particle execution receipt9,
+ [11] image selector, [12] float time bits, [13] policy,
+ [14..15] image offered nonce.
+Execution receipt fields are control metadata (scope/nonce/source generation,
+last birth identity and count), NOT particles, vertices, history or pixels.
+No automatic request reads rendering data. The older data-heavy verification
+path remains separate and unchanged; it is NOT used for control commits.
+Packet is write-once: CAS 0->4 claims ownership BEFORE payload writes; device
+barrier then CAS 4->1 publishes. In-progress/duplicate packets cannot pass Ready.
+Callback copies exactly 64 bytes into owned CPU storage and sets completion/error
+flags. It NEVER commits, invokes an application event or touches native Host.
+There is no WaitForCompletion/WaitAllRequests/ComputeBuffer.GetData/texture
+readback in this control path. GetData in the COMPLETED async callback accesses
+already-returned control metadata, not a blocking GPU download.
+
+TryCommitGpuRibbonControlClock runs only on the owning main thread:
+ - captured source SelectedFrame reference, scope/input ticket/admission,
+   deadline, callback length/error, final composition fence (nonblocking poll);
+ - real packet ready/success, known CPU-issued scope/nonce/source/target/time/
+   policy, and image offered nonce must all agree;
+ - native prepared clock frame must descend from the current native Host with
+   matching input/stamp/time/scale and EMPTY EVENTS.
+Expected8 is constructed from CPU-issued identities/clock/settings, NOT by
+copying unknown GPU results into the old expectedReceipt9 verification contract.
+NEW native control validation explicitly trusts the adapter's real GPU control
+ack for execution/geometry/image, not CPU-reconstructed particle topology.
+Existing validatePublication/PrepareTopology rules are NOT weakened or bypassed.
+General event fixtures are rejected even if their current event count is zero.
+GPU-dependent events/liveness outcomes need a separately proven event protocol.
+Force-termination event semantics are NOT inferred from stop/cancel here.
+Concrete unfinished boundary: libra_gpu_verification_host_prepare accepts only
+the private fixture handle/time, not an authored package or author callbacks;
+libra_gpu_control_clock_validate expressly rejects eventScenario. Receipt16 does
+not carry a particle-dependent event batch or prove its correspondence. A general
+Host/event bridge cannot be claimed from this clock-fixture gate.
+The later root-control ABI section below is a separate, deliberately narrow
+authored-root + terminal-event exception, NOT a relaxation of clock ABI1.
+
+Authored root / real non-empty terminal transaction (later continuation)
+-----------------------------------------------------------------------
+BeginGpuRibbonControlRoot(settings,deadline,authoredRootBytecode) creates a REAL
+SpawnableHost/VM from a supplied immutable v11 ROOT LFXB. No clockFixture fallback.
+This is NOT a full LFXP importer, existing ordinary live Host fork, Player start
+path or complete authoring/export bridge. Caller supplies the root bytecode and a
+fresh separately configured GPU producer; their production package binding is
+unfinished. Only audited builtin Effect Time/lifetime QUERY node UUIDs are allowed
+(existing supported() audit + real loader malformed-data checks). No arithmetic/
+custom callbacks, game IO/ports, child templates/worlds, particle-dependent
+events, deferred signals, routes, external registries or mutable debug hooks.
+Unsupported bytes fail before selected publication, not substitute a fixture.
+Explicit root ABI contract: fixed scale1, no auto-idle-destroy; no implicit
+natural-end semantics. Progress must remain within the active root lifetime.
+
+Native libra_gpu_control_root_abi_version()==1, root_create and root_validate are
+ADDITIVE exports. Existing verification ABI3 and clock control ABI1 remain.
+Snapshot.flags bit2 marks ROOT mode (4 active / 5 terminal); old fixture callers
+never receive it without the new entry point. Clock ABI rejects root mode, and
+old CPU topology validatePublication rejects root mode. A matching rebuilt native
+plugin and new Resources/LibraGpuRootTermination.compute are required, else fail.
+
+Ownership / inputs / event order:
+ - Caller freezes the input byte array DURING capture. C# clones it; native owns
+   the decoded root byte vector/context, and each prepared real Host owns its VM.
+   Neither source VM nor caller's live Host is mutated or rewound.
+ - delta/count/position/projection are value captures; existing seed/emitter,
+   input ticket, parent SelectedFrame and native generation/revision are frozen.
+   Arbitrary properties/IO/callback/instance inputs have no admitted route.
+ - Replay is restricted to that audited subset. Each candidate is a distinct
+   root instance; debug generations of replayed Hosts are NOT external targets.
+   Only effect/root identity (instanceId0) may appear; no child identity migration.
+ - The source batch must be drained before preparation. This path's normal
+   progress emits no event. StageGpuRibbonControlRootTermination stages a
+   zero-time/zero-birth advance THEN real SpawnableHost::forceTerminate(root).
+   Exactly ONE real ForceTerminated POD at the current effect time is audited.
+   VM historical replay events are discarded, never appended to the new batch.
+ - No application callback is invoked while preparing or on receipt. Native
+   VerificationEventBatch owns event data/order/cursor before GPU submission.
+   Only ClaimSelectedVerificationEvent on the CURRENT selected Host exposes it,
+   after the same frame swap that publishes its image. Claim twice is Busy;
+   ACK is idempotent and a consumed batch cannot be claimed again. Ambiguous
+   application delivery requires scope cancellation, not blind callback replay.
+
+Actual GPU terminal execution, not a painted empty proxy:
+ - After the real zero-birth generated Spawn/Update passes, ClearRootCS clears
+   alive for every candidate particle in GPU memory (capacity<=256). It checks
+   preceding executionTrace pass/count and writes an EXTRA per-slot pass; the
+   following normal receipt sealer requires the new pass and sticky-zero proof.
+   Skipped/partial/malformed passes cannot publish a valid sealed receipt.
+ - The ordinary Chain/Trail producer, Guard and owned raster run on that actual
+   candidate. ChooseCS additionally requires liveCount0/vertexCount0/birthCount0
+   for terminal mode. It adopts a genuine cleared candidate image, not the prior
+   image or CPU-created mesh. ReceiptCS[13] bit15 attests this terminal check;
+   image Selection.policy itself keeps the previous frozen geometry policy.
+ - Native root_validate requires matching mode, source/clock/stamp and the audited
+   real terminal event, plus terminal attestation/birthCount0 in the real 64B ack.
+   Callback/final fence/scope/nonce/input/deadline/current-parent gates precede
+   the SAME selectedFrame swap. Host/CPU clock/GPU image/event queue are coupled.
+ - A terminal root may lease its selected owned CLEAR image; it cannot prepare
+   another generation or acquire new particle playback. Other terminal fixtures
+   are not granted this display exception. CPU ribbon copying remains refused.
+ - A rejected GPU termination leaves the exact old selected Host/image/events
+   untouched. Stop/reset cancel scope and late terminal acks/events; no fake
+   ForceTerminated notification is manufactured for cancellation or rejection.
+
+The existing two-per-runtime / sixteen-global notification bounds, immutable
+images, callback pins, unknown-completion quarantine and explicit deadlines
+apply unchanged. Two proposals still fork only from the current published source;
+the first successfully published one invalidates the other, NOT callback order.
+Termination is a TRANSACTIONAL request, not the immediate StopSimulation API or
+a force-priority/capacity bypass. If a normal sibling wins, termination is stale
+and MUST be explicitly resubmitted/handled by caller. With full pending capacity
+it rejects before work; no hidden GPU wait, queue growth or clock advance.
+
+Still a bounded replay implementation (256 command history, Force consumes TWO
+commands). Near the cap force preparation can fail with InsufficientWork; safe
+scope cancellation is separate from acknowledged terminal event delivery.
+Per-attempt CPU VM construction/replay, allocations, GPU clear/producer/raster
+and 64B request are NOT a production incremental Host or measured speedup.
+L-frame readback latency still limits dependent simulation cadence. No extra
+particle/vertex/history/image readback or synchronous GPU wait is introduced.
+General Scene/material/child Host/particle-event authority remains CLOSED.
+
+All NEXT-COHORT allocations/native validation precede the publication gate.
+One SelectedFrame reference owns native Host, CPU mirrors, GPU owner/receipt and
+immutable image/source. CPU scalar mirrors are assigned with no callbacks/
+engine calls/allocations, then that single reference swaps. The selected-frame
+lease therefore cannot mix the old Host with a new image.
+The stable gpuPresentationRoot is ONLY session admission; it is NOT the current
+Host/clock. Ordinary current-frame APIs use selectedFrame. Pure non-readback
+image mode still does not commit clocks. CPU ribbon copying rejects control
+frames because a small ack supplies no CPU geometry/topology.
+
+Until the explicit main-thread gate succeeds, current Host/clock/events/image
+stay unchanged even when callback or GPU work has already finished. On rejection
+the candidate remains unpublished and the EXACT previous target remains current.
+Valid empty frames can publish and clear. Two pending siblings may derive only
+from the CURRENT published source (no speculative descendant chain). Whichever
+is validly committed first makes the other stale, independent of callback order.
+Delayed callbacks cannot publish after timeout/input change/stop/reset. Those
+operations revoke admission/dispose pending candidates; callbacks only drain.
+
+Two outstanding attempts per runtime, sixteen globally retained request objects;
+existing eight Ribbon/image and 32 draw caps also apply. Timeout logically rejects
+without freeing buffers still in GPU/readback use. A main-thread polling pump
+drops the extra image/readback pin only AFTER callback completion. Image's own
+final fence still controls physical release. Request exceptions are ambiguous:
+retain the pin/cohort; no guessed callback/no-work assumption. An unavailable
+callback keeps its capacity occupied, not silently recycled. Stop/reset/close
+retire current control sources/images safely; held selected-frame leases pin
+their images too. Post-commit retirement exceptions retain old cohorts and stop
+further staging, never report a fictional rollback.
+The deadline is captured per pending attempt using Stopwatch's monotonic clock;
+shader loading/native preparation time counts too. Expiry before Request throws
+TimeoutException and retires staged GPU work by fence WITHOUT requesting a copy.
+Reader-drop/retirement exceptions quarantine the already reserved slot and fault
+future staging, including exceptions before normal drained cleanup.
+Stop revokes new consumer admission; its last allocated image is not overwritten.
+Reset/close may retire that old image once its actual GPU/lease consumers finish.
+
+Performance limits (NOT MEASURED)
+---------------------------------
+One 64-byte async request per ATTEMPTED SIMULATION generation; zero requests just
+to continue presenting an unchanged published image. A hypothetical fixed 60
+attempts/sec is 3,840 payload bytes/sec, NOT a throughput/cost estimate. Driver
+staging granularity, GPU queue/copy scheduling, fence/notification latency,
+callback/poll scheduling, CPU/driver allocations and the entire existing
+per-generation producer/raster/copy work dominate differently per backend.
+There is no claim this is faster than another path or free of driver-internal
+allocation/shader-compilation latency. No explicit main-thread GPU wait is added.
+
+This is NOT a freely pipelined 60Hz simulator. With two siblings from one source,
+only one can commit; the other GPU work/readback may be wasted. Once capacity is
+full Stage rejects before more work instead of waiting, growing a queue or
+advancing CPU time. Visible clock/image freeze until acknowledged. If readback
+latency is L frames, dependent simulation cadence can be limited by L, and late
+acks may all exceed the chosen deadline. No automatic delta accumulation/drop/
+catch-up policy is invented. Caller must explicitly decide the next delta.
+The existing PRIVATE native clock facade also replays a bounded command log
+(maximum 256 commands): it is a verification fixture with CPU cost, NOT a
+production incremental authored Host. Production lifecycle/events integration
+and measured frame throughput remain unfinished. Do not expose this as a normal
+playback capability or default fixed-per-render-frame request.
+Native fixture wrappers retain their existing shared-managed/finalizer ownership:
+the 2/16 bounds describe notification cohorts, not an allocation-free or hard
+bounded-heap native Host. Replay/managed-GC/native-release costs need measurement
+and a production ownership design before using this as an ordinary runtime.
+
+Budgets / cost
+--------------
+Eight actual live Ribbon allocations globally, including released proposals
+whose GPU fence has not completed; a cheap capacity check precedes payload copy.
+Eight retained proposal handles; 32 private draw cohorts. Uncertain completion
+exhausts capacity rather than allocating unboundedly. No claim of allocation-free
+frames: vertices/history, source-copy/receipt buffers, owned target/material and
+command remain per generation/draw; shared profile keys avoid repeated upload.
+Maximum Trail C64/P8/Cross/profile: 86016 vertices *48 = 4,128,768 vertex bytes;
+metadata1,040 + samples16,384 + State80 + Guard48 + typed args16 + keys1,024 gives
+4,147,360 bytes/generation, excluding particles/receipt, bootstrap, driver
+allocation/alignment and target/commands. All geometry is serial bounded GPU work.
+No measured cost, speedup, batching or production scalability claim.
+Image selection additionally caps eight live image cohorts, including disposed
+parents still read by GPU and unknown completions. Each final image adds 16,384
+pixel bytes +48 metadata bytes (131,456 for eight, excluding driver alignment);
+an in-flight offer also retains the candidate target and prior image until its
+final fence. Targets/metadata are immutable, not overwritten/reused in flight.
+Selection validates up to 86,016 vertices serially (up to ~4.13 MB vertex reads)
+then clears/copies 4,096 pixels. This is bounded diagnostic plumbing, NOT a low-cost
+production renderer or a performance claim. Old command/dependency retention
+ends at the final fence; profile-key sharing in the producer remains unchanged.
+
+Focused source fixtures (NOT RUN)
+---------------------------------
+LibraGpuRibbonSettingsVerification: opt-in pure settings validation.
+LibraGpuRibbonPresentationOracle.VerifySingleChain: existing caller-owned fixture.
+LibraGpuRibbonAdvancedOracle.Verify(runtime,planes,trail,feature): invoke on a
+fresh finite-lifetime moving Emitter fixture for each of the 12 combinations;
+feature0/plain,1/profile,2/profile+wave. Post-draw-fence diagnostic readbacks check
+real simulation endpoints, policy/Guard/typed args, width, Cross perpendicularity,
+actual offscreen pixels, deliberately rejected real receipt and failed descendant,
+unchanged previous target/Host, death clearing, fresh-ID singleton rebirth,
+actual stillborn identity consumption, invalid time/start/count preflight and
+physical-eight cap after disposing handles without yielding the pending fence.
+Run each mode in isolation; dispose its fixture and drain retirement before the
+next fresh fixture. The global physical budget intentionally prevents overlap.
+Rejection changes expected execution-pass proof only; it does not fabricate a
+CPU mesh, history, particles or successful receipt.
+LibraGpuRibbonImageSelectionOracle.Verify(runtime,planes,trail,feature) adds the
+same twelve-mode fixture matrix: actual nonempty raster + GPU-selected identity/
+clock, failed receipt/descendant and Ready-but-stale rejection with pixel-exact
+old-image copies, Ready geometry with finite-but-overflowing projection rejection,
+valid retained-parent retry, valid dead-frame image clearing,
+early parent-handle disposal/fenced reclamation, CPU Host clock/frame unchanged,
+explicit Host publication rejection and stale input-epoch rejection.
+Readbacks occur only in this opt-in diagnostic. No check has been executed.
+Diagnostic texture requests take an extra image read pin until their completion
+callback; coroutine cancellation cannot free a target still being downloaded.
+An ambiguous diagnostic readback submission retains its pin rather than guessing.
+LibraGpuRibbonControlReceiptOracle adds explicit twelve-mode control fixtures:
+no publication on submit/callback alone, real native clock/CPU/image publication,
+failed receipt leaves the visible target unchanged, reverse-order sibling polling
+rejects stale work, third pending attempt rejects, stop/reset reject late work.
+Separate VerifyDeadline uses a fresh fixture and explicit deadline. Pixels are
+NOT downloaded in this control oracle (nor particles/vertices). Its image claims
+are current owned-target/reference consistency, NOT observed pixels. VerifyEmpty,
+VerifyInputInvalidation, VerifyDiscard and VerifyReset each need a separate fresh fixture;
+they check real zero-birth/zero-delta success, replaced-input rejection and
+notification-pin retention respectively. Reverse polling is explicit, actual
+hardware callback order is NOT forced. Unknown submission/device-loss behavior
+remains unexecuted and is not simulated as a successful GPU result.
+GpuVerificationInteropTests adds SYNTHETIC 64B ABI status/scope/nonce/time/policy/
+capacity/cancellation/63-bit/empty/null-span/malformed-policy and event-fixture
+refusal cases; these prove no GPU behavior.
+No build/test/engine execution has been performed for either source fixture.
+VerifyAuthoredRoot(runtime,rootLfxb,planes,trail,feature) adds the admitted root
+matrix (one fresh caller fixture per case): caller-buffer independence, actual
+root mode, no event/image on callback alone or rejected termination, terminal
+vs normal sibling gating, terminal clear-image lease, one ForceTerminated claim,
+Busy/duplicate ACK/no replay, reset cursor invalidation. VerifyAuthoredRootReset
+adds reset-before-commit for a real non-empty candidate. These use only the 64B
+control ack and CPU event data/resource identity, NO rendering-data downloads.
+Native tests use a noncanonical root node UUID, real root VM output/time, ABI
+domain separation, real root ForceTerminated batch with SYNTHETIC GPU packets,
+and refusal of unknown callback/node types. No GPU proof from those CPU tests.
+Stillborn-between-live-neighbors, rollover/all eight-point histories, 63-bit
+identity overflow, all capacity/time boundary
+execution, every curve/wave combination, ambiguous submit and pending-fence
+retirement under scope reset/domain reload/device loss,
+API/backend compatibility and actual pixels/performance remain execution work.
+General Scene final-consumer lifetime, real-material authority and immutable
+external assets are unproven and NOT admitted. Unity/Godot delivery carrier,
+normal authoring export, non-readback accepted Host transaction and user workflow
+acceptance are still separate unfinished work.
+
+Static inspection record
+------------------------
+Fourteen changed source/fixture files: UTF-8/NUL, delimiter/preprocessor/include
+shape and global HLSL-function placement checks reported no findings.
+Thirty-nine producer binding names and fifteen raster properties were matched
+to shader declarations; touched width/geometry/Guard global scalar inputs were
+also matched to their C# setters. Scoped tracked diff --check was clean.
+These are TEXT inspections, not a C#/HLSL compiler, test execution, verified
+barrier/fence/API behavior, GPU acceptance or visible authoring usability.
+Later image-selection continuation: seven-source UTF-8/NUL, delimiter/
+preprocessor/global-HLSL-function/whitespace inspection reported zero findings.
+All 25 distinct selection uniform/resource names and three kernel entry names
+match the source bindings. Selection/presentation/draw host code contains no
+CPU readback calls (the older Selected.cs diagnostic path remains separate).
+This does not upgrade the earlier source-only verification claim. Compilation,
+actual graphics-queue barriers/UAV UNorm format behavior, pixel-exact copies,
+all twelve modes, cancellation/retirement/unknown fences and device loss remain
+unexecuted. No Unity version/backend acceptance or public capability is asserted.
+Later control-receipt continuation: eleven source files + two internal specs
+passed UTF-8/NUL/whitespace/delimiter/preprocessor TEXT inspection; 26 image/
+control resource/uniform names and all four kernel names/group shapes matched.
+Native declaration/definition/managed-import/test symbol presence matched.
+Scoped tracked diff --check was clean. Control source has one async Request,
+bound only to image.controlReceipt, and GetData<uint> only in its completion
+callback. New control oracle has NO readback calls. These text checks execute
+neither fixture nor shader and establish NO compilation/runtime/pixel/performance
+acceptance. Additive native plugin rebuild, Unity API/backend barriers, actual
+async callback/error/device-loss behavior and all focused cases await the user's
+authorized build/execution. Ordinary authored Host/events remain unsupported.
+Root continuation: fifteen source/dependency files + two internal specs passed
+TEXT-only UTF-8/NUL/whitespace/delimiter/preprocessor/global-shader-function
+inspection. All 27 image binding names, five termination resource/uniform/kernel
+names and five kernel shapes matched; root C declaration/definition/PInvoke/test
+symbols were present. Scoped tracked diff --check was clean. This is NOT a
+compiler or GPU test. The existing diagnostic reflection call now fills optional
+arguments with Type.Missing; no diagnostic readback was added to the control path.
+
+DELIVERY STOP / practical boundary
+----------------------------------
+This continuation ends here. No further private modes/contracts/diagnostic-only
+adapters should be inferred as the next delivery. UE practical delivery has
+priority. Unity's actual minimal source checkpoint is: a fresh explicitly owned
+audited root program + existing isolated GPU producer, one safe root terminal
+event coupled to its owned clear image by the 64B commit gate.
+It is NOT a normal user-usable Player integration: general authored nodes and
+live Host snapshot/fork, ordinary package/export binding, Scene final-consumer
+lifetime and material/asset authority are missing. SpawnableHost::advance and
+user/child callbacks mutate state without a general reversible snapshot API;
+the bounded audited replay avoids that only for this deliberately tiny subset
+and has nontrivial fixed CPU/GPU/request cost. Do not extend capability or claim
+low-cost production playback. No build/test/Editor/engine was run; compilation,
+actual pixels, notification latency and safe API/backend resource lifetime remain
+unverified. Further implementation requires an explicitly chosen practical path,
+not another unbounded expansion of the private proof surface.

@@ -20,6 +20,7 @@ struct CpuStep final {
   bool deliverSignals = false;
   bool advance = true;
   HostQualitySnapshot quality{};
+  Result *journalFailure = nullptr;
 };
 
 auto runCpuStep(void *context, Instance &instance) noexcept -> Result {
@@ -39,6 +40,11 @@ auto runCpuStep(void *context, Instance &instance) noexcept -> Result {
     result = step.world->advance(instance, step.time, step.emitting,
                                  step.quality, step.frameDelta);
   }
+  if (result != Result::Ok && step.journalFailure) {
+    // QueueRejected from CPU simulation is not the host event-ring
+    // backpressure case: the world may have invalidated its journal.
+    *step.journalFailure = result;
+  }
   return result;
 }
 } // namespace liberafx::spawnable_host_detail
@@ -52,6 +58,27 @@ auto SpawnableHost::Impl::initialize() -> Result {
       options.instructionBudget > 10000 ||
       packageData.templates.size() > 4096) {
     return Result::InvalidArgument;
+  }
+  if (options.cpuTopologyRequireCoordinator && !options.cpuTopologyJournal)
+  {
+    return Result::InvalidArgument;
+  }
+  if (options.cpuTopologyJournal)
+  {
+    if (options.cpuTopologyMaxStreamsPerEpoch > topologyStreams.max_size())
+    {
+      return Result::InvalidArgument;
+    }
+    topologyStreams.resize(options.cpuTopologyMaxStreamsPerEpoch);
+    if (options.cpuTopologyRequireCoordinator)
+    {
+      topologyContinuation = std::make_unique<topology::detail::CpuTopologyContinuation>();
+      if (options.cpuTopologyMaxCoordinators > topologyCoordinators.max_size())
+      {
+        return Result::InvalidArgument;
+      }
+      topologyCoordinators.resize(options.cpuTopologyMaxCoordinators);
+    }
   }
   auto result = Result::Ok;
   templates.reserve(packageData.templates.size());
@@ -469,6 +496,14 @@ auto SpawnableHost::Impl::initialize() -> Result {
   {
     return result;
   }
+  if (options.cpuTopologyJournal)
+  {
+    result = cpuParticles->enableAllLifecycleJournals(options.cpuTopologyJournalCapacityPerSystem);
+    if (result != Result::Ok)
+    {
+      return result;
+    }
+  }
   auto cpuSignalCount = std::size_t{};
   auto cpuSignals = cpuParticles->signalDescriptors(cpuSignalCount);
   if (cpuSignalCount != 0)
@@ -594,6 +629,55 @@ auto SpawnableHost::Impl::applyCaptures(
               : state.pool->setCaptured(id, captures.data(), captures.size());
 }
 
+// Phase progress is local to the current call. A failed phase can have
+// consumed events and must not be replayed as a continuation.
+auto SpawnableHost::Impl::startRootBoundary(StartBoundaryPhase &phase) -> Result {
+  while (phase != StartBoundaryPhase::Done) {
+    auto result = Result::Ok;
+    auto next = StartBoundaryPhase::Done;
+    switch (phase) {
+    case StartBoundaryPhase::Pump:
+      result = pump(0);
+      next = StartBoundaryPhase::Dispatch;
+      break;
+    case StartBoundaryPhase::Dispatch:
+      result = dispatchScheduled(0);
+      next = StartBoundaryPhase::AutoEnd;
+      break;
+    case StartBoundaryPhase::AutoEnd: {
+      if (topologyContinuation) {
+        auto began = false;
+        result = tryBeginAutoEnd(0, began);
+        next = began ? StartBoundaryPhase::AutoEndFinish : StartBoundaryPhase::Notify;
+      } else {
+        result = beginAutoEnd(0);
+        next = StartBoundaryPhase::Notify;
+      }
+      break;
+    }
+    case StartBoundaryPhase::AutoEndFinish:
+      result = finishIfQuiescent();
+      next = StartBoundaryPhase::Notify;
+      break;
+    case StartBoundaryPhase::Notify:
+      result = notifyOwnerDestroy(0);
+      next = StartBoundaryPhase::Finish;
+      break;
+    case StartBoundaryPhase::Finish:
+      result = finishIfQuiescent();
+      next = StartBoundaryPhase::Done;
+      break;
+    default:
+      return Result::InvalidArgument;
+    }
+    if (result != Result::Ok) {
+      return result;
+    }
+    phase = next;
+  }
+  return Result::Ok;
+}
+
 auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   if (started) {
     return Result::Ok;
@@ -618,26 +702,18 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   rootAge = 0;
   time = 0;
   rootEnding = sample.expired;
+  rootEmissionEnd = std::numeric_limits<double>::infinity();
+  markRootEmissionEnd(0);
   result = cpuParticles->advance(*rootInstance, 0, !rootEnding, quality, initialFrameDelta);
   if (result != Result::Ok)
   {
     failure = result;
     return result;
   }
-  result = pump(0);
-  if (result == Result::Ok) {
-    result = dispatchScheduled(0);
-  }
-  if (result == Result::Ok) {
-    result = beginAutoEnd(0);
-  }
-  if (result == Result::Ok) {
-    result = notifyOwnerDestroy(0);
-  }
-  if (result == Result::Ok) {
-    result = finishIfQuiescent();
-  }
-  return result;
+  auto localPhase = StartBoundaryPhase::Pump;
+  auto &phase = topologyContinuation ? topologyContinuation->scheduler().start : localPhase;
+  phase = StartBoundaryPhase::Pump;
+  return startRootBoundary(phase);
 }
 
 auto SpawnableHost::Impl::evaluateParent(double at) -> Result {
@@ -667,6 +743,7 @@ auto SpawnableHost::Impl::evaluateParent(double at) -> Result {
   if (result == Result::Ok) {
     rootAge = sample.age;
     rootEnding = sample.expired;
+    markRootEmissionEnd(rootAge);
   }
   return result;
 }
@@ -734,7 +811,7 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
           if (instance->cpuParticles) {
             auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
                                 options.instructionBudget, false, true, true,
-                                true, quality};
+                                true, quality, options.cpuTopologyJournal ? &failure : nullptr};
             result = state.pool->withInstance(id, runCpuStep, &step);
             if (result != Result::Ok) {
               return result;
@@ -756,7 +833,7 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
           auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
                               options.instructionBudget,
                               at < instance->start + instance->life,
-                              true, false, false, quality};
+                              true, false, false, quality, options.cpuTopologyJournal ? &failure : nullptr};
           result = state.pool->withInstance(id, runCpuStep, &step);
         }
         if (result == Result::Ok) {
@@ -766,7 +843,7 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
           auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
                               options.instructionBudget,
                               at < instance->start + instance->life,
-                              false, true, true, quality};
+                              false, true, true, quality, options.cpuTopologyJournal ? &failure : nullptr};
           result = state.pool->withInstance(id, runCpuStep, &step);
         }
         if (result == Result::Ok) {
@@ -878,6 +955,10 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
             result = CpuParticleWorld::create(state.data->cpuPrograms.data(), state.data->cpuPrograms.size(),
                                               projectDescriptors.data(), projectDescriptors.size(),
                                               instance->cpuParticles, options.cpuParticleBatching);
+            if (result == Result::Ok && options.cpuTopologyJournal)
+            {
+                result = instance->cpuParticles->enableAllLifecycleJournals(options.cpuTopologyJournalCapacityPerSystem);
+            }
         }
       if (result != Result::Ok) {
         state.instances.pop_back();
@@ -978,7 +1059,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
       auto step = CpuStep{instance->cpuParticles.get(), event.startTime,
                           frameDelta,
                           options.instructionBudget, life > 0, true, true,
-                          true, quality};
+                          true, quality, options.cpuTopologyJournal ? &failure : nullptr};
       result = state.pool->withInstance(event.instanceId, runCpuStep, &step);
       if (result != Result::Ok) {
         return result;

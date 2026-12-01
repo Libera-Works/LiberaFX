@@ -34,6 +34,8 @@ Shader "Libra/GPU Particle Billboard"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #pragma multi_compile_local _ LIBRA_GPU_COMMITTED_GENERATION
+            #include "Resources/LibraGpuSelectedFrame.hlsl"
             struct Particle { float4 positionAge; float4 velocityLifetime; float4 color; float4 sizeRotation; uint4 seedAlive; };
             StructuredBuffer<Particle> _LibraParticles;
             StructuredBuffer<float4> _LibraSpriteData;
@@ -53,6 +55,14 @@ Shader "Libra/GPU Particle Billboard"
             struct Output { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR0; float4 standard : TEXCOORD2; float4 particleColor : TEXCOORD3; float4 custom0 : TEXCOORD4; nointerpolation uint particleIndex : TEXCOORD5; };
             Output vert(Input v)
             {
+                #if defined(LIBRA_GPU_COMMITTED_GENERATION)
+                if (!LibraSelectedFrameReady())
+                {
+                    Output rejected = (Output)0;
+                    rejected.position = float4(2, 2, 2, 1);
+                    return rejected;
+                }
+                #endif
                 Particle p = _LibraParticles[v.instanceID];
                 Output o;
                 float s, c;
@@ -113,6 +123,8 @@ Shader "Libra/GPU Particle Billboard"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+            #pragma multi_compile_local _ LIBRA_GPU_COMMITTED_GENERATION
+            #include "Resources/LibraGpuSelectedFrame.hlsl"
             struct Particle { float4 positionAge; float4 velocityLifetime; float4 color; float4 sizeRotation; uint4 seedAlive; };
             StructuredBuffer<Particle> _LibraParticles;
             StructuredBuffer<float4> _LibraSpriteData;
@@ -132,6 +144,14 @@ Shader "Libra/GPU Particle Billboard"
             struct Output { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR0; float4 standard : TEXCOORD2; float4 particleColor : TEXCOORD3; float4 custom0 : TEXCOORD4; nointerpolation uint particleIndex : TEXCOORD5; };
             Output vert(Input v)
             {
+                #if defined(LIBRA_GPU_COMMITTED_GENERATION)
+                if (!LibraSelectedFrameReady())
+                {
+                    Output rejected = (Output)0;
+                    rejected.position = float4(2, 2, 2, 1);
+                    return rejected;
+                }
+                #endif
                 Particle p = _LibraParticles[v.instanceID];
                 Output o;
                 float s, c;
@@ -189,6 +209,8 @@ Shader "Libra/GPU Particle Billboard"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            #pragma multi_compile_local _ LIBRA_GPU_COMMITTED_GENERATION
+            #include "Resources/LibraGpuSelectedFrame.hlsl"
             struct Particle { float4 positionAge; float4 velocityLifetime; float4 color; float4 sizeRotation; uint4 seedAlive; };
             StructuredBuffer<Particle> _LibraParticles;
             StructuredBuffer<float4> _LibraSpriteData;
@@ -208,6 +230,14 @@ Shader "Libra/GPU Particle Billboard"
             struct Output { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR0; float4 standard : TEXCOORD2; float4 particleColor : TEXCOORD3; float4 custom0 : TEXCOORD4; nointerpolation uint particleIndex : TEXCOORD5; };
             Output vert(Input v)
             {
+                #if defined(LIBRA_GPU_COMMITTED_GENERATION)
+                if (!LibraSelectedFrameReady())
+                {
+                    Output rejected = (Output)0;
+                    rejected.position = float4(2, 2, 2, 1);
+                    return rejected;
+                }
+                #endif
                 Particle p = _LibraParticles[v.instanceID];
                 Output o;
                 float s, c;

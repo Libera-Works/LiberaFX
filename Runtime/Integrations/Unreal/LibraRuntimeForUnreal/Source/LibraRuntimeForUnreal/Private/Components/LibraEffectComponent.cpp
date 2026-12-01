@@ -1,6 +1,7 @@
 #include "LibraEffectComponent.h"
 
 #include "LibraGpuEffectRuntime.h"
+#include "Assets/LibraGpuRibbonCookedAsset.h"
 #include "GameFramework/Actor.h"
 
 ULibraEffectComponent::ULibraEffectComponent()
@@ -53,6 +54,32 @@ void ULibraEffectComponent::BeginPlay()
 void ULibraEffectComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
 {
     Stop();
+    if (PackagePlayback && PackagePlayback->HasPrivateCpuSpriteEventBatch())
+    {
+        const auto result = PackagePlayback->RetirePrivateCpuSpriteEventBatchForTeardown();
+        if (result == ELibraRuntimeResult::Ok)
+        {
+            SyncPackageState();
+        }
+        else
+        {
+            UE_LOG(LogTemp, Warning, TEXT("CPU Sprite topology teardown could not report its pending batch before destruction."));
+        }
+    }
+    if (PackagePlayback && PackagePlayback->PrivateCpuSpriteLossId())
+    {
+        DispatchPrivateCpuSpriteStatusNotice();
+        if (PackagePlayback && PackagePlayback->PrivateCpuSpriteLossId() &&
+            PackagePlayback->PrivateCpuSpriteLossId() != LastPrivateSpriteNotifiedLossId)
+        {
+            DispatchPrivateCpuSpriteStatusNotice();
+        }
+        if (PackagePlayback && PackagePlayback->PrivateCpuSpriteLossId() &&
+            PackagePlayback->PrivateCpuSpriteLossId() != LastPrivateSpriteNotifiedLossId)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("CPU Sprite topology teardown loss notice could not be delivered."));
+        }
+    }
     ReleasePackagePlayback();
     ReleaseGpuPlayback();
     Super::EndPlay(endPlayReason);
@@ -75,7 +102,13 @@ void ULibraEffectComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 auto ULibraEffectComponent::Play(bool bRestart) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
-    if (bStopping)
+    if (bStopping || bPrivateSpriteNoticeInProgress || bPrivateSpriteDeferredRuntimeError ||
+        (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress))
+    {
+        return LastResult = ELibraRuntimeResult::Busy;
+    }
+    if (PackagePlayback && (PackagePlayback->HasPrivateCpuSpriteEventBatch() || PackagePlayback->PrivateCpuSpriteLossId() ||
+        PackagePlayback->IsPrivateCpuSpriteOperationInProgress()))
     {
         return LastResult = ELibraRuntimeResult::Busy;
     }
@@ -85,6 +118,25 @@ auto ULibraEffectComponent::Play(bool bRestart) -> ELibraRuntimeResult
     }
     if (Package && GpuEffect)
     {
+        ReleaseGpuPlayback();
+        bIsPlaying = false;
+        if (PackagePlayback && (PackagePlayback->IsPrivateCpuRibbonActive() ||
+            PackagePlayback->IsPrivateCpuSpriteTopologyActive()))
+        {
+            const auto requestedGpu = GpuEffect;
+            const auto requestedPackage = Package;
+            auto* playback = PackagePlayback.Get();
+            const auto stopResult = playback->Stop();
+            if (PackagePlayback != playback || !IsValid(playback) || GpuEffect != requestedGpu || Package != requestedPackage)
+            {
+                return LastResult;
+            }
+            SyncPackageState();
+            if (stopResult != ELibraRuntimeResult::Ok)
+            {
+                return LastResult = stopResult;
+            }
+        }
         LastError = TEXT("Assign either an LFXP package or a standalone GPU effect, not both.");
         return LastResult = ELibraRuntimeResult::InvalidArgument;
     }
@@ -92,12 +144,29 @@ auto ULibraEffectComponent::Play(bool bRestart) -> ELibraRuntimeResult
     {
         if (PackagePlayback && PackagePlayback->Package)
         {
-            auto result = PackagePlayback->Stop();
+            ReleaseGpuPlayback();
+            bIsPlaying = false;
+            const auto requestedGpu = GpuEffect;
+            const auto requestedPackage = Package;
+            const auto playback = PackagePlayback;
+            auto result = playback->Stop();
+            if (PackagePlayback != playback || GpuEffect != requestedGpu || Package != requestedPackage || !IsValid(playback))
+            {
+                return LastResult;
+            }
             if (result != ELibraRuntimeResult::Ok)
             {
                 return LastResult = result;
             }
+            if (playback->HasPrivateCpuSpriteEventBatch())
+            {
+                return LastResult = ELibraRuntimeResult::Busy;
+            }
             PackagePlayback->Package = nullptr;
+        }
+        if (Cast<ULibraGpuRibbonCookedAsset>(GpuEffect))
+        {
+            return PlayCookedGpuRibbon(bRestart);
         }
         auto result = EnsureGpuPlayback();
         if (result != ELibraRuntimeResult::Ok)
@@ -132,6 +201,13 @@ auto ULibraEffectComponent::Play(bool bRestart) -> ELibraRuntimeResult
 
 void ULibraEffectComponent::Pause()
 {
+    if (HasCookedGpuRibbonPlayback() && GpuPlayback)
+    {
+        GpuPlayback->Pause();
+        bIsPlaying = false;
+        SetComponentTickEnabled(true); // Validate paused scope; no simulation advancement.
+        return;
+    }
     if (GpuEffect && GpuPlayback)
     {
         GpuPlayback->Pause();
@@ -147,18 +223,22 @@ void ULibraEffectComponent::Pause()
         return;
     }
     bIsPlaying = false;
-    SetComponentTickEnabled(false);
+    SetComponentTickEnabled(HasPrivateCpuSpriteEventBatch() || HasPrivateCpuSpriteStatusNotice());
 }
 
 void ULibraEffectComponent::Stop()
 {
     check(IsInGameThread());
-    if (bStopping)
+    if (bStopping || bPrivateSpriteNoticeInProgress || (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress))
     {
         LastResult = ELibraRuntimeResult::Busy;
         return;
     }
     TGuardValue<bool> stopping(bStopping, true);
+    if (HasCookedGpuRibbonPlayback())
+    {
+        ReleaseGpuPlayback(); // Withdraw GPU before a CPU stop callback can reenter.
+    }
     if (PackagePlayback)
     {
         auto result = PackagePlayback->Stop();
@@ -178,7 +258,7 @@ void ULibraEffectComponent::Stop()
     LastEvaluatedTimeSeconds = 0;
     bRootFinished = false;
     LastResult = Package || GpuEffect ? ELibraRuntimeResult::Ok : ELibraRuntimeResult::NotReady;
-    SetComponentTickEnabled(false);
+    SetComponentTickEnabled(HasPrivateCpuSpriteEventBatch() || HasPrivateCpuSpriteStatusNotice());
 }
 
 auto ULibraEffectComponent::EvaluateAtTime(double evaluationTimeSeconds) -> ELibraRuntimeResult
@@ -194,13 +274,79 @@ auto ULibraEffectComponent::EvaluateAtTime(double evaluationTimeSeconds) -> ELib
 void ULibraEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
     FActorComponentTickFunction* tickFunction)
 {
+    if (bPrivateSpriteNoticeInProgress || (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress))
+    {
+        LastResult = ELibraRuntimeResult::Busy;
+        return;
+    }
+    if (PackagePlayback && PackagePlayback->IsPrivateCpuSpriteOperationInProgress())
+    {
+        LastResult = ELibraRuntimeResult::Busy;
+        return;
+    }
+    TGuardValue<bool> privateSpriteTick(bPrivateSpriteTickInProgress, true);
+    if (PackagePlayback && PackagePlayback->HasPrivateCpuSpriteEventBatch() &&
+        bPrivateSpritePullEvents && !PrivateSpriteEventConsumer.IsValid() &&
+        !PackagePlayback->IsPrivateCpuSpriteBatchQuarantined())
+    {
+        PackagePlayback->InvalidatePrivateCpuSpritePlayback();
+        SyncPackageState();
+        LastError = TEXT("CPU Sprite topology batch quarantined because its consumer was lost.");
+        LastResult = ELibraRuntimeResult::NotReady;
+    }
+    if (DispatchPrivateCpuSpriteStatusNotice())
+    {
+        return;
+    }
     Super::TickComponent(deltaTime, tickType, tickFunction);
-    if (Package && PackagePlayback)
+    if (TickCookedGpuRibbon(deltaTime))
+    {
+        return;
+    }
+    if (PackagePlayback && (Package || PackagePlayback->IsPrivateCpuRibbonActive() ||
+        PackagePlayback->IsPrivateCpuSpriteTopologyActive()))
     {
         auto playback = PackagePlayback;
+        if ((playback->IsPrivateCpuRibbonActive() || playback->IsPrivateCpuSpriteTopologyActive()) && GpuEffect)
+        {
+            if (playback->IsPrivateCpuSpriteTopologyActive() && playback->HasPrivateCpuSpriteEventBatch())
+            {
+                playback->InvalidatePrivateCpuSpritePlayback();
+                SyncPackageState();
+                LastError = TEXT("CPU Sprite topology batch quarantined because a GPU effect was assigned.");
+                LastResult = ELibraRuntimeResult::NotReady;
+                OnRuntimeError.Broadcast(LastResult);
+                return;
+            }
+            const auto stopResult = playback->Stop();
+            if (PackagePlayback != playback || !IsValid(playback))
+            {
+                return;
+            }
+            SyncPackageState();
+            LastError = TEXT("Private CPU playback stopped because a GPU effect was also assigned.");
+            LastResult = stopResult == ELibraRuntimeResult::Ok ? ELibraRuntimeResult::InvalidArgument : stopResult;
+            OnRuntimeError.Broadcast(LastResult);
+            return;
+        }
         playback->PlayRate = PlayRate;
         playback->EffectCameraOverride = EffectCameraOverride;
+        if (playback->IsPrivateCpuRibbonActive() || playback->IsPrivateCpuSpriteTopologyActive())
+        {
+            playback->Package = Package;
+            playback->PrivateRibbonProjectAuthority = PrivateRibbonProjectAuthority;
+#if WITH_EDITOR
+            playback->bExperimentalCpuRibbonColorPreview = bExperimentalCpuRibbonColorPreview;
+#endif
+            playback->EffectAxes = EffectAxes;
+            playback->HostUnitsPerMetre = HostUnitsPerMetre;
+            playback->AssetBindings = AssetBindings;
+        }
         playback->UpdateOwnerPresentation();
+        if (PackagePlayback != playback || !IsValid(playback))
+        {
+            return;
+        }
         playback->TickComponent(deltaTime, tickType, nullptr);
         if (PackagePlayback == playback)
         {
@@ -220,6 +366,42 @@ void ULibraEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
         }
     }
 }
+
+void ULibraEffectComponent::OnUnregister()
+{
+    const auto hadGpu = GpuPlayback != nullptr;
+    ReleaseGpuPlayback();
+    if (hadGpu)
+    {
+        bIsPlaying = false;
+        SetComponentTickEnabled(false);
+    }
+    Super::OnUnregister();
+}
+
+void ULibraEffectComponent::Deactivate()
+{
+    if (HasCookedGpuRibbonPlayback())
+    {
+        ReleaseGpuPlayback();
+        bIsPlaying = false;
+        SetComponentTickEnabled(false);
+    }
+    Super::Deactivate();
+}
+
+#if WITH_EDITOR
+void ULibraEffectComponent::PostEditChangeProperty(FPropertyChangedEvent& event)
+{
+    if (HasCookedGpuRibbonPlayback())
+    {
+        ReleaseGpuPlayback();
+        bIsPlaying = false;
+        SetComponentTickEnabled(false);
+    }
+    Super::PostEditChangeProperty(event);
+}
+#endif
 
 bool ULibraEffectComponent::ReadComponents(FGuid nodeId, double (&values)[4], uint8 width) const
 {

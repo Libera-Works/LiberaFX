@@ -119,6 +119,20 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     {
         return Result::InvalidArgument;
     }
+    // A stopped scope (root natural end or child Life Time) never emits again;
+    // its rate input is neither sampled nor validated while draining.
+    if (emitting && nonzero(rateSource))
+    {
+        auto values = std::array<double, 4>{};
+        auto width = std::uint8_t{};
+        const auto result = root.valueComponents(rateSource.data(), values.data(), width);
+        if (result != Result::Ok) return result;
+        if (rateComponent >= width) return Result::InvalidValueType;
+        const auto sampledRate = values[rateComponent];
+        if (!std::isfinite(sampledRate)) return Result::NonFinite;
+        if (sampledRate < 0) return Result::InvalidArgument;
+        rate = sampledRate;
+    }
     if (time == lastTime)
     {
         return Result::Ok;
@@ -221,6 +235,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         }
         if (particleData.age[slot] >= particleData.life[slot])
         {
+            lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
             particleData.active[slot] = false;
             --live;
             continue;
@@ -232,6 +247,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         }
         if (particleData.age[slot] >= particleData.life[slot])
         {
+            lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
             particleData.active[slot] = false;
             --live;
         }
@@ -318,6 +334,11 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         if (result != Result::Ok)
         {
             return result;
+        }
+        lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
+        if (particleData.life[slot] <= 0)
+        {
+            lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
         }
         particleData.active[slot] = particleData.life[slot] > 0;
         live += particleData.active[slot] ? 1 : 0;

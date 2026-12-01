@@ -1,0 +1,151 @@
+// Test-only, spawn-only particle staging. Not connected to runtime or draw.
+#pragma kernel LibraTopologyParticleInit
+#pragma kernel LibraTopologyParticleSeal
+
+struct LibraStageParticle
+{
+    float4 positionAge;
+    float4 velocityLifetime;
+    float4 color;
+    float4 sizeRotation;
+    uint4 seedAlive;
+};
+StructuredBuffer<LibraStageParticle> ActiveParticles;
+StructuredBuffer<uint2> ActiveIds;
+StructuredBuffer<uint2> CandidateIds;
+StructuredBuffer<uint> Eligible;
+StructuredBuffer<uint2> PlannedIds;
+StructuredBuffer<uint> IdentityState;
+StructuredBuffer<uint> SourceTicket;
+RWStructuredBuffer<LibraStageParticle> StagedParticles;
+// Same nine-word layout as IdentityState: status and eight metadata words.
+RWStructuredBuffer<uint> ParticleReceipt;
+uint Capacity;
+uint Start;
+uint Count;
+static const uint StageIdle = 0u, StageReady = 1u, StageFailed = 2u, StageWriting = 4u;
+static const uint StageMaxCapacity = 4096u;
+
+void StageFail()
+{
+    uint ignored;
+    InterlockedOr(ParticleReceipt[0], StageFailed, ignored);
+}
+bool StageHasReceipt()
+{
+    uint n, stride;
+    ParticleReceipt.GetDimensions(n, stride);
+    return n >= 9u && stride == 4u;
+}
+bool StageValidBuffers()
+{
+    uint ap, aps, ai, ais, ci, cis, e, es, pi, pis, state, ss, ticket, ts, staged, sts;
+    ActiveParticles.GetDimensions(ap, aps);
+    ActiveIds.GetDimensions(ai, ais);
+    CandidateIds.GetDimensions(ci, cis);
+    Eligible.GetDimensions(e, es);
+    PlannedIds.GetDimensions(pi, pis);
+    IdentityState.GetDimensions(state, ss);
+    SourceTicket.GetDimensions(ticket, ts);
+    StagedParticles.GetDimensions(staged, sts);
+    return Capacity != 0u && Capacity <= StageMaxCapacity && Start < Capacity && Count <= Capacity &&
+        ap >= Capacity && aps == 80u && ai >= Capacity && ais == 8u &&
+        ci >= Capacity && cis == 8u && e >= Count && es == 4u &&
+        pi >= Count && pis == 8u && state >= 9u && ss == 4u &&
+        ticket >= 7u && ts == 4u && staged >= Capacity && sts == 80u;
+}
+bool StageValidIdentity()
+{
+    return IdentityState[0] == StageReady && (IdentityState[1] | IdentityState[2]) != 0u &&
+        IdentityState[1] == SourceTicket[1] && IdentityState[2] == SourceTicket[2] &&
+        IdentityState[6] == SourceTicket[0] &&
+        IdentityState[7] == SourceTicket[5] && IdentityState[8] == SourceTicket[6] &&
+        (SourceTicket[5] | SourceTicket[6]) != 0u && (SourceTicket[0] >> 1u) != 0u &&
+        (SourceTicket[0] >> 1u) != 0x7fffffffu &&
+        SourceTicket[4] <= 0x7fffffffu && IdentityState[4] <= 0x7fffffffu &&
+        IdentityState[5] <= Count;
+}
+uint StageSlot(uint j)
+{
+    uint tail = Capacity - Start;
+    return j < tail ? Start + j : j - tail;
+}
+bool StageEqual(LibraStageParticle a, LibraStageParticle b)
+{
+    return all(asuint(a.positionAge) == asuint(b.positionAge)) &&
+        all(asuint(a.velocityLifetime) == asuint(b.velocityLifetime)) &&
+        all(asuint(a.color) == asuint(b.color)) &&
+        all(asuint(a.sizeRotation) == asuint(b.sizeRotation)) && all(a.seedAlive == b.seedAlive);
+}
+bool StageFinite(float4 v)
+{
+    return all((asuint(v) & 0x7f800000u) != 0x7f800000u);
+}
+bool StageLive(LibraStageParticle p)
+{
+    return p.seedAlive.y == 1u && StageFinite(p.positionAge) &&
+        StageFinite(p.velocityLifetime) && StageFinite(p.color) && StageFinite(p.sizeRotation) &&
+        p.positionAge.w >= 0.0f && p.velocityLifetime.w > 0.0f &&
+        p.positionAge.w < p.velocityLifetime.w;
+}
+
+[numthreads(1, 1, 1)]
+void LibraTopologyParticleInit(uint3 groupId : SV_GroupID)
+{
+    if (!StageHasReceipt()) return;
+    if (any(groupId != 0u)) { StageFail(); return; }
+    uint previous;
+    InterlockedCompareExchange(ParticleReceipt[0], StageIdle, StageWriting, previous);
+    if (previous != StageIdle) { StageFail(); return; }
+    if (!StageValidBuffers()) { StageFail(); return; }
+    if (!StageValidIdentity()) { StageFail(); return; }
+    for (uint slot = 0u; slot < Capacity; ++slot) StagedParticles[slot] = ActiveParticles[slot];
+    for (uint i = 1u; i < 9u; ++i) ParticleReceipt[i] = IdentityState[i];
+}
+
+[numthreads(1, 1, 1)]
+void LibraTopologyParticleSeal(uint3 groupId : SV_GroupID)
+{
+    if (!StageHasReceipt()) return;
+    if (any(groupId != 0u)) { StageFail(); return; }
+    uint status;
+    InterlockedOr(ParticleReceipt[0], 0u, status);
+    if (status != StageWriting) { StageFail(); return; }
+    if (!StageValidBuffers()) { StageFail(); return; }
+    if (!StageValidIdentity()) { StageFail(); return; }
+    for (uint i = 1u; i < 9u; ++i)
+        if (ParticleReceipt[i] != IdentityState[i]) { StageFail(); return; }
+    uint2 next = uint2(SourceTicket[3], SourceTicket[4]);
+    uint births = 0u;
+    for (uint j = 0u; j < Count; ++j)
+    {
+        uint slot = StageSlot(j);
+        LibraStageParticle old = ActiveParticles[slot];
+        uint flag = old.seedAlive.y == 0u ? 1u : 0u;
+        if (Eligible[j] != flag) { StageFail(); return; }
+        if (flag != 0u)
+        {
+            if (next.x == 0xffffffffu && next.y == 0x7fffffffu) { StageFail(); return; }
+            ++next.x;
+            if (next.x == 0u) ++next.y;
+            ++births;
+            if (any(PlannedIds[j] != next) || any(CandidateIds[slot] != next) ||
+                !StageLive(StagedParticles[slot])) { StageFail(); return; }
+        }
+        else if (any(PlannedIds[j] != uint2(0u, 0u)) ||
+            any(CandidateIds[slot] != ActiveIds[slot]) ||
+            !StageEqual(old, StagedParticles[slot])) { StageFail(); return; }
+    }
+    if (births != IdentityState[5] || any(next != uint2(IdentityState[3], IdentityState[4])))
+    { StageFail(); return; }
+    for (uint slot = 0u; slot < Capacity; ++slot)
+    {
+        uint j = slot >= Start ? slot - Start : Capacity - Start + slot;
+        if (j >= Count && (any(CandidateIds[slot] != ActiveIds[slot]) ||
+            !StageEqual(ActiveParticles[slot], StagedParticles[slot]))) { StageFail(); return; }
+    }
+    DeviceMemoryBarrier();
+    uint previous;
+    InterlockedCompareExchange(ParticleReceipt[0], StageWriting, StageReady, previous);
+    if (previous != StageWriting) StageFail();
+}

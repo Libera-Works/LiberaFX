@@ -1,0 +1,223 @@
+PRIVATE GPU ordered Ribbon: UE-first presentation and cost contract
+=================================================================
+2026-12-02. SOURCE ONLY. No build, shader compile, test or engine run.
+UE 5.8/DX12 behavior, pixels, throughput and resource retirement are UNVERIFIED.
+No general material/runtime capability was enabled. The separate explicit
+GPU PIE diagnostic creation/export UI/MCP, .lfxp v8 diagnostic-only import/
+consent asset and component Play/Stop/Reimport controls are source-connected; see
+GPU-PIE-VERTEX-RGBA-PREVIEW-PRIVATE.txt. They do not evaluate the authored
+material/texture/UV/lighting and never authorize actual-material Editor playback.
+No build/test/UE/UI/pixel execution or measured performance is established.
+Earlier selected-oracle history: GPU-ORDERED-RIBBON-PRIVATE.txt.
+
+Latest Cross increment (UNEXECUTED):
+GPU-CROSS-RIBBON-PRIVATE.txt defines separate v10 diagnostic/v11 cooked Cross,
+GPU orthogonal geometry, 12-word Guard/indirect args and one Cross indirect
+draw. Single v8/v9, its 8-word Guard and bounded direct draw stay separate.
+No width-curve/profile or three-engine Cross support is implied.
+
+Separate authored-material source lane
+-------------------------------------
+GPU-RIBBON-LFGD-V1.txt now records private LFGD/native Begin and the dedicated
+pre-postprocess no-fallback material SceneColor/depth consumer. Its independent
+content/material/cooked owner ledger and native Gameplay issuance are now
+source-connected, with typed GPU-only per-play close and strict saved LFGD/
+companion checking. No actual approved cooked fixture or observed playback is
+established. Actual-UMaterial editor/PIE admission is explicitly closed even
+with cooked assertions: complete pre-mutation coverage/cache lifetime is not
+proven. CPU's separate immutable preview work is not GPU material admission.
+The UE5.8/DX12/single-GPU root-only identity-actor profile is not ordinary UE
+transparent sorting. Native asset/module immutability extends beyond Stop to
+all submitted consumers; no all-retired notification or hot-reload block exists.
+No source/assets/logs were uploaded; no build/test/shader/engine run occurred.
+The white-only presentation and selected-oracle limitations below describe
+the separate verification lane, not proof of material approval or CPU parity.
+
+Implemented source boundary
+---------------------------
+UE WITH_DEV_AUTOMATION_TESTS private BeginGpuRibbonPlaybackVerification selects
+an explicit empty root. Ordinary Tick snapshots owned inputs into immutable
+recorded generations. The existing view extension uses actual generated GPU
+vertices in a procedural Raster pass; the offscreen fixture uses the SAME
+helper. World projection/PreViewTranslation are supplied by the actual view,
+not inferred from downloaded particles. No billboard/spatial fallback.
+Guard8 validates mesh/receipt/selector/scope/nonce and previous Guard lineage
+on GPU. Only exact GPU Ready renders; failed ancestors cannot gain visibility
+via a successful descendant or an older accepted CPU descriptor.
+
+The lane allocates NO readback staging in Tick/Scene. Explicit verification
+validation=true may copy Guard32 + State80 + a 64x64 RGBA8 framebuffer AFTER
+the actual draw; its results never feed vertices, camera or display selection.
+Root CPU Host/events/accepted time/cursor are NOT advanced or published.
+Recorded time is a transport frontier, not GetSimulationTime's accepted time.
+GPU fence completion frees storage, never authorizes gameplay event ACK.
+
+Policy 1 is explicit, not recovery of absent author intent:
+one root/system/group0; increasing 63-bit stable birth IDs; birth before death;
+remove all incident edges on death, no survivor reconnect, dead-tail break.
+Single/fixed upY/stretch U/raw particle sizeRotation.x width and RGBA;
+explicit white color-only consumer. Capacity 1..256. Exactly Spawn then Update.
+Arbitrary Trail/Chain/group/order/branch/parent/material/sprite/custom/generated
+inputs and canonical-to-world mapping are NOT supported and remain rejected.
+Reset leaves this private opt-in; it is NOT an authored renderer selection.
+
+Unity has a private recorded-submission/direct-owner draw source path plus
+Guard dispatch; older selected verification remains separate/readback-gated.
+Godot Guard dispatch is connected, but new vertex/fragment source is UNCONNECTED.
+Its global-device readback retirement drain is NOT a production no-readback
+proof. Godot Raster/retirement and final three-engine equivalence remain work.
+No UE-specific graphics API was placed in portable Core.
+
+Explicit identity/package boundary for compiler coordination
+----------------------------------------------------------
+Only immutable DisplayKey{runtime scope,nonce,target selector,capacity} is
+shared with GPU consumers. Scope/nonce are runtime-allocated nonzero 63-bit
+values, not authored graph/node UUIDs. Actual source/target relation, immutable
+policy/capacity and ancestry are GPU-validated; CPU key checks are metadata only.
+This increment does NOT change packet/metadata versions. Existing declarations
+are not a new Ribbon format: the current UE reader separately accepts packet
+1/2 and metadata 1..5, while portable version constants still say 1/4; that
+pre-existing cross-reader version discrepancy needs reconciliation separately.
+The PRIVATE LFGD v1 source reader/writer/lowering is described separately in
+GPU-RIBBON-LFGD-V1.txt; it is not an ordinary supported authoring entry point.
+Do not mix Ribbon into an older billboard package or claim a graph import
+activates this lane. Any new format requires
+explicit identity/version, unsupported diagnosis, stable authored IDs separate
+from runtime scope, and agreement with compiler/CPU owners. Legacy migration,
+if needed, belongs in the author-side converter, not silent runtime fallback.
+
+UE import now checks a closed set of current exported metadata/flow fields and
+rejects Topology/Ribbon structural drafts in the bundle/canonical root and
+renderer bindings. Checks run at import, not per frame. Focused rejection cases
+are code only. Native outer v5/v6 package GPU JSON opacity is not changed here;
+Unity/Godot rejection parity and every delivery/attachment path remain unaudited.
+Do not advertise the complete external-snapshot acceptance criterion as passed.
+
+Lifecycle policy ID is GPU-PRIVATE policy 1, NOT the CPU journal policy ID.
+CPU update-death -> next-spawn birth is not automatically equivalent to GPU
+Spawn -> Update/death. Example C1, A alive, one birth requested, Update kills A:
+GPU admission sees occupied A, produces no birth, ends empty at lastID=1.
+A death-before-admission window can admit B and end alive at lastID=2.
+Window alignment and admission matter even with no drawable edge. Separate
+policy namespaces are required. Equivalent no-mixed birth/death event windows
+with identical source IDs/admission order can be compared, not general mixed
+lifecycle behavior. No all-CPU/GPU policy equivalence claim is established.
+
+Whole physical lifetime and overload
+-----------------------------------
+Every initialization/recorded producer receives an RDG fence-only completion
+pass reading tracked particle/custom/register/Guard outputs. Its actual fence
+is shared by source-read and candidate owners and written AFTER those passes,
+not after mere CPU graph construction. Executed Raster passes register their
+own fence BEFORE draw and write it AFTER draw. Culled passes register none.
+Verification copies have an additional final consumer fence after all copies.
+
+Eight backend-wide physical tokens include root, candidates and retirement/
+quarantine. Reservation precedes allocation; reset/new effect cannot bypass
+quarantined capacity. Two queued CPU recordings are bounded separately.
+Overload, invalid snapshots or broken ordinal/source chains halt, close scope/
+admission and require reset. The rejected frame is not recorded; there is no
+silent skipped-delta resume. This is bounded fail-closed admission, not a claim
+of a practical sustained production budget under arbitrary GPU latency.
+
+Last strong CPU owner death closes the set of possible future consumers:
+each queued RDG consumer holds that owner until actual command recording.
+The eight-slot retirement queue retains buffers, program refs, Host and token.
+ALL captured producer/source/draw/copy fences must pass. Empty/missing/unwritten
+fence sets never release. EndFrameRT is POLLING CADENCE ONLY, not a GPU proof.
+No additional retirement fence, flush, forced submit, sleep or CPU wait.
+Completed records destroy buffers/Host/fences BEFORE returning their token.
+Unknown shutdown cohorts stay quarantined; module callback removal and one CPU
+queue drain do NOT substitute for GPU completion. Reload/device-loss guarantees
+are not established. Older selected/oracle retirement still blocks, separately.
+
+Algorithm and resource cost: NOT measured performance
+----------------------------------------------------
+C=capacity<=256; B=requested birth slots<=C; E=live edges<C; V=6E.
+D=max(1,C*customFloatStride); R=max(1,C*maximumRegisters).
+Source validation/birth/death/link construction: O(C+B+E).
+Stretch U previously traversed both directions for EVERY point: O(C^2).
+Now normals are computed once; each validated disjoint component is traversed
+twice (prefix distance, normalization): O(C+E), using existing Metrics.w scratch.
+Increasing predecessor IDs and single reciprocal successors establish acyclic,
+disjoint paths. Bounds/finite/collapse checks and final Ready CAS remain.
+Forward prefix float summation can round differently; use comparison tolerance.
+Vertex emission writes 6E flat 48-byte vertices: O(E). One serial GPU invocation
+still limits parallel occupancy; linear work does NOT establish fast execution.
+
+One non-bootstrap candidate has logical payload:
+  particles80C + trace8(C+1) + IDs8C + flags4C + receipt36 + selector4
+  + links16C + metrics16C + vertices288C + State80 + Guard32
+  + custom4D + registers16R = 420C + 4D + 16R + 160 bytes.
+Excludes shared program bytes, allocator alignment, RHI/RDG descriptors,
+driver overhead and bootstrap/transient uploads. Example C256,D1,R4096:
+173220 bytes (~169.2 KiB)/generation, NOT measured residency. Eight whole
+generations bound this lane's payload (the root is smaller). Existing per-owner
+conservative 128 MiB admission sum now INCLUDES Ribbon storage.
+
+Thirteen new payload buffers are still created/rebuilt per generation.
+Three GPU-to-GPU copies cost 80C+4D+16R bytes/frame. Register scratch copy cannot
+be dropped without proving bytecode reads are defined; no such proof is claimed.
+Program uploads are once per scope and shared, not reuploaded each generation.
+No CPU particle/mesh upload or hot-path GPU data readback. RDG pooling may reuse
+allocations; this code does NOT implement a reusable immutable physical-slot ring.
+
+Steady state: 3 receipt + 1 mesh + 1 Guard + 1 Update + 0..2 Spawn dispatches
+=6..8 dispatches, excluding 5 normal UAV clears, bootstrap and GPU copies.
+No extra dispatch or allocation was added for UV prefixing. One producer fence
+per generation plus one draw fence per executed effect/view; no retire fence.
+One procedural draw per Ribbon effect/view, NOT per particle/edge; currently
+6C vertex invocations with GPU gating to 6E, no GPU indirect-count optimization,
+cross-effect batching, general material/depth/lighting path. Scene uses the engine
+output directly. Only explicit offscreen verification creates an extra 64x64 RT.
+Retirement poll cost is O(8+sum captured consumer fences), each owner allowing
+at most 1024 pending fences and pruning completed ones on registration.
+
+Remaining allocations/copies, serial occupancy, max-capacity vertex processing,
+per-view fences/draws and lack of effect batching are real throughput limits.
+No benchmark/allocation trace/GPU timestamp exists. Measure C/E/B scaling,
+sparse/full/fragmented paths, multiple effects/views, sustained playback and
+stop/retirement tail latency before calling this fast or production-ready.
+
+Focused source coverage and remaining work
+-----------------------------------------
+GpuRibbonWireTests: exact Guard8 fields, key/selector parity/generation,
+scope/nonce zero/63-bit bounds, capacity and mixed status rejection.
+UE PrivatePhysicalAdmission: eight token limit, rejected reservation unchanged.
+RejectUnsupportedSerializedDraft: actual UE bundle reader rejects root/metadata/
+flow/renderer drafts and unknown metadata. No GPU execution needed, still NOT run.
+PrivateBoundedKernelPlaybackRasterStop: twelve actual private GPU generations,
+ordinary Tick, no validation copies until the final frame, nonempty GPU mesh/
+Guard/pixels, unchanged CPU Host root/accepted counters, backlog failure
+injection and stop with the last draw pinned. TEST-ONLY 64-slot State binds
+existing validated, capacity-independent white-emitter kernels BEFORE GPU init.
+The shipped 4096-slot white-emitter package is rejected by Ribbon's capacity
+gate. This fixture is NOT authored package/compiler/general-camera acceptance.
+CPU capacity injection is NOT synthetic GPU Ready evidence.
+Source-contract script adds Guard HLSL mirror/prefix/hot-path/retirement anchors.
+All tests above are CODE TO RUN LATER, not executed or observed results.
+
+Still required: authoring/compiler/package descriptor and reader; real normal-
+camera/continuous playback/pixels/stop stress; direct GPU death/stillborn/fork/
+tail reuse/capacity matrices; practical pooling/batching; Godot/Unity parity.
+No acceptance item about build, actual timing, pixels, Host events, general
+Scene authoring or three-engine equivalence is closed.
+
+Files in this increment beyond the earlier baseline:
+shared LbGpuRibbonWire.h/GpuRibbonWireTests.h; all three OrderedRibbon shaders;
+all three RibbonGuard shaders and bindings; Unity Runtime .Presentation/.Ribbon/
+.Selected and draw shader; UE .RibbonPresentation.inc/.RibbonPresentationTests.inc,
+LibraGpuDeferredRetirement.{h,cpp}, LibraGpuRuntimeModule.cpp, GPU runtime/header/
+selected include, shader classes and RibbonDraw.usf; Godot unconnected draw
+vertex/fragment sources; Tests/Verify-GpuTopologyPrepareSources.ps1; these private
+records. Shared Host/CPU/Component/SceneProxy/editor/compiler files are not edited.
+UE GPU asset import now adds the explicit unsupported-field diagnosis above.
+
+Read-only inspection of this increment: 34 scoped files decoded as strict
+UTF-8 and checked for final newline/trailing whitespace; mesh and Guard HLSL
+mirrors matched after their engine header substitution. Initial 14-file lexical
+delimiter scan and latest 12-file C++/include re-scan (including the asset reader)
+found no delimiter imbalance. The source-contract PowerShell script was parsed,
+NOT executed. Scoped git diff --check found no whitespace errors.
+These checks do NOT establish C++/C#/shader validity, GPU/RHI ordering, actual
+pixels, throughput, callback/shutdown lifetime or any runtime acceptance.

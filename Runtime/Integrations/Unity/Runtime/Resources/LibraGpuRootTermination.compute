@@ -1,0 +1,26 @@
+#pragma kernel ClearRootCS
+// PRIVATE zero-time, zero-birth root termination. No CPU particle payload.
+struct Particle { uint4 a,b,c,d,e; };
+RWStructuredBuffer<Particle> Particles;
+RWStructuredBuffer<uint2> ExecutionTrace;
+uint Capacity,PreviousPass;
+[numthreads(64,1,1)]
+void ClearRootCS(uint3 id:SV_DispatchThreadID)
+{
+    uint n,s,t,ts;
+    Particles.GetDimensions(n,s); ExecutionTrace.GetDimensions(t,ts);
+    if (Capacity==0u || Capacity>256u || n!=Capacity || s!=80u ||
+        t!=Capacity+1u || ts!=8u || PreviousPass==0u || PreviousPass==0xffffffffu) return;
+    uint i=id.x;
+    if (i>=Capacity) return;
+    if (ExecutionTrace[i].x!=PreviousPass || ExecutionTrace[i].y!=0u)
+    {
+        uint ignored; InterlockedOr(ExecutionTrace[Capacity].x,1u,ignored);
+        return;
+    }
+    Particle p=Particles[i]; p.e.y=0u;
+    Particles[i]=p;
+    // The following receipt sealer requires this EXTRA actual pass for EVERY
+    // particle, plus the existing sticky-zero proof. A skipped clear fails.
+    ExecutionTrace[i]=uint2(PreviousPass+1u,0u);
+}

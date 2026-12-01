@@ -1,0 +1,143 @@
+PRIVATE Godot GPU Ribbon raster / selected verification checkpoint
+=================================================================
+
+Source implementation only. No build, behavioral tests, engine launch, pixels
+or performance measurements. No authoring/runtime support claim is established.
+Unreal semantics and portable Core are unchanged. Unity advanced GPU functions
+remain incomplete; see GPU-RIBBON-CROSS-ENGINE-PRIVATE.txt.
+
+Scope and hard rejection
+------------------------
+Everything in LibraFxGodotGpuRibbonRaster.inc and its focused check is inside
+LIBERAFX_GODOT_TEST_HOOKS. Exactly Godot 4.7.0 stable, owning main thread and
+global RD render thread, an explicit synthetic ROOT clock Host / real LGPK
+interpreter fixture, fixed vertex-color diagnostic and exclusive RD offscreen
+target. This is NOT a package fallback or a general authored effect preview.
+
+RibbonRasterPurpose::Playback always returns NotReady BEFORE resource creation.
+No boolean "approved", Host ACK, queue acknowledgement or timestamp number
+grants playback authority. SceneTree, engine material/texture borrowing, native
+RID export, arbitrary camera/resource aliases, children, seek, time scaling and
+terminal Host publication through this new raster path are unsupported.
+
+The public SDK completion candidate is still insufficiently established for
+production. In particular:
+  - force_sync acknowledges queued CPU recording, not final GPU consumers.
+  - frame_post_draw is not the final GPU fence.
+  - timestamp frame numbers are not completion. Captured completed names were
+    studied but not made a release authority; overflow/loss/device replacement
+    and API/driver verification remain unresolved.
+  - GPU completion alone does NOT prove that State/Guard accepted generation.
+Consequently no non-readback production Host/raster/retirement path is enabled.
+Readbacks below are restricted to the explicit validation path, not gameplay.
+
+Actual GPU-only raster data path
+--------------------------------
+real interpreter -> particle receipt/identity -> Chain or Trail geometry ->
+Guard -> RD draw with the SAME storage buffers -> owned RGBA8 target.
+
+Bindings: vertices, State20, particle receipt9, selector1, Guard8/12.
+No downloaded position, ID, geometry or CPU-generated vertex/index upload is
+an input to the raster pass. The particle output image is NOT sampled.
+The built-in GLSL VS/FS pair is trusted adapter source, not delivered shader text.
+VS validates full display key, receipt selector progression, 63-bit identity,
+capacity, policy/profile/P signature, counts/indirect args and finite UV/RGBA/
+position before accepting a vertex. Fragment discards invalid vertices.
+Single plain Chain uses bounded procedural vertices with shader count clipping;
+Cross/profile/Trail uses Guard byte32 nonindexed indirect args.
+
+RD graph dependency inputs are compute-written vertices/State/receipt/selector/
+Guard and vertex-stage storage reads, with Guard also an indirect-command read.
+Existing compute barriers precede draw submission; lists are closed before
+status validation. Native graph barriers and pixels still require execution.
+
+Camera is an explicitly diagnostic oblique orthographic projection of both
+Cross planes. One 128x128 RGBA8 texture/framebuffer/uniform set per candidate.
+No Texture2DRD, SceneTree instance, viewport update loop or native resource ever
+escapes. Raster records only once; no unregistered future camera can submit it.
+Cached shader/pipeline shared by Impl; framebuffer format must match.
+
+Validation transaction (NOT a production commit)
+------------------------------------------------
+The existing isolated real VerificationHostFrame prepares its next VM clock and
+the actual interpreter prepares immutable candidate buffers. First frame keeps
+an exact frozen RibbonOptions pointer; later frames inherit it. Different
+settings or slot capacity require fresh scope.
+
+commitSelected(..., ribbonRaster=true) stages an unselected native raster, then
+validateRibbonRasterForVerification explicitly downloads receipt/State/Guard
+and checks neutral wire and expected display key. This validation downloads no
+mesh, particle array or CPU Chain topology. A GPU failure or wrong tuple leaves
+the prior Host/clock/selector/target untouched. Advanced GPU Trail is never
+represented by the CPU Chain verification topology.
+
+After GPU validation, source admission/physical/scope and real Host publication
+are rechecked. One selected shared snapshot becomes the Host, CPU frame clocks,
+receipt, selector, GPU owner AND target together. Old admission/physical tickets
+are revoked, not their resource contents. A held old lease retains complete
+resources but cannot read or resubmit them. Current pixel copy requires the
+same owner/Host/selector and current scope before and after the render task.
+Legacy selected-image reads refuse a raster selection.
+
+Post-raster injected abort destroys only the candidate cohort; it never
+replaces the old selection. No Native framebuffer is exposed before commit.
+Normal non-raster advanced commit still rejects explicitly.
+
+Lifetime and retirement
+-----------------------
+Native callbacks carry heap work + resource/context owners, never references
+to a caller's stack. CPU queue acknowledgement uses an atomic done flag.
+The raster resource retains its immutable Emitter, real Host and Impl. Server
+and device ObjectIDs are checked as well as native pointer identity.
+
+The last raster consumer closes its one-shot admission, then the explicit DEV
+cleanup waits using buffer_get_data(owner.particles,0,4) AFTER final draw-list
+recording, on the same global render thread. Only after a four-byte result does
+it free uniforms, framebuffer, target and release the whole Host/geometry owner.
+The existing emitter cleanup additionally performs its own DEV wait.
+
+Godot 4.7-stable source:
+https://raw.githubusercontent.com/godotengine/godot/4.7-stable/servers/rendering/rendering_device.cpp
+The buffer download path flushes/stalls frames; _flush_and_stall_for_all_frames
+ends/submits current work and _begin_frame/_stall_for_frame waits driver fences.
+This is the existing blocking VERIFICATION proof, not a new asynchronous API
+or proof of real device-loss/shutdown behavior. No production free/reuse uses it.
+
+Allocation/queue/acknowledgement/witness failure self-retains the entire cohort,
+including callback context. At most8 live or quarantined raster cohorts are
+admitted; unknown completion does not free capacity. No guessed success, native
+free fallback or successful rollback is reported. Device/server mismatch also
+prevents native cleanup and leaves the cohort isolated.
+
+Cost / build dependencies
+-------------------------
+One draw and 65536 target bytes per generation, plus framebuffer/uniform-set/
+driver overhead. Geometry/Guard cost is unchanged. Up to8 raster cohorts can
+pin source generation resources; this is a bound, not a throughput guarantee.
+Lazy native shader/pipeline creation has an unmeasured first-use cost.
+DEV all-frame waits and repeated status/pixel oracles are NOT performance code.
+
+Godot build_profile.json adds exactly five required RDPipeline* binding classes
+to preserve typed SDK calls. The old profile omitted render_pipeline_create
+because its parameter classes were disabled. No CMake, Player, CPU renderer or
+CPU/engine descriptor changes. SDK regeneration/compilation is left to the user.
+
+Focused source checks, not executed
+----------------------------------
+gpu_scope_smoke.gd additionally requires gpu_ribbon_raster_validation_contract
+and gpu_ribbon_playback_supported=false. Existing private read-particle hook
+runs the isolated matrix, so no additional Player/API entry is introduced.
+
+Chain/Trail x Single/Cross x plain/linear-profile/time-wave:
+  real Spawn + optional Update time->Position -> GPU geometry/Guard -> raster;
+  actual copied pixels must be nonblack after movement;
+  Host effect/real clocks, selector and selected raster share one generation;
+  held previous lease revoked yet pins ownership until final DEV GPU wait;
+  real GPU seal failure, post-draw abort and wrong expected nonce preserve old
+  Host/target bytes; synthetic buffer-capacity and display-nonce mismatches reject;
+  invalid root instance, capture clock and capacity reject before allocation;
+  stale scope denies pixel read; playback rejects before allocating anything.
+
+No executed coverage is claimed. Curve families, extended history/rollover,
+actual oldest-drop pixels, terminal lifecycle, asynchronous retire, external
+materials, normal SceneTree, device loss and restart remain pending/unsupported.

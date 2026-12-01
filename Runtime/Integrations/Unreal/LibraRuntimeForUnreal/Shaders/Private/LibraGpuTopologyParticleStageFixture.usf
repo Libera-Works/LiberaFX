@@ -1,0 +1,38 @@
+#include "/Engine/Public/Platform.ush"
+// Synthetic test-only spawn writes, not the production interpreter.
+struct LibraStageParticle
+{
+    float4 positionAge;
+    float4 velocityLifetime;
+    float4 color;
+    float4 sizeRotation;
+    uint4 seedAlive;
+};
+RWStructuredBuffer<LibraStageParticle> StagedParticles;
+uint Mode;
+[numthreads(1, 1, 1)]
+void LibraStageFixture(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id != 0u)) return;
+    if (Mode != 1u)
+    {
+        LibraStageParticle p = StagedParticles[3];
+        p.velocityLifetime.w = 1.0f;
+        p.seedAlive.y = 1u;
+        StagedParticles[3] = p;
+    }
+    if (Mode != 1u && Mode != 2u)
+    {
+        LibraStageParticle p = StagedParticles[0];
+        p.velocityLifetime.w = 1.0f;
+        p.seedAlive.y = 1u;
+        if (Mode == 4u) p.positionAge.x = asfloat(0x7f800000u);
+        StagedParticles[0] = p;
+    }
+    if (Mode == 3u)
+    {
+        LibraStageParticle p = StagedParticles[1];
+        p.seedAlive.x = 77u;
+        StagedParticles[1] = p;
+    }
+}

@@ -1,11 +1,16 @@
 #include "liberafx/LbInterop.h"
+#include "liberafx/LbExecutionDebugInterop.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <limits>
+#include <memory>
 #include <stdexcept>
 #include <thread>
 #include <vector>
@@ -57,11 +62,30 @@ void fixture(const char* path) {
     std::thread other([&] { LibraSpawnableHostHandle value=123; wrongOwner=libra_spawnable_host_pool_acquire(pool,&value); }); other.join();
     require(wrongOwner==LIBRA_BUSY,"ABI pool ignored the owner thread.");
     LibraSpawnableHostHandle stale=0;
+    auto oldGeneration = std::uint64_t{};
+    const auto rootScope = std::array<std::uint8_t, 16>{};
+    auto largeSnapshotChecked = false;
     for (auto playback=0;playback<8;++playback) {
         LibraSpawnableHostHandle host=0,reference=0;
         check(libra_spawnable_host_pool_acquire(pool,&host));
         require(host!=stale,"Recycled ABI host reused a stale handle.");
         if (stale) require(libra_spawnable_host_advance(stale,0,0)==LIBRA_INVALID_HANDLE,"Old ABI handle revived.");
+        auto generation = std::uint64_t{};
+        check(libra_spawnable_debug_generation(host, &generation));
+        if (oldGeneration)
+        {
+            auto written = std::uint32_t{99};
+            auto nodes = std::array<LibraCpuTopologyNode, 8>{};
+            nodes[0].particle = 999;
+            alignas(8) auto scratch = std::array<std::byte, 8 * sizeof(LibraCpuTopologyNode)>{};
+            scratch.fill(std::byte{0xa5});
+            const auto beforeScratch = scratch;
+            require(generation != oldGeneration &&
+                libra_spawnable_host_cpu_topology_snapshot(host, oldGeneration, rootScope.data(), 0, id.data(),
+                    nodes.data(), nodes.size(), scratch.data(), sizeof(scratch), &written) == LIBRA_INVALID_HANDLE &&
+                written == 0 && nodes[0].particle == 999 && scratch == beforeScratch,
+                "A previous pool lifetime's topology generation was accepted or touched scratch.");
+        }
         check(libra_spawnable_host_create(bytes.data(),bytes.size(),32,4*1024*1024,128,10000,&reference));
         if (playback%2==0) {
             const double position[]={1,2,3};
@@ -76,6 +100,25 @@ void fixture(const char* path) {
             check(libra_spawnable_host_cpu_particle_count(host,id.data(),&a));
             check(libra_spawnable_host_cpu_particle_count(reference,id.data(),&b));
             require(a==b,"Pooled ABI changed particle count.");
+            if (a > 256 && !largeSnapshotChecked)
+            {
+                require(a <= std::numeric_limits<std::size_t>::max() / sizeof(LibraCpuTopologyNode),
+                    "Large topology test size overflow.");
+                auto nodes = std::vector<LibraCpuTopologyNode>(a);
+                auto bytesNeeded = static_cast<std::size_t>(a) * sizeof(LibraCpuTopologyNode);
+                auto scratch = std::unique_ptr<void, decltype(&std::free)>{std::malloc(bytesNeeded), &std::free};
+                require(scratch != nullptr, "Could not allocate topology test scratch.");
+                auto written = std::uint32_t{};
+                check(libra_spawnable_host_cpu_topology_snapshot(host, generation, rootScope.data(), 0, id.data(),
+                    nodes.data(), a, scratch.get(), bytesNeeded, &written));
+                require(written == a, "Large topology snapshot was truncated.");
+                for (auto index = std::size_t{1}; index < nodes.size(); ++index)
+                {
+                    require(nodes[index - 1].particle < nodes[index].particle,
+                        "Large topology snapshot was not sorted.");
+                }
+                largeSnapshotChecked = true;
+            }
             for (auto i=0u;i<a;++i) {
                 LibraCpuParticleSnapshot left{},right{};
                 check(libra_spawnable_host_cpu_particle_at(host,id.data(),i,&left));
@@ -85,6 +128,7 @@ void fixture(const char* path) {
         }
         if (playback%2==0) check(libra_spawnable_host_force_terminate(host,0,nullptr,0));
         check(libra_spawnable_host_release(host)); check(libra_spawnable_host_release(reference)); stale=host;
+        oldGeneration = generation;
         require(libra_spawnable_host_release(host)==LIBRA_INVALID_HANDLE,"ABI double return succeeded.");
     }
     check(libra_spawnable_host_pool_stats(pool,&stats)); require(stats.available==3 && stats.active==0,"ABI pool leaked a slot.");
@@ -97,6 +141,25 @@ void fixture(const char* path) {
 }
 int main(int argc,char** argv) {
     try {
+        const auto root = std::array<std::uint8_t, 16>{};
+        const auto system = std::array<std::uint8_t, 16>{1};
+        auto topologyWritten = std::uint32_t{99};
+        if (libra_spawnable_host_cpu_topology_snapshot(0, 1, root.data(), 0, system.data(),
+                nullptr, 0, nullptr, 0, &topologyWritten) != LIBRA_INVALID_HANDLE || topologyWritten != 0)
+        {
+            throw std::runtime_error("Invalid topology host retained its output count.");
+        }
+        topologyWritten = 99;
+        if (libra_spawnable_host_cpu_topology_snapshot(0, 1, root.data(), 1, system.data(),
+                nullptr, 0, nullptr, 0, &topologyWritten) != LIBRA_INVALID_ARGUMENT || topologyWritten != 0)
+        {
+            throw std::runtime_error("Invalid topology scope was accepted.");
+        }
+        if (libra_spawnable_host_cpu_topology_snapshot(0, 1, root.data(), 0, system.data(),
+                nullptr, 0, nullptr, 0, nullptr) != LIBRA_INVALID_ARGUMENT)
+        {
+            throw std::runtime_error("Null topology count was accepted.");
+        }
         std::uint32_t flags = 123;
         if (libra_spawnable_host_execution_capabilities(0, &flags) != LIBRA_INVALID_HANDLE || flags != 0)
             throw std::runtime_error("Invalid capabilities handle retained flags.");

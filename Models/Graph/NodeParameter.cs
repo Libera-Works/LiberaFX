@@ -12,6 +12,7 @@ public sealed record NodeParameterDefinition(string Id, string Name, string Type
     public string? DisplayNameKey { get; init; }
     /// <summary>Persisted implementation data, excluded from generic authoring inspectors.</summary>
     public bool Hidden { get; init; }
+    public bool Advanced { get; init; }
     public NodeParameterEditorDefinition? Editor { get; init; }
     public NodeParameterCondition? EnabledWhen { get; init; }
 }
@@ -21,6 +22,16 @@ public static class NodeParameter
 {
     public static bool IsValidValue(string type, JsonElement value)
     {
+        if (type == CpuSpriteTopology.ParameterType)
+        {
+            try { _ = CpuSpriteTopology.Parse(value); return true; }
+            catch (InvalidDataException) { return false; }
+        }
+        if (type == ParticleTopology.ParameterType)
+        {
+            try { _ = ParticleTopology.Parse(value); return true; }
+            catch (InvalidDataException) { return false; }
+        }
         if (type == "gpuState") return Services.Gpu.GpuParticleEditorService.IsStateValue(value);
         if (type == "proceduralState") return value.ValueKind == JsonValueKind.String &&
             value.GetString()!.Length <= ProceduralResourceSchema.MaximumRecipeCharacters;

@@ -67,6 +67,52 @@ auto CpuParticleWorld::signalDescriptors(std::size_t& count) const noexcept -> c
     count = impl_->signals.size();
     return impl_->signals.data();
 }
+auto CpuParticleWorld::systemCount() const noexcept -> std::size_t
+{
+    return impl_->systems.size();
+}
+
+auto cpu_particle_detail::validatePrivateRibbonSystem(const System& system) noexcept -> Result
+{
+    if (nonzero(system.emissionSource) || nonzero(system.rateSource) ||
+        !system.emitterDefinitionBytes.empty())
+    {
+        return Result::UnsupportedBinary;
+    }
+    for (const auto& stage : system.stages)
+    {
+        if (!stage.io.empty())
+        {
+            return Result::UnsupportedBinary;
+        }
+    }
+    return Result::Ok;
+}
+
+auto topology::internal::validateCpuRibbonParticleProfile(const CpuParticleWorld& world) noexcept -> Result
+{
+    if (!world.impl_ || world.impl_->systems.size() != 1)
+    {
+        return Result::UnsupportedBinary;
+    }
+    // This does not inspect the root VM for external calls to the always
+    // registered burst signal. The private package reader checks the root VM.
+    return cpu_particle_detail::validatePrivateRibbonSystem(*world.impl_->systems.front());
+}
+
+auto CpuParticleWorld::systemIdAt(std::size_t index, std::uint8_t out[16]) const noexcept -> Result
+{
+    if (!out)
+    {
+        return Result::InvalidArgument;
+    }
+    if (index >= impl_->systems.size())
+    {
+        return Result::InvalidHandle;
+    }
+    std::copy_n(impl_->systems[index]->id.data(), 16, out);
+    return Result::Ok;
+}
 auto CpuParticleWorld::prepare(Instance& root) noexcept -> Result
 {
     for (auto& system : impl_->systems)
@@ -136,6 +182,28 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
     {
         return Result::InvalidArgument;
     }
+    if (impl_->lifecycleJournalsEnabled)
+    {
+        for (const auto& system : impl_->systems)
+        {
+            const auto& journal = system->lifecycleJournal;
+            if (journal.enabled && journal.failure != Result::Ok)
+            {
+                return journal.failure;
+            }
+        }
+    }
+    impl_->lifecycleConfigurationOpen = false;
+    const auto invalidateJournals = [&](Result reason) noexcept
+    {
+        if (impl_->lifecycleJournalsEnabled)
+        {
+            for (auto& system : impl_->systems)
+            {
+                system->lifecycleJournal.invalidate(reason);
+            }
+        }
+    };
     for (auto& system : impl_->systems)
     {
         if (emitting && system->warmupRemaining > 0)
@@ -154,6 +222,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
                 if (warmupResult != Result::Ok)
                 {
                     system->failure = warmupResult;
+                    invalidateJournals(warmupResult);
                     return warmupResult;
                 }
             }
@@ -166,10 +235,239 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
         if (result != Result::Ok)
         {
             system->failure = result;
+            invalidateJournals(result);
             return result;
         }
     }
+    if (impl_->lifecycleJournalsEnabled)
+    {
+        for (const auto& system : impl_->systems)
+        {
+            const auto& journal = system->lifecycleJournal;
+            if (journal.enabled && journal.failure != Result::Ok)
+            {
+                const auto result = journal.failure;
+                invalidateJournals(result);
+                return result;
+            }
+        }
+        for (auto& system : impl_->systems)
+        {
+            auto& journal = system->lifecycleJournal;
+            if (journal.enabled)
+            {
+                journal.committed = journal.used;
+            }
+        }
+    }
     return Result::Ok;
+}
+auto CpuParticleWorld::enableLifecycleJournal(const std::uint8_t systemId[16],
+    std::size_t capacity) noexcept -> Result
+{
+    if (!systemId)
+    {
+        return Result::InvalidArgument;
+    }
+    if (!impl_->lifecycleConfigurationOpen)
+    {
+        return Result::NotReady;
+    }
+    for (auto& system : impl_->systems)
+    {
+        if (std::memcmp(systemId, system->id.data(), 16) != 0)
+        {
+            continue;
+        }
+        auto& journal = system->lifecycleJournal;
+        if (journal.enabled)
+        {
+            return Result::InvalidArgument;
+        }
+        try
+        {
+            if (capacity > journal.events.capacity())
+            {
+                auto storage = std::vector<CpuParticleLifecycleEvent>(capacity);
+                journal.events.swap(storage);
+            }
+            else
+            {
+                journal.events.resize(capacity);
+            }
+            journal.committed = journal.used = 0;
+            journal.failure = Result::Ok;
+            journal.enabled = true;
+            impl_->lifecycleJournalsEnabled = true;
+            return Result::Ok;
+        }
+        catch (...)
+        {
+            return Result::InsufficientWork;
+        }
+    }
+    return Result::InvalidHandle;
+}
+auto CpuParticleWorld::enableAllLifecycleJournals(std::size_t capacity) noexcept -> Result
+{
+    if (!impl_->lifecycleConfigurationOpen)
+    {
+        return Result::NotReady;
+    }
+    auto needsAllocation = false;
+    for (const auto& system : impl_->systems)
+    {
+        const auto& journal = system->lifecycleJournal;
+        if (journal.enabled)
+        {
+            return Result::InvalidArgument;
+        }
+        needsAllocation = needsAllocation || capacity > journal.events.capacity();
+    }
+    try
+    {
+        // Stage every required allocation before changing any journal. The
+        // retained-capacity path does not even allocate this staging table.
+        auto replacements = std::vector<std::vector<CpuParticleLifecycleEvent>>{};
+        if (needsAllocation)
+        {
+            replacements.resize(impl_->systems.size());
+            for (auto index = std::size_t{}; index < impl_->systems.size(); ++index)
+            {
+                if (capacity > impl_->systems[index]->lifecycleJournal.events.capacity())
+                {
+                    replacements[index].resize(capacity);
+                }
+            }
+        }
+        for (auto index = std::size_t{}; index < impl_->systems.size(); ++index)
+        {
+            auto& journal = impl_->systems[index]->lifecycleJournal;
+            if (capacity > journal.events.capacity())
+            {
+                journal.events.swap(replacements[index]);
+            }
+            else
+            {
+                journal.events.resize(capacity);
+            }
+            journal.committed = journal.used = 0;
+            journal.failure = Result::Ok;
+            journal.enabled = true;
+        }
+        impl_->lifecycleJournalsEnabled = !impl_->systems.empty();
+        return Result::Ok;
+    }
+    catch (...)
+    {
+        return Result::InsufficientWork;
+    }
+}
+auto CpuParticleWorld::lifecycleJournalsStatus() const noexcept -> Result
+{
+    // Report any latched failure before a missing subscription.
+    for (const auto& system : impl_->systems)
+    {
+        const auto& journal = system->lifecycleJournal;
+        if (journal.enabled && journal.failure != Result::Ok)
+        {
+            return journal.failure;
+        }
+    }
+    for (const auto& system : impl_->systems)
+    {
+        if (!system->lifecycleJournal.enabled)
+        {
+            return Result::NotReady;
+        }
+    }
+    return Result::Ok;
+}
+auto CpuParticleWorld::lifecycleJournalsPending(bool& pending) const noexcept -> Result
+{
+    pending = false;
+    const auto status = lifecycleJournalsStatus();
+    if (status != Result::Ok)
+    {
+        return status;
+    }
+    auto anyPending = false;
+    for (const auto& system : impl_->systems)
+    {
+        const auto& journal = system->lifecycleJournal;
+        if (journal.used != journal.committed)
+        {
+            return Result::NotReady;
+        }
+        anyPending = anyPending || journal.committed != 0;
+    }
+    pending = anyPending;
+    return Result::Ok;
+}
+auto CpuParticleWorld::lifecycleJournalStatus(const std::uint8_t systemId[16],
+    std::size_t& pending) const noexcept -> Result
+{
+    pending = 0;
+    if (!systemId)
+    {
+        return Result::InvalidArgument;
+    }
+    for (const auto& system : impl_->systems)
+    {
+        if (std::memcmp(systemId, system->id.data(), 16) != 0)
+        {
+            continue;
+        }
+        const auto& journal = system->lifecycleJournal;
+        if (!journal.enabled)
+        {
+            return Result::NotReady;
+        }
+        if (journal.failure != Result::Ok)
+        {
+            return journal.failure;
+        }
+        pending = journal.committed;
+        return Result::Ok;
+    }
+    return Result::InvalidHandle;
+}
+auto CpuParticleWorld::drainLifecycleJournal(const std::uint8_t systemId[16],
+    CpuParticleLifecycleEvent* events, std::size_t capacity, std::size_t& written) noexcept -> Result
+{
+    written = 0;
+    if (!systemId || (capacity && !events))
+    {
+        return Result::InvalidArgument;
+    }
+    for (auto& system : impl_->systems)
+    {
+        if (std::memcmp(systemId, system->id.data(), 16) != 0)
+        {
+            continue;
+        }
+        auto& journal = system->lifecycleJournal;
+        if (!journal.enabled)
+        {
+            return Result::NotReady;
+        }
+        if (journal.failure != Result::Ok)
+        {
+            return journal.failure;
+        }
+        if (capacity < journal.committed)
+        {
+            return Result::InsufficientWork;
+        }
+        if (journal.committed)
+        {
+            std::copy_n(journal.events.data(), journal.committed, events);
+        }
+        written = journal.committed;
+        journal.committed = journal.used = 0;
+        return Result::Ok;
+    }
+    return Result::InvalidHandle;
 }
 auto CpuParticleWorld::queueSignal(const std::uint8_t nodeId[16]) noexcept -> Result
 {
@@ -261,6 +559,71 @@ auto CpuParticleWorld::read(const std::uint8_t systemId[16], std::size_t first,
             if (timings) timings[index]={system->particleData.age[slot],system->particleData.life[slot]};
         }
         written=count;
+        return Result::Ok;
+    }
+    return Result::InvalidHandle;
+}
+
+auto CpuParticleWorld::topologySnapshot(const std::uint8_t systemId[16],
+    const topology::NodeRef& identity, topology::Node* nodes, std::size_t capacity,
+    std::size_t& written) const noexcept -> Result
+{
+    written = 0;
+    if (!systemId || !identity.scope || !identity.generation || identity.particle != 0 ||
+        std::memcmp(systemId, identity.system, 16) != 0 || (capacity && !nodes))
+    {
+        return Result::InvalidArgument;
+    }
+    for (const auto& system : impl_->systems)
+    {
+        if (std::memcmp(systemId, system->id.data(), 16) != 0)
+        {
+            continue;
+        }
+        if (capacity < system->live)
+        {
+            return Result::InsufficientWork;
+        }
+        auto sorted = true;
+        for (auto index = std::size_t{}; index < system->live; ++index)
+        {
+            const auto slot = system->activeIndices[index];
+            const auto particleId = system->particleData.id[slot];
+            if (!particleId || particleId > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()))
+            {
+                return Result::InvalidHandle;
+            }
+            auto node = topology::Node{};
+            node.ref = identity;
+            node.ref.particle = particleId;
+            node.order = static_cast<std::int64_t>(particleId);
+            for (auto axis = 0u; axis < 3; ++axis)
+            {
+                const auto position = system->particleData.position[axis][slot];
+                if (!std::isfinite(position))
+                {
+                    return Result::NonFinite;
+                }
+                node.position[axis] = position;
+            }
+            if (index && nodes[index - 1].ref.particle > particleId)
+            {
+                sorted = false;
+            }
+            nodes[index] = node;
+        }
+        if (!sorted)
+        {
+            std::sort(nodes, nodes + system->live, [](const auto& a, const auto& b) {
+                return a.ref.particle < b.ref.particle;
+            });
+        }
+        auto result = topology::validateNodes(nodes, system->live);
+        if (result != Result::Ok)
+        {
+            return result;
+        }
+        written = system->live;
         return Result::Ok;
     }
     return Result::InvalidHandle;
@@ -384,7 +747,7 @@ auto CpuParticleWorld::canEmit() const noexcept -> bool
 {
     for (auto& system : impl_->systems)
     {
-        if (system->burst != 0 || system->rate > 0 || nonzero(system->emissionSource))
+        if (system->burst != 0 || system->rate > 0 || nonzero(system->emissionSource) || nonzero(system->rateSource))
         {
             return true;
         }
@@ -404,8 +767,10 @@ auto CpuParticleWorld::hasPendingRoutes() const noexcept -> bool
 }
 void CpuParticleWorld::clear() noexcept
 {
+    impl_->lifecycleConfigurationOpen = false;
     for (auto& system : impl_->systems)
     {
+        system->lifecycleJournal.invalidate(Result::NotReady);
         for (auto index = 0u; index < system->capacity; ++index)
         {
             system->particleData.active[index] = false;
@@ -482,6 +847,16 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         system.spawnBatch.enabled=static_cast<bool>(system.sharedSpawn);
         system.updateBatch.enabled=static_cast<bool>(system.sharedUpdate);
     }
+    for (auto& system : impl_->systems)
+    {
+        auto& journal = system->lifecycleJournal;
+        journal.enabled = false;
+        journal.failure = Result::Ok;
+        journal.committed = journal.used = 0;
+        journal.events.clear();
+    }
+    impl_->lifecycleConfigurationOpen = true;
+    impl_->lifecycleJournalsEnabled = false;
     return Result::Ok;
 }
 

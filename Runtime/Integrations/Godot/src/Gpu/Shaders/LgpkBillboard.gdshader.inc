@@ -11,10 +11,32 @@ varying vec4 particle_color;
 varying vec4 particle_standard;
 varying vec4 particle_custom0;
 varying flat float gpu_particle_index;
+#ifdef LIBRA_GPU_SELECTED_IMAGE
+uniform vec4 selected_frame_header[5];
+bool selected_frame_ready() {
+    if (selected_frame_header[0].x != 1.0 || selected_frame_header[0].y != 0.0) return false;
+    for (int i = 0; i < 5; ++i) {
+        if (any(notEqual(texelFetch(particle_state, ivec2(i, 0), 0), selected_frame_header[i]))) return false;
+    }
+    return true;
+}
+#endif
 
 void vertex() {
+#ifdef LIBRA_GPU_SELECTED_IMAGE
+    if (!selected_frame_ready()) {
+        VERTEX = vec3(0.0);
+        particle_color = vec4(0.0);
+        particle_standard = vec4(0.0);
+        particle_custom0 = vec4(0.0);
+        gpu_particle_index = 0.0;
+    } else {
+#endif
     gpu_particle_index=float(INSTANCE_ID);
     ivec2 base = ivec2((INSTANCE_ID % particle_state_columns) * particle_state_stride, INSTANCE_ID / particle_state_columns);
+#ifdef LIBRA_GPU_SELECTED_IMAGE
+    base.y += 1;
+#endif
     vec4 position_age = texelFetch(particle_state, base, 0);
     vec4 velocity_life = texelFetch(particle_state, base + ivec2(1,0), 0);
     vec4 size_rotation = texelFetch(particle_state, base + ivec2(3,0), 0);
@@ -39,6 +61,9 @@ void vertex() {
     VERTEX = valid_position ? position : vec3(0.0);
     particle_color = texelFetch(particle_state, base + ivec2(2,0), 0);
     if (seed_alive.y < 0.5 || !valid_position) particle_color = vec4(0.0);
+#ifdef LIBRA_GPU_SELECTED_IMAGE
+    }
+#endif
 }
 
 void fragment() {

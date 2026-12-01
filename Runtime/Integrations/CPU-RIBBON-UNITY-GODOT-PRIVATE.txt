@@ -1,0 +1,220 @@
+PRIVATE CPU Ribbon Unity/Godot investigation and descriptor
+===========================================================
+SOURCE ONLY. This is not a supported feature.
+No build, tests, engine execution, rendered pixels or timings were performed.
+Experimental component source exists for a dedicated offscreen target only.
+Neither engine has a general CPU Ribbon scene adapter or normal CPU Ribbon
+export capability. Normal package loaders and Unreal readers do not accept
+these Unity/Godot schemas; the limited diagnostic entrypoints are separate.
+
+The private native reader admits an LFXP v7/LFRD 12 Chain (policy 1) or 13
+Trail (policy 2) only through loadCpuRibbonEngineMaterialPackage. Every value
+is little-endian; the shared section fields and UUID order match LFRD 10/11.
+Flags bit 0 is Cross, bit 1 enables the explicit profile and bit 2 enables
+the wave; wave without profile and unknown bits fail. Optional profile then
+wave blocks use the existing bounded key/value format and 1/16 fixed sampling.
+Trail appends u32 maxParticles, u32 maxPoints, f64 minDistance with the
+same bounds as CPU Unreal. Chain appends none. Relation must be 1. Trailing
+bytes fail. Unspecified profile is not an implicit curve or subdivision.
+Root-only CPU program and empty unrelated render/GPU/config/IO restrictions
+are the same strict Core check as the Unreal private material reader.
+
+The exact engine/binding/contract triples are:
+  Unity, unity.asset-guid-local-id.v1, unity.cpu-unlit-translucent-rgba-uv0-v1
+  Godot, godot.res-path.v1, godot.cpu-unlit-translucent-rgba-uv0-v1
+Target engine, binding format and project ID are independently compared.
+The loader never validates the engine asset, shader, blend mode, depth state,
+project authority or permission to render. Those require engine-side
+independent approval; a matching string or resolvable asset is insufficient.
+Existing LFRD 1..11 readers remain separate; this reader rejects them.
+No Editor writer or normal exporter emits schemas 12/13. Parsing is not
+permission to render: both adapter material entrypoints now reject 12/13.
+
+Private vertex-color diagnostic (source only)
+---------------------------------------------
+The separate diagnostic reader accepts LFXP7 / LFRD14 Chain or LFRD15 Trail.
+It uses the same policy, flags, optional profile/wave and Trail layout as
+12/13, but requires respectively:
+  Unity, unity.asset-guid-local-id.v1, unity.cpu-vertex-color-diagnostic-v1
+  Godot, godot.res-path.v1, godot.cpu-vertex-color-diagnostic-v1
+Normal readers, Unreal diagnostics and 12/13 material readers reject 14/15;
+the diagnostic reader rejects 12/13 and Unreal schemas. Material resource
+UUID and binding fields remain required graph provenance, NOT an approval,
+material lookup, permission or evidence that the authored material was drawn.
+Project UUID must match the independent caller input. This is diagnostic output,
+not equivalent to the authored material and never a fallback for it.
+
+The existing Unity SpawnableComponent offers explicit manual
+PlayCpuRibbonColorDiagnostic(projectId, camera),
+AdvanceCpuRibbonColorDiagnostic(delta), CopyCpuRibbonColorDiagnostic and
+Pause/Resume/Stop under the existing experimental compile define. The normal
+.lfxp importer rejects 14/15. In an isolated test project copy the exact
+package bytes to a .bytes TextAsset and inject them into a newly created
+LiberaFxSpawnableAsset with SetPackageBytes/ConfigureForSession, as in the
+diagnostic entry fixture; this is not ordinary asset import. This is a standalone player
+only; the adapter creates its own material from the supplied project build's
+Resources/LiberaFxCpuRibbonDiagnostic shader. A trusted isolated project and
+unmodified packaged shader are prerequisites, not a sandbox against malicious
+or modified Resources. CopyPixels copies to caller-owned Texture2D; it does not
+give the caller the actual target or expose a normal camera Scene draw. The
+caller must display that copy and manually drive/retry frames; Busy never
+advances the clock. Stop closes admission and schedules fence-based retirement;
+it does not wait for GPU completion. At most eight active/retained Unity cohorts
+are admitted globally, including unprovable quarantines.
+
+With Godot test hooks and exactly 4.7.0 stable, the existing LibraEffectPlayer
+offers play_cpu_ribbon_color_diagnostic(package, project_id),
+advance_cpu_ribbon_color_diagnostic(delta, anchor, camera),
+cpu_ribbon_color_diagnostic_pixels and pause/resume/stop. The adapter creates
+the Shader and ShaderMaterial itself from fixed vertex-color-only code. The
+caller drives time and displays its copied pixel bytes; this is not a
+World3D Scene renderer. Before each subsequent frame the prior exclusive
+viewport is detached and synchronously retired by the restricted test witness.
+At most one Godot cohort is admitted, including a quarantined one. This can
+block and has per-frame allocations and readback costs. Pause suppresses manual
+advance; stop/restart closes the component. Camera/anchor must remain valid,
+and only the restricted perspective camera contract is accepted.
+
+Effect graph topology/profile metadata and its project/group persistence are
+unchanged. A separate experimental Editor/MCP writer can emit these diagnostic
+schemas; ordinary package import and playback still reject them.
+No build, API compatibility, pixels, lifecycle behavior or performance has
+been verified. No UI workflow or cross-engine parity is established.
+
+Private component source and restrictions
+-----------------------------------------
+The common CpuRibbonEngineSession is owner-thread-only. It configures the
+shared bounded host and CPU consumer before the first frame; Trail, Cross,
+profile and wave use Core behavior unchanged. The adapter reserves its frame
+slot first, and copies a detached packet synchronously into owned arrays.
+Unexpected Host or Game IO events fail closed rather than being discarded.
+Each draw also requires an opaque material handle, alpha blend, depth test,
+no depth writes and identity draw-local transform/tint. Only the component's
+validated world transform is applied. Non-finite position/UV/color and color
+components outside 0..1, including HDR colors, are rejected. Capacities per frame are 1024 vertices
+and 3072 indices without profile, 10240 and 30720 with profile, and 512
+prepared points. Trail is bounded to 64 particles and 2..8 points per particle,
+with minDistance 0.0001..10000. Capacity failures are not a successful frame.
+
+Real material admission is CLOSED in both adapters even for offscreen use.
+Their existing project binding registries resolve identity to engine objects;
+they do not prevent external Destroy/free, texture mutation, shader edits or
+asset replacement while an already submitted GPU draw is in flight. A caller
+bool, path, GUID, matching asset lookup or cloned material is not a GPU lifetime
+lease. Unity's old private approval and Godot's approved parameter fail before
+Host creation; neither is a working authority. The negative fixtures assert
+that these requests fail, not that material rendering works. An owner contract
+must establish actual project/artifact/material permission, revocation and
+exclusive immutable lifetime or a proven exact private snapshot through final
+consumer completion before the material path may be reopened.
+
+Required material re-admission boundary
+---------------------------------------
+The existing Unity material lookup combines package auto-resolved bindings,
+package overrides and project bindings; Godot's player has a mutable
+identity-to-Material map. Neither is an immutable approval registry. Resolving
+either mapping, even if it matches the descriptor resource/binding, must not
+silently promote it to a lease or authorization. The current offscreen
+prototype cloned only the Material, while sharing the source Shader and
+Texture. It therefore cannot prevent a separate owner from changing or
+destroying those assets during a pending submission.
+
+A future minimal root-only lane needs all of the following together:
+independent project/contract and exact artifact approval; resolved actual
+material identity; a revision/epoch invalidated on material, shader, texture
+or binding change; immutable resource ownership or an exactly equivalent
+private snapshot, with no escaped mutable alias; and a retained lease covering
+every submitted draw until the last actual GPU consumer completes. Admission
+must close before releasing the CPU owner and a failed or ambiguous completion
+must retain the complete cohort. Avoid rehashing large assets or copying
+textures each frame: an authority-controlled immutable generation is preferable,
+but is not implemented. Do not equate Unity camera callbacks, a RenderMesh
+frame delay, Godot force_sync or frame_post_draw with GPU completion. Neither
+the offscreen consumer boundary nor a matching metadata hash proves ownership
+of an externally mutable asset.
+
+Private texture snapshot investigation
+--------------------------------------
+Two isolated, source-only capture primitives now exist; neither is connected to
+material playback and neither grants project or material authority. Unity's
+LiberaFxCpuRibbonTextureSnapshot.TryCapture accepts only readable Texture2D,
+RGBA32 with actual R8G8B8A8 UNorm or sRGB graphics format, one mip and width
+and height 1..1024. It makes one bounded managed CPU byte copy, constructs a
+separate Texture2D with matching format and sampling settings, and uploads it
+once; there is no per-frame texture copy. An ambiguous Apply failure pins the
+candidate in one of eight preallocated quarantine slots. The copied bytes are
+the Unity CPU-side image, which can differ from the actual GPU texture after a
+GPU-only operation; this is explicitly NOT a faithful snapshot of a GPU-only
+or unsynchronized material. The caller must prevent concurrent source mutation
+for the duration of capture. After capture, mutations of the original texture
+do not intentionally change the independent snapshot. These are source/API
+claims, not verified GPU observations.
+
+Godot's TEST_HOOKS-only _test_snapshot_image_texture accepts ImageTexture
+only, RGBA8 without mipmaps and dimensions 1..1024 on Godot 4.7.0 stable with
+an isolated project and RenderingDevice. Texture2D.get_image fetches a copied
+Image from the GPU and can block; ImageTexture.create_from_image then creates
+a second texture. The returned reference escapes only to the fixture and is
+not a playback ownership contract. The source must not be concurrently mutated
+while capture runs. No per-frame readback is proposed. RGBA8 format, sampler
+behavior, source freshness and device-failure cleanup remain unverified.
+
+The focused Unity and Godot snapshot fixtures change and release the original,
+then inspect the captured texture; they also reject mipmapped input. Unity
+additionally rejects unreadable input. Its isolated fixture retains sources,
+snapshot and temporary target until synchronous ReadPixels completes; it then
+destroys the sources and reads the snapshot again. Ambiguous submission or
+completion retains resources rather than recycling them. This is a bounded
+fixture-only safety measure, not a playback retirement contract. Neither
+fixture has been run. Documentation for the APIs:
+https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Texture2D.GetRawTextureData.html
+https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Texture2D.ReadPixels.html
+https://docs.godotengine.org/en/4.7/classes/class_texture2d.html
+https://docs.godotengine.org/en/4.7/classes/class_imagetexture.html
+
+These captures alone do not snapshot the shader or material, establish exact
+source color/sampler semantics, close consumer admission, or prove GPU
+retirement. In Unity Resources.UnloadAsset can invalidate a disk-backed shader
+even while code holds a reference; copying Material does not give it an
+independent Shader. No snapshot here validates artifact/project authority.
+Until all boundaries are implemented and verified, 12/13 continues to fail
+closed. Restart/refresh semantics for actual material are not yet exposed.
+
+Unity diagnostic: build the optional LIBERAFX_BUILD_CPU_RIBBON_EXPERIMENTAL_COMPONENTS
+native entrypoints with LIBERAFX_BUILD_INTEROP and define
+LIBERAFX_CPU_RIBBON_EXPERIMENTAL_COMPONENTS in the
+isolated standalone player. No Editor operation is admitted. Diagnostic calls
+use a private 128x128 RenderTexture and two preallocated CPU slots.
+The component records its draw and fence in one CommandBuffer and retires only
+after every used slot's AllGPUOperations fence has passed. Uncertain execution,
+device-loss/fence errors or unclosed Core state retain the cohort. There is no
+claim for Graphics.RenderMesh, automatic camera/SRP passes or external use.
+Optional LIBERAFX_CPU_RIBBON_TEST_COMPONENT adds a standalone fixture that
+requires LIBERAFX_CPU_RIBBON_ISOLATED=1 and manually supplied test assets.
+
+Godot diagnostic: the Node3D is compiled only with LIBERAFX_GODOT_TEST_HOOKS and accepts
+only the exact Godot 4.7.0 stable version. Explicit start_private,
+advance_private, pixels_private, retire_private and finish_private calls use
+an isolated viewport, scenario, camera, mesh and copied ShaderMaterial.
+The diagnostic owns a shader and material instead of borrowing the authored
+material. Its project UUID comparison is not project permission.
+Only centered perspective cameras are accepted. Each frame must be retired
+before the next one. After admission is disabled and the instance detached,
+a render-thread buffer_get_data witness uses the existing 4.7-stable private
+fixture's all-frame blocking GPU wait; force_sync alone is not GPU completion.
+If the witness cannot establish completion, retain the whole cohort. The
+version-specific rationale is in Godot/src/Gpu/EMITTER_OWNERSHIP.txt. This
+does not prove retirement for normal Scene submission or escaped RIDs.
+The negative Godot material fixture requires separately supplied package and material.
+
+Both paths have nontrivial costs: CPU packet copies and engine mesh uploads;
+Godot also allocates packed surface arrays and blocks for GPU retirement.
+No performance improvement or cross-engine parity is claimed without measuring.
+GPU/normal export remain unsupported. Existing UE LFRD 1..11 is unchanged.
+
+Required before public support: independent project/material approval and
+lifetime control, general scene final-consumer/retirement proof, focused build
+and malformed/old-format checks, real device/driver testing of submission,
+failure and resource retirement, authoring integration and observed pixels
+for both engines, and measured workloads. The source-only fixtures are not
+evidence that any of these checks passed.

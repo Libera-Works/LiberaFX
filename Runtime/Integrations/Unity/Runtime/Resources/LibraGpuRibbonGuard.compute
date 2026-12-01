@@ -1,0 +1,104 @@
+#pragma kernel MainCS
+#pragma kernel IndirectCS RIBBON_INDIRECT
+// PRIVATE presentation receipt. Never a CPU Host/event publication receipt.
+StructuredBuffer<uint> MeshState, ParticleReceipt, ParticleSelector, PreviousGuard, PreviousReceipt;
+StructuredBuffer<uint> PreviousMeshState;
+RWStructuredBuffer<uint> Guard;
+#ifdef RIBBON_INDIRECT
+RWBuffer<uint> DrawArgs; // DX11 IndirectArguments UAV is typed R32_UINT, NOT structured.
+#endif
+uint4 ExpectedScopeNonce;
+uint Capacity, ExpectedSelector, Bootstrap, Planes, Profile, TrailPoints;
+bool indirect() { return Planes==2u || Profile!=0u || TrailPoints!=0u; }
+bool ribbonCount(uint edges,uint vertices)
+{
+    return edges<=(TrailPoints!=0u?Capacity*(TrailPoints-1u):Capacity-1u) &&
+        vertices>=edges*6u*Planes && vertices<=edges*6u*Planes*(Profile!=0u?16u:1u) &&
+        vertices%(6u*Planes)==0u;
+}
+uint target(uint source) { return (((source>>1u)+1u)<<1u)|((source&1u)^1u); }
+void rejectGuard() { uint ignored; InterlockedOr(Guard[0],2u,ignored); }
+void runGuard(uint3 group)
+{
+#ifdef RIBBON_INDIRECT
+    uint argsCount; DrawArgs.GetDimensions(argsCount);
+    if (argsCount!=4u || !indirect()) return;
+#else
+    if (indirect()) return;
+#endif
+    uint n,s; Guard.GetDimensions(n,s);
+    if ((Planes!=1u && Planes!=2u) || Profile>1u ||
+        (TrailPoints!=0u && (TrailPoints<2u || TrailPoints>8u || Capacity>64u)) ||
+        n!=(indirect()?12u:8u) || s!=4u) return;
+    if (Guard[0]==1u) return; // Frozen, exactly one group/one dispatch per owner.
+    uint before; InterlockedCompareExchange(Guard[0],0u,4u,before);
+    if (before!=0u) { rejectGuard(); return; }
+    if (any(group!=0u) || Capacity==0u || Capacity>256u || Bootstrap>1u ||
+        (ExpectedScopeNonce.x|ExpectedScopeNonce.y)==0u || ExpectedScopeNonce.y>0x7fffffffu ||
+        (ExpectedScopeNonce.z|ExpectedScopeNonce.w)==0u || ExpectedScopeNonce.w>0x7fffffffu)
+    { rejectGuard(); return; }
+    MeshState.GetDimensions(n,s); if (n!=20u || s!=4u) { rejectGuard(); return; }
+    ParticleReceipt.GetDimensions(n,s); if (n!=9u || s!=4u) { rejectGuard(); return; }
+    ParticleSelector.GetDimensions(n,s); if (n!=1u || s!=4u) { rejectGuard(); return; }
+    PreviousGuard.GetDimensions(n,s); if (n!=(indirect()?12u:8u) || s!=4u) { rejectGuard(); return; }
+    PreviousReceipt.GetDimensions(n,s); if (n!=9u || s!=4u) { rejectGuard(); return; }
+    PreviousMeshState.GetDimensions(n,s); if (n!=20u || s!=4u) { rejectGuard(); return; }
+    if (MeshState[0]!=1u || ParticleReceipt[0]!=1u ||
+        ParticleReceipt[1]!=ExpectedScopeNonce.x || ParticleReceipt[2]!=ExpectedScopeNonce.y ||
+        ParticleReceipt[7]!=ExpectedScopeNonce.z || ParticleReceipt[8]!=ExpectedScopeNonce.w ||
+        ParticleReceipt[4]>0x7fffffffu || ParticleReceipt[5]>Capacity ||
+        (ParticleReceipt[6]>>1u)==0u || (ParticleReceipt[6]>>1u)==0x7fffffffu ||
+        target(ParticleReceipt[6])!=ExpectedSelector || ParticleSelector[0]!=ExpectedSelector ||
+        MeshState[10]!=ExpectedSelector || MeshState[11]>Capacity ||
+        MeshState[12]!=ParticleReceipt[3] || MeshState[13]!=ParticleReceipt[4] ||
+        ((MeshState[11]==0u)!=((MeshState[12]|MeshState[13])==0u)) ||
+        !ribbonCount(MeshState[14],MeshState[15]) ||
+        MeshState[16]!=(TrailPoints!=0u?2u:1u) || MeshState[17]!=Capacity ||
+        MeshState[18]!=Planes-1u || MeshState[19]!=(Profile|(TrailPoints<<8u)))
+    { rejectGuard(); return; }
+    for (uint j=0u;j<9u;++j)
+        if (MeshState[1u+j]!=ParticleReceipt[j]) { rejectGuard(); return; }
+    if (Bootstrap!=0u)
+    {
+        if (ParticleReceipt[6]!=2u) { rejectGuard(); return; }
+    }
+    else
+    {
+        for (uint j=0u;j<9u;++j)
+            if (PreviousMeshState[1u+j]!=PreviousReceipt[j]) { rejectGuard(); return; }
+        if (PreviousMeshState[0]!=1u || PreviousMeshState[10]!=ParticleReceipt[6] ||
+            PreviousMeshState[16]!=(TrailPoints!=0u?2u:1u) || PreviousMeshState[17]!=Capacity ||
+            PreviousMeshState[18]!=Planes-1u || PreviousMeshState[19]!=(Profile|(TrailPoints<<8u)) ||
+            !ribbonCount(PreviousMeshState[14],PreviousMeshState[15])) { rejectGuard(); return; }
+        if (indirect() && (PreviousGuard[8]!=PreviousMeshState[15] || PreviousGuard[9]!=1u ||
+            PreviousGuard[10]!=0u || PreviousGuard[11]!=0u)) { rejectGuard(); return; }
+        if (PreviousGuard[0]!=1u || PreviousReceipt[0]!=1u ||
+            PreviousGuard[1]!=ExpectedScopeNonce.x || PreviousGuard[2]!=ExpectedScopeNonce.y ||
+            PreviousGuard[3]!=ParticleReceipt[6] || target(PreviousReceipt[6])!=ParticleReceipt[6] ||
+            PreviousReceipt[1]!=PreviousGuard[1] || PreviousReceipt[2]!=PreviousGuard[2] ||
+            PreviousGuard[4]!=PreviousReceipt[7] || PreviousGuard[5]!=PreviousReceipt[8] ||
+            (PreviousGuard[4]==ExpectedScopeNonce.z && PreviousGuard[5]==ExpectedScopeNonce.w) ||
+            PreviousGuard[6]!=Planes || PreviousGuard[7]!=Capacity)
+        { rejectGuard(); return; } // Failed ancestors cannot become a later successful display.
+    }
+    Guard[1]=ExpectedScopeNonce.x; Guard[2]=ExpectedScopeNonce.y; Guard[3]=ExpectedSelector;
+    Guard[4]=ExpectedScopeNonce.z; Guard[5]=ExpectedScopeNonce.w; Guard[6]=Planes; Guard[7]=Capacity;
+    if (indirect()) { Guard[8]=MeshState[15]; Guard[9]=1u; Guard[10]=0u; Guard[11]=0u; }
+#ifdef RIBBON_INDIRECT
+    DrawArgs[0]=MeshState[15]; DrawArgs[1]=1u; DrawArgs[2]=0u; DrawArgs[3]=0u;
+#endif
+    DeviceMemoryBarrier();
+    InterlockedCompareExchange(Guard[0],4u,1u,before);
+    if (before!=4u)
+    {
+        if (indirect()) Guard[8]=0u;
+#ifdef RIBBON_INDIRECT
+        DrawArgs[0]=0u;
+#endif
+        rejectGuard();
+    }
+}
+[numthreads(1,1,1)]
+void MainCS(uint3 group:SV_GroupID) { runGuard(group); }
+[numthreads(1,1,1)]
+void IndirectCS(uint3 group:SV_GroupID) { runGuard(group); }

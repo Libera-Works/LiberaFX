@@ -55,6 +55,50 @@
                                   ToolTip.Tip="{Binding NodeLockHint}"
                                   AutomationProperties.Name="{Binding NodeLockHint}" />
             </Grid>
+            <Border Classes="editor-card" IsVisible="{Binding ShowCpuSpriteTopology}">
+                <StackPanel Spacing="5">
+                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Cpu.SpriteTopology.Title}" />
+                    <TextBlock Text="{DynamicResource Text.Cpu.SpriteTopology.Help}" TextWrapping="Wrap" />
+                    <TextBlock Text="{DynamicResource Text.Cpu.SpriteTopology.Enabled}" IsVisible="{Binding HasCpuSpriteTopology}" TextWrapping="Wrap" />
+                    <TextBlock Text="{DynamicResource Text.Cpu.SpriteTopology.Direction}" />
+                    <ComboBox SelectedIndex="{Binding SpriteDirection, Mode=TwoWay}" IsEnabled="{Binding CanEditCpuSpriteTopology}"
+                              AutomationProperties.Name="{DynamicResource Text.Cpu.SpriteTopology.Direction}">
+                        <ComboBoxItem Content="{DynamicResource Text.Cpu.SpriteTopology.Outgoing}" />
+                        <ComboBoxItem Content="{DynamicResource Text.Cpu.SpriteTopology.Incoming}" />
+                        <ComboBoxItem Content="{DynamicResource Text.Cpu.SpriteTopology.Either}" />
+                    </ComboBox>
+                    <TextBlock Text="{DynamicResource Text.Cpu.SpriteTopology.Aggregate}" />
+                    <ComboBox SelectedIndex="{Binding SpriteAggregate, Mode=TwoWay}" IsEnabled="{Binding CanEditCpuSpriteTopology}"
+                              AutomationProperties.Name="{DynamicResource Text.Cpu.SpriteTopology.Aggregate}">
+                        <ComboBoxItem Content="{DynamicResource Text.Cpu.SpriteTopology.Sum}" />
+                        <ComboBoxItem Content="{DynamicResource Text.Cpu.SpriteTopology.Average}" />
+                        <ComboBoxItem Content="{DynamicResource Text.Cpu.SpriteTopology.Minimum}" />
+                        <ComboBoxItem Content="{DynamicResource Text.Cpu.SpriteTopology.Maximum}" />
+                    </ComboBox>
+                    <TextBlock Text="{DynamicResource Text.Cpu.SpriteTopology.Empty}" />
+                    <ComboBox SelectedIndex="{Binding SpriteEmpty, Mode=TwoWay}" IsEnabled="{Binding CanEditCpuSpriteTopology}"
+                              AutomationProperties.Name="{DynamicResource Text.Cpu.SpriteTopology.Empty}">
+                        <ComboBoxItem Content="{DynamicResource Text.Cpu.SpriteTopology.Error}" />
+                        <ComboBoxItem Content="{DynamicResource Text.Cpu.SpriteTopology.KeepInput}" />
+                        <ComboBoxItem Content="{DynamicResource Text.Cpu.SpriteTopology.Zero}" />
+                    </ComboBox>
+                    <TextBlock Text="{DynamicResource Text.Cpu.SpriteTopology.IncludeSelf}" />
+                    <ComboBox SelectedIndex="{Binding SpriteSelf, Mode=TwoWay}" IsEnabled="{Binding CanEditCpuSpriteTopology}"
+                              AutomationProperties.Name="{DynamicResource Text.Cpu.SpriteTopology.IncludeSelf}">
+                        <ComboBoxItem Content="{DynamicResource Text.Cpu.SpriteTopology.No}" />
+                        <ComboBoxItem Content="{DynamicResource Text.Cpu.SpriteTopology.Yes}" />
+                    </ComboBox>
+                    <TextBlock Text="{DynamicResource Text.Cpu.SpriteTopology.Budget}" />
+                    <TextBox Text="{Binding SpriteBudget, Mode=TwoWay}" IsEnabled="{Binding CanEditCpuSpriteTopology}"
+                             AutomationProperties.Name="{DynamicResource Text.Cpu.SpriteTopology.Budget}" />
+                    <Button Content="{DynamicResource Text.Cpu.SpriteTopology.Apply}" Command="{Binding ApplyCpuSpriteTopologyCommand}"
+                            IsEnabled="{Binding CanApplyCpuSpriteTopology}" />
+                    <Button Content="{DynamicResource Text.Cpu.SpriteTopology.Remove}" Command="{Binding RemoveCpuSpriteTopologyCommand}"
+                            IsVisible="{Binding HasCpuSpriteTopology}" IsEnabled="{Binding CanEditCpuSpriteTopology}" />
+                    <Button Content="{DynamicResource Text.Cpu.SpriteTopology.Export}" Command="{Binding ExportCpuSpriteTopologyCommand}"
+                            IsEnabled="{Binding CanExportCpuSpriteTopology}" />
+                </StackPanel>
+            </Border>
             <Border Classes="editor-card" IsVisible="{Binding HasLiveDebugValues}">
                 <StackPanel Spacing="4">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
@@ -158,11 +202,237 @@
                 </Grid>
             </Border>
             <ContentControl x:Name="ParticleMaterialLinksHost" IsVisible="False" />
+            <Border Classes="editor-card" IsVisible="{Binding ShowRibbonDiagnostic}">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="editor-heading" Text="{Binding RibbonDiagnosticTitle}" />
+                    <TextBlock Text="{Binding RibbonDiagnosticHelp}" TextWrapping="Wrap" />
+                    <Button Content="{Binding RibbonDiagnosticAction}"
+                            Command="{Binding ChangeRibbonDiagnosticCommand}"
+                            IsVisible="{Binding ShowRibbonDiagnosticAction}"
+                            AutomationProperties.Name="{Binding RibbonDiagnosticAction}"
+                            ToolTip.Tip="{Binding RibbonDiagnosticHelp}" />
+                    <TextBlock Text="{Binding RibbonDiagnosticLocked}"
+                               IsVisible="{Binding ShowRibbonDiagnosticLocked}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding RibbonDiagnosticEnabled}"
+                               IsVisible="{Binding HasRibbonDiagnostic}" TextWrapping="Wrap" />
+                    <StackPanel IsVisible="{Binding HasRibbonDiagnostic}" Spacing="4">
+                        <TextBlock Text="{Binding RibbonTopologyStatus}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding RibbonModeStatus}" TextWrapping="Wrap" />
+                        <Button Content="{Binding RibbonModeAction}"
+                                Command="{Binding ChangeRibbonModeCommand}"
+                                AutomationProperties.Name="{Binding RibbonModeAction}"
+                                AutomationProperties.HelpText="{DynamicResource Text.Particle.RibbonModeHelp}"
+                                ToolTip.Tip="{DynamicResource Text.Particle.RibbonModeHelp}" />
+                        <Button x:Name="CreateRibbonColorTestButton" Content="{DynamicResource Text.Cpu.Diagnostic.Create}"
+                                Command="{Binding ExportRibbonDiagnosticCommand}"
+                                IsEnabled="{Binding CanExportRibbonDiagnostic}"
+                                AutomationProperties.Name="{DynamicResource Text.Cpu.Diagnostic.Create}"
+                                AutomationProperties.HelpText="{DynamicResource Text.Cpu.Diagnostic.CreateHelp}"
+                                ToolTip.Tip="{DynamicResource Text.Cpu.Diagnostic.CreateHelp}" />
+                        <TextBlock Text="{DynamicResource Text.Cpu.Diagnostic.SelectionHint}"
+                                   IsVisible="{Binding !CanExportRibbonDiagnostic}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding HasCpuRibbonDiagnostic}" Spacing="4">
+                        <Button Content="{Binding CpuTrailAction}" Command="{Binding ToggleCpuRibbonTrailCommand}"
+                                AutomationProperties.Name="{Binding CpuTrailAction}" />
+                        <Expander Header="{DynamicResource Text.Particle.RibbonLimits}"
+                                  AutomationProperties.Name="{DynamicResource Text.Particle.RibbonLimits}">
+                            <TextBlock Text="{DynamicResource Text.Cpu.Trail.Help}" TextWrapping="Wrap" />
+                        </Expander>
+                        <StackPanel IsVisible="{Binding HasCpuRibbonTrail}" Spacing="4">
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Cpu.Trail.MaxParticles}" />
+                                <TextBox Grid.Column="1" Text="{Binding CpuTrailMaxParticles, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         IsEnabled="{Binding CanChangeRibbonMode}" AutomationProperties.Name="{DynamicResource Text.Cpu.Trail.MaxParticles}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Cpu.Trail.MaxPoints}" />
+                                <TextBox Grid.Column="1" Text="{Binding CpuTrailMaxPoints, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         IsEnabled="{Binding CanChangeRibbonMode}" AutomationProperties.Name="{DynamicResource Text.Cpu.Trail.MaxPoints}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Cpu.Trail.MinDistance}" />
+                                <TextBox Grid.Column="1" Text="{Binding CpuTrailMinDistance, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         IsEnabled="{Binding CanChangeRibbonMode}" AutomationProperties.Name="{DynamicResource Text.Cpu.Trail.MinDistance}" />
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding HasGpuRibbonDiagnostic}" Spacing="4">
+                        <Button Content="{Binding GpuTrailAction}" Command="{Binding ToggleGpuRibbonTrailCommand}"
+                                AutomationProperties.Name="{Binding GpuTrailAction}" />
+                        <TextBlock Text="{DynamicResource Text.Gpu.Trail.CapacityWarning}"
+                                   IsVisible="{Binding ShowGpuTrailCapacityWarning}" TextWrapping="Wrap" />
+                        <Expander Header="{DynamicResource Text.Particle.RibbonLimits}"
+                                  AutomationProperties.Name="{DynamicResource Text.Particle.RibbonLimits}">
+                            <TextBlock Text="{DynamicResource Text.Gpu.Trail.Help}" TextWrapping="Wrap" />
+                        </Expander>
+                        <StackPanel IsVisible="{Binding HasGpuRibbonTrail}" Spacing="4">
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Gpu.Trail.Capacity}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="1" Text="{Binding GpuTrailCapacity}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Gpu.Trail.MaxPoints}" />
+                                <TextBox Grid.Column="1" Text="{Binding GpuTrailMaxPoints, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         IsEnabled="{Binding CanChangeGpuRibbonTrail}" AutomationProperties.Name="{DynamicResource Text.Gpu.Trail.MaxPoints}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Gpu.Trail.MinDistance}" />
+                                <TextBox Grid.Column="1" Text="{Binding GpuTrailMinDistance, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         IsEnabled="{Binding CanChangeGpuRibbonTrail}" AutomationProperties.Name="{DynamicResource Text.Gpu.Trail.MinDistance}" />
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding ShowCpuRibbonWidth}" Spacing="4">
+                        <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Cpu.RibbonWidth.Title}" />
+                        <TextBlock Text="{DynamicResource Text.Cpu.RibbonWidth.Help}" TextWrapping="Wrap" />
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="{DynamicResource Text.Cpu.RibbonWidth.Scale}" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding CpuRibbonWidthScale, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditCpuRibbonWidth}"
+                                     AutomationProperties.Name="{DynamicResource Text.Cpu.RibbonWidth.Scale}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*,Auto,Auto" ColumnSpacing="4">
+                            <TextBlock Text="{DynamicResource Text.Cpu.RibbonWidth.Distance}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Text="{DynamicResource Text.Cpu.RibbonWidth.Value}" TextWrapping="Wrap" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding CpuRibbonWidthKeys}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vmPanels:CpuRibbonWidthKeyViewModel">
+                                    <Grid ColumnDefinitions="*,*,Auto,Auto" ColumnSpacing="4" Margin="0,2">
+                                        <TextBox Text="{Binding Distance, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding IsEditable}"
+                                                 Watermark="{DynamicResource Text.Cpu.RibbonWidth.Distance}"
+                                                 AutomationProperties.Name="{DynamicResource Text.Cpu.RibbonWidth.Distance}" />
+                                        <TextBox Grid.Column="1" Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding IsEditable}"
+                                                 Watermark="{DynamicResource Text.Cpu.RibbonWidth.Value}"
+                                                 AutomationProperties.Name="{DynamicResource Text.Cpu.RibbonWidth.Value}" />
+                                        <Button Grid.Column="2" Content="{Binding Interpolation}" Command="{Binding InterpolationCommand}"
+                                                ToolTip.Tip="{DynamicResource Text.Cpu.RibbonWidth.InterpolationHelp}"
+                                                AutomationProperties.Name="{DynamicResource Text.Cpu.RibbonWidth.InterpolationHelp}" />
+                                        <Button Grid.Column="3" Content="{DynamicResource Text.Cpu.RibbonWidth.Remove}" Command="{Binding DeleteCommand}"
+                                                AutomationProperties.Name="{DynamicResource Text.Cpu.RibbonWidth.Remove}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="{DynamicResource Text.Cpu.RibbonWidth.Add}" Command="{Binding AddCpuRibbonWidthKeyCommand}" />
+                        <Button Content="{Binding CpuWaveAction}" Command="{Binding ToggleCpuRibbonWaveCommand}"
+                                AutomationProperties.Name="{Binding CpuWaveAction}" />
+                        <StackPanel IsVisible="{Binding HasCpuRibbonWave}" Spacing="4">
+                            <TextBlock Text="{DynamicResource Text.Cpu.RibbonWidth.WaveHelp}" TextWrapping="Wrap" />
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Gpu.RibbonWidth.Amplitude}" />
+                                <TextBox Grid.Column="1" Text="{Binding CpuWaveAmplitude, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         IsEnabled="{Binding CanEditCpuRibbonWidth}" AutomationProperties.Name="{DynamicResource Text.Gpu.RibbonWidth.Amplitude}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Gpu.RibbonWidth.DistanceCycles}" />
+                                <TextBox Grid.Column="1" Text="{Binding CpuWaveDistanceCycles, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         IsEnabled="{Binding CanEditCpuRibbonWidth}" AutomationProperties.Name="{DynamicResource Text.Gpu.RibbonWidth.DistanceCycles}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Gpu.RibbonWidth.Rate}" />
+                                <TextBox Grid.Column="1" Text="{Binding CpuWaveCyclesPerSecond, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         IsEnabled="{Binding CanEditCpuRibbonWidth}" AutomationProperties.Name="{DynamicResource Text.Gpu.RibbonWidth.Rate}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Gpu.RibbonWidth.Phase}" />
+                                <TextBox Grid.Column="1" Text="{Binding CpuWavePhaseCycles, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         IsEnabled="{Binding CanEditCpuRibbonWidth}" AutomationProperties.Name="{DynamicResource Text.Gpu.RibbonWidth.Phase}" />
+                            </Grid>
+                        </StackPanel>
+                        <Button Content="{DynamicResource Text.Cpu.RibbonWidth.RemoveProfile}"
+                                IsVisible="{Binding HasCpuRibbonWidthProfile}" Command="{Binding RemoveCpuRibbonWidthProfileCommand}" />
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding ShowGpuRibbonWidth}" Spacing="4">
+                        <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Gpu.RibbonWidth.Title}" />
+                        <TextBlock Text="{DynamicResource Text.Gpu.RibbonWidth.Help}" TextWrapping="Wrap" />
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="{DynamicResource Text.Cpu.RibbonWidth.Scale}" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding GpuRibbonWidthScale, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditGpuRibbonWidth}"
+                                     AutomationProperties.Name="{DynamicResource Text.Cpu.RibbonWidth.Scale}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*,Auto,Auto" ColumnSpacing="4">
+                            <TextBlock Text="{DynamicResource Text.Cpu.RibbonWidth.Distance}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Text="{DynamicResource Text.Cpu.RibbonWidth.Value}" TextWrapping="Wrap" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding GpuRibbonWidthKeys}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vmPanels:CpuRibbonWidthKeyViewModel">
+                                    <Grid ColumnDefinitions="*,*,Auto,Auto" ColumnSpacing="4" Margin="0,2">
+                                        <TextBox Text="{Binding Distance, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding IsEditable}"
+                                                 AutomationProperties.Name="{DynamicResource Text.Cpu.RibbonWidth.Distance}" />
+                                        <TextBox Grid.Column="1" Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding IsEditable}"
+                                                 AutomationProperties.Name="{DynamicResource Text.Cpu.RibbonWidth.Value}" />
+                                        <Button Grid.Column="2" Content="{Binding Interpolation}" Command="{Binding InterpolationCommand}"
+                                                ToolTip.Tip="{DynamicResource Text.Cpu.RibbonWidth.InterpolationHelp}"
+                                                AutomationProperties.Name="{DynamicResource Text.Cpu.RibbonWidth.InterpolationHelp}" />
+                                        <Button Grid.Column="3" Content="{DynamicResource Text.Cpu.RibbonWidth.Remove}" Command="{Binding DeleteCommand}"
+                                                AutomationProperties.Name="{DynamicResource Text.Cpu.RibbonWidth.Remove}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="{DynamicResource Text.Cpu.RibbonWidth.Add}" Command="{Binding AddGpuRibbonWidthKeyCommand}" />
+                        <Button Content="{Binding GpuWaveAction}" Command="{Binding ToggleGpuRibbonWaveCommand}"
+                                AutomationProperties.Name="{Binding GpuWaveAction}" />
+                        <StackPanel IsVisible="{Binding HasGpuRibbonWave}" Spacing="4">
+                            <TextBlock Text="{DynamicResource Text.Gpu.RibbonWidth.WaveHelp}" TextWrapping="Wrap" />
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Gpu.RibbonWidth.Amplitude}" />
+                                <TextBox Grid.Column="1" Text="{Binding GpuWaveAmplitude, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         IsEnabled="{Binding CanEditGpuRibbonWidth}" AutomationProperties.Name="{DynamicResource Text.Gpu.RibbonWidth.Amplitude}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Gpu.RibbonWidth.DistanceCycles}" />
+                                <TextBox Grid.Column="1" Text="{Binding GpuWaveDistanceCycles, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         IsEnabled="{Binding CanEditGpuRibbonWidth}" AutomationProperties.Name="{DynamicResource Text.Gpu.RibbonWidth.DistanceCycles}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Gpu.RibbonWidth.Rate}" />
+                                <TextBox Grid.Column="1" Text="{Binding GpuWaveCyclesPerSecond, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         IsEnabled="{Binding CanEditGpuRibbonWidth}" AutomationProperties.Name="{DynamicResource Text.Gpu.RibbonWidth.Rate}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                                <TextBlock Text="{DynamicResource Text.Gpu.RibbonWidth.Phase}" />
+                                <TextBox Grid.Column="1" Text="{Binding GpuWavePhaseCycles, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         IsEnabled="{Binding CanEditGpuRibbonWidth}" AutomationProperties.Name="{DynamicResource Text.Gpu.RibbonWidth.Phase}" />
+                            </Grid>
+                        </StackPanel>
+                        <Button Content="{DynamicResource Text.Gpu.RibbonWidth.RemoveProfile}"
+                                IsVisible="{Binding HasGpuRibbonWidthProfile}" Command="{Binding RemoveGpuRibbonWidthProfileCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <ContentControl x:Name="ParticleTopologyHost" IsVisible="False" />
+            <StackPanel IsVisible="{Binding HasUnsupportedParticleTopology}" Spacing="4">
+                <TextBlock x:Name="ParticleTopologyDraftWarning" Text="{DynamicResource Text.Particle.TopologyDraftWarning}"
+                           TextWrapping="Wrap" />
+                <Button x:Name="RemoveParticleTopologyDraft" Classes="editor-action"
+                        Content="{DynamicResource Text.Particle.TopologyRemoveDraft}"
+                        Command="{Binding RemoveUnsupportedParticleTopologyCommand}"
+                        ToolTip.Tip="{Binding RemoveUnsupportedParticleTopologyHint}"
+                        AutomationProperties.Name="{DynamicResource Text.Particle.TopologyRemoveDraft}"
+                        AutomationProperties.HelpText="{Binding RemoveUnsupportedParticleTopologyHint}"
+                        HorizontalAlignment="Left" />
+                <TextBlock Text="{DynamicResource Text.Particle.TopologyRemoveUnavailable}"
+                           IsVisible="{Binding !CanRemoveUnsupportedParticleTopology}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding InspectorNode.HasAdvanced, FallbackValue=False}" Spacing="2">
+                <ToggleButton Content="{DynamicResource Text.Panels.Advanced}"
+                              IsChecked="{Binding InspectorNode.IsAdvancedExpanded, Mode=TwoWay}"
+                              ToolTip.Tip="{Binding InspectorNode.AdvancedSummary}"
+                              AutomationProperties.Name="{DynamicResource Text.Panels.Advanced}"
+                              AutomationProperties.HelpText="{Binding InspectorNode.AdvancedSummary}" />
+                <TextBlock Text="{Binding InspectorNode.AdvancedSummary}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+            </StackPanel>
             <Grid x:Name="ParameterHeader" ColumnDefinitions="124,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="4" Margin="0,2,0,0"
                   SizeChanged="OnParameterHeaderSizeChanged">
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.Name}" TextTrimming="CharacterEllipsis" Margin="0,0,4,0" />
                 <TextBlock Grid.Column="1" Classes="editor-label" Text="{DynamicResource Text.Panels.Value}" />
-                <ItemsControl x:Name="ParameterList" Grid.Row="1" Grid.ColumnSpan="2" ItemsSource="{Binding Parameters}">
+                <ItemsControl x:Name="ParameterList" Grid.Row="1" Grid.ColumnSpan="2" ItemsSource="{Binding VisibleParameters}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
                             <viewsControls:ParameterEditorHost Margin="0,0,0,2" WrapVectorComponents="True" />

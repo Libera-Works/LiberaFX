@@ -1,0 +1,451 @@
+CPU topology retirement barrier: internal implementation in progress
+=====================================================================
+
+Current experimental slice (source inspection only)
+---------------------------------------------------
+Private CpuRibbonPlayback now installs a scoped trusted callback only during
+its serialized owner-thread advance. At a root/child retirement journal
+boundary the host keeps operationActive set, advances the topology epoch,
+and synchronously invokes that callback on the existing scheduler stack.
+The callback recycles only authoritatively retired slots, binds new scope/system
+owners from its fixed bank, checks all systems and the aggregate stream table
+before the first drain, and maintains/commits each system. The host verifies
+that every journal is empty and no token remains before continuing the same
+stack. The internal source privilege is scoped to one owner and target; public
+host APIs still reject reentry. A failure at any point, including after a
+partial multi-system commit, latches the host and suppresses playback events
+and geometry; there is no rollback or retry. pendingPump is never a barrier.
+Epoch exhaustion, journal/owner/stream/coordinator capacity and pool limits
+remain explicit failures. Reset/stop/force remain serialized destructive
+operations, not interruption of a running callback.
+
+The playback, host aliases, pool and renderer still require external exclusive
+serialization for operations outside the reservation below. EffectWorld now
+atomically reserves each host until its workers join; a private playback
+reserves its host for its lifetime, excluding that executor, direct advance,
+stop/force and pool reset. Strict host input, signal, natural-end, coordinate
+and debug-hook changes now acquire the same atomic reservation before touching
+mutable host state; a private playback or reserved worker rejects them Busy.
+The non-strict input path retains its existing behavior. This is still not a
+general Host lock: public journal/coordinator operations, external ribbon
+sources, getters and event consumers can bypass it. In particular value-only
+getters have no Busy result, and a previously borrowed reference cannot be
+revoked. They must not be used concurrently or reentrantly by any alias.
+Untrusted descriptors/debug hooks are rejected before advance.
+Zero-event scopes, async render resource invalidation, engine integration and
+host-wide exclusivity are not established. Tests for same-operation
+birth/death, immediate route/multiple barriers and failure quarantine were
+added but not run; compilation is also unverified. Keep the feature private.
+The test seam can fail after a completed per-system commit: the host latches
+quarantine and the playback blocks event and packet admission, without
+claiming a rollback. A successful shutdown can release the execution
+reservation, but neither stop nor reset can cancel previously submitted or
+copied renderer resources.
+`RenderQueue::submit` only proves that the callback returned and the borrowed
+batch was consumed or copied. It does not expose a consumer-owned lease or
+GPU completion. Unreal's existing render-command fence protects particular
+upload/removal work, not a proven GPU completion for a CPU Ribbon cohort.
+Unity and Godot's normal renderer paths likewise have no demonstrated
+generation-bound CPU Ribbon completion/reclamation contract here. No CPU
+Ribbon engine path is connected or enabled. Invalidating a future admission is
+not cancellation of already submitted copies, and a Host epoch, shared_ptr
+release or fence-free callback return must never be treated as that completion.
+The focused strict-alias input regression and teardown checks are source-only
+and have not been built or run.
+The discussion below records earlier alternatives and blockers; statements
+that the synchronous callback is not connected are historical.
+
+The continuation implementation includes `CpuTopologyContinuation`
+storage and its isolated state transitions. A strict host reserves one fixed-size object during
+initialization; non-strict hosts do not allocate one. The object holds up to
+32 value-only frames, original clock inputs, generation/epoch and a monotonic
+single-use pause ticket. It rejects over-capacity, stale identities, unjoined
+worker and incomplete-commit resume requests; stop, root force and pool reset
+cancel it. The fixture-free CPU test checks storage/transition behavior only.
+Frame phase contents and the joined/committed predicates are trusted internal
+caller inputs, not verified by this storage and not an execution gate.
+
+The existing advance frame loop now runs through `Impl::advanceFrames` and
+its ordered boundary phases through `Impl::advanceFrameBoundary`, and
+the retirement scan delegates each item to `Impl::finishRetiredInstance`.
+Both the post-start boundary and the `startRoot` post-initialization boundary
+now drive named phase values on their real execution paths. A phase advances
+only after its call returns Ok, retaining the original order and round budget.
+In strict mode the advance parent phases, start boundary, advance boundary
+and outer frame-loop positions use the host-owned continuation's value
+storage. The parent phase driver preserves the existing pending-pump, start,
+time refresh and frame order. Auto-end's initial mutation and its nested
+finish now have separate strict-mode phase values. The advance driver also
+stores the input real clock, effect target and deltas there. These values
+are still initialized on entry, not resumed on reentry; a non-Ok phase can
+have partial effects.
+`finishIfQuiescent` now invokes the same fixed-size `RetirementCursor` driver
+in both strict and ordinary mode. Its phases distinguish template selection,
+instance visit, pump, due read, due dispatch and the next round. It stores the
+template/instance indices and snapshotted pass end, verifies the selected
+stable instance ID, and retains the finalized flag, due value and round count.
+The cursor contains no pointers or iterators and makes no allocations.
+Strict mode stores this cursor in the host-owned finish frame; ordinary mode
+uses call-local storage. The finish frames are reinitialized on every finish
+call and are not a safe failure-retry checkpoint. An item, pump or dispatch can consume
+events and produce side effects before returning an error. No journal barrier
+or scheduler resume uses this cursor yet.
+In particular, the existing item behavior on pool `finalize` QueueRejected
+is unchanged: a previously published Destroy stays marked, the item is skipped
+for this pass and the scan continues. This is not a general backpressure
+continuation and must not be used to retry a partially failed outer operation.
+The synchronous `finishIfQuiescent` path also uses a fixed-size `FinishCursor`
+containing the retirement cursor and explicit root idle/due/Destroy/pump/
+dispatch/notify/journal/finish phases. The auto-end/finish recursion is now
+driven by two fixed-size value frames: beginning auto-end sets rootEnding
+before requesting the inner finish, so the inner frame cannot request another
+auto-end. The outer frame continues after that inner finish. Strict-mode frame
+values remain host-owned but are reset on the next finish call. A non-Ok phase cannot
+be replayed, and the driver does not provide journal maintenance, a pause gate
+or same-time resumption.
+These are real execution-path extractions with the previous ordering and
+error behavior, not a resumable state machine: the synchronous driver resets
+its frames on entry and has no maintenance outcome or pause gate. No host
+scheduler currently begins, suspends or resumes the
+continuation protocol. There is no operation gate or safe
+partial-queue continuation. Consequently these changes do not fix the timing
+defect, prohibit Draw during an incomplete operation, or make a worker safe. The
+cancel method by itself does not invalidate renderer-owned resources or retain
+shutdown failure diagnostics. Those must be wired before any use. Do not
+enable or expose the feature based on the storage tests.
+
+Goal
+----
+An author advances an effect across a child's final particle death. Its CPU
+journal must reach the lifetime owner without moving the child's natural
+Destroy, captured route inputs, or any same-time event relative to ordinary
+playback. Do not expose the current strict playback in an engine: it has no
+equivalent scheduler. The private playback now fails terminally instead of
+reporting success when an undrained journal blocks natural retirement.
+The fixture-free `privatePlaybackDoesNotPublishDelayedDestroy` test covers
+this fail-closed behavior, not correct same-time completion.
+
+Retirement tombstone investigation
+----------------------------------
+An alternative is to retain a retired child's CPU world until its journal has
+been committed, while finalizing the child and publishing Destroy at the
+original boundary. This is not implemented. Moving only the world is not yet a
+safe implementation:
+
+* Reserve bounded tombstone and per-system acknowledgement storage before
+  publishing Destroy or dispatching its routes. `finalize` can return
+  QueueRejected after Destroy has already been published, so transferring
+  ownership or retrying the item requires an explicit success/failure protocol.
+  An overflow or invalid journal must be reported, not silently discarded.
+* Keep generation, scope, system and coordinator identities valid until each
+  system's single capture and commit, including partial-pass retry. Enumeration
+  must include a child born and retired within one operation. Even a system
+  with no pending events needs a retirement acknowledgement if its previously
+  published renderer data has to be invalidated.
+* A retained world cannot also be returned to `idleCpuWorlds`. In pooled
+  playback, an immediate Destroy route can spawn a replacement before the
+  post-operation reconcile; the current preallocated bank contains only
+  `maxActivePerTemplate` worlds. Reserving extra bounded worlds or transferring
+  independent journal/snapshot storage is required before removing the
+  current hold. Reset currently requires the full bank and invalidates the
+  generation before recycling, so cancellation must return or discard all
+  retained storage consistently.
+* Retiring the last system must not remove its coordinator/world before owner
+  cleanup has invalidated published geometry. Force, root finish, pool reset,
+  capture failure and stale tokens each need explicit handling. The current
+  reconcile retires missing owners before maintaining enumerated streams and
+  cannot by itself express this two-stage retirement.
+* Journals preserve order within each system, but their events contain neither
+  a cross-system sequence nor a timestamp. Retaining them cannot reconstruct a
+  global order between different systems; any such requirement needs an
+  explicit producer-side ordering mechanism rather than a guessed merge.
+
+The direct strict host API retains its existing pending-journal hold; the
+private playback now fails at that point rather than reporting delayed
+Destroy as success. No tombstone capture, same-time route equivalence or
+pooled retention is claimed, and the feature must remain private.
+
+Synchronous maintenance callback investigation
+----------------------------------------------
+Calling trusted owner maintenance directly from the retirement scan could
+preserve the C++ stack and the current effect time without retaining a pooled
+world. This path is not connected:
+
+* The scan runs inside `operationActive`. Existing stream enumeration,
+  coordinator lookup, capture and commit reject that state. Temporarily
+  clearing the guard would also admit external reentry. A private, scoped
+  capability must authorize only the required internal capture operations,
+  while leaving public operations blocked.
+* A child can be created and retired during one host advance, before playback
+  knows its stream. The facade now preallocates bounded, private owner slots,
+  including their source and sized buffers, and reuses them after retirement.
+  Binding and using those slots inside a host operation is not yet possible:
+  the coordinator and capture APIs still reject `operationActive`.
+* Maintenance may drain the first system's journal and commit it before a
+  later system reports insufficient capacity or another failure. Draining is
+  irreversible; returning to the caller and replaying the enclosing advance
+  would duplicate earlier simulation, callbacks, and potentially route/event
+  effects. Failure must latch the host and suppress output; it is not a
+  retryable boundary. Repeated barriers also need distinct epochs without
+  allowing a second capture of the same stream in one epoch.
+* `EffectWorld` may run a host on a worker; pool lookup is owner-thread-only.
+  The existing external serialization contract and `operationActive` boolean
+  do not prove thread ownership. A private callback registration must have a
+  bounded lifetime and exclude shared/worker execution before any operation;
+  shutdown, force and reset must remove it before either object is released.
+* Root finish, zero-event system retirement, direct host aliases and renderer
+  invalidation still need an explicit contract. QueueRejected remains distinct:
+  generator processing can already have consumed effects before it is raised.
+
+As an independent reentrancy hardening, strict-mode host event and game-event
+pop calls now return false while a host operation is active. The original
+non-strict behavior is unchanged. This is not thread synchronization, a
+callback capability, or an output gate between multiple maintenance commits.
+The fixture-free regression checks a queued spawn is not consumed from a
+reentrant debug callback, and checks the prior non-strict behavior separately;
+it has not been executed.
+
+Terminal-failure admission blockers
+-----------------------------------
+Making maintenance failure terminal removes the need to replay an advance,
+but does not by itself suppress everything that has already escaped:
+
+* `finishRetiredInstances` visits siblings in order. An earlier item can call
+  `publishNaturalDestroy`, which appends Destroy, evaluates the parent and
+  dispatches an immediate route, before maintenance of a later item fails.
+  Parent evaluation and signal dispatch can invoke project custom descriptors;
+  their external effects cannot be rolled back by latching the host. Likewise,
+  root `Phase::Destroy` dispatches `lifecycle->destroy` and pumps routes before
+  `Phase::CheckJournal`. `processPoolEvent` can also publish and finalize a
+  non-CPU leaf directly during pump, without going through the retirement scan.
+  A private slice must reject external callbacks and debug hooks before the
+  operation or otherwise prevent their effects, not infer safety from the
+  terminal result.
+* Strict `SpawnableHost::popEvent` and `popGameIoEvent` now reject both
+  reentry during `operationActive` and reads after a latched host failure.
+  A permanent private-playback failure latches the host and invalidates its
+  capture. Playback suppresses events even after shutdown following a failure;
+  shutdown during post-operation recovery also quarantines the host. A pool
+  reset clears queues and establishes a new generation before reuse. These
+  are terminal-output guards, not rollback or thread synchronization.
+
+The private advance/stop/force preflight rejects arbitrary project custom
+descriptors and attached execution debug hooks before reconciliation or
+simulation, because their external effects are not rollbackable. The exact
+built-in CPU emitter descriptors are allowed: their callbacks only update
+their own instance state. Descriptor comparison includes function, context,
+initializer and cleanup. Advance rechecks at host admission. Teardown remains
+an explicit destructive operation.
+On an unserviced root or child retirement journal, private advance fails and
+the host remains quarantined; direct strict host and non-strict scheduling
+retain their previous retirement behavior. These guards are not the requested
+same-time maintenance callback. The private playback now rejects calls from
+threads other than its creation thread; callers still must join workers and
+serialize direct host aliases and destruction. EffectWorld can still run a
+direct host independently and is not authorized to call a future internal
+maintenance callback. The callback capability, in-operation binding and
+host-level worker exclusion for such a callback are still missing.
+
+Preallocated owners and whole-pass preflight
+-------------------------------------------
+The existing serialized post-operation reconcile uses the prepared owner bank,
+not per-stream `CpuRibbonLifetime` allocation. Slots are private to the facade;
+no weak attachment can revive on rebinding. All listed streams are bound,
+then inspected for conservative topology capacity and aggregate host epoch
+table capacity before the first capture. The existing per-owner capture
+preflight still rechecks its inputs. This avoids predictable partial captures
+in the completed-operation pass, but post-capture failures can still be
+irreversible and remain terminal. No allocation-free capture inside an active
+host operation, callback, epoch switching or same-time resumption is implied.
+The early root/child retirement fail-closed checks remain in place.
+
+These are current code paths, not a connected callback or an assertion that
+all other failure paths are safe. No synchronous maintenance implementation
+should be enabled until the admitted callbacks, event queues, direct aliases,
+pool ownership and root/child paths are covered together.
+
+Why a boundary is required
+--------------------------
+`finishRetiredInstances` scans children in order. When a child is otherwise
+ready but its lifecycle journal is pending, direct strict host execution skips
+that child and continues scanning; it can publish later siblings, execute
+scheduled work or advance rootAge. Private playback fails instead. Calling
+`publishNaturalDestroy` later with the old time is
+incorrect: it publishes a host event, evaluates the parent, reads child/owner
+values and may immediately spawn or schedule a route. Those inputs and event
+ordering may already have changed. A delta-zero advance currently need not
+call finish at all. Merely draining at the end of `advance`, backdating the
+event, or splitting the caller's advance into public calls is not sufficient.
+
+Candidate continuation protocol
+-------------------------------
+Implement only as a private host/playback protocol with the full continuation
+and its ordering tests. No host scheduler outcome below currently exists.
+
+* Stop immediately before the first otherwise-finalizable child whose journal
+  has committed, undrained history, before `preserveCpuEvents`, Destroy
+  publication, capture, route dispatch, finalize, or processing later
+  siblings. Also define the root finish barrier before it is retired. A
+  failed/partial journal is an error, never a request to drain.
+* Unwind the worker and host operation to a joined owner boundary. Return a
+  distinct internal `NeedTopologyMaintenance` outcome, not `Ok`, `NotReady`
+  or `QueueRejected`; it must not latch host failure. Freeze all simulation
+  inputs, display publication and new operations. Do not let a Draw visit
+  current or previous packets while any operation is incomplete.
+* Store a bounded, single-use continuation with host generation, exact phase,
+  rootAge, affected scope/system identities, enclosing operation and the
+  original time context. Its cursor must include the enclosing call chain:
+  startRoot / advance / signal / natural-end, both beginAutoEnd /
+  finishIfQuiescent value frames, finishRetiredInstances round, template and instance
+  position, and whether earlier entries in that pass were finalized. It must
+  not hold pointers or vector iterators that can be invalidated. Preserve
+  original phase and instruction/round budgets; validate generation on resume.
+  The blocked scope is identified stably and is not finalized before resume.
+* At the owner boundary, enumerate and maintain every required scope/system
+  under existing strict coordinator claims. Existing capture/commit epochs
+  and capacities apply. Do not treat a partially drained multi-stream pass as
+  a completed barrier. Busy or proven owner-capacity shortage leaves the same
+  continuation and suppresses Draw, allowing bounded grow/retry. Journal
+  failure, missing or stale identity, abort, overflow, ambiguous NotReady and
+  lost ownership fail closed. No scope pointer or capture token survives a
+  pool reset or lease replacement.
+* Resume the saved phase at the blocked item only after every required commit.
+  Repeat the barrier if another eligible child needs maintenance. Resume even
+  if requested time and delta are both unchanged. Complete the original
+  advance only after its original remaining scheduler phases finish; do not
+  duplicate previous callbacks, notices, events, captures or CPU steps.
+* Store the originally computed real/effect target, timeScale and full frame
+  deltas. `realTimeAt` currently derives values from those targets, so
+  re-entering public `advance` with a partial time or recalculating frame delta
+  changes callback time inputs. The owner's published clock must distinguish
+  completed time from the intermediate scheduler rootAge until completion.
+* Stop, force, teardown and pool reset need an explicit cancellation path:
+  invalidate the continuation and capture, suppress packets and preserve
+  failure diagnostics before destroying its scope/lease. A replacement pool
+  generation must never resume the old operation. Worker/debug/host access
+  remains exclusively serialized; pool lookup and coordinator work occur on
+  the owner thread, not inside a running worker or arbitrary host callback.
+
+Queue and nested execution
+--------------------------
+This barrier is not the existing `pendingPump`. A queue rejection can occur
+after a generator event, callback, parent signal or part of evaluateFrame was
+consumed. A pre-pop capacity check does not prove that the *outer* frame can be
+resumed. Until a cursor covers all those phases, keep QueueRejected terminal
+for the experimental facade, including while resuming a topology barrier.
+Likewise, an arbitrary `transact` callback cannot be replayed and must not be
+presented as resumable. The experimental facade now rejects these callbacks
+without invocation and exposes typed stop and force operations. This is only
+an admission restriction, not a connected scheduler barrier. Convert each
+operation to an explicit internal state machine or reject an unsupported
+suspension before exposing it; do not
+save a C++ stack reference or reopen `operationActive` to arbitrary reentry.
+
+`finishIfQuiescent` is called from several API paths and its bounded
+auto-end frames can themselves pump and dispatch routes. `evaluateFrame`
+also builds temporary depth-ordered lists and may pump between children.
+Implementing only an advance-level checkpoint, only a finish-loop index, or a
+single boolean cannot retain these continuations or prevent other operations
+from overtaking them. The current API additionally sets realElapsed and
+effectElapsed to the requested target before simulation. These are concrete
+blockers to safely wiring a partial checkpoint now.
+
+Concrete integration blockers
+-----------------------------
+* `CpuRibbonOwner::maintain` treats a previously processed, still-valid epoch
+  as complete without inspecting the journal again. `captureCpuTopologyJournal`
+  also rejects a second capture of the same stream within that epoch. If an
+  advance resumes after one barrier and produces more events for that stream,
+  a second barrier cannot simply call `reconcile` in the same epoch. The
+  driver must introduce a new maintenance epoch at a safe boundary, preserve
+  partial-reconcile retry behavior, and ensure the old packets stay hidden.
+* `reconcile` sets playback `ready` after a successful pass, whereas a barrier
+  needs maintenance to succeed without making the incomplete advance visible.
+  The experimental playback now gates `popEvent` and `popGameIoEvent` while
+  reconciliation is incomplete, and blocks advance/stop/force after a
+  retryable post-operation reconciliation failure until synchronize succeeds.
+  This protects completed operations from accidental replay but is not a
+  paused-operation protocol. Direct host event reads, time snapshot, mutable
+  host inputs and public signal/end operations still need a paused-operation
+  gate; the worker's temporary `operationActive` guard ends before owner-side
+  capture can run. Strict event pop is blocked during `operationActive`, but
+  that does not cover an incomplete operation after this guard ends.
+  The existing strict capture-to-commit interval now rejects input, clock,
+  quality, parameter and debug-hook mutations and same-thread reentrant
+  mutations during host execution. Stop, force and pool reset remain explicit
+  cancellation paths. This is only an existing capture transaction guard:
+  no scheduler barrier is connected, it does not gate event reads or the
+  interval after commit, and it is not thread synchronization.
+* The pending-journal check is reached not only from `advanceFrames` and
+  `startRoot`, but also from signal and natural-end APIs and auto-end frames.
+  Those APIs currently execute signals, pump and publish events
+  before calling `finishIfQuiescent`. A barrier outcome introduced only at
+  the finish scan would arrive too late to reject an unsupported route before
+  its effects. The experimental facade rejects arbitrary `transact` callbacks
+  before invocation, but direct host aliases are still governed only by its
+  external-serialization contract. The private driver needs a pre-effect
+  admission rule and an operation gate in addition to the complete
+  phase/round/item continuation.
+* Rejecting callbacks does not make `advance` resumable. Its clock,
+  pending-pump and enclosing advance phases, start-root boundary, advance
+  round and nested finish frames have host-owned value storage in strict
+  mode, but the saved cursors are not restored on reentry.
+  Returning an ordinary Result at
+  a journal barrier would discard those values and the public advance path
+  can latch that result as a host failure. Connecting a barrier requires one
+  private driver that owns all of these states and a distinct maintenance
+  outcome; replaying public advance or a partially completed phase is unsafe.
+  Epoch rotation must occur only after the entire barrier is committed, not
+  on a partial reconciliation retry. Until that driver and the pause gate
+  exist, the known strict/non-strict Destroy timing difference remains.
+* In particular, `topologyJournalWorld` rejects a host with `pendingPump`.
+  Playback reconciliation now explicitly preflights that state, returning
+  terminal QueueRejected before journal maintenance or host effects. It is
+  distinct from a maintenance pause and does not change public host capture.
+  A future playback driver must preserve this admission rule; merely
+  returning PendingMaintenance inside that path cannot make capture succeed.
+  At a retirement boundary the distinct outcome must propagate through
+  `finishRetiredInstances`, both finish frames, the active auto-end or finish
+  phase, the start/advance boundary and the parent driver without advancing
+  any of those phase values or setting the host's public failure. Resume must
+  skip all entry-time cursor initialization. The present code does none of
+  this and must not be presented as a paused driver.
+* Owner-side topology capture also reads live particle styles and effect time.
+  The existing host-backed source now uses private reads checked against its
+  exact capture token, coordinator, target and system rather than the public
+  draw-facing particle/time accessors. Successful commit or abort clears the
+  source's token. This makes those access paths separable, but no pause gate
+  has been installed yet.
+* `startRoot` currently returns immediately when `started` is already set,
+  even if a future pause had interrupted its boundary; `advanceFrames` and
+  `finishIfQuiescent` also reinitialize cursors on entry. A real barrier must
+  replace these entry rules together, and keep the enclosing driver paused
+  during partial owner reconciliation. Until then, setting a paused flag at
+  the journal check would either lose the saved work or repeat side effects.
+  The fixture-free `playbackRetriesPartialMultiStreamMaintenance` exercises
+  same-epoch reconciliation after the root stream commits and a child stream
+  runs out of owner event capacity. It covers a completed host operation only;
+  it does not assert scheduler suspension or same-time resumption.
+
+Required fixture-free comparisons
+---------------------------------
+Compare strict playback against the same package without coordinator holds,
+including complete ordered event kinds, scope identities, event times, route
+captures and spawned outputs, not just final active counts:
+
+1. A short-lived child starts and dies inside a long advance; repeat at the
+   exact boundary and with delta zero. Two siblings, descendants, same-time
+   signals and immediate/delayed Destroy routes must retain their exact order.
+2. Multiple systems and children require successive maintenance; Busy,
+   owner/stream capacity grow and retry must not run partial later work.
+3. Root natural completion, same-time dispatch, real/effect timeScale changes,
+   pause, and the original frame delta match baseline without duplicated work.
+4. Queue saturation at every pump/finalize/route phase, malformed and partial
+   journals, cancellation, reentry and exceptions fail closed or resume only
+   where a complete cursor proves it safe.
+5. Force, shutdown, pool reset and stale lease generation invalidate both
+   continuation and packet; joined worker and owner-thread violations fail.
+
+Only replace the current known-defect assertion with equivalence after this
+protocol is implemented. No build, execution, UI or engine validation is
+implied by this design or the unexecuted tests.

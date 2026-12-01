@@ -1,0 +1,163 @@
+#pragma kernel ChooseCS
+#pragma kernel ComposeCS
+#pragma kernel ClearCS
+#pragma kernel ReceiptCS
+// PRIVATE image transaction. Optional ReceiptCS feeds only the separately
+// gated clock-fixture control plane, never general Host/event publication.
+// 12 words: prepared,scope2,selector,nonce2,timeBits,hasFrame,usedCandidate,
+//           offeredNonce2,policy. Root is a known EMPTY IMAGE, not a particle frame.
+StructuredBuffer<uint> PreviousSelection;
+StructuredBuffer<uint> CandidateState,CandidateGuard,CandidateReceipt,CandidateSelector;
+StructuredBuffer<float4> CandidateVertices;
+Texture2D<float4> PreviousImage,CandidateImage;
+RWStructuredBuffer<uint> NextSelection;
+uint Capacity,Planes,Profile,TrailPoints;
+uint ExpectedScopeLow,ExpectedScopeHigh,ExpectedNonceLow,ExpectedNonceHigh;
+uint ExpectedSelector,ParentSelector,ParentNonceLow,ParentNonceHigh;
+uint TerminalFrame;
+float OfferedTime;
+float4x4 ViewProjection;
+uint policy() { return Capacity|((Planes-1u)<<9u)|(Profile<<10u)|(TrailPoints<<11u); }
+bool id63(uint lo,uint hi) { return (lo|hi)!=0u && hi<=0x7fffffffu; }
+uint selected(uint parent) { return (((parent>>1u)+1u)<<1u)|((parent&1u)^1u); }
+bool previousValid()
+{
+    uint n,s; PreviousSelection.GetDimensions(n,s);
+    if (n!=12u || s!=4u) return false;
+    uint w,h; PreviousImage.GetDimensions(w,h);
+    if (w!=64u || h!=64u || PreviousSelection[0]!=1u || PreviousSelection[7]>1u ||
+        PreviousSelection[8]>1u || PreviousSelection[11]!=policy() ||
+        !isfinite(asfloat(PreviousSelection[6])) || asfloat(PreviousSelection[6])<0) return false;
+    if (PreviousSelection[7]==0u)
+        return (PreviousSelection[1]|PreviousSelection[2]|PreviousSelection[4]|
+            PreviousSelection[5]|PreviousSelection[6]|PreviousSelection[8])==0u && PreviousSelection[3]==2u;
+    return id63(PreviousSelection[1],PreviousSelection[2]) &&
+        id63(PreviousSelection[4],PreviousSelection[5]) && (PreviousSelection[3]>>1u)>=2u;
+}
+bool candidateValid()
+{
+    uint w,h; CandidateImage.GetDimensions(w,h);
+    if (w!=64u || h!=64u) return false;
+    if (!isfinite(OfferedTime) || OfferedTime<0 || OfferedTime<asfloat(PreviousSelection[6]) ||
+        !id63(ExpectedScopeLow,ExpectedScopeHigh) || !id63(ExpectedNonceLow,ExpectedNonceHigh) ||
+        (ParentSelector>>1u)==0u || (ParentSelector>>1u)==0x7fffffffu ||
+        ExpectedSelector!=selected(ParentSelector)) return false;
+    if (PreviousSelection[7]==0u)
+    {
+        if (ParentSelector!=2u || (ParentNonceLow|ParentNonceHigh)!=0u) return false;
+    }
+    else if (PreviousSelection[1]!=ExpectedScopeLow || PreviousSelection[2]!=ExpectedScopeHigh ||
+        PreviousSelection[3]!=ParentSelector || PreviousSelection[4]!=ParentNonceLow ||
+        PreviousSelection[5]!=ParentNonceHigh ||
+        (ParentNonceLow==ExpectedNonceLow && ParentNonceHigh==ExpectedNonceHigh)) return false;
+    uint n,s;
+    CandidateState.GetDimensions(n,s); if (n!=20u || s!=4u) return false;
+    CandidateGuard.GetDimensions(n,s);
+    bool indirect=Planes==2u || Profile!=0u || TrailPoints!=0u;
+    if (n!=(indirect?12u:8u) || s!=4u) return false;
+    CandidateReceipt.GetDimensions(n,s); if (n!=9u || s!=4u) return false;
+    CandidateSelector.GetDimensions(n,s); if (n!=1u || s!=4u) return false;
+    if (CandidateGuard[0]!=1u || CandidateGuard[1]!=ExpectedScopeLow || CandidateGuard[2]!=ExpectedScopeHigh ||
+        CandidateGuard[3]!=ExpectedSelector || CandidateGuard[4]!=ExpectedNonceLow ||
+        CandidateGuard[5]!=ExpectedNonceHigh || CandidateGuard[6]!=Planes || CandidateGuard[7]!=Capacity ||
+        CandidateState[0]!=1u || CandidateState[10]!=ExpectedSelector || CandidateSelector[0]!=ExpectedSelector ||
+        CandidateReceipt[0]!=1u || CandidateReceipt[1]!=ExpectedScopeLow || CandidateReceipt[2]!=ExpectedScopeHigh ||
+        CandidateReceipt[4]>0x7fffffffu || CandidateReceipt[5]>Capacity || CandidateReceipt[6]!=ParentSelector ||
+        CandidateReceipt[7]!=ExpectedNonceLow || CandidateReceipt[8]!=ExpectedNonceHigh ||
+        CandidateState[11]>Capacity || CandidateState[12]!=CandidateReceipt[3] ||
+        CandidateState[13]!=CandidateReceipt[4] ||
+        ((CandidateState[11]==0u)!=((CandidateState[12]|CandidateState[13])==0u)) ||
+        CandidateState[16]!=(TrailPoints!=0u?2u:1u) || CandidateState[17]!=Capacity ||
+        CandidateState[18]!=Planes-1u || CandidateState[19]!=(Profile|(TrailPoints<<8u))) return false;
+    for (uint j=0u;j<9u;++j) if (CandidateState[1u+j]!=CandidateReceipt[j]) return false;
+    uint edges=CandidateState[14],vertices=CandidateState[15];
+    if (TerminalFrame>1u || (TerminalFrame!=0u && (CandidateState[11]!=0u || vertices!=0u ||
+        CandidateReceipt[5]!=0u))) return false;
+    if (edges>(TrailPoints!=0u?Capacity*(TrailPoints-1u):Capacity-1u) ||
+        vertices<edges*6u*Planes || vertices>edges*6u*Planes*(Profile!=0u?16u:1u) ||
+        vertices%(6u*Planes)!=0u) return false;
+    if (indirect && (CandidateGuard[8]!=vertices || CandidateGuard[9]!=1u ||
+        CandidateGuard[10]!=0u || CandidateGuard[11]!=0u)) return false;
+    CandidateVertices.GetDimensions(n,s);
+    if (n!=Capacity*(TrailPoints!=0u?TrailPoints-1u:1u)*18u*Planes*(Profile!=0u?16u:1u) || s!=16u) return false;
+    // Guard proves complete geometry, not finite projection. Validate ALL
+    // vertices before adopting the image, never choose a partially dropped mesh.
+    for (uint v=0u;v<vertices;++v)
+    {
+        float4 p=CandidateVertices[v*3u],c=CandidateVertices[v*3u+1u],extra=CandidateVertices[v*3u+2u];
+        if (!all(isfinite(p)) || !all(isfinite(c)) || !all(isfinite(extra)) ||
+            p.w<0 || p.w>1 || (extra.x!=0 && extra.x!=1) ||
+            !all(isfinite(mul(ViewProjection,float4(p.xyz,1))))) return false;
+    }
+    return true; // Includes a valid empty/dead frame: adopt its CLEAR image.
+}
+[numthreads(1,1,1)]
+void ChooseCS(uint3 group:SV_GroupID)
+{
+    uint n,s; NextSelection.GetDimensions(n,s);
+    if (n!=12u || s!=4u || any(group!=0u)) return;
+    uint before; InterlockedCompareExchange(NextSelection[0],0u,4u,before);
+    if (before!=0u) return; // Immutable snapshot; never rewrite a published selection.
+    if (Capacity==0u || Capacity>256u || (Planes!=1u && Planes!=2u) || Profile>1u ||
+        (TrailPoints!=0u && (Capacity>64u || TrailPoints<2u || TrailPoints>8u)) || !previousValid())
+    { NextSelection[0]=2u; return; }
+    // Default is ENTIRE previous frame, including GPU-only clock/identity.
+    for (uint j=1u;j<12u;++j) NextSelection[j]=PreviousSelection[j];
+    NextSelection[8]=0u; NextSelection[9]=ExpectedNonceLow; NextSelection[10]=ExpectedNonceHigh;
+    if (candidateValid())
+    {
+        NextSelection[1]=ExpectedScopeLow; NextSelection[2]=ExpectedScopeHigh; NextSelection[3]=ExpectedSelector;
+        NextSelection[4]=ExpectedNonceLow; NextSelection[5]=ExpectedNonceHigh;
+        NextSelection[6]=asuint(OfferedTime); NextSelection[7]=1u; NextSelection[8]=1u;
+    }
+    DeviceMemoryBarrier();
+    InterlockedCompareExchange(NextSelection[0],4u,1u,before);
+    if (before!=4u) { uint ignored; InterlockedOr(NextSelection[0],2u,ignored); }
+}
+
+// Separate dispatch: the decision is immutable before any pixel reads it.
+// Result is a NEW exclusive linear UNorm image: no blending, no read/write alias.
+StructuredBuffer<uint> Choice;
+RWTexture2D<float4> ResultImage;
+RWStructuredBuffer<uint> ControlReceipt;
+// Runs AFTER composition. Fixed 64-byte control plane, no rendering payload.
+[numthreads(1,1,1)]
+void ReceiptCS(uint3 group:SV_GroupID)
+{
+    uint n,s; ControlReceipt.GetDimensions(n,s);
+    if (n!=16u || s!=4u || any(group!=0u)) return;
+    Choice.GetDimensions(n,s); if (n!=12u || s!=4u) return;
+    CandidateReceipt.GetDimensions(n,s); if (n!=9u || s!=4u) return;
+    if (Choice[0]!=1u) return;
+    uint before; InterlockedCompareExchange(ControlReceipt[0],0u,4u,before);
+    if (before!=0u) return; // Own the packet before ANY payload write.
+    ControlReceipt[1]=Choice[8];
+    for (uint j=0u;j<9u;++j) ControlReceipt[j+2u]=CandidateReceipt[j];
+    ControlReceipt[11]=Choice[3]; ControlReceipt[12]=Choice[6];
+    ControlReceipt[13]=Choice[11]|(TerminalFrame<<15u);
+    ControlReceipt[14]=Choice[9]; ControlReceipt[15]=Choice[10];
+    DeviceMemoryBarrier();
+    InterlockedCompareExchange(ControlReceipt[0],4u,1u,before);
+    if (before!=4u) { uint ignored; InterlockedOr(ControlReceipt[0],2u,ignored); }
+}
+[numthreads(8,8,1)]
+void ClearCS(uint3 index:SV_DispatchThreadID)
+{
+    uint w,h; ResultImage.GetDimensions(w,h);
+    if (w==64u && h==64u && index.x<w && index.y<h && index.z==0u)
+        ResultImage[index.xy]=float4(0,0,0,0);
+}
+[numthreads(8,8,1)]
+void ComposeCS(uint3 index:SV_DispatchThreadID)
+{
+    uint w,h,n,s; ResultImage.GetDimensions(w,h);
+    if (index.x>=w || index.y>=h || index.z!=0u) return;
+    uint pw,ph,cw,ch;
+    PreviousImage.GetDimensions(pw,ph); CandidateImage.GetDimensions(cw,ch);
+    Choice.GetDimensions(n,s);
+    if (w!=64u || h!=64u || n!=12u || s!=4u) return;
+    if (Choice[0]!=1u || Choice[8]>1u) return;
+    if (Choice[8]!=0u) { if (cw!=w || ch!=h) return; }
+    else if (pw!=w || ph!=h) return;
+    ResultImage[index.xy]=Choice[8]!=0u?CandidateImage.Load(int3(index.xy,0)):PreviousImage.Load(int3(index.xy,0));
+}

@@ -11,11 +11,38 @@ struct Particle {
 layout(set = 0, binding = 0, std430) readonly buffer ParticleBuffer { Particle particles[]; };
 layout(set = 0, binding = 1, rgba32f) uniform writeonly image2D particleOutput;
 layout(set = 0, binding = 2, std430) readonly buffer CustomBuffer { uint customValues[]; };
+#ifdef LIBRA_GPU_SELECTED_IMAGE
+layout(set = 0, binding = 3, std430) readonly buffer ReceiptBuffer { uint receipt[]; };
+layout(set = 0, binding = 4, std430) readonly buffer SelectorBuffer { uint frameSelector[]; };
+// Every uint is two EXACT 16-bit integers in float channels, never one float.
+vec4 packHeader(uint a, uint b) {
+    return vec4(float(a & 65535u), float(a >> 16u), float(b & 65535u), float(b >> 16u));
+}
+#endif
 layout(push_constant, std430) uniform PublishParameters { uint count; uint customStride; uint columns; uint stride; } publish;
 void main() {
     uint index = gl_GlobalInvocationID.x;
     if (index >= publish.count) return;
     ivec2 base = ivec2(int(index % publish.columns) * int(publish.stride), int(index / publish.columns));
+#ifdef LIBRA_GPU_SELECTED_IMAGE
+    uint source = receipt[6];
+    uint target = (((source >> 1u) + 1u) << 1u) | ((source & 1u) ^ 1u);
+    bool ready = receipt[0] == 1u && (source >> 1u) != 0u &&
+        (source >> 1u) != 0x7fffffffu && frameSelector[0] == target;
+    if (index == 0u) {
+        imageStore(particleOutput, ivec2(0, 0), ready ? packHeader(receipt[0], receipt[1]) : vec4(0.0));
+        imageStore(particleOutput, ivec2(1, 0), ready ? packHeader(receipt[2], receipt[3]) : vec4(0.0));
+        imageStore(particleOutput, ivec2(2, 0), ready ? packHeader(receipt[4], receipt[5]) : vec4(0.0));
+        imageStore(particleOutput, ivec2(3, 0), ready ? packHeader(receipt[6], receipt[7]) : vec4(0.0));
+        imageStore(particleOutput, ivec2(4, 0), ready ? packHeader(receipt[8], frameSelector[0]) : vec4(0.0));
+    }
+    base.y += 1;
+    if (!ready) {
+        for (uint block = 0u; block < publish.stride; ++block)
+            imageStore(particleOutput, base + ivec2(int(block), 0), vec4(0.0));
+        return;
+    }
+#endif
     Particle p = particles[index];
     imageStore(particleOutput, base, p.positionAge);
     imageStore(particleOutput, base + ivec2(1,0), p.velocityLifetime);

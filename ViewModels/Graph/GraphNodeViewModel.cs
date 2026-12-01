@@ -32,10 +32,12 @@ public sealed class GraphNodeViewModel : ObservableObject
     private bool? _previewExpanded;
     private bool _isSelected;
     private bool _isDetailsExpanded;
+    private bool _isAdvancedExpanded;
     private FCurveSnapshot? _curve;
     private IReadOnlyList<SignalTimelineKey>? _signalKeys;
     private IReadOnlyList<NodeParameterSnapshot>? _parameters;
     private string _diagnosticText = string.Empty;
+    private readonly Dictionary<NodeParameterEditorViewModel, string> _advancedEditorErrors = [];
 
     public Guid Id { get; }
 
@@ -154,6 +156,8 @@ public sealed class GraphNodeViewModel : ObservableObject
     // but do not offer an input connector on new constant/event nodes.
     public bool HasLegacyInput => HasPorts && Definition.InputPorts is null &&
         BaseDefinition.Kind.Value is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool" or "Signal");
+    public bool HasVisibleLegacyInput => HasLegacyInput && (IsAdvancedExpanded ||
+        !Definition.IsAdvancedInput(null) || _workspace.Connections.Any(c => c.Target == this && c.TargetPortId is null));
     public bool HasCustomInputs => HasPorts && Definition.InputPorts is { Count: > 0 };
     public bool IsCpuParticleAttributeStage =>
         BaseDefinition.Kind.Value is "CpuParticleAttributesInput" or "CpuParticleAttributesOutput" or "CpuParticleReadById";
@@ -201,6 +205,7 @@ public sealed class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(InputPorts));
         OnPropertyChanged(nameof(OutputPorts));
         OnPropertyChanged(nameof(CpuCustomPinNames));
+        RefreshAdvancedPresentation();
     }
 
     public IReadOnlyList<CpuCustomPinNameEntry> CpuCustomPinNames
@@ -221,7 +226,10 @@ public sealed class GraphNodeViewModel : ObservableObject
     {
         get
         {
-            var ports = Definition.InputPorts ?? [];
+            IReadOnlyList<GraphInputPortDefinition> ports = Definition.InputPorts ?? [];
+            if (ports.Any(port => port.DisplayNameKey is not null))
+                ports = ports.Select(port => port with
+                    { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name) }).ToArray();
             if (IsCpuParticleAttributeStage && ports.Count > 0)
             {
                 var namesMap = ReadCpuCustomPinNames();
@@ -263,8 +271,8 @@ public sealed class GraphNodeViewModel : ObservableObject
     }
     public bool HasLegacyOutput => HasPorts && Definition.OutputPorts is null;
     public bool HasCustomOutputs => HasPorts && Definition.OutputPorts is { Count: > 0 };
-    public int OutputColumn => HasLegacyInput || HasCustomInputs ? 2 : 0;
-    public int OutputColumnSpan => HasLegacyInput || HasCustomInputs ? 1 : 3;
+    public int OutputColumn => HasVisibleLegacyInput || VisibleInputPorts.Count > 0 ? 2 : 0;
+    public int OutputColumnSpan => HasVisibleLegacyInput || VisibleInputPorts.Count > 0 ? 1 : 3;
     public IReadOnlyList<GraphOutputPortDefinition> OutputPorts
     {
         get
@@ -283,13 +291,17 @@ public sealed class GraphNodeViewModel : ObservableObject
                         : port).ToArray();
                 }
             }
-            return ports;
+            return ports.Any(port => port.DisplayNameKey is not null)
+                ? ports.Select(port => port with
+                    { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name) }).ToArray()
+                : ports;
         }
     }
     public double OutputPortOffset(string? portId)
     {
-        for (var index = 0; index < OutputPorts.Count; index++)
-            if (OutputPorts[index].Id == portId) return 5 + index * 24;
+        var ports = VisibleOutputPorts;
+        for (var index = 0; index < ports.Count; index++)
+            if (ports[index].Id == portId) return 5 + index * 24;
         return 0;
     }
     internal const double MaxCommentSize = 1_000_000;
@@ -316,10 +328,10 @@ public sealed class GraphNodeViewModel : ObservableObject
         get
         {
             var maxInput = HasCustomInputs
-                ? InputPorts.Select(p => p.Name.Length).DefaultIfEmpty(0).Max()
-                : (HasLegacyInput ? 6 : 0);
+                ? VisibleInputPorts.Select(p => p.Name.Length).DefaultIfEmpty(0).Max()
+                : (HasVisibleLegacyInput ? 6 : 0);
             var maxOutput = HasCustomOutputs
-                ? OutputPorts.Select(p => p.Name.Length).DefaultIfEmpty(0).Max()
+                ? VisibleOutputPorts.Select(p => p.Name.Length).DefaultIfEmpty(0).Max()
                 : (HasLegacyOutput ? 6 : 0);
             var left = maxInput > 0 ? maxInput * 7.5 + 32 : 0;
             var right = maxOutput > 0 ? maxOutput * 7.5 + 32 : 0;
@@ -388,6 +400,12 @@ public sealed class GraphNodeViewModel : ObservableObject
         "Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool";
     public bool HasExpandableParameters => HasParameters && !HasConstantEditor;
     public IReadOnlyList<NodeParameterEditorViewModel> InlineParameters { get; private set; }
+    public IReadOnlyList<NodeParameterEditorViewModel> VisibleInlineParameters =>
+        InlineParameters.Where(parameter => !parameter.IsAdvanced || IsAdvancedExpanded || parameter.HasConnection).ToArray();
+    public IReadOnlyList<NodeParameterEditorViewModel> ConnectedAdvancedInlineParameters =>
+        InlineParameters.Where(parameter => parameter.IsAdvanced && parameter.HasConnection).ToArray();
+    public bool ShowConnectedAdvancedInlineParameters =>
+        !IsDetailsExpanded && !HasConstantEditor && ConnectedAdvancedInlineParameters.Count > 0;
     internal double RenderedHeight { get; set; } = 80;
     private Dictionary<string, Point> _inputAnchors = [];
     private Dictionary<string, Point> _outputAnchors = [];
@@ -397,8 +415,9 @@ public sealed class GraphNodeViewModel : ObservableObject
         new Point(RenderedWidth - PortHorizontalOffset, PortCenterOffset + OutputPortOffset(id)));
     private double InputPortOffset(string? id)
     {
-        for (var index = 0; index < InputPorts.Count; index++)
-            if (InputPorts[index].Id == id) return 5 + index * 24;
+        var ports = VisibleInputPorts;
+        for (var index = 0; index < ports.Count; index++)
+            if (ports[index].Id == id) return 5 + index * 24;
         return 0;
     }
 
@@ -415,7 +434,78 @@ public sealed class GraphNodeViewModel : ObservableObject
     public bool IsDetailsExpanded
     {
         get => _isDetailsExpanded;
-        set => SetProperty(ref _isDetailsExpanded, value);
+        set
+        {
+            if (SetProperty(ref _isDetailsExpanded, value))
+                OnPropertyChanged(nameof(ShowConnectedAdvancedInlineParameters));
+        }
+    }
+
+    public bool IsAdvancedExpanded
+    {
+        get => _isAdvancedExpanded;
+        set
+        {
+            if (SetProperty(ref _isAdvancedExpanded, value)) RefreshAdvancedPresentation();
+        }
+    }
+
+    public bool HasAdvanced => VisibleParameters(Definition).Any(parameter => parameter.Advanced) ||
+        (HasLegacyInput && Definition.IsAdvancedInput(null)) ||
+        (Definition.InputPorts?.Any(port => Definition.IsAdvancedInput(port.Id)) ?? false) ||
+        (Definition.OutputPorts?.Any(port => port.Advanced) ?? false);
+
+    public IReadOnlyList<GraphInputPortDefinition> VisibleInputPorts => InputPorts.Where(port =>
+        IsAdvancedExpanded || !Definition.IsAdvancedInput(port.Id) ||
+        _workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port.Id)).ToArray();
+
+    public IReadOnlyList<GraphOutputPortDefinition> VisibleOutputPorts => OutputPorts.Where(port =>
+        IsAdvancedExpanded || !Definition.IsAdvancedOutput(port.Id) ||
+        _workspace.Connections.Any(connection => connection.Source == this && connection.SourcePortId == port.Id)).ToArray();
+
+    public string AdvancedSummary
+    {
+        get
+        {
+            var changed = VisibleParameters(Definition).Count(parameter => parameter.Advanced &&
+                !NodeParameter.ValuesEqual(GetParameterValue(parameter), parameter.DefaultValue));
+            var connected = _workspace.Connections.Count(connection =>
+                connection.Target == this && Definition.IsAdvancedInput(connection.TargetPortId) ||
+                connection.Source == this && Definition.IsAdvancedOutput(connection.SourcePortId));
+            var errors = _advancedEditorErrors.Keys.Select(editor => editor.Id).Distinct(StringComparer.Ordinal).Count();
+            return LocalizationService.Shared.Get("Panels.AdvancedSummary", changed, connected, errors) +
+                (HasDiagnostics ? " " + LocalizationService.Shared.Get("Panels.AdvancedNodeDiagnostic") : "");
+        }
+    }
+
+    internal void SetAdvancedEditorStatus(NodeParameterEditorViewModel editor, string status)
+    {
+        if (string.IsNullOrEmpty(status)) _advancedEditorErrors.Remove(editor);
+        else _advancedEditorErrors[editor] = status;
+        OnPropertyChanged(nameof(AdvancedSummary));
+    }
+
+    internal void ClearAdvancedEditorErrors(string id)
+    {
+        foreach (var editor in _advancedEditorErrors.Keys.Where(editor => editor.Id == id).ToArray())
+            editor.ClearStatus();
+    }
+
+    internal void RefreshAdvancedPresentation()
+    {
+        foreach (var parameter in InlineParameters.Where(parameter => parameter.IsAdvanced))
+            parameter.Refresh();
+        OnPropertyChanged(nameof(HasAdvanced));
+        OnPropertyChanged(nameof(VisibleInputPorts));
+        OnPropertyChanged(nameof(VisibleOutputPorts));
+        OnPropertyChanged(nameof(VisibleInlineParameters));
+        OnPropertyChanged(nameof(ConnectedAdvancedInlineParameters));
+        OnPropertyChanged(nameof(ShowConnectedAdvancedInlineParameters));
+        OnPropertyChanged(nameof(HasVisibleLegacyInput));
+        OnPropertyChanged(nameof(OutputColumn));
+        OnPropertyChanged(nameof(OutputColumnSpan));
+        OnPropertyChanged(nameof(RenderedWidth));
+        OnPropertyChanged(nameof(AdvancedSummary));
     }
 
     public string Name
@@ -489,9 +579,15 @@ public sealed class GraphNodeViewModel : ObservableObject
     internal void RefreshLocalizedText()
     {
         OnPropertyChanged(nameof(OriginalNodeName));
-        if (BaseDefinition.Kind.Value is "EffectAge" or "InstanceAge") OnPropertyChanged(nameof(OutputPorts));
+        if (BaseDefinition.Kind.Value is "EffectAge" or "InstanceAge" ||
+            Definition.OutputPorts?.Any(port => port.DisplayNameKey is not null) == true)
+        {
+            OnPropertyChanged(nameof(OutputPorts));
+            OnPropertyChanged(nameof(RenderedWidth));
+        }
         OnPropertyChanged(nameof(DisplayName));
-        if (IsPreviewDebugDraw || Definition.Kind.Value == "Transform" || ProceduralResourceSchema.IsMetadata(Definition.Kind)) OnPropertyChanged(nameof(InputPorts));
+        if (IsPreviewDebugDraw || Definition.Kind.Value == "Transform" || ProceduralResourceSchema.IsMetadata(Definition.Kind) ||
+            Definition.InputPorts?.Any(port => port.DisplayNameKey is not null) == true) OnPropertyChanged(nameof(InputPorts));
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(HeaderHelp));
         OnPropertyChanged(nameof(HeaderHelpToolTip));
@@ -501,6 +597,7 @@ public sealed class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(PreviewSignalSendHelp));
         OnPropertyChanged(nameof(PreviewDebugDrawStatus));
         OnPropertyChanged(nameof(CpuSpriteDrawSummary));
+        RefreshAdvancedPresentation();
     }
     internal void RefreshLifecyclePresentation()
     {
@@ -520,6 +617,7 @@ public sealed class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(BorderBrush));
         OnPropertyChanged(nameof(HeaderHelp));
         OnPropertyChanged(nameof(HeaderHelpToolTip));
+        OnPropertyChanged(nameof(AdvancedSummary));
     }
 
     public string PortType => Definition.PortType;
@@ -669,9 +767,19 @@ public sealed class GraphNodeViewModel : ObservableObject
 
     internal void SetParametersValue(IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
+        var oldParameters = _parameters;
         var oldSchema = SchemaValue(_parameters);
         if (SetProperty(ref _parameters, parameters, nameof(Parameters)))
         {
+            foreach (var id in _advancedEditorErrors.Keys.Select(editor => editor.Id).Distinct(StringComparer.Ordinal).ToArray())
+            {
+                var definition = _definition.Parameters.FirstOrDefault(parameter => parameter.Id == id);
+                if (definition is null) { ClearAdvancedEditorErrors(id); continue; }
+                JsonElement Value(IReadOnlyList<NodeParameterSnapshot>? values) =>
+                    values?.FirstOrDefault(item => item.Id == id && item.Type == definition.Type)?.Value ?? definition.DefaultValue;
+                if (!NodeParameter.ValuesEqual(Value(oldParameters), Value(parameters)))
+                    ClearAdvancedEditorErrors(id);
+            }
             if (!SchemaValuesEqual(oldSchema, SchemaValue(_parameters)) || IsAnyReroute)
                 RefreshEffectiveDefinition();
             foreach (var parameter in InlineParameters) parameter.Refresh();
@@ -685,6 +793,7 @@ public sealed class GraphNodeViewModel : ObservableObject
             OnPropertyChanged(nameof(IsLocked));
             RefreshInlinePresentation();
             RefreshLifecyclePresentation();
+            RefreshAdvancedPresentation();
             _workspace.RefreshTypeDiagnostics();
         }
     }
@@ -716,6 +825,7 @@ public sealed class GraphNodeViewModel : ObservableObject
         var effective = EffectiveDefinition(_baseDefinition, _parameters, ChildGraph);
         if (ReferenceEquals(effective, _definition)) return;
         if (!SetProperty(ref _definition, effective, nameof(Definition))) return;
+        foreach (var parameter in InlineParameters) parameter.Dispose();
         InlineParameters = VisibleParameters(effective)
             .Select(parameter => new NodeParameterEditorViewModel(_workspace, this, parameter)).ToArray();
         OnPropertyChanged(nameof(InlineParameters));
@@ -740,6 +850,7 @@ public sealed class GraphNodeViewModel : ObservableObject
         RemoveDynamicInputCommand.NotifyCanExecuteChanged();
         AddDynamicOutputCommand.NotifyCanExecuteChanged();
         RemoveDynamicOutputCommand.NotifyCanExecuteChanged();
+        RefreshAdvancedPresentation();
     }
 
     internal void ApplyResolvedDefinition(GraphNodeDefinition definition)

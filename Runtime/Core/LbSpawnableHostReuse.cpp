@@ -44,10 +44,18 @@ Result SpawnableHost::Impl::recycleCpuWorld(TemplateState &state, InstanceInfo &
     {
         return Result::Ok;
     }
-    const auto result = instance.cpuParticles->resetForPoolReuse();
+    auto result = instance.cpuParticles->resetForPoolReuse();
     if (result != Result::Ok)
     {
         return result;
+    }
+    if (options.cpuTopologyJournal)
+    {
+        result = instance.cpuParticles->enableAllLifecycleJournals(options.cpuTopologyJournalCapacityPerSystem);
+        if (result != Result::Ok)
+        {
+            return result;
+        }
     }
     // Storage is reserved before playback. Never allocate a bank entry on return.
     if (state.idleCpuWorlds.size() == state.idleCpuWorlds.capacity())
@@ -88,6 +96,14 @@ Result SpawnableHost::prepareForPoolReuse() noexcept
                 if (result != Result::Ok)
                 {
                     return result;
+                }
+                if (host.options.cpuTopologyJournal)
+                {
+                    result = world->enableAllLifecycleJournals(host.options.cpuTopologyJournalCapacityPerSystem);
+                    if (result != Result::Ok)
+                    {
+                        return result;
+                    }
                 }
                 state->idleCpuWorlds.push_back(std::move(world));
             }

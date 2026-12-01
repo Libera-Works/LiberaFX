@@ -1,0 +1,28 @@
+#include "/Engine/Private/Common.ush"
+#include "/LibraGpu/Private/LibraGpuRibbonVaryings.ush"
+
+StructuredBuffer<float4> Geometry;
+float4x4 TranslatedLocalToWorld;
+float4x4 ViewProjection;
+
+RibbonOutput MainVS(uint vertexId : SV_VertexID)
+{
+    RibbonOutput output = (RibbonOutput)0;
+    float4 a = Geometry[vertexId * 3];
+    float4 b = Geometry[vertexId * 3 + 1];
+    float4 c = Geometry[vertexId * 3 + 2];
+    float3 translated = mul(float4(a.xyz, 1), TranslatedLocalToWorld).xyz;
+    output.position = mul(float4(translated, 1), ViewProjection);
+    output.color = b;
+    output.uv = float2(a.w, c.x);
+    output.translatedWorld = translated;
+    output.valid = all(isfinite(output.position)) && all(isfinite(translated)) ? 1 : 0;
+    return output;
+}
+
+// Explicit diagnostic preview only. This is not the authored material.
+float4 MainPreviewPS(RibbonOutput input) : SV_Target0
+{
+    clip(input.valid - 0.5);
+    return float4(input.color.rgb * View.PreExposure, input.color.a);
+}

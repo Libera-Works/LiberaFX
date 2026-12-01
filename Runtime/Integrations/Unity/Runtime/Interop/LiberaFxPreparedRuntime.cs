@@ -18,9 +18,16 @@ namespace LiberaFx.Unity
     }
     internal static unsafe class PreparedNative
     {
+#if UNITY_IOS && !UNITY_EDITOR
+        private const string Library = "__Internal";
+#else
         private const string Library = "liberafx_native";
+#endif
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_pool_create(byte* bytes, ulong count, ref PreparedHostOptions options, out ulong pool);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_spawnable_host_pool_create_with_cpu_topology(byte* bytes, ulong count,
+            ref PreparedHostOptions options, ref CpuTopologyJournalOptions journal, out ulong pool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_pool_acquire(ulong pool, out ulong host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -56,6 +63,20 @@ namespace LiberaFx.Unity
             ulong value;
             fixed (byte* source = bytes)
                 result = PreparedNative.libra_spawnable_host_pool_create(source, (ulong)bytes.Length, ref options, out value);
+            if (result == NativeResult.Ok) pool = new NativePreparedHostPool(value);
+            return result;
+        }
+        public static NativeResult CreateWithCpuTopology(byte[] bytes, PreparedHostOptions options,
+            CpuTopologyJournalOptions journal, out NativePreparedHostPool pool)
+        {
+            pool = null;
+            if (bytes == null || bytes.Length == 0) return NativeResult.InvalidArgument;
+            NativeAbi.ValidateLayout();
+            NativeResult result;
+            ulong value;
+            fixed (byte* source = bytes)
+                result = PreparedNative.libra_spawnable_host_pool_create_with_cpu_topology(
+                    source, (ulong)bytes.Length, ref options, ref journal, out value);
             if (result == NativeResult.Ok) pool = new NativePreparedHostPool(value);
             return result;
         }

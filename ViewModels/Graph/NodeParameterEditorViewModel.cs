@@ -10,7 +10,7 @@ using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
-public sealed class NodeParameterEditorViewModel : ObservableObject
+public sealed class NodeParameterEditorViewModel : ObservableObject, IDisposable
 {
     private readonly GraphWorkspaceViewModel _graph;
     private readonly GraphNodeViewModel _node;
@@ -21,6 +21,7 @@ public sealed class NodeParameterEditorViewModel : ObservableObject
     private readonly bool _hasInspectorTargetGuard;
     private readonly AssetBrowserCoordinator? _assetBrowser;
     private string _status = string.Empty;
+    private bool _disposed;
 
     public string Name => IsMaterialSlot ? LocalizationService.Shared.Get("Resources.MaterialSlot", MaterialSlot) :
         _exposed is { Category.Length: > 0 } item
@@ -31,6 +32,7 @@ public sealed class NodeParameterEditorViewModel : ObservableObject
         : Name;
     public string Type => _definition.Type;
     public string Id => _definition.Id;
+    public bool IsAdvanced => _definition.Advanced;
     private int MaterialSlot => RenderNodeSchema.TryGetMaterialSlot(Id, out var slot) ? slot : -1;
     public bool IsMaterialSlot => _exposed is null && RenderNodeSchema.IsRenderNode(_node.Definition) && MaterialSlot >= 0;
     private GraphConnectionViewModel? InputConnection => _exposed is not null ? null : _graph.Connections.FirstOrDefault(connection =>
@@ -130,7 +132,11 @@ public sealed class NodeParameterEditorViewModel : ObservableObject
     {
         get => _status.StartsWith("Messages.", StringComparison.Ordinal)
             ? LocalizationService.Shared.Get(_status) : _status;
-        private set => SetProperty(ref _status, value);
+        private set
+        {
+            if (SetProperty(ref _status, value) && IsAdvanced)
+                _node.SetAdvancedEditorStatus(this, value);
+        }
     }
     public string JsonValue => Value.GetRawText();
     internal JsonElement InspectorValue => Value.Clone();
@@ -144,6 +150,9 @@ public sealed class NodeParameterEditorViewModel : ObservableObject
             EnumValues.FirstOrDefault(item => item.Value == EnumValue)?.Name ?? ValueText,
         _ => ValueText
     };
+    public string InlineDisplayValue => IsAdvanced && HasConnection
+        ? LocalizationService.Shared.Get("Panels.AdvancedConnectedFallback", DisplayValue)
+        : DisplayValue;
     private JsonElement Value => _exposed is { } item
         ? _node.GroupOverrides?.FirstOrDefault(value => value.ItemId == item.Id)?.Components[0].Value ?? _definition.DefaultValue
         : _node.GetParameterValue(_definition);
@@ -360,6 +369,7 @@ public sealed class NodeParameterEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(ColorValue));
         OnPropertyChanged(nameof(ColorComponents));
         OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(InlineDisplayValue));
     }
 
     private string Component(int index)
@@ -383,6 +393,7 @@ public sealed class NodeParameterEditorViewModel : ObservableObject
 
     private bool SetValue(JsonElement value)
     {
+        if (_disposed) return false;
         if ((_hasInspectorTargetGuard || _exposed is not null) && !IsCurrentInspectorTarget()) return false;
         if (HasConnection || IsEffectiveLocked) return false;
         try
@@ -403,8 +414,17 @@ public sealed class NodeParameterEditorViewModel : ObservableObject
 
     private void Reject(string message)
     {
+        if (_disposed) return;
         Status = message;
         Refresh();
     }
 
+    internal void ClearStatus() => Status = string.Empty;
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        ClearStatus();
+    }
 }

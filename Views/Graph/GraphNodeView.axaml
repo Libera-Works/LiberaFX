@@ -73,10 +73,20 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                     </ToggleButton>
-                    <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayName}"
-                               Foreground="{DynamicResource EffectForegroundBrush}"
-                               FontWeight="SemiBold" />
+                    <ToggleButton x:Name="AdvancedToggle" DockPanel.Dock="Right" IsVisible="{Binding HasAdvanced}"
+                                  IsChecked="{Binding IsAdvancedExpanded, Mode=TwoWay}"
+                                  Content="{DynamicResource Text.Panels.Advanced}"
+                                  ToolTip.Tip="{Binding AdvancedSummary}"
+                                  AutomationProperties.Name="{DynamicResource Text.Panels.Advanced}"
+                                  AutomationProperties.HelpText="{Binding AdvancedSummary}" />
+                    <StackPanel>
+                        <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayName}"
+                                   Foreground="{DynamicResource EffectForegroundBrush}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding AdvancedSummary}" IsVisible="{Binding HasAdvanced}"
+                                   TextWrapping="Wrap" FontSize="10"
+                                   Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                    </StackPanel>
                 </DockPanel>
             </Border>
             <StackPanel x:Name="LifecycleSummaryPanel" Grid.Row="1" Margin="8,4,8,2" Spacing="2"
@@ -108,7 +118,7 @@
                   ColumnDefinitions="*,12,*">
                 <StackPanel Orientation="Horizontal"
                             Spacing="4"
-                            IsVisible="{Binding HasLegacyInput}"
+                            IsVisible="{Binding HasVisibleLegacyInput}"
                             VerticalAlignment="Center">
                     <Button Width="18"
                             Height="18"
@@ -126,7 +136,7 @@
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource EffectForegroundBrush}" />
                 </StackPanel>
-                <ItemsControl ItemsSource="{Binding InputPorts}" IsVisible="{Binding HasCustomInputs}"
+                <ItemsControl ItemsSource="{Binding VisibleInputPorts}" IsVisible="{Binding HasCustomInputs}"
                               Grid.ColumnSpan="{Binding InputColumnSpan}"
                               HorizontalAlignment="Stretch" VerticalAlignment="Top">
                     <ItemsControl.ItemTemplate>
@@ -188,7 +198,7 @@
                                  Fill="{Binding PortBrush}" />
                     </Border>
                 </StackPanel>
-                <ItemsControl ItemsSource="{Binding OutputPorts}"
+                <ItemsControl ItemsSource="{Binding VisibleOutputPorts}"
                               IsVisible="{Binding HasCustomOutputs}"
                               HorizontalAlignment="Stretch" VerticalAlignment="Top">
                     <ItemsControl.ItemTemplate>
@@ -263,10 +273,27 @@
                                   AutomationProperties.Name="{DynamicResource Text.Editor.DynamicPins.RemoveOutput}" />
             </StackPanel>
             <Border Grid.Row="4" IsVisible="{Binding HasConstantEditor}" Padding="8,2,8,8">
-                <ItemsControl x:Name="ConstantEditors" ItemsSource="{Binding InlineParameters}">
+                <ItemsControl x:Name="ConstantEditors" ItemsSource="{Binding VisibleInlineParameters}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
                             <viewsControls:ParameterEditorHost Compact="True" WrapVectorComponents="True" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <Border Grid.Row="4" Padding="8,5" IsVisible="{Binding ShowConnectedAdvancedInlineParameters}"
+                    BorderThickness="0,1,0,0" BorderBrush="{DynamicResource EffectBorderBrush}">
+                <ItemsControl ItemsSource="{Binding ConnectedAdvancedInlineParameters}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
+                                <TextBlock Text="{Binding Name}"
+                                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                                <TextBlock Grid.Column="1" Text="{Binding InlineDisplayValue}"
+                                           ToolTip.Tip="{Binding InlineDisplayValue}"
+                                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource EffectForegroundBrush}" />
+                            </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -279,14 +306,14 @@
                         <Binding Path="HasExpandableParameters" />
                     </MultiBinding>
                 </Border.IsVisible>
-                <ItemsControl ItemsSource="{Binding InlineParameters}">
+                <ItemsControl ItemsSource="{Binding VisibleInlineParameters}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
                                 <TextBlock Text="{Binding Name}"
                                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                                <TextBlock Grid.Column="1" Text="{Binding DisplayValue}"
-                                           ToolTip.Tip="{Binding DisplayValue}"
+                                <TextBlock Grid.Column="1" Text="{Binding InlineDisplayValue}"
+                                           ToolTip.Tip="{Binding InlineDisplayValue}"
                                            HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource EffectForegroundBrush}" />
                             </Grid>

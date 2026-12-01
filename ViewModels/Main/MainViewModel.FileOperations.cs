@@ -13,6 +13,7 @@ using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.ViewModels.Main;
 
@@ -125,6 +126,11 @@ public sealed partial class MainViewModel
         try
         {
             var snapshot = document.Workspace.CreateSnapshot();
+            if (TryGetTopologyExportWarning(snapshot, out var warningKey, out var warningArgs))
+            {
+                SetFileStatus(warningKey, warningArgs);
+                return;
+            }
             byte[] bytes;
             if (PreviewResourceBindings.HasMappings(snapshot))
             {
@@ -173,6 +179,248 @@ public sealed partial class MainViewModel
         }
         catch (OperationCanceledException) { }
         finally { file?.Dispose(); }
+    }
+
+    private Task ExportCpuRibbonDiagnosticAsync() => ExportCpuRibbonAsync(directMaterial: false);
+    private Task ExportCpuRibbonMaterialAsync() => ExportCpuRibbonAsync(directMaterial: true);
+
+    private async Task ExportCpuSpriteTopologyAsync()
+    {
+        var document = ActiveDocument;
+        if (document is null) { SetFileStatus("Messages.NoDocumentToExport"); return; }
+        if (_storageProvider is null) { SetFileStatus("Messages.FilePickerUnavailable"); return; }
+        var workspace = document.Workspace;
+        IStorageFile? file = null;
+        try
+        {
+            if (!ReferenceEquals(ActiveGraphProvider.Graph, workspace) || !workspace.IsRootGraph ||
+                workspace.SelectedNodes.Count != 1 || workspace.SelectedNode is not { } selected)
+                throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.SpriteTopology.SelectRoot"));
+            var snapshot = workspace.CreateSnapshot();
+            if (snapshot.Nodes.Count != 1 || snapshot.Nodes[0].Id != selected.Id)
+                throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.SpriteTopology.SelectRoot"));
+            var bytes = ExperimentalCpuSpriteTopologyPackage.CompileAuthored(snapshot);
+            file = await _storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = LocalizationService.Shared.Get("Cpu.SpriteTopology.Picker"),
+                DefaultExtension = "lfxp",
+                SuggestedFileName = Path.GetFileNameWithoutExtension(document.FileName) + ".sprite-topology-experimental.lfxp",
+                FileTypeChoices = [new FilePickerFileType(LocalizationService.Shared.Get("Cpu.SpriteTopology.FileType"))
+                    { Patterns = ["*.lfxp"] }]
+            });
+            if (file is null) return;
+            var path = file.TryGetLocalPath();
+            if (path is null || !Path.IsPathFullyQualified(path) ||
+                !path.EndsWith(".lfxp", StringComparison.OrdinalIgnoreCase) || new Uri(path).IsUnc ||
+                OperatingSystem.IsWindows() && path.AsSpan(Path.GetPathRoot(path)!.Length).Contains(':'))
+                throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.Diagnostic.LocalPath"));
+            if (!ReferenceEquals(ActiveDocument, document) || !ReferenceEquals(ActiveGraphProvider.Graph, workspace) ||
+                !workspace.IsRootGraph || workspace.SelectedNodes.Count != 1 || workspace.SelectedNode?.Id != selected.Id ||
+                !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
+                throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.SpriteTopology.Changed"));
+            using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            await stream.WriteAsync(bytes);
+            SetFileStatus("Cpu.SpriteTopology.Saved", file.Name);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (IsFileOperationException(ex) ||
+                                   ex is InvalidDataException or InvalidOperationException or ArgumentException)
+        { SetFileStatus("Cpu.SpriteTopology.Failed", ex.Message); }
+        finally { file?.Dispose(); }
+    }
+
+    private async Task ExportCpuRibbonAsync(bool directMaterial)
+    {
+        var document = ActiveDocument;
+        if (document is null) { SetFileStatus("Messages.NoDocumentToExport"); return; }
+        if (_storageProvider is null) { SetFileStatus("Messages.FilePickerUnavailable"); return; }
+        var workspace = document.Workspace;
+        if (!ReferenceEquals(ActiveGraphProvider.Graph, workspace) || !workspace.IsRootGraph ||
+            workspace.SelectedNodes.Count != 1 || workspace.SelectedNode is not { } selected)
+        {
+            SetFileStatus(directMaterial ? "Cpu.MaterialExperiment.SelectSystem" : "Cpu.Diagnostic.SelectSystem");
+            return;
+        }
+        var snapshot = workspace.CreateSnapshot();
+        var gpu = GpuParticleEditorService.IsGpu(selected.Definition.Kind);
+        Guid rendererId = Guid.Empty, materialNodeId = Guid.Empty;
+        var cpuCross = !gpu && ParticleTopology.Read(selected.Parameters) is
+            ({ Version: ParticleTopology.CrossDiagnosticVersion, Ribbon: ParticleRibbonMode.Cross } or
+             { Version: ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion });
+        if (directMaterial && !cpuCross && ParticleTopology.DescribeDrafts(snapshot).Count != 0)
+        {
+            SetFileStatus("Cpu.MaterialExperiment.RemoveDraft");
+            return;
+        }
+        if (!gpu && !TryGetCpuDiagnosticSelection(snapshot, selected.Id, out rendererId, out materialNodeId))
+        {
+            SetFileStatus(directMaterial ? "Cpu.MaterialExperiment.SelectSystem" : "Cpu.Diagnostic.SelectSystem");
+            return;
+        }
+        if (gpu && GpuParticleEditorService.ReadState(selected).Program is not { Version: 2 })
+        {
+            SetFileStatus("Gpu.Diagnostic.EnableFirst");
+            return;
+        }
+        if (directMaterial)
+        {
+            try
+            {
+                if (gpu)
+                    materialNodeId = ExperimentalGpuRibbonDelivery.ValidateGraphProfile(snapshot, selected.Id).Material.Id;
+                else if (cpuCross)
+                    ExperimentalCpuRibbonPackage.ValidateCrossMaterialGraph(snapshot, selected.Id, rendererId);
+                else
+                    ExperimentalCpuRibbonPackage.ValidateGraphProfile(snapshot, selected.Id, rendererId);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException)
+            {
+                SetFileStatus("Cpu.MaterialExperiment.Failed", ex.Message);
+                return;
+            }
+        }
+        if (!gpu && !directMaterial && ParticleTopology.Read(snapshot.Nodes.Single(node => node.Id == selected.Id).Parameters)
+            is not { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion })
+        {
+            SetFileStatus("Cpu.Diagnostic.EnableFirst");
+            return;
+        }
+        if (!directMaterial)
+        {
+            try
+            {
+                if (gpu) ExperimentalGpuRibbonDiagnostic.ValidateGraphProfile(snapshot, selected.Id);
+                else ExperimentalCpuRibbonPackage.ValidateDiagnosticGraph(snapshot, selected.Id, rendererId);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException)
+            {
+                SetFileStatus(gpu ? "Gpu.Diagnostic.Preflight" : "Cpu.Diagnostic.Preflight", ex.Message);
+                return;
+            }
+        }
+        var peers = PreviewTelemetry.Clients()
+            .Where(peer => PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
+        if (peers.Length != 1)
+        {
+            SetFileStatus(directMaterial ? "Cpu.MaterialExperiment.OnePeer" : "Cpu.Diagnostic.OnePeer");
+            return;
+        }
+        IStorageFile? file = null;
+        try
+        {
+            file = await _storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = LocalizationService.Shared.Get(directMaterial ? "Cpu.MaterialExperiment.PickerTitle" : "Cpu.Diagnostic.PickerTitle"),
+                DefaultExtension = "lfxp",
+                SuggestedFileName = Path.GetFileNameWithoutExtension(document.FileName) +
+                    (directMaterial ? ".cooked-material-experimental.lfxp" : ".pie-color.lfxp"),
+                FileTypeChoices = [new FilePickerFileType(LocalizationService.Shared.Get(
+                    directMaterial ? "Cpu.MaterialExperiment.FileType" : "Cpu.Diagnostic.FileType"))
+                    { Patterns = ["*.lfxp"] }]
+            });
+            if (file is null) return;
+            var path = file.TryGetLocalPath();
+            if (path is null || !Path.IsPathFullyQualified(path) ||
+                !path.EndsWith(".lfxp", StringComparison.OrdinalIgnoreCase) || new Uri(path).IsUnc ||
+                OperatingSystem.IsWindows() && path.AsSpan(Path.GetPathRoot(path)!.Length).Contains(':'))
+            {
+                SetFileStatus("Cpu.Diagnostic.LocalPath");
+                return;
+            }
+            var resolver = gpu && !directMaterial ? null : await PreviewResourceBindings.ResolveCpuRibbonDiagnosticAsync(
+                snapshot, materialNodeId, PreviewAssets, peers[0].ClientId, CancellationToken.None);
+            var project = gpu && !directMaterial ? await PreviewResourceBindings.ResolveGpuDiagnosticProjectAsync(
+                PreviewAssets, peers[0].ClientId, CancellationToken.None) : null;
+            if (!ReferenceEquals(ActiveDocument, document) ||
+                !ReferenceEquals(ActiveGraphProvider.Graph, workspace) || !workspace.IsRootGraph ||
+                workspace.SelectedNodes.Count != 1 || workspace.SelectedNode?.Id != selected.Id ||
+                JsonSerializer.Serialize(workspace.CreateSnapshot()) != JsonSerializer.Serialize(snapshot))
+            {
+                SetFileStatus(directMaterial ? "Cpu.MaterialExperiment.Changed" : "Cpu.Diagnostic.Changed");
+                return;
+            }
+            if (directMaterial && gpu)
+                ExperimentalGpuRibbonDelivery.SaveCookedCarrier(path, snapshot, resolver!, selected.Id);
+            else if (directMaterial && cpuCross)
+                ExperimentalCpuRibbonPackage.SaveCrossMaterialDelivery(path, snapshot, resolver!, selected.Id, rendererId);
+            else if (directMaterial)
+                ExperimentalCpuRibbonPackage.SaveDirectMaterialDelivery(path, snapshot, resolver!, selected.Id, rendererId, 1, 1);
+            else if (gpu) ExperimentalGpuRibbonDiagnostic.Save(path, snapshot, project!, selected.Id);
+            else ExperimentalCpuRibbonPackage.SaveColorDiagnosticDelivery(path, snapshot, resolver!, selected.Id, rendererId);
+            SetFileStatus(directMaterial ? "Cpu.MaterialExperiment.SavedPair" :
+                gpu ? "Gpu.Diagnostic.SavedPair" : "Cpu.Diagnostic.SavedPair",
+                file.Name, Path.GetFileName(Path.ChangeExtension(path, ".lfxribbon.json")));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (IsFileOperationException(ex) ||
+                                   ex is InvalidDataException or InvalidOperationException or ArgumentException or TimeoutException or
+                                       LibraGpu.Core.GpuValidationException)
+        {
+            SetFileStatus(ex is IOException or UnauthorizedAccessException
+                ? "Cpu.Diagnostic.SaveRecovery"
+                : directMaterial ? "Cpu.MaterialExperiment.Failed" : "Cpu.Diagnostic.Failed", ex.Message);
+        }
+        finally { file?.Dispose(); }
+    }
+
+    internal static bool TryGetCpuDiagnosticSelection(GraphSnapshot snapshot, Guid selectedId,
+        out Guid rendererId, out Guid materialNodeId)
+    {
+        rendererId = materialNodeId = Guid.Empty;
+        var system = snapshot.Nodes.SingleOrDefault(node => node.Id == selectedId);
+        if (system is null || !CpuParticleSchema.IsContainer(system.Kind) || system.ChildGraph is not { } child)
+            return false;
+        var renderers = child.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)).ToArray();
+        var materials = snapshot.Nodes.Where(node =>
+            GraphNodeDefinition.Find(node.Kind)?.TypeName == "EngineMaterial").ToArray();
+        if (renderers.Length != 1 || materials.Length != 1) return false;
+        rendererId = renderers[0].Id;
+        materialNodeId = materials[0].Id;
+        return true;
+    }
+
+    internal static bool TryGetTopologyExportWarning(GraphSnapshot snapshot, out string key, out object?[] args)
+    {
+        var draft = ParticleTopology.DescribeDrafts(snapshot).FirstOrDefault();
+        if (draft is null)
+        {
+            key = "";
+            args = [];
+            return false;
+        }
+
+        var scope = snapshot;
+        var path = new List<GraphNodeSnapshot>();
+        foreach (var id in draft.ContainerPath)
+        {
+            var container = scope.Nodes.First(node => node.Id == id);
+            path.Add(container);
+            scope = container.ChildGraph!;
+        }
+        var particle = scope.Nodes.First(node => node.Id == draft.NodeId);
+        key = draft.Settings.Version is ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion
+            ? path.Count == 0 ? "Cpu.Diagnostic.ExportBlockedRoot" : "Cpu.Diagnostic.ExportBlockedNested"
+            : path.Count == 0 ? "Particle.TopologyExportRoot" : "Particle.TopologyExportNested";
+        args = path.Count == 0 ? [new TopologyNodeLabel(particle)] :
+            [new TopologyNodeLabel(particle), new TopologyPathLabel(path)];
+        return true;
+    }
+
+    private sealed class TopologyNodeLabel(GraphNodeSnapshot node)
+    {
+        public override string ToString()
+        {
+            var definition = GraphNodeDefinition.Find(node.Kind);
+            return definition is not null && node.Name == definition.Name
+                ? LocalizationService.Shared.GetNodeLabel(definition.DisplayNameKey, node.Name)
+                : node.Name;
+        }
+    }
+
+    private sealed class TopologyPathLabel(IReadOnlyList<GraphNodeSnapshot> nodes)
+    {
+        public override string ToString() =>
+            string.Join(" → ", nodes.Select(node => new TopologyNodeLabel(node).ToString()));
     }
 
     public async Task<bool> SaveActiveProjectAsync(bool saveAs)

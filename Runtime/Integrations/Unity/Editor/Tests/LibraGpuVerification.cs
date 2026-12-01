@@ -113,8 +113,10 @@ namespace LiberaFx.Unity.Editor
                 Require(data[0].seed == firstSeed, "Reset determinism");
                 data[0].positionAge.x = float.NaN;
                 data[1].velocityLifetime.w = float.PositiveInfinity;
-                var testBuffer = (ComputeBuffer)typeof(LibraGpuParticleRuntime)
-                    .GetField("particles", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(runtime);
+                var testOwner = typeof(LibraGpuParticleRuntime)
+                    .GetField("resources", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(runtime);
+                var testBuffer = (ComputeBuffer)testOwner.GetType()
+                    .GetField("particles", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(testOwner);
                 testBuffer.SetData(data);
                 runtime.Step(0, 0, 0, Vector3.zero);
                 runtime.ReadbackForDiagnostics(data);

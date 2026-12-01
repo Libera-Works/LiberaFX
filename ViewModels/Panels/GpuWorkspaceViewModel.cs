@@ -1,11 +1,15 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using LibraGpu.Core;
+using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using System.Text.Json;
+using System.ComponentModel;
 
 namespace LiberaFx.ViewModels.Panels;
+
+public enum GpuTopologyStatus { Ready, ContainerMissing, DraftUnsupported }
 
 public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
 {
@@ -21,9 +25,17 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
     private IReadOnlyList<GpuDiagnostic>? _diagnostics;
     private string? _text;
     private JsonElement? _stateValue;
+    private JsonElement? _topologyValue;
+    private bool _canRemoveTopologyDraft;
+    private bool _statusIsTopologyError;
     private Dictionary<string, GpuPosition>? _defaultPositions;
     public IReadOnlyList<GpuDiagnostic> Diagnostics => _diagnostics ??= GpuParticleEditorService.Diagnostics(State);
-    public string Status { get; private set; } = "Source export only · GPU runtime execution unavailable";
+    private string _status = "Source export only · GPU runtime execution unavailable";
+    public string Status
+    {
+        get => _statusIsTopologyError ? TopologyErrorMessage ?? _status : _status;
+        private set => _status = value;
+    }
     public event EventHandler? Refreshed;
     public event EventHandler? LayoutChanged;
     public event EventHandler? StatusChanged;
@@ -32,15 +44,42 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         Graph = graph; ContainerId = container;
         State = GpuParticleEditorService.ReadState(graph.GetNode(container));
         _stateValue = StateValue(graph.GetNode(container));
+        _topologyValue = TopologyValue(graph.GetNode(container));
+        _canRemoveTopologyDraft = CanRemoveTopologyDraft;
         graph.History.StateChanged += OnHistoryChanged;
+        graph.PropertyChanged += OnGraphChanged;
+    }
+    private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(GraphWorkspaceViewModel.IsReadOnly)) return;
+        var canRemove = CanRemoveTopologyDraft;
+        if (canRemove == _canRemoveTopologyDraft) return;
+        _canRemoveTopologyDraft = canRemove;
+        Refreshed?.Invoke(this, EventArgs.Empty);
     }
     private void OnHistoryChanged(object? sender, EventArgs e)
     {
         var node = Graph.Nodes.FirstOrDefault(n => n.Id == ContainerId);
         if (node is null) { Refreshed?.Invoke(this, EventArgs.Empty); return; }
         var value = StateValue(node);
-        if (Same(_stateValue, value)) return;
-        var layoutOnly = SameProperty(_stateValue, value, "program") &&
+        var topology = TopologyValue(node);
+        var topologyChanged = !Same(_topologyValue, topology);
+        _topologyValue = topology;
+        if (topologyChanged)
+        {
+            _statusIsTopologyError = false;
+            Status = "";
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+        var canRemove = CanRemoveTopologyDraft;
+        var canRemoveChanged = canRemove != _canRemoveTopologyDraft;
+        _canRemoveTopologyDraft = canRemove;
+        if (Same(_stateValue, value))
+        {
+            if (topologyChanged || canRemoveChanged) Refreshed?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+        var layoutOnly = !topologyChanged && !canRemoveChanged && SameProperty(_stateValue, value, "program") &&
             SameProperty(_stateValue, value, "drafts") && SameProperty(_stateValue, value, "resourceAssetPaths") &&
             SameProperty(_stateValue, value, "rendererSettings") &&
             SameOptionalProperty(_stateValue, value, "fluid2D") &&
@@ -62,6 +101,8 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
     }
     private static JsonElement? StateValue(GraphNodeViewModel node) =>
         node.Parameters?.FirstOrDefault(p => p.Id == GpuParticleEditorService.ParameterId)?.Value;
+    private static JsonElement? TopologyValue(GraphNodeViewModel node) =>
+        node.Parameters?.FirstOrDefault(p => p.Id == ParticleTopology.ParameterId)?.Value;
     private static bool Same(JsonElement? left, JsonElement? right) =>
         left is null && right is null || left is { } a && right is { } b && JsonElement.DeepEquals(a, b);
     private static bool SameProperty(JsonElement? left, JsonElement? right, string property) =>
@@ -242,8 +283,15 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
     }
     public bool TryCompile(out CompiledGpuProgram? compiled)
     {
+        if (TopologyErrorMessage is { } topologyError)
+        {
+            _statusIsTopologyError = true;
+            compiled = null; Status = topologyError;
+            StatusChanged?.Invoke(this, EventArgs.Empty); return false;
+        }
         try
         {
+            _statusIsTopologyError = false;
             compiled = GpuParticleEditorService.Compile(State);
             Status = $"SourceExport · {compiled.ContentHash} · RuntimeExecuted=false";
             StatusChanged?.Invoke(this, EventArgs.Empty);
@@ -255,17 +303,54 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             StatusChanged?.Invoke(this, EventArgs.Empty); return false;
         }
     }
+    public GpuTopologyStatus TopologyStatus
+    {
+        get
+        {
+            var node = Graph.Nodes.FirstOrDefault(item => item.Id == ContainerId);
+            return node is null ? GpuTopologyStatus.ContainerMissing :
+                ParticleTopology.Read(node.Parameters) is not null ? GpuTopologyStatus.DraftUnsupported : GpuTopologyStatus.Ready;
+        }
+    }
+    public bool CanRemoveTopologyDraft
+    {
+        get
+        {
+            var node = Graph.Nodes.FirstOrDefault(item => item.Id == ContainerId);
+            return !ParticleAuthoringCapabilities.TrailChainAvailable && node is not null &&
+                !Graph.IsReadOnly && !node.IsLocked && !node.IsParameterLocked(ParticleTopology.ParameterId) &&
+                ParticleTopology.Read(node.Parameters) is not null;
+        }
+    }
+    public string? TopologyErrorMessage => TopologyStatus switch
+    {
+        GpuTopologyStatus.ContainerMissing => LocalizationService.Shared.Get("Particle.TopologyEditUnavailable"),
+        GpuTopologyStatus.DraftUnsupported => LocalizationService.Shared.Get("Particle.TopologyCompileUnsupported"),
+        _ => null
+    };
     public bool ValidateSources()
     {
+        if (TopologyErrorMessage is { } topologyError)
+        {
+            _statusIsTopologyError = true;
+            Status = topologyError;
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+            return false;
+        }
         if (State.Fluid2D is null)
         {
             return TryCompile(out _);
         }
+        _statusIsTopologyError = false;
         var errors = Diagnostics;
         Status = errors.Count == 0 ? LocalizationService.Shared.Get("Fluid.Validated")
             : string.Join("\n", errors.Select(error => error.Message));
         StatusChanged?.Invoke(this, EventArgs.Empty);
         return errors.Count == 0;
     }
-    public void Dispose() => Graph.History.StateChanged -= OnHistoryChanged;
+    public void Dispose()
+    {
+        Graph.History.StateChanged -= OnHistoryChanged;
+        Graph.PropertyChanged -= OnGraphChanged;
+    }
 }

@@ -4,6 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Models.Commands;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Samples;
+using LiberaFx.Services.Sprite;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
@@ -237,6 +238,7 @@ public static class CpuParticleCompilationTests
 
     public static void Run()
     {
+        VerifyRendererKindValidation();
         VerifyAheadOfTimeKernels();
         VerifyUnlimitedCustomAttributes();
         VerifyReadParticleById();
@@ -268,6 +270,113 @@ public static class CpuParticleCompilationTests
         {
             id.TryWriteBytes(uuid, true, out _);
             Require(!ContainsInstructionId(package.ParentBytecode, uuid), "CPU stage nodes must never leak into the parent numeric VM.");
+        }
+
+        static void VerifyRendererKindValidation()
+        {
+            var testGraph = Fixture();
+            var system = testGraph.Nodes.Single(Cpu);
+            var child = system.ChildGraph!;
+            var baseDraw = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
+            var cell = new SpriteAnimationCell(Guid.NewGuid(), "Cell", 0, 0, 1, 1);
+            var animation = new SpriteAnimationData
+            {
+                TextureWidth = 1,
+                TextureHeight = 1,
+                Fps = 4,
+                Cells = [cell],
+                Frames = [new SpriteAnimationFrame(Guid.NewGuid(), cell.Id, 1)]
+            };
+            var animationDraw = Node("CpuParticleSpriteAnimationDraw",
+                Parameter("assetPath", "string", "builtin:white"),
+                Parameter("spriteData", "spriteData", animation),
+                Parameter("blendMode", "string", "Additive"),
+                Parameter("drawScale", "float", 2d));
+            var supported = testGraph with
+            {
+                Nodes = testGraph.Nodes.Select(node => node.Id != system.Id ? node : system with
+                {
+                    ChildGraph = child with { Nodes = [.. child.Nodes, animationDraw] }
+                }).ToArray()
+            };
+            var compiled = SpawnableGroupPackage.Compile(supported);
+            using (var renderScene = JsonDocument.Parse(compiled.RootRenderConfiguration))
+            {
+                var root = renderScene.RootElement;
+                var draws = root.GetProperty("cpuParticles");
+                Require(root.GetProperty("cpuParticleVersion").GetInt32() == 4 && draws.GetArrayLength() == 2,
+                    "The two supported CPU renderer kinds must retain their existing render format.");
+                Require(draws[0].GetProperty("nodeId").GetGuid() == system.Id &&
+                    draws[0].GetProperty("billboard").GetBoolean() &&
+                    draws[0].GetProperty("drawScale").GetDouble() == 1 &&
+                    draws[0].GetProperty("blendMode").GetString() == "Alpha" &&
+                    draws[0].GetProperty("spriteAnimation").ValueKind == JsonValueKind.Null,
+                    "CPU Sprite Draw metadata changed.");
+                Require(draws[1].GetProperty("nodeId").GetGuid() == system.Id &&
+                    draws[1].GetProperty("billboard").GetBoolean() &&
+                    draws[1].GetProperty("drawScale").GetDouble() == 2 &&
+                    draws[1].GetProperty("blendMode").GetString() == "Additive" &&
+                    draws[1].GetProperty("spriteAnimation").GetProperty("partCount").GetInt32() == 1,
+                    "CPU Sprite Animation Draw metadata changed.");
+            }
+
+            // Register a real project definition, not an unrecognized string that
+            // IsRenderer would filter out before it reaches the compiler.
+            var typeId = Guid.NewGuid();
+            var typeName = "FutureCpuRenderer" + typeId.ToString("N");
+            var directory = Path.Combine(Path.GetTempPath(), "liberafx-renderer-test-" + typeId.ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                File.WriteAllText(Path.Combine(directory, "renderer.json"), JsonSerializer.Serialize(new
+                {
+                    schemaVersion = 1, typeId, @namespace = "LiberaFxTests", kind = typeName,
+                    name = "Future CPU Renderer", group = "Rendering", rendererTarget = "Cpu",
+                    portType = "Float", portCategory = "Parameter",
+                    inputPorts = Array.Empty<object>(), outputPorts = Array.Empty<object>()
+                }));
+                var definitions = GraphNodeDefinition.LoadDirectory(directory, out var warnings);
+                Require(warnings.Count == 0 && definitions.Count == 1, "The project renderer definition must register.");
+                var definition = definitions[0];
+                Require(definition.IsCpuRenderer && CpuParticleSchema.IsRenderer(definition.Kind),
+                    "The fixture must exercise the actual CPU renderer path.");
+                var unsupportedDraw = baseDraw with
+                {
+                    Id = Guid.NewGuid(), Kind = definition.Kind, Name = definition.Name, Parameters = null
+                };
+                var unsupported = testGraph with
+                {
+                    Nodes = testGraph.Nodes.Select(node => node.Id != system.Id ? node : system with
+                    {
+                        ChildGraph = child with { Nodes = [.. child.Nodes, unsupportedDraw] }
+                    }).ToArray()
+                };
+                void ExpectDiagnostic(Action action)
+                {
+                    try
+                    {
+                        action();
+                    }
+                    catch (InvalidDataException ex)
+                    {
+                        Require(ex.Message.Contains(definition.QualifiedName, StringComparison.Ordinal) &&
+                            ex.Message.Contains(unsupportedDraw.Id.ToString("D"), StringComparison.Ordinal) &&
+                            ex.Message.Contains("Replace", StringComparison.Ordinal) &&
+                            ex.Message.Contains("CPU Particle Sprite Draw", StringComparison.Ordinal),
+                            "The unsupported renderer diagnostic must identify the type, node and replacement.");
+                        return;
+                    }
+                    throw new InvalidOperationException("The unsupported CPU renderer must not compile as a Sprite.");
+                }
+                ExpectDiagnostic(() => CpuParticleCompilation.Draws(unsupported, null));
+                ExpectDiagnostic(() => SpawnableGroupPackage.Compile(unsupported));
+                ExpectDiagnostic(() => CpuParticleCompilation.Draws(unsupported, null,
+                    new VfxCompileOptions { HiddenPreviewNodeIds = new HashSet<Guid> { unsupportedDraw.Id } }));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
         }
         Reject(() => VfxProgram.Compile(new([Node("CpuParticlePosition")], [])), "Stage-only attributes at root");
         Reject(() => VfxProgram.Compile(graph), "CPU raw-bytecode export");
@@ -311,6 +420,7 @@ public static class CpuParticleCompilationTests
             CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn").ChildGraph!.Nodes.Count == initialSpawnCount + 1,
             "Leaving a CPU stage must retain edits.");
         CpuParticleFlowTests.Run();
+        ParticleTopologyAuthoringTests.Run();
     }
 
     private static void VerifyOuterSignalTarget(GraphSnapshot graph)

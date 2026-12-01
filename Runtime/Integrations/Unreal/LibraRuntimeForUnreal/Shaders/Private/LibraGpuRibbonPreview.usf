@@ -1,0 +1,10 @@
+#include "/Engine/Public/Platform.ush"
+#include "/Engine/Private/Common.ush"
+#include "/LibraGpu/Private/LibraGpuRibbonVaryings.ush"
+// Deliberately ignores UV/material/texture/lighting. NOT production material.
+float4 MainPreviewPS(RibbonOutput input) : SV_Target0
+{
+    clip(input.valid - 0.5);
+    if (!all(isfinite(input.color))) discard;
+    return float4(input.color.rgb * View.PreExposure, saturate(input.color.a));
+}

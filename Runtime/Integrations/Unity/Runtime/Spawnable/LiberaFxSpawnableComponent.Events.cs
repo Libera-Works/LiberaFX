@@ -110,6 +110,19 @@ namespace LiberaFx.Unity
                 var templateId = GuidFromBigEndian(item.ContainerId);
                 if (!templateDefinitions.TryGetValue(templateId, out var definition))
                     throw new InvalidOperationException("Spawn event references unknown template " + templateId + ".");
+                // A bounded event queue can split Spawn and Stop across batches.
+                // The native child can already be finalized before its Stop is read.
+                // InvalidHandle means the scope is gone; NodeNotFound and other
+                // errors remain visible when Initialize reads the actual binding.
+                foreach (var gpu in definition.gpuPrograms)
+                {
+                    if (gpu.spawnRateNodeBytes == null) continue;
+                    var state = current.ReadChildValue(item.ContainerId, item.InstanceId,
+                        gpu.spawnRateNodeBytes, out _);
+                    if (state == NativeResult.InvalidHandle) return;
+                    if (state != NativeResult.Ok)
+                        throw new InvalidOperationException("GPU spawn rate source could not be read: " + state + ".");
+                }
                 if (instanceScopes.ContainsKey(scopeKey))
                     throw new InvalidOperationException("Duplicate active Spawn event for instance " + item.InstanceId + ".");
                 var scope = LiberaFxRenderScope.CreatePending(transform, definition, false,

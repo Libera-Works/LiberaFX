@@ -47,6 +47,10 @@
     <Compile Include="..\..\Models\Graph\GraphSnapshot.cs" Link="Models\GraphSnapshot.cs" />
     <Compile Include="..\..\Models\Graph\GraphValidator.cs" Link="Models\GraphValidator.cs" />
     <Compile Include="..\..\Models\Graph\NodeParameter.cs" Link="Models\NodeParameter.cs" />
+    <Compile Include="..\..\Models\Graph\ParticleTopology.cs" Link="Models\ParticleTopology.cs" />
+    <Compile Include="..\..\Models\Graph\CpuSpriteTopology.cs" Link="Models\CpuSpriteTopology.cs" />
+    <Compile Include="..\..\Models\Graph\CpuRibbonWidthProfile.cs" Link="Models\CpuRibbonWidthProfile.cs" />
+    <Compile Include="..\..\Services\Gpu\GpuRibbonWidthProfile.cs" Link="Services\GpuRibbonWidthProfile.cs" />
     <Compile Include="..\..\Models\Commands\IUndoableCommand.cs" Link="Models\IUndoableCommand.cs" />
     <Compile Include="..\..\Models\Commands\UndoRedoManager.cs" Link="Models\UndoRedoManager.cs" />
     <Compile Include="..\..\Models\Project\LiberaFxProjectDocument.cs" Link="Models\LiberaFxProjectDocument.cs" />

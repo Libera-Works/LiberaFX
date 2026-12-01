@@ -1,0 +1,541 @@
+PRIVATE CPU Ribbon direct scene consumer
+=======================================
+2026-12-02. Native SOURCE implementation. No compilation/link/runtime claim.
+No build, shader compilation, tests or engine execution authorized/performed.
+Artist-material Editor/PIE and normal export admission remain closed.
+The separate, explicitly selected PIE color-only preview is described below.
+
+UE 5.7 standard-mesh investigation (source inspection only):
+- FDynamicMeshBuilder transfers its vertex/index buffers, vertex factory and
+  primitive uniform buffer to FMeshElementCollector one-frame resources.
+  This is a plausible engine-owned geometry route, not proof of GPU completion
+  or correct behavior under PIE material edits, teardown or device loss.
+- FLibraCpuRibbonSceneRenderer::Create already has an unused standard-mesh
+  branch. Its FLibraNativeFlexiblePlanePrimitive manually registers a scene
+  proxy, caches a raw material render proxy and holds the material via
+  TStrongObjectPtr. It is not a UMeshComponent owning that primitive through
+  CreateSceneProxy. UE material changes recreate registered component render
+  state; the current manually registered proxy is not thereby shown to be
+  rebuilt. Render-thread removal fence alone does not prove GPU completion.
+- The branch sends FDynamicMeshVertex FColor (8-bit/channel), whereas the
+  existing direct material path carries float linear RGBA. It also decomposes
+  presentation into FTransform, rejecting shear accepted by the direct path,
+  and GetMesh disables backface culling. Thus switching the existing direct
+  contract to that branch would silently change color, transform and sidedness.
+  MeshBuilder additionally rebuilds per visible view; its cost is unmeasured.
+- The normal importer still requires a matching material authority, and the
+  asset's material reader requires that authority. Component playback and the
+  direct scene separately demand approved immutable cooked data. Merely
+  removing the PIE checks would neither simplify import nor establish safe
+  editable material ownership. No authored-material PIE route was enabled.
+- A practical next implementation needs an actual registered primitive/mesh
+  component with UE-managed material references and render-state recreation,
+  bounded geometry updates and teardown, and an explicit choice of RGBA
+  precision, transform and sidedness semantics. Its existing package/import
+  mapping must resolve the selected UE material without treating the companion
+  as authorization or weakening the cooked direct path. Verify material edit,
+  replacement, texture lifetime, GC, stop/restart, multiple views and real
+  pixels in an isolated PIE project before claiming support.
+- Follow-up, UE 5.7: GeometryFramework's UDynamicMeshComponent is a candidate
+  for one transient component per effect, owned and registered internally by
+  the existing Libra component. It provides normal component render-state
+  recreation; no per-particle component or GPU readback is needed. However its
+  MeshRenderBufferSet converts color overlays through FColor into a
+  FColorVertexBuffer. It therefore does not preserve the current direct
+  material route's float RGBA. Its full NotifyMeshUpdated resets the proxy;
+  fast vertex updates assume existing topology, while Ribbon births and deaths
+  can change topology. Cost for this workload is not measured.
+- The existing Sprite adapter also directly owns an FPrimitiveSceneDesc and
+  manually registers its proxy; it is not evidence that a registered
+  UMeshComponent will automatically manage this separate proxy on material
+  edits. The existing importer and ULibraSpawnableAsset reader require a
+  material authority before component playback, so an internally created mesh
+  component by itself cannot deliver the requested approval-free workflow.
+  A safe implementation must specify how a project-scoped binding becomes a
+  retained UE material reference through import, reimport and PIE, without
+  turning a companion digest into approval or changing cooked direct semantics.
+  No new component, import relaxation or PIE admission was added.
+
+Experimental CPU Trail work (SOURCE ONLY; no build or execution evidence):
+- Existing sequential/group-zero Ribbon is Chain: it connects live particles
+  by birth order, removes edges incident to deaths, and does not reconnect
+  survivors. It is not a per-particle position history.
+- The private owner can explicitly opt into bounded Trail before its first
+  capture. It stages actual per-particle positions and capture-time width/color
+  at every owner capture, including maintenance, then commits the history only
+  after source commit. Paths connect only samples of the same particle.
+  At most 64 particles and 2..8 points per particle are retained; minimum
+  distance is 0.0001..10000 effect-local units. The live head follows movement
+  below the threshold; old anchors are evicted at capacity. Death removes the
+  whole trail on the next captured snapshot. Dead-particle persistence, aging
+  and fading are not implemented. Synthetic geometry IDs are snapshot-local.
+- Single/Cross and width profile/wave flow through existing geometry code,
+  with each path using its own normalized arc. Allocation is bounded; geometry
+  capacity failure stops the owner, with no silent fallback or grow retry.
+  Root only; reverse-time/seek is rejected. Stop/retire must discard the owner.
+- LFXP v7 LFRD schema 10 (cooked material) / 11 (PIE color-only diagnostic)
+  use Trail policy 2. Chain policy 1 and schemas 1..9 remain unchanged. After
+  the shared strings and exact material contract, flag bit 0 selects Cross,
+  bit 1 enables the existing explicit profile block and bit 2 its existing
+  wave block; other bits and wave without profile are rejected. Optional
+  profile/wave blocks appear in that order, followed by LE u32 maxParticles,
+  LE u32 maxPoints, LE f64 minDistance; no trailing bytes. Relation is exactly
+  1. No profile means no implicit identity curve or profile subdivision.
+- Private consumer configures and allocates its owner bank before first advance.
+  Bind resets history to the actual scope identity; retirement clears it before
+  owner reuse. UE keeps Chain's fixed scene budgets: non-profiled 1024 vertices/
+  3072 indices, profiled 10240/30720 with 512 prepared points. Some otherwise
+  valid 64-by-8 Trail/Cross configurations can exceed the budget and fail
+  closed. No per-frame dynamic growth is implied. Diagnostic and material
+  paths retain their existing separate authority/approval rules.
+  The Editor writer has a source connection; build, tests, rendered pixels,
+  usability, performance and Unity/Godot equivalence remain unverified.
+
+CPU Chain/Trail cost inventory (source inspection, not measurements):
+- Let N be live particles, J journal events, E current sequential edges,
+  P retained Trail samples (P <= 8N, N <= 64 for Trail), K profile keys,
+  Q prepared path points, V output vertices and I output indices. At capture,
+  particle simulation maintains its active list and journal; topologySnapshot
+  gathers ID/position in O(N), sorts in O(N log N) only when IDs are not
+  ordered, then validates. The captured particle style read is another O(N)
+  pass; style alignment uses O(N) for already sorted IDs or O(N log N) for
+  disordered slots. Event validation/conversion is O(J).
+- Sequential state validation/copy/final reconciliation is O(N+E+J) plus
+  tail/node lookups. In the private owner, a contiguous run of D>=2 deaths
+  is validated and logically removed one event at a time in journal order,
+  then compacts nodes and edges once before any following event. Its work is
+  O(D log N + N + E), instead of repeatedly scanning/reindexing N+E.
+  Dead tails remain tombstones; duplicate deaths and stale identities fail;
+  no spawn crosses a deferred physical compaction. Peak node/edge/tail
+  capacity checks and the source commit boundary remain unchanged. The owner
+  reuses its preallocated node-sized style scratch for this stage; it is
+  overwritten only before style alignment and is not shared with a snapshot.
+  Single deaths still use the original path, and alternating deaths and births
+  retain O(D*(N+E)) worst-case work. The public sequential API remains on the
+  original path. This is a source-level complexity observation, not a measured
+  speedup; pathological short runs can pay extra marking overhead.
+  New monotonic-ID appends do not scan existing edges. Trail stages
+  O(N+P) copy/sample and builds O(P) synthetic nodes/edges; one hypot per live
+  particle, never an inter-particle path. Two history banks and geometry scratch
+  are preallocated before advance; no per-capture history heap allocation.
+- General buildPaths validates O(P+E), sorts selected edges only when unordered
+  (O(E log E) worst case), then performs O(P+E) DAG/path work. Chain uses N
+  instead of P. Geometry is preflighted and written in separate passes to
+  preserve fail-closed output; profile/wave evaluates per prepared sample with
+  O(log K) key search and bounded cubic iterations. Plane construction, Cross,
+  and profile preparation can consequently repeat work; Q, V and I depend on
+  path lengths, width profile subdivision and Single/Cross.
+- Core queue converts/copies V vertices and I indices to consumer storage. UE
+  validates strip indices, positions, color and UV and makes an independent
+  slot copy. The direct/diagnostic route now writes its final scene vertex
+  format straight into reserved slot storage, rather than also producing legacy
+  tangents/8-bit vertices and allocating a temporary vertex array each frame;
+  its bounds are accumulated during that copy.
+  The scene still validates and copies to immutable geometry, expands each
+  index into three float4 records, allocates a geometry/cohort and on the render
+  thread records a buffer upload and GPU fence. These ownership, thread and
+  retirement boundaries are not elided; scene-wide budgets still apply.
+- Playback reconciles before/after host operations and scheduler barriers,
+  including identity/retirement checks; UE reserves a slot before advancing.
+  These checks, render-thread handoff and fences are not evidence of a CPU
+  stall or a measured frame-time cost. No timing, allocation count, throughput,
+  GPU behavior, builds, tests or pixels have been measured in this change.
+
+Experimental authored-material delivery and cooked component path (SOURCE ONLY):
+- The explicit experimental editor/MCP export writes LFXP v7 with LFRD schema 2
+  for Single or schema 4 for Cross
+  and unreal.cpu-unlit-translucent-rgba-uv0-v1, plus the same-base companion.
+  The companion is transport consistency evidence, NOT owner approval. Schemas 3/5
+  is a different PIE diagnostic and cannot become this material delivery.
+- Normal .lfxp import and the Libra Effect Component dispatch this material
+  delivery to the existing cooked-only path. The PIE color-preview toggle
+  applies only to a preview-only asset; enabling it does not redirect an
+  authored-material asset to the diagnostic reader. This does not enable
+  authored materials in PIE, relax approval or establish rendered output.
+- The export entry currently fixes relation=1 and width=1. The underlying v2
+  reader also accepts a nonzero relation and finite width 0..10000. Both use a
+  single root CPU system, sequential birth/group 0/dead-tail break, up Y/stretch/
+  effect-local. Single is one strip; Cross uses a second perpendicular strip
+  sharing centers, width, linear color and UV. Each point needs 4 vertices and
+  each edge 12 indices for Cross, versus 2 and 6 for Single. The UE consumer
+  retains 256 nodes/edges, 256 paths, 512 path indices, 256 points and 1024
+  vertices/3072 indices; any limit failure stops rather than reusing a stale
+  frame. These source changes have not been built or rendered.
+  No nested systems, stage IO, external emitter
+  inputs, root VM, extra draws, game IO or project-defined stage nodes.
+ - LFRD policy remains 1. Schemas 1/2/3 require flags=0 (Single); schemas
+  4/5 require flags=1 (Cross), and all other flag bits are rejected. Schema 4
+  uses only the Unreal direct material contract; schema 5 uses only the
+  diagnostic contract. Older readers reject the new schema instead of
+  silently treating Cross as Single. Cross is currently source-only for this
+  Unreal private lane, not evidence of equivalent Unity/Godot support.
+ - Static distance-width profile: LFRD schema 6 is cooked direct material and
+  schema 7 is the separate PIE color diagnostic. Bit 0 selects Single/Cross;
+  other flag bits are rejected. After the contract string, the section holds
+  LE u32 keyCount (1..32), followed per key by LE f64 distance, value,
+  inSlope, outSlope, inWeight, outWeight and LE u32 interpolation
+  (0 Constant, 1 Linear, 2 Cubic). No unknown trailing bytes. All numbers
+  must be finite; distances strictly increase in [0,1], values [0,1e6],
+  slopes [-1e6,1e6] and weights [0.01,0.99]. The saved widthScale is a
+  dimensionless multiplier [0,10000]; the full effect-local width is
+  particle size X * widthScale * max(0, curve). It is not a half-width or
+  a distance in seconds. Outside the key range the endpoint value applies.
+  Branch/split/dead-tail paths each restart normalized arc distance at zero;
+  particle births/deaths can therefore change the profile on surviving
+  segments. Inserted centers, particle widths and colors are linearly
+  interpolated before profile evaluation; the original endpoints remain.
+  Sampling has at least one segment per original edge and normalized step
+  at most 1/16. This is a fixed resolution, not an error guarantee or
+  a guarantee that every narrow curve feature or key is sampled.
+ - The UE profile consumer retains 256 nodes, 256 edges, 256 paths, 512
+  path indices, 256 original points, 512 prepared points for the longest
+  path, 32 keys, 10240 vertices and 30720 indices. Cross needs two strips.
+  Core/scene capacity, arithmetic, nonfinite/collapsed geometry or material
+  failure stops the scope; there is no previous-frame or constant-width
+  substitution. Scene-wide scope/frame budgets still apply. Legacy schemas
+  retain their previous 1024/3072 geometry budget and semantics.
+ - Schemas 6/7 are static only. Never turn wave data or an invalid/empty
+  curve into a successful constant. An identity key is permitted only as an explicit authored
+  identity profile (including an explicitly selected width-only setting).
+  Editor authoring/output, a user build, actual pixels, UE 5.8/DX12,
+  performance, and Unity/Godot equivalence remain unverified.
+ - An optional distance/time width wave uses LFRD schema 8 for direct material
+  or 9 for PIE color diagnostics, preserving the profile encoding and limits,
+  with four LE f64 after the keys: amplitude A, distanceCycles F,
+  cyclesPerSecond R, phaseCycles P. All must be finite: A in [0,1], F in
+  [0,2], R in [-10,10], P in [0,1]. Presence of schema 8/9 explicitly
+  enables the wave; older schemas do not. Width becomes the static width
+  multiplied by max(0, 1 + A*sin(2*pi*(F*s - R*t + P))), where s is the
+  per-path normalized arc length and t is the captured effect-scope time
+  in seconds associated with the same particle snapshot. Positive R moves
+  from path start to end. Zero width is supported. Wave evaluation changes
+  neither center, color, UV nor topology. The 1/16 sampling is unchanged;
+  it is not an alias-free or visual-quality guarantee.
+  The host's current captured clock is rootAge: Core rejects wave updates
+  for child instances rather than silently using root time. This UE delivery
+  admits only the root scope.
+ - The recorded simulation time, not wall-clock time or accumulated tick
+  phase, is used. Pausing freezes it; stopping/restarting removes the old
+  scope and starts a fresh one. This private UE path does not expose a seek
+  operation; deterministic same-(s,t) evaluation alone is not seek support.
+  The effect time is double and temporal phase is reduced modulo a period
+  before multiplication to avoid overflow, but long-duration precision,
+  cross-platform sin/rounding, performance, pause/restart and pixels have
+  not been measured. GPU time/rounding equivalence is not established.
+  Editor wave authoring and delivery are not yet exposed; other engine
+  backends must reject these schemas rather than substitute static width.
+- Before import, register the ready Unreal project identity and create a
+  separate LibraRibbonMaterialAuthority asset for the material's resource ID,
+  Unreal object path and actual base UMaterial. Select the explicitly named CPU
+  direct experimental contract. This is the owner's assertion of the strict
+  shader/dependency subset below, not automatic graph proof. The import requires
+  a unique matching authority and rejects a different material or schema.
+- For a new empty material authority, its Details action "Prepare unapproved
+  mapping from CPU Ribbon .lfxp..." reads the material pair, verifies the ready
+  project and exact base UMaterial path/type and fills the mapping only.
+  Contract remains None: independently review the graph/dependencies, explicitly
+  choose the CPU direct contract and save the authority. The helper does not
+  authorize a material or host, overwrite an existing mapping, or run in PIE.
+- Independently create a LibraRibbonProjectAuthority, set its project ID and
+  register the same material authority. Explicitly approve the immutable cooked
+  host and add exactly one CpuDirectArtifacts entry for the imported source,
+  system, renderer, material resource and independently owner-verified lowercase
+  package SHA-256. Do not treat the companion's self-reported digest as that
+  independent approval. The source and project authority need to be referenced
+  by cooked content; no approval is synthesized from import.
+- A new empty project authority's Details action "Initialize empty authority
+  from registered project" fills only the ready project ID; it does not grant
+  material, artifact, GPU or immutable-host approval. Save the authority.
+- In the imported package's Details, select the independently maintained project
+  authority and a separately owner-trusted .lfxp file, then explicitly confirm
+  "Register owner-trusted CPU Ribbon artifact...". The action compares its
+  exact bytes with the imported asset and checks ready-project/material identity,
+  adds the already approved material mapping if necessary and registers the
+  source IDs and SHA without manual retyping. It rejects the current import
+  path, leaves immutable-host approval unchanged, and requires reconfirmation
+  after changes. The owner must choose a file from a separately trusted,
+  reviewed build/release process. Equality, a different path, or a companion
+  hash cannot establish provenance. Review the CPU/GPU scope invalidation
+  warning and save the project authority.
+- Assign the imported source and project authority to a Libra Effect Component
+  in the cooked game. Play/update/pause/stop use the CPU direct scene, not the
+  diagnostic shader, GPU approval, Sprite or an ordinary UE translucent mesh.
+  The SHA-256 provider currently depends on the plugin's editor-transport/
+  OpenSSL build configuration; unsupported target configurations fail closed.
+  A successful Play means admission, not shader completion or visible pixels.
+  Check LastResult/LastError and render-thread status; missing shader, changed
+  identity, unsupported view or resource budget failure stops rather than
+  presenting an old successful frame.
+  The authority's already pinned material supplies the exact matching binding
+  without an extra Component material entry. Explicit Component/package
+  overrides still take precedence and must resolve to that same approved
+  material. Play(true) restarts from zero; Stop closes admission and resets
+  component state, while submitted resources remain pinned behind GPU fences.
+- Reimport of a CPU direct asset revokes its scope before validation. A failed
+  managed reimport retains the old bytes and source path; it does not resume.
+  A successful replacement requires a fresh independent artifact approval when
+  the digest or approved identity changes. Different package contracts cannot
+  replace a CPU direct material asset via reimport; import a separate asset.
+  These Editor hooks do not make cooked or arbitrary native mutation safe.
+- This is not a verified shipping feature: authoring UI, import/reimport,
+  material shader compilation, cooked resource lifetime, component playback,
+  draw, sorting and pixels have not been built or observed. UE 5.8 and the
+  target graphics backend/cooked package still require real acceptance.
+
+Boundary agreed with CPU host owner:
+- Public/Render/LibraPrivateCpuRibbonScene.h in LibraGpuRuntime, engine adapter
+  only. No engine SDK dependency added to portable Core.
+- CPU enum CpuDirectUnlitTranslucentVertexRgbaUv0V1, separate exact contract
+  unreal.cpu-unlit-translucent-rgba-uv0-v1. No GPU contract/approval/epoch reuse.
+- CPU host owns artifact/packet validation, independent content/material
+  authority issuance and graph/Host lifecycle. The consumer cannot infer those
+  from triangles or a self-reported manifest hash.
+- Native Begin takes explicit UWorld and CPU approval. Submit takes copied
+  effect-local positions unchanged from CPU packet, linear RGBA,
+  UV0, triangle indices, explicit GT affine FMatrix local-to-world, visibility and
+  increasing presentation serial (independent of Core packet/simulation IDs).
+  Matrix includes caller basis/unit conversion, FX placement and actor/root
+  world transform. No implicit basis is applied. Full affine composition is
+  retained; decomposition through FTransform can lose shear/reflection details.
+  Inline FTransform overloads remain for callers with genuinely TRS placement,
+  converting only that supplied value to a matrix. They must not be used by
+  decomposing a full affine basis/unit/parent matrix.
+- SetPrivateCpuRibbonScenePresentation updates transform/visibility while
+  paused without advancing Core or resending caller arrays. It creates a new
+  presentation owner referencing only the same scope's last admitted immutable
+  CPU geometry. Submit and SetPresentation share one strictly increasing serial.
+  No prior geometry is an explicit failure; hide retains geometry for later
+  show, not an implicit empty frame. No GPU frame/approval sharing.
+- Opaque scene handle/status and a CPU-specific close-only epoch type separate
+  admission from actual shader/draw/pixel evidence. Shader absence is failure.
+- Immutable cooked only; Editor/PIE remains unsupported. Base material only,
+  Unlit/Surface/Translucent, straight alpha, read depth/no write, no Substrate,
+  WPO/PDO/scene/VT/MPC or unsupported dependencies. Manual assertion is not
+  shader-use proof; cooked dependency approval belongs to the owner.
+- TrustedImmutableCookedV1 is an explicit trusted project-owner HOST assertion,
+  not something inferred from PKG_Cooked or a companion manifest. All direct
+  Gameplay C++/BP changes to source artifact, project/material authorities,
+  material and captured textures are forbidden during the play. Sanctioned
+  replacement attempts require PRE-mutation revoke. Arbitrary unnotified native
+  writes violate the host contract; this consumer does not guarantee their
+  safety or claim to detect/prohibit every write. Cooked flags alone do not
+  prove immutability.
+  The host also guarantees native class/module code for pinned source and
+  authorities remains loaded until all submitted resources retire. UObject
+  survival is not proof of plugin/module code lifetime; otherwise do not Begin.
+- CPU epoch is a shared PER-PLAY close-only token, never the GPU epoch. Stop
+  closes it and all associated CPU scopes. Another play needs a fresh token;
+  held submitted frames/material leases still retire behind actual fences.
+  CreatePrivateCpuRibbonApprovalEpoch(revision) allocates its shared control
+  block/deleter in LibraGpuRuntime, not the approving module. Constructor is
+  private; no caller-side make_shared or GPU epoch reuse.
+- Source admission limits: 8 scopes, 8 physical CPU frames globally including pending/
+  displayed/retiring, 2 pending frames/scope, 65536 vertices and 196608 indices
+  per frame. GPU generation budget remains separate.
+  These are safety bounds, not a guarantee of eight continuously updating
+  effects: displayed/retiring owners also consume the same frame capacity.
+- Target scene callbacks only; unrelated scenes pass through untouched.
+  World cleanup, Stop, revoke and shutdown must prevent new submissions while
+  retaining all submitted geometry/material resources until actual draw fences.
+
+Source files / verification boundary:
+- Private/LibraPrivateCpuRibbonScene.cpp implements Begin/Submit/SetPresentation/
+  status/Stop/revoke and the scene extension, module hooks and world cleanup.
+- Private/LibraRibbonDirectMaterialShader.h shares ONLY pixel evaluation with
+  GPU. CPU material lease, geometry, scope/epoch, budgets and retirement are
+  separate; no CPU packet is converted into GPU lifecycle receipts.
+- Shaders/Private/LibraCpuRibbonScene.usf evaluates the exact caller matrix on
+  immutable copied local triangle vertices. Matrix plus camera-relative
+  translation is composed in double before narrowing; reflection changes
+  culling, no implicit basis/TRS decomposition. Finite-range bounds reject
+  unsupported overflow instead of silently publishing invalid positions.
+- GT copies/expands indexed vertices into a bounded triangle list (3 float4s/
+  expanded vertex, 48 bytes, max196608 expanded vertices, about9MiB/geometry).
+  Paused presentation records share that immutable geometry, not caller data.
+  At most one additional bounded GT copy may exist during submission checks.
+- RT-only buffer upload and nonparallel raster record actual graphics fences.
+  Single GPU is required. Latest fence per frame dominates prior upload/draws
+  on that SAME graphics queue; all frame/material/geometry pins survive to
+  its completion. Polling is nonblocking EndFrameRT cadence, not a completion
+  proof by itself. Unknown shutdown cohorts are quarantined, never freed.
+  Device loss/plugin hot reload/module-external handles remain unverified.
+- GT admitted serial is not used to suppress normal one-frame-ahead RT work.
+  RT advances a separate published frontier in queue order. Invalid requests,
+  failure, Stop/revoke close admission without falling back to an old success.
+- PrePostProcess SceneColor/depth insertion is NOT UE's regular translucent
+  sorting (nor sorting across CPU scopes). It is unsuitable where standard
+  sorting with UE transparent objects is required. Stereo, MSAA, scene/
+  reflection captures, path tracing, disabled postprocessing and invalid target/
+  viewport are unsupported and fail closed for the matching target scene.
+  Unrelated scenes are untouched. Scene replacement is rechecked on GT.
+- Private/LibraPrivateCpuRibbonSceneTests.inc adds
+  Libra.CPU.Ribbon.DirectSceneAdmissionMechanics: exact contract rejection,
+  initializing/serial/budget policy, missing-shader result->Failed transition,
+  GT data copy, affine shear/reflection, paused hidden snapshot, empty geometry,
+  scene-key selection, CPU epoch close and retention-record ownership.
+  These synthetic mechanics checks do NOT instantiate trusted cooked approval,
+  actual shader lookup, GPU fences or observed pixels. Not compiled/executed.
+- CPU owner reports independent artifact registry/host assertion plus adapter
+  Begin/Submit/paused/status/Stop callsites; their integration has not been
+  compiled or exercised with this consumer. All engine acceptance remains open.
+
+Admission clarification:
+- Initializing may accept copied time-zero geometry with presentation serial 1;
+  simulation time zero is not presentation serial zero. Same bounded pending/
+  physical limits apply. Later shader initialization failure remains terminal,
+  observable, and is never treated as a successful draw.
+- Current Submit failure, including BudgetExceeded, closes this scope. It is
+  NOT a retryable preflight. There is no capacity query/reservation API yet;
+  observing counters/status cannot guarantee a later Host commit/submission.
+  A retryable-before-Host workflow would need an owned capacity reservation
+  spanning prepare/commit/cancel, not a race-prone CanSubmit boolean.
+
+Editor/PIE investigation (UE 5.8 source, static inspection only):
+- The project/source/material-authority classes call CPU revoke in their own
+  PreEditChange/PreEditUndo; SetPrivateCpuRibbon, SetPackageBytes and resource
+  override mutation also revoke before writing. Reimport ultimately uses the
+  source setter. The direct descriptor and independent digest are still checked
+  for a subsequent play. These hooks do not cover arbitrary native writes.
+- UObject::PreEditChange(FEditPropertyChain&) broadcasts
+  OnPreObjectPropertyChanged, but the FProperty* overload does not. UObject
+  Modify's OnObjectModified is deduplicated per object per frame. UE's
+  UMaterial::PostEditChangePropertyInternal explicitly says PreEditChange is
+  not enforced; UTexture::UpdateResourceWithParams releases its resource
+  directly. Neither global delegate is a complete PRE-mutation lock.
+- UE can recache all materials on editor preview feature-level changes and
+  other engine operations, independently of a material property notification.
+  UMaterial::ReleaseResourcesAndMutateDDCKey queues shader-map release and
+  deferred deletion. CPU's render-thread canDraw compares the current proxy,
+  shader map and uniform cache, but a check is not a PRE-mutation barrier:
+  the GT can revoke after RT passes its check. FMaterialShader::SetParameters
+  then reads the live proxy cache; retaining UObject, FMaterial, shader-map and
+  uniform-buffer references does not freeze that cache. UE 5.8 MaterialShader.h
+  keeps the material uniform-buffer parameter bindings private, so the existing
+  subclass cannot simply bind the saved buffers in place of that call.
+- Epoch revoke closes new admission and queues RT clearing, but cannot undo
+  already recorded commands; frame ownership is held until actual GPU fences.
+  The public CPU status has no per-play all-RT-and-GPU-retired acknowledgement.
+  Stopping PIE alone is therefore not evidence that editing/unloading pinned
+  material, dependencies or native classes is safe. Unknown shutdown cohorts
+  are quarantined. No claim is made that an editor checkbox or a single
+  notification can enforce the necessary freeze.
+- Consequently artist-material Editor/PIE admission remains CLOSED, including
+  for a cooked trust assertion. A merely user-promised freeze was not enabled: automatic
+  shader/resource recache and inability to observe completion make it
+  insufficiently enforceable for an ordinary designer session.
+- A viable future artist-material lane needs a renderer-owned immutable material/
+  shader binding (or an enforceable engine-wide mutation exclusion covering
+  all recache paths), plus explicit per-play RT quiescence and GPU-fence
+  retirement acknowledgement before releasing its edit lock. Source reimport
+  must revoke before replacement and require fresh independent approval; it
+  must not reuse a prior frame or a self-reported digest. Material editing,
+  reimport, undo/redo, shader/feature-level changes, plugin reload and device
+  loss each need real Editor/PIE tests. No safe isolated project, built version,
+  Editor interaction or pixels have been observed in this investigation.
+
+Separate PIE color-only preview (SOURCE ONLY; not artist-material playback):
+- Explicit component option "Experimental PIE Color-Only Ribbon Preview",
+  default off, only for a PIE world and imported diagnostic-v3 descriptor. It
+  independently decodes the snapshot bytes, checks their imported digest,
+  explicit project ID, resource ID, contract and binding; it does not treat the
+  self-hash as a project-owner approval or approve any authored material.
+- The same root-only CPU Host and its copied geometry/presentation snapshots
+  feed a CPU-only scene. A separate engine-managed global pixel shader draws
+  linear vertex RGB and straight vertex alpha, double-sided, pre-exposed in
+  SceneColor. UV0, textures, material graph, lighting and material parameters
+  do not affect its appearance. Non-finite or out-of-range RGBA is rejected
+  (no HDR vertex color). This is diagnostic color rendering, never an
+  implicit fallback or visual equivalence to the artist material.
+- The render lease holds only an independent CPU epoch and GT-only weak keys
+  for source/project invalidation; no material, texture, authority or source
+  UObject is pinned or dereferenced by its render frames. Source reimport and
+  project edits revoke the epoch via their existing pre-mutation hooks. Other
+  asset edits do not change the already copied Host/geometry. Play again after
+  reimport; there is no stale-frame or material fallback.
+- Bounds, single GPU, submission/stop, unsupported view and retirement rules
+  are shared with the direct scene. UE 5.8 RecompileGlobalShaders flushes
+  render commands before Empty, but this is not GPU completion or a proof
+  covering all shader-map replacements.
+  The GPU module requests no standard dynamic reload (UE 5.8 abandons rather
+  than unloads its code in that reload path); manual unload/Live Coding,
+  device loss and external consumers holding scene handles across module
+  unload and global shader replacement remain unsupported, including after
+  stop while GPU retirement may still be pending. Keep native module code
+  loaded for the Editor process lifetime. Scene frames are
+  retained through recorded GPU fences, but actual GPU behavior is unverified.
+- This source has NOT been built, shader-compiled or run. Do not equate the
+  option, Begin admission or recorded command with actual visible pixels.
+  A real isolated PIE project and approved fixture must verify appearance,
+  source reimport/restart, transform/pause, stop and resource lifetime before
+  usability or public support is claimed. Normal UI/export gates remain closed.
+
+Private sample workflow, SOURCE ONLY (not a verified tutorial):
+- Use a disposable Unreal 5.8 project and an isolated LIBERA FX data root;
+  do not test in a production project. A matching built plugin and editor are
+  prerequisites, but none has been built or started for this change.
+- Register the Unreal project's resource identity and connect its single
+  resource-identity peer. In LIBERA FX, the File menu's explicit experimental
+  Unreal PIE vertex-color diagnostic entry requires one selected root CPU node,
+  a real Engine Material binding and a live successful project/material probe.
+  Select a fresh base name: the writer emits .lfxp plus the same-base
+  .lfxribbon.json without overwriting existing deliveries. This is not the
+  regular material delivery: LFRD schema 3 (Single) or 5 (Cross) and the exact diagnostic contract
+  unreal.cpu-pie-vertex-color-diagnostic-v1 identify it, and the material
+  binding is not a material preview. Schema 1/2/4 material deliveries and schema
+  3/5 diagnostics have disjoint readers; the companion must repeat that exact
+  contract and match the package digest.
+- In Unreal's Window menu choose "Import experimental CPU Ribbon PIE
+  color-only diagnostic..." and select the .lfxp. Ordinary file import rejects
+  diagnostic schemas 3/5. Its project identity,
+  companion, digest, direct descriptor and real binding must agree; it does not
+  require a material authority and it does not approve any material. A
+  serialized preview-only flag prevents normal import/reimport or material
+  playback, and IsEditorOnly requests exclusion from cooked content. The
+  extension and digest are not security or independent content approval.
+- In the isolated UE project, assign the imported asset to a Libra Effect
+  Component on an actor and explicitly enable "Experimental PIE Color-Only
+  Ribbon Preview". Set Auto Play off for manual control. Start PIE, eject if
+  necessary, and select the actor and its actual PIE component (not its
+  editor-world component or a Blueprint template). Its Experimental PIE
+  Ribbon Diagnostic details offer explicit play/restart, stop and reimport.
+  The status reports the last result/error; play admission is not evidence
+  of a rendered pixel. Multi-selection and non-PIE components are not control
+  targets, and normal material packages do not show these diagnostic controls.
+- The project ID can be supplied through a separately created matching
+  LibraRibbonProjectAuthority. Alternatively, select "Use registered project
+  identity for this PIE instance": it verifies the current ready UE project
+  identity against the imported diagnostic descriptor, stops the selected play,
+  and assigns a transient project-ID holder only to that PIE instance. It
+  creates no material, artifact or cooked-host approval, and makes no edit to
+  the editor actor or saved project authority. Every preview load requires the
+  Editor bridge's currently ready project-ID validator; without it or after an
+  identity mismatch, play fails closed. Sanctioned identity policy changes
+  revoke all CPU diagnostic epochs before changing identity; they do not
+  release submitted GPU resources. No direct-material approvals or immutable-cooked promise are needed
+  for this diagnostic. The expected viewport label is "CPU RIBBON: VERTEX
+  COLOR ONLY - NOT AUTHOR MATERIAL" with a Japanese line. If its viewport
+  attachment is unavailable, the source rejects playback admission.
+- For an updated graph, export a fresh pair, select "Reimport diagnostic .lfxp
+  from file..." on the PIE component and choose the new .lfxp. Cancelling the
+  file selection does not stop or change anything. After a selection, the
+  selected component stops and the reimport attempt revokes all CPU preview
+  scopes using that asset before validating/replacing it. Failed reimport
+  preserves old package bytes and its saved source path and remains stopped;
+  success records the new source, marks the asset dirty and requires explicit
+  save and play. Other affected components observe revocation on their next
+  game-thread check. No automatic replay or old-frame fallback is promised.
+  The asset details' existing reimport path follows UE's immediate path-change
+  contract and restores the prior path when the subsequent reimport fails.
+  Project changes and loss of the viewport label attachment also terminate
+  admission when checked on the game thread. Attachment is not proof that
+  every viewport frame shows the label.
+  These are intended source-level behaviors, not observed editor interactions;
+  UI selection, PIE object mapping, reimport notifications and controls still
+  need a real isolated build and usability review.
+- No textures, UV-driven material graph, lighting or material parameters appear.
+  Standard UE translucent sorting and supported capture/stereo/MSAA paths are
+  not provided. Do not use Live Coding or manually unload the plugin in this
+  session, or recompile/replace global shaders while preview resources may be
+  outstanding; standard dynamic reload prevention does not prove native-code or
+  GPU retirement safety. Actual PIE label, import/reimport, pixels, shader
+  compilation, fence behavior and cooked exclusion remain unverified.

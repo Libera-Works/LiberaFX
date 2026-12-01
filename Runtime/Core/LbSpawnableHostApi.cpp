@@ -13,18 +13,311 @@
 
 namespace liberafx {
 using namespace spawnable_host_detail;
+
+// This cursor tracks phases that returned Ok, but an individual phase may
+// have partial effects on failure or recurse into finishIfQuiescent. It is
+// not a suspension point or permission to replay a non-Ok phase.
+auto SpawnableHost::Impl::advanceFrameBoundary(
+    double at, AdvanceBoundaryPhase &phase) -> Result {
+  while (phase != AdvanceBoundaryPhase::Done) {
+    auto result = Result::Ok;
+    auto next = AdvanceBoundaryPhase::Done;
+    switch (phase) {
+    case AdvanceBoundaryPhase::Evaluate:
+      result = evaluateFrame(at);
+      next = AdvanceBoundaryPhase::Dispatch;
+      break;
+    case AdvanceBoundaryPhase::Dispatch:
+      result = dispatchScheduled(at);
+      next = AdvanceBoundaryPhase::Pump;
+      break;
+    case AdvanceBoundaryPhase::Pump:
+      result = pump(at);
+      next = AdvanceBoundaryPhase::AutoEnd;
+      break;
+    case AdvanceBoundaryPhase::AutoEnd: {
+      if (topologyContinuation) {
+        auto began = false;
+        result = tryBeginAutoEnd(at, began);
+        next = began ? AdvanceBoundaryPhase::AutoEndFinish : AdvanceBoundaryPhase::Notify;
+      } else {
+        result = beginAutoEnd(at);
+        next = AdvanceBoundaryPhase::Notify;
+      }
+      break;
+    }
+    case AdvanceBoundaryPhase::AutoEndFinish:
+      result = finishIfQuiescent();
+      next = AdvanceBoundaryPhase::Notify;
+      break;
+    case AdvanceBoundaryPhase::Notify:
+      result = notifyOwnerDestroy(at);
+      next = AdvanceBoundaryPhase::Finish;
+      break;
+    case AdvanceBoundaryPhase::Finish:
+      result = finishIfQuiescent();
+      next = AdvanceBoundaryPhase::Done;
+      break;
+    default:
+      return Result::InvalidArgument;
+    }
+    if (result != Result::Ok) {
+      return result;
+    }
+    phase = next;
+  }
+  return Result::Ok;
+}
+
+// Runs only the post-start frame loop. The enclosing advance still owns the
+// operation guard, clock initialization, error handling and completion.
+auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
+  auto &host = *this;
+  if (!host.topologyContinuation) {
+    auto result = Result::Ok;
+    for (auto round = 0u; !host.rootFinished && round < 128; ++round) {
+      auto nextDue = std::numeric_limits<double>::infinity();
+      result = host.nextScheduledTime(nextDue);
+      if (result != Result::Ok) {
+        break;
+      }
+      auto childExpiry = std::numeric_limits<double>::infinity();
+      for (const auto &state : host.templates) {
+        for (const auto &instance : state->instances) {
+          if (!std::isfinite(instance.life)) {
+            continue;
+          }
+          const auto expiry = instance.start + instance.life;
+          if (expiry > host.rootAge && expiry <= at) {
+            childExpiry = std::min(childExpiry, expiry);
+          }
+        }
+      }
+      const auto next = std::min(at, std::min(nextDue, childExpiry));
+      if (next <= host.rootAge) {
+        break;
+      }
+      auto phase = AdvanceBoundaryPhase::Evaluate;
+      result = host.advanceFrameBoundary(next, phase);
+      if (result != Result::Ok || next >= at) {
+        break;
+      }
+      if (round == 127) {
+        result = Result::InstructionBudgetExceeded;
+      }
+    }
+    return result;
+  }
+  auto &cursor = host.topologyContinuation->scheduler().advance;
+  cursor = {};
+  cursor.target = at;
+  auto result = Result::Ok;
+  using Phase = AdvanceFramesCursor::Phase;
+  while (cursor.phase != Phase::Done) {
+    switch (cursor.phase) {
+    case Phase::FindNext: {
+      if (host.rootFinished) {
+        cursor.phase = Phase::Done;
+        break;
+      }
+      auto nextDue = std::numeric_limits<double>::infinity();
+      result = host.nextScheduledTime(nextDue);
+      if (result != Result::Ok) {
+        return result;
+      }
+      auto childExpiry = std::numeric_limits<double>::infinity();
+      for (const auto &state : host.templates) {
+        for (const auto &instance : state->instances) {
+          if (!std::isfinite(instance.life)) {
+            continue;
+          }
+          const auto expiry = instance.start + instance.life;
+          if (expiry > host.rootAge && expiry <= cursor.target) {
+            childExpiry = std::min(childExpiry, expiry);
+          }
+        }
+      }
+      cursor.next = std::min(cursor.target, std::min(nextDue, childExpiry));
+      if (cursor.next <= host.rootAge) {
+        cursor.phase = Phase::Done;
+        break;
+      }
+      cursor.boundary = AdvanceBoundaryPhase::Evaluate;
+      cursor.phase = Phase::RunBoundary;
+      break;
+    }
+    case Phase::RunBoundary:
+      result = host.advanceFrameBoundary(cursor.next, cursor.boundary);
+      if (result != Result::Ok) {
+        return result;
+      }
+      cursor.phase = Phase::Complete;
+      break;
+    case Phase::Complete:
+      if (cursor.next >= cursor.target) {
+        cursor.phase = Phase::Done;
+        break;
+      }
+      if (cursor.round == 127) {
+        return Result::InstructionBudgetExceeded;
+      }
+      ++cursor.round;
+      cursor.phase = Phase::FindNext;
+      break;
+    default:
+      return Result::InvalidArgument;
+    }
+  }
+  return Result::Ok;
+}
+
+// Strict mode executes the same ordered operations as advance(), but keeps
+// the parent position in host-owned storage. This synchronous driver does not
+// yet suspend: only a complete phase returning Ok can move to the next one.
+auto SpawnableHost::Impl::advanceStrictDriver() -> Result {
+  auto &state = topologyContinuation->scheduler();
+  const auto at = state.clock.targetEffectTime;
+  const auto delta = state.clock.effectDelta;
+  while (state.parent != AdvanceParentPhase::Done) {
+    auto result = Result::Ok;
+    auto next = AdvanceParentPhase::Done;
+    switch (state.parent) {
+    case AdvanceParentPhase::PendingPump:
+      result = pump(rootAge);
+      next = AdvanceParentPhase::PendingDispatch;
+      break;
+    case AdvanceParentPhase::PendingDispatch:
+      result = dispatchScheduled(rootAge);
+      next = AdvanceParentPhase::PendingPumpAgain;
+      break;
+    case AdvanceParentPhase::PendingPumpAgain:
+      result = pump(rootAge);
+      next = AdvanceParentPhase::PendingAutoEnd;
+      break;
+    case AdvanceParentPhase::PendingAutoEnd: {
+      auto began = false;
+      result = tryBeginAutoEnd(rootAge, began);
+      next = began ? AdvanceParentPhase::PendingAutoEndFinish : AdvanceParentPhase::PendingNotify;
+      break;
+    }
+    case AdvanceParentPhase::PendingAutoEndFinish:
+      result = finishIfQuiescent();
+      next = AdvanceParentPhase::PendingNotify;
+      break;
+    case AdvanceParentPhase::PendingNotify:
+      result = notifyOwnerDestroy(rootAge);
+      next = AdvanceParentPhase::PendingFinish;
+      break;
+    case AdvanceParentPhase::PendingFinish:
+      result = finishIfQuiescent();
+      next = AdvanceParentPhase::StartRoot;
+      break;
+    case AdvanceParentPhase::StartRoot:
+      result = startRoot(delta);
+      next = AdvanceParentPhase::RefreshTime;
+      break;
+    case AdvanceParentPhase::RefreshTime:
+      if (!rootFinished && at == rootAge && realElapsed != state.clock.previousRealElapsed) {
+        result = rootInstance->setTimeContext(at, delta, realTimeAt(at), realTimeAt(at), realFrameDelta);
+        if (result == Result::Ok) {
+          result = rootInstance->refreshTimeContext();
+        }
+        if (result != Result::Ok) {
+          return result;
+        }
+        struct RealRefresh { double effect, delta, real, age, realDelta; };
+        for (auto &templateState : templates) {
+          for (auto &instance : templateState->instances) {
+            if (instance.retiring) {
+              continue;
+            }
+            auto context = RealRefresh{at, delta, realElapsed,
+                std::max(0.0, realElapsed - instance.realStart), realFrameDelta};
+            result = templateState->pool->withInstance(
+                instance.id, [](void *pointer, Instance &value) noexcept -> Result {
+                  const auto &clock = *static_cast<RealRefresh *>(pointer);
+                  const auto status = value.setTimeContext(
+                      clock.effect, clock.delta, clock.real, clock.age, clock.realDelta);
+                  return status == Result::Ok ? value.refreshTimeContext() : status;
+                }, &context);
+            if (result != Result::Ok) {
+              return result;
+            }
+          }
+        }
+      }
+      next = AdvanceParentPhase::Frames;
+      break;
+    case AdvanceParentPhase::Frames:
+      result = advanceFrames(at);
+      if (result == Result::Ok) {
+        time = at;
+      }
+      next = AdvanceParentPhase::Done;
+      break;
+    default:
+      return Result::InvalidArgument;
+    }
+    if (result != Result::Ok) {
+      if (state.parent == AdvanceParentPhase::StartRoot ||
+          state.parent == AdvanceParentPhase::Frames) {
+        if (result == Result::QueueRejected) {
+          pendingPump = true;
+        } else {
+          failure = result;
+        }
+      } else if (result != Result::QueueRejected) {
+        failure = result;
+      }
+      return result;
+    }
+    state.parent = next;
+  }
+  return Result::Ok;
+}
+
 auto SpawnableHost::advance(double at, double delta) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  return advanceImpl(at, delta, false, false);
+}
+
+auto SpawnableHost::advanceForEffectWorld(double at, double delta) -> Result {
+  return advanceImpl(at, delta, false, true);
+}
+
+auto SpawnableHost::advanceImpl(double at, double delta, bool cpuRibbon, bool effectWorld) -> Result {
   auto &host = *impl_;
+  const auto reservation = host.executionReservation.load(std::memory_order_acquire);
+  const auto expected = cpuRibbon ? Impl::ExecutionReservation::CpuRibbon :
+      effectWorld ? Impl::ExecutionReservation::EffectWorld : Impl::ExecutionReservation::DirectAdvance;
+  if (reservation != expected) {
+    return Result::Busy;
+  }
   if (host.operationActive) {
     return Result::Busy;
   }
+  if (host.topologyCaptureBlocksExecution()) {
+    return Result::Busy;
+  }
   auto operation = OwnerOperation(host.operationActive);
-  const auto previousRealElapsed = host.realElapsed;
-  if (!std::isfinite(at) || at < host.realElapsed || !std::isfinite(delta) || delta < 0) return Result::InvalidArgument;
-  const auto realAt = at;
-  const auto scaledAt = host.effectElapsed + (at - host.realElapsed) * host.timeScale;
-  const auto scaledDelta = delta * host.timeScale;
+  host.invalidateTopologyEpoch();
+  auto localClock = topology::detail::CpuTopologyContinuation::SchedulerClock{};
+  auto &clock = host.topologyContinuation ? host.topologyContinuation->scheduler().clock : localClock;
+  clock.previousRealElapsed = host.realElapsed;
+  clock.requestedRealTime = at;
+  clock.requestedRealDelta = delta;
+  clock.timeScale = host.timeScale;
+  clock.initialRootAge = host.rootAge;
+  if (!std::isfinite(at) || at < clock.previousRealElapsed || !std::isfinite(delta) || delta < 0) return Result::InvalidArgument;
+  const auto realAt = clock.requestedRealTime;
+  const auto scaledAt = host.effectElapsed + (realAt - clock.previousRealElapsed) * clock.timeScale;
+  const auto scaledDelta = clock.requestedRealDelta * clock.timeScale;
   if (!std::isfinite(scaledAt) || !std::isfinite(scaledDelta)) return Result::NonFinite;
+  clock.targetEffectTime = scaledAt;
+  clock.effectDelta = scaledDelta;
   at = scaledAt;
   if (!std::isfinite(at) || at < 0 || (host.time >= 0 && at < host.time) ||
       at < host.rootAge || !std::isfinite(delta) || delta < 0) {
@@ -42,9 +335,14 @@ auto SpawnableHost::advance(double at, double delta) -> Result {
   try {
     host.realElapsed = realAt;
     host.effectElapsed = scaledAt;
-    host.realFrameDelta = delta;
-    delta = scaledDelta;
+    host.realFrameDelta = clock.requestedRealDelta;
+    delta = clock.effectDelta;
     host.frameDelta = delta;
+    if (host.topologyContinuation) {
+      host.topologyContinuation->scheduler().parent =
+          host.pendingPump ? AdvanceParentPhase::PendingPump : AdvanceParentPhase::StartRoot;
+      return host.advanceStrictDriver();
+    }
     auto result = Result::Ok;
     if (host.pendingPump) {
       result = host.pump(host.rootAge);
@@ -79,7 +377,7 @@ auto SpawnableHost::advance(double at, double delta) -> Result {
       }
       return result;
     }
-    if (!host.rootFinished && at == host.rootAge && host.realElapsed != previousRealElapsed) {
+    if (!host.rootFinished && at == host.rootAge && host.realElapsed != clock.previousRealElapsed) {
       result = host.rootInstance->setTimeContext(at, delta, host.realTimeAt(at), host.realTimeAt(at), host.realFrameDelta);
       if (result == Result::Ok) result = host.rootInstance->refreshTimeContext();
       if (result != Result::Ok) return result;
@@ -95,54 +393,7 @@ auto SpawnableHost::advance(double at, double delta) -> Result {
         if (result != Result::Ok) return result;
       }
     }
-    for (auto round = 0u; !host.rootFinished && round < 128; ++round) {
-      auto nextDue = std::numeric_limits<double>::infinity();
-      result = host.nextScheduledTime(nextDue);
-      if (result != Result::Ok) {
-        break;
-      }
-      auto childExpiry = std::numeric_limits<double>::infinity();
-      for (const auto &state : host.templates) {
-        for (const auto &instance : state->instances) {
-          if (!std::isfinite(instance.life)) {
-            continue;
-          }
-          const auto expiry = instance.start + instance.life;
-          if (expiry > host.rootAge && expiry <= at) {
-            childExpiry = std::min(childExpiry, expiry);
-          }
-        }
-      }
-      const auto next = std::min(at, std::min(nextDue, childExpiry));
-      if (next <= host.rootAge) {
-        break;
-      }
-      result = host.evaluateFrame(next);
-      if (result == Result::Ok) {
-        result = host.dispatchScheduled(next);
-      }
-      if (result == Result::Ok) {
-        result = host.pump(next);
-      }
-      if (result == Result::Ok) {
-        result = host.beginAutoEnd(next);
-      }
-      if (result == Result::Ok) {
-        result = host.notifyOwnerDestroy(next);
-      }
-      if (result == Result::Ok) {
-        result = host.finishIfQuiescent();
-      }
-      if (result != Result::Ok) {
-        break;
-      }
-      if (next >= at) {
-        break;
-      }
-      if (round == 127) {
-        result = Result::InstructionBudgetExceeded;
-      }
-    }
+    result = host.advanceFrames(at);
     if (result == Result::Ok) {
       host.time = at;
     } else if (result == Result::QueueRejected) {
@@ -159,7 +410,16 @@ auto SpawnableHost::advance(double at, double delta) -> Result {
 
 auto SpawnableHost::setHostQuality(const HostQualitySnapshot &snapshot)
     -> Result {
-  if (impl_->operationActive) {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  return setHostQualityImpl(snapshot);
+}
+
+auto SpawnableHost::setHostQualityImpl(const HostQualitySnapshot &snapshot)
+    -> Result {
+  if (impl_->operationActive || impl_->strictTopologyMutationBlocked()) {
     return Result::Busy;
   }
   if (impl_->rootForced || !impl_->rootInstance) {
@@ -219,7 +479,12 @@ auto SpawnableHost::setNodeParameter(const std::uint8_t containerId[16],
 auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
                                       std::size_t count) -> Result
 {
-  if (impl_->operationActive)
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired)
+  {
+    return Result::Busy;
+  }
+  if (impl_->operationActive || impl_->strictTopologyMutationBlocked())
   {
     return Result::Busy;
   }
@@ -538,8 +803,25 @@ auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
 }
 
 auto SpawnableHost::setTimeScale(double ratio) -> Result {
-  if (impl_->operationActive) return Result::Busy;
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (impl_->operationActive || impl_->strictTopologyMutationBlocked()) {
+    return Result::Busy;
+  }
   if (!std::isfinite(ratio) || ratio < 0 || ratio > 1000000) return Result::InvalidArgument;
+  impl_->timeScale = ratio;
+  return Result::Ok;
+}
+auto SpawnableHost::cpuRibbonSetTimeScale(double ratio) noexcept -> Result {
+  const auto status = cpuRibbonAdvancePreflight();
+  if (status != Result::Ok) {
+    return status;
+  }
+  if (!std::isfinite(ratio) || ratio < 0 || ratio > 1000000) {
+    return Result::InvalidArgument;
+  }
   impl_->timeScale = ratio;
   return Result::Ok;
 }
@@ -548,11 +830,23 @@ auto SpawnableHost::timeSnapshot() const noexcept -> EffectTimeSnapshot {
 }
 
 auto SpawnableHost::dispatchSignal(const std::uint8_t nodeId[16]) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  return dispatchSignalImpl(nodeId);
+}
+
+auto SpawnableHost::dispatchSignalImpl(const std::uint8_t nodeId[16]) -> Result {
   auto &host = *impl_;
   if (host.operationActive) {
     return Result::Busy;
   }
+  if (host.topologyCaptureBlocksExecution()) {
+    return Result::Busy;
+  }
   auto operation = OwnerOperation(host.operationActive);
+  host.invalidateTopologyEpoch();
   if (!nodeId || !isNonzero(nodeId)) {
     return Result::InvalidArgument;
   }
@@ -596,10 +890,18 @@ auto SpawnableHost::dispatchSignal(const std::uint8_t nodeId[16]) -> Result {
 
 auto SpawnableHost::fireGameSignal(const char *name) -> Result {
   auto &host = *impl_;
+  auto reservation = Impl::DirectReservation{host.executionReservation, host.options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
   if (host.operationActive) {
     return Result::Busy;
   }
+  if (host.topologyCaptureBlocksExecution()) {
+    return Result::Busy;
+  }
   auto operation = OwnerOperation(host.operationActive);
+  host.invalidateTopologyEpoch();
   if (!host.gameIo) {
     return Result::NotReady;
   }
@@ -642,6 +944,18 @@ auto SpawnableHost::fireGameSignal(const char *name) -> Result {
 
 auto SpawnableHost::setGameProperty(const char *name, const double *values,
                                     std::size_t width) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  return setGamePropertyImpl(name, values, width);
+}
+
+auto SpawnableHost::setGamePropertyImpl(const char *name, const double *values,
+                                        std::size_t width) -> Result {
+  if (impl_->strictTopologyMutationBlocked()) {
+    return Result::Busy;
+  }
   if (impl_->rootForced) return Result::NotReady;
   return impl_->gameIo ? impl_->gameIo->setProperty(name, values, width)
                        : Result::NotReady;
@@ -651,7 +965,11 @@ auto SpawnableHost::setInstanceProperty(const SpawnableDebugTarget &target,
                                         const char *name, const double *values,
                                         std::size_t width) -> Result {
   auto &host = *impl_;
-  if (host.operationActive) {
+  auto reservation = Impl::DirectReservation{host.executionReservation, host.options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (host.operationActive || host.strictTopologyMutationBlocked()) {
     return Result::Busy;
   }
   if (!target.hostGeneration || target.hostGeneration != host.debugGeneration ||
@@ -685,6 +1003,10 @@ auto SpawnableHost::setInstanceProperty(const SpawnableDebugTarget &target,
 auto SpawnableHost::instanceProperty(const SpawnableDebugTarget &target,
                                      const char *name, double values[16],
                                      std::uint8_t &width) -> Result {
+  const auto outputStatus = impl_->cpuRibbonOutputStatus();
+  if (outputStatus != Result::Ok) {
+    return outputStatus;
+  }
   if (impl_->operationActive) {
     return Result::Busy;
   }
@@ -727,7 +1049,11 @@ auto SpawnableHost::instanceProperty(const SpawnableDebugTarget &target,
 
 auto SpawnableHost::fireInstanceSignal(const SpawnableDebugTarget &target,
                                        const char *name) -> Result {
-  if (impl_->operationActive) {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (impl_->operationActive || impl_->strictTopologyMutationBlocked()) {
     return Result::Busy;
   }
   if (!target.hostGeneration ||
@@ -744,7 +1070,7 @@ auto SpawnableHost::fireInstanceSignal(const SpawnableDebugTarget &target,
   if (!impl_->findPort(*state, name, NamedIoKind::InputSignal, port)) {
     return Result::NodeNotFound;
   }
-  return notifyEndRequest(target.scope, port.nodeId);
+  return notifyEndRequestImpl(target.scope, port.nodeId);
 }
 
 auto SpawnableHost::instancePortName(const std::uint8_t containerId[16],
@@ -768,6 +1094,13 @@ auto SpawnableHost::instancePortName(const std::uint8_t containerId[16],
 
 auto SpawnableHost::setOwnerMatrix(const double *values, std::size_t width)
     -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (impl_->strictTopologyMutationBlocked()) {
+    return Result::Busy;
+  }
   auto converted = std::array<double, 16>{};
   const auto result = convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Transform, false, values, width, converted.data());
   if (result != Result::Ok) return result;
@@ -776,6 +1109,10 @@ auto SpawnableHost::setOwnerMatrix(const double *values, std::size_t width)
 }
 
 auto SpawnableHost::setCoordinateBasis(const CoordinateBasis& basis) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
   if (impl_->operationActive || impl_->started) return Result::Busy;
   if (!validCoordinateBasis(basis)) return Result::InvalidArgument;
   impl_->coordinateBasis = basis;
@@ -784,17 +1121,32 @@ auto SpawnableHost::setCoordinateBasis(const CoordinateBasis& basis) -> Result {
 auto SpawnableHost::coordinateBasis() const noexcept -> CoordinateBasis { return impl_->coordinateBasis; }
 auto SpawnableHost::setGameSpatialProperty(const char* name, SpatialValueKind kind,
     const double* values, std::size_t width) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (impl_->strictTopologyMutationBlocked()) {
+    return Result::Busy;
+  }
   auto converted = std::array<double, 16>{};
   const auto result = convertCoordinates(impl_->coordinateBasis, kind, false, values, width, converted.data());
-  return result == Result::Ok ? setGameProperty(name, converted.data(), width) : result;
+  return result == Result::Ok ? setGamePropertyImpl(name, converted.data(), width) : result;
 }
 
 auto SpawnableHost::requestNaturalEnd() -> Result {
   auto &host = *impl_;
+  auto reservation = Impl::DirectReservation{host.executionReservation, host.options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
   if (host.operationActive) {
     return Result::Busy;
   }
+  if (host.topologyCaptureBlocksExecution()) {
+    return Result::Busy;
+  }
   auto operation = OwnerOperation(host.operationActive);
+  host.invalidateTopologyEpoch();
   if (!host.started || host.rootStopped) {
     return Result::NotReady;
   }
@@ -807,6 +1159,7 @@ auto SpawnableHost::requestNaturalEnd() -> Result {
   auto result = host.lifecycle->requestNaturalEnd();
   if (result == Result::Ok) {
     host.rootEnding = true;
+    host.markRootEmissionEnd(host.rootAge);
     result = host.notifyOwnerDestroy(host.rootAge);
   }
   if (result == Result::Ok) {
@@ -819,27 +1172,57 @@ auto SpawnableHost::requestNaturalEnd() -> Result {
 }
 
 auto SpawnableHost::stop() -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  return stopImpl();
+}
+
+auto SpawnableHost::cpuRibbonStop() -> Result {
+  if (impl_->executionReservation.load(std::memory_order_acquire) != Impl::ExecutionReservation::CpuRibbon) {
+    return Result::Busy;
+  }
+  return stopImpl();
+}
+
+auto SpawnableHost::stopImpl() -> Result {
   auto &host = *impl_;
   if (host.operationActive) {
     return Result::Busy;
   }
   auto operation = OwnerOperation(host.operationActive);
+  if (host.topologyContinuation) {
+    host.topologyContinuation->cancel();
+  }
+  host.invalidateTopologyEpoch();
+  host.clearTopologyCapture();
+  host.clearTopologyCoordinators();
   if (host.rootStopped) {
     return Result::NotReady;
   }
   for (const auto &state : host.templates) {
     auto result = state->pool->reset();
     if (result != Result::Ok) {
+      if (host.options.cpuTopologyJournal) {
+        host.failure = result;
+      }
       return result;
     }
   }
   auto result = host.pump(host.started ? host.rootAge : 0);
   if (result != Result::Ok) {
+    if (host.options.cpuTopologyJournal) {
+      host.failure = result;
+    }
     return result;
   }
   if (host.started && !host.rootFinished) {
     result = host.lifecycle->stop();
     if (result != Result::Ok) {
+      if (host.options.cpuTopologyJournal) {
+        host.failure = result;
+      }
       return result;
     }
   }
@@ -856,6 +1239,15 @@ auto SpawnableHost::stop() -> Result {
 
 auto SpawnableHost::notifyEndRequest(const SpawnableScope &scope,
                                      const std::uint8_t nodeId[16]) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  return notifyEndRequestImpl(scope, nodeId);
+}
+
+auto SpawnableHost::notifyEndRequestImpl(const SpawnableScope &scope,
+                                         const std::uint8_t nodeId[16]) -> Result {
   auto &host = *impl_;
   if (!validScope(scope) || !nodeId || !isNonzero(nodeId)) {
     return Result::InvalidArgument;
@@ -865,9 +1257,13 @@ auto SpawnableHost::notifyEndRequest(const SpawnableScope &scope,
   }
   // The existing root signal API owns its own guard and routes actual work.
   if (scope.kind == SpawnableScopeKind::Effect) {
-    return dispatchSignal(nodeId);
+    return dispatchSignalImpl(nodeId);
+  }
+  if (host.topologyCaptureBlocksExecution()) {
+    return Result::Busy;
   }
   auto operation = OwnerOperation(host.operationActive);
+  host.invalidateTopologyEpoch();
   if (!host.started || host.rootStopped || host.rootFinished) {
     return Result::NotReady;
   }
@@ -905,6 +1301,21 @@ auto SpawnableHost::notifyEndRequest(const SpawnableScope &scope,
 }
 
 auto SpawnableHost::forceTerminate(const SpawnableScope &scope) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  return forceTerminateImpl(scope);
+}
+
+auto SpawnableHost::cpuRibbonForceTerminate(const SpawnableScope &scope) -> Result {
+  if (impl_->executionReservation.load(std::memory_order_acquire) != Impl::ExecutionReservation::CpuRibbon) {
+    return Result::Busy;
+  }
+  return forceTerminateImpl(scope);
+}
+
+auto SpawnableHost::forceTerminateImpl(const SpawnableScope &scope) -> Result {
   auto &host = *impl_;
   if (!validScope(scope)) {
     return Result::InvalidArgument;
@@ -913,17 +1324,286 @@ auto SpawnableHost::forceTerminate(const SpawnableScope &scope) -> Result {
     return Result::Busy;
   }
   auto operation = OwnerOperation(host.operationActive);
+  host.invalidateTopologyEpoch();
+  if (host.topologyCaptureToken) {
+    if (scope.kind != SpawnableScopeKind::Effect && host.failure == Result::Ok) {
+      // The unacknowledged batch may belong to a different surviving scope.
+      host.failure = Result::NotReady;
+    }
+    host.clearTopologyCapture();
+  }
   try {
-    return host.forceTerminate(scope);
+    auto result = host.forceTerminate(scope);
+    host.reclaimRetiredTopologyCoordinators();
+    if (result != Result::Ok && host.options.cpuTopologyJournal) {
+      host.failure = result;
+    }
+    return result;
   } catch (const std::bad_alloc &) {
+    host.reclaimRetiredTopologyCoordinators();
+    if (host.options.cpuTopologyJournal) {
+      host.failure = Result::InsufficientWork;
+    }
     return Result::InsufficientWork;
   } catch (...) {
+    host.reclaimRetiredTopologyCoordinators();
+    if (host.options.cpuTopologyJournal) {
+      host.failure = Result::NotReady;
+    }
     return Result::NotReady;
   }
 }
 
 auto SpawnableHost::debugGeneration() const noexcept -> std::uint64_t {
   return impl_->debugGeneration;
+}
+
+auto SpawnableHost::cpuRibbonCleanupStopped(bool &stopped) const noexcept -> Result {
+  stopped = false;
+  if (impl_->operationActive) {
+    return Result::Busy;
+  }
+  stopped = impl_->rootStopped;
+  return Result::Ok;
+}
+
+void SpawnableHost::cpuRibbonSetPublicationBlocked(bool blocked) noexcept {
+  auto &host = *impl_;
+  if (host.options.cpuTopologyRequireCoordinator) {
+    host.cpuRibbonPublicationBlocked = blocked || host.cpuRibbonOutputQuarantined ||
+        host.failure != Result::Ok;
+  }
+}
+
+auto SpawnableHost::cpuRibbonMaintenancePreflight() const noexcept -> Result {
+  if (impl_->operationActive) {
+    return Result::Busy;
+  }
+  if (impl_->failure != Result::Ok) {
+    return impl_->failure;
+  }
+  // This is the existing queue retry state, not a joined topology pause.
+  // Its scheduler may already have consumed only part of a frame.
+  if (impl_->pendingPump) {
+    return Result::QueueRejected;
+  }
+  return Result::Ok;
+}
+
+auto SpawnableHost::cpuRibbonAdvancePreflight() const noexcept -> Result {
+  auto &host = *impl_;
+  if (host.executionReservation.load(std::memory_order_acquire) != Impl::ExecutionReservation::CpuRibbon) {
+    return Result::Busy;
+  }
+  if (host.operationActive || host.cpuRibbonFailOnPending) {
+    return Result::Busy;
+  }
+  if (!host.options.cpuTopologyJournal || !host.options.cpuTopologyRequireCoordinator) {
+    return Result::NotReady;
+  }
+  if (host.failure != Result::Ok) {
+    return host.failure;
+  }
+  // Only the exact built-in CPU emitters have known host-local effects.
+  // Arbitrary project callbacks or debug hooks can do irreversible external
+  // work before a later retirement fails.
+  auto builtinCount = std::size_t{};
+  const auto *builtins = cpuEmitterNodes(builtinCount);
+  const auto untrusted = std::any_of(host.projectDescriptors.begin(),
+      host.projectDescriptors.end(), [&](const auto &descriptor) {
+        return std::none_of(builtins, builtins + builtinCount, [&](const auto &builtin) {
+          return sameCustomNodeDescriptor(builtin, descriptor);
+        });
+      });
+  auto debugAttached = host.executionDebugAttached;
+  for (const auto &state : host.templates) {
+    for (const auto &instance : state->instances) {
+      debugAttached = debugAttached || instance.executionDebugAttached;
+    }
+  }
+  if (untrusted || debugAttached) {
+    return Result::UnsupportedBinary;
+  }
+  return Result::Ok;
+}
+
+auto SpawnableHost::cpuRibbonAdvance(double at, double delta,
+    CpuRibbonBarrier callback, void *context) -> Result {
+  const auto status = cpuRibbonAdvancePreflight();
+  if (status != Result::Ok) {
+    return status;
+  }
+  if (!callback || !context) {
+    return Result::InvalidArgument;
+  }
+  auto &host = *impl_;
+  struct BarrierRegistration final {
+    Impl &host;
+    ~BarrierRegistration() {
+      host.cpuRibbonAuthorizedSource = nullptr;
+      host.cpuRibbonBarrierActive = false;
+      host.cpuRibbonBarrierCallback = nullptr;
+      host.cpuRibbonBarrierContext = nullptr;
+    }
+  };
+  host.cpuRibbonBarrierCallback = callback;
+  host.cpuRibbonBarrierContext = context;
+  auto registration = BarrierRegistration{host};
+  auto guard = OwnerOperation(host.cpuRibbonFailOnPending);
+  return advanceImpl(at, delta, true, false);
+}
+
+auto SpawnableHost::cpuRibbonAuthorizeSource(
+    const topology::SpawnableCpuRibbonSource *source,
+    const SpawnableDebugTarget &target) noexcept -> Result {
+  auto &host = *impl_;
+  if (!source || !host.operationActive || !host.cpuRibbonFailOnPending ||
+      !host.cpuRibbonBarrierActive || host.cpuRibbonAuthorizedSource ||
+      target.hostGeneration != host.cpuRibbonBarrierTarget.hostGeneration ||
+      target.scope.kind != host.cpuRibbonBarrierTarget.scope.kind ||
+      target.scope.instanceId != host.cpuRibbonBarrierTarget.scope.instanceId ||
+      !sameId(target.scope.containerId, host.cpuRibbonBarrierTarget.scope.containerId)) {
+    return Result::Busy;
+  }
+  host.cpuRibbonAuthorizedSource = source;
+  return Result::Ok;
+}
+
+void SpawnableHost::cpuRibbonClearAuthorization() noexcept {
+  impl_->cpuRibbonAuthorizedSource = nullptr;
+}
+
+auto SpawnableHost::cpuRibbonReclaimRetired(const SpawnableDebugTarget &target,
+    bool &retired) noexcept -> Result {
+  retired = false;
+  auto &host = *impl_;
+  if (!host.operationActive || !host.cpuRibbonFailOnPending ||
+      !host.cpuRibbonBarrierActive || host.cpuRibbonAuthorizedSource ||
+      host.topologyCaptureToken || host.pendingPump) {
+    return Result::Busy;
+  }
+  if (host.failure != Result::Ok) {
+    return host.failure;
+  }
+  if (!validScope(target.scope) || !target.hostGeneration ||
+      target.hostGeneration != host.debugGeneration) {
+    return Result::InvalidHandle;
+  }
+  if (target.scope.kind == SpawnableScopeKind::Effect) {
+    retired = host.rootFinished || host.rootStopped || host.rootForced;
+  } else {
+    auto *state = host.findTemplate(target.scope.containerId);
+    retired = !state || !host.findInstance(*state, target.scope.instanceId);
+  }
+  if (retired) {
+    host.reclaimRetiredTopologyCoordinators();
+  }
+  return Result::Ok;
+}
+
+auto SpawnableHost::cpuRibbonFailClosed(Result reason) noexcept -> Result {
+  auto &host = *impl_;
+  if (host.operationActive) {
+    return Result::Busy;
+  }
+  if (reason == Result::Ok) {
+    return Result::InvalidArgument;
+  }
+  if (!host.options.cpuTopologyRequireCoordinator) {
+    return Result::Ok;
+  }
+  host.cpuRibbonOutputQuarantined = true;
+  host.cpuRibbonPublicationBlocked = true;
+  if (host.failure == Result::Ok) {
+    host.failure = reason;
+  }
+  host.clearTopologyCapture();
+  return host.failure;
+}
+
+auto SpawnableHost::cpuTopologyStreams(SpawnableCpuTopologyStream *output,
+    std::size_t capacity, std::size_t &written, std::size_t &required) const noexcept -> Result {
+  written = 0;
+  required = 0;
+  if (&written == &required || (capacity && !output)) {
+    return Result::InvalidArgument;
+  }
+  const auto &host = *impl_;
+  if (host.operationActive) {
+    return Result::Busy;
+  }
+  if (host.failure != Result::Ok) {
+    return host.failure;
+  }
+  if (host.topologyCaptureToken) {
+    return Result::Busy;
+  }
+  if (!host.options.cpuTopologyJournal || !host.options.cpuTopologyRequireCoordinator || host.pendingPump) {
+    return Result::NotReady;
+  }
+  if (host.rootStopped || host.rootForced) {
+    return Result::Ok;
+  }
+  auto countWorld = [&](const CpuParticleWorld *world) -> Result {
+    if (!world) {
+      return Result::Ok;
+    }
+    const auto status = world->lifecycleJournalsStatus();
+    if (status != Result::Ok) {
+      return status;
+    }
+    const auto count = world->systemCount();
+    if (count > (std::numeric_limits<std::size_t>::max)() - required) {
+      return Result::ArithmeticOverflow;
+    }
+    required += count;
+    return Result::Ok;
+  };
+  if (!host.rootFinished) {
+    const auto status = countWorld(host.cpuParticles.get());
+    if (status != Result::Ok) {
+      required = 0;
+      return status;
+    }
+  }
+  for (const auto &state : host.templates) {
+    for (const auto &instance : state->instances) {
+      const auto status = countWorld(instance.cpuParticles.get());
+      if (status != Result::Ok) {
+        required = 0;
+        return status;
+      }
+    }
+  }
+  if (capacity < required) {
+    return Result::InsufficientWork;
+  }
+  auto cursor = std::size_t{};
+  auto copyWorld = [&](const CpuParticleWorld *world, const SpawnableScope &scope) {
+    if (!world) {
+      return;
+    }
+    for (auto index = std::size_t{}; index < world->systemCount(); ++index) {
+      auto &stream = output[cursor++];
+      stream = {};
+      stream.target = {host.debugGeneration, scope};
+      (void)world->systemIdAt(index, stream.systemId);
+    }
+  };
+  if (!host.rootFinished) {
+    copyWorld(host.cpuParticles.get(), {});
+  }
+  for (const auto &state : host.templates) {
+    for (const auto &instance : state->instances) {
+      auto scope = SpawnableScope{};
+      scope.kind = SpawnableScopeKind::Instance;
+      std::copy_n(state->data->containerId.data(), 16, scope.containerId);
+      scope.instanceId = instance.id;
+      copyWorld(instance.cpuParticles.get(), scope);
+    }
+  }
+  written = cursor;
+  return Result::Ok;
 }
 
 auto SpawnableHost::debugTarget(const SpawnableScope &scope,
@@ -949,6 +1629,13 @@ auto SpawnableHost::debugTarget(const SpawnableScope &scope,
 auto SpawnableHost::setDebugHooks(const SpawnableDebugTarget &target,
                                   const ExecutionDebugHooks &hooks) noexcept
     -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (impl_->strictTopologyMutationBlocked()) {
+    return Result::Busy;
+  }
   if (!target.hostGeneration ||
       target.hostGeneration != impl_->debugGeneration) {
     return Result::InvalidHandle;
@@ -982,6 +1669,10 @@ auto SpawnableHost::rootValue(const std::uint8_t nodeId[16], double out[4],
   if (!nodeId || !out) {
     return Result::InvalidArgument;
   }
+  const auto outputStatus = impl_->cpuRibbonOutputStatus();
+  if (outputStatus != Result::Ok) {
+    return outputStatus;
+  }
   if (impl_->rootForced) {
     return Result::NotReady;
   }
@@ -995,6 +1686,10 @@ auto SpawnableHost::childValue(const std::uint8_t containerId[16],
   if (!containerId || !nodeId || !out) {
     return Result::InvalidArgument;
   }
+  const auto outputStatus = impl_->cpuRibbonOutputStatus();
+  if (outputStatus != Result::Ok) {
+    return outputStatus;
+  }
   auto state = impl_->findTemplate(containerId);
   if (!state || !impl_->findInstance(*state, instanceId)) {
     return Result::InvalidHandle;
@@ -1002,8 +1697,56 @@ auto SpawnableHost::childValue(const std::uint8_t containerId[16],
   return impl_->readChild(*state, instanceId, nodeId, out, width);
 }
 
+auto SpawnableHost::scopeEmissionEnd(const SpawnableScope &scope,
+                                     double &endTime) const -> Result {
+  endTime = 0;
+  if (!validScope(scope)) {
+    return Result::InvalidArgument;
+  }
+  auto &host = *impl_;
+  const auto outputStatus = host.cpuRibbonOutputStatus();
+  if (outputStatus != Result::Ok) {
+    return outputStatus;
+  }
+  if (host.failure != Result::Ok) {
+    return host.failure;
+  }
+  auto rootEnd = host.rootEmissionEnd;
+  if ((host.rootFinished || host.rootStopped) && !(rootEnd <= host.rootAge)) {
+    rootEnd = host.rootAge;
+  }
+  if (scope.kind == SpawnableScopeKind::Effect) {
+    endTime = rootEnd;
+    return Result::Ok;
+  }
+  auto state = host.findTemplate(scope.containerId);
+  auto instance = state ? host.findInstance(*state, scope.instanceId) : nullptr;
+  if (!instance) {
+    return Result::InvalidHandle;
+  }
+  // Mirrors the CPU predicate: a child emits only while at < start + life.
+  // A child is not stopped by its owner's natural end; that is authored.
+  auto childEnd = instance->start + instance->life;
+  if (instance->retiring && !(childEnd <= host.rootAge)) {
+    childEnd = host.rootAge;
+  }
+  // Only a stopped/finished root closes child windows (CPU children keep
+  // emitting through a root natural end until their own Life Time).
+  if ((host.rootFinished || host.rootStopped) && !(childEnd <= host.rootAge)) {
+    childEnd = host.rootAge;
+  }
+  endTime = childEnd;
+  return Result::Ok;
+}
+
 auto SpawnableHost::popEvent(SpawnableHostEvent &out) noexcept -> bool {
   auto &host = *impl_;
+  // Strict host execution must not let a reentrant callback consume events
+  // belonging to an operation that has not completed yet.
+  if (host.options.cpuTopologyRequireCoordinator &&
+      (host.operationActive || host.failure != Result::Ok || host.cpuRibbonPublicationBlocked)) {
+    return false;
+  }
   if (!host.eventCount) {
     if (host.pendingForceEventHead >= host.pendingForceEvents.size()) {
       return false;
@@ -1031,6 +1774,10 @@ auto SpawnableHost::popEvent(SpawnableHostEvent &out) noexcept -> bool {
 }
 
 auto SpawnableHost::popGameIoEvent(NamedIoEvent &out) noexcept -> bool {
+  if (impl_->options.cpuTopologyRequireCoordinator &&
+      (impl_->operationActive || impl_->failure != Result::Ok || impl_->cpuRibbonPublicationBlocked)) {
+    return false;
+  }
   if (impl_->gameIo && impl_->gameIo->popEvent(out)) {
     return true;
   }
@@ -1053,6 +1800,9 @@ auto SpawnableHost::rootFinished() const noexcept -> bool {
 }
 
 auto SpawnableHost::hasCpuParticleEvents() const noexcept -> bool {
+  if (impl_->cpuRibbonOutputStatus() != Result::Ok) {
+    return false;
+  }
   if (impl_->cpuParticles && impl_->cpuParticles->pendingEventCount() != 0) {
     return true;
   }

@@ -1,10 +1,12 @@
 #pragma once
 
 #include "LibraFxGodotGpu.h"
+#include "LibraFxGodotGpuRibbonOptions.h"
 #include "LibraFxParticleSprite.h"
 #include "LibraFxGodotFluid2D.h"
 #include "liberafx/gpu/LbFluid2D.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
+#include "liberafx/gpu/LbGpuGenerationEpoch.h"
 
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -18,9 +20,12 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <string>
+#include <type_traits>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace liberafx::godot_adapter::gpu_detail {
@@ -42,15 +47,11 @@ inline constexpr auto missing = std::numeric_limits<std::uint32_t>::max();
 struct Kernel {
     godot::String id;
     godot::PackedByteArray packet;
-    godot::RID storage;
-    godot::RID uniforms;
 };
 
-struct Emitter {
+// Copyable authored settings and borrowed asset references; never owns device RIDs.
+struct EmitterConfig {
     std::uint32_t customFloatStride = 0;
-    std::uint32_t presentationColumns = 64;
-    std::uint32_t presentationStride = 5;
-    godot::RID customStorage;
     std::string proceduralMaterial;
     bool hasSpriteAnimation = false;
     ParticleSpriteAnimation spriteAnimation;
@@ -66,9 +67,134 @@ struct Emitter {
     std::array<bool, maxFlowResources> generatedPlaneCoordinates{};
     std::array<std::uint32_t, maxFlowResources> generatedFieldIndices{};
     std::array<NodeId, 16> generatedFieldProducers{};
-    std::array<godot::Ref<godot::Texture2DRD>, 16> generatedFieldTextures;
     std::uint32_t generatedFieldCount = 0;
+    MatrixRows matrixRows{};
+    MatrixRows emitterRows{};
+    bool hasEmitterMatrix = false;
+    bool hasMatrix = false;
+    bool generatedTexture = false;
+    NodeId textureProducer{};
+    godot::String textureOutput;
+    double spawnRate = -1.0;
+    bool dynamicSpawnRate = false;
+    NodeId spawnRateNode{};
+    std::uint32_t spawnRateComponent = 0;
+    bool hasBurstTrigger = false;
+    NodeId burstCountNode{};
+    NodeId burstValueNode{};
+};
+
+struct KernelResources {
+    godot::RID storage;
+    godot::RID uniforms;
+    std::uint32_t packetBytes = 0;
+};
+
+// Scope-local ownership only. This is NOT a generation slot or GPU fence.
+// The renderer installs cleanup before allocation and drains it before its
+// device/queue/shared FlowMap resources are destroyed.
+struct EmitterResources {
+    EmitterResources() : epoch(std::make_shared<gpu::GenerationEpoch>()),
+        scopeEpoch(std::make_shared<gpu::GenerationEpoch>())
+    {
+    }
+    EmitterResources(const EmitterResources&) = delete;
+    auto operator=(const EmitterResources&) -> EmitterResources& = delete;
+    EmitterResources(EmitterResources&& other) noexcept
+    {
+        swap(other);
+    }
+    auto operator=(EmitterResources&& other) noexcept -> EmitterResources&
+    {
+        if (this != &other)
+        {
+            releaseOwned();
+            swap(other);
+        }
+        return *this;
+    }
+    ~EmitterResources()
+    {
+        releaseOwned();
+    }
+    // Close admission now, without freeing bytes still held by CPU leases.
+    // The final physical owner performs releaseOwned and backend completion.
+    void retirePhysical()
+    {
+        if (epoch)
+        {
+            epoch->close();
+        }
+    }
+    void releaseOwned()
+    {
+        retirePhysical();
+        auto action = std::exchange(cleanup, {});
+        if (action)
+        {
+            action(*this);
+        }
+    }
+    void swap(EmitterResources& other) noexcept
+    {
+        using std::swap;
+        swap(cleanup, other.cleanup);
+        swap(kernelResources, other.kernelResources);
+        swap(customStorage, other.customStorage);
+        swap(flowStorage, other.flowStorage);
+        swap(frozenFlowStorage, other.frozenFlowStorage);
+        swap(fieldMappingStorage, other.fieldMappingStorage);
+        swap(fieldMappingData, other.fieldMappingData);
+        swap(particles, other.particles);
+        swap(output, other.output);
+        swap(publishUniforms, other.publishUniforms);
+        swap(outputTexture, other.outputTexture);
+        swap(material, other.material);
+        swap(multiMesh, other.multiMesh);
+        swap(visualId, other.visualId);
+        swap(generatedFieldTextures, other.generatedFieldTextures);
+        swap(executionTrace, other.executionTrace);
+        swap(executionPasses, other.executionPasses);
+        swap(epoch, other.epoch);
+        swap(scopeEpoch, other.scopeEpoch);
+        swap(privateValidation, other.privateValidation);
+        swap(sourceTicket, other.sourceTicket);
+        swap(writeSealed, other.writeSealed);
+        swap(identityIds, other.identityIds);
+        swap(expectedBirths, other.expectedBirths);
+        swap(particleReceipt, other.particleReceipt);
+        swap(receiptUniforms, other.receiptUniforms);
+        swap(emptyIdentity, other.emptyIdentity);
+        swap(emptyReceipt, other.emptyReceipt);
+        swap(recordedScope, other.recordedScope);
+        swap(recordedNonce, other.recordedNonce);
+        swap(recordedParentNonce, other.recordedParentNonce);
+        swap(recordedSourceSelector, other.recordedSourceSelector);
+        swap(frameSelector, other.frameSelector);
+        swap(ribbonLinks, other.ribbonLinks); swap(ribbonMetrics, other.ribbonMetrics);
+        swap(ribbonVertices, other.ribbonVertices); swap(ribbonState, other.ribbonState);
+        swap(ribbonUniforms, other.ribbonUniforms);
+        swap(ribbonEmptyLinks, other.ribbonEmptyLinks); swap(ribbonEmptyState, other.ribbonEmptyState);
+        swap(ribbonGuard,other.ribbonGuard); swap(ribbonGuardUniforms,other.ribbonGuardUniforms);
+        swap(ribbonEmptyGuard,other.ribbonEmptyGuard);
+        swap(ribbonOptions,other.ribbonOptions);
+        swap(ribbonWidthKeys,other.ribbonWidthKeys);
+        swap(ribbonTrailMeta,other.ribbonTrailMeta); swap(ribbonTrailSamples,other.ribbonTrailSamples);
+        swap(ribbonEmptyTrailSamples,other.ribbonEmptyTrailSamples);
+        swap(ribbonTime,other.ribbonTime);
+        swap(recordedStart, other.recordedStart);
+        swap(recordedCount, other.recordedCount);
+        swap(privateSelectionFixture, other.privateSelectionFixture);
+        swap(selectedPresentation, other.selectedPresentation);
+        swap(verificationHost, other.verificationHost);
+    }
+    std::function<void(EmitterResources&)> cleanup;
+    std::array<KernelResources, 2> kernelResources;
+    godot::RID customStorage;
+    // Normal mode borrows Impl::flowBuffers; private candidates bind their own
+    // frozenFlowStorage instead. Only frozenFlowStorage carries release authority.
     godot::RID flowStorage;
+    godot::RID frozenFlowStorage; // Private candidate-owned snapshot; never a config asset.
     godot::RID fieldMappingStorage;
     godot::PackedByteArray fieldMappingData;
     godot::RID particles;
@@ -78,31 +204,91 @@ struct Emitter {
     godot::Ref<godot::ShaderMaterial> material;
     godot::Ref<godot::MultiMesh> multiMesh;
     std::uint64_t visualId = 0;
+    std::array<godot::Ref<godot::Texture2DRD>, 16> generatedFieldTextures;
+    godot::RID executionTrace;
+    std::uint32_t executionPasses = 0;
+    // Physical owner and logical scope have independent revocation domains.
+    // Resources never own logical cancellation authority. The controller's
+    // stop/removal path closes scopeEpoch explicitly before releasing resources.
+    std::shared_ptr<gpu::GenerationEpoch> epoch;
+    std::shared_ptr<gpu::GenerationEpoch> scopeEpoch;
+    bool privateValidation = false;
+    gpu::GenerationTicket sourceTicket;
+    bool writeSealed = false;
+    godot::RID identityIds, expectedBirths, particleReceipt, receiptUniforms, emptyIdentity, emptyReceipt;
+    std::uint64_t recordedScope = 0, recordedNonce = 0, recordedParentNonce = 0;
+    std::uint32_t recordedSourceSelector = 2;
+    godot::RID frameSelector; // Candidate-local uint[1], never a global active cell.
+    godot::RID ribbonLinks, ribbonMetrics, ribbonVertices, ribbonState, ribbonUniforms;
+    godot::RID ribbonEmptyLinks, ribbonEmptyState;
+    godot::RID ribbonGuard, ribbonGuardUniforms, ribbonEmptyGuard;
+    std::shared_ptr<const RibbonOptions> ribbonOptions;
+    godot::RID ribbonWidthKeys, ribbonTrailMeta, ribbonTrailSamples, ribbonEmptyTrailSamples;
+    float ribbonTime = 0;
+    std::uint32_t recordedStart = 0, recordedCount = 0;
+    bool privateSelectionFixture = false;
+    bool selectedPresentation = false; // Private header row; ordinary image ABI unchanged.
+    // Opaque immutable CPU-only Host pin; never copied with emitter settings.
+    // Assigned before private GPU recording, retained through resource cleanup.
+    std::shared_ptr<const void> verificationHost;
+};
+
+// Copyable scheduling snapshot: no RID, visual object or cleanup authority.
+// Inactive recording advances only its private copy of this state.
+struct EmitterFrame {
+    std::uint32_t presentationColumns = 64;
+    std::uint32_t presentationStride = 5;
     NodeId containerId{};
     GeneratorInstanceId instanceId = 0;
     double startTime = 0.0;
-    MatrixRows matrixRows{};
-    MatrixRows emitterRows{};
     std::array<float, 16> emitterTransform{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-    bool hasEmitterMatrix = false;
-    bool hasMatrix = false;
-    bool generatedTexture = false;
-    NodeId textureProducer{};
-    godot::String textureOutput;
     double remainder = 0.0;
-    double spawnRate = -1.0;
-    bool hasBurstTrigger = false;
-    NodeId burstCountNode{};
-    NodeId burstValueNode{};
+    double sampledSpawnRate = 0;
+    // Effect seconds of the current step before the host emission end.
+    double emissionSeconds = 0;
+    bool emissionOpen = true;
     double lastBurstCounter = 0.0;
     std::uint32_t pendingBurst = 0;
     std::uint32_t cursor = 0;
     std::uint32_t frame = 0;
 };
 
+struct Emitter : EmitterConfig, EmitterResources, EmitterFrame {
+    explicit Emitter(EmitterConfig config) : EmitterConfig(std::move(config))
+    {
+    }
+    Emitter(const Emitter&) = delete;
+    auto operator=(const Emitter&) -> Emitter& = delete;
+    Emitter(Emitter&&) = default;
+    auto operator=(Emitter&&) -> Emitter& = default;
+    // Synchronous consumer acquisition under the existing renderer lifecycle.
+    // This reference is not an asynchronous lease or a GPU retirement fence.
+    auto particleResources() -> EmitterResources&
+    {
+        return *this;
+    }
+    auto particleResources() const -> const EmitterResources&
+    {
+        return *this;
+    }
+};
+
+static_assert(std::is_copy_constructible_v<EmitterConfig>);
+static_assert(std::is_copy_constructible_v<EmitterFrame>);
+static_assert(!std::is_copy_constructible_v<EmitterResources>);
+static_assert(!std::is_copy_assignable_v<EmitterResources>);
+static_assert(!std::is_copy_constructible_v<Emitter>);
+static_assert(!std::is_copy_assignable_v<Emitter>);
+static_assert(std::is_move_constructible_v<Emitter>);
+static_assert(std::is_move_assignable_v<Emitter>);
+static_assert(std::is_nothrow_move_constructible_v<EmitterResources>);
+
 struct EmitterTemplate {
     NodeId containerId{};
-    std::vector<Emitter> emitters;
+    std::vector<EmitterConfig> emitters;
+    // Borrowed immutable FlowMap bindings, indexed exactly like emitters.
+    // These are assigned explicitly to a fresh child, never copied with config.
+    std::vector<godot::RID> flowBindings;
     std::vector<Fluid2DProgram> fluids;
     std::vector<GeneratedGpuDrawTexture> drawBindings;
 };
@@ -119,7 +305,7 @@ auto readGeneratedDrawBindings(const Bytes& manifest, const Bytes& renderConfig,
     const std::vector<Fluid2DProgram>& fluids, std::vector<GeneratedGpuDrawTexture>& out,
     godot::String& error) -> Result;
 auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig,
-    const Textures& textures, std::vector<Emitter>& out,
+    const Textures& textures, std::vector<EmitterConfig>& out,
     std::vector<Fluid2DProgram>& fluids, godot::String& error) -> Result;
 
 } // namespace liberafx::godot_adapter::gpu_detail

@@ -35,6 +35,10 @@ namespace LiberaFx.Unity
         private readonly LiberaFxRenderStatisticsCounter statistics;
         private GameObject scopeObject;
         private double previousLocalTime;
+        // Local seconds of the current frame during which GPU emitters may still
+        // create particles (host scopeEmissionEnd). Zero after Life Time/end.
+        private double gpuEmissionSeconds;
+        private bool gpuEmissionOpen = true;
         private bool disposed;
         internal IReadOnlyList<LiberaFxDirectRenderNodeInstance> DrawNodes => renderNodes;
 
@@ -201,7 +205,8 @@ namespace LiberaFx.Unity
                 foreach (var fluid in fluidPrograms) fluid.Step(localTime);
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning)
-                        gpu.StepSpawnable((float)localTime, emitterPosition, extraBurst: ConsumeBurst(gpu));
+                        gpu.StepSpawnable((float)localTime, emitterPosition, extraBurst: ConsumeBurst(gpu),
+                            emissionDelta: (float)gpuEmissionSeconds);
             }
             else
             {
@@ -230,7 +235,8 @@ namespace LiberaFx.Unity
                 foreach (var fluid in fluidPrograms) fluid.Step(delta);
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning)
-                        gpu.StepSpawnable((float)delta, emitterPosition, extraBurst: ConsumeBurst(gpu));
+                        gpu.StepSpawnable((float)delta, emitterPosition, extraBurst: ConsumeBurst(gpu),
+                            emissionDelta: (float)gpuEmissionSeconds);
             }
             else
             {
@@ -266,6 +272,7 @@ namespace LiberaFx.Unity
             }
             foreach (var draw in debugDraws)
                 draw.Update(host, rootScope, containerId, instanceId);
+            if (gpuPrograms.Count != 0) RefreshGpuEmissionWindow(host, localTime);
             foreach (var gpu in gpuPrograms)
             {
                 gpu.SetEmitterTransform(ReadDrawTransform(host, rootScope, containerId, instanceId,
@@ -276,7 +283,18 @@ namespace LiberaFx.Unity
                     (scopeObject ? scopeObject.transform.localToWorldMatrix : owner.localToWorldMatrix);
                 gpu.SetDrawTransform(draw, true);
                 var prep = gpuDrawTransforms[gpu];
-                if (prep.burstCountNodeBytes != null && prep.burstValueNodeBytes != null)
+                // A stopped scope never samples or validates emission inputs again.
+                if (prep.spawnRateNodeBytes != null && gpuEmissionOpen)
+                {
+                    var result = rootScope ? host.ReadRootValue(prep.spawnRateNodeBytes, out var value)
+                        : host.ReadChildValue(containerId, instanceId, prep.spawnRateNodeBytes, out value);
+                    if (result != NativeResult.Ok || value.ComponentCount > 4 || prep.spawnRateComponent >= value.ComponentCount)
+                        throw new InvalidOperationException("GPU spawn rate source could not be read.");
+                    var rate = prep.spawnRateComponent == 0 ? value.X : prep.spawnRateComponent == 1 ? value.Y :
+                        prep.spawnRateComponent == 2 ? value.Z : value.W;
+                    gpu.SetDynamicSpawnRate(rate);
+                }
+                if (prep.burstCountNodeBytes != null && prep.burstValueNodeBytes != null && gpuEmissionOpen)
                 {
                     var countResult = rootScope ? host.ReadRootValue(prep.burstCountNodeBytes, out var countVal)
                         : host.ReadChildValue(containerId, instanceId, prep.burstCountNodeBytes, out countVal);
@@ -298,6 +316,30 @@ namespace LiberaFx.Unity
                 fluid.UpdateTransform(host.CoordinateBasis.EffectToHostMatrix() *
                     ReadDrawTransform(host, rootScope, containerId, instanceId, fluid.DrawRows));
             previousLocalTime = localTime;
+        }
+
+        // Same rule in every engine adapter: births are limited to the part of
+        // [previous, current] before the host emission end; a frame that starts at
+        // or after it neither samples inputs nor emits. Released child scopes whose
+        // Stop is still queued are treated as already ended.
+        private void RefreshGpuEmissionWindow(NativeInstance.NativeSpawnableHostBase host, double localTime)
+        {
+            if (host == null)
+            {
+                // Host-less verification scopes have no lifecycle end.
+                gpuEmissionOpen = true;
+                gpuEmissionSeconds = Math.Max(0, localTime - previousLocalTime);
+                return;
+            }
+            var result = host.ReadScopeEmissionEnd(rootScope ? null : containerId, instanceId, out var endTime);
+            double endLocal;
+            if (result == NativeResult.InvalidHandle && !rootScope) endLocal = double.NegativeInfinity;
+            else if (result != NativeResult.Ok || double.IsNaN(endTime))
+                throw new InvalidOperationException("GPU scope emission end could not be read: " + result);
+            else endLocal = rootScope ? endTime : endTime - startTime;
+            gpuEmissionOpen = previousLocalTime < endLocal;
+            gpuEmissionSeconds = gpuEmissionOpen ? Math.Max(0, Math.Min(localTime, endLocal) - previousLocalTime) : 0;
+            if (!gpuEmissionOpen) gpuPendingBursts.Clear();
         }
 
         private uint ConsumeBurst(LibraGpuParticleRuntime gpu)

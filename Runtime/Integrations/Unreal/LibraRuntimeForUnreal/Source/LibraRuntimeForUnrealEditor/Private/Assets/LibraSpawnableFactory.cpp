@@ -1,12 +1,45 @@
 #include "LibraSpawnableFactory.h"
 
+#include "LibraCpuRibbonImport.h"
 #include "EditorFramework/AssetImportData.h"
 #include "HAL/FileManager.h"
 #include "LibraSpawnableAsset.h"
 #include "Misc/Paths.h"
+#include "Render/LibraPrivateCpuRibbonScene.h"
 #include "Serialization/Archive.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLibraSpawnableImport, Log, All);
+
+namespace
+{
+bool IsPrivateCpuRibbon(TConstArrayView<uint8> bytes)
+{
+    return bytes.Num() >= 6 && FMemory::Memcmp(bytes.GetData(), "LFXP", 4) == 0 &&
+        bytes[4] == 7 && bytes[5] == 0;
+}
+bool IsDiagnosticCpuRibbon(TConstArrayView<uint8> bytes)
+{
+    if (!IsPrivateCpuRibbon(bytes) || bytes.Num() < 38)
+    {
+        return false;
+    }
+    const auto baseSize = static_cast<uint32>(bytes[24]) |
+        (static_cast<uint32>(bytes[25]) << 8) | (static_cast<uint32>(bytes[26]) << 16) |
+        (static_cast<uint32>(bytes[27]) << 24);
+    const auto sectionOffset = static_cast<int64>(32) + baseSize;
+    return sectionOffset + 6 <= bytes.Num() &&
+        FMemory::Memcmp(bytes.GetData() + sectionOffset, "LFRD", 4) == 0 &&
+        (bytes[sectionOffset + 4] == 3 || bytes[sectionOffset + 4] == 5 ||
+         bytes[sectionOffset + 4] == 7 || bytes[sectionOffset + 4] == 9) &&
+        bytes[sectionOffset + 5] == 0;
+}
+bool IsDirectCpuRibbon(const ULibraSpawnableAsset& asset)
+{
+    return !asset.IsPrivateRibbonColorPreviewOnly() &&
+        IsPrivateCpuRibbon(asset.GetPackageBytes()) &&
+        asset.GetPrivateRibbonContract() == ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1;
+}
+}
 
 auto ULibraSpawnableFactory::ReadPackage(const FString& filename, TArray<uint8>& bytes) -> bool
 {
@@ -31,7 +64,7 @@ auto ULibraSpawnableFactory::ReadPackage(const FString& filename, TArray<uint8>&
     {
         return false;
     }
-    return ULibraSpawnableAsset::ValidatePackageBuffer(bytes) == ELibraRuntimeResult::Ok;
+    return true;
 }
 
 void ULibraSpawnableFactory::UpdateImportData(ULibraSpawnableAsset& asset, const FString& filename)
@@ -54,7 +87,28 @@ ULibraSpawnableFactory::ULibraSpawnableFactory()
 auto ULibraSpawnableFactory::FactoryCanImport(const FString& filename) -> bool
 {
     auto bytes = TArray<uint8>{};
-    return ReadPackage(filename, bytes);
+    if (!ReadPackage(filename, bytes))
+    {
+        return false;
+    }
+    if (IsPrivateCpuRibbon(bytes))
+    {
+        if (IsDiagnosticCpuRibbon(bytes))
+        {
+            UE_LOG(LogLibraSpawnableImport, Error,
+                TEXT("This .lfxp is a CPU Ribbon color-only diagnostic. Use the explicit diagnostic import menu; it is not a material package."));
+            return false;
+        }
+        auto delivery = FLibraCpuRibbonImport{};
+        auto error = FString{};
+        if (!FLibraCpuRibbonImport::Inspect(filename, bytes, delivery, error))
+        {
+            UE_LOG(LogLibraSpawnableImport, Warning, TEXT("CPU Ribbon material package cannot be imported: %s"), *error);
+            return false;
+        }
+        return true;
+    }
+    return ULibraSpawnableAsset::ValidatePackageBuffer(bytes) == ELibraRuntimeResult::Ok;
 }
 
 auto ULibraSpawnableFactory::FactoryCreateFile(UClass* inClass, UObject* inParent, FName inName,
@@ -69,8 +123,25 @@ auto ULibraSpawnableFactory::FactoryCreateFile(UClass* inClass, UObject* inParen
         UE_LOG(LogLibraSpawnableImport, Error, TEXT("Cannot import invalid or unsupported LIBERA FX package: %s"), *filename);
         return nullptr;
     }
+    auto privateDelivery = FLibraCpuRibbonImport{};
+    auto error = FString{};
+    const auto isPrivate = IsPrivateCpuRibbon(bytes);
+    if (IsDiagnosticCpuRibbon(bytes))
+    {
+        UE_LOG(LogLibraSpawnableImport, Error,
+            TEXT("This .lfxp is a CPU Ribbon color-only diagnostic. Use the explicit diagnostic import menu."));
+        return nullptr;
+    }
+    if ((isPrivate && !FLibraCpuRibbonImport::Inspect(filename, bytes, privateDelivery, error)) ||
+        (!isPrivate && ULibraSpawnableAsset::ValidatePackageBuffer(bytes) != ELibraRuntimeResult::Ok))
+    {
+        UE_LOG(LogLibraSpawnableImport, Error, TEXT("Cannot import LIBERA FX package: %s"), *error);
+        return nullptr;
+    }
     auto asset = NewObject<ULibraSpawnableAsset>(inParent, inClass, inName, flags);
-    if (asset->SetPackageBytes(bytes) != ELibraRuntimeResult::Ok)
+    if (isPrivate ? !asset->SetPrivateCpuRibbon(bytes, privateDelivery.ProjectId,
+            privateDelivery.Sha256, privateDelivery.Contract, *privateDelivery.Authority, error) :
+        asset->SetPackageBytes(bytes) != ELibraRuntimeResult::Ok)
     {
         asset->ClearFlags(RF_Public | RF_Standalone);
         asset->MarkAsGarbage();
@@ -83,41 +154,106 @@ auto ULibraSpawnableFactory::FactoryCreateFile(UClass* inClass, UObject* inParen
 auto ULibraSpawnableFactory::CanReimport(UObject* object, TArray<FString>& outFilenames) -> bool
 {
     auto asset = Cast<ULibraSpawnableAsset>(object);
-    if (!asset || !asset->AssetImportData)
+    if (!asset || asset->IsPrivateRibbonColorPreviewOnly() || !asset->AssetImportData)
     {
         return false;
     }
     asset->AssetImportData->ExtractFilenames(outFilenames);
-    return outFilenames.Num() == 1;
+    return outFilenames.Num() == 1 && FPaths::GetExtension(outFilenames[0]).Equals(TEXT("lfxp"), ESearchCase::IgnoreCase);
 }
 
 void ULibraSpawnableFactory::SetReimportPaths(UObject* object, const TArray<FString>& newPaths)
 {
     auto asset = Cast<ULibraSpawnableAsset>(object);
-    if (asset && asset->AssetImportData && newPaths.Num() == 1)
+    if (asset && !asset->IsPrivateRibbonColorPreviewOnly() && asset->AssetImportData && newPaths.Num() == 1 &&
+        FPaths::GetExtension(newPaths[0]).Equals(TEXT("lfxp"), ESearchCase::IgnoreCase))
     {
+        if (IsDirectCpuRibbon(*asset))
+        {
+            RevokePrivateCpuRibbonApprovalsFor(asset);
+        }
         asset->Modify();
         asset->AssetImportData->Modify();
         asset->AssetImportData->UpdateFilenameOnly(newPaths[0]);
     }
 }
 
+void ULibraSpawnableFactory::BeginManagedReimport(UObject* object)
+{
+    check(IsInGameThread());
+    auto* asset = Cast<ULibraSpawnableAsset>(object);
+    if (!asset || !asset->AssetImportData || !IsDirectCpuRibbon(*asset))
+    {
+        return;
+    }
+    for (auto it = managedCpuDirectPreviousPaths.CreateIterator(); it; ++it)
+    {
+        if (!it.Key().IsValid())
+        {
+            it.RemoveCurrent();
+        }
+    }
+    managedCpuDirectPreviousPaths.Add(TWeakObjectPtr<UObject>(asset), asset->AssetImportData->GetFirstFilename());
+    RevokePrivateCpuRibbonApprovalsFor(asset);
+}
+
+void ULibraSpawnableFactory::EndManagedReimport(UObject* object, bool succeeded)
+{
+    check(IsInGameThread());
+    auto previous = FString{};
+    if (!managedCpuDirectPreviousPaths.RemoveAndCopyValue(TWeakObjectPtr<UObject>(object), previous) || succeeded)
+    {
+        return;
+    }
+    auto* asset = Cast<ULibraSpawnableAsset>(object);
+    if (IsValid(asset) && asset->AssetImportData)
+    {
+        asset->AssetImportData->Modify();
+        asset->AssetImportData->UpdateFilenameOnly(previous);
+    }
+}
+
 auto ULibraSpawnableFactory::Reimport(UObject* object) -> EReimportResult::Type
 {
     auto asset = Cast<ULibraSpawnableAsset>(object);
-    if (!asset || !asset->AssetImportData)
+    if (!asset || asset->IsPrivateRibbonColorPreviewOnly() || !asset->AssetImportData)
     {
         return EReimportResult::Failed;
+    }
+    const auto wasDirect = IsDirectCpuRibbon(*asset);
+    if (wasDirect)
+    {
+        RevokePrivateCpuRibbonApprovalsFor(asset);
     }
     auto filename = asset->AssetImportData->GetFirstFilename();
     auto bytes = TArray<uint8>{};
     if (!ReadPackage(filename, bytes))
     {
+        UE_LOG(LogLibraSpawnableImport, Error, TEXT("Cannot reimport LIBERA FX package: source file is missing or invalid."));
+        return EReimportResult::Failed;
+    }
+    auto privateDelivery = FLibraCpuRibbonImport{};
+    auto error = FString{};
+    const auto isPrivate = IsPrivateCpuRibbon(bytes);
+    if ((isPrivate && !FLibraCpuRibbonImport::Inspect(filename, bytes, privateDelivery, error)) ||
+        (!isPrivate && ULibraSpawnableAsset::ValidatePackageBuffer(bytes) != ELibraRuntimeResult::Ok))
+    {
+        UE_LOG(LogLibraSpawnableImport, Error, TEXT("Cannot reimport LIBERA FX package: %s"), *error);
+        return EReimportResult::Failed;
+    }
+    if (wasDirect && (!isPrivate || privateDelivery.Contract !=
+        ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1))
+    {
+        UE_LOG(LogLibraSpawnableImport, Error,
+            TEXT("Cannot replace a CPU direct material asset with a different package contract; import a separate asset."));
         return EReimportResult::Failed;
     }
     asset->Modify();
-    if (asset->SetPackageBytes(bytes) != ELibraRuntimeResult::Ok)
+    if (isPrivate ? !asset->SetPrivateCpuRibbon(bytes, privateDelivery.ProjectId,
+            privateDelivery.Sha256, privateDelivery.Contract, *privateDelivery.Authority, error) :
+        asset->SetPackageBytes(bytes) != ELibraRuntimeResult::Ok)
     {
+        UE_LOG(LogLibraSpawnableImport, Error, TEXT("Cannot reimport LIBERA FX package: %s"), *error);
         return EReimportResult::Failed;
     }
     asset->AssetImportData->Modify();

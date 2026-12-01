@@ -128,3 +128,5 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLibraGameIoEvent,
     const FLibraGameIoEvent&, Event);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLibraSpawnableRuntimeError,
     ELibraRuntimeResult, Result);
+// A hint to poll the experimental LFSA16 batch/loss slots; not event delivery.
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnLibraCpuSpriteEventStatusChanged);

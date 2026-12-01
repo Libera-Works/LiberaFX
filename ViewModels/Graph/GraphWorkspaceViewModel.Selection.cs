@@ -164,7 +164,8 @@ public sealed partial class GraphWorkspaceViewModel
         {
             Nodes = original.Nodes.Zip(replacement.Nodes, (oldNode, newNode) => newNode with
             {
-                Parameters = GpuParticleEditorService.RemapReferences(oldNode, pastedNodeIds),
+                Parameters = CpuSpriteTopology.RemapReferences(
+                    GpuParticleEditorService.RemapReferences(oldNode, pastedNodeIds, cloneRendererIdentity: true), pastedNodeIds),
                 ChildGraph = oldNode.ChildGraph is { } oldChild && newNode.ChildGraph is { } newChild
                     ? RewriteNested(oldChild, newChild) : newNode.ChildGraph
             }).ToArray()
@@ -172,7 +173,8 @@ public sealed partial class GraphWorkspaceViewModel
         foreach (var original in snapshot.Nodes)
         {
             var replacement = nodesByOldId[original.Id];
-            replacement.SetParametersValue(GpuParticleEditorService.RemapReferences(original, pastedNodeIds));
+            replacement.SetParametersValue(CpuSpriteTopology.RemapReferences(
+                GpuParticleEditorService.RemapReferences(original, pastedNodeIds, cloneRendererIdentity: true), pastedNodeIds));
             if (original.ChildGraph is { } oldChild && replacement.ChildGraph is { } newChild)
                 replacement.SetChildGraphValue(RewriteNested(oldChild, newChild));
         }

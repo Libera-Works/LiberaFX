@@ -70,6 +70,22 @@ public static class GraphValidator
                         !ids.Add(parameter.Id) || string.IsNullOrWhiteSpace(parameter.Type) ||
                         parameter.Type.Length > 128 || !RenderNodeSchema.IsValidParameterValue(definition, parameter)))
                     throw new InvalidDataException("The project contains invalid node parameters.");
+                if (parameters.Any(parameter =>
+                        parameter.Type == ParticleTopology.ParameterType &&
+                            (!ParticleTopology.IsContainer(node.Kind) || parameter.Id != ParticleTopology.ParameterId) ||
+                        ParticleTopology.IsContainer(node.Kind) && parameter.Id == ParticleTopology.ParameterId &&
+                            parameter.Type != ParticleTopology.ParameterType))
+                    throw new InvalidDataException("Particle topology belongs only to a CPU or GPU Particle container.");
+                if (parameters.Any(parameter =>
+                        parameter.Type == CpuSpriteTopology.ParameterType &&
+                            (!CpuParticleSchema.IsContainer(node.Kind) || parameter.Id != CpuSpriteTopology.ParameterId) ||
+                        CpuParticleSchema.IsContainer(node.Kind) && parameter.Id == CpuSpriteTopology.ParameterId &&
+                            parameter.Type != CpuSpriteTopology.ParameterType))
+                    throw new InvalidDataException("CPU Sprite topology belongs only to a CPU Particle container.");
+                if (ParticleTopology.IsContainer(node.Kind) &&
+                    ParticleTopology.Read(parameters) is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } &&
+                    !CpuParticleSchema.IsContainer(node.Kind))
+                    throw new InvalidDataException("The sequential diagnostic is limited to CPU particles.");
             }
             RenderNodeSchema.ValidateNodeParameters(definition, node.Parameters);
             GameIoSchema.ValidateNodeParameters(definition, node.Parameters);

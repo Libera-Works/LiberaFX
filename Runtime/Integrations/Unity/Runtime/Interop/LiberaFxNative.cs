@@ -41,6 +41,22 @@ namespace LiberaFx.Unity
                     }
                 }
 
+                // Explicit journal opt-in; legacy constructors never enable it.
+                public NativeSpawnableHostBase(byte[] compiledPackage, CpuTopologyJournalOptions journal,
+                    uint maxActivePerTemplate = 32, ulong memoryBudgetBytesPerTemplate = 4 * 1024 * 1024,
+                    uint eventCapacity = 128, uint instructionBudget = 10000)
+                {
+                    if (compiledPackage == null) throw new ArgumentNullException(nameof(compiledPackage));
+                    NativeAbi.ValidateLayout();
+                    if (Native.libra_abi_version() != 1) throw new NotSupportedException("LiberaFx ABI version mismatch.");
+                    fixed (byte* bytes = compiledPackage)
+                    {
+                        NativeInstance.Check(Native.libra_spawnable_host_create_with_cpu_topology(bytes,
+                            (ulong)compiledPackage.LongLength, maxActivePerTemplate, memoryBudgetBytesPerTemplate,
+                            eventCapacity, instructionBudget, ref journal, out handle));
+                    }
+                }
+
                 private ulong Alive
                 {
                     get
@@ -258,6 +274,117 @@ namespace LiberaFx.Unity
                 }
 
                 private static readonly byte[] CpuRootScopeContainer = new byte[16];
+                private static class CpuTopologyLayout
+                {
+                    internal static readonly bool Validated = Validate();
+                    private static bool Validate()
+                    {
+                        NativeAbi.ValidateLayout();
+                        return true;
+                    }
+                }
+
+                // This count only sizes a later snapshot; it does not validate
+                // a generation and is not a reservation across simulation steps.
+                // null container and instance=0 select the root.
+                public NativeResult CpuTopologyCount(byte[] containerId, ulong instance, byte[] systemId,
+                    out uint count) => CpuParticleCount(containerId, instance, systemId, out count);
+
+                // Capture all live nodes, never a partial batch. Obtain generation
+                // from DebugGeneration for this host lifetime. Reuse caller-owned
+                // arrays: scratch needs 13 ulong entries per output node. Arrays
+                // are pinned for the whole native call and must not be changed
+                // concurrently. Native checks 8-byte scratch alignment; a
+                // runtime that cannot provide it returns InvalidArgument.
+                // A failed call leaves nodes
+                // unchanged and written=0; scratch is unspecified. A successful
+                // copy is historical after the next advance and invalid after
+                // host release/reset or scope retirement. No coordinate conversion
+                // or renderer operation is performed. null container selects root.
+                // An older native plugin without this entry point raises
+                // EntryPointNotFoundException; no legacy particle-read fallback.
+                public NativeResult CpuTopologySnapshot(ulong generation, byte[] containerId, ulong instance,
+                    byte[] systemId, CpuTopologyNode[] nodes, ulong[] scratch, out uint written)
+                {
+                    written = 0;
+                    if ((containerId == null && instance != 0) || (containerId != null && containerId.Length != 16) ||
+                        systemId == null || systemId.Length != 16 || nodes == null || scratch == null)
+                        return NativeResult.InvalidArgument;
+                    if ((long)scratch.Length < (long)nodes.Length * 13)
+                        return NativeResult.InsufficientWork;
+                    _ = CpuTopologyLayout.Validated;
+                    var scope = containerId ?? CpuRootScopeContainer;
+                    fixed (byte* container = scope)
+                    fixed (byte* system = systemId)
+                    fixed (CpuTopologyNode* output = nodes)
+                    fixed (ulong* work = scratch)
+                        return Native.libra_spawnable_host_cpu_topology_snapshot(Alive, generation, container, instance,
+                            system, output, (uint)nodes.Length, work, (ulong)scratch.LongLength * sizeof(ulong), out written);
+                }
+
+                // One owner captures per scope/system/epoch and builds a single
+                // shared topology. Arrays are caller-owned, pinned only during
+                // the call, never retained or shared with either scratch array.
+                // Event scratch uses five ulongs per event, node scratch thirteen
+                // per node. A short buffer does not drain; output arrays remain
+                // unchanged on failure. Commit only after the complete sequential
+                // update succeeds; retain the batch through capacity retries.
+                // Validate every Draw before submission at an owner/job boundary.
+                // This is a raw journal API, not a renderer or topology builder.
+                public NativeResult CpuTopologyCapture(ulong generation, byte[] containerId, ulong instance,
+                    byte[] systemId, CpuTopologyLifecycleEvent[] events, ulong[] eventScratch,
+                    CpuTopologyNode[] nodes, ulong[] nodeScratch, out uint eventCount, out uint nodeCount,
+                    out ulong epoch, out ulong token)
+                {
+                    eventCount = nodeCount = 0;
+                    epoch = token = 0;
+                    if ((containerId == null && instance != 0) || (containerId != null && containerId.Length != 16) ||
+                        systemId == null || systemId.Length != 16 || events == null || eventScratch == null ||
+                        nodes == null || nodeScratch == null ||
+                        (events.Length != 0 && nodes.Length != 0 && ReferenceEquals(eventScratch, nodeScratch)))
+                        return NativeResult.InvalidArgument;
+                    if ((long)eventScratch.Length < (long)events.Length * 5 ||
+                        (long)nodeScratch.Length < (long)nodes.Length * 13)
+                        return NativeResult.InsufficientWork;
+                    _ = CpuTopologyLayout.Validated;
+                    var scope = containerId ?? CpuRootScopeContainer;
+                    fixed (byte* container = scope)
+                    fixed (byte* system = systemId)
+                    fixed (CpuTopologyLifecycleEvent* outputEvents = events)
+                    fixed (ulong* workEvents = eventScratch)
+                    fixed (CpuTopologyNode* outputNodes = nodes)
+                    fixed (ulong* workNodes = nodeScratch)
+                        return Native.libra_spawnable_host_cpu_topology_capture(Alive, generation, container, instance,
+                            system, outputEvents, (uint)events.Length, workEvents,
+                            (ulong)eventScratch.LongLength * sizeof(ulong), out eventCount,
+                            outputNodes, (uint)nodes.Length, workNodes,
+                            (ulong)nodeScratch.LongLength * sizeof(ulong), out nodeCount, out epoch, out token);
+                }
+
+                private NativeResult CpuTopologyControl(ulong generation, byte[] containerId, ulong instance,
+                    byte[] systemId, ulong value, int operation)
+                {
+                    if ((containerId == null && instance != 0) || (containerId != null && containerId.Length != 16) ||
+                        systemId == null || systemId.Length != 16)
+                        return NativeResult.InvalidArgument;
+                    var scope = containerId ?? CpuRootScopeContainer;
+                    fixed (byte* container = scope)
+                    fixed (byte* system = systemId)
+                    {
+                        if (operation == 0)
+                            return Native.libra_spawnable_host_cpu_topology_commit(Alive, generation, container, instance, system, value);
+                        if (operation == 1)
+                            return Native.libra_spawnable_host_cpu_topology_abort(Alive, generation, container, instance, system, value);
+                        return Native.libra_spawnable_host_cpu_topology_validate(Alive, generation, container, instance, system, value);
+                    }
+                }
+                public NativeResult CpuTopologyCommit(ulong generation, byte[] containerId, ulong instance,
+                    byte[] systemId, ulong token) => CpuTopologyControl(generation, containerId, instance, systemId, token, 0);
+                public NativeResult CpuTopologyAbort(ulong generation, byte[] containerId, ulong instance,
+                    byte[] systemId, ulong token) => CpuTopologyControl(generation, containerId, instance, systemId, token, 1);
+                public NativeResult CpuTopologyValidate(ulong generation, byte[] containerId, ulong instance,
+                    byte[] systemId, ulong epoch) => CpuTopologyControl(generation, containerId, instance, systemId, epoch, 2);
+
                 internal NativeResult CpuParticleReadMaterial(byte[] containerId, ulong instance, byte[] systemId, uint first,
                     NativeCpuParticleMaterialValues[] values, out uint written, uint[] customSlots = null)
                 {
@@ -529,6 +656,17 @@ namespace LiberaFx.Unity
                         : Native.libra_spawnable_host_copy_template_payload(host, containerId, kind,
                             destination, capacity, out count);
 
+                // containerId == null selects the effect (root) scope. endTime is
+                // effect time; +infinity while the scope has no emission end.
+                internal NativeResult ReadScopeEmissionEnd(byte[] containerId, ulong instance, out double endTime)
+                {
+                    endTime = 0;
+                    if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
+                    fixed (byte* container = containerId)
+                        return Native.libra_spawnable_host_scope_emission_end(Alive, containerId == null ? 0u : 1u,
+                            container, containerId == null ? 0ul : instance, out endTime);
+                }
+
                 public NativeResult IsRootFinished(out bool finished)
                 {
                     var result = Native.libra_spawnable_host_root_finished(Alive, out var value);
@@ -607,6 +745,11 @@ namespace LiberaFx.Unity
             ulong memoryBudgetBytesPerTemplate = 4 * 1024 * 1024, uint eventCapacity = 128,
             uint instructionBudget = 10000)
             : base(compiledPackage, maxActivePerTemplate, memoryBudgetBytesPerTemplate,
+                eventCapacity, instructionBudget) { }
+        public NativeSpawnableHost(byte[] compiledPackage, CpuTopologyJournalOptions journal,
+            uint maxActivePerTemplate = 32, ulong memoryBudgetBytesPerTemplate = 4 * 1024 * 1024,
+            uint eventCapacity = 128, uint instructionBudget = 10000)
+            : base(compiledPackage, journal, maxActivePerTemplate, memoryBudgetBytesPerTemplate,
                 eventCapacity, instructionBudget) { }
     }
 }

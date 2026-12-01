@@ -4,11 +4,17 @@
 #include "DetailCategoryBuilder.h"
 #include "DetailLayoutBuilder.h"
 #include "DetailWidgetRow.h"
+#include "DesktopPlatformModule.h"
 #include "EditorReimportHandler.h"
+#include "Framework/Application/SlateApplication.h"
+#include "IDesktopPlatform.h"
 #include "IPropertyUtilities.h"
 #include "LibraSourceProjectDetails.h"
 #include "LibraSpawnableAsset.h"
+#include "LibraCpuRibbonOwnerApproval.h"
+#include "LibraRibbonProjectAuthority.h"
 #include "Misc/MessageDialog.h"
+#include "Misc/Paths.h"
 #include "PropertyCustomizationHelpers.h"
 #include "ScopedTransaction.h"
 #include "Widgets/Input/SButton.h"
@@ -17,6 +23,11 @@
 #define LOCTEXT_NAMESPACE "LibraSpawnableAssetDetails"
 
 namespace {
+struct FCpuOwnerApprovalInput
+{
+    TWeakObjectPtr<ULibraRibbonProjectAuthority> Project;
+    FString TrustedFile;
+};
 FText KindLabel(ELibraPackageResourceKind kind)
 {
     switch (kind)
@@ -130,9 +141,121 @@ void FLibraSpawnableAssetDetails::CustomizeDetails(IDetailLayoutBuilder& detailB
     const auto utilities = TWeakPtr<IPropertyUtilities>(detailBuilder.GetPropertyUtilities());
     const auto single = objects.Num() == 1 ? objects[0] : TWeakObjectPtr<UObject>{};
     LibraSourceProject::AddDetails(detailBuilder, single);
-    AddResourceDetails(detailBuilder, Cast<ULibraSpawnableAsset>(single.Get()), utilities);
+    auto* selectedAsset = Cast<ULibraSpawnableAsset>(single.Get());
+    const auto directCpu = selectedAsset && selectedAsset->GetPrivateRibbonAuthority() &&
+        selectedAsset->GetPrivateRibbonContract() == ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1;
+    if (!selectedAsset || (!selectedAsset->IsPrivateRibbonColorPreviewOnly() && !directCpu))
+    {
+        AddResourceDetails(detailBuilder, selectedAsset, utilities);
+    }
     auto& category = detailBuilder.EditCategory("LibraPackage",
         LOCTEXT("PackageCategory", "LIBERA FX Package"), ECategoryPriority::Important);
+    if (selectedAsset && selectedAsset->IsPrivateRibbonColorPreviewOnly())
+    {
+        category.AddCustomRow(LOCTEXT("ColorPreviewSearch", "PIE color-only diagnostic"))
+            .WholeRowContent()
+            [
+                SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ColorPreviewNotice",
+                    "Experimental PIE vertex-color diagnostic only. This does not display the authored material or textures and is not a shipping asset."))
+            ];
+    }
+    else if (directCpu)
+    {
+        category.AddCustomRow(LOCTEXT("CpuDirectSearch", "CPU Ribbon direct material experimental"))
+            .WholeRowContent()
+            [
+                SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("CpuDirectNotice",
+                    "Experimental CPU Ribbon authored-material delivery: immutable cooked host only, not Editor/PIE. "
+                    "A separate project owner must approve this exact artifact, material and host lifetime. "
+                    "Import and approval do not prove a rendered result. Reimport needs fresh artifact approval."))
+            ];
+        const auto input = MakeShared<FCpuOwnerApprovalInput>();
+        category.AddCustomRow(LOCTEXT("CpuOwnerProjectSearch", "CPU Ribbon owner project authority"))
+            .NameContent()[SNew(STextBlock).Text(LOCTEXT("CpuOwnerProject", "Owner project authority"))]
+            .ValueContent()
+            [
+                SNew(SObjectPropertyEntryBox)
+                .AllowedClass(ULibraRibbonProjectAuthority::StaticClass())
+                .AllowClear(true)
+                .ObjectPath_Lambda([input] { return input->Project.IsValid() ? input->Project->GetPathName() : FString{}; })
+                .OnObjectChanged_Lambda([input](const FAssetData& selected)
+                {
+                    input->Project = selected.IsValid() ? Cast<ULibraRibbonProjectAuthority>(selected.GetAsset()) : nullptr;
+                })
+            ];
+        category.AddCustomRow(LOCTEXT("CpuOwnerTrustedSearch", "Independently trusted CPU Ribbon package"))
+            .NameContent()[SNew(STextBlock).Text(LOCTEXT("CpuOwnerTrusted", "Owner-trusted .lfxp"))]
+            .ValueContent().MinDesiredWidth(300)
+            [
+                SNew(SButton)
+                .Text_Lambda([input]
+                {
+                    return input->TrustedFile.IsEmpty()
+                        ? LOCTEXT("CpuOwnerChooseTrusted", "Select separately trusted .lfxp...")
+                        : FText::FromString(FPaths::GetCleanFilename(input->TrustedFile));
+                })
+                .ToolTipText(LOCTEXT("CpuOwnerChooseTrustedTip",
+                    "Choose the owner's separately trusted release/build file, not the imported source or companion. Byte equality does not prove provenance."))
+                .OnClicked_Lambda([input]
+                {
+                    auto* desktop = FDesktopPlatformModule::Get();
+                    if (!desktop || !FSlateApplication::IsInitialized())
+                    {
+                        FMessageDialog::Open(EAppMsgType::Ok, LOCTEXT("CpuOwnerNoDialog", "File selection is unavailable."));
+                        return FReply::Handled();
+                    }
+                    auto paths = TArray<FString>{};
+                    if (desktop->OpenFileDialog(FSlateApplication::Get().FindBestParentWindowHandleForDialogs(nullptr),
+                        TEXT("Select separately trusted CPU Ribbon .lfxp"), FPaths::ProjectDir(), TEXT(""),
+                        TEXT("LIBERA FX package (*.lfxp)|*.lfxp"), EFileDialogFlags::None, paths) && paths.Num() == 1)
+                    {
+                        input->TrustedFile = paths[0];
+                    }
+                    return FReply::Handled();
+                })
+            ];
+        category.AddCustomRow(LOCTEXT("CpuOwnerApproveSearch", "Register independent CPU Ribbon approval"))
+            .WholeRowContent()
+            [
+                SNew(SButton)
+                .Text(LOCTEXT("CpuOwnerApprove", "Register owner-trusted CPU Ribbon artifact..."))
+                .ToolTipText(LOCTEXT("CpuOwnerApproveTip",
+                    "The owner must independently trust the selected build/release file. Byte equality is not provenance. Does not approve cooked host lifetime."))
+                .OnClicked_Lambda([single, input]
+                {
+                    auto* source = Cast<ULibraSpawnableAsset>(single.Get());
+                    auto* project = input->Project.Get();
+                    if (!IsValid(source) || !IsValid(project))
+                    {
+                        FMessageDialog::Open(EAppMsgType::Ok, LOCTEXT("CpuOwnerMissing", "Select one CPU material asset and its separate project authority."));
+                        return FReply::Handled();
+                    }
+                    const auto confirmed = FMessageDialog::Open(EAppMsgType::YesNo, LOCTEXT("CpuOwnerConfirm",
+                        "Register this artifact and its existing material authority with the selected project authority?\n\n"
+                        "The owner must independently trust the selected build/release file. Its bytes will be compared with the imported asset; equality is not provenance. "
+                        "An imported source or its companion is not independent evidence. "
+                        "This does not approve the immutable cooked host. Changing the project authority revokes existing CPU/GPU scopes that depend on it. "
+                        "Editor/PIE material rendering and normal translucent sorting are not supported; UE 5.8/DX12 remains unverified."));
+                    if (confirmed != EAppReturnType::Yes)
+                    {
+                        return FReply::Handled();
+                    }
+                    source = Cast<ULibraSpawnableAsset>(single.Get());
+                    project = input->Project.Get();
+                    auto error = FString{};
+                    if (!IsValid(source) || !IsValid(project) ||
+                        !LibraCpuRibbonOwnerApproval::RegisterTrustedFile(*source, *project, input->TrustedFile, error))
+                    {
+                        FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(error.IsEmpty()
+                            ? TEXT("Source or project authority is no longer available.") : error));
+                        return FReply::Handled();
+                    }
+                    FMessageDialog::Open(EAppMsgType::Ok, LOCTEXT("CpuOwnerRegistered",
+                        "Owner approval recorded. Save the project authority. The owner must separately approve immutable cooked host lifetime; no PIE material preview or pixel result is implied."));
+                    return FReply::Handled();
+                })
+            ];
+    }
     category.AddCustomRow(LOCTEXT("ReimportSearch", "Reimport from source"))
         .WholeRowContent()
         [

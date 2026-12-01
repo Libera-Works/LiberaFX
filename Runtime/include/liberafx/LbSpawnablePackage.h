@@ -54,6 +54,7 @@ struct SpawnablePackageTemplate final {
     std::vector<std::uint8_t> gpuContainersJson;
     std::vector<std::uint8_t> gpuProgramsJson;
     std::vector<std::uint8_t> cpuPrograms;
+    bool dynamicEmissionKeepAlive = false;
     std::vector<SpawnablePackageInput> inputs;
     std::optional<std::vector<SpawnablePackageOutput>> outputs;
     std::optional<std::vector<SpawnablePackageCapture>> liveInputs;
@@ -90,6 +91,7 @@ struct SpawnablePackage final {
     bool autoDestroyWhenIdle = true;
     bool hasDeferredSignals = false;
     bool hasChildDeferredSignals = false;
+    bool dynamicEmissionKeepAlive = false;
     std::optional<std::array<std::uint8_t, 16>> onStartNodeId;
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
     std::vector<SpawnablePackageGameIoPort> gameIoPorts;

@@ -50,6 +50,7 @@ namespace LiberaFx.Unity
         public bool emitterMatrix;
         public bool emitterDeltaMatrix;
         public bool hasSpawnRate;
+        public bool dynamicSpawnRate;
         public float spawnRate;
         public LibraGpuKernelMetadata[] kernels;
         public LibraGpuFlowMetadata[] flow;
@@ -62,7 +63,7 @@ namespace LiberaFx.Unity
             LibraGpuMetadata m;
             try { m = JsonUtility.FromJson<LibraGpuMetadata>(json); }
             catch (Exception e) { throw new ArgumentException("Invalid GPU metadata JSON.", e); }
-            if (m == null || m.version < 1 || m.version > 4 || m.purpose != "SourceExport" || m.format != "UnityCompute" || m.runtimeExecuted ||
+            if (m == null || m.version < 1 || m.version > 5 || (m.version == 5) != m.dynamicSpawnRate || m.purpose != "SourceExport" || m.format != "UnityCompute" || m.runtimeExecuted ||
                 (m.version == 3 || m.version >= 4 && m.hasSpawnRate) && (float.IsNaN(m.spawnRate) || float.IsInfinity(m.spawnRate) || m.spawnRate < 0 || m.spawnRate > 1000000) ||
                 m.customFloatStride < 0 || m.customFloatStride > 0 && m.version < 4)
                 throw new ArgumentException("Expected version 1 UnityCompute SourceExport GPU metadata.");

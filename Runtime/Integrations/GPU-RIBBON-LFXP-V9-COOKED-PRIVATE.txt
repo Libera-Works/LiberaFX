@@ -1,0 +1,186 @@
+PRIVATE experimental cooked GPU Ribbon LFXP v9 integration
+========================================================
+Source-only increment. NO build/UHT/HLSL/test/engine execution authorized.
+NOT verified material rendering, authoring usability, performance or acceptance.
+UE-first only; equivalent Unity/Godot carrier/entrypoint is not implemented here.
+
+Cross extension: GPU-CROSS-RIBBON-PRIVATE.txt adds independent v11 cooked and
+v10 diagnostic carriers. This document's v9/v8 remain strictly Single. Cross
+uses the same asset/owner/formal entrypoint, not a silent Single downgrade.
+
+Purpose and exact wire
+----------------------
+Separate from ordinary LFXP v5/6, CPU material v7, vertex-color PIE diagnostic
+v8 and internal raw LFGD fixtures. v9/schema1 is itself the cooked-GPU-purpose
+discriminator. A rename or successful ordinary export is not this delivery.
+
+LE bytes:
+0 "LFXP", 4 u16 version=9, 6 u16 headerBytes=24,
+8 i64 totalLength, 16 u32 payloadSchema=1, 20 u32 reserved=0,
+24 u32 payloadLength, 28 exact UTF-8 LFGD v1 JSON.
+totalLength = actual length = 28+payloadLength; no suffix/padding.
+Container <=16777216 bytes; JSON <=16777188; companion <=65536 UTF-8 bytes.
+JSON containers depth<=32; exact UTF-8 and no raw NUL. Empty payload rejected.
+Header/hash preflight happens before parsing the inner program. Original
+companion is retained; no fabricated raw-LFGD companion/approval is substituted.
+
+Inner root exact4: format="LFGD", version=1, descriptor, program.
+Descriptor exact21, unchanged from raw LFGD:
+projectId/systemId/rendererId/materialResourceId/rendererFlowId/programId/
+contentHash/sourceHash/capacity/scope/space/policy/mode/up/uv/width/color/engine/
+bindingFormat/bindingValue/materialContract.
+Program exact9: programSequence/nodeId/canonicalJson/metadata/shaderSource/
+registerKernels/resourceAssetPaths/rendererBindingsVersion/rendererBindings.
+Source2, metadata6, rendererBindings4. Existing strict packet, hash, renderer,
+identity, immutable source/flow and material/resource checks are reused.
+Explicit finite static rate 0..1e6 required; no dynamic rate, nonzero
+warmup/initialBurst, extra resources/parameters or unsupported graph inputs.
+Root/World/Single/upY/Stretch/ParticleSizeX/ParticleRgba, capacity 1..256.
+Material contract unreal.gpu-unlit-translucent-rgba-uv0-v1;
+binding unreal.object-path and the exact base UMaterial, never substitution.
+
+Companion exact9 unchanged: version/project/evidence/packageSha256/
+materialContract/systemId/rendererId/resources/uses.
+packageSha256 covers ALL v9 bytes including header and length word.
+Resource/use tuple and material source nodeId retain the existing raw schema;
+uses.nodeId is the EngineMaterial SOURCE, not the GPU system.
+SHA is consistency/change detection, NOT a signature, compiler provenance,
+source/packet semantic-equivalence proof or project-owner authorization.
+The fixed interpreter executes validated LGPK, not arbitrary supplied USF.
+
+Internal cached descriptor bCookedCarrier and native approval CookedCarrier
+are NOT JSON fields. Explicit v9 import sets the marker; old raw/v8 import does
+not. GPU owner ledger bCookedPackage and native Begin must match this mode.
+Old raw fixture bytes/hash/owner scopes are untouched. A manifest over raw
+JSON cannot approve v9; a v9-container digest cannot approve the raw JSON.
+Old raw-preview owner issuance AND Native preview Begin reject the v9 marker,
+even if someone manually constructs a matching old preview ledger/transfer.
+Snapshots/copies re-decode original binary+original companion, never only the
+cached descriptor. Failed import keeps old complete bytes but pre-revokes live
+admission; it does not display a successful old generation as a replacement.
+
+Author scenario / owner action
+------------------------------
+Goal: import one registered GPU sequential Ribbon source, explicitly approve
+the trusted cooked artifact/material as owner, then use an existing normal
+Libra Effect component's GpuEffect slot. No particle-only component is added.
+
+Editor writer explicit cooked material output (v9) is separate from the
+material-free diagnostic output (v8). Normal export remains gated.
+UE Tools > LIBERA FX experimental cooked GPU >
+"Import cooked GPU Ribbon actual-material candidate..." imports the bounded
+pair into a unique /Game/LibraFXCookedGpu asset; never overwrites another asset.
+Project is checked against independently ready local identity settings.
+Import alone creates NO material authority, host declaration or native epoch.
+
+Open the cooked GPU asset's Details:
+"Register independently trusted cooked pair + material..." is an explicit
+PROJECT OWNER action. Select an independently trusted exact v9 file with its
+original companion, the exact base UMaterial, and independently confirm:
+trusted artifact review; restricted RGBA/UV0 material contract; immutable cooked
+host/resources; source/authority/native-code lifetime through all retirement
+and eventual object destruction. All declarations default false.
+Reading the imported pair again or selecting a file whose own SHA matches is
+NOT evidence of provenance. Software cannot establish independent trust merely
+from a path; the explicit trusted-file selection/review remains an owner input.
+Do not approve if these guarantees cannot actually be made.
+
+Captured trusted pair must independently match saved source/container and
+companion digests, ready project and exact material path/revision.
+Tuple/SHA are mechanically extracted from that explicit trusted snapshot, not
+typed by the artist. A GPU-only owned project/material/owner ledger is created;
+shared CPU ledgers/flags and preview consent are not changed. Nested ledger
+serialization is NOT a compiler signature or a trust boundary against hostile
+native code or tampered trusted cooked assets.
+Failed/replaced registration withdraws the previous asset owner reference.
+
+"Assign to selected actor's existing Libra Effect..." explicitly replaces
+Package/GpuEffect and sets native coordinates EffectAxes=(1,2,3),
+HostUnitsPerMetre=1 in one editor transaction. It does NOT add a component,
+move actors, discard AssetBindings or camera overrides. Select an
+identity-transform actor with the usual Libra Effect already attached.
+The direct GpuEffect picker is also supported; configure these restrictions
+explicitly. Do not silently interpret ordinary canonical/metre defaults.
+
+Reimport pre-revokes and withdraws registration before any attempt, including
+invalid/missing pending path. Existing project/system must remain fixed.
+Failure keeps prior pair/path, shows error and leaves owner registration
+withdrawn. Success also requires explicit owner re-registration and new Play;
+never auto resumes. Ordinary/v7/v8/raw imports cannot choose this factory.
+
+Formal playback and limits
+---------------------------
+ULibraGpuRibbonCookedAsset subclasses the existing GPU source type, retaining
+the standard Libra Effect.GpuEffect slot. Raw LFGD or v8 sources are not routed
+through this formal cooked lane or the legacy billboard SetEffect path.
+Registered cooked source -> GPU owner Issue -> fresh per-play GPU epoch ->
+BeginPrivateRibbon -> existing dedicated actual-material Scene pass.
+The owner cannot issue in Editor/PIE; PKG_Cooked alone is not permission.
+RequiresCookedData, cooked refs, UE5.8/DX12/single-GPU, initialized views,
+independent exact owner tuple/digests/material StateId/host declarations and
+all existing native no-fallback material/shader/resource checks still apply.
+
+Play(false) resumes the same valid scope, not a closed epoch.
+Restart/Stop/source replacement close old scope first; Begin issues fresh epoch.
+Authored static rate is used, not component GpuSpawnPerSecond. Component seed
+is captured before Begin; seed changes in a live scope reject (restart to
+change it). Finite positive PlayRate scales recorded deltas. Root has manual
+Stop; arbitrary seeking, timeline lowering, gameplay ACK/events, child signals,
+dynamic spawn/burst, generic parameter overrides and general sorting are NOT
+implemented by this direct profile.
+Pause freezes simulation/display, not authority/placement validation. Only
+this private path temporarily enables tick-while-paused, restoring its prior
+setting on release. Game pause also suppresses simulation but checks liveness.
+Hidden/moved/changed/mixed-source/invalid inputs and asynchronous failures
+close admission and surface LastError/OnRuntimeError. No old-effect fallback.
+Matching view-family setup independently checks weak owner placement/visibility
+and approval on GT, including when component/game ticking is paused/disabled.
+RT never dereferences this weak owner; the guard only closes atomic admission.
+Deactivate/Unregister/EndPlay/destruction release the GPU runtime and close its
+scope. Existing CPU package stop/callback/Sync behavior is preserved; GPU
+replacement checks source/child identity after CPU callbacks.
+
+TimeSeconds/LastEvaluatedTimeSeconds expose GT recording intent, NOT GPU
+accepted clock, completed GPU work, events, visible pixels or gameplay ACK.
+Play Ok means initialization command admission only. Later RT failures surface
+on component validation/tick. Paused validation never manufactures GPU success.
+No new readback, fence wait, GPU drain or per-frame JSON/hash decode was added.
+GT material identity checks and existing immutable generation/receipt/Guard
+display selection remain. Existing global physical8/backlog2 and cap256 limits
+apply; this is not unlimited live effects or a measured performance guarantee.
+
+Dedicated pass: restricted unlit surface translucent base material, RGBA/UV0,
+read-only depth, straight-alpha/two-sided subset. Not ordinary UE material
+pipeline compatibility or UE/cross-effect transparent sorting. Unsupported
+views, shader maps, scene dependencies, textures/functions/WPO/PDO/interpolators/
+VT/MPC fail closed as described in GPU-RIBBON-LFGD-V1.txt.
+Stop withdraws admission only. Already submitted generations retain native/
+material/RHI/source/authority pins through all producer/read/draw fences;
+unknown completion quarantines resources. Final native release remains on RT.
+No all-retired callback exists: a new Play, Stop return or component removal
+does not authorize host asset mutation or native/module unload.
+
+Verification / next acceptance
+------------------------------
+Focused code added, UNEXECUTED:
+- synthetic v9 header/purpose/UTF8/digest, static rate and transactional
+  snapshot/copy checks; raw/v8/general/CPU mutual rejection;
+- Main default-deny owner and formal Editor/PIE denial without dispatch;
+- optional explicit C# writer v9 fixture decode/formal setter plus negative
+  old-preview-ledger issuance (LibraGpuRibbonCookedFixture), NOT executed;
+- Editor factory auto-import rejection/default-false owner assertions,
+  failed reimport/path preservation and rejected registration remaining closed.
+These structural/synthetic cases do not prove compiler output or drawing.
+C# writer and Native shapes/header/limits were inspected directly; no produced
+fixture was executed through native decoding in this task.
+
+After USER builds, isolate UE5.8/DX12 single-GPU test project and copied source.
+First usability task: import/register/place an already authored v9 Ribbon using
+the normal Libra Effect entry; do not assume menu invocation proves usability.
+Owner trust declarations require an actual project owner, not a reviewer script.
+Then package a real immutable cooked host, verify correct actual-material RGBA/
+UV0 output and failure/no-fallback cases, Pause/resume/restart/source replace,
+hidden/placement/source withdrawal and Stop/EndPlay/all-fence retirement.
+Observe actual pixels, shader ABI/PSO, resource lifetime and measured cost.
+No completion claim before UHT/C++/HLSL build, native/compiler fixture execution,
+positive cooked rendering, safe lifetime and real author workflow acceptance.

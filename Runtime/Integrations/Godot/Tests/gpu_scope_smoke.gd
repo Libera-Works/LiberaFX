@@ -28,9 +28,37 @@ func run() -> void:
 	var draw := gpu_root.get_child(0) as MultiMeshInstance3D
 	if not check(draw != null and draw.multimesh.visible_instance_count > 0, "Child dispatch produced particles"):
 		return
+	var retired_output := draw.material_override.get_shader_parameter("particle_state") as Texture2DRD
+	if not check(retired_output != null, "Child owns a presentation texture wrapper"):
+		return
 	await RenderingServer.frame_post_draw
 	var child_fields: Dictionary = player._test_read_gpu_particles(0)
 	if not check(child_fields.get("result", -1) == 0, "Test-only child state readback"):
+		return
+	if not check(child_fields.get("ownership_contract", false),
+			"Config copy, owner move/assignment, relocation and partial-scope cleanup contract"):
+		return
+	if not check(child_fields.get("inactive_recording_contract", false) and
+			child_fields.get("inactive_execution_observed", false) and
+			child_fields.get("inactive_failure_observed", false) and
+			child_fields.get("inactive_lease_contract", false) and
+			child_fields.get("inactive_identity_receipt_contract", false) and
+			child_fields.get("inactive_scope_lifetime_contract", false) and
+			child_fields.get("selected_frame_commit_contract", false) and
+			child_fields.get("selected_host_vm_clock_contract", false) and
+			child_fields.get("selected_output_selection_contract", false) and
+			child_fields.get("selected_image_header_contract", false) and
+			child_fields.get("selected_frozen_flow_contract", false) and
+			child_fields.get("selected_failed_image_empty_contract", false) and
+			child_fields.get("gpu_advanced_ribbon_producer", false) and
+			child_fields.get("gpu_ribbon_raster_validation_contract", false) and
+			not child_fields.get("gpu_ribbon_playback_supported", true) and
+			child_fields.get("inactive_update_observed", false) and
+			(not child_fields.get("inactive_birth_requested", false) or
+				child_fields.get("inactive_birth_observed", false)),
+			"Inactive real simulation preserves active buffers/clocks and remains unattached: " +
+			str(child_fields.get("inactive_recording_error", "")) + " / " +
+			str(child_fields.get("selected_frame_commit_error", ""))):
 		return
 	var child_state: PackedFloat32Array = child_fields.state
 	var draw_matrix: Transform3D = draw.material_override.get_shader_parameter("draw_matrix")
@@ -52,13 +80,280 @@ func run() -> void:
 	var middle := pixels.get_pixel(pixels.get_width() / 2, pixels.get_height() / 2)
 	if not check(middle.r > 0.1, "GPU billboard rendered at the Matrix-transformed camera center: %s" % middle):
 		return
+	# Real selected draws in an EXCLUSIVELY native-owned offscreen 3D scene.
+	# CPU pixels only: no exported RID/material/texture alias. frame_post_draw
+	# paces rendering; it is NOT the post-detach GPU completion witness.
+	var spatial: Dictionary = player._test_selected_gpu_spatial(0) # begin
+	if not check(spatial.get("result", -1) == 0 and
+			spatial.get("spatial_exclusive_offscreen_only", false) and
+			not spatial.get("spatial_scene_node_attachment_supported", true),
+			"Exclusive selected scene prepared: " + str(spatial.get("error", ""))):
+		return
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	spatial = player._test_selected_gpu_spatial(2) # read actual spatial pixels
+	if not check(spatial.get("result", -1) == 0 and
+			spatial.get("spatial_selector", 0) == 5 and spatial.get("spatial_elapsed", 0) == 1.0 and
+			spatial.get("spatial_draw_calls", 0) > 0 and has_white_spatial_pixels(spatial),
+			"Matching simulation/Host generation renders: " + str(spatial.get("error", ""))):
+		return
+	var first_pixels: PackedByteArray = spatial.spatial_rgba
+	var first_host_generation: int = spatial.get("spatial_host_generation", 0)
+	if not check(first_host_generation > 0 and spatial.get("spatial_host_revision", 0) == 2 and
+			spatial.get("spatial_host_pending_events", -1) == 0,
+			"Actual private Host generation/revision and empty selected batch"):
+		return
+	spatial = player._test_selected_gpu_spatial(13)
+	if not check(spatial.get("result", -1) == 0 and spatial.get("spatial_reentry_rejected", false),
+			"Recursive private operation rejected before native work"):
+		return
+	spatial = player._test_selected_gpu_spatial(12)
+	if not check(spatial.get("result", -1) == 0 and spatial.get("spatial_untracked_alias_rejected", false),
+			"Untracked Scene/resource escape and forged registry provenance rejected"):
+		return
+	if not check(player._test_selected_gpu_spatial(9).get("result", -1) == 0,
+			"Register another real native scene sharing the same particle material/image"):
+		return
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	spatial = player._test_selected_gpu_spatial(10)
+	if not check(spatial.get("result", -1) == 0 and spatial.spatial_rgba == first_pixels and
+			spatial.get("spatial_host_generation", 0) == first_host_generation and
+			spatial.get("spatial_host_revision", 0) == 2 and
+			spatial.get("spatial_selector", 0) == 5 and spatial.get("spatial_alias_current", false),
+			"Registered alias draws identical actual pixels from the same generation"):
+		return
+	spatial = player._test_selected_gpu_spatial(8) # abort AFTER native preparation
+	if not check(spatial.get("result", -1) == 0 and
+			spatial.get("spatial_prepared_abort_observed", false) and
+			spatial.get("spatial_consumers_pending", -1) == 2,
+			"Prepared native candidate abort drains only the unselected cohort"):
+		return
+	var completed_before: int = spatial.spatial_consumers_completed
+	spatial = player._test_selected_gpu_spatial(2)
+	if not check(spatial.get("result", -1) == 0 and spatial.spatial_rgba == first_pixels and
+			spatial.get("spatial_elapsed", 0) == 1.0 and spatial.get("spatial_selector", 0) == 5,
+			"Native preparation abort preserves previous pixels and Host/selector"):
+		return
+	if not check(player._test_selected_gpu_spatial(3).get("result", -1) == 0, "Retain first spatial generation"):
+		return
+	spatial = player._test_selected_gpu_spatial(1) # simulation + VM + scene commit
+	if not check(spatial.get("result", -1) == 0 and
+			spatial.get("spatial_consumers_completed", -1) == completed_before and
+			not spatial.get("spatial_held_current", true) and not spatial.get("spatial_alias_current", true) and
+			player._test_selected_gpu_spatial(10).get("result", 0) != 0,
+			"Old spatial lease revoked but scene/mesh/particle owner still pinned"):
+		return
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	spatial = player._test_selected_gpu_spatial(2)
+	if not check(spatial.get("result", -1) == 0 and spatial.get("spatial_selector", 0) == 6 and
+			spatial.get("spatial_elapsed", 0) == 1.125 and has_white_spatial_pixels(spatial),
+			"Second selected real spatial generation"):
+		return
+	var prior_pixels: PackedByteArray = spatial.spatial_rgba
+	spatial = player._test_selected_gpu_spatial(5) # REAL GPU seal fails
+	if not check(spatial.get("result", -1) == 0 and spatial.get("spatial_gpu_reject_observed", false),
+			"GPU rejection did not publish a candidate scene: " + str(spatial.get("error", ""))):
+		return
+	spatial = player._test_selected_gpu_spatial(2)
+	if not check(spatial.get("result", -1) == 0 and spatial.spatial_rgba == prior_pixels and
+			spatial.get("spatial_elapsed", 0) == 1.125 and spatial.get("spatial_selector", 0) == 6,
+			"GPU failure preserves old scene pixels, selector and Host clock"):
+		return
+	spatial = player._test_selected_gpu_spatial(6) # stop; extra old lease remains
+	if not check(spatial.get("result", -1) == 0 and spatial.get("spatial_consumers_pending", -1) == 2 and
+			spatial.get("spatial_consumers_completed", -1) == completed_before + 1 and
+			player._test_selected_gpu_spatial(2).get("result", 0) != 0,
+			"Stop detaches scenes, denies reads and keeps the final leased cohort"):
+		return
+	spatial = player._test_selected_gpu_spatial(4) # alias still pins the common image/Host
+	if not check(spatial.get("result", -1) == 0 and spatial.get("spatial_consumers_pending", -1) == 1 and
+			spatial.get("spatial_consumers_completed", -1) == completed_before + 2,
+			"Releasing the primary lease does not release its remaining image alias"):
+		return
+	spatial = player._test_selected_gpu_spatial(11) # final alias -> real GPU wait
+	if not check(spatial.get("result", -1) == 0 and spatial.get("spatial_consumers_pending", -1) == 0 and
+			spatial.get("spatial_consumers_completed", -1) == completed_before + 3 and
+			spatial.get("spatial_retirements_unproved", -1) == 0,
+			"Final consumer release completes native detach and actual GPU wait"):
+		return
+	if not check(player._test_selected_gpu_spatial(7).get("result", -1) == 0, "Reset private spatial session"):
+		return
+	if not check(player._test_selected_gpu_spatial(0).get("result", -1) == 0, "Fresh alias registry"):
+		return
+	for alias_cycle in 3: # Four monotonic slots including the primary consumer.
+		if not check(player._test_selected_gpu_spatial(9).get("result", -1) == 0 and
+				player._test_selected_gpu_spatial(11).get("result", -1) == 0,
+				"Registered native alias lifecycle %d" % alias_cycle):
+			return
+	if not check(player._test_selected_gpu_spatial(9).get("result", 0) != 0,
+			"Expired weak alias slots are not reused as a false GPU-completion proof"):
+		return
+	spatial = player._test_selected_gpu_spatial(7)
+	if not check(spatial.get("result", -1) == 0 and spatial.get("spatial_consumers_pending", -1) == 0,
+			"All bounded registry consumers complete before resource release"):
+		return
+	for reset_cycle in 2:
+		if not check(player._test_selected_gpu_spatial(0).get("result", -1) == 0,
+				"Fresh native scene after reset %d" % reset_cycle):
+			return
+		spatial = player._test_selected_gpu_spatial(7)
+		if not check(spatial.get("result", -1) == 0 and
+				spatial.get("spatial_consumers_pending", -1) == 0 and
+				spatial.get("spatial_retirements_unproved", -1) == 0,
+				"Reset releases active native scene through GPU completion"):
+			return
+	# Real root Host force events, not synthetic batch DATA. GPU receipt/fence
+	# completes before publication; event ACK still is NOT final-consumer proof.
+	for force_cycle in 2:
+		if not check(player._test_selected_gpu_spatial(0).get("result", -1) == 0 and
+				player._test_selected_gpu_spatial(3).get("result", -1) == 0 and
+				player._test_selected_gpu_spatial(9).get("result", -1) == 0 and
+				player._test_selected_gpu_spatial(1).get("result", -1) == 0,
+				"Prepare real force scenario with older held native aliases"):
+			return
+		spatial = player._test_selected_gpu_spatial(18)
+		if not check(spatial.get("result", -1) == 0 and
+				spatial.get("host_force_abort_preserved_source", false) and
+				not spatial.get("host_terminal", true) and spatial.get("host_pending_events_live", -1) == 0 and
+				player._test_selected_gpu_spatial(2).get("result", -1) == 0,
+				"Failed actual GPU force seal publishes neither Host event nor terminal presentation"):
+			return
+		spatial = player._test_selected_gpu_spatial(14)
+		if not check(spatial.get("result", -1) == 0 and spatial.get("host_terminal", false) and
+				spatial.get("host_pending_events_live", -1) == 1 and
+				not spatial.get("host_event_ack_is_gpu_completion", true) and
+				player._test_selected_gpu_spatial(2).get("result", 0) != 0 and
+				player._test_selected_gpu_spatial(10).get("result", 0) != 0,
+				"Real terminal cohort has an owned event and no particle/native presentation admission"):
+			return
+		spatial = player._test_selected_gpu_spatial(15)
+		if not check(spatial.get("result", -1) == 0 and spatial.get("host_event_kind", 0) == 5 and
+				spatial.get("host_event_sequence", 0) == 1 and spatial.get("host_event_instance", -1) == 0 and
+				spatial.get("host_event_time", 0) == 1.125 and
+				player._test_selected_gpu_spatial(15).get("result", 0) != 0 and
+				player._test_selected_gpu_spatial(17).get("result", 0) != 0,
+				"Actual Host ForceTerminated copy has exact time/order and rejects duplicate claim/future ACK"):
+			return
+		if force_cycle == 0:
+			spatial = player._test_selected_gpu_spatial(16)
+			if not check(spatial.get("result", -1) == 0 and spatial.get("host_pending_events_live", -1) == 0 and
+					player._test_selected_gpu_spatial(16).get("result", -1) == 0 and
+					player._test_selected_gpu_spatial(15).get("result", 0) != 0 and
+					player._test_selected_gpu_spatial(1).get("result", 0) != 0,
+					"Live ACK and idempotent duplicate do not resume a terminal Host or fabricate another event"):
+				return
+		if not check(player._test_selected_gpu_spatial(6).get("result", -1) == 0 and
+				player._test_selected_gpu_spatial(16).get("result", 0) != 0 and
+				player._test_selected_gpu_spatial(4).get("result", -1) == 0 and
+				player._test_selected_gpu_spatial(11).get("result", -1) == 0,
+				"Stop invalidates ACKed/in-flight events; old GPU leases are released separately"):
+			return
+		spatial = player._test_selected_gpu_spatial(7)
+		if not check(spatial.get("result", -1) == 0 and
+				spatial.get("spatial_consumers_pending", -1) == 0 and
+				spatial.get("spatial_retirements_unproved", -1) == 0,
+				"Terminal reset completes independently tracked native consumer retirement"):
+			return
+	# Nonterminal real Host events, actual GPU IDs/plan and the owned topology
+	# publish together. This exact private VM-pool fixture is not general child support.
+	if not check(player._test_selected_gpu_spatial(20).get("result", -1) == 0,
+			"Begin bounded normal-event fixture"):
+		return
+	spatial = player._test_selected_gpu_spatial(19)
+	if not check(spatial.get("result", -1) == 0 and spatial.get("gpu_topology_nodes", 0) == 1 and
+			spatial.get("gpu_topology_edges", -1) == 0 and spatial.gpu_ribbon_vertices.size() == 0 and
+			spatial.gpu_ribbon_indices.size() == 0 and not spatial.get("gpu_ribbon_copy_is_gpu_completion", true),
+			"Actual GPU lifecycle ID reaches single-node topology and the real Ribbon CPU consumer"):
+		return
+	if not check(player._test_selected_gpu_spatial(21).get("result", -1) == 0,
+			"Progressing VM signal generates actual Spawn in the candidate"):
+		return
+	spatial = player._test_selected_gpu_spatial(15)
+	if not check(spatial.get("result", -1) == 0 and spatial.get("host_event_kind", 0) == 1 and
+			not spatial.get("host_terminal", true) and spatial.get("host_event_time", 0) == 1.125 and
+			player._test_selected_gpu_spatial(22).get("result", 0) != 0 and
+			player._test_selected_gpu_spatial(16).get("result", -1) == 0,
+			"Actual unACKed nonterminal Spawn blocks prepare until exact ACK"):
+		return
+	if not check(player._test_selected_gpu_spatial(22).get("result", -1) == 0,
+			"Normal GPU/VM progress reaches the child lifetime deadline"):
+		return
+	spatial = player._test_selected_gpu_spatial(15)
+	if not check(spatial.get("result", -1) == 0 and spatial.get("host_event_kind", 0) == 3 and
+			spatial.get("host_event_time", 0) == 1.375 and
+			player._test_selected_gpu_spatial(16).get("result", -1) == 0,
+			"Actual Destroy precedes cleanup Stop"):
+		return
+	spatial = player._test_selected_gpu_spatial(15)
+	if not check(spatial.get("result", -1) == 0 and spatial.get("host_event_kind", 0) == 2 and
+			spatial.get("host_event_sequence", 0) == 2 and
+			player._test_selected_gpu_spatial(7).get("result", -1) == 0 and
+			player._test_selected_gpu_spatial(16).get("result", 0) != 0,
+			"Reset invalidates an actual normal batch in flight"):
+		return
+	if not check(player._test_selected_gpu_spatial(20).get("result", -1) == 0 and
+			player._test_selected_gpu_spatial(21).get("result", -1) == 0 and
+			player._test_selected_gpu_spatial(15).get("result", -1) == 0 and
+			player._test_selected_gpu_spatial(6).get("result", -1) == 0 and
+			player._test_selected_gpu_spatial(16).get("result", 0) != 0 and
+			player._test_selected_gpu_spatial(7).get("result", -1) == 0,
+			"Stop invalidates an actual progressing Spawn cursor independently of reset"):
+		return
 	if not check(player.advance(2.0) == 0 and not draw.visible, "Child retirement hides its GPU draw immediately"):
+		return
+	if not check(not retired_output.get_texture_rd_rid().is_valid(), "Retirement detaches the old presentation RID"):
 		return
 	await process_frame
 	await process_frame
 	if not check(not is_instance_valid(draw), "Retirement frees the draw node"):
 		return
+	if not check(player._test_selected_gpu_spatial(0).get("result", -1) == 0,
+			"Active private scene for controller-destructor teardown"):
+		return
 	player.stop()
+	await process_frame
+	await process_frame
+	# Reuse the same authored template after teardown; no live owner is copied.
+	# Hold the old wrapper so pointer recycling cannot masquerade as isolation.
+	for replay in 3:
+		if not check(player.play_package(package, 5.0) == 0, "Replay package admitted"):
+			return
+		player.set_process(false)
+		if not check(player.advance(0.0) == 0 and player.advance(0.1) == 0, "Replay child setup/dispatch"):
+			return
+		gpu_root = player.get_node_or_null("LibraFxGpuRoot") as Node3D
+		if not check(gpu_root != null and gpu_root.get_child_count() == 1, "Replay child attached"):
+			return
+		draw = gpu_root.get_child(0) as MultiMeshInstance3D
+		var current_output := draw.material_override.get_shader_parameter("particle_state") as Texture2DRD
+		if not check(current_output != null and current_output != retired_output and
+				current_output.get_texture_rd_rid().is_valid(), "Replay owns fresh presentation resources"):
+			return
+		await RenderingServer.frame_post_draw
+		var replay_fields: Dictionary = player._test_read_gpu_particles(0)
+		if not check(replay_fields.get("result", -1) == 0 and replay_fields.get("ownership_contract", false),
+				"Replay state and ownership readback"):
+			return
+		if not check(replay_fields.get("inactive_recording_contract", false) and
+				replay_fields.get("inactive_lease_contract", false) and
+				replay_fields.get("inactive_identity_receipt_contract", false) and
+				replay_fields.get("inactive_scope_lifetime_contract", false) and
+				replay_fields.get("selected_frame_commit_contract", false) and
+				replay_fields.get("selected_output_selection_contract", false),
+				"Replay inactive/selected snapshots retain isolated state: " +
+				str(replay_fields.get("selected_frame_commit_error", ""))):
+			return
+		player.stop()
+		if not check(not draw.visible and not current_output.get_texture_rd_rid().is_valid(),
+				"Stop hides draw and detaches presentation"):
+			return
+		retired_output = current_output
+		await process_frame
+		await process_frame
+		if not check(not is_instance_valid(draw), "Replay teardown frees draw node"):
+			return
 	var flow_package := FileAccess.get_file_as_bytes("res://spawnable.godot-flow-map.lfxp")
 	if not check(player.play_package(flow_package) != 0, "FlowMap requires an explicit Godot texture binding"):
 		return
@@ -92,8 +387,18 @@ func run() -> void:
 			and is_equal_approx(flow_size.r, 50.0) and is_equal_approx(flow_size.g, -50.0),
 			"FlowMap world mapping and clamped UV sampling: center=%s size=%s" % [flow_center, flow_size]):
 		return
-	print("PASS: Godot child GPU dispatch, draw Matrix, retirement and FlowMap")
+	print("PASS: Godot child ownership, replay, dispatch, draw Matrix, retirement and FlowMap")
 	quit(0)
+
+
+func has_white_spatial_pixels(fields: Dictionary) -> bool:
+	var rgba: PackedByteArray = fields.get("spatial_rgba", PackedByteArray())
+	if rgba.size() != 64 * 64 * 4:
+		return false
+	for index in range(0, rgba.size(), 4):
+		if rgba[index] > 64 and rgba[index + 1] > 64 and rgba[index + 2] > 64:
+			return true
+	return false
 
 
 func check(condition: bool, label: String) -> bool:

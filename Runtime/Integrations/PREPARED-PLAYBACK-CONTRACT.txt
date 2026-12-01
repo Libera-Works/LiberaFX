@@ -1,0 +1,434 @@
+Prepared Host / GPU publication / event ACK coordination
+=======================================================
+2026-12-01; GENERAL Host API below remains DESIGN ONLY.
+The final "Bounded normal-progress / GPU topology connection" section records
+the current PRIVATE implementation; earlier milestones are historical limits.
+GPU/CPU coordination with CPU owner 541b473a-5e18-48ef-bebb-903d865f9510.
+No Runtime/Core/LbSpawnableHost* or LbCpu* implementation is changed here.
+
+CURRENT ADDENDUM: GPU-ORDERED-RIBBON-PRESENTATION.txt describes UE-first private
+GPU-only recorded presentation. GPU Guard selects visibility from actual GPU
+vertices; CPU root Host/events/accepted clock are NEVER advanced/adopted/ACKed.
+GPU completion fences release storage, not authorize Host publication.
+Older selected verification below remains a DIFFERENT readback-gated oracle.
+The addendum records physical budget, nonblocking retirement and costs; none
+of its focused checks have run. No general authored package/branch support.
+
+The CPU owner's private synchronous retirement barrier advances the existing
+Host IN PLACE, keeps operationActive, captures/commits scoped journals and
+terminally isolates events on failure. It is NONTRANSACTIONAL. Neither it nor
+the current public Host API establishes the independent prepared state below.
+Do not wrap it and advertise GPU atomic publication.
+
+Concrete proposed C++ types (names are proposed, NOT exported declarations)
+------------------------------------------------------------------------
+struct PlaybackStamp {
+    uint64_t hostGeneration;   // Logical Host lifetime identity, nonzero.
+    uint64_t scopeRevision;    // Changes on force/reset/cancel; zero is terminal.
+    uint64_t inputRevision;    // Exact frozen authored/engine input snapshot.
+    uint64_t publicationSerial;// Last active cohort; monotonically increases.
+};
+struct EventCursor {
+    uint64_t hostGeneration, scopeRevision, batchSerial, sequence;
+};
+struct OwnedPlaybackEvent {
+    EventCursor cursor;
+    EventKind kind;
+    OwnedEventPayload payload;// Deep-owned strings/arrays/values, not VM pointers.
+};
+class PreparedHostFrame;      // Move-only, unique ownership; no public constructor.
+class ValidatedPlaybackCommit;// Move-only owner-operation guard + candidate.
+class PublishedPlaybackFrame; // Shared immutable cohort; leaseable by render/readback.
+class HostEventBatch;         // Immutable ordered, deep-owned event data.
+class EventDeliveryGuard;     // Owner-thread, noncopyable; pins batch + Host.
+
+PreparedHostFrame owns ALL candidate VM/work/defaults/custom contexts, CPU
+worlds, child pools/slots and CAPACITY RESERVATIONS, route continuations, seed/
+clock/burst/cursor/IO state and its ordered HostEventBatch. It also owns the
+exact source PlaybackStamp and frozen input data. No borrowing of mutable active
+pool slots, custom state or child work. A share is allowed only with an explicit
+immutable lifetime/clone contract. No per-node engine objects in portable Core.
+
+PublishedPlaybackFrame owns that prepared Host state, the validated GPU owner/
+IDs/receipt/selector, presentation snapshot and event batch as ONE cohort.
+GPU leases pin this cohort or explicit immutable constituents; never independently
+sample a mutable Host clock and an unrelated render-resource selector.
+Resource retirement and logical scope cancellation remain separate.
+
+Suggested operations and failure boundaries
+-------------------------------------------
+Result preparePlayback(const PlaybackStamp& expected,
+    const OwnedPlaybackInputs&, unique_ptr<PreparedHostFrame>& out);
+Result validatePlayback(unique_ptr<PreparedHostFrame>&,
+    const GpuCompletionWitness&, const ConsumerAdmissionReservation&,
+    ValidatedPlaybackCommit& out);
+void publishPlayback(ValidatedPlaybackCommit&&) noexcept;
+
+preparePlayback may allocate/fail but changes no active VM/pool/clock/routes/
+events or external state. Output changes only on success. Arbitrary callback/
+context effects cannot be replayed or undone. Missing clone/transaction hooks,
+worker/thread ownership, CPU/child resources or input snapshots => NotReady.
+This rejects unsupported real packages; NEVER substitute the root-time fixture.
+
+validatePlayback is the LAST fallible stage. It exclusively holds the owner
+operation gate and checks Host identity, source publication/input/scope stamps,
+force/reset priority, every lease, independently reserved pool/queue/event
+capacity, all GPU receipt words/selector/scope/nonce and real completion proof,
+and native consumer admission/lifetime. GPU queue recording is not completion.
+A completed INACTIVE GPU candidate can still be aborted; retire it safely.
+
+publishPlayback starts only with all storage/reservations prepared. It performs
+ONE coherent active-cohort exchange, no allocation, SDK call, callbacks,
+reentry, cleanup or error return. Old-cohort retirement is deferred outside
+the gate and uses final GPU-consumer proof; retirement failure quarantines it
+without converting a successful publication into a reported rollback.
+The guard cannot be reused or committed against another source.
+
+If a backend cannot provide this no-fail publication boundary, it is ineligible.
+Do not call an SDK "atomic" just because it executes on RT: it may flush queued
+draws/callbacks. If a truly unexpected exception/partial activation occurs AFTER
+the boundary, enter TERMINAL isolation: deny new simulation/draw/readback/event
+admission, retain both sides until their consumers complete, report the error,
+require a fresh logical generation. Never return an ordinary retryable failure,
+pretend old state was restored or publish only the successful CPU/GPU half.
+
+Event delivery / ACK / reentry
+-----------------------------
+Uncommitted events are candidate-owned data and never externally delivered.
+After publication the Host owns the batch until ACK/cancellation; delivery
+guards pin it. For the initial contract, a pending unacknowledged head batch
+blocks the next publication (Busy), avoiding cross-frame event ambiguity.
+
+claimNextEvent marks ONE cursor in-flight before invoking application code.
+Delivery is AT-MOST-ONCE CALLBACK INVOCATION, not exactly-once external effects.
+On normal return, ACK advances that exact contiguous cursor, no allocation.
+Duplicate ACK for an already acknowledged cursor in the SAME live batch is
+idempotent; foreign/future/out-of-order/invalidated cursors are rejected without
+advancing. No Native/VM pointer escapes through an event payload.
+
+While EventDeliveryGuard is active, ordinary mutation/prepare/commit/delivery
+reentry returns Busy; no nested event dispatch. force/reset requests latch
+cancellation only and apply at the outermost boundary with priority. They
+invalidate old scope tokens/batches, discard all remaining unclaimed events,
+and prevent any claim/ACK from the old scope. The current callback's external
+effect cannot be undone. A callback exception or ambiguous in-flight ACK enters
+terminal event isolation: retain diagnostic data, never automatically redeliver
+that in-flight event. Explicit recovery starts a new Host generation.
+
+Abort destroys only candidate state/reservations. Resource destructors with
+external callbacks are not allowed inside the publication/delivery gates.
+Caller/worker alias exclusion is explicit, not inferred from operationActive.
+All owned buffers, reservations and callbacks must outlive acknowledged jobs.
+
+Backend obligations / current limitations
+----------------------------------------
+Unity: include a native prepared-Host lifetime handle in the managed selected
+cohort. GPU callbacks retain source/candidate pins; no stale native VM pointer
+may survive reset. No new public C ABI is introduced by this design document.
+UE: prepare/validate VM/child/event state on GT; render/readback consume the same
+immutable cohort. A GPU/RHI fence or RT lambda is NOT a GT Host commit. No VM
+execution on RT. No CPU/RT scalar mirror can publish before cohort validation.
+Godot: the current registered scenes are PRIVATE 4.7.0-stable offscreen only.
+Unknown Node/MultiMesh/material/Texture2DRD/viewport/generated aliases remain
+ineligible. Queue-free, force_sync, shared_ptr expiry or a copied property list
+do not close unknown consumers. A general Scene needs a controlled no-escape
+consumer interface or an engine final-submission/publication hook. Native SDK
+mutation may flush queued draws; multiple visibility calls are not atomic.
+
+No general Host implementation, application event dispatcher, Unity/UE general binding or supported
+general Scene behavior is asserted here. No builds/tests/engines were run.
+
+Implemented ROOT-ONLY private subset (source update, unbuilt/unrun)
+----------------------------------------------------------------
+The GENERAL types/operations above remain proposed. The following narrower
+code now executes inside the existing PRIVATE selected adapters; it does not
+wrap or atomize an ordinary Host, its scheduler or its externally sent events.
+
+LbGpuVerificationHost.h still rebuilds only the audited root clock/captured-
+lifetime whitelist from bounded history. All templates, CPU programs, ports,
+routes, custom callbacks/context and general renderer payloads are refused.
+Its Stamp is {generation, revision, inputRevision, scopeRevision}: generation
+identifies the logical private Host family, revision the prepared frame/batch.
+Both are independent of GPU resource scope/selector. Zero/exhaustion, backwards
+input revision, foreign parent and stale scope fail closed. Abort/physical
+retirement NEVER cancel the shared logical Host family; stop/reset do.
+
+Each candidate reserves 256 owned event slots and a real Host event queue of
+256 BEFORE VM evaluation. History admission is checked before appending, up
+to 256 commands; candidate history storage is reserved before replay. Events
+from historical commands are consumed but NOT copied into the new frame's
+batch. Only newly evaluated commands contribute data. The batch is sealed
+before returning a prepared frame. Ordinary clock/lifetime frames produce empty
+batches. The explicit terminal control frame below now captures ONE nonempty
+event generated by the real root Host; this is not general callback integration.
+
+LbGpuVerificationEvents.h is the actual batch member used by that Host, not a
+second test-only model. Its pull/ACK path reserves no memory, invokes no callback,
+permits one in-flight claim, requires contiguous sequence and full stamp, and
+makes a duplicate old ACK idempotent WITHOUT releasing the next claim. Nonempty/
+in-flight source batches block prepare/publication. Scope invalidation rejects
+claims and even duplicate ACKs. Ambiguous delivery must cancel the scope; no
+retry API exists. Calling claim/ACK on the CURRENT selected Host is an explicit
+trusted adapter precondition; this data protocol alone is not public publication
+authority. No automatic application callback delivery is introduced.
+
+Final CPU preflight compares actual vs independently expected nine-word GPU
+receipt, exact Ready, nonzero 63-bit scope/nonce, 63-bit last birth ID, source/
+target selector and prepared Host lineage/input revision. Empty selected selector
+zero maps to the REAL first recorded descriptor 2 -> target 5. This function
+is NOT fence proof: all three adapters run it AFTER their real readback/fence
+checks and before the existing single selected-cohort exchange. Clock tuple
+and engine input/lease checks remain mandatory at that same boundary.
+All three inactive GPU owners capture the exact prepared Host identity BEFORE
+kernel recording. Final publication rejects a substituted Host pointer, even
+when another prepared sibling has the same clock. Godot's opaque Host pin moves
+with RID ownership, never with copyable emitter settings.
+
+Godot binds its existing prepared Host to the source admission revision and
+actual fence-completed receipt; private spatial aliases share that Host/stamp.
+The prior offscreen-only 4.7.0-stable and no-escape restrictions remain intact.
+Unity now owns the SAME real C++ VerificationHostFrame through a private native
+bridge, not a managed clock imitation. The bridge accepts only the explicit
+synthetic clock fixture, never an authored package or callback. Monotonic tagged
+handles, owner-thread calls and exception barriers isolate it from ordinary
+Host handles; finalizer release is portable CPU destruction only. A matching
+new native plugin is required; missing exports are visible failures.
+UE prepares the same Host on GT, associates it with the inactive GPU owner,
+and atomically publishes the Host in the existing immutable GT/RT selected
+frame. No VM execution migrates to RT. The GPU module enables exceptions for
+the allocation-failure-to-Result path, including Clang.
+
+Unity keeps the full double Host clock in its native snapshot, and passes its
+explicit float conversion into the selected GPU dispatch. It no longer derives
+that time by repeatedly accumulating a different float clock. Ordinary mode
+keeps its existing arithmetic. 32 private global retirement reservations pin
+proposals BEFORE GPU work; if post-publication cleanup throws, the reservation
+keeps the cohort quarantined and the result remains COMMITTED, never "aborted".
+Exhaustion refuses staging. No per-step submission Update is needed because
+this subset freezes emitter position/bounds. This is not a general async queue.
+
+Unity physical resources retain the native Host wrapper until their existing
+last-consumer fence release; UE buffer retirement retains the Host through
+consumer fences and quarantines it on failure; Godot's spatial resource cohort
+already retains it through native detach + real all-frame driver drain.
+Physical source release does not invalidate descendants' Host scopes.
+
+Verification limits: Core multi-event protocol checks still use synthetic owned
+event DATA and synthetic receipt witnesses, explicitly not GPU proof. Separate
+root force checks now use real Host-generated payloads. New native
+ABI tests cover real root Host creation/prepare, thread/handle ownership, stale
+input, empty claim, cancellation and source-release independence. Engine test
+sources assert actual selected Host lineage/time/pins with their existing real
+GPU paths. No test, build, shader compiler or engine has been run. Nonempty
+authored Host events, external callbacks, general input cloning, general Scene
+ownership, asynchronous generic Host commit and cross-engine observed parity
+remain unsupported. CPU owner's in-place reservation/barrier is still separate.
+
+Real root terminal event control frame (2026-12-01; SOURCE ONLY, UNBUILT/UNRUN)
+----------------------------------------------------------------------------
+Authoring scenario represented by the PRIVATE fixture: run the bounded static
+emitter, request whole-root force termination, then pull and ACK its actual
+ForceTerminated notification. No author UI, MCP mode or general Player binding
+is exposed. This is the first nonempty real Host batch in these adapters, NOT
+proof that arbitrary authored events or multi-event routing are supported.
+
+VerificationHostFrame::prepare(..., forceRoot=true) only admits an emitting,
+nonterminal source at unchanged real time, zero delta, scale=1, no natural-end
+command. It independently replays the source, advances a zero-time frame and
+calls the REAL SpawnableHost::forceTerminate(Effect). No event DATA is fabricated.
+The underlying force destroys the isolated root VM; terminal rootValue returns
+NotReady rather than treating the old VM as live. The batch must contain exactly
+one real ForceTerminated with zero container/signal IDs, instance/seed zero,
+time equal to effectTime and real/effect delta zero. Preparation and final
+publication audit this; terminal receipt birthCount must be zero.
+This command uses TWO of the existing 256 history slots and can visibly fail
+capacity admission before doing work. Explicit controller stop remains separate.
+
+All three adapters record the actual inactive GPU kernels and obtain their
+existing actual receipt/readback/fence proof before selecting the terminal
+cohort. GPU payload bytes are NOT relabelled dead or silently replaced by an
+empty buffer. Instead terminal selection denies new particle draw/readback
+admission and future prepare, even after its event is ACKed. The zero-count
+control frame discards a pending burst only on successful publication; candidate
+abort leaves source Host, clock, ledger and queued input untouched.
+Godot's PRIVATE recorder explicitly runs zero-time/no-burst kernels; ordinary
+recordParticleSimulation's empty-step skip remains unchanged.
+
+Unity: StageSelectedForceFrame -> native ABI 2 prepare_force -> same actual
+GPU producer/readbacks/fence -> TryCommitSelectedFrame. Snapshot flags bit0
+identifies terminal; its pendingEvents remains a PREPARE-TIME count. Runtime
+ClaimSelectedVerificationEvent/AcknowledgeSelectedVerificationEvent sample only
+the current admitted selected Host, never an old frame/proposal or cached count.
+The ABI version export is required before creation (snapshot/cursor/event sizes
+80/40/64); missing/old DLL visibly fails, no fallback. This source update does
+NOT rebuild/copy the native plugin. Selected CPU snapshots now retain spawn
+mode, rate, seed and emitter matrix, used explicitly for candidate dispatch.
+This is not general input cloning, shader hot-reload safety or mutable-asset
+snapshot support; the private fixture still excludes those capabilities.
+
+UE: TickSelectedVerification(0,0,true) prepares on GT, records/waits the same
+RT/GPU path and includes the real Host batch in atomic Selected publication.
+The selected view renderer and selected diagnostic reject terminal frames.
+ClaimLibraSelectedHost/AcknowledgeLibraSelectedHost use only current selected
+scope/admission on GT; no application callback or VM execution moves onto RT.
+
+Godot: private spatial operations 14=force, 15=claim actual event, 16=ACK last
+cursor, 17=wrong future ACK, 18=real GPU seal rejection of force candidate.
+No native scene/material alias is prepared for the terminal generation.
+After selection, every registered source and older held/alias scene is detached
+before event copy-out is admitted. Last-lease release still performs its real
+GPU drain separately. If post-publication detach fails, the selected and Host
+scopes close and the error explicitly reports TERMINAL ISOLATION, not rollback;
+the old selection is never reinstated. An exception while copying a claimed
+event to diagnostic fields cancels its Host scope, never auto-redelivers it.
+Private native ownership and Godot 4.7.0 stable restrictions are unchanged.
+
+The logical Host/event scope remains live after successful terminal publication
+so that its one event can be claimed, ACKed and duplicate-ACKed. Explicit
+stop/reset cancels that scope: pending/in-flight and even previously ACKed old
+cursors then fail. A second claim while in flight is Busy; foreign/future ACK
+cannot advance; terminal frames cannot emit subsequent batches. Multi-entry
+ordering remains verified only by the synthetic DATA protocol source checks.
+
+Event ACK is CPU delivery bookkeeping ONLY. It does NOT prove old draw/RHI/RD
+consumers completed, release GPU leases, authorize reuse or establish device-loss
+recovery. Source owners still follow their separate existing final-consumer
+fence/drain and quarantine policies. The CPU Ribbon owner received the exact
+Unity Retire(Action,true,consumersReady)/GraphicsFence, UE executed-raster
+WriteGPUFence/Poll and Godot exclusive detach->buffer_get_data drain constraints;
+none may be applied to arbitrary Scene aliases or CPU-copy ACKs as GPU proof.
+
+Focused source coverage added: portable real Host force/abort/owned event/
+wrong+duplicate ACK/cancel; private ABI2 flag and real-event copies; Unity actual
+producer commit/abort/burst/terminal draw-read denial/reset/in-flight stop; UE
+actual producer force-abort/commit/current-event ACK/reset/stop; Godot actual
+GPU seal rejection plus older native alias detach/real event/ACK/retirement.
+These checks have NOT been executed. Compilation, native plugin loading,
+shader execution, actual fence behavior and observed pixels remain unverified.
+
+Unity Editor domain reload boundary: the current GPU retirement quarantine,
+32 proposal retentions, coroutine/poll closures and Mesh/material/buffer wrapper
+pins are MANAGED owners. No beforeAssemblyReload native GPU ownership transfer
+or proven reload/shutdown drain is implemented. Native verification handles
+retain only portable CPU Host state, NOT Unity GPU objects. OnDisable/OnDestroy
+requesting retirement does not make those managed retentions survive unloading.
+Consequently this private source path must NOT be described as safe across
+domain reload, forced editor teardown, device loss or shutdown. CPU Ribbon was
+informed that it cannot inherit such a guarantee from these GPU helpers.
+
+Bounded normal-progress / GPU topology connection (source only, UNRUN)
+-------------------------------------------------------------------
+Authoring scenario: an isolated static-white root GPU emitter advances while
+an explicitly requested VM lifecycle pulse produces a real owned Host event.
+An aborted or stale-input frame must expose neither its VM/events nor its GPU
+topology. Stop/reset invalidates old claims. This is a private validation
+scenario, NOT a workflow available in the editor/MCP or an ordinary game Host.
+
+VerificationHostFrame now admits ONE additional exact canonical package:
+the existing real root clock plus a signal node ...42/type ...77, and ONE
+fully owned constant-Life=0.25 VM pool (maxActivePerTemplate=4). The package is
+compared against canonical v11 bytes/fields, including the absence of child
+CPU/GPU/render programs, nested parent, captures, ports, routes, lifecycle
+callbacks and external registry contexts. This exception is not general child
+support. No ordinary package is silently replaced by the fixture.
+
+LifecyclePulse is an explicit command captured in the bounded replay history,
+after Advance. It dispatches the real root signal and the real Host produces
+Spawn, then on ordinary expiry Destroy followed by cleanup Stop. No synthetic
+event DATA enters this producer. Candidate pools/VMs/queues are independent;
+replay drops historical notifications, not the current batch. Abort/retry does
+not spawn in the source pool. An unACKed/in-flight source batch blocks prepare.
+The batch stays immutable and ordered; wrong/future cursors fail, live duplicate
+ACK is idempotent, stop/reset closes the shared logical scope. Callback delivery,
+general signals and recursive Hosts remain refused. Root terminal force still
+requires the existing exact single-root-event audit, not a claim of child force.
+
+GPU lifecycle data path, all three adapters:
+1. Record the inactive real GPU Spawn stage followed by exactly ONE Update,
+   then billboard stage(s); arbitrary stage order/repeated Spawn is refused.
+2. Obtain actual source/candidate 80-byte particles, capacity uint2 identity
+   words and capacity uint birth-plan flags, the nine-word receipt and selector.
+   Unity uses actual async readbacks + GraphicsFence.passed; UE actual GPU
+   fence Poll + all readbacks ready. Godot retains its pinned 4.7.0 stable
+   global-RD completion/detach rules; force_sync alone is not a GPU proof.
+3. Before selected publication, VerificationTopologyFrame::prepare checks the
+   receipt, source selector/scope/nonce, complete immutable prior particle
+   bytes, every planned birth/admission slot and monotonic 63-bit identity.
+   No slot number or float is substituted for a birth ID. Stillborn births
+   consume IDs. All Spawn events precede Update deaths, matching the admitted
+   simulation order. updateSequential retains dead-tail breaks, never reconnects.
+4. The selected cohort contains the real Host/event batch, CPU/input snapshot,
+   immutable topology owner, GPU owner/receipt/selector and presentation.
+   Topology failure leaves the old selected cohort unchanged. Final gates
+   bind the topology receipt to that same GPU receipt, not just its node count.
+5. A current, nonterminal selected consumer calls the existing Core buildRibbon
+   on owned topology/styles and receives owned CPU vertices/indices. Width and
+   RGBA are actual GPU data, positions are raw simulation coordinates.
+
+This private topology policy is ONE group (0), order=birth ID, relation=1,
+remove/break on death, and fixed up=(0,1,0), repeatLength=1, Single Ribbon.
+NodeRef scope is the GPU lifetime scope; generation=1 is its lifetime, NOT the
+per-frame selector generation. Owner/system zero are explicit unnamed private
+root-domain identifiers, not recovered authored container/system UUIDs. The
+VM-pool instance IDs and GPU birth IDs are separate namespaces; no child-to-GPU
+instance/render mapping has been implemented.
+
+Ribbon copying is consumer-time CPU work. It may reject collapsed/nonfinite
+geometry and leaves the caller's prior output intact; no empty-success fallback.
+It is NOT a prevalidated atomic mesh publication, GPU mesh submission, Ribbon
+pixel result, final-consumer fence or retirement ACK. Existing billboard/native
+spatial consumers keep their separate last-consumer completion requirements.
+The actual engine test paths currently exercise a legitimate single-node,
+zero-triangle copy. Nonempty geometry/ABI tests use explicitly SYNTHETIC particle
+readback bytes. They do not prove nonempty GPU-derived Ribbon rendering.
+
+Input snapshots:
+- Unity private SetSelectedVerificationInputs owns explicit position/rate/seed
+  intent. Replacement revokes pending proposals without changing selected
+  VM/GPU state or consuming a burst. Candidate dispatch and next CPU snapshot
+  use that exact intent. Position must fit the explicit frozen bounds; spawn
+  mode, emitter matrix, materials/textures and presentation remain frozen.
+  General setters do not bypass the private mutation rejection.
+- UE captures seed, rate AND its dynamic/static mode, pending burst, position
+  and emitter matrix before RT work, retains the complete dispatch input in
+  the cohort, and rechecks mutable inputs before GT publication. VM work stays
+  on GT; GPU readback decoding/topology construction runs on RT in this costly
+  serialized private verifier, not as a production performance guarantee.
+- Godot copies the supplied EmitterFrame before recording, advances only the
+  private copy and publishes it with the owner. Immutable configuration stays
+  on that owner; this does not sample the ordinary already-advanced game Host.
+
+Unity private native ABI is now 3 (80/40/64-byte existing layouts retained),
+with create_events/prepare_event/topology_prepare/ribbon_copy and a 36-byte
+SpriteVertex native/managed layout guard. Version mismatch
+is rejected. The user must rebuild/deploy the matching native plugin; no binary
+has been built or copied. Native host_validate alone remains CPU Host preflight,
+not publication authority: the adapter must first obtain real GPU completion
+and successfully prepare topology. Synthetic ABI tests establish neither.
+Godot test-only operations 19/20/21/22 are respectively Ribbon CPU copy, exact
+event fixture begin, normal pulse step, and normal expiry step. 0-18 retain
+their previous meanings. No new public runtime/editor/MCP capability is enabled.
+
+Focused source coverage: real VM event order/abort/backpressure/cursor
+invalidation and independent canonical bytecode promotion; synthetic decoder
+stillborn/dead-tail/invalid plan/identity/scope/stale selector/NaN/collapsed
+geometry/output preservation; ABI3 write-once geometry/count shortage/receipt
+binding/cancellation; actual-engine-path tests for ordinary events, stop/reset
+and GPU-readback-to-Core consumer. None has been compiled or executed.
+Remaining blockers: general owned Host/child/resource cloning, authored
+topology policy/UUID mapping, nonempty actual GPU Ribbon path and renderer,
+atomic required-mesh publication, GPU Ribbon last-consumer proof, arbitrary
+Scene aliases, Unity reload/device loss/shutdown, and actual engine/pixel
+acceptance. This milestone does not close any of those acceptance criteria.
+Read-only static inspection: 23 scoped files passed strict UTF-8/final-newline/
+trailing-whitespace checks and git diff --check; 13 targeted files had balanced
+lexical delimiters. The source-anchor PowerShell script was parsed, NOT run.
+These checks do not establish C++/C#/shader compilation, linking or behavior.
+
+Subsequent private GPU mesh work is recorded in GPU-ORDERED-RIBBON-PRIVATE.txt.
+It supersedes the earlier "CPU geometry only" implementation description,
+NOT its unverified/unsupported acceptance boundaries. Unity source connects
+GPU vertices to a dedicated offscreen consumer; UE/Godot source connects the
+producer/selection only and explicitly refuses billboard/spatial fallback.
+Every selected controller still uses mandatory readback as a diagnostic
+oracle. No production readback-free or three-engine Ribbon draw claim.

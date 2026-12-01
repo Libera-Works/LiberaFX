@@ -60,6 +60,13 @@ internal static class ProjectFileMcpTests
             Require(second.Documents.Count == count && ReferenceEquals(second.ActiveDocument, active),
                 "Rejected project input must not replace the active document.");
             Reject(() => ProjectFileMcpTools.Save(first, "relative.lfxproj"));
+            Reject(() => ProjectFileMcpTools.ExportCpuRibbonMaterialExperiment(first, Guid.NewGuid().ToString("D"), "relative.lfxp"));
+            Reject(() => ProjectFileMcpTools.ExportCpuSpriteTopology(first, Guid.NewGuid().ToString("D"), "relative.lfxp"));
+            Reject(() => ProjectFileMcpTools.ExportCpuRibbonDiagnostic(first, Guid.NewGuid().ToString("D"),
+                Path.Combine(directory, "WrongEngine.lfxp"), "unity"));
+            Reject(() => ProjectFileMcpTools.ExportCpuRibbonDiagnostic(first, Guid.NewGuid().ToString("D"),
+                Path.Combine(directory, "WrongEngine.lfxp"), "GPU"));
+            Reject(() => ProjectFileMcpTools.ExportGpuRibbonMaterialExperiment(first, Guid.NewGuid().ToString("D"), "relative.lfxp"));
             Reject(() => ProjectFileMcpTools.Save(first, Path.Combine(directory, "wrong.json")));
             Reject(() => ProjectFileMcpTools.Open(first, @"\\server\share\project.lfxproj"));
             Reject(() => ProjectFileMcpTools.Open(first, "//server/share/project.lfxproj"));
@@ -74,6 +81,16 @@ internal static class ProjectFileMcpTests
             {
                 Reject(() => ProjectFileMcpTools.Save(first, denied));
                 Reject(() => ProjectFileMcpTools.Open(first, path));
+                Reject(() => ProjectFileMcpTools.ExportCpuSpriteTopology(first, Guid.NewGuid().ToString("D"),
+                    Path.Combine(directory, "SpriteChatDenied.lfxp")));
+                Reject(() => ProjectFileMcpTools.ExportCpuRibbonMaterialExperiment(first, Guid.NewGuid().ToString("D"),
+                    Path.Combine(directory, "ChatDenied.lfxp")));
+                Reject(() => ProjectFileMcpTools.ExportCpuRibbonDiagnostic(first, Guid.NewGuid().ToString("D"),
+                    Path.Combine(directory, "ChatDenied.lfxp"), "Unity"));
+                Reject(() => ProjectFileMcpTools.ExportCpuRibbonDiagnostic(first, Guid.NewGuid().ToString("D"),
+                    Path.Combine(directory, "ChatDenied.lfxp"), "Godot"));
+                Reject(() => ProjectFileMcpTools.ExportGpuRibbonMaterialExperiment(first, Guid.NewGuid().ToString("D"),
+                    Path.Combine(directory, "GpuChatDenied.lfxp")));
             }
             Require(!File.Exists(denied) && Directory.GetFiles(directory, ".liberafx-*.tmp").Length == 0,
                 "Graph-scoped chat must not perform project I/O or leave temporary files.");

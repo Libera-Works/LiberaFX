@@ -56,6 +56,12 @@ public partial class NodePropertiesView : UserControl
     {
         var pane = DataContext as NodePropertiesPaneViewModel;
         var node = pane?.InspectorNode;
+        var topologyVisible = LiberaFx.Models.Graph.ParticleAuthoringCapabilities.TrailChainAvailable &&
+            node is not null && pane is not null && pane.Graph.Nodes.Contains(node) &&
+            LiberaFx.Models.Graph.ParticleTopology.IsContainer(node.Definition.Kind);
+        ParticleTopologyHost.Content = topologyVisible
+            ? new LiberaFx.Views.Graph.ParticleTopologyEditorView(pane!.Graph, node!.Id) : null;
+        ParticleTopologyHost.IsVisible = topologyVisible;
         var renderer = node is not null && LiberaFx.Models.Graph.CpuParticleSchema.IsRenderer(node.Definition.Kind) ? node.Id : (Guid?)null;
         if (ReferenceEquals(_materialGraph, pane?.Graph) && _materialRenderer == renderer) return;
         _materialGraph = pane?.Graph; _materialRenderer = renderer;

@@ -23,6 +23,7 @@ public partial class CpuParticleFlowView : UserControl
     public CpuParticleFlowView()
     {
         InitializeComponent();
+        TrailChainUnavailable.IsVisible = !ParticleAuthoringCapabilities.TrailChainAvailable;
         AttachedToVisualTree += (_, _) =>
         {
             _attached = true;

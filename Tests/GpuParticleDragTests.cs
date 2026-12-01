@@ -50,23 +50,30 @@ internal static class GpuParticleDragTests
         try
         {
             view.Open(graph, container.Id);
-            view.Workspace!.EnterKernel(kernel.Id);
             window.Show();
             Frame(window);
             var localization = LocalizationService.Shared;
             var originalLanguage = localization.SelectedLanguage;
             try
             {
+                var beforeNotice = graph.CreateSnapshot();
                 foreach (var (language, expected) in new[] { ("en", "Kernel Graph"), ("ja", "カーネルグラフ") })
                 {
                     localization.SelectedLanguage = localization.Languages.Single(l => l.Id == language);
                     Frame(window);
+                    var notice = view.FindControl<StackPanel>("FlowPanel")!.Children.OfType<TextBlock>()
+                        .Single(block => block.Name == "TrailChainUnavailable");
+                    Check(notice.IsEffectivelyVisible && notice.Text == localization.Get("Particle.TrailChainUnavailable"),
+                        "GPU Flow explains Trail/Chain availability in the selected language: " + language);
                     var graphTab = view.FindControl<TabControl>("KernelTabs")!.Items.OfType<TabItem>().First();
                     Check(graphTab.Header?.ToString() == expected && graphTab.Header?.ToString() == localization.Get("Gpu.Visual"),
                         "Mounted artist-visible Kernel Graph tab is localized: " + language);
                 }
+                Check(GraphSnapshot.ContentEquals(beforeNotice, graph.CreateSnapshot()),
+                    "Showing and translating the availability notice never edits the document.");
             }
             finally { localization.SelectedLanguage = originalLanguage; }
+            view.Workspace!.EnterKernel(kernel.Id);
             Frame(window);
             var canvas = view.FindControl<Canvas>("NodeCanvas")!;
             var border = Node(canvas, selected.Id);

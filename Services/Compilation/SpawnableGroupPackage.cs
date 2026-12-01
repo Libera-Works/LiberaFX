@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
+using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
@@ -29,6 +31,8 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     public byte[] GpuPrograms { get; init; } = [];
     public Guid? ParentContainerId { get; init; }
     public byte[] CpuPrograms { get; init; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DynamicEmissionKeepAlive { get; init; }
     public bool UsesExtendedCaptureInputs => Inputs.Count > 4 || Inputs.Sum(input => input.Width) > 16;
 }
 public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<SpawnableTemplate> Templates)
@@ -36,6 +40,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     public const int FormatVersion = 13;
     public int Version => FormatVersion;
     public byte[] CpuPrograms { get; init; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DynamicEmissionKeepAlive { get; init; }
     public bool AutoDestroyWhenIdle { get; init; } = true;
     public bool HasLiveInputs => Templates.Any(template => template.Inputs.Any(input => input.IsLive));
     public bool HasSignalPorts => Templates.Any(template =>
@@ -186,7 +192,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 {
                     GpuPrograms = CreateGpuPrograms(child, childBuild.RenderConfiguration, scopeResources),
                     ParentContainerId = ownerContainerId,
-                    CpuPrograms = childBuild.CpuPrograms
+                    CpuPrograms = childBuild.CpuPrograms,
+                    DynamicEmissionKeepAlive = HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration)
                 });
             }
 
@@ -210,9 +217,20 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             GameIoPorts = rootBuild.GameIoPorts,
             RootRenderConfiguration = rootBuild.RenderConfiguration,
             CpuPrograms = rootBuild.CpuPrograms,
+            DynamicEmissionKeepAlive = HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration),
             RootGpuContainers = CollectGpu(rootBuild.Graph).ToArray(),
             RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext)
         };
+    }
+
+    private static bool HasDynamicEmission(byte[] cpuPrograms, byte[] renderConfiguration)
+    {
+        if (cpuPrograms.Length >= 4 && BinaryPrimitives.ReadUInt32LittleEndian(cpuPrograms) == 3)
+            return true;
+        if (renderConfiguration.Length == 0) return false;
+        using var document = JsonDocument.Parse(renderConfiguration);
+        return document.RootElement.TryGetProperty("gpuSpawnRates", out var rates) &&
+            rates.ValueKind == JsonValueKind.Array && rates.GetArrayLength() != 0;
     }
 
     private sealed record ScopeBuild(byte[] Bytecode, byte[] RenderConfiguration, byte[] CpuPrograms,

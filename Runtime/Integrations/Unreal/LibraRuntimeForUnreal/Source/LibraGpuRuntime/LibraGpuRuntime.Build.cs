@@ -7,9 +7,15 @@ public class LibraGpuRuntime : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         CppStandard = CppStandardVersion.Cpp20;
+        // The private independently prepared Host converts allocation failures
+        // to Result rather than publishing a partial cohort (including Clang).
+        bEnableExceptions = true;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "LibraRuntimeCore" });
         PrivateDependencyModuleNames.AddRange(new[] { "Projects", "RenderCore", "RHI", "Renderer", "Json" });
         AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL");
+        // UE 5.8 exposes the pre-postprocessing input contract here. Keep this
+        // engine-version-specific dependency inside the UE adapter.
+        PrivateIncludePaths.Add(Path.Combine(EngineDirectory, "Source", "Runtime", "Renderer", "Internal"));
         var pluginRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", ".."));
         var coreInclude = Path.Combine(pluginRoot, "Source", "ThirdParty", "LibraRuntimeCore", "include");
         var marker = Path.Combine(pluginRoot, ".libra-core-source-path");
