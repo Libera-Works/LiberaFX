@@ -45,6 +45,9 @@ public:
     UPROPERTY(EditAnywhere, Category = "Limited PIE Preview")
     bool bEnableLimitedPIEPreview = false;
     UPROPERTY(EditAnywhere, Category = "Limited PIE Preview",
+        meta = (ToolTip = "Experimental PIE authored-material preview for approved GPU Ribbon assets. Revokes on material edit/recompilation."))
+    bool bEnableExperimentalMaterialPIEPreview = false;
+    UPROPERTY(EditAnywhere, Category = "Limited PIE Preview",
         meta = (ToolTip = "Explicit diagnostic .lfxp imported using the GPU PIE diagnostic menu. No material authority or manual SHA registration."))
     TObjectPtr<ULibraGpuRibbonDiagnosticAsset> Diagnostic;
     UPROPERTY(EditAnywhere, Transient, Category = "Limited PIE Preview",

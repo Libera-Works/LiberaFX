@@ -750,6 +750,52 @@ void capacityDiagnostics()
             diagnostic.cause == CpuRibbonCapacityCause::None);
     }
 
+    auto source = FakeSource{};
+    source.identity = identity(false);
+    source.failure = Result::InsufficientWork;
+    auto owner = std::unique_ptr<CpuRibbonOwner>{};
+    assert(CpuRibbonOwner::createUnmanagedForTesting(source, 7, limits(), owner) == Result::Ok &&
+        owner->update(1, options()) == Result::InsufficientWork);
+    const auto unknown = owner->capacityDiagnostic();
+    assert(unknown.cause == CpuRibbonCapacityCause::Unknown &&
+        unknown.stage == CpuRibbonCapacityStage::Inspect && !unknown.growRetrySafe &&
+        !unknown.countsValid && !unknown.requiredValid && !unknown.streamCountsValid);
+
+    source.failure = Result::Ok;
+    source.captureFailure = Result::InsufficientWork;
+    assert(owner->update(1, options()) == Result::InsufficientWork);
+    const auto captureUnknown = owner->capacityDiagnostic();
+    assert(captureUnknown.cause == CpuRibbonCapacityCause::Unknown &&
+        captureUnknown.stage == CpuRibbonCapacityStage::Capture && !captureUnknown.growRetrySafe);
+
+    source.captureFailure = Result::Ok;
+    source.overrideInspection = true;
+    source.inspectedEvents = (std::numeric_limits<std::size_t>::max)();
+    assert(owner->update(1, options()) == Result::ArithmeticOverflow);
+    const auto overflow = owner->capacityDiagnostic();
+    assert(overflow.cause == CpuRibbonCapacityCause::Unrepresentable &&
+        overflow.stage == CpuRibbonCapacityStage::Preflight && overflow.countsValid &&
+        !overflow.requiredValid && !overflow.growRetrySafe && source.captures == 0);
+
+    source.overrideInspection = false;
+    source.readFailure = Result::InsufficientWork;
+    assert(owner->update(1, options()) == Result::InsufficientWork && source.aborts == 1);
+    const auto terminal = owner->capacityDiagnostic();
+    assert(terminal.cause == CpuRibbonCapacityCause::Unknown &&
+        terminal.stage == CpuRibbonCapacityStage::ParticleRead && !terminal.growRetrySafe &&
+        owner->grow(limits()) == Result::NotReady);
+
+    auto validatedSource = FakeSource{};
+    validatedSource.identity = identity(false);
+    assert(CpuRibbonOwner::createUnmanagedForTesting(validatedSource, 7, limits(), owner) == Result::Ok &&
+        owner->update(1, options()) == Result::Ok);
+    validatedSource.failure = Result::InsufficientWork;
+    assert(owner->update(1, options()) == Result::InsufficientWork);
+    const auto validationFailure = owner->capacityDiagnostic();
+    assert(validationFailure.cause == CpuRibbonCapacityCause::Unknown &&
+        validationFailure.stage == CpuRibbonCapacityStage::Validate && !validationFailure.growRetrySafe);
+}
+
     struct ProfileSeen final {
         std::uint64_t revision = 0, epoch = 0;
         std::size_t paths = 0, vertices = 0, indices = 0;
@@ -983,52 +1029,6 @@ void capacityDiagnostics()
         assert(owner->update(1, options(), RibbonMode::Single, profile, sampling) == Result::Ok &&
             source.captures == 1);
     }
-
-    auto source = FakeSource{};
-    source.identity = identity(false);
-    source.failure = Result::InsufficientWork;
-    auto owner = std::unique_ptr<CpuRibbonOwner>{};
-    assert(CpuRibbonOwner::createUnmanagedForTesting(source, 7, limits(), owner) == Result::Ok &&
-        owner->update(1, options()) == Result::InsufficientWork);
-    const auto unknown = owner->capacityDiagnostic();
-    assert(unknown.cause == CpuRibbonCapacityCause::Unknown &&
-        unknown.stage == CpuRibbonCapacityStage::Inspect && !unknown.growRetrySafe &&
-        !unknown.countsValid && !unknown.requiredValid && !unknown.streamCountsValid);
-
-    source.failure = Result::Ok;
-    source.captureFailure = Result::InsufficientWork;
-    assert(owner->update(1, options()) == Result::InsufficientWork);
-    const auto captureUnknown = owner->capacityDiagnostic();
-    assert(captureUnknown.cause == CpuRibbonCapacityCause::Unknown &&
-        captureUnknown.stage == CpuRibbonCapacityStage::Capture && !captureUnknown.growRetrySafe);
-
-    source.captureFailure = Result::Ok;
-    source.overrideInspection = true;
-    source.inspectedEvents = (std::numeric_limits<std::size_t>::max)();
-    assert(owner->update(1, options()) == Result::ArithmeticOverflow);
-    const auto overflow = owner->capacityDiagnostic();
-    assert(overflow.cause == CpuRibbonCapacityCause::Unrepresentable &&
-        overflow.stage == CpuRibbonCapacityStage::Preflight && overflow.countsValid &&
-        !overflow.requiredValid && !overflow.growRetrySafe && source.captures == 0);
-
-    source.overrideInspection = false;
-    source.readFailure = Result::InsufficientWork;
-    assert(owner->update(1, options()) == Result::InsufficientWork && source.aborts == 1);
-    const auto terminal = owner->capacityDiagnostic();
-    assert(terminal.cause == CpuRibbonCapacityCause::Unknown &&
-        terminal.stage == CpuRibbonCapacityStage::ParticleRead && !terminal.growRetrySafe &&
-        owner->grow(limits()) == Result::NotReady);
-
-    auto validatedSource = FakeSource{};
-    validatedSource.identity = identity(false);
-    assert(CpuRibbonOwner::createUnmanagedForTesting(validatedSource, 7, limits(), owner) == Result::Ok &&
-        owner->update(1, options()) == Result::Ok);
-    validatedSource.failure = Result::InsufficientWork;
-    assert(owner->update(1, options()) == Result::InsufficientWork);
-    const auto validationFailure = owner->capacityDiagnostic();
-    assert(validationFailure.cause == CpuRibbonCapacityCause::Unknown &&
-        validationFailure.stage == CpuRibbonCapacityStage::Validate && !validationFailure.growRetrySafe);
-}
 
 void growRetainsHistory()
 {

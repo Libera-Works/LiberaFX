@@ -74,6 +74,11 @@ public:
         meta = (DisplayName = "Experimental PIE Color-Only Ribbon Preview",
             ToolTip = "PIE only. Draws vertex color, not the authored material or textures. Unsupported sorting/views; no shipping approval. Do not unload the plugin or use Live Coding in this Editor session."))
     bool bExperimentalCpuRibbonColorPreview = false;
+
+    UPROPERTY(EditAnywhere, Category = "Libra Runtime|Private Ribbon",
+        meta = (DisplayName = "Experimental PIE Authored Material GPU Ribbon / GPU実素材PIEリボン（実験）",
+            ToolTip = "PIE only. Enables authored-material preview for an approved GPU Ribbon asset on this component. Revokes automatically on material edit/recompilation. Performance and pixels unverified. / PIE専用。承認済みGPUリボンアセットの実素材プレビューを有効化します。素材編集・再コンパイル時に自動失効します。性能・描画は未検証。"))
+    bool bExperimentalGpuRibbonMaterialPreview = false;
 #endif
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libra Runtime", meta = (EditCondition = "Package == nullptr"))

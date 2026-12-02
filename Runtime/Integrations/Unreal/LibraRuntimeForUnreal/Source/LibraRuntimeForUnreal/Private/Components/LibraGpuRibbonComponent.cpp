@@ -5,6 +5,7 @@
 #include "Gpu/LibraGpuEffectAsset.h"
 #include "Gpu/LibraGpuEffectRuntime.h"
 #include "Gpu/LibraGpuRibbonMaterialApproval.h"
+#include "Gpu/LibraGpuRibbonPlacement.h"
 #include "Gpu/LibraGpuRibbonPreviewApproval.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -175,13 +176,18 @@ bool ULibraGpuRibbonComponent::StartApprovedRibbon(ULibraGpuEffectAsset* source,
     error.Reset();
     const auto owner = GetOwner();
     auto approval = FLibraGpuRibbonMaterialApproval{};
+    const auto usePieMaterial = GIsEditor && bEnableExperimentalMaterialPIEPreview &&
+        GetWorld() && GetWorld()->WorldType == EWorldType::PIE;
+    auto emitterPosition = FVector3f::ZeroVector;
     if (!IsRegistered() || !IsValid(owner) || !GetWorld() || !GetWorld()->Scene ||
-        owner->IsHidden() || !owner->GetActorTransform().Equals(FTransform::Identity, 0.0) ||
-        !IsValid(source) || !IsValid(authority) || !authority->Issue(source, approval, error))
+        owner->IsHidden() || !LibraGpuPrivate::captureWorldRibbonEmitterPosition(owner->GetActorTransform(), emitterPosition) ||
+        !IsValid(source) || !IsValid(authority) ||
+        !(usePieMaterial ? authority->IssueExperimentalPie(source, approval, error)
+            : authority->Issue(source, approval, error)))
     {
         if (error.IsEmpty())
         {
-            error = TEXT("Private GPU Ribbon requires explicit registered identity-world actor, visible root effect and independent GPU authority.");
+            error = TEXT("Private GPU Ribbon requires a registered visible root effect actor with finite float-representable translation and independent GPU authority.");
         }
         LastRibbonError = error;
         return false;
@@ -262,14 +268,16 @@ void ULibraGpuRibbonComponent::TickComponent(float deltaTime, ELevelTick tickTyp
     const auto diagnosticInvalid = ActiveDiagnostic &&
         (!IsValid(ActiveDiagnostic->Project) || diagnosticSource != Source || !diagnosticDescriptor ||
             ActiveDiagnostic->Project->ProjectId != diagnosticDescriptor->ProjectId);
+    const auto identityOnly = ActiveDiagnostic != nullptr || Runtime->IsPrivateRibbonPreviewReady();
+    auto emitterPosition = FVector3f::ZeroVector;
     if (diagnosticInvalid || LibraGpuRibbonComponentPrivate::hidden(owner) ||
-        !owner->GetActorTransform().Equals(FTransform::Identity, 0.0) ||
+        !LibraGpuPrivate::captureWorldRibbonEmitterPosition(owner->GetActorTransform(), emitterPosition, identityOnly) ||
         Runtime->GetPrivateRibbonFailure(failure))
     {
         LastRibbonError = diagnosticInvalid ?
             TEXT("GPU diagnostic project/authority/source changed; explicit valid reimport/replay required.") :
             failure.IsEmpty() ?
-                TEXT("Private GPU Ribbon actor placement/visibility changed; this world-space root profile cannot follow transforms.") : failure;
+                LibraGpuPrivate::worldRibbonPlacementError(identityOnly) : failure;
         StopApprovedRibbon();
         return;
     }

@@ -8,6 +8,7 @@ StructuredBuffer<uint2> BirthIds;
 StructuredBuffer<uint> TopologyState, MeshState, ParticleReceipt, ParticleSelector, Guard;
 uint4 ExpectedScopeNonce;
 uint ExpectedSelector, Capacity, Planes, Profile, TrailPoints;
+float4x4 LocalToWorld;
 float4x4 ViewProjection;
 float3 PreViewTranslation, CameraRight, CameraUp;
 float PreExposure;
@@ -61,7 +62,8 @@ RibbonOutput MainVS(uint vertex:SV_VertexID,uint slot:SV_InstanceID)
     float2 corner=corners[vertex%6u], local=corner*p.sizeRotation.xy*.5;
     float c=cos(p.sizeRotation.z),s=sin(p.sizeRotation.z);
     float2 rotated=float2(c*local.x-s*local.y,s*local.x+c*local.y);
-    float3 world=p.positionAge.xyz+CameraRight*rotated.x+CameraUp*rotated.y+PreViewTranslation;
+    float3 centerWorld=mul(float4(p.positionAge.xyz,1),LocalToWorld).xyz;
+    float3 world=centerWorld+CameraRight*rotated.x+CameraUp*rotated.y+PreViewTranslation;
     float4 projected=mul(float4(world,1),ViewProjection);
     if (!all(isfinite(projected))) return o;
     o.position=projected; o.color=p.color; o.uv=float2(corner.x*.5+.5,.5-corner.y*.5);

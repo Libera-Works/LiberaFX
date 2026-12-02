@@ -339,8 +339,9 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool cpuRibbon, bool ef
     delta = clock.effectDelta;
     host.frameDelta = delta;
     if (host.topologyContinuation) {
-      host.topologyContinuation->scheduler().parent =
-          host.pendingPump ? AdvanceParentPhase::PendingPump : AdvanceParentPhase::StartRoot;
+      host.topologyContinuation->scheduler().parent = host.pendingPump
+          ? topology::detail::CpuTopologyContinuation::AdvanceParentPhase::PendingPump
+          : topology::detail::CpuTopologyContinuation::AdvanceParentPhase::StartRoot;
       return host.advanceStrictDriver();
     }
     auto result = Result::Ok;

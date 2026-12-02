@@ -145,39 +145,39 @@ public:
             context->rootControl = rootControl;
             return evaluate(context, {{Operation::Advance, time, delta}}, {}, 1, inputRevision, 0, output);
         }
-
-        // Supplied authored root bytecode is copied; no ordinary live Host is
-        // borrowed/rewound. GPU simulation remains owned by the adapter cohort.
-        static auto createRootControl(const std::uint8_t* bytes, std::size_t count,
-            Frame& output, std::uint64_t revision) -> Result
+        catch (const std::bad_alloc&)
         {
-            if (!bytes || count == 0 || count > 1024 * 1024)
+            return Result::InsufficientWork;
+        }
+    }
+
+    // Supplied authored root bytecode is copied; no ordinary live Host is
+    // borrowed/rewound. GPU simulation remains owned by the adapter cohort.
+    static auto createRootControl(const std::uint8_t* bytes, std::size_t count,
+        Frame& output, std::uint64_t revision) -> Result
+    {
+        if (!bytes || count == 0 || count > 1024 * 1024)
+        {
+            return Result::InvalidArgument;
+        }
+        try
+        {
+            auto package = SpawnablePackage{};
+            package.packageVersion = 11;
+            package.autoDestroyWhenIdle = false; // Explicit root-control ABI contract.
+            package.parentBytecode.assign(bytes, bytes + count);
+            auto candidate = Frame{};
+            const auto result = create(std::move(package), 0, 0, candidate, revision, true);
+            if (result != Result::Ok)
             {
-                return Result::InvalidArgument;
+                return result;
             }
-            try
+            if (!candidate->rootControlEventsReady())
             {
-                auto package = SpawnablePackage{};
-                package.packageVersion = 11;
-                package.autoDestroyWhenIdle = false; // Explicit root-control ABI contract.
-                package.parentBytecode.assign(bytes, bytes + count);
-                auto candidate = Frame{};
-                const auto result = create(std::move(package), 0, 0, candidate, revision, true);
-                if (result != Result::Ok)
-                {
-                    return result;
-                }
-                if (!candidate->rootControlEventsReady())
-                {
-                    return Result::NotReady;
-                }
-                output = std::move(candidate);
-                return Result::Ok;
+                return Result::NotReady;
             }
-            catch (const std::bad_alloc&)
-            {
-                return Result::InsufficientWork;
-            }
+            output = std::move(candidate);
+            return Result::Ok;
         }
         catch (const std::bad_alloc&)
         {

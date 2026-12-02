@@ -3,6 +3,10 @@
 #include "Gpu/LibraGpuRibbonMaterialSource.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/World.h"
+#if WITH_EDITOR
+#include "Materials/Material.h"
+#include "UObject/UObjectGlobals.h"
+#endif
 #include <array>
 
 namespace LibraGpuPrivate
@@ -186,6 +190,26 @@ void RevokePrivateRibbonApprovalsFor(const UObject* object)
 namespace LibraGpuPrivate
 {
     static FDelegateHandle worldCleanupHook;
+#if WITH_EDITOR
+    static FDelegateHandle objectModifiedHook;
+    static FDelegateHandle materialCompiledHook;
+
+    static void revokeModifiedObject(UObject* object)
+    {
+        if (IsInGameThread())
+        {
+            RevokePrivateRibbonApprovalsFor(object);
+        }
+    }
+
+    static void revokeCompiledMaterial(UMaterial* material)
+    {
+        if (IsInGameThread())
+        {
+            RevokePrivateRibbonApprovalsFor(material);
+        }
+    }
+#endif
 
     static void revokeWorld(UWorld* world, bool, bool)
     {
@@ -197,6 +221,10 @@ namespace LibraGpuPrivate
         check(IsInGameThread());
         acceptingApprovals = true;
         worldCleanupHook = FWorldDelegates::OnWorldCleanup.AddStatic(&revokeWorld);
+#if WITH_EDITOR
+        objectModifiedHook = FCoreUObjectDelegates::OnObjectModified.AddStatic(&revokeModifiedObject);
+        materialCompiledHook = UMaterial::OnMaterialCompilationFinished().AddStatic(&revokeCompiledMaterial);
+#endif
     }
 
     void shutdownRibbonApprovals()
@@ -205,6 +233,12 @@ namespace LibraGpuPrivate
         acceptingApprovals = false;
         FWorldDelegates::OnWorldCleanup.Remove(worldCleanupHook);
         worldCleanupHook.Reset();
+#if WITH_EDITOR
+        FCoreUObjectDelegates::OnObjectModified.Remove(objectModifiedHook);
+        objectModifiedHook.Reset();
+        UMaterial::OnMaterialCompilationFinished().Remove(materialCompiledHook);
+        materialCompiledHook.Reset();
+#endif
         for (auto& registration : approvalRegistrations())
         {
             RevokePrivateRibbonApprovalEpoch(registration.epoch.lock());

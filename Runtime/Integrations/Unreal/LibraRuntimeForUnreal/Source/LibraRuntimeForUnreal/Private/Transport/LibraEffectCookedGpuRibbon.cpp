@@ -45,15 +45,21 @@ ELibraRuntimeResult ULibraEffectComponent::PlayCookedGpuRibbon(bool restart)
         ReleaseGpuPlayback();
         bIsPlaying = false;
     }
+    auto pieMaterialPreview = false;
+#if WITH_EDITORONLY_DATA
+    pieMaterialPreview = GIsEditor && bExperimentalGpuRibbonMaterialPreview &&
+        GetWorld() && GetWorld()->WorldType == EWorldType::PIE;
+#endif
     auto error = FString{};
-    if (!IsValid(source) || GIsEditor || !ValidateCookedGpuRibbonConfiguration(error))
+    if (!IsValid(source) || (GIsEditor && !pieMaterialPreview) || !ValidateCookedGpuRibbonConfiguration(error))
     {
         ReleaseGpuPlayback();
         bIsPlaying = false;
         SetComponentTickEnabled(false);
         return ReportPackageError(ELibraRuntimeResult::UnsupportedBinary,
-            GIsEditor ? TEXT("Actual GPU Ribbon material play is cooked-only; Editor/PIE is denied. Vertex-color diagnostic v8 is a different purpose, not material support.") :
-            error.IsEmpty() ? TEXT("Choose a registered experimental cooked GPU Ribbon .lfxp v9/v11/v13/v15 asset.") : error);
+            (GIsEditor && !pieMaterialPreview)
+                ? TEXT("Actual GPU Ribbon material play is cooked-only unless Experimental PIE Authored Material GPU Ribbon is enabled; Editor/PIE is denied. Vertex-color diagnostic v8 is a different purpose, not material support.")
+                : error.IsEmpty() ? TEXT("Choose a registered experimental cooked GPU Ribbon .lfxp v9/v11/v13/v15 asset.") : error);
     }
     if (!restart && CookedGpuRibbonSource == source && GpuPlayback)
     {
@@ -73,7 +79,8 @@ ELibraRuntimeResult ULibraEffectComponent::PlayCookedGpuRibbon(bool restart)
         const auto authority = source->GetAuthority();
         auto approval = FLibraGpuRibbonMaterialApproval{};
         if (!IsValid(authority) || !source->ValidateCookedSource(error) ||
-            !authority->Issue(source, approval, error))
+            !(pieMaterialPreview ? authority->IssueExperimentalPie(source, approval, error)
+                : authority->Issue(source, approval, error)))
         {
             SetComponentTickEnabled(false);
             return ReportPackageError(ELibraRuntimeResult::UnsupportedBinary,

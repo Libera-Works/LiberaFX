@@ -67,6 +67,7 @@ static void AddLibraGpuRibbonScenePass(FRDGBuilder& graph,
     parameters->VS.Planes=owner->RibbonPlanes;
     parameters->VS.Profile=owner->RibbonProfile;
     parameters->VS.TrailPoints=owner->RibbonTrailPoints;
+    parameters->VS.LocalToWorld=FMatrix44f::Identity;
     parameters->VS.ViewProjection=projection; parameters->VS.PreViewTranslation=translation;
     parameters->RenderTargets[0]=FRenderTargetBinding(target,ERenderTargetLoadAction::ELoad);
     TShaderMapRef<FLibraGpuRibbonVS> vertexShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
@@ -214,13 +215,28 @@ void ULibraGpuEffectRuntime::TickGpuRibbonPlayback(float deltaTime,float emissio
     auto position=FVector3f::ZeroVector;
     // Sample the actor's default emitter on GT before recording. Neither this
     // default nor a connected input transforms committed World history.
-    const auto placementSupported=Owner.IsValid() &&
-        LibraGpuPrivate::captureWorldRibbonEmitterPosition(Owner->GetActorTransform(), position,
-            control && bool(control->Preview));
+    auto localToWorld = FMatrix44f::Identity;
+    auto placementSupported = false;
+    if (Owner.IsValid())
+    {
+        if (state->bCanonicalSimulation)
+        {
+            localToWorld = bHasDrawTransform
+                ? DrawTransform
+                : FMatrix44f(Owner->GetActorTransform().ToMatrixWithScale());
+            placementSupported = IsFiniteAffineDrawTransform(localToWorld) &&
+                FMath::Abs(localToWorld.Determinant()) >= 1.e-8f;
+        }
+        else
+        {
+            placementSupported = LibraGpuPrivate::captureWorldRibbonEmitterPosition(
+                Owner->GetActorTransform(), position, control && bool(control->Preview));
+        }
+    }
     if (control && (!placementSupported || ((control->Material || control->Preview) &&
         (!Owner.IsValid() || !Owner->GetWorld() ||
             Owner->GetWorld()->Scene != control->TargetScene ||
-            Owner->GetWorld()->OriginLocation != control->TargetWorldOrigin ||
+            (!state->bCanonicalSimulation && Owner->GetWorld()->OriginLocation != control->TargetWorldOrigin) ||
             (control->Preview && Owner->IsHidden())))))
     {
         control->Failure.store(21);
@@ -294,7 +310,7 @@ void ULibraGpuEffectRuntime::TickGpuRibbonPlayback(float deltaTime,float emissio
     frame.Position=position; frame.EmitterTransform=emitterRows; // Owned complete input snapshot.
     control->InFlight.fetch_add(1);
     ENQUEUE_RENDER_COMMAND(LibraGpuRibbonPlayback)(
-        [state,control,scope,ordinal,frame,physical](FRHICommandListImmediate& commands)
+        [state,control,scope,ordinal,frame,physical,localToWorld](FRHICommandListImmediate& commands)
         {
             struct Finish final {
                 std::shared_ptr<FLibraGpuRibbonPlaybackControl> control;
@@ -309,6 +325,10 @@ void ULibraGpuEffectRuntime::TickGpuRibbonPlayback(float deltaTime,float emissio
                 state->ScopeEpoch->close();
                 control->Source.Reset(); // Blank, not an old successful fallback.
                 return;
+            }
+            if (state->bCanonicalSimulation)
+            {
+                state->DrawTransform = localToWorld;
             }
             auto error=FString{};
             auto next=state->RecordInactiveFrame(commands,frame,error,control->Source,{},true,physical);

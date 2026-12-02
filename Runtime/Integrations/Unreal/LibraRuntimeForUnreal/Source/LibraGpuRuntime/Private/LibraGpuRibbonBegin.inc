@@ -4,30 +4,49 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
     const FLibraGpuRibbonMaterialApproval& approval)
 {
     check(IsInGameThread());
-    const auto unsupportedPlacement = bCanonicalSimulation || bHasDrawTransform;
+    const auto unsupportedPlacement = !bCanonicalSimulation && bHasDrawTransform;
     Stop(); // A failed replacement is blank, not an old successful fallback.
-    if (GIsEditor)
+    const auto editorPie = approval.HostAdmission == ELibraGpuRibbonHostAdmission::ExperimentalEditorPieV1;
+    if (GIsEditor && !editorPie)
     {
         LastError = TEXT("GPU Editor/PIE admission denied: complete pre-mutation coverage for material/texture resource changes, recompilation and module reload is not established.");
         return false;
     }
-    if (approval.HostAdmission != ELibraGpuRibbonHostAdmission::ImmutableCookedV1 ||
-        !FPlatformProperties::RequiresCookedData() ||
+    const auto owner = Owner.Get();
+    if ((!editorPie && (approval.HostAdmission != ELibraGpuRibbonHostAdmission::ImmutableCookedV1 ||
+        !FPlatformProperties::RequiresCookedData())) ||
+        (editorPie && (!GIsEditor || !owner || !owner->GetWorld() ||
+            owner->GetWorld()->WorldType != EWorldType::PIE)) ||
         FEngineVersion::Current().GetMajor() != 5 || FEngineVersion::Current().GetMinor() != 8 ||
         !GEngine || !GEngine->ViewExtensions ||
         !GDynamicRHI || GDynamicRHI->GetInterfaceType() != ERHIInterfaceType::D3D12 ||
         GNumExplicitGPUsForRendering != 1)
     {
-        LastError = TEXT("Private GPU Ribbon requires UE5.8/DX12/single-GPU, initialized view extensions, and explicitly approved immutable cooked host admission.");
+        LastError = TEXT("Private GPU Ribbon requires UE5.8/DX12/single-GPU, initialized view extensions, and explicitly approved immutable cooked host (or experimental PIE) admission.");
         return false;
     }
     auto error = FString{};
-    const auto owner = Owner.Get();
     auto emitterPosition = FVector3f::ZeroVector;
-    if (owner && !LibraGpuPrivate::captureWorldRibbonEmitterPosition(owner->GetActorTransform(), emitterPosition))
+    auto localToWorld = FMatrix44f::Identity;
+    if (owner)
     {
-        LastError = LibraGpuPrivate::worldRibbonPlacementError();
-        return false;
+        if (bCanonicalSimulation)
+        {
+            localToWorld = bHasDrawTransform
+                ? DrawTransform
+                : FMatrix44f(owner->GetActorTransform().ToMatrixWithScale());
+            if (!IsFiniteAffineDrawTransform(localToWorld) ||
+                FMath::Abs(localToWorld.Determinant()) < 1.e-8f)
+            {
+                LastError = TEXT("Local-space GPU Ribbon requires a finite, invertible affine transform.");
+                return false;
+            }
+        }
+        else if (!LibraGpuPrivate::captureWorldRibbonEmitterPosition(owner->GetActorTransform(), emitterPosition))
+        {
+            LastError = LibraGpuPrivate::worldRibbonPlacementError();
+            return false;
+        }
     }
     const auto snapshot = IsValid(effect) ? effect->CreatePrivateRibbonSnapshot(this,
         approval.ProjectId, approval.SystemId, error) : nullptr;
@@ -46,7 +65,8 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
         !descriptor || descriptor->bDiagnosticOnly || descriptor->bCookedCarrier != approval.CookedCarrier ||
         !IsValid(approval.ProjectAuthority) || !IsValid(approval.ContentAuthority) ||
         !IsValid(approval.Authority) || !IsValid(material) || !baseMaterial ||
-        !LibraGpuPrivate::captureWorldRibbonEmitterPosition(owner->GetActorTransform(), emitterPosition) ||
+        (!bCanonicalSimulation &&
+            !LibraGpuPrivate::captureWorldRibbonEmitterPosition(owner->GetActorTransform(), emitterPosition)) ||
         !snapshot->ValidatePrivateRibbonManifest(error) ||
         approval.Contract != TEXT("unreal.gpu-unlit-translucent-rgba-uv0-v1") ||
         approval.ProjectId != descriptor->ProjectId || approval.SystemId != descriptor->SystemId ||
@@ -65,23 +85,26 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
         !material->GetShadingModels().HasOnlyShadingModel(MSM_Unlit) ||
         !approval.Epoch || approval.Revision == 0 ||
         approval.Epoch->GetRevision() != approval.Revision ||
-        !effect->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
-        !approval.ProjectAuthority->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
-        !approval.ContentAuthority->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
-        !approval.Authority->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
-        !material->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
+        (!editorPie && (!effect->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
+            !approval.ProjectAuthority->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
+            !approval.ContentAuthority->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
+            !approval.Authority->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
+            !material->GetOutermost()->HasAnyPackageFlags(PKG_Cooked))) ||
         snapshot->HasDynamicSpawnRate() || snapshot->GetAuthoredSpawnRate() < 0)
     {
         LastError = error.IsEmpty() ?
             TEXT("Private GPU Ribbon requires matching independent GPU material approval, an explicit authored static spawn rate, supported World source and a live finite owner. Actor translation is an unconnected spawn default only; authored Position and existing history remain absolute World. Absolute World float precision remains limited.") : error;
         return false;
     }
-    for (const auto source : materialChain)
+    if (!editorPie)
     {
-        if (!source->GetOutermost()->HasAnyPackageFlags(PKG_Cooked))
+        for (const auto source : materialChain)
         {
-            LastError = TEXT("Private GPU Ribbon requires a cooked base material and an immutable cooked constant-instance parent chain; dynamic/static-permutation instances are unsupported.");
-            return false;
+            if (!source->GetOutermost()->HasAnyPackageFlags(PKG_Cooked))
+            {
+                LastError = TEXT("Private GPU Ribbon requires a cooked base material and an immutable cooked constant-instance parent chain; dynamic/static-permutation instances are unsupported.");
+                return false;
+            }
         }
     }
 #if WITH_EDITORONLY_DATA
@@ -135,6 +158,7 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
         return false;
     }
     auto dependencies = TArray<const UObject*>{};
+    dependencies.AddUnique(baseMaterial);
     for (const auto& parent : pin->MaterialParents)
     {
         dependencies.Add(parent.Get());
@@ -143,7 +167,7 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
     {
         const auto image = Cast<UTexture2D>(texture);
         if (!IsValid(image) || image->VirtualTextureStreaming || !image->GetResource() ||
-            !image->GetOutermost()->HasAnyPackageFlags(PKG_Cooked))
+            (!editorPie && !image->GetOutermost()->HasAnyPackageFlags(PKG_Cooked)))
         {
             LastError = TEXT("Private GPU Ribbon requires initialized, non-virtual Texture2D dependencies; no placeholder substitution.");
             return false;
@@ -174,6 +198,8 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
     }
     state->PrivateSelection.store(true); // Prevent ALL legacy mutation/presentation.
     state->PrivateGpuRibbonPlayback.store(true);
+    state->bCanonicalSimulation = bCanonicalSimulation;
+    state->DrawTransform = localToWorld;
     control->Material = pin;
     control->TargetScene = owner->GetWorld()->Scene;
     control->TargetOwner = owner;

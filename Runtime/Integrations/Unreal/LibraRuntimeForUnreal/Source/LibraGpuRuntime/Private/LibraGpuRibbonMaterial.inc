@@ -39,6 +39,7 @@ struct FLibraGpuRibbonMaterialScope final
         check(IsInGameThread());
         if (!(IsCurrent() && IsValid(Material.Get()) && IsValid(BaseMaterial) && IsValid(Authority.Get()) &&
             IsValid(ProjectAuthority.Get()) && IsValid(ContentAuthority.Get()) &&
+            Proxy == Material->GetRenderProxy() &&
             BaseMaterial->StateId == Approval.MaterialStateId &&
             Material->GetPathName() == Approval.BindingValue))
         {

@@ -83,8 +83,18 @@ static auto BuildLibraGpuRibbonView(FRDGBuilder& graph, const FSceneView& view,
     const auto widthKeys = state.RibbonProfile ? owner.RibbonWidthKeyUpload->Buffer :
         state.RibbonTrailPoints ? owner.RibbonTrailMeta : owner.RibbonLinks;
     geometry->WidthKeys = graph.CreateSRV(graph.RegisterExternalBuffer(widthKeys));
-    geometry->RibbonViewOrigin = FVector3f(view.ViewMatrices.GetViewOrigin());
-    geometry->RibbonViewDirection = FVector3f(view.GetViewDirection());
+    const auto localToWorld = state.bCanonicalSimulation ? state.DrawTransform : FMatrix44f::Identity;
+    if (state.bCanonicalSimulation)
+    {
+        const auto worldToLocal = localToWorld.Inverse();
+        geometry->RibbonViewOrigin = worldToLocal.TransformPosition(FVector3f(view.ViewMatrices.GetViewOrigin()));
+        geometry->RibbonViewDirection = worldToLocal.TransformVector(FVector3f(view.GetViewDirection())).GetSafeNormal();
+    }
+    else
+    {
+        geometry->RibbonViewOrigin = FVector3f(view.ViewMatrices.GetViewOrigin());
+        geometry->RibbonViewDirection = FVector3f(view.GetViewDirection());
+    }
     geometry->RibbonViewPerspective = view.IsPerspectiveProjection() ? 1u : 0u;
     const auto shaders = GetGlobalShaderMap(view.GetFeatureLevel());
     if (state.RibbonTrailPoints)
@@ -149,6 +159,7 @@ static auto BuildLibraGpuRibbonView(FRDGBuilder& graph, const FSceneView& view,
     bounds->MaxVertices = maxVertices;
     bounds->CameraRight = FVector3f(view.GetViewRight());
     bounds->CameraUp = FVector3f(view.GetViewUp());
+    bounds->LocalToWorld = localToWorld;
     FLibraGpuRibbonViewBoundsCS::FPermutationDomain collect;
     collect.Set<FLibraGpuRibbonViewBoundsCS::FFinalize>(false);
     TShaderMapRef<FLibraGpuRibbonViewBoundsCS> collectShader(shaders, collect);

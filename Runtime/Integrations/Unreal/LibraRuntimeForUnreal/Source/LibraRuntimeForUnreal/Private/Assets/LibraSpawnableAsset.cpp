@@ -1197,6 +1197,38 @@ bool ULibraSpawnableAsset::GetPackageResourceKeys(TArray<FLibraPackageResourceOv
         }
         package = liberafx::SpawnablePackage{};
     }
+    if (IsPrivateCpuRibbonEffect() && !bPrivateRibbonColorPreviewOnly)
+    {
+        // LFRD 18/19: list every shared Sprite's material across all CPU
+        // entries so the asset details and ResourceOverrides keep hard cook
+        // references for shared Sprite materials just like LFRD 16/17.
+        auto effectEntries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
+        auto effectMaterials = TArray<UMaterialInterface*>{};
+        auto effectError = FString{};
+        if (!LoadPrivateCpuRibbonEffect(package, effectEntries, effectMaterials, effectError))
+        {
+            error = effectError.IsEmpty()
+                ? TEXT("Cannot read the CPU Ribbon effect resource list. Export a valid .lfxp and reimport it.")
+                : effectError;
+            return false;
+        }
+        for (const auto& entry : effectEntries)
+        {
+            if (!entry.sharedSprite)
+            {
+                continue;
+            }
+            const auto scene = std::vector<std::uint8_t>(entry.spriteScene.begin(),
+                entry.spriteScene.end());
+            if (!ReadLibraPackageResourceDrawKeys(scene, candidate, true))
+            {
+                error = TEXT("Cannot read a shared CPU Sprite resource list in the CPU Ribbon effect. Export a valid .lfxp and reimport it.");
+                return false;
+            }
+        }
+        keys = MoveTemp(candidate);
+        return true;
+    }
     const auto privateSprite = PackageBytes.Num() >= 6 &&
         FMemory::Memcmp(PackageBytes.GetData(), "LFXP", 4) == 0 &&
         PackageBytes[4] == 16 && PackageBytes[5] == 0;

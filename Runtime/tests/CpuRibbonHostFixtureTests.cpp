@@ -656,12 +656,12 @@ int main(int argc, char** argv)
         require(playback->visitChain(rootIdentity, readHostChainAlpha, &playbackChain) == Result::Ok &&
                 playbackChain.count >= 2 && playbackChain.calls == 1,
             "Playback did not share its host Chain and particle capture.");
-        auto sharedHost = SharedHostSeen{};
-        sharedHost.playback = playback.get();
-        sharedHost.system = system;
-        require(playback->visitSharedFrame(rootIdentity, readSharedHost, &sharedHost) == Result::Ok &&
-                sharedHost.count == playbackChain.count && sharedHost.calls == 1 &&
-                sharedHost.reentrant == Result::Busy,
+        auto sharedHostSeen = SharedHostSeen{};
+        sharedHostSeen.playback = playback.get();
+        sharedHostSeen.system = system;
+        require(playback->visitSharedFrame(rootIdentity, readSharedHost, &sharedHostSeen) == Result::Ok &&
+                sharedHostSeen.count == playbackChain.count && sharedHostSeen.calls == 1 &&
+                sharedHostSeen.reentrant == Result::Busy,
             "Playback did not serialize same-host CPU timing and Chain reads.");
         require(playback->stop() == Result::Ok &&
                 playback->copyStreams(nullptr, 0, playbackCount, playbackRequired) == Result::Ok &&

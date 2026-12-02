@@ -1905,7 +1905,7 @@ void pathPositionWorldTests()
             for (auto step = 0u; step < 7; ++step)
             {
                 assert(world->advance(root, step, true, {}) == Result::Ok);
-                auto snapshots = std::array<CpuParticleSnapshot, capacity>{};
+                auto snapshots = std::vector<CpuParticleSnapshot>(capacity);
                 auto written = std::size_t{};
                 assert(world->read(systemId.data(), 0, snapshots.data(), nullptr, snapshots.size(), written) ==
                     Result::Ok && written == world->activeCount());
@@ -1914,7 +1914,7 @@ void pathPositionWorldTests()
                 {
                     slots[kind] = kind;
                 }
-                auto values = std::array<float, capacity * pathKindCount>{};
+                auto values = std::vector<float>(capacity * pathKindCount);
                 auto valueCount = std::size_t{};
                 assert(world->readMaterialCustom(systemId.data(), 0, slots.data(), slots.size(), values.data(),
                     capacity, valueCount) == Result::Ok && valueCount == written);
@@ -1951,7 +1951,7 @@ void pathPositionWorldTests()
                 auto convertedCount = std::size_t{};
                 assert(topology::convertCpuTopologyEvents(domain, events.data(), eventCount, converted.data(),
                     converted.size(), convertedCount) == Result::Ok && convertedCount == eventCount);
-                auto finalNodes = std::array<topology::Node, capacity>{};
+                auto finalNodes = std::vector<topology::Node>(capacity);
                 auto finalCount = std::size_t{};
                 assert(world->topologySnapshot(systemId.data(), domain, finalNodes.data(), finalNodes.size(),
                     finalCount) == Result::Ok && finalCount == written);

@@ -225,29 +225,29 @@ public partial class CpuParticleFlowView : UserControl
             overview.ReportStatus(LocalizationService.Shared.Get("SharedRibbon.InvalidTopologyName"));
             RefreshStages();
         }
+    }
 
-        private void OnCreateTopologyClick(object? sender, RoutedEventArgs e) => EditTopology((graph, node) =>
-            graph.CreateParticleTopologyDraft(node));
+    private void OnCreateTopologyClick(object? sender, RoutedEventArgs e) => EditTopology((graph, node) =>
+        graph.CreateParticleTopologyDraft(node));
 
-        private void OnDeleteTopologyDraftClick(object? sender, RoutedEventArgs e) => EditTopology((graph, node) =>
-        {
-            if (ParticleTopology.Read(node.Parameters)?.Version != ParticleTopology.CurrentVersion)
-                throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftUnavailable"));
-            graph.SetParticleTopology(node, ParticleTopology.Encode(null));
-        });
+    private void OnDeleteTopologyDraftClick(object? sender, RoutedEventArgs e) => EditTopology((graph, node) =>
+    {
+        if (ParticleTopology.Read(node.Parameters)?.Version != ParticleTopology.CurrentVersion)
+            throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftUnavailable"));
+        graph.SetParticleTopology(node, ParticleTopology.Encode(null));
+    });
 
-        private void OnAddTopologyRendererClick(object? sender, RoutedEventArgs e) => EditTopology((graph, node) =>
-            graph.AddSharedCpuRibbon(node.Id));
+    private void OnAddTopologyRendererClick(object? sender, RoutedEventArgs e) => EditTopology((graph, node) =>
+        graph.AddSharedCpuRibbon(node.Id));
 
-        private void EditTopology(Action<GraphWorkspaceViewModel, GraphNodeViewModel> action)
-        {
-            if (_graph is not { IsCpuParticleOverview: true } overview) return;
-            var (graph, node) = Owner(overview);
-            if (graph is null || node is null) return;
-            try { action(graph, node); }
-            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
-            { overview.ReportStatus(LocalizationService.Shared.Get("SharedRibbon.TopologyOperationFailed", ex.Message)); }
-        }
+    private void EditTopology(Action<GraphWorkspaceViewModel, GraphNodeViewModel> action)
+    {
+        if (_graph is not { IsCpuParticleOverview: true } overview) return;
+        var (graph, node) = Owner(overview);
+        if (graph is null || node is null) return;
+        try { action(graph, node); }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
+        { overview.ReportStatus(LocalizationService.Shared.Get("SharedRibbon.TopologyOperationFailed", ex.Message)); }
     }
 
     private void OnStageClick(object? sender, RoutedEventArgs e)

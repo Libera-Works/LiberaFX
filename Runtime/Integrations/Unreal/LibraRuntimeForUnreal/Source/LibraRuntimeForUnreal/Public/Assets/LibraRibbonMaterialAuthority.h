@@ -21,8 +21,7 @@ enum class ELibraRibbonMaterialContract : uint8
     // parameter collections and virtual textures are outside this subset.
     // Validation alone does not prove that assertion or admit a render pass.
     CpuDirectUnlitTranslucentVertexRgbaUv0V1 UMETA(
-        DisplayName = "CPU Ribbon direct material (experimental, cooked only)",
-        ToolTip = "Explicit owner assertion for the restricted CPU direct material pass. Not a PIE preview or a GPU approval.")
+        DisplayName = "CPU Ribbon direct material (experimental)")
 };
 
 // One independently maintained project authorization. The owner asserts that

@@ -664,7 +664,8 @@ internal static partial class ExperimentalCpuRibbonPackage
                 };
             }
             if (scope.Nodes.SingleOrDefault(node => node.Id == path[depth]) is not
-                { Kind: GraphNodeKind.SpawnableGroup, GroupAsset: null, ChildGraph: { } child } container)
+                { GroupAsset: null, ChildGraph: { } child } container ||
+                container.Kind != GraphNodeKind.SpawnableGroup)
                 throw new InvalidDataException("The CPU Ribbon's Spawnable may be nested only inside other Spawnables (not groups or group assets).");
             return scope with
             {
@@ -718,7 +719,8 @@ internal static partial class ExperimentalCpuRibbonPackage
         for (var depth = 0; depth < path.Count; ++depth)
         {
             if (parent.Nodes.SingleOrDefault(node => node.Id == path[depth]) is not
-                { Kind: GraphNodeKind.SpawnableGroup, GroupAsset: null, ChildGraph: { } next })
+                { GroupAsset: null, ChildGraph: { } next } nextNode ||
+                nextNode.Kind != GraphNodeKind.SpawnableGroup)
                 throw new InvalidDataException("The CPU Ribbon's Spawnable may be nested only inside other Spawnables.");
             parent = next;
         }

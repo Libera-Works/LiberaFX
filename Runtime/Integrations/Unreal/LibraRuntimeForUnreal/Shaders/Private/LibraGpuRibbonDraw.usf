@@ -4,6 +4,7 @@ StructuredBuffer<float4> RibbonVertices;
 StructuredBuffer<uint> MeshState, ParticleReceipt, ParticleSelector, Guard;
 uint4 ExpectedScopeNonce;
 uint ExpectedSelector, Capacity, Planes, Profile, TrailPoints;
+float4x4 LocalToWorld;
 float4x4 ViewProjection;
 float3 PreViewTranslation;
 RibbonOutput MainVS(uint id:SV_VertexID)
@@ -32,7 +33,7 @@ RibbonOutput MainVS(uint id:SV_VertexID)
     RibbonVertices.GetDimensions(n,s);
     if(n!=Capacity*(TrailPoints!=0u?TrailPoints-1u:1u)*18u*Planes*(Profile!=0u?16u:1u) || s!=16u || id>=MeshState[15]) return o;
     float4 vertex=RibbonVertices[id*3u];
-    float3 world=vertex.xyz+PreViewTranslation;
+    float3 world=mul(float4(vertex.xyz,1),LocalToWorld).xyz+PreViewTranslation;
     float4 projected=mul(float4(world,1),ViewProjection);
     if(!all(isfinite(projected))) return o;
     o.position=projected; o.color=RibbonVertices[id*3u+1u];

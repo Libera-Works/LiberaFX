@@ -38,7 +38,10 @@ enum class ELibraGpuRibbonHostAdmission : uint8
     // This does NOT permit author/native resource or shader-layout replacement.
     // This API has no all-retired acknowledgment; an owner requiring mutation must
     // establish its own full drain externally. A new play is NOT such a drain.
-    ImmutableCookedV1
+    ImmutableCookedV1,
+    // Explicit Editor/PIE experimental path: non-cooked assets are admitted
+    // with pre-mutation/recompilation revocation hooks and consumer-fence pinning.
+    ExperimentalEditorPieV1
 };
 
 // Native adapter transfer ONLY; not serialized, Blueprint-exposed, or derivable

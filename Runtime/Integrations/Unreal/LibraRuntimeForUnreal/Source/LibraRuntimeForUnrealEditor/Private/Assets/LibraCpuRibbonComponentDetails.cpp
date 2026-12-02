@@ -203,7 +203,8 @@ void FLibraCpuRibbonComponentDetails::CustomizeDetails(IDetailLayoutBuilder& bui
             SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("DirectMaterialHelp",
                 "Assign the independently configured project authority below. The package already references its approved material; a duplicate component binding is not needed. "
                 "Play/restart and Stop use this same Libra Effect Component in the immutable cooked host. "
-                "PIE is diagnostic color only; standard translucent sorting is unsupported. UE 5.8/DX12 and actual pixels remain unverified."))
+                "Single-system and CPU-only multi-system (schema 18) packages can also preview authored materials in PIE when Experimental PIE Authored Material Ribbon is enabled; mixed CPU/GPU effects (schema 19) are cooked Game only. "
+                "Standard translucent sorting is unsupported; UE 5.8/DX12 and actual pixels remain unverified."))
         ];
     category.AddCustomRow(LOCTEXT("FindApprovedSearch", "Find approved CPU Ribbon project"))
         .Visibility(directVisibility)

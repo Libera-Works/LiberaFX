@@ -61,6 +61,58 @@ namespace LibraGpuAuthority
         }
         return match;
     }
+
+    static bool buildApproval(ULibraGpuRibbonAuthority& authority, ULibraGpuEffectAsset* source,
+        const FLibraGpuRibbonArtifactApproval* entry, ELibraGpuRibbonHostAdmission admission,
+        FLibraGpuRibbonMaterialApproval& result, FString& error)
+    {
+        // Independently supplied expected IDs, not copied from the descriptor.
+        const auto snapshot = source->CreatePrivateRibbonSnapshot(GetTransientPackage(),
+            authority.Project->ProjectId, entry->SystemId, error);
+        if (!snapshot || snapshot->GetPrivateRibbonDeliverySha256() != entry->ApprovedDeliverySha256 ||
+            snapshot->GetPrivateRibbonManifestSha256() != entry->ApprovedManifestSha256)
+        {
+            error = TEXT("GPU saved raw delivery could not reproduce its approved pair.");
+            return false;
+        }
+        const auto descriptor = snapshot->GetPrivateRibbonDelivery();
+        if (!descriptor || descriptor->ProjectId != authority.Project->ProjectId ||
+            descriptor->SystemId != entry->SystemId || descriptor->RendererId != entry->RendererId ||
+            descriptor->MaterialResourceId != entry->MaterialResourceId ||
+            descriptor->BindingValue != entry->MaterialAuthority->ObjectPath.ToString())
+        {
+            error = TEXT("Re-decoded GPU delivery differs from the independent owner tuple/binding.");
+            return false;
+        }
+        auto approval = FLibraGpuRibbonMaterialApproval{};
+        approval.ProjectId = authority.Project->ProjectId;
+        approval.SystemId = entry->SystemId;
+        approval.RendererId = entry->RendererId;
+        approval.MaterialResourceId = entry->MaterialResourceId;
+        approval.MaterialStateId = entry->ApprovedMaterialStateId;
+        approval.MaterialUniformRevision = entry->ApprovedMaterialUniformRevision;
+        approval.RendererFlowId = descriptor->RendererFlowId; // Covered by exact independently approved SHA.
+        approval.BindingValue = entry->MaterialAuthority->ObjectPath.ToString();
+        approval.Contract = TEXT("unreal.gpu-unlit-translucent-rgba-uv0-v1");
+        approval.CookedCarrier = entry->bCookedPackage;
+        approval.ApprovedDeliverySha256 = entry->ApprovedDeliverySha256;
+        approval.ApprovedManifestSha256 = entry->ApprovedManifestSha256;
+        approval.HostAdmission = admission;
+        approval.ProjectAuthority = authority.Project;
+        approval.ContentAuthority = &authority;
+        approval.Authority = entry->MaterialAuthority;
+        approval.Material = entry->MaterialAuthority->Material;
+        approval.Revision = 1;
+        approval.Epoch = CreatePrivateRibbonApprovalEpoch(approval.Revision);
+        if (!approval.Epoch)
+        {
+            error = TEXT("GPU-owned per-play approval epoch allocation failed.");
+            return false;
+        }
+        result = MoveTemp(approval);
+        error.Reset();
+        return true;
+    }
 }
 
 bool ULibraGpuRibbonAuthority::ValidateRegistration(const ULibraGpuEffectAsset* source, FString& error) const
@@ -151,52 +203,32 @@ bool ULibraGpuRibbonAuthority::Issue(ULibraGpuEffectAsset* source,
             return false;
         }
     }
-    // Independently supplied expected IDs, not copied from the descriptor.
-    const auto snapshot = source->CreatePrivateRibbonSnapshot(GetTransientPackage(),
-        Project->ProjectId, entry->SystemId, error);
-    if (!snapshot || snapshot->GetPrivateRibbonDeliverySha256() != entry->ApprovedDeliverySha256 ||
-        snapshot->GetPrivateRibbonManifestSha256() != entry->ApprovedManifestSha256)
-    {
-        error = TEXT("GPU saved raw delivery could not reproduce its approved pair.");
-        return false;
-    }
-    const auto descriptor = snapshot->GetPrivateRibbonDelivery();
-    if (!descriptor || descriptor->ProjectId != Project->ProjectId ||
-        descriptor->SystemId != entry->SystemId || descriptor->RendererId != entry->RendererId ||
-        descriptor->MaterialResourceId != entry->MaterialResourceId ||
-        descriptor->BindingValue != entry->MaterialAuthority->ObjectPath.ToString())
-    {
-        error = TEXT("Re-decoded GPU delivery differs from the independent owner tuple/binding.");
-        return false;
-    }
-    auto approval = FLibraGpuRibbonMaterialApproval{};
-    approval.ProjectId = Project->ProjectId;
-    approval.SystemId = entry->SystemId;
-    approval.RendererId = entry->RendererId;
-    approval.MaterialResourceId = entry->MaterialResourceId;
-    approval.MaterialStateId = entry->ApprovedMaterialStateId;
-    approval.MaterialUniformRevision = entry->ApprovedMaterialUniformRevision;
-    approval.RendererFlowId = descriptor->RendererFlowId; // Covered by exact independently approved SHA.
-    approval.BindingValue = entry->MaterialAuthority->ObjectPath.ToString();
-    approval.Contract = TEXT("unreal.gpu-unlit-translucent-rgba-uv0-v1");
-    approval.CookedCarrier = entry->bCookedPackage;
-    approval.ApprovedDeliverySha256 = entry->ApprovedDeliverySha256;
-    approval.ApprovedManifestSha256 = entry->ApprovedManifestSha256;
-    approval.HostAdmission = ELibraGpuRibbonHostAdmission::ImmutableCookedV1;
-    approval.ProjectAuthority = Project;
-    approval.ContentAuthority = this;
-    approval.Authority = entry->MaterialAuthority;
-    approval.Material = entry->MaterialAuthority->Material;
-    approval.Revision = 1;
-    approval.Epoch = CreatePrivateRibbonApprovalEpoch(approval.Revision);
-    if (!approval.Epoch)
-    {
-        error = TEXT("GPU-owned per-play approval epoch allocation failed.");
-        return false;
-    }
-    result = MoveTemp(approval);
+    return LibraGpuAuthority::buildApproval(*this, source, entry,
+        ELibraGpuRibbonHostAdmission::ImmutableCookedV1, result, error);
+}
+
+bool ULibraGpuRibbonAuthority::IssueExperimentalPie(ULibraGpuEffectAsset* source,
+    FLibraGpuRibbonMaterialApproval& result, FString& error)
+{
+    check(IsInGameThread());
+    result = {};
     error.Reset();
-    return true;
+    if (!GIsEditor || !bTrustedRestrictedPIEHostApproved || !bNativeOwnerCodeLifetimeApproved ||
+        !ValidateRegistration(source, error))
+    {
+        if (error.IsEmpty())
+        {
+            error = TEXT("Experimental GPU PIE material issuance requires Editor/PIE, restricted-host approval, native owner code-lifetime approval, and valid registration.");
+        }
+        return false;
+    }
+    const auto entry = LibraGpuAuthority::find(*this, source, error);
+    if (!entry)
+    {
+        return false;
+    }
+    return LibraGpuAuthority::buildApproval(*this, source, entry,
+        ELibraGpuRibbonHostAdmission::ExperimentalEditorPieV1, result, error);
 }
 
 bool ULibraGpuRibbonAuthority::IssuePreview(ULibraGpuEffectAsset* source,

@@ -27,7 +27,7 @@ public sealed partial class GraphWorkspaceViewModel
                 edge.SourcePortId?.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal) == true))
             throw new InvalidOperationException("Remove existing topology or shared renderer roles before adding a shared Ribbon.");
         if (existingTopology is { Version: ParticleTopology.CurrentVersion, SuspendedRibbon: null } draft &&
-            (draft.Topology != ParticleTopologyMode.Chain || draft.Width != 1))
+            (draft.Topology is not (ParticleTopologyMode.Chain or ParticleTopologyMode.Trail) || draft.Width != 1))
             throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftChainRequired"));
         var draws = child.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)).ToArray();
         if (draws.Length != 1 || CpuParticleSchema.Name(draws[0].Kind) != "CpuParticleSpriteDraw")
@@ -50,10 +50,14 @@ public sealed partial class GraphWorkspaceViewModel
         var topologyId = existingTopology?.TopologyId is { } id && id != Guid.Empty ? id : Guid.NewGuid();
         var restored = existingTopology?.SuspendedRibbon is { } saved
             ? saved with { TopologyId = topologyId, TopologyName = existingTopology.TopologyName }
-            : new ParticleTopologySettings(ribbonMode == ParticleRibbonMode.Cross
-                ? ParticleTopology.CrossDiagnosticVersion : ParticleTopology.DiagnosticVersion,
-            ParticleTopologyMode.SequentialDiagnostic, ribbonMode, 1)
-            { TopologyId = topologyId, TopologyName = existingTopology?.TopologyName };
+            : existingTopology is { Version: ParticleTopology.CurrentVersion, Topology: ParticleTopologyMode.Trail }
+                ? new ParticleTopologySettings(ParticleTopology.TrailVersion,
+                    ParticleTopologyMode.Trail, ribbonMode, 1)
+                    { TopologyId = topologyId, TopologyName = existingTopology.TopologyName }
+                : new ParticleTopologySettings(ribbonMode == ParticleRibbonMode.Cross
+                    ? ParticleTopology.CrossDiagnosticVersion : ParticleTopology.DiagnosticVersion,
+                ParticleTopologyMode.SequentialDiagnostic, ribbonMode, 1)
+                { TopologyId = topologyId, TopologyName = existingTopology?.TopologyName };
         var topology = ParticleTopology.Encode(restored);
         var nextSystem = system with
         {

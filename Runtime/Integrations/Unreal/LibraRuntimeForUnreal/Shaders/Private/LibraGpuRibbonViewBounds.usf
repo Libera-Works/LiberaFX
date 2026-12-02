@@ -9,6 +9,7 @@ RWStructuredBuffer<float4> PartialBounds, WorldBounds;
 RWStructuredBuffer<uint> Guard, DrawArgs;
 uint Capacity, SharedSprite, MaxVertices, GroupCount;
 float3 CameraRight, CameraUp, PreViewTranslation;
+float4x4 LocalToWorld;
 float4x4 ViewProjection;
 #if !LIBRA_RIBBON_BOUNDS_FINALIZE
 groupshared float3 lowerBounds[64], upperBounds[64];
@@ -23,19 +24,20 @@ void MainCS(uint3 thread : SV_DispatchThreadID, uint3 group : SV_GroupID, uint l
         uint id=thread.x;
         if (id<min(MeshState[15],MaxVertices))
         {
-            float3 p=RibbonVertices[id*3u].xyz;
+            float3 p=mul(float4(RibbonVertices[id*3u].xyz,1),LocalToWorld).xyz;
             if (!all(isfinite(p))) invalid=1u;
             else { lo=p; hi=p; points=1u; }
         }
         if (SharedSprite!=0u && id<Capacity && SharedParticles[id].seedAlive.y==1u)
         {
             SharedParticle p=SharedParticles[id];
+            float3 centerWorld=mul(float4(p.positionAge.xyz,1),LocalToWorld).xyz;
             float c=cos(p.sizeRotation.z), s=sin(p.sizeRotation.z);
             for (uint corner=0u;corner<4u;++corner)
             {
                 float2 local=float2((corner&1u)!=0u?1:-1,(corner&2u)!=0u?1:-1)*p.sizeRotation.xy*.5;
                 float2 rotated=float2(c*local.x-s*local.y,s*local.x+c*local.y);
-                float3 world=p.positionAge.xyz+CameraRight*rotated.x+CameraUp*rotated.y;
+                float3 world=centerWorld+CameraRight*rotated.x+CameraUp*rotated.y;
                 if (!all(isfinite(world))) invalid=1u;
                 else { lo=min(lo,world); hi=max(hi,world); points=1u; }
             }

@@ -97,6 +97,9 @@ public:
     // Native trusted bridge only. Editor/mutable/non-cooked hosts rejected.
     // Fresh GPU per-play token; never emits a CPU approval or a serialized proof.
     bool Issue(ULibraGpuEffectAsset* source, FLibraGpuRibbonMaterialApproval& result, FString& error);
+    // Experimental Editor/PIE authored-material bridge. Requires explicit
+    // restricted-host and native-lifetime approval, without PKG_Cooked.
+    bool IssueExperimentalPie(ULibraGpuEffectAsset* source, FLibraGpuRibbonMaterialApproval& result, FString& error);
 #if WITH_EDITOR
     void PreEditChange(FProperty* propertyAboutToChange) override;
     void PreEditUndo() override;

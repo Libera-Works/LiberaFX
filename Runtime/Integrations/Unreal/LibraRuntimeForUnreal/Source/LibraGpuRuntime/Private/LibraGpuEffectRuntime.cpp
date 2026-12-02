@@ -1120,6 +1120,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
     TArray<FLibraGpuKernelPacket> Kernels;
     TArray<FLibraGpuFlowStep> Flow;
     TArray<FLibraGpuRenderTexture> Textures;
+    bool bCanonicalSimulation = false;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
     TMap<FString, TRefCountPtr<FRDGPooledBuffer>> SpriteBuffers;
     FRDGBufferRef SpriteBuffer(FRDGBuilder &graph, const FLibraGpuFlowStep &step)
@@ -2578,7 +2579,7 @@ void ULibraGpuEffectRuntime::InvalidateParticleScope()
 
 bool ULibraGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, bool connected)
 {
-    if (RejectSelectedMutation()) return false;
+    if ((!State || !State->PrivateGpuRibbonPlayback.load() || !State->bCanonicalSimulation) && RejectSelectedMutation()) return false;
     check(IsInGameThread());
     TRACE_CPUPROFILER_EVENT_SCOPE(LibraGpu_SetDrawTransform);
     if (connected && !IsFiniteAffineDrawTransform(drawTransform))
@@ -2628,7 +2629,10 @@ bool ULibraGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, b
         {
             TRACE_CPUPROFILER_EVENT_SCOPE(LibraGpu_ApplyDrawTransform);
             if (!liberafx::gpu::captureGeneration(state->ScopeEpoch).isCurrent()) return;
-            state->ScopeEpoch->invalidate();
+            if (!state->PrivateGpuRibbonPlayback.load())
+            {
+                state->ScopeEpoch->invalidate();
+            }
             state->DrawTransform = nextTransform;
         });
     }

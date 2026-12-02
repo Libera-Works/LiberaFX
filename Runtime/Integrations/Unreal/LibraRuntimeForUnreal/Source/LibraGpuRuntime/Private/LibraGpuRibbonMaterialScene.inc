@@ -113,6 +113,7 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
     parameters->VS.Planes = state->RibbonPlanes;
     parameters->VS.Profile = state->RibbonProfile;
     parameters->VS.TrailPoints = state->RibbonTrailPoints;
+    parameters->VS.LocalToWorld = state->bCanonicalSimulation ? state->DrawTransform : FMatrix44f::Identity;
     parameters->VS.ViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix());
     parameters->VS.PreViewTranslation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
     parameters->PS.View = view.ViewUniformBuffer;
@@ -160,6 +161,7 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
         parameters->SpriteVS.Planes = state->RibbonPlanes;
         parameters->SpriteVS.Profile = state->RibbonProfile;
         parameters->SpriteVS.TrailPoints = state->RibbonTrailPoints;
+        parameters->SpriteVS.LocalToWorld = parameters->VS.LocalToWorld;
         parameters->SpriteVS.ViewProjection = parameters->VS.ViewProjection;
         parameters->SpriteVS.PreViewTranslation = parameters->VS.PreViewTranslation;
         parameters->SpriteVS.CameraRight = FVector3f(view.GetViewRight());
