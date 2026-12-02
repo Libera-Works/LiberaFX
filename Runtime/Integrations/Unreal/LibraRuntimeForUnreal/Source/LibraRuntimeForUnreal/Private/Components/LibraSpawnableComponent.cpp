@@ -3387,7 +3387,38 @@ auto ULibraSpawnableComponent::ReadCpuParticleMaterialBatch(FGuid containerId, i
     {
         scope.kind = liberafx::SpawnableScopeKind::Instance; LibraNodeIdBytes(containerId, scope.containerId); scope.instanceId = instanceId;
     }
-    return ToLibraResult(NativeHost->cpuParticleReadMaterial(scope, bytes, first, values, capacity, written, customSlots));
+    const auto readResult = NativeHost->cpuParticleReadMaterial(scope, bytes, first, values, capacity, written, customSlots);
+    if (readResult == liberafx::Result::Ok && written > 0 && customSlots && PrivateRibbon && PrivateRibbon->Consumer)
+    {
+        auto needsTopology = false;
+        for (SIZE_T lane = 0; lane < 16; ++lane)
+        {
+            if (customSlots[lane] >= liberafx::topology::cpuTopologyMaterialSlotBase &&
+                customSlots[lane] < liberafx::topology::cpuTopologyMaterialSlotBase +
+                    static_cast<uint32>(liberafx::topology::CpuTopologyOutputSlot::Count))
+            {
+                needsTopology = true;
+                break;
+            }
+        }
+        if (needsTopology)
+        {
+            TArray<liberafx::CpuParticleSnapshot, TInlineAllocator<256>> snapshots;
+            snapshots.SetNumUninitialized(static_cast<int32>(written));
+            SIZE_T snapshotCount = 0;
+            if (NativeHost->cpuParticleRead(scope, bytes, first, snapshots.GetData(), written, snapshotCount) == liberafx::Result::Ok &&
+                snapshotCount == written)
+            {
+                const auto topoResult = PrivateRibbon->Consumer->applyTopologyMaterial(
+                    scope, bytes, snapshots.GetData(), values, written, customSlots, 16);
+                if (topoResult != liberafx::Result::Ok)
+                {
+                    return ToLibraResult(topoResult);
+                }
+            }
+        }
+    }
+    return ToLibraResult(readResult);
 }
 
 auto ULibraSpawnableComponent::ReadCpuParticleMaterialCustom(FGuid containerId, int64 instanceId, FGuid systemId,

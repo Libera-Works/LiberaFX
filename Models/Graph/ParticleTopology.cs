@@ -480,3 +480,39 @@ public static class ParticleTopology
         IsContainer(node.Kind) && Read(node.Parameters) is { Version: TrailVersion } ||
         node.ChildGraph is { } child && ContainsCpuTrail(child));
 }
+
+public sealed record TopologyOutputDescriptor(
+    string Id, int SlotOffset, string DisplayName, params ParticleTopologyMode[] Modes);
+
+public static class TopologyOutputCatalog
+{
+    public const int VirtualSlotBase = 900000;
+    public const string AttributePrefix = "Topology:";
+
+    public static readonly IReadOnlyList<TopologyOutputDescriptor> All =
+    [
+        new("path.position", 0, "Path Position", ParticleTopologyMode.Chain, ParticleTopologyMode.SequentialDiagnostic, ParticleTopologyMode.Trail),
+        new("path.index", 1, "Path Index", ParticleTopologyMode.Chain, ParticleTopologyMode.SequentialDiagnostic, ParticleTopologyMode.Trail),
+        new("trail.age", 2, "Trail Point Age", ParticleTopologyMode.Trail),
+        new("spatial.neighborCount", 3, "Neighbor Count", ParticleTopologyMode.Spatial),
+        new("spatial.nearestDistance", 4, "Nearest Neighbor Distance", ParticleTopologyMode.Spatial),
+        new("shortestPath.distance", 5, "Distance from Seed", ParticleTopologyMode.ShortestPath),
+        new("shortestPath.influence", 6, "Seed Influence", ParticleTopologyMode.ShortestPath),
+        new("shortestPath.reachable", 7, "Reachable", ParticleTopologyMode.ShortestPath),
+        new("propagation.value", 8, "Propagated Value", ParticleTopologyMode.NeighborPropagation),
+        new("propagation.neighborCount", 9, "Neighbor Count", ParticleTopologyMode.NeighborPropagation),
+    ];
+
+    public static IReadOnlyList<TopologyOutputDescriptor> ForMode(ParticleTopologyMode mode) =>
+        All.Where(item => item.Modes.Contains(mode)).ToArray();
+
+    public static bool TryResolve(string? attribute, out TopologyOutputDescriptor? descriptor)
+    {
+        descriptor = null;
+        if (attribute is null || !attribute.StartsWith(AttributePrefix, StringComparison.Ordinal))
+            return false;
+        var id = attribute[AttributePrefix.Length..];
+        descriptor = All.FirstOrDefault(item => item.Id == id);
+        return descriptor is not null;
+    }
+}

@@ -99,6 +99,23 @@ public sealed class ParticleMaterialBindingsView : UserControl
                     var suffix = string.Join(", ", labels);
                     sources.Add(new("Custom", slot, width, $"Custom {slot}–{slot + width - 1}" + (suffix.Length == 0 ? "" : " · " + suffix)));
                 }
+                if (context.Topology is { } topo)
+                {
+                    var topoLabel = !string.IsNullOrWhiteSpace(topo.TopologyName)
+                        ? topo.TopologyName
+                        : topo.Topology switch
+                        {
+                            ParticleTopologyMode.Trail => "Trail",
+                            ParticleTopologyMode.Spatial => "Spatial",
+                            ParticleTopologyMode.ShortestPath => "Shortest Path",
+                            ParticleTopologyMode.NeighborPropagation => "Neighbor Propagation",
+                            _ => "Chain"
+                        };
+                    foreach (var output in TopologyOutputCatalog.ForMode(topo.Topology))
+                        sources.Add(new(TopologyOutputCatalog.AttributePrefix + output.Id,
+                            TopologyOutputCatalog.VirtualSlotBase + output.SlotOffset, 1,
+                            $"{topoLabel} › {output.DisplayName}"));
+                }
             }
             foreach (var parameter in context.Parameters)
             {

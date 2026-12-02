@@ -86,6 +86,9 @@ public:
     Result configureSpatial(double radius, std::size_t maxNeighbors, std::size_t budget) noexcept;
     Result configureSystemSpatial(const std::uint8_t systemId[16], double radius,
         std::size_t maxNeighbors, std::size_t budget, std::size_t ownerCount) noexcept;
+    Result applyTopologyMaterial(const SpawnableScope& scope, const std::uint8_t systemId[16],
+        const CpuParticleSnapshot* particles, LibraParticleMaterialValues* values,
+        std::size_t count, const std::uint32_t* customSlots, std::size_t slotCount) const noexcept;
     Result advance(double at, double delta) noexcept;
     // The engine reserves its physical slot first. ReserveFrame then reserves
     // the matching Core slot; no input or clock is changed on backpressure.

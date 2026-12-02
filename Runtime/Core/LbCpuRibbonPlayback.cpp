@@ -808,6 +808,28 @@ auto CpuRibbonPlayback::configureSpatial(double radius, std::size_t maxNeighbors
     return configureTopology(cfg);
 }
 
+auto CpuRibbonPlayback::applyTopologyMaterial(const SpawnableScope& scope, const std::uint8_t systemId[16],
+    const CpuParticleSnapshot* particles, LibraParticleMaterialValues* values,
+    std::size_t count, const std::uint32_t* customSlots, std::size_t slotCount) const noexcept -> Result
+{
+    if (!systemId)
+    {
+        return Result::InvalidArgument;
+    }
+    for (const auto& entry : impl_->entries)
+    {
+        if (entry.owner &&
+            entry.stream.target.scope.kind == scope.kind &&
+            entry.stream.target.scope.instanceId == scope.instanceId &&
+            std::memcmp(entry.stream.target.scope.containerId, scope.containerId, 16) == 0 &&
+            std::memcmp(entry.stream.systemId, systemId, 16) == 0)
+        {
+            return entry.owner->applyTopologyMaterial(particles, values, count, customSlots, slotCount);
+        }
+    }
+    return Result::Ok;
+}
+
 auto CpuRibbonPlayback::configureSystemSpatial(const std::uint8_t systemId[16], double radius,
     std::size_t maxNeighbors, std::size_t budget, std::size_t ownerCount) noexcept -> Result
 {

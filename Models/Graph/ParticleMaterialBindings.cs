@@ -74,6 +74,8 @@ public static class ParticleMaterialBindings
         {
             "NormalizedAge" => (0, 1), "Age" => (1, 1), "Life" => (2, 1), "Seed" => (3, 1),
             "Color" => (4, 4),
+            var name when TopologyOutputCatalog.TryResolve(name, out var topoOut)
+                => (8 + TopologyOutputCatalog.VirtualSlotBase + topoOut!.SlotOffset, 1),
             var name when (name == "Custom" || name?.StartsWith("GpuCustom:", StringComparison.Ordinal) == true) && binding.Slot is >= 0 and < 1000000
                 => (8 + binding.Slot, Math.Min(4, 1000000 - binding.Slot)),
             _ => throw new InvalidDataException("Unknown particle material source attribute.")

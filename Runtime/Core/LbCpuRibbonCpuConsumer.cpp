@@ -243,6 +243,15 @@ auto CpuRibbonCpuConsumer::configureSystemSpatial(const std::uint8_t systemId[16
     return configureSystemTopology(systemId, cfg, ownerCount);
 }
 
+auto CpuRibbonCpuConsumer::applyTopologyMaterial(const SpawnableScope& scope, const std::uint8_t systemId[16],
+    const CpuParticleSnapshot* particles, LibraParticleMaterialValues* values,
+    std::size_t count, const std::uint32_t* customSlots, std::size_t slotCount) const noexcept -> Result
+{
+    return playback_
+        ? playback_->applyTopologyMaterial(scope, systemId, particles, values, count, customSlots, slotCount)
+        : Result::NotReady;
+}
+
 auto CpuRibbonCpuConsumer::advance(double at, double delta) noexcept -> Result
 {
     auto keepAlive = weak_from_this().lock();

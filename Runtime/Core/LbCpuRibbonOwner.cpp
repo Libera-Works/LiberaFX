@@ -335,6 +335,12 @@ struct CpuRibbonOwner::Impl final {
     std::vector<std::uint8_t> shortestPathVisited;
     std::vector<double> propValuesIn, propValuesOut;
     std::vector<std::size_t> propScratch;
+    struct TopologyMaterialRecord final {
+        std::uint64_t particleId = 0;
+        float outputs[static_cast<std::size_t>(CpuTopologyOutputSlot::Count)]{};
+    };
+    std::vector<TopologyMaterialRecord> topologyMaterialRecords;
+    std::size_t topologyMaterialCount = 0;
     std::vector<PathNodeWork> pathNodes;
     std::vector<std::size_t> pathEdges, queue, pathIndices;
     std::vector<Path> paths;
@@ -731,6 +737,28 @@ struct CpuRibbonOwner::Impl final {
                 result != Result::InvalidArgument;
             return result;
         }
+        topologyMaterialCount = 0;
+        if (topologyMaterialRecords.size() < view.nodeCount)
+        {
+            topologyMaterialRecords.resize(view.nodeCount);
+        }
+        for (auto i = std::size_t{}; i < view.nodeCount; ++i)
+        {
+            auto& rec = topologyMaterialRecords[i];
+            rec = {};
+            rec.particleId = view.nodes[i].ref.particle;
+            const auto normPos = view.nodeCount > 1
+                ? static_cast<float>(i) / static_cast<float>(view.nodeCount - 1)
+                : 0.0f;
+            rec.outputs[static_cast<std::size_t>(CpuTopologyOutputSlot::PathPosition)] = normPos;
+            rec.outputs[static_cast<std::size_t>(CpuTopologyOutputSlot::PathIndex)] = static_cast<float>(i);
+            if (trail)
+            {
+                rec.outputs[static_cast<std::size_t>(CpuTopologyOutputSlot::TrailAge)] =
+                    view.nodeCount > 1 ? 1.0f - normPos : 0.0f;
+            }
+        }
+        topologyMaterialCount = view.nodeCount;
         if (spatialEnabled && view.nodeCount >= 2)
         {
             if (view.nodeCount > spatialNodes.size())
@@ -785,18 +813,35 @@ struct CpuRibbonOwner::Impl final {
                 writtenEdges = keptEdges;
                 for (auto i = std::size_t{}; i < view.nodeCount && i < styleCount; ++i)
                 {
+                    auto factor = 0.0;
                     if (!shortestPathDistances[i].reachable)
                     {
                         styles[i].width = 0.0;
                     }
                     else if (shortestPathMaxDistance > 0.0)
                     {
-                        auto factor = 1.0;
+                        factor = 1.0;
                         if (topology::influence(shortestPathDistances[i].value, shortestPathMaxDistance,
                                 shortestPathFalloff, factor) == Result::Ok)
                         {
                             styles[i].width *= factor;
                         }
+                    }
+                    else
+                    {
+                        factor = 1.0;
+                    }
+                    if (i < topologyMaterialCount)
+                    {
+                        auto& out = topologyMaterialRecords[i].outputs;
+                        out[static_cast<std::size_t>(CpuTopologyOutputSlot::ShortestPathDistance)] =
+                            shortestPathDistances[i].reachable
+                                ? static_cast<float>(shortestPathDistances[i].value)
+                                : static_cast<float>(shortestPathMaxDistance);
+                        out[static_cast<std::size_t>(CpuTopologyOutputSlot::ShortestPathInfluence)] =
+                            static_cast<float>(factor);
+                        out[static_cast<std::size_t>(CpuTopologyOutputSlot::ShortestPathReachable)] =
+                            shortestPathDistances[i].reachable ? 1.0f : 0.0f;
                     }
                 }
             }
@@ -843,7 +888,41 @@ struct CpuRibbonOwner::Impl final {
                     {
                         styles[i].width = blended;
                     }
+                    if (i < topologyMaterialCount)
+                    {
+                        topologyMaterialRecords[i].outputs[static_cast<std::size_t>(CpuTopologyOutputSlot::PropagationValue)] =
+                            static_cast<float>(propValuesIn[i]);
+                    }
                 }
+            }
+            for (auto i = std::size_t{}; i < view.nodeCount && i < topologyMaterialCount; ++i)
+            {
+                auto deg = std::size_t{};
+                auto minDist = spatialRadius;
+                for (auto eIdx = std::size_t{}; eIdx < writtenEdges; ++eIdx)
+                {
+                    const auto& edge = spatialEdges[eIdx];
+                    if (edge.source == i || edge.target == i)
+                    {
+                        ++deg;
+                        const auto other = edge.source == i ? edge.target : edge.source;
+                        if (other < view.nodeCount)
+                        {
+                            const auto dx = spatialNodes[other].position[0] - spatialNodes[i].position[0];
+                            const auto dy = spatialNodes[other].position[1] - spatialNodes[i].position[1];
+                            const auto dz = spatialNodes[other].position[2] - spatialNodes[i].position[2];
+                            const auto d = std::sqrt(dx * dx + dy * dy + dz * dz);
+                            if (d < minDist) minDist = d;
+                        }
+                    }
+                }
+                const auto normDeg = spatialMaxNeighbors > 0
+                    ? static_cast<float>(deg) / static_cast<float>(spatialMaxNeighbors)
+                    : 0.0f;
+                auto& out = topologyMaterialRecords[i].outputs;
+                out[static_cast<std::size_t>(CpuTopologyOutputSlot::SpatialNeighborCount)] = normDeg;
+                out[static_cast<std::size_t>(CpuTopologyOutputSlot::SpatialNearestDistance)] = static_cast<float>(minDist);
+                out[static_cast<std::size_t>(CpuTopologyOutputSlot::PropagationNeighborCount)] = normDeg;
             }
             view = View{spatialNodes.data(), view.nodeCount, spatialEdges.data(), writtenEdges};
         }
@@ -878,6 +957,54 @@ struct CpuRibbonOwner::Impl final {
 
 CpuRibbonOwner::CpuRibbonOwner(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl)) {}
 CpuRibbonOwner::~CpuRibbonOwner() = default;
+
+Result CpuRibbonOwner::applyTopologyMaterial(const CpuParticleSnapshot* particles,
+    LibraParticleMaterialValues* values, std::size_t count,
+    const std::uint32_t* customSlots, std::size_t slotCount) const noexcept
+{
+    if (!particles || !values || !customSlots || count == 0 || slotCount == 0)
+    {
+        return count == 0 ? Result::Ok : Result::InvalidArgument;
+    }
+    const auto& owner = *impl_;
+    const auto activeSlots = std::min<std::size_t>(slotCount, 16);
+    auto hasTopologySlot = false;
+    for (auto lane = std::size_t{}; lane < activeSlots; ++lane)
+    {
+        if (customSlots[lane] >= cpuTopologyMaterialSlotBase &&
+            customSlots[lane] < cpuTopologyMaterialSlotBase + static_cast<std::uint32_t>(CpuTopologyOutputSlot::Count))
+        {
+            hasTopologySlot = true;
+            break;
+        }
+    }
+    if (!hasTopologySlot || owner.topologyMaterialCount == 0)
+    {
+        return Result::Ok;
+    }
+    const auto begin = owner.topologyMaterialRecords.data();
+    const auto end = begin + owner.topologyMaterialCount;
+    for (auto i = std::size_t{}; i < count; ++i)
+    {
+        const auto pid = particles[i].id;
+        auto it = std::lower_bound(begin, end, pid,
+            [](const Impl::TopologyMaterialRecord& rec, std::uint64_t id) { return rec.particleId < id; });
+        if (it == end || it->particleId != pid)
+        {
+            continue;
+        }
+        for (auto lane = std::size_t{}; lane < activeSlots; ++lane)
+        {
+            const auto slot = customSlots[lane];
+            if (slot >= cpuTopologyMaterialSlotBase &&
+                slot < cpuTopologyMaterialSlotBase + static_cast<std::uint32_t>(CpuTopologyOutputSlot::Count))
+            {
+                values[i].custom[lane] = it->outputs[slot - cpuTopologyMaterialSlotBase];
+            }
+        }
+    }
+    return Result::Ok;
+}
 
 Result CpuRibbonOwner::configureTopology(const CpuTopologyConfig& config) noexcept
 {

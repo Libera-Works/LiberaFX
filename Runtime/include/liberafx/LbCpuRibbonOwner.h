@@ -234,6 +234,21 @@ struct CpuTopologyConfig final {
     double blendWeight = 0.5;
 };
 
+inline constexpr std::uint32_t cpuTopologyMaterialSlotBase = 900000;
+enum class CpuTopologyOutputSlot : std::uint32_t {
+    PathPosition = 0,
+    PathIndex = 1,
+    TrailAge = 2,
+    SpatialNeighborCount = 3,
+    SpatialNearestDistance = 4,
+    ShortestPathDistance = 5,
+    ShortestPathInfluence = 6,
+    ShortestPathReachable = 7,
+    PropagationValue = 8,
+    PropagationNeighborCount = 9,
+    Count = 10,
+};
+
 class LIBRA_RUNTIME_CORE_API CpuRibbonOwner final {
 public:
     static Result createForHost(std::shared_ptr<SpawnableHost> host, SpawnableDebugTarget target,
@@ -290,6 +305,8 @@ public:
     // Retained geometry borrows expire at visitor return, not at grow().
     Result grow(CpuRibbonLimits limits) noexcept;
     Result visit(CpuRibbonVisitor visitor, void* context) noexcept;
+    Result applyTopologyMaterial(const CpuParticleSnapshot* particles, LibraParticleMaterialValues* values,
+        std::size_t count, const std::uint32_t* customSlots, std::size_t slotCount) const noexcept;
     // Exposes the same committed Chain to multiple synchronous consumers
     // without draining another journal or constructing renderer geometry.
     // Requires a successful maintain/update in the current host epoch;

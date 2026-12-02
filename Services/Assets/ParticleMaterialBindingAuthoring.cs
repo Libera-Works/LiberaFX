@@ -6,7 +6,8 @@ using LiberaFx.Services.Gpu;
 namespace LiberaFx.Services.Assets;
 
 public sealed record ParticleMaterialBindingContext(GraphNodeSnapshot Renderer, GraphNodeSnapshot? System,
-    GraphNodeSnapshot? Material, ParticleMaterialParameter[] Parameters, string? FlowId)
+    GraphNodeSnapshot? Material, ParticleMaterialParameter[] Parameters, string? FlowId,
+    ParticleTopologySettings? Topology = null)
 {
     public bool IsGpu => FlowId is not null;
 }
@@ -36,7 +37,8 @@ public static class ParticleMaterialBindingAuthoring
                     var recipe = material is not null && ProceduralResourceSchema.Name(material.Kind) == "ProceduralMaterial"
                         ? ProceduralResourceSchema.ReadEffective(GraphNodeDefinition.Find(material.Kind)!, material.Parameters) : null;
                     return new(target, draw is null ? null : node, material,
-                        recipe is null ? [] : ParticleMaterialBindings.Parameters(recipe), flowId);
+                        recipe is null ? [] : ParticleMaterialBindings.Parameters(recipe), flowId,
+                        draw is null ? null : ParticleTopology.Read(node.Parameters));
                 }
                 if (node.ChildGraph is { } child && !CpuParticleSchema.IsContainer(node.Kind))
                     if (Visit(child) is { } result) return result;
