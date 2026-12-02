@@ -7,19 +7,38 @@
 // PRIVATE v14/v15. Actual per-stable-particle capture history, NOT Chain links.
 // Preview keeps stage0. Cooked stage1 commits history once; stage2 only reads
 // that history/receipt and writes renderer geometry. Sprite never owns history.
-struct RibbonParticle { float4 positionAge, velocityLifetime, color, sizeRotation; uint4 seedAlive; };
-StructuredBuffer<RibbonParticle> SourceParticles, Particles;
-StructuredBuffer<uint2> SourceIds, Ids;
-StructuredBuffer<uint> Births, ParticleReceipt, ParticleSelector, PreviousReceipt, PreviousState;
+struct RibbonParticle
+{
+    float4 positionAge;
+    float4 velocityLifetime;
+    float4 color;
+    float4 sizeRotation;
+    uint4 seedAlive;
+};
+StructuredBuffer<RibbonParticle> SourceParticles;
+StructuredBuffer<RibbonParticle> Particles;
+StructuredBuffer<uint2> SourceIds;
+StructuredBuffer<uint2> Ids;
+StructuredBuffer<uint> Births;
+StructuredBuffer<uint> ParticleReceipt;
+StructuredBuffer<uint> ParticleSelector;
+StructuredBuffer<uint> PreviousReceipt;
+StructuredBuffer<uint> PreviousState;
 StructuredBuffer<uint4> PreviousTrailMeta;
 StructuredBuffer<float4> PreviousTrailSamples;
 RWStructuredBuffer<uint4> TrailMeta;
-RWStructuredBuffer<float4> TrailSamples, Vertices;
+RWStructuredBuffer<float4> TrailSamples;
+RWStructuredBuffer<float4> Vertices;
 RWStructuredBuffer<uint> State;
 StructuredBuffer<uint4> CommittedTrailMeta;
 StructuredBuffer<float4> CommittedTrailSamples;
 StructuredBuffer<uint> CommittedTopology;
-uint Capacity, Start, Count, Bootstrap, Planes, TrailPoints;
+uint Capacity;
+uint Start;
+uint Count;
+uint Bootstrap;
+uint Planes;
+uint TrailPoints;
 float TrailMinDistance;
 bool eqId(uint2 a,uint2 b) { return all(a==b); }
 bool finite4(float4 a) { return all(isfinite(a)); }

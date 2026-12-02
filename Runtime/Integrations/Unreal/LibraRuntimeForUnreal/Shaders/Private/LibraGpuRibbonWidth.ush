@@ -1,7 +1,10 @@
 // PRIVATE v12/v13 width evaluation. Not the unrelated GPU curve LUT ABI.
 StructuredBuffer<float4> WidthKeys; // two float4/key; max32 keys
-uint Profile, WidthKeyCount, WidthWaveEnabled;
-float WidthScale, WidthTime;
+uint Profile;
+uint WidthKeyCount;
+uint WidthWaveEnabled;
+float WidthScale;
+float WidthTime;
 float4 WidthWave; // amplitude, distance cycles, effect cycles/sec, phase cycles
 
 bool validWidthInput()

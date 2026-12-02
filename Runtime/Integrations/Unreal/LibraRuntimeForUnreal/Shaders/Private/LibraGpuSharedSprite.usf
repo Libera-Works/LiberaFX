@@ -2,15 +2,32 @@
 #include "/LibraGpu/Private/LibraGpuRibbonVaryings.ush"
 // Private cooked Sprite consumer. Slot indexes only address this immutable
 // generation; stable birth IDs and the full cohort receipt establish identity.
-struct SharedParticle { float4 positionAge, velocityLifetime, color, sizeRotation; uint4 seedAlive; };
+struct SharedParticle
+{
+    float4 positionAge;
+    float4 velocityLifetime;
+    float4 color;
+    float4 sizeRotation;
+    uint4 seedAlive;
+};
 StructuredBuffer<SharedParticle> Particles;
 StructuredBuffer<uint2> BirthIds;
-StructuredBuffer<uint> TopologyState, MeshState, ParticleReceipt, ParticleSelector, Guard;
+StructuredBuffer<uint> TopologyState;
+StructuredBuffer<uint> MeshState;
+StructuredBuffer<uint> ParticleReceipt;
+StructuredBuffer<uint> ParticleSelector;
+StructuredBuffer<uint> Guard;
 uint4 ExpectedScopeNonce;
-uint ExpectedSelector, Capacity, Planes, Profile, TrailPoints;
+uint ExpectedSelector;
+uint Capacity;
+uint Planes;
+uint Profile;
+uint TrailPoints;
 float4x4 LocalToWorld;
 float4x4 ViewProjection;
-float3 PreViewTranslation, CameraRight, CameraUp;
+float3 PreViewTranslation;
+float3 CameraRight;
+float3 CameraUp;
 float PreExposure;
 bool ready()
 {
