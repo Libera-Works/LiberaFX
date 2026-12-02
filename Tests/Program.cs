@@ -132,6 +132,12 @@ internal static class Program
             CpuParticleDocumentationCapture.Capture(cpuDocumentationDirectory);
             return;
         }
+        if (args is ["--particle-topology-graph"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ParticleTopologyGraphTests.Run();
+            return;
+        }
         if (args is ["--cpu-particles"])
         {
             InitializeIsolatedUi();

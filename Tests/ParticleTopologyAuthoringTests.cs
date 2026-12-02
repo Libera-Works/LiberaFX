@@ -32,6 +32,7 @@ internal static class ParticleTopologyAuthoringTests
 {
     public static void Run()
     {
+        ParticleTopologyGraphTests.Run();
         VerifyCpuSequentialDiagnostic();
         VerifyCpuTrail();
         VerifyDiagnosticShortcut();

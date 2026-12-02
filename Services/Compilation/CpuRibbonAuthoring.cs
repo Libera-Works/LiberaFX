@@ -70,6 +70,24 @@ internal static class CpuRibbonAuthoring
             }
             var system = scope.Nodes.Single(node => node.Id == draft.NodeId && CpuParticleSchema.IsContainer(node.Kind));
             var renderers = system.ChildGraph!.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)).ToArray();
+            var topologyGraph = ParticleTopologyGraph.Read(system.Parameters);
+            if (topologyGraph is { Nodes.Count: > 1 })
+            {
+                var usedRenderers = new HashSet<Guid>();
+                foreach (var topoNode in ParticleTopologyGraph.Schedule(topologyGraph))
+                {
+                    var bound = renderers
+                        .Where(node => ParticleTopology.ReadRendererTopologyId(node.Parameters) == topoNode.TopologyId)
+                        .ToArray();
+                    if (bound.Length == 0) continue;
+                    if (bound.Length > 1 || !usedRenderers.Add(bound[0].Id))
+                        throw new InvalidDataException("Each topology node can bind at most one distinct Ribbon renderer.");
+                    entries.Add(new(topoNode.TopologyId, draft.ContainerPath.ToArray(), system.Id, bound[0].Id, Guid.Empty));
+                }
+                if (entries.All(e => e.SystemId != system.Id))
+                    throw new InvalidDataException("A multi-topology CPU system requires at least one bound Ribbon renderer.");
+                continue;
+            }
             var boundRibbons = renderers
                 .Where(node => ParticleTopology.ReadRendererTopologyId(node.Parameters) == draft.Settings.TopologyId)
                 .ToArray();
@@ -83,6 +101,11 @@ internal static class CpuRibbonAuthoring
             {
                 ribbon = boundRibbons[0].Id;
                 sprite = renderers.First(node => node.Id != ribbon).Id;
+            }
+            else if (boundRibbons.Length == 1 &&
+                     renderers.All(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw"))
+            {
+                ribbon = boundRibbons[0].Id;
             }
             else if (renderers.Length == 1 && CpuParticleSchema.Name(renderers[0].Kind) == "CpuParticleSpriteDraw")
                 ribbon = renderers[0].Id;

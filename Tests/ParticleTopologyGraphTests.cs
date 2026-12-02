@@ -1,0 +1,175 @@
+using System.Text.Json;
+using LiberaFx.Models.Commands;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.ViewModels.Graph;
+
+namespace LiberaFx.Tests;
+
+internal static class ParticleTopologyGraphTests
+{
+    public static void Run()
+    {
+        VerifyDagValidationAndScheduling();
+        VerifyLegacyLift();
+        VerifyMultipleSpriteDrawsAndMultiTopologyCollect();
+        Console.WriteLine("ParticleTopologyGraphTests passed.");
+    }
+
+    private static void VerifyDagValidationAndScheduling()
+    {
+        var idA = Guid.NewGuid();
+        var idB = Guid.NewGuid();
+        var idC = Guid.NewGuid();
+        var idMerge = Guid.NewGuid();
+        var idFilter = Guid.NewGuid();
+
+        // Child listed before parents to verify topological sort
+        var graph = new ParticleTopologyGraph(ParticleTopologyGraph.CurrentVersion,
+        [
+            new(idFilter, ParticleTopologyGraphNodeKind.Filter, [idMerge], 300, 0)
+            {
+                Name = "Filtered",
+                FilterSettings = new ParticleTopologyFilterSettings(1, 50.0)
+            },
+            new(idMerge, ParticleTopologyGraphNodeKind.Merge, [idA, idB], 200, 0)
+            {
+                Name = "Merged"
+            },
+            new(idA, ParticleTopologyGraphNodeKind.Chain, [], 0, 0) { Name = "ChainA" },
+            new(idB, ParticleTopologyGraphNodeKind.Spatial, [], 0, 100) { Name = "SpatialB" },
+            new(idC, ParticleTopologyGraphNodeKind.ShortestPath, [idFilter], 400, 0) { Name = "PathC" }
+        ]);
+
+        var scheduled = ParticleTopologyGraph.Schedule(graph);
+        Require(scheduled.Count == 5, "Expected 5 scheduled nodes.");
+        var order = scheduled.Select(n => n.TopologyId).ToList();
+        Require(order.IndexOf(idA) < order.IndexOf(idMerge) &&
+                order.IndexOf(idB) < order.IndexOf(idMerge) &&
+                order.IndexOf(idMerge) < order.IndexOf(idFilter) &&
+                order.IndexOf(idFilter) < order.IndexOf(idC),
+            "Topological schedule must evaluate parents before children.");
+
+        // Round-trip JSON
+        var json = ParticleTopologyGraph.Write(graph);
+        var parsed = ParticleTopologyGraph.Parse(json);
+        Require(parsed.Nodes.Count == 5 && parsed.Nodes[1].ParentTopologyIds.Count == 2,
+            "ParticleTopologyGraph JSON round-trip failed.");
+
+        // Cycle rejection
+        var cyclic = new ParticleTopologyGraph(ParticleTopologyGraph.CurrentVersion,
+        [
+            new(idA, ParticleTopologyGraphNodeKind.Filter, [idB]),
+            new(idB, ParticleTopologyGraphNodeKind.Filter, [idA])
+        ]);
+        ExpectInvalid(() => ParticleTopologyGraph.Validate(cyclic), "Cycle must be rejected.");
+
+        // Self-dependency rejection
+        var selfDep = new ParticleTopologyGraph(ParticleTopologyGraph.CurrentVersion,
+        [
+            new(idA, ParticleTopologyGraphNodeKind.Filter, [idA])
+        ]);
+        ExpectInvalid(() => ParticleTopologyGraph.Validate(selfDep), "Self-dependency must be rejected.");
+    }
+
+    private static void VerifyLegacyLift()
+    {
+        var topoId = Guid.NewGuid();
+        var legacy = new ParticleTopologySettings(ParticleTopology.DiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic,
+            ParticleRibbonMode.Single, 1.0)
+        {
+            TopologyId = topoId,
+            TopologyName = "LegacyChain"
+        };
+        var parameters = new[]
+        {
+            new NodeParameterSnapshot(ParticleTopology.ParameterId, ParticleTopology.ParameterType,
+                JsonSerializer.SerializeToElement(legacy, new JsonSerializerOptions(JsonSerializerDefaults.Web)))
+        };
+        var lifted = ParticleTopologyGraph.ReadEffective(parameters);
+        Require(lifted is { Nodes.Count: 1 } &&
+                lifted.Nodes[0].TopologyId == topoId &&
+                lifted.Nodes[0].Kind == ParticleTopologyGraphNodeKind.SequentialDiagnostic &&
+                lifted.Nodes[0].Name == "LegacyChain",
+            "ReadEffective must lift legacy single topology into a 1-node ParticleTopologyGraph.");
+    }
+
+    private static void VerifyMultipleSpriteDrawsAndMultiTopologyCollect()
+    {
+        var cpuKind = GraphNodeDefinition.Core.Single(d => d.TypeName == "CpuParticle").Kind;
+        var spriteDef = GraphNodeDefinition.Core.Single(d => d.TypeName == "CpuParticleSpriteDraw");
+        var spriteKind = spriteDef.Kind;
+        var matKind = GraphNodeDefinition.Core.Single(d => d.TypeName == "ProceduralMaterial").Kind;
+
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var mat = workspace.CreateNode(matKind, 40, 80);
+        var cpu = workspace.CreateNode(cpuKind, 300, 80);
+        var matPort = cpu.InputPorts.First(p => p.PortType is "Material" or "ProceduralMaterial").Id;
+        Require(workspace.TryConnectNodes(mat, cpu, out var err, matPort, "value"), $"Material connect failed: {err}");
+
+        var topo1 = Guid.NewGuid();
+        var topo2 = Guid.NewGuid();
+        var child = cpu.ChildGraph!;
+        var existingDraw = child.Nodes.Single(n => CpuParticleSchema.IsRenderer(n.Kind));
+        var extraDraw1 = new GraphNodeSnapshot(Guid.NewGuid(), spriteKind, "SpriteDraw2", 720, 200,
+            spriteDef.PortType, spriteDef.PortCategory, Parameters:
+            [new NodeParameterSnapshot(ParticleTopology.RendererTopologyParameterId, "string", JsonSerializer.SerializeToElement(topo2.ToString("D")))]);
+        var extraDraw2 = new GraphNodeSnapshot(Guid.NewGuid(), spriteKind, "UnboundSprite", 720, 320,
+            spriteDef.PortType, spriteDef.PortCategory);
+        var boundDraw1 = existingDraw with
+        {
+            Parameters = [new NodeParameterSnapshot(ParticleTopology.RendererTopologyParameterId, "string", JsonSerializer.SerializeToElement(topo1.ToString("D")))]
+        };
+        var updatedChild = child with
+        {
+            Nodes = child.Nodes.Where(n => n.Id != existingDraw.Id).Concat([boundDraw1, extraDraw1, extraDraw2]).ToArray()
+        };
+
+        var primarySettings = new ParticleTopologySettings(ParticleTopology.DiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic,
+            ParticleRibbonMode.Single, 1.0)
+        {
+            TopologyId = topo1,
+            TopologyName = "PrimaryChain"
+        };
+        var topoGraph = new ParticleTopologyGraph(ParticleTopologyGraph.CurrentVersion,
+        [
+            new(topo1, ParticleTopologyGraphNodeKind.Chain, [], 0, 0) { Name = "PrimaryChain", Settings = primarySettings },
+            new(topo2, ParticleTopologyGraphNodeKind.Spatial, [], 0, 120) { Name = "SpatialNet" }
+        ]);
+        var rootSnap = workspace.CreateSnapshot();
+        var updatedRoot = rootSnap with
+        {
+            Nodes = rootSnap.Nodes.Select(n => n.Id == cpu.Id
+                ? n with
+                {
+                    ChildGraph = updatedChild,
+                    Parameters =
+                    [
+                        new NodeParameterSnapshot(ParticleTopology.ParameterId, ParticleTopology.ParameterType,
+                            JsonSerializer.SerializeToElement(primarySettings, new JsonSerializerOptions(JsonSerializerDefaults.Web))),
+                        new NodeParameterSnapshot(ParticleTopologyGraph.ParameterId, ParticleTopologyGraph.ParameterType,
+                            ParticleTopologyGraph.Write(topoGraph))
+                    ]
+                }
+                : n).ToArray()
+        };
+
+        var selection = CpuRibbonAuthoring.Collect(updatedRoot);
+        Require(selection.Entries.Count == 2 &&
+                selection.Entries[0].TopologyId == topo1 && selection.Entries[0].RibbonRendererId == boundDraw1.Id &&
+                selection.Entries[1].TopologyId == topo2 && selection.Entries[1].RibbonRendererId == extraDraw1.Id,
+            "Multi-topology system with 3 SpriteDraws (2 bound + 1 unbound) must collect 2 distinct Ribbon entries.");
+    }
+
+    private static void ExpectInvalid(Action action, string message)
+    {
+        try { action(); }
+        catch (InvalidDataException) { return; }
+        throw new InvalidOperationException(message);
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

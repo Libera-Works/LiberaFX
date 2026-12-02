@@ -412,6 +412,8 @@ public static class ParticleTopology
     {
         if (CpuSpriteTopology.Read(parameters) is not null)
             throw new InvalidDataException(CpuSpriteTopology.UnsupportedMessage);
+        if (ParticleTopologyGraph.Read(parameters) is not null)
+            throw new InvalidDataException("The experimental CPU Ribbon diagnostic cannot use normal compilation or export.");
         var settings = Read(parameters);
         if (settings is not null)
             throw new InvalidDataException(settings.Version is DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion

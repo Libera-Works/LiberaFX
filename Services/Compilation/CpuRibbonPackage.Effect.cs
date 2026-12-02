@@ -247,6 +247,7 @@ internal static partial class CpuRibbonPackage
         if (entries.Count is < 1 or > EffectMaxEntries)
             throw new InvalidDataException($"A CPU Ribbon effect needs 1..{EffectMaxEntries} Ribbon systems.");
         var identities = new List<Guid>();
+        var systemIds = new HashSet<Guid>();
         foreach (var entry in entries)
         {
             if (entry is null || entry.ScopePath is null || entry.TopologyId == Guid.Empty ||
@@ -254,27 +255,28 @@ internal static partial class CpuRibbonPackage
                 entry.ScopePath.Any(id => id == Guid.Empty))
                 throw new InvalidDataException("Every CPU Ribbon needs its Topology, system and Ribbon renderer UUIDs.");
             identities.Add(entry.TopologyId);
-            identities.Add(entry.SystemId);
+            systemIds.Add(entry.SystemId);
             identities.Add(entry.RibbonRendererId);
             if (entry.SpriteRendererId != Guid.Empty)
                 identities.Add(entry.SpriteRendererId);
         }
         if (identities.Distinct().Count() != identities.Count ||
-            entries.SelectMany(entry => entry.ScopePath).Any(identities.Contains))
+            entries.SelectMany(entry => entry.ScopePath).Any(id => identities.Contains(id) || systemIds.Contains(id)) ||
+            systemIds.Any(identities.Contains))
             throw new InvalidDataException("Topology, system, renderer and Spawnable UUIDs must all be distinct in a CPU Ribbon effect.");
         // LFRD 19 keeps GPU systems (and their own GPU Ribbon drafts); every
         // CPU topology must still be listed.
         var drafts = ParticleTopology.DescribeDrafts(rootSnapshot)
             .Where(draft => !mixed || draft.Backend == ParticleTopologyBackend.CPU).ToArray();
-        if (drafts.Length != entries.Count)
+        if (drafts.Any(draft => !systemIds.Contains(draft.NodeId)) ||
+            systemIds.Any(id => drafts.All(draft => draft.NodeId != id)))
             throw new InvalidDataException("Every enabled particle topology must be listed in the CPU Ribbon effect, and only those.");
         foreach (var entry in entries)
         {
             var matches = drafts.Where(draft => draft.NodeId == entry.SystemId).ToArray();
             if (matches.Length != 1 || matches[0].Backend != ParticleTopologyBackend.CPU ||
                 !matches[0].ContainerPath.SequenceEqual(entry.ScopePath) ||
-                !HasAuthoredMaterialSource(matches[0].Settings) ||
-                matches[0].Settings.TopologyId != entry.TopologyId)
+                !HasAuthoredMaterialSource(matches[0].Settings))
                 throw new InvalidDataException("A listed CPU Ribbon does not match its system's enabled topology, Topology UUID or Spawnable path.");
         }
         // Nothing may simulate outside the list: no Graph Groups or group
@@ -434,7 +436,8 @@ internal static partial class CpuRibbonPackage
                 {
                     Nodes = scope.Nodes.Select(node => node.Id == entry.SystemId
                         ? node with { Parameters = node.Parameters?.Where(parameter =>
-                            parameter.Id != ParticleTopology.ParameterId).ToArray() }
+                            parameter.Id != ParticleTopology.ParameterId &&
+                            parameter.Id != ParticleTopologyGraph.ParameterId).ToArray() }
                         : node).ToArray()
                 };
                 if (entry.SpriteRendererId == Guid.Empty)
