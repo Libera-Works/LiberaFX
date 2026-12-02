@@ -177,10 +177,13 @@ void privatePlaybackRejectsUnservicedRetirement()
     assert(playback->advance(3, 3) == Result::InsufficientWork && playback->diagnostic().terminal);
     auto spawn = SpawnableHostEvent{};
     auto available = true;
-    assert(playback->popEvent(spawn, available) == Result::InsufficientWork && !available &&
-        !host->popEvent(spawn) && playback->shutdown() == Result::Ok &&
-        playback->popEvent(spawn, available) == Result::InsufficientWork && !available &&
-        !host->popEvent(spawn));
+    assert(playback->popEvent(spawn, available) == Result::InsufficientWork);
+    assert(!available);
+    assert(!host->popEvent(spawn));
+    assert(playback->shutdown() == Result::Ok);
+    assert(playback->popEvent(spawn, available) == Result::InsufficientWork);
+    assert(!available);
+    assert(!host->popEvent(spawn));
 }
 
 void privatePlaybackMaintainsRootAtFinish()
@@ -1013,8 +1016,7 @@ void strictWorkerEventExclusion()
     options.cpuTopologyRequireCoordinator = true;
     options.cpuTopologyJournalCapacityPerSystem = 16;
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok &&
-        host->advance(0, 0) == Result::Ok);
+    assert(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok);
     auto root = SpawnableDebugTarget{};
     assert(host->debugTarget({}, root) == Result::Ok);
     struct Probe final {
@@ -1033,7 +1035,7 @@ void strictWorkerEventExclusion()
         return Result::Ok;
     };
     assert(host->setDebugHooks(root, {&probe, hook}) == Result::Ok);
-    assert(host->advance(1, 1) == Result::Ok && probe.calls != 0 && probe.blocked);
+    assert(host->advance(0, 0) == Result::Ok && probe.calls != 0 && probe.blocked);
     auto event = SpawnableHostEvent{};
     assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
         event.time == 0);
@@ -1047,7 +1049,7 @@ void nonStrictWorkerEventBehavior()
     options.cpuTopologyJournal = true;
     options.cpuTopologyJournalCapacityPerSystem = 16;
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok &&
+    assert(SpawnableHost::create(topologyChildPackage(true), options, host) == Result::Ok &&
         host->advance(0, 0) == Result::Ok);
     auto root = SpawnableDebugTarget{};
     assert(host->debugTarget({}, root) == Result::Ok);

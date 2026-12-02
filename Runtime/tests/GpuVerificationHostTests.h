@@ -380,6 +380,7 @@ inline auto verifyGpuHostTransactions() -> bool
         0x4a,0x94,0xe8,0x82,0x39,0xe8,0x4e,0xfb,0x92,0xc7,0x18,0,0,0,0,1};
     std::copy(lifetime.begin(), lifetime.end(), old.begin() + 272 + 24);
     runtime_test_fixture::put32(old, 272 + 48, 0); // Capture node zero, component zero.
+    old[272 + 52] = 1; // Input width is 1 scalar.
     package.parentBytecode = runtime_test_fixture::promoteSimpleProgram(old);
     auto captured = Frame{}, progressed = Frame{}, scaled = Frame{};
     if (VerificationHostFrame::create(std::move(package), 0.125, 0.25, captured) != Result::Ok ||

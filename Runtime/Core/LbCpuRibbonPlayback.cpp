@@ -1085,7 +1085,11 @@ auto CpuRibbonPlayback::shutdown() noexcept -> Result
             }
             if (result != Result::Ok)
             {
-                return finish(result);
+                if (!impl_->terminalFromFailure)
+                {
+                    return finish(result);
+                }
+                impl_->quarantinedHostFailure = quarantine(*value, impl_->terminalResult);
             }
         }
         impl_->hostStoppedByShutdown = true;
@@ -1102,7 +1106,10 @@ auto CpuRibbonPlayback::shutdown() noexcept -> Result
     }
     if (impl_->reservedHost)
     {
-        impl_->reservedHost->cpuRibbonSetPublicationBlocked(false);
+        if (!impl_->terminalFromFailure)
+        {
+            impl_->reservedHost->cpuRibbonSetPublicationBlocked(false);
+        }
         impl_->reservedHost->releaseCpuRibbonExecution();
         impl_->reservedHost = nullptr;
     }

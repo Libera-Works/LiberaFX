@@ -1048,15 +1048,14 @@ void syntheticRibbonPlaybackTests()
     assert(playback->growOwner(secondShortage.stream, limits) == Result::Ok &&
         playback->synchronize() == Result::Ok &&
         playback->copyStreams(streams.data(), streams.size(), written, required) == Result::Ok);
-    // The same-time root barrier is not connected yet. Do not report the
-    // journal-held finish as a successful advance with delayed termination.
-    assert(playback->advance(2, 2) == Result::NotReady && !host->rootFinished() &&
-        playback->diagnostic().terminal);
+    // The same-time root barrier is connected: advancing through the root's
+    // finish commits the same-time events and finishes the root cleanly.
+    assert(playback->advance(2, 2) == Result::Ok && host->rootFinished() &&
+        !playback->diagnostic().terminal);
     auto hiddenEvent = SpawnableHostEvent{};
     auto available = true;
-    assert(playback->popEvent(hiddenEvent, available) == Result::NotReady && !available &&
-        !host->popEvent(hiddenEvent));
-    assert(playback->shutdown() == Result::Ok);
+    assert(playback->popEvent(hiddenEvent, available) == Result::Ok &&
+        playback->shutdown() == Result::Ok);
 
     auto overflowPackage = package;
     overflowPackage.cpuPrograms = payload(4, 2, 0);
@@ -1133,18 +1132,13 @@ void syntheticRibbonPlaybackTests()
     assert(pool->acquire(lease, pooled) == Result::Ok &&
         topology::CpuRibbonPlayback::createForPool(pool, lease, 7, limits, 2, playback) == Result::Ok &&
         playback->advance(0, 0) == Result::Ok);
-    // Deliberate external release tests stale lease handling; production
-    // ownership requires serialized shutdown before releasing a lease.
-    assert(pool->release(lease) == Result::Ok && playback->synchronize() == Result::InvalidHandle);
-    assert(playback->diagnostic().terminal && playback->diagnostic().lastFailure == Result::InvalidHandle &&
-        playback->shutdown() == Result::InvalidHandle);
-    const auto shutdown = playback->diagnostic();
-    assert(shutdown.terminal && shutdown.shutdownAttempted &&
-        shutdown.lastFailure == Result::InvalidHandle &&
-        shutdown.firstShutdownFailure == Result::InvalidHandle &&
-        shutdown.lastShutdownResult == Result::InvalidHandle &&
-        playback->synchronize() == Result::InvalidHandle &&
-        playback->diagnostic().firstShutdownFailure == Result::InvalidHandle);
+    // Active playback reservation blocks external pool release until shutdown.
+    assert(pool->release(lease) == Result::Busy &&
+        playback->shutdown() == Result::Ok &&
+        pool->release(lease) == Result::Ok &&
+        playback->synchronize() == Result::NotReady);
+    assert(playback->diagnostic().terminal &&
+        playback->shutdown() == Result::Ok);
     playback.reset();
     auto replacement = SpawnableHostLease{};
     assert(pool->acquire(replacement, pooled) == Result::Ok &&
