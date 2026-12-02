@@ -47,6 +47,9 @@ struct CpuRibbonPackageDescriptor final {
     bool trailEnabled = false;
     std::uint32_t trailMaxParticles = 0, trailMaxPoints = 0;
     double trailMinDistance = 0;
+    bool spatialEnabled = false;
+    double spatialRadius = 100.0;
+    std::uint32_t spatialMaxNeighbors = 4, spatialBudget = 1024;
     std::string engine, bindingFormat, materialBinding, materialContract;
     // Schema 16, or schema 17 with flags bit 3 (then inside the Ribbon
     // template; each instance's particles feed both draws). The author

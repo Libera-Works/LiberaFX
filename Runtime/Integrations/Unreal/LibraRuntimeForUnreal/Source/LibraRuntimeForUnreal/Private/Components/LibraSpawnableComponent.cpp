@@ -1986,6 +1986,16 @@ auto ULibraSpawnableComponent::PlayPrivateRibbon(bool colorPreview) -> ELibraRun
             return Report(ToLibraResult(trailStatus));
         }
     }
+    else if (descriptor.spatialEnabled)
+    {
+        const auto spatialStatus = state->Consumer->configureSpatial(descriptor.spatialRadius,
+            descriptor.spatialMaxNeighbors, descriptor.spatialBudget);
+        if (spatialStatus != liberafx::Result::Ok)
+        {
+            LastError = TEXT("CPU Spatial topology configuration failed.");
+            return Report(ToLibraResult(spatialStatus));
+        }
+    }
     state->Scene = MakeUnique<FLibraCpuRibbonSceneRenderer>();
     auto approval = FLibraPrivateCpuRibbonMaterialApproval{};
     if (!materialPreview)
@@ -2319,17 +2329,27 @@ auto ULibraSpawnableComponent::PlayPrivateRibbonEffect() -> ELibraRuntimeResult
     for (auto index = 0; index < static_cast<int32>(entries.size()); ++index)
     {
         const auto& descriptor = entries[index];
-        if (!descriptor.trailEnabled)
+        if (descriptor.trailEnabled)
         {
-            continue;
+            const auto trailStatus = state->Consumer->configureSystemTrail(descriptor.systemId.data(),
+                descriptor.trailMaxParticles, descriptor.trailMaxPoints, descriptor.trailMinDistance,
+                descriptor.childScope ? childOwners : 1);
+            if (trailStatus != liberafx::Result::Ok)
+            {
+                LastError = FString::Printf(TEXT("CPU Ribbon effect entry %d Trail history configuration failed."), index);
+                return Report(ToLibraResult(trailStatus));
+            }
         }
-        const auto trailStatus = state->Consumer->configureSystemTrail(descriptor.systemId.data(),
-            descriptor.trailMaxParticles, descriptor.trailMaxPoints, descriptor.trailMinDistance,
-            descriptor.childScope ? childOwners : 1);
-        if (trailStatus != liberafx::Result::Ok)
+        else if (descriptor.spatialEnabled)
         {
-            LastError = FString::Printf(TEXT("CPU Ribbon effect entry %d Trail history configuration failed."), index);
-            return Report(ToLibraResult(trailStatus));
+            const auto spatialStatus = state->Consumer->configureSystemSpatial(descriptor.systemId.data(),
+                descriptor.spatialRadius, descriptor.spatialMaxNeighbors, descriptor.spatialBudget,
+                descriptor.childScope ? childOwners : 1);
+            if (spatialStatus != liberafx::Result::Ok)
+            {
+                LastError = FString::Printf(TEXT("CPU Ribbon effect entry %d Spatial topology configuration failed."), index);
+                return Report(ToLibraResult(spatialStatus));
+            }
         }
     }
     for (auto index = 0; index < static_cast<int32>(entries.size()); ++index)

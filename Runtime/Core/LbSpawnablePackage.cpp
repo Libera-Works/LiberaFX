@@ -1203,7 +1203,7 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
             }
             // Flags: bit 0 Cross, bit 1 profile, bit 2 wave (requires
             // profile), bit 3 shared Sprite, bit 4 Spawnable template owner.
-            if ((flags & ~31u) || ((flags & 4u) && !(flags & 2u)) || (policy != 1 && policy != 2))
+            if ((flags & ~31u) || ((flags & 4u) && !(flags & 2u)) || (policy != 1 && policy != 2 && policy != 3))
             {
                 return Result::InvalidBinary;
             }
@@ -1290,6 +1290,20 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
                     return Result::InvalidBinary;
                 }
                 descriptor.childScope = true;
+            }
+            if (policy == 3)
+            {
+                if (!readDouble(descriptor.spatialRadius) ||
+                    !descriptorReader.readU32(descriptor.spatialMaxNeighbors) ||
+                    !descriptorReader.readU32(descriptor.spatialBudget) ||
+                    !std::isfinite(descriptor.spatialRadius) ||
+                    descriptor.spatialRadius <= 0 || descriptor.spatialRadius > 1e15 ||
+                    descriptor.spatialMaxNeighbors < 1 || descriptor.spatialMaxNeighbors > 64 ||
+                    descriptor.spatialBudget < 1 || descriptor.spatialBudget > 65536)
+                {
+                    return Result::InvalidBinary;
+                }
+                descriptor.spatialEnabled = true;
             }
             if (!nonzero(descriptor.topologyId) || !nonzero(descriptor.systemId) ||
                 !nonzero(descriptor.rendererId) || !nonzero(descriptor.materialResourceId) ||

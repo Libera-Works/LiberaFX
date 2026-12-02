@@ -228,6 +228,7 @@ public:
     // per-particle snapshots, not the sequential Chain topology. A fixed
     // capacity failure stops the caller; dynamic grow is not supported.
     Result configureTrail(std::size_t maxParticles, std::size_t maxPoints, double minDistance) noexcept;
+    Result configureSpatial(double radius, std::size_t maxNeighbors, std::size_t budget) noexcept;
     CpuRibbonOwner(const CpuRibbonOwner&) = delete;
     CpuRibbonOwner& operator=(const CpuRibbonOwner&) = delete;
 

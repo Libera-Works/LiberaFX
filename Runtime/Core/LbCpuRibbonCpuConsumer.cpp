@@ -213,6 +213,57 @@ auto CpuRibbonCpuConsumer::configureSystemTrail(const std::uint8_t systemId[16],
     return result;
 }
 
+auto CpuRibbonCpuConsumer::configureSpatial(double radius, std::size_t maxNeighbors,
+    std::size_t budget) noexcept -> Result
+{
+    auto keepAlive = weak_from_this().lock();
+    if (!keepAlive || !available())
+    {
+        return Result::Busy;
+    }
+    if (!rootOnly_ && !childScopes_)
+    {
+        return Result::UnsupportedBinary;
+    }
+    if (inputMode_ || frameMode_ || legacyAdvanced_ || trailEnabled_)
+    {
+        return Result::NotReady;
+    }
+    auto guard = Guard{active_};
+    const auto result = playback_->configureSpatial(radius, maxNeighbors, budget);
+    if (result == Result::Ok)
+    {
+        trailEnabled_ = true;
+    }
+    return result;
+}
+
+auto CpuRibbonCpuConsumer::configureSystemSpatial(const std::uint8_t systemId[16], double radius,
+    std::size_t maxNeighbors, std::size_t budget, std::size_t ownerCount) noexcept -> Result
+{
+    auto keepAlive = weak_from_this().lock();
+    if (!keepAlive || !available())
+    {
+        return Result::Busy;
+    }
+    if (!rootOnly_ && !childScopes_)
+    {
+        return Result::UnsupportedBinary;
+    }
+    if (inputMode_ || frameMode_ || legacyAdvanced_ || (trailEnabled_ && !systemTrails_))
+    {
+        return Result::NotReady;
+    }
+    auto guard = Guard{active_};
+    const auto result = playback_->configureSystemSpatial(systemId, radius, maxNeighbors, budget, ownerCount);
+    if (result == Result::Ok)
+    {
+        trailEnabled_ = true;
+        systemTrails_ = true;
+    }
+    return result;
+}
+
 auto CpuRibbonCpuConsumer::advance(double at, double delta) noexcept -> Result
 {
     auto keepAlive = weak_from_this().lock();

@@ -237,7 +237,7 @@ public static class ParticleTopology
             encoded["suspendedRibbon"] = System.Text.Json.Nodes.JsonNode.Parse(Encode(suspended).GetRawText());
             return JsonSerializer.SerializeToElement(encoded);
         }
-        if (settings is { Version: WidthProfileVersion or WidthWaveVersion or TrailVersion })
+        if (settings is { Version: WidthProfileVersion or WidthWaveVersion or TrailVersion or SpatialVersion })
         {
             var encoded = JsonSerializer.SerializeToNode(new
             {
@@ -259,6 +259,8 @@ public static class ParticleTopology
                 encoded["widthWave"] = JsonSerializer.SerializeToNode(wave, Json);
             if (settings.TrailSettings is { } trail)
                 encoded["trailSettings"] = JsonSerializer.SerializeToNode(trail, Json);
+            if (settings.SpatialSettings is { } spatial)
+                encoded["spatialSettings"] = JsonSerializer.SerializeToNode(spatial, Json);
             if (settings.TopologyId != Guid.Empty)
                 encoded["topologyId"] = JsonSerializer.SerializeToNode(settings.TopologyId);
             if (settings.TopologyName is { } topologyName)

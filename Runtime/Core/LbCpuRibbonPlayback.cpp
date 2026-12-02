@@ -780,6 +780,90 @@ auto CpuRibbonPlayback::configureSystemTrail(const std::uint8_t systemId[16], st
     }
 }
 
+auto CpuRibbonPlayback::configureSpatial(double radius, std::size_t maxNeighbors,
+    std::size_t budget) noexcept -> Result
+{
+    if (!impl_->isOwnerThread() || impl_->active)
+    {
+        return Result::Busy;
+    }
+    if (impl_->started || impl_->terminal || impl_->trailEnabled || impl_->availableOwners.empty())
+    {
+        return Result::NotReady;
+    }
+    for (auto& owner : impl_->availableOwners)
+    {
+        const auto result = owner->configureSpatial(radius, maxNeighbors, budget);
+        if (result != Result::Ok)
+        {
+            return impl_->fail(result, true);
+        }
+    }
+    impl_->trailEnabled = true;
+    return Result::Ok;
+}
+
+auto CpuRibbonPlayback::configureSystemSpatial(const std::uint8_t systemId[16], double radius,
+    std::size_t maxNeighbors, std::size_t budget, std::size_t ownerCount) noexcept -> Result
+{
+    if (!impl_->isOwnerThread() || impl_->active)
+    {
+        return Result::Busy;
+    }
+    if (impl_->started || impl_->terminal || !impl_->entries.empty())
+    {
+        return Result::NotReady;
+    }
+    if (!systemId || !ownerCount || ownerCount > impl_->streams.size() ||
+        impl_->trailBanks.size() >= cpuRibbonPlaybackMaxTrailSystems)
+    {
+        return Result::InvalidArgument;
+    }
+    if (impl_->trailEnabled && impl_->trailBanks.empty())
+    {
+        return Result::NotReady;
+    }
+    for (const auto& bank : impl_->trailBanks)
+    {
+        if (std::memcmp(bank.systemId.data(), systemId, 16) == 0)
+        {
+            return Result::InvalidArgument;
+        }
+    }
+    try
+    {
+        auto bank = Impl::TrailBank{};
+        std::copy_n(systemId, 16, bank.systemId.begin());
+        bank.available.reserve(ownerCount);
+        for (auto index = std::size_t{}; index < ownerCount; ++index)
+        {
+            auto owner = std::unique_ptr<CpuRibbonOwner>{};
+            auto result = CpuRibbonOwner::createPreparedForPlayback(impl_->relation, impl_->initialLimits, owner);
+            if (result == Result::Ok)
+            {
+                result = owner->configureSpatial(radius, maxNeighbors, budget);
+            }
+            if (result != Result::Ok)
+            {
+                return result;
+            }
+            bank.available.push_back(std::move(owner));
+        }
+        impl_->trailBanks.reserve(cpuRibbonPlaybackMaxTrailSystems);
+        impl_->trailBanks.push_back(std::move(bank));
+        impl_->trailEnabled = true;
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return Result::InsufficientWork;
+    }
+    catch (const std::length_error&)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
 auto CpuRibbonPlayback::synchronize() noexcept -> Result
 {
     if (!impl_->isOwnerThread() || impl_->active)

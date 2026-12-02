@@ -80,6 +80,9 @@ public:
     // before any frame; never combined with configureTrail.
     Result configureSystemTrail(const std::uint8_t systemId[16], std::size_t maxParticles,
         std::size_t maxPoints, double minDistance, std::size_t ownerCount) noexcept;
+    Result configureSpatial(double radius, std::size_t maxNeighbors, std::size_t budget) noexcept;
+    Result configureSystemSpatial(const std::uint8_t systemId[16], double radius,
+        std::size_t maxNeighbors, std::size_t budget, std::size_t ownerCount) noexcept;
     Result advance(double at, double delta) noexcept;
     // The engine reserves its physical slot first. ReserveFrame then reserves
     // the matching Core slot; no input or clock is changed on backpressure.

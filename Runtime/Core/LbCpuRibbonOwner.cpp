@@ -314,6 +314,14 @@ struct CpuRibbonOwner::Impl final {
     std::vector<RibbonStyle> styles;
     std::unique_ptr<internal::CpuTrailHistory> trail;
     std::unique_ptr<TrailScratch> trailScratch;
+    bool spatialEnabled = false;
+    double spatialRadius = 100.0;
+    std::size_t spatialMaxNeighbors = 4;
+    std::size_t spatialBudget = 1024;
+    std::vector<topology::Node> spatialNodes;
+    std::vector<topology::Cell> spatialCells;
+    std::vector<topology::Candidate> spatialCandidates;
+    std::vector<topology::Edge> spatialEdges;
     std::vector<PathNodeWork> pathNodes;
     std::vector<std::size_t> pathEdges, queue, pathIndices;
     std::vector<Path> paths;
@@ -710,6 +718,30 @@ struct CpuRibbonOwner::Impl final {
                 result != Result::InvalidArgument;
             return result;
         }
+        if (spatialEnabled && view.nodeCount >= 2)
+        {
+            if (view.nodeCount > spatialNodes.size())
+            {
+                fatal = true;
+                return Result::InsufficientWork;
+            }
+            for (auto index = std::size_t{}; index < view.nodeCount; ++index)
+            {
+                spatialNodes[index] = view.nodes[index];
+            }
+            auto writtenEdges = std::size_t{};
+            const auto spatialStatus = topology::buildSpatial(
+                spatialNodes.data(), view.nodeCount, spatialRadius, spatialMaxNeighbors, spatialBudget,
+                spatialCells.data(), spatialCells.size(),
+                spatialCandidates.data(), spatialCandidates.size(),
+                spatialEdges.data(), spatialEdges.size(), writtenEdges, relation);
+            if (spatialStatus != Result::Ok)
+            {
+                fatal = spatialStatus != Result::InsufficientWork;
+                return spatialStatus;
+            }
+            view = View{spatialNodes.data(), view.nodeCount, spatialEdges.data(), writtenEdges};
+        }
         const auto work = RibbonWork{pathNodes.data(), pathNodes.size(),
             pathEdges.data(), pathEdges.size(), queue.data(), queue.size(),
             paths.data(), paths.size(), pathIndices.data(), pathIndices.size(),
@@ -772,6 +804,42 @@ Result CpuRibbonOwner::configureTrail(std::size_t maxParticles, std::size_t maxP
         auto scratch = std::make_unique<Impl::TrailScratch>(maxParticles, maxPoints);
         owner.trail = std::move(trail);
         owner.trailScratch = std::move(scratch);
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+Result CpuRibbonOwner::configureSpatial(double radius, std::size_t maxNeighbors, std::size_t budget) noexcept
+{
+    auto& owner = *impl_;
+    if (owner.active)
+    {
+        return Result::Busy;
+    }
+    if (owner.processed || owner.terminal || owner.trail || owner.spatialEnabled)
+    {
+        return Result::NotReady;
+    }
+    if (!std::isfinite(radius) || radius <= 0 || radius > 1e15 ||
+        maxNeighbors < 1 || maxNeighbors > 64 || budget < 1 || budget > 65536)
+    {
+        return Result::InvalidArgument;
+    }
+    try
+    {
+        const auto nodeCap = owner.capturedNodes.size();
+        const auto edgeCap = nodeCap * maxNeighbors;
+        owner.spatialNodes.resize(nodeCap);
+        owner.spatialCells.resize(nodeCap > 0 ? nodeCap : 1);
+        owner.spatialCandidates.resize(nodeCap > 0 ? nodeCap : 1);
+        owner.spatialEdges.resize(edgeCap > 0 ? edgeCap : 1);
+        owner.spatialRadius = radius;
+        owner.spatialMaxNeighbors = maxNeighbors;
+        owner.spatialBudget = budget;
+        owner.spatialEnabled = true;
         return Result::Ok;
     }
     catch (const std::bad_alloc&)
