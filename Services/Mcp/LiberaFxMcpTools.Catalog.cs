@@ -231,7 +231,7 @@ public sealed partial class LiberaFxMcpTools
             try
             {
                 var snapshot = activeGraph.Graph.Document.CreateSnapshot();
-                var selection = ExperimentalCpuRibbonAuthoring.Collect(snapshot);
+                var selection = CpuRibbonAuthoring.Collect(snapshot);
                 var drafts = ParticleTopology.DescribeDrafts(snapshot).ToDictionary(draft => draft.NodeId);
                 return JsonSerializer.Serialize(new
                 {
@@ -241,9 +241,9 @@ public sealed partial class LiberaFxMcpTools
                         entry.ScopePath, entry.SystemId, entry.RibbonRendererId, entry.SpriteRendererId
                     }),
                     runtimeInstanceSelectionRequired = false,
-                    exportAvailable = ExperimentalCpuRibbonAuthoring.EffectExportAvailable,
-                    mixedExportAvailable = ExperimentalCpuRibbonAuthoring.MixedExportAvailable, verified = false,
-                    limitations = ExperimentalCpuRibbonAuthoring.MixedExportAvailable
+                    exportAvailable = CpuRibbonAuthoring.EffectExportAvailable,
+                    mixedExportAvailable = CpuRibbonAuthoring.MixedExportAvailable, verified = false,
+                    limitations = CpuRibbonAuthoring.MixedExportAvailable
                         ? "Experimental Unreal 5.8 DX12 cooked Game source implementation; build, playback and pixels are unverified. Mixed output needs a GPU Ribbon. Child Force is source-connected for multi-system effects and single Spawnable CPU Ribbon. GPU actual-material PIE and Local, nonempty procedural resources, Fluid, standalone CPU Sprite-only systems and other CPU renderer kinds are unsupported. GPU large-world precision is not guaranteed."
                         : "Experimental Unreal source implementation; build and playback are unverified. CPU/GPU mixing, standalone Sprite-only systems and other renderer kinds are unsupported."
                 }, JsonOptions);
@@ -330,7 +330,7 @@ public sealed partial class LiberaFxMcpTools
                 {
                     if (!MainViewModel.TryGetCpuDiagnosticSelection(snapshot, node.Id, out var renderer, out _))
                         throw new InvalidOperationException("Select one root CPU Particle with one Sprite renderer and one Engine Material.");
-                    _ = ExperimentalCpuRibbonPackage.ValidateDiagnosticGraph(snapshot, node.Id, renderer);
+                    _ = CpuRibbonPackage.ValidateDiagnosticGraph(snapshot, node.Id, renderer);
                     var settings = ParticleTopology.Read(node.Parameters)!;
                     topology = settings.Topology == ParticleTopologyMode.Trail ? "Trail" : "Chain";
                     mode = settings.Ribbon.ToString();

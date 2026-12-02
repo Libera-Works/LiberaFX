@@ -603,10 +603,10 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     public ICommand? ExportRibbonMaterialCommand { get; }
     public ICommand? ExportGpuSpawnableRibbonCommand { get; }
     public ICommand? ExportCpuRibbonEffectCommand { get; }
-    public bool CanExportCpuRibbonEffect => ExperimentalCpuRibbonAuthoring.EffectExportAvailable;
+    public bool CanExportCpuRibbonEffect => CpuRibbonAuthoring.EffectExportAvailable;
     public bool ShowCpuRibbonEffectPending => HasCpuRibbonDiagnostic && !CanExportCpuRibbonEffect;
     public string CpuRibbonEffectHelp => LocalizationService.Shared.Get(!CanExportCpuRibbonEffect
-        ? "SharedRibbon.EffectPending" : ExperimentalCpuRibbonAuthoring.MixedExportAvailable
+        ? "SharedRibbon.EffectPending" : CpuRibbonAuthoring.MixedExportAvailable
             ? "SharedRibbon.MixedHelp" : "SharedRibbon.EffectHelp");
     public bool ShowRootRibbonColorTest => _graph.IsRootGraph;
     public bool ShowRootRibbonSelectionHint => ShowRootRibbonColorTest && !CanExportRibbonDiagnostic &&

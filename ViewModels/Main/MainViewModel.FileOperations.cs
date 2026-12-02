@@ -199,7 +199,7 @@ public sealed partial class MainViewModel
 
     private async Task ExportCpuRibbonEffectAsync()
     {
-        if (!ExperimentalCpuRibbonAuthoring.EffectExportAvailable)
+        if (!CpuRibbonAuthoring.EffectExportAvailable)
         {
             SetFileStatus("SharedRibbon.EffectPending");
             return;
@@ -217,12 +217,12 @@ public sealed partial class MainViewModel
         IStorageFile? file = null;
         try
         {
-            var selection = ExperimentalCpuRibbonAuthoring.Collect(snapshot);
-            var mixed = ExperimentalCpuRibbonAuthoring.ContainsGpu(snapshot);
-            if (mixed && !ExperimentalCpuRibbonAuthoring.MixedExportAvailable)
+            var selection = CpuRibbonAuthoring.Collect(snapshot);
+            var mixed = CpuRibbonAuthoring.ContainsGpu(snapshot);
+            if (mixed && !CpuRibbonAuthoring.MixedExportAvailable)
                 throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.MixedPending"));
             if (!mixed)
-                ExperimentalCpuRibbonPackage.ValidateEffectEntries(selection.Projected, selection.Entries);
+                CpuRibbonPackage.ValidateEffectEntries(selection.Projected, selection.Entries);
             var peers = PreviewTelemetry.Clients()
                 .Where(peer => PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
             if (peers.Length != 1)
@@ -247,14 +247,14 @@ public sealed partial class MainViewModel
                 throw new InvalidOperationException(LocalizationService.Shared.Get("SpawnableRibbon.Changed"));
             if (mixed)
             {
-                var delivery = ExperimentalCpuRibbonAuthoring.PrepareMixedDelivery(path, snapshot, context.Resolver);
+                var delivery = CpuRibbonAuthoring.PrepareMixedDelivery(path, snapshot, context.Resolver);
                 ExperimentalGpuSpawnableRibbonPackage.SaveMixed(delivery.Plan, delivery.Package, delivery.Manifest,
                     delivery.Prototypes);
                 SetFileStatus("SharedRibbon.MixedSaved", file.Name, delivery.Prototypes.Count);
             }
             else
             {
-                ExperimentalCpuRibbonPackage.SaveEffectDelivery(path, selection.Projected, context.Resolver, selection.Entries);
+                CpuRibbonPackage.SaveEffectDelivery(path, selection.Projected, context.Resolver, selection.Entries);
                 SetFileStatus("SharedRibbon.EffectSaved", file.Name,
                     Path.GetFileName(Path.ChangeExtension(path, ".lfxribbon.json")));
             }
@@ -354,13 +354,13 @@ public sealed partial class MainViewModel
                     throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.ChildExportPending"));
                 deliverySnapshot = CpuParticleSchema.RemoveChildSharedRendererRoles(snapshot, instancePath,
                     selected.Id, out ribbon, out sprite);
-                var sharedProfile = ExperimentalCpuRibbonPackage.ValidateChildSharedSpriteGraph(
+                var sharedProfile = CpuRibbonPackage.ValidateChildSharedSpriteGraph(
                     deliverySnapshot, templateId, selected.Id, ribbon, sprite);
                 materialId = sharedProfile.MaterialId;
                 spriteMaterialId = sharedProfile.SpriteMaterialId;
             }
             else
-                materialId = ExperimentalCpuRibbonPackage.ValidateChildAuthoredMaterialGraph(snapshot, templateId, selected.Id).MaterialNodeId;
+                materialId = CpuRibbonPackage.ValidateChildAuthoredMaterialGraph(snapshot, templateId, selected.Id).MaterialNodeId;
             var peers = PreviewTelemetry.Clients()
                 .Where(peer => PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
             if (peers.Length != 1)
@@ -390,10 +390,10 @@ public sealed partial class MainViewModel
                 workspace.SelectedNode?.Id != selected.Id || !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
                 throw new InvalidOperationException(LocalizationService.Shared.Get("SpawnableRibbon.Changed"));
             if (shared)
-                ExperimentalCpuRibbonPackage.SaveChildSharedSpriteDelivery(path, deliverySnapshot, resolver,
+                CpuRibbonPackage.SaveChildSharedSpriteDelivery(path, deliverySnapshot, resolver,
                     templateId, selected.Id, ribbon, sprite);
             else
-                ExperimentalCpuRibbonPackage.SaveChildAuthoredMaterialDelivery(path, snapshot, resolver, templateId, selected.Id);
+                CpuRibbonPackage.SaveChildAuthoredMaterialDelivery(path, snapshot, resolver, templateId, selected.Id);
             SetFileStatus("Cpu.MaterialExperiment.SavedPair", file.Name,
                 Path.GetFileName(Path.ChangeExtension(path, ".lfxribbon.json")));
         }
@@ -425,7 +425,7 @@ public sealed partial class MainViewModel
                     out var ribbon, out var sprite, out var error))
                 throw new InvalidOperationException(LocalizationService.Shared.Get(error));
             var sanitized = CpuParticleSchema.RemoveSharedRendererRoles(snapshot, selected.Id, out _, out _);
-            var profile = ExperimentalCpuRibbonPackage.ValidateSharedSpriteGraph(sanitized, selected.Id, ribbon, sprite);
+            var profile = CpuRibbonPackage.ValidateSharedSpriteGraph(sanitized, selected.Id, ribbon, sprite);
             var peers = PreviewTelemetry.Clients()
                 .Where(peer => PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
             if (peers.Length != 1)
@@ -451,7 +451,7 @@ public sealed partial class MainViewModel
                 workspace.SelectedNodes.Count != 1 || workspace.SelectedNode?.Id != selected.Id ||
                 !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
                 throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.MaterialExperiment.Changed"));
-            ExperimentalCpuRibbonPackage.SaveSharedSpriteDelivery(path, sanitized, resolver, selected.Id, ribbon, sprite);
+            CpuRibbonPackage.SaveSharedSpriteDelivery(path, sanitized, resolver, selected.Id, ribbon, sprite);
             SetFileStatus("Cpu.SharedRoles.Saved", file.Name, Path.GetFileName(Path.ChangeExtension(path, ".lfxribbon.json")));
         }
         catch (OperationCanceledException) { }
@@ -478,7 +478,7 @@ public sealed partial class MainViewModel
             var snapshot = workspace.CreateSnapshot();
             if (snapshot.Nodes.Count != 1 || snapshot.Nodes[0].Id != selected.Id)
                 throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.SpriteTopology.SelectRoot"));
-            var bytes = ExperimentalCpuSpriteTopologyPackage.CompileAuthored(snapshot);
+            var bytes = CpuSpriteTopologyPackage.CompileAuthored(snapshot);
             file = await _storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = LocalizationService.Shared.Get("Cpu.SpriteTopology.Picker"),
@@ -531,7 +531,7 @@ public sealed partial class MainViewModel
         var snapshot = workspace.CreateSnapshot();
         var gpu = GpuParticleEditorService.IsGpu(selected.Definition.Kind);
         Guid rendererId = Guid.Empty, materialNodeId = Guid.Empty;
-        var cpuAuthored = !gpu && ExperimentalCpuRibbonPackage.HasAuthoredMaterialSource(
+        var cpuAuthored = !gpu && CpuRibbonPackage.HasAuthoredMaterialSource(
             ParticleTopology.Read(selected.Parameters));
         if (directMaterial && !cpuAuthored && ParticleTopology.DescribeDrafts(snapshot).Count != 0)
         {
@@ -555,9 +555,9 @@ public sealed partial class MainViewModel
                 if (gpu)
                     materialNodeId = ExperimentalGpuRibbonDelivery.ValidateGraphProfile(snapshot, selected.Id).Material.Id;
                 else if (cpuAuthored)
-                    ExperimentalCpuRibbonPackage.ValidateAuthoredMaterialGraph(snapshot, selected.Id, rendererId);
+                    CpuRibbonPackage.ValidateAuthoredMaterialGraph(snapshot, selected.Id, rendererId);
                 else
-                    ExperimentalCpuRibbonPackage.ValidateGraphProfile(snapshot, selected.Id, rendererId);
+                    CpuRibbonPackage.ValidateGraphProfile(snapshot, selected.Id, rendererId);
             }
             catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException)
             {
@@ -576,7 +576,7 @@ public sealed partial class MainViewModel
             try
             {
                 if (gpu) ExperimentalGpuRibbonDiagnostic.ValidateGraphProfile(snapshot, selected.Id);
-                else ExperimentalCpuRibbonPackage.ValidateDiagnosticGraph(snapshot, selected.Id, rendererId);
+                else CpuRibbonPackage.ValidateDiagnosticGraph(snapshot, selected.Id, rendererId);
             }
             catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException)
             {
@@ -628,11 +628,11 @@ public sealed partial class MainViewModel
             if (directMaterial && gpu)
                 ExperimentalGpuRibbonDelivery.SaveCookedCarrier(path, snapshot, resolver!, selected.Id);
             else if (directMaterial && cpuAuthored)
-                ExperimentalCpuRibbonPackage.SaveAuthoredMaterialDelivery(path, snapshot, resolver!, selected.Id, rendererId);
+                CpuRibbonPackage.SaveAuthoredMaterialDelivery(path, snapshot, resolver!, selected.Id, rendererId);
             else if (directMaterial)
-                ExperimentalCpuRibbonPackage.SaveDirectMaterialDelivery(path, snapshot, resolver!, selected.Id, rendererId, 1, 1);
+                CpuRibbonPackage.SaveDirectMaterialDelivery(path, snapshot, resolver!, selected.Id, rendererId, 1, 1);
             else if (gpu) ExperimentalGpuRibbonDiagnostic.Save(path, snapshot, project!, selected.Id);
-            else ExperimentalCpuRibbonPackage.SaveColorDiagnosticDelivery(path, snapshot, resolver!, selected.Id, rendererId);
+            else CpuRibbonPackage.SaveColorDiagnosticDelivery(path, snapshot, resolver!, selected.Id, rendererId);
             SetFileStatus(directMaterial ? "Cpu.MaterialExperiment.SavedPair" :
                 gpu ? "Gpu.Diagnostic.SavedPair" : "Cpu.Diagnostic.SavedPair",
                 file.Name, Path.GetFileName(Path.ChangeExtension(path, ".lfxribbon.json")));

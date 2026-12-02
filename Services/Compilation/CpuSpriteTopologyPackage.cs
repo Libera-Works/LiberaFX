@@ -7,7 +7,7 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Services.Compilation;
 
 // Experimental private carrier; ordinary export must not emit this format.
-internal static class ExperimentalCpuSpriteTopologyPackage
+internal static class CpuSpriteTopologyPackage
 {
     internal enum Direction : byte { Outgoing, Incoming, Either }
     internal enum Aggregate : byte { Sum, Average, Minimum, Maximum }
@@ -169,8 +169,8 @@ internal static class ExperimentalCpuSpriteTopologyPackage
             package.DestroyRoutes.Count != 0 || package.SignalRoutes.Count != 0 || package.GameIoPorts.Count != 0 ||
             package.HasDeferredSignals || package.HasChildDeferredSignals ||
             package.OnStartNodeId is not null || package.OnDestroyNodeId is not null ||
-            !ExperimentalCpuRibbonPackage.IsEmptyParent(package.ParentBytecode) ||
-            !ExperimentalCpuRibbonPackage.HasCpuProfile(package.CpuPrograms, contract.SystemId) ||
+            !CpuRibbonPackage.IsEmptyParent(package.ParentBytecode) ||
+            !CpuRibbonPackage.HasCpuProfile(package.CpuPrograms, contract.SystemId) ||
             package.CpuPrograms.Length < 56 ||
             BinaryPrimitives.ReadUInt32LittleEndian(package.CpuPrograms.AsSpan(24, 4)) is < 1 or > 256 ||
             BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(package.CpuPrograms.AsSpan(48, 8))) != 0 ||

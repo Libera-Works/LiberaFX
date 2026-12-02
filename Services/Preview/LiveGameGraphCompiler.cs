@@ -27,8 +27,8 @@ public static class LiveGameGraphCompiler
         {
             if (resourceContext is null)
                 throw new NotSupportedException("Live Game Ribbon preview requires one connected Unreal Resource Identity peer.");
-            var selection = ExperimentalCpuRibbonAuthoring.Collect(graph);
-            var (ribbonBytes, _) = ExperimentalCpuRibbonPackage.CompileEffectDelivery(
+            var selection = CpuRibbonAuthoring.Collect(graph);
+            var (ribbonBytes, _) = CpuRibbonPackage.CompileEffectDelivery(
                 selection.Projected, resourceContext.Resolver, selection.Entries);
             if (ribbonBytes.Length > 16 * 1024 * 1024)
                 throw new NotSupportedException("UnsupportedBinary: live package exceeds 16 MiB.");

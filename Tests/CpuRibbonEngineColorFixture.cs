@@ -27,11 +27,11 @@ internal static class CpuRibbonEngineColorFixture
         var schema = BinaryPrimitives.ReadUInt16LittleEndian(source.AsSpan(sectionOffset + 4, 2));
         var decoded = schema switch
         {
-            3 => ExperimentalCpuRibbonPackage.DeserializeColorDiagnostic(source, sourceProject, "unreal.object-path"),
-            5 => ExperimentalCpuRibbonPackage.DeserializeCrossDiagnostic(source, sourceProject, "unreal.object-path"),
-            7 => ExperimentalCpuRibbonPackage.DeserializeWidthDiagnostic(source, sourceProject, "unreal.object-path"),
-            9 => ExperimentalCpuRibbonPackage.DeserializeWaveDiagnostic(source, sourceProject, "unreal.object-path"),
-            11 => ExperimentalCpuRibbonPackage.DeserializeTrailDiagnostic(source, sourceProject, "unreal.object-path"),
+            3 => CpuRibbonPackage.DeserializeColorDiagnostic(source, sourceProject, "unreal.object-path"),
+            5 => CpuRibbonPackage.DeserializeCrossDiagnostic(source, sourceProject, "unreal.object-path"),
+            7 => CpuRibbonPackage.DeserializeWidthDiagnostic(source, sourceProject, "unreal.object-path"),
+            9 => CpuRibbonPackage.DeserializeWaveDiagnostic(source, sourceProject, "unreal.object-path"),
+            11 => CpuRibbonPackage.DeserializeTrailDiagnostic(source, sourceProject, "unreal.object-path"),
             _ => throw new InvalidDataException("Fixture source must be a validated Unreal color diagnostic.")
         };
         var d = decoded.Descriptor;

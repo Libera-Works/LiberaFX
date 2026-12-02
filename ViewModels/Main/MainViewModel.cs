@@ -270,7 +270,7 @@ public partial class MainViewModel : ViewModelBase
         ExportCpuRibbonSpriteCommand = new AsyncRelayCommand(ExportCpuRibbonSpriteAsync,
             () => CpuRibbonSpriteExportAvailable && ActiveDocument is not null);
         ExportCpuRibbonEffectCommand = new AsyncRelayCommand(ExportCpuRibbonEffectAsync,
-            () => ExperimentalCpuRibbonAuthoring.EffectExportAvailable && ActiveDocument is not null);
+            () => CpuRibbonAuthoring.EffectExportAvailable && ActiveDocument is not null);
         ExportGpuSpawnableRibbonCommand = new AsyncRelayCommand(ExportGpuSpawnableRibbonAsync, () => ActiveDocument is not null);
         _dockFactory = new DockFactory(ActiveGraphProvider, initialDocument, this);
         Layout = _dockFactory.CreateLayout();

@@ -25,7 +25,7 @@ internal static class ExperimentalGpuSpawnableRibbonPackage
         ArgumentNullException.ThrowIfNull(context);
         if (ParticleTopology.DescribeDrafts(graph).Any(draft => draft.Backend == ParticleTopologyBackend.CPU) ||
             CpuParticleSchema.ContainsSharedRendererRoles(graph))
-            throw new InvalidDataException(ExperimentalCpuRibbonAuthoring.MixedExportAvailable
+            throw new InvalidDataException(CpuRibbonAuthoring.MixedExportAvailable
                 ? "This effect contains a CPU Ribbon. Select it and use the experimental Ribbon effect export for the complete mixed effect."
                 : "CPU Ribbon topology and GPU Ribbon effect delivery cannot be combined yet.");
         var (prototypes, references) = CompileReferences(graph, context);

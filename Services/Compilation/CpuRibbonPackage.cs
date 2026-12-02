@@ -8,7 +8,7 @@ using LiberaFx.Services.Assets;
 namespace LiberaFx.Services.Compilation;
 
 // Private fixture/adapter path. This is not the Trail/Chain authoring contract.
-internal static partial class ExperimentalCpuRibbonPackage
+internal static partial class CpuRibbonPackage
 {
     internal sealed record Descriptor(Guid SystemId, Guid RendererId, Guid MaterialResourceId,
         Guid ProjectId, uint Relation, double WidthScale, string Engine, string BindingFormat, string MaterialBinding,
@@ -316,7 +316,7 @@ internal static partial class ExperimentalCpuRibbonPackage
             }
             // The unchanged strict validator rejects any other key, including
             // textures and inputs, a non-white texture and animation.
-            ExperimentalCpuSpriteTopologyPackage.ValidateWhiteSpriteScene(whiteScene, systemId, spriteRendererId);
+            CpuSpriteTopologyPackage.ValidateWhiteSpriteScene(whiteScene, systemId, spriteRendererId);
             return path;
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or

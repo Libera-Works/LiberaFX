@@ -346,13 +346,13 @@ internal static class ParticleTopologyAuthoringTests
         var snapshot = graph.CreateSnapshot();
         var renderer = snapshot.Nodes.Single().ChildGraph!.Nodes.Single(node =>
             CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
-        var contract = new ExperimentalCpuSpriteTopologyPackage.Contract(cpu.Id, renderer.Id,
-            ExperimentalCpuSpriteTopologyPackage.Direction.Either,
-            ExperimentalCpuSpriteTopologyPackage.Aggregate.Average,
-            ExperimentalCpuSpriteTopologyPackage.Empty.KeepInput, false, 65792);
+        var contract = new CpuSpriteTopologyPackage.Contract(cpu.Id, renderer.Id,
+            CpuSpriteTopologyPackage.Direction.Either,
+            CpuSpriteTopologyPackage.Aggregate.Average,
+            CpuSpriteTopologyPackage.Empty.KeepInput, false, 65792);
         var history = graph.History.CurrentNodeId;
-        var bytes = ExperimentalCpuSpriteTopologyPackage.Compile(snapshot, contract);
-        var (basePackage, read) = ExperimentalCpuSpriteTopologyPackage.Read(bytes);
+        var bytes = CpuSpriteTopologyPackage.Compile(snapshot, contract);
+        var (basePackage, read) = CpuSpriteTopologyPackage.Read(bytes);
         Require(read == contract && graph.History.CurrentNodeId == history &&
             GraphSnapshot.ContentEquals(snapshot, graph.CreateSnapshot()),
             "Private Sprite fixture retains its explicit contract without editing authoring history.");
@@ -362,8 +362,8 @@ internal static class ParticleTopologyAuthoringTests
         var authored = graph.CreateSnapshot();
         Require(CpuSpriteTopology.Read(cpu.Parameters) is { Direction: "Either", Budget: 65792 },
             "Explicit Sprite settings are persisted on the CPU system.");
-        var authoredBytes = ExperimentalCpuSpriteTopologyPackage.CompileAuthored(authored);
-        Require(ExperimentalCpuSpriteTopologyPackage.Read(authoredBytes).Contract == contract,
+        var authoredBytes = CpuSpriteTopologyPackage.CompileAuthored(authored);
+        Require(CpuSpriteTopologyPackage.Read(authoredBytes).Contract == contract,
             "Author settings map to the private descriptor.");
         graph.SelectNode(cpu);
         using (var pane = new NodePropertiesPaneViewModel(provider))
@@ -398,7 +398,7 @@ internal static class ParticleTopologyAuthoringTests
             CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
         Require(pastedRenderer.Id != renderer.Id && CpuSpriteTopology.Read(pastedSystem.Parameters)?.RendererId == pastedRenderer.Id,
             "Copy/paste remaps the explicitly bound Sprite renderer.");
-        _ = ExperimentalCpuSpriteTopologyPackage.CompileAuthored(pasted.CreateSnapshot());
+        _ = CpuSpriteTopologyPackage.CompileAuthored(pasted.CreateSnapshot());
         var beforeInvalid = graph.CreateSnapshot();
         try
         {
@@ -425,26 +425,26 @@ internal static class ParticleTopologyAuthoringTests
             var malformed = bytes.ToArray();
             var section = bytes.Length - 60;
             malformed[section + offset] = value;
-            try { ExperimentalCpuSpriteTopologyPackage.Read(malformed); throw new Exception("Malformed fixture accepted."); }
+            try { CpuSpriteTopologyPackage.Read(malformed); throw new Exception("Malformed fixture accepted."); }
             catch (InvalidDataException) { }
         }
         var wrongRenderer = bytes.ToArray();
         wrongRenderer[wrongRenderer.Length - 60 + 24] ^= 0x80;
-        try { ExperimentalCpuSpriteTopologyPackage.Read(wrongRenderer); throw new Exception("Mismatched renderer accepted."); }
+        try { CpuSpriteTopologyPackage.Read(wrongRenderer); throw new Exception("Mismatched renderer accepted."); }
         catch (InvalidDataException) { }
-        try { ExperimentalCpuSpriteTopologyPackage.Read(bytes.AsSpan(0, bytes.Length - 1)); throw new Exception("Truncated fixture accepted."); }
+        try { CpuSpriteTopologyPackage.Read(bytes.AsSpan(0, bytes.Length - 1)); throw new Exception("Truncated fixture accepted."); }
         catch (InvalidDataException) { }
         var extraData = bytes.Concat(new byte[] { 0 }).ToArray();
         BinaryPrimitives.WriteInt64LittleEndian(extraData.AsSpan(8, 8), extraData.Length);
-        try { ExperimentalCpuSpriteTopologyPackage.Read(extraData); throw new Exception("Trailing bytes accepted."); }
+        try { CpuSpriteTopologyPackage.Read(extraData); throw new Exception("Trailing bytes accepted."); }
         catch (InvalidDataException) { }
         var oversizedBase = bytes.ToArray();
         BinaryPrimitives.WriteInt32LittleEndian(oversizedBase.AsSpan(24, 4), 256 * 1024 * 1024 + 1);
-        try { ExperimentalCpuSpriteTopologyPackage.Read(oversizedBase); throw new Exception("Oversized base accepted."); }
+        try { CpuSpriteTopologyPackage.Read(oversizedBase); throw new Exception("Oversized base accepted."); }
         catch (InvalidDataException) { }
         foreach (var budget in new ulong[] { 0, 65793 })
         {
-            try { ExperimentalCpuSpriteTopologyPackage.Compile(snapshot, contract with { Budget = budget }); throw new Exception("Invalid budget accepted."); }
+            try { CpuSpriteTopologyPackage.Compile(snapshot, contract with { Budget = budget }); throw new Exception("Invalid budget accepted."); }
             catch (InvalidDataException) { }
         }
         var system = snapshot.Nodes.Single();
@@ -461,7 +461,7 @@ internal static class ParticleTopologyAuthoringTests
                 Nodes = child.Nodes.Select(node => node.Id == renderer.Id ? tooLargeScale : node).ToArray()
             } }]
         };
-        try { ExperimentalCpuSpriteTopologyPackage.Compile(invalidScale, contract); throw new Exception("Oversized Sprite scale accepted."); }
+        try { CpuSpriteTopologyPackage.Compile(invalidScale, contract); throw new Exception("Oversized Sprite scale accepted."); }
         catch (InvalidDataException) { }
         var tinyRenderer = renderer with
         {
@@ -475,10 +475,10 @@ internal static class ParticleTopologyAuthoringTests
                 Nodes = child.Nodes.Select(node => node.Id == renderer.Id ? tinyRenderer : node).ToArray()
             } }]
         };
-        try { ExperimentalCpuSpriteTopologyPackage.Compile(tinyScale, contract); throw new Exception("Float-underflow Sprite scale accepted."); }
+        try { CpuSpriteTopologyPackage.Compile(tinyScale, contract); throw new Exception("Float-underflow Sprite scale accepted."); }
         catch (InvalidDataException) { }
         var extra = new GraphNodeSnapshot(Guid.NewGuid(), GraphNodeKind.Float, "extra", 0, 0, "Float", GraphPortCategory.Parameter);
-        try { ExperimentalCpuSpriteTopologyPackage.Compile(snapshot with { Nodes = [.. snapshot.Nodes, extra] }, contract); throw new Exception("Multiple root nodes accepted."); }
+        try { CpuSpriteTopologyPackage.Compile(snapshot with { Nodes = [.. snapshot.Nodes, extra] }, contract); throw new Exception("Multiple root nodes accepted."); }
         catch (InvalidDataException) { }
     }
 

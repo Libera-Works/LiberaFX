@@ -4,7 +4,7 @@ using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Compilation;
 
-internal static class ExperimentalCpuRibbonAuthoring
+internal static class CpuRibbonAuthoring
 {
     internal static bool EffectExportAvailable => true;
     internal static bool MixedExportAvailable => true;
@@ -40,7 +40,7 @@ internal static class ExperimentalCpuRibbonAuthoring
         var selection = CollectMixed(root, resolver);
         var plan = ExperimentalGpuSpawnableRibbonPackage.CreateOutputPlan(path, selection.GpuPrototypes,
             includeCpuCompanion: true);
-        var (package, manifest) = ExperimentalCpuRibbonPackage.CompileMixedDelivery(selection.Cpu.Projected,
+        var (package, manifest) = CpuRibbonPackage.CompileMixedDelivery(selection.Cpu.Projected,
             resolver, selection.Cpu.Entries, selection.GpuReferences, plan.Index);
         return new(plan, package, manifest, selection.GpuPrototypes);
     }
@@ -53,14 +53,14 @@ internal static class ExperimentalCpuRibbonAuthoring
         var incomplete = drafts.FirstOrDefault(draft => draft.Settings.Version == ParticleTopology.CurrentVersion);
         if (incomplete is not null)
             throw new InvalidDataException($"Particle system {incomplete.NodeId:D} has a topology draft. Attach its renderer or delete the draft before export.");
-        if (drafts.Count is < 1 or > ExperimentalCpuRibbonPackage.EffectMaxEntries)
+        if (drafts.Count is < 1 or > CpuRibbonPackage.EffectMaxEntries)
             throw new InvalidDataException("A CPU Ribbon effect needs 1..8 Ribbon systems.");
         var entries = new List<CpuRibbonEffectEntry>();
         var projected = root;
         foreach (var draft in drafts)
         {
             if (draft.Backend != ParticleTopologyBackend.CPU || draft.Settings.TopologyId == Guid.Empty ||
-                !ExperimentalCpuRibbonPackage.HasAuthoredMaterialSource(draft.Settings))
+                !CpuRibbonPackage.HasAuthoredMaterialSource(draft.Settings))
                 throw new InvalidDataException("Every CPU Ribbon effect entry requires a saved topology identity and an authored CPU Ribbon.");
             var scope = root;
             foreach (var id in draft.ContainerPath)

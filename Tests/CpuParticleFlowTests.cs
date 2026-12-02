@@ -325,7 +325,7 @@ internal static class CpuParticleFlowTests
             Require(CpuParticleSchema.TryResolveSharedRendererRoles(withoutA, b.Id, out _, out _, out _) &&
                 CpuParticleSchema.ContainsSharedRendererRoles(withoutA),
                 "Projecting one role must retain the other system's roles.");
-            var selection = ExperimentalCpuRibbonAuthoring.Collect(multiSnapshot);
+            var selection = CpuRibbonAuthoring.Collect(multiSnapshot);
             Require(selection.Entries.Count == 2 && !CpuParticleSchema.ContainsSharedRendererRoles(selection.Projected) &&
                 selection.Entries.Single(entry => entry.SystemId == a.Id).RibbonRendererId == roleA.RibbonRendererId &&
                 selection.Entries.Single(entry => entry.SystemId == b.Id).SpriteRendererId == roleB.SpriteRendererId &&
@@ -366,7 +366,7 @@ internal static class CpuParticleFlowTests
                     JsonElement.DeepEquals(ParticleTopology.Encode(draft.SuspendedRibbon),
                         ParticleTopology.Encode(original with { TopologyId = Guid.Empty, TopologyName = null })),
                     "Removing the Ribbon must retain its complete topology as an unexportable draft.");
-                try { ExperimentalCpuRibbonAuthoring.Collect(removed); throw new Exception("Draft exported."); }
+                try { CpuRibbonAuthoring.Collect(removed); throw new Exception("Draft exported."); }
                 catch (InvalidDataException ex) { Require(ex.Message.Contains("topology draft"), "Draft export reports the missing renderer."); }
                 Require(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
                     history.Redo() && GraphSnapshot.ContentEquals(removed, graph.CreateSnapshot()),

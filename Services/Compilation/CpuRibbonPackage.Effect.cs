@@ -23,7 +23,7 @@ internal sealed record CpuRibbonEffectEntry(Guid TopologyId, IReadOnlyList<Guid>
 // author rules, then the whole effect is compiled once. The section lists
 // every entry; any CPU system, GPU scope, ordinary draw or Game I/O outside the
 // list is rejected, never dropped. CPU + GPU mixing is not part of LFRD 18.
-internal static partial class ExperimentalCpuRibbonPackage
+internal static partial class CpuRibbonPackage
 {
     internal const int EffectMaxEntries = 8;
     internal const int EffectSectionMaxBytes = 65536;

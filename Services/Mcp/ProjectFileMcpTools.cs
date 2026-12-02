@@ -83,7 +83,7 @@ public sealed class ProjectFileMcpTools
                 var snapshot = workspace.CreateSnapshot();
                 if (snapshot.Nodes.Count != 1 || snapshot.Nodes[0].Id != id)
                     throw new InvalidOperationException("Select the only root CPU system.");
-                var bytes = ExperimentalCpuSpriteTopologyPackage.CompileAuthored(snapshot);
+                var bytes = CpuSpriteTopologyPackage.CompileAuthored(snapshot);
                 using var stream = new FileStream(full, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                 await stream.WriteAsync(bytes);
                 return JsonSerializer.Serialize(new
@@ -128,7 +128,7 @@ public sealed class ProjectFileMcpTools
                 if (!CpuParticleSchema.TryResolveSharedRendererRoles(snapshot, id, out var ribbon, out var sprite, out var roleError))
                     throw new InvalidDataException(LocalizationService.Shared.Get(roleError));
                 var sanitized = CpuParticleSchema.RemoveSharedRendererRoles(snapshot, id, out _, out _);
-                var profile = ExperimentalCpuRibbonPackage.ValidateSharedSpriteGraph(sanitized, id, ribbon, sprite);
+                var profile = CpuRibbonPackage.ValidateSharedSpriteGraph(sanitized, id, ribbon, sprite);
                 var peers = documents.PreviewTelemetry.Clients()
                     .Where(peer => documents.PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
                 if (peers.Length != 1)
@@ -139,7 +139,7 @@ public sealed class ProjectFileMcpTools
                     !ReferenceEquals(documents.ActiveGraphProvider.Graph, workspace) || !workspace.IsRootGraph ||
                     !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
                     throw new InvalidOperationException("The document or graph changed; retry.");
-                ExperimentalCpuRibbonPackage.SaveSharedSpriteDelivery(full, sanitized, resolver, id, ribbon, sprite);
+                CpuRibbonPackage.SaveSharedSpriteDelivery(full, sanitized, resolver, id, ribbon, sprite);
                 return JsonSerializer.Serialize(new
                 {
                     path = full, companion = Path.ChangeExtension(full, ".lfxribbon.json"),
@@ -208,14 +208,14 @@ public sealed class ProjectFileMcpTools
                         throw new InvalidOperationException("Spawnable shared Ribbon and Sprite export is not yet available.");
                     deliverySnapshot = CpuParticleSchema.RemoveChildSharedRendererRoles(snapshot, instancePath,
                         id, out ribbon, out sprite);
-                    var sharedProfile = ExperimentalCpuRibbonPackage.ValidateChildSharedSpriteGraph(
+                    var sharedProfile = CpuRibbonPackage.ValidateChildSharedSpriteGraph(
                         deliverySnapshot, templateId, id, ribbon, sprite);
                     materialId = sharedProfile.MaterialId;
                     spriteMaterialId = sharedProfile.SpriteMaterialId;
                 }
                 else
                 {
-                    var profile = ExperimentalCpuRibbonPackage.ValidateChildAuthoredMaterialGraph(snapshot, templateId, id);
+                    var profile = CpuRibbonPackage.ValidateChildAuthoredMaterialGraph(snapshot, templateId, id);
                     ribbon = profile.RendererId;
                     materialId = profile.MaterialNodeId;
                 }
@@ -233,10 +233,10 @@ public sealed class ProjectFileMcpTools
                     !workspace.CurrentGraphPath.SequenceEqual(instancePath) || !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
                     throw new InvalidOperationException("The document, graph or Spawnable scope changed; retry.");
                 if (shared)
-                    ExperimentalCpuRibbonPackage.SaveChildSharedSpriteDelivery(full, deliverySnapshot, resolver,
+                    CpuRibbonPackage.SaveChildSharedSpriteDelivery(full, deliverySnapshot, resolver,
                         templateId, id, ribbon, sprite);
                 else
-                    ExperimentalCpuRibbonPackage.SaveChildAuthoredMaterialDelivery(full, snapshot, resolver, templateId, id);
+                    CpuRibbonPackage.SaveChildAuthoredMaterialDelivery(full, snapshot, resolver, templateId, id);
                 return JsonSerializer.Serialize(new
                 {
                     path = full, companion = Path.ChangeExtension(full, ".lfxribbon.json"),
@@ -263,7 +263,7 @@ public sealed class ProjectFileMcpTools
         ChatMcpExecution.RequireProjectFileAccess();
         try
         {
-            if (!ExperimentalCpuRibbonAuthoring.EffectExportAvailable)
+            if (!CpuRibbonAuthoring.EffectExportAvailable)
                 throw new InvalidOperationException("Experimental multi-system CPU Ribbon export is pending Unreal integration.");
             if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) ||
                 path.StartsWith(@"\\", StringComparison.Ordinal) ||
@@ -280,12 +280,12 @@ public sealed class ProjectFileMcpTools
                 if (!ReferenceEquals(documents.ActiveGraphProvider.Graph.Document, workspace))
                     throw new InvalidOperationException("The active document changed.");
                 var snapshot = workspace.CreateSnapshot();
-                var selection = ExperimentalCpuRibbonAuthoring.Collect(snapshot);
-                var mixed = ExperimentalCpuRibbonAuthoring.ContainsGpu(snapshot);
-                if (mixed && !ExperimentalCpuRibbonAuthoring.MixedExportAvailable)
+                var selection = CpuRibbonAuthoring.Collect(snapshot);
+                var mixed = CpuRibbonAuthoring.ContainsGpu(snapshot);
+                if (mixed && !CpuRibbonAuthoring.MixedExportAvailable)
                     throw new InvalidOperationException("Experimental mixed CPU/GPU Ribbon export is pending Unreal integration.");
                 if (!mixed)
-                    ExperimentalCpuRibbonPackage.ValidateEffectEntries(selection.Projected, selection.Entries);
+                    CpuRibbonPackage.ValidateEffectEntries(selection.Projected, selection.Entries);
                 var peers = documents.PreviewTelemetry.Clients()
                     .Where(peer => documents.PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
                 if (peers.Length != 1)
@@ -299,12 +299,12 @@ public sealed class ProjectFileMcpTools
                 IReadOnlyList<string>? outputs = null;
                 if (mixed)
                 {
-                    var delivery = ExperimentalCpuRibbonAuthoring.PrepareMixedDelivery(full, snapshot, context.Resolver);
+                    var delivery = CpuRibbonAuthoring.PrepareMixedDelivery(full, snapshot, context.Resolver);
                     outputs = ExperimentalGpuSpawnableRibbonPackage.SaveMixed(delivery.Plan, delivery.Package,
                         delivery.Manifest, delivery.Prototypes);
                 }
                 else
-                    ExperimentalCpuRibbonPackage.SaveEffectDelivery(full, selection.Projected, context.Resolver, selection.Entries);
+                    CpuRibbonPackage.SaveEffectDelivery(full, selection.Projected, context.Resolver, selection.Entries);
                 return JsonSerializer.Serialize(new
                 {
                     path = full, companion = Path.ChangeExtension(full, ".lfxribbon.json"),
@@ -402,13 +402,13 @@ public sealed class ProjectFileMcpTools
                 if (!MainViewModel.TryGetCpuDiagnosticSelection(snapshot, id, out var renderer, out var material))
                     throw new InvalidDataException("A root CPU system, one renderer and one Engine Material are required.");
                 var settings = ParticleTopology.Read(snapshot.Nodes.Single(node => node.Id == id).Parameters);
-                var authored = ExperimentalCpuRibbonPackage.HasAuthoredMaterialSource(settings);
+                var authored = CpuRibbonPackage.HasAuthoredMaterialSource(settings);
                 if (directMaterial && authored)
-                    _ = ExperimentalCpuRibbonPackage.ValidateAuthoredMaterialGraph(snapshot, id, renderer);
+                    _ = CpuRibbonPackage.ValidateAuthoredMaterialGraph(snapshot, id, renderer);
                 else if (directMaterial)
-                    _ = ExperimentalCpuRibbonPackage.ValidateGraphProfile(snapshot, id, renderer);
+                    _ = CpuRibbonPackage.ValidateGraphProfile(snapshot, id, renderer);
                 else
-                    _ = ExperimentalCpuRibbonPackage.ValidateDiagnosticGraph(snapshot, id, renderer);
+                    _ = CpuRibbonPackage.ValidateDiagnosticGraph(snapshot, id, renderer);
                 var peers = documents.PreviewTelemetry.Clients()
                     .Where(peer => documents.PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
                 if (peers.Length != 1)
@@ -420,13 +420,13 @@ public sealed class ProjectFileMcpTools
                     !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
                     throw new InvalidOperationException("The document or graph changed; retry.");
                 if (directMaterial && authored)
-                    ExperimentalCpuRibbonPackage.SaveAuthoredMaterialDelivery(full, snapshot, resolver, id, renderer);
+                    CpuRibbonPackage.SaveAuthoredMaterialDelivery(full, snapshot, resolver, id, renderer);
                 else if (directMaterial)
-                    ExperimentalCpuRibbonPackage.SaveDirectMaterialDelivery(full, snapshot, resolver, id, renderer, 1, 1);
+                    CpuRibbonPackage.SaveDirectMaterialDelivery(full, snapshot, resolver, id, renderer, 1, 1);
                 else if (engine == "Unreal")
-                    ExperimentalCpuRibbonPackage.SaveColorDiagnosticDelivery(full, snapshot, resolver, id, renderer);
+                    CpuRibbonPackage.SaveColorDiagnosticDelivery(full, snapshot, resolver, id, renderer);
                 else
-                    ExperimentalCpuRibbonPackage.SaveEngineColorDiagnosticDelivery(full, snapshot, resolver, id, renderer);
+                    CpuRibbonPackage.SaveEngineColorDiagnosticDelivery(full, snapshot, resolver, id, renderer);
                 return JsonSerializer.Serialize(new
                 {
                     path = full, companion = Path.ChangeExtension(full, ".lfxribbon.json"),
