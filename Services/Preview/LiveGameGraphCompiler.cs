@@ -9,7 +9,8 @@ public sealed record LiveGameGraphSource(GraphSnapshot Graph, string Name, strin
 
 public static class LiveGameGraphCompiler
 {
-    public static byte[] Compile(LiveGameGraphSource source, VfxCompileOptions? options = null)
+    public static byte[] Compile(LiveGameGraphSource source, VfxCompileOptions? options = null,
+        ResourceIdentityRenderContext? resourceContext = null)
     {
         var libraries = string.IsNullOrWhiteSpace(source.GroupDirectory)
             ? Array.Empty<GroupAssetLibrary>() : [new GroupAssetLibrary(source.GroupDirectory)];
@@ -19,17 +20,30 @@ public static class LiveGameGraphCompiler
             throw new NotSupportedException(
                 "Live game transfer does not support SOURCE skeletal poses; SOURCE requires Unity or Unreal Spawnable package playback.");
         }
+        var cpuRibbons = ParticleTopology.DescribeDrafts(graph)
+            .Any(draft => draft.Backend == ParticleTopologyBackend.CPU &&
+                          draft.Settings.Version != ParticleTopology.CurrentVersion);
+        if (cpuRibbons)
+        {
+            if (resourceContext is null)
+                throw new NotSupportedException("Live Game Ribbon preview requires one connected Unreal Resource Identity peer.");
+            var selection = ExperimentalCpuRibbonAuthoring.Collect(graph);
+            var (ribbonBytes, _) = ExperimentalCpuRibbonPackage.CompileEffectDelivery(
+                selection.Projected, resourceContext.Resolver, selection.Entries);
+            if (ribbonBytes.Length > 16 * 1024 * 1024)
+                throw new NotSupportedException("UnsupportedBinary: live package exceeds 16 MiB.");
+            return ribbonBytes;
+        }
         // Use the SAME package compiler/converter as saved .lfxp, not a bespoke
         // parameter patch or preview payload. Never mutate the source/history.
-        var package = SpawnableGroupPackage.Compile(graph, options: options);
-        if (package.AutoDestroyWhenIdle || package.HasDeferredSignals || package.HasChildDeferredSignals ||
+        var package = SpawnableGroupPackage.Compile(graph, options: options, resourceContext: resourceContext);
+        if (package.HasDeferredSignals || package.HasChildDeferredSignals ||
             package.OnStartNodeId is not null || package.OnDestroyNodeId is not null ||
-            package.Templates.Count != 0 || package.DestroyRoutes.Count != 0 ||
-            package.SignalRoutes.Count != 0 || package.GameIoPorts.Count != 0 || package.RootGpuContainers.Count != 0 ||
-            package.CpuPrograms.Length != 0 ||
+            package.DestroyRoutes.Count != 0 ||
+            package.SignalRoutes.Count != 0 || package.GameIoPorts.Count != 0 ||
             !HasPureInstructions(package.ParentBytecode))
         {
-            throw new NotSupportedException("UnsupportedBinary: live Restart supports only manually ended root-render numeric graphs. State, lifecycle signals, children, game I/O and GPU migration are unsupported.");
+            throw new NotSupportedException("UnsupportedBinary: live Restart does not support lifecycle signals, destroy/signal routes, game I/O, or non-pure root curves.");
         }
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
         if (bytes.Length > 16 * 1024 * 1024)

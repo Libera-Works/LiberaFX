@@ -70,8 +70,21 @@ internal static class ExperimentalCpuRibbonAuthoring
             }
             var system = scope.Nodes.Single(node => node.Id == draft.NodeId && CpuParticleSchema.IsContainer(node.Kind));
             var renderers = system.ChildGraph!.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)).ToArray();
+            var boundRibbons = renderers
+                .Where(node => ParticleTopology.ReadRendererTopologyId(node.Parameters) == draft.Settings.TopologyId)
+                .ToArray();
             Guid ribbon, sprite = Guid.Empty;
-            if (renderers.Length == 1 && CpuParticleSchema.Name(renderers[0].Kind) == "CpuParticleSpriteDraw")
+            if (boundRibbons.Length == 1 && renderers.Length == 1)
+            {
+                ribbon = boundRibbons[0].Id;
+            }
+            else if (boundRibbons.Length == 1 && renderers.Length == 2 &&
+                     renderers.All(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw"))
+            {
+                ribbon = boundRibbons[0].Id;
+                sprite = renderers.First(node => node.Id != ribbon).Id;
+            }
+            else if (renderers.Length == 1 && CpuParticleSchema.Name(renderers[0].Kind) == "CpuParticleSpriteDraw")
                 ribbon = renderers[0].Id;
             else
             {

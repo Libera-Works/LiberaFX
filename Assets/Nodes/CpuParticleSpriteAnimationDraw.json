@@ -46,6 +46,7 @@
       "type": "float",
       "defaultValue": 1
     },
-    { "id": "particleMaterialBindings", "name": "Particle material links", "type": "string", "defaultValue": "[]", "hidden": true }
+    { "id": "particleMaterialBindings", "name": "Particle material links", "type": "string", "defaultValue": "[]", "hidden": true },
+    { "id": "topologyId", "name": "Topology ID", "type": "string", "defaultValue": "", "hidden": true }
   ]
 }

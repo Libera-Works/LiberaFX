@@ -38,7 +38,17 @@ public static class ParticleTopology
 {
     public const string ParameterId = "liberafxParticleTopologyDraft";
     public const string ParameterType = "particleTopology";
+    public const string RendererTopologyParameterId = "topologyId";
     public const int CurrentVersion = 1;
+
+    public static Guid? ReadRendererTopologyId(IReadOnlyList<NodeParameterSnapshot>? parameters)
+    {
+        var raw = parameters?.FirstOrDefault(p => p.Id == RendererTopologyParameterId)?.Value;
+        if (raw is { ValueKind: JsonValueKind.String } element &&
+            Guid.TryParseExact(element.GetString(), "D", out var id) && id != Guid.Empty)
+            return id;
+        return null;
+    }
     public const int DiagnosticVersion = 2;
     public const int CrossDiagnosticVersion = 3;
     public const int WidthProfileVersion = 4;

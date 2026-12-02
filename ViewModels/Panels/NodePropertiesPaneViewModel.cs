@@ -65,7 +65,9 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
             if (_node is null || CpuRendererOwner() is not (_, { } owner) ||
                 ParticleTopology.Read(owner.Parameters) is not { } settings)
                 return 0;
-            return settings.RibbonRendererId == _node.Id ? 1 : 0;
+            var boundId = ParticleTopology.ReadRendererTopologyId(_node.Parameters);
+            return (boundId is { } id && id == settings.TopologyId && settings.TopologyId != Guid.Empty) ||
+                settings.RibbonRendererId == _node.Id ? 1 : 0;
         }
         set
         {
@@ -73,33 +75,40 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
                 ParticleTopology.Read(owner.Parameters) is not { } settings)
                 return;
             var wantTopology = value == 1;
-            var isCurrent = settings.RibbonRendererId == _node.Id;
+            var isCurrent = SelectedCpuRendererTopologyIndex == 1;
             if (wantTopology == isCurrent) return;
             try
             {
                 if (wantTopology)
                 {
-                    var next = settings.Version == ParticleTopology.CurrentVersion
-                        ? new ParticleTopologySettings(
-                            settings.Topology == ParticleTopologyMode.Trail
-                                ? ParticleTopology.TrailVersion : ParticleTopology.DiagnosticVersion,
-                            settings.Topology == ParticleTopologyMode.Trail
-                                ? ParticleTopologyMode.Trail : ParticleTopologyMode.SequentialDiagnostic,
-                            settings.Ribbon, 1)
-                        {
-                            TopologyId = settings.TopologyId == Guid.Empty ? Guid.NewGuid() : settings.TopologyId,
-                            TopologyName = settings.TopologyName,
-                            TrailSettings = settings.Topology == ParticleTopologyMode.Trail
-                                ? settings.TrailSettings ?? CpuRibbonTrailSettings.Default : null,
-                            RibbonRendererId = _node.Id,
-                            SpriteRendererId = settings.SpriteRendererId
-                        }
-                        : settings with { RibbonRendererId = _node.Id };
-                    ownerGraph.SetParticleTopology(owner, ParticleTopology.Encode(next));
+                    var topologyId = settings.TopologyId == Guid.Empty ? Guid.NewGuid() : settings.TopologyId;
+                    if (settings.Version == ParticleTopology.CurrentVersion || settings.TopologyId == Guid.Empty)
+                    {
+                        var next = settings.Version == ParticleTopology.CurrentVersion
+                            ? new ParticleTopologySettings(
+                                settings.Topology == ParticleTopologyMode.Trail
+                                    ? ParticleTopology.TrailVersion : ParticleTopology.DiagnosticVersion,
+                                settings.Topology == ParticleTopologyMode.Trail
+                                    ? ParticleTopologyMode.Trail : ParticleTopologyMode.SequentialDiagnostic,
+                                settings.Ribbon, 1)
+                            {
+                                TopologyId = topologyId,
+                                TopologyName = settings.TopologyName,
+                                TrailSettings = settings.Topology == ParticleTopologyMode.Trail
+                                    ? settings.TrailSettings ?? CpuRibbonTrailSettings.Default : null
+                            }
+                            : settings with { TopologyId = topologyId };
+                        ownerGraph.SetParticleTopology(owner, ParticleTopology.Encode(next));
+                    }
+                    _graph.SetParameter(_node, ParticleTopology.RendererTopologyParameterId,
+                        System.Text.Json.JsonSerializer.SerializeToElement(topologyId.ToString("D")));
                 }
                 else
                 {
-                    ownerGraph.SetParticleTopology(owner, ParticleTopology.Encode(settings with { RibbonRendererId = null }));
+                    _graph.SetParameter(_node, ParticleTopology.RendererTopologyParameterId,
+                        System.Text.Json.JsonSerializer.SerializeToElement(string.Empty));
+                    if (settings.RibbonRendererId == _node.Id)
+                        ownerGraph.SetParticleTopology(owner, ParticleTopology.Encode(settings with { RibbonRendererId = null }));
                 }
                 OnPropertyChanged(nameof(SelectedCpuRendererTopologyIndex));
                 OnPropertyChanged(nameof(ShowCpuRendererRibbonMode));

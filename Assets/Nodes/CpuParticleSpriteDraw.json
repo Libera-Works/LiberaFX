@@ -54,6 +54,13 @@
       "type": "string",
       "defaultValue": "[]",
       "hidden": true
+    },
+    {
+      "id": "topologyId",
+      "name": "Topology ID",
+      "type": "string",
+      "defaultValue": "",
+      "hidden": true
     }
   ]
 }

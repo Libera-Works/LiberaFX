@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Settings;
 using LiberaFx.Services.Compilation;
@@ -11,6 +13,7 @@ namespace LiberaFx.ViewModels.Panels;
 public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
 {
     private readonly Func<LiveGameGraphSource> captureActiveGraph;
+    private readonly Func<GraphSnapshot, CancellationToken, Task<ResourceIdentityRenderContext?>>? resolveResources;
     private readonly TimeSpan timeout;
     private LiveGameSpoolClient? client;
     private CancellationTokenSource? operation;
@@ -56,10 +59,12 @@ public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
     public IRelayCommand DisconnectCommand { get; }
     public IRelayCommand CancelCommand { get; }
 
-    public LiveGameWindowViewModel(Func<LiveGameGraphSource> captureActiveGraph, TimeSpan? timeout = null)
+    public LiveGameWindowViewModel(Func<LiveGameGraphSource> captureActiveGraph, TimeSpan? timeout = null,
+        Func<GraphSnapshot, CancellationToken, Task<ResourceIdentityRenderContext?>>? resolveResources = null)
     {
         this.captureActiveGraph = captureActiveGraph;
         this.timeout = timeout ?? TimeSpan.FromSeconds(10);
+        this.resolveResources = resolveResources;
         ConnectCommand = new AsyncRelayCommand(ConnectAsync, () => !disposed && !Busy && Consent && !string.IsNullOrWhiteSpace(EndpointDirectory));
         RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !disposed && !Busy && Connected);
         ApplyCommand = new AsyncRelayCommand(ApplyAsync, () => !disposed && !Busy && Connected && Consent &&
@@ -129,8 +134,9 @@ public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
         var source = captureActiveGraph();
         var destination = client ?? throw new InvalidOperationException(Text("Offline"));
         var options = IncludeDebugDraw && destination.SupportsDebugDisconnect ? VfxCompileOptions.LiveTransfer : null;
+        var resourceContext = resolveResources is null ? null : await resolveResources(source.Graph, token);
         SetStatus("Compiling", source.Name);
-        var package = await Task.Run(() => LiveGameGraphCompiler.Compile(source, options), token).WaitAsync(token);
+        var package = await Task.Run(() => LiveGameGraphCompiler.Compile(source, options, resourceContext), token).WaitAsync(token);
         token.ThrowIfCancellationRequested();
         SetStatus("Applying", source.Name, target);
         Accept(await destination.ReplaceAsync(target, package, token), "Applied");

@@ -147,7 +147,10 @@ public partial class CpuParticleFlowView : UserControl
         for (var i = 0; i < draws.Length; i++)
         {
             var draw = draws[i];
-            var isSharedRibbon = shared && draw.Id == ribbonId;
+            var boundTopologyId = ParticleTopology.ReadRendererTopologyId(draw.Parameters);
+            var isBoundRibbon = settings is not null && settings.TopologyId != Guid.Empty &&
+                boundTopologyId == settings.TopologyId;
+            var isSharedRibbon = isBoundRibbon || (shared && draw.Id == ribbonId);
             var title = isSharedRibbon
                 ? text.Get("SharedRibbon.NamedRenderer", draw.Name, text.Get("SpawnableRibbon.CpuRendererTitle"))
                 : shared && draw.Id == spriteId
