@@ -22,8 +22,11 @@ RWStructuredBuffer<uint> ParticleReceipt;
 uint Capacity;
 uint Start;
 uint Count;
-static const uint StageIdle = 0u, StageReady = 1u, StageFailed = 2u, StageWriting = 4u;
-static const uint StageMaxCapacity = 4096u;
+#define StageIdle 0u
+#define StageReady 1u
+#define StageFailed 2u
+#define StageWriting 4u
+#define StageMaxCapacity 4096u
 
 void StageFail()
 {

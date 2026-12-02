@@ -1,3 +1,4 @@
+#include "/Engine/Public/Platform.ush"
 // Actual-adapter prepare -> real simulation -> seal -> candidate-local finalize.
 // FrameSelector is not a global active selector and does not publish on the CPU.
 struct ReceiptParticle { uint4 a; uint4 b; uint4 c; uint4 d; uint4 e; };

@@ -6,19 +6,35 @@
 #define LIBRA_RIBBON_PRESENTATION_GUARD 0
 #endif
 #if LIBRA_SHARED_TOPOLOGY_GUARD
-struct SharedParticle { float4 positionAge, velocityLifetime, color, sizeRotation; uint4 seedAlive; };
+struct SharedParticle
+{
+    float4 positionAge;
+    float4 velocityLifetime;
+    float4 color;
+    float4 sizeRotation;
+    uint4 seedAlive;
+};
 StructuredBuffer<SharedParticle> SharedParticles;
 StructuredBuffer<uint2> SharedBirthIds;
 StructuredBuffer<uint> SharedTopology;
 #endif
 // PRIVATE presentation receipt. Never a CPU Host/event publication receipt.
-StructuredBuffer<uint> MeshState, ParticleReceipt, ParticleSelector, PreviousGuard, PreviousReceipt;
+StructuredBuffer<uint> MeshState;
+StructuredBuffer<uint> ParticleReceipt;
+StructuredBuffer<uint> ParticleSelector;
+StructuredBuffer<uint> PreviousGuard;
+StructuredBuffer<uint> PreviousReceipt;
 StructuredBuffer<uint> PreviousMeshState;
 RWStructuredBuffer<uint> Guard;
 // UE-only indexed submission arguments; NOT part of the portable Guard wire.
 RWStructuredBuffer<uint> DrawArgs;
 uint4 ExpectedScopeNonce;
-uint Capacity, ExpectedSelector, Bootstrap, Planes, Profile, TrailPoints;
+uint Capacity;
+uint ExpectedSelector;
+uint Bootstrap;
+uint Planes;
+uint Profile;
+uint TrailPoints;
 bool ribbonCount(uint edges,uint vertices)
 {
     return edges<=(TrailPoints!=0u?Capacity*(TrailPoints-1u):Capacity-1u) && vertices>=edges*6u*Planes &&

@@ -7,6 +7,7 @@ public class LibraGpuRuntime : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         CppStandard = CppStandardVersion.Cpp20;
+        PrivateDefinitions.Add("_SILENCE_CXX20_OLD_SHARED_PTR_ATOMIC_SUPPORT_DEPRECATION_WARNING");
         // The private independently prepared Host converts allocation failures
         // to Result rather than publishing a partial cohort (including Clang).
         bEnableExceptions = true;

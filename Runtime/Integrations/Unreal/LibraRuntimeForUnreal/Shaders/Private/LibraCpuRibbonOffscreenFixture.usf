@@ -1,3 +1,4 @@
+#include "/Engine/Public/Platform.ush"
 // Private offscreen verification only. The caller supplies CPU Ribbon indices
 // and a diagnostic clip-space projection, not an authored material/transform.
 StructuredBuffer<float4> Positions;
