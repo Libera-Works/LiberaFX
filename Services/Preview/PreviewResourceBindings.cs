@@ -126,7 +126,8 @@ internal static class PreviewResourceBindings
     internal static async Task<ResourceIdentityRenderContext> ResolveUnrealRibbonEffectAsync(
         GraphSnapshot graph, PreviewAssetStore assets, Guid peer, CancellationToken cancellation)
     {
-        var context = await ResolveAsync(graph, assets, peer, cancellation, allowEffectResourceNodes: true);
+        var context = await ResolveAsync(graph, assets, peer, cancellation,
+            allowEffectResourceNodes: true, autoInitializeUnregistered: true);
         var project = context.Resolver.Project;
         if (project.Engine != "Unreal")
             throw new InvalidDataException("Experimental Ribbon effect export requires an Unreal peer.");
@@ -206,7 +207,8 @@ internal static class PreviewResourceBindings
     }
 
     public static async Task<ResourceIdentityRenderContext> ResolveAsync(GraphSnapshot graph,
-        PreviewAssetStore assets, Guid peer, CancellationToken cancellation, bool allowEffectResourceNodes = false)
+        PreviewAssetStore assets, Guid peer, CancellationToken cancellation, bool allowEffectResourceNodes = false,
+        bool autoInitializeUnregistered = false)
     {
         var document = ResourceIdentityExport.MergeEmbedded(graph, graph.ResourceIdentities ??
             new ResourceIdentityDocument(1, [], [], [], [], []));
@@ -219,6 +221,8 @@ internal static class PreviewResourceBindings
         try
         {
             var state = await assets.EngineProjectAsync(peer, cancellation: token);
+            if (autoInitializeUnregistered && string.Equals(state.ProjectState, "Unregistered", StringComparison.Ordinal))
+                state = await assets.EngineProjectAsync(peer, "initialize", token);
             if (state.ProjectState != "Ready" || state.Project is not { } project)
                 throw new InvalidDataException("Preview project identity is not ready: " + state.ProjectState);
             var resources = new Dictionary<OpaqueBinding, ResourceProbeResult>();
