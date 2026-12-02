@@ -155,22 +155,6 @@ public partial class GpuWorkspaceView : UserControl
                     }));
                     delete.IsEnabled = canEditShared;
                     AddTopologyAction(delete);
-                    var toggleDraft = Button(resourceText.Get("SpawnableRibbon.ToggleTopology"), () => Run(() =>
-                    {
-                        var current = vm.Graph.GetNode(vm.ContainerId);
-                        var now = ParticleTopology.Read(current.Parameters);
-                        if (now?.Version != ParticleTopology.CurrentVersion || now.TopologyId != activeDraft.TopologyId)
-                            throw new InvalidOperationException(resourceText.Get("SharedRibbon.DraftUnavailable"));
-                        var nextMode = now.Topology == ParticleTopologyMode.Trail
-                            ? ParticleTopologyMode.Chain : ParticleTopologyMode.Trail;
-                        if (nextMode == ParticleTopologyMode.Trail && vm.State.Program.Capacity > 64)
-                            throw new InvalidOperationException("GPU Trail topology requires capacity 1..64.");
-                        vm.Graph.SetParticleTopology(current, ParticleTopology.Encode(now with { Topology = nextMode }));
-                    }));
-                    toggleDraft.IsEnabled = canEditShared &&
-                        (activeDraft.Topology == ParticleTopologyMode.Trail || vm.State.Program.Capacity <= 64);
-                    ToolTip.SetTip(toggleDraft, resourceText.Get("SpawnableRibbon.ToggleTopologyHelp"));
-                    AddTopologyAction(toggleDraft);
                 }
                 else if (vm.State.Program.SharedTopology is null && topologyDraft is null)
                 {
@@ -179,19 +163,10 @@ public partial class GpuWorkspaceView : UserControl
                     create.IsEnabled = canEditShared;
                     AddTopologyAction(create);
                 }
-                if (flow.Kind == FlowKind.RenderRibbon && flow.RendererId is not null)
-                {
-                    var toggle = Button(resourceText.Get("SpawnableRibbon.ToggleTopology"), () => Run(() =>
-                        GpuParticleEditorService.SetRibbonTrail(vm.Graph, vm.ContainerId,
-                            vm.State.RibbonTrail is null
-                                ? new((int)vm.State.Program.Capacity, 8, 0.1) : null)));
-                    toggle.IsEnabled = !vm.Graph.IsReadOnly &&
-                        topologyDraft is null && (vm.State.RibbonTrail is not null || vm.State.Program.Capacity <= 64);
-                    ToolTip.SetTip(toggle, resourceText.Get("SpawnableRibbon.ToggleTopologyHelp"));
-                    AddTopologyAction(toggle);
-                }
                 topology.Children.Add(topologyActions);
-                FlowPanel.Children.Add(FluidCard(topology));
+                var topologyCard = FluidCard(topology);
+                topologyCard.PointerPressed += (_, _) => InspectTopology();
+                FlowPanel.Children.Add(topologyCard);
             }
             if (i != 0)
                 FlowPanel.Children.Add(new TextBlock

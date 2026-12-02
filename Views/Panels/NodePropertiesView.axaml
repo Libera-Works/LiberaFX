@@ -61,6 +61,11 @@
                     <ComboBox ItemsSource="{Binding CpuRendererTopologyOptions}"
                               SelectedIndex="{Binding SelectedCpuRendererTopologyIndex, Mode=TwoWay}"
                               IsEnabled="{Binding CanEditCpuRendererTopology}" />
+                    <ComboBox ItemsSource="{Binding RibbonModeOptions}"
+                              SelectedIndex="{Binding SelectedCpuRendererRibbonModeIndex, Mode=TwoWay}"
+                              IsVisible="{Binding ShowCpuRendererRibbonMode}"
+                              IsEnabled="{Binding CanEditCpuRendererRibbonMode}"
+                              ToolTip.Tip="{DynamicResource Text.Particle.RibbonModeHelp}" />
                 </StackPanel>
             </Border>
             <Border Classes="editor-card" IsVisible="False">
@@ -210,17 +215,14 @@
                 </Grid>
             </Border>
             <ContentControl x:Name="ParticleMaterialLinksHost" IsVisible="False" />
-            <Border Classes="editor-card" IsVisible="{Binding HasRibbonDiagnostic}">
+            <Border Classes="editor-card" IsVisible="{Binding HasTopologySettings}">
                 <StackPanel Spacing="6">
                     <TextBlock Classes="editor-heading" Text="{DynamicResource Text.SpawnableRibbon.TopologyTitle}" />
+                    <ComboBox ItemsSource="{Binding TopologyTypeOptions}"
+                              SelectedIndex="{Binding SelectedTopologyTypeIndex, Mode=TwoWay}"
+                              IsEnabled="{Binding CanEditTopologyType}"
+                              ToolTip.Tip="{DynamicResource Text.SpawnableRibbon.ToggleTopologyHelp}" />
                     <StackPanel IsVisible="{Binding HasRibbonDiagnostic}" Spacing="4">
-                        <TextBlock Text="{Binding RibbonTopologyStatus}" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding RibbonModeStatus}" TextWrapping="Wrap" />
-                        <Button Content="{Binding RibbonModeAction}"
-                                Command="{Binding ChangeRibbonModeCommand}"
-                                AutomationProperties.Name="{Binding RibbonModeAction}"
-                                AutomationProperties.HelpText="{DynamicResource Text.Particle.RibbonModeHelp}"
-                                ToolTip.Tip="{DynamicResource Text.Particle.RibbonModeHelp}" />
                         <Button x:Name="CreateRibbonColorTestButton" Content="{DynamicResource Text.Cpu.Diagnostic.Create}"
                                 Command="{Binding ExportRibbonDiagnosticCommand}"
                                 IsVisible="False"
@@ -250,8 +252,6 @@
                                 ToolTip.Tip="{Binding CpuRibbonEffectHelp}" />
                     </StackPanel>
                     <StackPanel IsVisible="{Binding HasCpuRibbonDiagnostic}" Spacing="4">
-                        <Button Content="{Binding CpuTrailAction}" Command="{Binding ToggleCpuRibbonTrailCommand}"
-                                AutomationProperties.Name="{Binding CpuTrailAction}" />
                         <Expander Header="{DynamicResource Text.Particle.RibbonLimits}"
                                   AutomationProperties.Name="{DynamicResource Text.Particle.RibbonLimits}">
                             <TextBlock Text="{DynamicResource Text.Cpu.Trail.Help}" TextWrapping="Wrap" />
@@ -275,8 +275,6 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel IsVisible="{Binding HasGpuRibbonDiagnostic}" Spacing="4">
-                        <Button Content="{Binding GpuTrailAction}" Command="{Binding ToggleGpuRibbonTrailCommand}"
-                                AutomationProperties.Name="{Binding GpuTrailAction}" />
                         <TextBlock Text="{DynamicResource Text.Gpu.Trail.CapacityWarning}"
                                    IsVisible="{Binding ShowGpuTrailCapacityWarning}" TextWrapping="Wrap" />
                         <Expander Header="{DynamicResource Text.Particle.RibbonLimits}"
@@ -300,6 +298,10 @@
                             </Grid>
                         </StackPanel>
                     </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Classes="editor-card" IsVisible="{Binding ShowRibbonWidthCard}">
+                <StackPanel Spacing="6">
                     <StackPanel IsVisible="{Binding ShowCpuRibbonWidth}" Spacing="4">
                         <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Cpu.RibbonWidth.Title}" />
                         <TextBlock Text="{DynamicResource Text.Cpu.RibbonWidth.Help}" TextWrapping="Wrap" />

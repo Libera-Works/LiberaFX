@@ -72,7 +72,7 @@
                                                 IsEnabled="{Binding CanActivate}" Click="OnStageClick" />
                                         <Button Content="{DynamicResource Text.SpawnableRibbon.ToggleTopology}"
                                                 Margin="0,0,8,6"
-                                                IsVisible="{Binding IsTopology}"
+                                                IsVisible="False"
                                                 IsEnabled="{Binding CanToggleTopology}"
                                                 AutomationProperties.Name="{DynamicResource Text.SpawnableRibbon.ToggleTopology}"
                                                 ToolTip.Tip="{DynamicResource Text.SpawnableRibbon.ToggleTopologyHelp}"

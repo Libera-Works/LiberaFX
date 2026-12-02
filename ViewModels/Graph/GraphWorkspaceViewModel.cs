@@ -131,6 +131,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
         get => _selectedNode;
         private set
         {
+            if (value is not null) _selectedTopologyOwner = null;
             if (!SetProperty(ref _selectedNode, value))
             {
                 return;
@@ -150,8 +151,21 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
 
     public bool HasNoSelection => SelectedNode is null;
 
+    private GraphNodeViewModel? _selectedTopologyOwner;
     public GraphNodeViewModel? ContainingSpawnable => _containingSpawnable;
-    public GraphNodeViewModel? InspectorNode => SelectedNode ?? ContainingSpawnable;
+    public GraphNodeViewModel? InspectorNode => SelectedNode ?? _selectedTopologyOwner ?? ContainingSpawnable;
+
+    public void SelectTopology(GraphNodeViewModel? owner)
+    {
+        SelectedNode = null;
+        if (ReferenceEquals(_selectedTopologyOwner, owner))
+        {
+            OnPropertyChanged(nameof(InspectorNode));
+            return;
+        }
+        _selectedTopologyOwner = owner;
+        OnPropertyChanged(nameof(InspectorNode));
+    }
 
     internal bool IsCurrentInspectorTarget(GraphNodeViewModel node) =>
         ReferenceEquals(InspectorNode, node) &&

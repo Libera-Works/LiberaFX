@@ -264,10 +264,16 @@ public partial class CpuParticleFlowView : UserControl
     private void OnStageCardPointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
     {
         if (_graph is not { } graph ||
-            sender is not Border { DataContext: CpuParticleFlowStage { Node: { } node } } ||
-            !graph.Nodes.Contains(node))
+            sender is not Border { DataContext: CpuParticleFlowStage stage })
             return;
-        graph.SelectNode(node);
+        if (stage.IsTopology)
+        {
+            var (_, owner) = Owner(graph);
+            if (owner is not null) graph.SelectTopology(owner);
+            return;
+        }
+        if (stage.Node is { } node && graph.Nodes.Contains(node))
+            graph.SelectNode(node);
     }
 
     private void OnStageClick(object? sender, RoutedEventArgs e)
