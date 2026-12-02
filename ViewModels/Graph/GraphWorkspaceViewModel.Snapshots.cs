@@ -12,6 +12,10 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return _document.CreateSnapshot();
         }
+        if (_restoringGraph)
+        {
+            return _rootSnapshot;
+        }
 
         var current = CreateCurrentSnapshot() with
         {

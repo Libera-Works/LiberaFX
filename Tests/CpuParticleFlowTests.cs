@@ -19,8 +19,33 @@ namespace LiberaFx.Tests;
 
 internal static class CpuParticleFlowTests
 {
+    private static void CheckMaterialConnectionPreservedAcrossOverview()
+    {
+        var history = new UndoRedoManager();
+        var graph = new GraphWorkspaceViewModel(history);
+        var mat = graph.CreateNode(GraphNodeDefinition.Core.Single(n => n.TypeName == "ProceduralMaterial").Kind, 80, 80);
+        var cpu = graph.CreateNode(GraphNodeDefinition.Core.Single(n => n.TypeName == "CpuParticle").Kind, 320, 80);
+        var matPort = cpu.InputPorts.Single(p => p.PortType is "Material" or "ProceduralMaterial").Id;
+        Require(graph.TryConnectNodes(mat, cpu, out var err, matPort, "value"), $"Connect failed: {err}");
+        Require(graph.Connections.Count == 1, "Expected 1 connection before EnterGraph.");
+        var editor = new GraphEditorView { DataContext = graph };
+        var window = new Window { Width = 1000, Height = 800, Content = editor };
+        window.Show();
+        try
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Require(graph.EnterGraph(cpu), "EnterGraph failed.");
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            graph.NavigateToGraph(0);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Require(graph.Connections.Count == 1, $"Expected 1 connection after NavigateToGraph(0), got {graph.Connections.Count}.");
+        }
+        finally { window.Close(); }
+    }
+
     public static void Run()
     {
+        CheckMaterialConnectionPreservedAcrossOverview();
         CheckSharedRendererRoleIdentity();
         CheckSharedRibbonAuthoring();
         CheckSuspendedTopology();
