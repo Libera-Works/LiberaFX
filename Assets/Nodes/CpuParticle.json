@@ -6,6 +6,7 @@
   "inputPorts":[{"id":"burstTrigger","name":"Burst","displayNameKey":"Cpu.Port.BurstTrigger","portType":"Signal","category":"Signal"},{"id":"burstCount","name":"Burst count","displayNameKey":"Cpu.Port.BurstCount","portType":"Float","category":"Parameter","defaultValue":0},{"id":"emitterMatrix","name":"Emitter Matrix","portType":"Matrix","category":"Parameter"},{"id":"drawMatrix","name":"Draw Matrix","portType":"Matrix","category":"Parameter"}],"outputPorts":[],
   "parameters":[
     {"id":"liberafxParticleTopologyDraft","name":"Particle topology","type":"particleTopology","defaultValue":null,"hidden":true},
+    {"id":"liberafxParticleTopologyGraph","name":"Particle topology graph","type":"particleTopologyGraph","defaultValue":null,"hidden":true},
     {"id":"liberafxCpuSpriteTopology","name":"CPU Sprite topology","type":"cpuSpriteTopology","defaultValue":null,"hidden":true},
     {"id":"capacity","name":"Capacity","displayNameKey":"Cpu.Parameter.Capacity","type":"int","defaultValue":1024},
     {"id":"seed","name":"Seed (UInt32)","displayNameKey":"Cpu.Parameter.Seed","type":"float","defaultValue":1},

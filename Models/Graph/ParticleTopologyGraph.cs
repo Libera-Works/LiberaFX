@@ -144,6 +144,9 @@ public sealed record ParticleTopologyGraph(int Version, IReadOnlyList<ParticleTo
         return JsonSerializer.SerializeToElement(graph, JsonOptions);
     }
 
+    public static JsonElement Encode(ParticleTopologyGraph? graph) =>
+        graph is null ? default : Write(graph);
+
     public static void Validate(ParticleTopologyGraph graph)
     {
         ArgumentNullException.ThrowIfNull(graph);

@@ -13,7 +13,42 @@ internal static class ParticleTopologyGraphTests
         VerifyDagValidationAndScheduling();
         VerifyLegacyLift();
         VerifyMultipleSpriteDrawsAndMultiTopologyCollect();
+        VerifyWorkspaceDagEditingAndUndo();
         Console.WriteLine("ParticleTopologyGraphTests passed.");
+    }
+
+    private static void VerifyWorkspaceDagEditingAndUndo()
+    {
+        var history = new UndoRedoManager();
+        var workspace = new GraphWorkspaceViewModel(history);
+        var cpuKind = GraphNodeDefinition.Core.Single(d => d.TypeName == "CpuParticle").Kind;
+        var cpu = workspace.CreateNode(cpuKind, 100, 100);
+
+        var chain = workspace.AddTopologyGraphNode(cpu, ParticleTopologyGraphNodeKind.Chain, "RootChain");
+        var spatial = workspace.AddTopologyGraphNode(cpu, ParticleTopologyGraphNodeKind.Spatial, "RootSpatial");
+        var merge = workspace.AddTopologyGraphNode(cpu, ParticleTopologyGraphNodeKind.Merge, "MergeBoth", [chain.TopologyId]);
+        workspace.ConnectTopologyGraphNodes(cpu, spatial.TopologyId, merge.TopologyId);
+        workspace.RenameTopologyGraphNode(cpu, merge.TopologyId, "Combined");
+
+        var dag = ParticleTopologyGraph.ReadEffective(cpu.Parameters);
+        Require(dag is { Nodes.Count: 3 } &&
+                dag.Nodes[2].Name == "Combined" &&
+                dag.Nodes[2].ParentTopologyIds.Count == 2,
+            "Workspace DAG editing must add, connect, and rename nodes.");
+
+        workspace.DisconnectTopologyGraphNodes(cpu, spatial.TopologyId, merge.TopologyId);
+        dag = ParticleTopologyGraph.ReadEffective(cpu.Parameters);
+        Require(dag!.Nodes[2].ParentTopologyIds.Count == 1, "DisconnectTopologyGraphNodes must remove parent edge.");
+
+        Require(history.Undo(), "Undo must restore disconnected parent edge.");
+        var restoredCpu = workspace.GetNode(cpu.Id);
+        dag = ParticleTopologyGraph.ReadEffective(restoredCpu.Parameters);
+        Require(dag!.Nodes[2].ParentTopologyIds.Count == 2, "Undo must restore 2 parent edges.");
+
+        workspace.RemoveTopologyGraphNode(restoredCpu, chain.TopologyId);
+        dag = ParticleTopologyGraph.ReadEffective(restoredCpu.Parameters);
+        Require(dag!.Nodes.Count == 2 && !dag.Nodes[1].ParentTopologyIds.Contains(chain.TopologyId),
+            "RemoveTopologyGraphNode must clean up child parent references.");
     }
 
     private static void VerifyDagValidationAndScheduling()

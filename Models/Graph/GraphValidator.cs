@@ -104,6 +104,12 @@ public static class GraphValidator
                             parameter.Type != ParticleTopology.ParameterType))
                     throw new InvalidDataException("Particle topology belongs only to a CPU or GPU Particle container.");
                 if (parameters.Any(parameter =>
+                        parameter.Type == ParticleTopologyGraph.ParameterType &&
+                            (!ParticleTopology.IsContainer(node.Kind) || parameter.Id != ParticleTopologyGraph.ParameterId) ||
+                        ParticleTopology.IsContainer(node.Kind) && parameter.Id == ParticleTopologyGraph.ParameterId &&
+                            parameter.Type != ParticleTopologyGraph.ParameterType))
+                    throw new InvalidDataException("Particle topology graph belongs only to a CPU or GPU Particle container.");
+                if (parameters.Any(parameter =>
                         parameter.Type == CpuSpriteTopology.ParameterType &&
                             (!CpuParticleSchema.IsContainer(node.Kind) || parameter.Id != CpuSpriteTopology.ParameterId) ||
                         CpuParticleSchema.IsContainer(node.Kind) && parameter.Id == CpuSpriteTopology.ParameterId &&

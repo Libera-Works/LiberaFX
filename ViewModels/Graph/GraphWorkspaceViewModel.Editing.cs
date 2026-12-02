@@ -146,6 +146,99 @@ public sealed partial class GraphWorkspaceViewModel
         SetParameter(node, ParticleTopology.ParameterId, ParticleTopology.Encode(parsed));
     }
 
+    public void SetParticleTopologyGraph(GraphNodeViewModel node, ParticleTopologyGraph? graph)
+    {
+        if (!Nodes.Contains(node) || !ParticleTopology.IsContainer(node.Definition.Kind))
+            throw new InvalidOperationException("Select a CPU or GPU Particle container in this graph.");
+        if (IsReadOnly || node.IsLocked || node.IsParameterLocked(ParticleTopologyGraph.ParameterId))
+            throw new InvalidOperationException("The particle container or its topology graph is locked.");
+        if (graph is not null)
+            ParticleTopologyGraph.Validate(graph);
+        SetParameter(node, ParticleTopologyGraph.ParameterId, ParticleTopologyGraph.Encode(graph));
+    }
+
+    public ParticleTopologyGraphNode AddTopologyGraphNode(
+        GraphNodeViewModel node,
+        ParticleTopologyGraphNodeKind kind,
+        string? name = null,
+        IReadOnlyList<Guid>? parentTopologyIds = null)
+    {
+        var current = ParticleTopologyGraph.ReadEffective(node.Parameters);
+        var existing = current?.Nodes.ToList() ?? [];
+        var col = existing.Count % 3;
+        var row = existing.Count / 3;
+        var created = new ParticleTopologyGraphNode(
+            Guid.NewGuid(),
+            kind,
+            parentTopologyIds ?? Array.Empty<Guid>(),
+            40 + col * 240,
+            40 + row * 150)
+        {
+            Name = string.IsNullOrWhiteSpace(name) ? kind.ToString() : name.Trim()
+        };
+        existing.Add(created);
+        SetParticleTopologyGraph(node, new ParticleTopologyGraph(ParticleTopologyGraph.CurrentVersion, existing));
+        return created;
+    }
+
+    public void ConnectTopologyGraphNodes(GraphNodeViewModel node, Guid parentTopologyId, Guid childTopologyId)
+    {
+        var current = ParticleTopologyGraph.ReadEffective(node.Parameters)
+            ?? throw new InvalidOperationException("The selected system has no topology graph.");
+        var updated = current.Nodes.Select(item => item.TopologyId == childTopologyId
+            ? item with { ParentTopologyIds = item.ParentTopologyIds.Contains(parentTopologyId) ? item.ParentTopologyIds : [.. item.ParentTopologyIds, parentTopologyId] }
+            : item).ToArray();
+        SetParticleTopologyGraph(node, current with { Nodes = updated });
+    }
+
+    public void DisconnectTopologyGraphNodes(GraphNodeViewModel node, Guid parentTopologyId, Guid childTopologyId)
+    {
+        var current = ParticleTopologyGraph.ReadEffective(node.Parameters)
+            ?? throw new InvalidOperationException("The selected system has no topology graph.");
+        var updated = current.Nodes.Select(item => item.TopologyId == childTopologyId
+            ? item with { ParentTopologyIds = item.ParentTopologyIds.Where(id => id != parentTopologyId).ToArray() }
+            : item).ToArray();
+        SetParticleTopologyGraph(node, current with { Nodes = updated });
+    }
+
+    public void RenameTopologyGraphNode(GraphNodeViewModel node, Guid topologyId, string? name)
+    {
+        var current = ParticleTopologyGraph.ReadEffective(node.Parameters)
+            ?? throw new InvalidOperationException("The selected system has no topology graph.");
+        if (current.Nodes.All(item => item.TopologyId != topologyId))
+            throw new InvalidOperationException($"Topology node '{topologyId:D}' was not found.");
+        var trimmed = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        var updated = current.Nodes.Select(item => item.TopologyId == topologyId
+            ? item with { Name = trimmed }
+            : item).ToArray();
+        SetParticleTopologyGraph(node, current with { Nodes = updated });
+    }
+
+    public void RemoveTopologyGraphNode(GraphNodeViewModel node, Guid topologyId)
+    {
+        var current = ParticleTopologyGraph.ReadEffective(node.Parameters)
+            ?? throw new InvalidOperationException("The selected system has no topology graph.");
+        var remaining = current.Nodes
+            .Where(item => item.TopologyId != topologyId)
+            .Select(item => item with { ParentTopologyIds = item.ParentTopologyIds.Where(id => id != topologyId).ToArray() })
+            .ToArray();
+        SetParticleTopologyGraph(node, remaining.Length == 0
+            ? null
+            : current with { Nodes = remaining });
+    }
+
+    public void SetRendererTopologyId(GraphNodeViewModel renderer, Guid? topologyId)
+    {
+        if (!Nodes.Contains(renderer) || !CpuParticleSchema.IsRenderer(renderer.Definition.Kind))
+            throw new InvalidOperationException("Select a CPU Particle renderer in this graph.");
+        if (IsReadOnly || renderer.IsLocked || renderer.IsParameterLocked(ParticleTopology.RendererTopologyParameterId))
+            throw new InvalidOperationException("The renderer or its topology link is locked.");
+        var value = topologyId is { } id && id != Guid.Empty
+            ? JsonSerializer.SerializeToElement(id.ToString("D"))
+            : default;
+        SetParameter(renderer, ParticleTopology.RendererTopologyParameterId, value);
+    }
+
     public void CreateParticleTopologyDraft(GraphNodeViewModel node)
     {
         if (!Nodes.Contains(node) || !IsRibbonAuthoringScope || !ParticleTopology.IsContainer(node.Definition.Kind) ||

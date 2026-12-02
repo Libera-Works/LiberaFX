@@ -256,6 +256,18 @@ public partial class CpuParticleFlowView : UserControl
     private void OnAddTopologyRendererClick(object? sender, RoutedEventArgs e) => EditTopology((graph, node) =>
         graph.AddSharedCpuRibbon(node.Id));
 
+    private void OnEditTopologyDagClick(object? sender, RoutedEventArgs e)
+    {
+        if (_graph is not { IsCpuParticleOverview: true } overview) return;
+        var (graph, node) = Owner(overview);
+        if (graph is null || node is null) return;
+        var window = new TopologyDagEditorWindow(graph, node.Id);
+        if (TopLevel.GetTopLevel(this) is Window owner)
+            window.Show(owner);
+        else
+            window.Show();
+    }
+
     private void EditTopology(Action<GraphWorkspaceViewModel, GraphNodeViewModel> action)
     {
         if (_graph is not { IsCpuParticleOverview: true } overview) return;

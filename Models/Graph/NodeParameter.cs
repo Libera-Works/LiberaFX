@@ -32,6 +32,12 @@ public static class NodeParameter
             try { _ = ParticleTopology.Parse(value); return true; }
             catch (InvalidDataException) { return false; }
         }
+        if (type == ParticleTopologyGraph.ParameterType)
+        {
+            if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return true;
+            try { _ = ParticleTopologyGraph.Parse(value); return true; }
+            catch (InvalidDataException) { return false; }
+        }
         if (type == "gpuState") return Services.Gpu.GpuParticleEditorService.IsStateValue(value);
         if (type == "proceduralState") return value.ValueKind == JsonValueKind.String &&
             value.GetString()!.Length <= ProceduralResourceSchema.MaximumRecipeCharacters;

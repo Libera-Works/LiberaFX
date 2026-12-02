@@ -548,6 +548,138 @@ public sealed partial class LiberaFxMcpTools
             return JsonSerializer.Serialize(new { nodeId, draft = ParticleTopology.Read(node.Parameters), warning = ParticleTopology.UnsupportedMessage }, JsonOptions);
         });
 
+    [McpServerTool(Name = "libera_graph_get_topology_dag", Destructive = false, OpenWorld = false)]
+    [Description("Read the multi-topology DAG (nodes, parent links, topological schedule) for a CPU or GPU Particle system.")]
+    public static Task<string> GetTopologyDag(ActiveGraphProvider activeGraph,
+        [Description("Particle system GUID in the current scope or its Flow.")] string nodeId) =>
+        ChatMcpExecution.InvokeAsync(() =>
+        {
+            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty) throw new McpException("Supply the particle system GUID.");
+            try
+            {
+                var graph = SharedCpuRibbonGraph(activeGraph.Graph, id);
+                var node = graph.GetNode(id);
+                var dag = ParticleTopologyGraph.ReadEffective(node.Parameters);
+                var schedule = dag is null ? [] : ParticleTopologyGraph.Schedule(dag).Select(n => n.TopologyId).ToArray();
+                return JsonSerializer.Serialize(new { nodeId, dag, schedule }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or KeyNotFoundException)
+            { throw new McpException(ex.Message); }
+        });
+
+    [McpServerTool(Name = "libera_graph_add_topology_node", Destructive = false, OpenWorld = false)]
+    [Description("Add a topology node (Chain, Trail, Spatial, ShortestPath, NeighborPropagation, Merge, Filter) to a particle system's DAG.")]
+    public static Task<string> AddTopologyNode(ActiveGraphProvider activeGraph,
+        [Description("Particle system GUID in the current scope or its Flow.")] string nodeId,
+        [Description("Node kind: Chain, Trail, Spatial, ShortestPath, NeighborPropagation, Merge, or Filter.")] string kind,
+        [Description("Optional display name.")] string? name = null,
+        [Description("Optional parent topology GUIDs.")] string[]? parentTopologyIds = null) =>
+        ChatMcpExecution.InvokeAsync(() =>
+        {
+            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty) throw new McpException("Supply the particle system GUID.");
+            if (!Enum.TryParse<ParticleTopologyGraphNodeKind>(kind, ignoreCase: true, out var parsedKind))
+                throw new McpException($"Unsupported topology node kind '{kind}'.");
+            try
+            {
+                var parents = (parentTopologyIds ?? []).Select(s => Guid.TryParse(s, out var g) && g != Guid.Empty
+                    ? g : throw new McpException($"Invalid parent topology GUID '{s}'.")).ToArray();
+                var graph = SharedCpuRibbonGraph(activeGraph.Graph, id);
+                var node = graph.GetNode(id);
+                var created = graph.AddTopologyGraphNode(node, parsedKind, name, parents);
+                return JsonSerializer.Serialize(new { nodeId, created, dag = ParticleTopologyGraph.ReadEffective(node.Parameters) }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or KeyNotFoundException)
+            { throw new McpException(ex.Message); }
+        });
+
+    [McpServerTool(Name = "libera_graph_connect_topology_nodes", Destructive = false, OpenWorld = false)]
+    [Description("Connect a parent topology node to a child topology node in a particle system's DAG.")]
+    public static Task<string> ConnectTopologyNodes(ActiveGraphProvider activeGraph,
+        [Description("Particle system GUID.")] string nodeId,
+        [Description("Parent topology GUID.")] string parentTopologyId,
+        [Description("Child topology GUID.")] string childTopologyId) =>
+        ChatMcpExecution.InvokeAsync(() =>
+        {
+            if (!Guid.TryParse(nodeId, out var id) || !Guid.TryParse(parentTopologyId, out var pId) || !Guid.TryParse(childTopologyId, out var cId))
+                throw new McpException("Supply valid system, parent, and child GUIDs.");
+            try
+            {
+                var graph = SharedCpuRibbonGraph(activeGraph.Graph, id);
+                var node = graph.GetNode(id);
+                graph.ConnectTopologyGraphNodes(node, pId, cId);
+                return JsonSerializer.Serialize(new { nodeId, dag = ParticleTopologyGraph.ReadEffective(node.Parameters) }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or KeyNotFoundException)
+            { throw new McpException(ex.Message); }
+        });
+
+    [McpServerTool(Name = "libera_graph_disconnect_topology_nodes", Destructive = false, OpenWorld = false)]
+    [Description("Disconnect a parent topology node from a child topology node in a particle system's DAG.")]
+    public static Task<string> DisconnectTopologyNodes(ActiveGraphProvider activeGraph,
+        [Description("Particle system GUID.")] string nodeId,
+        [Description("Parent topology GUID.")] string parentTopologyId,
+        [Description("Child topology GUID.")] string childTopologyId) =>
+        ChatMcpExecution.InvokeAsync(() =>
+        {
+            if (!Guid.TryParse(nodeId, out var id) || !Guid.TryParse(parentTopologyId, out var pId) || !Guid.TryParse(childTopologyId, out var cId))
+                throw new McpException("Supply valid system, parent, and child GUIDs.");
+            try
+            {
+                var graph = SharedCpuRibbonGraph(activeGraph.Graph, id);
+                var node = graph.GetNode(id);
+                graph.DisconnectTopologyGraphNodes(node, pId, cId);
+                return JsonSerializer.Serialize(new { nodeId, dag = ParticleTopologyGraph.ReadEffective(node.Parameters) }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or KeyNotFoundException)
+            { throw new McpException(ex.Message); }
+        });
+
+    [McpServerTool(Name = "libera_graph_remove_topology_node", Destructive = true, OpenWorld = false)]
+    [Description("Remove a topology node from a particle system's DAG.")]
+    public static Task<string> RemoveTopologyNode(ActiveGraphProvider activeGraph,
+        [Description("Particle system GUID.")] string nodeId,
+        [Description("Topology node GUID to remove.")] string topologyId) =>
+        ChatMcpExecution.InvokeAsync(() =>
+        {
+            if (!Guid.TryParse(nodeId, out var id) || !Guid.TryParse(topologyId, out var tId))
+                throw new McpException("Supply valid system and topology GUIDs.");
+            try
+            {
+                var graph = SharedCpuRibbonGraph(activeGraph.Graph, id);
+                var node = graph.GetNode(id);
+                graph.RemoveTopologyGraphNode(node, tId);
+                return JsonSerializer.Serialize(new { nodeId, dag = ParticleTopologyGraph.ReadEffective(node.Parameters) }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or KeyNotFoundException)
+            { throw new McpException(ex.Message); }
+        });
+
+    [McpServerTool(Name = "libera_graph_bind_renderer_topology", Destructive = false, OpenWorld = false)]
+    [Description("Bind a CPU Particle Sprite Draw renderer to a Topology GUID, or null to unbind to ordinary Sprite.")]
+    public static Task<string> BindRendererTopology(ActiveGraphProvider activeGraph,
+        [Description("CpuParticleSpriteDraw renderer GUID in the current CPU Particle scope.")] string rendererId,
+        [Description("Topology GUID to bind, or null to unbind.")] string? topologyId = null) =>
+        ChatMcpExecution.InvokeAsync(() =>
+        {
+            if (!Guid.TryParse(rendererId, out var rId) || rId == Guid.Empty)
+                throw new McpException("Supply the renderer GUID.");
+            Guid? tId = null;
+            if (!string.IsNullOrWhiteSpace(topologyId))
+            {
+                if (!Guid.TryParse(topologyId, out var parsed) || parsed == Guid.Empty)
+                    throw new McpException("Invalid topology GUID.");
+                tId = parsed;
+            }
+            try
+            {
+                var renderer = activeGraph.Graph.GetNode(rId);
+                activeGraph.Graph.SetRendererTopologyId(renderer, tId);
+                return JsonSerializer.Serialize(new { rendererId, topologyId = ParticleTopology.ReadRendererTopologyId(renderer.Parameters) }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or KeyNotFoundException)
+            { throw new McpException(ex.Message); }
+        });
+
     [McpServerTool(Name = "libera_graph_list_node_types", ReadOnly = true, OpenWorld = false)]
     [Description("Browse the active project's authoring types. Returns a sorted summary page by default. Set summaryOnly=false for descriptions, ports, parameters and explicit conversions. Port arrays are empty when there are no pins; a pin with id=null is the default pin. Use libera_graph_describe_node_ports for effective instance pins. Sequence outputs then_0, then_1, etc. execute in order. Use the returned kind or qualifiedName to create nodes.")]
     public static Task<string> ListNodeTypes(ActiveGraphProvider activeGraph,
