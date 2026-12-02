@@ -115,18 +115,51 @@ public partial class GraphEditorView : UserControl
 
     private NodeCatalogEntryViewModel[]? _searchEntries;
 
-    private void ShowNodeSearch(Point position)
+    private void OnGraphContextMenuKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Shift)) return;
+        string? initial = e.Key switch
+        {
+            >= Key.A and <= Key.Z => ((char)((e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 'A' : 'a') + (e.Key - Key.A))).ToString(),
+            >= Key.D0 and <= Key.D9 when !e.KeyModifiers.HasFlag(KeyModifiers.Shift) => ((char)('0' + (e.Key - Key.D0))).ToString(),
+            >= Key.NumPad0 and <= Key.NumPad9 => ((char)('0' + (e.Key - Key.NumPad0))).ToString(),
+            _ => null
+        };
+        if (initial is null) return;
+        (sender as ContextMenu)?.Close();
+        ShowNodeSearch(_pastePosition, initial);
+        e.Handled = true;
+    }
+
+    private void OnGraphContextMenuTextInput(object? sender, TextInputEventArgs e)
+    {
+        if (NodeSearchPopup.IsOpen || string.IsNullOrEmpty(e.Text) || char.IsControl(e.Text[0])) return;
+        (sender as ContextMenu)?.Close();
+        ShowNodeSearch(_pastePosition, e.Text);
+        e.Handled = true;
+    }
+
+    private void ShowNodeSearch(Point position, string? initialText = null)
     {
         if (DataContext is GraphWorkspaceViewModel { IsReadOnly: true }) return;
         _nodeSearchPosition = position;
         _searchEntries = BuildNodeSearchEntries();
-        if (string.IsNullOrEmpty(NodeSearchBox.Text))
+        if (!string.IsNullOrEmpty(initialText))
+        {
+            NodeSearchBox.Text = initialText;
+            RefreshNodeSearch();
+        }
+        else if (string.IsNullOrEmpty(NodeSearchBox.Text))
             RefreshNodeSearch();
         else
             NodeSearchBox.Text = string.Empty;
         NodeSearchPopup.Placement = _lastGraphPointer.HasValue ? PlacementMode.Pointer : PlacementMode.Center;
         NodeSearchPopup.IsOpen = true;
-        Dispatcher.UIThread.Post(() => NodeSearchBox.Focus());
+        Dispatcher.UIThread.Post(() =>
+        {
+            NodeSearchBox.Focus();
+            NodeSearchBox.CaretIndex = NodeSearchBox.Text?.Length ?? 0;
+        });
     }
 
     private NodeCatalogEntryViewModel[] BuildNodeSearchEntries()

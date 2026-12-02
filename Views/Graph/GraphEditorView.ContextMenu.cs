@@ -29,15 +29,30 @@ public partial class GraphEditorView : UserControl
     {
         AddNodeMenu.Items.Clear();
         var entries = NodeCatalogViewModel.BuildEntries(graph, graph.GroupAssets, graph.NodeDefinitions);
+        var categories = new Dictionary<(MenuItem? Parent, string Segment), MenuItem>();
         foreach (var group in NodeCatalogViewModel.GroupEntries(entries))
         {
-            var categoryItem = new MenuItem { Header = group.Name };
-            foreach (var entry in group.Nodes)
+            var creatableNodes = group.Nodes.Where(entry => entry.CanCreate).ToArray();
+            if (creatableNodes.Length == 0) continue;
+            var segments = group.Name.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (segments.Length == 0) segments = [group.Name];
+            MenuItem? parent = null;
+            foreach (var segment in segments)
+            {
+                if (!categories.TryGetValue((parent, segment), out var categoryItem))
+                {
+                    categoryItem = new MenuItem { Header = segment };
+                    categories[(parent, segment)] = categoryItem;
+                    if (parent is null) AddNodeMenu.Items.Add(categoryItem);
+                    else parent.Items.Add(categoryItem);
+                }
+                parent = categoryItem;
+            }
+            foreach (var entry in creatableNodes)
             {
                 var nodeItem = new MenuItem
                 {
-                    Header = entry.Name,
-                    IsEnabled = entry.CanCreate
+                    Header = entry.Name
                 };
                 if (!string.IsNullOrEmpty(entry.ToolTipText))
                 {
@@ -45,9 +60,8 @@ public partial class GraphEditorView : UserControl
                 }
                 var captured = entry;
                 nodeItem.Click += (_, _) => AddCatalogEntryAt(graph, captured, _pastePosition);
-                categoryItem.Items.Add(nodeItem);
+                parent!.Items.Add(nodeItem);
             }
-            AddNodeMenu.Items.Add(categoryItem);
         }
     }
 

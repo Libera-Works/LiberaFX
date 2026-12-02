@@ -137,7 +137,7 @@
                   DragDrop.DragOver="OnGraphCanvasDragOver"
                   DragDrop.Drop="OnGraphCanvasDrop">
                 <Grid.ContextMenu>
-                    <ContextMenu>
+                    <ContextMenu KeyDown="OnGraphContextMenuKeyDown" TextInput="OnGraphContextMenuTextInput">
                         <MenuItem x:Name="AddNodeMenu" Header="{DynamicResource Text.Editor.AddNode}">
                             <MenuItem.Icon><viewsControls:EditorIconView Icon="Add" /></MenuItem.Icon>
                         </MenuItem>
