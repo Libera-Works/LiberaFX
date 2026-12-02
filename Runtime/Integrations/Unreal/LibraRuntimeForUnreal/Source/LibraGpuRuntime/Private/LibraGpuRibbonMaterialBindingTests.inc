@@ -11,6 +11,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuRibbonMaterialBindingDataTest,
 
 bool FLibraGpuRibbonMaterialBindingDataTest::RunTest(const FString&)
 {
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
     auto source = TArray<uint8>{0, 1, 2, 3, 4, 5, 6, 7};
     auto destination = TArray<uint8>{99, 99, 99, 99, 99, 99, 99, 99};
     auto compact = FCompactUniformExpressionSet{};
@@ -41,6 +42,7 @@ bool FLibraGpuRibbonMaterialBindingDataTest::RunTest(const FString&)
     compact.CompactionSegments.Add(segment);
     TestFalse(TEXT("Destination overflow is rejected"),
         LibraGpuPrivate::compactRibbonUniformBytes(destination, source, compact));
+#endif
 
     auto bytes = TArray<uint8>{};
     bytes.SetNumZeroed(sizeof(void*));
@@ -197,7 +199,10 @@ bool FLibraGpuRibbonMaterialStreamingReferenceTest::RunTest(const FString&)
                 return;
             }
             const auto frozen = low; // What the removed Begin snapshot would keep.
-            commands.EnqueueLambda(FRHICommandListBase::EThreadFence::Enabled,
+            commands.EnqueueLambda(
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+                FRHICommandListBase::EThreadFence::Enabled,
+#endif
                 TEXT("LibraGpu.CheckStreamingReferenceInitial"),
                 [reference, low, &checks](FRHICommandListBase&)
                 {
@@ -208,7 +213,10 @@ bool FLibraGpuRibbonMaterialStreamingReferenceTest::RunTest(const FString&)
                 });
             // Same reference-update operation used by FinalizeStreaming.
             commands.UpdateTextureReference(reference, high);
-            commands.EnqueueLambda(FRHICommandListBase::EThreadFence::Enabled,
+            commands.EnqueueLambda(
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+                FRHICommandListBase::EThreadFence::Enabled,
+#endif
                 TEXT("LibraGpu.CheckStreamingReferenceHigh"),
                 [reference, high, frozen, &checks](FRHICommandListBase&)
                 {
@@ -217,7 +225,10 @@ bool FLibraGpuRibbonMaterialStreamingReferenceTest::RunTest(const FString&)
                     checks[3] = current != frozen.GetReference() && frozen->GetNumMips() == 1;
                 });
             commands.UpdateTextureReference(reference, low);
-            commands.EnqueueLambda(FRHICommandListBase::EThreadFence::Enabled,
+            commands.EnqueueLambda(
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+                FRHICommandListBase::EThreadFence::Enabled,
+#endif
                 TEXT("LibraGpu.CheckStreamingReferenceLow"),
                 [reference, low, frozen, &checks](FRHICommandListBase&)
                 {

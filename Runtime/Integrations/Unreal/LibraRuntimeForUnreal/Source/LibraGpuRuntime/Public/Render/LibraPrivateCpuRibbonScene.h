@@ -38,8 +38,8 @@ public:
     }
 
 private:
-    friend std::shared_ptr<FLibraPrivateCpuRibbonApprovalEpoch> CreatePrivateCpuRibbonApprovalEpoch(uint64 revision);
-    friend void RevokePrivateCpuRibbonApprovalEpoch(
+    friend LIBRAGPURUNTIME_API std::shared_ptr<FLibraPrivateCpuRibbonApprovalEpoch> CreatePrivateCpuRibbonApprovalEpoch(uint64 revision);
+    friend LIBRAGPURUNTIME_API void RevokePrivateCpuRibbonApprovalEpoch(
         const std::shared_ptr<FLibraPrivateCpuRibbonApprovalEpoch>& epoch);
     explicit FLibraPrivateCpuRibbonApprovalEpoch(uint64 revision)
         : revisionValue(revision)

@@ -358,7 +358,10 @@ bool LibraReadCpuSpriteTopologyPackage(TConstArrayView<uint8> bytes,
         error = TEXT("CPU Sprite topology external material profile is not yet authorized.");
         return false;
     }
-    if (!LibraValidateCpuSpriteWhiteScene(candidate.rootRenderConfiguration,
+    const std::string whiteScene(
+        reinterpret_cast<const char*>(candidate.rootRenderConfiguration.data()),
+        candidate.rootRenderConfiguration.size());
+    if (!LibraValidateCpuSpriteWhiteScene(whiteScene,
             operation.systemId, operation.rendererId, error))
     {
         return false;

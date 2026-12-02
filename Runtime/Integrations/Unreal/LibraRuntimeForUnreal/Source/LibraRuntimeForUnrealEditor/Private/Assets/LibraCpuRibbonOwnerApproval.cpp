@@ -167,7 +167,7 @@ bool RegisterEffect(ULibraSpawnableAsset& source, ULibraRibbonProjectAuthority& 
     // Existing approvals of this source: duplicates of one entry are a broken
     // registry the owner must resolve, exactly like the single-system path.
     auto replacement = TArray<FLibraCpuRibbonArtifactApproval>{};
-    auto insertAt = INDEX_NONE;
+    int32 insertAt = INDEX_NONE;
     for (auto index = 0; index < previousArtifacts.Num(); ++index)
     {
         const auto& approval = previousArtifacts[index];
@@ -345,7 +345,7 @@ bool LibraCpuRibbonOwnerApproval::Register(ULibraSpawnableAsset& source,
     {
         return false;
     }
-    auto existing = INDEX_NONE;
+    int32 existing = INDEX_NONE;
     for (auto index = 0; index < candidate->CpuDirectArtifacts.Num(); ++index)
     {
         if (candidate->CpuDirectArtifacts[index].Source == &source)

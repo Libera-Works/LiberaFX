@@ -202,7 +202,7 @@ namespace LibraGpuPrivate
         }
     }
 
-    static void revokeCompiledMaterial(UMaterial* material)
+    static void revokeCompiledMaterial(UMaterialInterface* material)
     {
         if (IsInGameThread())
         {

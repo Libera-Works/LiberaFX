@@ -128,7 +128,7 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
         return;
     }
     const auto globalShaders = GetGlobalShaderMap(view.GetFeatureLevel());
-    if (!globalShaders || !globalShaders->HasShader(&FLibraGpuRibbonVS::StaticType, 0))
+    if (!globalShaders || !globalShaders->HasShader(&FLibraGpuRibbonVS::GetStaticType(), 0))
     {
         fail(18);
         return;
@@ -140,8 +140,8 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
     {
         if (!state->SharedSpriteRendererId.IsValid() ||
             !owner->Particles || !owner->IdentityIds || !owner->RibbonTopologyState ||
-            !globalShaders->HasShader(&FLibraGpuSharedSpriteVS::StaticType, 0) ||
-            !globalShaders->HasShader(&FLibraGpuSharedSpritePS::StaticType, 0))
+            !globalShaders->HasShader(&FLibraGpuSharedSpriteVS::GetStaticType(), 0) ||
+            !globalShaders->HasShader(&FLibraGpuSharedSpritePS::GetStaticType(), 0))
         {
             fail(18);
             return; // Cannot silently render only one authored consumer.
@@ -166,7 +166,11 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
         parameters->SpriteVS.PreViewTranslation = parameters->VS.PreViewTranslation;
         parameters->SpriteVS.CameraRight = FVector3f(view.GetViewRight());
         parameters->SpriteVS.CameraUp = FVector3f(view.GetViewUp());
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
         parameters->SpritePS.PreExposure = view.PreExposure;
+#else
+        parameters->SpritePS.PreExposure = 1.0f;
+#endif
     }
     if (!CanBuildLibraGpuRibbonView(*state, *owner, view.GetFeatureLevel()))
     {

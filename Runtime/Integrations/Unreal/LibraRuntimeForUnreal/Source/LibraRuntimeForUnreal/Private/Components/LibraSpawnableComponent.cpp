@@ -1977,7 +1977,7 @@ auto ULibraSpawnableComponent::PlayPrivateRibbon(bool colorPreview) -> ELibraRun
         return Report(ToLibraResult(status));
     }
     const auto topology = descriptor.resolvedTopology();
-    if (topology.kind != liberafx::CpuTopologyKind::Chain)
+    if (topology.kind != liberafx::topology::CpuTopologyKind::Chain)
     {
         const auto topologyStatus = state->Consumer->configureTopology(topology);
         if (topologyStatus != liberafx::Result::Ok)
@@ -2320,7 +2320,7 @@ auto ULibraSpawnableComponent::PlayPrivateRibbonEffect() -> ELibraRuntimeResult
     {
         const auto& descriptor = entries[index];
         const auto topology = descriptor.resolvedTopology();
-        if (topology.kind == liberafx::CpuTopologyKind::Chain)
+        if (topology.kind == liberafx::topology::CpuTopologyKind::Chain)
         {
             continue;
         }
@@ -3406,7 +3406,7 @@ auto ULibraSpawnableComponent::ReadCpuParticleMaterialBatch(FGuid containerId, i
             TArray<liberafx::CpuParticleSnapshot, TInlineAllocator<256>> snapshots;
             snapshots.SetNumUninitialized(static_cast<int32>(written));
             SIZE_T snapshotCount = 0;
-            if (NativeHost->cpuParticleRead(scope, bytes, first, snapshots.GetData(), written, snapshotCount) == liberafx::Result::Ok &&
+            if (NativeHost->cpuParticleRead(scope, bytes, first, snapshots.GetData(), nullptr, written, snapshotCount) == liberafx::Result::Ok &&
                 snapshotCount == written)
             {
                 const auto topoResult = PrivateRibbon->Consumer->applyTopologyMaterial(

@@ -60,6 +60,7 @@ namespace LibraGpuPrivate
         return true;
     }
 
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
     static bool compactRibbonUniformBytes(TArrayView<uint8> destination,
         TConstArrayView<uint8> source, const FCompactUniformExpressionSet& compact)
     {
@@ -75,6 +76,7 @@ namespace LibraGpuPrivate
         }
         return true;
     }
+#endif
 
     // Used only while standard FMaterialShader bindings are extracted.
     // No parent pointer, parameter forwarding, registration or recache.
@@ -144,8 +146,10 @@ struct FLibraGpuRibbonMaterialBindings final
         FeatureLevel = scene->GetFeatureLevel();
         const auto& expressions = Source->ShaderMap->GetUniformExpressionSet();
         const auto layout = Source->ShaderMap->GetUniformBufferLayout();
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
         const auto layoutVS = Source->ShaderMap->GetUniformBufferLayoutVS();
         const auto compact = expressions.GetCompactUniformsVS();
+#endif
         // Source->CanDraw already rejected parameter collections.
         if (!layout || layout->ConstantBufferSize > 65536 || layout->ConstantBufferSize % 16 != 0 ||
             !expressions.GetVTStacks().IsEmpty() || expressions.GetNumTextureCollections() != 0 ||
@@ -174,7 +178,11 @@ struct FLibraGpuRibbonMaterialBindings final
             // RHIUpdateTextureReference can mutate it on the RHI thread.
             textures.Add({image->TextureReference.TextureReferenceRHI.GetReference(), resource->TextureRHI});
         }
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
         const auto size = uint64(layout->ConstantBufferSize) + uint64(expressions.GetTemporaryBufferSize()) * 16;
+#else
+        const auto size = uint64(layout->ConstantBufferSize);
+#endif
         if (size > 1024 * 1024)
         {
             error = TEXT("Material uniform capture exceeds its bounded CPU scratch size.");
@@ -195,6 +203,7 @@ struct FLibraGpuRibbonMaterialBindings final
             return false;
         }
         Uniform = RHICreateUniformBuffer(bytes.GetData(), layout, UniformBuffer_MultiFrame);
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
         if (compact && !compact->CompactionSegments.IsEmpty())
         {
             // CompactUniformBuffer is not ENGINE_API in UE5.8. Copy its public
@@ -217,13 +226,15 @@ struct FLibraGpuRibbonMaterialBindings final
             UniformVS = RHICreateUniformBuffer(vertexBytes.GetData(), layoutVS, UniformBuffer_MultiFrame);
         }
         if (!Uniform || (compact && !compact->CompactionSegments.IsEmpty() && !UniformVS))
+#else
+        if (!Uniform)
+#endif
         {
             error = TEXT("Independent material uniform-buffer creation failed.");
             return false;
         }
         cache.CachedUniformExpressionShaderMap = Source->ShaderMap.GetReference();
         cache.UniformBuffer = Uniform;
-        cache.UniformBufferVS = UniformVS;
         PixelShader = Source->ShaderMap->GetShader<FLibraGpuRibbonMaterialPS>();
         if (!PixelShader.IsValid())
         {

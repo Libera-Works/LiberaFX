@@ -331,31 +331,31 @@ bool FLibraCpuRibbonPrivateImportTest::RunTest(const FString&)
                     "unity.cpu-unlit-translucent-rgba-uv0-v1");
             auto package = liberafx::SpawnablePackage{};
             auto descriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
-            const auto rejected = [&]() {
+            const auto isRejected = [&]() {
                 return liberafx::topology::internal::loadCpuRibbonEngineMaterialPackage(
                     fixture.GetData(), fixture.Num(), engine, binding, projectBytes, package, descriptor)
                     != liberafx::Result::Ok;
             };
-            TestTrue(TEXT("Wrong engine material contract rejected"), rejected());
+            TestTrue(TEXT("Wrong engine material contract rejected"), isRejected());
             fixture = MakeCpuEngineFixture(bytes, unity, trail, 0, nullptr, otherBinding);
-            TestTrue(TEXT("Wrong engine binding format rejected"), rejected());
+            TestTrue(TEXT("Wrong engine binding format rejected"), isRejected());
             fixture = MakeCpuEngineFixture(bytes, unity, trail, 0);
             PutCpuRibbonLe(fixture, CpuRibbonSectionOffset(fixture) + 8, trail ? 1 : 2, 4);
-            TestTrue(TEXT("Wrong policy rejected"), rejected());
+            TestTrue(TEXT("Wrong policy rejected"), isRejected());
             fixture = MakeCpuEngineFixture(bytes, unity, trail, 0);
             PutCpuRibbonLe(fixture, CpuRibbonSectionOffset(fixture) + 80, 2, 4);
-            TestTrue(TEXT("Non-one relation rejected"), rejected());
+            TestTrue(TEXT("Non-one relation rejected"), isRejected());
             fixture = MakeCpuEngineFixture(bytes, unity, trail, 0);
             fixture.Add(0);
             PutCpuRibbonLe(fixture, CpuRibbonSectionOffset(fixture) - 4,
                 fixture.Num() - CpuRibbonSectionOffset(fixture), 4);
             PutCpuRibbonLe(fixture, 8, fixture.Num(), 8);
-            TestTrue(TEXT("Trailing data rejected"), rejected());
+            TestTrue(TEXT("Trailing data rejected"), isRejected());
             if (trail)
             {
                 fixture = MakeCpuEngineFixture(bytes, unity, true, 0);
                 PutCpuRibbonLe(fixture, fixture.Num() - 12, 1, 4);
-                TestTrue(TEXT("Trail point capacity rejected"), rejected());
+                TestTrue(TEXT("Trail point capacity rejected"), isRejected());
             }
         }
     }

@@ -45,7 +45,6 @@ bool FLibraGpuRibbonMaterialCacheRevisionTest::RunTest(const FString&)
             material.ShaderMap = const_cast<FMaterialShaderMap*>(map);
             const auto& cache = proxy.UniformExpressionCache[featureLevel];
             material.UniformBuffer = cache.UniformBuffer;
-            material.UniformBufferVS = cache.UniformBufferVS;
             // Predicate fixture ONLY: this is not a GPU Ribbon shader or a
             // successful actual-material approval/CaptureOnRenderThread.
             material.Approval.Epoch = CreatePrivateRibbonApprovalEpoch(1);
@@ -53,16 +52,14 @@ bool FLibraGpuRibbonMaterialCacheRevisionTest::RunTest(const FString&)
             checks[0] = material.UniformBuffer && material.CanDraw(featureLevel);
             const auto serial = proxy.GetExpressionCacheSerialNumber();
             proxy.InvalidateUniformExpressionCache(false);
-            checks[1] = cache.UniformBuffer == material.UniformBuffer &&
-                cache.UniformBufferVS == material.UniformBufferVS;
+            checks[1] = cache.UniformBuffer == material.UniformBuffer;
             checks[2] = proxy.GetExpressionCacheSerialNumber() != serial;
             checks[3] = !material.CanDraw(featureLevel); // Pending/uncached map still rejected.
             checks[4] = proxy.UpdateUniformExpressionCacheIfNeeded(commands, featureLevel) == resource &&
                 material.CanDraw(featureLevel) && proxy.GetExpressionCacheSerialNumber() != serial;
             proxy.InvalidateUniformExpressionCache(false);
             checks[5] = proxy.UpdateUniformExpressionCacheIfNeeded(commands, featureLevel) == resource &&
-                cache.UniformBuffer == material.UniformBuffer &&
-                cache.UniformBufferVS == material.UniformBufferVS && material.CanDraw(featureLevel);
+                cache.UniformBuffer == material.UniformBuffer && material.CanDraw(featureLevel);
             checks[6] = !material.CanDraw(ERHIFeatureLevel::Num); // Rejected before indexing the cache.
             proxy.InvalidateUniformExpressionCache(true);
             checks[7] = !cache.UniformBuffer && !material.CanDraw(featureLevel);

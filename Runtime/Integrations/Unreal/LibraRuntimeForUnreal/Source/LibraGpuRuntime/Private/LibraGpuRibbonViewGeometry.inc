@@ -23,12 +23,12 @@ static bool CanBuildLibraGpuRibbonView(const FLibraGpuState& state,
         (state.RibbonTrailPoints ? bool(owner.RibbonTrailMeta && owner.RibbonTrailSamples) :
             bool(owner.RibbonLinks && owner.RibbonMetrics)) &&
         (!state.RibbonProfile || (owner.RibbonWidthKeyUpload && owner.RibbonWidthKeyUpload->Buffer)) &&
-        (state.RibbonTrailPoints ? shaders->HasShader(&FLibraGpuTrailViewGeometryCS::StaticType, 0) :
-            shaders->HasShader(&FLibraGpuRibbonViewGeometryCS::StaticType, 0)) &&
-        (state.SharedTopologyId.IsValid() ? shaders->HasShader(&FLibraGpuSharedViewGuardCS::StaticType, 0) :
-            shaders->HasShader(&FLibraGpuRibbonViewGuardCS::StaticType, 0)) &&
-        shaders->HasShader(&FLibraGpuRibbonViewBoundsCS::StaticType, 0) &&
-        shaders->HasShader(&FLibraGpuRibbonViewBoundsCS::StaticType, 1);
+        (state.RibbonTrailPoints ? shaders->HasShader(&FLibraGpuTrailViewGeometryCS::GetStaticType(), 0) :
+            shaders->HasShader(&FLibraGpuRibbonViewGeometryCS::GetStaticType(), 0)) &&
+        (state.SharedTopologyId.IsValid() ? shaders->HasShader(&FLibraGpuSharedViewGuardCS::GetStaticType(), 0) :
+            shaders->HasShader(&FLibraGpuRibbonViewGuardCS::GetStaticType(), 0)) &&
+        shaders->HasShader(&FLibraGpuRibbonViewBoundsCS::GetStaticType(), 0) &&
+        shaders->HasShader(&FLibraGpuRibbonViewBoundsCS::GetStaticType(), 1);
 }
 
 static auto BuildLibraGpuRibbonView(FRDGBuilder& graph, const FSceneView& view,

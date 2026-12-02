@@ -220,8 +220,8 @@ bool FLibraCpuDirectAdmissionMechanicsTest::RunTest(const FString&)
         AddWarning(TEXT("SKIPPED global diagnostic revoke: existing scopes must never be disturbed."));
     }
 #endif
-    auto retirementGeometry = std::make_shared<FGeometry>();
-    const auto weakGeometry = std::weak_ptr<FGeometry>(retirementGeometry);
+    auto retirementGeometry = std::make_shared<LibraCpuDirect::FGeometry>();
+    const auto weakGeometry = std::weak_ptr<LibraCpuDirect::FGeometry>(retirementGeometry);
     auto retained = std::optional<FRetired>{};
     retained.emplace(FRetired{{}, {}, retirementGeometry, {}});
     retirementGeometry.reset();

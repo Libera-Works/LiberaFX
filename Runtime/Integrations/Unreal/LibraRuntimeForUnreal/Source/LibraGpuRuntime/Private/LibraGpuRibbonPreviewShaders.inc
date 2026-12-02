@@ -23,7 +23,11 @@ struct TLibraFrozenRibbonShader final
     FShaderParameterBindings bindings;
     bool capture(const TShaderRef<TShader>& shader, TRhi* actual)
     {
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
         if (!shader.IsValid() || !actual || actual->HasSpecializationConstants())
+#else
+        if (!shader.IsValid() || !actual)
+#endif
         {
             return false;
         }
@@ -33,8 +37,13 @@ struct TLibraFrozenRibbonShader final
     }
     void set(FRHICommandList& commands, const typename TShader::FParameters& parameters) const
     {
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
         SetShaderParameters(commands, rhi.GetReference(), bindings,
             TShader::FParameters::FTypeInfo::GetStructMetadata(), &parameters, FResourceExclusionArrayView{});
+#else
+        SetShaderParameters(commands, rhi.GetReference(), bindings,
+            TShader::FParameters::FTypeInfo::GetStructMetadata(), &parameters);
+#endif
     }
     void compute(FRDGBuilder& graph, FRDGEventName&& name,
         typename TShader::FParameters* parameters, FIntVector groups, std::shared_ptr<void> lifetime) const
@@ -84,14 +93,14 @@ struct FLibraGpuRibbonPreviewScope final
         auto trace = FLibraGpuInterpreterCS::FPermutationDomain{};
         trace.Set<FLibraGpuInterpreterCS::FTransactionTrace>(true);
         if (!current() || !map ||
-            !map->HasShader(&FLibraGpuInterpreterCS::StaticType, normal.ToDimensionValueId()) ||
-            !map->HasShader(&FLibraGpuInterpreterCS::StaticType, trace.ToDimensionValueId()) ||
-            !map->HasShader(&FLibraGpuRecordedReceiptCS::StaticType, 0) ||
-            !map->HasShader(&FLibraGpuOrderedRibbonCS::StaticType, 0) ||
-            !map->HasShader(&FLibraGpuTrailRibbonCS::StaticType, 0) ||
-            !map->HasShader(&FLibraGpuRibbonGuardCS::StaticType, 0) ||
-            !map->HasShader(&FLibraGpuRibbonVS::StaticType, 0) ||
-            !map->HasShader(&FLibraGpuRibbonPreviewPS::StaticType, 0))
+            !map->HasShader(&FLibraGpuInterpreterCS::GetStaticType(), normal.ToDimensionValueId()) ||
+            !map->HasShader(&FLibraGpuInterpreterCS::GetStaticType(), trace.ToDimensionValueId()) ||
+            !map->HasShader(&FLibraGpuRecordedReceiptCS::GetStaticType(), 0) ||
+            !map->HasShader(&FLibraGpuOrderedRibbonCS::GetStaticType(), 0) ||
+            !map->HasShader(&FLibraGpuTrailRibbonCS::GetStaticType(), 0) ||
+            !map->HasShader(&FLibraGpuRibbonGuardCS::GetStaticType(), 0) ||
+            !map->HasShader(&FLibraGpuRibbonVS::GetStaticType(), 0) ||
+            !map->HasShader(&FLibraGpuRibbonPreviewPS::GetStaticType(), 0))
         {
             return false;
         }

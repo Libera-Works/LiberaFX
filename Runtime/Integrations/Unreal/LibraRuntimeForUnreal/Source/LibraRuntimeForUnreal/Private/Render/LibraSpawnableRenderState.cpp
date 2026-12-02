@@ -3122,12 +3122,12 @@ bool FLibraSpawnableRenderState::ResolvePrivateRibbonMaterial(const FString& bin
         hasBinding = hasBinding || entry.Identity == binding;
     }
     if (Impl->Owner.Package &&
-        !Impl->Owner.Package->HasUniqueResourceOverride(binding, EKind::Material))
+        !Impl->Owner.Package->HasUniqueResourceOverride(binding, ELibraPackageResourceKind::Material))
     {
         return Impl->Fail(TEXT("Duplicate or invalid CPU Ribbon package material override."));
     }
     auto* overrideAsset = Impl->Owner.Package
-        ? Impl->Owner.Package->FindResourceOverride(binding, EKind::Material) : nullptr;
+        ? Impl->Owner.Package->FindResourceOverride(binding, ELibraPackageResourceKind::Material) : nullptr;
     auto* resolved = static_cast<UMaterialInterface*>(nullptr);
     if (!hasBinding && !overrideAsset && approvedMaterial)
     {
@@ -3139,7 +3139,7 @@ bool FLibraSpawnableRenderState::ResolvePrivateRibbonMaterial(const FString& bin
     }
     else
     {
-        resolved = Impl->Resolve<UMaterialInterface>(binding, EKind::Material);
+        resolved = Impl->Resolve<UMaterialInterface>(binding, ELibraPackageResourceKind::Material);
     }
     if (!resolved)
     {

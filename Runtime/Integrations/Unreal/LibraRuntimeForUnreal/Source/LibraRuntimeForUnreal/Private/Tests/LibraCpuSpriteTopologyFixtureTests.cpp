@@ -70,7 +70,7 @@ bool FLibraCpuSpriteTopologyFixtureTest::RunTest(const FString&)
     }
     // Locate the exact embedded CPU payload, not a guessed outer offset. Both
     // supported CPU payload versions store warmup at byte 48 of this header.
-    auto cpuOffset = INDEX_NONE;
+    int32 cpuOffset = INDEX_NONE;
     for (auto index = 0; index + static_cast<int64>(parsed.cpuPrograms.size()) <= bytes.Num(); ++index)
     {
         if (FMemory::Memcmp(bytes.GetData() + index, parsed.cpuPrograms.data(), parsed.cpuPrograms.size()) == 0)

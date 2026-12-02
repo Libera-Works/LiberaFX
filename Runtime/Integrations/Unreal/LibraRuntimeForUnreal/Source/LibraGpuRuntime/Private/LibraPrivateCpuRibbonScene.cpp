@@ -81,7 +81,6 @@ namespace LibraCpuDirect
         TRefCountPtr<FMaterial> resource;
         TRefCountPtr<FMaterialShaderMap> shaderMap;
         FUniformBufferRHIRef uniformBuffer;
-        FUniformBufferRHIRef uniformBufferVS;
 
         bool isColorPreview() const
         {
@@ -126,7 +125,7 @@ namespace LibraCpuDirect
             }
             if (actual->GetFeatureLevel() != level || map->UsesWorldPositionOffset() ||
                 map->UsesPixelDepthOffset() || map->NeedsSceneTextures() || map->NeedsGBuffer() ||
-                map->UsesGlobalDistanceField() || map->UsesVertexInterpolator() ||
+                map->UsesGlobalDistanceField() ||
                 map->UsesDisplacement() || !map->GetUniformExpressionSet().GetVTStacks().IsEmpty())
             {
                 return FFailure::UnsupportedMaterial;
@@ -152,7 +151,6 @@ namespace LibraCpuDirect
             resource = const_cast<FMaterial*>(actual);
             shaderMap = const_cast<FMaterialShaderMap*>(map);
             uniformBuffer = cache.UniformBuffer;
-            uniformBufferVS = cache.UniformBufferVS;
             return current() ? FFailure::None : FFailure::Revoked;
         }
         bool canDraw(ERHIFeatureLevel::Type level) const
@@ -172,7 +170,7 @@ namespace LibraCpuDirect
             }
             const auto& cache = proxy->UniformExpressionCache[level];
             return cache.CachedUniformExpressionShaderMap == shaderMap.GetReference() &&
-                cache.UniformBuffer == uniformBuffer && cache.UniformBufferVS == uniformBufferVS &&
+                cache.UniformBuffer == uniformBuffer &&
                 cache.ParameterCollections.IsEmpty() && cache.AllocatedVTs.IsEmpty() && current();
         }
     };
@@ -564,7 +562,7 @@ namespace LibraCpuDirect
             }
         }
         const auto shaderMap = GetGlobalShaderMap(view.GetFeatureLevel());
-        if (!shaderMap || !shaderMap->HasShader(&FLibraCpuRibbonSceneVS::StaticType, 0))
+        if (!shaderMap || !shaderMap->HasShader(&FLibraCpuRibbonSceneVS::GetStaticType(), 0))
         {
             fail(scope, FFailure::MissingShader);
             scope->currentRT.reset();
@@ -575,7 +573,7 @@ namespace LibraCpuDirect
         auto previewShader = TShaderRef<FLibraCpuRibbonPreviewPS>{};
         if (scope->material->isColorPreview())
         {
-            if (!shaderMap->HasShader(&FLibraCpuRibbonPreviewPS::StaticType, 0))
+            if (!shaderMap->HasShader(&FLibraCpuRibbonPreviewPS::GetStaticType(), 0))
             {
                 fail(scope, FFailure::MissingShader);
                 scope->currentRT.reset();
@@ -1067,8 +1065,8 @@ FLibraPrivateCpuRibbonSceneHandle BeginPrivateCpuRibbonColorPreview(UWorld* worl
             storage().rtScopes[slot] = scope;
             const auto shaderMap = GetGlobalShaderMap(level);
             auto ready = shaderMap &&
-                shaderMap->HasShader(&FLibraCpuRibbonSceneVS::StaticType, 0) &&
-                shaderMap->HasShader(&FLibraCpuRibbonPreviewPS::StaticType, 0);
+                shaderMap->HasShader(&FLibraCpuRibbonSceneVS::GetStaticType(), 0) &&
+                shaderMap->HasShader(&FLibraCpuRibbonPreviewPS::GetStaticType(), 0);
             if (ready)
             {
                 const auto vertexShader = TShaderMapRef<FLibraCpuRibbonSceneVS>(shaderMap);
@@ -1204,7 +1202,7 @@ bool SubmitPrivateCpuRibbonScene(const FLibraPrivateCpuRibbonSceneHandle& scope,
     {
         return reject(scope, FFailure::InvalidGeometry, error);
     }
-    auto geometry = std::shared_ptr<FGeometry>{};
+    auto geometry = std::shared_ptr<LibraCpuDirect::FGeometry>{};
     try
     {
         geometry = copyGeometry(vertices, indices);

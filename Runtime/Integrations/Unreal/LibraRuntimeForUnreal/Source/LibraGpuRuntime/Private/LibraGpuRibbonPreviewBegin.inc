@@ -123,7 +123,7 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbonPreview(ULibraGpuEffectAsset* eff
     DynamicSpawnRate = -1;
     SpawnPerSecond = snapshot->GetAuthoredSpawnRate();
     ViewExtension = FSceneViewExtensions::NewExtension<FLibraGpuViewExtension>(
-        state.ToSharedRef(), owner->GetWorld()->Scene);
+        state, owner->GetWorld()->Scene);
     bIsPlaying = true;
     LastError.Reset();
     return true;

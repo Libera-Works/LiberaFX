@@ -141,7 +141,7 @@ bool ULibraRibbonProjectAuthority::AuthorizesCpuDirectEffectArtifact(const FGuid
             continue;
         }
         ++sourceApprovals;
-        auto found = INDEX_NONE;
+        int32 found = INDEX_NONE;
         for (auto index = 0; index < entries.Num(); ++index)
         {
             if (entries[index].SystemId == approval.SystemId && entries[index].RendererId == approval.RendererId &&

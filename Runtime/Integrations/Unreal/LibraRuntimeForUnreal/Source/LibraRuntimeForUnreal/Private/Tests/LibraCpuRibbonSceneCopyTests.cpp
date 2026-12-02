@@ -370,7 +370,7 @@ bool FLibraCpuRibbonSceneCopyTest::RunTest(const FString&)
         FLibraCpuRibbonSceneRenderer::Copy(&direct, stamp, {nullptr, 0}));
     TestEqual(TEXT("Direct empty packet has no stale vertices"), direct.DirectVertices.Num(), 0);
     TestEqual(TEXT("Direct empty packet has no stale indices"), direct.Indices.Num(), 0);
-    TestFalse(TEXT("Direct empty packet has no stale bounds"), direct.DirectBounds.IsValid);
+    TestFalse(TEXT("Direct empty packet has no stale bounds"), direct.DirectBounds.IsValid != 0);
     for (auto point = 0; point < 2; ++point)
     {
         const auto first = point * 2;

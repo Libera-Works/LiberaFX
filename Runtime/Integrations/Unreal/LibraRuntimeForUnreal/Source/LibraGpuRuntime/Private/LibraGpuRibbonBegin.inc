@@ -230,14 +230,14 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
         {
             const auto shaderMap = GetGlobalShaderMap(featureLevel);
             if (state->SharedTopologyId.IsValid() && (!shaderMap ||
-                !shaderMap->HasShader(&FLibraGpuSharedTopologyGuardCS::StaticType, 0) ||
-                !shaderMap->HasShader(&FLibraGpuSharedSpriteVS::StaticType, 0) ||
-                !shaderMap->HasShader(&FLibraGpuSharedSpritePS::StaticType, 0) ||
+                !shaderMap->HasShader(&FLibraGpuSharedTopologyGuardCS::GetStaticType(), 0) ||
+                !shaderMap->HasShader(&FLibraGpuSharedSpriteVS::GetStaticType(), 0) ||
+                !shaderMap->HasShader(&FLibraGpuSharedSpritePS::GetStaticType(), 0) ||
                 (state->RibbonTrailPoints
-                    ? (!shaderMap->HasShader(&FLibraGpuTrailTopologyCS::StaticType, 0) ||
-                        !shaderMap->HasShader(&FLibraGpuTrailGeometryCS::StaticType, 0))
-                    : (!shaderMap->HasShader(&FLibraGpuRibbonTopologyCS::StaticType, 0) ||
-                        !shaderMap->HasShader(&FLibraGpuRibbonGeometryCS::StaticType, 0)))))
+                    ? (!shaderMap->HasShader(&FLibraGpuTrailTopologyCS::GetStaticType(), 0) ||
+                        !shaderMap->HasShader(&FLibraGpuTrailGeometryCS::GetStaticType(), 0))
+                    : (!shaderMap->HasShader(&FLibraGpuRibbonTopologyCS::GetStaticType(), 0) ||
+                        !shaderMap->HasShader(&FLibraGpuRibbonGeometryCS::GetStaticType(), 0)))))
             {
                 control->Failure.store(18);
                 control->Admission->close();
@@ -279,7 +279,7 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
     DynamicSpawnRate = -1;
     SpawnPerSecond = snapshot->GetAuthoredSpawnRate(); // Never inherit a default/previous effect's rate.
     ViewExtension = FSceneViewExtensions::NewExtension<FLibraGpuViewExtension>(
-        state.ToSharedRef(), owner->GetWorld()->Scene);
+        state, owner->GetWorld()->Scene);
     bIsPlaying = true; // Initialization RECORDED, not GPU success/Host ACK.
     LastError.Reset();
     return true;

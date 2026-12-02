@@ -27,7 +27,6 @@ struct FLibraGpuRibbonMaterialScope final
     TRefCountPtr<FMaterial> Resource;
     TRefCountPtr<FMaterialShaderMap> ShaderMap;
     FUniformBufferRHIRef UniformBuffer;
-    FUniformBufferRHIRef UniformBufferVS;
 
     bool IsCurrent() const
     {
@@ -74,7 +73,7 @@ struct FLibraGpuRibbonMaterialScope final
             !resource->IsRenderingThreadShaderMapComplete() ||
             map->UsesWorldPositionOffset() || map->UsesPixelDepthOffset() ||
             map->NeedsSceneTextures() || map->NeedsGBuffer() || map->UsesGlobalDistanceField() ||
-            map->UsesVertexInterpolator() || map->UsesDisplacement() ||
+            map->UsesDisplacement() ||
             !map->GetUniformExpressionSet().GetVTStacks().IsEmpty() ||
             !map->GetShader<FLibraGpuRibbonMaterialPS>().IsValid())
         {
@@ -111,7 +110,6 @@ struct FLibraGpuRibbonMaterialScope final
         Resource = const_cast<FMaterial*>(resource); // debug ref only, NOT an ownership pin
         ShaderMap = const_cast<FMaterialShaderMap*>(map);
         UniformBuffer = cache.UniformBuffer;
-        UniformBufferVS = cache.UniformBufferVS;
         return IsCurrent();
     }
     bool CanDraw(ERHIFeatureLevel::Type featureLevel) const
@@ -131,7 +129,7 @@ struct FLibraGpuRibbonMaterialScope final
         // Accept that UE-managed update; still reject resource/map/UB replacement.
         const auto& cache = Proxy->UniformExpressionCache[featureLevel];
         return cache.CachedUniformExpressionShaderMap == ShaderMap.GetReference() &&
-            cache.UniformBuffer == UniformBuffer && cache.UniformBufferVS == UniformBufferVS &&
+            cache.UniformBuffer == UniformBuffer &&
             cache.ParameterCollections.IsEmpty() && cache.AllocatedVTs.IsEmpty() &&
             IsCurrent();
     }

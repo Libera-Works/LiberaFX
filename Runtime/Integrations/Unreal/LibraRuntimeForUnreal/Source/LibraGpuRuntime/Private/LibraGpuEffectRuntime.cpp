@@ -1445,13 +1445,13 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
             const auto shaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
             if (!shaderMap || (SharedTopologyId.IsValid() &&
                 (!SharedSpriteRendererId.IsValid() ||
-                    !shaderMap->HasShader(&FLibraGpuSharedTopologyGuardCS::StaticType, 0) ||
-                    !shaderMap->HasShader(&FLibraGpuSharedSpriteVS::StaticType, 0) ||
-                    !shaderMap->HasShader(&FLibraGpuSharedSpritePS::StaticType, 0))) || (RibbonTrailPoints
-                ? (!shaderMap->HasShader(&FLibraGpuTrailTopologyCS::StaticType, 0) ||
-                    !shaderMap->HasShader(&FLibraGpuTrailGeometryCS::StaticType, 0))
-                : (!shaderMap->HasShader(&FLibraGpuRibbonTopologyCS::StaticType, 0) ||
-                    !shaderMap->HasShader(&FLibraGpuRibbonGeometryCS::StaticType, 0))))
+                    !shaderMap->HasShader(&FLibraGpuSharedTopologyGuardCS::GetStaticType(), 0) ||
+                    !shaderMap->HasShader(&FLibraGpuSharedSpriteVS::GetStaticType(), 0) ||
+                    !shaderMap->HasShader(&FLibraGpuSharedSpritePS::GetStaticType(), 0))) || (RibbonTrailPoints
+                ? (!shaderMap->HasShader(&FLibraGpuTrailTopologyCS::GetStaticType(), 0) ||
+                    !shaderMap->HasShader(&FLibraGpuTrailGeometryCS::GetStaticType(), 0))
+                : (!shaderMap->HasShader(&FLibraGpuRibbonTopologyCS::GetStaticType(), 0) ||
+                    !shaderMap->HasShader(&FLibraGpuRibbonGeometryCS::GetStaticType(), 0))))
             {
                 UE_LOG(LogTemp, Error, TEXT("Cooked GPU Ribbon topology/geometry global shaders are unavailable; no legacy or old-frame fallback."));
                 return false;
@@ -3534,7 +3534,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuInterpreterShaderCompileTest,
 
 bool FLibraGpuInterpreterShaderCompileTest::RunTest(const FString& parameters)
 {
-    TShaderMapRef<FLibraGpuInterpreterCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+    TShaderMapRef<FLibraGpuInterpreterCS> shader(
+        GetGlobalShaderMap(GMaxRHIFeatureLevel), FLibraGpuInterpreterCS::FPermutationDomain{});
     TestTrue(TEXT("GPU interpreter shader is compiled for the current feature level"), shader.IsValid());
     return true;
 }

@@ -16,8 +16,8 @@ class FLibraGpuRibbonApprovalEpoch final
 public:
     uint64 GetRevision() const { return value.load(std::memory_order_acquire); }
 private:
-    friend std::shared_ptr<FLibraGpuRibbonApprovalEpoch> CreatePrivateRibbonApprovalEpoch(uint64 revision);
-    friend void RevokePrivateRibbonApprovalEpoch(const std::shared_ptr<FLibraGpuRibbonApprovalEpoch>& epoch);
+    friend LIBRAGPURUNTIME_API std::shared_ptr<FLibraGpuRibbonApprovalEpoch> CreatePrivateRibbonApprovalEpoch(uint64 revision);
+    friend LIBRAGPURUNTIME_API void RevokePrivateRibbonApprovalEpoch(const std::shared_ptr<FLibraGpuRibbonApprovalEpoch>& epoch);
     explicit FLibraGpuRibbonApprovalEpoch(uint64 revision) : value(revision) {}
     std::atomic<uint64> value;
 };

@@ -13,6 +13,7 @@ public class LibraRuntimeCore : ModuleRules
 
         PCHUsage = PCHUsageMode.NoPCHs;
         bUseUnity = false;
+        ForceIncludeFiles.Add("HAL/Platform.h");
         // Core catches allocation failures and translates them into runtime results.
         bEnableExceptions = true;
         CppStandard = CppStandardVersion.Cpp20;

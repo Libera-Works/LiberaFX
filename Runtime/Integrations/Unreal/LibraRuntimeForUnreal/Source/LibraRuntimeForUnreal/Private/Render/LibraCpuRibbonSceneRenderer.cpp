@@ -510,13 +510,13 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
             return liberafx::Result::InvalidArgument;
         }
     }
-    auto selected = INDEX_NONE;
+    int32 selected = INDEX_NONE;
     for (auto attempt = 0; attempt < UE_ARRAY_COUNT(Slots); ++attempt)
     {
         const auto index = (NextSlot + attempt) % UE_ARRAY_COUNT(Slots);
         if (Slots[index].UploadFence.IsFenceComplete())
         {
-            selected = index;
+            selected = static_cast<int32>(index);
             break;
         }
     }
@@ -839,7 +839,7 @@ auto FLibraCpuRibbonSceneRenderer::AdvanceEffect(liberafx::topology::CpuRibbonCp
     }
     // Every entry advances on the same Core slot index, so each scene's slot
     // with that index must have retired its previous upload.
-    auto selected = INDEX_NONE;
+    int32 selected = INDEX_NONE;
     for (auto attempt = 0; attempt < UE_ARRAY_COUNT(draws[0].Scene->Slots); ++attempt)
     {
         const auto index = (draws[0].Scene->NextSlot + attempt) % UE_ARRAY_COUNT(draws[0].Scene->Slots);
@@ -850,7 +850,7 @@ auto FLibraCpuRibbonSceneRenderer::AdvanceEffect(liberafx::topology::CpuRibbonCp
         }
         if (ready)
         {
-            selected = index;
+            selected = static_cast<int32>(index);
             break;
         }
     }
