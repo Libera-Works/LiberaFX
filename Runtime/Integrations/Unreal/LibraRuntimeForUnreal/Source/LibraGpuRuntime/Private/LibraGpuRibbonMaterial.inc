@@ -18,8 +18,9 @@ struct FLibraGpuRibbonMaterialScope final
     FLibraGpuRibbonDelivery Descriptor;
     FMaterialRenderProxy* Proxy = nullptr;
     bool bTwoSided = false;
-    // RT-only after initialization. Pin both native resource AND shader map;
-    // UObject survival alone does not freeze a compiled material resource.
+    // RT-only after initialization. FMaterial refs are DEBUG lifetime tracking,
+    // NOT ownership; the immutable cooked-host contract must keep it alive.
+    // The shader map/RHI refs do own their respective resources. No PIE safety.
     TRefCountPtr<FMaterial> Resource;
     TRefCountPtr<FMaterialShaderMap> ShaderMap;
     FUniformBufferRHIRef UniformBuffer;
@@ -85,7 +86,7 @@ struct FLibraGpuRibbonMaterialScope final
         {
             return false;
         }
-        Resource = const_cast<FMaterial*>(resource); // refcount pin, not mutation
+        Resource = const_cast<FMaterial*>(resource); // debug ref only, NOT an ownership pin
         ShaderMap = const_cast<FMaterialShaderMap*>(map);
         UniformBuffer = cache.UniformBuffer;
         UniformBufferVS = cache.UniformBufferVS;
@@ -102,6 +103,10 @@ struct FLibraGpuRibbonMaterialScope final
         {
             return false;
         }
+        // This is UE LIVE binding, not an immutable uniform-data snapshot.
+        // RecacheAllMaterialUniformExpressions(false), e.g. for anisotropy/LOD
+        // bias, updates the same UBs and legitimately changes the cache serial.
+        // Accept that UE-managed update; still reject resource/map/UB replacement.
         const auto& cache = Proxy->UniformExpressionCache[featureLevel];
         return cache.CachedUniformExpressionShaderMap == ShaderMap.GetReference() &&
             cache.UniformBuffer == UniformBuffer && cache.UniformBufferVS == UniformBufferVS &&

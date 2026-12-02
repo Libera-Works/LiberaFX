@@ -181,8 +181,15 @@ internal static class ExperimentalCpuSpriteTopologyPackage
         { throw new InvalidDataException("Malformed private Sprite topology scene.", ex); }
     }
 
-    private static void ValidateScene(byte[] scene, Contract contract)
+    private static void ValidateScene(byte[] scene, Contract contract) =>
+        ValidateWhiteSpriteScene(scene, contract.SystemId, contract.RendererId);
+
+    // Shared with the experimental Ribbon + Sprite artifact (LFRD 16), which
+    // first removes and checks its optional slot-0 material: exactly one
+    // builtin:white billboard Sprite with an explicit renderer UUID.
+    internal static void ValidateWhiteSpriteScene(byte[] scene, Guid systemId, Guid rendererId)
     {
+        var contract = (SystemId: systemId, RendererId: rendererId);
         using var json = JsonDocument.Parse(scene);
         var root = json.RootElement;
         if (root.ValueKind != JsonValueKind.Object ||

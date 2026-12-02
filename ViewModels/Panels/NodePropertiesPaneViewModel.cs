@@ -784,30 +784,30 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
             _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.RibbonWidth.Invalid"));
             RefreshCpuRibbonWidth();
         }
+    }
 
-        private CpuRibbonWidthWave? CpuParticleWave() =>
-            ShowCpuRibbonWidth && _node is { } node ? ParticleTopology.Read(node.Parameters)?.WidthWave : null;
+    private CpuRibbonWidthWave? CpuParticleWave() =>
+        ShowCpuRibbonWidth && _node is { } node ? ParticleTopology.Read(node.Parameters)?.WidthWave : null;
 
-        private void EditCpuWaveNumber(string text, Func<CpuRibbonWidthWave, double, CpuRibbonWidthWave> update)
+    private void EditCpuWaveNumber(string text, Func<CpuRibbonWidthWave, double, CpuRibbonWidthWave> update)
+    {
+        if (!CanEditCpuRibbonWidth || _node is not { } node || CpuParticleWave() is not { } wave) return;
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
         {
-            if (!CanEditCpuRibbonWidth || _node is not { } node || CpuParticleWave() is not { } wave) return;
-            if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
-            {
-                _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.RibbonWidth.Invalid"));
-                RefreshCpuRibbonWidth();
-                return;
-            }
-            ApplyCpuRibbonWave(node, update(wave, value));
+            _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.RibbonWidth.Invalid"));
+            RefreshCpuRibbonWidth();
+            return;
         }
+        ApplyCpuRibbonWave(node, update(wave, value));
+    }
 
-        private void ApplyCpuRibbonWave(GraphNodeViewModel node, CpuRibbonWidthWave? wave)
+    private void ApplyCpuRibbonWave(GraphNodeViewModel node, CpuRibbonWidthWave? wave)
+    {
+        try { _graph.SetCpuRibbonWidthWave(node, wave); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException)
         {
-            try { _graph.SetCpuRibbonWidthWave(node, wave); }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException)
-            {
-                _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.RibbonWidth.Invalid"));
-                RefreshCpuRibbonWidth();
-            }
+            _graph.ReportStatus(LocalizationService.Shared.Get("Cpu.RibbonWidth.Invalid"));
+            RefreshCpuRibbonWidth();
         }
     }
 

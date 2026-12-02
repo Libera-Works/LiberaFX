@@ -468,6 +468,163 @@ internal static class ResourceIdentityTests
             new ResourceIdentityResolver(doc, project, probe), systemId, renderer.Id, 1, 1));
     }
 
+    // LFRD 16: explicit Ribbon + white Sprite renderer UUIDs on one root CPU system.
+    private static void VerifySharedRibbonSpriteDelivery(GraphSnapshot singleGraph, ResourceIdentityResolver resolver,
+        EngineProjectIdentity project, Guid systemId, Guid ribbonId, Guid sourceId)
+    {
+        var spriteDef = GraphNodeDefinition.All.Single(d => CpuParticleSchema.Name(d.Kind) == "CpuParticleSpriteDraw");
+        var spriteId = Guid.NewGuid();
+        GraphSnapshot WithSystem(Func<GraphNodeSnapshot, GraphNodeSnapshot> edit) => singleGraph with
+        {
+            Nodes = singleGraph.Nodes.Select(node => node.Id == systemId ? edit(node) : node).ToArray()
+        };
+        GraphNodeSnapshot AddSprite(GraphNodeSnapshot node, Guid id) => node with
+        {
+            ChildGraph = node.ChildGraph! with
+            {
+                Nodes = [.. node.ChildGraph!.Nodes, new(id, spriteDef.Kind, "White Sprite", 40, 0,
+                    spriteDef.PortType, spriteDef.PortCategory)]
+            }
+        };
+        GraphNodeSnapshot Capacity(GraphNodeSnapshot node, int capacity) => node with
+        {
+            Parameters = [.. (node.Parameters ?? []).Where(parameter => parameter.Id != "capacity"),
+                new("capacity", "int", JsonSerializer.SerializeToElement(capacity))]
+        };
+        var shared = WithSystem(node => Capacity(AddSprite(node, spriteId), 64));
+        var (bytes, manifest) = ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(shared, resolver, systemId, ribbonId, spriteId);
+        var read = ExperimentalCpuRibbonPackage.DeserializeSharedSpriteMaterial(bytes, project, "unreal.object-path").Descriptor;
+        Require(read.RendererId == ribbonId && read.SpriteRendererId == spriteId && read.SpriteScene is { Length: > 0 } &&
+            !read.Cross && read.Relation == 1 && read.MaterialContract == ExperimentalCpuRibbonPackage.DirectMaterialContract &&
+            manifest.Length > 0, "Ribbon + Sprite keeps both explicit renderer UUIDs and the Ribbon material binding.");
+        using (var scene = JsonDocument.Parse(read.SpriteScene!))
+        {
+            var draw = scene.RootElement.GetProperty("cpuParticles")[0];
+            Require(draw.GetProperty("rendererId").GetGuid() == spriteId && draw.GetProperty("nodeId").GetGuid() == systemId &&
+                draw.GetProperty("assetPath").GetString() == "builtin:white" && !draw.TryGetProperty("materials", out _),
+                "The shared Sprite scene draws builtin:white for the explicitly selected Sprite renderer.");
+        }
+        Reject(() => ExperimentalCpuRibbonPackage.DeserializeDirectMaterial(bytes, project, "unreal.object-path"));
+        Reject(() => ExperimentalCpuRibbonPackage.DeserializeSharedSpriteMaterial(
+            ExperimentalCpuRibbonPackage.CompileAuthoredMaterialDelivery(singleGraph, resolver, systemId, ribbonId).Package,
+            project, "unreal.object-path"));
+        // Explicit selection only: no inference from wiring, names or positions.
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(shared, resolver, systemId, ribbonId, Guid.Empty));
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(shared, resolver, systemId, Guid.Empty, spriteId));
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(shared, resolver, systemId, spriteId, spriteId));
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(shared, resolver, systemId, spriteId, ribbonId));
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(shared, resolver, systemId, ribbonId, Guid.NewGuid()));
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(shared, resolver, systemId, ribbonId, sourceId));
+        // A Sprite-only graph and a third renderer are not silently accepted.
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(WithSystem(node => Capacity(node, 64)),
+            resolver, systemId, ribbonId, spriteId));
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(
+            WithSystem(node => Capacity(AddSprite(AddSprite(node, spriteId), Guid.NewGuid()), 64)),
+            resolver, systemId, ribbonId, spriteId));
+        // Flow view's Add Renderer creates the Sprite's own material boundary.
+        // It is accepted only while exclusive to the Sprite and empty on the parent.
+        var boundaryDef = GraphNodeDefinition.All.Single(d => CpuParticleSchema.Name(d.Kind) == "CpuParticleInputMaterial");
+        var boundaryId = Guid.NewGuid();
+        GraphNodeSnapshot AddBoundary(GraphNodeSnapshot node) => node with
+        {
+            ChildGraph = node.ChildGraph! with
+            {
+                Nodes = [.. node.ChildGraph!.Nodes, new(boundaryId, boundaryDef.Kind, "Sprite Material", 20, 0,
+                    boundaryDef.PortType, boundaryDef.PortCategory)],
+                Connections = [.. node.ChildGraph!.Connections, new(boundaryId, spriteId, "material", "value")]
+            }
+        };
+        var flowShared = WithSystem(node => Capacity(AddBoundary(AddSprite(node, spriteId)), 64));
+        var (flowBytes, _) = ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(flowShared, resolver, systemId, ribbonId, spriteId);
+        var flowRead = ExperimentalCpuRibbonPackage.DeserializeSharedSpriteMaterial(flowBytes, project, "unreal.object-path").Descriptor;
+        Require(flowRead.SpriteRendererId == spriteId && flowRead.SpriteScene!.AsSpan().SequenceEqual(read.SpriteScene!),
+            "An empty Sprite-owned material input still resolves to the same builtin:white Sprite scene.");
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(flowShared with
+        {
+            Connections = [.. flowShared.Connections, new(sourceId, systemId, CpuParticleSchema.PortId(boundaryId), "value")]
+        }, resolver, systemId, ribbonId, spriteId));        // The Sprite's own Engine Material on its own input becomes the slot-0
+        // material of the shared Sprite, through the same explicit mapping rules.
+        var materialDef = GraphNodeDefinition.All.Single(d => d.TypeName == "EngineMaterial");
+        var spriteMaterialId = Guid.NewGuid();
+        var customShared = flowShared with
+        {
+            Nodes = [.. flowShared.Nodes, new(spriteMaterialId, materialDef.Kind, "Sprite Material", 0, 80,
+                materialDef.PortType, materialDef.PortCategory)],
+            Connections = [.. flowShared.Connections,
+                new(spriteMaterialId, systemId, CpuParticleSchema.PortId(boundaryId), "value")]
+        };
+        var ribbonUse = resolver.Document.Uses.Single(use => use.NodeId == sourceId);
+        var customResolver = new ResourceIdentityResolver(resolver.Document with
+        {
+            Uses = [.. resolver.Document.Uses, new(spriteMaterialId, "material:0", ribbonUse.ResourceId)]
+        }, project, new Probe());
+        var expectedSpritePath = customResolver.ResolveResource(ribbonUse.ResourceId, "material").Binding!.Value;
+        var (customBytes, _) = ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(customShared, customResolver,
+            systemId, ribbonId, spriteId);
+        var customRead = ExperimentalCpuRibbonPackage.DeserializeSharedSpriteMaterial(customBytes, project,
+            "unreal.object-path").Descriptor;
+        Require(customRead.RendererId == ribbonId && customRead.SpriteRendererId == spriteId &&
+            customRead.MaterialResourceId == read.MaterialResourceId,
+            "A custom Sprite material keeps both explicit renderer UUIDs and the Ribbon's own material.");
+        using (var scene = JsonDocument.Parse(customRead.SpriteScene!))
+        {
+            var draw = scene.RootElement.GetProperty("cpuParticles")[0];
+            var materials = draw.GetProperty("materials");
+            Require(draw.GetProperty("assetPath").GetString() == "builtin:white" && materials.GetArrayLength() == 1 &&
+                materials[0].GetProperty("slot").GetInt32() == 0 &&
+                materials[0].GetProperty("path").GetString() == expectedSpritePath &&
+                !draw.TryGetProperty("textures", out _) && !draw.TryGetProperty("inputs", out _),
+                "The shared Sprite scene carries exactly the mapped slot-0 Unreal material.");
+        }
+        // Never drawn white instead: an unmapped Sprite material fails.
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(customShared, resolver,
+            systemId, ribbonId, spriteId));
+        // The Sprite material must be its own node, used only by the Sprite.
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(customShared with
+        {
+            Connections = [.. customShared.Connections, new(spriteMaterialId, ribbonId, "material", "value")]
+        }, customResolver, systemId, ribbonId, spriteId));
+        var ribbonInput = singleGraph.Nodes.Single(node => node.Id == systemId).ChildGraph!.Connections
+            .Single(edge => edge.TargetNodeId == ribbonId && edge.TargetPortId == "material").SourceNodeId;
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(WithSystem(node => Capacity(AddSprite(node, spriteId), 64) is var added
+            ? added with
+            {
+                ChildGraph = added.ChildGraph! with
+                {
+                    Connections = [.. added.ChildGraph!.Connections, new(ribbonInput, spriteId, "material", "value")]
+                }
+            } : added), resolver, systemId, ribbonId, spriteId));
+        // The shared Sprite stage is bounded to 256 particles.
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(WithSystem(node => AddSprite(node, spriteId)),
+            resolver, systemId, ribbonId, spriteId));
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(WithSystem(node => Capacity(AddSprite(node, spriteId), 257)),
+            resolver, systemId, ribbonId, spriteId));
+        // Cross, width profile and Trail stay outside this profile.
+        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(shared with
+        {
+            Nodes = shared.Nodes.Select(node => node.Id != systemId ? node : node with
+            {
+                Parameters = [.. (node.Parameters ?? []).Where(parameter => parameter.Id != ParticleTopology.ParameterId),
+                    new(ParticleTopology.ParameterId, ParticleTopology.ParameterType,
+                        ParticleTopology.Encode(new(ParticleTopology.CrossDiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic,
+                            ParticleRibbonMode.Cross, 1)))]
+            }).ToArray()
+        }, resolver, systemId, ribbonId, spriteId));
+        // Tampered descriptors are rejected by the reader.
+        var section = 32 + BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(24, 4));
+        var sectionLength = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(section - 4, 4));
+        var spriteOffset = section + sectionLength - read.SpriteScene!.Length - 4 - 16;
+        var sameRenderer = bytes.ToArray();
+        ribbonId.ToByteArray(bigEndian: true).CopyTo(sameRenderer, spriteOffset);
+        Reject(() => ExperimentalCpuRibbonPackage.DeserializeSharedSpriteMaterial(sameRenderer, project, "unreal.object-path"));
+        var wrongScene = bytes.ToArray();
+        Guid.NewGuid().ToByteArray(bigEndian: true).CopyTo(wrongScene, spriteOffset);
+        Reject(() => ExperimentalCpuRibbonPackage.DeserializeSharedSpriteMaterial(wrongScene, project, "unreal.object-path"));
+        var badFlags = bytes.ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(badFlags.AsSpan(section + 12, 4), 1);
+        Reject(() => ExperimentalCpuRibbonPackage.DeserializeSharedSpriteMaterial(badFlags, project, "unreal.object-path"));
+    }
+
     private static void VerifyPrivateCpuDirectMaterialDelivery(ResourceIdentityDocument original,
         EngineProjectIdentity project, EngineProjectIdentity other, Probe probe, Guid resourceId)
     {
@@ -519,7 +676,7 @@ internal static class ResourceIdentityTests
             } : node).ToArray()
         };
         var (crossDiagnostic, _) = ExperimentalCpuRibbonPackage.CompileColorDiagnosticDelivery(crossGraph, resolver, systemId, renderer.Id);
-        var (crossMaterial, _) = ExperimentalCpuRibbonPackage.CompileCrossMaterialDelivery(crossGraph, resolver, systemId, renderer.Id);
+        var (crossMaterial, _) = ExperimentalCpuRibbonPackage.CompileAuthoredMaterialDelivery(crossGraph, resolver, systemId, renderer.Id);
         Require(ExperimentalCpuRibbonPackage.DeserializeCrossDiagnostic(crossDiagnostic, project, "unreal.object-path").Descriptor.Cross &&
             ExperimentalCpuRibbonPackage.DeserializeCrossMaterial(crossMaterial, project, "unreal.object-path").Descriptor.Cross,
             "CPU Cross has distinct diagnostic and material schemas.");
@@ -527,7 +684,28 @@ internal static class ResourceIdentityTests
         Reject(() => ExperimentalCpuRibbonPackage.DeserializeDirectMaterial(crossMaterial, project, "unreal.object-path"));
         Reject(() => ExperimentalCpuRibbonPackage.DeserializeCrossMaterial(crossDiagnostic, project, "unreal.object-path"));
         Reject(() => ExperimentalCpuRibbonPackage.DeserializeCrossDiagnostic(crossMaterial, project, "unreal.object-path"));
-        Reject(() => ExperimentalCpuRibbonPackage.CompileCrossMaterialDelivery(diagnosticGraph, resolver, systemId, renderer.Id));
+        var singleGraph = diagnosticGraph with
+        {
+            Nodes = diagnosticGraph.Nodes.Select(node => node.Id != systemId ? node : node with
+            {
+                Parameters = [new(ParticleTopology.ParameterId, ParticleTopology.ParameterType,
+                    ParticleTopology.Encode(new(ParticleTopology.DiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic,
+                        ParticleRibbonMode.Single, 1)))]
+            }).ToArray()
+        };
+        Require(ExperimentalCpuRibbonPackage.HasAuthoredMaterialSource(
+                ParticleTopology.Read(singleGraph.Nodes.Single(node => node.Id == systemId).Parameters)) &&
+            !ExperimentalCpuRibbonPackage.HasAuthoredMaterialSource(null),
+            "The editor and MCP route an explicit Single to authored material export, but not a draft-free root.");
+        Require(ExperimentalCpuRibbonPackage.ValidateAuthoredMaterialGraph(singleGraph, systemId, renderer.Id) == sourceId,
+            "The authored Single material export uses the connected material.");
+        var (singleMaterial, _) = ExperimentalCpuRibbonPackage.CompileAuthoredMaterialDelivery(singleGraph, resolver, systemId, renderer.Id);
+        var singleRead = ExperimentalCpuRibbonPackage.DeserializeDirectMaterial(singleMaterial, project, "unreal.object-path").Descriptor;
+        Require(!singleRead.Cross && singleRead.WidthScale == 1 && singleRead.Relation == 1 &&
+            singleRead.WidthCurve is null && singleRead.WidthWave is null && singleRead.TrailSettings is null,
+            "An authored Single retains its width in the existing direct material schema.");
+        Reject(() => ExperimentalCpuRibbonPackage.CompileAuthoredMaterialDelivery(graph, resolver, systemId, renderer.Id));
+        VerifySharedRibbonSpriteDelivery(singleGraph, resolver, project, systemId, renderer.Id, sourceId);
         var crossSection = 32 + BinaryPrimitives.ReadInt32LittleEndian(crossMaterial.AsSpan(24, 4));
         var badFlags = crossMaterial.ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(badFlags.AsSpan(crossSection + 12, 4), 0);
@@ -545,7 +723,7 @@ internal static class ResourceIdentityTests
                         ParticleTopologyMode.SequentialDiagnostic, ParticleRibbonMode.Cross, 0) { WidthCurve = curve }))]
             }).ToArray()
         };
-        var (widthMaterial, _) = ExperimentalCpuRibbonPackage.CompileCrossMaterialDelivery(widthGraph, resolver, systemId, renderer.Id);
+        var (widthMaterial, _) = ExperimentalCpuRibbonPackage.CompileAuthoredMaterialDelivery(widthGraph, resolver, systemId, renderer.Id);
         var (widthDiagnostic, _) = ExperimentalCpuRibbonPackage.CompileColorDiagnosticDelivery(widthGraph, resolver, systemId, renderer.Id);
         var widthMaterialRead = ExperimentalCpuRibbonPackage.DeserializeWidthMaterial(widthMaterial, project, "unreal.object-path").Descriptor;
         var widthDiagnosticRead = ExperimentalCpuRibbonPackage.DeserializeWidthDiagnostic(widthDiagnostic, project, "unreal.object-path").Descriptor;
@@ -571,7 +749,7 @@ internal static class ResourceIdentityTests
                         ParticleTopologyMode.SequentialDiagnostic, ParticleRibbonMode.Single, 2) { WidthCurve = curve }))]
             }).ToArray()
         };
-        var (singleWidthMaterial, _) = ExperimentalCpuRibbonPackage.CompileCrossMaterialDelivery(singleWidthGraph, resolver, systemId, renderer.Id);
+        var (singleWidthMaterial, _) = ExperimentalCpuRibbonPackage.CompileAuthoredMaterialDelivery(singleWidthGraph, resolver, systemId, renderer.Id);
         Require(!ExperimentalCpuRibbonPackage.DeserializeWidthMaterial(singleWidthMaterial, project, "unreal.object-path").Descriptor.Cross,
             "Single width profile remains Single in schema 6.");
         var cpuWave = new CpuRibbonWidthWave(1, 2, -10, 1);
@@ -585,7 +763,7 @@ internal static class ResourceIdentityTests
                         { WidthCurve = curve, WidthWave = cpuWave }))]
             }).ToArray()
         };
-        var (waveMaterial, _) = ExperimentalCpuRibbonPackage.CompileCrossMaterialDelivery(waveGraph, resolver, systemId, renderer.Id);
+        var (waveMaterial, _) = ExperimentalCpuRibbonPackage.CompileAuthoredMaterialDelivery(waveGraph, resolver, systemId, renderer.Id);
         var (waveDiagnostic, _) = ExperimentalCpuRibbonPackage.CompileColorDiagnosticDelivery(waveGraph, resolver, systemId, renderer.Id);
         var waveRead = ExperimentalCpuRibbonPackage.DeserializeWaveMaterial(waveMaterial, project, "unreal.object-path").Descriptor;
         var wavePreview = ExperimentalCpuRibbonPackage.DeserializeWaveDiagnostic(waveDiagnostic, project, "unreal.object-path").Descriptor;
@@ -612,7 +790,7 @@ internal static class ResourceIdentityTests
                         { WidthCurve = trailCurve, WidthWave = trailWave, TrailSettings = trailSettings }))]
             }).ToArray()
         };
-        var (plainTrail, _) = ExperimentalCpuRibbonPackage.CompileCrossMaterialDelivery(TrailGraph(null, null), resolver, systemId, renderer.Id);
+        var (plainTrail, _) = ExperimentalCpuRibbonPackage.CompileAuthoredMaterialDelivery(TrailGraph(null, null), resolver, systemId, renderer.Id);
         var plainRead = ExperimentalCpuRibbonPackage.DeserializeTrailMaterial(plainTrail, project, "unreal.object-path").Descriptor;
         Require(plainRead.TrailSettings == trailSettings && plainRead.WidthCurve is null && plainRead.WidthWave is null && !plainRead.Cross,
             "Trail without an authored profile must not synthesize a subdividing identity profile.");

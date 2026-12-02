@@ -376,7 +376,7 @@ bool ULibraSpawnableAsset::LoadPrivateCpuRibbon(liberafx::SpawnablePackage& pack
     LibraNodeIdBytes(PrivateRibbonProjectId, projectBytes);
     auto candidate = liberafx::SpawnablePackage{};
     auto candidateDescriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
-    const auto status = liberafx::topology::internal::loadCpuRibbonPrivatePackage(
+    const auto status = liberafx::topology::internal::loadCpuRibbonUnrealArtifactPackage(
         PackageBytes.GetData(), PackageBytes.Num(), "Unreal", "unreal.object-path",
         projectBytes, candidate, candidateDescriptor);
     uint8 resourceBytes[16]{};
@@ -390,6 +390,14 @@ bool ULibraSpawnableAsset::LoadPrivateCpuRibbon(liberafx::SpawnablePackage& pack
         binding != PrivateRibbonBinding)
     {
         error = TEXT("CPU Ribbon descriptor does not match the authorized project material.");
+        return false;
+    }
+    auto sharedSpriteMaterial = FString{};
+    if (candidateDescriptor.sharedSprite &&
+        !LibraValidateCpuRibbonSharedSpriteScene(candidateDescriptor.spriteScene, candidateDescriptor.systemId,
+            candidateDescriptor.spriteRendererId, sharedSpriteMaterial, error))
+    {
+        error = TEXT("CPU Ribbon shared Sprite scene is not the explicitly selected billboard Sprite: ") + error;
         return false;
     }
     package = MoveTemp(candidate);
@@ -543,7 +551,7 @@ bool ULibraSpawnableAsset::SetPrivateCpuRibbon(TConstArrayView<uint8> bytes,
     LibraNodeIdBytes(expectedProject, projectBytes);
     auto package = liberafx::SpawnablePackage{};
     auto descriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
-    const auto status = liberafx::topology::internal::loadCpuRibbonPrivatePackage(
+    const auto status = liberafx::topology::internal::loadCpuRibbonUnrealArtifactPackage(
         bytes.GetData(), bytes.Num(), "Unreal", "unreal.object-path", projectBytes, package, descriptor);
     uint8 resourceBytes[16]{};
     LibraNodeIdBytes(authority.MaterialResourceId, resourceBytes);
@@ -556,6 +564,14 @@ bool ULibraSpawnableAsset::SetPrivateCpuRibbon(TConstArrayView<uint8> bytes,
         binding != authority.ObjectPath.ToString())
     {
         error = TEXT("CPU Ribbon descriptor does not match the approved material authority.");
+        return false;
+    }
+    auto sharedSpriteMaterial = FString{};
+    if (descriptor.sharedSprite &&
+        !LibraValidateCpuRibbonSharedSpriteScene(descriptor.spriteScene, descriptor.systemId,
+            descriptor.spriteRendererId, sharedSpriteMaterial, error))
+    {
+        error = TEXT("CPU Ribbon shared Sprite scene is not the explicitly selected billboard Sprite: ") + error;
         return false;
     }
     PackageBytes.Reset(bytes.Num());
@@ -878,6 +894,30 @@ bool ULibraSpawnableAsset::GetPackageResourceKeys(TArray<FLibraPackageResourceOv
     error.Reset();
     auto package = liberafx::SpawnablePackage{};
     auto candidate = TArray<FLibraPackageResourceOverride>{};
+    if (PrivateRibbonAuthority && !bPrivateRibbonColorPreviewOnly)
+    {
+        // LFRD 16: the Ribbon material is fixed by its approved authority, so
+        // only the shared Sprite's material is listed: its own slot-0 Unreal
+        // material, or the builtin CPU Sprite material. It resolves through
+        // the normal Component binding or this override.
+        auto ribbonDescriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
+        auto* ribbonMaterial = static_cast<UMaterialInterface*>(nullptr);
+        auto ribbonError = FString{};
+        if (LoadPrivateCpuRibbon(package, ribbonDescriptor, ribbonMaterial, ribbonError) &&
+            ribbonDescriptor.sharedSprite)
+        {
+            const auto scene = std::vector<std::uint8_t>(ribbonDescriptor.spriteScene.begin(),
+                ribbonDescriptor.spriteScene.end());
+            if (!ReadLibraPackageResourceDrawKeys(scene, candidate, true))
+            {
+                error = TEXT("Cannot read the shared CPU Sprite resource list. Export a valid .lfxp and reimport it.");
+                return false;
+            }
+            keys = MoveTemp(candidate);
+            return true;
+        }
+        package = liberafx::SpawnablePackage{};
+    }
     const auto privateSprite = PackageBytes.Num() >= 6 &&
         FMemory::Memcmp(PackageBytes.GetData(), "LFXP", 4) == 0 &&
         PackageBytes[4] == 16 && PackageBytes[5] == 0;

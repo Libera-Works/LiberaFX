@@ -2,6 +2,284 @@
 #include "liberafx/math/LbRandomMath.h"
 
 namespace liberafx::cpu_particle_detail {
+constexpr auto neighborCellBound = 1125899906842624.0;
+
+auto neighborCell(double value, double inverseCell) noexcept -> std::int64_t
+{
+    const auto scaled = std::floor(value * inverseCell);
+    if (scaled > neighborCellBound)
+    {
+        return static_cast<std::int64_t>(neighborCellBound);
+    }
+    if (scaled < -neighborCellBound)
+    {
+        return -static_cast<std::int64_t>(neighborCellBound);
+    }
+    return static_cast<std::int64_t>(scaled);
+}
+
+auto neighborHash(std::int64_t cellX, std::int64_t cellY, std::int64_t cellZ) noexcept -> std::uint64_t
+{
+    auto value = static_cast<std::uint64_t>(cellX) * 0x9E3779B97F4A7C15ull;
+    value ^= static_cast<std::uint64_t>(cellY) * 0xC2B2AE3D27D4EB4Full + (value << 6) + (value >> 2);
+    value ^= static_cast<std::uint64_t>(cellZ) * 0x165667B19E3779F9ull + (value << 6) + (value >> 2);
+    value ^= value >> 33;
+    value *= 0xFF51AFD7ED558CCDull;
+    value ^= value >> 33;
+    return value;
+}
+
+// Smallest power-of-two cell not below radius, so one cell ring covers it.
+auto neighborExponent(double radius) noexcept -> int
+{
+    auto exponent = 0;
+    const auto mantissa = std::frexp(radius, &exponent);
+    if (mantissa == 0.5)
+    {
+        --exponent;
+    }
+    return std::max(exponent, -60);
+}
+
+void NeighborIndex::reserve(std::size_t capacity)
+{
+    x.assign(capacity, 0);
+    y.assign(capacity, 0);
+    z.assign(capacity, 0);
+    ids.assign(capacity, 0);
+    auto tableSize = std::size_t{16};
+    while (tableSize < capacity * 2)
+    {
+        tableSize *= 2;
+    }
+    tableMask = tableSize - 1;
+    cursor.assign(tableSize, 0);
+    for (auto& level : levels)
+    {
+        level.bucketStart.assign(tableSize + 1, 0);
+        level.order.assign(capacity, 0);
+    }
+    count = 0;
+    levelCount = 0;
+    cacheValid = false;
+}
+
+auto NeighborIndex::capture(const ParticleStorage& storage, std::size_t capacity) noexcept -> Result
+{
+    ++serial;
+    cacheValid = false;
+    levelCount = 0;
+    count = 0;
+    if (capacity > x.size() || capacity > storage.active.size())
+    {
+        return Result::InvalidArgument;
+    }
+    for (auto slot = std::size_t{}; slot < capacity; ++slot)
+    {
+        if (!storage.active[slot])
+        {
+            continue;
+        }
+        const auto px = storage.position[0][slot];
+        const auto py = storage.position[1][slot];
+        const auto pz = storage.position[2][slot];
+        if (!std::isfinite(px) || !std::isfinite(py) || !std::isfinite(pz))
+        {
+            count = 0;
+            return Result::NonFinite;
+        }
+        x[count] = px;
+        y[count] = py;
+        z[count] = pz;
+        ids[count] = storage.id[slot];
+        ++count;
+    }
+    return Result::Ok;
+}
+
+void NeighborIndex::build(NeighborGridLevel& level, int exponent) noexcept
+{
+    level.exponent = exponent;
+    const auto inverseCell = std::ldexp(1.0, -exponent);
+    const auto tableSize = tableMask + 1;
+    std::fill(level.bucketStart.begin(), level.bucketStart.end(), 0u);
+    for (auto entry = std::size_t{}; entry < count; ++entry)
+    {
+        const auto bucket = neighborHash(neighborCell(x[entry], inverseCell), neighborCell(y[entry], inverseCell),
+            neighborCell(z[entry], inverseCell)) & tableMask;
+        ++level.bucketStart[bucket + 1];
+    }
+    for (auto bucket = std::size_t{}; bucket < tableSize; ++bucket)
+    {
+        level.bucketStart[bucket + 1] += level.bucketStart[bucket];
+    }
+    std::copy_n(level.bucketStart.begin(), tableSize, cursor.begin());
+    // Entries stay in ascending snapshot (slot) order within each bucket.
+    for (auto entry = std::size_t{}; entry < count; ++entry)
+    {
+        const auto bucket = neighborHash(neighborCell(x[entry], inverseCell), neighborCell(y[entry], inverseCell),
+            neighborCell(z[entry], inverseCell)) & tableMask;
+        level.order[cursor[bucket]++] = static_cast<std::uint32_t>(entry);
+    }
+}
+
+auto NeighborIndex::query(const double position[3], double radius, double limit,
+    std::uint64_t selfId, NeighborResult& result) noexcept -> Result
+{
+    if (!std::isfinite(radius) || radius <= 0 || radius > maximumRadius)
+    {
+        return Result::InvalidArgument;
+    }
+    if (!std::isfinite(limit) || limit < 1 || limit > maximumSearchLimit || std::floor(limit) != limit)
+    {
+        return Result::InvalidArgument;
+    }
+    for (auto axis = 0u; axis < 3; ++axis)
+    {
+        if (!std::isfinite(position[axis]))
+        {
+            return Result::NonFinite;
+        }
+    }
+    if (cacheValid && cacheSerial == serial && cacheSelf == selfId && cacheRadius == radius &&
+        cacheLimit == limit && cachePosition[0] == position[0] && cachePosition[1] == position[1] &&
+        cachePosition[2] == position[2])
+    {
+        result = cacheResult;
+        return Result::Ok;
+    }
+    auto output = NeighborResult{};
+    output.nearestDistance = radius;
+    output.center = {position[0], position[1], position[2]};
+    if (count != 0)
+    {
+        const auto wanted = neighborExponent(radius);
+        auto* level = static_cast<NeighborGridLevel*>(nullptr);
+        for (auto index = std::size_t{}; index < levelCount; ++index)
+        {
+            if (levels[index].exponent == wanted)
+            {
+                level = &levels[index];
+            }
+        }
+        if (!level && levelCount < maximumLevels)
+        {
+            level = &levels[levelCount++];
+            build(*level, wanted);
+        }
+        if (!level)
+        {
+            // Every level is in use this step: reuse the finest coarser grid,
+            // otherwise the coarsest finer grid with a wider exact cell ring.
+            for (auto index = std::size_t{}; index < levelCount; ++index)
+            {
+                auto& candidate = levels[index];
+                if (candidate.exponent > wanted && (!level || level->exponent < wanted ||
+                    candidate.exponent < level->exponent))
+                {
+                    level = &candidate;
+                }
+                else if (candidate.exponent < wanted && (!level ||
+                    (level->exponent < wanted && candidate.exponent > level->exponent)))
+                {
+                    level = &candidate;
+                }
+            }
+        }
+        const auto inverseCell = std::ldexp(1.0, -level->exponent);
+        const auto reach = level->exponent >= wanted ? 1.0 : std::min(std::ceil(radius * inverseCell), maximumSearchLimit);
+        const auto steps = static_cast<std::int64_t>(reach);
+        const auto queryX = neighborCell(position[0], inverseCell);
+        const auto queryY = neighborCell(position[1], inverseCell);
+        const auto queryZ = neighborCell(position[2], inverseCell);
+        const auto budget = static_cast<std::uint32_t>(limit);
+        const auto radiusSquared = radius * radius;
+        auto units = std::uint32_t{};
+        auto neighbors = std::uint32_t{};
+        auto bestSquared = 0.0;
+        auto bestId = std::uint64_t{};
+        auto sum = std::array<double, 3>{};
+        auto exhausted = false;
+        for (auto offsetZ = -steps; offsetZ <= steps && !exhausted; ++offsetZ)
+        {
+            for (auto offsetY = -steps; offsetY <= steps && !exhausted; ++offsetY)
+            {
+                for (auto offsetX = -steps; offsetX <= steps && !exhausted; ++offsetX)
+                {
+                    if (units == budget)
+                    {
+                        exhausted = true;
+                        break;
+                    }
+                    ++units;
+                    const auto cellX = queryX + offsetX;
+                    const auto cellY = queryY + offsetY;
+                    const auto cellZ = queryZ + offsetZ;
+                    const auto bucket = neighborHash(cellX, cellY, cellZ) & tableMask;
+                    const auto end = level->bucketStart[bucket + 1];
+                    for (auto cursorIndex = level->bucketStart[bucket]; cursorIndex < end; ++cursorIndex)
+                    {
+                        if (units == budget)
+                        {
+                            exhausted = true;
+                            break;
+                        }
+                        ++units;
+                        const auto entry = level->order[cursorIndex];
+                        if (neighborCell(x[entry], inverseCell) != cellX || neighborCell(y[entry], inverseCell) != cellY ||
+                            neighborCell(z[entry], inverseCell) != cellZ || ids[entry] == selfId)
+                        {
+                            continue;
+                        }
+                        const auto deltaX = x[entry] - position[0];
+                        const auto deltaY = y[entry] - position[1];
+                        const auto deltaZ = z[entry] - position[2];
+                        const auto squared = deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ;
+                        if (!(squared < radiusSquared))
+                        {
+                            continue;
+                        }
+                        ++neighbors;
+                        sum[0] += x[entry];
+                        sum[1] += y[entry];
+                        sum[2] += z[entry];
+                        if (neighbors == 1 || squared < bestSquared || (squared == bestSquared && ids[entry] < bestId))
+                        {
+                            bestSquared = squared;
+                            bestId = ids[entry];
+                        }
+                    }
+                }
+            }
+        }
+        output.complete = !exhausted;
+        output.count = neighbors;
+        output.found = neighbors != 0;
+        if (output.found)
+        {
+            output.nearestId = static_cast<double>(bestId);
+            output.nearestDistance = std::sqrt(bestSquared);
+            for (auto axis = 0u; axis < 3; ++axis)
+            {
+                output.center[axis] = sum[axis] / neighbors;
+                if (!std::isfinite(output.center[axis]))
+                {
+                    return Result::NonFinite;
+                }
+            }
+        }
+    }
+    cacheValid = true;
+    cacheSerial = serial;
+    cacheSelf = selfId;
+    cacheRadius = radius;
+    cacheLimit = limit;
+    cachePosition = {position[0], position[1], position[2]};
+    cacheResult = output;
+    result = output;
+    return Result::Ok;
+}
+
 auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
 {
     auto& context = *static_cast<Callback*>(call.context);
@@ -34,6 +312,43 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
     const auto particle = system.current;
     auto& particleData = system.particleData;
     auto operation = context.operation;
+    if (operation >= 0x67 && operation <= 0x69)
+    {
+        const auto selectorValue = call.inputs[8];
+        if (!std::isfinite(selectorValue) || std::floor(selectorValue) != selectorValue || selectorValue < 0 ||
+            selectorValue > 5)
+        {
+            return Result::InvalidArgument;
+        }
+        const auto selector = static_cast<int>(selectorValue);
+        // 0x67 Float: 0 count, 2 nearestId, 3 nearestDistance. 0x69 Bool:
+        // 1 found, 4 complete (0/1). 0x68 Vector3: 5 center.
+        const auto validScalar = operation == 0x67 && (selector == 0 || selector == 2 || selector == 3);
+        const auto validBool = operation == 0x69 && (selector == 1 || selector == 4);
+        const auto validVector = operation == 0x68 && selector == 5;
+        if (!validScalar && !validBool && !validVector)
+        {
+            return Result::InvalidArgument;
+        }
+        const double position[3] = {particleData.position[0][particle], particleData.position[1][particle],
+            particleData.position[2][particle]};
+        auto neighbors = NeighborResult{};
+        const auto status = system.neighborIndex.query(position, call.inputs[0], call.inputs[4],
+            particleData.id[particle], neighbors);
+        if (status != Result::Ok)
+        {
+            return status;
+        }
+        if (selector == 5)
+        {
+            std::copy(neighbors.center.begin(), neighbors.center.end(), call.outputs);
+            return Result::Ok;
+        }
+        const double scalars[5] = {neighbors.count, neighbors.found ? 1.0 : 0.0, neighbors.nearestId,
+            neighbors.nearestDistance, neighbors.complete ? 1.0 : 0.0};
+        call.outputs[0] = scalars[selector];
+        return Result::Ok;
+    }
     if (operation == 0x49) {
         if (particleData.life[particle]==0) return Result::DivideByZero;
         const auto ratio=particleData.age[particle]/particleData.life[particle];
@@ -129,17 +444,46 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         call.outputs[0] = particleData.custom[static_cast<std::size_t>(slotIndex)][particle];
         return Result::Ok;
     }
-    if (operation >= 0x1A && operation <= 0x1D)
+    if (operation == 0x6A)
     {
-        const auto width = operation == 0x1A ? 1u : operation == 0x1B ? 2u : operation == 0x1C ? 3u : 4u;
-        for (auto lane = 0u; lane < width; ++lane) { call.outputs[lane] = 0.0; }
-        if (!std::isfinite(call.inputs[0]) || !std::isfinite(call.inputs[1]) || !std::isfinite(call.inputs[2]))
+        // Typed Bool form of Read Particle By ID "found" (attr 0 only). Same
+        // lookup and fallbacks as op 0x1A attr 0: an invalid, non-positive or
+        // absent ID reads false, never an error. Other attributes are rejected
+        // because they are not Bool.
+        call.outputs[0] = 0.0;
+        // Inputs are 4-lane records: id = inputs[0], attr = inputs[4].
+        if (!std::isfinite(call.inputs[4]) || call.inputs[4] != 0.0)
+        {
+            return Result::InvalidArgument;
+        }
+        if (!std::isfinite(call.inputs[0]))
         {
             return Result::Ok;
         }
         const auto rawId = std::llround(call.inputs[0]);
-        const auto attrKind = static_cast<int>(std::llround(call.inputs[1]));
-        const auto customSlot = static_cast<long long>(std::llround(call.inputs[2]));
+        if (rawId <= 0)
+        {
+            return Result::Ok;
+        }
+        const auto entry = system.readSnapshot.idToSlot.find(static_cast<std::uint64_t>(rawId));
+        if (entry != system.readSnapshot.idToSlot.end())
+        {
+            call.outputs[0] = 1.0;
+        }
+        return Result::Ok;
+    }
+    if (operation >= 0x1A && operation <= 0x1D)
+    {
+        const auto width = operation == 0x1A ? 1u : operation == 0x1B ? 2u : operation == 0x1C ? 3u : 4u;
+        for (auto lane = 0u; lane < width; ++lane) { call.outputs[lane] = 0.0; }
+        // Inputs are 4-lane records: id = inputs[0], attr = inputs[4], slot = inputs[8].
+        if (!std::isfinite(call.inputs[0]) || !std::isfinite(call.inputs[4]) || !std::isfinite(call.inputs[8]))
+        {
+            return Result::Ok;
+        }
+        const auto rawId = std::llround(call.inputs[0]);
+        const auto attrKind = static_cast<int>(std::llround(call.inputs[4]));
+        const auto customSlot = static_cast<long long>(std::llround(call.inputs[8]));
         if (rawId <= 0)
         {
             return Result::Ok;

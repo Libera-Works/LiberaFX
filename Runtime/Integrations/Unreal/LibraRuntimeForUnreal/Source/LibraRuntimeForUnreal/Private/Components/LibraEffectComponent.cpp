@@ -229,7 +229,14 @@ void ULibraEffectComponent::Pause()
 void ULibraEffectComponent::Stop()
 {
     check(IsInGameThread());
-    if (bStopping || bPrivateSpriteNoticeInProgress || (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress))
+    // The pull-tick guard protects CPU Sprite topology batches. A private CPU
+    // Ribbon never creates such a batch (only Sprite topology does, and Play
+    // is Busy while one is pending), and its Host-event callbacks run after the
+    // frame is published and re-check HostGeneration, so a callback may stop
+    // it, including through Deactivate, even when a pull consumer is set.
+    const auto ribbonActive = PackagePlayback && PackagePlayback->IsPrivateCpuRibbonActive();
+    if (bStopping || bPrivateSpriteNoticeInProgress ||
+        (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress && !ribbonActive))
     {
         LastResult = ELibraRuntimeResult::Busy;
         return;
@@ -337,6 +344,7 @@ void ULibraEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
             playback->PrivateRibbonProjectAuthority = PrivateRibbonProjectAuthority;
 #if WITH_EDITOR
             playback->bExperimentalCpuRibbonColorPreview = bExperimentalCpuRibbonColorPreview;
+            playback->bExperimentalCpuRibbonMaterialPreview = bExperimentalCpuRibbonMaterialPreview;
 #endif
             playback->EffectAxes = EffectAxes;
             playback->HostUnitsPerMetre = HostUnitsPerMetre;
@@ -369,6 +377,14 @@ void ULibraEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
 
 void ULibraEffectComponent::OnUnregister()
 {
+    if (PackagePlayback && (PackagePlayback->IsPrivateCpuRibbonMaterialPreviewActive() ||
+        PackagePlayback->IsPrivateCpuRibbonSharedSpriteActive()))
+    {
+        // Unregistering removes the public tick that validates these scopes.
+        // Destroy the playback without events, like the material preview;
+        // a later Play after re-registration creates a new playback and epoch.
+        ReleasePackagePlayback();
+    }
     const auto hadGpu = GpuPlayback != nullptr;
     ReleaseGpuPlayback();
     if (hadGpu)
@@ -381,6 +397,16 @@ void ULibraEffectComponent::OnUnregister()
 
 void ULibraEffectComponent::Deactivate()
 {
+    if (PackagePlayback && (PackagePlayback->IsPrivateCpuRibbonMaterialPreviewActive() ||
+        PackagePlayback->IsPrivateCpuRibbonSharedSpriteActive()))
+    {
+        // The public component owns the playback tick. Leaving the preview or
+        // the shared Ribbon/Sprite alive after Super disables that tick would
+        // leave stale draws visible without checking their material, project
+        // mapping or presentation. Like cooked GPU Ribbon, Activate does not
+        // restart them; an explicit Play does.
+        Stop();
+    }
     if (HasCookedGpuRibbonPlayback())
     {
         ReleaseGpuPlayback();

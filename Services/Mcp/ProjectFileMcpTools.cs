@@ -98,6 +98,56 @@ public sealed class ProjectFileMcpTools
         { throw new McpException(ex.Message); }
     }
 
+    internal static async Task<string> ExportCpuRibbonSprite(MainViewModel documents, string nodeId, string path)
+    {
+        ChatMcpExecution.RequireProjectFileAccess();
+        if (!documents.CpuRibbonSpriteExportAvailable)
+            throw new McpException("The experimental CPU Ribbon and Sprite export is not available.");
+        try
+        {
+            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty || string.IsNullOrWhiteSpace(path) ||
+                !Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) ||
+                !Path.GetExtension(path).Equals(".lfxp", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Supply a root CPU node ID and an absolute local .lfxp path.");
+            var full = Path.GetFullPath(path);
+            if (new Uri(full).IsUnc || OperatingSystem.IsWindows() &&
+                full.AsSpan(Path.GetPathRoot(full)!.Length).Contains(':'))
+                throw new ArgumentException("Network shares and alternate streams are not supported.");
+            return await Dispatcher.UIThread.InvokeAsync(async () =>
+            {
+                var document = documents.ActiveDocument ?? throw new InvalidOperationException("No document is open.");
+                var workspace = document.Workspace;
+                if (!ReferenceEquals(documents.ActiveGraphProvider.Graph, workspace) || !workspace.IsRootGraph)
+                    throw new InvalidOperationException("Navigate to the root graph.");
+                var snapshot = workspace.CreateSnapshot();
+                if (!CpuParticleSchema.TryResolveSharedRendererRoles(snapshot, id, out var ribbon, out var sprite, out _))
+                    throw new InvalidDataException("Connect distinct Sprite Draw outputs from the selected root system to both explicit Ribbon and Sprite roles.");
+                var sanitized = CpuParticleSchema.RemoveSharedRendererRoles(snapshot, id, out _, out _);
+                var profile = ExperimentalCpuRibbonPackage.ValidateSharedSpriteGraph(sanitized, id, ribbon, sprite);
+                var peers = documents.PreviewTelemetry.Clients()
+                    .Where(peer => documents.PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
+                if (peers.Length != 1)
+                    throw new InvalidOperationException("Connect exactly one resource-identity Unreal peer.");
+                var resolver = await PreviewResourceBindings.ResolveCpuRibbonDiagnosticAsync(sanitized, profile.MaterialId,
+                    documents.PreviewAssets, peers[0].ClientId, CancellationToken.None);
+                if (!ReferenceEquals(documents.ActiveDocument, document) ||
+                    !ReferenceEquals(documents.ActiveGraphProvider.Graph, workspace) || !workspace.IsRootGraph ||
+                    !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
+                    throw new InvalidOperationException("The document or graph changed; retry.");
+                ExperimentalCpuRibbonPackage.SaveSharedSpriteDelivery(full, sanitized, resolver, id, ribbon, sprite);
+                return JsonSerializer.Serialize(new
+                {
+                    path = full, companion = Path.ChangeExtension(full, ".lfxribbon.json"),
+                    verified = false, normalExport = false, engine = "Unreal",
+                    purpose = "Experimental cooked Game CPU Ribbon and builtin:white Sprite; no PIE or visual atomicity."
+                });
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or
+            InvalidOperationException or NotSupportedException or InvalidDataException or JsonException or TimeoutException)
+        { throw new McpException(ex.Message); }
+    }
+
     [McpServerTool(Name = "libera_graph_export_cpu_ribbon_diagnostic", Destructive = false, OpenWorld = false)]
     [Description("Write an enabled root CPU Chain or Trail as a private unverified vertex-color diagnostic. Select Unreal (default, PIE), Unity (manual standalone offscreen) or Godot (manual offscreen, test hooks and 4.7.0 stable only). Requires one matching resource-identity peer and its registered material provenance; the latter is not drawn or approved. No normal export, Scene playback or GPU support. Never overwrites; unavailable to graph-scoped chat.")]
     public static Task<string> ExportCpuRibbonDiagnostic(MainViewModel documents,
@@ -107,9 +157,9 @@ public sealed class ProjectFileMcpTools
         ExportCpuRibbon(documents, nodeId, path, directMaterial: false, engine: engine);
 
     [McpServerTool(Name = "libera_graph_export_cpu_ribbon_material_experiment", Destructive = false, OpenWorld = false)]
-    [Description("Write a separate experimental CPU Ribbon material .lfxp and companion. Unreal cooked-only, unverified; requires an independent Unreal project and material authority approval which export does not grant. Not the PIE vertex-color diagnostic or normal export. Requires one live resource-identity Unreal peer and a real material binding. Never overwrites; unavailable to graph-scoped chat.")]
+    [Description("Write a separate experimental CPU Ribbon material .lfxp and companion for unverified Unreal PIE opt-in material preview or separately approved cooked playback. PIE requires existing material authority and project material mapping, but not cooked artifact/host approval; cooked restrictions remain unchanged. Export does not grant approval. Not the PIE vertex-color diagnostic or normal export. Requires one live resource-identity Unreal peer and a real material binding. Never overwrites; unavailable to graph-scoped chat.")]
     public static Task<string> ExportCpuRibbonMaterialExperiment(MainViewModel documents,
-        [Description("Root CPU Particle GUID; legacy Single without a profile is draft-free; authored Chain/Cross, Trail and width profiles use their explicit source.")] string nodeId,
+        [Description("Root CPU Particle GUID; authored Chain, Trail, Single, Cross and width profiles use their explicit source. A draft-free legacy Single is also accepted.")] string nodeId,
         [Description("Absolute local .lfxp destination; no overwrite, URI, network share or alternate stream.")] string path) =>
         ExportCpuRibbon(documents, nodeId, path, directMaterial: true);
 
@@ -139,9 +189,9 @@ public sealed class ProjectFileMcpTools
                 if (!MainViewModel.TryGetCpuDiagnosticSelection(snapshot, id, out var renderer, out var material))
                     throw new InvalidDataException("A root CPU system, one renderer and one Engine Material are required.");
                 var settings = ParticleTopology.Read(snapshot.Nodes.Single(node => node.Id == id).Parameters);
-                var authored = settings is { Version: ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion };
+                var authored = ExperimentalCpuRibbonPackage.HasAuthoredMaterialSource(settings);
                 if (directMaterial && authored)
-                    _ = ExperimentalCpuRibbonPackage.ValidateCrossMaterialGraph(snapshot, id, renderer);
+                    _ = ExperimentalCpuRibbonPackage.ValidateAuthoredMaterialGraph(snapshot, id, renderer);
                 else if (directMaterial)
                     _ = ExperimentalCpuRibbonPackage.ValidateGraphProfile(snapshot, id, renderer);
                 else
@@ -157,7 +207,7 @@ public sealed class ProjectFileMcpTools
                     !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
                     throw new InvalidOperationException("The document or graph changed; retry.");
                 if (directMaterial && authored)
-                    ExperimentalCpuRibbonPackage.SaveCrossMaterialDelivery(full, snapshot, resolver, id, renderer);
+                    ExperimentalCpuRibbonPackage.SaveAuthoredMaterialDelivery(full, snapshot, resolver, id, renderer);
                 else if (directMaterial)
                     ExperimentalCpuRibbonPackage.SaveDirectMaterialDelivery(full, snapshot, resolver, id, renderer, 1, 1);
                 else if (engine == "Unreal")
@@ -167,7 +217,7 @@ public sealed class ProjectFileMcpTools
                 return JsonSerializer.Serialize(new
                 {
                     path = full, companion = Path.ChangeExtension(full, ".lfxribbon.json"),
-                    purpose = directMaterial ? "Unreal cooked-only CPU Ribbon material experiment" :
+                    purpose = directMaterial ? "Unverified Unreal CPU Ribbon material experiment: opt-in PIE preview or separately approved cooked playback" :
                         engine == "Unreal" ? "Unreal PIE vertex-color diagnostic only" : $"{engine} manual offscreen vertex-color diagnostic only",
                     verified = false, normalExport = false, materialDisplayed = directMaterial ? (bool?)null : false,
                     intendedMaterialPlayback = directMaterial,
@@ -175,12 +225,13 @@ public sealed class ProjectFileMcpTools
                     ribbon = settings?.Ribbon.ToString() ?? "Single", widthCurve = settings?.WidthCurve, widthWave = settings?.WidthWave,
                     topology = settings?.Topology == ParticleTopologyMode.Trail ? "Trail" : "Chain",
                     trail = settings?.TrailSettings,
-                    import = directMaterial ? "Cooked material import requires independent approval." :
+                    import = directMaterial ? "Import the .lfxp with its companion. PIE requires the imported material mapping, project material authority and explicit PIE authored-material opt-in; cooked playback requires its separate independent approvals." :
                         engine == "Unreal" ? "In Unreal use Window > Import experimental CPU Ribbon PIE color-only diagnostic; select the .lfxp and keep its companion beside it." :
                         engine == "Unity" ? "The normal .lfxp importer rejects this package. In an isolated standalone diagnostic harness, supply a byte-identical .bytes copy as TextAsset, create a temporary spawnable asset with those bytes, ConfigureForSession, and call PlayCpuRibbonColorDiagnostic with the D-format project ID and camera. Companion is not read." :
                         "Use the explicit Godot 4.7.0 stable test-hooks manual offscreen entry with the package bytes and canonical project ID; each frame waits on readback. Companion is not read.",
                     provenanceOnly = engine != "Unreal",
-                    limitations = engine == "Unity" ? "Standalone and experimental compile options only; engine-owned vertex color, manual pixels, no material or normal Scene; unverified." :
+                    limitations = directMaterial ? "PIE is root-only, uses linear 8-bit RGBA and UV0, rejects shear, rebuilds its mesh every frame, and stops on material or mapping changes. Rendering and performance are unverified." :
+                        engine == "Unity" ? "Standalone and experimental compile options only; engine-owned vertex color, manual pixels, no material or normal Scene; unverified." :
                         engine == "Godot" ? "Test hooks, isolated mode and Godot 4.7.0 stable only; per-frame blocking readback, engine-owned vertex color and manual pixels; unverified." : null,
                     independentProjectAndMaterialAuthorityRequired = directMaterial,
                     approvalGrantedByExport = false
@@ -250,7 +301,7 @@ public sealed class ProjectFileMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_export_gpu_ribbon_material_experiment", Destructive = false, OpenWorld = false)]
-    [Description("Write a separate experimental GPU Ribbon material .lfxp and companion. Unreal cooked-only, unverified; requires an independently trusted artifact, Unreal project and material authority and restricted host. Export is not approval. Not the PIE diagnostic or normal export. Requires one live resource-identity Unreal peer and a real material binding. Never overwrites; unavailable to graph-scoped chat.")]
+    [Description("Write a separate experimental GPU Ribbon material .lfxp and companion. Unreal cooked-only, unverified; requires an independently trusted artifact, Unreal project and material authority and restricted host. Requires exact origin, identity rotation and unit scale; non-origin placement is rejected pending precision-safe support. Origin alone does not guarantee large-world or sub-ULP precision. PIE material playback is unsupported. Export is not approval. Not the PIE diagnostic or normal export. Requires one live resource-identity Unreal peer and a real material binding. Never overwrites; unavailable to graph-scoped chat.")]
     public static async Task<string> ExportGpuRibbonMaterialExperiment(MainViewModel documents,
             [Description("Root GPU Particle GUID with the experimental Chain or Trail Ribbon source enabled.")] string nodeId,
             [Description("Absolute local .lfxp destination; no overwrite, URI, network share or alternate stream.")] string path)
@@ -293,6 +344,7 @@ public sealed class ProjectFileMcpTools
                         engine = "Unreal", verified = false, normalExport = false,
                         ribbon = state.RibbonMode ?? "Single", topology = state.RibbonTrail is null ? "Chain" : "Trail",
                         trail = state.RibbonTrail, widthProfile = state.RibbonWidthProfile, widthWave = state.RibbonWidthWave,
+                        placement = "Cooked source path: exact origin, identity rotation and unit scale. Non-origin placement rejected pending precision-safe support; origin does not guarantee large-world or sub-ULP precision. Unverified.",
                         independentTrustedArtifactAndMaterialAuthorityRequired = true,
                         approvalGrantedByExport = false
                     });

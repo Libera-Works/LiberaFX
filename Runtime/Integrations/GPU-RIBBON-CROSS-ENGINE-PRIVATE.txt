@@ -17,12 +17,170 @@ accepted or stale generation. Importing settings is not that working workflow.
 Source implementation by engine
 -------------------------------
 Unreal:
+  CORRECTION after independent review: the once-captured physical-texture
+  snapshot missed FinalizeStreaming replacements and was disconnected from
+  cooked Begin/MaterialScene. Playback again uses the existing live
+  SetShaderParametersMixedPS path described below; consumer retirement remains
+  unchanged. The incomplete snapshot is compiled only for DEV automation
+  fixtures, NOT installed in playback. PIE remains closed. See
+  GPU-RIBBON-MATERIAL-BINDINGS-PRIVATE.txt for the regression and native
+  FMaterial lifetime correction; TRefCountPtr<FMaterial> is NOT an ownership pin.
+  PIE actual-material investigation continuation (source inspection only):
+  author goal is to try the already imported LFXP9/11/13/15 material asset on
+  an existing Libra Effect Component in PIE, without a separate diagnostic.
+  This continuation DOES NOT open that workflow or change its three denial
+  gates (Component PlayCookedGpuRibbon, authority Issue, native Begin).
+  Local UE 5.8 source establishes the following narrower facts:
+  - Engine/Private/Materials/MaterialRenderProxy.cpp:
+    InvalidateUniformExpressionCache waits for UE uniform-update/async RDG CPU
+    tasks, increments GetExpressionCacheSerialNumber(), and may retain the
+    uniform buffer objects when bRecreateUniformBuffer=false.
+    EvaluateUniformExpressions also increments that serial and can update an
+    existing RHI uniform buffer. Equal shader-map/buffer pointers are therefore
+    not evidence of an unchanged cache. These waits are NOT GPU completion.
+  - Engine/Private/Materials/MaterialShared.cpp:
+    SetRenderingThreadShaderMap/ReleaseShaderMap mutate the FMaterial's RT map.
+    Retaining FMaterial and FMaterialShaderMap does not freeze their association.
+  - Renderer/Private/ShaderBaseClasses.cpp: FMaterialShader::SetParameters reads
+    the proxy's CURRENT UniformExpressionCache. Our MaterialScope buffer pins
+    are not the inputs directly bound by that call.
+  - Engine/Private/Materials/Material.cpp: the default render proxy belongs to
+    UMaterial; its final destruction is queued to RT. UObject ownership is not
+    a standalone immutable native resource snapshot or a GPU drain.
+  SECOND REGRESSION CORRECTION: the added serial-equality gate is WITHDRAWN.
+  In a LIVE binding path, a changed serial does not imply an incompatible
+  material. UE5.8 UnrealEngine.cpp RefreshSamplerStatesCallback responds to
+  r.MaxAnisotropy/global mip LOD bias by refreshing sampler states and calling
+  RecacheAllMaterialUniformExpressions(false). MaterialRenderProxy invalidates
+  and re-evaluates the cache, preserving existing UBs while changing the serial.
+  Rejecting that serial permanently stopped cooked Ribbon on normal settings
+  changes; that was a regression introduced by this work, not an author error.
+  MaterialScope no longer captures or compares any cache serial. CanDraw keeps
+  the original approval/resource/feature-level/shader-map/completeness checks,
+  cached-map and main/VS UB identity checks, and collection/VT exclusions.
+  Completed same-buffer UE recache is accepted; a still-uncached map, different
+  UB or shader/native-resource replacement is NOT automatically accepted.
+  No new per-draw evaluation, scope/token rebasing, snapshot, allocation, wait
+  or fence is added. Normal UE streaming and same-layout uniform refresh remain
+  engine-owned operations, NOT permission for author/native asset replacement.
+  Focused source test MaterialUniformCacheRevision now uses a populated LOCAL
+  proxy cache (existing opt-in LibraGpuRibbonMaterialBindingsRHI). It checks
+  CanDraw before and after two invalidate(false)/evaluate cycles with changed
+  serials, pending cache rejection, feature mismatch and recreated-UB rejection.
+  It does not change global CVars or recache all user materials. This is a draw
+  PREDICATE test, not a Ribbon shader approval, pixels, streaming, GPU lifetime
+  or editor support test. It has NOT been executed.
+  Remaining concrete integration is in LibraGpuRibbonMaterialScene.inc:
+  its RDG lambda calls SetShaderParametersMixedPS with a live proxy/resource,
+  not an independently owned immutable binding snapshot. The WITHDRAWN serial
+  rejection did not remove that dependency or freeze uniform contents.
+  Existing consumer fences retain current owners; normal UE cache updates use
+  UE's standard synchronization and RHI lifetime handling. Do not remove GIsEditor or
+  reuse ImmutableCookedV1 as an editor-mutation promise.
+  Earlier experimental alternative (NOT enabled): obtain material bindings using
+  standard FMaterialShader APIs on RT, then make the draw consume only those
+  captured bindings with their native shader/RHI owners retained by the actual
+  consumer-fence cohort. The representation/ownership of those bindings and
+  rejection on recompilation/stop still need implementation and review; no
+  assertion here that a raw batched-parameter copy owns its RHI resources.
+  This can keep the existing GPU vertex/indirect buffers and scene pass; no
+  vertex/image readback or per-particle Components are necessary in that plan.
+  Alternatively a GPU vertex factory + engine-managed MeshBatch/SceneProxy
+  consumer would integrate normal material render-state updates, but is a
+  larger rendering integration. The current global VS/material PS pair is
+  not such a factory. CPU PIE's ProceduralMeshComponent uses CPU vertex arrays;
+  copying it is not a GPU-only solution and was not attempted or edited.
+  No new author-facing mode/claim was added. No build, test execution, engine
+  launch, actual material pixels, editing/stop stress or performance evidence.
   Earlier private source checkpoint connects Chain/Trail, Single/Cross and width
   profile/wave through immutable GPU generations, geometry/Guard, native draw
   and consumer retirement. Private outer LFXP14/15 is Unreal-specific. None of
   this checkpoint's source inspection proves compilation, pixels, retirement
   execution or performance. See GPU-PARTICLE-TRAIL-PRIVATE.txt for exact carrier
   and its existing execution/authoring restrictions.
+  Width-key upload continuation (source only): the common Chain/Trail producer
+  now shares an immutable pooled GPU key buffer with its admitted source owner
+  when the packed keys match byte-for-byte. This includes Single/Cross, cooked
+  material playback and the existing private preview/verification producer.
+  First profile generation uploads; unchanged descendants register that external
+  buffer with RDG instead of allocating/uploading keys every generation. Packed
+  key changes allocate a fresh buffer, never mutate an ancestor's input. No
+  global cache or cross-scope reuse; profile-less frames retain no key upload.
+  Each physical owner retains the shared upload, AND copies its GPU buffer ref
+  into that owner's existing fence-retirement cohort before destruction. Source
+  completion alone cannot free a descendant's read. Pending/unknown completion
+  follows existing cohort retention/quarantine; Stop is not GPU completion.
+  Width scale/wave/time remain per-frame shader parameters, not cached results.
+  The hit check is a bounded CPU byte comparison (at most 1 KiB); its immutable
+  CPU snapshot is allocated/copied only on a miss. Memory admission still counts
+  the full per-generation key size conservatively. No new readback, fence, wait,
+  approval format, public capability or live profile-editing API was added.
+  Existing opt-in CrossGpuGeometryAndIndirect source assertions now cover upload
+  identity across real generation recordings for all 12 Chain/Trail/plane/
+  profile/wave cases, profile-less absence, fresh-scope absence and packed
+  value/length/signed-zero mismatches. Mismatch assertions inspect CPU cache
+  matching only; they do not execute a changed-key GPU upload or prove retirement.
+  No build/test/engine execution, pixels, lifetime stress or speed measurements
+  were performed for this continuation; those remain acceptance work.
+  World-emitter placement continuation, WITHDRAWN for precision safety:
+  the existing Editor
+  experimental cooked-material export produces LFXP9/11/13/15 + companion;
+  Tools import, owner registration and assignment to an existing Libra Effect
+  remain the same. Previously the assignment, Component configuration, native
+  Begin/Tick/failure query AND GT view guard all required an identity actor,
+  even though each frame already supplied emitterPosition to the interpreter.
+  Final restriction is IDENTITY PLACEMENT ONLY for both cooked and diagnostic:
+  position exactly zero, identity rotation, unit scale. Any nonzero double
+  translation is rejected before float narrowing, not just out-of-range values;
+  failure leaves the output unchanged. Assignment, Component configuration,
+  Begin/Tick/failure query and GT view guard use the same helper and explicit
+  precision rejection. No actor is moved/clamped/rebased. Unsupported live
+  placement closes admission before recording and also while paused or with
+  Component ticking disabled. No post-transform of old World history is added.
+  The cooked asset's informational Limitations is now transient, so an older
+  saved asset cannot restore the withdrawn translation claim over the current
+  precision warning; the Editor boundary test checks this property flag.
+  Ordered/Trail producer shaders and their particle/sample/vertex buffers still
+  operate in absolute World float. Draw.usf adds PreViewTranslation AFTER these
+  values were rounded. At X=2097152, upward ULP=.25: a 1/60 displacement or
+  width .1 can be lost. Finite float range was not a safe acceptance criterion.
+  REMAINING LIMIT: origin placement does not stop authored positions or particles
+  travelling far away from losing precision, and does not guarantee arbitrary
+  tiny widths/velocities, sub-ULP arithmetic or CPU/GPU equivalence. General
+  precision-loss detection is not implemented. No arbitrary coordinate cap or
+  origin-only validation is offered as a mathematical accuracy guarantee.
+  A fixed relative origin only at Spawn/VS is insufficient: arbitrary World
+  expressions such as emitterPosition*.5 would change meaning. Interpreter,
+  uniforms/position semantics, history, geometry, projection and generation
+  ownership need a coherent design before non-origin support can reopen.
+  GPU Particle compiler validation still rejects emitter rows/transformed
+  shapes; those were checked as an alternative and cannot justify admitting
+  rotation/scale. Editor/PIE real material remains denied: the current cached
+  material/proxy path lacks established pre-mutation resource coverage.
+  Reusing the existing vertex-color diagnostic would not display the real
+  material and was NOT substituted. A normal engine-managed material consumer
+  or a proven immutable resource path is separate unresolved integration work.
+  No new approval format, GPU readback, per-particle Component or production
+  fence/wait is added. Only GPU-specific files were changed, plus the agreed
+  GPU-only Effect Transport source; CPU Component/SceneRenderer files are not
+  part of this continuation.
+  Focused source cases: WorldEmitterPlacement checks exact identity admission,
+  unchanged outputs on rejection, isolated rotation/scale failures and all-axis
+  rejection of ordinary, +/-2097152, tiny float-underflow and overflowing
+  double translations. Binary32 arithmetic regression code documents ULP .25,
+  lost 1/60 motion and collapsed .1 width; it is not an executed GPU result.
+  Existing CrossGpuGeometryAndIndirect retains its 12 configurations with
+  explicit near-origin kernel fixture inputs, NOT accepted Actor translation.
+  PrivateBoundedKernelPlaybackRasterStop keeps its Actor at origin, advances
+  actual fixture velocity/gravity with one explicit birth per step, and checks
+  a live move to X=2097152 is rejected before any new frame/birth recording.
+  Its test-only movable Scene root makes that negative move real. Existing
+  oracle call arity and always-false Cross accumulator corrections are kept.
+  No extra readback path added.
+  These are unexecuted tests; they are NOT a cooked import/Effect Component/
+  actual-material playback acceptance. Build/UHT/HLSL, packaged replay, material
+  pixels, pause/Stop/retirement stress and speed remain UNVERIFIED. Do not mark
+  the full UE Ribbon authoring workflow usable or public based on this source.
 
 Unity:
   Later direct source continuation connects Chain/Trail, Single/Cross and width

@@ -17,6 +17,7 @@ internal static class CpuParticleFlowTests
 {
     public static void Run()
     {
+        CheckSharedRendererRoleIdentity();
         var text = LocalizationService.Shared;
         var language = text.SelectedLanguage;
         var history = new UndoRedoManager();
@@ -167,6 +168,90 @@ internal static class CpuParticleFlowTests
         {
             window.Close();
             text.SelectedLanguage = language;
+        }
+
+        static void CheckSharedRendererRoleIdentity()
+        {
+            var source = new GraphWorkspaceViewModel(new UndoRedoManager());
+            var system = source.CreateNode(GraphNodeDefinition.Core.Single(node => node.TypeName == "CpuParticle").Kind, 0, 0);
+            var original = source.CreateSnapshot().Nodes.Single();
+            var child = original.ChildGraph!;
+            var first = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
+            var second = first with { Id = Guid.NewGuid(), Name = first.Name, X = first.X + 100 };
+            var cpu = original with { ChildGraph = child with { Nodes = [.. child.Nodes, second] } };
+            var definition = GraphNodeDefinition.Core.Single(node => node.TypeName == CpuParticleSchema.SharedRendererRolesKind);
+            Require(CpuParticleSchema.SharedRendererRolesAvailable ==
+                GraphNodeDefinition.AuthoringCore.Contains(definition),
+                "The role node must follow the shared renderer availability gate.");
+            var outputs = CpuParticleSchema.Effective(GraphNodeDefinition.Find(cpu.Kind)!, cpu.ChildGraph,
+                includeRendererReferences: true).OutputPorts!;
+            Require(outputs.Any(port => port.Id == CpuParticleSchema.RendererPortId(first.Id) &&
+                port.PortType == CpuParticleSchema.RendererReferenceType) &&
+                outputs.Any(port => port.Id == CpuParticleSchema.RendererPortId(second.Id) &&
+                    port.PortType == CpuParticleSchema.RendererReferenceType),
+                "Renderer references must expose distinct UUID-based typed outputs.");
+            var role = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 10, 10,
+                definition.PortType, definition.PortCategory);
+            var graph = new GraphSnapshot([cpu, role],
+            [
+                new(cpu.Id, role.Id, "ribbon", CpuParticleSchema.RendererPortId(first.Id)),
+                new(cpu.Id, role.Id, "sprite", CpuParticleSchema.RendererPortId(second.Id))
+            ]);
+            Require(CpuParticleSchema.TryResolveSharedRendererRoles(graph, system.Id, out var ribbon, out var sprite, out _) &&
+                ribbon == first.Id && sprite == second.Id, "Renderer roles must resolve UUIDs independently of duplicate names.");
+            if (CpuParticleSchema.SharedRendererRolesAvailable)
+            {
+                var history = new UndoRedoManager();
+                var workspace = new GraphWorkspaceViewModel(history);
+                workspace.InitializeFromSnapshot(graph);
+                using (var stream = new MemoryStream())
+                {
+                    new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
+                    stream.Position = 0;
+                    var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
+                    Require(GraphSnapshot.ContentEquals(graph, loaded.Graph), "Renderer role connections must survive project save and load.");
+                }
+                Require(workspace.EnterGraph(workspace.GetNode(system.Id)), "The CPU system remains navigable.");
+                workspace.RenameNode(workspace.GetNode(first.Id), "Renamed");
+                Require(CpuParticleSchema.TryResolveSharedRendererRoles(workspace.CreateSnapshot(), system.Id, out ribbon, out sprite, out _) &&
+                    ribbon == first.Id && sprite == second.Id, "Renaming must retain renderer roles.");
+                Require(history.Undo() && GraphSnapshot.ContentEquals(graph, workspace.CreateSnapshot()),
+                    "Undoing a rename must retain both role connections.");
+                Require(history.Redo() && CpuParticleSchema.TryResolveSharedRendererRoles(workspace.CreateSnapshot(),
+                    system.Id, out ribbon, out sprite, out _) && ribbon == first.Id && sprite == second.Id,
+                    "Redoing a rename must retain both role connections.");
+            }
+            var renamed = graph with { Nodes = [cpu with { ChildGraph = cpu.ChildGraph! with
+            {
+                Nodes = cpu.ChildGraph!.Nodes.Select(node => node.Id == first.Id ? node with { Name = "Renamed" } : node).ToArray()
+            } }, role] };
+            Require(CpuParticleSchema.TryResolveSharedRendererRoles(renamed, system.Id, out ribbon, out sprite, out _) &&
+                ribbon == first.Id && sprite == second.Id, "Renaming a renderer must not change its role.");
+            var duplicate = graph with { Connections = [graph.Connections[0], graph.Connections[1] with
+                { SourcePortId = graph.Connections[0].SourcePortId }] };
+            Require(!CpuParticleSchema.TryResolveSharedRendererRoles(duplicate, system.Id, out _, out _, out _),
+                "One renderer cannot serve both roles.");
+            var missing = graph with { Connections = [graph.Connections[0]] };
+            Require(!CpuParticleSchema.TryResolveSharedRendererRoles(missing, system.Id, out _, out _, out _),
+                "Both roles require explicit connections.");
+            var otherSystem = graph with { Connections = [graph.Connections[0], graph.Connections[1] with
+                { SourceNodeId = Guid.NewGuid() }] };
+            Require(!CpuParticleSchema.TryResolveSharedRendererRoles(otherSystem, system.Id, out _, out _, out _),
+                "Both renderer roles must come from the selected root system.");
+            var extra = graph with { Connections = [.. graph.Connections,
+                new(cpu.Id, Guid.NewGuid(), "value", CpuParticleSchema.RendererPortId(first.Id))] };
+            Require(!CpuParticleSchema.TryResolveSharedRendererRoles(extra, system.Id, out _, out _, out _),
+                "Extra renderer reference edges must not be discarded by the writer adapter.");
+            var cloneDraw = first with { Id = Guid.NewGuid() };
+            var clonedChild = child with { Nodes = child.Nodes.Select(node => node.Id == first.Id ? cloneDraw : node).ToArray() };
+            Require(SpawnableGroupSchema.RemapPort(original, clonedChild, CpuParticleSchema.RendererPortId(first.Id)) ==
+                CpuParticleSchema.RendererPortId(cloneDraw.Id), "Cloning must remap the renderer output identity.");
+            var sanitized = CpuParticleSchema.RemoveSharedRendererRoles(graph, system.Id, out ribbon, out sprite);
+            Require(sanitized.Nodes.Count == 1 && sanitized.Nodes[0] == cpu && sanitized.Connections.Count == 0,
+                "Only the role node and its edges may be removed for the private writer.");
+            try { ParticleTopology.RejectUnsupported(graph); }
+            catch (InvalidDataException) { return; }
+            throw new InvalidOperationException("Normal compilation must reject renderer role connections.");
         }
 
         Button[] Buttons() => editor.GetVisualDescendants().OfType<Button>()

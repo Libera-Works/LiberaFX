@@ -41,7 +41,8 @@ public static class CpuParticleNodeCatalog
             ("060", "CpuParticleDeltaPosition"),
             ("061", "CpuParticleInputMesh"),
             ("062", "CpuParticleGetMeshInfo"),
-            ("063", "CpuParticleInputMaterial")
+            ("063", "CpuParticleInputMaterial"),
+            ("066", "CpuParticleNeighbors"), ("067", "CpuParticleNeighborScalar"), ("068", "CpuParticleNeighborVec3"), ("069", "CpuParticleNeighborBool"), ("06a", "CpuParticleReadByIdBool")
         };
         foreach (var (suffix, name) in entries)
         {

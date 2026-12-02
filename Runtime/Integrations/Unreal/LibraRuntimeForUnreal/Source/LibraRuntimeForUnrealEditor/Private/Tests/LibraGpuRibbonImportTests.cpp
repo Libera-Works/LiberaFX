@@ -6,6 +6,7 @@
 #include "Assets/LibraGpuRibbonDiagnosticAsset.h"
 #include "Gpu/LibraGpuEffectAsset.h"
 #include "Misc/AutomationTest.h"
+#include "UObject/UnrealType.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuRibbonImportBoundaryTest,
     "Libra.Editor.Assets.PrivateGpuRibbonImportBoundary",
@@ -42,6 +43,10 @@ bool FLibraGpuRibbonImportBoundaryTest::RunTest(const FString&)
     TestFalse(TEXT("Immutable host is not inferred"), cookedFactory->bTrustedImmutableCookedHostApproved);
     TestFalse(TEXT("Code lifetime is not inferred"), cookedFactory->bNativeOwnerCodeLifetimeApproved);
     const auto cooked = NewObject<ULibraGpuRibbonCookedAsset>();
+    const auto limitations = cooked->GetClass()->FindPropertyByName(
+        GET_MEMBER_NAME_CHECKED(ULibraGpuRibbonCookedAsset, Limitations));
+    TestTrue(TEXT("Saved old assets cannot restore obsolete GPU precision/placement claims"),
+        limitations && limitations->HasAnyPropertyFlags(CPF_Transient));
     TestFalse(TEXT("Cooked reimport rejects missing source before file reads"),
         cookedFactory->ReimportFromFile(*cooked, TEXT("not-read.lfxp"), error));
     TestTrue(TEXT("Failed cooked reimport changes neither bytes nor saved path"),

@@ -11,7 +11,7 @@ namespace LiberaFx.Services.Project;
 
 public static class ProjectDocumentReader
 {
-    public const int CurrentFormatVersion = 24;
+    public const int CurrentFormatVersion = 25;
     private static readonly JsonSerializerOptions Options = new()
     {
         Converters = { new JsonStringEnumConverter() }
@@ -51,6 +51,10 @@ public static class ProjectDocumentReader
         if (document.FormatVersion >= 2 && document.History is null)
             throw new InvalidDataException("The project file is missing its history timeline.");
         if (document.History is { } history) ValidateHistory(history, graph);
+        if (document.FormatVersion < 25 &&
+            (CpuParticleSchema.ContainsSharedRendererRoles(graph) ||
+             document.History?.Entries.Any(entry => CpuParticleSchema.ContainsSharedRendererRoles(entry.State)) == true))
+            throw new InvalidDataException("Experimental CPU renderer roles require project format 25 or later.");
         if (document.FormatVersion < 24 &&
             (CpuSpriteTopology.Contains(graph) ||
              document.History?.Entries.Any(entry => CpuSpriteTopology.Contains(entry.State)) == true))

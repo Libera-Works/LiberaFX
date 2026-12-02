@@ -4,22 +4,112 @@
 #include "LibraEditorResourceIdentityAdapter.h"
 #include "LibraRibbonProjectAuthority.h"
 #include "LibraSpawnableAsset.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "DetailCategoryBuilder.h"
 #include "DetailLayoutBuilder.h"
 #include "DetailWidgetRow.h"
 #include "EditorReimportHandler.h"
 #include "DesktopPlatformModule.h"
+#include "Editor.h"
 #include "IDesktopPlatform.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Misc/MessageDialog.h"
 #include "Misc/Paths.h"
+#include "Modules/ModuleManager.h"
+#include "PropertyHandle.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Text/STextBlock.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/internal/LbCpuRibbonPackageInternal.h"
 
 #define LOCTEXT_NAMESPACE "LibraCpuRibbonComponentDetails"
+
+namespace
+{
+FGuid RibbonGuid(const uint8* bytes)
+{
+    uint32 words[4]{};
+    for (auto index = 0; index < 4; ++index)
+    {
+        words[index] = 0;
+        for (auto byte = 0; byte < 4; ++byte)
+        {
+            words[index] = (words[index] << 8) | bytes[index * 4 + byte];
+        }
+    }
+    return FGuid(words[0], words[1], words[2], words[3]);
+}
+}
+
+bool LibraCpuRibbonComponentUI::HasAuthoredMaterial(const ULibraEffectComponent* component)
+{
+    return IsValid(component) && IsValid(component->Package) && component->Package->GetPrivateRibbonAuthority() &&
+        component->Package->GetPrivateRibbonContract() == ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1;
+}
+
+bool LibraCpuRibbonComponentUI::FindUniqueApprovedProject(const ULibraSpawnableAsset& source,
+    const FGuid& readyProject, TConstArrayView<ULibraRibbonProjectAuthority*> candidates,
+    ULibraRibbonProjectAuthority*& result, FString& error)
+{
+    result = nullptr;
+    error.Reset();
+    if (!IsValid(&source) || !readyProject.IsValid() ||
+        source.GetPrivateRibbonContract() != ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1)
+    {
+        error = TEXT("Select an imported CPU Ribbon material package and a ready Unreal project. / "
+            "CPU Ribbon素材パッケージと登録済みUnrealプロジェクトを選択してください。");
+        return false;
+    }
+    auto package = liberafx::SpawnablePackage{};
+    auto descriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
+    auto* material = static_cast<UMaterialInterface*>(nullptr);
+    if (!source.LoadPrivateCpuRibbon(package, descriptor, material, error) ||
+        RibbonGuid(descriptor.projectId.data()) != readyProject)
+    {
+        if (error.IsEmpty())
+        {
+            error = TEXT("The package does not match the ready Unreal project. / パッケージが登録済みプロジェクトと一致しません。");
+        }
+        return false;
+    }
+    for (auto* candidate : candidates)
+    {
+        if (!IsValid(candidate))
+        {
+            result = nullptr;
+            error = TEXT("A project authority could not be loaded; uniqueness cannot be verified. / "
+                "承認アセットを読み込めず、一意性を確認できません。");
+            return false;
+        }
+        auto ignored = FString{};
+        auto digest = FString{};
+        if (!source.IsPrivateRibbonAuthorizedBy(candidate, ignored) ||
+            !candidate->AuthorizesCpuDirectArtifact(readyProject,
+                RibbonGuid(descriptor.systemId.data()), RibbonGuid(descriptor.rendererId.data()),
+                RibbonGuid(descriptor.materialResourceId.data()), &source,
+                source.GetPrivateRibbonSha256(), digest, ignored))
+        {
+            continue;
+        }
+        if (result)
+        {
+            result = nullptr;
+            error = TEXT("More than one project authority approves this package. Select one manually. / "
+                "一致する承認が複数あるため、手動で選択してください。");
+            return false;
+        }
+        result = candidate;
+    }
+    if (!result)
+    {
+        error = TEXT("No authority approves this material, artifact and immutable cooked host. Complete the existing owner setup first. / "
+            "素材・出力・不変cookedホストを承認した設定がありません。先に所有者の設定を完了してください。");
+        return false;
+    }
+    return true;
+}
 
 bool LibraCpuRibbonDiagnosticUI::CheckSelectedComponent(ULibraEffectComponent* component, FString& error)
 {
@@ -68,13 +158,12 @@ void FLibraCpuRibbonComponentDetails::CustomizeDetails(IDetailLayoutBuilder& bui
     });
     const auto directVisibility = TAttribute<EVisibility>::CreateLambda([selected]
     {
-        const auto* component = selected.Get();
-        return IsValid(component) && IsValid(component->Package) && component->Package->GetPrivateRibbonAuthority() &&
-            component->Package->GetPrivateRibbonContract() == ELiberaRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1
+        return LibraCpuRibbonComponentUI::HasAuthoredMaterial(selected.Get())
             ? EVisibility::Visible : EVisibility::Collapsed;
     });
     auto& category = builder.EditCategory("Libra Runtime|Private Ribbon",
         LOCTEXT("RibbonCategory", "Experimental CPU Ribbon"), ECategoryPriority::Important);
+    auto projectProperty = builder.GetProperty(GET_MEMBER_NAME_CHECKED(ULibraEffectComponent, PrivateRibbonProjectAuthority));
     category.AddCustomRow(LOCTEXT("DirectMaterialSearch", "CPU Ribbon cooked material"))
         .Visibility(directVisibility)
         .WholeRowContent()
@@ -83,6 +172,99 @@ void FLibraCpuRibbonComponentDetails::CustomizeDetails(IDetailLayoutBuilder& bui
                 "Assign the independently configured project authority below. The package already references its approved material; a duplicate component binding is not needed. "
                 "Play/restart and Stop use this same Libra Effect Component in the immutable cooked host. "
                 "PIE is diagnostic color only; standard translucent sorting is unsupported. UE 5.8/DX12 and actual pixels remain unverified."))
+        ];
+    category.AddCustomRow(LOCTEXT("FindApprovedSearch", "Find approved CPU Ribbon project"))
+        .Visibility(directVisibility)
+        .WholeRowContent()
+        [
+            SNew(SButton)
+            .Text(LOCTEXT("FindApproved", "Use matching approved project / 承認済みプロジェクトを設定"))
+            .ToolTipText(LOCTEXT("FindApprovedTip",
+                "Only selects a uniquely matching existing approval. It creates no approval and does not replace an assigned project. / "
+                "一致する既存承認が一つの場合のみ設定します。承認の作成や既存設定の上書きはしません。"))
+            .OnClicked_Lambda([selected, projectProperty]
+            {
+                auto* component = selected.Get();
+                auto error = FString{};
+                UObject* current = nullptr;
+                if (!IsValid(component) || !LibraCpuRibbonComponentUI::HasAuthoredMaterial(component) ||
+                    !projectProperty->IsValidHandle() || projectProperty->GetValue(current) != FPropertyAccess::Success ||
+                    current || (GEditor && GEditor->PlayWorld))
+                {
+                    ShowDiagnosticError(TEXT("Select one material package and an empty project field outside PIE. Existing settings are not replaced. / "
+                        "PIE外で素材パッケージを選び、プロジェクト欄を空にしてください。既存設定は上書きしません。"));
+                    return FReply::Handled();
+                }
+                auto* source = component->Package.Get();
+                auto retainedSource = TStrongObjectPtr<ULibraSpawnableAsset>(source);
+                auto readyProject = FGuid{};
+                if (!FLibraEditorResourceIdentityAdapter::GetReadyProjectIdentity(readyProject, error))
+                {
+                    ShowDiagnosticError(TEXT("Cannot read the registered project. / 登録済みプロジェクトを確認できません。\n") + error);
+                    return FReply::Handled();
+                }
+                auto& registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
+                if (registry.IsLoadingAssets())
+                {
+                    ShowDiagnosticError(TEXT("Asset registry is still loading; retry. / アセット一覧の読み込み後に再試行してください。"));
+                    return FReply::Handled();
+                }
+                auto assets = TArray<FAssetData>{};
+                if (!registry.GetAssetsByClass(ULibraRibbonProjectAuthority::StaticClass()->GetClassPathName(), assets, true) ||
+                    assets.Num() > 1024)
+                {
+                    ShowDiagnosticError(TEXT("Cannot enumerate project authorities; select one manually. / 候補を確認できないため手動で選択してください。"));
+                    return FReply::Handled();
+                }
+                auto paths = TSet<FSoftObjectPath>{};
+                auto retained = TArray<TStrongObjectPtr<ULibraRibbonProjectAuthority>>{};
+                auto candidates = TArray<ULibraRibbonProjectAuthority*>{};
+                retained.Reserve(assets.Num());
+                candidates.Reserve(assets.Num());
+                for (const auto& asset : assets)
+                {
+                    paths.Add(asset.GetSoftObjectPath());
+                    auto* project = Cast<ULibraRibbonProjectAuthority>(asset.GetAsset());
+                    retained.Emplace(project);
+                    candidates.Add(project);
+                }
+                auto* match = static_cast<ULibraRibbonProjectAuthority*>(nullptr);
+                if (!LibraCpuRibbonComponentUI::FindUniqueApprovedProject(*source, readyProject, candidates, match, error))
+                {
+                    ShowDiagnosticError(TEXT("Project selection failed. / プロジェクトを設定できません。\n") + error);
+                    return FReply::Handled();
+                }
+                auto* initialMatch = match;
+                auto currentAssets = TArray<FAssetData>{};
+                auto sameRegistry = !registry.IsLoadingAssets() &&
+                    registry.GetAssetsByClass(ULibraRibbonProjectAuthority::StaticClass()->GetClassPathName(), currentAssets, true) &&
+                    currentAssets.Num() == assets.Num() && paths.Num() == assets.Num();
+                auto currentPaths = TSet<FSoftObjectPath>{};
+                for (const auto& asset : currentAssets)
+                {
+                    currentPaths.Add(asset.GetSoftObjectPath());
+                    sameRegistry = sameRegistry && paths.Contains(asset.GetSoftObjectPath());
+                }
+                sameRegistry = sameRegistry && currentPaths.Num() == currentAssets.Num();
+                auto readyAgain = FGuid{};
+                current = nullptr;
+                component = selected.Get();
+                if (!sameRegistry || !IsValid(component) || component->Package != source || (GEditor && GEditor->PlayWorld) ||
+                    !FLibraEditorResourceIdentityAdapter::GetReadyProjectIdentity(readyAgain, error) ||
+                    readyAgain != readyProject || projectProperty->GetValue(current) != FPropertyAccess::Success || current ||
+                    !LibraCpuRibbonComponentUI::FindUniqueApprovedProject(*source, readyAgain, candidates, match, error) ||
+                    match != initialMatch ||
+                    projectProperty->SetValue(static_cast<UObject*>(match)) != FPropertyAccess::Success)
+                {
+                    ShowDiagnosticError(TEXT("Source, project or selection changed; no automatic assignment was completed. / "
+                        "素材・プロジェクト・選択が変更されたため自動設定できませんでした。"));
+                    return FReply::Handled();
+                }
+                FMessageDialog::Open(EAppMsgType::Ok, LOCTEXT("FindApprovedDone",
+                    "Existing project assigned. Save the actor or Blueprint; cooking and rendered pixels are not verified. / "
+                    "既存プロジェクトを設定しました。アクターまたはBlueprintを保存してください。cooked実行・描画は未確認です。"));
+                return FReply::Handled();
+            })
         ];
     category.AddCustomRow(LOCTEXT("DiagnosticStatusSearch", "PIE color-only diagnostic status"))
         .Visibility(visibility)

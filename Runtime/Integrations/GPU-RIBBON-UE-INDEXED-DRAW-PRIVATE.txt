@@ -1,0 +1,118 @@
+PRIVATE UE GPU Ribbon: exact-prefix indexed indirect submission
+=============================================================
+SOURCE ONLY. No build, test execution, shader compilation, UE/editor launch,
+observed pixels, timing or acceptance completion.
+
+Author scenario and selection
+-----------------------------
+Replay an existing approved cooked Ribbon package, including sparse live
+particles and Cross/width-profile/Trail layouts, without extra author setup.
+Preserve the appearance, UV0, RGBA, winding, triangle order and simulation.
+Remove unnecessary vertex work rather than adding another diagnostic/reject.
+
+Current code already amortizes program/width-key uploads and walks Chain
+components in O(capacity+edges); those are NOT missing features. Remaining
+submission waste: plain Single Chain drew capacity*2 triangles even if empty;
+all layouts passed six triangle-soup vertices per quad, including two exactly
+duplicated outputs. The new path draws only the validated written prefix and
+allows the indexed post-transform cache to reuse those duplicates.
+This is a bounded performance implementation, not proof it is faster on a
+particular device. No claim that geometry generation/allocations are solved.
+
+Semantics and implementation
+----------------------------
+Keep the portable State, Guard8/Guard12, vertex48 layout and bytecode unchanged.
+No Core/Unity/Godot, graph/catalog, imported format, material approval contract,
+author option or new approval token. Actual-material PIE stays CLOSED. Exact
+identity actor placement and the known absolute-world-float precision limits
+remain; this change does not rebase anything.
+
+UE geometry still produces [A-,A+,B-,B-,A+,B+] per quad, for every layout.
+A scope-local immutable uint32 index upload maps each group of six to
+[0,1,2,2,1,5] plus its original base. No remap across edges, UV seams, planes,
+components, histories or generations. The same SV_VertexID now fetches a
+previously duplicated, bit-identical vertex. Neither triangle/primitive order
+nor front-face orientation changes. Material input contract remains RGBA/UV0;
+no vertex/primitive-dependent author capability is added.
+
+An adapter-private 5-word argument buffer belongs to EACH physical generation:
+  IndexCountPerInstance = validated State[15]
+  InstanceCount = 1
+  StartIndexLocation = signed BaseVertexLocation = StartInstanceLocation = 0
+CPU static assertions bind size AND all offsets to UE5.8
+FRHIDrawIndexedIndirectParameters. Ready empty geometry has zero index count.
+Arguments start all-zero; the existing Guard dispatch validates the unchanged
+receipt, selector, scope, nonce, mesh signature/counts and ancestor guard, then
+writes args before its existing DeviceMemoryBarrier/Ready CAS. Rejection zeros
+count/instances; a lost final CAS also rejects/zeros. Frozen Ready remains
+write-once. A later closed admission/epoch suppresses submission as before;
+GPU VS still validates the full Guard/State/receipt/selector and vertex bounds.
+New args are NOT a Host acceptance/publication receipt.
+
+Integration, barriers, ownership
+--------------------------------
+Guard dispatch adds one UAV, not another production dispatch/readback.
+Actual-material and vertex-RGBA preview passes declare IndexBuffer read and
+IndirectArgs read in RDG and call DrawIndexedPrimitiveIndirect on every layout.
+Bindings, alpha/depth/raster/material code and consumer registration/fence
+write positions are unchanged. MeshEdges/capture routing is unchanged.
+
+Index upload is built once, then reused only through a current source chain
+with matching count/stride/index usage. It is never overwritten. The upload
+uses ERDGInitialDataFlags::None: UE copies temporary CPU data for deferred graph
+execution. Each owner keeps a separate pooled-buffer reference; retiring an
+ancestor does NOT move/reset a child's reference. Each new args buffer is
+private, never borrowed/reused from the previous generation.
+
+The existing producer/source fence pass tracks both new buffers as compute
+SRV reads (both have ShaderResource usage), after the upload/UAV producer.
+Final external access is IndexBuffer / IndirectArgs respectively; raster
+passes explicitly declare their graphics reads. Do not put graphics-only
+VertexOrIndexBuffer access on the Compute fence pass.
+Both refs enter the SAME whole-cohort retirement array, with producer/source
+and actual-consumer fences, physical budget, CPU Host and material lifetime.
+Unknown/unwritten completion still retains/quarantines, not recycles. No
+per-frame GPU wait, global cache, raw resource alias or source-owner cycle.
+
+Costs / limits
+--------------
+The original six-vertex storage/generation remains, including unobserved tails.
+This reduces submission/VS work, not geometry writes or transparency overdraw.
+Hardware cache behavior and net gain need measurement; extra indexing can have
+startup/device-specific cost. Maximum index is 86015 for C64/P8/Cross/profile,
+so storage is genuinely uint32. Worst index upload is 344064 GPU bytes once
+per scope/shape, plus 20 bytes per generation for arguments, excluding driver/
+pool/descriptor overhead. Native buffer-budget preflight charges both, even
+when the index ref is shared (conservative). Existing physical-cohort bounds
+are unchanged. No general GPU memory-pooling or device-loss completion claim.
+
+Focused source coverage added, NOT run
+--------------------------------------
+Libra.GPU.Ribbon.IndexedQuadLayout: CPU mapping across bounded capacities,
+Single/Cross, plain/profile and Chain/Trail histories; all generated indices,
+quad-local identity, original winding/order, 32-bit upper index, invalid shape.
+
+Existing opt-in Libra.GPU.Ribbon.CrossGpuGeometryAndIndirect
+(LibraGpuCrossPresentation flag) still constructs its isolated synthetic
+package/world and runs 12 real Spawn/Update configurations. Its existing
+production producer now feeds indexed submission. Validation-only additions:
+- Actual 5-word GPU args versus State[15], including one-point empty bootstrap,
+  live one-edge geometry, Trail death and slot rebirth without old history.
+- Shared immutable index-buffer identity across generations, private args.
+- Bitwise comparison of all 48 bytes for remapped actual written vertices.
+- Independent legacy triangle-soup draw with identical inputs/target settings;
+  byte-for-byte RGBA pixel comparison. Legacy command is DEV-only, never a
+  production fallback. Readbacks/comparison targets/extra dispatch are DEV-only.
+- Fresh independent Guard+args, real produced mesh/receipt/selector, deliberately
+  wrong expected selector; verify rejected status and all-zero args. This is a
+  descriptor-fault test, not a synthetic successful receipt or ancestor proof.
+Existing geometric/UV/width/wave/history oracles remain. Retention includes both
+targets and all staging until the existing final fence and ready readbacks.
+
+This does not establish compilation, RHI validation, max-index USED draw,
+multi-component/long curved-strip raster, actual UE material texture pixels,
+all culling/depth cases, delayed-GPU stop/abort/device-loss retirement or speed.
+User-authorized UE5.8 build/recook of changed global shader bindings and focused
+execution remain prerequisites. Then compare a safe cooked RGBA/UV checker
+material against legacy output and measure GPU/CPU/allocations for sparse
+Single Chain and dense Cross/profile/Trail. No running project is modified.

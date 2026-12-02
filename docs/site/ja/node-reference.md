@@ -2480,7 +2480,7 @@ title: 標準ノード図鑑
 <span id="node-emitterburst"></span>
 #### バーストエミッター
 
-`EmitterBurst` — Signal が届くたびに設定した固定数を累積放出数へ加算します。CPU Particle へ接続し、連続放出との併用は両方の累積値を Add で加算します。
+`EmitterBurst` — Signal が届くたびに設定した固定数を累積出力へ加算します。現在の CPU Particle に Emitted total 入力はなく、バースト数は発火ごとの個数です。非公開 CPU Ribbon では外部エミッターは未対応です。
 
 - **入力:** Emit `trigger`: `Signal`
 - **出力:** Emitted total `value`: `Float`
@@ -2490,7 +2490,7 @@ title: 標準ノード図鑑
 <span id="node-emitterrate"></span>
 #### 連続放出エミッター
 
-`EmitterRate` — 毎秒の放出率から累積放出数を作り、CPU Particle の Emitted total へ接続します。端数は繰り越し、同じ時刻の再評価では重複放出しません。
+`EmitterRate` — 毎秒の放出率から累積放出数を作ります。端数は繰り越し、同じ時刻の再評価では重複放出しません。現在の CPU Particle に Emitted total 入力はなく、バースト数は連続放出入力ではありません。非公開 CPU Ribbon では外部 Emitter Rate は未対応です。
 
 - **入力:** Particles / second `rate`: `Float`
 - **出力:** Emitted total `value`: `Float`
@@ -2505,13 +2505,14 @@ title: 標準ノード図鑑
 
 `CpuParticle` — 有界プールで CPU 粒子を実行します。Spawn・Update の子グラフを開いて編集し、通常の CPU 値と Signal を粒子ごとのスコープで実行します。対応する更新版 SDK が必要です。
 
-- **入力:** Emitted total `emitted`: `Float`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`, Emitter Mesh `emitterMesh`: `ProceduralModel`, Procedural Material `proceduralMaterial`: `ProceduralMaterial`
+- **入力:** バースト発火 `burstTrigger`: `Signal`, バースト数 `burstCount`: `Float`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`
 - **出力:** なし
 - **設定と既定値:**
   - 粒子上限（超過はエラー） `capacity` (`int`): `1024`
   - Seed（UInt32） `seed` (`float`): `1`
   - 既定の毎秒放出数 `rate` (`float`): `30`
   - 開始時の放出数 `burst` (`int`): `0`
+  - バースト数 `burstCount` (`float`): `0`
   - ウォームアップ時間 (秒) `warmupTime` (`float`): `0`
   - 有界キューの容量 `queueCapacity` (`int`): `4096`
   - 出力の集約方法（None / LastById） `outputReduction` (`string`): `"None"`
@@ -2663,6 +2664,17 @@ title: 標準ノード図鑑
 - **出力:** Then `then`: `Signal`
 - **設定と既定値:**
   - Acceleration `acceleration` (`vector3`): `[0, 0, 0]`
+
+<span id="node-cpuparticleneighbors"></span>
+#### 近傍の粒子
+
+`CpuParticleNeighbors` — 同じ CPU Particle の他の生存粒子のうち、この粒子の現在位置から Radius 未満の距離にあるもの（自身を除く）をステップ開始時のスナップショットから検索します。Count、Found、Nearest ID（見つからなければ 0。ID 指定で粒子を読み取るノードと組み合わせ可能）、Nearest Distance（見つからなければ Radius）、Center（近傍の平均位置。見つからなければ自身の位置）を出力します。Search Limit（1〜65536）は粒子ごとに調べるセルと粒子数の上限で、到達すると Complete が false になり、結果は調べた粒子だけを反映します。ステージに配置しない限りコストはかかりません。
+
+- **入力:** Radius `radius`: `Float`
+- **出力:** Count `count`: `Float`, Found `found`: `Bool`, Nearest ID `nearestId`: `Float`, Nearest Distance `nearestDistance`: `Float`, Center `center`: `FloatX3`, Complete `complete`: `Bool`
+- **設定と既定値:**
+  - Radius `radius` (`float`): `1`
+  - Search Limit `searchLimit` (`int`): `256`
 
 <span id="node-cpuparticleoutputbool"></span>
 #### パーティクル出力（真偽値）

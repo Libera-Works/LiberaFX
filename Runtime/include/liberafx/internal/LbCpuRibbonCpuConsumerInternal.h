@@ -66,6 +66,25 @@ public:
         const LibraFlexiblePlaneOptions& options, RibbonMode mode, RibbonProfile profile,
         RibbonProfileSampling sampling, RibbonWidthWave wave, const DrawCommand& draw,
         CpuRibbonCpuSink copy, void* context) noexcept;
+    // Copies the unmodified owner particle snapshot for an Issued ticket, on
+    // the owner thread, before recording or detached publication. The stamp is
+    // exactly the one delivered to prepareFrame's sink. No Host or Core
+    // pointer escapes and no journal is drained. A natural terminal empty
+    // frame returns zero particles and the sink's zero-epoch stamp.
+    // Optional time receives the same Host's clock, checked against the
+    // captured Chain's effect time before any output is accepted.
+    // Output, written, required, stamp and time must not overlap; invalid ranges
+    // are rejected before changing any output. On insufficient
+    // capacity, output and stamp are unchanged, written is zero and required
+    // is the full count; this can be retried while the ticket remains Issued.
+    // On other errors after range validation written and required are zero,
+    // stamp and optional time are unchanged, and output must be discarded.
+    // The caller owns retirement of a successful copy on later lifecycle or
+    // frame failures.
+    // Releasing a detached ticket does not itself publish engine work.
+    Result copyPreparedParticles(std::uint64_t ticket, CpuParticleSnapshot* output,
+        std::size_t capacity, std::size_t& written, std::size_t& required,
+        CpuRibbonCpuStamp& stamp, EffectTimeSnapshot* time = nullptr) noexcept;
     Result beginFrame(std::uint64_t ticket) noexcept;
     Result recordedFrame(std::uint64_t ticket) noexcept;
     Result abandonFrame(std::uint64_t ticket) noexcept;
@@ -138,6 +157,7 @@ private:
         FrameState state = FrameState::Empty;
         std::thread::id thread{};
         bool detachedCopy = false;
+        CpuRibbonCpuStamp stamp{};
     };
     enum class FrameAction { None, Stop, Force };
     auto closeForAction(FrameAction action, bool& completed) noexcept -> Result;

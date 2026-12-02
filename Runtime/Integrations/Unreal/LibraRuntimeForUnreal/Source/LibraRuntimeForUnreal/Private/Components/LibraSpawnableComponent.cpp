@@ -135,6 +135,12 @@ public:
         {
             Scene->Remove();
         }
+        // Both consumers of the same particle epoch leave the scene before the
+        // Core Host is torn down; neither outlives the other.
+        if (SharedSprite)
+        {
+            SharedSprite->RetirePrivateSharedCpuSprites();
+        }
 #if WITH_EDITOR
         if (auto* viewport = PreviewViewport.Get(); viewport && PreviewBadge.IsValid())
         {
@@ -155,12 +161,18 @@ public:
             }
         }
         Scene.Reset();
+        SharedSprite.Reset();
         Consumer.reset();
     }
 
     std::shared_ptr<liberafx::topology::CpuRibbonCpuConsumer> Consumer;
     TUniquePtr<FLibraCpuRibbonSceneRenderer> Scene;
     TUniquePtr<FLibraSpawnableRenderState> MaterialResolver;
+    // LFRD 16 only: the explicitly selected billboard Sprite renderer (builtin
+    // or its own slot-0 material, builtin:white texture) fed
+    // from the same Host and particle epoch as Scene. Cooked Game, or the
+    // explicit PIE material preview (mesh Ribbon + normal Sprite primitive).
+    TUniquePtr<FLibraSpawnableRenderState> SharedSprite;
     liberafx::topology::internal::CpuRibbonPackageDescriptor Descriptor;
     TWeakObjectPtr<ULibraSpawnableAsset> Source;
     TWeakObjectPtr<ULibraRibbonProjectAuthority> ProjectAuthority;
@@ -176,6 +188,7 @@ public:
     FIntVector Axes;
     double Units = 0;
     bool ColorPreview = false;
+    bool MaterialPreview = false;
 #if WITH_EDITOR
     TWeakObjectPtr<UGameViewportClient> PreviewViewport;
     TSharedPtr<SWidget> PreviewBadge;
@@ -295,8 +308,25 @@ bool PrivateRibbonBindingCurrent(ULibraSpawnableComponent& effect,
     }
     auto approvedDigest = FString{};
     if (effect.Package->GetPrivateRibbonContract() !=
-            ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1 ||
-        !effect.PrivateRibbonProjectAuthority->AuthorizesCpuDirectArtifact(
+            ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1)
+    {
+        error = TEXT("CPU Ribbon material contract changed.");
+        return false;
+    }
+#if WITH_EDITOR
+    if (state.MaterialPreview)
+    {
+        if (!effect.bExperimentalCpuRibbonMaterialPreview ||
+            effect.GetWorld()->WorldType != EWorldType::PIE ||
+            !state.Scene->IsMaterialPreviewCurrent(*material))
+        {
+            error = TEXT("CPU Ribbon PIE material preview was disabled, unregistered, or its mesh material changed.");
+            return false;
+        }
+    }
+    else
+#endif
+    if (!effect.PrivateRibbonProjectAuthority->AuthorizesCpuDirectArtifact(
             LibraGuid(state.Descriptor.projectId.data()), LibraGuid(state.Descriptor.systemId.data()),
             LibraGuid(state.Descriptor.rendererId.data()), LibraGuid(state.Descriptor.materialResourceId.data()),
             effect.Package, state.PackageSha256, approvedDigest, error))
@@ -320,6 +350,31 @@ bool PrivateRibbonBindingCurrent(ULibraSpawnableComponent& effect,
     {
         error = TEXT("CPU Ribbon material binding no longer resolves to the approved material.");
         return false;
+    }
+    if (state.Descriptor.sharedSprite != state.SharedSprite.IsValid())
+    {
+        error = TEXT("CPU Ribbon shared Sprite consumer does not match its package.");
+        return false;
+    }
+    if (state.SharedSprite)
+    {
+        auto* world = effect.GetWorld();
+        // Exactly one host mode: an immutable cooked Game, or the explicitly
+        // enabled PIE material preview. Disabling the preview fails closed.
+        auto cookedGame = !state.MaterialPreview && !GIsEditor &&
+            FPlatformProperties::RequiresCookedData() && world->WorldType == EWorldType::Game;
+        auto piePreview = false;
+#if WITH_EDITOR
+        piePreview = state.MaterialPreview && effect.bExperimentalCpuRibbonMaterialPreview &&
+            GIsEditor && world->WorldType == EWorldType::PIE;
+#endif
+        if (state.ColorPreview || (!cookedGame && !piePreview) ||
+            !state.Scene->SharedBindingCurrent(*state.SharedSprite) ||
+            !state.SharedSprite->PrivateCpuSpriteMaterialCurrent())
+        {
+            error = TEXT("CPU Ribbon shared Sprite requires a cooked Game or the explicit PIE material preview, and its unchanged Sprite material binding.");
+            return false;
+        }
     }
     return true;
 }
@@ -426,6 +481,16 @@ void FLibraCpuRibbonComponentStateDeleter::operator()(FLibraCpuRibbonComponentSt
 void FLibraCpuSpriteTopologyStateDeleter::operator()(FLibraCpuSpriteTopologyState* value) const
 {
     delete value;
+}
+
+bool ULibraSpawnableComponent::IsPrivateCpuRibbonMaterialPreviewActive() const
+{
+    return PrivateRibbon && PrivateRibbon->MaterialPreview;
+}
+
+bool ULibraSpawnableComponent::IsPrivateCpuRibbonSharedSpriteActive() const
+{
+    return PrivateRibbon && PrivateRibbon->SharedSprite;
 }
 
 ULibraSpawnableComponent::~ULibraSpawnableComponent() = default;
@@ -546,6 +611,18 @@ void ULibraSpawnableComponent::BeginDestroy()
     Super::BeginDestroy();
 }
 
+void ULibraSpawnableComponent::OnUnregister()
+{
+    if (PrivateRibbon && (PrivateRibbon->MaterialPreview || PrivateRibbon->SharedSprite))
+    {
+        // Retire the scene, its shared Sprite primitives and the Host without
+        // events. ReleaseHost advances HostGeneration, so an event drain or
+        // frame on the stack (an unregister from a callback) stops safely.
+        ReleaseHost();
+    }
+    Super::OnUnregister();
+}
+
 void ULibraSpawnableComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 {
     if (HasPrivateCpuSpriteEventBatch())
@@ -574,9 +651,12 @@ auto ULibraSpawnableComponent::Play(bool bRestart) -> ELibraRuntimeResult
         if (PrivateRibbon)
         {
             auto error = FString{};
-            if (!PrivateRibbonBindingCurrent(*this, *PrivateRibbon, error))
+            // Camera, transform or visibility changes since Pause re-present
+            // the retained frame; material or resource changes fail closed.
+            if (!PrivateRibbonBindingCurrent(*this, *PrivateRibbon, error) ||
+                (PrivateRibbon->SharedSprite && !PrivateRibbon->SharedSprite->RefreshPausedPrivateSharedCpuSprite()))
             {
-                LastError = error.IsEmpty() ? TEXT("CPU Ribbon direct playback is no longer authorized.") : error;
+                LastError = error.IsEmpty() ? TEXT("CPU Ribbon direct playback is no longer authorized, or its shared Sprite presentation changed.") : error;
                 ReleaseHost();
                 return Report(ELibraRuntimeResult::NotReady);
             }
@@ -1349,6 +1429,11 @@ auto ULibraSpawnableComponent::StopPrivateCpuSpriteTopology(bool force) -> ELibr
 
 auto ULibraSpawnableComponent::PlayPrivateRibbon(bool colorPreview) -> ELibraRuntimeResult
 {
+    auto materialPreview = false;
+#if WITH_EDITOR
+    materialPreview = !colorPreview && bExperimentalCpuRibbonMaterialPreview &&
+        GetWorld() && GetWorld()->WorldType == EWorldType::PIE;
+#endif
     if (Package->IsPrivateRibbonColorPreviewOnly() && !colorPreview)
     {
         LastError = TEXT("This CPU Ribbon asset is color-only preview, not authored material. Enable the experimental PIE preview explicitly.");
@@ -1386,6 +1471,34 @@ auto ULibraSpawnableComponent::PlayPrivateRibbon(bool colorPreview) -> ELibraRun
         LastError = TEXT("Private CPU Ribbon supports one root and no Game IO, child or routed scopes.");
         return Report(ELibraRuntimeResult::UnsupportedBinary);
     }
+    if (descriptor.sharedSprite && (colorPreview || descriptor.trailEnabled ||
+        descriptor.mode != liberafx::topology::RibbonMode::Single || !descriptor.profileKeys.empty()))
+    {
+        LastError = TEXT("CPU Ribbon with a shared Sprite plays only in a cooked Game or the explicit PIE material preview; color preview, trail, Cross and profiles are unsupported.");
+        return Report(ELibraRuntimeResult::UnsupportedBinary);
+    }
+    // Prepared before the package is moved into Core. The Sprite consumer
+    // reads the same CPU programs with the Sprite-only render scene and never
+    // simulates; it only receives the Ribbon frame's particle snapshot.
+    auto sharedSprite = TUniquePtr<FLibraSpawnableRenderState>{};
+    if (descriptor.sharedSprite)
+    {
+        auto spritePackage = package;
+        spritePackage.rootRenderConfiguration.assign(descriptor.spriteScene.begin(), descriptor.spriteScene.end());
+        sharedSprite = MakeUnique<FLibraSpawnableRenderState>(*this);
+        if (materialPreview)
+        {
+            sharedSprite->AllowPrivateSharedCpuSpritePiePreview();
+        }
+        LastError.Reset();
+        if (!sharedSprite->PreparePrivateSharedCpuSprite(spritePackage) ||
+            !sharedSprite->Spawn(FGuid{}, 0, 0, 0))
+        {
+            const auto failure = sharedSprite->FailureResult();
+            LastError = TEXT("CPU Ribbon shared Sprite renderer or material could not be prepared: ") + LastError;
+            return Report(failure == ELibraRuntimeResult::Ok ? ELibraRuntimeResult::UnsupportedBinary : failure);
+        }
+    }
     const auto converted = FUTF8ToTCHAR(descriptor.materialBinding.data(),
         static_cast<int32>(descriptor.materialBinding.size()));
     const auto binding = FString(converted.Length(), converted.Get());
@@ -1406,10 +1519,21 @@ auto ULibraSpawnableComponent::PlayPrivateRibbon(bool colorPreview) -> ELibraRun
             LastError = TEXT("CPU Ribbon material shader is not ready or its domain is unsupported.");
             return Report(ELibraRuntimeResult::NotReady);
         }
+        // PIE may still be compiling the Sprite material; never start one half.
+        auto* spriteMaterial = sharedSprite ? sharedSprite->GetPrivateCpuSpriteMaterial() : nullptr;
+        if (sharedSprite && (!spriteMaterial || !PrivateRibbonMaterialReady(*this, *spriteMaterial)))
+        {
+            LastError = TEXT("CPU Ribbon shared Sprite material shader is not ready.");
+            return Report(ELibraRuntimeResult::NotReady);
+        }
         if (Package->GetPrivateRibbonContract() !=
             ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1 ||
-            !IsValid(materialAuthority) ||
-            !PrivateRibbonProjectAuthority->AuthorizesCpuDirectArtifact(
+            !IsValid(materialAuthority))
+        {
+            LastError = TEXT("CPU Ribbon direct material mapping is missing.");
+            return Report(ELibraRuntimeResult::UnsupportedBinary);
+        }
+        if (!materialPreview && !PrivateRibbonProjectAuthority->AuthorizesCpuDirectArtifact(
                 LibraGuid(descriptor.projectId.data()), LibraGuid(descriptor.systemId.data()),
                 LibraGuid(descriptor.rendererId.data()), LibraGuid(descriptor.materialResourceId.data()),
                 Package, Package->GetPrivateRibbonSha256(), approvedDigest, error))
@@ -1417,11 +1541,11 @@ auto ULibraSpawnableComponent::PlayPrivateRibbon(bool colorPreview) -> ELibraRun
             LastError = error.IsEmpty() ? TEXT("CPU Ribbon direct material or independent artifact approval is missing.") : error;
             return Report(ELibraRuntimeResult::UnsupportedBinary);
         }
-        if (GIsEditor || !FPlatformProperties::RequiresCookedData() ||
+        if (!materialPreview && (GIsEditor || !FPlatformProperties::RequiresCookedData() ||
             !Package->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
             !PrivateRibbonProjectAuthority->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
             !materialAuthority->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
-            !material->GetOutermost()->HasAnyPackageFlags(PKG_Cooked))
+            !material->GetOutermost()->HasAnyPackageFlags(PKG_Cooked)))
         {
             LastError = TEXT("CPU Ribbon direct playback requires an explicitly approved immutable cooked host.");
             return Report(ELibraRuntimeResult::NotReady);
@@ -1509,12 +1633,15 @@ auto ULibraSpawnableComponent::PlayPrivateRibbon(bool colorPreview) -> ELibraRun
     }
     state->Scene = MakeUnique<FLibraCpuRibbonSceneRenderer>();
     auto approval = FLibraPrivateCpuRibbonMaterialApproval{};
-    approval.Revision = 1;
-    approval.Epoch = CreatePrivateCpuRibbonApprovalEpoch(approval.Revision);
-    if (!approval.Epoch)
+    if (!materialPreview)
     {
-        LastError = TEXT("CPU Ribbon direct approval epoch could not be created.");
-        return Report(ELibraRuntimeResult::NotReady);
+        approval.Revision = 1;
+        approval.Epoch = CreatePrivateCpuRibbonApprovalEpoch(approval.Revision);
+        if (!approval.Epoch)
+        {
+            LastError = TEXT("CPU Ribbon direct approval epoch could not be created.");
+            return Report(ELibraRuntimeResult::NotReady);
+        }
     }
     auto sceneCreated = false;
     if (colorPreview)
@@ -1522,6 +1649,12 @@ auto ULibraSpawnableComponent::PlayPrivateRibbon(bool colorPreview) -> ELibraRun
 #if WITH_EDITOR
         sceneCreated = state->Scene->CreateColorPreview(*this, Package, PrivateRibbonProjectAuthority,
             approval.Epoch, vertexCapacity, indexCapacity, error);
+#endif
+    }
+    else if (materialPreview)
+    {
+#if WITH_EDITOR
+        sceneCreated = state->Scene->CreateMaterialPreview(*this, *material, vertexCapacity, indexCapacity, error);
 #endif
     }
     else
@@ -1544,11 +1677,13 @@ auto ULibraSpawnableComponent::PlayPrivateRibbon(bool colorPreview) -> ELibraRun
         LastError = error.IsEmpty() ? TEXT("CPU Ribbon direct scene registration failed.") : error;
         return Report(ELibraRuntimeResult::NotReady);
     }
+    state->SharedSprite = MoveTemp(sharedSprite);
     state->Descriptor = MoveTemp(descriptor);
     state->Source = Package;
     state->ProjectAuthority = PrivateRibbonProjectAuthority;
     state->Material = material;
     state->ColorPreview = colorPreview;
+    state->MaterialPreview = materialPreview;
     state->World = GetWorld();
     state->PackageSha256 = Package->GetPrivateRibbonSha256();
     state->MaterialBinding = binding;
@@ -1610,7 +1745,7 @@ auto ULibraSpawnableComponent::AdvancePrivateRibbon(double at, double delta) -> 
     const auto status = PrivateRibbon->Scene->Advance(*PrivateRibbon->Consumer,
         PrivateRibbon->Descriptor.systemId.data(), PrivateRibbon->Descriptor.widthScale, PrivateRibbon->Descriptor.mode,
         PrivateRibbon->Descriptor.profileKeys, PrivateRibbon->Descriptor.waveEnabled, PrivateRibbon->Descriptor.wave,
-        PrivateRibbon->Draw, inputs, at, delta, transform, visible, retryable);
+        PrivateRibbon->Draw, inputs, at, delta, transform, visible, retryable, PrivateRibbon->SharedSprite.Get());
     if (status != liberafx::Result::Ok)
     {
         if (retryable)
@@ -1742,6 +1877,10 @@ auto ULibraSpawnableComponent::StopPrivateRibbon(bool force) -> ELibraRuntimeRes
     auto consumer = PrivateRibbon->Consumer;
     const auto generation = HostGeneration;
     PrivateRibbon->Scene->Remove();
+    if (PrivateRibbon->SharedSprite)
+    {
+        PrivateRibbon->SharedSprite->RetirePrivateSharedCpuSprites();
+    }
     const auto status = force ? consumer->forceTerminate({}) : consumer->stop();
     if (status != liberafx::Result::Ok)
     {
@@ -1771,6 +1910,18 @@ void ULibraSpawnableComponent::Pause()
     }
     bIsPlaying = false;
     SetComponentTickEnabled(DebugJobPending() || PrivateRibbon.IsValid() || PrivateSpriteTopology.IsValid());
+}
+
+void ULibraSpawnableComponent::Deactivate()
+{
+    if (IsPrivateCpuRibbonMaterialPreviewActive() || IsPrivateCpuRibbonSharedSpriteActive())
+    {
+        // Deactivation disables the tick that validates the preview's or the
+        // shared Ribbon/Sprite's material and source, so remove the draws
+        // before that can happen. Activate does not restart; Play does.
+        Stop();
+    }
+    Super::Deactivate();
 }
 
 auto ULibraSpawnableComponent::RequestNaturalEnd() -> ELibraRuntimeResult
@@ -2451,12 +2602,15 @@ auto ULibraSpawnableComponent::ReadCpuParticleAt(FGuid containerId, int64 instan
 
 int32 ULibraSpawnableComponent::GetRenderObjectCount() const
 {
-    return PrivateRibbon ? 1 : RenderState ? RenderState->DrawCount() : 0;
+    return PrivateRibbon ? 1 + (PrivateRibbon->SharedSprite ? PrivateRibbon->SharedSprite->DrawCount() : 0) :
+        RenderState ? RenderState->DrawCount() : 0;
 }
 int32 ULibraSpawnableComponent::GetNativeDrawPrimitiveCount() const
 {
-    // The direct Ribbon view extension has no FPrimitiveSceneProxy.
-    return PrivateRibbon ? 0 : RenderState ? RenderState->NativeDrawPrimitiveCount() : 0;
+    // The cooked direct Ribbon view extension has no FPrimitiveSceneProxy.
+    return PrivateRibbon ? (PrivateRibbon->MaterialPreview ? 1 : 0) +
+            (PrivateRibbon->SharedSprite ? PrivateRibbon->SharedSprite->NativeDrawPrimitiveCount() : 0) :
+        RenderState ? RenderState->NativeDrawPrimitiveCount() : 0;
 }
 
 void ULibraSpawnableComponent::GetNativeRenderSubmissionStats(int32& logicalRenderObjects,
@@ -2478,8 +2632,13 @@ void ULibraSpawnableComponent::GetNativeRenderSubmissionStats(int32& logicalRend
     }
     else if (PrivateRibbon)
     {
-        logicalRenderObjects = 1;
-        nativePrimitives = 0;
+        if (PrivateRibbon->SharedSprite)
+        {
+            PrivateRibbon->SharedSprite->GetNativeRenderSubmissionStats(logicalRenderObjects, nativePrimitives,
+                opaqueBatches, cpuParticleBatches, liveCpuParticles, allocatedInstanceCapacity, submittedBytes);
+        }
+        logicalRenderObjects += 1;
+        nativePrimitives += PrivateRibbon->MaterialPreview ? 1 : 0;
     }
 }
 
@@ -2510,7 +2669,9 @@ void ULibraSpawnableComponent::UpdateOwnerPresentation()
         if (!PrivateRibbonBindingCurrent(*this, *PrivateRibbon, error) ||
             EffectAxes != PrivateRibbon->Axes || HostUnitsPerMetre != PrivateRibbon->Units ||
             !PrivateRibbonTransform(*this, transform, visible) ||
-            !PrivateRibbon->Scene->SetPresentation(transform, visible && !bRootFinished))
+            !PrivateRibbon->Scene->SetPresentation(transform, visible && !bRootFinished) ||
+            (PrivateRibbon->SharedSprite && !bIsPlaying &&
+             !PrivateRibbon->SharedSprite->RefreshPausedPrivateSharedCpuSprite()))
         {
             if (error.IsEmpty())
             {
@@ -2552,6 +2713,21 @@ void ULibraSpawnableComponent::GetDrawSnapshots(TArray<FTransform>& transforms,
             drawIds.Add(LibraGuid(PrivateRibbon->Descriptor.rendererId.data()));
             containerIds.Add(FGuid{});
             instanceIds.Add(0);
+        }
+        if (PrivateRibbon->SharedSprite)
+        {
+            auto spriteTransforms = TArray<FTransform>{};
+            auto spriteBounds = TArray<FBoxSphereBounds>{};
+            auto spriteDrawIds = TArray<FGuid>{};
+            auto spriteContainers = TArray<FGuid>{};
+            auto spriteInstances = TArray<int64>{};
+            PrivateRibbon->SharedSprite->GetDrawSnapshots(spriteTransforms, spriteBounds, spriteDrawIds,
+                spriteContainers, spriteInstances);
+            transforms.Append(spriteTransforms);
+            bounds.Append(spriteBounds);
+            drawIds.Append(spriteDrawIds);
+            containerIds.Append(spriteContainers);
+            instanceIds.Append(spriteInstances);
         }
     }
 }

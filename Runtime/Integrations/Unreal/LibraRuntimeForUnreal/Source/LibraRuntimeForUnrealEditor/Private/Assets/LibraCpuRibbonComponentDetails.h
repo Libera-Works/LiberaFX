@@ -3,6 +3,15 @@
 #include "IDetailCustomization.h"
 
 class ULibraEffectComponent;
+class ULibraRibbonProjectAuthority;
+class ULibraSpawnableAsset;
+namespace LibraCpuRibbonComponentUI
+{
+    bool HasAuthoredMaterial(const ULibraEffectComponent* component);
+    bool FindUniqueApprovedProject(const ULibraSpawnableAsset& source, const FGuid& readyProject,
+        TConstArrayView<ULibraRibbonProjectAuthority*> candidates,
+        ULibraRibbonProjectAuthority*& result, FString& error);
+}
 namespace LibraCpuRibbonDiagnosticUI
 {
     bool CheckSelectedComponent(ULibraEffectComponent* component, FString& error);

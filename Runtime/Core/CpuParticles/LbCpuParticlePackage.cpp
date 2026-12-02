@@ -169,7 +169,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     {
         inputSignalCount += std::count_if(stage.io.begin(), stage.io.end(), [](const auto& io) { return io.kind == 2; });
     }
-    constexpr std::size_t kBuiltinCallbackReserve = 48;
+    constexpr std::size_t kBuiltinCallbackReserve = 56;
     callbacks.reserve(kBuiltinCallbackReserve + inputSignalCount);
     descriptors.reserve(kBuiltinCallbackReserve + inputSignalCount + registryCount);
     auto add = [&](std::uint8_t operation, std::uint8_t width, bool signal,
@@ -229,6 +229,10 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     add(0x5e, 4, false, {}, false);
     add(0x5f, 4, false, {}, false);
     add(0x60, 3, false, {}, false);
+    add(0x67, 1, false, {1, 1, 1}, false);
+    add(0x68, 3, false, {1, 1, 1}, false);
+    add(0x69, 1, false, {1, 1, 1}, false);
+    add(0x6A, 1, false, {1, 1, 1}, false);
     callbacks.push_back({this, burstSignalTypeId(), 0x37, 0});
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
@@ -249,6 +253,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     auto totalMemory = (std::size_t{((15 + static_cast<std::size_t>(customCount)) * sizeof(double) + sizeof(std::uint64_t) + sizeof(std::uint8_t))} + sizeof(ParticleVM)) * capacity;
     customUpdateAge = false;
     usesReadById = false;
+    usesNeighbors = false;
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
         auto& stage = stages[stageIndex];
@@ -284,9 +289,13 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
                     {
                         customUpdateAge = true;
                     }
-                    if (callback->operation >= 0x1A && callback->operation <= 0x1D)
+                    if ((callback->operation >= 0x1A && callback->operation <= 0x1D) || callback->operation == 0x6A)
                     {
                         usesReadById = true;
+                    }
+                    if (callback->operation >= 0x67 && callback->operation <= 0x69)
+                    {
+                        usesNeighbors = true;
                     }
                 }
             }
@@ -307,6 +316,17 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         }
         totalMemory += perSlot * capacity;
     }
+    // Nearby Particles snapshot: four position/id lanes plus up to four lazily
+    // built grid levels (bucket starts at about four slots each and an order).
+    constexpr std::size_t neighborBytesPerSlot = 4 * sizeof(double) + sizeof(std::uint32_t) * (4 + NeighborIndex::maximumLevels * 5);
+    if (usesNeighbors)
+    {
+        if (totalMemory > 512 * 1024 * 1024 || neighborBytesPerSlot > (512 * 1024 * 1024 - totalMemory) / capacity)
+        {
+            return Result::InsufficientWork;
+        }
+        totalMemory += neighborBytesPerSlot * capacity;
+    }
     // Decode before allocating per-slot VM storage: isolated stages only need
     // one shared reference VM for ordered replay, not capacity copies.
     if (enableBatching) buildBatches();
@@ -317,6 +337,10 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         stage.defaults.allocate(stage.defaultStride * sizeof(double) * capacity,stage.program.defaultsAlignment());
     }
     particleData.initialize(capacity, customCount);
+    if (usesNeighbors)
+    {
+        neighborIndex.reserve(capacity);
+    }
     if (!sharedSpawn || !sharedUpdate) instances = std::make_unique<ParticleVM[]>(capacity);
     activeIndices.resize(capacity);
     incoming.resize(queueCapacity);

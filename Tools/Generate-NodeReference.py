@@ -9,7 +9,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Assets"
 INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "GameIoRuntime")
-INTERNAL_KINDS = {"RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime"}
+INTERNAL_KINDS = {"RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",
+                  "CpuParticleNeighborScalar", "CpuParticleNeighborVec3", "CpuParticleNeighborBool",
+                  "CpuParticleReadByIdBool"}
 
 OPERATIONS = {
     "Abs": ("Absolute value.", "絶対値を求めます。"),

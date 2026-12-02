@@ -605,7 +605,7 @@ auto parseCpuSpriteTopologyPackage(const std::uint8_t* bytes, std::size_t byteCo
     }
 }
 
-enum class CpuRibbonReaderKind { UnrealMaterial, UnrealDiagnostic, EngineMaterial, EngineDiagnostic };
+enum class CpuRibbonReaderKind { UnrealMaterial, UnrealArtifact, UnrealDiagnostic, EngineMaterial, EngineDiagnostic };
 static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size_t byteCount,
     const char* expectedEngine, const char* expectedBindingFormat,
     const std::uint8_t expectedProjectId[16], SpawnablePackage& outPackage,
@@ -615,6 +615,7 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
     const auto engineMaterial = readerKind == CpuRibbonReaderKind::EngineMaterial;
     const auto engineDiagnostic = readerKind == CpuRibbonReaderKind::EngineDiagnostic;
     const auto engineExtended = engineMaterial || engineDiagnostic;
+    const auto unrealArtifact = readerKind == CpuRibbonReaderKind::UnrealArtifact;
     if (!bytes || !expectedEngine || !expectedBindingFormat || !expectedProjectId)
         return Result::InvalidArgument;
     if (byteCount < headerSize || byteCount > maximumPackageBytes)
@@ -633,7 +634,7 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
         if (version != 7 || metadata != 13) return Result::UnsupportedBinary;
         auto base = std::vector<std::uint8_t>{};
         auto section = std::vector<std::uint8_t>{};
-        if (!reader.readBlob(base) || base.empty() || !reader.readBlob(section, 4096) ||
+        if (!reader.readBlob(base) || base.empty() || !reader.readBlob(section, unrealArtifact ? 8192 : 4096) ||
             section.empty() || reader.remaining())
             return Result::InvalidBinary;
         auto package = SpawnablePackage{};
@@ -665,12 +666,18 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
         if ((engineMaterial ? (schema != 12 && schema != 13) :
             engineDiagnostic ? (schema != 14 && schema != 15) :
             colorPreview ? (schema != 3 && schema != 5 && schema != 7 && schema != 9 && schema != 11) :
-            (schema != 1 && schema != 2 && schema != 4 && schema != 6 && schema != 8 && schema != 10)) ||
+            (schema != 1 && schema != 2 && schema != 4 && schema != 6 && schema != 8 && schema != 10 &&
+                !(unrealArtifact && schema == 16))) ||
             policy != (trail ? 2u : 1u))
             return Result::UnsupportedBinary;
+        const auto sharedSprite = schema == 16;
+        if (sharedSprite && flags != 0)
+        {
+            return Result::InvalidBinary;
+        }
         if ((extendedFlags && ((flags & ~7u) || (waveEnabled && !profiled))) ||
             (!extendedFlags && profiled && flags > 1) ||
-            (!extendedFlags && !profiled && (section.size() > 1024 || flags != ((schema == 4 || schema == 5) ? 1u : 0u))))
+            (!extendedFlags && !profiled && !sharedSprite && (section.size() > 1024 || flags != ((schema == 4 || schema == 5) ? 1u : 0u))))
         {
             return Result::InvalidBinary;
         }
@@ -689,7 +696,7 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
         {
             return Result::UnsupportedBinary;
         }
-        if ((schema == 4 || schema == 6 || schema == 8 || schema == 10) &&
+        if ((schema == 4 || schema == 6 || schema == 8 || schema == 10 || schema == 16) &&
             (descriptor.materialContract != "unreal.cpu-unlit-translucent-rgba-uv0-v1" ||
             descriptor.engine != "Unreal" || descriptor.bindingFormat != "unreal.object-path"))
         {
@@ -786,6 +793,16 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
             }
             descriptor.trailEnabled = true;
         }
+        if (sharedSprite)
+        {
+            if (!descriptorReader.readGuid(descriptor.spriteRendererId) ||
+                !descriptorReader.readShortString(descriptor.spriteScene,
+                    static_cast<std::uint32_t>(cpuRibbonSharedSpriteSceneMaxBytes)))
+            {
+                return Result::InvalidBinary;
+            }
+            descriptor.sharedSprite = true;
+        }
         if (descriptorReader.remaining()) return Result::InvalidBinary;
         std::memcpy(&descriptor.widthScale, &widthBits, sizeof(widthBits));
         if ((colorPreview && (descriptor.relation != 1 || (!profiled && !trail && descriptor.widthScale != 1.0))) ||
@@ -801,6 +818,14 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
             !descriptor.relation || !std::isfinite(descriptor.widthScale) ||
             descriptor.widthScale < 0 || descriptor.widthScale > 10000)
             return Result::InvalidBinary;
+        if (sharedSprite &&
+            (descriptor.relation != 1 || !nonzero(descriptor.spriteRendererId) ||
+             descriptor.spriteRendererId == descriptor.rendererId ||
+             descriptor.spriteRendererId == descriptor.systemId ||
+             descriptor.spriteRendererId == descriptor.materialResourceId))
+        {
+            return Result::InvalidBinary;
+        }
         if (descriptor.engine != expectedEngine || descriptor.bindingFormat != expectedBindingFormat ||
             !std::equal(descriptor.projectId.begin(), descriptor.projectId.end(), expectedProjectId))
             return Result::UnsupportedBinary;
@@ -853,6 +878,15 @@ auto loadCpuRibbonPrivatePackage(const std::uint8_t* bytes, std::size_t byteCoun
         return loadCpuRibbonPrivatePackageImpl(bytes, byteCount, expectedEngine, expectedBindingFormat,
             expectedProjectId, outPackage, outDescriptor, CpuRibbonReaderKind::UnrealMaterial);
     }
+
+auto loadCpuRibbonUnrealArtifactPackage(const std::uint8_t* bytes, std::size_t byteCount,
+    const char* expectedEngine, const char* expectedBindingFormat,
+    const std::uint8_t expectedProjectId[16], SpawnablePackage& outPackage,
+    CpuRibbonPackageDescriptor& outDescriptor) noexcept -> Result
+{
+    return loadCpuRibbonPrivatePackageImpl(bytes, byteCount, expectedEngine, expectedBindingFormat,
+        expectedProjectId, outPackage, outDescriptor, CpuRibbonReaderKind::UnrealArtifact);
+}
 
 auto loadCpuRibbonColorPreviewPackage(const std::uint8_t* bytes, std::size_t byteCount,
         const char* expectedEngine, const char* expectedBindingFormat,

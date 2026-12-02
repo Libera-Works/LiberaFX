@@ -28,7 +28,7 @@ trigger work. Use an explicit conversion node for different value types, and
 - Open **Spawn** for initial values, **Update** for ongoing motion and **Draw** for appearance.
 - Connect CPU setters to the stage event. Placing a setter alone does not execute it.
 - Spawn changes apply to new particles. Stop and replay to compare initial settings.
-- A connected **Emitted total** input supplies emission; it is not added to the container's fallback rate.
+- Set continuous emission with **Default particles / second**. Use **Burst** and **Burst count** for Signal-triggered bursts.
 
 Use [the fountain exercise](first-fountain.md) to check each stage separately.
 

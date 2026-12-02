@@ -2,7 +2,16 @@
 #include "liberafx/internal/LbCpuRibbonPackageInternal.h"
 #include "LibraNativeRenderPrimitives.h"
 #include "LibraSpawnableComponent.h"
+#include "LibraSpawnableRenderState.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/ScopeExit.h"
+#include <algorithm>
+#include <array>
+#include <iterator>
+#if WITH_EDITOR
+#include "ProceduralMeshComponent.h"
+#include "GameFramework/Actor.h"
+#endif
 #include <limits>
 #include <utility>
 
@@ -56,16 +65,183 @@ bool FLibraCpuRibbonSceneRenderer::CreateDirect(ULibraSpawnableComponent& owner,
     for (auto& slot : Slots)
     {
         slot.Direct = true;
+        slot.MaterialOnly = false;
         slot.DirectVertices.Reserve(vertexCapacity);
         slot.Indices.Reserve(indexCapacity);
         slot.VertexCapacity = vertexCapacity;
         slot.IndexCapacity = indexCapacity;
     }
     DirectScene = BeginPrivateCpuRibbonScene(owner.GetWorld(), approval, error);
+    if (DirectScene.IsValid())
+    {
+        SharedOwner = &owner;
+        SharedWorld = owner.GetWorld();
+    }
     return DirectScene.IsValid();
 }
 
 #if WITH_EDITOR
+bool FLibraCpuRibbonSceneRenderer::CreateMaterialPreview(ULibraSpawnableComponent& owner,
+    UMaterialInterface& material, int32 vertexCapacity, int32 indexCapacity, FString& error)
+{
+    check(IsInGameThread());
+    auto* actor = owner.GetOwner();
+    auto* world = owner.GetWorld();
+    if (Primitive || DirectScene || PreviewMesh.IsValid() || !actor || !world ||
+        world->WorldType != EWorldType::PIE || vertexCapacity < 0 || vertexCapacity > 1000000 ||
+        indexCapacity < 0 || indexCapacity > 3000000 || material.GetBlendMode() != BLEND_Translucent)
+    {
+        error = TEXT("CPU Ribbon material preview requires a PIE actor, translucent material and supported capacity.");
+        return false;
+    }
+    for (auto& slot : Slots)
+    {
+        slot.Direct = false;
+        slot.MaterialOnly = true;
+        slot.MaterialVertices.Reserve(vertexCapacity);
+        slot.Indices.Reserve(indexCapacity);
+        slot.VertexCapacity = vertexCapacity;
+        slot.IndexCapacity = indexCapacity;
+    }
+    auto* mesh = NewObject<UProceduralMeshComponent>(actor, NAME_None, RF_Transient);
+    if (!mesh)
+    {
+        error = TEXT("CPU Ribbon material preview mesh could not be created.");
+        return false;
+    }
+    PreviewMesh.Reset(mesh);
+    mesh->SetMobility(EComponentMobility::Movable);
+    mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    mesh->SetCastShadow(false);
+    mesh->SetVisibility(false);
+    mesh->SetMaterial(0, &material);
+    mesh->RegisterComponentWithWorld(world);
+    if (!mesh->IsRegistered())
+    {
+        error = TEXT("CPU Ribbon material preview mesh could not be registered.");
+        Remove();
+        return false;
+    }
+    // A shared white Sprite may follow this explicit PIE preview only.
+    SharedOwner = &owner;
+    SharedWorld = world;
+    return true;
+}
+
+auto FLibraCpuRibbonSceneRenderer::UpdateMaterialPreviewMesh(UProceduralMeshComponent& mesh,
+    const FSlot& slot, const FTransform& transform, bool visible) -> EPreviewMeshWrite
+{
+    auto scratch = FPreviewScratch{};
+    return UpdateMaterialPreviewMesh(mesh, slot, transform, visible, scratch);
+}
+
+auto FLibraCpuRibbonSceneRenderer::UpdateMaterialPreviewMesh(UProceduralMeshComponent& mesh,
+    const FSlot& slot, const FTransform& transform, bool visible, FPreviewScratch& scratch) -> EPreviewMeshWrite
+{
+    check(IsInGameThread());
+    if (transform.ContainsNaN() || slot.Indices.Num() % 3 != 0)
+    {
+        return EPreviewMeshWrite::Rejected;
+    }
+    const auto vertexCount = slot.MaterialVertices.Num();
+    auto* section = mesh.GetProcMeshSection(0);
+    auto canUpdate = section && !slot.Indices.IsEmpty() &&
+        section->ProcVertexBuffer.Num() == vertexCount &&
+        section->ProcIndexBuffer.Num() == slot.Indices.Num() &&
+        !section->bEnableCollision && section->bSectionVisible;
+    // One pass per triangle: range, degeneracy and topology equality. Any
+    // failure rejects the whole frame, as the former separate passes did.
+    const auto limit = static_cast<uint32>(vertexCount);
+    for (auto index = 0; index < slot.Indices.Num(); index += 3)
+    {
+        const auto first = slot.Indices[index];
+        const auto second = slot.Indices[index + 1];
+        const auto third = slot.Indices[index + 2];
+        if (first >= limit || second >= limit || third >= limit ||
+            first == second || first == third || second == third)
+        {
+            return EPreviewMeshWrite::Rejected;
+        }
+        if (canUpdate &&
+            (section->ProcIndexBuffer[index] != first || section->ProcIndexBuffer[index + 1] != second ||
+             section->ProcIndexBuffer[index + 2] != third))
+        {
+            canUpdate = false;
+        }
+    }
+    if (slot.Indices.IsEmpty())
+    {
+        mesh.SetWorldTransform(transform);
+        if (section && (!section->ProcVertexBuffer.IsEmpty() || !section->ProcIndexBuffer.IsEmpty() ||
+            section->bEnableCollision || !section->bSectionVisible))
+        {
+            mesh.ClearMeshSection(0);
+        }
+        mesh.SetVisibility(visible);
+        return EPreviewMeshWrite::Empty;
+    }
+    if (canUpdate)
+    {
+        // CreateMeshSection resets the attributes we do not author. If
+        // someone altered them, recreate rather than retain stale data.
+        const auto defaults = FProcMeshVertex{};
+        for (const auto& vertex : section->ProcVertexBuffer)
+        {
+            if (vertex.Normal != defaults.Normal ||
+                vertex.Tangent.TangentX != defaults.Tangent.TangentX ||
+                vertex.Tangent.bFlipTangentY != defaults.Tangent.bFlipTangentY ||
+                vertex.UV1 != defaults.UV1 || vertex.UV2 != defaults.UV2 || vertex.UV3 != defaults.UV3)
+            {
+                canUpdate = false;
+                break;
+            }
+        }
+    }
+    auto& positions = scratch.Positions;
+    auto& colors = scratch.Colors;
+    auto& uvs = scratch.Uvs;
+    positions.Reset(vertexCount);
+    colors.Reset(vertexCount);
+    uvs.Reset(vertexCount);
+    for (const auto& vertex : slot.MaterialVertices)
+    {
+        positions.Emplace(vertex.position[0], vertex.position[1], vertex.position[2]);
+        colors.Emplace(vertex.color[0], vertex.color[1], vertex.color[2], vertex.color[3]);
+        uvs.Emplace(vertex.uv[0], vertex.uv[1]);
+    }
+    mesh.SetWorldTransform(transform);
+    auto result = EPreviewMeshWrite::Updated;
+    if (canUpdate)
+    {
+        // UE copies the vertex data for its render-thread update, or keeps
+        // it in the component when the scene proxy is pending recreation.
+        mesh.UpdateMeshSection_LinearColor(0, positions, {}, uvs, colors, {}, false);
+    }
+    else
+    {
+        auto& triangles = scratch.Triangles;
+        triangles.Reset(slot.Indices.Num());
+        for (const auto index : slot.Indices)
+        {
+            triangles.Add(static_cast<int32>(index));
+        }
+        // The UE component copies the section and owns its render state.
+        // Its color buffer is linear 8-bit, not the cooked float format.
+        mesh.CreateMeshSection_LinearColor(0, positions, triangles, {}, uvs, colors, {},
+            false, false);
+        result = EPreviewMeshWrite::Rebuilt;
+    }
+    mesh.SetVisibility(visible);
+    return result;
+}
+
+bool FLibraCpuRibbonSceneRenderer::IsMaterialPreviewCurrent(const UMaterialInterface& material) const
+{
+    check(IsInGameThread());
+    return IsValid(PreviewMesh.Get()) && PreviewMesh->IsRegistered() &&
+        PreviewMesh->GetMaterial(0) == &material;
+}
+
 bool FLibraCpuRibbonSceneRenderer::CreateColorPreview(ULibraSpawnableComponent& owner,
     UObject* source, UObject* project, const std::shared_ptr<FLibraPrivateCpuRibbonApprovalEpoch>& epoch,
     int32 vertexCapacity, int32 indexCapacity, FString& error)
@@ -81,6 +257,7 @@ bool FLibraCpuRibbonSceneRenderer::CreateColorPreview(ULibraSpawnableComponent& 
     for (auto& slot : Slots)
     {
         slot.Direct = true;
+        slot.MaterialOnly = false;
         slot.DirectVertices.Reserve(vertexCapacity);
         slot.Indices.Reserve(indexCapacity);
         slot.VertexCapacity = vertexCapacity;
@@ -106,6 +283,7 @@ bool FLibraCpuRibbonSceneRenderer::Create(ULibraSpawnableComponent& owner,
     for (auto& slot : Slots)
     {
         slot.Direct = false;
+        slot.MaterialOnly = false;
         slot.Vertices.Reserve(vertexCapacity);
         slot.MaterialVertices.Reserve(vertexCapacity);
         slot.Indices.Reserve(indexCapacity);
@@ -132,6 +310,7 @@ bool FLibraCpuRibbonSceneRenderer::Copy(void* context,
     slot.DirectVertices.Reset();
     slot.DirectBounds = FBox(ForceInit);
     slot.Indices.Reset();
+    slot.Stamp = {};
     if (!stamp.copySerial || batch.count > 1 ||
         ((stamp.epoch == 0 || stamp.geometryRevision == 0) &&
             (stamp.epoch != 0 || stamp.geometryRevision != 0 || batch.count != 0)) ||
@@ -141,6 +320,7 @@ bool FLibraCpuRibbonSceneRenderer::Copy(void* context,
     }
     if (!batch.count)
     {
+        slot.Stamp = stamp;
         return true;
     }
     const auto& command = batch.commands[0];
@@ -206,7 +386,7 @@ bool FLibraCpuRibbonSceneRenderer::Copy(void* context,
                 tangent = -tangent;
             }
             auto normal = FVector3f{};
-            if (!slot.Direct)
+            if (!slot.Direct && !slot.MaterialOnly)
             {
                 tangent = tangent.GetSafeNormal();
                 side = side.GetSafeNormal();
@@ -246,9 +426,12 @@ bool FLibraCpuRibbonSceneRenderer::Copy(void* context,
                 }
                 else
                 {
-                    slot.Vertices.Emplace(FVector3f(vertex.position[0], vertex.position[1], vertex.position[2]),
-                        tangent, normal, FVector2f(vertex.uv[0], vertex.uv[1]),
-                        FLinearColor(vertex.color[0], vertex.color[1], vertex.color[2], vertex.color[3]).ToFColor(false));
+                    if (!slot.MaterialOnly)
+                    {
+                        slot.Vertices.Emplace(FVector3f(vertex.position[0], vertex.position[1], vertex.position[2]),
+                            tangent, normal, FVector2f(vertex.uv[0], vertex.uv[1]),
+                            FLinearColor(vertex.color[0], vertex.color[1], vertex.color[2], vertex.color[3]).ToFColor(false));
+                    }
                     slot.MaterialVertices.Add(vertex);
                 }
             }
@@ -262,6 +445,7 @@ bool FLibraCpuRibbonSceneRenderer::Copy(void* context,
     {
         slot.Indices.Append(command.indices, static_cast<int32>(command.indexCount));
     }
+    slot.Stamp = stamp;
     return true;
 }
 
@@ -271,12 +455,28 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
     bool waveEnabled, liberafx::topology::RibbonWidthWave wave,
     const liberafx::DrawCommand& draw,
     const liberafx::topology::CpuRibbonFrameInputs& inputs, double at, double delta,
-    const FMatrix& worldTransform, bool visible, bool& retryable) -> liberafx::Result
+    const FMatrix& worldTransform, bool visible, bool& retryable,
+    FLibraSpawnableRenderState* sharedSprite) -> liberafx::Result
 {
     check(IsInGameThread());
     retryable = false;
+    auto sharedAccepted = false;
+    ON_SCOPE_EXIT {
+        if (sharedSprite && !sharedAccepted && !retryable)
+        {
+            Remove();
+            sharedSprite->RetirePrivateSharedCpuSprites();
+            consumer.closeFrameAdmission();
+        }
+    };
     const auto identity = liberafx::DrawCommand{};
-    if ((!Primitive && !DirectScene) || HasMaterialFailure() || !systemId ||
+    auto hasPreviewMesh = false;
+#if WITH_EDITOR
+    hasPreviewMesh = IsValid(PreviewMesh.Get()) && PreviewMesh->IsRegistered();
+#endif
+    if ((!Primitive && !DirectScene && !hasPreviewMesh) || HasMaterialFailure() || !systemId ||
+        (sharedSprite && !SharedBindingCurrent(*sharedSprite)) ||
+        (sharedSprite && !sharedSprite->PrivateCpuSpriteMaterialCurrent()) ||
         !IsSupportedDirectTransform(worldTransform) ||
         !FMath::IsFinite(widthScale) || widthScale < 0 || widthScale > 10000 ||
         (mode != liberafx::topology::RibbonMode::Single && mode != liberafx::topology::RibbonMode::Cross) ||
@@ -319,7 +519,7 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
     auto& slot = Slots[selected];
     // The render-thread swap returns the proxy's previous buffers to this
     // slot; their capacity can initially be smaller than our configured cap.
-    if (!slot.Direct)
+    if (!slot.Direct && !slot.MaterialOnly)
     {
         slot.Vertices.Reserve(slot.VertexCapacity);
     }
@@ -371,6 +571,54 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
         consumer.closeFrameAdmission();
         return result;
     }
+    if (sharedSprite)
+    {
+        auto& particles = SharedParticles;
+        auto particleCount = std::size_t{};
+        auto required = std::size_t{};
+        auto stamp = liberafx::topology::CpuRibbonCpuStamp{};
+        auto time = liberafx::EffectTimeSnapshot{};
+        result = consumer.copyPreparedParticles(ticket, particles.data(), particles.size(),
+            particleCount, required, stamp, &time);
+        const auto sameStream = stamp.epoch == 0 ||
+            (stamp.stream.target.hostGeneration == slot.Stamp.stream.target.hostGeneration &&
+             stamp.stream.target.scope.kind == slot.Stamp.stream.target.scope.kind &&
+             stamp.stream.target.scope.instanceId == slot.Stamp.stream.target.scope.instanceId &&
+             std::equal(std::begin(stamp.stream.target.scope.containerId),
+                 std::end(stamp.stream.target.scope.containerId), slot.Stamp.stream.target.scope.containerId) &&
+             std::equal(std::begin(stamp.stream.systemId), std::end(stamp.stream.systemId),
+                 slot.Stamp.stream.systemId));
+        if (result != liberafx::Result::Ok || particleCount != required || !sameStream ||
+            stamp.epoch != slot.Stamp.epoch || stamp.geometryRevision != slot.Stamp.geometryRevision ||
+            stamp.copySerial != slot.Stamp.copySerial)
+        {
+            DirectError = TEXT("CPU Ribbon and Sprite could not stage the same particle epoch.");
+            return result == liberafx::Result::Ok ? liberafx::Result::InvalidHandle : result;
+        }
+        auto words = std::array<uint32, 4>{};
+        for (auto index = 0; index < 4; ++index)
+        {
+            for (auto byte = 0; byte < 4; ++byte)
+            {
+                words[index] = (words[index] << 8) | systemId[index * 4 + byte];
+            }
+        }
+        if (!sharedSprite->StagePrivateSharedCpuSprite(time.effectTime, particles.data(), particleCount,
+            FGuid(words[0], words[1], words[2], words[3]), worldTransform, visible))
+        {
+            DirectError = TEXT("Shared CPU Sprite staging failed; both draws were retired.");
+            return liberafx::Result::NotReady;
+        }
+    }
+    const auto publishShared = [&]() -> liberafx::Result {
+        if (sharedSprite && !sharedSprite->PublishPrivateSharedCpuSprite())
+        {
+            DirectError = TEXT("Shared CPU Sprite publication failed; both draws were retired.");
+            return liberafx::Result::NotReady;
+        }
+        sharedAccepted = true;
+        return liberafx::Result::Ok;
+    };
     if (DirectScene)
     {
         if (DirectSerial == (std::numeric_limits<uint64>::max)())
@@ -405,12 +653,44 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
             ? FBoxSphereBounds(slot.DirectBounds) : FBoxSphereBounds(ForceInit);
         DirectBounds = DirectLocalBounds.TransformBy(worldTransform);
         NextSlot = (selected + 1) % UE_ARRAY_COUNT(Slots);
-        return liberafx::Result::Ok;
+        return publishShared();
     }
     else
     {
         auto legacyTransform = FTransform{};
-        if (!RepresentableTransform(worldTransform, legacyTransform) ||
+        if (!RepresentableTransform(worldTransform, legacyTransform))
+        {
+            DirectError = TEXT("CPU Ribbon material preview does not support a sheared transform.");
+            Remove();
+            consumer.closeFrameAdmission();
+            consumer.abandonFrame(ticket);
+            return liberafx::Result::InvalidArgument;
+        }
+#if WITH_EDITOR
+        if (hasPreviewMesh)
+        {
+            result = consumer.publishDetachedCopy(ticket);
+            if (result != liberafx::Result::Ok)
+            {
+                Remove();
+                consumer.closeFrameAdmission();
+                return result;
+            }
+            if (UpdateMaterialPreviewMesh(*PreviewMesh, slot, legacyTransform, visible, PreviewScratch) ==
+                EPreviewMeshWrite::Rejected)
+            {
+                DirectError = TEXT("CPU Ribbon material preview geometry is invalid.");
+                Remove();
+                consumer.closeFrameAdmission();
+                return liberafx::Result::InvalidArgument;
+            }
+            NextSlot = (selected + 1) % UE_ARRAY_COUNT(Slots);
+            return publishShared();
+        }
+#endif
+        // A material-only slot never builds the legacy vertices; it can only
+        // be presented through the preview mesh, never this primitive.
+        if (slot.MaterialOnly || !Primitive ||
             !Primitive->SetGeometry(slot.Vertices, slot.Indices, slot.UploadFence, legacyTransform))
         {
             Remove();
@@ -427,7 +707,7 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
         return result;
     }
     NextSlot = (selected + 1) % UE_ARRAY_COUNT(Slots);
-    return liberafx::Result::Ok;
+    return publishShared();
 }
 
 bool FLibraCpuRibbonSceneRenderer::HasMaterialFailure() const
@@ -439,6 +719,21 @@ bool FLibraCpuRibbonSceneRenderer::HasMaterialFailure() const
             status.Phase == ELibraPrivateCpuRibbonScenePhase::Stopped;
     }
     return MaterialFailure && MaterialFailure->load(std::memory_order_acquire);
+}
+
+bool FLibraCpuRibbonSceneRenderer::SharedBindingCurrent(const FLibraSpawnableRenderState& sprite) const
+{
+    check(IsInGameThread());
+    auto hasScene = DirectScene.IsValid();
+#if WITH_EDITOR
+    if (!hasScene && IsValid(PreviewMesh.Get()) && PreviewMesh->IsRegistered())
+    {
+        hasScene = SharedWorld.IsValid() && SharedWorld->WorldType == EWorldType::PIE &&
+            PreviewMesh->GetWorld() == SharedWorld.Get();
+    }
+#endif
+    return hasScene && SharedOwner.IsValid() && SharedWorld.IsValid() &&
+        SharedOwner->GetWorld() == SharedWorld.Get() && sprite.UsesOwner(SharedOwner.Get());
 }
 
 FString FLibraCpuRibbonSceneRenderer::GetDirectError() const
@@ -462,7 +757,11 @@ void FLibraCpuRibbonSceneRenderer::SetVisible(bool visible)
 bool FLibraCpuRibbonSceneRenderer::SetPresentation(const FMatrix& worldTransform, bool visible)
 {
     check(IsInGameThread());
-    if ((!Primitive && !DirectScene) || !IsSupportedDirectTransform(worldTransform))
+    auto hasPreviewMesh = false;
+#if WITH_EDITOR
+    hasPreviewMesh = IsValid(PreviewMesh.Get()) && PreviewMesh->IsRegistered();
+#endif
+    if ((!Primitive && !DirectScene && !hasPreviewMesh) || !IsSupportedDirectTransform(worldTransform))
     {
         return false;
     }
@@ -491,8 +790,17 @@ bool FLibraCpuRibbonSceneRenderer::SetPresentation(const FMatrix& worldTransform
     auto legacyTransform = FTransform{};
     if (!RepresentableTransform(worldTransform, legacyTransform))
     {
+        DirectError = TEXT("CPU Ribbon material preview does not support a sheared transform.");
         return false;
     }
+#if WITH_EDITOR
+    if (hasPreviewMesh)
+    {
+        PreviewMesh->SetWorldTransform(legacyTransform);
+        PreviewMesh->SetVisibility(visible);
+        return true;
+    }
+#endif
     Primitive->SetTransform(legacyTransform);
     Primitive->SetVisible(visible);
     return true;
@@ -501,6 +809,14 @@ bool FLibraCpuRibbonSceneRenderer::SetPresentation(const FMatrix& worldTransform
 bool FLibraCpuRibbonSceneRenderer::GetPresentation(FTransform& transform, FBoxSphereBounds& bounds) const
 {
     check(IsInGameThread());
+#if WITH_EDITOR
+    if (IsValid(PreviewMesh.Get()) && PreviewMesh->IsRegistered())
+    {
+        transform = PreviewMesh->GetComponentTransform();
+        bounds = PreviewMesh->Bounds;
+        return true;
+    }
+#endif
     if (DirectScene && DirectHasFrame)
     {
         if (!RepresentableTransform(DirectTransform, transform))
@@ -523,6 +839,16 @@ bool FLibraCpuRibbonSceneRenderer::GetPresentation(FTransform& transform, FBoxSp
 void FLibraCpuRibbonSceneRenderer::Remove()
 {
     check(IsInGameThread());
+    SharedOwner.Reset();
+    SharedWorld.Reset();
+#if WITH_EDITOR
+    if (IsValid(PreviewMesh.Get()))
+    {
+        PreviewMesh->SetVisibility(false);
+        PreviewMesh->DestroyComponent();
+    }
+    PreviewMesh.Reset();
+#endif
     if (DirectScene)
     {
         StopPrivateCpuRibbonScene(DirectScene);
@@ -541,4 +867,116 @@ auto FLibraCpuRibbonSceneRenderer::Discard(liberafx::topology::CpuRibbonCpuConsu
     check(IsInGameThread());
     Remove();
     return consumer.discardDetachedForTeardown(shutdownResult);
+}
+
+FLibraCpuRibbonSpriteConsumer::FLibraCpuRibbonSpriteConsumer(
+    std::shared_ptr<liberafx::topology::CpuRibbonCpuConsumer> consumer,
+    TUniquePtr<FLibraCpuRibbonSceneRenderer> ribbon, TUniquePtr<FLibraSpawnableRenderState> sprite)
+    : Consumer(std::move(consumer)), Ribbon(MoveTemp(ribbon)), Sprite(MoveTemp(sprite))
+{
+}
+
+FLibraCpuRibbonSpriteConsumer::~FLibraCpuRibbonSpriteConsumer()
+{
+    check(IsInGameThread());
+    if (Ribbon)
+    {
+        Ribbon->Remove();
+    }
+    if (Sprite)
+    {
+        Sprite->RetirePrivateSharedCpuSprites();
+    }
+    if (Consumer)
+    {
+        auto shutdown = liberafx::Result::NotReady;
+        const auto result = Consumer->discardDetachedForTeardown(shutdown);
+        if (result != liberafx::Result::Ok || shutdown != liberafx::Result::Ok)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Shared CPU Ribbon/Sprite retirement failed (%d, %d)."),
+                static_cast<int32>(result), static_cast<int32>(shutdown));
+        }
+    }
+}
+
+auto FLibraCpuRibbonSpriteConsumer::Advance(const uint8 systemId[16], double widthScale,
+    liberafx::topology::RibbonMode mode, const std::vector<liberafx::topology::RibbonProfileKey>& profileKeys,
+    bool waveEnabled, liberafx::topology::RibbonWidthWave wave, const liberafx::DrawCommand& draw,
+    const liberafx::topology::CpuRibbonFrameInputs& inputs, double at, double delta,
+    const FMatrix& worldTransform, bool visible, bool& retryable) -> liberafx::Result
+{
+    check(IsInGameThread());
+    retryable = false;
+    if (Stopped || !Consumer || !Ribbon || !Sprite)
+    {
+        LastError = TEXT("Shared CPU Ribbon/Sprite owner is unavailable or already stopped.");
+        Stop();
+        return liberafx::Result::NotReady;
+    }
+    const auto result = Ribbon->Advance(*Consumer, systemId, widthScale, mode, profileKeys,
+        waveEnabled, wave, draw, inputs, at, delta, worldTransform, visible, retryable, Sprite.Get());
+    if (retryable && HasFrame &&
+        (!Ribbon->SharedBindingCurrent(*Sprite) || Ribbon->HasMaterialFailure() ||
+            !Sprite->PrivateSharedCpuSpriteCurrent()))
+    {
+        retryable = false;
+        LastError = TEXT("Shared CPU Ribbon/Sprite material or presentation changed during backpressure.");
+        Stop();
+        return liberafx::Result::NotReady;
+    }
+    if (result != liberafx::Result::Ok && !retryable)
+    {
+        Stopped = true;
+        LastError = Ribbon->GetDirectError();
+        if (LastError.IsEmpty())
+        {
+            LastError = TEXT("Shared CPU Ribbon/Sprite frame failed; both draws were retired.");
+        }
+    }
+    if (result == liberafx::Result::Ok)
+    {
+        HasFrame = true;
+    }
+    return result;
+}
+
+auto FLibraCpuRibbonSpriteConsumer::ValidateCurrent() -> liberafx::Result
+{
+    check(IsInGameThread());
+    if (Stopped || !HasFrame || !Ribbon || !Sprite || !Ribbon->SharedBindingCurrent(*Sprite) ||
+        Ribbon->HasMaterialFailure() ||
+        !Sprite->PrivateSharedCpuSpriteCurrent())
+    {
+        LastError = TEXT("Shared CPU Ribbon/Sprite material or presentation was invalidated.");
+        Stop();
+        return liberafx::Result::NotReady;
+    }
+    return liberafx::Result::Ok;
+}
+
+auto FLibraCpuRibbonSpriteConsumer::Stop(bool force) -> liberafx::Result
+{
+    check(IsInGameThread());
+    Stopped = true;
+    HasFrame = false;
+    if (Ribbon)
+    {
+        Ribbon->Remove();
+    }
+    if (Sprite)
+    {
+        Sprite->RetirePrivateSharedCpuSprites();
+    }
+    const auto result = !Consumer ? liberafx::Result::NotReady :
+        force ? Consumer->forceTerminate({}) : Consumer->stop();
+    if (result != liberafx::Result::Ok)
+    {
+        if (!LastError.IsEmpty())
+        {
+            LastError += TEXT(" ");
+        }
+        LastError += FString::Printf(TEXT("Shared Host %s returned %d."),
+            force ? TEXT("force termination") : TEXT("stop"), static_cast<int32>(result));
+    }
+    return result;
 }

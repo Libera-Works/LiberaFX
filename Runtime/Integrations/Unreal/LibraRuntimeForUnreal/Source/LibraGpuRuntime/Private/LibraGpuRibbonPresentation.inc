@@ -30,10 +30,11 @@ static auto ReserveLibraGpuRibbonPhysical(
 static void AddLibraGpuRibbonScenePass(FRDGBuilder& graph,
     const TSharedRef<FLibraGpuParticleResources,ESPMode::ThreadSafe>& owner,int32 capacity,
     const FMatrix44f& projection,const FVector3f& translation,FRDGTextureRef target,FIntRect rect,
-    liberafx::gpu::GenerationTicket admission)
+    liberafx::gpu::GenerationTicket admission, bool indexed)
 {
     check(IsInRenderingThread());
-    if (!target || !owner->RibbonGuard || !owner->RibbonVertices || capacity<=0 || capacity>256 ||
+    if (!target || !owner->RibbonGuard || !owner->RibbonVertices ||
+        (indexed && (!owner->RibbonIndices || !owner->RibbonDrawArgs)) || capacity<=0 || capacity>256 ||
         !liberafx::gpu::captureGeneration(owner->ScopeEpoch).isCurrent() ||
         !liberafx::gpu::captureGeneration(owner->Epoch).isCurrent() ||
         (admission.origin && !admission.isCurrent()))
@@ -56,7 +57,10 @@ static void AddLibraGpuRibbonScenePass(FRDGBuilder& graph,
     parameters->VS.ParticleReceipt=graph.CreateSRV(graph.RegisterExternalBuffer(owner->ParticleReceipt));
     parameters->VS.ParticleSelector=graph.CreateSRV(graph.RegisterExternalBuffer(owner->FrameSelector));
     parameters->VS.Guard=graph.CreateSRV(graph.RegisterExternalBuffer(owner->RibbonGuard));
-    parameters->IndirectArgs=owner->RibbonPlanes==2 || owner->RibbonProfile || owner->RibbonTrailPoints?graph.RegisterExternalBuffer(owner->RibbonGuard):nullptr;
+    parameters->IndirectArgs=indexed?graph.RegisterExternalBuffer(owner->RibbonDrawArgs):
+        (owner->RibbonPlanes==2 || owner->RibbonProfile || owner->RibbonTrailPoints?
+            graph.RegisterExternalBuffer(owner->RibbonGuard):nullptr);
+    parameters->IndexBuffer=indexed?graph.RegisterExternalBuffer(owner->RibbonIndices):nullptr;
     parameters->VS.ExpectedScopeNonce=FUintVector4(uint32(key.scope),uint32(key.scope>>32),
         uint32(key.nonce),uint32(key.nonce>>32));
     parameters->VS.ExpectedSelector=selector; parameters->VS.Capacity=capacity;
@@ -68,7 +72,7 @@ static void AddLibraGpuRibbonScenePass(FRDGBuilder& graph,
     TShaderMapRef<FLibraGpuRibbonVS> vertexShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
     TShaderMapRef<FLibraGpuRibbonPS> pixelShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
     graph.AddPass(RDG_EVENT_NAME("LibraGpu.PrivateRibbonScene"),parameters,ERDGPassFlags::Raster,
-        [parameters,vertexShader,pixelShader,lease,capacity,completion,rect](FRHICommandList& list)
+        [parameters,vertexShader,pixelShader,lease,capacity,completion,rect,indexed](FRHICommandList& list)
         {
             // Only executed passes register fences. A culled view is NOT a consumer.
             if (!lease->Owner->RegisterConsumer(completion))
@@ -91,7 +95,11 @@ static void AddLibraGpuRibbonScenePass(FRDGBuilder& graph,
                 list.SetViewport(rect.Min.X,rect.Min.Y,0,rect.Max.X,rect.Max.Y,1);
                 SetShaderParameters(list,vertexShader,vertexShader.GetVertexShader(),parameters->VS);
                 list.SetStreamSource(0,nullptr,0);
-                if (lease->Owner->RibbonPlanes==2 || lease->Owner->RibbonProfile || lease->Owner->RibbonTrailPoints)
+                if (indexed)
+                {
+                    list.DrawIndexedPrimitiveIndirect(parameters->IndexBuffer->GetRHI(),parameters->IndirectArgs->GetRHI(),0);
+                }
+                else if (lease->Owner->RibbonPlanes==2 || lease->Owner->RibbonProfile || lease->Owner->RibbonTrailPoints)
                 {
                     list.DrawPrimitiveIndirect(parameters->IndirectArgs->GetRHI(),8*sizeof(uint32));
                 }
@@ -159,15 +167,20 @@ void ULibraGpuEffectRuntime::TickGpuRibbonPlayback(float deltaTime,float emissio
         control->Admission->close();
         state->ScopeEpoch->close();
     }
-    if (control && (control->Material || control->Preview) && (!Owner.IsValid() || !Owner->GetWorld() ||
-        Owner->GetWorld()->Scene != control->TargetScene || Owner->IsHidden() ||
-        !Owner->GetActorTransform().Equals(FTransform::Identity, 0.0)))
+    auto position=FVector3f::ZeroVector;
+    // Validate exact identity on GT before recording. Do not silently narrow
+    // or rebase a moved actor, or post-transform sealed World history.
+    const auto placementSupported=Owner.IsValid() &&
+        LibraGpuPrivate::captureWorldRibbonEmitterPosition(Owner->GetActorTransform(),position);
+    if (control && (!placementSupported || ((control->Material || control->Preview) &&
+        (!Owner.IsValid() || !Owner->GetWorld() ||
+            Owner->GetWorld()->Scene != control->TargetScene || Owner->IsHidden()))))
     {
         control->Failure.store(21);
         control->Admission->close();
         state->ScopeEpoch->close();
     }
-    if (!control || !scope.isCurrent() || control->Failure.load()!=0 || !Owner.IsValid() ||
+    if (!control || !scope.isCurrent() || control->Failure.load()!=0 || !placementSupported || !Owner.IsValid() ||
         !Owner->GetWorld() ||
         !FMath::IsFinite(deltaTime) || deltaTime<0 || !FMath::IsFinite(emissionDelta) || emissionDelta<0)
     {
@@ -180,6 +193,10 @@ void ULibraGpuEffectRuntime::TickGpuRibbonPlayback(float deltaTime,float emissio
             control->Admission->close();
             state->ScopeEpoch->close();
         }
+        if (!placementSupported)
+        {
+            LastError=LibraGpuPrivate::worldRibbonPlacementError();
+        }
         return;
     }
     if (control->InFlight.load()>=2)
@@ -191,7 +208,6 @@ void ULibraGpuEffectRuntime::TickGpuRibbonPlayback(float deltaTime,float emissio
         return;
     }
     const auto rate=DynamicSpawnRate>=0?DynamicSpawnRate:double(SpawnPerSecond);
-    const auto position=bCanonicalSimulation?FVector3f::ZeroVector:FVector3f(Owner->GetActorLocation());
     const auto time=control->Time+deltaTime;
     const auto amount=control->Remainder+rate*FMath::Min(deltaTime,emissionDelta);
     if (!FMath::IsFinite(rate) || rate<0 || !FMath::IsFinite(time) || time>MAX_flt ||
@@ -275,14 +291,22 @@ bool ULibraGpuEffectRuntime::GetPrivateRibbonFailure(FString& error) const
 {
     check(IsInGameThread());
     const auto control = State ? State->GpuRibbonPlayback : nullptr;
+    auto position = FVector3f::ZeroVector;
+    const auto placementSupported = Owner.IsValid() &&
+        LibraGpuPrivate::captureWorldRibbonEmitterPosition(Owner->GetActorTransform(), position);
     if (!control || (!control->Material && !control->Preview) || control->Failure.load() != 0 ||
         !liberafx::gpu::captureGeneration(State->ScopeEpoch).isCurrent() ||
         (control->Material && !control->Material->MatchesOnGameThread()) ||
         (control->Preview && (!control->Preview->current() || !control->PreviewSource.IsValid() ||
             !control->PreviewProject.IsValid() || !control->PreviewAuthority.IsValid())) || !Owner.IsValid() ||
         !Owner->GetWorld() || Owner->GetWorld()->Scene != control->TargetScene ||
-        Owner->IsHidden() || !Owner->GetActorTransform().Equals(FTransform::Identity, 0.0))
+        Owner->IsHidden() || !placementSupported)
     {
+        if (!placementSupported)
+        {
+            error = LibraGpuPrivate::worldRibbonPlacementError();
+            return true;
+        }
         if (control && control->Preview && LastError.IsEmpty())
         {
             switch (control->Failure.load())
@@ -326,15 +350,21 @@ struct FLibraGpuRibbonDrawWork final
 {
     TSharedPtr<FLibraGpuParticleResources,ESPMode::ThreadSafe> Owner;
     TRefCountPtr<IPooledRenderTarget> Target;
+    TRefCountPtr<IPooledRenderTarget> LegacyTarget;
     FGPUFenceRHIRef Completion;
     TUniquePtr<FRHIGPUBufferReadback> Validation; // Only explicit verification allocates staging.
     TUniquePtr<FRHIGPUBufferReadback> MeshValidation;
     TUniquePtr<FRHIGPUTextureReadback> PixelValidation;
-    TUniquePtr<FRHIGPUBufferReadback> VertexValidation; // Dev-only Cross geometry oracle.
+    TUniquePtr<FRHIGPUTextureReadback> LegacyPixelValidation;
+    TUniquePtr<FRHIGPUBufferReadback> IndexedArgsValidation;
+    TUniquePtr<FRHIGPUBufferReadback> RejectedArgsValidation, RejectedGuardValidation;
+    TUniquePtr<FRHIGPUBufferReadback> VertexValidation; // Dev-only actual vertex/duplicate oracle.
     TUniquePtr<FRHIGPUBufferReadback> TrailMetaValidation, TrailSamplesValidation, TrailParticleValidation;
     bool ValidationReady() const
     {
         return !Validation || (Validation->IsReady() && MeshValidation->IsReady() && PixelValidation->IsReady() &&
+            LegacyPixelValidation->IsReady() && IndexedArgsValidation->IsReady() &&
+            RejectedArgsValidation->IsReady() && RejectedGuardValidation->IsReady() &&
             (!VertexValidation || VertexValidation->IsReady()) &&
             (!TrailMetaValidation || (TrailMetaValidation->IsReady() &&
                 TrailSamplesValidation->IsReady() && TrailParticleValidation->IsReady())));
@@ -351,7 +381,8 @@ static auto RecordLibraGpuRibbonDraw(FRHICommandListImmediate& commands,
     const FMatrix44f& projection,bool validation) -> TSharedPtr<FLibraGpuRibbonDrawWork,ESPMode::ThreadSafe>
 {
     check(IsInRenderingThread());
-    if (!owner->RibbonGuard || !owner->RibbonVertices || capacity<=0 || capacity>256 ||
+    if (!owner->RibbonGuard || !owner->RibbonVertices || !owner->RibbonIndices || !owner->RibbonDrawArgs ||
+        capacity<=0 || capacity>256 ||
         !liberafx::gpu::captureGeneration(owner->ScopeEpoch).isCurrent() ||
         !liberafx::gpu::captureGeneration(owner->Epoch).isCurrent())
     {
@@ -403,8 +434,53 @@ static auto RecordLibraGpuRibbonDraw(FRHICommandListImmediate& commands,
         work->Validation=MakeUnique<FRHIGPUBufferReadback>(TEXT("LibraGpu.RibbonValidationOnly"));
         work->MeshValidation=MakeUnique<FRHIGPUBufferReadback>(TEXT("LibraGpu.RibbonMeshValidationOnly"));
         work->PixelValidation=MakeUnique<FRHIGPUTextureReadback>(TEXT("LibraGpu.RibbonPixelsValidationOnly"));
+        work->LegacyPixelValidation=MakeUnique<FRHIGPUTextureReadback>(TEXT("LibraGpu.RibbonLegacyPixelsValidationOnly"));
+        work->IndexedArgsValidation=MakeUnique<FRHIGPUBufferReadback>(TEXT("LibraGpu.RibbonIndexedArgsValidationOnly"));
+        // DEV-only A/B oracle: legacy triangle-soup command, identical source,
+        // projection, viewport and blending. Never a production fallback.
+        const auto legacyTarget=graph.CreateTexture(target->Desc,TEXT("LibraGpu.RibbonLegacyComparison"));
+        AddClearRenderTargetPass(graph,legacyTarget,FLinearColor::Transparent);
+        AddLibraGpuRibbonScenePass(graph,owner,capacity,projection,FVector3f::ZeroVector,
+            legacyTarget,FIntRect(0,0,64,64),{},false);
+        work->LegacyTarget=graph.ConvertToExternalTexture(legacyTarget);
+        AddEnqueueCopyPass(graph,work->LegacyPixelValidation.Get(),legacyTarget);
+        AddEnqueueCopyPass(graph,work->IndexedArgsValidation.Get(),
+            graph.RegisterExternalBuffer(owner->RibbonDrawArgs),LibraGpuPrivate::ribbonIndexedArgumentWords*sizeof(uint32));
+        // Isolated fresh Guard/args, with REAL produced mesh/receipt/selector
+        // inputs and an intentionally wrong expected selector. No synthetic
+        // receipt and no write to the real immutable owner's Guard/arguments.
+        const auto rejectedGuard=graph.CreateBuffer(owner->RibbonGuard->Desc,TEXT("Ribbon.RejectedGuardOracle"));
+        const auto rejectedArgs=graph.CreateBuffer(owner->RibbonDrawArgs->Desc,TEXT("Ribbon.RejectedArgsOracle"));
+        AddClearUAVPass(graph,graph.CreateUAV(rejectedGuard),0);
+        AddClearUAVPass(graph,graph.CreateUAV(rejectedArgs),0);
+        auto rejected=graph.AllocParameters<FLibraGpuRibbonGuardCS::FParameters>();
+        rejected->MeshState=graph.CreateSRV(graph.RegisterExternalBuffer(owner->RibbonState));
+        rejected->ParticleReceipt=graph.CreateSRV(graph.RegisterExternalBuffer(owner->ParticleReceipt));
+        rejected->ParticleSelector=graph.CreateSRV(graph.RegisterExternalBuffer(owner->FrameSelector));
+        rejected->PreviousGuard=graph.CreateSRV(graph.RegisterExternalBuffer(owner->RibbonGuard));
+        rejected->PreviousMeshState=rejected->MeshState;
+        rejected->PreviousReceipt=rejected->ParticleReceipt;
+        rejected->Guard=graph.CreateUAV(rejectedGuard);
+        rejected->DrawArgs=graph.CreateUAV(rejectedArgs);
+        rejected->ExpectedScopeNonce=FUintVector4(uint32(owner->RecordedScope),uint32(owner->RecordedScope>>32),
+            uint32(owner->RecordedNonce),uint32(owner->RecordedNonce>>32));
+        rejected->Capacity=capacity;
+        const auto selector=(((owner->RecordedSourceSelector>>1)+1)<<1)|((owner->RecordedSourceSelector&1)^1);
+        rejected->ExpectedSelector=selector^1u;
+        rejected->Bootstrap=1;
+        rejected->Planes=owner->RibbonPlanes;
+        rejected->Profile=owner->RibbonProfile;
+        rejected->TrailPoints=owner->RibbonTrailPoints;
+        TShaderMapRef<FLibraGpuRibbonGuardCS> guardShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+        FComputeShaderUtils::AddPass(graph,RDG_EVENT_NAME("LibraGpu.RejectedIndexedArgsOracle"),
+            guardShader,rejected,FIntVector(1,1,1));
+        work->RejectedArgsValidation=MakeUnique<FRHIGPUBufferReadback>(TEXT("Ribbon.RejectedIndexedArgsValidationOnly"));
+        work->RejectedGuardValidation=MakeUnique<FRHIGPUBufferReadback>(TEXT("Ribbon.RejectedGuardValidationOnly"));
+        AddEnqueueCopyPass(graph,work->RejectedArgsValidation.Get(),rejectedArgs,5*sizeof(uint32));
+        AddEnqueueCopyPass(graph,work->RejectedGuardValidation.Get(),rejectedGuard,sizeof(uint32));
         AddEnqueueCopyPass(graph,work->Validation.Get(),graph.RegisterExternalBuffer(owner->RibbonGuard),owner->RibbonPlanes==2 || owner->RibbonProfile || owner->RibbonTrailPoints?48:32);
-        if (owner->RibbonPlanes==2 || owner->RibbonProfile || owner->RibbonTrailPoints)
+        // One written edge is enough to check exact duplicate output identity;
+        // empty generations never interpret its uninitialized vertex prefix.
         {
             work->VertexValidation=MakeUnique<FRHIGPUBufferReadback>(TEXT("LibraGpu.CrossGeometryValidationOnly"));
             AddEnqueueCopyPass(graph,work->VertexValidation.Get(),graph.RegisterExternalBuffer(owner->RibbonVertices),
@@ -432,9 +508,70 @@ static auto RecordLibraGpuRibbonDraw(FRHICommandListImmediate& commands,
     return work;
 }
 
+// DEV-only actual GPU argument and pixel oracle; not part of playback.
+static bool ValidateLibraGpuRibbonIndexedDraw(const FLibraGpuRibbonDrawWork& work,uint32 expectedVertices)
+{
+    if (!work.Completion || !work.Completion->Poll() || !work.ValidationReady())
+    {
+        return false;
+    }
+    const auto args=static_cast<const uint32*>(work.IndexedArgsValidation->Lock(5*sizeof(uint32)));
+    const auto argsValid=args && args[0]==expectedVertices && args[1]==1 && args[2]==0 && args[3]==0 && args[4]==0;
+    if (args)
+    {
+        work.IndexedArgsValidation->Unlock();
+    }
+    const auto rejectedArgs=static_cast<const uint32*>(work.RejectedArgsValidation->Lock(5*sizeof(uint32)));
+    const auto rejectedGuard=static_cast<const uint32*>(work.RejectedGuardValidation->Lock(sizeof(uint32)));
+    const auto rejectValid=rejectedArgs && rejectedGuard && (*rejectedGuard&2u)!=0 && *rejectedGuard!=1u &&
+        rejectedArgs[0]==0 && rejectedArgs[1]==0 && rejectedArgs[2]==0 && rejectedArgs[3]==0 && rejectedArgs[4]==0;
+    if (rejectedArgs)
+    {
+        work.RejectedArgsValidation->Unlock();
+    }
+    if (rejectedGuard)
+    {
+        work.RejectedGuardValidation->Unlock();
+    }
+    auto pitch=int32{}, legacyPitch=int32{};
+    const auto pixels=static_cast<const uint8*>(work.PixelValidation->Lock(pitch));
+    const auto legacy=static_cast<const uint8*>(work.LegacyPixelValidation->Lock(legacyPitch));
+    auto equal=pixels && legacy && pitch>=64 && legacyPitch>=64;
+    for (auto y=0;equal && y<64;++y)
+    {
+        equal=FMemory::Memcmp(pixels+y*pitch*4,legacy+y*legacyPitch*4,64*4)==0;
+    }
+    if (pixels)
+    {
+        work.PixelValidation->Unlock();
+    }
+    if (legacy)
+    {
+        work.LegacyPixelValidation->Unlock();
+    }
+    auto duplicates=true;
+    if (expectedVertices)
+    {
+        const auto count=6*work.Owner->RibbonPlanes*(work.Owner->RibbonProfile?16u:1u);
+        const auto vertices=static_cast<const FVector4f*>(work.VertexValidation->Lock(count*48));
+        duplicates=vertices && expectedVertices<=count;
+        for (auto index=0u;duplicates && index<expectedVertices;++index)
+        {
+            duplicates=FMemory::Memcmp(vertices+index*3,
+                vertices+LibraGpuPrivate::ribbonQuadVertexIndex(index)*3,48)==0;
+        }
+        if (vertices)
+        {
+            work.VertexValidation->Unlock();
+        }
+    }
+    return argsValid && rejectValid && equal && duplicates;
+}
+
 // Validation-only staging consumer. Never called by Tick/the Scene pass and
 // never feeds a camera, vertex stream, display descriptor or Host publication.
-static auto ValidateLibraGpuRibbonDraw(const FLibraGpuRibbonDrawWork& work,int32 capacity,bool wave,float capturedTime) -> bool
+static auto ValidateLibraGpuRibbonDraw(const FLibraGpuRibbonDrawWork& work,int32 capacity,
+    bool wave,float capturedTime,const FVector3f& emitterOrigin) -> bool
 {
     if (!work.Completion || !work.Completion->Poll() || !work.Validation ||
         !work.ValidationReady())
@@ -485,7 +622,8 @@ static auto ValidateLibraGpuRibbonDraw(const FLibraGpuRibbonDrawWork& work,int32
         work.PixelValidation->Unlock();
     }
     auto crossValid=true;
-    auto anchorWidth=FVector4f(0,0,0,.1f), headWidth=FVector4f(.25f,0,0,.1f);
+    auto anchorWidth=FVector4f(emitterOrigin,.1f);
+    auto headWidth=FVector4f(emitterOrigin+FVector3f(.25f,0,0),.1f);
     auto anchorColor=FVector4f(1,.7f,.2f,1), headColor=anchorColor;
     if (key.trailPoints)
     {
@@ -504,7 +642,7 @@ static auto ValidateLibraGpuRibbonDraw(const FLibraGpuRibbonDrawWork& work,int32
             anchorWidth=samples[0]; anchorColor=samples[1];
             headWidth=FVector4f(particle[0].X,particle[0].Y,particle[0].Z,particle[3].X);
             headColor=particle[2];
-            crossValid=crossValid && FVector3f(anchorWidth).IsNearlyZero() &&
+            crossValid=crossValid && FVector3f(anchorWidth).Equals(emitterOrigin,1e-6f) &&
                 (FVector3f(headWidth)-FVector3f(anchorWidth)).Size()>1e-6f;
         }
         if (meta)
@@ -522,6 +660,7 @@ static auto ValidateLibraGpuRibbonDraw(const FLibraGpuRibbonDrawWork& work,int32
     }
     if (key.planes==2 || key.profile || key.trailPoints)
     {
+        const auto historyValid=crossValid;
         crossValid=false;
         if (work.VertexValidation && work.VertexValidation->IsReady())
         {
@@ -533,7 +672,7 @@ static auto ValidateLibraGpuRibbonDraw(const FLibraGpuRibbonDrawWork& work,int32
                 auto crossGuard=Wire::CrossGuard{};
                 FMemory::Memcpy(crossGuard.data(),args,sizeof(crossGuard));
                 const auto point=[vertices](uint32 index) { return FVector3f(vertices[index*3].X,vertices[index*3].Y,vertices[index*3].Z); };
-                crossValid=crossValid && Wire::indirectGuardMatches(crossGuard,key,state,receipt);
+                crossValid=historyValid && Wire::indirectGuardMatches(crossGuard,key,state,receipt);
                 for (auto segment=0u;segment<(key.profile?16u:1u);++segment)
                 {
                     const auto base=segment*6*key.planes;
@@ -615,13 +754,27 @@ bool ULibraGpuEffectRuntime::VerifyGpuRibbonPresentation(bool validation, bool c
         [state,validation,wave,trail,&completed,&error](FRHICommandListImmediate& commands)
         {
             auto source=state->ParticleResources;
+            if (source->RibbonWidthKeyUpload)
+            {
+                error=TEXT("Fresh verification scope inherited an old width-key upload.");
+                return;
+            }
+            if (source->RibbonIndices || source->RibbonDrawArgs)
+            {
+                error=TEXT("Fresh verification scope inherited indexed submission buffers.");
+                return;
+            }
             auto draws=std::array<TSharedPtr<FLibraGpuRibbonDrawWork,ESPMode::ThreadSafe>,4>{};
+            auto firstWidthKeys=std::shared_ptr<const FLibraGpuRibbonWidthKeyUpload>{};
+            auto firstIndices=TRefCountPtr<FRDGPooledBuffer>{};
+            const auto emitterOrigin=FVector3f::ZeroVector;
             const auto frameCount=trail?4u:2u;
             for (auto index=0u;index<frameCount;++index)
             {
                 auto frame=FLibraGpuFrame{};
                 frame.SpawnStart=index; frame.SpawnCount=1; frame.Seed=27;
                 frame.Time=(wave?.25f:0.f)+(trail?index*.1f:0.f); frame.Delta=trail && index?.1f:0.f;
+                // Explicit kernel fixture input, NOT accepted Actor placement.
                 frame.Position=FVector3f(index*0.25f,0,0);
                 if (trail && index)
                 {
@@ -636,16 +789,69 @@ bool ULibraGpuEffectRuntime::VerifyGpuRibbonPresentation(bool validation, bool c
                 {
                     frame.Time=(wave?.25f:0.f)+3.2f;
                     frame.Delta=0; frame.SpawnStart=0; frame.SpawnCount=1;
-                    frame.Position=FVector3f(.5f,0,0); // Reuse SLOT0, fresh birthID2, no old history.
+                    frame.Position=emitterOrigin+FVector3f(.5f,0,0); // Reuse SLOT0, fresh birthID2, no old history.
                 }
                 auto candidate=state->RecordInactiveFrame(commands,frame,error,source,{},true);
                 if (!candidate)
                 {
                     return;
                 }
+                if (!candidate->RibbonIndices || !candidate->RibbonDrawArgs ||
+                    (firstIndices && candidate->RibbonIndices!=firstIndices) ||
+                    (source->RibbonDrawArgs && candidate->RibbonDrawArgs==source->RibbonDrawArgs))
+                {
+                    error=TEXT("Index upload must be shared; indexed arguments must belong to each immutable generation.");
+                    return;
+                }
+                firstIndices=candidate->RibbonIndices;
+                if (state->RibbonProfile)
+                {
+                    const auto& keys=candidate->RibbonWidthKeyUpload;
+                    if (!keys || !keys->Buffer || !keys->matches(state->RibbonWidthKeys) ||
+                        (firstWidthKeys && (keys!=firstWidthKeys ||
+                            keys->Buffer.GetReference()!=firstWidthKeys->Buffer.GetReference())))
+                    {
+                        error=TEXT("Unchanged profile must share its immutable upload across real GPU generations.");
+                        return;
+                    }
+                    if (!firstWidthKeys)
+                    {
+                        firstWidthKeys=keys;
+                        auto changed=state->RibbonWidthKeys;
+                        changed[1]+=1.f;
+                        if (keys->matches(changed))
+                        {
+                            error=TEXT("Changed packed profile values must miss the upload cache.");
+                            return;
+                        }
+                        changed=state->RibbonWidthKeys;
+                        changed.RemoveAt(changed.Num()-1);
+                        if (keys->matches(changed))
+                        {
+                            error=TEXT("Changed packed profile length must miss the upload cache.");
+                            return;
+                        }
+                        changed=state->RibbonWidthKeys;
+                        // Set the bits explicitly, independent of fast-math's
+                        // treatment of a floating-point unary minus on zero.
+                        const auto negativeZeroBits=0x80000000u;
+                        FMemory::Memcpy(changed.GetData(),&negativeZeroBits,sizeof(negativeZeroBits));
+                        if (keys->matches(changed) || !keys->matches(state->RibbonWidthKeys))
+                        {
+                            error=TEXT("Upload keys must be an independent, byte-exact immutable snapshot.");
+                            return;
+                        }
+                    }
+                }
+                else if (candidate->RibbonWidthKeyUpload)
+                {
+                    error=TEXT("Profile-less Ribbon must not retain a width-key upload.");
+                    return;
+                }
                 const auto projection=FMatrix44f(trail?FPlane4f(0,0,0,0):FPlane4f(2,0,0,0),
                     trail?FPlane4f(2,0,0,0):FPlane4f(0,0,0,0),
-                    FPlane4f(0,4,0,0),FPlane4f(-0.75f,0,0.5f,1));
+                    FPlane4f(0,4,0,0),FPlane4f(-0.75f-2*(trail?emitterOrigin.Y:emitterOrigin.X),
+                        -4*emitterOrigin.Z,0.5f,1));
                 draws[index]=RecordLibraGpuRibbonDraw(commands,candidate.ToSharedRef(),state->Capacity,
                     projection,validation);
                 if (!draws[index])
@@ -677,8 +883,7 @@ bool ULibraGpuEffectRuntime::VerifyGpuRibbonPresentation(bool validation, bool c
                 for (auto index=0u;index<frameCount;++index)
                 {
                     const auto& draw=draws[index];
-                    if (!draw->Validation->IsReady() || !draw->MeshValidation->IsReady() ||
-                        !draw->PixelValidation->IsReady())
+                    if (!draw->ValidationReady())
                     {
                         completed=false;
                         break;
@@ -698,10 +903,18 @@ bool ULibraGpuEffectRuntime::VerifyGpuRibbonPresentation(bool validation, bool c
                     {
                         draw->Validation->Unlock();
                     }
-                    completed=completed && matches;
+                    const auto mesh=static_cast<const uint32*>(draw->MeshValidation->Lock(80));
+                    const auto actualVertices=mesh?mesh[15]:0u;
+                    const auto hasMesh=mesh!=nullptr;
+                    if (mesh)
+                    {
+                        draw->MeshValidation->Unlock();
+                    }
+                    completed=completed && matches && hasMesh &&
+                        ValidateLibraGpuRibbonIndexedDraw(*draw,actualVertices);
                 }
                 completed=completed && ValidateLibraGpuRibbonDraw(*draws[1],state->Capacity,wave,
-                    (wave?.25f:0.f)+(trail?.1f:0.f));
+                    (wave?.25f:0.f)+(trail?.1f:0.f),emitterOrigin);
                 if (completed && trail)
                 {
                     for (auto index=2u;index<4u;++index)
@@ -731,7 +944,7 @@ bool ULibraGpuEffectRuntime::VerifyGpuRibbonPresentation(bool validation, bool c
                             }
                             else
                             {
-                                completed=completed && FVector3f(samples[0]).Equals(FVector3f(.5f,0,0),1e-6f);
+                                completed=completed && FVector3f(samples[0]).Equals(emitterOrigin+FVector3f(.5f,0,0),1e-6f);
                             }
                         }
                         if (meta)

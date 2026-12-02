@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "typeId": "9dbb72c7-5e5f-4f20-8a42-330b82be0b2a",
+  "namespace": "LiberaFx",
+  "kind": "CpuRibbonSpriteRoles",
+  "name": "Experimental CPU Ribbon and Sprite",
+  "displayNameKey": "Cpu.SharedRoles.Title",
+  "descriptionKey": "Cpu.SharedRoles.Help",
+  "group": "CPU Particles",
+  "groupNameKey": "Editor.NodeGroup.CpuParticles",
+  "portType": "CpuParticleRendererRef",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    { "id": "ribbon", "name": "Ribbon", "displayNameKey": "Cpu.SharedRoles.Ribbon", "portType": "CpuParticleRendererRef", "category": "Parameter" },
+    { "id": "sprite", "name": "Sprite", "displayNameKey": "Cpu.SharedRoles.Sprite", "portType": "CpuParticleRendererRef", "category": "Parameter" }
+  ],
+  "outputPorts": [],
+  "parameters": []
+}

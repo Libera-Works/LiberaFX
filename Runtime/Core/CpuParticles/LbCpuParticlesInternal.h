@@ -208,6 +208,57 @@ struct LifecycleJournal final {
         }
     }
 };
+// Nearby Particles query. All queries in one CPU step read the same immutable
+// start-of-step snapshot of active particles (slot order), never positions
+// written earlier in the step, so results do not depend on particle order.
+// Storage is reserved once at system creation; capture and lazy grid builds
+// do not allocate. Unused systems neither reserve nor capture anything.
+struct NeighborResult final {
+    double count = 0;
+    double nearestId = 0;
+    double nearestDistance = 0;
+    std::array<double, 3> center{};
+    bool found = false;
+    bool complete = true;
+};
+struct NeighborGridLevel final {
+    int exponent = 0;
+    std::vector<std::uint32_t> bucketStart;
+    std::vector<std::uint32_t> order;
+};
+struct NeighborIndex final {
+    static constexpr std::size_t maximumLevels = 4;
+    static constexpr double maximumSearchLimit = 65536;
+    static constexpr double maximumRadius = 1e15;
+    std::vector<double> x, y, z;
+    std::vector<std::uint64_t> ids;
+    std::vector<std::uint32_t> cursor;
+    std::array<NeighborGridLevel, maximumLevels> levels;
+    std::size_t count = 0;
+    std::size_t levelCount = 0;
+    std::size_t tableMask = 0;
+    std::uint64_t serial = 0;
+    bool cacheValid = false;
+    std::uint64_t cacheSerial = 0;
+    std::uint64_t cacheSelf = 0;
+    double cacheRadius = 0;
+    double cacheLimit = 0;
+    std::array<double, 3> cachePosition{};
+    NeighborResult cacheResult{};
+
+    // May throw std::bad_alloc; called only while creating the system.
+    void reserve(std::size_t capacity);
+    // Copies finite positions and IDs of active slots. NonFinite on failure.
+    auto capture(const ParticleStorage& storage, std::size_t capacity) noexcept -> Result;
+    // Others strictly within radius of position, excluding selfId. limit
+    // bounds examined cells plus candidates; reaching it sets complete=false
+    // and the result then covers only examined particles. Nearest ties use
+    // the lower particle ID. With no neighbor, nearestDistance=radius,
+    // nearestId=0 and center=position. Invalid radius/limit is an error.
+    auto query(const double position[3], double radius, double limit,
+        std::uint64_t selfId, NeighborResult& result) noexcept -> Result;
+    void build(NeighborGridLevel& level, int exponent) noexcept;
+};
 struct System;
 auto validatePrivateRibbonSystem(const System& system) noexcept -> Result;
 struct Callback final {
@@ -254,6 +305,8 @@ struct System final {
     bool customUpdateAge = false;
     bool usesReadById = false;
     ParticleSnapshot readSnapshot;
+    bool usesNeighbors = false;
+    NeighborIndex neighborIndex;
     std::uint64_t nextId = 1;
     std::size_t live = 0;
     Stage stages[2];

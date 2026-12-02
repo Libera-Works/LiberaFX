@@ -3,6 +3,7 @@
 #include "Assets/LibraGpuRibbonAuthority.h"
 #include "Gpu/LibraGpuEffectRuntime.h"
 #include "Gpu/LibraGpuRibbonMaterialApproval.h"
+#include "Gpu/LibraGpuRibbonPlacement.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 
@@ -14,14 +15,22 @@ bool ULibraEffectComponent::HasCookedGpuRibbonPlayback() const
 bool ULibraEffectComponent::ValidateCookedGpuRibbonConfiguration(FString& error) const
 {
     const auto owner = GetOwner();
+    auto emitterPosition = FVector3f::ZeroVector;
+    if (IsValid(owner) &&
+        !LibraGpuPrivate::captureWorldRibbonEmitterPosition(owner->GetActorTransform(), emitterPosition))
+    {
+        error = LibraGpuPrivate::worldRibbonPlacementError();
+        return false;
+    }
     if (Package || !IsRegistered() || !IsValid(owner) || !GetWorld() || !GetWorld()->Scene ||
-        owner->IsHidden() || !owner->GetActorTransform().Equals(FTransform::Identity, 0.0) ||
+        owner->IsHidden() ||
+        !LibraGpuPrivate::captureWorldRibbonEmitterPosition(owner->GetActorTransform(), emitterPosition) ||
         EffectAxes != FIntVector(1, 2, 3) || HostUnitsPerMetre != 1.0 ||
         !AssetBindings.IsEmpty() || EffectCameraOverride ||
         (HasCookedGpuRibbonPlayback() && CookedGpuEmitterSeed != GpuEmitterSeed) ||
         !FMath::IsFinite(PlayRate) || PlayRate <= 0 || PlayRate > MAX_flt)
     {
-        error = TEXT("Cooked GPU Ribbon requires one registered visible identity-world actor, native coordinates EffectAxes=(1,2,3)/HostUnitsPerMetre=1, no Package/AssetBindings/camera override and finite positive PlayRate. Authored static rate replaces component GpuSpawnPerSecond; no normal transparent sorting.");
+        error = TEXT("Cooked GPU Ribbon requires one registered visible identity-placed actor, native coordinates EffectAxes=(1,2,3)/HostUnitsPerMetre=1, no Package/AssetBindings/camera override and finite positive PlayRate. Non-origin placement/motion is disabled for unresolved absolute World float precision. Authored static rate replaces component GpuSpawnPerSecond; no normal transparent sorting.");
         return false;
     }
     return true;
@@ -44,7 +53,7 @@ ELibraRuntimeResult ULibraEffectComponent::PlayCookedGpuRibbon(bool restart)
         SetComponentTickEnabled(false);
         return ReportPackageError(ELibraRuntimeResult::UnsupportedBinary,
             GIsEditor ? TEXT("Actual GPU Ribbon material play is cooked-only; Editor/PIE is denied. Vertex-color diagnostic v8 is a different purpose, not material support.") :
-            error.IsEmpty() ? TEXT("Choose a registered experimental cooked GPU .lfxp v9 asset.") : error);
+            error.IsEmpty() ? TEXT("Choose a registered experimental cooked GPU Ribbon .lfxp v9/v11/v13/v15 asset.") : error);
     }
     if (!restart && CookedGpuRibbonSource == source && GpuPlayback)
     {

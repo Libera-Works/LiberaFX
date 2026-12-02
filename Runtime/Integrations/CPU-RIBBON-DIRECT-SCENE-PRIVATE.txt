@@ -2,10 +2,196 @@ PRIVATE CPU Ribbon direct scene consumer
 =======================================
 2026-12-02. Native SOURCE implementation. No compilation/link/runtime claim.
 No build, shader compilation, tests or engine execution authorized/performed.
-Artist-material Editor/PIE and normal export admission remain closed.
+Artist-material PIE now has a separate experimental UE mesh path (source only).
+Normal public Ribbon export admission remains closed.
 The separate, explicitly selected PIE color-only preview is described below.
 
-UE 5.7 standard-mesh investigation (source inspection only):
+Private shared Ribbon/Sprite staging (SOURCE ONLY; not exposed or executed):
+- A private UE consumer owns one Ribbon scene, the existing root Sprite render
+  state and one exclusive CPU Host. The Ribbon packet and unmodified particle
+  snapshot carry the same stream/epoch/revision/serial; Host effect time is
+  checked against the retained Chain. Sprite transforms and colors are staged
+  into the existing Sprite batch before either renderer is published. There is
+  no second Host, extra journal drain, per-particle Component or GPU readback.
+- A failed preparation, submission, detected resource invalidation or stop
+  retires both scene states and closes admission. Pre-advance backpressure is
+  retryable only while the existing presentation remains current. Render-thread
+  material failures require the owning component to call ValidateCurrent on
+  the game thread, including while paused; failure is not detected instantaneously.
+  In this private boundary, changed root/visibility or billboard camera while
+  paused invalidates both instead of updating an old snapshot independently.
+  The caller must validate project/source authority, drain Host events, and
+  retire on source revision or binding changes. Normal stop and root force
+  retire both scenes before invoking their distinct Host actions; after Busy,
+  the caller must retry the same action and deliver its event leases.
+  The two UE submissions and
+  removals are separate: same-epoch staging and failure retirement do NOT
+  guarantee GPU-visual atomicity or prevent an intermediate rendered frame.
+- This internal path is restricted to immutable cooked Game worlds (or the
+  explicit PIE material preview below), one root
+  system and one Sprite, up to 256 particles, either the bound builtin Sprite
+  material or the Sprite's own slot-0 Unreal material (see "Sprite material"),
+  and an explicitly authored builtin:white texture. Animation, procedural
+  materials, independent textures/material inputs and Draw Matrix are rejected.
+  Editor worlds, color preview and PIE without the explicit material preview
+  reject shared playback. Existing Ribbon-only PIE and cooked contracts are
+  not changed.
+- PIE shared preview (SOURCE ONLY, not executed): only when the Component's
+  "Experimental PIE Authored Material Ribbon" is on and the world is PIE.
+  The Ribbon is the existing preview UProceduralMeshComponent (exact imported
+  material, no artifact/cooked approval, as for Ribbon-only preview) and the
+  Sprite is the normal CPU Sprite instanced primitive, both from the
+  same Host/epoch copy. The Sprite render state gets an explicit PIE mode
+  before its first Stage (AllowPrivateSharedCpuSpritePiePreview); without it
+  only a cooked Game is admitted, so the two modes never mix. Play requires
+  both shaders ready (NotReady otherwise, nothing starts). Every frame and
+  paused tick re-checks the preview flag, PIE world, mesh registration and
+  material, the Sprite binding/StateId and the shared owner/world; any change
+  retires both. The material-edit exposure equals ordinary PIE CPU Sprites,
+  which use the same primitive; an in-flight editor material edit between
+  two ticks is not separately guarded (unverified). The mesh cannot shear
+  (rejected) and stores 8-bit vertex colours. Not cooked approval evidence.
+  Fixture: Libra.Runtime.Private.CpuRibbonSharedSpritePieFixture (same
+  command-line arguments as the cooked shared fixture).
+- LFRD schema 16 (SOURCE ONLY, unpublished) is the explicit profile for this
+  boundary. Writer: ExperimentalCpuRibbonPackage.ValidateSharedSpriteGraph /
+  SaveSharedSpriteDelivery(path, graph, resolver, systemId, ribbonRendererId,
+  spriteRendererId). The two UUIDs come from the author's typed graph role
+  connections (root role node with Ribbon/Sprite renderer-reference inputs,
+  owned by the graph/UI side); renderer names are display labels only and no
+  export-time UUID picker exists. The writer rejects empty/identical IDs, IDs
+  that are not the system's only two direct Sprite Draws, curve/wave/trail,
+  non-Single, and capacity outside 1..256. The Sprite renderer may have no
+  connection, or only the Flow view's own CpuParticleInputMaterial boundary
+  wired to its material pin when that boundary has no other edge and no
+  stored value on the system. Its parent cpu:{boundary} pin is either
+  unconnected (builtin Sprite material; the boundary is excluded from both
+  compiles) or fed by exactly one EngineMaterial "value" output that has no
+  other edge, no driven parameters, no group/child graph and is not the
+  Ribbon's material node. That material node and edge are excluded from the
+  Ribbon compile and kept, with the boundary, for the Sprite compile; it must
+  produce exactly one root material:0 use with a /Game/ or /Engine/ Unreal
+  binding mapped by the same resolver (requireMappings), else export fails.
+  Any other Sprite edge, a shared (Ribbon) boundary or another parent wiring
+  is rejected. Material wiring is never used to infer roles.
+  It compiles the Sprite-only scene from the same graph, requires identical CPU
+  programs and stores it after the schema 2 fields: sprite renderer UUID,
+  u32 length (1..4096) and the UTF-8 scene. Companion/manifest, material
+  binding peer and same-stem output are the existing direct Ribbon ones; the
+  package SHA-256 (and therefore the artifact approval) covers the Sprite.
+- Native: only loadCpuRibbonUnrealArtifactPackage accepts 16; the private,
+  color-preview, engine-material and diagnostic readers still reject it.
+  UE: the asset Set/Load, editor import and ContractMatches use the artifact
+  reader; schema 16 additionally requires LibraValidateCpuRibbonSharedSpriteScene
+  (scene v7, one billboard builtin:white Sprite, nodeId=system,
+  rendererId=selected Sprite, optionally "materials" with exactly one
+  {slot:0,path} Unreal /Game/ or /Engine/ object path and nothing else).
+  LFSA16 keeps LibraValidateCpuSpriteWhiteScene, which never admits a
+  material. Ribbon-only schemas cannot carry sharedSprite. No format version
+  change: schema 16 is unpublished and earlier readers already refused
+  "materials" (fail closed).
+  Approval is the existing AuthorizesCpuDirectArtifact entry for the Ribbon
+  renderer; no separate Sprite approval is introduced.
+- Component: PlayPrivateRibbon prepares a Sprite render state from a copy of
+  the package whose root scene is the Sprite scene, before Core consumes the
+  package, and passes it to the Ribbon scene Advance. Editor, color preview and
+  PIE without the material preview reject schema 16. Binding checks require the shared
+  binding and Sprite material current every frame. Play publishes frame zero
+  synchronously, so Pause before the first tick keeps it. While paused, camera,
+  transform or visibility changes (and Resume) re-present the retained last
+  frame at its own time without advancing; a material, resource, world or
+  root-owner change retires both. Deactivate stops both (as for material
+  preview and cooked GPU Ribbon); Activate never restarts, only Play does.
+  OnUnregister of either the public or the internal Component releases the
+  shared Host without events (as for material preview); re-registration
+  never restarts. Stop, Deactivate and Unregister work from Host-event and
+  evaluation callbacks: while a private Ribbon is active, the CPU Sprite pull
+  consumer's tick guard no longer makes Stop Busy (the callbacks run after the
+  frame is published and re-check HostGeneration). No generic force release
+  was added; the all-effect SyncPackageState tick rule is unchanged.
+  Stop, natural finish, ReleaseHost and teardown retire the Sprite with
+  the Ribbon scene before Core stop/teardown. Counts and draw snapshots include
+  both consumers. Unity and Godot have no equivalent yet (engine parity gap).
+- Sprite material: without an authored material the Sprite uses the normal
+  CPU Sprite material identity (builtin:cpu-particle-alpha, or -additive,
+  whose blend and two-sidedness are checked as for LFSA16). With an authored
+  EngineMaterial the identity is its slot-0 object path; it resolves like any
+  CPU Sprite custom material (Component Asset Bindings, then the asset's
+  Resource Overrides, then the path itself). Only the shared render state
+  (PreparePrivateSharedCpuSprite) admits it; it must be an MD_Surface material
+  with "Used with Instanced Static Meshes" already set (a cooked material
+  without it would silently render the default material, so it is refused)
+  and a ready shader. Its StateId, blend mode and usage are recorded at Play
+  and re-checked with the unique binding every frame; a change, duplicate or
+  missing binding retires both. Its blend mode is the material's own. The
+  Sprite texture stays builtin:white (the MID sets a "Texture" parameter to
+  white if present): there is no independent Sprite texture binding because
+  the authored Sprite Draw has no texture input and the UE CPU Sprite path
+  ignores scene textures/inputs. Bake textures into the material asset.
+  For an approved schema 16 asset GetPackageResourceKeys lists only the
+  Sprite material key (the Ribbon material stays fixed by its authority).
+- Not verified: no build, test, cooked package or engine pixels. Independent
+  Sprite textures/material inputs, Cross/profile/trail, PIE pixels and
+  GPU-visual atomicity remain unsupported. Unreal only (Unity/Godot parity gap).
+  Tests (source only): Libra.Runtime.Private.CpuRibbonSharedSpriteScene and
+  ResourceIdentityTests.VerifySharedRibbonSpriteDelivery custom material cases.
+- Per-frame cost (SOURCE ONLY, not measured): the shared particle copy target
+  is a renderer member written for [0, count) (no 256-entry stack array
+  constructed per frame). A paused camera/transform re-presentation stages
+  the retained frame in place instead of copying it. The PIE preview slots
+  are material-only: Copy no longer builds the unused legacy
+  FDynamicMeshVertex basis/8-bit copy, the mesh conversion arrays are reused
+  member scratch (the UE calls copy them), and index range, degeneracy and
+  topology equality are one pass. Every per-frame material, binding, owner,
+  camera, finite-range and same-epoch check is unchanged; no result is cached.
+  Remaining linear costs: Core advance/prepare, Ribbon Copy validation, the
+  Sprite instance build, the retained particle copy, the instanced primitive
+  upload (relative transform and bounds per instance) and, in PIE, the
+  attribute scan, conversion and UE mesh copy. Test source:
+  Libra.Runtime.Rendering.CpuRibbonSceneCopy.
+
+Experimental authored-material PIE mesh (SOURCE ONLY; not executed):
+- The existing experimental material package/companion and normal import are
+  unchanged. Assign the imported asset and existing project material mapping
+  to the Libra Effect Component and opt in to "Experimental PIE Authored
+  Material Ribbon". The material authority and project material mapping are
+  still checked. This PIE-only path does not require the separate artifact
+  or immutable cooked-host approval, and does not create or alter approvals.
+  The cooked direct path retains all of its original checks.
+- Internally one transient UProceduralMeshComponent per active effect owns the
+  material and full mesh section, registers with the same actor/world and is
+  destroyed on stop, Effect/Spawnable component deactivation, invalidation, failure or
+  component teardown. Deactivation uses normal Stop even while paused;
+  activation does not restart playback automatically. Each frame
+  copies bounded CPU geometry into UE's component; it does not borrow Core
+  arrays or read GPU buffers. If the component's actual section has identical
+  vertex count and every index matches, and its non-authored attributes and
+  section flags remain at their defaults, it uses UE's
+  UpdateMeshSection_LinearColor with sRGB conversion disabled. Changed
+  topology or unexpected section state recreates the section; empty geometry
+  clears it. Invalid or degenerate indices are rejected before mutation.
+  UE copies update data for its render thread and handles pending render-state
+  recreation; no cached section pointer survives the call. Collision and
+  shadows are disabled. The UE procedural mesh plugin is a dependency.
+- UV0 and the unlit translucent material are used, but the UE mesh converts
+  linear RGBA to 8 bits per channel; this is not identical to the cooked
+  float-color path. TRS transforms and material sidedness follow UE; a sheared
+  matrix fails instead of being approximated. Unsupported root/IO, capacity,
+  source, mapping or material changes stop playback. Material StateId changes
+  invalidate the existing import mapping and may require reimport.
+- PIE material edits, shader compilation, textures, GC, teardown, sorting,
+  multiple views, GPU lifetime and rendered pixels have not been tested.
+  The vertex update still copies data and may update GPU buffers; no cost or
+  speedup has been measured. Existing automation source includes
+  topology/update/rebuild/empty/index checks and
+  an isolated fixture for opt-in, invalidation, stop and restart, not visual
+  proof. A user build and a real isolated PIE project are still necessary.
+- The root profile still requires one CPU Particle and one Engine Material.
+  External Emitter Rate and other external inputs are unsupported; use the
+  CPU Particle's existing default rate. No Emitted pin or warmup policy is
+  changed by this preview.
+
+UE 5.7 standard-mesh investigation (historical; see the PIE mesh update above):
 - FDynamicMeshBuilder transfers its vertex/index buffers, vertex factory and
   primitive uniform buffer to FMeshElementCollector one-frame resources.
   This is a plausible engine-owned geometry route, not proof of GPU completion
@@ -148,10 +334,26 @@ Experimental authored-material delivery and cooked component path (SOURCE ONLY):
   The companion is transport consistency evidence, NOT owner approval. Schemas 3/5
   is a different PIE diagnostic and cannot become this material delivery.
 - Normal .lfxp import and the Libra Effect Component dispatch this material
-  delivery to the existing cooked-only path. The PIE color-preview toggle
+  delivery to the existing cooked path, or to the opt-in PIE mesh described
+  above. The PIE color-preview toggle
   applies only to a preview-only asset; enabling it does not redirect an
-  authored-material asset to the diagnostic reader. This does not enable
-  authored materials in PIE, relax approval or establish rendered output.
+  authored-material asset to the diagnostic reader. Neither source path
+  establishes rendered output.
+- The UE Editor component-details material guidance uses the declared
+  `ELibraRibbonMaterialContract` type; the prior misspelled type prevented that
+  source file from compiling. A focused import fixture covers guidance
+  selection for direct material, missing package and color-only assets.
+  This source correction is not a successful build or playback test.
+- On a single Libra Effect Component with an imported CPU material package
+  and an empty project-authority field, "Use matching approved project" looks
+  for a unique existing authority that passes the current material, exact
+  source/digest/identity and immutable-host checks for the registered project.
+  The action runs only outside PIE, refuses an existing assignment, loading
+  registry, unloadable candidates, or ambiguity, and uses the normal Details
+  property handle so the assignment participates in editor transactions.
+  It does not create, change or grant approvals, cook assets or prove playback;
+  the owner still sets up and saves the separate approvals and the actor or
+  Blueprint must be saved. Source-only; the control and Undo are unverified.
 - The export entry currently fixes relation=1 and width=1. The underlying v2
   reader also accepts a nonzero relation and finite width 0..10000. Both use a
   single root CPU system, sequential birth/group 0/dead-tail break, up Y/stretch/
@@ -390,7 +592,7 @@ Admission clarification:
   A retryable-before-Host workflow would need an owned capacity reservation
   spanning prepare/commit/cancel, not a race-prone CanSubmit boolean.
 
-Editor/PIE investigation (UE 5.8 source, static inspection only):
+Editor/PIE investigation (historical, UE 5.8 source, static inspection only):
 - The project/source/material-authority classes call CPU revoke in their own
   PreEditChange/PreEditUndo; SetPrivateCpuRibbon, SetPackageBytes and resource
   override mutation also revoke before writing. Reimport ultimately uses the

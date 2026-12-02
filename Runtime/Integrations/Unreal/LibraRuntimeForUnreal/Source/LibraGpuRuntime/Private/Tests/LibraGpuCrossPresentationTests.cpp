@@ -89,7 +89,7 @@ bool FLibraGpuCrossPresentationTest::RunTest(const FString&)
         const auto cross=(variant&1u)!=0u, profile=variant>=2u, wave=variant>=4u, trail=configuration>=6u;
         const auto result=runtime->SetEffect(source) &&
             runtime->VerifyGpuRibbonPresentation(true,cross,profile,wave,trail);
-        TestTrue(FString::Printf(TEXT("Single/Cross trail=%u profile=%u wave=%u actual GPU oracle %u"),
+        TestTrue(FString::Printf(TEXT("Single/Cross geometry and immutable width-upload reuse trail=%u profile=%u wave=%u GPU oracle %u"),
             uint32(trail),uint32(profile),uint32(wave),configuration),result);
         if (!result)
         {

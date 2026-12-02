@@ -52,6 +52,12 @@
                           AutomationProperties.Name="{DynamicResource Text.Cpu.MaterialExperiment.Menu}"
                           AutomationProperties.HelpText="{DynamicResource Text.Cpu.MaterialExperiment.Help}"
                           Command="{Binding ExportCpuRibbonMaterialCommand}" />
+                <MenuItem Header="{DynamicResource Text.Cpu.SharedRoles.Export}"
+                          ToolTip.Tip="{DynamicResource Text.Cpu.SharedRoles.Help}"
+                          AutomationProperties.Name="{DynamicResource Text.Cpu.SharedRoles.Export}"
+                          AutomationProperties.HelpText="{DynamicResource Text.Cpu.SharedRoles.Help}"
+                          IsVisible="{Binding CpuRibbonSpriteExportAvailable}"
+                          Command="{Binding ExportCpuRibbonSpriteCommand}" />
                 <Separator />
                 <MenuItem Header="{DynamicResource Text.Editor.CloseDocument}"
                           Click="OnCloseDocumentClick">

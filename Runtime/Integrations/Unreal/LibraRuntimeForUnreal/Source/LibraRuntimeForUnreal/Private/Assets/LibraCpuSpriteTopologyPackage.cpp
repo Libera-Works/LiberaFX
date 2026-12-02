@@ -3,6 +3,7 @@
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "Misc/PackageName.h"
 #include <algorithm>
 #include <initializer_list>
 
@@ -223,29 +224,14 @@ bool LibraInspectCpuSpriteExternalScene(TConstArrayView<uint8> bytes,
     return true;
 }
 
-bool LibraReadCpuSpriteTopologyPackage(TConstArrayView<uint8> bytes,
-    liberafx::SpawnablePackage& package,
-    liberafx::topology::internal::CpuSpriteTopologyDescriptor& descriptor,
-    FString& error)
+// One version 7 billboard Sprite with the builtin:white texture. allowMaterial
+// additionally admits exactly one slot-0 Unreal material object path (LFRD 16
+// shared Sprite only); every other key, including textures/inputs, is refused.
+static bool ValidateCpuSpriteWhiteSceneCore(const std::string& scene,
+    const std::array<std::uint8_t, 16>& systemId, const std::array<std::uint8_t, 16>& rendererId,
+    bool allowMaterial, FString& materialPath, FString& error)
 {
-    auto candidate = liberafx::SpawnablePackage{};
-    auto operation = liberafx::topology::internal::CpuSpriteTopologyDescriptor{};
-    const auto status = liberafx::topology::internal::parseCpuSpriteTopologyPackage(
-        bytes.GetData(), bytes.Num(), candidate, operation);
-    if (status != liberafx::Result::Ok)
-    {
-        error = TEXT("Invalid or unsupported CPU Sprite topology carrier.");
-        return false;
-    }
-    // LFSA2 contains external resources. It is not safe to treat it as the
-    // legacy white scene until independent authority and draw lifetime are
-    // available. Core parsing alone never grants playback authorization.
-    if (operation.schemaVersion != 1)
-    {
-        error = TEXT("CPU Sprite topology external material profile is not yet authorized.");
-        return false;
-    }
-    const auto& scene = candidate.rootRenderConfiguration;
+    materialPath.Reset();
     if (scene.empty() || scene.size() > 1024 * 1024)
     {
         error = TEXT("CPU Sprite topology scene size is invalid.");
@@ -284,10 +270,16 @@ bool LibraReadCpuSpriteTopologyPackage(TConstArrayView<uint8> bytes,
     auto asset = FString{}, blend = FString{};
     auto scale = double{};
     auto billboard = false;
-    if (!Fields(draw, {TEXT("nodeId"), TEXT("rendererId"), TEXT("assetPath"), TEXT("blendMode"),
-            TEXT("drawScale"), TEXT("billboard"), TEXT("drawMatrixRowNodeIds"), TEXT("spriteAnimation")}) ||
-        !MatchesGuid(draw, TEXT("nodeId"), operation.systemId) ||
-        !MatchesGuid(draw, TEXT("rendererId"), operation.rendererId) ||
+    const auto hasMaterial = allowMaterial && draw->Values.Contains(TEXT("materials"));
+    const auto drawFields = hasMaterial
+        ? Fields(draw, {TEXT("nodeId"), TEXT("rendererId"), TEXT("assetPath"), TEXT("blendMode"),
+            TEXT("drawScale"), TEXT("billboard"), TEXT("drawMatrixRowNodeIds"), TEXT("spriteAnimation"),
+            TEXT("materials")})
+        : Fields(draw, {TEXT("nodeId"), TEXT("rendererId"), TEXT("assetPath"), TEXT("blendMode"),
+            TEXT("drawScale"), TEXT("billboard"), TEXT("drawMatrixRowNodeIds"), TEXT("spriteAnimation")});
+    if (!drawFields ||
+        !MatchesGuid(draw, TEXT("nodeId"), systemId) ||
+        !MatchesGuid(draw, TEXT("rendererId"), rendererId) ||
         !draw->TryGetStringField(TEXT("assetPath"), asset) ||
         !asset.Equals(TEXT("builtin:white"), ESearchCase::CaseSensitive) ||
         !draw->TryGetStringField(TEXT("blendMode"), blend) ||
@@ -299,6 +291,76 @@ bool LibraReadCpuSpriteTopologyPackage(TConstArrayView<uint8> bytes,
         !IsNull(draw, TEXT("drawMatrixRowNodeIds")) || !IsNull(draw, TEXT("spriteAnimation")))
     {
         error = TEXT("CPU Sprite topology scene, identities or material profile do not match.");
+        return false;
+    }
+    if (hasMaterial)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* materials = nullptr;
+        if (!draw->TryGetArrayField(TEXT("materials"), materials) || !materials || materials->Num() != 1 ||
+            !(*materials)[0].IsValid() || (*materials)[0]->Type != EJson::Object)
+        {
+            error = TEXT("Shared CPU Sprite requires exactly one material at slot zero.");
+            return false;
+        }
+        const auto material = (*materials)[0]->AsObject();
+        auto slot = double{};
+        auto path = FString{};
+        if (!Fields(material, {TEXT("slot"), TEXT("path")}) ||
+            !material->TryGetNumberField(TEXT("slot"), slot) || slot != 0 ||
+            !material->TryGetStringField(TEXT("path"), path) ||
+            (!path.StartsWith(TEXT("/Game/"), ESearchCase::CaseSensitive) &&
+             !path.StartsWith(TEXT("/Engine/"), ESearchCase::CaseSensitive)) ||
+            !FPackageName::IsValidObjectPath(path))
+        {
+            error = TEXT("Shared CPU Sprite material must be one Unreal object path at slot zero.");
+            return false;
+        }
+        materialPath = path;
+    }
+    error.Reset();
+    return true;
+}
+
+bool LibraValidateCpuSpriteWhiteScene(const std::string& scene,
+    const std::array<std::uint8_t, 16>& systemId, const std::array<std::uint8_t, 16>& rendererId,
+    FString& error)
+{
+    auto unusedMaterial = FString{};
+    return ValidateCpuSpriteWhiteSceneCore(scene, systemId, rendererId, false, unusedMaterial, error);
+}
+
+bool LibraValidateCpuRibbonSharedSpriteScene(const std::string& scene,
+    const std::array<std::uint8_t, 16>& systemId, const std::array<std::uint8_t, 16>& rendererId,
+    FString& materialPath, FString& error)
+{
+    return ValidateCpuSpriteWhiteSceneCore(scene, systemId, rendererId, true, materialPath, error);
+}
+
+bool LibraReadCpuSpriteTopologyPackage(TConstArrayView<uint8> bytes,
+    liberafx::SpawnablePackage& package,
+    liberafx::topology::internal::CpuSpriteTopologyDescriptor& descriptor,
+    FString& error)
+{
+    auto candidate = liberafx::SpawnablePackage{};
+    auto operation = liberafx::topology::internal::CpuSpriteTopologyDescriptor{};
+    const auto status = liberafx::topology::internal::parseCpuSpriteTopologyPackage(
+        bytes.GetData(), bytes.Num(), candidate, operation);
+    if (status != liberafx::Result::Ok)
+    {
+        error = TEXT("Invalid or unsupported CPU Sprite topology carrier.");
+        return false;
+    }
+    // LFSA2 contains external resources. It is not safe to treat it as the
+    // legacy white scene until independent authority and draw lifetime are
+    // available. Core parsing alone never grants playback authorization.
+    if (operation.schemaVersion != 1)
+    {
+        error = TEXT("CPU Sprite topology external material profile is not yet authorized.");
+        return false;
+    }
+    if (!LibraValidateCpuSpriteWhiteScene(candidate.rootRenderConfiguration,
+            operation.systemId, operation.rendererId, error))
+    {
         return false;
     }
     package = MoveTemp(candidate);

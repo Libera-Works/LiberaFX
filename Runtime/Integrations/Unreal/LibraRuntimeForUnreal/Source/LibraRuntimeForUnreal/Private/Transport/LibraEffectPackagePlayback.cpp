@@ -118,6 +118,7 @@ auto ULibraEffectComponent::PlayPackage(bool bRestart) -> ELibraRuntimeResult
     playback->PrivateRibbonProjectAuthority = PrivateRibbonProjectAuthority;
 #if WITH_EDITOR
     playback->bExperimentalCpuRibbonColorPreview = bExperimentalCpuRibbonColorPreview;
+    playback->bExperimentalCpuRibbonMaterialPreview = bExperimentalCpuRibbonMaterialPreview;
 #endif
     playback->EffectAxes = EffectAxes;
     playback->HostUnitsPerMetre = HostUnitsPerMetre;

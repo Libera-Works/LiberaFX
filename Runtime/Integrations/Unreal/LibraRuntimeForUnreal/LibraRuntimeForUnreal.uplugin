@@ -9,6 +9,9 @@
   "CanContainContent": true,
   "IsBetaVersion": true,
   "Installed": false,
+  "Plugins": [
+    { "Name": "ProceduralMeshComponent", "Enabled": true }
+  ],
   "Modules": [
     { "Name": "LibraRuntimeCore", "Type": "Runtime", "LoadingPhase": "Default" },
     { "Name": "LibraRuntimeForUnreal", "Type": "Runtime", "LoadingPhase": "Default" },

@@ -48,12 +48,35 @@ struct CpuRibbonPackageDescriptor final {
     std::uint32_t trailMaxParticles = 0, trailMaxPoints = 0;
     double trailMinDistance = 0;
     std::string engine, bindingFormat, materialBinding, materialContract;
+    // Schema 16 only. The author explicitly selected a second, distinct Sprite
+    // Draw on the same root system. The scene is opaque bounded UTF-8 here;
+    // the engine adapter must validate it as exactly one builtin:white-texture
+    // billboard Sprite whose nodeId/rendererId match systemId/spriteRendererId,
+    // with the builtin Sprite material or one slot-0 engine material path.
+    bool sharedSprite = false;
+    std::array<std::uint8_t, 16> spriteRendererId{};
+    std::string spriteScene;
 };
+
+inline constexpr auto cpuRibbonSharedSpriteSceneMaxBytes = std::size_t{4096};
 
 inline constexpr auto cpuRibbonProfileMaxKeys = std::size_t{32};
 inline constexpr auto cpuRibbonProfileSampling = RibbonProfileSampling{1, 1.0 / 16.0, 0};
 
 LIBRA_RUNTIME_CORE_API auto loadCpuRibbonPrivatePackage(
+    const std::uint8_t* bytes, std::size_t byteCount,
+    const char* expectedEngine, const char* expectedBindingFormat,
+    const std::uint8_t expectedProjectId[16], SpawnablePackage& package,
+    CpuRibbonPackageDescriptor& descriptor) noexcept -> Result;
+
+// Unreal cooked artifact reader. Accepts everything the private reader above
+// accepts plus LFRD schema 16: the schema 2 layout (Single, policy 1, flags 0,
+// unreal.cpu-unlit-translucent-rgba-uv0-v1) followed by the explicitly
+// selected Sprite renderer UUID, u32 scene byte length (1..4096) and the
+// Sprite-only render scene bytes. The Sprite renderer must be nonzero and
+// differ from the Ribbon renderer. The ordinary private reader rejects 16 so
+// no caller can silently ignore the Sprite consumer. Parsing is not approval.
+LIBRA_RUNTIME_CORE_API auto loadCpuRibbonUnrealArtifactPackage(
     const std::uint8_t* bytes, std::size_t byteCount,
     const char* expectedEngine, const char* expectedBindingFormat,
     const std::uint8_t expectedProjectId[16], SpawnablePackage& package,

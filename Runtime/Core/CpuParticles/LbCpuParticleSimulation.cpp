@@ -216,6 +216,16 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     {
         readSnapshot.capture(particleData, capacity);
     }
+    // Every Nearby Particles query in this step (update and spawn) reads this
+    // start-of-step snapshot, matching Read Particle By ID's snapshot.
+    if (usesNeighbors)
+    {
+        const auto captured = neighborIndex.capture(particleData, capacity);
+        if (captured != Result::Ok)
+        {
+            return captured;
+        }
+    }
     // Plans contain only isolated numeric work and a linear local mutation chain.
     if (updateBatch.enabled && incomingCount == 0)
     {

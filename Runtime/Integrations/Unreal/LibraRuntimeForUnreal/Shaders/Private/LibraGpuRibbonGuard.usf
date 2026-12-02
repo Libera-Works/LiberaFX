@@ -3,6 +3,8 @@
 StructuredBuffer<uint> MeshState, ParticleReceipt, ParticleSelector, PreviousGuard, PreviousReceipt;
 StructuredBuffer<uint> PreviousMeshState;
 RWStructuredBuffer<uint> Guard;
+// UE-only indexed submission arguments; NOT part of the portable Guard wire.
+RWStructuredBuffer<uint> DrawArgs;
 uint4 ExpectedScopeNonce;
 uint Capacity, ExpectedSelector, Bootstrap, Planes, Profile, TrailPoints;
 bool ribbonCount(uint edges,uint vertices)
@@ -11,7 +13,11 @@ bool ribbonCount(uint edges,uint vertices)
         vertices<=edges*6u*Planes*(Profile!=0u?16u:1u) && vertices%(6u*Planes)==0u;
 }
 uint target(uint source) { return (((source>>1u)+1u)<<1u)|((source&1u)^1u); }
-void rejectGuard() { uint ignored; InterlockedOr(Guard[0],2u,ignored); }
+void rejectGuard()
+{
+    DrawArgs[0]=0u; DrawArgs[1]=0u;
+    uint ignored; InterlockedOr(Guard[0],2u,ignored);
+}
 [numthreads(1,1,1)]
 void MainCS(uint3 group : SV_GroupID)
 {
@@ -19,6 +25,7 @@ void MainCS(uint3 group : SV_GroupID)
     if ((Planes!=1u && Planes!=2u) || Profile>1u ||
         (TrailPoints!=0u && (TrailPoints<2u || TrailPoints>8u || Capacity>64u)) ||
         n!=(Planes==2u || Profile!=0u || TrailPoints!=0u?12u:8u) || s!=4u) return;
+    DrawArgs.GetDimensions(n,s); if (n!=5u || s!=4u) return;
     if (Guard[0]==1u) return; // Frozen, exactly one group/one dispatch per owner.
     uint before; InterlockedCompareExchange(Guard[0],0u,4u,before);
     if (before!=0u) { rejectGuard(); return; }
@@ -75,6 +82,11 @@ void MainCS(uint3 group : SV_GroupID)
     {
         Guard[8]=MeshState[15]; Guard[9]=1u; Guard[10]=0u; Guard[11]=0u;
     }
+    // Exactly the validated, fully written prefix. Empty/rejected candidates
+    // issue no triangles, including plain Single Chain (formerly capacity*2).
+    // IndexCount, InstanceCount, StartIndex, signed BaseVertex, StartInstance.
+    DrawArgs[0]=MeshState[15]; DrawArgs[1]=1u;
+    DrawArgs[2]=0u; DrawArgs[3]=0u; DrawArgs[4]=0u;
     DeviceMemoryBarrier();
     InterlockedCompareExchange(Guard[0],4u,1u,before);
     if (before!=4u)

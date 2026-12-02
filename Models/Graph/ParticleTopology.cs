@@ -212,6 +212,8 @@ public static class ParticleTopology
 
     public static void RejectUnsupported(GraphSnapshot graph)
     {
+        if (CpuParticleSchema.ContainsSharedRendererRoles(graph))
+            throw new InvalidDataException("Experimental CPU Ribbon and Sprite role connections require their dedicated export.");
         CpuSpriteTopology.RejectUnsupported(graph);
         var draft = EnumerateDrafts(graph).FirstOrDefault();
         if (draft is not null)

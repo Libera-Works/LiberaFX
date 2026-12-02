@@ -40,10 +40,28 @@ All profile/normal-float/underflow/key/order bounds stay v12/v13.
 All old raw/v8..13 reject Trail extensions; no default/policy/mode fallback.
 No automatic CPU LFXP7/LFRD10/11 conversion or shared wire is implied.
 
-Root identity only: authored local and adapter world coordinates coincide
-because placement/axes/units/transform are the existing strict identity
-contract. Actor motion/nonidentity/child/nested scope is unsupported, not
-silently treated as particle motion or child-local time.
+Root World, IDENTITY ACTOR ONLY for both cooked and diagnostic paths: position
+exactly zero, identity rotation and unit scale, with native axes/units. The
+earlier non-origin Actor continuation is WITHDRAWN for precision safety. The
+shared GT helper rejects any nonzero double translation BEFORE float narrowing,
+including small values that could narrow to zero. Never clamp/rebase/move an
+actor or post-transform sealed World particles/history. Begin, Component
+configuration, Tick, failure query, paused/disabled-tick GT view guard and
+Details assignment all use this restriction with a visible precision warning.
+
+UNRESOLVED: particles, Trail samples and vertices still store absolute World
+float positions. X=2097152 has upward ULP .25; a 1/60 step or width .1 offset
+can disappear before VS pre-view translation, which cannot restore lost bits.
+Identity Actor placement is NOT a general precision guarantee: authored
+positions or particles travelling far from that actor can reach the same
+problem. Arbitrarily small widths/speeds/sub-ULP arithmetic are not all detected
+or guaranteed, even near origin. No arbitrary coordinate cap proves otherwise.
+A proper relative-origin design must cover interpreter semantics, historical
+samples, geometry, projection and immutable generation ownership together.
+Simply subtracting an origin changes arbitrary World expressions (for example
+emitterPosition*.5) and is not compatible with this untagged float3 IR.
+Rotation/scale, child/nested/local space remain unsupported; Editor/PIE actual
+material remains denied. No GPU readback or precision fix is claimed.
 
 Actual GPU history
 ------------------

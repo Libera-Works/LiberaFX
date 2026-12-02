@@ -2,6 +2,7 @@
 #include "LibraGpuRibbonCookedFactory.h"
 #include "Assets/LibraGpuRibbonCookedAsset.h"
 #include "Components/LibraEffectComponent.h"
+#include "Gpu/LibraGpuRibbonPlacement.h"
 #include "DetailLayoutBuilder.h"
 #include "DetailCategoryBuilder.h"
 #include "DetailWidgetRow.h"
@@ -60,20 +61,22 @@ void FLibraGpuRibbonCookedDetails::CustomizeDetails(IDetailLayoutBuilder& builde
         .WholeRowContent()
         [
             SNew(SButton).Text(NSLOCTEXT("LibraGpuRibbon", "CookedPlace", "Assign to selected actor's existing Libra Effect..."))
-            .ToolTipText(NSLOCTEXT("LibraGpuRibbon", "CookedPlaceTip", "Explicitly replaces Package/GpuEffect and sets native coordinates (1,2,3)/1. Does not add a particle component, move actors, discard bindings or allow PIE material playback."))
+            .ToolTipText(NSLOCTEXT("LibraGpuRibbon", "CookedPlaceTip", "Requires identity placement (position exactly zero, identity rotation, unit scale). Non-origin placement/motion is disabled pending precision-safe relative storage. Origin placement does not guarantee distant particle or sub-ULP accuracy. Replaces Package/GpuEffect and sets native coordinates (1,2,3)/1; never relocates actors or allows PIE material playback."))
             .OnClicked_Lambda([source]()
             {
                 auto actor = GEditor && !GEditor->PlayWorld ? GEditor->GetSelectedActors()->GetTop<AActor>() : nullptr;
                 const auto component = actor ? actor->FindComponentByClass<ULibraEffectComponent>() : nullptr;
-                if (!source.IsValid() || !component || !actor->GetActorTransform().Equals(FTransform::Identity, 0.0) ||
+                auto emitterPosition = FVector3f::ZeroVector;
+                if (!source.IsValid() || !component ||
+                    !LibraGpuPrivate::captureWorldRibbonEmitterPosition(actor->GetActorTransform(), emitterPosition) ||
                     !component->AssetBindings.IsEmpty() || component->EffectCameraOverride)
                 {
                     FMessageDialog::Open(EAppMsgType::Ok, NSLOCTEXT("LibraGpuRibbon", "CookedPlaceRejected",
-                        "Select an identity-transform actor with an existing Libra Effect component, no AssetBindings or camera override. Nothing was added, moved or cleared."));
+                        "Select an identity-placed actor (position exactly zero, identity rotation, unit scale) with an existing Libra Effect, no AssetBindings or camera override. Non-origin placement/motion is disabled because absolute World float storage can lose widths/movement. Origin placement is not a general precision guarantee. Nothing was added, moved or cleared."));
                     return FReply::Handled();
                 }
                 if (FMessageDialog::Open(EAppMsgType::YesNo, NSLOCTEXT("LibraGpuRibbon", "CookedPlaceConfirm",
-                    "Replace this Libra Effect's Package/GpuEffect and set native-world axes (1,2,3), units=1? Actual material play remains cooked-only; Editor/PIE will reject.")) != EAppReturnType::Yes)
+                    "Replace this Libra Effect's Package/GpuEffect and set native-world axes (1,2,3), units=1? Identity placement is required; moving the actor closes playback. Even at the origin, particles travelling far away or sub-ULP widths/movement can lose precision. Actual material play remains cooked-only; Editor/PIE will reject.")) != EAppReturnType::Yes)
                 {
                     return FReply::Handled();
                 }

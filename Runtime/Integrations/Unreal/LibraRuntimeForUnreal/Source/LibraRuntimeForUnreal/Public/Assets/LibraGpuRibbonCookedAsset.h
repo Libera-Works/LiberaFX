@@ -13,7 +13,9 @@ class LIBRARUNTIMEFORUNREAL_API ULibraGpuRibbonCookedAsset : public ULibraGpuEff
     GENERATED_BODY()
 public:
     ULibraGpuRibbonCookedAsset();
-    UPROPERTY(VisibleAnywhere, Category = "Experimental cooked GPU Ribbon")
+    // Current implementation warning, not author data. Older saved assets must
+    // not restore the withdrawn translation/precision claim over this default.
+    UPROPERTY(VisibleAnywhere, Transient, Category = "Experimental cooked GPU Ribbon")
     FText Limitations;
     UPROPERTY(VisibleAnywhere, Transient, Category = "Experimental cooked GPU Ribbon")
     FString LastRegistrationError;

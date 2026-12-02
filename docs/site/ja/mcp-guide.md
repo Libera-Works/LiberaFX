@@ -91,15 +91,15 @@ Unity の通常 `.lfxp` インポーターはこの非公開パッケージを�
 
 `libera_graph_set_cpu_ribbon_width_wave` は null で無効化、または `{amplitude,distanceCycles,cyclesPerSecond,phaseCycles}` でルート CPU の波を有効化します。幅プロファイルがない場合は明示的な恒等カーブを作成します。`libera_graph_reset_cpu_ribbon_width_profile` は幅プロファイルと波を削除します。波のシークは未対応で、UE 動作は未検証です。
 
-`libera_graph_export_cpu_ribbon_material_experiment` は別の Unreal cooked 限定素材実験です。従来 CPU Single は下書きのないルート、Cross または幅プロファイルは明示的なソースが必要です。いずれも実際の Unreal 素材対応付けとリソース識別対応 Unreal 接続1つを必要とし、relation は1に固定します。付属ファイルは独立したプロジェクト・素材権限の承認ではありません。既存ファイルを上書きせず、グラフ限定チャットでは使用できません。
+`libera_graph_export_cpu_ribbon_material_experiment` は、opt-in の PIE プレビューまたは独立承認を要する cooked 再生用の、別の未検証 Unreal CPU 素材実験を出力します。明示的な CPU ソースで Single、Cross、Trail、幅プロファイルを使用でき、下書きのない従来 Single も受け付けます。いずれも実際の Unreal 素材対応付けとリソース識別対応 Unreal 接続1つを必要とし、relation は1に固定します。PIE でもインポート済み素材 mapping とプロジェクト素材権限が必要で、cooked 再生にはさらにアーティファクトとホストの承認が必要です。付属ファイルは承認ではありません。既存ファイルを上書きせず、グラフ限定チャットでは使用できません。手順と制限は [CPU パーティクル](cpu-particles.md)を参照してください。
 
 `gpu_set_ribbon_width_profile` はルート GPU の幅プロファイルと任意の波を1回で編集します。`profile` は null または `{widthScale,keys:[{distance,value,inSlope,outSlope,inWeight,outWeight,interpolation}]}`、補間は整数0（一定）・1（線形）・2（三次）です。`wave` は null または `{amplitude,distanceCycles,cyclesPerSecond,phaseCycles}` です。プロファイルなしの波は明示的な恒等プロファイルを作り、両方 null は両方削除します。キーの範囲は CPU と同じですが、非ゼロ値の float アンダーフローや非正規数への変換と float 化後に重複する距離は拒否します。波の範囲・サンプリング・スコープ・制限と未検証状態は [GPU パーティクル](gpu-particles.md)を参照してください。
 
 `libera_graph_set_cpu_ribbon_trail` は有効なルート CPU ソースの出生順 Chain と粒子ごとの Trail を切り替え、`maxParticles`（1～64）、`maxPoints`（2～8）、`minDistance`（0.0001～10000）を1回で編集します。UE private 経路は未検証で、固定容量を超える設定は拒否されます。通常出力・逆方向シークは未対応で、GPU Trail は別の private 設定です。[CPU パーティクル](cpu-particles.md)を参照してください。
 
-`gpu_set_ribbon_trail` は GPU Trail と出生順 Chain の切り替え、および `maxParticles`・`maxPoints`・`minDistance` の設定を1回で行います。GPU の `maxParticles` は現在の容量と同じ1～64、点数は2～8、距離は0.0001～10000です。CPU と異なり Trail 有効中は容量を変更できません。GPU float 精度、ルート恒等変換の UE 5.8 DX12 限定、未検証の性能や出力制限は [GPU パーティクル](gpu-particles.md)を参照してください。
+`gpu_set_ribbon_trail` は GPU Trail と出生順 Chain の切り替え、および `maxParticles`・`maxPoints`・`minDistance` の設定を1回で行います。GPU の `maxParticles` は現在の容量と同じ1～64、点数は2～8、距離は0.0001～10000です。CPU と異なり Trail 有効中は容量を変更できません。未検証の UE 5.8 DX12 PIE 色診断と cooked 素材経路はいずれも Actor の恒等変換が必要で、位置は厳密に0です。原点以外は精度を保つ対応まで拒否します。原点限定でも作者が作る大座標や ULP 未満の移動・幅の精度は保証されません。制限と未検証の性能は [GPU パーティクル](gpu-particles.md)を参照してください。
 
-`libera_graph_export_gpu_ribbon_material_experiment` は別形式の未検証 GPU cooked 限定 `.lfxp` と付属ファイルを作成します（従来 Single v9、Cross v11、幅プロファイル v13）。既存の `gpu_enable_ribbon_diagnostic` は共通の実験的ソースを有効にする操作で、素材の承認ではありません。素材出力では Engine Material を GPU Particle に接続し、実際の Unreal 素材を登録してください。PIE 診断（Single v8、Cross v10、幅プロファイル v12）ではルートに GPU Particle だけが必要です。どちらの出力も Unreal 接続を必要とし、上書きせず、通常出力とは別です。cooked 素材には Unreal 側で独立して信頼したアーティファクト・プロジェクト・素材・限定ホストの承認が必要で、ハッシュはコンパイラー由来や承認の証明ではありません。この出力ツールはグラフ限定チャットでは使用できません。
+`libera_graph_export_gpu_ribbon_material_experiment` は別形式の未検証 GPU cooked 限定 `.lfxp` と付属ファイルを作成します（従来 Single v9、Cross v11、幅プロファイル v13）。既存の `gpu_enable_ribbon_diagnostic` は共通の実験的ソースを有効にする操作で、素材の承認ではありません。素材出力では Engine Material を GPU Particle に接続し、実際の Unreal 素材を登録してください。PIE 診断（Single v8、Cross v10、幅プロファイル v12）ではルートに GPU Particle だけが必要です。どちらの出力も Unreal 接続を必要とし、上書きせず、通常出力とは別です。cooked 素材には Unreal 側で独立して信頼したアーティファクト・プロジェクト・素材・限定ホストの承認が必要で、ハッシュはコンパイラー由来や承認の証明ではありません。cooked のソース経路は精度を保つ対応まで原点以外の Actor 配置・回転・スケール変更を拒否します。PIE の実素材再生は未対応です。再生と画素は未検証です。この出力ツールはグラフ限定チャットでは使用できません。
 
 現在、リボンのエンジン別出力先はありません。Unreal・Unity・Godot のいずれでも下書きのコンパイルは拒否されます。エンジン別の実装作業だけでは機能は有効になりません。
 

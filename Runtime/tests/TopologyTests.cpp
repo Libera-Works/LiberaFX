@@ -1,7 +1,9 @@
 #include "liberafx/LbTopology.h"
 #include "liberafx/LbTopologyComponents.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <initializer_list>
 #include <limits>
 #include <utility>
@@ -460,6 +462,146 @@ void snapshotPropagationCases()
         output.data() + 1, 5, written) == Result::InvalidHandle && written == 0);
 }
 
+// Independent edge-by-edge reference for valid, finite fixtures. Compare even
+// the discarded output prefix: budget and scratch errors can compete mid-node.
+Result referencePropagation(View view, const double* values, Direction direction, bool filter,
+    std::uint32_t relation, Aggregate operation, bool self, EmptyNeighbors empty,
+    std::size_t budget, std::size_t scratchCount, double* output, std::size_t& written)
+{
+    written = 0;
+    auto scratch = std::array<std::size_t, 32>{};
+    for (auto node = std::size_t{}; node < view.nodeCount; ++node)
+    {
+        if (budget == 0) return Result::InstructionBudgetExceeded;
+        --budget;
+        auto count = std::size_t{};
+        if (self)
+        {
+            if (count == scratchCount) return Result::InsufficientWork;
+            scratch[count++] = node;
+        }
+        for (auto e = std::size_t{}; e < view.edgeCount; ++e)
+        {
+            if (budget == 0) return Result::InstructionBudgetExceeded;
+            --budget;
+            const auto& edge = view.edges[e];
+            if (filter && edge.relation != relation) continue;
+            auto other = view.nodeCount;
+            if (edge.source == node && (!edge.directed || direction != Direction::Incoming))
+                other = edge.target;
+            else if (edge.target == node && (!edge.directed || direction != Direction::Outgoing))
+                other = edge.source;
+            if (other == view.nodeCount) continue;
+            if (count == scratchCount) return Result::InsufficientWork;
+            scratch[count++] = other;
+        }
+        std::sort(scratch.begin(), scratch.begin() + count);
+        auto uniqueCount = std::size_t{};
+        auto value = double{};
+        for (auto i = std::size_t{}; i < count; ++i)
+        {
+            if (i && scratch[i] == scratch[i - 1]) continue;
+            auto input = values[scratch[i]];
+            if (!uniqueCount) value = input;
+            else if (operation == Aggregate::Minimum) value = std::min(value, input);
+            else if (operation == Aggregate::Maximum) value = std::max(value, input);
+            else value += input;
+            if (!std::isfinite(value)) return Result::ArithmeticOverflow;
+            ++uniqueCount;
+        }
+        if (!uniqueCount)
+        {
+            if (empty == EmptyNeighbors::Error) return Result::InvalidArgument;
+            value = empty == EmptyNeighbors::KeepInput ? values[node] : 0;
+        }
+        else if (operation == Aggregate::Average)
+            value /= static_cast<double>(uniqueCount);
+        output[node] = value;
+    }
+    written = view.nodeCount;
+    return Result::Ok;
+}
+
+void orderedPropagationCases()
+{
+    auto nodes = std::array<Node, 21>{};
+    for (auto i = std::size_t{}; i < nodes.size(); ++i)
+        nodes[i] = makeNode(i + 1, static_cast<double>(i), 0, 0);
+    auto edges = std::array<Edge, 21>{};
+    // Both endpoints are nondecreasing. Includes a parallel edge, mixed
+    // direction, mixed relations, a high-degree node, and an isolated node.
+    auto put = [&](std::size_t i, std::size_t source, std::size_t target) {
+        edges[i] = Edge{source, target, i % 2 ? 7u : 8u, 1, i % 3 != 0,
+            nodes[source].ref, nodes[target].ref};
+    };
+    put(0, 0, 1);
+    put(1, 0, 1);
+    put(2, 0, 2);
+    for (auto i = std::size_t{3}; i < edges.size(); ++i)
+        put(i, i - 2, i - 1);
+    auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
+    auto values = std::array<double, 21>{};
+    for (auto i = std::size_t{}; i < values.size(); ++i)
+        values[i] = static_cast<double>(i + 1);
+    values[0] = 1e16;
+    values[1] = -1e16;
+    values[2] = 1;
+    values[20] = -0.0;
+    auto scratch = std::array<std::size_t, 34>{};
+    auto actual = std::array<double, 23>{};
+    auto expected = std::array<double, 23>{};
+    constexpr auto guard = (std::numeric_limits<std::size_t>::max)();
+    auto check = [&](Direction direction, bool filter, Aggregate op, bool self,
+        EmptyNeighbors empty, std::size_t budget, std::size_t scratchCount) {
+        actual.fill(-123);
+        expected.fill(-123);
+        scratch.fill(guard);
+        auto actualWritten = std::size_t{99};
+        auto expectedWritten = std::size_t{99};
+        auto reference = referencePropagation(view, values.data(), direction, filter, 7, op, self,
+            empty, budget, scratchCount, expected.data() + 1, expectedWritten);
+        auto result = propagateNeighbors(view, values.data(), values.size(), direction, filter, 7,
+            op, self, empty, budget, scratch.data() + 1, scratchCount,
+            actual.data() + 1, nodes.size(), actualWritten);
+        assert(result == reference && actualWritten == expectedWritten);
+        assert(std::memcmp(actual.data(), expected.data(), actual.size() * sizeof(double)) == 0);
+        assert(scratch.front() == guard && scratch[scratchCount + 1] == guard);
+    };
+    auto fullBudget = nodes.size() * (edges.size() + 1);
+    for (auto direction : {Direction::Outgoing, Direction::Incoming, Direction::Either})
+        for (auto filter : {false, true})
+            for (auto op : {Aggregate::Sum, Aggregate::Average, Aggregate::Minimum, Aggregate::Maximum})
+                for (auto self : {false, true})
+                    for (auto empty : {EmptyNeighbors::Error, EmptyNeighbors::KeepInput, EmptyNeighbors::Zero})
+                        for (auto budget : {std::size_t{0}, std::size_t{21}, std::size_t{22},
+                            std::size_t{23}, std::size_t{45}, fullBudget - 1, fullBudget})
+                            for (auto capacity : {std::size_t{0}, std::size_t{1},
+                                std::size_t{2}, std::size_t{3}, std::size_t{22}})
+                                check(direction, filter, op, self, empty, budget, capacity);
+    // Exercise every possible budget boundary with and without a short scratch.
+    for (auto budget = std::size_t{}; budget <= fullBudget; ++budget)
+        for (auto capacity : {std::size_t{1}, std::size_t{22}})
+            check(Direction::Either, false, Aggregate::Sum, true,
+                EmptyNeighbors::KeepInput, budget, capacity);
+    values[0] = values[1] = (std::numeric_limits<double>::max)();
+    check(Direction::Incoming, false, Aggregate::Sum, true,
+        EmptyNeighbors::KeepInput, fullBudget, 22);
+    // Break only one endpoint column at a time; each must fall back.
+    std::swap(edges[1], edges[2]);
+    check(Direction::Outgoing, false, Aggregate::Maximum, false,
+        EmptyNeighbors::KeepInput, fullBudget, 22);
+    std::swap(edges[1], edges[2]);
+    std::swap(edges[2], edges[3]);
+    check(Direction::Incoming, false, Aggregate::Minimum, false,
+        EmptyNeighbors::KeepInput, fullBudget, 22);
+    std::swap(edges[2], edges[3]);
+    // A nonmonotone edge array takes the ordinary scan path.
+    std::swap(edges[0], edges[edges.size() - 1]);
+    for (auto budget : {std::size_t{22}, fullBudget - 1, fullBudget})
+        check(Direction::Either, true, Aggregate::Average, false,
+            EmptyNeighbors::Zero, budget, 22);
+}
+
 void propagationFailureCases()
 {
     auto nodes = std::array<Node, 3>{makeNode(1, 0, 0, 0), makeNode(2, 1, 0, 0),
@@ -714,6 +856,7 @@ int main()
     liberafx::topology_tests::boundaryAndTieCases();
     liberafx::topology_tests::scratchBoundaryCases();
     liberafx::topology_tests::snapshotPropagationCases();
+    liberafx::topology_tests::orderedPropagationCases();
     liberafx::topology_tests::propagationFailureCases();
     liberafx::topology_tests::connectedComponentCases();
 }

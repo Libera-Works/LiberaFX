@@ -36,7 +36,7 @@ public sealed class GpuParticleMcpTools
             capacityMax = 256, staticSpawnRateRequired = true, materialDisplayed = false,
             modes = new[] { "Single", "Cross" }, widthProfile = "1..32 normalized-distance keys; UE-only, float precision",
             widthWave = "optional amplitude/distanceCycles/cyclesPerSecond/phaseCycles",
-            trail = "optional per-particle actual history, UE root identity only; maxParticles must equal capacity 1..64, maxPoints 2..8, minDistance 0.0001..10000; seek unsupported",
+            trail = "optional per-particle actual history; PIE diagnostic and cooked material require root identity placement including exact origin; non-origin rejected pending precision-safe support; origin alone does not guarantee large-world or sub-ULP precision; maxParticles equals capacity 1..64, maxPoints 2..8, minDistance 0.0001..10000; seek unsupported; unverified",
             normalExport = false
         },
         futureUnsupported = new[] { "RenderStartTexture", "ComputePass", "Quaternion" },
@@ -110,7 +110,7 @@ public sealed class GpuParticleMcpTools
             });
 
     [McpServerTool(Name = "gpu_set_ribbon_trail", Destructive = false, OpenWorld = false)]
-    [Description("Select per-particle GPU Trail or sequential Chain, or edit Trail limits as one undoable edit. Unreal root identity only; runtime unverified, no normal export or seek. GPU maxParticles must equal capacity, unlike CPU.")]
+    [Description("Select per-particle GPU Trail or sequential Chain, or edit Trail limits as one undoable edit. Unreal root only; PIE color diagnostic and cooked material require exact origin, identity rotation and unit scale. Non-origin placement is rejected pending precision-safe support; origin does not guarantee large-world or sub-ULP precision. Runtime unverified, no normal export or seek. GPU maxParticles must equal capacity, unlike CPU.")]
     public static Task<string> SetRibbonTrail(ActiveGraphProvider activeGraph,
         [Description("Root GPU Particle GUID.")] string nodeId,
         [Description("True enables or updates Trail; false selects Chain.")] bool enabled,

@@ -4,6 +4,8 @@
 #include "LibraSpawnableAsset.h"
 #include "LibraSpawnableComponent.h"
 #include "LibraEffectComponent.h"
+#include "LibraCpuRibbonSceneRenderer.h"
+#include "LibraSpawnableRenderState.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
@@ -175,6 +177,138 @@ bool FLibraCpuSpriteTopologyFixtureTest::RunTest(const FString&)
     effect->AssetBindings.Add(binding);
     actor->AddInstanceComponent(effect);
     effect->RegisterComponent();
+    {
+        auto* sharedOwner = NewObject<ULibraSpawnableComponent>(actor);
+        sharedOwner->bAutoPlay = false;
+        sharedOwner->Package = asset;
+        sharedOwner->EffectCameraOverride = camera;
+        sharedOwner->AssetBindings.Add(binding);
+        actor->AddInstanceComponent(sharedOwner);
+        sharedOwner->RegisterComponent();
+        auto sharedPackage = liberafx::SpawnablePackage{};
+        auto sharedDescriptor = liberafx::topology::internal::CpuSpriteTopologyDescriptor{};
+        if (!TestTrue(TEXT("Re-read the validated fixture for the shared boundary"),
+            LibraReadCpuSpriteTopologyPackage(bytes, sharedPackage, sharedDescriptor, error)))
+        {
+            return false;
+        }
+        auto sprite = MakeUnique<FLibraSpawnableRenderState>(*sharedOwner);
+        if (!TestTrue(TEXT("Prepare the existing root Sprite batch"),
+            sprite->PreparePrivateCpuSpriteTopology(sharedPackage) && sprite->Spawn(FGuid{}, 0, 0, 0)))
+        {
+            return false;
+        }
+        TestFalse(TEXT("Shared Sprite staging is not admitted in an Editor build"),
+            sprite->StagePrivateSharedCpuSprite(0, nullptr, 0, FGuid::NewGuid(), FMatrix::Identity, true));
+        TestFalse(TEXT("A rejected Sprite stage cannot be published"),
+            sprite->PublishPrivateSharedCpuSprite());
+        TestEqual(TEXT("Rejected staging submits no Sprite primitive"), sprite->NativeDrawPrimitiveCount(), 0);
+        TestTrue(TEXT("Create an unsupported additional root Sprite instance"),
+            sprite->Spawn(FGuid{}, 1, 0, 0));
+        auto options = liberafx::SpawnableHostOptions{};
+        options.cpuTopologyJournal = true;
+        options.cpuTopologyRequireCoordinator = true;
+        options.cpuTopologyJournalCapacityPerSystem = 512;
+        auto limits = liberafx::topology::CpuRibbonLimits{512, 768, 768, 1, 256, 512, 256, 1024, 3072};
+        auto consumer = std::shared_ptr<liberafx::topology::CpuRibbonCpuConsumer>{};
+        if (!TestTrue(TEXT("Create one shared CPU Host"),
+            liberafx::topology::CpuRibbonCpuConsumer::create(
+                MoveTemp(sharedPackage), options, 1, limits, 1, 1024, 3072, consumer) == liberafx::Result::Ok))
+        {
+            return false;
+        }
+        auto* spriteView = sprite.Get();
+        auto shared = FLibraCpuRibbonSpriteConsumer{
+            consumer, MakeUnique<FLibraCpuRibbonSceneRenderer>(), MoveTemp(sprite)};
+        auto retryable = true;
+        auto draw = liberafx::DrawCommand{};
+        draw.material.value = 1;
+        const auto status = shared.Advance(sharedDescriptor.systemId.data(), 1,
+            liberafx::topology::RibbonMode::Single, {}, false, {}, draw, {}, 0, 0,
+            FMatrix::Identity, true, retryable);
+        TestTrue(TEXT("Missing Ribbon scene fails the shared frame"), status != liberafx::Result::Ok && !retryable);
+        TestEqual(TEXT("Ribbon preparation failure retires every Sprite instance"), spriteView->DrawCount(), 0);
+        auto ticket = std::uint64_t{};
+        TestTrue(TEXT("Failure closes shared Host frame admission"),
+            consumer->reserveDetachedCopy(0, ticket) != liberafx::Result::Ok);
+        TestTrue(TEXT("Stopped shared boundary cannot validate a frame"),
+            shared.ValidateCurrent() != liberafx::Result::Ok);
+
+        auto stopPackage = liberafx::SpawnablePackage{};
+        if (!TestTrue(TEXT("Re-read the fixture for a stop failure"),
+            LibraReadCpuSpriteTopologyPackage(bytes, stopPackage, sharedDescriptor, error)))
+        {
+            return false;
+        }
+        auto stopSprite = MakeUnique<FLibraSpawnableRenderState>(*sharedOwner);
+        auto stopConsumer = std::shared_ptr<liberafx::topology::CpuRibbonCpuConsumer>{};
+        if (!TestTrue(TEXT("Prepare the independent stop fixture"),
+            stopSprite->PreparePrivateCpuSpriteTopology(stopPackage) &&
+            stopSprite->Spawn(FGuid{}, 0, 0, 0) &&
+            liberafx::topology::CpuRibbonCpuConsumer::create(
+                MoveTemp(stopPackage), options, 1, limits, 1, 1024, 3072, stopConsumer) == liberafx::Result::Ok))
+        {
+            return false;
+        }
+        auto reserved = std::uint64_t{};
+        if (!TestTrue(TEXT("Reserve a pending detached frame"),
+            stopConsumer->reserveDetachedCopy(0, reserved) == liberafx::Result::Ok))
+        {
+            return false;
+        }
+        auto* stopSpriteView = stopSprite.Get();
+        auto stopShared = FLibraCpuRibbonSpriteConsumer{
+            stopConsumer, MakeUnique<FLibraCpuRibbonSceneRenderer>(), MoveTemp(stopSprite)};
+        TestTrue(TEXT("Busy Host stop is reported"), stopShared.Stop() == liberafx::Result::Busy);
+        TestEqual(TEXT("Busy Host stop still retires Sprite"), stopSpriteView->DrawCount(), 0);
+        TestTrue(TEXT("Closed admission permits abandoning the unused reservation"),
+            stopConsumer->abandonFrame(reserved) == liberafx::Result::Ok);
+        TestTrue(TEXT("Host stop can complete after the reservation is retired"),
+            stopShared.Stop() == liberafx::Result::Ok);
+
+        auto forcePackage = liberafx::SpawnablePackage{};
+        if (!TestTrue(TEXT("Re-read the fixture for a force failure"),
+            LibraReadCpuSpriteTopologyPackage(bytes, forcePackage, sharedDescriptor, error)))
+        {
+            return false;
+        }
+        auto forceSprite = MakeUnique<FLibraSpawnableRenderState>(*sharedOwner);
+        auto forceConsumer = std::shared_ptr<liberafx::topology::CpuRibbonCpuConsumer>{};
+        if (!TestTrue(TEXT("Prepare the independent force fixture"),
+            forceSprite->PreparePrivateCpuSpriteTopology(forcePackage) &&
+            forceSprite->Spawn(FGuid{}, 0, 0, 0) &&
+            liberafx::topology::CpuRibbonCpuConsumer::create(
+                MoveTemp(forcePackage), options, 1, limits, 1, 1024, 3072, forceConsumer) == liberafx::Result::Ok))
+        {
+            return false;
+        }
+        auto forceReserved = std::uint64_t{};
+        if (!TestTrue(TEXT("Reserve a pending force frame"),
+            forceConsumer->reserveDetachedCopy(0, forceReserved) == liberafx::Result::Ok))
+        {
+            return false;
+        }
+        auto* forceSpriteView = forceSprite.Get();
+        auto forceShared = FLibraCpuRibbonSpriteConsumer{
+            forceConsumer, MakeUnique<FLibraCpuRibbonSceneRenderer>(), MoveTemp(forceSprite)};
+        TestTrue(TEXT("Busy Host force is reported"), forceShared.Stop(true) == liberafx::Result::Busy);
+        TestEqual(TEXT("Busy Host force still retires Sprite"), forceSpriteView->DrawCount(), 0);
+        TestTrue(TEXT("Force admission permits abandoning the unused reservation"),
+            forceConsumer->abandonFrame(forceReserved) == liberafx::Result::Ok);
+        TestTrue(TEXT("Host force can complete after the reservation is retired"),
+            forceShared.Stop(true) == liberafx::Result::Ok);
+        auto event = liberafx::SpawnableHostEvent{};
+        auto serial = std::uint64_t{};
+        auto available = false;
+        TestTrue(TEXT("Shared force preserves the Host force event"),
+            forceConsumer->peekHostEvent(event, serial, available) == liberafx::Result::Ok &&
+            available && event.kind == liberafx::SpawnableHostEventKind::ForceTerminated);
+        if (available)
+        {
+            TestTrue(TEXT("Shared force event is acknowledged"),
+                forceConsumer->acknowledgeHostEvent(serial) == liberafx::Result::Ok);
+        }
+    }
     if (!TestEqual(TEXT("Private component starts"), effect->Play(), ELibraRuntimeResult::Ok))
     {
         return false;

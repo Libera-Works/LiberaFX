@@ -81,6 +81,43 @@ bool FLibraCpuRibbonAuthorityTest::RunTest(const FString&)
     descriptor.trailEnabled = false;
     descriptor.schemaVersion = 2;
     descriptor.mode = liberafx::topology::RibbonMode::Single;
+    descriptor.sharedSprite = true;
+    descriptor.spriteScene = "{}";
+    descriptor.relation = 1;
+    TestFalse(TEXT("A Ribbon-only schema cannot carry a shared Sprite consumer"),
+        LibraCpuRibbonContractMatches(descriptor, ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1));
+    descriptor.schemaVersion = 16;
+    TestTrue(TEXT("LFRD 16 maps only an explicit shared white Sprite to the direct CPU contract"),
+        LibraCpuRibbonContractMatches(descriptor, ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1));
+    TestFalse(TEXT("LFRD 16 is not a legacy CPU contract"),
+        LibraCpuRibbonContractMatches(descriptor, ELibraRibbonMaterialContract::TranslucentVertexRgbaUv0V1));
+    descriptor.sharedSprite = false;
+    TestFalse(TEXT("LFRD 16 cannot silently drop its Sprite consumer"),
+        LibraCpuRibbonContractMatches(descriptor, ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1));
+    descriptor.sharedSprite = true;
+    descriptor.spriteScene.clear();
+    TestFalse(TEXT("LFRD 16 requires a Sprite scene"),
+        LibraCpuRibbonContractMatches(descriptor, ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1));
+    descriptor.spriteScene = "{}";
+    descriptor.mode = liberafx::topology::RibbonMode::Cross;
+    TestFalse(TEXT("LFRD 16 is Single only"),
+        LibraCpuRibbonContractMatches(descriptor, ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1));
+    descriptor.mode = liberafx::topology::RibbonMode::Single;
+    descriptor.trailEnabled = true;
+    TestFalse(TEXT("LFRD 16 cannot carry Trail history"),
+        LibraCpuRibbonContractMatches(descriptor, ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1));
+    descriptor.trailEnabled = false;
+    descriptor.profileKeys.push_back({});
+    TestFalse(TEXT("LFRD 16 cannot carry a distance profile"),
+        LibraCpuRibbonContractMatches(descriptor, ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1));
+    descriptor.profileKeys.clear();
+    descriptor.relation = 2;
+    TestFalse(TEXT("LFRD 16 requires the sequential Chain relation"),
+        LibraCpuRibbonContractMatches(descriptor, ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1));
+    descriptor.relation = 0;
+    descriptor.sharedSprite = false;
+    descriptor.spriteScene.clear();
+    descriptor.schemaVersion = 2;
     descriptor.materialContract += "-unknown";
     TestFalse(TEXT("Unknown LFRD v2 contract is rejected"),
         LibraCpuRibbonContractMatches(descriptor, ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1));

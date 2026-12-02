@@ -106,6 +106,7 @@ public sealed record GraphNodeDefinition(
     public static GraphNodeDefinition? Find(GraphNodeKind kind) => ByKind.GetValueOrDefault(kind);
     private static readonly Dictionary<Guid, string> BuiltInIds = CpuParticleNodeCatalog.WithBuiltInIds(QuaternionRandomNodeCatalog.WithBuiltInIds(new()
     {
+        [Guid.Parse("9dbb72c7-5e5f-4f20-8a42-330b82be0b2a")] = "CpuRibbonSpriteRoles",
         [Guid.Parse("65db6000-5d15-4f11-83da-650000000001")] = "DebugText",
         [Guid.Parse("65db6000-5d15-4f11-83da-650000000002")] = "DebugModel",
         [Guid.Parse("57980d8e-701f-443c-91f6-8db56a09d2fc")] = "GpuParticle",
@@ -339,7 +340,9 @@ public sealed record GraphNodeDefinition(
     public static IReadOnlyList<GraphNodeDefinition> All => Volatile.Read(ref _all);
     public static IReadOnlyList<GraphNodeDefinition> Core { get; } = _all;
     public static IReadOnlyList<GraphNodeDefinition> AuthoringCore { get; } =
-        Array.AsReadOnly(Core.Where(item => !item.IsInternalRuntime).ToArray());
+        Array.AsReadOnly(Core.Where(item => !item.IsInternalRuntime &&
+            (CpuParticleSchema.SharedRendererRolesAvailable ||
+             item.TypeName != CpuParticleSchema.SharedRendererRolesKind)).ToArray());
     public static IReadOnlyList<string> LoadWarnings => Warnings;
     public string QualifiedName => $"{Namespace}.{TypeName}";
     public string TypeName { get; init; } = string.Empty;
@@ -348,6 +351,8 @@ public sealed record GraphNodeDefinition(
          TypeName.StartsWith("LifecycleRuntime", StringComparison.Ordinal) ||
          TypeName is "RuntimeEffectAge" or "RealEffectAge" or "RealInstanceAge" or "RealDeltaTime" ||
          TypeName is "CpuParticleDeltaRow0" or "CpuParticleDeltaRow1" or "CpuParticleDeltaRow2" or "CpuParticleDeltaRow3" ||
+         TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
+         TypeName is "CpuParticleReadByIdBool" ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
     public string? DisplayNameKey { get; init; }
     public string? DescriptionKey { get; init; }
@@ -591,7 +596,8 @@ public sealed record GraphNodeDefinition(
                   (GroupBoundarySchema.IsOutput(new GraphNodeKind(builtInKind)) ||
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "DebugText" or "DebugModel" or
-                       "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw")))
+                       "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
+                       "CpuRibbonSpriteRoles")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }
         var parameterIds = new HashSet<string>(StringComparer.Ordinal);

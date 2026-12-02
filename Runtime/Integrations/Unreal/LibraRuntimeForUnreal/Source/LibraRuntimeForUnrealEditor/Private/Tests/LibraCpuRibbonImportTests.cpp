@@ -213,6 +213,28 @@ auto MakeCpuEngineFixture(const TArray<uint8>& original, bool unity, bool trail,
 }
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraCpuRibbonComponentGuidanceTest,
+    "Libra.Editor.Private.CpuRibbonComponentGuidance",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLibraCpuRibbonComponentGuidanceTest::RunTest(const FString&)
+{
+    TestFalse(TEXT("Material guidance is hidden without a component"),
+        LibraCpuRibbonComponentUI::HasAuthoredMaterial(nullptr));
+    auto* component = NewObject<ULibraEffectComponent>(GetTransientPackage());
+    TestFalse(TEXT("Material guidance is hidden without a package"),
+        LibraCpuRibbonComponentUI::HasAuthoredMaterial(component));
+    component->Package = NewObject<ULibraSpawnableAsset>(GetTransientPackage());
+    TestFalse(TEXT("An ordinary package does not show Ribbon material guidance"),
+        LibraCpuRibbonComponentUI::HasAuthoredMaterial(component));
+    auto* found = static_cast<ULibraRibbonProjectAuthority*>(nullptr);
+    auto error = FString{};
+    TestFalse(TEXT("An ordinary package cannot select a Ribbon authority"),
+        LibraCpuRibbonComponentUI::FindUniqueApprovedProject(*component->Package.Get(), FGuid::NewGuid(), {}, found, error));
+    TestNull(TEXT("Rejected selection does not assign an authority"), found);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraCpuRibbonPrivateImportTest,
     "Libra.Editor.Private.CpuRibbonImportFixture",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::RequiresUser |
@@ -359,8 +381,200 @@ bool FLibraCpuRibbonPrivateImportTest::RunTest(const FString&)
     TestTrue(TEXT("Imported snapshot reloads"), asset->LoadPrivateCpuRibbon(package, descriptor, material, error));
     TestTrue(TEXT("Separately supplied project authority accepts snapshot"),
         asset->IsPrivateRibbonAuthorizedBy(project, error));
+    auto* materialComponent = NewObject<ULibraEffectComponent>(GetTransientPackage());
+    materialComponent->Package = asset;
+    TestEqual(TEXT("Material guidance matches the imported direct contract"),
+        LibraCpuRibbonComponentUI::HasAuthoredMaterial(materialComponent),
+        delivery.Contract == ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1);
     if (delivery.Contract == ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1)
     {
+        // Build transient owner records only; never edit the supplied project.
+        auto* matchingProject = NewObject<ULibraRibbonProjectAuthority>(GetTransientPackage());
+        matchingProject->ProjectId = delivery.ProjectId;
+        matchingProject->Materials.Add(delivery.Authority);
+        auto approval = FLibraCpuRibbonArtifactApproval{};
+        approval.Source = asset;
+        approval.SystemId = delivery.SystemId;
+        approval.RendererId = delivery.RendererId;
+        approval.MaterialResourceId = delivery.ResourceId;
+        approval.ApprovedSha256 = asset->GetPrivateRibbonSha256();
+        matchingProject->CpuDirectArtifacts.Add(approval);
+        matchingProject->bCpuDirectImmutableCookedHostApproved = true;
+        auto projects = TArray<ULibraRibbonProjectAuthority*>{matchingProject};
+        auto* found = static_cast<ULibraRibbonProjectAuthority*>(nullptr);
+        TestTrue(TEXT("Unique existing material, artifact and host approval can be selected"),
+            LibraCpuRibbonComponentUI::FindUniqueApprovedProject(*asset, delivery.ProjectId, projects, found, error));
+        TestTrue(TEXT("Selection returns the existing authority"), found == matchingProject);
+        TestEqual(TEXT("Selection does not add approvals"), matchingProject->CpuDirectArtifacts.Num(), 1);
+        matchingProject->Materials.Reset();
+        TestFalse(TEXT("Missing material approval is not selected"),
+            LibraCpuRibbonComponentUI::FindUniqueApprovedProject(*asset, delivery.ProjectId, projects, found, error));
+        matchingProject->Materials.Add(delivery.Authority);
+        matchingProject->bCpuDirectImmutableCookedHostApproved = false;
+        TestFalse(TEXT("Selection never approves the cooked host"),
+            LibraCpuRibbonComponentUI::FindUniqueApprovedProject(*asset, delivery.ProjectId, projects, found, error));
+        TestNull(TEXT("Missing host approval yields no project"), found);
+        matchingProject->bCpuDirectImmutableCookedHostApproved = true;
+        matchingProject->CpuDirectArtifacts[0].ApprovedSha256 = FString::ChrN(64, TEXT('0'));
+        TestFalse(TEXT("Changed artifact is not selected"),
+            LibraCpuRibbonComponentUI::FindUniqueApprovedProject(*asset, delivery.ProjectId, projects, found, error));
+        matchingProject->CpuDirectArtifacts[0] = approval;
+        matchingProject->CpuDirectArtifacts[0].RendererId = FGuid::NewGuid();
+        TestFalse(TEXT("Changed renderer identity is not selected"),
+            LibraCpuRibbonComponentUI::FindUniqueApprovedProject(*asset, delivery.ProjectId, projects, found, error));
+        matchingProject->CpuDirectArtifacts[0] = approval;
+        TestFalse(TEXT("A different ready project is not selected"),
+            LibraCpuRibbonComponentUI::FindUniqueApprovedProject(*asset, FGuid::NewGuid(), projects, found, error));
+        auto* duplicate = DuplicateObject<ULibraRibbonProjectAuthority>(matchingProject, GetTransientPackage());
+        projects.Add(duplicate);
+        TestFalse(TEXT("Ambiguous existing approvals require manual selection"),
+            LibraCpuRibbonComponentUI::FindUniqueApprovedProject(*asset, delivery.ProjectId, projects, found, error));
+        TestNull(TEXT("Ambiguous selection yields no project"), found);
+        projects[1] = nullptr;
+        TestFalse(TEXT("An unloadable authority prevents a uniqueness claim"),
+            LibraCpuRibbonComponentUI::FindUniqueApprovedProject(*asset, delivery.ProjectId, projects, found, error));
+        if (descriptor.schemaVersion == 2 && !descriptor.sharedSprite)
+        {
+            // GetPackageResourceKeys for LFRD 16: an approved shared asset lists
+            // only its white Sprite's material identity; Ribbon-only and rejected
+            // assets never gain Sprite keys. Transient assets only.
+            const auto isSpriteKey = [](const FLibraPackageResourceOverride& key) {
+                return key.Identity.StartsWith(TEXT("builtin:cpu-particle-"), ESearchCase::CaseSensitive);
+            };
+            auto ribbonKeys = TArray<FLibraPackageResourceOverride>{};
+            auto ribbonError = FString{};
+            const auto ribbonRead = asset->GetPackageResourceKeys(ribbonKeys, ribbonError);
+            TestFalse(TEXT("Ribbon-only asset exposes no shared Sprite material key"),
+                ribbonRead && ribbonKeys.ContainsByPredicate(isSpriteKey));
+            const auto sectionOffset = CpuRibbonSectionOffset(bytes);
+            const auto spriteId = FGuid::NewGuid();
+            const auto guidBytes = [](const FGuid& id, uint8* output) {
+                const uint32 words[] = {id.A, id.B, id.C, id.D};
+                for (auto index = 0; index < 4; ++index)
+                {
+                    for (auto byte = 0; byte < 4; ++byte)
+                    {
+                        output[index * 4 + byte] = static_cast<uint8>(words[index] >> (24 - byte * 8));
+                    }
+                }
+            };
+            const auto makeScene = [&](const FGuid& rendererId, const TCHAR* texture, const TCHAR* blend) {
+                return FString::Printf(TEXT("{\"type\":\"render_config\",\"programSequence\":0,\"nodes\":[],")
+                    TEXT("\"cpuParticleVersion\":7,\"cpuParticles\":[{\"nodeId\":\"%s\",\"rendererId\":\"%s\",")
+                    TEXT("\"assetPath\":\"%s\",\"blendMode\":\"%s\",\"drawScale\":1,\"billboard\":true,")
+                    TEXT("\"drawMatrixRowNodeIds\":null,\"spriteAnimation\":null}]}"),
+                    *delivery.SystemId.ToString(EGuidFormats::DigitsWithHyphens),
+                    *rendererId.ToString(EGuidFormats::DigitsWithHyphens), texture, blend);
+            };
+            const auto makeShared = [&](const FGuid& rendererId, const FString& scene) {
+                auto shared = bytes;
+                PutCpuRibbonLe(shared, sectionOffset + 4, 16, 2);
+                PutCpuRibbonLe(shared, sectionOffset + 12, 0, 4);
+                uint8 sprite[16]{};
+                guidBytes(rendererId, sprite);
+                shared.Append(sprite, 16);
+                const auto utf8 = FTCHARToUTF8(*scene, scene.Len());
+                const auto length = static_cast<uint32>(utf8.Length());
+                for (auto index = 0; index < 4; ++index)
+                {
+                    shared.Add(static_cast<uint8>(length >> (index * 8)));
+                }
+                shared.Append(reinterpret_cast<const uint8*>(utf8.Get()), utf8.Length());
+                PutCpuRibbonLe(shared, sectionOffset - 4, static_cast<uint64>(shared.Num() - sectionOffset), 4);
+                PutCpuRibbonLe(shared, 8, shared.Num(), 8);
+                return shared;
+            };
+            const auto importShared = [&](const TArray<uint8>& shared, ULibraSpawnableAsset*& target) {
+                auto digest = FString{};
+                target = NewObject<ULibraSpawnableAsset>(GetTransientPackage());
+                return ULibraSpawnableAsset::TryComputePrivateRibbonSha256(shared, digest) &&
+                    target->SetPrivateCpuRibbon(shared, delivery.ProjectId, digest, delivery.Contract,
+                        *delivery.Authority, error);
+            };
+            auto digestProbe = FString{};
+            if (sectionOffset < 0 || !ULibraSpawnableAsset::TryComputePrivateRibbonSha256(bytes, digestProbe))
+            {
+                AddWarning(TEXT("SKIPPED shared Sprite resource keys: no LFRD section or digest provider."));
+            }
+            else
+            {
+                for (const auto additive : {false, true})
+                {
+                    auto* shared = static_cast<ULibraSpawnableAsset*>(nullptr);
+                    if (!TestTrue(TEXT("Approved LFRD 16 shared asset imports"),
+                        importShared(makeShared(spriteId, makeScene(spriteId, TEXT("builtin:white"),
+                            additive ? TEXT("Additive") : TEXT("Alpha"))), shared)))
+                    {
+                        AddError(error);
+                        continue;
+                    }
+                    const auto expected = FString(additive
+                        ? TEXT("builtin:cpu-particle-additive") : TEXT("builtin:cpu-particle-alpha"));
+                    auto keys = TArray<FLibraPackageResourceOverride>{};
+                    auto keyError = FString{};
+                    TestTrue(TEXT("Shared asset resource keys are readable"), shared->GetPackageResourceKeys(keys, keyError));
+                    TestTrue(TEXT("Shared asset lists exactly its Sprite material key"),
+                        keys.Num() == 1 && keys[0].Kind == ELibraPackageResourceKind::Material &&
+                        keys[0].Identity.Equals(expected, ESearchCase::CaseSensitive));
+                    TestFalse(TEXT("The approved Ribbon material is not an overridable key"),
+                        keys.ContainsByPredicate([&](const FLibraPackageResourceOverride& key) {
+                            return key.Identity == delivery.Binding;
+                        }));
+                    auto* overrideMaterial = static_cast<UMaterialInterface*>(delivery.Authority->Material);
+                    if (overrideMaterial && overrideMaterial->IsAsset())
+                    {
+                        TestTrue(TEXT("Listed Sprite material accepts an override"),
+                            shared->SetResourceOverride(expected, ELibraPackageResourceKind::Material,
+                                overrideMaterial, keyError));
+                        TestTrue(TEXT("Repeated override replaces rather than duplicates"),
+                            shared->SetResourceOverride(expected, ELibraPackageResourceKind::Material,
+                                overrideMaterial, keyError) && shared->GetResourceOverrides().Num() == 1 &&
+                            shared->HasUniqueResourceOverride(expected, ELibraPackageResourceKind::Material));
+                        TestFalse(TEXT("Unlisted Sprite identity is rejected"),
+                            shared->SetResourceOverride(additive ? TEXT("builtin:cpu-particle-alpha")
+                                : TEXT("builtin:cpu-particle-additive"), ELibraPackageResourceKind::Material,
+                                overrideMaterial, keyError));
+                        TestTrue(TEXT("Clearing the override succeeds"),
+                            shared->SetResourceOverride(expected, ELibraPackageResourceKind::Material,
+                                nullptr, keyError) && shared->GetResourceOverrides().IsEmpty());
+                    }
+                    else
+                    {
+                        AddWarning(TEXT("SKIPPED Sprite override assignment: approved material is not a persistent asset."));
+                    }
+                }
+                const auto expectRejected = [&](const TCHAR* label, const TArray<uint8>& shared) {
+                    auto* rejectedAsset = static_cast<ULibraSpawnableAsset*>(nullptr);
+                    TestFalse(label, importShared(shared, rejectedAsset));
+                    auto keys = TArray<FLibraPackageResourceOverride>{};
+                    auto keyError = FString{};
+                    TestFalse(TEXT("Rejected shared asset exposes no Sprite material key"),
+                        rejectedAsset->GetPackageResourceKeys(keys, keyError) && keys.ContainsByPredicate(isSpriteKey));
+                };
+                expectRejected(TEXT("Scene for another renderer is rejected"),
+                    makeShared(spriteId, makeScene(FGuid::NewGuid(), TEXT("builtin:white"), TEXT("Alpha"))));
+                expectRejected(TEXT("Non-white Sprite scene is rejected"),
+                    makeShared(spriteId, makeScene(spriteId, TEXT("builtin:radial-glow"), TEXT("Alpha"))));
+                expectRejected(TEXT("Sprite renderer equal to the Ribbon renderer is rejected"),
+                    makeShared(delivery.RendererId, makeScene(delivery.RendererId, TEXT("builtin:white"), TEXT("Alpha"))));
+                auto* stale = static_cast<ULibraSpawnableAsset*>(nullptr);
+                if (TestTrue(TEXT("Shared asset imports before tampering"),
+                    importShared(makeShared(spriteId, makeScene(spriteId, TEXT("builtin:white"), TEXT("Alpha"))), stale)))
+                {
+                    auto tampered = makeShared(spriteId, makeScene(spriteId, TEXT("builtin:white"), TEXT("Additive")));
+                    auto digest = FString{};
+                    TestFalse(TEXT("A digest from other bytes cannot replace the approved package"),
+                        ULibraSpawnableAsset::TryComputePrivateRibbonSha256(bytes, digest) &&
+                        stale->SetPrivateCpuRibbon(tampered, delivery.ProjectId, digest, delivery.Contract,
+                            *delivery.Authority, error));
+                    auto keys = TArray<FLibraPackageResourceOverride>{};
+                    auto keyError = FString{};
+                    TestTrue(TEXT("Failed replacement leaves no shared Sprite key exposed"),
+                        !stale->GetPackageResourceKeys(keys, keyError) || !keys.ContainsByPredicate(isSpriteKey) ||
+                        (keys.Num() == 1 && keys[0].Identity == TEXT("builtin:cpu-particle-alpha")));
+                }
+            }
+        }
         TestTrue(TEXT("Direct material schema and mode agree"),
             (descriptor.schemaVersion == 2 && descriptor.mode == liberafx::topology::RibbonMode::Single) ||
             (descriptor.schemaVersion == 4 && descriptor.mode == liberafx::topology::RibbonMode::Cross) ||
@@ -714,6 +928,8 @@ bool FLibraCpuRibbonPreviewImportTest::RunTest(const FString&)
         LibraCpuRibbonDiagnosticUI::CheckSelectedComponent(nullptr, error));
     auto* templateComponent = NewObject<ULibraEffectComponent>(GetTransientPackage());
     templateComponent->Package = asset;
+    TestFalse(TEXT("Color-only diagnostic never shows authored-material guidance"),
+        LibraCpuRibbonComponentUI::HasAuthoredMaterial(templateComponent));
     TestFalse(TEXT("Controls reject an unregistered component template"),
         LibraCpuRibbonDiagnosticUI::CheckSelectedComponent(templateComponent, error));
     if (GEngine)

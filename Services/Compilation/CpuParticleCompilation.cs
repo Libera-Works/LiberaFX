@@ -335,20 +335,24 @@ public static class CpuParticleCompilation
         var integrateNodes = graph.Nodes
             .Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleIntegrateMotion")
             .ToDictionary(node => node.Id);
+        var neighborNodes = graph.Nodes
+            .Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleNeighbors")
+            .ToDictionary(node => node.Id);
         var normalEdges = graph.Connections
             .Where(edge => edge.SourcePortId == "normal" &&
                            graph.Nodes.Any(n => n.Id == edge.SourceNodeId &&
                                                 CpuParticleSchema.Name(n.Kind) is "CpuParticleEmitterSphere" or "CpuParticleEmitterBox" or "CpuParticleEmitterCircle"))
             .ToArray();
         if (inputStageNodes.Count == 0 && outputStageNodes.Count == 0 && readByIdNodes.Count == 0 &&
-            integrateNodes.Count == 0 && normalEdges.Length == 0)
+            integrateNodes.Count == 0 && neighborNodes.Count == 0 && normalEdges.Length == 0)
         {
             return graph;
         }
 
         var nodes = graph.Nodes
             .Where(node => !inputStageNodes.ContainsKey(node.Id) && !outputStageNodes.ContainsKey(node.Id) &&
-                !readByIdNodes.ContainsKey(node.Id) && !integrateNodes.ContainsKey(node.Id))
+                !readByIdNodes.ContainsKey(node.Id) && !integrateNodes.ContainsKey(node.Id) &&
+                !neighborNodes.ContainsKey(node.Id))
             .ToList();
         var connections = graph.Connections.ToList();
 
@@ -462,7 +466,9 @@ public static class CpuParticleCompilation
                     portMap[portId] = readerId;
                     var (kindName, attrKind, customSlot) = portId switch
                     {
-                        "found" => ("CpuParticleReadByIdScalar", 0, 0),
+                        // Found keeps its authored Bool type (op 0x6A). The Float 0x1A
+                        // attr 0 path stays valid for older packages.
+                        "found" => ("CpuParticleReadByIdBool", 0, 0),
                         "position" => ("CpuParticleReadByIdVec3", 1, 0),
                         "velocity" => ("CpuParticleReadByIdVec3", 2, 0),
                         "color" => ("CpuParticleReadByIdColor", 3, 0),
@@ -490,6 +496,62 @@ public static class CpuParticleCompilation
                     }
                 }
                 connections[connections.IndexOf(edge)] = edge with { SourceNodeId = readerId, SourcePortId = "value" };
+            }
+        }
+
+        // Nearby Particles reads the start-of-step snapshot. Each connected
+        // result becomes one hidden runtime query; identical queries of one
+        // particle are answered from the runtime's exact per-step cache.
+        foreach (var (nodeId, neighborNode) in neighborNodes)
+        {
+            var radiusEdge = connections.SingleOrDefault(edge => edge.TargetNodeId == nodeId && edge.TargetPortId == "radius");
+            if (radiusEdge is not null) connections.Remove(radiusEdge);
+            var radiusDefault = neighborNode.Parameters?.FirstOrDefault(p => p.Id == "radius")?.Value ?? JsonSerializer.SerializeToElement(1d);
+            if (radiusEdge is null)
+            {
+                var radius = radiusDefault.GetDouble();
+                if (!double.IsFinite(radius) || radius <= 0 || radius > 1e15)
+                {
+                    throw new InvalidDataException("Nearby Particles radius must be greater than 0 and at most 1e15.");
+                }
+            }
+            var searchLimit = neighborNode.Parameters?.Any(p => p.Id == "searchLimit") == true
+                ? Integer(neighborNode, "searchLimit", 1, 65536)
+                : 256;
+            var outgoing = connections.Where(edge => edge.SourceNodeId == nodeId).ToArray();
+            var portMap = new Dictionary<string, Guid>(StringComparer.Ordinal);
+            foreach (var edge in outgoing)
+            {
+                var portId = edge.SourcePortId ?? "count";
+                if (!portMap.TryGetValue(portId, out var queryId))
+                {
+                    queryId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.Neighbors.v1:{nodeId:D}:{portId}")).AsSpan(0, 16), true);
+                    portMap[portId] = queryId;
+                    var (kindName, resultKind) = portId switch
+                    {
+                        "count" => ("CpuParticleNeighborScalar", 0),
+                        "found" => ("CpuParticleNeighborBool", 1),
+                        "nearestId" => ("CpuParticleNeighborScalar", 2),
+                        "nearestDistance" => ("CpuParticleNeighborScalar", 3),
+                        "complete" => ("CpuParticleNeighborBool", 4),
+                        "center" => ("CpuParticleNeighborVec3", 5),
+                        _ => throw new InvalidDataException($"Unknown Nearby Particles output '{portId}'.")
+                    };
+                    var def = GraphNodeDefinition.Find(new(kindName))!;
+                    var parameters = new[]
+                    {
+                        new NodeParameterSnapshot("radius", "float", radiusDefault),
+                        new NodeParameterSnapshot("limit", "int", JsonSerializer.SerializeToElement(searchLimit)),
+                        new NodeParameterSnapshot("kind", "int", JsonSerializer.SerializeToElement(resultKind))
+                    };
+                    nodes.Add(new GraphNodeSnapshot(queryId, def.Kind, def.Name, neighborNode.X, neighborNode.Y,
+                        def.PortType, def.PortCategory, Parameters: parameters));
+                    if (radiusEdge is not null)
+                    {
+                        connections.Add(radiusEdge with { TargetNodeId = queryId, TargetPortId = "radius" });
+                    }
+                }
+                connections[connections.IndexOf(edge)] = edge with { SourceNodeId = queryId, SourcePortId = "value" };
             }
         }
 

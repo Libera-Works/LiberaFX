@@ -1,6 +1,7 @@
 #include "LbCpuRibbonCpuConsumerInternal.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <iterator>
 #include <limits>
@@ -9,6 +10,45 @@
 #include <utility>
 
 namespace liberafx::topology {
+
+namespace cpu_ribbon_consumer_detail {
+struct Span final {
+    const void* data;
+    std::size_t count;
+    std::size_t elementSize;
+};
+
+auto disjoint(const std::array<Span, 5>& spans) noexcept -> bool
+{
+    auto starts = std::array<std::uintptr_t, 5>{};
+    auto ends = std::array<std::uintptr_t, 5>{};
+    for (auto index = std::size_t{}; index < spans.size(); ++index)
+    {
+        const auto& span = spans[index];
+        if ((span.count && !span.data) ||
+            span.count > (std::numeric_limits<std::size_t>::max)() / span.elementSize)
+        {
+            return false;
+        }
+        starts[index] = reinterpret_cast<std::uintptr_t>(span.data);
+        const auto bytes = span.count * span.elementSize;
+        if (bytes > (std::numeric_limits<std::uintptr_t>::max)() - starts[index])
+        {
+            return false;
+        }
+        ends[index] = starts[index] + bytes;
+        for (auto prior = std::size_t{}; prior < index; ++prior)
+        {
+            if (span.count && spans[prior].count && starts[index] < ends[prior] &&
+                starts[prior] < ends[index])
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+}
 
 CpuRibbonCpuConsumer::CpuRibbonCpuConsumer(std::unique_ptr<CpuRibbonPlayback> playback,
     std::uint32_t relation, CpuRibbonLimits limits, std::size_t streamCapacity,
@@ -361,6 +401,7 @@ auto CpuRibbonCpuConsumer::prepareFrameImpl(std::uint64_t ticket, const std::uin
     }
     auto root = streams.end();
     auto finished = false;
+    auto preparedStamp = CpuRibbonCpuStamp{};
     if (result == Result::Ok && written > streams.size())
     {
         result = Result::InvalidBinary;
@@ -392,6 +433,10 @@ auto CpuRibbonCpuConsumer::prepareFrameImpl(std::uint64_t ticket, const std::uin
         const auto submission = consume(*root, draw, copy, context);
         result = submission.owner != Result::Ok ? submission.owner :
             submission.queue == RenderResult::Ok ? Result::Ok : Result::QueueRejected;
+        if (result == Result::Ok)
+        {
+            preparedStamp = {*root, packetEpoch_, packetRevision_, copySerial_};
+        }
     }
     if (result == Result::Ok && finished)
     {
@@ -402,8 +447,8 @@ auto CpuRibbonCpuConsumer::prepareFrameImpl(std::uint64_t ticket, const std::uin
         else
         {
             // Terminal empty frame has no live stream, epoch or geometry.
-            const auto stamp = CpuRibbonCpuStamp{{}, 0, 0, ++copySerial_};
-            result = copy(context, stamp, {nullptr, 0}) ? Result::Ok : Result::QueueRejected;
+            preparedStamp = CpuRibbonCpuStamp{{}, 0, 0, ++copySerial_};
+            result = copy(context, preparedStamp, {nullptr, 0}) ? Result::Ok : Result::QueueRejected;
         }
     }
     {
@@ -418,9 +463,154 @@ auto CpuRibbonCpuConsumer::prepareFrameImpl(std::uint64_t ticket, const std::uin
             frameFailed_ = true;
             return result == Result::Ok ? Result::NotReady : result;
         }
+        found->stamp = preparedStamp;
         found->state = FrameState::Issued;
     }
     return Result::Ok;
+    }
+    catch (...)
+    {
+        return Result::NotReady;
+    }
+}
+
+auto CpuRibbonCpuConsumer::copyPreparedParticles(std::uint64_t ticket,
+    CpuParticleSnapshot* output, std::size_t capacity, std::size_t& written,
+    std::size_t& required, CpuRibbonCpuStamp& stamp, EffectTimeSnapshot* time) noexcept -> Result
+{
+    const auto spans = std::array<cpu_ribbon_consumer_detail::Span, 5>{{
+        {output, capacity, sizeof(CpuParticleSnapshot)},
+        {&written, 1, sizeof(written)},
+        {&required, 1, sizeof(required)},
+        {&stamp, 1, sizeof(stamp)},
+        {time, time ? 1u : 0u, sizeof(EffectTimeSnapshot)}
+    }};
+    if (!cpu_ribbon_consumer_detail::disjoint(spans))
+    {
+        return Result::InvalidArgument;
+    }
+    written = required = 0;
+    try
+    {
+        auto keepAlive = weak_from_this().lock();
+        if (!keepAlive || !available())
+        {
+            return Result::Busy;
+        }
+        auto selected = CpuRibbonCpuStamp{};
+        {
+            auto lock = std::lock_guard<std::mutex>{frameMutex_};
+            if (!frameAdmission_ || frameFailed_)
+            {
+                return Result::NotReady;
+            }
+            if (frameBusy_)
+            {
+                return Result::Busy;
+            }
+            const auto found = std::find_if(frameSlots_.begin(), frameSlots_.end(), [&](const auto& slot) {
+                return ticket && slot.ticket == ticket && slot.state == FrameState::Issued;
+            });
+            if (found == frameSlots_.end())
+            {
+                return Result::InvalidHandle;
+            }
+            selected = found->stamp;
+            frameBusy_ = true;
+        }
+        auto guard = Guard{active_};
+        auto count = std::size_t{};
+        auto result = Result::Ok;
+        auto chainTime = double{};
+        auto currentTime = EffectTimeSnapshot{};
+        if (selected.epoch)
+        {
+            struct CopyContext final {
+                const CpuRibbonCpuStamp& stamp;
+                CpuParticleSnapshot* output;
+                std::size_t capacity;
+                std::size_t count = 0;
+                bool shortage = false;
+                double effectTime = 0;
+            };
+            auto context = CopyContext{selected, output, capacity};
+            const auto copy = [](void* opaque, const SpawnableHost&,
+                const CpuTopologyChainFrame& frame) noexcept -> Result {
+                auto& state = *static_cast<CopyContext*>(opaque);
+                if (frame.epoch != state.stamp.epoch || (frame.particleCount && !frame.particles))
+                {
+                    return Result::InvalidHandle;
+                }
+                state.count = frame.particleCount;
+                state.effectTime = frame.effectTime;
+                if (state.count > state.capacity)
+                {
+                    state.shortage = true;
+                    return Result::InsufficientWork;
+                }
+                if (state.count)
+                {
+                    std::copy_n(frame.particles, state.count, state.output);
+                }
+                return Result::Ok;
+            };
+            result = playback_->visitSharedFrame(selected.stream, copy, &context);
+            count = context.count;
+            chainTime = context.effectTime;
+            // InsufficientWork may also be the Host's terminal failure, not
+            // the callback's retryable capacity shortage.
+            if (result == Result::InsufficientWork &&
+                (!context.shortage || playback_->diagnostic().terminal))
+            {
+                result = Result::NotReady;
+            }
+        }
+        else if (selected.geometryRevision || !selected.copySerial)
+        {
+            result = Result::InvalidHandle;
+        }
+        if (result == Result::Ok && time)
+        {
+            auto finished = false;
+            result = playback_->timeSnapshot(currentTime, finished);
+            if (result == Result::InsufficientWork)
+            {
+                // This is a Host failure, not a particle-buffer shortage.
+                result = Result::NotReady;
+            }
+            if (result == Result::Ok &&
+                (!std::isfinite(currentTime.realTime) || !std::isfinite(currentTime.effectTime) ||
+                    !std::isfinite(currentTime.realDelta) || !std::isfinite(currentTime.effectDelta) ||
+                    !std::isfinite(currentTime.timeScale) ||
+                    (selected.epoch && currentTime.effectTime != chainTime) ||
+                    (!selected.epoch && !finished)))
+            {
+                result = Result::InvalidHandle;
+            }
+        }
+        {
+            auto lock = std::lock_guard<std::mutex>{frameMutex_};
+            frameBusy_ = false;
+            if (result != Result::Ok && result != Result::InsufficientWork)
+            {
+                frameAdmission_ = false;
+                frameFailed_ = true;
+            }
+        }
+        if (result == Result::InsufficientWork)
+        {
+            required = count;
+        }
+        else if (result == Result::Ok)
+        {
+            written = required = count;
+            stamp = selected;
+            if (time)
+            {
+                *time = currentTime;
+            }
+        }
+        return result;
     }
     catch (...)
     {

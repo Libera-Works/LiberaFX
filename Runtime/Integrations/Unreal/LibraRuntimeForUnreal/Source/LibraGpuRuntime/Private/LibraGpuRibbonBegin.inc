@@ -23,6 +23,12 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
     }
     auto error = FString{};
     const auto owner = Owner.Get();
+    auto emitterPosition = FVector3f::ZeroVector;
+    if (owner && !LibraGpuPrivate::captureWorldRibbonEmitterPosition(owner->GetActorTransform(), emitterPosition))
+    {
+        LastError = LibraGpuPrivate::worldRibbonPlacementError();
+        return false;
+    }
     const auto snapshot = IsValid(effect) ? effect->CreatePrivateRibbonSnapshot(this,
         approval.ProjectId, approval.SystemId, error) : nullptr;
     const auto descriptor = snapshot ? snapshot->GetPrivateRibbonDelivery() : nullptr;
@@ -33,7 +39,7 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
         !descriptor || descriptor->bDiagnosticOnly || descriptor->bCookedCarrier != approval.CookedCarrier ||
         !IsValid(approval.ProjectAuthority) || !IsValid(approval.ContentAuthority) ||
         !IsValid(approval.Authority) || !IsValid(material) ||
-        !owner->GetActorTransform().Equals(FTransform::Identity, 0.0) ||
+        !LibraGpuPrivate::captureWorldRibbonEmitterPosition(owner->GetActorTransform(), emitterPosition) ||
         owner->IsHidden() || !snapshot->ValidatePrivateRibbonManifest(error) ||
         approval.Contract != TEXT("unreal.gpu-unlit-translucent-rgba-uv0-v1") ||
         approval.ProjectId != descriptor->ProjectId || approval.SystemId != descriptor->SystemId ||
@@ -59,7 +65,7 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
         snapshot->HasDynamicSpawnRate() || snapshot->GetAuthoredSpawnRate() < 0)
     {
         LastError = error.IsEmpty() ?
-            TEXT("Private GPU Ribbon requires matching independent GPU material approval, an explicit authored static spawn rate, supported world-space source, and a live owner.") : error;
+            TEXT("Private GPU Ribbon requires matching independent GPU material approval, an explicit authored static spawn rate, supported world-space source and a live identity-placed owner. Absolute World float precision remains limited, including for particles travelling far from an origin actor.") : error;
         return false;
     }
 #if WITH_EDITORONLY_DATA
@@ -171,6 +177,9 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
                 UE_LOG(LogTemp, Error, TEXT("Private GPU Ribbon actual material shader is missing/stale/unsupported; no fallback."));
                 return;
             }
+            // Keep the existing live UE uniform/TextureReferenceRHI path.
+            // A one-time physical-texture snapshot would stop following
+            // FinalizeStreaming and silently retain the initial mip set.
             state->ParticleResources->bStrictRetirement = true;
             if (!state->DispatchParticles(commands, FLibraGpuFrame{}, state->ParticleResources))
             {

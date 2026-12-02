@@ -2480,7 +2480,7 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 <span id="node-emitterburst"></span>
 #### Emitter Burst
 
-`EmitterBurst` — Each incoming Signal adds the configured fixed particle count. Connect Emitted total to CPU Particle; combine cumulative Rate and Burst values with Add.
+`EmitterBurst` — Each incoming Signal adds the configured fixed particle count to the cumulative output. The current CPU Particle has no Emitted total input; its Burst count is a separate per-trigger count. External emitters are unsupported by the private CPU Ribbon profile.
 
 - **Inputs:** Emit `trigger`: `Signal`
 - **Outputs:** Emitted total `value`: `Float`
@@ -2490,7 +2490,7 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 <span id="node-emitterrate"></span>
 #### Emitter Rate
 
-`EmitterRate` — Produces a cumulative emitted-particle count from a rate per second. Connect Emitted total to CPU Particle. Fractional counts accumulate; repeated evaluation at the same time does not emit twice.
+`EmitterRate` — Produces a cumulative emitted-particle count from a rate per second. Fractional counts accumulate; repeated evaluation at the same time does not emit twice. The current CPU Particle has no Emitted total input; its Burst count is not a continuous emission input. External Emitter Rate is unsupported by the private CPU Ribbon profile.
 
 - **Inputs:** Particles / second `rate`: `Float`
 - **Outputs:** Emitted total `value`: `Float`
@@ -2505,13 +2505,14 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 
 `CpuParticle` — Simulates a bounded CPU particle pool. Open Spawn and Update child graphs; ordinary CPU values and Signals run separately for each particle. Requires the matching updated SDK.
 
-- **Inputs:** Emitted total `emitted`: `Float`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`, Emitter Mesh `emitterMesh`: `ProceduralModel`, Procedural Material `proceduralMaterial`: `ProceduralMaterial`
+- **Inputs:** Burst `burstTrigger`: `Signal`, Burst count `burstCount`: `Float`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** None
 - **Settings and defaults:**
   - Particle capacity (overflow is an error) `capacity` (`int`): `1024`
   - Seed (UInt32) `seed` (`float`): `1`
   - Default particles / second `rate` (`float`): `30`
   - Initial burst `burst` (`int`): `0`
+  - Burst count `burstCount` (`float`): `0`
   - Warmup time (s) `warmupTime` (`float`): `0`
   - Bounded queue capacity `queueCapacity` (`int`): `4096`
   - Output reduction (None / LastById) `outputReduction` (`string`): `"None"`
@@ -2663,6 +2664,17 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Then `then`: `Signal`
 - **Settings and defaults:**
   - Acceleration `acceleration` (`vector3`): `[0, 0, 0]`
+
+<span id="node-cpuparticleneighbors"></span>
+#### Nearby Particles
+
+`CpuParticleNeighbors` — Finds other live particles of this CPU Particle within Radius of this particle's current position (strictly closer than Radius, excluding itself), using the step-start snapshot. Count, Found, Nearest ID (0 if none; usable with Read Particle By ID), Nearest Distance (Radius if none) and Center (average neighbor position; this particle's position if none). Search Limit (1-65536) bounds the cells and particles examined per particle; when it is reached, Complete is false and results cover only the examined particles. Costs nothing unless placed in a stage.
+
+- **Inputs:** Radius `radius`: `Float`
+- **Outputs:** Count `count`: `Float`, Found `found`: `Bool`, Nearest ID `nearestId`: `Float`, Nearest Distance `nearestDistance`: `Float`, Center `center`: `FloatX3`, Complete `complete`: `Bool`
+- **Settings and defaults:**
+  - Radius `radius` (`float`): `1`
+  - Search Limit `searchLimit` (`int`): `256`
 
 <span id="node-cpuparticleoutputbool"></span>
 #### Particle Output Bool

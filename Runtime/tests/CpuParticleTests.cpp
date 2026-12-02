@@ -12,6 +12,7 @@
 #undef NDEBUG
 #endif
 #include <cassert>
+#include <cmath>
 #include <fstream>
 #include <iterator>
 #include <iostream>
@@ -1245,7 +1246,130 @@ void compiledFixture(const char* path)
     assert(signals == 3); // Ordinary root Signal -> queued broadcast -> per-particle output Signal events.
     assert(host->stop() == Result::Ok && host->activeCount() == 0);
 }
-}
+// Nearby Particles: grid query versus brute force over the same snapshot.
+void neighborIndexTests()
+{
+    using cpu_particle_detail::NeighborIndex;
+    using cpu_particle_detail::NeighborResult;
+    using cpu_particle_detail::ParticleStorage;
+    constexpr auto capacity = std::size_t{64};
+    auto storage = ParticleStorage{};
+    storage.initialize(capacity);
+    auto seed = std::uint64_t{12345};
+    auto next = [&seed]()
+    {
+        seed = seed * 6364136223846793005ull + 1442695040888963407ull;
+        return static_cast<double>(seed >> 11) / 9007199254740992.0;
+    };
+    for (auto slot = std::size_t{}; slot < capacity; ++slot)
+    {
+        storage.active[slot] = slot % 5 != 3 ? 1 : 0;
+        storage.id[slot] = 1000 - slot;
+        for (auto axis = 0u; axis < 3; ++axis)
+        {
+            storage.position[axis][slot] = next() * 8.0 - 4.0;
+        }
+    }
+    auto index = NeighborIndex{};
+    index.reserve(capacity);
+    assert(index.capture(storage, capacity) == Result::Ok);
+    const double radii[] = {0.25, 0.75, 1.0, 1.5, 3.0, 6.0};
+    for (const auto radius : radii)
+    {
+        for (auto slot = std::size_t{}; slot < capacity; ++slot)
+        {
+            if (!storage.active[slot])
+            {
+                continue;
+            }
+            const double position[3] = {storage.position[0][slot], storage.position[1][slot], storage.position[2][slot]};
+            auto expectedCount = 0.0;
+            auto expectedBest = radius;
+            auto expectedId = std::uint64_t{};
+            double sum[3] = {};
+            for (auto other = std::size_t{}; other < capacity; ++other)
+            {
+                if (!storage.active[other] || storage.id[other] == storage.id[slot])
+                {
+                    continue;
+                }
+                const auto dx = storage.position[0][other] - position[0];
+                const auto dy = storage.position[1][other] - position[1];
+                const auto dz = storage.position[2][other] - position[2];
+                const auto squared = dx * dx + dy * dy + dz * dz;
+                if (!(squared < radius * radius))
+                {
+                    continue;
+                }
+                const auto distance = std::sqrt(squared);
+                if (expectedCount == 0 || distance < expectedBest ||
+                    (distance == expectedBest && storage.id[other] < expectedId))
+                {
+                    expectedBest = distance;
+                    expectedId = storage.id[other];
+                }
+                ++expectedCount;
+                sum[0] += storage.position[0][other];
+                sum[1] += storage.position[1][other];
+                sum[2] += storage.position[2][other];
+            }
+            auto result = NeighborResult{};
+            assert(index.query(position, radius, 65536, storage.id[slot], result) == Result::Ok);
+            assert(result.complete && result.count == expectedCount && result.found == (expectedCount != 0));
+            assert(result.nearestDistance == expectedBest && result.nearestId == static_cast<double>(expectedId));
+            for (auto axis = 0u; axis < 3; ++axis)
+            {
+                const auto center = expectedCount != 0 ? sum[axis] / expectedCount : position[axis];
+                assert(std::abs(result.center[axis] - center) <= 1e-12);
+            }
+        }
+    }
+    // Six radii exceed the four lazily built levels; reused levels stay exact.
+    assert(index.levelCount == NeighborIndex::maximumLevels);
+
+    // Strict boundary, self exclusion, ID tie-break and empty fallbacks.
+    auto small = ParticleStorage{};
+    small.initialize(4);
+    const double xs[] = {0.0, 1.0, -1.0, 0.5};
+    const std::uint64_t smallIds[] = {7, 9, 8, 3};
+    for (auto slot = 0u; slot < 4; ++slot)
+    {
+        small.active[slot] = slot < 3 ? 1 : 0;
+        small.id[slot] = smallIds[slot];
+        small.position[0][slot] = xs[slot];
+    }
+    auto exact = NeighborIndex{};
+    exact.reserve(4);
+    assert(exact.capture(small, 4) == Result::Ok);
+    const double origin[3] = {0, 0, 0};
+    auto result = NeighborResult{};
+    assert(exact.query(origin, 1.0, 256, 7, result) == Result::Ok);
+    assert(result.count == 0 && !result.found && result.nearestId == 0 && result.nearestDistance == 1.0);
+    assert(result.center[0] == 0 && result.complete);
+    assert(exact.query(origin, 1.5, 256, 7, result) == Result::Ok);
+    assert(result.count == 2 && result.nearestId == 8 && result.nearestDistance == 1.0 && result.center[0] == 0);
+    assert(exact.query(origin, 1.5, 256, 99, result) == Result::Ok);
+    assert(result.count == 3 && result.nearestId == 7 && result.nearestDistance == 0);
+    // Exhausting the search limit is reported, not hidden.
+    assert(exact.query(origin, 1.5, 1, 7, result) == Result::Ok);
+    assert(!result.complete && result.count == 0);
+    // Invalid inputs fail visibly.
+    const double invalid[3] = {std::numeric_limits<double>::quiet_NaN(), 0, 0};
+    assert(exact.query(origin, 0.0, 256, 7, result) == Result::InvalidArgument);
+    assert(exact.query(origin, -1.0, 256, 7, result) == Result::InvalidArgument);
+    assert(exact.query(origin, std::numeric_limits<double>::infinity(), 256, 7, result) == Result::InvalidArgument);
+    assert(exact.query(origin, 1.0, 0, 7, result) == Result::InvalidArgument);
+    assert(exact.query(origin, 1.0, 1.5, 7, result) == Result::InvalidArgument);
+    assert(exact.query(origin, 1.0, 65537, 7, result) == Result::InvalidArgument);
+    assert(exact.query(invalid, 1.0, 256, 7, result) == Result::NonFinite);
+    // A new capture invalidates the cached result.
+    assert(exact.query(origin, 1.5, 256, 7, result) == Result::Ok && result.count == 2);
+    small.active[1] = 0;
+    assert(exact.capture(small, 4) == Result::Ok);
+    assert(exact.query(origin, 1.5, 256, 7, result) == Result::Ok && result.count == 1 && result.nearestId == 8);
+    small.position[1][2] = std::numeric_limits<double>::infinity();
+    assert(exact.capture(small, 4) == Result::NonFinite && exact.count == 0);
+}}
 auto main(int argc, char** argv) -> int
 {
     liberafx::cpu_particle_tests::topologyContinuationStorageTests();
@@ -1258,6 +1382,7 @@ auto main(int argc, char** argv) -> int
     liberafx::cpu_particle_tests::topologyWorldAndHostTests();
     liberafx::cpu_particle_tests::scopedNodeTests();
     liberafx::cpu_particle_tests::syntheticRibbonPlaybackTests();
+    liberafx::cpu_particle_tests::neighborIndexTests();
     if (argc == 2)
     {
         liberafx::cpu_particle_tests::compiledFixture(argv[1]);

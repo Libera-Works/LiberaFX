@@ -13,7 +13,19 @@ internal static class ExperimentalCpuRibbonPackage
     internal sealed record Descriptor(Guid SystemId, Guid RendererId, Guid MaterialResourceId,
         Guid ProjectId, uint Relation, double WidthScale, string Engine, string BindingFormat, string MaterialBinding,
         string? MaterialContract = null, bool Cross = false, FCurveSnapshot? WidthCurve = null,
-        CpuRibbonWidthWave? WidthWave = null, CpuRibbonTrailSettings? TrailSettings = null);
+        CpuRibbonWidthWave? WidthWave = null, CpuRibbonTrailSettings? TrailSettings = null,
+        Guid SpriteRendererId = default, byte[]? SpriteScene = null);
+
+    // Explicit Ribbon + Sprite selection for one root CPU system (LFRD 16).
+    // SpriteMaterialId is the Sprite's own root Engine Material, or null for
+    // the builtin CPU Sprite material.
+    internal sealed record SharedSpriteSelection(GraphSnapshot RibbonGraph, GraphSnapshot SpriteGraph,
+        Guid MaterialId, int Capacity, double Width, Guid? SpriteMaterialId = null);
+
+    private sealed record SharedSprite(Guid RendererId, byte[] Scene, byte[] CpuPrograms);
+
+    internal const int SharedSpriteSceneMaxBytes = 4096;
+    internal const int SharedSpriteMaxCapacity = 256;
 
     internal const string LegacyMaterialContract = "cpu-ribbon-translucent-vertex-rgba-uv-v1";
     internal const string DirectMaterialContract = "unreal.cpu-unlit-translucent-rgba-uv0-v1";
@@ -21,7 +33,7 @@ internal static class ExperimentalCpuRibbonPackage
     internal const string UnityColorDiagnosticContract = "unity.cpu-vertex-color-diagnostic-v1";
     internal const string GodotColorDiagnosticContract = "godot.cpu-vertex-color-diagnostic-v1";
 
-    private enum Profile { Legacy, DirectMaterial, ColorDiagnostic, CrossMaterial, CrossDiagnostic, WidthMaterial, WidthDiagnostic, WaveMaterial, WaveDiagnostic, TrailMaterial, TrailDiagnostic, EngineColorDiagnostic }
+    private enum Profile { Legacy, DirectMaterial, ColorDiagnostic, CrossMaterial, CrossDiagnostic, WidthMaterial, WidthDiagnostic, WaveMaterial, WaveDiagnostic, TrailMaterial, TrailDiagnostic, EngineColorDiagnostic, SharedSpriteMaterial }
 
     private static readonly byte[] EmptyScene = """{"type":"render_config","programSequence":0,"nodes":[]}"""u8.ToArray();
     private static readonly byte[] EmptyGpu = """{"version":4,"programs":[]}"""u8.ToArray();
@@ -37,6 +49,10 @@ internal static class ExperimentalCpuRibbonPackage
         ResourceIdentityResolver resolver, Guid systemId, Guid rendererId, uint relation, double widthScale) =>
         CompileDeliveryCore(graph, resolver, systemId, rendererId, relation, widthScale, Profile.DirectMaterial);
 
+    internal static bool HasAuthoredMaterialSource(ParticleTopologySettings? settings) =>
+        settings is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or
+            ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion };
+
     internal static (byte[] Package, byte[] Manifest) CompileColorDiagnosticDelivery(GraphSnapshot graph,
         ResourceIdentityResolver resolver, Guid systemId, Guid rendererId)
     {
@@ -49,16 +65,15 @@ internal static class ExperimentalCpuRibbonPackage
             settings.Ribbon == ParticleRibbonMode.Cross, settings.WidthCurve, settings.WidthWave, settings.TrailSettings);
     }
 
-    internal static (byte[] Package, byte[] Manifest) CompileCrossMaterialDelivery(GraphSnapshot graph,
+    internal static (byte[] Package, byte[] Manifest) CompileAuthoredMaterialDelivery(GraphSnapshot graph,
         ResourceIdentityResolver resolver, Guid systemId, Guid rendererId)
     {
         var (sanitized, settings) = RemoveAuthoredDiagnostic(graph, systemId);
-        if (settings.Ribbon != ParticleRibbonMode.Cross && settings.Version is not (ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion))
-            throw new InvalidDataException("Enable the Cross or width-profile Ribbon source before creating this material package.");
         return CompileDeliveryCore(sanitized, resolver, systemId, rendererId, 1, settings.Width,
             settings.Version == ParticleTopology.TrailVersion ? Profile.TrailMaterial :
             settings.Version == ParticleTopology.WidthWaveVersion ? Profile.WaveMaterial :
-            settings.Version == ParticleTopology.WidthProfileVersion ? Profile.WidthMaterial : Profile.CrossMaterial,
+            settings.Version == ParticleTopology.WidthProfileVersion ? Profile.WidthMaterial :
+            settings.Ribbon == ParticleRibbonMode.Cross ? Profile.CrossMaterial : Profile.DirectMaterial,
             settings.Ribbon == ParticleRibbonMode.Cross, settings.WidthCurve, settings.WidthWave, settings.TrailSettings);
     }
 
@@ -71,11 +86,219 @@ internal static class ExperimentalCpuRibbonPackage
             settings.WidthCurve, settings.WidthWave, settings.TrailSettings);
     }
 
-    internal static Guid ValidateCrossMaterialGraph(GraphSnapshot graph, Guid systemId, Guid rendererId)
+    // Experimental Unreal artifact: one Chain Single Ribbon and one billboard
+    // Sprite (builtin:white texture) drawn from the same root CPU particles.
+    // Both renderer UUIDs are explicit author choices; nothing is inferred from
+    // wiring. The Sprite uses the builtin CPU Sprite material, or its own
+    // Engine Material connected to its own material input on the CPU system.
+    internal static SharedSpriteSelection ValidateSharedSpriteGraph(GraphSnapshot graph, Guid systemId,
+        Guid ribbonRendererId, Guid spriteRendererId)
     {
+        if (ribbonRendererId == Guid.Empty || spriteRendererId == Guid.Empty)
+            throw new InvalidDataException("Select both the Ribbon renderer and the Sprite renderer explicitly.");
+        if (ribbonRendererId == spriteRendererId)
+            throw new InvalidDataException("The Ribbon renderer and the Sprite renderer must be different Sprite Draw nodes.");
         var (sanitized, settings) = RemoveAuthoredDiagnostic(graph, systemId);
-        if (settings.Ribbon != ParticleRibbonMode.Cross && settings.Version is not (ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion))
-            throw new InvalidDataException("Enable the Cross or width-profile Ribbon source first.");
+        if (settings is not { Version: ParticleTopology.DiagnosticVersion, Ribbon: ParticleRibbonMode.Single } ||
+            settings.WidthCurve is not null || settings.WidthWave is not null || settings.TrailSettings is not null)
+            throw new InvalidDataException("Ribbon + Sprite supports only the Chain Single Ribbon without width profile, wave or Trail.");
+        var system = sanitized.Nodes.SingleOrDefault(node => node.Id == systemId);
+        if (system?.ChildGraph is not { } child)
+            throw new InvalidDataException("Ribbon + Sprite requires the selected root CPU system.");
+        var renderers = child.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)).ToArray();
+        if (renderers.Length != 2 ||
+            renderers.Any(node => CpuParticleSchema.Name(node.Kind) != "CpuParticleSpriteDraw"))
+            throw new InvalidDataException("Ribbon + Sprite requires exactly two Sprite Draw renderers in the selected system.");
+        if (renderers.All(node => node.Id != ribbonRendererId))
+            throw new InvalidDataException("The selected Ribbon renderer is not a Sprite Draw directly inside the selected system.");
+        if (renderers.All(node => node.Id != spriteRendererId))
+            throw new InvalidDataException("The selected Sprite renderer is not a Sprite Draw directly inside the selected system.");
+        // Adding a renderer in the Flow view creates its own material boundary.
+        // It must be exclusively the Sprite's. An empty parent pin keeps the
+        // builtin CPU Sprite material; otherwise the pin must be fed by one
+        // Engine Material used by nothing else, never the Ribbon's material.
+        var spriteEdges = child.Connections.Where(edge =>
+            edge.TargetNodeId == spriteRendererId || edge.SourceNodeId == spriteRendererId).ToArray();
+        var spriteBoundaryId = (Guid?)null;
+        var spriteMaterialEdge = (GraphConnectionSnapshot?)null;
+        if (spriteEdges.Length > 1 ||
+            spriteEdges.Length == 1 && (spriteEdges[0].TargetNodeId != spriteRendererId ||
+                spriteEdges[0].TargetPortId != "material" || spriteEdges[0].SourcePortId != "value"))
+            throw new InvalidDataException("The selected Sprite renderer may only use its own material input.");
+        if (spriteEdges.Length == 1)
+        {
+            var boundaryId = spriteEdges[0].SourceNodeId;
+            var boundaryPort = CpuParticleSchema.PortId(boundaryId);
+            if (child.Nodes.SingleOrDefault(node => node.Id == boundaryId) is not { } boundary ||
+                CpuParticleSchema.Name(boundary.Kind) != "CpuParticleInputMaterial" ||
+                child.Connections.Count(edge => edge.SourceNodeId == boundaryId || edge.TargetNodeId == boundaryId) != 1 ||
+                system.Parameters?.Any(parameter => parameter.Id == boundaryPort) == true)
+                throw new InvalidDataException("The selected Sprite renderer's material input must be its own and must not store a value on the CPU system.");
+            var parentEdges = sanitized.Connections.Where(edge =>
+                edge.TargetNodeId == systemId && edge.TargetPortId == boundaryPort).ToArray();
+            if (parentEdges.Length > 1)
+                throw new InvalidDataException("The Sprite's material input on the CPU system accepts one Engine Material.");
+            if (parentEdges.Length == 1)
+            {
+                var sourceId = parentEdges[0].SourceNodeId;
+                if (parentEdges[0].SourcePortId != "value" ||
+                    sanitized.Nodes.SingleOrDefault(node => node.Id == sourceId) is not { } source ||
+                    GraphNodeDefinition.Find(source.Kind)?.TypeName != "EngineMaterial" ||
+                    source.GroupAsset is not null || source.ChildGraph is not null ||
+                    sanitized.Connections.Count(edge => edge.SourceNodeId == sourceId || edge.TargetNodeId == sourceId) != 1)
+                    throw new InvalidDataException("The Sprite material must be its own Engine Material, connected only to the Sprite's material input and without driven parameters.");
+                spriteMaterialEdge = parentEdges[0];
+            }
+            spriteBoundaryId = boundaryId;
+        }
+        var spriteMaterialId = spriteMaterialEdge?.SourceNodeId;
+        var ribbonGraph = sanitized with
+        {
+            Nodes = sanitized.Nodes.Where(node => node.Id != spriteMaterialId).Select(node => node.Id == systemId
+                ? node with
+                {
+                    ChildGraph = child with
+                    {
+                        Nodes = child.Nodes.Where(item => item.Id != spriteRendererId && item.Id != spriteBoundaryId).ToArray(),
+                        Connections = child.Connections.Except(spriteEdges).ToArray()
+                    }
+                }
+                : node).ToArray(),
+            Connections = sanitized.Connections.Where(edge => edge != spriteMaterialEdge).ToArray()
+        };
+        var materialId = ValidateGraphProfile(ribbonGraph, systemId, ribbonRendererId);
+        if (spriteMaterialId == materialId)
+            throw new InvalidDataException("The Sprite and the Ribbon need separate Engine Material nodes.");
+        var inputId = child.Connections.Single(edge => edge.TargetNodeId == ribbonRendererId &&
+            edge.TargetPortId == "material").SourceNodeId;
+        // The builtin Sprite drops its empty boundary (unchanged LFRD 16 white
+        // scene); a custom Sprite keeps exactly its boundary and material edge.
+        var spriteChild = child with
+        {
+            Nodes = child.Nodes.Where(item => item.Id != ribbonRendererId && item.Id != inputId &&
+                (spriteMaterialEdge is not null || item.Id != spriteBoundaryId)).ToArray(),
+            Connections = spriteMaterialEdge is null ? [] : spriteEdges
+        };
+        var spriteGraph = sanitized with
+        {
+            Nodes = spriteMaterialEdge is null
+                ? [system with { ChildGraph = spriteChild }]
+                : [system with { ChildGraph = spriteChild },
+                    sanitized.Nodes.Single(node => node.Id == spriteMaterialId)],
+            Connections = spriteMaterialEdge is null ? [] : [spriteMaterialEdge],
+            ResourceIdentities = null
+        };
+        var capacityParameter = system.Parameters?.SingleOrDefault(parameter => parameter.Id == "capacity");
+        var capacity = capacityParameter is null
+            ? 1024 : capacityParameter.Value.ValueKind == JsonValueKind.Number &&
+                capacityParameter.Value.TryGetInt32(out var count) ? count : 0;
+        if (capacity is < 1 or > SharedSpriteMaxCapacity)
+            throw new InvalidDataException($"Ribbon + Sprite requires the CPU system capacity 1..{SharedSpriteMaxCapacity}.");
+        return new(ribbonGraph, spriteGraph, materialId, capacity, settings.Width, spriteMaterialId);
+    }
+
+    internal static (byte[] Package, byte[] Manifest) CompileSharedSpriteDelivery(GraphSnapshot graph,
+        ResourceIdentityResolver resolver, Guid systemId, Guid ribbonRendererId, Guid spriteRendererId)
+    {
+        ArgumentNullException.ThrowIfNull(resolver);
+        var selection = ValidateSharedSpriteGraph(graph, systemId, ribbonRendererId, spriteRendererId);
+        var expectedSpriteMaterial = (string?)null;
+        var spritePackage = (SpawnableGroupPackage?)null;
+        if (selection.SpriteMaterialId is { } spriteMaterialId)
+        {
+            // Same explicit project mapping rules as the Ribbon material: one
+            // root material:0 use, no parameter overrides, Unreal object path.
+            var uses = resolver.Document.Uses.Where(use => use.NodeId == spriteMaterialId).ToArray();
+            if (resolver.Project.Engine != "Unreal" || uses.Length != 1 || uses[0].Location != "material:0" ||
+                uses[0].ResourceId == Guid.Empty || !ResourceIdentityScope.Equal(uses[0].InstancePath, null) ||
+                resolver.Document.ParameterUses.Any(use => use.NodeId == spriteMaterialId))
+                throw new InvalidDataException("The Sprite's Engine Material needs one explicit project material mapping without parameter overrides.");
+            var context = new ResourceIdentityRenderContext(resolver, requireMappings: true, graph: selection.SpriteGraph);
+            expectedSpriteMaterial = context.ResolvePath(spriteMaterialId, "material:0", "material", "");
+            if (!expectedSpriteMaterial.StartsWith("/Game/", StringComparison.Ordinal) &&
+                !expectedSpriteMaterial.StartsWith("/Engine/", StringComparison.Ordinal))
+                throw new InvalidDataException("The Sprite material mapping must be an Unreal object path.");
+            spritePackage = SpawnableGroupPackage.Compile(selection.SpriteGraph, resourceContext: context);
+        }
+        else
+        {
+            spritePackage = SpawnableGroupPackage.Compile(selection.SpriteGraph);
+        }
+        if (spritePackage.Templates.Count != 0 || spritePackage.RootGpuContainers.Count != 0 ||
+            spritePackage.GameIoPorts.Count != 0 || !IsEmptyParent(spritePackage.ParentBytecode))
+            throw new InvalidDataException("Ribbon + Sprite does not support child, GPU or Game I/O scopes.");
+        var root = System.Text.Json.Nodes.JsonNode.Parse(spritePackage.RootRenderConfiguration)?.AsObject()
+            ?? throw new InvalidDataException("Missing Sprite scene.");
+        if (root["cpuParticles"] is not System.Text.Json.Nodes.JsonArray { Count: 1 } draws ||
+            draws[0] is not System.Text.Json.Nodes.JsonObject draw ||
+            !Guid.TryParse(draw["nodeId"]?.GetValue<string>(), out var sceneSystemId) || sceneSystemId != systemId)
+            throw new InvalidDataException("The Sprite scene does not match the selected CPU system.");
+        draw["rendererId"] = spriteRendererId.ToString("D");
+        root["cpuParticleVersion"] = 7;
+        var scene = JsonSerializer.SerializeToUtf8Bytes(root);
+        var sceneMaterial = ValidateSharedSpriteScene(scene, systemId, spriteRendererId);
+        if (sceneMaterial != expectedSpriteMaterial)
+            throw new InvalidDataException("The compiled Sprite material differs from its explicit mapping.");
+        return CompileDeliveryCore(selection.RibbonGraph, resolver, systemId, ribbonRendererId, 1, selection.Width,
+            Profile.SharedSpriteMaterial, shared: new(spriteRendererId, scene, spritePackage.CpuPrograms));
+    }
+
+    internal static void SaveSharedSpriteDelivery(string path, GraphSnapshot graph, ResourceIdentityResolver resolver,
+        Guid systemId, Guid ribbonRendererId, Guid spriteRendererId)
+    {
+        var (package, manifest) = CompileSharedSpriteDelivery(graph, resolver, systemId, ribbonRendererId, spriteRendererId);
+        PrivateRibbonResourceDelivery.WritePair(path, ".lfxp", package, manifest);
+    }
+
+    // Returns the Sprite's slot-0 material object path, or null for the builtin
+    // CPU Sprite material. Texture and per-draw material inputs are rejected:
+    // Unreal CPU Sprites do not apply them, so they would be silently lost.
+    private static string? ValidateSharedSpriteScene(byte[] scene, Guid systemId, Guid spriteRendererId)
+    {
+        if (scene.Length is < 1 or > SharedSpriteSceneMaxBytes)
+            throw new InvalidDataException("The Ribbon + Sprite scene exceeds its size limit.");
+        try
+        {
+            _ = Utf8.GetString(scene);
+            using var document = JsonDocument.Parse(scene);
+            var path = (string?)null;
+            var whiteScene = scene;
+            if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("cpuParticles", out var draws) &&
+                draws.ValueKind == JsonValueKind.Array && draws.GetArrayLength() == 1 &&
+                draws[0].ValueKind == JsonValueKind.Object && draws[0].TryGetProperty("materials", out var materials))
+            {
+                if (materials.ValueKind != JsonValueKind.Array || materials.GetArrayLength() != 1 ||
+                    materials[0].ValueKind != JsonValueKind.Object ||
+                    materials[0].EnumerateObject().Select(property => property.Name).ToArray() is not
+                        (["slot", "path"] or ["path", "slot"]) ||
+                    materials[0].GetProperty("slot").GetInt32() != 0 ||
+                    materials[0].GetProperty("path").GetString() is not { Length: > 0 } materialPath ||
+                    !materialPath.StartsWith("/Game/", StringComparison.Ordinal) &&
+                    !materialPath.StartsWith("/Engine/", StringComparison.Ordinal))
+                    throw new InvalidDataException("The Ribbon + Sprite scene requires one Unreal material at slot zero.");
+                EngineAssetPath.Validate(materialPath);
+                // Duplicate keys make JsonObject throw, so nothing is collapsed.
+                var node = System.Text.Json.Nodes.JsonNode.Parse(scene)!.AsObject();
+                node["cpuParticles"]![0]!.AsObject().Remove("materials");
+                whiteScene = JsonSerializer.SerializeToUtf8Bytes(node);
+                path = materialPath;
+            }
+            // The unchanged strict validator rejects any other key, including
+            // textures and inputs, a non-white texture and animation.
+            ExperimentalCpuSpriteTopologyPackage.ValidateWhiteSpriteScene(whiteScene, systemId, spriteRendererId);
+            return path;
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or
+            FormatException or DecoderFallbackException or ArgumentException or IndexOutOfRangeException)
+        {
+            throw new InvalidDataException("Malformed Ribbon + Sprite scene.", ex);
+        }
+    }
+
+    internal static Guid ValidateAuthoredMaterialGraph(GraphSnapshot graph, Guid systemId, Guid rendererId)
+    {
+        var (sanitized, _) = RemoveAuthoredDiagnostic(graph, systemId);
         return ValidateGraphProfile(sanitized, systemId, rendererId);
     }
 
@@ -111,9 +334,11 @@ internal static class ExperimentalCpuRibbonPackage
     private static (byte[] Package, byte[] Manifest) CompileDeliveryCore(GraphSnapshot graph, ResourceIdentityResolver resolver,
         Guid systemId, Guid rendererId, uint relation, double widthScale, Profile profile,
         bool cross = false, FCurveSnapshot? widthCurve = null, CpuRibbonWidthWave? widthWave = null,
-        CpuRibbonTrailSettings? trailSettings = null)
+        CpuRibbonTrailSettings? trailSettings = null, SharedSprite? shared = null)
     {
         ArgumentNullException.ThrowIfNull(graph);
+        if ((profile == Profile.SharedSpriteMaterial) != (shared is not null))
+            throw new InvalidDataException("Ribbon + Sprite requires its explicit Sprite renderer.");
         ArgumentNullException.ThrowIfNull(resolver);
         var materialId = ValidateGraphProfile(graph, systemId, rendererId);
         var engineDiagnostic = profile == Profile.EngineColorDiagnostic;
@@ -140,6 +365,8 @@ internal static class ExperimentalCpuRibbonPackage
             package.OnDestroyNodeId is not null || !IsEmptyParent(package.ParentBytecode) ||
             package.RootGpuPrograms.Length != 0 && !package.RootGpuPrograms.AsSpan().SequenceEqual(EmptyGpu))
             throw new InvalidDataException("Private CPU Ribbon does not support child or GPU scopes.");
+        if (shared is not null && !package.CpuPrograms.AsSpan().SequenceEqual(shared.CpuPrograms))
+            throw new InvalidDataException("Ribbon + Sprite renderers must read identical CPU particle programs.");
         ValidateScene(package.RootRenderConfiguration, systemId,
             context.ResolvePath(materialId, "material:0", "material", ""));
         var descriptor = new Descriptor(systemId, rendererId, delivery.Use.ResourceId, resolver.Project.ProjectId,
@@ -147,12 +374,13 @@ internal static class ExperimentalCpuRibbonPackage
             profile switch
             {
                 Profile.Legacy => null,
-                Profile.DirectMaterial or Profile.CrossMaterial or Profile.WidthMaterial or Profile.WaveMaterial or Profile.TrailMaterial => DirectMaterialContract,
+                Profile.DirectMaterial or Profile.CrossMaterial or Profile.WidthMaterial or Profile.WaveMaterial or Profile.TrailMaterial or Profile.SharedSpriteMaterial => DirectMaterialContract,
                 Profile.ColorDiagnostic or Profile.CrossDiagnostic or Profile.WidthDiagnostic or Profile.WaveDiagnostic or Profile.TrailDiagnostic => ColorDiagnosticContract,
                 Profile.EngineColorDiagnostic when resolver.Project.Engine == "Unity" => UnityColorDiagnosticContract,
                 Profile.EngineColorDiagnostic when resolver.Project.Engine == "Godot" => GodotColorDiagnosticContract,
                 _ => throw new InvalidDataException("Unknown private CPU Ribbon profile.")
-            }, cross || profile is Profile.CrossMaterial or Profile.CrossDiagnostic, widthCurve, widthWave, trailSettings);
+            }, cross || profile is Profile.CrossMaterial or Profile.CrossDiagnostic, widthCurve, widthWave, trailSettings,
+            shared?.RendererId ?? default, shared?.Scene);
         var binary = Serialize(package with { RootRenderConfiguration = EmptyScene }, descriptor);
         var manifest = PrivateRibbonResourceDelivery.CreateManifest(binary, resolver.Project,
             systemId, rendererId, delivery, descriptor.MaterialContract ?? LegacyMaterialContract);
@@ -230,10 +458,10 @@ internal static class ExperimentalCpuRibbonPackage
         PrivateRibbonResourceDelivery.WritePair(path, ".lfxp", package, manifest);
     }
 
-    internal static void SaveCrossMaterialDelivery(string path, GraphSnapshot graph, ResourceIdentityResolver resolver,
+    internal static void SaveAuthoredMaterialDelivery(string path, GraphSnapshot graph, ResourceIdentityResolver resolver,
         Guid systemId, Guid rendererId)
     {
-        var (package, manifest) = CompileCrossMaterialDelivery(graph, resolver, systemId, rendererId);
+        var (package, manifest) = CompileAuthoredMaterialDelivery(graph, resolver, systemId, rendererId);
         PrivateRibbonResourceDelivery.WritePair(path, ".lfxp", package, manifest);
     }
 
@@ -281,6 +509,7 @@ internal static class ExperimentalCpuRibbonPackage
             writer.Write((ushort)(descriptor.MaterialContract switch
             {
                 null => 1,
+                DirectMaterialContract when descriptor.SpriteScene is not null => 16,
                 DirectMaterialContract => descriptor.TrailSettings is not null ? 10 : descriptor.WidthWave is not null ? 8 : descriptor.WidthCurve is not null ? 6 : descriptor.Cross ? 4 : 2,
                 ColorDiagnosticContract => descriptor.TrailSettings is not null ? 11 : descriptor.WidthWave is not null ? 9 : descriptor.WidthCurve is not null ? 7 : descriptor.Cross ? 5 : 3,
                 UnityColorDiagnosticContract or GodotColorDiagnosticContract => descriptor.TrailSettings is null ? 14 : 15,
@@ -326,6 +555,12 @@ internal static class ExperimentalCpuRibbonPackage
                 writer.Write((uint)trail.MaxParticles);
                 writer.Write((uint)trail.MaxPoints);
                 writer.Write(trail.MinDistance);
+            }
+            if (descriptor.SpriteScene is { } spriteScene)
+            {
+                writer.Write(descriptor.SpriteRendererId.ToByteArray(bigEndian: true));
+                writer.Write(spriteScene.Length);
+                writer.Write(spriteScene);
             }
         }
         var sectionBytes = section.ToArray();
@@ -391,6 +626,10 @@ internal static class ExperimentalCpuRibbonPackage
         ReadOnlySpan<byte> bytes, EngineProjectIdentity target, string bindingFormat) =>
         DeserializeCore(bytes, target, bindingFormat, Profile.TrailDiagnostic);
 
+    internal static (SpawnableGroupPackage Package, Descriptor Descriptor) DeserializeSharedSpriteMaterial(
+        ReadOnlySpan<byte> bytes, EngineProjectIdentity target, string bindingFormat) =>
+        DeserializeCore(bytes, target, bindingFormat, Profile.SharedSpriteMaterial);
+
     private static (SpawnableGroupPackage Package, Descriptor Descriptor) DeserializeCore(
         ReadOnlySpan<byte> bytes, EngineProjectIdentity target, string bindingFormat, Profile profile)
     {
@@ -409,7 +648,8 @@ internal static class ExperimentalCpuRibbonPackage
             var trail = profile is Profile.TrailMaterial or Profile.TrailDiagnostic;
             var widthProfile = profile is Profile.WidthMaterial or Profile.WidthDiagnostic or Profile.WaveMaterial or Profile.WaveDiagnostic;
             var widthWave = profile is Profile.WaveMaterial or Profile.WaveDiagnostic;
-            var section = ReadBlob(reader, widthProfile || trail ? 4096 : 1024);
+            var sharedSprite = profile == Profile.SharedSpriteMaterial;
+            var section = ReadBlob(reader, sharedSprite ? 8192 : widthProfile || trail ? 4096 : 1024);
             if (stream.Position != stream.Length) throw new InvalidDataException("Unexpected package data.");
             var package = SpawnableGroupPackageBinary.Deserialize(baseBytes);
             if (!SpawnableGroupPackageBinary.Serialize(package).AsSpan().SequenceEqual(baseBytes))
@@ -430,6 +670,7 @@ internal static class ExperimentalCpuRibbonPackage
                     Profile.WaveDiagnostic => 9,
                     Profile.TrailMaterial => 10,
                     Profile.TrailDiagnostic => 11,
+                    Profile.SharedSpriteMaterial => 16,
                     _ => 0
                 }) ||
                 fields.ReadUInt16() != 0 || fields.ReadUInt32() != (trail ? 2u : 1u))
@@ -476,9 +717,18 @@ internal static class ExperimentalCpuRibbonPackage
                     throw new InvalidDataException("Invalid private CPU Ribbon Trail limits.");
                 descriptor = descriptor with { TrailSettings = new((int)maxParticles, (int)maxPoints, minDistance) };
             }
+            if (sharedSprite)
+            {
+                var spriteRendererId = Id();
+                var sceneLength = fields.ReadInt32();
+                if (sceneLength is < 1 or > SharedSpriteSceneMaxBytes ||
+                    sceneLength > sectionStream.Length - sectionStream.Position)
+                    throw new InvalidDataException("Invalid Ribbon + Sprite scene length.");
+                descriptor = descriptor with { SpriteRendererId = spriteRendererId, SpriteScene = fields.ReadBytes(sceneLength) };
+            }
             if (sectionStream.Position != sectionStream.Length || target.ProjectId != descriptor.ProjectId ||
                 target.Engine != descriptor.Engine || bindingFormat != descriptor.BindingFormat ||
-                (profile is Profile.DirectMaterial or Profile.CrossMaterial or Profile.WidthMaterial or Profile.WaveMaterial or Profile.TrailMaterial) && descriptor.MaterialContract != DirectMaterialContract ||
+                (profile is Profile.DirectMaterial or Profile.CrossMaterial or Profile.WidthMaterial or Profile.WaveMaterial or Profile.TrailMaterial or Profile.SharedSpriteMaterial) && descriptor.MaterialContract != DirectMaterialContract ||
                 (profile is Profile.ColorDiagnostic or Profile.CrossDiagnostic or Profile.WidthDiagnostic or Profile.WaveDiagnostic or Profile.TrailDiagnostic) && descriptor.MaterialContract != ColorDiagnosticContract)
                 throw new InvalidDataException("Private CPU Ribbon target or section mismatch.");
             Validate(package, descriptor);
@@ -516,6 +766,15 @@ internal static class ExperimentalCpuRibbonPackage
             package.RootGpuPrograms.Length != 0 && !package.RootGpuPrograms.AsSpan().SequenceEqual(EmptyGpu) ||
             !HasCpuProfile(package.CpuPrograms, d.SystemId))
             throw new InvalidDataException("Invalid private root CPU Ribbon package.");
+        if (d.SpriteScene is not null || d.SpriteRendererId != Guid.Empty)
+        {
+            if (d.SpriteScene is null || d.MaterialContract != DirectMaterialContract || d.Cross ||
+                d.WidthCurve is not null || d.WidthWave is not null || d.TrailSettings is not null ||
+                d.Relation != 1 || d.SpriteRendererId == Guid.Empty || d.SpriteRendererId == d.RendererId ||
+                d.SpriteRendererId == d.SystemId || d.SpriteRendererId == d.MaterialResourceId)
+                throw new InvalidDataException("Invalid Ribbon + Sprite descriptor.");
+            ValidateSharedSpriteScene(d.SpriteScene, d.SystemId, d.SpriteRendererId);
+        }
         if (d.WidthCurve is not null)
             CpuRibbonWidthProfile.Validate(new(d.WidthScale, d.WidthCurve));
         if (d.WidthWave is not null) CpuRibbonWidthProfile.ValidateWave(d.WidthWave);

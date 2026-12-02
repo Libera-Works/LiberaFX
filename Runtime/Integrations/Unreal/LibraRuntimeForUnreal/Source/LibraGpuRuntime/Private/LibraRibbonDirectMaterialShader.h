@@ -28,4 +28,9 @@ public:
     {
         FMaterialShader::SetParameters(parameters, proxy, material, view);
     }
+    void CaptureMaterialParameters(FRHIBatchedShaderParameters& parameters,
+        const FMaterialRenderProxy* proxy, const FMaterial& material, const FSceneInterface* scene)
+    {
+        FMaterialShader::SetParameters(parameters, proxy, material, scene);
+    }
 };

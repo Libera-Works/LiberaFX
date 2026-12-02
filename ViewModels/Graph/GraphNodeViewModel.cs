@@ -278,6 +278,24 @@ public sealed class GraphNodeViewModel : ObservableObject
         get
         {
             var ports = Definition.OutputPorts ?? [];
+            if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) && ChildGraph is { } child)
+            {
+                var draws = child.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)).ToArray();
+                return ports.Select(port =>
+                {
+                    if (!port.Id.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal))
+                        return port.DisplayNameKey is null ? port : port with
+                            { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name) };
+                    var index = Array.FindIndex(draws, node => CpuParticleSchema.RendererPortId(node.Id) == port.Id);
+                    if (index < 0) return port;
+                    var draw = draws[index];
+                    var definition = GraphNodeDefinition.Find(draw.Kind);
+                    var name = definition is not null && (string.IsNullOrWhiteSpace(draw.Name) || draw.Name == definition.Name)
+                        ? LocalizationService.Shared.GetNodeLabel(definition.DisplayNameKey, definition.Name)
+                        : draw.Name;
+                    return port with { Name = draws.Length > 1 ? $"{name} #{index + 1}" : name };
+                }).ToArray();
+            }
             if (BaseDefinition.Kind.Value is "EffectAge" or "InstanceAge")
                 return ports.Select(port => port with { Name = LocalizationService.Shared.Get(
                     port.Id == "real" ? "Editor.Time.Real" : "Editor.Time.Scaled") }).ToArray();
@@ -579,7 +597,8 @@ public sealed class GraphNodeViewModel : ObservableObject
     internal void RefreshLocalizedText()
     {
         OnPropertyChanged(nameof(OriginalNodeName));
-        if (BaseDefinition.Kind.Value is "EffectAge" or "InstanceAge" ||
+        if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) ||
+            BaseDefinition.Kind.Value is "EffectAge" or "InstanceAge" ||
             Definition.OutputPorts?.Any(port => port.DisplayNameKey is not null) == true)
         {
             OnPropertyChanged(nameof(OutputPorts));

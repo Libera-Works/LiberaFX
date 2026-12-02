@@ -6,7 +6,8 @@ ULibraGpuRibbonCookedAsset::ULibraGpuRibbonCookedAsset()
 {
     Limitations = NSLOCTEXT("LibraGpuRibbon", "CookedLimitations",
         "EXPERIMENTAL ACTUAL MATERIAL: immutable cooked UE5.8/DX12/single-GPU only; NEVER Editor/PIE. "
-        "Use existing Libra Effect.GpuEffect. Root native-world identity actor, capacity 1..256, static authored rate. "
+        "Use existing Libra Effect.GpuEffect. Root identity placement only (position exactly zero, identity rotation/unit scale); capacity 1..256 (Trail 1..64), static authored rate. "
+        "Non-origin placement/motion is disabled pending precision-safe relative storage. Particles/Trail/vertices remain absolute World float: even from an origin actor, distant particles or sub-ULP widths/motion can lose precision. Pre-view translation cannot recover lost values; no general precision guarantee. "
         "Set EffectAxes=(1,2,3), HostUnitsPerMetre=1; no AssetBindings/camera override. "
         "Single/Cross: restricted unlit translucent RGBA/UV0 material; no normal/cross-effect transparent sorting. "
         "Width profile/wave require explicit v13; old v9/v11 do not support them. Float GPU/CPU numerical equivalence unverified. "

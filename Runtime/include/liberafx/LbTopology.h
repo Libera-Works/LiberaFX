@@ -163,11 +163,14 @@ LIBRA_RUNTIME_CORE_API Result aggregateNeighbors(View view, const double* values
 // overlap or unrepresentable byte ranges return InvalidArgument. written must
 // also be separate. No buffers may be concurrently mutated; no memory retained.
 //
-// Each node begun and each edge inspected costs one budget unit, including
-// filtered/nonincident edges. Success costs V*(E+1), without computing that
+// Each node begun and each edge logically inspected costs one budget unit,
+// including filtered/nonincident edges. Success costs V*(E+1), without computing that
 // possibly overflowing product. Exhaustion is InstructionBudgetExceeded.
 // Validation, sorting and reduction are outside this search budget:
-// O(V+E + V*E + sum(k_i log(k_i+1))) time, O(max k_i) caller scratch.
+// worst-case O(V+E + V*E + sum(k_i log(k_i+1))) time, O(max k_i) caller scratch.
+// For V,E >= 16, budget > E, and edges nondecreasing by both source and target,
+// a no-allocation ordered scan skips nonincident ranges while charging their
+// original budget units. Other snapshots use the per-node edge scan.
 // Input validation occurs once, not once per node. No allocation or iteration
 // to convergence. Empty graph succeeds with null buffers and zero budget.
 //

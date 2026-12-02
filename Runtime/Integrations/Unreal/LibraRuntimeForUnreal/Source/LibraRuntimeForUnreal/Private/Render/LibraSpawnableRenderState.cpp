@@ -25,6 +25,7 @@
 #include "TextureResource.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/PlatformProperties.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Math/RotationMatrix.h"
@@ -333,12 +334,15 @@ struct FCpuParticleDraw
     FGuid Id;
     float DrawScale = 1;
     bool bAdditive = false;
+    FString TextureIdentity;
     TStrongObjectPtr<UStaticMesh> Mesh;
     TStrongObjectPtr<UTexture> Texture;
     TStrongObjectPtr<UMaterialInterface> Material;
     FString ProceduralTexture;
     FString ProceduralMaterial;
     bool bCustomMaterial = false;
+    // Scene identity of the slot-0 custom material; empty otherwise.
+    FString MaterialIdentity;
 };
 
 struct FFlexiblePlaneDraw
@@ -427,6 +431,39 @@ struct FLibraSpawnableRenderState::FImpl
 {
     ULibraSpawnableComponent& Owner;
     bool PrivateSpriteTopology = false;
+    bool PrivateSharedSpriteStaged = false;
+    bool PrivateSharedSpriteEverStaged = false;
+    double PrivateSharedSpriteTime = 0;
+    FMatrix PrivateSharedSpriteWorld = FMatrix::Identity;
+    FTransform PrivateSharedSpriteRoot;
+    bool PrivateSharedSpriteVisible = false;
+    TWeakObjectPtr<UWorld> PrivateSharedSpriteWorldOwner;
+    TWeakObjectPtr<USceneComponent> PrivateSharedSpriteRootOwner;
+    TWeakObjectPtr<UObject> PrivateSharedSpriteCamera;
+    FQuat PrivateSharedSpriteView = FQuat::Identity;
+    bool PrivateSharedSpriteNeedsCamera = false;
+    // Last staged particle frame, kept so a paused scope can be re-presented
+    // without advancing or resampling the simulation.
+    TArray<liberafx::CpuParticleSnapshot> PrivateSharedSpriteParticles;
+    FGuid PrivateSharedSpriteSystem;
+    bool PrivateSharedSpritePiePreview = false;
+    // Set only by PreparePrivateSharedCpuSprite: admits the shared Sprite's
+    // own slot-0 material. LFSA16 Sprite topology stays builtin-only.
+    bool PrivateSharedSprite = false;
+    EBlendMode SpriteMaterialBlend = BLEND_Opaque;
+
+    bool SharedSpriteHostAllowed(const UWorld* world) const
+    {
+        if (!world)
+        {
+            return false;
+        }
+        if (PrivateSharedSpritePiePreview)
+        {
+            return GIsEditor && world->WorldType == EWorldType::PIE;
+        }
+        return FPlatformProperties::RequiresCookedData() && world->WorldType == EWorldType::Game;
+    }
     const liberafx::topology::internal::CpuSpriteTopologyFrame* SpriteTopologyFrame = nullptr;
     FGuid SpriteTopologySystem;
     FGuid SpriteMaterialState;
@@ -437,6 +474,39 @@ struct FLibraSpawnableRenderState::FImpl
     explicit FImpl(ULibraSpawnableComponent& owner) : Owner(owner) {}
     bool Fail(const FString& message, ELibraRuntimeResult result = ELibraRuntimeResult::InvalidValueType)
     { Failure = result; Owner.LastError = message; return false; }
+
+    bool ReadSharedSpriteCamera(UObject*& object, FQuat& view) const
+    {
+        auto* world = Owner.GetWorld();
+        auto* controller = world ? world->GetFirstPlayerController() : nullptr;
+        auto* camera = controller ? controller->PlayerCameraManager.Get() : nullptr;
+        auto* overrideCamera = Owner.EffectCameraOverride.Get();
+        if (IsValid(overrideCamera))
+        {
+            object = overrideCamera;
+            view = overrideCamera->GetComponentQuat();
+            return true;
+        }
+        if (IsValid(camera))
+        {
+            object = camera;
+            view = camera->GetCameraRotation().Quaternion();
+            return true;
+        }
+        return false;
+    }
+
+    bool SharedSpriteCameraCurrent() const
+    {
+        if (!PrivateSharedSpriteNeedsCamera)
+        {
+            return true;
+        }
+        auto* camera = static_cast<UObject*>(nullptr);
+        auto view = FQuat::Identity;
+        return ReadSharedSpriteCamera(camera, view) && camera == PrivateSharedSpriteCamera.Get() &&
+            view.Equals(PrivateSharedSpriteView, 0);
+    }
 
     FString DrawBatchKey(const FDraw& draw) const
     {
@@ -960,6 +1030,7 @@ struct FLibraSpawnableRenderState::FImpl
                     return Fail(TEXT("CPU particle Sprite descriptor is invalid or unsupported."));
                 }
                 // nodeId identifies the particle system; each renderer owns its batch.
+                draw.TextureIdentity = asset;
                 draw.DrawScale = static_cast<float>(drawScale);
                 if (object->HasField(TEXT("materialCustomSlots")))
                 {
@@ -1051,6 +1122,7 @@ struct FLibraSpawnableRenderState::FImpl
                     customMaterial->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes);
                     draw.Material.Reset(customMaterial);
                     draw.bCustomMaterial = true;
+                    draw.MaterialIdentity = customMaterialPath;
                 }
                 else if (!draw.ProceduralMaterial.IsEmpty())
                 {
@@ -2533,13 +2605,30 @@ bool FLibraSpawnableRenderState::PreparePrivateCpuSpriteTopology(const liberafx:
     auto* material = draw.Material.Get();
     if (!IsValid(material) || !IsValid(material->GetMaterial()) || draw.HasSpriteAnimation ||
         !draw.DrawRows.IsEmpty() || !draw.ProceduralMaterial.IsEmpty() ||
-        !draw.ProceduralTexture.IsEmpty() || draw.bCustomMaterial)
+        !draw.ProceduralTexture.IsEmpty() || (draw.bCustomMaterial && !Impl->PrivateSharedSprite))
     {
         return Impl->Fail(TEXT("CPU Sprite topology material or renderer is unsupported."));
     }
+    // A cooked material without instanced-mesh usage would render the
+    // default material instead; refuse it rather than substitute.
+    if (draw.bCustomMaterial &&
+        (draw.MaterialIdentity.IsEmpty() ||
+         !material->GetMaterial()->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes)))
+    {
+        return Impl->Fail(TEXT("Shared CPU Sprite material must enable Used with Instanced Static Meshes."));
+    }
     Impl->SpriteMaterialState = material->GetMaterial()->StateId;
+    Impl->SpriteMaterialBlend = material->GetBlendMode();
     return PrivateCpuSpriteMaterialCurrent() ||
         Impl->Fail(TEXT("CPU Sprite topology material binding is ambiguous or invalid."));
+}
+
+bool FLibraSpawnableRenderState::PreparePrivateSharedCpuSprite(const liberafx::SpawnablePackage& package)
+{
+    check(IsInGameThread());
+    check(!Impl->PrivateSharedSpriteEverStaged);
+    Impl->PrivateSharedSprite = true;
+    return PreparePrivateCpuSpriteTopology(package);
 }
 
 bool FLibraSpawnableRenderState::PrivateCpuSpriteMaterialCurrent() const
@@ -2555,6 +2644,36 @@ bool FLibraSpawnableRenderState::PrivateCpuSpriteMaterialCurrent() const
     }
     const auto& draw = (*root)->CpuParticles[0];
     auto* material = draw.Material.Get();
+    if (draw.bCustomMaterial)
+    {
+        // Shared Sprite's own material: the same identity must still resolve
+        // to this exact, unchanged material through one binding or override.
+        if (!Impl->PrivateSharedSprite || draw.MaterialIdentity.IsEmpty())
+        {
+            return false;
+        }
+        auto customMatches = 0;
+        for (const auto& binding : Impl->Owner.AssetBindings)
+        {
+            if (binding.Identity == draw.MaterialIdentity)
+            {
+                if (!IsValid(binding.Asset.Get()) || ++customMatches != 1)
+                {
+                    return false;
+                }
+            }
+        }
+        if (Impl->Owner.Package &&
+            !Impl->Owner.Package->HasUniqueResourceOverride(draw.MaterialIdentity, ELibraPackageResourceKind::Material))
+        {
+            return false;
+        }
+        return IsValid(material) && IsValid(material->GetMaterial()) &&
+            material->GetMaterial()->StateId == Impl->SpriteMaterialState &&
+            material->GetBlendMode() == Impl->SpriteMaterialBlend &&
+            material->GetMaterial()->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes) &&
+            Impl->Resolve<UMaterialInterface>(draw.MaterialIdentity, ELibraPackageResourceKind::Material) == material;
+    }
     const auto* identity = draw.bAdditive ? TEXT("builtin:cpu-particle-additive")
         : TEXT("builtin:cpu-particle-alpha");
     auto matches = 0;
@@ -2580,6 +2699,285 @@ bool FLibraSpawnableRenderState::PrivateCpuSpriteMaterialCurrent() const
         Impl->Resolve<UMaterialInterface>(identity, ELibraPackageResourceKind::Material) == material;
 }
 
+bool FLibraSpawnableRenderState::StagePrivateSharedCpuSprite(double time,
+    const liberafx::CpuParticleSnapshot* particles, SIZE_T count, FGuid systemId,
+    const FMatrix& worldTransform, bool visible)
+{
+    check(IsInGameThread());
+    Impl->PrivateSharedSpriteStaged = false;
+    auto* actor = Impl->Owner.GetOwner();
+    auto* root = actor ? actor->GetRootComponent() : nullptr;
+    auto* world = Impl->Owner.GetWorld();
+    if (!Impl->SharedSpriteHostAllowed(world))
+    {
+        return Impl->Fail(TEXT("Shared CPU Ribbon/Sprite requires an immutable cooked game or the explicit PIE material preview."));
+    }
+    if (!root || !systemId.IsValid() || (count && !particles) || count > 256 ||
+        !Impl->PrivateSpriteTopology || Impl->Instances.Num() != 1 ||
+        !PrivateCpuSpriteMaterialCurrent() || !FMath::IsFinite(time))
+    {
+        return Impl->Fail(TEXT("Shared CPU Sprite requires a valid material, one root system and at most 256 particles."));
+    }
+    auto& instance = *Impl->Instances[0];
+    if (instance.Container.IsValid() || instance.Id != 0 || !instance.Definition ||
+        instance.CpuDraws.Num() != 1 || instance.Definition->CpuParticles.Num() != 1 ||
+        time < instance.Previous || time - instance.Previous > MAX_flt)
+    {
+        return Impl->Fail(TEXT("Shared CPU Sprite scope or time is invalid."));
+    }
+    const auto& system = instance.Definition->CpuParticles[0];
+    auto& batch = instance.CpuDraws[0];
+    const auto rootTransform = root->GetComponentTransform();
+    const auto drawWorld = Impl->Owner.EffectToHostMatrix() * rootTransform.ToMatrixWithScale();
+    if (system.TextureIdentity != TEXT("builtin:white"))
+    {
+        return Impl->Fail(TEXT("Shared CPU Sprite currently supports only an explicitly authored builtin:white texture."));
+    }
+    if (system.Id != systemId || system.HasSpriteAnimation || !system.DrawRows.IsEmpty() ||
+        (system.bCustomMaterial && !Impl->PrivateSharedSprite) ||
+        !system.ProceduralMaterial.IsEmpty() ||
+        !system.ProceduralTexture.IsEmpty() || !system.Mesh.IsValid() || !system.Texture.IsValid() ||
+        !batch.Material.IsValid() || !batch.Frames.IsEmpty() || !batch.ParticleValues.IsEmpty() ||
+        !batch.ExtraValues.IsEmpty() || !FMath::IsFinite(system.DrawScale) || system.DrawScale <= 0 ||
+        (Impl->PrivateSharedSpriteEverStaged && (Impl->PrivateSharedSpriteWorldOwner.Get() != world ||
+            Impl->PrivateSharedSpriteRootOwner.Get() != root)) || !drawWorld.Equals(worldTransform, 0) ||
+        visible != (!actor->IsHidden() && root->IsVisible()) ||
+        rootTransform.ContainsNaN() || drawWorld.ContainsNaN())
+    {
+        return Impl->Fail(TEXT("Shared CPU Sprite renderer, resources or transform are unsupported."));
+    }
+    auto* camera = static_cast<UObject*>(nullptr);
+    auto view = FQuat::Identity;
+    const auto hasCamera = Impl->ReadSharedSpriteCamera(camera, view);
+    if (count && !hasCamera)
+    {
+        return Impl->Fail(TEXT("Shared CPU Sprite requires a player camera."));
+    }
+    auto rotation = FQuat::Identity;
+    if (hasCamera)
+    {
+        if (view.ContainsNaN() || !view.IsNormalized())
+        {
+            return Impl->Fail(TEXT("Shared CPU Sprite camera orientation is invalid."));
+        }
+        rotation = FRotationMatrix::MakeFromXY(view.GetRightVector(), view.GetUpVector()).ToQuat();
+        if (rotation.ContainsNaN() || !rotation.IsNormalized())
+        {
+            return Impl->Fail(TEXT("Shared CPU Sprite billboard orientation is invalid."));
+        }
+    }
+    const auto ownerScale = FVector(drawWorld.GetScaledAxis(EAxis::X).Size(),
+        drawWorld.GetScaledAxis(EAxis::Y).Size(), drawWorld.GetScaledAxis(EAxis::Z).Size());
+    batch.Transforms.Reset();
+    batch.Colors.Reset();
+    batch.Transforms.Reserve(static_cast<int32>(count));
+    batch.Colors.Reserve(static_cast<int32>(count));
+    for (auto index = SIZE_T{}; index < count; ++index)
+    {
+        const auto& particle = particles[index];
+        const auto position = drawWorld.TransformPosition(FVector(particle.position[0] * system.DrawScale,
+           particle.position[1] * system.DrawScale, particle.position[2] * system.DrawScale));
+        const auto scaledX = particle.size[0] * system.DrawScale * ownerScale.X;
+        const auto scaledY = particle.size[1] * system.DrawScale * ownerScale.Y;
+        if (!particle.id || !Finite(FVector4(position.X, position.Y, position.Z, scaledX)) ||
+           !Finite(FVector4(scaledY, 0, 0, 0)) ||
+           !Finite(FVector4(particle.color[0], particle.color[1], particle.color[2], particle.color[3])))
+        {
+           return Impl->Fail(TEXT("Shared CPU Sprite snapshot exceeds the supported finite range."));
+        }
+        batch.Transforms.Emplace(rotation, position, FVector(scaledX / 100, scaledY / 100, 1));
+        batch.Colors.Emplace(static_cast<float>(particle.color[0]), static_cast<float>(particle.color[1]),
+           static_cast<float>(particle.color[2]), static_cast<float>(particle.color[3]));
+    }
+    Impl->PrivateSharedSpriteTime = time;
+    Impl->PrivateSharedSpriteWorld = worldTransform;
+    Impl->PrivateSharedSpriteRoot = rootTransform;
+    Impl->PrivateSharedSpriteVisible = visible;
+    Impl->PrivateSharedSpriteWorldOwner = world;
+    Impl->PrivateSharedSpriteRootOwner = root;
+    Impl->PrivateSharedSpriteNeedsCamera = count != 0;
+    Impl->PrivateSharedSpriteCamera = camera;
+    Impl->PrivateSharedSpriteView = view;
+    // A paused re-presentation stages the retained frame itself; it is
+    // already exactly this content, so it is neither copied nor reset.
+    const auto retained = count && particles == Impl->PrivateSharedSpriteParticles.GetData() &&
+        static_cast<SIZE_T>(Impl->PrivateSharedSpriteParticles.Num()) == count;
+    if (!retained)
+    {
+        Impl->PrivateSharedSpriteParticles.Reset();
+        Impl->PrivateSharedSpriteParticles.Append(particles, static_cast<int32>(count));
+    }
+    Impl->PrivateSharedSpriteSystem = systemId;
+    Impl->PrivateSharedSpriteEverStaged = true;
+    Impl->PrivateSharedSpriteStaged = true;
+    return true;
+}
+
+bool FLibraSpawnableRenderState::PublishPrivateSharedCpuSprite()
+{
+    check(IsInGameThread());
+    if (!Impl->PrivateSharedSpriteStaged || Impl->Instances.Num() != 1 ||
+        !PrivateCpuSpriteMaterialCurrent())
+    {
+        return Impl->Fail(TEXT("Shared CPU Sprite staging or material was invalidated."));
+    }
+    Impl->PrivateSharedSpriteStaged = false;
+    auto* actor = Impl->Owner.GetOwner();
+    auto* root = actor ? actor->GetRootComponent() : nullptr;
+    auto& instance = *Impl->Instances[0];
+    if (!root || root != Impl->PrivateSharedSpriteRootOwner.Get() ||
+        Impl->Owner.GetWorld() != Impl->PrivateSharedSpriteWorldOwner.Get() ||
+        !instance.Definition || instance.CpuDraws.Num() != 1 ||
+        instance.Definition->CpuParticles.Num() != 1 || !Impl->SharedSpriteCameraCurrent() ||
+        !root->GetComponentTransform().Equals(Impl->PrivateSharedSpriteRoot, 0) ||
+        (!actor->IsHidden() && root->IsVisible()) != Impl->PrivateSharedSpriteVisible ||
+        !(Impl->Owner.EffectToHostMatrix() * root->GetComponentTransform().ToMatrixWithScale())
+           .Equals(Impl->PrivateSharedSpriteWorld, 0))
+    {
+        return Impl->Fail(TEXT("Shared CPU Sprite presentation changed after staging."));
+    }
+    auto& batch = instance.CpuDraws[0];
+    const auto& system = instance.Definition->CpuParticles[0];
+    if (!batch.Material.IsValid() || !system.Mesh.IsValid() || !system.Texture.IsValid())
+    {
+        return Impl->Fail(TEXT("Shared CPU Sprite resources were destroyed after staging."));
+    }
+    if (!Impl->PrivateSharedSpriteVisible && batch.Primitive.IsValid())
+    {
+        batch.Primitive->SetVisible(false);
+    }
+    if (!batch.Primitive.IsValid() && !batch.Transforms.IsEmpty() && Impl->PrivateSharedSpriteVisible)
+    {
+        batch.Primitive = MakeUnique<FLibraNativeInstancedMeshPrimitive>();
+        auto materials = TArray<TObjectPtr<UMaterialInterface>>{batch.Material.Get()};
+        if (!batch.Primitive->CreateWithInstances(Impl->Owner, system.Mesh.Get(),
+           MakeArrayView(materials), MakeArrayView(batch.Transforms), MakeArrayView(batch.Colors),
+           Impl->PrivateSharedSpriteRoot))
+        {
+           return Impl->Fail(TEXT("Shared CPU Sprite primitive creation failed."));
+        }
+    }
+    else if (batch.Primitive.IsValid() &&
+        !batch.Primitive->Update(batch.Transforms, batch.Colors, Impl->PrivateSharedSpriteRoot))
+    {
+        return Impl->Fail(TEXT("Shared CPU Sprite primitive update failed."));
+    }
+    if (batch.Primitive.IsValid())
+    {
+        batch.Primitive->SetVisible(Impl->PrivateSharedSpriteVisible);
+    }
+    instance.Previous = Impl->PrivateSharedSpriteTime;
+    return true;
+}
+
+bool FLibraSpawnableRenderState::PrivateSharedCpuSpriteResourcesCurrent() const
+{
+    check(IsInGameThread());
+    auto* actor = Impl->Owner.GetOwner();
+    auto* root = actor ? actor->GetRootComponent() : nullptr;
+    auto* world = Impl->Owner.GetWorld();
+    if (!Impl->SharedSpriteHostAllowed(world) ||
+        !root || Impl->PrivateSharedSpriteStaged || Impl->Instances.Num() != 1 ||
+        !PrivateCpuSpriteMaterialCurrent())
+    {
+        return false;
+    }
+    // Before the first staged frame no world/root owner has been captured
+    // and nothing was presented; afterwards a different owner is a failure.
+    if (Impl->PrivateSharedSpriteEverStaged &&
+        (world != Impl->PrivateSharedSpriteWorldOwner.Get() || root != Impl->PrivateSharedSpriteRootOwner.Get()))
+    {
+        return false;
+    }
+    const auto& instance = *Impl->Instances[0];
+    if (!instance.Definition || instance.CpuDraws.Num() != 1 ||
+        instance.Definition->CpuParticles.Num() != 1)
+    {
+        return false;
+    }
+    const auto& system = instance.Definition->CpuParticles[0];
+    return system.Mesh.IsValid() && system.Texture.IsValid() && instance.CpuDraws[0].Material.IsValid();
+}
+
+bool FLibraSpawnableRenderState::PrivateSharedCpuSpriteCurrent() const
+{
+    check(IsInGameThread());
+    if (!Impl->PrivateSharedSpriteEverStaged || !PrivateSharedCpuSpriteResourcesCurrent() ||
+        !Impl->SharedSpriteCameraCurrent())
+    {
+        return false;
+    }
+    auto* actor = Impl->Owner.GetOwner();
+    auto* root = actor->GetRootComponent();
+    const auto visible = !actor->IsHidden() && root->IsVisible();
+    return root->GetComponentTransform().Equals(Impl->PrivateSharedSpriteRoot, 0) &&
+        (Impl->Owner.EffectToHostMatrix() * root->GetComponentTransform().ToMatrixWithScale())
+            .Equals(Impl->PrivateSharedSpriteWorld, 0) && visible == Impl->PrivateSharedSpriteVisible;
+}
+
+bool FLibraSpawnableRenderState::RefreshPausedPrivateSharedCpuSprite()
+{
+    check(IsInGameThread());
+    if (!PrivateSharedCpuSpriteResourcesCurrent())
+    {
+        return Impl->Fail(TEXT("Shared CPU Sprite material or resources changed while paused."));
+    }
+    if (!Impl->PrivateSharedSpriteEverStaged)
+    {
+        // Paused before any frame was staged: there is no presentation to
+        // keep or to compare yet, and the persistent state is still valid.
+        return true;
+    }
+    if (PrivateSharedCpuSpriteCurrent())
+    {
+        return true;
+    }
+    // Only camera, transform or visibility differ. Rebuild the retained
+    // frame at its own time; staging re-applies every owner, camera and
+    // finite-range check and fails closed instead of substituting state.
+    auto* actor = Impl->Owner.GetOwner();
+    auto* root = actor->GetRootComponent();
+    const auto worldTransform = Impl->Owner.EffectToHostMatrix() * root->GetComponentTransform().ToMatrixWithScale();
+    const auto visible = !actor->IsHidden() && root->IsVisible();
+    // Staged in place: Stage reads the retained frame and does not rewrite
+    // it when given that same storage (no per-tick copy while paused).
+    const auto& particles = Impl->PrivateSharedSpriteParticles;
+    return StagePrivateSharedCpuSprite(Impl->PrivateSharedSpriteTime, particles.GetData(),
+        static_cast<SIZE_T>(particles.Num()), Impl->PrivateSharedSpriteSystem, worldTransform, visible) &&
+        PublishPrivateSharedCpuSprite();
+}
+
+bool FLibraSpawnableRenderState::UsesOwner(const ULibraSpawnableComponent* owner) const
+{
+    return owner && &Impl->Owner == owner;
+}
+
+void FLibraSpawnableRenderState::AllowPrivateSharedCpuSpritePiePreview()
+{
+    check(IsInGameThread());
+    check(!Impl->PrivateSharedSpriteEverStaged);
+    Impl->PrivateSharedSpritePiePreview = true;
+}
+
+UMaterialInterface* FLibraSpawnableRenderState::GetPrivateCpuSpriteMaterial() const
+{
+    const auto* root = Impl->Definitions.Find(FGuid{});
+    if (!root || !root->IsValid() || (*root)->CpuParticles.Num() != 1)
+    {
+        return nullptr;
+    }
+    return (*root)->CpuParticles[0].Material.Get();
+}
+
+void FLibraSpawnableRenderState::RetirePrivateSharedCpuSprites()
+{
+    check(IsInGameThread());
+    Impl->PrivateSharedSpriteStaged = false;
+    Impl->PrivateSharedSpriteParticles.Reset();
+    Impl->Instances.Reset();
+    Impl->GpuBytes = 0;
+}
+
 bool FLibraSpawnableRenderState::UpdatePrivateCpuSpriteTopology(double time,
     const liberafx::topology::internal::CpuSpriteTopologyFrame& frame, FGuid systemId)
 {
@@ -2601,6 +2999,7 @@ bool FLibraSpawnableRenderState::Spawn(FGuid container, int64 instance, double t
 
 void FLibraSpawnableRenderState::Stop(FGuid container, int64 instance)
 {
+    Impl->PrivateSharedSpriteStaged = false;
     for (auto index = Impl->Instances.Num() - 1; index >= 0; --index)
         if (Impl->Instances[index]->Container == container && Impl->Instances[index]->Id == instance)
         {

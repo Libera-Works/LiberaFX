@@ -2,6 +2,7 @@
 #include "LibraGpuDeferredRetirement.h"
 #include "LibraGpuRibbonApprovalRegistry.h"
 #include "Gpu/LibraGpuRibbonPreviewApproval.h"
+#include "Gpu/LibraGpuRibbonPlacement.h"
 #include "LibraProceduralGpu.h"
 #include "LibraFluidOutputTexture.h"
 #include "TextureResource.h"
@@ -16,6 +17,9 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Components/SceneComponent.h"
+#endif
 #include "GlobalShader.h"
 #include "GlobalRenderResources.h"
 #include "FXRenderingUtils.h"
@@ -603,6 +607,11 @@ static void AddLibraFluidPlaneRasterPass(FRDGBuilder& graph,
 
 #include "LibraGpuOrderedRibbon.inc"
 #include "LibraGpuRibbonMaterial.inc"
+// Unconnected prototype: physical capture does not follow texture streaming.
+// Never compile it into playback-only builds or install it in cooked Begin.
+#if WITH_DEV_AUTOMATION_TESTS
+#include "LibraGpuRibbonMaterialBindings.inc"
+#endif
 #include "LibraGpuRibbonPreviewShaders.inc"
 
 namespace
@@ -739,6 +748,8 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLibraGpuRecordedFenceParameters, )
     RDG_BUFFER_ACCESS(CustomData, ERHIAccess::SRVCompute)
     RDG_BUFFER_ACCESS(Registers, ERHIAccess::SRVCompute)
     RDG_BUFFER_ACCESS(Guard, ERHIAccess::SRVCompute)
+    RDG_BUFFER_ACCESS(RibbonIndices, ERHIAccess::SRVCompute)
+    RDG_BUFFER_ACCESS(RibbonDrawArgs, ERHIAccess::SRVCompute)
 END_SHADER_PARAMETER_STRUCT()
 
 // Existing single-generation payload. RDG consumers acquire this owner once,
@@ -808,6 +819,27 @@ static void RetireRecordedParticleBuffers(TArray<TRefCountPtr<FRDGPooledBuffer>>
         }, TStatId(), nullptr, ENamedThreads::GetRenderThread());
 }
 
+// One immutable upload, shared only along an admitted source-generation chain.
+// Each physical owner also retains Buffer in its own fence-retirement cohort.
+struct FLibraGpuRibbonWidthKeyUpload final
+{
+    FLibraGpuRibbonWidthKeyUpload(const TArray<float>& values, TRefCountPtr<FRDGPooledBuffer> buffer)
+        : Values(values), Buffer(MoveTemp(buffer))
+    {
+    }
+    bool matches(const TArray<float>& values) const
+    {
+        // Compare packed bytes, not float equality: do not silently reuse a
+        // different authored payload. At most 256 floats (1 KiB), no allocation.
+        return Values.Num() == values.Num() && (Values.IsEmpty() ||
+            FMemory::Memcmp(Values.GetData(), values.GetData(), Values.Num() * sizeof(float)) == 0);
+    }
+    const TArray<float> Values;
+    const TRefCountPtr<FRDGPooledBuffer> Buffer;
+};
+
+#include "LibraGpuRibbonIndexedDraw.inc"
+
 struct FLibraGpuParticleResources
 {
     explicit FLibraGpuParticleResources(std::shared_ptr<liberafx::gpu::GenerationEpoch> scopeEpoch,
@@ -833,7 +865,14 @@ struct FLibraGpuParticleResources
             retired.Add(MoveTemp(RibbonLinks)); retired.Add(MoveTemp(RibbonMetrics));
             retired.Add(MoveTemp(RibbonVertices)); retired.Add(MoveTemp(RibbonState));
             retired.Add(MoveTemp(RibbonGuard));
+            retired.Add(MoveTemp(RibbonIndices)); retired.Add(MoveTemp(RibbonDrawArgs));
             retired.Add(MoveTemp(RibbonTrailMeta)); retired.Add(MoveTemp(RibbonTrailSamples));
+            if (RibbonWidthKeyUpload)
+            {
+                // Copy a ref, NOT a move out of the shared immutable upload.
+                // No ancestor/descendant may release another cohort's GPU read.
+                retired.Add(RibbonWidthKeyUpload->Buffer);
+            }
             retired.Append(MoveTemp(RecordedPrograms));
             RetireRecordedParticleBuffers(MoveTemp(retired), MoveTemp(ConsumerFences), std::move(VerificationHost),
                 std::move(PhysicalBudget),std::move(MaterialLifetime));
@@ -851,7 +890,11 @@ struct FLibraGpuParticleResources
     uint32 RibbonProfile = 0;
     uint32 RibbonTrailPoints = 0;
     TRefCountPtr<FRDGPooledBuffer> RibbonTrailMeta, RibbonTrailSamples;
+    std::shared_ptr<const FLibraGpuRibbonWidthKeyUpload> RibbonWidthKeyUpload;
     TRefCountPtr<FRDGPooledBuffer> RibbonGuard;
+    // Index data is immutable and shared along the source chain; each owner
+    // retains its own ref through ALL its producer/source/consumer fences.
+    TRefCountPtr<FRDGPooledBuffer> RibbonIndices, RibbonDrawArgs;
     bool bBuildRibbon = false;
     // Shared immutable input refs, retained even if recording later aborts.
     TArray<TRefCountPtr<FRDGPooledBuffer>> RecordedPrograms;
@@ -1314,7 +1357,9 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                     288 * RibbonPlanes * (RibbonProfile ? 16 : 1) * (RibbonTrailPoints ? RibbonTrailPoints - 1 : 1)) +
                     (RibbonTrailPoints ? uint64(Capacity+1)*16 + uint64(Capacity)*RibbonTrailPoints*32 : 0) +
                     80 + (RibbonPlanes == 2 || RibbonProfile || RibbonTrailPoints ? 48 : 32) +
-                    (RibbonProfile ? RibbonWidthKeys.Num() * 4 : 0) : 0) > maxBytes)
+                    (RibbonProfile ? RibbonWidthKeys.Num() * 4 : 0) +
+                    LibraGpuPrivate::ribbonDrawVertexCapacity(Capacity,RibbonPlanes,RibbonProfile,RibbonTrailPoints) * sizeof(uint32) +
+                    LibraGpuPrivate::ribbonIndexedArgumentWords * sizeof(uint32) : 0) > maxBytes)
         {
             error = TEXT("Active and inactive particle buffers exceed the 256 MiB per-pair bound.");
             return nullptr;
@@ -1713,10 +1758,29 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                     parameters->TrailMeta = graph.CreateUAV(trailMeta);
                     parameters->TrailSamples = graph.CreateUAV(trailSamples);
                 }
-                auto widthKeys = RibbonProfile ?
-                    CreateStructuredBuffer(graph, TEXT("Ribbon.WidthKeys"), 16, RibbonWidthKeys.Num()/4,
-                        RibbonWidthKeys.GetData(), RibbonWidthKeys.Num()*sizeof(float)) :
-                    (RibbonTrailPoints ? previousTrailMeta : previousLinks); // Dimensions-only alias when disabled.
+                // Disabled profile keeps the existing dimensions-only alias;
+                // it does not allocate or retain a width-key upload.
+                auto widthKeys = RibbonTrailPoints ? previousTrailMeta : previousLinks;
+                if (RibbonProfile)
+                {
+                    const auto& previousKeys = copySource->RibbonWidthKeyUpload;
+                    if (copySource->ScopeEpoch == resourceOwner->ScopeEpoch &&
+                        previousKeys && previousKeys->Buffer && previousKeys->matches(RibbonWidthKeys))
+                    {
+                        resourceOwner->RibbonWidthKeyUpload = previousKeys;
+                        widthKeys = graph.RegisterExternalBuffer(previousKeys->Buffer);
+                    }
+                    else
+                    {
+                        // Bootstrap (or changed packed keys) gets a NEW immutable
+                        // upload. Never overwrite a buffer an older frame reads.
+                        widthKeys = CreateStructuredBuffer(graph, TEXT("Ribbon.WidthKeys"), 16, RibbonWidthKeys.Num()/4,
+                            RibbonWidthKeys.GetData(), RibbonWidthKeys.Num()*sizeof(float));
+                        resourceOwner->RibbonWidthKeyUpload = std::make_shared<const FLibraGpuRibbonWidthKeyUpload>(
+                            RibbonWidthKeys, graph.ConvertToExternalBuffer(widthKeys));
+                    }
+                    graph.SetBufferAccessFinal(widthKeys, ERHIAccess::SRVMask);
+                }
                 parameters->WidthKeys = graph.CreateSRV(widthKeys);
                 if (RibbonTrailPoints && preview)
                 {
@@ -1765,6 +1829,22 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 }
                 auto guard = graph.CreateBuffer(guardDesc,TEXT("Ribbon.Guard"));
                 AddClearUAVPass(graph,graph.CreateUAV(guard),0);
+                const auto vertexCapacity = LibraGpuPrivate::ribbonDrawVertexCapacity(
+                    Capacity, RibbonPlanes, RibbonProfile, RibbonTrailPoints);
+                const auto& previousIndices = copySource->RibbonIndices;
+                const auto indices = copySource->ScopeEpoch == resourceOwner->ScopeEpoch &&
+                    previousIndices && previousIndices->Desc.NumElements == vertexCapacity &&
+                    previousIndices->Desc.BytesPerElement == sizeof(uint32) &&
+                    EnumHasAnyFlags(previousIndices->Desc.Usage, EBufferUsageFlags::IndexBuffer) ?
+                    graph.RegisterExternalBuffer(previousIndices) :
+                    LibraGpuPrivate::createRibbonQuadIndices(graph, vertexCapacity);
+                resourceOwner->RibbonIndices = graph.ConvertToExternalBuffer(indices);
+                graph.SetBufferAccessFinal(indices, ERHIAccess::VertexOrIndexBuffer);
+                auto drawArgsDesc = FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32),
+                    LibraGpuPrivate::ribbonIndexedArgumentWords);
+                drawArgsDesc.Usage |= EBufferUsageFlags::DrawIndirect;
+                const auto drawArgs = graph.CreateBuffer(drawArgsDesc, TEXT("Ribbon.IndexedDrawArgs"));
+                AddClearUAVPass(graph, graph.CreateUAV(drawArgs), 0);
                 auto previousGuard = copySource->RibbonGuard ? graph.RegisterExternalBuffer(copySource->RibbonGuard) :
                     graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4,RibbonPlanes == 2 || RibbonProfile || RibbonTrailPoints ? 12 : 8),TEXT("Ribbon.EmptyGuard"));
                 if (!copySource->RibbonGuard)
@@ -1779,6 +1859,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 guardParameters->PreviousMeshState=graph.CreateSRV(previousState);
                 guardParameters->PreviousReceipt=graph.CreateSRV(sourceReceipt);
                 guardParameters->Guard=graph.CreateUAV(guard);
+                guardParameters->DrawArgs=graph.CreateUAV(drawArgs);
                 guardParameters->ExpectedScopeNonce=FUintVector4(uint32(resourceOwner->RecordedScope),
                     uint32(resourceOwner->RecordedScope>>32),uint32(resourceOwner->RecordedNonce),
                     uint32(resourceOwner->RecordedNonce>>32));
@@ -1801,6 +1882,8 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                         guardParameters,FIntVector(1,1,1));
                 }
                 resourceOwner->RibbonGuard=graph.ConvertToExternalBuffer(guard);
+                resourceOwner->RibbonDrawArgs=graph.ConvertToExternalBuffer(drawArgs);
+                graph.SetBufferAccessFinal(drawArgs, ERHIAccess::IndirectArgs);
                 ribbonGuard=guard;
                 graph.SetBufferAccessFinal(guard,ERHIAccess::SRVMask);
             }
@@ -1824,6 +1907,10 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
             parameters->CustomData=customData;
             parameters->Registers=registers;
             parameters->Guard=ribbonGuard;
+            parameters->RibbonIndices = resourceOwner->RibbonIndices ?
+                graph.RegisterExternalBuffer(resourceOwner->RibbonIndices) : nullptr;
+            parameters->RibbonDrawArgs = resourceOwner->RibbonDrawArgs ?
+                graph.RegisterExternalBuffer(resourceOwner->RibbonDrawArgs) : nullptr;
             graph.AddPass(RDG_EVENT_NAME("LibraGpu.RibbonProducerCompletion"),parameters,
                 ERDGPassFlags::Compute|ERDGPassFlags::NeverCull,
                 [completion](FRHICommandList& commands)
@@ -1966,11 +2053,12 @@ FRHITexture* FLibraGpuRenderTexture::GetTexture() const
 static void AddLibraGpuRibbonScenePass(FRDGBuilder& graph,
     const TSharedRef<FLibraGpuParticleResources,ESPMode::ThreadSafe>& owner,int32 capacity,
     const FMatrix44f& projection,const FVector3f& translation,FRDGTextureRef target,FIntRect rect,
-    liberafx::gpu::GenerationTicket admission={});
+    liberafx::gpu::GenerationTicket admission={}, bool indexed=true);
 #endif
 
 #include "LibraGpuRibbonMaterialScene.inc"
 #include "LibraGpuRibbonPreviewScene.inc"
+#include "LibraGpuRibbonViewRouting.inc"
 
 class FLibraGpuViewExtension final : public FSceneViewExtensionBase
 {
@@ -1986,15 +2074,20 @@ public:
         if (family.Scene == Scene && control && (control->Material || control->Preview))
         {
             const auto targetOwner = control->TargetOwner.Get();
+            auto position = FVector3f::ZeroVector;
+            const auto placementSupported = IsValid(targetOwner) &&
+                LibraGpuPrivate::captureWorldRibbonEmitterPosition(targetOwner->GetActorTransform(), position);
             if (!IsValid(targetOwner) || !targetOwner->GetWorld() ||
                 targetOwner->GetWorld()->Scene != control->TargetScene || targetOwner->IsHidden() ||
-                !targetOwner->GetActorTransform().Equals(FTransform::Identity, 0.0) ||
+                !placementSupported ||
                 (control->Material && !control->Material->MatchesOnGameThread()) ||
                 (control->Preview && (!control->Preview->current() || !control->PreviewSource.IsValid() ||
                     !control->PreviewProject.IsValid() || !control->PreviewAuthority.IsValid())))
             {
                 // Component/game pause or user-disabled ticking must not retain
-                // a visible old placement/approval. Independent GT view guard;
+                // a visible unsupported placement/approval. Non-origin actor
+                // placement is rejected, not narrowed or silently rebased.
+                // Independent GT view guard;
                 // closes admission without RT UObject access or GPU waiting.
                 auto expected = uint32(0);
                 control->Failure.compare_exchange_strong(expected, 21);
@@ -2002,9 +2095,29 @@ public:
                 State->ScopeEpoch->close();
             }
         }
+    }
+
+    void BeginRenderViewFamily(FSceneViewFamily& family) override
+    {
+        check(IsInGameThread());
+        const auto control = State->GpuRibbonPlayback;
+        if (family.Scene == Scene && control && (control->Material || control->Preview))
+        {
+            // ShowFlagOverride may enable MeshEdges AFTER SetupViewFamily.
+            // UE calls BeginRender before creating/copying the scene renderer.
+            LibraGpuPrivate::prepareRibbonViewFamily(family);
+        }
+    }
+
+    void SetupView(FSceneViewFamily& family, FSceneView& view) override
+    {
+        check(IsInGameThread());
+        const auto control = State->GpuRibbonPlayback;
+        // SetupViewFamily can run before normal game views exist. Classify
+        // AFTER UE initializes the individual view's capture/reflection flags;
+        // an HDR scene capture legitimately disables family postprocessing.
         if (family.Scene == Scene && control && (control->Material || control->Preview) &&
-            (!family.EngineShowFlags.PostProcessing || family.EngineShowFlags.PathTracing ||
-                !family.EngineShowFlags.Materials))
+            LibraGpuPrivate::shouldRejectRibbonViewFlags(view, family.EngineShowFlags))
         {
             control->Failure.store(14);
             control->Admission->close();
@@ -2015,7 +2128,8 @@ public:
     void PrePostProcessPass_RenderThread(FRDGBuilder& graph, const FSceneView& view,
         const FPostProcessingInputs& inputs) override
     {
-        if (view.Family && view.Family->Scene == Scene && State->PrivateGpuRibbonPlayback.load())
+        if (view.Family && view.Family->Scene == Scene && State->PrivateGpuRibbonPlayback.load() &&
+            LibraGpuPrivate::isRibbonTargetView(view))
         {
             const auto control = State->GpuRibbonPlayback;
             if (control && control->Preview && control->Source && control->Failure.load() == 0)
@@ -3785,7 +3899,10 @@ bool LibraGpuReferenceClose(FAutomationTestBase& test, const FString& label, con
 }
 
 #include "LibraGpuRibbonPresentationTests.inc"
+#include "LibraGpuRibbonIndexedDrawTests.inc"
+#include "LibraGpuRibbonMaterialBindingTests.inc"
 #include "LibraGpuRibbonPreviewTests.inc"
+#include "LibraGpuRibbonViewRoutingTests.inc"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuDefaultEmitterRendererTest,
     "Libra.GPU.Render.AuthoredDefaultEmitterBuiltinWhite",

@@ -27,11 +27,13 @@ Keep the resulting `.lfxp` and same-name `.lfxribbon.json` together. In Unreal c
 
 In Unreal, assign the imported diagnostic asset to a Libra Effect Component and opt in to its experimental PIE preview. Start PIE, eject, select the actual PIE actor and component, and use **Use registered project identity for this PIE instance** followed by **Play / restart PIE vertex-color diagnostic** in Details. Stop and reimport are separate actions; reimport stops playback, retains the previous bytes and path on failure, and requires an explicit new Play. Save the asset explicitly after a successful reimport. The status and banner describe a diagnostic, not material playback.
 
-A separate **Experimental CPU / GPU Ribbon material export (cooked only, unverified)…** File command writes an experimental CPU `.lfxp` and companion, not a PIE diagnostic or normal export. Select one root CPU Particle with one renderer and one Engine Material and connect one Unreal editor with the real project material binding. For a legacy Single without a width profile remove the diagnostic source; for Cross or a width profile keep the explicit CPU source. Remove other topology drafts. Relation is fixed to 1; unsupported profiles fail, and files are never overwritten. Independent Unreal project and material authority approval is still required: a manifest or successful export does not grant it. Cooked material playback is unverified.
+A separate **Experimental CPU / GPU Ribbon material export (unverified)…** File command writes an experimental CPU `.lfxp` and companion, not a PIE color diagnostic or normal export. Select one root CPU Particle with one renderer and one Engine Material and connect one Unreal editor with the real project material binding. Keep the explicit CPU source for Single, Cross, Trail or a width profile; a draft-free legacy Single is also accepted. Remove other topology drafts. Relation is fixed to 1; unsupported profiles fail, and files are never overwritten. CPU has a separate opt-in PIE authored-material preview; cooked playback requires independent artifact, project, material and host approval. GPU material playback remains cooked-only. Neither export nor the companion grants approval. All playback is unverified.
 
-The CPU source Inspector's **Width along each path** edits particle width scale and distance keys. Distance runs from 0 to 1 independently for each path or branch after breaks. The width is particle size X × scale × max(0, curve); zero is allowed. Add 1–32 ordered keys with values from 0 to 1,000,000 and select Constant, Linear or Cubic per key. Slopes and weights are available through MCP; outside the first/last key the endpoint value is used. Width scale is 0–10,000. The fixed resolution samples at least once per edge and at most 1/16 normalized distance per step, so sharp changes and individual keys are not guaranteed to be sampled. Overflow stops the profile rather than displaying stale geometry. UE limits include 256 original points, 512 prepared points, 10,240 vertices and 30,720 indices; other scope limits also apply. General Trail/Chain output is not supported; the separate GPU profile is also experimental and unverified. PIE remains vertex color only; actual material is separately approved and cooked-only. Projects with this setting, including history, use at least format 19; group assets use at least format 10. Engine behavior remains unverified.
+External Emitter Rate is not supported by this CPU Ribbon profile; use the CPU Particle's default rate. In the authored-material PIE preview, deactivating the Libra Effect Component stops playback and removes its mesh, including while paused. Activate and Play again to restart. This behavior is source-only and unverified.
 
-**Enable width wave** explicitly multiplies that width by max(0, 1 + amplitude × sin(2π × (cycles per path × normalized distance − cycles per second × root effect time + phase))). Amplitude is 0–1, cycles per path 0–2, speed −10–10 and initial phase 0–1 cycles; positive speed travels from start to end. Zero width is supported; center, color and UV remain unchanged. The wave uses captured root effect time; pause and restart behavior are unverified, seeking is unsupported, and child scopes are rejected. Fixed distance sampling does not guarantee wave fidelity. Removing the profile and wave restores the legacy unit-width source. PIE uses private schema 9; independently approved cooked material uses schema 8. Projects with wave in graph or history require format 21; group assets require format 12.
+The CPU source Inspector's **Width along each path** edits particle width scale and distance keys. Distance runs from 0 to 1 independently for each path or branch after breaks. The width is particle size X × scale × max(0, curve); zero is allowed. Add 1–32 ordered keys with values from 0 to 1,000,000 and select Constant, Linear or Cubic per key. Slopes and weights are available through MCP; outside the first/last key the endpoint value is used. Width scale is 0–10,000. The fixed resolution samples at least once per edge and at most 1/16 normalized distance per step, so sharp changes and individual keys are not guaranteed to be sampled. Overflow stops the profile rather than displaying stale geometry. UE limits include 256 original points, 512 prepared points, 10,240 vertices and 30,720 indices; other scope limits also apply. General Trail/Chain output is not supported; the separate GPU profile is also experimental and unverified. The PIE color diagnostic is vertex-color only; the authored-material PIE preview requires a separate opt-in. Projects with this setting, including history, use at least format 19; group assets use at least format 10. Engine behavior remains unverified.
+
+**Enable width wave** explicitly multiplies that width by max(0, 1 + amplitude × sin(2π × (cycles per path × normalized distance − cycles per second × root effect time + phase))). Amplitude is 0–1, cycles per path 0–2, speed −10–10 and initial phase 0–1 cycles; positive speed travels from start to end. Zero width is supported; center, color and UV remain unchanged. The wave uses captured root effect time; pause and restart behavior are unverified, seeking is unsupported, and child scopes are rejected. Fixed distance sampling does not guarantee wave fidelity. Removing the profile and wave restores the legacy unit-width source. The PIE color diagnostic uses private schema 9; authored-material preview and independently approved cooked material use schema 8. Projects with wave in graph or history require format 21; group assets require format 12.
 
 CPU Cross without a width profile uses at most 256 points, 1,024 vertices and 3,072 indices in this UE profile; other path and journal limits still apply and overflow fails closed. These limits do not establish parity with Unity or Godot, and performance has not been measured.
 
@@ -39,7 +41,11 @@ For this experiment, use a root graph containing only **CPU Particle** and **Eng
 
 In **View → Content → Resource identity**, select the connected Unreal editor and **Read project identity**. Under **Explicit resource binding**, enter a LIBERA resource name, select kind `material`, provide the actual Unreal object binding, select the **Engine Material** node and `material:0`, then choose **Register and assign selected location**. The registration probes the real binding and is undoable; it does not approve the material or cooked host. Save the project, select the root CPU Particle and use the experimental material export above. Keep the `.lfxp` and same-base `.lfxribbon.json` together for Unreal import. This path does not support standard transparent sorting.
 
-The unverified Unreal source path uses a new empty MaterialAuthority: **Prepare unapproved mapping from CPU Ribbon .lfxp...** fills identifiers and the material but leaves its contract unapproved. An owner independently reviews the material and dependencies, selects the CPU direct contract and saves. Initialize an empty ProjectAuthority from the registered project, import the `.lfxp` and companion, then explicitly register the imported source against a separately trusted `.lfxp` at a different path. Matching bytes are not proof of provenance; host approval is not set automatically. Assign source and project authority to the existing Libra Effect Component. Actual material playback is cooked-only; UE 5.8 DX12 cook, UI and pixels remain unverified.
+For the unverified CPU PIE authored-material preview, create a MaterialAuthority and use **Prepare unapproved mapping from CPU Ribbon .lfxp...**. The populated mapping is not approval: an owner must review the base material and dependencies, select the CPU direct contract and save. This contract requires a Surface, Unlit, Translucent base UMaterial using vertex RGBA and UV0. Initialize a ProjectAuthority from the registered project, and import the `.lfxp` with its same-stem companion through Unreal's normal importer using that existing material mapping. Assign the imported Package and project authority to a Libra Effect Component. Under **Libra Runtime → Private Ribbon**, enable **Experimental PIE Authored Material Ribbon / PIE実素材リボン（実験）** (off by default), then start PIE with Auto Play or use the existing Play / Stop controls. PIE uses the existing material authority and project material mapping; it does not require the separate cooked artifact and immutable-host approvals. It is not the color-only diagnostic or shipping approval.
+
+The PIE path is root-only and uses one transient UE procedural mesh per effect, with non-sRGB linear 8-bit RGBA and UV0. It has no collision or shadows. Matching topology uses UE's vertex update; changed topology rebuilds the section. Shear is unsupported and stops playback; material StateId, asset or mapping changes and internal mesh/material replacement or unregister also stop it. Reimport after material or mapping changes. Normal Host events are used; check `LastError` and `LastResult` on failure. Rendering, controls, behavior and performance have not been verified in UE.
+
+For cooked playback, explicitly register the imported source against a separately trusted `.lfxp` at a different path and meet the existing independent project, material, artifact and immutable-host approvals. Matching bytes are not proof of provenance; host approval is not automatic. The PIE exception does not weaken cooked restrictions. UE cooked playback and pixels remain unverified.
 The old version-1 experimental Trail/Chain drafts can be created or changed only through MCP; they are separate from the private UE CPU Trail below. A draft on either particle type blocks whole-effect compilation and package export; a GPU particle draft also blocks that particle's GPU source export. To remove one, select the particle in its containing graph and choose **Remove Trail / Chain draft** in the Inspector (or in GPU Flow). This removal can be undone; unlock the workspace, node and parameter if the button is disabled. MCP can also remove it with `libera_graph_set_particle_topology`, the particle's `nodeId` and `draft: null`. See the [MCP guide](mcp-guide.md).
 
 When package export is blocked, the status names the first affected particle and any containing groups. Open the groups in that order to find it; retry export after removal to check for other drafts.
@@ -59,14 +65,17 @@ For a guided example, start with [Make a fountain](first-fountain.md). This page
 These are real editor captures of an isolated example, not engine-rendered
 particles. Open an image at full size to read the pins and Inspector fields.
 
-### 1. Parent graph: connect emission
+### 1. Parent graph: set emission
 
-Connect **Emitter Rate → Emitted total** to **CPU Particle → Emitted total**.
-The selected CPU Particle Inspector sets capacity, seed, initial burst and queue
-capacity. With this connection, the emitter's rate replaces the container's
-default rate; the two rates are not added.
+Select **CPU Particle** and set **Default particles / second**, capacity, seed,
+initial burst and queue capacity in its Inspector. For triggered bursts, connect
+a Signal to **Burst** and set or connect **Burst count**. CPU Particle no longer
+has an **Emitted total** input.
 
-[![Parent graph with Emitter Rate connected to CPU Particle and the container Inspector](images/editor/cpu-particles-root-en.png)](images/editor/cpu-particles-root-en.png)
+The following older capture shows the removed **Emitted total** connection; use
+it only as a reference for the Inspector layout.
+
+[![Older parent graph capture with the CPU Particle Inspector](images/editor/cpu-particles-root-en.png)](images/editor/cpu-particles-root-en.png)
 
 ### 2. Inside CPU Particle: choose the editing scope
 
@@ -158,12 +167,13 @@ or incompatible material fails visibly instead of rendering a placeholder.
 ## Emission and deterministic shapes
 
 Set capacity, system UInt32 seed, default rate and initial burst on CPU Particle.
-If **Emitted total** is connected, its cumulative count replaces the default rate
-(initial burst still applies).
+Its **Burst** Signal and **Burst count** input provide triggered bursts; the
+container does not accept a cumulative **Emitted total** input.
 
-* **Emitter Rate** accumulates particles/second, carrying fractional counts.
-* **Emitter Burst** accepts ordinary Signals. Each arrival adds its fixed count.
-  Add Rate and Burst cumulative outputs to combine them.
+* **Emitter Rate** accumulates particles/second, carrying fractional counts; its
+  cumulative output is not a continuous-emission input on CPU Particle.
+* **Emitter Burst** accepts ordinary Signals and adds its fixed count to its
+  cumulative output; use CPU Particle's own Burst inputs for triggered bursts.
 * **Emitter Box / Sphere / Circle**: Sample box extents, sphere volume, or XY circumference, and expose both **Position** and outward **Normal** outputs so radial velocity or orientation can be wired directly.
 * **Emitter Input**: Exposes **Emitter Matrix**, **Delta Matrix**, **Effect Time**, **Seed**, **Rate**, and **Capacity** inside Spawn/Update.
 * **Mesh Surface & Mesh Vertex**: Sample a connected **Procedural Model**'s surface (**Mesh Surface Position / Normal / UV / Color**, with optional **Triangle** index `-1` for area-weighted random or `>= 0` for a specific triangle) or vertices (**Mesh Vertex Position / Normal / UV / Color**, with optional **Vertex** index `-1` for random or `>= 0` for a specific vertex).
@@ -253,6 +263,32 @@ highest particle ID, not arbitrary slot/evaluation order. Such reductions and
 outer Signal routes are delivered on the following simulation step. Read the
 scoped event API when every individual value/identity matters. Feedback is
 therefore queued rather than recursively re-entering the particle VM.
+
+## React to nearby particles
+
+Place **Nearby Particles** in Spawn or Update to make a particle respond to
+other live particles of the same CPU Particle, for example to push a dust puff
+away from its crowd or to fade sparks that cluster. Set **Radius** (or connect a
+Float) and use the outputs:
+
+* **Count** and **Found**: how many other particles are strictly closer than Radius.
+* **Nearest ID** and **Nearest Distance**: the closest particle (ties choose the
+  lower ID). Connect Nearest ID to **Read Particle By ID** to read its attributes.
+  With no neighbor, Nearest ID is 0 and Nearest Distance equals Radius.
+* **Center**: average neighbor position, or this particle's position if none.
+  Subtract it from Position for a simple separation direction.
+* **Complete**: false when **Search Limit** (default 256, 1–65536) was reached.
+  Results then cover only the examined particles; raise the limit or reduce Radius.
+
+Every query in a step reads the same step-start snapshot, so the result does not
+depend on particle order and positions written earlier in the step are not seen.
+The particle itself is never counted. Each query visits at most Search Limit
+cells and particles. Effects that do not use the node pay nothing; a system that
+uses it copies its live positions once per step and keeps that stage on the
+non-batched update path. The node runs in the shared C++ runtime with no
+engine-specific code, so Unity, Unreal and Godot use the same implementation.
+This release has not yet been built, tested or observed in any engine. It is not
+available in GPU Particle stages.
 
 ## Spawnable ownership
 

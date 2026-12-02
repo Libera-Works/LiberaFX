@@ -31,9 +31,12 @@ enum class ELibraGpuRibbonHostAdmission : uint8
     // code stays loaded through ALL submitted-resource retirement AND eventual
     // affected UObject/control-block destruction. Cooked flags
     // alone prove none of this. Unnotified mutation/hot reload is unsupported.
-    // Live material/proxy/texture resources must stay immutable through the
-    // last RT/GPU consumer, not merely until Stop/revoke returns. This API has
-    // no all-retired acknowledgment; an owner requiring asset mutation must
+    // Authored material/proxy/texture resources must stay immutable through
+    // the last RT/GPU consumer, not merely until Stop/revoke returns.
+    // Normal UE-managed texture streaming and same-layout live uniform recache
+    // (sampler/scalability updates) use UE's synchronization and remain allowed.
+    // This does NOT permit author/native resource or shader-layout replacement.
+    // This API has no all-retired acknowledgment; an owner requiring mutation must
     // establish its own full drain externally. A new play is NOT such a drain.
     ImmutableCookedV1
 };

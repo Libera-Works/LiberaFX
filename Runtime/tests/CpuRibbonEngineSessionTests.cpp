@@ -7,6 +7,7 @@
 #include <iostream>
 #include <iterator>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace {
@@ -225,6 +226,81 @@ void checkSpriteCarrierParser(const std::vector<std::uint8_t>& input)
     require(parseCpuSpriteTopologyPackage(truncated.data(), truncated.size(), package, descriptor) != Result::Ok);
 }
 
+// LFRD 16: schema 2 layout + explicit Sprite renderer UUID + Sprite scene.
+// Only the Unreal artifact reader accepts it; the scene stays opaque here.
+void checkSharedSpriteArtifactParser(const std::vector<std::uint8_t>& input)
+{
+    const auto offset = std::size_t{32} + read32(input, 24);
+    require(offset <= input.size() && input.size() - offset >= 92);
+    auto project = std::array<std::uint8_t, 16>{};
+    std::copy_n(input.data() + offset + 64, project.size(), project.data());
+    auto plainPackage = SpawnablePackage{};
+    auto plain = CpuRibbonPackageDescriptor{};
+    if (loadCpuRibbonPrivatePackage(input.data(), input.size(), "Unreal", "unreal.object-path",
+        project.data(), plainPackage, plain) != Result::Ok || plain.schemaVersion != 2)
+    {
+        return;
+    }
+    require(loadCpuRibbonUnrealArtifactPackage(input.data(), input.size(), "Unreal", "unreal.object-path",
+        project.data(), plainPackage, plain) == Result::Ok && plain.schemaVersion == 2 &&
+        !plain.sharedSprite && plain.spriteScene.empty());
+    const auto build = [&](std::uint8_t spriteFirst, const std::string& scene, std::uint32_t flags) {
+        auto bytes = input;
+        put(bytes, offset + 4, 16, 2);
+        put(bytes, offset + 12, flags, 4);
+        auto sprite = std::array<std::uint8_t, 16>{};
+        sprite.fill(0x5a);
+        sprite[0] = spriteFirst;
+        bytes.insert(bytes.end(), sprite.begin(), sprite.end());
+        append32(bytes, static_cast<std::uint32_t>(scene.size()));
+        bytes.insert(bytes.end(), scene.begin(), scene.end());
+        put(bytes, offset - 4, bytes.size() - offset, 4);
+        put(bytes, 8, bytes.size(), 8);
+        return bytes;
+    };
+    const auto scene = std::string{"{\"type\":\"render_config\"}"};
+    const auto shared = build(1, scene, 0);
+    auto package = SpawnablePackage{};
+    auto descriptor = CpuRibbonPackageDescriptor{};
+    require(loadCpuRibbonUnrealArtifactPackage(shared.data(), shared.size(), "Unreal", "unreal.object-path",
+        project.data(), package, descriptor) == Result::Ok && descriptor.schemaVersion == 16 &&
+        descriptor.sharedSprite && descriptor.spriteRendererId[0] == 1 &&
+        descriptor.spriteRendererId[1] == 0x5a && descriptor.spriteScene == scene &&
+        descriptor.rendererId == plain.rendererId && descriptor.mode == RibbonMode::Single);
+    // The ordinary private reader must not ignore the Sprite consumer.
+    require(loadCpuRibbonPrivatePackage(shared.data(), shared.size(), "Unreal", "unreal.object-path",
+        project.data(), package, descriptor) != Result::Ok);
+    require(loadCpuRibbonColorPreviewPackage(shared.data(), shared.size(), "Unreal", "unreal.object-path",
+        project.data(), package, descriptor) != Result::Ok);
+    require(loadCpuRibbonEngineMaterialPackage(shared.data(), shared.size(), "Unreal", "unreal.object-path",
+        project.data(), package, descriptor) != Result::Ok);
+    auto sameRenderer = shared;
+    const auto spriteOffset = shared.size() - scene.size() - 4 - 16;
+    std::copy_n(plain.rendererId.data(), 16, sameRenderer.data() + spriteOffset);
+    auto zeroRenderer = shared;
+    std::fill_n(zeroRenderer.data() + spriteOffset, 16, std::uint8_t{0});
+    auto trailing = shared;
+    trailing.push_back(0);
+    put(trailing, offset - 4, trailing.size() - offset, 4);
+    put(trailing, 8, trailing.size(), 8);
+    auto truncated = shared;
+    truncated.pop_back();
+    put(truncated, offset - 4, truncated.size() - offset, 4);
+    put(truncated, 8, truncated.size(), 8);
+    const auto rejected = {sameRenderer, zeroRenderer, trailing, truncated, build(1, std::string{}, 0),
+        build(1, std::string(cpuRibbonSharedSpriteSceneMaxBytes + 1, 'x'), 0), build(1, scene, 1),
+        build(1, std::string("a\0b", 3), 0)};
+    for (const auto& bytes : rejected)
+    {
+        require(loadCpuRibbonUnrealArtifactPackage(bytes.data(), bytes.size(), "Unreal", "unreal.object-path",
+            project.data(), package, descriptor) != Result::Ok);
+    }
+    auto wrongProject = project;
+    wrongProject[0] ^= 1;
+    require(loadCpuRibbonUnrealArtifactPackage(shared.data(), shared.size(), "Unreal", "unreal.object-path",
+        wrongProject.data(), package, descriptor) != Result::Ok);
+}
+
 void drain(CpuRibbonEngineSession& session)
 {
     for (auto count = 0; count < 1024; ++count)
@@ -261,6 +337,7 @@ int main(int argc, char** argv)
         const auto input = std::vector<std::uint8_t>{
             std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
         checkSpriteCarrierParser(input);
+        checkSharedSpriteArtifactParser(input);
         for (auto unity : {false, true})
         {
             const auto engine = unity ? "Unity" : "Godot";

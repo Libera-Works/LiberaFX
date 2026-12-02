@@ -244,7 +244,10 @@ bool FLibraCpuRibbonImport::InspectImpl(const FString& filename, TConstArrayView
     const auto status = colorPreview
         ? liberafx::topology::internal::loadCpuRibbonColorPreviewPackage(bytes.GetData(), bytes.Num(),
             "Unreal", "unreal.object-path", projectBytes, package, descriptor)
-        : liberafx::topology::internal::loadCpuRibbonPrivatePackage(bytes.GetData(), bytes.Num(),
+        // The artifact reader also accepts LFRD 16 (Ribbon + explicitly selected
+        // white Sprite). Its Sprite scene is validated by SetPrivateCpuRibbon and
+        // again at every load; nothing here approves it.
+        : liberafx::topology::internal::loadCpuRibbonUnrealArtifactPackage(bytes.GetData(), bytes.Num(),
             "Unreal", "unreal.object-path", projectBytes, package, descriptor);
     const auto decoded = FUTF8ToTCHAR(descriptor.materialBinding.data(),
         static_cast<int32>(descriptor.materialBinding.size()));

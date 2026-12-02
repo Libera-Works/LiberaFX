@@ -4,6 +4,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLibraGpuRibbonMaterialRasterParameters,)
     SHADER_PARAMETER_STRUCT_INCLUDE(FLibraGpuRibbonVS::FParameters, VS)
     SHADER_PARAMETER_STRUCT_INCLUDE(FLibraGpuRibbonMaterialPS::FParameters, PS)
     RDG_BUFFER_ACCESS(IndirectArgs, ERHIAccess::IndirectArgs)
+    RDG_BUFFER_ACCESS(IndexBuffer, ERHIAccess::VertexOrIndexBuffer)
     RENDER_TARGET_BINDING_SLOTS()
 END_SHADER_PARAMETER_STRUCT()
 
@@ -57,6 +58,7 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
         return; // Explicitly empty bootstrap; no old-generation fallback.
     }
     if (!owner->RibbonGuard || !owner->RibbonState || !owner->RibbonVertices ||
+        !owner->RibbonIndices || !owner->RibbonDrawArgs ||
         owner->MaterialLifetime.get() != material.get() || owner->RibbonPlanes != state->RibbonPlanes ||
         owner->RibbonProfile != state->RibbonProfile ||
         owner->RibbonTrailPoints != state->RibbonTrailPoints ||
@@ -89,7 +91,8 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
     parameters->VS.ParticleReceipt = graph.CreateSRV(graph.RegisterExternalBuffer(owner->ParticleReceipt));
     parameters->VS.ParticleSelector = graph.CreateSRV(graph.RegisterExternalBuffer(owner->FrameSelector));
     parameters->VS.Guard = graph.CreateSRV(graph.RegisterExternalBuffer(owner->RibbonGuard));
-    parameters->IndirectArgs = state->RibbonPlanes == 2 || state->RibbonProfile || state->RibbonTrailPoints ? graph.RegisterExternalBuffer(owner->RibbonGuard) : nullptr;
+    parameters->IndirectArgs = graph.RegisterExternalBuffer(owner->RibbonDrawArgs);
+    parameters->IndexBuffer = graph.RegisterExternalBuffer(owner->RibbonIndices);
     parameters->VS.ExpectedScopeNonce = FUintVector4(uint32(key.scope), uint32(key.scope >> 32),
         uint32(key.nonce), uint32(key.nonce >> 32));
     parameters->VS.ExpectedSelector = selector;
@@ -154,6 +157,8 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
                 SetGraphicsPipelineState(list, pipeline, 0);
                 list.SetViewport(rect.Min.X, rect.Min.Y, 0, rect.Max.X, rect.Max.Y, 1);
                 SetShaderParameters(list, vertexShader, vertexShader.GetVertexShader(), parameters->VS);
+                // Preserve UE's mutable TextureReferenceRHI bindings. Freezing
+                // physical textures here would ignore later streamed mip sets.
                 SetShaderParametersMixedPS(list, pixelShader, parameters->PS, view,
                     material->Proxy, *material->Resource);
                 // Recheck the independent authority and scope at the actual
@@ -161,14 +166,8 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
                 if (lease->CanSubmit() && material->IsCurrent())
                 {
                     list.SetStreamSource(0, nullptr, 0);
-                    if (state->RibbonPlanes == 2 || state->RibbonProfile || state->RibbonTrailPoints)
-                    {
-                        list.DrawPrimitiveIndirect(parameters->IndirectArgs->GetRHI(), 8 * sizeof(uint32));
-                    }
-                    else
-                    {
-                        list.DrawPrimitive(0, state->Capacity * 2, 1);
-                    }
+                    list.DrawIndexedPrimitiveIndirect(parameters->IndexBuffer->GetRHI(),
+                        parameters->IndirectArgs->GetRHI(), 0);
                 }
             }
             else

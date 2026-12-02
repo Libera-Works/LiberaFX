@@ -2,6 +2,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLibraGpuRibbonPreviewRasterParameters,)
     SHADER_PARAMETER_STRUCT_INCLUDE(FLibraGpuRibbonVS::FParameters, VS)
     SHADER_PARAMETER_STRUCT_INCLUDE(FLibraGpuRibbonPreviewPS::FParameters, PS)
     RDG_BUFFER_ACCESS(IndirectArgs, ERHIAccess::IndirectArgs)
+    RDG_BUFFER_ACCESS(IndexBuffer, ERHIAccess::VertexOrIndexBuffer)
     RENDER_TARGET_BINDING_SLOTS()
 END_SHADER_PARAMETER_STRUCT()
 
@@ -48,6 +49,7 @@ static void AddLibraGpuRibbonPreviewScenePass(FRDGBuilder& graph, const FSceneVi
         return; // Empty initialization is not previous-frame fallback.
     }
     if (!owner->RibbonGuard || !owner->RibbonState || !owner->RibbonVertices ||
+        !owner->RibbonIndices || !owner->RibbonDrawArgs ||
         owner->MaterialLifetime.get() != preview.get() || owner->RibbonPlanes != state->RibbonPlanes ||
         owner->RibbonProfile != state->RibbonProfile || owner->RibbonTrailPoints != state->RibbonTrailPoints)
     {
@@ -77,7 +79,8 @@ static void AddLibraGpuRibbonPreviewScenePass(FRDGBuilder& graph, const FSceneVi
     parameters->VS.ParticleReceipt = graph.CreateSRV(graph.RegisterExternalBuffer(owner->ParticleReceipt));
     parameters->VS.ParticleSelector = graph.CreateSRV(graph.RegisterExternalBuffer(owner->FrameSelector));
     parameters->VS.Guard = graph.CreateSRV(graph.RegisterExternalBuffer(owner->RibbonGuard));
-    parameters->IndirectArgs = state->RibbonPlanes == 2 || state->RibbonProfile || state->RibbonTrailPoints ? graph.RegisterExternalBuffer(owner->RibbonGuard) : nullptr;
+    parameters->IndirectArgs = graph.RegisterExternalBuffer(owner->RibbonDrawArgs);
+    parameters->IndexBuffer = graph.RegisterExternalBuffer(owner->RibbonIndices);
     parameters->VS.ExpectedScopeNonce = FUintVector4(uint32(key.scope), uint32(key.scope >> 32),
         uint32(key.nonce), uint32(key.nonce >> 32));
     parameters->VS.ExpectedSelector = selector;
@@ -124,14 +127,8 @@ static void AddLibraGpuRibbonPreviewScenePass(FRDGBuilder& graph, const FSceneVi
                 if (lease->CanSubmit() && preview->current())
                 {
                     commands.SetStreamSource(0, nullptr, 0);
-                    if (state->RibbonPlanes == 2 || state->RibbonProfile || state->RibbonTrailPoints)
-                    {
-                        commands.DrawPrimitiveIndirect(parameters->IndirectArgs->GetRHI(), 8 * sizeof(uint32));
-                    }
-                    else
-                    {
-                        commands.DrawPrimitive(0, state->Capacity * 2, 1);
-                    }
+                    commands.DrawIndexedPrimitiveIndirect(parameters->IndexBuffer->GetRHI(),
+                        parameters->IndirectArgs->GetRHI(), 0);
                 }
             }
             commands.WriteGPUFence(fence);

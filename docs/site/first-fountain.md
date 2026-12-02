@@ -84,7 +84,7 @@ Set its Inspector values:
 | Default particles / second | `120` |
 | Initial burst | `0` |
 
-Leave the outer **Emitted total** input disconnected. The container uses its default rate when that input is unconnected.
+The container uses its **Default particles / second** setting for continuous emission.
 
 ### 2. Adjust the initial Spawn setup
 

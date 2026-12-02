@@ -196,6 +196,7 @@ public partial class CpuParticleFlowView : UserControl
         {
             return;
         }
+
         graph.RunAuthoringAction(() =>
         {
             var inputsToRemove = graph.Connections

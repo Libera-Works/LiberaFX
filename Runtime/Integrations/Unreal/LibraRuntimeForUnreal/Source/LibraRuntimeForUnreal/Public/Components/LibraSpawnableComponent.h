@@ -195,6 +195,8 @@ class LIBRARUNTIMEFORUNREAL_API ULibraSpawnableComponent : public UActorComponen
 public:
     void ClearPreviewDebugDraw();
     bool IsPrivateCpuRibbonActive() const { return PrivateRibbon.IsValid(); }
+    bool IsPrivateCpuRibbonMaterialPreviewActive() const;
+    bool IsPrivateCpuRibbonSharedSpriteActive() const;
     bool IsPrivateCpuSpriteTopologyActive() const { return PrivateSpriteTopology.IsValid(); }
     // Explicit, one-consumer, game-thread-only mode. nullptr selects the
     // previous single-event delegate profile. Never changes ordinary LFXP.
@@ -233,6 +235,11 @@ public:
     TObjectPtr<ULibraRibbonProjectAuthority> PrivateRibbonProjectAuthority;
 
 #if WITH_EDITORONLY_DATA
+    UPROPERTY(EditAnywhere, Category = "Libra Runtime|Private Ribbon",
+        meta = (DisplayName = "Experimental PIE Authored Material Ribbon / PIE実素材リボン（実験）",
+            ToolTip = "PIE only. One UE procedural mesh per effect; 8-bit linear vertex colors, no shear. Requires the existing imported material mapping and project material approval. Matching topology uses vertex updates; topology changes rebuild the section. Performance and output unverified. / PIE専用。エフェクトごとにUEメッシュ1個を使用し、頂点色は線形8ビット、せん断は非対応。既存の素材マッピングとプロジェクト素材承認が必要。トポロジーが同じ場合は頂点を更新し、変更時はセクションを再構築。性能・描画は未検証。"))
+    bool bExperimentalCpuRibbonMaterialPreview = false;
+
     // Explicit diagnostic, never artist-material rendering or a shipping mode.
     UPROPERTY(EditAnywhere, Category = "Libra Runtime|Private Ribbon",
         meta = (DisplayName = "Experimental PIE Color-Only Ribbon Preview",
@@ -448,11 +455,13 @@ public:
 
     virtual void TickComponent(float deltaTime, ELevelTick tickType,
         FActorComponentTickFunction* tickFunction) override;
+    virtual void Deactivate() override;
     virtual void BeginDestroy() override;
 
 protected:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type endPlayReason) override;
+    virtual void OnUnregister() override;
     virtual void OnComponentDestroyed(bool bDestroyingHierarchy) override;
 
 private:

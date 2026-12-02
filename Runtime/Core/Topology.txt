@@ -91,7 +91,7 @@ At the same capture boundary, a caller can use `alignCpuRibbonStyles` and
 self, empty-neighbor policy and search budget. For example, the focused source
 test computes one synchronous neighbor average of captured alpha, excluding
 self and retaining the input for an isolated node. This is a C++ API example,
-not an authored/default mapping. Its searches cost V*(E+1), plus validation
+not an authored/default mapping. Its search budget costs V*(E+1), plus validation
 and sorting as specified in `LbTopology.h`. Compute an operation once per
 snapshot and share its immutable result across consumers; do not make a new
 topology owner or independently drain the journal per renderer.
@@ -125,6 +125,20 @@ and a const view of its reserved Host to one callback, so timing and material
 reads can be copied at that same boundary. It neither creates a second Host
 nor permits independent Host mutation, callback reentry, engine submission or
 retention of borrowed references.
+The exclusive `CpuRibbonCpuConsumer` additionally offers
+`copyPreparedParticles` for an Issued frame ticket before recording or
+detached-copy publication. It copies the owner's unmodified active-particle
+snapshot into disjoint caller-owned storage, with the exact Ribbon sink stamp;
+the existing shared-frame visit checks the same live stream and epoch without
+draining the journal again. It does not evaluate topology alpha, read timing,
+submit a renderer, or establish a multi-renderer transaction. An optional
+clock output is copied from that Host and checked against the Chain's effect
+time; it is distinct from per-particle timing. A capacity
+shortage leaves the output unchanged and reports the required count for retry.
+An invalid ticket, closed admission, stop or failed frame cannot grant a new
+copy; a natural terminal empty frame has the Ribbon zero-epoch stamp and zero
+particles. The adapter must independently retire its copies on lifecycle or
+frame failure, and synchronize actual scene publication and engine resources.
 `captureCpuSpriteTopologyFrame` is an additional private, fixed-capacity
 adapter staging operation. It reads particle timing and evaluates alpha within
 that same borrow, checks root stream identity, epoch, time, count, particle
@@ -446,7 +460,7 @@ reset attempt/failure or scope retirement.
   limit selects K; it is not an overflow diagnostic.
 - Explicit builder, neighbors and scalar neighbor aggregation use caller-owned
   index scratch and sorting rather than quadratic duplicate scans. Propagation
-  reuses that collection/reduction path without revalidating the view per node.
+  uses the same sorted reduction without revalidating the view per node.
   Explicit builder requires one index per input edge; neighbor queries/aggregates need
   one per matching edge (plus self for the aggregate). Insufficient scratch
   is an explicit error. These calls have no time budget; validation and sorting
@@ -457,14 +471,41 @@ reset attempt/failure or scope retirement.
   zero; equal-distance sources and nearest neighbors use NodeRef order.
   Coordinates and distances use caller-supplied space and units.
 
+## CPU graph Nearby Particles (authoring query)
+
+`CpuParticleNeighbors` is the first author-facing CPU-graph spatial query. It is
+not built on `LbTopology` snapshots: it queries the owning CPU Particle system's
+own start-of-step snapshot (`NeighborIndex`, CpuParticles internal), the same
+point where Read Particle By ID captures. The compiler lowers each connected
+output to hidden runtime nodes `CpuParticleNeighborScalar` (op 0x67, Float kinds
+0 count, 2 nearestId, 3 nearestDistance), `CpuParticleNeighborBool` (op 0x69,
+Bool kinds 1 found, 4 complete, written as 0/1) and `CpuParticleNeighborVec3`
+(op 0x68, kind 5 center) with stable SHA-256 IDs. Each op rejects other kinds.
+
+- Contract: others strictly within radius of the querying particle's live
+  position, self ID excluded; nearest ties choose the lower particle ID; empty
+  result gives nearestId 0, nearestDistance = radius and center = position.
+  Radius must be finite, > 0 and <= 1e15; limit an integer 1..65536; other
+  values, non-finite query positions or non-finite live positions at capture
+  are explicit errors (InvalidArgument / NonFinite), never clamped.
+- Budget: each visited cell and candidate costs one unit. Exhaustion sets
+  complete = false and the result covers only examined candidates.
+- Memory: reserved once at system creation, only when the ops are bound;
+  capture and up to four lazily built power-of-two hash-grid levels per step do
+  not allocate. Additional radii reuse the nearest coarser level (exact, one
+  cell ring) or a finer one with a wider ring. An exact per-step cache answers
+  repeated identical queries (multiple outputs of one node) once.
+- Unused systems pay nothing. A stage containing the ops leaves the batch plan.
+- Not yet: GPU parity, relation/identity edges into `LbTopology`, Field input,
+  nearest-K lists, debug visualization and samples.
 ## Scalar attribute propagation (standalone CPU operation)
 
 Authoring intent: spread a scalar such as heat or intensity by one neighborhood
 step, without particles later in snapshot order reading already updated values.
-`propagateNeighbors` implements ONLY the Core operation for this intent. It is
-not wired to an authored attribute, particle stream, compiler, host scheduler,
-engine adapter, editor node, or GPU. No visual result or engine/UI workflow has
-been established. No GPU capability is claimed.
+`propagateNeighbors` is the Core operation for this intent. The private
+experimental CPU Sprite alpha profile described above calls it on captured
+Chain data; this is not a general authored attribute, editor node or GPU
+implementation. No production authoring workflow or GPU capability is claimed.
 
 The caller supplies immutable View and scalar input arrays, separate scalar
 output, index scratch, explicit options and a per-call search budget. For every
@@ -533,7 +574,7 @@ results back into the input or read a buffer while a pass is writing it.
 
 ### Cost and search bound
 
-Every node begun consumes one budget unit and every inspected edge consumes
+Every node begun consumes one budget unit and every logically inspected edge consumes
 one, BEFORE relation/incidence filtering. A complete pass therefore consumes
 exactly V*(E+1) units, including isolated nodes and filters matching no edges.
 The implementation decrements a remaining counter rather than multiplying
@@ -546,10 +587,18 @@ The search budget is NOT a wall-time or whole-call instruction bound. One
 O(V+E) View validation and O(V) scalar validation are outside it, as are sorting
 and reduction. Total worst-case work is
 O(V+E + V*E + sum(k_i * log(k_i+1))), with k_i the pre-dedup candidate count
-including self; caller scratch is O(max k_i). Edges are rescanned per node:
-this is not an adjacency-index implementation and should not be advertised as
-linear-time propagation on large graphs. Callers must bound snapshot sizes,
-scratch capacity AND search budget. No hidden repeated passes occur.
+including self; caller scratch is O(max k_i). When V and E are each at least 16,
+budget > E, and the original edge array is nondecreasing by BOTH source and
+target indices, an O(E) check selects an ordered scan. It merges the two incident
+edge ranges in original edge order, charges skipped edge spans without visiting
+each edge, and retains the same scratch checks and sorted reduction. This
+includes directed, undirected, parallel and filtered edges. Its actual work is
+O(V+E + sum(k_i * log(k_i+1))), with no additional scratch or allocation.
+Small snapshots, low budgets and any nonmonotone endpoint column fall back to
+the original per-node scan. No edge order is required of callers. This is not
+a general adjacency index; unqualified inputs retain the original worst case.
+The threshold is a heuristic, not a measured performance guarantee. Callers
+must bound snapshot sizes, scratch capacity AND search budget.
 
 Focused source coverage in TopologyTests.cpp includes a two-pass chain proving
 snapshot rather than in-place cascading behavior; all four reductions; relation
@@ -559,6 +608,9 @@ edge reordering; exact/short budgets; guarded scratch/output capacities; null,
 nonfinite, stale and invalid input; partial output failures; overlap and byte
 range overflow; and finite Sum/Average overflow. These changes have only been
 inspected statically: builds, test execution and engine startup were prohibited.
+Ordered-scan source coverage also compares against an independent per-edge
+reference across directions, filters, reductions, self/empty policies, budget
+and scratch boundaries, overflow, and an unordered fallback.
 Runtime correctness remains to be established by the user's build and focused
 test execution. No engine/UI or GPU acceptance criterion is closed by this work.
 

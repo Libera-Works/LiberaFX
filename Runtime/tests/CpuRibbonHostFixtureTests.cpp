@@ -86,6 +86,10 @@ struct SharedHostSeen final {
 Result readSharedHost(void* context, const SpawnableHost& host, const CpuTopologyChainFrame& frame) noexcept
 {
     auto& seen = *static_cast<SharedHostSeen*>(context);
+    if (host.timeSnapshot().effectTime != frame.effectTime)
+    {
+        return Result::InvalidHandle;
+    }
     auto count = std::size_t{};
     auto result = host.cpuParticleCount(seen.system.data(), count);
     if (result != Result::Ok || count != frame.particleCount || count > 256)
@@ -105,7 +109,12 @@ Result readSharedHost(void* context, const SpawnableHost& host, const CpuTopolog
         }
         for (auto index = std::size_t{}; index < count; ++index)
         {
-            if (particles[index].id != frame.particles[index].id)
+            const auto& source = particles[index];
+            const auto& retained = frame.particles[index];
+            if (source.id != retained.id ||
+                !std::equal(std::begin(source.position), std::end(source.position), retained.position) ||
+                !std::equal(std::begin(source.color), std::end(source.color), retained.color) ||
+                !std::equal(std::begin(source.size), std::end(source.size), retained.size))
             {
                 return Result::InvalidHandle;
             }
@@ -828,6 +837,7 @@ int main(int argc, char** argv)
             std::array<RenderVertex, 1024> vertices{};
             std::array<std::uint32_t, 3072> indices{};
             std::size_t calls = 0, vertexCount = 0, indexCount = 0;
+            CpuRibbonCpuStamp stamp{};
         };
         auto sink = CopySink{};
         auto copy = [](void* context, const CpuRibbonCpuStamp& stamp, RenderBatch batch) noexcept -> bool {
@@ -989,6 +999,7 @@ int main(int argc, char** argv)
                 return false;
             }
             auto& target = *static_cast<CopySink*>(context);
+            target.stamp = stamp;
             if (batch.count)
             {
                 const auto& command = batch.commands[0];
@@ -1005,17 +1016,83 @@ int main(int argc, char** argv)
             ++target.calls;
             return true;
         };
+        auto rawParticles = std::array<CpuParticleSnapshot, 256>{};
+        auto rawWritten = std::size_t{};
+        auto rawRequired = std::size_t{};
+        auto rawStamp = CpuRibbonCpuStamp{};
+        auto rawTime = EffectTimeSnapshot{};
+        rawTime.effectTime = -1;
         require(cpuConsumer->reserveFrame(0, firstFrame) == Result::Ok && firstFrame &&
                 cpuConsumer->reserveFrame(1, nextFrame) == Result::Ok && nextFrame &&
+                cpuConsumer->copyPreparedParticles(firstFrame, rawParticles.data(), rawParticles.size(),
+                    rawWritten, rawRequired, rawStamp) == Result::InvalidHandle &&
                 cpuConsumer->advanceReserved(firstFrame, 0, 0, inputs) == Result::Ok &&
+                cpuConsumer->copyPreparedParticles(firstFrame, rawParticles.data(), rawParticles.size(),
+                    rawWritten, rawRequired, rawStamp) == Result::InvalidHandle &&
                 cpuConsumer->beginFrame(firstFrame) == Result::InvalidHandle &&
                 cpuConsumer->prepareFrame(firstFrame, system.data(), 1, plane, RibbonMode::Single,
                     {consumerKeys.data(), consumerKeys.size()}, {1, 1, 0}, RibbonWidthWave{1, 1, 1, 0},
-                    draw, copyPrivate, &privateSinks[0]) == Result::Ok && privateSinks[0].calls == 1 &&
+                    draw, copyPrivate, &privateSinks[0]) == Result::Ok && privateSinks[0].calls == 1,
+            "Cannot prepare the private frame for shared particle copying.");
+        rawParticles[0].id = 987654;
+        rawStamp.copySerial = 123;
+        require(cpuConsumer->copyPreparedParticles(firstFrame, rawParticles.data(), 0,
+                    rawWritten, rawRequired, rawStamp, &rawTime) == Result::InsufficientWork &&
+                rawWritten == 0 && rawRequired >= 2 && rawParticles[0].id == 987654 &&
+                rawStamp.copySerial == 123 && rawTime.effectTime == -1 &&
+                cpuConsumer->copyPreparedParticles(firstFrame, nullptr, 1,
+                    rawWritten, rawRequired, rawStamp) == Result::InvalidArgument &&
+                rawWritten == 0 && rawRequired >= 2 && rawStamp.copySerial == 123 &&
+                cpuConsumer->copyPreparedParticles(firstFrame, rawParticles.data(), rawParticles.size(),
+                    rawWritten, rawWritten, rawStamp) == Result::InvalidArgument &&
+                rawWritten == 0 && rawStamp.copySerial == 123 &&
+                cpuConsumer->copyPreparedParticles(firstFrame, rawParticles.data(),
+                    (std::numeric_limits<std::size_t>::max)(), rawWritten, rawRequired,
+                    rawStamp) == Result::InvalidArgument &&
+                rawWritten == 0 && rawRequired >= 2 && rawStamp.copySerial == 123 &&
+                cpuConsumer->copyPreparedParticles(firstFrame, rawParticles.data(), rawParticles.size(),
+                    rawWritten, rawRequired, rawStamp, &rawTime) == Result::Ok &&
+                rawWritten == rawRequired && rawWritten >= 2 &&
+                std::isfinite(rawTime.effectTime) && std::isfinite(rawTime.realTime) &&
+                rawStamp.epoch == privateSinks[0].stamp.epoch &&
+                rawStamp.geometryRevision == privateSinks[0].stamp.geometryRevision &&
+                rawStamp.copySerial == privateSinks[0].stamp.copySerial &&
+                rawStamp.stream.target.hostGeneration == privateSinks[0].stamp.stream.target.hostGeneration &&
+                std::equal(system.begin(), system.end(), rawStamp.stream.systemId),
+            "Shared particle copy lost its ticket stamp or capacity contract.");
+        auto rawRepeat = std::array<CpuParticleSnapshot, 256>{};
+        const auto firstRaw = rawParticles[0];
+        rawParticles[0].id = 42;
+        auto repeatStamp = CpuRibbonCpuStamp{};
+        auto repeatWritten = std::size_t{};
+        auto repeatRequired = std::size_t{};
+        require(cpuConsumer->copyPreparedParticles(firstFrame, rawRepeat.data(), rawRepeat.size(),
+                    repeatWritten, repeatRequired, repeatStamp) == Result::Ok &&
+                repeatWritten == rawWritten && repeatRequired == rawRequired &&
+                repeatStamp.epoch == rawStamp.epoch && repeatStamp.copySerial == rawStamp.copySerial &&
+                rawRepeat[0].id == firstRaw.id &&
+                std::equal(std::begin(firstRaw.position), std::end(firstRaw.position), rawRepeat[0].position) &&
+                std::equal(std::begin(firstRaw.color), std::end(firstRaw.color), rawRepeat[0].color) &&
+                std::equal(std::begin(firstRaw.size), std::end(firstRaw.size), rawRepeat[0].size),
+            "Caller-owned raw particles changed the retained owner snapshot.");
+        auto otherThreadResult = Result::Ok;
+        auto otherThread = std::thread([&]() {
+            auto count = std::size_t{};
+            auto needed = std::size_t{};
+            auto threadStamp = CpuRibbonCpuStamp{};
+            otherThreadResult = cpuConsumer->copyPreparedParticles(firstFrame, nullptr, 0,
+                count, needed, threadStamp);
+        });
+        otherThread.join();
+        require(otherThreadResult == Result::Busy &&
+                cpuConsumer->copyPreparedParticles(nextFrame, nullptr, 0,
+                    rawWritten, rawRequired, rawStamp) == Result::InvalidHandle &&
                 cpuConsumer->peekHostEvent(unpublishedEvent, unpublishedSerial, unpublishedAvailable) == Result::Busy &&
                 unpublishedSerial == 13 && !unpublishedAvailable &&
                 cpuConsumer->advanceReserved(nextFrame, 0, 0, inputs) == Result::Busy &&
                 cpuConsumer->beginFrame(firstFrame) == Result::Ok &&
+                cpuConsumer->copyPreparedParticles(firstFrame, nullptr, 0,
+                    rawWritten, rawRequired, rawStamp) == Result::InvalidHandle &&
                 cpuConsumer->recordedFrame(firstFrame) == Result::Ok &&
                 cpuConsumer->reserveFrame(1, overflowFrame) == Result::Busy && overflowFrame == 91,
             "Undrained private outputs did not block the next frame.");
@@ -1077,6 +1154,13 @@ int main(int argc, char** argv)
                 cpuConsumer->advanceReserved(nextFrame, 0, 0, inputs) == Result::Ok &&
                 cpuConsumer->prepareFrame(nextFrame, system.data(), 1, plane, RibbonMode::Single,
                     draw, copyPrivate, &privateSinks[1]) == Result::Ok && privateSinks[1].calls == 1 &&
+                cpuConsumer->copyPreparedParticles(firstFrame, nullptr, 0,
+                    rawWritten, rawRequired, rawStamp) == Result::InvalidHandle &&
+                cpuConsumer->copyPreparedParticles(nextFrame, rawParticles.data(), rawParticles.size(),
+                    rawWritten, rawRequired, rawStamp) == Result::Ok &&
+                rawStamp.copySerial == privateSinks[1].stamp.copySerial &&
+                rawStamp.epoch == privateSinks[1].stamp.epoch &&
+                rawStamp.copySerial != repeatStamp.copySerial &&
                 cpuConsumer->beginFrame(nextFrame) == Result::Ok &&
                 cpuConsumer->recordedFrame(nextFrame) == Result::Ok,
             "The bounded private frame barrier or slot reuse failed.");
@@ -1157,9 +1241,14 @@ int main(int argc, char** argv)
                 cpuConsumer->advanceReserved(detachedTicket, 0, 0, inputs) == Result::Ok &&
                 cpuConsumer->prepareFrame(detachedTicket, system.data(), 1, plane, RibbonMode::Single,
                     draw, copyPrivate, &privateSinks[0]) == Result::Ok &&
+                cpuConsumer->copyPreparedParticles(detachedTicket, rawParticles.data(), rawParticles.size(),
+                    rawWritten, rawRequired, rawStamp) == Result::Ok &&
+                rawStamp.copySerial == privateSinks[0].stamp.copySerial &&
                 cpuConsumer->beginFrame(detachedTicket) == Result::InvalidHandle &&
                 cpuConsumer->completeFrame(detachedTicket) == Result::NotReady &&
                 cpuConsumer->publishDetachedCopy(detachedTicket) == Result::Ok &&
+                cpuConsumer->copyPreparedParticles(detachedTicket, nullptr, 0,
+                    rawWritten, rawRequired, rawStamp) == Result::InvalidHandle &&
                 cpuConsumer->publishDetachedCopy(detachedTicket) == Result::NotReady,
             "Detached copy was confused with a GPU-completion ticket.");
         drainPrivateEvents();
@@ -1180,6 +1269,8 @@ int main(int argc, char** argv)
                 cpuConsumer->prepareFrame(retiringCopy, system.data(), 1, plane, RibbonMode::Single,
                     draw, copyPrivate, &privateSinks[0]) == Result::Ok &&
                 cpuConsumer->stop() == Result::Busy &&
+                cpuConsumer->copyPreparedParticles(retiringCopy, nullptr, 0,
+                    rawWritten, rawRequired, rawStamp) == Result::NotReady &&
                 cpuConsumer->publishDetachedCopy(retiringCopy) == Result::Ok,
             "An accepted detached copy could not retire after stop closed admission.");
         drainPrivateEvents();
@@ -1203,6 +1294,8 @@ int main(int argc, char** argv)
         auto deniedFrame = std::uint64_t{37};
         require(cpuConsumer->reserveFrame(0, failedFrame) == Result::Ok &&
                 cpuConsumer->advanceReserved(failedFrame, 0, 0, invalidInputs) != Result::Ok &&
+                cpuConsumer->copyPreparedParticles(failedFrame, nullptr, 0,
+                    rawWritten, rawRequired, rawStamp) == Result::NotReady &&
                 cpuConsumer->reserveFrame(1, deniedFrame) == Result::NotReady && deniedFrame == 37 &&
                 cpuConsumer->abandonFrame(failedFrame) == Result::NotReady &&
                 cpuConsumer->shutdown() == Result::NotReady,

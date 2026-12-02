@@ -195,6 +195,97 @@ public static class CpuParticleCompilationTests
         Require(package.CpuPrograms.Length > 0, "CpuParticleReadById must compile cleanly.");
     }
 
+    private static GraphSnapshot CreateNearbyParticlesGraph(NodeParameterSnapshot[] parameters, bool connectRadius)
+    {
+        var system = Node("CpuParticle", Parameter("rate", "float", 0d), Parameter("burst", "int", 4)) with
+        {
+            Id = new Guid("5d1f0a00-0000-4000-8000-000000000001"),
+            ChildGraph = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind)
+        };
+        var child = system.ChildGraph!;
+        var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
+        var updateOut = update.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+        var neighbors = Node("CpuParticleNeighbors", parameters) with { Id = new Guid("5d1f0a00-0000-4000-8000-000000000002") };
+        var radius = Node("Float", Parameter("value", "float", 0.5d)) with { Id = new Guid("5d1f0a00-0000-4000-8000-000000000003") };
+        var compose = Node("ScalarToVector3") with { Id = new Guid("5d1f0a00-0000-4000-8000-000000000004") };
+        // Found and Complete are Bool outputs: they must reach Bool consumers
+        // without a Float/Bool type mismatch after lowering.
+        var foundToFloat = Node("BoolToFloat") with { Id = new Guid("5d1f0a00-0000-4000-8000-000000000005") };
+        var completeToFloat = Node("BoolToFloat") with { Id = new Guid("5d1f0a00-0000-4000-8000-000000000006") };
+        var connections = update.ChildGraph.Connections
+            .Where(edge => !(edge.TargetNodeId == updateOut.Id && edge.TargetPortId is "position" or "velocity" or "age" or "life"))
+            .Append(new(neighbors.Id, updateOut.Id, "position", "center"))
+            .Append(new(neighbors.Id, compose.Id, "a", "count"))
+            .Append(new(compose.Id, updateOut.Id, "velocity"))
+            .Append(new(neighbors.Id, foundToFloat.Id, "a", "found"))
+            .Append(new(foundToFloat.Id, updateOut.Id, "age"))
+            .Append(new(neighbors.Id, completeToFloat.Id, "a", "complete"))
+            .Append(new(completeToFloat.Id, updateOut.Id, "life"))
+            .ToList();
+        if (connectRadius)
+        {
+            connections.Add(new(radius.Id, neighbors.Id, "radius"));
+        }
+        update = update with
+        {
+            ChildGraph = update.ChildGraph with
+            {
+                Nodes = [.. update.ChildGraph.Nodes, neighbors, radius, compose, foundToFloat, completeToFloat],
+                Connections = [.. connections]
+            }
+        };
+        system = system with
+        {
+            ChildGraph = child with
+            {
+                Nodes = child.Nodes.Select(n =>
+                    n.Id == update.Id ? update :
+                    CpuParticleSchema.Name(n.Kind) == "CpuParticleSpriteDraw" ? n with { Parameters = [Parameter("assetPath", "string", "builtin:white")] } :
+                    n).ToArray()
+            }
+        };
+        return new GraphSnapshot([system], []);
+    }
+
+    private static void VerifyNearbyParticles()
+    {
+        Require(Definition("CpuParticleNeighbors").IsInternalRuntime == false &&
+                Definition("CpuParticleNeighborScalar").IsInternalRuntime &&
+                Definition("CpuParticleNeighborVec3").IsInternalRuntime &&
+                Definition("CpuParticleNeighborBool").IsInternalRuntime,
+            "Only the authoring Nearby Particles node may appear in the node list.");
+        Require(Definition("CpuParticleNeighbors").GetOutputPortType("found") == "Bool" &&
+                Definition("CpuParticleNeighbors").GetOutputPortType("complete") == "Bool" &&
+                Definition("CpuParticleNeighborBool").GetOutputPortType("value") == "Bool" &&
+                Definition("CpuParticleNeighborScalar").GetOutputPortType("value") == "Float",
+            "Found/Complete must lower to the Bool runtime query, other scalars to the Float one.");
+        foreach (var connectRadius in new[] { false, true })
+        {
+            var graph = CreateNearbyParticlesGraph([Parameter("radius", "float", 1.5d), Parameter("searchLimit", "int", 512)], connectRadius);
+            GraphValidator.ValidateDocument(graph);
+            var package = SpawnableGroupPackage.Compile(graph);
+            Require(package.CpuPrograms.Length > 0, "Nearby Particles must compile cleanly.");
+            var typeId = new byte[16];
+            foreach (var suffix in new[] { "067", "068", "069" })
+            {
+                Guid.Parse("7c7e1000-2521-4bdb-b8a0-210000000" + suffix).TryWriteBytes(typeId, bigEndian: true, out _);
+                Require(package.CpuPrograms.AsSpan().IndexOf(typeId.AsSpan()) >= 0,
+                    $"Nearby Particles must lower each connected result to runtime query {suffix}.");
+            }
+            Require(SpawnableGroupPackage.Compile(graph).CpuPrograms.SequenceEqual(package.CpuPrograms),
+                "Nearby Particles lowering must be deterministic (stable hidden node IDs).");
+        }
+        Reject(() => SpawnableGroupPackage.Compile(CreateNearbyParticlesGraph([Parameter("searchLimit", "int", 0)], false)),
+            "Nearby Particles search limit 0");
+        Reject(() => SpawnableGroupPackage.Compile(CreateNearbyParticlesGraph([Parameter("searchLimit", "int", 65537)], false)),
+            "Nearby Particles search limit above 65536");
+        Reject(() => SpawnableGroupPackage.Compile(CreateNearbyParticlesGraph([Parameter("radius", "float", 0d)], false)),
+            "Nearby Particles radius 0");
+        // A connected radius is validated per query by the runtime instead.
+        Require(SpawnableGroupPackage.Compile(CreateNearbyParticlesGraph([Parameter("radius", "float", 0d)], true)).CpuPrograms.Length > 0,
+            "A connected Nearby Particles radius must not be rejected from the unused default.");
+    }
+
     private static void VerifyIntegrateMotion()
     {
         var graph = ParticleSamples.Create("CpuFountain");
@@ -242,6 +333,7 @@ public static class CpuParticleCompilationTests
         VerifyAheadOfTimeKernels();
         VerifyUnlimitedCustomAttributes();
         VerifyReadParticleById();
+        VerifyNearbyParticles();
         VerifyIntegrateMotion();
         VerifyMatrixInputs();
         ParticleMaterialTests.Run();

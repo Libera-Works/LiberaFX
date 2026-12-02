@@ -1,0 +1,155 @@
+PRIVATE UE GPU Ribbon: auxiliary views must not stop main-view playback
+=====================================================================
+Source-only implementation; no build, test execution, shader compilation,
+UE/editor launch, observed pixels, timings or acceptance completion.
+
+Author scenario / selected practical gap
+---------------------------------------
+Place an already working cooked GPU Ribbon in a level with an ordinary
+SceneCapture2D minimap, security camera or reflection/planar capture. The
+auxiliary view is outside this lane's existing rendering support, but should
+not permanently kill the Ribbon in the normal game camera of the SAME scene.
+This is main-view coexistence, NOT rendering the Ribbon into those captures.
+
+Additional scenario: inspect that working Ribbon with UE's Lit Wireframe
+(MeshEdges) debug view. Its generated wireframe-only child must not stop the
+supported shaded main view. The main view itself is NOT exempted from checks.
+
+The existing view extension matched family.Scene, then closed the whole
+admission/scope if ANY family disabled postprocessing/materials or enabled path
+tracing. UE's normal CaptureSceneColor path explicitly disables PostProcessing.
+With postprocessing enabled, captures could instead reach MaterialScene's
+unsupported-view rejection and again close the whole effect. Once closed, the
+next supported main camera could not resume it. This was an actual production
+call-path defect, not merely a missing fixture.
+
+Bounded production change
+-------------------------
+LibraGpuRibbonViewRouting.inc explicitly reads the three UE5.8 FSceneView
+scene/reflection/planar capture flags ONLY to choose this lane's target views.
+These identify explicit captures, NOT every auxiliary-view category: UE Mesh
+Edges clones have none of these flags. No update-policy API is used to make a
+rendering decision. It does NOT
+drive simulation or change scheduling, time, birth identity, Trail/Chain,
+Single/Cross, widths, actor placement or any engine-neutral graph semantics.
+
+LibraGpuEffectRuntime.cpp:
+- SetupViewFamily still checks actual owner/world/hidden/placement/authority
+  validity and closes invalid scopes. No safety validation is weakened there.
+- For a MeshEdges-enabled family only, BeginRenderViewFamily installs a decorator on
+  the exported MeshEdges.h GetMeshEdgesViewFamilySettings(...).
+  OnBeforeWireframeRender callback. Existing callback ownership and invocation
+  are preserved. A family-owned routing datum prevents repeated wrapping by
+  multiple effect extensions. Hook installation does NOT mark the main family
+  as auxiliary. Installing in SetupViewFamily would miss late MeshEdges enable
+  by UE ShowFlagOverride; BeginRender still precedes renderer construction.
+- The native callback receives the actual wireframe family before UE creates
+  its renderer. Only THAT argument gets the auxiliary provenance datum, before
+  invoking any previous callback. UE's default base-family copy shares the
+  extension data with FViewFamilyInfo; SetupView's renderer-side view.Family
+  and PrePostProcess therefore see the same provenance. No classification by
+  Wireframe/PostProcessing flags, SceneCaptureSource, null ViewState, render
+  target presence or bIsViewInfo is used.
+- Show-flag rejection moves to SetupView, where the initialized per-view capture
+  flags are available. Ignore auxiliary views; retain the exact previous
+  PostProcessing/PathTracing/Materials rejection for a target main view.
+- PrePostProcessPass_RenderThread filters the same auxiliary views BEFORE
+  entering either the actual-material or diagnostic preview consumer. No
+  lease, source read, shader/material binding or consumer fence is acquired
+  on behalf of an ignored auxiliary view. Actual target-view validation and
+  consumer/final-fence registration remain in the unchanged consumers.
+- Existing legacy billboard/post-tonemap lanes are untouched.
+
+No material files, snapshot/proxy code, authoring formats, approval formats,
+Core, shaders, Component, import/export or CPU Ribbon paths were edited.
+No new unsupported-authoring condition, asset setting, readback, per-particle
+Component, render pass, recache, fence or wait is added.
+Normal non-MeshEdges families allocate no routing data/hook. MeshEdges-enabled
+families add small CPU family-owned data/delegate allocations, once per family
+not per effect/particle, plus the auxiliary-family datum. UE's own MeshEdges
+render targets/passes are not introduced by this change. View checks read the
+capture flags and look up the routing datum; performance is NOT measured.
+Both target-view routes use the same classification. Family-owned immutable
+auxiliary provenance is read on RT, written only on GT before renderer creation.
+The decorator captures only the prior callable, not State, an owner UObject,
+proxy or a parent-family pointer. Ownership stays in UE families/their copies,
+with no global registration/map; it cannot resurrect stopped playback.
+There are no new GPU resources/retirement cohorts.
+A prior capture/child cannot mark the separate main family as auxiliary.
+
+Boundary: unknown auxiliary kinds remain fail-closed. A third-party extension
+that later REPLACES the same non-multicast MeshEdges callback without invoking
+the prior callable can remove provenance; no heuristic fallback is permitted.
+In that case an untagged child can still trigger unsupported-main rejection.
+Default UE5.8 calls the installed callback. This is not a claim that all custom
+renderer/view-extension interactions or all auxiliary view kinds are covered.
+
+Local UE5.8 source evidence
+--------------------------
+Engine/Public/SceneView.h:1694-1713 exposes all three capture flags; :1965
+AllowGPUParticleUpdate uses the same categories. The adapter reads the flags
+directly rather than coupling draw eligibility to a simulation-update method.
+Renderer/Private/SceneCaptureRendering.cpp:
+  :735-737 initializes capture/planar/reflection flags before constructing view.
+  :746-748 CaptureSceneColor disables family PostProcessing.
+  :834-848 SetupSceneViewExtensionsForSceneCapture calls SetupViewFamily then
+    SetupView for each already initialized capture.
+  :915-916 gathers active scene view extensions for the capture's scene.
+Engine/Private/GameViewportClient.cpp:1584-1586 calls SetupViewFamily before
+normal game views are available; inspecting family.Views there is insufficient.
+Engine/Private/LocalPlayer.cpp:1009-1011 calls SetupView after constructing the
+normal game view. Therefore view-local show-flag validation belongs there.
+Renderer/Public/MeshEdges.h exports the family settings and
+TFunction<void(FSceneViewFamily&)> OnBeforeWireframeRender (not multicast).
+Renderer/Private/MeshEdgesRendering.cpp:
+  :261-280 CopyViewFamily clones options, resets ViewState, gathers extensions;
+    it does not mark the new view as scene/reflection/planar capture.
+  :301-330 builds wireframe flags, including PostProcessing=false.
+  :356 calls OnBeforeWireframeRender on the new CaptureViewFamily before
+    :360 CreateSceneRenderer; :364 and :375 then call SetupViewFamily and SetupView.
+Engine/Private/GameViewportClient.cpp:1586 calls SetupViewFamily, then :1620
+ShowFlagOverride; Engine/Private/ShowFlags.cpp:688-690 can enable MeshEdges for
+VMI_Lit_Wireframe at that later stage. EditorViewportClient.cpp:4854/:4866 has
+the same order.
+Renderer/Private/SceneRenderBuilder.cpp:509-512 calls BeginRenderViewFamily
+before constructing either deferred/mobile renderer at :517/:521 and invoking
+PostCreateSceneRenderer at :526. Thus the main-family decorator is installed
+before MeshEdges' PostCreateSceneRenderer creates the wireframe child.
+Engine/Private/SceneView.cpp:3184 defaults the base family copy constructor.
+Engine/Public/SceneView.h:2657-2685 stores extension data in shared references.
+Renderer/Private/SceneRendering.cpp:2784-2785 copies the base family into
+FViewFamilyInfo; :2855-2858 constructs renderer ViewFamily from the input;
+:2892 repoints the view's Family to that copy. Thus tagging at SetupViewFamily
+of the CHILD alone would be too late; the authoritative pre-create hook matters.
+
+Regression source and verification limits
+----------------------------------------
+LibraGpuRibbonViewRoutingTests.inc: CPU predicates using a real CPU FSceneView;
+three independent capture flags x three independent unsupported family flags,
+all 64 combinations, plus capture-then-main routing; exported MeshEdges callback
+decoration and prior callback preservation; main MeshEdges enabled across all
+unsupported flags; clone-shaped but untagged negative case; tagged child across
+all unsupported flags; public base-family copy retaining child provenance
+without poisoning main. This calls the exported callback explicitly; it does
+NOT run RenderMeshEdges or create FSceneRenderer/FViewFamilyInfo.
+No RHI work, world/asset
+creation, proxy registration, global settings modification or GPU completion
+assertion. Not executed. This does NOT establish callback/scope integration,
+actual scene captures, main-view pixels, delayed fences or performance.
+
+Pending authorized engine check: dedicated UE5.8/DX12/single-GPU cooked test
+project; identity-placed imported Ribbon plus SceneCapture2D SceneColor/HDR and
+FinalColor, cube/reflection/planar captures; verify main-camera Ribbon continues
+and no Ribbon is rendered in excluded captures. Confirm main-view unsupported
+show flags and genuinely invalid placement/authority still reject, while valid
+split-screen main views use existing consumers without extra simulation steps.
+Enable MeshEdges on a supported main view; confirm its wireframe child neither
+kills the main Ribbon nor acquires a Ribbon consumer. Independently disable
+PostProcessing on the REAL main view and confirm rejection remains. Include an
+existing prior MeshEdges callback. Later callback replacement without chaining
+remains an integration limitation, not an asserted passing case.
+No safe running project was supplied or created. Do not mark those checks done.
+
+PIE actual-material entry remains CLOSED. Independent material/snapshot/serial
+review and the existing cooked live streaming/UB binding and retirement paths
+are not changed by this task.

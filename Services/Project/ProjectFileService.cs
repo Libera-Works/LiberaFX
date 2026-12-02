@@ -34,8 +34,10 @@ public sealed class ProjectFileService
         var history = workspace.History.CreateSnapshot(forSaving: true);
         var document = new LiberaFxProjectDocument
         {
-            FormatVersion = CpuSpriteTopology.Contains(snapshot) ||
-                history.Entries.Any(entry => CpuSpriteTopology.Contains(entry.State)) ? CurrentFormatVersion :
+            FormatVersion = CpuParticleSchema.ContainsSharedRendererRoles(snapshot) ||
+                history.Entries.Any(entry => CpuParticleSchema.ContainsSharedRendererRoles(entry.State)) ? CurrentFormatVersion :
+                CpuSpriteTopology.Contains(snapshot) ||
+                history.Entries.Any(entry => CpuSpriteTopology.Contains(entry.State)) ? 24 :
                 GpuParticleEditorService.ContainsRibbonTrail(snapshot) ||
                 history.Entries.Any(entry => GpuParticleEditorService.ContainsRibbonTrail(entry.State)) ? 23 :
                 ParticleTopology.ContainsCpuTrail(snapshot) ||

@@ -43,6 +43,13 @@ public static class SpawnableGroupSchema
                     return CpuParticleSchema.PortId(newBoundaries[index].Id);
                 }
             }
+            if (originalChild.Nodes.Count != clone.Nodes.Count)
+                throw new InvalidDataException("A cloned CPU system must preserve its child node order.");
+            for (var index = 0; index < originalChild.Nodes.Count; index++)
+            {
+                if (CpuParticleSchema.RendererPortId(originalChild.Nodes[index].Id) == port)
+                    return CpuParticleSchema.RendererPortId(clone.Nodes[index].Id);
+            }
             return port;
         }
         if (original.Kind == GraphNodeKind.GraphGroup)
