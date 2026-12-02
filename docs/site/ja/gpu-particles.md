@@ -10,25 +10,28 @@ title: GPU パーティクル制作
 
 一般の Trail・Chain 出力は未対応です。Unreal CPU / GPU 専用 private 構成は実験的で描画未検証です。
 開発用の非公開 CPU・GPU 実験は実行方式が異なり、互換ではありません。通常のリボン制作・エフェクト出力・再生はできません。
-未検証の実験的 GPU リボンには、ルート GPU Particle を選び、インスペクターの **実験的 GPU 連続リボンを有効化** を押します。先に容量を256以下にし、Spawn Rate を明示してください。未変更の既定白 Billboard とエミッター形状を置き換えますが、元に戻せます。単一ルートの Spawn → Update 構成のみ対応します。Chain または Trail、Single または Cross、必要に応じて幅カーブと波を選びます。UE PIE 色テストではルートを GPU Particle のみとし、リソース識別対応の Unreal エディターを1つ接続してください。素材の対応付けは不要です。プロジェクトを保存し、粒子を選択したままインスペクターの **Unreal の色テストを作成…**（File からも選択可能）で新しいローカル名を指定します。素材・テクスチャー・ライティングは表示されず、通常出力はできません。エンジンでの描画は未検証です。
+未検証の実験的 GPU リボンには、Spawnable 内を含む、その粒子があるグラフで GPU Particle を選び、インスペクターの **実験的 GPU 連続リボンを有効化** を押します。先に容量を256以下にし、Spawn Rate を明示してください。未変更の既定白 Billboard とエミッター形状を置き換えますが、元に戻せます。各 private GPU program は単一の Spawn → Update 構成のみ対応します。Chain または Trail、Single または Cross、必要に応じて幅カーブと波を選びます。UE PIE 色テストではルートを GPU Particle のみとし、リソース識別対応の Unreal エディターを1つ接続してください。素材の対応付けは不要です。プロジェクトを保存し、粒子を選択したままインスペクターの **Unreal の色テストを作成…**（File からも選択可能）で新しいローカル名を指定します。素材・テクスチャー・ライティングは表示されず、通常出力はできません。エンジンでの描画は未検証です。
 
 `.lfxp` と同名の `.lfxribbon.json` を一緒に置き、Unreal の **Tools → LIBERA FX diagnostics → Import GPU PIE vertex-color diagnostic...** で `.lfxp`（プロジェクトや付属ファイルではない）を選び、診断の制限に明示的に同意します。付属ファイルは自動で読み込まれます。保存失敗時は別の新しい名前で再試行し、同名の本体・付属ファイルや `.ribbon-*.partial` が残っていないか確認してください。他者のファイルは削除しないでください。
 
 **Cross リボンに変更** と **Single リボンに変更** で保存される方式を変更でき、1回の操作として元に戻せます。Cross は同じ中心・幅・色・UV を持つ直交面を追加します。この UE 限定 GPU 構成はワールド空間・容量256以下で、幅プロファイルがない Cross は最大255エッジ・3,060頂点です。他の上限も適用され、超過は失敗します。性能と Unity・Godot との等価性は未検証です。Cross 診断と cooked 素材は別バージョンで、黙って Single には変換しません。
 
-粒子ごとの履歴には GPU 容量を1～64に設定し、**粒子ごとの GPU Trail に切り替え** を選びます。**粒子容量 / Trail 最大数（1～64）** は GPU 容量と等しく、CPU の独立した生存粒子数上限とは異なります。**粒子あたりの点数（2～8）** と **最小移動距離（0.0001～10000）** をエフェクトローカル単位で設定します。粒子別の実際の採取位置と幅・色を保持し、閾値内でも現在位置の先端は追随します。死亡時に履歴は消え、再利用スロットは新しい ID として履歴を継承しません。**出生順 GPU Chain に切り替え** で生存粒子間の接続に戻し、容量の変更は切り替え後に行います。幅や波の編集では Trail が保持され、幅プロファイル未指定時は細分化しません。
+粒子ごとの履歴には GPU 容量を1～64に設定し、**粒子ごとの GPU Trail に切り替え** を選びます。**粒子容量 / Trail 最大数（1～64）** は GPU 容量と等しく、CPU の独立した生存粒子数上限とは異なります。**粒子あたりの点数（2～8）** と **最小移動距離（0.0001～10000）** は、この World Ribbon 構成では World 単位で設定します。粒子別の実際の採取位置と幅・色を保持し、閾値内でも現在位置の先端は追随します。死亡時に履歴は消え、再利用スロットは新しい ID として履歴を継承しません。**出生順 GPU Chain に切り替え** で生存粒子間の接続に戻し、容量の変更は切り替え後に行います。幅や波の編集では Trail が保持され、幅プロファイル未指定時は細分化しません。
 
-未検証の UE 5.8 DX12 単一 GPU・ルート専用 private 構成です。PIE 色診断と cooked 素材経路のどちらも Actor の恒等変換が必要で、位置は厳密に0、回転は恒等、スケールは1です。原点以外の配置は精度を保つ対応まで拒否します。子スコープ、シーク、フェード、死後残存、通常出力、Unity、Godot は未対応です。GPU は float、CPU は double のため数値の等価性は未検証。Cross と幅プロファイルは生存粒子が少なくても保持世代あたり最大約4.15 MBを確保し、性能は未計測です。診断 v14 と cooked v15 は独立した policy と目的です。グラフ・履歴を含むプロジェクトは形式23、グループは形式14が必要です。writer と Native の結合や描画は未検証です。
+未検証の UE 5.8 DX12 単一 GPU private 構成です。ルート専用の PIE 色診断は従来どおり Actor の恒等変換が必要です。cooked World 再生では、有限で float 範囲内の Actor 位置を未接続時の生成 Position の既定値に使います。明示的な絶対 Position や既存履歴へは変換せず、回転・スケールも自動適用しません。後述の実験的 Spawnable 経路は独立 World スコープと明示的な Capture／Live 入力を追加しますが、暗黙の空間的な親追従ではありません。シーク、フェード、死後残存、通常出力、Unity、Godot は未対応です。GPU は float、CPU は double のため数値の等価性は未検証。Cross と幅プロファイルは生存粒子が少なくても保持世代あたり最大約4.15 MBを確保し、性能は未計測です。診断 v14 と cooked v15 は独立した policy と目的です。グラフ・履歴を含むプロジェクトは形式23、グループは形式14が必要です。writer と Native の結合や描画は未検証です。
 
-インスペクター **GPU の各パスに沿う幅** では1～32距離キーと粒子幅倍率0～10,000を編集します。距離0～1は生存パスごとに正規化され、幅＝粒子サイズX×倍率×max(0, カーブ)です。キーの値は0～1,000,000、補間は一定・線形・三次で、傾きと重みは MCP から編集できます。**幅の波を有効化** は幅に max(0, 1 + 振幅 × sin(2π × (パスあたりの周期数 × 距離 − 毎秒の周期数 × スコープ時間 + 初期位相))) を乗算します。振幅0～1、パスあたり周期数0～2、速度−10～10、初期位相0～1周期で、正の速度は始点から終点方向です。幅0も可能で、中心・色・UVは変化しません。スコープ時間は GPU 完了通知ではなく記録されたフレーム時刻で、一時停止・float 精度・実描画は未検証です。非ゼロ値の float ゼロへのアンダーフローや非正規数への変換や距離の float 変換後の重複は拒否します。各エッジ最低1分割・正規化距離1/16以下の固定解像度は、急な変化やキー位置を必ず拾う保証はありません。容量256の Cross は最大48,960頂点です。プロファイルと波を削除すると幅は従来動作に戻りますが、Trail は明示的に Chain に切り替えるまで維持されます。UE のルート専用 private 構成のみで、通常出力・Unity・Godot には対応しません。履歴を含むプロジェクトは形式20、グループは形式11です。
+インスペクター **GPU の各パスに沿う幅** では1～32距離キーと粒子幅倍率0～10,000を編集します。距離0～1は生存パスごとに正規化され、幅＝粒子サイズX×倍率×max(0, カーブ)です。キーの値は0～1,000,000、補間は一定・線形・三次で、傾きと重みは MCP から編集できます。**幅の波を有効化** は幅に max(0, 1 + 振幅 × sin(2π × (パスあたりの周期数 × 距離 − 毎秒の周期数 × スコープ時間 + 初期位相))) を乗算します。振幅0～1、パスあたり周期数0～2、速度−10～10、初期位相0～1周期で、正の速度は始点から終点方向です。幅0も可能で、中心・色・UVは変化しません。スコープ時間は GPU 完了通知ではなく記録されたフレーム時刻で、一時停止・float 精度・実描画は未検証です。非ゼロ値の float ゼロへのアンダーフローや非正規数への変換や距離の float 変換後の重複は拒否します。各エッジ最低1分割・正規化距離1/16以下の固定解像度は、急な変化やキー位置を必ず拾う保証はありません。容量256の Cross は最大48,960頂点です。プロファイルと波を削除すると幅は従来動作に戻りますが、Trail は明示的に Chain に切り替えるまで維持されます。UE の private 構成のみで、通常出力・Unity・Godot には対応しません。履歴を含むプロジェクトは形式20、グループは形式11です。
 
 Unreal の **Tools → LIBERA FX diagnostics → Import GPU PIE vertex-color diagnostic...** からインポートし、GPU Ribbon Component に診断アセットを設定して限定プレビューを有効にし、限定ホスト条件に明示的に同意します。PIE 中に Component を選択し、Details の操作で再生・停止・再インポートします。再インポートは先に再生を失効させ、失敗時は以前のバイト列とパスを保持しますが、自動再生しません。UE 5.8、DX12、GPU 1台、表示中の単位変換 Actor が必要です。素材・テクスチャー・ライティングや標準の透過ソートへの対応ではありません。
 
 別の **実験的 CPU / GPU リボン素材出力（未検証）…** には、ルートの GPU Particle とその Material 入力に接続した Engine Material のみ、Engine Material の `material:0` に登録した実際の Unreal 素材 binding、およびリソース識別対応 Unreal 接続1つが必要です。GPU `.lfxp` と付属ファイル（Chain v9/v11/v13、Trail v15）を作成し、上書きや通常出力の有効化はしません。Unreal 側の独立して信頼したアーティファクト・プロジェクト・素材・限定ホストの承認が必要で、付属ファイルのハッシュや出力は承認やコンパイラー由来の証明ではありません。Editor / PIE の実素材再生は拒否されます。cooked 再生と UI は未検証です。
 
-未検証の Unreal ソース上の手順では、**Tools → LIBERA FX experimental cooked GPU → Import cooked GPU Ribbon actual-material candidate...** を使用します。インポートしたアセットの Details で、所有者が **Register independently trusted cooked pair + material...** を選び、別途信頼した cooked ファイル組と正確な base UMaterial を指定し、表示される制限を確認します。バイト一致は来歴の証明ではありません。**Assign to selected actor's existing Libra Effect...** は既存 Component の GpuEffect に割り当てる1回の操作で、粒子 Component の追加は不要です。Actor は原点・恒等回転・スケール1を維持する必要があり、ネイティブ座標は `EffectAxes=(1,2,3)`・`HostUnitsPerMetre=1` です。原点以外の配置は精度を保つ対応まで拒否し、既存の World 粒子や Trail 履歴へ黙って適用しません。標準の透過ソートには対応しません。再インポートは先に承認を失効させ、失敗時は以前のバイト列とパスを保持しますが、自動再生しません。UE 5.8 DX12・GPU 1台での cooked 再生、シェーダー、描画結果、性能は未検証です。
+未検証の Unreal ソース上の手順では、**Tools → LIBERA FX experimental cooked GPU → Import cooked GPU Ribbon actual-material candidate...** を使用します。インポートしたアセットの Details で、所有者が **Register independently trusted cooked pair + material...** を選び、別途信頼した cooked ファイル組と正確な base UMaterial または uniform 上書きのみの Material Instance Constant を指定し、表示される制限を確認します。バイト一致は来歴の証明ではありません。**Assign to selected actor's existing Libra Effect...** は既存 Component の GpuEffect に割り当てる1回の操作で、粒子 Component の追加は不要です。Actor は有限の変換と float 範囲内の位置を保ち、ネイティブ座標は `EffectAxes=(1,2,3)`・`HostUnitsPerMetre=1` です。位置は未接続時の生成 Position の既定値だけに使い、Actor を動かす・回す・拡縮しても、作者の絶対 Position や既存 World 粒子・Trail は移しません。標準の透過ソートには対応しません。再インポートは先に承認を失効させ、失敗時は以前のバイト列とパスを保持しますが、自動再生しません。UE 5.8 DX12・GPU 1台での cooked 再生、シェーダー、描画結果、性能は未検証です。
 
-恒等配置でも、作者が作る大きな座標や任意に小さい幅・速度の float 精度は保証されません。Actor を原点に置いても、粒子自身が遠方へ移動すれば精度低下が起こり得る点は未解決です。例えば World X = 2,097,152 では float の間隔（ULP）が0.25のため、1/60の移動や幅0.1が失われ得ます。粒子位置、Trail サンプル、頂点は絶対 World float で、後からビュー変換を加えても失われた精度は戻りません。原点限定の検査は、グラフが生む大座標や ULP 未満の演算全般を検出・保証するものではありません。
+cooked GPU のソース経路では、対応する Surface/Unlit/Translucent の親シェーダーを共用し、constant instance の色・不透明度・Texture2D の違いを Ribbon に使えます。親から継承する uniform 上書きにも対応します。バインド先は親ではなく、**使用する instance 自身の正確なパス**です。対象は scalar・float-vector/color・null でない Texture2D の上書きに限り、dynamic instance・static permutation/material layer・その他のパラメーター種別には対応しません。親を含む chain は最大16マテリアルです。既存の登録操作が親のパスと uniform 値を記録し、変更後は同じ操作で再登録が必要です。親・作者のパラメーター・テクスチャーは Stop 後も GPU の退役完了まで変更できませんが、通常の UE texture streaming は維持します。再生中のパラメーター編集や PIE 実素材対応ではありません。instance の cook、実際のパラメーター出力、退役は未実行・未検証です。
+
+有限で float 範囲内でも、大きな座標や任意に小さい幅・速度の精度は保証されません。Actor を原点に置いても、粒子自身が遠方へ移動すれば精度低下が起こり得る点は未解決です。例えば World X = 2,097,152 では float の間隔（ULP）が0.25のため、1/60の移動や幅0.1が失われ得ます。粒子位置、Trail サンプル、頂点は絶対 World float で、後からビュー変換を加えても失われた精度は戻りません。入力検査は非有限値や範囲超過を拒否しますが、丸め・アンダーフローや ULP 未満の演算全般を検出・保証するものではありません。
+Actor の位置を許可したことは、この制限の解決や Unreal Large World Coordinates（LWC）の精度保証を**意味しません**。
 
 旧バージョン1の実験的 Trail / Chain 下書きは MCP からのみ作成・変更できます。上記の GPU 専用 Trail とは別です。いずれのパーティクルの下書きもエフェクト全体のコンパイルとパッケージ出力を妨げ、GPU パーティクルの下書きはそのパーティクルの GPU ソース出力も妨げます。削除するには、パーティクルのあるグラフで選択し、インスペクター（または GPU Flow）の **Trail / Chain の下書きを削除** を押します。削除は元に戻せます。ボタンが無効な場合はワークスペース・ノード・パラメーターのロックを解除してください。MCP の `libera_graph_set_particle_topology` にパーティクルの `nodeId` と `draft: null` を渡しても削除できます。[MCP ガイド](mcp-guide.md)を参照してください。
 
@@ -43,6 +46,43 @@ Unreal の **Tools → LIBERA FX diagnostics → Import GPU PIE vertex-color dia
 {:toc}
 
 </details>
+
+## Spawnable 内 GPU Ribbon：実験的 cooked 経路
+
+**ソース実装段階で、コンパイル・cooked 再生・画素・性能は未検証です。PIE の実素材再生はまだできません。** 後述する限定的な共有 profile は、任意の Topology・複数 Renderer 全般への対応を示すものではありません。
+
+1. エフェクト直下や Spawnable のテンプレート内に実験的 Ribbon を作り、各システムに同じスコープの Engine Material を接続します。システムには見分けやすい名前を付けます。表示名と安定した system・topology・renderer UUID は別物です。Single/Cross、幅・波、Trail は既存の上限内で使用します。
+2. 対応するリソース識別付き Unreal 接続を選び、File またはインスペクターの **Export experimental Unreal GPU Ribbon effect…** で新しいファイル名を指定します。親エフェクト、cooked prototype のファイル組、テンプレート・システムの名前／UUID／ハッシュを記した index を出力します。通常出力を有効化する操作ではありません。対応する出力ツールは [MCP ガイド](mcp-guide.md)を参照してください。
+3. 各 prototype を既存の実験的 cooked GPU importer からインポートし、既存の trusted pair・素材 owner を登録します。**この経路では個々の prototype を Actor の GpuEffect に割り当てません。**
+4. 親を通常の Spawnable パッケージとしてインポートします。Unreal アセットの Details にある **GPU Ribbon Prototypes (Experimental World / Cooked Only)** へ index の値を設定します。`ContainerId` はテンプレート UUID（エフェクト直下はゼロ）、`SystemId` は GPU システム UUID、`Source` は対応する cooked prototype アセットです。親を既存 Libra Effect の **Package** に割り当て、GpuEffect には割り当てません。
+
+同じテンプレート・システムの全 instance は1つの prototype を共有しますが、生存 instance ごとに GPU スコープ、出生 ID、Trail 履歴、時計、consumer の退役が独立します。ネストした所有関係は既存 Spawnable のライフサイクルを使い、動的な親の停止・強制終了で対象の子孫を退役させます。**World 粒子が親の位置・回転へ追従する意味ではありません。**
+
+GPU システムが複数ある場合は、root だけのエフェクトでも、上記のエフェクト全体出力と Actor の **Package** を使います。GpuEffect の個別再生を増やす方式ではありません。ソース経路では effect の Host を1つに保ち、GPU 所有者を `(container, instance, system)` で識別します。root の各システム、兄弟システム、同じテンプレートの別 instance は独立した所有者です。同じスコープの manifest に通常 GPU・Fluid2D・private Ribbon を混在でき、GPU システム数は合計16までです。Renderer 数で simulation の所有者を増やしません。
+
+adapter は全生存スコープの入力・binding を解決してから、そのフレームの GPU producer を各システム最大1回だけ submit します（delta=0 で burst もない場合は dispatch しません）。各 Ribbon の Sprite／Ribbon consumer は同じ cohort にそれぞれの完了 fence を保持します。scope の停止では対象 scope だけを除去し、GPU owner の致命的な異常では effect 内の全 GPU を閉じ、別システムだけを描画し続けません。これはソース上の scheduling・失効処理であり、複数システムをまたぐ atomic GPU transaction や完了 ACK ではありません。複数システムの実行と root／子の組合せは未検証です。private CPU Ribbon パッケージは別経路のままで、この出力には混在できません。
+
+instance ごとの発生位置には、その instance の Capture／Live の FloatX3 値を GPU Particle の **発生位置（既定値）** に接続します。値は Actor からの相対値ではなく **絶対 World** です。次の producer の新規粒子の Position 既定値と、カーネルで明示的に読む EmitterPosition uniform にだけ渡します。**作者が Position を書いた場合は、その値を完全に優先します。** 例えば `(10,0,0)` は Actor や接続した既定値に関係なく `(10,0,0)` のままです。未接続時は Actor の現在の World 位置が既定値になります。
+
+**発生源の行列** は独立した入力です。有限なアフィン行列の4行を、カーネルの明示的な uniform 読取だけに渡します。未接続時は単位行列です。Position への自動変換や、行列の平行移動成分を発生位置へ加えることはしません。組み合わせたい場合はグラフ上で明示します。Capture の保持と Live の再評価は既存 Spawnable host が instance 別に行い、評価済みの値を次の GPU producer より前にコピーします。Live の変更で既存粒子や保存済み Trail 点を平行移動しません。値の欠落・幅の不一致・非有限値・float 範囲超過では、古い値を再利用せず再生を閉じます。
+
+これらの入力接続には、上記の実験的 Unreal エフェクト全体出力が必要です。通常の GPU 出力や他エンジン経路では新しい位置接続を黙殺せず拒否します。単体の素材専用 prototype 出力は素材専用のままです。
+
+対象は UE 5.8・DX12・GPU 1台の cooked Game です。Actor／root は表示中かつ有限の変換、位置は float 範囲内、`EffectAxes=(1,2,3)`・`HostUnitsPerMetre=1` に保ちます。親の回転・スケールは自動適用しません。Local、Draw Matrix、任意の追加 GPU パラメーター、動的 rate／burst、カメラ／リソースの上書き、PIE 実素材は拒否します。World 原点が変更された場合も、古い履歴を黙って rebase せず再生を閉じます。生成レートは prototype に保存した静的値です。root／子や通常 GPU／Ribbon の混在も同じスコープ表で扱いますが、上限は維持し、無制限の同時 instance は保証しません。
+
+親パッケージ、prototype、承認した依存物を変更した場合は、有効な参照・登録で再生し直します。重複キー・参照欠落・本体／付属ファイルの厳密なハッシュ不一致は別素材への置換ではなく失敗です。backend 全体の上限8は **同時 instance 8個の保証ではなく、物理世代8個**で、処理中や退役待ちも含みます。Stop は admission を閉じますが、GPU 完了や依存物を即変更できることは意味しません。
+
+### GPU Topology の共有：Ribbon と Sprite
+
+private cooked のソース実装では、1つの Chain または粒子別 Trail の Topology を、**Ribbon 1つと Sprite 1つ**で共有します。任意の Renderer 組合せや、実エンジン再生を確認済みという意味ではない限定的な実験 profile です。保存する関係は Topology・Renderer の安定 UUID で識別し、表示名や粒子バッファーの slot を識別子にしません。旧単体 Ribbon の形式とは明確に分けます。
+
+admit したスコープの各フレームで Spawn・Update をそれぞれ1回だけ実行し、Chain の接続または安定出生 ID 別の Trail 履歴を1回 commit します。Ribbon の形状生成はその確定世代を読み取り、Sprite は**同じ scope・epoch・receipt**の現在粒子を読みます。Sprite の追加で履歴点・simulation・粒子 ID を二重更新しません。形状／Topology の receipt 失敗や共有 Sprite の入力不正では両方を表示せず、古い出力へ戻しません。
+
+Sprite はカメラ正対・alpha blend の **組み込み白 × 粒子 RGBA**です。粒子の `Size.xy` が全幅／全高、`Rotation` はラジアンです。depth は読み取りのみで、書き込みません。texture・material・animation・size-scale の上書きと標準透過ソートには対応しません。Ribbon の実素材は既存の独立した承認を維持し、Sprite が任意の実素材を使用できる承認を追加するものではありません。
+
+cooked GPU source の直接割当と、root／Spawnable instance ごとの厳密な prototype binding は同じ Native 経路を使います。停止・置換・失効は両 Renderer の新規 admission を閉じます。どちらかを描画する前に2つの consumer fence を登録し、既に admit した描画 batch は**両 consumer と producer／source の処理が完了するまで**バッファーと素材を保持します。Stop は GPU 完了ではありません。
+
+World のみ、UE 5.8・DX12・GPU 1台・cooked の限定条件は変わりません。raw delivery・PIE 実素材・Local・通常出力・他エンジン経路は拒否を維持します。World float の精度限界は未解決で、LWC 精度保証もありません。シェーダーのコンパイル、writer／Native 往復、Sprite＋Ribbon の実描画、ネストした停止と負荷時の退役は未検証です。
 
 ## 同梱サンプルを触る
 

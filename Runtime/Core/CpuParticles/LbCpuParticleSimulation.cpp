@@ -226,6 +226,15 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
             return captured;
         }
     }
+    // Particle Path Position reads the same start-of-step birth-order path.
+    if (usesPath)
+    {
+        const auto captured = pathIndex.capture(particleData, capacity);
+        if (captured != Result::Ok)
+        {
+            return captured;
+        }
+    }
     // Plans contain only isolated numeric work and a linear local mutation chain.
     if (updateBatch.enabled && incomingCount == 0)
     {
@@ -346,6 +355,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
             return result;
         }
         lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
+        pathIndex.noteBirth(slot, particleData.id[slot]);
         if (particleData.life[slot] <= 0)
         {
             lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);

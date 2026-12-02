@@ -32,6 +32,14 @@ struct FLibraCpuRibbonArtifactApproval
     FString ApprovedSha256;
 };
 
+// One LFRD 18 effect entry identity (experimental multi-system CPU Ribbon).
+struct FLibraCpuRibbonEffectArtifactKey
+{
+    FGuid SystemId;
+    FGuid RendererId;
+    FGuid MaterialResourceId;
+};
+
 // Project-owner supplied trust anchor, separate from the imported delivery.
 // The component must explicitly reference this asset; it is never discovered
 // from an LFXP package or its companion manifest.
@@ -70,6 +78,11 @@ public:
     bool AuthorizesCpuDirectArtifact(const FGuid& projectId, const FGuid& systemId,
         const FGuid& rendererId, const FGuid& resourceId, const ULibraSpawnableAsset* source,
         const FString& digest, FString& approvedDigest, FString& error) const;
+    // LFRD 18 effect: the source must have exactly one owner approval per
+    // entry (same digest) and no other approval; a partial or extra list fails.
+    bool AuthorizesCpuDirectEffectArtifact(const FGuid& projectId, const ULibraSpawnableAsset* source,
+        TConstArrayView<FLibraCpuRibbonEffectArtifactKey> entries, const FString& digest,
+        FString& approvedDigest, FString& error) const;
     // A material mapping check only; it does not create an epoch or an
     // FLibraGpuRibbonMaterialApproval and must not start GPU playback.
     bool AuthorizesGpuMaterial(const FGuid& projectId, const FGuid& resourceId,

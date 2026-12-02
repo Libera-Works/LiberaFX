@@ -2,27 +2,33 @@
 
 #include "CoreMinimal.h"
 
-// Host placement, not a precision guarantee. Particle positions, Trail samples
-// and vertices are still absolute World floats. Far-travelling particles and
-// arbitrary sub-ULP widths/motion remain unresolved even with an origin actor.
+// Emitter default only, never a presentation transform or a precision
+// guarantee. Explicit Position writes and existing World history do not move
+// with the actor. Particle positions, Trail samples and vertices remain floats.
 namespace LibraGpuPrivate
 {
-    inline auto worldRibbonPlacementError() -> const TCHAR*
+    inline auto worldRibbonPlacementError(bool identityOnly = false) -> const TCHAR*
     {
-        return TEXT("GPU Ribbon requires identity placement: position exactly zero, identity rotation and unit scale. Non-origin placement/motion is disabled until precision-safe relative storage is connected; float range is not a precision guarantee. Even at the origin, particles travelling far away and sub-ULP widths/motion can lose precision.");
+        if (identityOnly)
+        {
+            return TEXT("The existing limited GPU PIE vertex-color diagnostic still requires an identity actor. Cooked World emitter-default placement does not grant PIE or actual-material permission.");
+        }
+        return TEXT("World GPU Ribbon needs a finite actor transform and float-representable emitter translation. Translation supplies only an unconnected spawn Position default; rotation/scale do not transform World particles or Trail history. Absolute World float precision, including small widths/motion far from the origin, remains limited; no rebase or Local fallback is performed.");
     }
 
-    inline auto captureWorldRibbonEmitterPosition(const FTransform& transform, FVector3f& position) -> bool
+    inline auto captureWorldRibbonEmitterPosition(const FTransform& transform, FVector3f& position,
+        bool identityOnly = false) -> bool
     {
         const auto translation = transform.GetTranslation();
-        if (transform.ContainsNaN() || translation.X != 0.0 || translation.Y != 0.0 || translation.Z != 0.0 ||
-            !transform.GetRotation().Equals(FQuat::Identity, 0.0) ||
-            !transform.GetScale3D().Equals(FVector::OneVector, 0.0) ||
-            !FMath::IsFinite(translation.X) || !FMath::IsFinite(translation.Y) || !FMath::IsFinite(translation.Z))
+        if ((identityOnly && !transform.Equals(FTransform::Identity, 0.0)) || transform.ContainsNaN() ||
+            !FMath::IsFinite(translation.X) || !FMath::IsFinite(translation.Y) || !FMath::IsFinite(translation.Z) ||
+            FMath::Abs(translation.X) > MAX_flt || FMath::Abs(translation.Y) > MAX_flt ||
+            FMath::Abs(translation.Z) > MAX_flt)
         {
-            return false; // Exact double-space check BEFORE any float narrowing.
+            return false; // Check double-space range BEFORE float narrowing.
         }
-        position = FVector3f::ZeroVector; // Only the actual identity was admitted.
-        return true;
+        position = FVector3f(static_cast<float>(translation.X), static_cast<float>(translation.Y),
+            static_cast<float>(translation.Z));
+        return !position.ContainsNaN();
     }
 }

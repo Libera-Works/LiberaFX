@@ -3,6 +3,8 @@
 BEGIN_SHADER_PARAMETER_STRUCT(FLibraGpuRibbonMaterialRasterParameters,)
     SHADER_PARAMETER_STRUCT_INCLUDE(FLibraGpuRibbonVS::FParameters, VS)
     SHADER_PARAMETER_STRUCT_INCLUDE(FLibraGpuRibbonMaterialPS::FParameters, PS)
+    SHADER_PARAMETER_STRUCT_INCLUDE(FLibraGpuSharedSpriteVS::FParameters, SpriteVS)
+    SHADER_PARAMETER_STRUCT_INCLUDE(FLibraGpuSharedSpritePS::FParameters, SpritePS)
     RDG_BUFFER_ACCESS(IndirectArgs, ERHIAccess::IndirectArgs)
     RDG_BUFFER_ACCESS(IndexBuffer, ERHIAccess::VertexOrIndexBuffer)
     RENDER_TARGET_BINDING_SLOTS()
@@ -62,6 +64,10 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
         owner->MaterialLifetime.get() != material.get() || owner->RibbonPlanes != state->RibbonPlanes ||
         owner->RibbonProfile != state->RibbonProfile ||
         owner->RibbonTrailPoints != state->RibbonTrailPoints ||
+        owner->TopologyId != state->SharedTopologyId ||
+        owner->SpriteRendererId != state->SharedSpriteRendererId ||
+        material->Descriptor.TopologyId != state->SharedTopologyId ||
+        material->Descriptor.SpriteRendererId != state->SharedSpriteRendererId ||
         !liberafx::gpu::captureGeneration(owner->ScopeEpoch).isCurrent() ||
         !liberafx::gpu::captureGeneration(owner->Epoch).isCurrent() || !admission.isCurrent())
     {
@@ -77,10 +83,17 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
         fail(16);
         return;
     }
+    if (!control->Visible.load())
+    {
+        return; // Hide both consumers without revoking their simulation/history.
+    }
     const auto lease = MakeShared<FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>(
         owner, admission, selector);
+    const auto sharedSprite = state->SharedTopologyId.IsValid();
     const auto completion = RHICreateGPUFence(TEXT("LibraGpu.RibbonActualMaterialConsumer"));
-    if (!completion)
+    const auto spriteCompletion = sharedSprite
+        ? RHICreateGPUFence(TEXT("LibraGpu.SharedTopologySpriteConsumer")) : FGPUFenceRHIRef{};
+    if (!completion || (sharedSprite && !spriteCompletion))
     {
         fail(17);
         return;
@@ -120,10 +133,64 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
         return;
     }
     TShaderMapRef<FLibraGpuRibbonVS> vertexShader(globalShaders);
+    auto spriteVertexShader = TShaderRef<FLibraGpuSharedSpriteVS>{};
+    auto spritePixelShader = TShaderRef<FLibraGpuSharedSpritePS>{};
+    if (sharedSprite)
+    {
+        if (!state->SharedSpriteRendererId.IsValid() ||
+            !owner->Particles || !owner->IdentityIds || !owner->RibbonTopologyState ||
+            !globalShaders->HasShader(&FLibraGpuSharedSpriteVS::StaticType, 0) ||
+            !globalShaders->HasShader(&FLibraGpuSharedSpritePS::StaticType, 0))
+        {
+            fail(18);
+            return; // Cannot silently render only one authored consumer.
+        }
+        spriteVertexShader = TShaderMapRef<FLibraGpuSharedSpriteVS>(globalShaders);
+        spritePixelShader = TShaderMapRef<FLibraGpuSharedSpritePS>(globalShaders);
+        parameters->SpriteVS.Particles = graph.CreateSRV(graph.RegisterExternalBuffer(owner->Particles));
+        parameters->SpriteVS.BirthIds = graph.CreateSRV(graph.RegisterExternalBuffer(owner->IdentityIds));
+        parameters->SpriteVS.TopologyState = graph.CreateSRV(graph.RegisterExternalBuffer(owner->RibbonTopologyState));
+        parameters->SpriteVS.MeshState = parameters->VS.MeshState;
+        parameters->SpriteVS.ParticleReceipt = parameters->VS.ParticleReceipt;
+        parameters->SpriteVS.ParticleSelector = parameters->VS.ParticleSelector;
+        parameters->SpriteVS.Guard = parameters->VS.Guard;
+        parameters->SpriteVS.ExpectedScopeNonce = parameters->VS.ExpectedScopeNonce;
+        parameters->SpriteVS.ExpectedSelector = selector;
+        parameters->SpriteVS.Capacity = state->Capacity;
+        parameters->SpriteVS.Planes = state->RibbonPlanes;
+        parameters->SpriteVS.Profile = state->RibbonProfile;
+        parameters->SpriteVS.TrailPoints = state->RibbonTrailPoints;
+        parameters->SpriteVS.ViewProjection = parameters->VS.ViewProjection;
+        parameters->SpriteVS.PreViewTranslation = parameters->VS.PreViewTranslation;
+        parameters->SpriteVS.CameraRight = FVector3f(view.GetViewRight());
+        parameters->SpriteVS.CameraUp = FVector3f(view.GetViewUp());
+        parameters->SpritePS.PreExposure = view.PreExposure;
+    }
+    if (!CanBuildLibraGpuRibbonView(*state, *owner, view.GetFeatureLevel()))
+    {
+        fail(18);
+        return; // No old camera/geometry fallback when a derived shader is unavailable.
+    }
+    const auto geometryCompletion = RHICreateGPUFence(TEXT("LibraGpu.RibbonViewSourceRead"));
+    if (!geometryCompletion || !owner->RegisterConsumer(geometryCompletion))
+    {
+        fail(19);
+        return;
+    }
+    const auto viewGeometry = BuildLibraGpuRibbonView(graph, view, *state, *owner);
+    parameters->VS.RibbonVertices = graph.CreateSRV(viewGeometry.Vertices);
+    parameters->VS.MeshState = graph.CreateSRV(viewGeometry.Mesh);
+    parameters->VS.Guard = graph.CreateSRV(viewGeometry.Guard);
+    parameters->IndirectArgs = viewGeometry.DrawArgs;
+    if (sharedSprite)
+    {
+        parameters->SpriteVS.MeshState = parameters->VS.MeshState;
+        parameters->SpriteVS.Guard = parameters->VS.Guard;
+    }
     graph.AddPass(RDG_EVENT_NAME("LibraGpu.PrivateRibbonActualMaterial"), parameters,
         ERDGPassFlags::Raster | ERDGPassFlags::NeverParallel,
         [parameters, vertexShader, pixelShader, lease, material, completion, rect, state, control,
-            &view](FRHICommandList& list)
+            sharedSprite, spriteVertexShader, spritePixelShader, spriteCompletion, &view](FRHICommandList& list)
         {
             if (!list.GetGPUMask().HasSingleIndex())
             {
@@ -138,6 +205,16 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
                 control->Admission->close();
                 state->ScopeEpoch->close();
                 return; // Failed fence registration intentionally prevents unsafe reuse.
+            }
+            if (sharedSprite && !lease->Owner->RegisterConsumer(spriteCompletion))
+            {
+                control->Failure.store(19);
+                control->Admission->close();
+                state->ScopeEpoch->close();
+                // First registered dependency must be written even though no
+                // draw was submitted. Do not quarantine a known-empty command.
+                list.WriteGPUFence(completion);
+                return;
             }
             if (lease->CanSubmit() && material->CanDraw(view.GetFeatureLevel()))
             {
@@ -163,11 +240,38 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
                     material->Proxy, *material->Resource);
                 // Recheck the independent authority and scope at the actual
                 // submit boundary. Already submitted work keeps old pins.
-                if (lease->CanSubmit() && material->IsCurrent())
+                const auto canSubmit = lease->CanSubmit() && material->IsCurrent();
+                if (canSubmit && control->Visible.load())
                 {
+                    // This is one batch admission. A stop after this boundary
+                    // revokes future batches, not the second half of a batch
+                    // already admitted with both physical fences and pins.
                     list.SetStreamSource(0, nullptr, 0);
                     list.DrawIndexedPrimitiveIndirect(parameters->IndexBuffer->GetRHI(),
                         parameters->IndirectArgs->GetRHI(), 0);
+                    list.WriteGPUFence(completion);
+                    if (sharedSprite)
+                    {
+                        // Same immutable lease/scope/epoch/receipt. Never re-run
+                        // simulation/history/Topology for this consumer.
+                        pipeline.RasterizerState = TStaticRasterizerState<FM_Solid, CM_None>::GetRHI();
+                        pipeline.BoundShaderState.VertexShaderRHI = spriteVertexShader.GetVertexShader();
+                        pipeline.BoundShaderState.PixelShaderRHI = spritePixelShader.GetPixelShader();
+                        SetGraphicsPipelineState(list, pipeline, 0);
+                        SetShaderParameters(list, spriteVertexShader, spriteVertexShader.GetVertexShader(), parameters->SpriteVS);
+                        SetShaderParameters(list, spritePixelShader, spritePixelShader.GetPixelShader(), parameters->SpritePS);
+                        list.DrawPrimitive(0, 2, state->Capacity);
+                    }
+                }
+                else
+                {
+                    if (!canSubmit)
+                    {
+                        control->Failure.store(20);
+                        control->Admission->close();
+                        state->ScopeEpoch->close();
+                    }
+                    list.WriteGPUFence(completion);
                 }
             }
             else
@@ -175,7 +279,12 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
                 control->Failure.store(20);
                 control->Admission->close();
                 state->ScopeEpoch->close();
+                list.WriteGPUFence(completion); // Registered but no draw.
             }
-            list.WriteGPUFence(completion); // After the actual consumer commands.
+            if (sharedSprite)
+            {
+                list.WriteGPUFence(spriteCompletion);
+            }
         });
+    FenceLibraGpuRibbonView(graph, viewGeometry, lease, geometryCompletion);
 }

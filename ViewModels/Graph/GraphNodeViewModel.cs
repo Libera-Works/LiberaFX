@@ -151,7 +151,7 @@ public sealed class GraphNodeViewModel : ObservableObject
         IsSpawnableGroup || Definition.InputPorts is { Count: > 0 } || Definition.OutputPorts is { Count: > 0 });
     public bool ShowPortType => HasPorts && !IsAnyReroute && Definition.Kind != GraphNodeKind.GraphGroup;
     public string OriginalNodeName => LocalizationService.Shared.GetNodeLabel(BaseDefinition.DisplayNameKey, BaseDefinition.Name);
-    public int InputColumnSpan => Definition.OutputPorts is { Count: 0 } ? 3 : 1;
+    public int InputColumnSpan => Definition.OutputPorts is not null && OutputPorts.Count == 0 ? 3 : 1;
     // These are authored sources. Keep old relay connections readable in saved projects,
     // but do not offer an input connector on new constant/event nodes.
     public bool HasLegacyInput => HasPorts && Definition.InputPorts is null &&
@@ -230,6 +230,22 @@ public sealed class GraphNodeViewModel : ObservableObject
             if (ports.Any(port => port.DisplayNameKey is not null))
                 ports = ports.Select(port => port with
                     { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name) }).ToArray();
+            if (CpuParticleSchema.SharedRendererRolesAvailable &&
+                CpuParticleSchema.IsContainer(BaseDefinition.Kind) && ChildGraph is { } child)
+            {
+                ports = ports.Select(port =>
+                {
+                    var boundary = child.Nodes.FirstOrDefault(node =>
+                        CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial" &&
+                        CpuParticleSchema.PortId(node.Id) == port.Id);
+                    var edge = boundary is null ? null : child.Connections.FirstOrDefault(item =>
+                        item.SourceNodeId == boundary.Id);
+                    var draw = edge is null ? null : child.Nodes.FirstOrDefault(node =>
+                        node.Id == edge.TargetNodeId && CpuParticleSchema.IsRenderer(node.Kind));
+                    if (draw is null || edge!.TargetPortId != "material") return port;
+                    return port with { Name = $"{CpuRendererLabel(child, draw)}: {LocalizationService.Shared.Get("SharedRibbon.Material")}" };
+                }).ToArray();
+            }
             if (IsCpuParticleAttributeStage && ports.Count > 0)
             {
                 var namesMap = ReadCpuCustomPinNames();
@@ -270,7 +286,7 @@ public sealed class GraphNodeViewModel : ObservableObject
         }
     }
     public bool HasLegacyOutput => HasPorts && Definition.OutputPorts is null;
-    public bool HasCustomOutputs => HasPorts && Definition.OutputPorts is { Count: > 0 };
+    public bool HasCustomOutputs => HasPorts && Definition.OutputPorts is not null && OutputPorts.Count > 0;
     public int OutputColumn => HasVisibleLegacyInput || VisibleInputPorts.Count > 0 ? 2 : 0;
     public int OutputColumnSpan => HasVisibleLegacyInput || VisibleInputPorts.Count > 0 ? 1 : 3;
     public IReadOnlyList<GraphOutputPortDefinition> OutputPorts
@@ -281,21 +297,20 @@ public sealed class GraphNodeViewModel : ObservableObject
             if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) && ChildGraph is { } child)
             {
                 var draws = child.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)).ToArray();
-                return ports.Select(port =>
+                return ports.Where(port => CpuParticleSchema.SharedRendererRolesAvailable ||
+                    !port.Id.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal) ||
+                    _workspace.Connections.Any(edge => edge.Source == this && edge.SourcePortId == port.Id))
+                    .Select(port =>
                 {
                     if (!port.Id.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal))
                         return port.DisplayNameKey is null ? port : port with
                             { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name) };
                     var index = Array.FindIndex(draws, node => CpuParticleSchema.RendererPortId(node.Id) == port.Id);
                     if (index < 0) return port;
-                    var draw = draws[index];
-                    var definition = GraphNodeDefinition.Find(draw.Kind);
-                    var name = definition is not null && (string.IsNullOrWhiteSpace(draw.Name) || draw.Name == definition.Name)
-                        ? LocalizationService.Shared.GetNodeLabel(definition.DisplayNameKey, definition.Name)
-                        : draw.Name;
-                    return port with { Name = draws.Length > 1 ? $"{name} #{index + 1}" : name };
+                    return port with { Name = CpuRendererLabel(child, draws[index]) };
                 }).ToArray();
             }
+
             if (BaseDefinition.Kind.Value is "EffectAge" or "InstanceAge")
                 return ports.Select(port => port with { Name = LocalizationService.Shared.Get(
                     port.Id == "real" ? "Editor.Time.Real" : "Editor.Time.Scaled") }).ToArray();
@@ -309,12 +324,25 @@ public sealed class GraphNodeViewModel : ObservableObject
                         : port).ToArray();
                 }
             }
+
             return ports.Any(port => port.DisplayNameKey is not null)
                 ? ports.Select(port => port with
                     { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name) }).ToArray()
                 : ports;
         }
     }
+    private static string CpuRendererLabel(GraphSnapshot child, GraphNodeSnapshot draw)
+    {
+        var draws = child.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)).ToArray();
+        var index = Array.FindIndex(draws, node => node.Id == draw.Id);
+        var definition = GraphNodeDefinition.Find(draw.Kind);
+        var typeName = definition is null ? draw.Name :
+            LocalizationService.Shared.GetNodeLabel(definition.DisplayNameKey, definition.Name);
+        var name = definition is not null && !string.IsNullOrWhiteSpace(draw.Name) && draw.Name != definition.Name
+            ? LocalizationService.Shared.Get("SharedRibbon.NamedRenderer", draw.Name, typeName) : typeName;
+        return draws.Length > 1 && index >= 0 ? $"{name} #{index + 1}" : name;
+    }
+
     public double OutputPortOffset(string? portId)
     {
         var ports = VisibleOutputPorts;
@@ -471,7 +499,7 @@ public sealed class GraphNodeViewModel : ObservableObject
     public bool HasAdvanced => VisibleParameters(Definition).Any(parameter => parameter.Advanced) ||
         (HasLegacyInput && Definition.IsAdvancedInput(null)) ||
         (Definition.InputPorts?.Any(port => Definition.IsAdvancedInput(port.Id)) ?? false) ||
-        (Definition.OutputPorts?.Any(port => port.Advanced) ?? false);
+        OutputPorts.Any(port => port.Advanced);
 
     public IReadOnlyList<GraphInputPortDefinition> VisibleInputPorts => InputPorts.Where(port =>
         IsAdvancedExpanded || !Definition.IsAdvancedInput(port.Id) ||
@@ -514,6 +542,8 @@ public sealed class GraphNodeViewModel : ObservableObject
         foreach (var parameter in InlineParameters.Where(parameter => parameter.IsAdvanced))
             parameter.Refresh();
         OnPropertyChanged(nameof(HasAdvanced));
+        OnPropertyChanged(nameof(HasCustomOutputs));
+        OnPropertyChanged(nameof(InputColumnSpan));
         OnPropertyChanged(nameof(VisibleInputPorts));
         OnPropertyChanged(nameof(VisibleOutputPorts));
         OnPropertyChanged(nameof(VisibleInlineParameters));
@@ -605,7 +635,8 @@ public sealed class GraphNodeViewModel : ObservableObject
             OnPropertyChanged(nameof(RenderedWidth));
         }
         OnPropertyChanged(nameof(DisplayName));
-        if (IsPreviewDebugDraw || Definition.Kind.Value == "Transform" || ProceduralResourceSchema.IsMetadata(Definition.Kind) ||
+        if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) ||
+            IsPreviewDebugDraw || Definition.Kind.Value == "Transform" || ProceduralResourceSchema.IsMetadata(Definition.Kind) ||
             Definition.InputPorts?.Any(port => port.DisplayNameKey is not null) == true) OnPropertyChanged(nameof(InputPorts));
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(HeaderHelp));

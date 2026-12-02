@@ -288,13 +288,20 @@ void checkSharedSpriteArtifactParser(const std::vector<std::uint8_t>& input)
     put(truncated, offset - 4, truncated.size() - offset, 4);
     put(truncated, 8, truncated.size(), 8);
     const auto rejected = {sameRenderer, zeroRenderer, trailing, truncated, build(1, std::string{}, 0),
-        build(1, std::string(cpuRibbonSharedSpriteSceneMaxBytes + 1, 'x'), 0), build(1, scene, 1),
+        build(1, std::string(cpuRibbonSharedSpriteSceneMaxBytes + 1, 'x'), 0), build(1, scene, 8),
+        build(1, scene, 4),
         build(1, std::string("a\0b", 3), 0)};
     for (const auto& bytes : rejected)
     {
         require(loadCpuRibbonUnrealArtifactPackage(bytes.data(), bytes.size(), "Unreal", "unreal.object-path",
             project.data(), package, descriptor) != Result::Ok);
     }
+    // The Sprite reads particles, not Ribbon geometry: flag bit 0 keeps the
+    // Cross Ribbon shape with the shared Sprite.
+    const auto cross = build(1, scene, 1);
+    require(loadCpuRibbonUnrealArtifactPackage(cross.data(), cross.size(), "Unreal", "unreal.object-path",
+        project.data(), package, descriptor) == Result::Ok && descriptor.sharedSprite &&
+        descriptor.mode == RibbonMode::Cross && !descriptor.trailEnabled);
     auto wrongProject = project;
     wrongProject[0] ^= 1;
     require(loadCpuRibbonUnrealArtifactPackage(shared.data(), shared.size(), "Unreal", "unreal.object-path",

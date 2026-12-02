@@ -19,6 +19,36 @@ class UWorld;
 class FLibraNativeFlexiblePlanePrimitive;
 class FLibraSpawnableRenderState;
 
+class FLibraCpuRibbonSceneRenderer;
+
+// One LFRD 18 entry of a multi-system CPU Ribbon effect frame. Every entry
+// has its own direct scene (material/geometry slot) and optional shared
+// Sprite state; nothing is shared between entries except the one Host.
+struct FLibraCpuRibbonEffectDraw
+{
+    FLibraCpuRibbonSceneRenderer* Scene = nullptr;
+    const uint8* SystemId = nullptr;
+    double WidthScale = 1;
+    liberafx::topology::RibbonMode Mode = liberafx::topology::RibbonMode::Single;
+    const std::vector<liberafx::topology::RibbonProfileKey>* ProfileKeys = nullptr;
+    bool WaveEnabled = false;
+    liberafx::topology::RibbonWidthWave Wave{};
+    liberafx::DrawCommand Draw{};
+    FLibraSpawnableRenderState* SharedSprite = nullptr;
+};
+
+// LFRD 19 (experimental mixed CPU + GPU effect) frame hooks, owned by the
+// component. Stage runs after Core publication and before any CPU scene is
+// submitted (lifecycle staging + GPU StageGpuFrame); Issue runs after every
+// CPU scene and shared Sprite was published (GPU IssueGpuFrame). Neither may
+// broadcast user events or advance the Host. A false return is fatal for the
+// whole effect: every CPU scene/Sprite is removed and the caller resets GPU.
+struct FLibraCpuRibbonMixedFrameHooks
+{
+    TFunction<bool(FString&)> Stage;
+    TFunction<bool(FString&)> Issue;
+};
+
 // Private root-only scene adapter. This is not a package reader or a public
 // capability. The caller owns the exclusive consumer and event delivery,
 // verifies the descriptor, project and shader contract, and must ensure that
@@ -48,7 +78,27 @@ public:
         bool waveEnabled, liberafx::topology::RibbonWidthWave wave,
         const liberafx::DrawCommand& draw, const liberafx::topology::CpuRibbonFrameInputs& inputs,
         double at, double delta, const FMatrix& worldTransform, bool visible, bool& retryable,
-        FLibraSpawnableRenderState* sharedSprite = nullptr) -> liberafx::Result;
+        FLibraSpawnableRenderState* sharedSprite = nullptr,
+        const liberafx::SpawnableScope* forceScope = nullptr) -> liberafx::Result;
+    // forceScope (single system): the same Core boundary frame as the
+    // multi-system form below; a vanished target is retryable with
+    // GetDirectError() describing it.
+    // Multi-system form (direct cooked scenes only): advances the Host once,
+    // prepares every entry in one ticket, then submits every scene and
+    // publishes every shared Sprite. Any non-retryable failure removes every
+    // entry's scene and Sprite and closes admission; no partial frame stays.
+    // With forceScope, the frame does not advance time: it force-terminates
+    // that child instance and its descendants and republishes every entry
+    // (and the mixed GPU half) at the same boundary. A missing target is
+    // retryable InvalidHandle and leaves the effect running.
+    static auto AdvanceEffect(liberafx::topology::CpuRibbonCpuConsumer& consumer,
+        TArrayView<FLibraCpuRibbonEffectDraw> draws, const liberafx::topology::CpuRibbonFrameInputs& inputs,
+        double at, double delta, const FMatrix& worldTransform, bool visible, bool& retryable,
+        FString& error, const FLibraCpuRibbonMixedFrameHooks* mixed = nullptr,
+        const liberafx::SpawnableScope* forceScope = nullptr) -> liberafx::Result;
+    // Sizes the shared Sprite copy target once, before the first Advance with
+    // a Sprite. A frame needing more particles fails closed.
+    bool ReserveSharedParticles(SIZE_T capacity);
     void SetVisible(bool visible);
     bool SetPresentation(const FMatrix& worldTransform, bool visible);
     bool GetPresentation(FTransform& transform, FBoxSphereBounds& bounds) const;
@@ -128,9 +178,9 @@ private:
     std::shared_ptr<std::atomic<bool>> MaterialFailure;
     FSlot Slots[2];
     int32 NextSlot = 0;
-    // Shared Sprite copy target, written for [0, count) every frame. A member
-    // avoids default-constructing all 256 snapshots on the stack per frame.
-    std::array<liberafx::CpuParticleSnapshot, 256> SharedParticles{};
+    // Shared Sprite copy target, written for [0, count) every frame. Sized
+    // once by ReserveSharedParticles; frames never reallocate it.
+    TArray<liberafx::CpuParticleSnapshot> SharedParticles;
 };
 
 // Owns both render states around one already-prepared exclusive Core consumer.

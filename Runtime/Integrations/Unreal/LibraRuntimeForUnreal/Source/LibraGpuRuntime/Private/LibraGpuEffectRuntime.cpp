@@ -3,6 +3,7 @@
 #include "LibraGpuRibbonApprovalRegistry.h"
 #include "Gpu/LibraGpuRibbonPreviewApproval.h"
 #include "Gpu/LibraGpuRibbonPlacement.h"
+#include "Gpu/LibraGpuRibbonMaterialSource.h"
 #include "LibraProceduralGpu.h"
 #include "LibraFluidOutputTexture.h"
 #include "TextureResource.h"
@@ -17,9 +18,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneComponent.h"
-#endif
 #include "GlobalShader.h"
 #include "GlobalRenderResources.h"
 #include "FXRenderingUtils.h"
@@ -48,6 +47,7 @@
 #include "UObject/StrongObjectPtr.h"
 #include "ScreenPass.h"
 #include "ShaderParameterStruct.h"
+#include "ShaderCompilerCore.h"
 #include "liberafx/gpu/LbFluid2D.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 #include "liberafx/gpu/LbGpuGenerationEpoch.h"
@@ -863,6 +863,7 @@ struct FLibraGpuParticleResources
                 MoveTemp(ExecutionTrace), MoveTemp(IdentityIds), MoveTemp(ExpectedBirths), MoveTemp(ParticleReceipt),
                 MoveTemp(FrameSelector)};
             retired.Add(MoveTemp(RibbonLinks)); retired.Add(MoveTemp(RibbonMetrics));
+            retired.Add(MoveTemp(RibbonTopologyState));
             retired.Add(MoveTemp(RibbonVertices)); retired.Add(MoveTemp(RibbonState));
             retired.Add(MoveTemp(RibbonGuard));
             retired.Add(MoveTemp(RibbonIndices)); retired.Add(MoveTemp(RibbonDrawArgs));
@@ -886,9 +887,13 @@ struct FLibraGpuParticleResources
     TRefCountPtr<FRDGPooledBuffer> ExecutionTrace;
     TRefCountPtr<FRDGPooledBuffer> IdentityIds, ExpectedBirths, ParticleReceipt, FrameSelector;
     TRefCountPtr<FRDGPooledBuffer> RibbonLinks, RibbonMetrics, RibbonVertices, RibbonState;
+    // Chain/Trail topology is independent of renderer layout. Retained in the same
+    // physical cohort until every producer/source/consumer fence has completed.
+    TRefCountPtr<FRDGPooledBuffer> RibbonTopologyState;
     uint32 RibbonPlanes = 1; // Immutable generation metadata, never read back.
     uint32 RibbonProfile = 0;
     uint32 RibbonTrailPoints = 0;
+    FGuid TopologyId, SpriteRendererId; // Immutable private renderer binding.
     TRefCountPtr<FRDGPooledBuffer> RibbonTrailMeta, RibbonTrailSamples;
     std::shared_ptr<const FLibraGpuRibbonWidthKeyUpload> RibbonWidthKeyUpload;
     TRefCountPtr<FRDGPooledBuffer> RibbonGuard;
@@ -903,6 +908,7 @@ struct FLibraGpuParticleResources
     std::shared_ptr<void> MaterialLifetime;
     uint64 RecordedScope = 0, RecordedNonce = 0;
     uint32 RecordedSourceSelector = 2;
+    float RecordedRibbonTime = 0; // Frozen width/wave intent, never a view clock.
     uint32 ExecutionPasses = 0;
     // This token belongs to the logical scope, not this physical payload. A
     // descendant keeps it alive after its source payload/state has retired.
@@ -1053,8 +1059,13 @@ struct FLibraGpuRibbonPlaybackControl final
     uint32 Cursor=0, Frame=0;
     std::atomic<uint32> InFlight{0}, Failure{0};
     std::atomic<bool> MaterialReady{false};
+    std::atomic<bool> Visible{true}; // GT snapshot; RT never dereferences owner.
     FSceneInterface* TargetScene = nullptr;
     TWeakObjectPtr<AActor> TargetOwner; // Set/read on GT only, never RT dereferenced.
+    FIntVector TargetWorldOrigin = FIntVector::ZeroValue; // World rebase is unsupported.
+    FVector3f EmitterPosition = FVector3f::ZeroVector; // GT-owned input snapshot.
+    FMatrix44f EmitterRows = FMatrix44f::Identity; // Never a presentation transform.
+    bool bHasEmitterInputs = false; // False preserves the standalone actor default.
     std::shared_ptr<std::atomic<uint32>> PhysicalLive=LibraGpuRibbonPhysicalLive();
     std::shared_ptr<liberafx::gpu::GenerationEpoch> Admission=
         std::make_shared<liberafx::gpu::GenerationEpoch>();
@@ -1064,6 +1075,14 @@ struct FLibraGpuRibbonPlaybackControl final
     std::shared_ptr<FLibraGpuRibbonMaterialScope> Material;
     std::shared_ptr<FLibraGpuRibbonPreviewScope> Preview;
     TWeakObjectPtr<UObject> PreviewSource, PreviewProject, PreviewAuthority; // GT only.
+    void RefreshVisibilityOnGameThread()
+    {
+        check(IsInGameThread());
+        const auto owner = TargetOwner.Get();
+        const auto root = owner ? owner->GetRootComponent() : nullptr;
+        Visible.store(IsValid(owner) && !owner->IsHidden() &&
+            (!root || (root->IsVisible() && !root->bHiddenInGame)));
+    }
 };
 
 struct FLibraGpuState : FLibraGpuPixelMaterial
@@ -1081,6 +1100,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
     TMap<FString, FLibraGpuPixelMaterial> RendererMaterials;
     int32 Capacity = 0;
     uint32 RibbonPlanes = 1;
+    FGuid SharedTopologyId, SharedSpriteRendererId;
     uint32 RibbonProfile = 0;
     uint32 RibbonTrailPoints = 0;
     float RibbonTrailMinDistance = 0;
@@ -1331,6 +1351,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
             return nullptr;
         }
         if (source->ScopeEpoch != ScopeEpoch ||
+            source->TopologyId != SharedTopologyId || source->SpriteRendererId != SharedSpriteRendererId ||
             !liberafx::gpu::captureGeneration(ScopeEpoch).isCurrent() ||
             !liberafx::gpu::captureGeneration(source->Epoch).isCurrent() ||
             (source->bWriteSealed && !source->ParticleReceipt) ||
@@ -1356,7 +1377,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 (gpuRibbon ? uint64(Capacity) * (16 + 16 * (RibbonPlanes + RibbonProfile) +
                     288 * RibbonPlanes * (RibbonProfile ? 16 : 1) * (RibbonTrailPoints ? RibbonTrailPoints - 1 : 1)) +
                     (RibbonTrailPoints ? uint64(Capacity+1)*16 + uint64(Capacity)*RibbonTrailPoints*32 : 0) +
-                    80 + (RibbonPlanes == 2 || RibbonProfile || RibbonTrailPoints ? 48 : 32) +
+                    160 + (RibbonPlanes == 2 || RibbonProfile || RibbonTrailPoints ? 48 : 32) +
                     (RibbonProfile ? RibbonWidthKeys.Num() * 4 : 0) +
                     LibraGpuPrivate::ribbonDrawVertexCapacity(Capacity,RibbonPlanes,RibbonProfile,RibbonTrailPoints) * sizeof(uint32) +
                     LibraGpuPrivate::ribbonIndexedArgumentWords * sizeof(uint32) : 0) > maxBytes)
@@ -1373,6 +1394,9 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
         pending->RibbonPlanes = RibbonPlanes;
         pending->RibbonProfile = RibbonProfile;
         pending->RibbonTrailPoints = RibbonTrailPoints;
+        pending->RecordedRibbonTime = frame.Time;
+        pending->TopologyId = SharedTopologyId;
+        pending->SpriteRendererId = SharedSpriteRendererId;
         pending->RecordedNonce = liberafx::gpu::allocateRecordedNonce();
         pending->RecordedScope = source->ParticleReceipt ? source->RecordedScope : pending->RecordedNonce;
         pending->RecordedSourceSelector = source->ParticleReceipt ?
@@ -1414,6 +1438,27 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
         {
             UE_LOG(LogTemp, Error, TEXT("Cannot mutate an evidence-bearing Libra GPU candidate through legacy dispatch."));
             return false;
+        }
+        if (copySource && resourceOwner->bBuildRibbon && !preview)
+        {
+            const auto shaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
+            if (!shaderMap || (SharedTopologyId.IsValid() &&
+                (!SharedSpriteRendererId.IsValid() ||
+                    !shaderMap->HasShader(&FLibraGpuSharedTopologyGuardCS::StaticType, 0) ||
+                    !shaderMap->HasShader(&FLibraGpuSharedSpriteVS::StaticType, 0) ||
+                    !shaderMap->HasShader(&FLibraGpuSharedSpritePS::StaticType, 0))) || (RibbonTrailPoints
+                ? (!shaderMap->HasShader(&FLibraGpuTrailTopologyCS::StaticType, 0) ||
+                    !shaderMap->HasShader(&FLibraGpuTrailGeometryCS::StaticType, 0))
+                : (!shaderMap->HasShader(&FLibraGpuRibbonTopologyCS::StaticType, 0) ||
+                    !shaderMap->HasShader(&FLibraGpuRibbonGeometryCS::StaticType, 0))))
+            {
+                UE_LOG(LogTemp, Error, TEXT("Cooked GPU Ribbon topology/geometry global shaders are unavailable; no legacy or old-frame fallback."));
+                return false;
+            }
+            if (copySource->ParticleReceipt && !copySource->RibbonTopologyState)
+            {
+                return false; // No old geometry state masquerading as topology.
+            }
         }
         if (!copySource)
         {
@@ -1714,6 +1759,10 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 }
                 parameters->PreviousLinks = previousLinks ? graph.CreateSRV(previousLinks) : nullptr;
                 parameters->PreviousState = graph.CreateSRV(previousState);
+                parameters->CommittedLinks = nullptr;
+                parameters->CommittedTopology = nullptr;
+                parameters->CommittedTrailMeta = nullptr;
+                parameters->CommittedTrailSamples = nullptr;
                 auto links = RibbonTrailPoints ? nullptr : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, Capacity), TEXT("Ribbon.Links"));
                 auto metrics = RibbonTrailPoints ? nullptr : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, Capacity * (RibbonPlanes + RibbonProfile)), TEXT("Ribbon.Metrics"));
                 auto vertices = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, Capacity * 18 * RibbonPlanes * (RibbonProfile ? 16 : 1) *
@@ -1789,8 +1838,32 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 }
                 else if (RibbonTrailPoints)
                 {
-                    TShaderMapRef<FLibraGpuTrailRibbonCS> trailShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-                    FComputeShaderUtils::AddPass(graph,RDG_EVENT_NAME("LibraGpu.TrailRibbon"),trailShader,parameters,FIntVector(1,1,1));
+                    const auto previousTopology = copySource->RibbonTopologyState
+                        ? graph.RegisterExternalBuffer(copySource->RibbonTopologyState) : previousState;
+                    const auto topology = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 20),
+                        TEXT("Trail.TopologyState"));
+                    AddClearUAVPass(graph, graph.CreateUAV(topology), 0);
+                    auto historyParameters = graph.AllocParameters<FLibraGpuTrailTopologyCS::FParameters>();
+                    *historyParameters = *parameters;
+                    historyParameters->PreviousState = graph.CreateSRV(previousTopology);
+                    historyParameters->State = graph.CreateUAV(topology);
+                    historyParameters->Vertices = nullptr;
+                    historyParameters->WidthKeys = nullptr;
+                    TShaderMapRef<FLibraGpuTrailTopologyCS> historyShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+                    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LibraGpu.TrailHistory.Commit"), historyShader,
+                        historyParameters, FIntVector(1,1,1));
+                    // History is immutable input to every geometry/other
+                    // consumer. Never append/prune a sample per renderer.
+                    parameters->TrailMeta = nullptr;
+                    parameters->TrailSamples = nullptr;
+                    parameters->CommittedTopology = graph.CreateSRV(topology);
+                    parameters->CommittedTrailMeta = graph.CreateSRV(trailMeta);
+                    parameters->CommittedTrailSamples = graph.CreateSRV(trailSamples);
+                    TShaderMapRef<FLibraGpuTrailGeometryCS> geometryShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+                    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LibraGpu.TrailGeometry.FromHistory"), geometryShader,
+                        parameters, FIntVector(1,1,1));
+                    resourceOwner->RibbonTopologyState = graph.ConvertToExternalBuffer(topology);
+                    graph.SetBufferAccessFinal(topology, ERHIAccess::SRVMask);
                 }
                 else if (preview)
                 {
@@ -1799,9 +1872,31 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 }
                 else
                 {
-                    TShaderMapRef<FLibraGpuOrderedRibbonCS> ribbonShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-                    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LibraGpu.OrderedRibbon"), ribbonShader,
+                    const auto previousTopology = copySource->RibbonTopologyState
+                        ? graph.RegisterExternalBuffer(copySource->RibbonTopologyState) : previousState;
+                    const auto topology = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 20),
+                        TEXT("Ribbon.TopologyState"));
+                    AddClearUAVPass(graph, graph.CreateUAV(topology), 0);
+                    auto topologyParameters = graph.AllocParameters<FLibraGpuRibbonTopologyCS::FParameters>();
+                    *topologyParameters = *parameters;
+                    topologyParameters->PreviousState = graph.CreateSRV(previousTopology);
+                    topologyParameters->State = graph.CreateUAV(topology);
+                    // Strip renderer-owned resources from the topology pass.
+                    topologyParameters->Metrics = nullptr;
+                    topologyParameters->Vertices = nullptr;
+                    topologyParameters->WidthKeys = nullptr;
+                    TShaderMapRef<FLibraGpuRibbonTopologyCS> topologyShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+                    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LibraGpu.ChainTopology.Commit"), topologyShader,
+                        topologyParameters, FIntVector(1,1,1));
+                    parameters->Links = nullptr;
+                    parameters->CommittedLinks = graph.CreateSRV(links);
+                    parameters->CommittedTopology = graph.CreateSRV(topology);
+                    TShaderMapRef<FLibraGpuRibbonGeometryCS> geometryShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+                    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LibraGpu.RibbonGeometry.FromTopology"), geometryShader,
                         parameters, FIntVector(1,1,1));
+                    // RDG orders the producer UAVs before these read-only SRVs.
+                    resourceOwner->RibbonTopologyState = graph.ConvertToExternalBuffer(topology);
+                    graph.SetBufferAccessFinal(topology, ERHIAccess::SRVMask);
                 }
                 // RDG UAV->SRV transitions are part of this dependency graph.
                 if (links)
@@ -1874,6 +1969,18 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 {
                     preview->guard.compute(graph, RDG_EVENT_NAME("LibraGpu.RibbonGuard"),
                         guardParameters, FIntVector(1, 1, 1), preview);
+                }
+                else if (SharedTopologyId.IsValid())
+                {
+                    auto sharedParameters = graph.AllocParameters<FLibraGpuSharedTopologyGuardCS::FParameters>();
+                    sharedParameters->Common = *guardParameters;
+                    sharedParameters->SharedParticles = graph.CreateSRV(particles);
+                    sharedParameters->SharedBirthIds = graph.CreateSRV(identityIds);
+                    sharedParameters->SharedTopology = graph.CreateSRV(
+                        graph.RegisterExternalBuffer(resourceOwner->RibbonTopologyState));
+                    TShaderMapRef<FLibraGpuSharedTopologyGuardCS> sharedGuardShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+                    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LibraGpu.SharedTopology.AllConsumersGuard"),
+                        sharedGuardShader, sharedParameters, FIntVector(1,1,1));
                 }
                 else
                 {
@@ -2056,6 +2163,7 @@ static void AddLibraGpuRibbonScenePass(FRDGBuilder& graph,
     liberafx::gpu::GenerationTicket admission={}, bool indexed=true);
 #endif
 
+#include "LibraGpuRibbonViewGeometry.inc"
 #include "LibraGpuRibbonMaterialScene.inc"
 #include "LibraGpuRibbonPreviewScene.inc"
 #include "LibraGpuRibbonViewRouting.inc"
@@ -2076,17 +2184,20 @@ public:
             const auto targetOwner = control->TargetOwner.Get();
             auto position = FVector3f::ZeroVector;
             const auto placementSupported = IsValid(targetOwner) &&
-                LibraGpuPrivate::captureWorldRibbonEmitterPosition(targetOwner->GetActorTransform(), position);
+                LibraGpuPrivate::captureWorldRibbonEmitterPosition(targetOwner->GetActorTransform(), position,
+                    bool(control->Preview));
             if (!IsValid(targetOwner) || !targetOwner->GetWorld() ||
-                targetOwner->GetWorld()->Scene != control->TargetScene || targetOwner->IsHidden() ||
+                targetOwner->GetWorld()->Scene != control->TargetScene ||
+                targetOwner->GetWorld()->OriginLocation != control->TargetWorldOrigin ||
+                (control->Preview && targetOwner->IsHidden()) ||
                 !placementSupported ||
                 (control->Material && !control->Material->MatchesOnGameThread()) ||
                 (control->Preview && (!control->Preview->current() || !control->PreviewSource.IsValid() ||
                     !control->PreviewProject.IsValid() || !control->PreviewAuthority.IsValid())))
             {
                 // Component/game pause or user-disabled ticking must not retain
-                // a visible unsupported placement/approval. Non-origin actor
-                // placement is rejected, not narrowed or silently rebased.
+                // a visible unsupported placement/approval. Actor translation
+                // is a spawn default, never a rebase of committed history.
                 // Independent GT view guard;
                 // closes admission without RT UObject access or GPU waiting.
                 auto expected = uint32(0);
@@ -2094,6 +2205,7 @@ public:
                 control->Admission->close();
                 State->ScopeEpoch->close();
             }
+            control->RefreshVisibilityOnGameThread();
         }
     }
 
@@ -2429,6 +2541,10 @@ bool ULibraGpuEffectRuntime::SetEmitterTransform(const FMatrix44f& matrix)
     if (!IsFiniteAffineDrawTransform(matrix)) { LastError = TEXT("Emitter Matrix must be finite and affine."); return false; }
     InvalidateParticleScope();
     EmitterTransform = matrix;
+    if (State && State->PrivateGpuRibbonPlayback.load() && State->GpuRibbonPlayback)
+    {
+        State->GpuRibbonPlayback->EmitterRows = matrix;
+    }
     return true;
 }
 
@@ -2682,6 +2798,13 @@ void ULibraGpuEffectRuntime::Pause()
 
 bool ULibraGpuEffectRuntime::GetPreviewBounds(FBox& outBounds) const
 {
+    if (State && State->PrivateGpuRibbonPlayback.load())
+    {
+        // Actual World bounds are reduced from committed particles/derived
+        // vertices on GPU for each view. An Actor-shifted local CPU box would
+        // move old World history and cannot represent a moving Trail.
+        return false;
+    }
     if (!Effect || !LocalPreviewBounds.IsValid ||
         LocalPreviewBounds.Min.ContainsNaN() || LocalPreviewBounds.Max.ContainsNaN() ||
         !Owner.IsValid() || (!bHasDrawTransform && Owner->GetActorLocation().ContainsNaN()) ||
@@ -2702,6 +2825,10 @@ void ULibraGpuEffectRuntime::Stop()
     {
         if (State->PrivateSelection.load()) check(IsInGameThread());
         const auto ribbon = State->GpuRibbonPlayback;
+        if (ribbon)
+        {
+            ribbon->Admission->close(); // Revoke the whole Sprite/Ribbon batch.
+        }
         if (ribbon && ribbon->Material)
         {
             RevokePrivateRibbonApprovalEpoch(ribbon->Material->Approval.Epoch);
@@ -3899,6 +4026,7 @@ bool LibraGpuReferenceClose(FAutomationTestBase& test, const FString& label, con
 }
 
 #include "LibraGpuRibbonPresentationTests.inc"
+#include "LibraGpuRibbonViewGeometryTests.inc"
 #include "LibraGpuRibbonIndexedDrawTests.inc"
 #include "LibraGpuRibbonMaterialBindingTests.inc"
 #include "LibraGpuRibbonPreviewTests.inc"

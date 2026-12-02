@@ -129,8 +129,8 @@ public sealed partial class GraphWorkspaceViewModel
         {
             var nodes = graph.Nodes.Select(node => node with
             {
-                Id = ids[node.Id], Parameters = CpuSpriteTopology.RemapReferences(
-                    GpuParticleEditorService.RemapReferences(node, ids, cloneRendererIdentity: true), ids),
+                Id = ids[node.Id], Parameters = ParticleTopology.CloneIdentity(CpuSpriteTopology.RemapReferences(
+                    GpuParticleEditorService.RemapReferences(node, ids, cloneRendererIdentity: true), ids)),
                 ChildGraph = node.ChildGraph is null ? null : Clone(node.ChildGraph)
             }).ToArray();
             return graph with
@@ -161,6 +161,9 @@ public sealed partial class GraphWorkspaceViewModel
     private void RefreshBreadcrumbs()
     {
         OnPropertyChanged(nameof(IsRootGraph));
+        OnPropertyChanged(nameof(IsDirectSpawnableGraph));
+        OnPropertyChanged(nameof(IsSpawnableOnlyGraph));
+        OnPropertyChanged(nameof(IsRibbonAuthoringScope));
         OnPropertyChanged(nameof(IsReadOnly));
         OnPropertyChanged(nameof(IsCpuParticleOverview));
         OnPropertyChanged(nameof(ShowInlineNavigationBar));

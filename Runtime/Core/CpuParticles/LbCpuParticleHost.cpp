@@ -1,4 +1,5 @@
 #include "../LbSpawnableHostInternal.h"
+#include <algorithm>
 #include <cmath>
 
 namespace liberafx {
@@ -316,6 +317,20 @@ auto SpawnableHost::cpuRibbonCapturedEffectTime(const SpawnableDebugTarget& targ
         return result;
     }
     effectTime = impl_->rootAge;
+    if (target.scope.kind != SpawnableScopeKind::Effect)
+    {
+        // A Spawnable instance's Ribbon clock is its own age (effect time
+        // since its spawn), just as the root scope's clock is the root age.
+        // Each instance therefore animates its width wave and stamps its
+        // Trail history independently of siblings born at other times.
+        auto state = impl_->findTemplate(target.scope.containerId);
+        auto instance = state ? impl_->findInstance(*state, target.scope.instanceId) : nullptr;
+        if (!instance)
+        {
+            return Result::InvalidHandle;
+        }
+        effectTime = (std::max)(0.0, impl_->rootAge - instance->start);
+    }
     if (!std::isfinite(effectTime))
     {
         return Result::NonFinite;

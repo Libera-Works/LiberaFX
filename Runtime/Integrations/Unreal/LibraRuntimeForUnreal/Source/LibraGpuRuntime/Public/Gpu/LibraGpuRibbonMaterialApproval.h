@@ -50,7 +50,8 @@ struct FLibraGpuRibbonMaterialApproval
     FGuid SystemId;
     FGuid RendererId;
     FGuid MaterialResourceId;
-    FGuid MaterialStateId;
+    FGuid MaterialStateId; // Base UMaterial StateId; BindingValue identifies the exact base/MIC.
+    FString MaterialUniformRevision; // Existing owner-record fingerprint; required for MIC only.
     FString RendererFlowId;
     FString BindingValue;
     FString Contract;
@@ -75,7 +76,7 @@ struct FLibraGpuRibbonMaterialApproval
 };
 
 // GT-only PRE-mutation hook for the owning editor/import adapter. Revokes
-// tracked scopes for an asset, authority, base material or captured texture.
+// tracked scopes for an asset, authority, material/instance parent or captured texture.
 // Does not wait for GPU work, release pins, or prove that every mutation source
 // has been hooked. Already submitted consumers retire asynchronously.
 LIBRAGPURUNTIME_API void RevokePrivateRibbonApprovalsFor(const UObject* object);

@@ -9,7 +9,8 @@ public static class GpuGraphLayout
 
     private static bool IsStageInputNode(GpuNode node) =>
         (node.Op == GpuOp.ReadAttribute && node.Attribute is not null) ||
-        (node.Op == GpuOp.ReadUniform && node.Uniform is "deltaTime" or "time" or "emitterPosition");
+        (node.Op == GpuOp.ReadUniform && node.Uniform is "deltaTime" or "time" or "emitterPosition" or "particleId" or
+            "emitterRow0" or "emitterRow1" or "emitterRow2" or "emitterRow3");
 
     public static Dictionary<string, GpuPosition> CreatePositions(KernelGraph kernel)
     {

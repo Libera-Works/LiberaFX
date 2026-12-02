@@ -1862,12 +1862,19 @@ void waveUsesCapturedRootTime()
     source.retired = true;
     assert(owner->visit(record, &second) == Result::InvalidHandle);
 
+    // A Spawnable instance domain samples its own scope-local clock (the
+    // Host supplies the instance age), so a child wave is accepted.
     auto child = FakeSource{};
     child.identity = identity(true);
+    child.birth(1, 0);
+    child.live(1, 0, 1, 1);
+    child.effectTime = .25;
     auto childOwner = std::unique_ptr<CpuRibbonOwner>{};
+    auto childSeen = Seen{};
     assert(CpuRibbonOwner::createUnmanagedForTesting(child, 7, bounded, childOwner) == Result::Ok &&
-        childOwner->update(1, options(), RibbonMode::Single, profile, sampling, wave) ==
-            Result::UnsupportedBinary && child.captures == 0);
+        childOwner->update(1, options(), RibbonMode::Single, profile, sampling, wave) == Result::Ok &&
+        child.captures == 1 && childOwner->visit(record, &childSeen) == Result::Ok &&
+        childSeen.effectTime == .25);
 }
 void trailUsesCapturedParticleHistory()
 {
@@ -1918,7 +1925,8 @@ void trailUsesCapturedParticleHistory()
     child.identity = identity(true);
     auto childOwner = std::unique_ptr<CpuRibbonOwner>{};
     assert(CpuRibbonOwner::createUnmanagedForTesting(child, 7, limits(), childOwner) == Result::Ok);
-    assert(childOwner->configureTrail(2, 4, .1) == Result::InvalidArgument);
+    // Each Spawnable instance owner keeps its own Trail history.
+    assert(childOwner->configureTrail(2, 4, .1) == Result::Ok);
 
     auto failure = FakeSource{};
     failure.identity = identity(false);

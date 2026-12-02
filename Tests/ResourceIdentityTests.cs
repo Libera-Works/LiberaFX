@@ -7,6 +7,7 @@ using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Preview;
 using LiberaFx.Tests;
 using LiberaFx.ViewModels.Main;
 using LibraGpu.Core;
@@ -293,6 +294,189 @@ internal static class ResourceIdentityTests
         Require(ExperimentalGpuRibbonDelivery.ValidateGraphProfile(graph, systemId).Material.Id == sourceId,
             "GPU material preflight identifies the exact material source.");
         var (carrier, carrierManifest) = ExperimentalGpuRibbonDelivery.CompileCookedCarrier(graph, resolver, systemId);
+        var templateId = Guid.NewGuid();
+        var templateDefinition = GraphNodeDefinition.All.Single(definition => definition.Kind == GraphNodeKind.SpawnableGroup);
+        var template = new GraphNodeSnapshot(templateId, templateDefinition.Kind, "Emitter", 0, 0,
+            templateDefinition.PortType, templateDefinition.PortCategory, ChildGraph: graph);
+        var scopedDocument = doc with { Uses = [new(sourceId, "material:0", resourceId, [templateId])] };
+        var wholeGraph = new GraphSnapshot([template], []) { ResourceIdentities = scopedDocument };
+        var scopedResolver = new ResourceIdentityResolver(scopedDocument, project, probe);
+        var scopedContext = new ResourceIdentityRenderContext(scopedResolver, graph: wholeGraph);
+        var spawnableDelivery = ExperimentalGpuSpawnableRibbonPackage.Compile(wholeGraph, scopedContext);
+        var prototype = spawnableDelivery.Prototypes.Single();
+        var spawnablePackage = SpawnableGroupPackageBinary.Deserialize(spawnableDelivery.Package);
+        Require(spawnablePackage.Templates.Single().DynamicEmissionKeepAlive &&
+            prototype.RendererId == renderer.RendererId && prototype.RendererName == system.Name,
+            "An emitting private GPU child remains alive and reports the stable renderer identity and display name.");
+        var rootGraph = graph with { ResourceIdentities = doc };
+        var rootDelivery = ExperimentalGpuSpawnableRibbonPackage.Compile(rootGraph,
+            new ResourceIdentityRenderContext(resolver, graph: rootGraph));
+        Require(SpawnableGroupPackageBinary.Deserialize(rootDelivery.Package).DynamicEmissionKeepAlive,
+            "An emitting private GPU root remains alive.");
+        var secondId = Guid.NewGuid();
+        var secondMaterial = source with { Id = Guid.NewGuid(), Name = "Material 2" };
+        var secondState = state with { Program = state.Program with { Id = "gpu_" + secondId.ToString("N"),
+            Flow = [state.Program.Flow[0], state.Program.Flow[1], GpuParticleEditorService.NewPrivateRibbonRenderer("ribbon")] } };
+        var secondSystem = system with { Id = secondId, Name = "GPU 2", Parameters =
+            [new("gpuState", "gpuState", JsonSerializer.SerializeToElement(secondState, GpuParticleEditorService.Json))] };
+        var ordinaryId = Guid.NewGuid();
+        var ordinaryState = new GpuEditorState
+        {
+            Program = GpuSamples.CreateEmitter() with { Id = "gpu_" + ordinaryId.ToString("N") },
+            ResourceAssetPaths = new() { ["billboardTexture"] = "builtin:white" },
+            RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
+        };
+        var ordinary = system with { Id = ordinaryId, Name = "Ordinary GPU", Parameters =
+            [new("gpuState", "gpuState", JsonSerializer.SerializeToElement(ordinaryState, GpuParticleEditorService.Json))] };
+        var fluidId = Guid.NewGuid();
+        var fluidState = ordinaryState with
+        {
+            Program = ordinaryState.Program with { Id = "gpu_" + fluidId.ToString("N") },
+            Fluid2D = new(), FluidRenderer = new(Fluid2DPresets.RendererMaterial(Fluid2DModel.Smoke), 1)
+        };
+        var fluid = system with { Id = fluidId, Name = "Fluid", Parameters =
+            [new("gpuState", "gpuState", JsonSerializer.SerializeToElement(fluidState, GpuParticleEditorService.Json))] };
+        var nestedId = Guid.NewGuid();
+        var nestedSource = source with { Id = Guid.NewGuid(), Name = "Nested material" };
+        var nestedState = state with { Program = state.Program with { Id = "gpu_" + nestedId.ToString("N"),
+            Flow = [state.Program.Flow[0], state.Program.Flow[1], GpuParticleEditorService.NewPrivateRibbonRenderer("ribbon")] } };
+        var nestedSystem = system with { Id = nestedId, Name = "Nested GPU", Parameters =
+            [new("gpuState", "gpuState", JsonSerializer.SerializeToElement(nestedState, GpuParticleEditorService.Json))] };
+        var nestedTemplate = template with { ChildGraph = new GraphSnapshot([nestedSystem, nestedSource],
+            [new(nestedSource.Id, nestedId, "proceduralMaterial", "value")]) };
+        var mixedDocument = doc with { Uses = [new(sourceId, "material:0", resourceId),
+            new(secondMaterial.Id, "material:0", resourceId), new(nestedSource.Id, "material:0", resourceId, [templateId])] };
+        var mixed = new GraphSnapshot([system, source, secondSystem, secondMaterial, ordinary, fluid, nestedTemplate],
+            [new(sourceId, systemId, "proceduralMaterial", "value"),
+                new(secondMaterial.Id, secondId, "proceduralMaterial", "value")]) { ResourceIdentities = mixedDocument };
+        PreviewResourceBindings.ValidateScopedResourceNodes(mixed, mixedDocument, allowEffectResourceNodes: true);
+        Reject(() => PreviewResourceBindings.ValidateScopedResourceNodes(mixed, mixedDocument, allowEffectResourceNodes: false));
+        var gpuUseDocument = mixedDocument with { Uses = [new(ordinaryId, "material:0", resourceId)] };
+        PreviewResourceBindings.ValidateScopedResourceNodes(mixed, gpuUseDocument, allowEffectResourceNodes: true);
+        Reject(() => PreviewResourceBindings.ValidateScopedResourceNodes(mixed, gpuUseDocument, allowEffectResourceNodes: false));
+        var wrongScopeDocument = mixedDocument with { Uses = [new(sourceId, "material:0", resourceId, [templateId])] };
+        Reject(() => PreviewResourceBindings.ValidateScopedResourceNodes(mixed, wrongScopeDocument, allowEffectResourceNodes: true));
+        var mixedResolver = new ResourceIdentityResolver(mixedDocument, project, probe);
+        var mixedDelivery = ExperimentalGpuSpawnableRibbonPackage.Compile(mixed,
+            new ResourceIdentityRenderContext(mixedResolver, graph: mixed));
+        var (preparedPrototypes, preparedReferences) = ExperimentalGpuSpawnableRibbonPackage.CompileReferences(mixed,
+            new ResourceIdentityRenderContext(mixedResolver, graph: mixed));
+        Require(preparedPrototypes.Count == mixedDelivery.Prototypes.Count &&
+            preparedPrototypes.All(item => preparedReferences.TryGetValue(item.SystemId, out var reference) &&
+                reference.CarrierSha256 == item.CarrierSha256 && reference.ManifestSha256 == item.ManifestSha256),
+            "Prepared GPU references must bind every collected prototype's exact carrier and manifest hashes.");
+        var indexPath = Path.Combine(Environment.CurrentDirectory, "planned-mixed.lfxp");
+        var gpuPlan = ExperimentalGpuSpawnableRibbonPackage.CreateOutputPlan(indexPath, mixedDelivery.Prototypes);
+        var mixedPlan = ExperimentalGpuSpawnableRibbonPackage.CreateOutputPlan(indexPath, mixedDelivery.Prototypes,
+            includeCpuCompanion: true);
+        using (var index = JsonDocument.Parse(mixedPlan.Index))
+            Require(gpuPlan.Index.AsSpan().SequenceEqual(mixedPlan.Index) &&
+                mixedPlan.Paths.Count == gpuPlan.Paths.Count + 1 &&
+                mixedPlan.Paths.Contains(Path.ChangeExtension(indexPath, ".lfxribbon.json")) &&
+                index.RootElement.GetProperty("prototypes").GetArrayLength() == mixedDelivery.Prototypes.Count &&
+                index.RootElement.GetProperty("prototypes")[0].GetProperty("carrierSha256").GetString() ==
+                    mixedDelivery.Prototypes[0].CarrierSha256,
+                "The planned index must be the exact GPU index bytes and reserve the mixed CPU companion.");
+        Reject(() => ExperimentalGpuSpawnableRibbonPackage.CreateOutputPlan(indexPath,
+            [mixedDelivery.Prototypes[0] with { CarrierSha256 = new string('0', 64) }], includeCpuCompanion: true));
+        var mismatchedMixedManifest = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            version = 3, packageSha256 = Convert.ToHexString(SHA256.HashData(mixedDelivery.Package)).ToLowerInvariant(),
+            gpu = new { indexSha256 = new string('0', 64) }
+        });
+        Reject(() => ExperimentalGpuSpawnableRibbonPackage.SaveMixed(mixedPlan, mixedDelivery.Package,
+            mismatchedMixedManifest, mixedDelivery.Prototypes));
+        var mixedPackage = SpawnableGroupPackageBinary.Deserialize(mixedDelivery.Package);
+        using (var rootPrograms = JsonDocument.Parse(mixedPackage.RootGpuPrograms))
+        using (var childPrograms = JsonDocument.Parse(mixedPackage.Templates.Single().GpuPrograms))
+            Require(mixedDelivery.Prototypes.Count == 3 &&
+                rootPrograms.RootElement.GetProperty("ribbonPrograms").GetArrayLength() == 2 &&
+                rootPrograms.RootElement.GetProperty("programs").GetArrayLength() == 1 &&
+                rootPrograms.RootElement.GetProperty("fluidPrograms").GetArrayLength() == 1 &&
+                childPrograms.RootElement.GetProperty("ribbonPrograms").GetArrayLength() == 1,
+                "GPU effect packaging retains multiple root and child Ribbon prototypes alongside ordinary GPU and Fluid programs.");
+        var cpuDef = GraphNodeDefinition.All.Single(d => CpuParticleSchema.IsContainer(d.Kind));
+        var cpuChild = CpuParticleSchema.CreateChild(cpuDef.Kind);
+        var cpuId = Guid.NewGuid();
+        var cpuMaterialId = Guid.NewGuid();
+        var topologyId = Guid.NewGuid();
+        var cpuInput = cpuChild.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMaterial");
+        var cpu = new GraphNodeSnapshot(cpuId, cpuDef.Kind, "CPU Ribbon", 0, 0,
+            cpuDef.PortType, cpuDef.PortCategory, ChildGraph: cpuChild,
+            Parameters: [new(ParticleTopology.ParameterId, ParticleTopology.ParameterType,
+                ParticleTopology.Encode(new(ParticleTopology.DiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic,
+                    ParticleRibbonMode.Single, 1) { TopologyId = topologyId }))]);
+        var cpuMaterial = source with { Id = cpuMaterialId, Name = "CPU material" };
+        var cpuDocument = mixedDocument with
+        {
+            Uses = [.. mixedDocument.Uses, new(cpuMaterialId, "material:0", resourceId)]
+        };
+        var cpuAndGpu = mixed with
+        {
+            Nodes = [.. mixed.Nodes, cpu, cpuMaterial],
+            Connections = [.. mixed.Connections, new(cpuMaterialId, cpuId, CpuParticleSchema.PortId(cpuInput.Id), "value")],
+            ResourceIdentities = cpuDocument
+        };
+        Reject(() => ExperimentalCpuRibbonAuthoring.PrepareMixedDelivery(indexPath, cpuAndGpu,
+            new ResourceIdentityResolver(cpuDocument, project, probe)));
+        var supportedMixed = cpuAndGpu with { Nodes = cpuAndGpu.Nodes.Where(node => node.Id != fluidId).ToArray() };
+        var mixedPrepared = ExperimentalCpuRibbonAuthoring.PrepareMixedDelivery(indexPath, supportedMixed,
+            new ResourceIdentityResolver(cpuDocument, project, probe));
+        var mixedDecoded = ExperimentalCpuRibbonPackage.DeserializeEffect(mixedPrepared.Package, project);
+        using (var mixedManifest = JsonDocument.Parse(mixedPrepared.Manifest))
+        using (var mixedScene = JsonDocument.Parse(mixedDecoded.Package.RootRenderConfiguration))
+            Require(mixedPrepared.Prototypes.Count == 3 && mixedDecoded.Entries.Single().TopologyId == topologyId &&
+                mixedManifest.RootElement.GetProperty("version").GetInt32() == 3 &&
+                mixedManifest.RootElement.GetProperty("gpu").GetProperty("indexSha256").GetString() ==
+                    Convert.ToHexString(SHA256.HashData(mixedPrepared.Plan.Index)).ToLowerInvariant() &&
+                !mixedScene.RootElement.TryGetProperty("cpuParticles", out _) &&
+                !mixedScene.RootElement.TryGetProperty("cpuParticleVersion", out _),
+                "Mixed preparation binds the exact GPU index and stores CPU rendering only in its topology entry.");
+        using (var payload = JsonDocument.Parse(spawnablePackage.Templates.Single().GpuPrograms))
+        {
+            var ribbonProgram = payload.RootElement.GetProperty("ribbonPrograms")[0];
+            Require(payload.RootElement.GetProperty("version").GetInt32() == 5 &&
+                ribbonProgram.GetProperty("nodeId").GetGuid() == systemId &&
+                ribbonProgram.GetProperty("carrierSha256").GetString() ==
+                    Convert.ToHexString(SHA256.HashData(prototype.Carrier)).ToLowerInvariant() &&
+                ribbonProgram.GetProperty("manifestSha256").GetString() ==
+                    Convert.ToHexString(SHA256.HashData(prototype.Manifest)).ToLowerInvariant() &&
+                prototype.ContainerId == templateId && prototype.SystemName == system.Name,
+                "Spawnable GPU payload must match its scoped, named prototype and exact content hashes.");
+        }
+        var positionDef = GraphNodeDefinition.All.Single(d => d.Kind == GraphNodeKind.FloatX3);
+        var matrixDef = GraphNodeDefinition.All.Single(d => d.Kind.Value == "Transform");
+        var position = new GraphNodeSnapshot(Guid.NewGuid(), positionDef.Kind, "Position", 0, 0,
+            positionDef.PortType, positionDef.PortCategory);
+        var matrix = new GraphNodeSnapshot(Guid.NewGuid(), matrixDef.Kind, "Matrix", 0, 0,
+            matrixDef.PortType, matrixDef.PortCategory);
+        var withInputs = graph with
+        {
+            Nodes = [.. graph.Nodes, position, matrix],
+            Connections = [.. graph.Connections, new(position.Id, systemId, "emitterPosition"),
+                new(matrix.Id, systemId, "emitterMatrix", "value")]
+        };
+        var withInputsRoot = wholeGraph with { Nodes = [template with { ChildGraph = withInputs }] };
+        var withInputsDelivery = ExperimentalGpuSpawnableRibbonPackage.Compile(withInputsRoot,
+            new ResourceIdentityRenderContext(scopedResolver, graph: withInputsRoot));
+        using (var render = JsonDocument.Parse(SpawnableGroupPackageBinary.Deserialize(withInputsDelivery.Package)
+            .Templates.Single().RenderConfiguration))
+        {
+            var binding = render.RootElement.GetProperty("gpuEmitterPositions")[0];
+            Require(binding.GetProperty("nodeId").GetGuid() == systemId &&
+                binding.GetProperty("sourceNodeId").GetGuid() != position.Id &&
+                render.RootElement.GetProperty("gpuEmitterTransforms")[0].GetProperty("rowNodeIds").GetArrayLength() == 4,
+                "Private Ribbon inputs retain a normalized position and four independent matrix rows.");
+        }
+        Reject(() => GpuProgramDelivery.Create(withInputs, 0));
+        Reject(() => SpawnableGroupPackage.Compile(withInputs));
+        Reject(() => SpawnableGroupPackage.Compile(wholeGraph, resourceContext: scopedContext));
+        var extraInput = wholeGraph with { Nodes = [template with { ChildGraph = graph with
+        {
+            Connections = [.. graph.Connections, new(sourceId, systemId, "spawnRate", "value")]
+        } }] };
+        Reject(() => ExperimentalGpuSpawnableRibbonPackage.Compile(extraInput,
+            new ResourceIdentityRenderContext(scopedResolver, graph: extraInput)));
         using var carrierJson = JsonDocument.Parse(carrierManifest);
         Require(carrier.AsSpan(0, 4).SequenceEqual("LFXP"u8) &&
             BinaryPrimitives.ReadUInt16LittleEndian(carrier.AsSpan(4, 2)) == 9 &&
@@ -379,6 +563,36 @@ internal static class ResourceIdentityTests
         }
         Reject(() => ExperimentalGpuRibbonDelivery.Compile(profileGraph, resolver, systemId));
         var gpuTrail = new GpuRibbonTrailSettings(64, 8, 0.0001);
+        var topologyId = Guid.NewGuid();
+        var sharedState = state with
+        {
+            Program = state.Program with
+            {
+                Version = 3, Capacity = 64, SharedTopology = new(topologyId, "Topology"),
+                Flow = [state.Program.Flow[0], state.Program.Flow[1], renderer with { TopologyId = topologyId },
+                    new FlowStep { Id = "sprite", Kind = FlowKind.RenderBillboard, RendererId = Guid.NewGuid(), TopologyId = topologyId }]
+            }
+        };
+        foreach (var trail in new GpuRibbonTrailSettings?[] { null, gpuTrail })
+        {
+            var sharedSystem = system with { Parameters =
+                [new("gpuState", "gpuState", JsonSerializer.SerializeToElement(sharedState with { RibbonTrail = trail }, GpuParticleEditorService.Json))] };
+            var sharedGraph = graph with { Nodes = [sharedSystem, source] };
+            var (sharedCarrier, _) = ExperimentalGpuRibbonDelivery.CompileCookedCarrier(sharedGraph, resolver, systemId);
+            using var sharedPayload = JsonDocument.Parse(sharedCarrier.AsMemory(28));
+            var sharedRoot = sharedPayload.RootElement;
+            var sharedProgram = sharedRoot.GetProperty("program");
+            var bindings = sharedProgram.GetProperty("rendererBindings");
+            Require(sharedRoot.GetProperty("version").GetInt32() == 2 &&
+                BinaryPrimitives.ReadUInt16LittleEndian(sharedCarrier.AsSpan(4, 2)) == (trail is null ? 9 : 15) &&
+                sharedRoot.GetProperty("descriptor").GetProperty("sharedTopology").EnumerateObject().Count() == 3 &&
+                bindings.GetArrayLength() == 2 && bindings[0].EnumerateObject().Count() == 8 &&
+                bindings[1].EnumerateObject().Count() == 5 &&
+                sharedProgram.GetProperty("metadata").GetProperty("version").GetInt32() == 7 &&
+                !sharedProgram.GetProperty("metadata").TryGetProperty("sharedTopology", out _),
+                "Shared GPU cooked Chain and Trail use LFGD2, metadata7 and exact shared bindings.");
+            Reject(() => ExperimentalGpuRibbonDelivery.Compile(sharedGraph, resolver, systemId));
+        }
         foreach (var useProfile in new[] { false, true })
         {
             var trailState = state with
@@ -558,6 +772,120 @@ internal static class ResourceIdentityTests
         {
             Uses = [.. resolver.Document.Uses, new(spriteMaterialId, "material:0", ribbonUse.ResourceId)]
         }, project, new Probe());
+        var builtinMappings = flowShared with { ResourceIdentities = resolver.Document };
+        var customMappings = customShared with { ResourceIdentities = customResolver.Document };
+        Require(ReferenceEquals(PreviewResourceBindings.ValidateSharedCpuRibbonMappings(
+                builtinMappings, sourceId, null), resolver.Document) &&
+            ReferenceEquals(PreviewResourceBindings.ValidateSharedCpuRibbonMappings(
+                customMappings, sourceId, spriteMaterialId), customResolver.Document),
+            "The live shared export must accept both builtin Sprite and separately mapped Sprite materials.");
+        Reject(() => PreviewResourceBindings.ValidateSharedCpuRibbonMappings(customMappings, sourceId, null));
+        Reject(() => PreviewResourceBindings.ValidateSharedCpuRibbonMappings(customMappings, sourceId, sourceId));
+        Reject(() => PreviewResourceBindings.ValidateSharedCpuRibbonMappings(customMappings, sourceId, Guid.NewGuid()));
+        Reject(() => PreviewResourceBindings.ValidateSharedCpuRibbonMappings(customMappings with
+        {
+            ResourceIdentities = customResolver.Document with
+            {
+                Uses = [ribbonUse, new(spriteMaterialId, "material:0", ribbonUse.ResourceId, [Guid.NewGuid()])]
+            }
+        }, sourceId, spriteMaterialId));
+        var instancePath = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var childMappings = customMappings with
+        {
+            ResourceIdentities = customResolver.Document with
+            {
+                Uses = [ribbonUse with { InstancePath = instancePath },
+                    new(spriteMaterialId, "material:0", ribbonUse.ResourceId, instancePath)]
+            }
+        };
+        Require(ReferenceEquals(PreviewResourceBindings.ValidateSharedCpuRibbonMappings(
+                childMappings, sourceId, spriteMaterialId, instancePath), childMappings.ResourceIdentities),
+            "Nested shared materials must resolve within the complete Spawnable scope.");
+        Reject(() => PreviewResourceBindings.ValidateSharedCpuRibbonMappings(
+            childMappings, sourceId, spriteMaterialId, [instancePath[^1]]));
+        Reject(() => PreviewResourceBindings.ValidateSharedCpuRibbonMappings(
+            childMappings, sourceId, spriteMaterialId));
+        var groupDef = GraphNodeDefinition.All.Single(d => d.Kind == GraphNodeKind.SpawnableGroup);
+        var roleDef = GraphNodeDefinition.All.Single(d => CpuParticleSchema.Name(d.Kind) == CpuParticleSchema.SharedRendererRolesKind);
+        var roleId = Guid.NewGuid();
+        var authoredScope = customShared with
+        {
+            Nodes = [.. customShared.Nodes, new(roleId, roleDef.Kind, "Renderer Roles", 0, 0,
+                roleDef.PortType, roleDef.PortCategory)],
+            Connections = [.. customShared.Connections,
+                new(systemId, roleId, "ribbon", CpuParticleSchema.RendererPortId(ribbonId)),
+                new(systemId, roleId, "sprite", CpuParticleSchema.RendererPortId(spriteId))]
+        };
+        var nestedScope = new GraphSnapshot(
+            [new(instancePath[0], groupDef.Kind, "Outer", 0, 0, groupDef.PortType, groupDef.PortCategory,
+                ChildGraph: new GraphSnapshot(
+                    [new(instancePath[1], groupDef.Kind, "Inner", 0, 0, groupDef.PortType, groupDef.PortCategory,
+                        ChildGraph: authoredScope)], []))], [])
+        { ResourceIdentities = childMappings.ResourceIdentities };
+        var projection = CpuParticleSchema.RemoveChildSharedRendererRoles(nestedScope, instancePath, systemId,
+            out var projectedRibbon, out var projectedSprite);
+        var scopedResolver = new ResourceIdentityResolver(childMappings.ResourceIdentities!, project, new Probe());
+        var scopedProfile = ExperimentalCpuRibbonPackage.ValidateChildSharedSpriteGraph(
+            projection, instancePath[^1], systemId, projectedRibbon, projectedSprite);
+        Require(scopedProfile.MaterialId == sourceId && scopedProfile.SpriteMaterialId == spriteMaterialId &&
+            scopedProfile.Path.SequenceEqual(instancePath),
+            "Nested shared export must resolve both materials at the complete authored scope.");
+        var (nestedBytes, nestedManifest) = ExperimentalCpuRibbonPackage.CompileChildSharedSpriteDelivery(
+            projection, scopedResolver, instancePath[^1], systemId, projectedRibbon, projectedSprite);
+        var nestedDescriptor = ExperimentalCpuRibbonPackage.DeserializeChildMaterial(nestedBytes, project, "unreal.object-path").Descriptor;
+        Require(nestedDescriptor.RendererId == ribbonId && nestedDescriptor.SpriteRendererId == spriteId &&
+            nestedDescriptor.SpriteScene is { Length: > 0 } && nestedManifest.Length > 0,
+            "Nested shared delivery preserves both renderer UUIDs and the Sprite scene.");
+        var childTopology = Guid.NewGuid();
+        var rootTopology = Guid.NewGuid();
+        var rootSystemId = Guid.NewGuid();
+        var rootMaterialId = Guid.NewGuid();
+        var cpuDef = GraphNodeDefinition.All.Single(d => CpuParticleSchema.IsContainer(d.Kind));
+        var rootChild = CpuParticleSchema.CreateChild(cpuDef.Kind);
+        var rootRenderer = rootChild.Nodes.Single(n => CpuParticleSchema.IsRenderer(n.Kind));
+        var rootInput = rootChild.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMaterial");
+        NodeParameterSnapshot TopologyParameter(Guid id) =>
+            new(ParticleTopology.ParameterId, ParticleTopology.ParameterType,
+                ParticleTopology.Encode(new(ParticleTopology.DiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic,
+                    ParticleRibbonMode.Single, 1) { TopologyId = id }));
+        var identifiedScope = authoredScope with
+        {
+            Nodes = authoredScope.Nodes.Select(node => node.Id == systemId
+                ? node with { Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != ParticleTopology.ParameterId),
+                    TopologyParameter(childTopology)] } : node).ToArray()
+        };
+        var identifiedNested = nestedScope.Nodes[0] with
+        {
+            ChildGraph = nestedScope.Nodes[0].ChildGraph! with
+            {
+                Nodes = [nestedScope.Nodes[0].ChildGraph!.Nodes[0] with { ChildGraph = identifiedScope }]
+            }
+        };
+        var effectDocument = childMappings.ResourceIdentities! with
+        {
+            Uses = [.. childMappings.ResourceIdentities!.Uses, new(rootMaterialId, "material:0", ribbonUse.ResourceId)]
+        };
+        var effectGraph = new GraphSnapshot(
+        [
+            identifiedNested,
+            new(rootSystemId, cpuDef.Kind, "Root CPU", 0, 0, cpuDef.PortType, cpuDef.PortCategory,
+                ChildGraph: rootChild, Parameters: [TopologyParameter(rootTopology)]),
+            new(rootMaterialId, materialDef.Kind, "Root material", 0, 0, materialDef.PortType, materialDef.PortCategory)
+        ], [new(rootMaterialId, rootSystemId, CpuParticleSchema.PortId(rootInput.Id), "value")])
+        { ResourceIdentities = effectDocument };
+        var effectSelection = ExperimentalCpuRibbonAuthoring.Collect(effectGraph);
+        var effectResolver = new ResourceIdentityResolver(effectDocument, project, new Probe());
+        ExperimentalCpuRibbonPackage.ValidateEffectEntries(effectSelection.Projected, effectSelection.Entries);
+        var effectDelivery = ExperimentalCpuRibbonPackage.CompileEffectDelivery(effectSelection.Projected,
+            effectResolver, effectSelection.Entries);
+        var effectEntries = ExperimentalCpuRibbonPackage.DeserializeEffect(effectDelivery.Package, project).Entries;
+        Require(effectEntries.Count == 2 &&
+            effectEntries.Any(item => item.TopologyId == rootTopology && item.Descriptor.RendererId == rootRenderer.Id) &&
+            effectEntries.Any(item => item.TopologyId == childTopology && item.Descriptor.SpriteRendererId == spriteId &&
+                item.Descriptor.TemplateContainerId == instancePath[^1]),
+            "The whole-effect package retains root and nested shared CPU renderer identities.");
+        Reject(() => ExperimentalCpuRibbonPackage.ValidateChildSharedSpriteGraph(
+            nestedScope, instancePath[^1], systemId, ribbonId, spriteId));
         var expectedSpritePath = customResolver.ResolveResource(ribbonUse.ResourceId, "material").Binding!.Value;
         var (customBytes, _) = ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(customShared, customResolver,
             systemId, ribbonId, spriteId);
@@ -599,8 +927,9 @@ internal static class ResourceIdentityTests
             resolver, systemId, ribbonId, spriteId));
         Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(WithSystem(node => Capacity(AddSprite(node, spriteId), 257)),
             resolver, systemId, ribbonId, spriteId));
-        // Cross, width profile and Trail stay outside this profile.
-        Reject(() => ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(shared with
+        // The Sprite reads particles, not Ribbon geometry: Cross (like Trail,
+        // profile and wave) is accepted and round-trips through LFRD 16 flags.
+        var crossShared = ExperimentalCpuRibbonPackage.CompileSharedSpriteDelivery(shared with
         {
             Nodes = shared.Nodes.Select(node => node.Id != systemId ? node : node with
             {
@@ -609,7 +938,10 @@ internal static class ResourceIdentityTests
                         ParticleTopology.Encode(new(ParticleTopology.CrossDiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic,
                             ParticleRibbonMode.Cross, 1)))]
             }).ToArray()
-        }, resolver, systemId, ribbonId, spriteId));
+        }, resolver, systemId, ribbonId, spriteId).Package;
+        var crossRead = ExperimentalCpuRibbonPackage.DeserializeSharedSpriteMaterial(crossShared, project, "unreal.object-path").Descriptor;
+        Require(crossRead.Cross && crossRead.SpriteScene is not null && crossRead.TrailSettings is null,
+            "Ribbon + Sprite keeps the Cross Ribbon shape.");
         // Tampered descriptors are rejected by the reader.
         var section = 32 + BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(24, 4));
         var sectionLength = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(section - 4, 4));
@@ -621,7 +953,10 @@ internal static class ResourceIdentityTests
         Guid.NewGuid().ToByteArray(bigEndian: true).CopyTo(wrongScene, spriteOffset);
         Reject(() => ExperimentalCpuRibbonPackage.DeserializeSharedSpriteMaterial(wrongScene, project, "unreal.object-path"));
         var badFlags = bytes.ToArray();
-        BinaryPrimitives.WriteUInt32LittleEndian(badFlags.AsSpan(section + 12, 4), 1);
+        // Root LFRD 16 has no bit 3; wave without a profile is invalid.
+        BinaryPrimitives.WriteUInt32LittleEndian(badFlags.AsSpan(section + 12, 4), 8);
+        Reject(() => ExperimentalCpuRibbonPackage.DeserializeSharedSpriteMaterial(badFlags, project, "unreal.object-path"));
+        BinaryPrimitives.WriteUInt32LittleEndian(badFlags.AsSpan(section + 12, 4), 4);
         Reject(() => ExperimentalCpuRibbonPackage.DeserializeSharedSpriteMaterial(badFlags, project, "unreal.object-path"));
     }
 
@@ -705,6 +1040,51 @@ internal static class ResourceIdentityTests
             singleRead.WidthCurve is null && singleRead.WidthWave is null && singleRead.TrailSettings is null,
             "An authored Single retains its width in the existing direct material schema.");
         Reject(() => ExperimentalCpuRibbonPackage.CompileAuthoredMaterialDelivery(graph, resolver, systemId, renderer.Id));
+        var firstTopology = Guid.NewGuid();
+        var secondTopology = Guid.NewGuid();
+        var secondSystem = Guid.NewGuid();
+        var secondSource = Guid.NewGuid();
+        var secondChild = CpuParticleSchema.CreateChild(cpu.Kind);
+        var secondRenderer = secondChild.Nodes.Single(n => CpuParticleSchema.IsRenderer(n.Kind));
+        var secondInput = secondChild.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMaterial");
+        NodeParameterSnapshot TopologyParameter(Guid id) =>
+            new(ParticleTopology.ParameterId, ParticleTopology.ParameterType,
+                ParticleTopology.Encode(new(ParticleTopology.DiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic,
+                    ParticleRibbonMode.Single, 1) { TopologyId = id }));
+        var effectDocument = document with
+        {
+            Uses = [new(sourceId, "material:0", resourceId), new(secondSource, "material:0", resourceId)]
+        };
+        var effectGraph = singleGraph with
+        {
+            Nodes = [.. singleGraph.Nodes.Select(node => node.Id == systemId
+                    ? node with { Parameters = [TopologyParameter(firstTopology)] } : node),
+                new(secondSystem, cpu.Kind, "CPU 2", 0, 0, cpu.PortType, cpu.PortCategory,
+                    Parameters: [TopologyParameter(secondTopology)], ChildGraph: secondChild),
+                new(secondSource, material.Kind, "Material 2", 0, 0, material.PortType, material.PortCategory)],
+            Connections = [.. singleGraph.Connections,
+                new(secondSource, secondSystem, CpuParticleSchema.PortId(secondInput.Id), "value")],
+            ResourceIdentities = effectDocument
+        };
+        var effectSelection = ExperimentalCpuRibbonAuthoring.Collect(effectGraph);
+        ExperimentalCpuRibbonPackage.ValidateEffectEntries(effectSelection.Projected, effectSelection.Entries);
+        var effect = ExperimentalCpuRibbonPackage.CompileEffectDelivery(effectSelection.Projected,
+            new ResourceIdentityResolver(effectDocument, project, probe), effectSelection.Entries);
+        var decodedEffect = ExperimentalCpuRibbonPackage.DeserializeEffect(effect.Package, project);
+        Require(decodedEffect.Entries.Count == 2 &&
+            decodedEffect.Entries.Any(item => item.TopologyId == firstTopology && item.Descriptor.SystemId == systemId) &&
+            decodedEffect.Entries.Any(item => item.TopologyId == secondTopology && item.Descriptor.RendererId == secondRenderer.Id),
+            "A whole-effect export preserves both independently identified root CPU Ribbon systems.");
+        var unlisted = new GraphNodeSnapshot(Guid.NewGuid(), cpu.Kind, "Unlisted CPU", 0, 0,
+            cpu.PortType, cpu.PortCategory, ChildGraph: CpuParticleSchema.CreateChild(cpu.Kind));
+        Reject(() => ExperimentalCpuRibbonPackage.ValidateEffectEntries(effectSelection.Projected with
+            { Nodes = [.. effectSelection.Projected.Nodes, unlisted] }, effectSelection.Entries));
+        Reject(() => ExperimentalCpuRibbonAuthoring.Collect(effectGraph with
+        {
+            Nodes = effectGraph.Nodes.Select(node => node.Id == systemId
+                ? node with { Parameters = singleGraph.Nodes.Single(original => original.Id == systemId).Parameters }
+                : node).ToArray()
+        }));
         VerifySharedRibbonSpriteDelivery(singleGraph, resolver, project, systemId, renderer.Id, sourceId);
         var crossSection = 32 + BinaryPrimitives.ReadInt32LittleEndian(crossMaterial.AsSpan(24, 4));
         var badFlags = crossMaterial.ToArray();

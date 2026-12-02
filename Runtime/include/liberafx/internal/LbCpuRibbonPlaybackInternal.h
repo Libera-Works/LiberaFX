@@ -20,6 +20,7 @@ using CpuRibbonSharedFrameVisitor = Result (*)(void*, const SpawnableHost&,
 // values remain caller-owned until advanceWithInputs returns. Input order is
 // preserved; repeated names are not coalesced. Optional quality is applied
 // after properties at the same admitted boundary. Signals are not supported.
+inline constexpr auto cpuRibbonPlaybackMaxTrailSystems = std::size_t{8};
 struct CpuRibbonGameProperty final {
     std::array<char, 128> name{};
     std::array<double, 16> values{};
@@ -63,6 +64,13 @@ public:
     // Must run before the first reconciliation/advance. All owner scratch is
     // allocated here, not in a scheduler barrier.
     Result configureTrail(std::size_t maxParticles, std::size_t maxPoints, double minDistance) noexcept;
+    // Multi-system alternative to configureTrail: a dedicated bank of
+    // ownerCount (1..streamCapacity) Trail owners for one system, allocated
+    // here. Streams of that system bind only from it (InsufficientWork when
+    // exhausted); other systems keep plain owners. Never mixed with
+    // configureTrail; growStreams is then unsupported.
+    Result configureSystemTrail(const std::uint8_t systemId[16], std::size_t maxParticles,
+        std::size_t maxPoints, double minDistance, std::size_t ownerCount) noexcept;
 
     // Enumerates all live streams, reconciles holders and maintains each
     // journal. No Draw is necessary. A non-Ok result gates all Draws.
@@ -77,6 +85,10 @@ public:
     Result forceTerminate(const SpawnableScope& scope) noexcept;
     Result stopForPrivateFrame() noexcept;
     Result forceForPrivateFrame(const SpawnableScope& scope) noexcept;
+    // Graceful root end (root On Destroy, routes). Same reconcile/failure
+    // rules as stopForPrivateFrame; playback continues until the Host is
+    // quiescent and journal retirements drain in later advances.
+    Result requestNaturalEndForPrivateFrame() noexcept;
     // A failed advance is terminal, including queue backpressure. A private
     // owner-thread barrier services retirement journals synchronously; it
     // never suspends or retries a partially completed scheduler operation.
@@ -92,6 +104,12 @@ public:
     Result popEvent(SpawnableHostEvent& out, bool& available) noexcept;
     Result popGameIoEvent(NamedIoEvent& out, bool& available) noexcept;
     Result timeSnapshot(EffectTimeSnapshot& time, bool& rootFinished) noexcept;
+    // Value copies of the owned Host, owner thread only and never while an
+    // operation is active. No Host pointer is lent to the caller.
+    Result rootValue(const std::uint8_t nodeId[16], double out[4], std::uint8_t& width) noexcept;
+    Result childValue(const std::uint8_t containerId[16], GeneratorInstanceId instanceId,
+        const std::uint8_t nodeId[16], double out[4], std::uint8_t& width) noexcept;
+    Result scopeEmissionEnd(const SpawnableScope& scope, double& endTime) noexcept;
     // Teardown only, including after a terminal operation failure. A completed
     // host stop or root force is identified explicitly, never from NotReady.
     // Does not recover playback. Join workers first; on failure keep holders
@@ -133,9 +151,11 @@ public:
     // owner commit. No callback is invoked; unavailable during playback work.
     Result failBarrierAfterCommitsForTesting(std::size_t commits, Result failure) noexcept;
 private:
-    enum class HostAction { Stop, ForceTerminate };
+    enum class HostAction { Stop, ForceTerminate, NaturalEnd };
     struct Impl;
     explicit CpuRibbonPlayback(std::unique_ptr<Impl> impl) noexcept;
+    // Owner thread, idle, ready and non-terminal; resolves the owned Host.
+    Result readableHost(SpawnableHost*& host) noexcept;
     static Result maintenancePreflight(const SpawnableHost& host) noexcept;
     static Result advancePreflight(const SpawnableHost& host) noexcept;
     static Result quarantine(SpawnableHost& host, Result reason) noexcept;

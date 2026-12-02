@@ -1,5 +1,12 @@
 #include "/Engine/Public/Platform.ush"
 #include "/LibraGpu/Private/LibraGpuRibbonWidth.ush"
+#include "/LibraGpu/Private/LibraGpuRibbonViewFacing.ush"
+#ifndef LIBRA_RIBBON_STAGE
+#define LIBRA_RIBBON_STAGE 0
+#endif
+// Stage 0 is the frozen legacy/color-preview shader. Cooked Chain uses stage 1
+// (topology commit) then stage 2 (read-only topology consumer). No second
+// simulation, birth allocation, topology mutation or receipt commit in stage 2.
 // PRIVATE sequential-root policy, not inferred authored topology.
 // One serial invocation is deliberately bounded to 256 slots. No CPU particle
 // data, append-buffer overflow, global selector write or partial draw is used.
@@ -12,6 +19,8 @@ StructuredBuffer<uint> PreviousState;
 RWStructuredBuffer<uint4> Links;
 RWStructuredBuffer<float4> Metrics, Vertices;
 RWStructuredBuffer<uint> State;
+StructuredBuffer<uint4> CommittedLinks;
+StructuredBuffer<uint> CommittedTopology;
 uint Capacity, Start, Count, Bootstrap, Planes;
 
 bool eq2(uint2 a, uint2 b) { return all(a == b); }
@@ -24,6 +33,13 @@ bool shapes()
 {
     uint n, s;
     State.GetDimensions(n,s); if (n != 20u || s != 4u) return false;
+#if LIBRA_RIBBON_STAGE == 2
+    Particles.GetDimensions(n,s); if (n != Capacity || s != 80u) return false;
+    CommittedLinks.GetDimensions(n,s); if (n != Capacity || s != 16u) return false;
+    CommittedTopology.GetDimensions(n,s); if (n != 20u || s != 4u) return false;
+    ParticleReceipt.GetDimensions(n,s); if (n != 9u || s != 4u) return false;
+    ParticleSelector.GetDimensions(n,s); if (n != 1u || s != 4u) return false;
+#else
     SourceParticles.GetDimensions(n,s); if (n != Capacity || s != 80u) return false;
     Particles.GetDimensions(n,s); if (n != Capacity || s != 80u) return false;
     Ids.GetDimensions(n,s); if (n != Capacity || s != 8u) return false;
@@ -35,8 +51,13 @@ bool shapes()
     PreviousLinks.GetDimensions(n,s); if (n != (Bootstrap != 0u ? 1u : Capacity) || s != 16u) return false;
     PreviousState.GetDimensions(n,s); if (n != 20u || s != 4u) return false;
     Links.GetDimensions(n,s); if (n != Capacity || s != 16u) return false;
+#endif
+#if LIBRA_RIBBON_STAGE == 1
+    return true; // No geometry layout/width/material dependency in topology.
+#else
     Metrics.GetDimensions(n,s); if (n != Capacity * (Planes+Profile) || s != 16u) return false;
     Vertices.GetDimensions(n,s); return n == Capacity * 18u * Planes * (Profile!=0u?16u:1u) && s == 16u;
+#endif
 }
 void writeVertex(uint index, uint slot, float sign, float v, uint plane)
 {
@@ -53,9 +74,9 @@ struct RibbonWidthSample
     float4 color;
     float width, u;
 };
-float3 widthSide(float3 tangent)
+float3 widthSide(float3 tangent, float3 center)
 {
-    float3 side=unitVector(cross(tangent,float3(0,1,0)));
+    float3 side=unitVector(cross(tangent,ribbonFacingAxis(center)));
     if (length(side)<=1e-12)
     {
         float3 a=abs(tangent);
@@ -106,8 +127,11 @@ void MainCS(uint3 group : SV_GroupID)
     // selected mesh. Host must issue exactly one group.
     if (State[0] == 1u) return;
     if (any(group != 0u) || Capacity == 0u || Capacity > 256u ||
-        Start >= Capacity || Count > Capacity || Bootstrap > 1u || (Planes != 1u && Planes != 2u) ||
-        !validWidthInput() || !shapes())
+        Start >= Capacity || Count > Capacity || Bootstrap > 1u ||
+#if LIBRA_RIBBON_STAGE != 1
+        (Planes != 1u && Planes != 2u) || !validWidthInput() ||
+#endif
+        !shapes())
     { failRibbon(); return; }
     uint previous;
     InterlockedCompareExchange(State[0],0u,4u,previous);
@@ -121,6 +145,35 @@ void MainCS(uint3 group : SV_GroupID)
     { failRibbon(); return; }
     uint tail = 0u;
     uint2 tailId = uint2(0,0), last = uint2(0,0);
+#if LIBRA_RIBBON_STAGE == 2
+    if (CommittedTopology[0] != 1u || CommittedTopology[10] != ParticleSelector[0] ||
+        CommittedTopology[16] != 1u || CommittedTopology[17] != Capacity ||
+        CommittedTopology[18] != 1u || CommittedTopology[19] != 0u ||
+        CommittedTopology[15] != 0u || CommittedTopology[14] >= Capacity)
+    { failRibbon(); return; }
+    for (uint j=0u;j<9u;++j)
+        if (CommittedTopology[1u+j] != ParticleReceipt[j]) { failRibbon(); return; }
+    tail=CommittedTopology[11];
+    tailId=uint2(CommittedTopology[12],CommittedTopology[13]);
+    uint edges=CommittedTopology[14];
+    for (uint i=0u;i<Capacity;++i)
+    {
+        if (Particles[i].seedAlive.y > 1u) { failRibbon(); return; }
+        if (Particles[i].seedAlive.y == 0u) continue;
+        if (!finite4(Particles[i].positionAge) || !finite4(Particles[i].color) ||
+            !finite4(Particles[i].sizeRotation) || Particles[i].sizeRotation.x < 0)
+        { failRibbon(); return; }
+        uint parent=CommittedLinks[i].x;
+        if (parent > Capacity) { failRibbon(); return; }
+        if (parent != 0u)
+        {
+            if (!(length(Particles[i].positionAge.xyz-Particles[parent-1u].positionAge.xyz) > 1e-6))
+            { failRibbon(); return; } // Geometry failure, not a topology mutation.
+        }
+    }
+    // The following geometry code has no writable topology binding.
+#define Links CommittedLinks
+#else
     if (Bootstrap != 0u)
     {
         if (ParticleReceipt[6] != 2u) { failRibbon(); return; }
@@ -129,7 +182,11 @@ void MainCS(uint3 group : SV_GroupID)
     {
         if (PreviousState[0] != 1u || PreviousState[10] != ParticleReceipt[6] ||
             PreviousState[16] != 1u || PreviousState[17] != Capacity ||
+#if LIBRA_RIBBON_STAGE == 1
+            PreviousState[18] != 1u || PreviousState[19] != 0u || PreviousState[15] != 0u ||
+#else
             PreviousState[18] != Planes-1u || PreviousState[19] != Profile ||
+#endif
             PreviousReceipt[0] != 1u || PreviousReceipt[1] != ParticleReceipt[1] ||
             PreviousReceipt[2] != ParticleReceipt[2] ||
             selected(PreviousReceipt[6]) != ParticleReceipt[6] ||
@@ -181,10 +238,14 @@ void MainCS(uint3 group : SV_GroupID)
         Links[i] = uint4(link.xyz,0u);
     }
     if (Bootstrap == 0u)
+#if LIBRA_RIBBON_STAGE == 1
+        if (sourceEdges != PreviousState[14]) { failRibbon(); return; }
+#else
         if (sourceEdges != PreviousState[14] || PreviousState[15] < sourceEdges*6u*Planes ||
             PreviousState[15] > sourceEdges*6u*Planes*(Profile!=0u?16u:1u) ||
             PreviousState[15] % (6u*Planes) != 0u)
         { failRibbon(); return; }
+#endif
     uint births = 0u;
     for (uint offset=0u;offset<Count;++offset)
     {
@@ -204,8 +265,12 @@ void MainCS(uint3 group : SV_GroupID)
     {
         uint4 link=Links[i];
         if (Particles[i].seedAlive.y == 0u) { Links[i]=uint4(0,0,0,0); continue; }
-        if (!finite4(Particles[i].positionAge) || !finite4(Particles[i].color) ||
-            !finite4(Particles[i].sizeRotation) || Particles[i].sizeRotation.x < 0)
+        if (!finite4(Particles[i].positionAge)
+#if LIBRA_RIBBON_STAGE != 1
+            || !finite4(Particles[i].color) || !finite4(Particles[i].sizeRotation) ||
+            Particles[i].sizeRotation.x < 0
+#endif
+            )
         { failRibbon(); return; }
         if (link.x != 0u && Particles[link.x-1u].seedAlive.y == 0u) link=uint4(0,0,0,0);
         Links[i]=link;
@@ -216,11 +281,26 @@ void MainCS(uint3 group : SV_GroupID)
         uint4 link=Links[i];
         if (link.x == 0u) continue;
         uint p=link.x-1u;
-        if (!eq2(Ids[p],link.yz) || !lessId(link.yz,Ids[i]) || Links[p].w != 0u ||
-            !(length(Particles[i].positionAge.xyz-Particles[p].positionAge.xyz) > 1e-6))
+        if (!eq2(Ids[p],link.yz) || !lessId(link.yz,Ids[i]) || Links[p].w != 0u
+#if LIBRA_RIBBON_STAGE != 1
+            || !(length(Particles[i].positionAge.xyz-Particles[p].positionAge.xyz) > 1e-6)
+#endif
+            )
         { failRibbon(); return; } // Fork / stale parent / collapsed edge.
         uint4 parent=Links[p]; parent.w=i+1u; Links[p]=parent; ++edges;
     }
+#endif // topology build / read-only geometry consumer
+#if LIBRA_RIBBON_STAGE == 1
+    if (edges >= Capacity) { failRibbon(); return; }
+    for (uint j=0u;j<9u;++j) State[1u+j]=ParticleReceipt[j];
+    State[10]=ParticleSelector[0]; State[11]=tail; State[12]=tailId.x; State[13]=tailId.y;
+    // Layout 1: generation-bound links and birth tail only. No renderer layout
+    // or vertex count is carried into the next topology generation.
+    State[14]=edges; State[15]=0u; State[16]=1u; State[17]=Capacity; State[18]=1u; State[19]=0u;
+    DeviceMemoryBarrier();
+    InterlockedCompareExchange(State[0],4u,1u,previous);
+    if (previous != 4u) failRibbon();
+#else
     for (uint i=0u;i<Capacity;++i)
     {
         uint4 link=Links[i]; float3 p=Particles[i].positionAge.xyz;
@@ -232,7 +312,7 @@ void MainCS(uint3 group : SV_GroupID)
             float3 smooth=Particles[after].positionAge.xyz-Particles[before].positionAge.xyz;
             if (length(smooth) > 1e-12) direction=smooth;
         }
-        float3 tangent=unitVector(direction), side=unitVector(cross(tangent,float3(0,1,0)));
+        float3 tangent=unitVector(direction), side=unitVector(cross(tangent,ribbonFacingAxis(p)));
         if (length(side) <= 1e-12)
         {
             float3 a=abs(tangent);
@@ -323,7 +403,8 @@ void MainCS(uint3 group : SV_GroupID)
                 vertex+pieces*6u*Planes>Capacity*16u*6u*Planes)
             { failRibbon(); return; }
             float3 tangent=unitVector(Particles[i].positionAge.xyz-Particles[p].positionAge.xyz);
-            float3 side=widthSide(tangent), secondary=unitVector(cross(tangent,side));
+            float3 side=widthSide(tangent,Particles[i].positionAge.xyz*.5+Particles[p].positionAge.xyz*.5),
+                secondary=unitVector(cross(tangent,side));
             RibbonWidthSample a,b;
             if (!widthSample(p,i,0u,pieces,side,secondary,a)) { failRibbon(); return; }
             for (uint j=1u;j<=pieces;++j)
@@ -349,4 +430,5 @@ void MainCS(uint3 group : SV_GroupID)
     DeviceMemoryBarrier();
     InterlockedCompareExchange(State[0],4u,1u,previous);
     if (previous != 4u) failRibbon(); // ONLY exact Ready admits the consumer.
+#endif
 }

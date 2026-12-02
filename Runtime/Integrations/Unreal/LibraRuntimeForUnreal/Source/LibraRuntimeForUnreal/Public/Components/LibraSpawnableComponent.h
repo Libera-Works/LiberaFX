@@ -7,7 +7,7 @@
 #include <cstddef>
 #include "LibraSpawnableComponent.generated.h"
 
-namespace liberafx { class SpawnableHost; class SpawnableHostPool; struct CpuParticleSnapshot; struct CpuParticleTiming; namespace host { struct ParameterDeltaUpdate; } }
+namespace liberafx { class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; namespace host { struct ParameterDeltaUpdate; } }
 class ULibraSpawnableAsset;
 class ULibraRibbonProjectAuthority;
 class UCameraComponent;
@@ -237,7 +237,7 @@ public:
 #if WITH_EDITORONLY_DATA
     UPROPERTY(EditAnywhere, Category = "Libra Runtime|Private Ribbon",
         meta = (DisplayName = "Experimental PIE Authored Material Ribbon / PIE実素材リボン（実験）",
-            ToolTip = "PIE only. One UE procedural mesh per effect; 8-bit linear vertex colors, no shear. Requires the existing imported material mapping and project material approval. Matching topology uses vertex updates; topology changes rebuild the section. Performance and output unverified. / PIE専用。エフェクトごとにUEメッシュ1個を使用し、頂点色は線形8ビット、せん断は非対応。既存の素材マッピングとプロジェクト素材承認が必要。トポロジーが同じ場合は頂点を更新し、変更時はセクションを再構築。性能・描画は未検証。"))
+            ToolTip = "PIE only. One UE procedural mesh per CPU Ribbon system (each entry of a CPU-only multi-system effect has its own; mixed CPU+GPU effects are cooked-only); 8-bit linear vertex colors, no shear. Requires the existing imported material mapping and project material approval. Matching topology uses vertex updates; topology changes rebuild the section. Performance and output unverified. / PIE専用。CPUリボンシステムごとにUEメッシュ1個を使用し（CPUのみの複数システムエフェクトは各エントリーに1個、CPU+GPU混在はcooked専用）、頂点色は線形8ビット、せん断は非対応。既存の素材マッピングとプロジェクト素材承認が必要。トポロジーが同じ場合は頂点を更新し、変更時はセクションを再構築。性能・描画は未検証。"))
     bool bExperimentalCpuRibbonMaterialPreview = false;
 
     // Explicit diagnostic, never artist-material rendering or a shipping mode.
@@ -391,6 +391,9 @@ public:
     // Effect time after which the scope creates no new particles (+inf while open).
     // An invalid container reads the root scope.
     ELibraRuntimeResult ReadScopeEmissionEnd(FGuid containerId, int64 instanceId, double& endTime) const;
+    // C++ only, read-only: the generation of the current Host (or private
+    // CPU Ribbon Consumer). Render states pin it to reject stale boundaries.
+    uint64 GetRenderHostGeneration() const { return HostGeneration; }
     ELibraRuntimeResult ReadCpuParticleCount(FGuid systemId, uint32& count) const;
     ELibraRuntimeResult PopCpuParticleEvent(FLibraCpuParticleEvent& particleEvent, bool& hasEvent);
     ELibraRuntimeResult PopScopedCpuParticleEvent(FGuid containerId, int64 instanceId,
@@ -486,8 +489,12 @@ private:
     void DrainEvents();
     bool DrainPrivateRibbonEvents();
     ELibraRuntimeResult PlayPrivateRibbon(bool colorPreview);
-    ELibraRuntimeResult AdvancePrivateRibbon(double at, double delta);
+    ELibraRuntimeResult PlayPrivateRibbonEffect();
+    ELibraRuntimeResult AdvancePrivateRibbon(double at, double delta,
+        const liberafx::SpawnableScope* forceScope = nullptr);
+    ELibraRuntimeResult ForcePrivateRibbonChild(FGuid containerId, int64 instanceId);
     ELibraRuntimeResult StopPrivateRibbon(bool force);
+    ELibraRuntimeResult RequestPrivateRibbonNaturalEnd();
     ELibraRuntimeResult PlayPrivateCpuSpriteTopology();
     ELibraRuntimeResult AdvancePrivateCpuSpriteTopology(double at, double delta);
     ELibraRuntimeResult StopPrivateCpuSpriteTopology(bool force);

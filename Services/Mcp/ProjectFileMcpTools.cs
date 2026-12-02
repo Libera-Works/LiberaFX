@@ -5,6 +5,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
 using ModelContextProtocol;
@@ -98,7 +99,11 @@ public sealed class ProjectFileMcpTools
         { throw new McpException(ex.Message); }
     }
 
-    internal static async Task<string> ExportCpuRibbonSprite(MainViewModel documents, string nodeId, string path)
+    [McpServerTool(Name = "libera_graph_export_cpu_ribbon_sprite", Destructive = false, OpenWorld = false)]
+    [Description("Write a separate unverified Unreal-only experimental shared CPU Ribbon and Sprite .lfxp and companion. Connect distinct renderer-reference outputs on the root CPU Particle to the Ribbon and Sprite role inputs first; names do not identify roles. Supports Chain/Trail, Single/Cross, profiles and waves; requires two Sprite Draws, capacity 1–256, builtin:white Sprite texture and one connected Unreal resource-identity peer with explicit material mappings. PIE needs explicit authored-material preview; cooked Game requires separate approvals. No normal export, Unity/Godot or GPU-visual atomicity. Never overwrites; unavailable to graph-scoped chat.")]
+    public static async Task<string> ExportCpuRibbonSprite(MainViewModel documents,
+        [Description("GUID of the root CPU Particle whose renderer outputs connect to the explicit role node.")] string nodeId,
+        [Description("Absolute local .lfxp destination; no overwrite, URI, network share or alternate stream.")] string path)
     {
         ChatMcpExecution.RequireProjectFileAccess();
         if (!documents.CpuRibbonSpriteExportAvailable)
@@ -120,16 +125,16 @@ public sealed class ProjectFileMcpTools
                 if (!ReferenceEquals(documents.ActiveGraphProvider.Graph, workspace) || !workspace.IsRootGraph)
                     throw new InvalidOperationException("Navigate to the root graph.");
                 var snapshot = workspace.CreateSnapshot();
-                if (!CpuParticleSchema.TryResolveSharedRendererRoles(snapshot, id, out var ribbon, out var sprite, out _))
-                    throw new InvalidDataException("Connect distinct Sprite Draw outputs from the selected root system to both explicit Ribbon and Sprite roles.");
+                if (!CpuParticleSchema.TryResolveSharedRendererRoles(snapshot, id, out var ribbon, out var sprite, out var roleError))
+                    throw new InvalidDataException(LocalizationService.Shared.Get(roleError));
                 var sanitized = CpuParticleSchema.RemoveSharedRendererRoles(snapshot, id, out _, out _);
                 var profile = ExperimentalCpuRibbonPackage.ValidateSharedSpriteGraph(sanitized, id, ribbon, sprite);
                 var peers = documents.PreviewTelemetry.Clients()
                     .Where(peer => documents.PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
                 if (peers.Length != 1)
                     throw new InvalidOperationException("Connect exactly one resource-identity Unreal peer.");
-                var resolver = await PreviewResourceBindings.ResolveCpuRibbonDiagnosticAsync(sanitized, profile.MaterialId,
-                    documents.PreviewAssets, peers[0].ClientId, CancellationToken.None);
+                var resolver = await PreviewResourceBindings.ResolveSharedCpuRibbonAsync(sanitized, profile.MaterialId,
+                    profile.SpriteMaterialId, documents.PreviewAssets, peers[0].ClientId, CancellationToken.None);
                 if (!ReferenceEquals(documents.ActiveDocument, document) ||
                     !ReferenceEquals(documents.ActiveGraphProvider.Graph, workspace) || !workspace.IsRootGraph ||
                     !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
@@ -139,7 +144,9 @@ public sealed class ProjectFileMcpTools
                 {
                     path = full, companion = Path.ChangeExtension(full, ".lfxribbon.json"),
                     verified = false, normalExport = false, engine = "Unreal",
-                    purpose = "Experimental cooked Game CPU Ribbon and builtin:white Sprite; no PIE or visual atomicity."
+                    ribbonRendererId = ribbon, spriteRendererId = sprite,
+                    spriteMaterial = profile.SpriteMaterialId is null ? "builtin alpha/additive" : "mapped Engine Material",
+                    purpose = "Unverified Unreal cooked Game or explicit authored-material PIE preview; builtin:white Sprite texture, no visual atomicity."
                 });
             });
         }
@@ -162,6 +169,212 @@ public sealed class ProjectFileMcpTools
         [Description("Root CPU Particle GUID; authored Chain, Trail, Single, Cross and width profiles use their explicit source. A draft-free legacy Single is also accepted.")] string nodeId,
         [Description("Absolute local .lfxp destination; no overwrite, URI, network share or alternate stream.")] string path) =>
         ExportCpuRibbon(documents, nodeId, path, directMaterial: true);
+
+    [McpServerTool(Name = "libera_graph_export_spawnable_cpu_ribbon", Destructive = false, OpenWorld = false)]
+    [Description("Export an unverified Unreal-only CPU Ribbon in a Spawnable-only hierarchy. Ribbon-only and shared Sprite support Chain/Trail, Single/Cross, profiles and waves. Shared Sprite requires explicit role connections and may use builtin white or its own Engine Material mapped to the full Spawnable scope. Capacity 1..256, Max Active Per Template 1..32; Unreal checks preallocated stream capacity against a 32 MiB budget at play and stops both renderers if a frame exceeds the stream. Other particle systems, Graph Groups and Game I/O are rejected. PIE and cooked playback require separate authority. Never overwrites; unavailable to graph-scoped chat.")]
+    public static async Task<string> ExportSpawnableCpuRibbon(MainViewModel documents,
+        [Description("CPU Particle GUID in the currently open Spawnable template.")] string nodeId,
+        [Description("Absolute local .lfxp destination; no overwrite, URI, network share or alternate stream.")] string path)
+    {
+        ChatMcpExecution.RequireProjectFileAccess();
+        try
+        {
+            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty || string.IsNullOrWhiteSpace(path) ||
+                !Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) ||
+                !Path.GetExtension(path).Equals(".lfxp", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Supply a CPU node ID and an absolute local .lfxp path.");
+            var full = Path.GetFullPath(path);
+            if (new Uri(full).IsUnc || OperatingSystem.IsWindows() &&
+                full.AsSpan(Path.GetPathRoot(full)!.Length).Contains(':'))
+                throw new ArgumentException("Network shares and alternate streams are not supported.");
+            return await Dispatcher.UIThread.InvokeAsync(async () =>
+            {
+                var document = documents.ActiveDocument ?? throw new InvalidOperationException("No document is open.");
+                var workspace = documents.ActiveGraphProvider.Graph;
+                if (!ReferenceEquals(workspace.Document, document.Workspace) || !workspace.IsSpawnableOnlyGraph)
+                    throw new InvalidOperationException("Open a Spawnable reachable through Spawnable groups only.");
+                var instancePath = workspace.CurrentGraphPath.ToArray();
+                var templateId = instancePath[^1];
+                var snapshot = workspace.CreateSnapshot();
+                var shared = CpuParticleSchema.ContainsSharedRendererRoles(workspace.CreateCurrentSnapshot());
+                var ribbon = Guid.Empty;
+                var sprite = Guid.Empty;
+                var deliverySnapshot = snapshot;
+                Guid materialId;
+                Guid? spriteMaterialId = null;
+                if (shared)
+                {
+                    if (!CpuParticleSchema.SpawnableSharedRendererExportAvailable)
+                        throw new InvalidOperationException("Spawnable shared Ribbon and Sprite export is not yet available.");
+                    deliverySnapshot = CpuParticleSchema.RemoveChildSharedRendererRoles(snapshot, instancePath,
+                        id, out ribbon, out sprite);
+                    var sharedProfile = ExperimentalCpuRibbonPackage.ValidateChildSharedSpriteGraph(
+                        deliverySnapshot, templateId, id, ribbon, sprite);
+                    materialId = sharedProfile.MaterialId;
+                    spriteMaterialId = sharedProfile.SpriteMaterialId;
+                }
+                else
+                {
+                    var profile = ExperimentalCpuRibbonPackage.ValidateChildAuthoredMaterialGraph(snapshot, templateId, id);
+                    ribbon = profile.RendererId;
+                    materialId = profile.MaterialNodeId;
+                }
+                var peers = documents.PreviewTelemetry.Clients()
+                    .Where(peer => documents.PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
+                if (peers.Length != 1)
+                    throw new InvalidOperationException("Connect exactly one resource-identity Unreal peer.");
+                var resolver = shared
+                    ? await PreviewResourceBindings.ResolveSharedCpuRibbonAsync(deliverySnapshot, materialId, spriteMaterialId,
+                        documents.PreviewAssets, peers[0].ClientId, CancellationToken.None, instancePath)
+                    : await PreviewResourceBindings.ResolveCpuRibbonChildMaterialAsync(snapshot, instancePath,
+                        materialId, documents.PreviewAssets, peers[0].ClientId, CancellationToken.None);
+                if (!ReferenceEquals(documents.ActiveDocument, document) ||
+                    !ReferenceEquals(documents.ActiveGraphProvider.Graph, workspace) || !workspace.IsSpawnableOnlyGraph ||
+                    !workspace.CurrentGraphPath.SequenceEqual(instancePath) || !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
+                    throw new InvalidOperationException("The document, graph or Spawnable scope changed; retry.");
+                if (shared)
+                    ExperimentalCpuRibbonPackage.SaveChildSharedSpriteDelivery(full, deliverySnapshot, resolver,
+                        templateId, id, ribbon, sprite);
+                else
+                    ExperimentalCpuRibbonPackage.SaveChildAuthoredMaterialDelivery(full, snapshot, resolver, templateId, id);
+                return JsonSerializer.Serialize(new
+                {
+                    path = full, companion = Path.ChangeExtension(full, ".lfxribbon.json"),
+                    templateId, systemId = id, rendererId = ribbon, spriteRendererId = shared ? (Guid?)sprite : null,
+                    engine = "Unreal", verified = false, normalExport = false, approvalGrantedByExport = false,
+                    purpose = shared ? "Unverified Spawnable CPU Ribbon and shared Sprite." :
+                        "Unverified Spawnable CPU Chain or Trail material Ribbon; PIE opt-in or separately approved cooked playback.",
+                    limitations = shared
+                        ? "Chain/Trail, Single/Cross, profiles and waves. Capacity 1..256, Max Active Per Template 1..32; preallocated stream is budget-checked at play and both renderers stop on overflow. Other particle systems, Graph Groups and Game I/O unsupported."
+                        : "Other particle systems, Graph Groups and Game I/O unsupported. Simultaneous instances are handled without selection; Trail history and wave age are per instance."
+                });
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or
+            InvalidOperationException or NotSupportedException or InvalidDataException or JsonException or TimeoutException)
+        { throw new McpException(RibbonExportError(ex)); }
+    }
+
+    [McpServerTool(Name = "libera_graph_export_cpu_ribbon_effect", Destructive = false, OpenWorld = false)]
+    [Description("Export the complete experimental Unreal 5.8 DX12 cooked Game CPU Ribbon effect, optionally mixed with GPU Ribbon, including root and nested Spawnables without selecting runtime instances. Build, playback and pixels are unverified. Mixed output requires a GPU Ribbon, creates a CPU v3 companion plus GPU index and separately approved prototype pairs; export grants no approval. Child Force is source-connected for multi-system effects and single Spawnable CPU Ribbon. GPU actual-material PIE, Local space, nonempty procedural resources, Fluid, CPU Sprite-only systems and other CPU renderer types are unsupported. Never overwrites; unavailable to graph-scoped chat.")]
+    public static async Task<string> ExportCpuRibbonEffect(MainViewModel documents,
+        [Description("New absolute local .lfxp destination; the companion and, for mixed effects, GPU index and prototype paths must also be unused.")] string path)
+    {
+        ChatMcpExecution.RequireProjectFileAccess();
+        try
+        {
+            if (!ExperimentalCpuRibbonAuthoring.EffectExportAvailable)
+                throw new InvalidOperationException("Experimental multi-system CPU Ribbon export is pending Unreal integration.");
+            if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) ||
+                path.StartsWith(@"\\", StringComparison.Ordinal) ||
+                !Path.GetExtension(path).Equals(".lfxp", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Supply an absolute local .lfxp path.");
+            var full = Path.GetFullPath(path);
+            if (new Uri(full).IsUnc || OperatingSystem.IsWindows() &&
+                full.AsSpan(Path.GetPathRoot(full)!.Length).Contains(':'))
+                throw new ArgumentException("Network shares and alternate streams are not supported.");
+            return await Dispatcher.UIThread.InvokeAsync(async () =>
+            {
+                var document = documents.ActiveDocument ?? throw new InvalidOperationException("No document is open.");
+                var workspace = document.Workspace;
+                if (!ReferenceEquals(documents.ActiveGraphProvider.Graph.Document, workspace))
+                    throw new InvalidOperationException("The active document changed.");
+                var snapshot = workspace.CreateSnapshot();
+                var selection = ExperimentalCpuRibbonAuthoring.Collect(snapshot);
+                var mixed = ExperimentalCpuRibbonAuthoring.ContainsGpu(snapshot);
+                if (mixed && !ExperimentalCpuRibbonAuthoring.MixedExportAvailable)
+                    throw new InvalidOperationException("Experimental mixed CPU/GPU Ribbon export is pending Unreal integration.");
+                if (!mixed)
+                    ExperimentalCpuRibbonPackage.ValidateEffectEntries(selection.Projected, selection.Entries);
+                var peers = documents.PreviewTelemetry.Clients()
+                    .Where(peer => documents.PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
+                if (peers.Length != 1)
+                    throw new InvalidOperationException("Connect exactly one resource-identity Unreal peer.");
+                var context = await PreviewResourceBindings.ResolveUnrealRibbonEffectAsync(snapshot,
+                    documents.PreviewAssets, peers[0].ClientId, CancellationToken.None);
+                if (!ReferenceEquals(documents.ActiveDocument, document) ||
+                    !ReferenceEquals(documents.ActiveGraphProvider.Graph.Document, workspace) ||
+                    !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
+                    throw new InvalidOperationException("The document or graph changed; retry.");
+                IReadOnlyList<string>? outputs = null;
+                if (mixed)
+                {
+                    var delivery = ExperimentalCpuRibbonAuthoring.PrepareMixedDelivery(full, snapshot, context.Resolver);
+                    outputs = ExperimentalGpuSpawnableRibbonPackage.SaveMixed(delivery.Plan, delivery.Package,
+                        delivery.Manifest, delivery.Prototypes);
+                }
+                else
+                    ExperimentalCpuRibbonPackage.SaveEffectDelivery(full, selection.Projected, context.Resolver, selection.Entries);
+                return JsonSerializer.Serialize(new
+                {
+                    path = full, companion = Path.ChangeExtension(full, ".lfxribbon.json"),
+                    entries = selection.Entries, runtimeInstanceSelectionRequired = false,
+                    mixed, outputs, limitations = mixed
+                        ? "Experimental Unreal 5.8 DX12 cooked Game only; build, playback and pixels are unverified. Child Force is source-connected for multi-system effects and single Spawnable CPU Ribbon. GPU actual-material PIE and Local, Fluid and nonempty procedural resources are unsupported. GPU large-world precision is not guaranteed. GPU prototypes require separate approval and assignment."
+                        : "Experimental Unreal cooked Game only; build and playback are unverified.",
+                    engine = "Unreal", verified = false, normalExport = false, approvalGrantedByExport = false
+                });
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or
+            InvalidOperationException or NotSupportedException or InvalidDataException or JsonException or TimeoutException or
+            LibraGpu.Core.GpuValidationException)
+        { throw new McpException(RibbonExportError(ex)); }
+    }
+
+    [McpServerTool(Name = "libera_graph_export_spawnable_gpu_ribbon", Destructive = false, OpenWorld = false)]
+    [Description("Export the complete unverified Unreal 5.8 DX12 cooked Game effect with GPU Ribbon prototypes, companions and a named template/system index. Each prototype requires its scoped Engine Material mapping and existing Unreal authority. In native-axis World space, unconnected Emitter Position defaults to Actor world translation; a connected value is absolute. Actor rotation and scale are not applied, and Emitter Matrix supplies rows without automatically transforming positions. Live inputs affect future simulation, not existing particles or trails. Finite transforms, static emission and supported inputs are required. PIE material playback is unavailable. Runtime budget may reject instances. Never overwrites; unavailable to graph-scoped chat.")]
+    public static async Task<string> ExportSpawnableGpuRibbon(MainViewModel documents,
+        [Description("New absolute local .lfxp destination; related prototype, companion and index paths must also be unused.")] string path)
+    {
+        ChatMcpExecution.RequireProjectFileAccess();
+        try
+        {
+            if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) ||
+                path.StartsWith(@"\\", StringComparison.Ordinal) ||
+                !Path.GetExtension(path).Equals(".lfxp", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Supply an absolute local .lfxp path.");
+            var full = Path.GetFullPath(path);
+            if (new Uri(full).IsUnc || OperatingSystem.IsWindows() &&
+                full.AsSpan(Path.GetPathRoot(full)!.Length).Contains(':'))
+                throw new ArgumentException("Network shares and alternate streams are not supported.");
+            return await Dispatcher.UIThread.InvokeAsync(async () =>
+            {
+                var document = documents.ActiveDocument ?? throw new InvalidOperationException("No document is open.");
+                var workspace = document.Workspace;
+                if (!ReferenceEquals(documents.ActiveGraphProvider.Graph.Document, workspace))
+                    throw new InvalidOperationException("The active document changed.");
+                var snapshot = workspace.CreateSnapshot();
+                var peers = documents.PreviewTelemetry.Clients()
+                    .Where(peer => documents.PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
+                if (peers.Length != 1)
+                    throw new InvalidOperationException("Connect exactly one resource-identity Unreal peer.");
+                var context = await PreviewResourceBindings.ResolveGpuSpawnableRibbonAsync(snapshot,
+                    documents.PreviewAssets, peers[0].ClientId, CancellationToken.None);
+                if (!ReferenceEquals(documents.ActiveDocument, document) ||
+                    !ReferenceEquals(documents.ActiveGraphProvider.Graph.Document, workspace) ||
+                    !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
+                    throw new InvalidOperationException("The document or graph changed; retry.");
+                var delivery = ExperimentalGpuSpawnableRibbonPackage.Compile(snapshot, context);
+                var paths = ExperimentalGpuSpawnableRibbonPackage.Save(full, delivery);
+                return JsonSerializer.Serialize(new
+                {
+                    path = full, files = paths, engine = "Unreal", verified = false, normalExport = false,
+                    approvalGrantedByExport = false,
+                    prototypes = delivery.Prototypes.Select(item => new
+                    {
+                        item.ContainerId, item.SystemId, item.ContainerName, item.SystemName, item.RendererId, item.RendererName,
+                        item.CarrierSha256, item.ManifestSha256
+                    }),
+                    limitations = "Unreal 5.8 DX12 cooked Game only, unverified. Export accepts root and Spawnable GPU Ribbon, ordinary GPU and Fluid programs, at most 16 per scope; multi-system native source is connected but build, runtime and pixels are unverified. CPU Ribbon mixed effects require libera_graph_export_cpu_ribbon_effect instead. World/native axes, finite transforms and static emission; unconnected Emitter Position defaults to Actor world translation, connected input is absolute. Rotation and scale are not automatically applied. PIE material unavailable; runtime budget can reject instances."
+                });
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or
+            InvalidOperationException or NotSupportedException or InvalidDataException or JsonException or TimeoutException or
+            LibraGpu.Core.GpuValidationException)
+        { throw new McpException(RibbonExportError(ex)); }
+    }
 
     private static async Task<string> ExportCpuRibbon(MainViewModel documents, string nodeId, string path,
         bool directMaterial, string engine = "Unreal")
@@ -357,7 +570,9 @@ public sealed class ProjectFileMcpTools
                 throw new McpException(RibbonExportError(ex));
             }
         }
-    private static string RibbonExportError(Exception error) => error is IOException or UnauthorizedAccessException
+    private static string RibbonExportError(Exception error) => error is LibraGpu.Core.GpuValidationException gpu
+        ? string.Join("; ", gpu.Diagnostics.Select(item => $"{item.Code}: {item.Message}"))
+        : error is IOException or UnauthorizedAccessException
         ? $"{error.Message} Choose a new local filename. If cleanup failed, inspect any matching companion or .ribbon-*.partial files before retrying; do not remove files you do not own."
         : error.Message;
 

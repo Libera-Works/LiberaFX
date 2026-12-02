@@ -5,7 +5,7 @@
   "kind": "CpuRibbonSpriteRoles",
   "name": "Experimental CPU Ribbon and Sprite",
   "displayNameKey": "Cpu.SharedRoles.Title",
-  "descriptionKey": "Cpu.SharedRoles.Help",
+  "descriptionKey": "SharedRibbon.Help",
   "group": "CPU Particles",
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "portType": "CpuParticleRendererRef",

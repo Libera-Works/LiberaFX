@@ -1,0 +1,74 @@
+#include "/Engine/Public/Platform.ush"
+#include "/LibraGpu/Private/LibraGpuRibbonVaryings.ush"
+// Private cooked Sprite consumer. Slot indexes only address this immutable
+// generation; stable birth IDs and the full cohort receipt establish identity.
+struct SharedParticle { float4 positionAge, velocityLifetime, color, sizeRotation; uint4 seedAlive; };
+StructuredBuffer<SharedParticle> Particles;
+StructuredBuffer<uint2> BirthIds;
+StructuredBuffer<uint> TopologyState, MeshState, ParticleReceipt, ParticleSelector, Guard;
+uint4 ExpectedScopeNonce;
+uint ExpectedSelector, Capacity, Planes, Profile, TrailPoints;
+float4x4 ViewProjection;
+float3 PreViewTranslation, CameraRight, CameraUp;
+float PreExposure;
+bool ready()
+{
+    uint n,s;
+    Particles.GetDimensions(n,s); if (n!=Capacity || s!=80u) return false;
+    BirthIds.GetDimensions(n,s); if (n!=Capacity || s!=8u) return false;
+    ParticleReceipt.GetDimensions(n,s); if (n!=9u || s!=4u) return false;
+    ParticleSelector.GetDimensions(n,s); if (n!=1u || s!=4u) return false;
+    TopologyState.GetDimensions(n,s); if (n!=20u || s!=4u) return false;
+    MeshState.GetDimensions(n,s); if (n!=20u || s!=4u) return false;
+    Guard.GetDimensions(n,s);
+    if (Capacity==0u || Capacity>256u || (Planes!=1u && Planes!=2u) || Profile>1u ||
+        (TrailPoints!=0u && (TrailPoints<2u || TrailPoints>8u || Capacity>64u)) ||
+        n!=(Planes==2u || Profile!=0u || TrailPoints!=0u?12u:8u) || s!=4u) return false;
+    if (ParticleReceipt[0]!=1u || TopologyState[0]!=1u || MeshState[0]!=1u || Guard[0]!=1u ||
+        Guard[1]!=ExpectedScopeNonce.x || Guard[2]!=ExpectedScopeNonce.y ||
+        Guard[3]!=ExpectedSelector || Guard[4]!=ExpectedScopeNonce.z || Guard[5]!=ExpectedScopeNonce.w ||
+        Guard[6]!=Planes || Guard[7]!=Capacity || ParticleSelector[0]!=ExpectedSelector ||
+        TopologyState[10]!=ExpectedSelector || MeshState[10]!=ExpectedSelector ||
+        ParticleReceipt[1]!=ExpectedScopeNonce.x || ParticleReceipt[2]!=ExpectedScopeNonce.y ||
+        ParticleReceipt[7]!=ExpectedScopeNonce.z || ParticleReceipt[8]!=ExpectedScopeNonce.w ||
+        ExpectedSelector!=((((ParticleReceipt[6]>>1u)+1u)<<1u)|((ParticleReceipt[6]&1u)^1u)) ||
+        TopologyState[16]!=(TrailPoints!=0u?2u:1u) || TopologyState[17]!=Capacity ||
+        TopologyState[18]!=1u || TopologyState[19]!=(TrailPoints<<8u) || TopologyState[15]!=0u ||
+        TopologyState[14]!=MeshState[14] || MeshState[17]!=Capacity ||
+        MeshState[16]!=(TrailPoints!=0u?2u:1u) || MeshState[18]!=Planes-1u ||
+        MeshState[19]!=(Profile|(TrailPoints<<8u)) ||
+        MeshState[14]>(TrailPoints!=0u?Capacity*(TrailPoints-1u):Capacity-1u) ||
+        MeshState[15]<MeshState[14]*6u*Planes ||
+        MeshState[15]>MeshState[14]*6u*Planes*(Profile!=0u?16u:1u) ||
+        MeshState[15]%(6u*Planes)!=0u) return false;
+    for (uint j=0u;j<9u;++j)
+        if (TopologyState[1u+j]!=ParticleReceipt[j] || MeshState[1u+j]!=ParticleReceipt[j]) return false;
+    if ((Planes==2u || Profile!=0u || TrailPoints!=0u) &&
+        (Guard[8]!=MeshState[15] || Guard[9]!=1u || Guard[10]!=0u || Guard[11]!=0u)) return false;
+    return true;
+}
+RibbonOutput MainVS(uint vertex:SV_VertexID,uint slot:SV_InstanceID)
+{
+    RibbonOutput o=(RibbonOutput)0; o.position=float4(0,0,0,1);
+    if (!ready() || slot>=Capacity) return o;
+    SharedParticle p=Particles[slot];
+    uint2 birth=BirthIds[slot];
+    if (p.seedAlive.y!=1u || (birth.x|birth.y)==0u || birth.y>0x7fffffffu ||
+        !all(isfinite(p.positionAge)) || !all(isfinite(p.color)) ||
+        !all(isfinite(p.sizeRotation)) || any(p.sizeRotation.xy<0)) return o;
+    static const float2 corners[6]={float2(-1,-1),float2(1,-1),float2(-1,1),
+        float2(-1,1),float2(1,-1),float2(1,1)};
+    float2 corner=corners[vertex%6u], local=corner*p.sizeRotation.xy*.5;
+    float c=cos(p.sizeRotation.z),s=sin(p.sizeRotation.z);
+    float2 rotated=float2(c*local.x-s*local.y,s*local.x+c*local.y);
+    float3 world=p.positionAge.xyz+CameraRight*rotated.x+CameraUp*rotated.y+PreViewTranslation;
+    float4 projected=mul(float4(world,1),ViewProjection);
+    if (!all(isfinite(projected))) return o;
+    o.position=projected; o.color=p.color; o.uv=float2(corner.x*.5+.5,.5-corner.y*.5);
+    o.translatedWorld=world; o.valid=1; return o;
+}
+float4 MainPS(RibbonOutput input):SV_Target0
+{
+    clip(input.valid-.5);
+    return float4(input.color.rgb*PreExposure,input.color.a);
+}

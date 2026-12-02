@@ -23,7 +23,8 @@ public static class CpuParticleSchema
     public const string RendererReferenceType = "CpuParticleRendererRef";
     public const string RendererReferencePrefix = "cpu-renderer:";
     public const string SharedRendererRolesKind = "CpuRibbonSpriteRoles";
-    public static bool SharedRendererRolesAvailable => false;
+    public static bool SharedRendererRolesAvailable => true;
+    public static bool SpawnableSharedRendererExportAvailable => true;
     public static string RendererPortId(Guid id) => RendererReferencePrefix + id.ToString("D");
     public static IEnumerable<GraphNodeSnapshot> Boundaries(GraphSnapshot? child) =>
         (child?.Nodes.Where(item => Name(item.Kind) == "CpuParticleInputMaterial") ?? [])
@@ -40,7 +41,7 @@ public static class CpuParticleSchema
         var boundaries = Boundaries(child).ToArray();
         var rendererLabels = BuildRendererLabels(child);
         IEnumerable<GraphNodeSnapshot> rendererReferences =
-            (includeRendererReferences ?? SharedRendererRolesAvailable) && child is not null
+            (includeRendererReferences ?? true) && child is not null
                 ? child.Nodes.Where(node => Name(node.Kind) == "CpuParticleSpriteDraw")
                 : [];
         string PortLabel(GraphNodeSnapshot boundary)
@@ -91,7 +92,8 @@ public static class CpuParticleSchema
             error = "Cpu.SharedRoles.TwoDraws";
             return false;
         }
-        var roles = root.Nodes.Where(node => Name(node.Kind) == SharedRendererRolesKind).ToArray();
+        var roles = root.Nodes.Where(node => Name(node.Kind) == SharedRendererRolesKind &&
+            root.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.SourceNodeId == systemId)).ToArray();
         if (roles.Length != 1)
         {
             error = "Cpu.SharedRoles.OneRoleNode";
@@ -119,11 +121,9 @@ public static class CpuParticleSchema
         if (!Resolve("ribbon", out var selectedRibbon) ||
             !Resolve("sprite", out var selectedSprite) || selectedRibbon == selectedSprite)
             return false;
-        if (root.Connections.Any(edge => edge.SourcePortId?.StartsWith(RendererReferencePrefix,
-                StringComparison.Ordinal) == true && edge.TargetNodeId != role.Id))
-            return false;
-        if (root.Nodes.Any(node => node.Id != role.Id && node.ChildGraph is { } nested &&
-                ContainsSharedRendererRoles(nested)))
+        if (root.Connections.Any(edge => edge.SourceNodeId == systemId &&
+                edge.SourcePortId?.StartsWith(RendererReferencePrefix, StringComparison.Ordinal) == true &&
+                edge.TargetNodeId != role.Id))
             return false;
         ribbon = selectedRibbon;
         sprite = selectedSprite;
@@ -136,12 +136,48 @@ public static class CpuParticleSchema
     {
         if (!TryResolveSharedRendererRoles(root, systemId, out ribbon, out sprite, out var error))
             throw new InvalidDataException(error);
-        var role = root.Nodes.Single(node => Name(node.Kind) == SharedRendererRolesKind);
+        var role = root.Nodes.Single(node => Name(node.Kind) == SharedRendererRolesKind &&
+            root.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.SourceNodeId == systemId));
         return root with
         {
             Nodes = root.Nodes.Where(node => node.Id != role.Id).ToArray(),
             Connections = root.Connections.Where(edge => edge.TargetNodeId != role.Id).ToArray()
         };
+    }
+
+    public static bool TryResolveChildSharedRendererRoles(GraphSnapshot root, IReadOnlyList<Guid> instancePath,
+        Guid systemId, out Guid ribbon, out Guid sprite, out string error)
+    {
+        ribbon = sprite = Guid.Empty;
+        error = "Cpu.SharedRoles.Invalid";
+        if (instancePath.Count == 0) return false;
+        var scope = root;
+        foreach (var id in instancePath)
+        {
+            var matches = scope.Nodes.Where(node => node.Id == id && node.Kind == GraphNodeKind.SpawnableGroup).ToArray();
+            if (matches.Length != 1 || matches[0].ChildGraph is not { } child) return false;
+            scope = child;
+        }
+        return TryResolveSharedRendererRoles(scope, systemId, out ribbon, out sprite, out error);
+    }
+
+    public static GraphSnapshot RemoveChildSharedRendererRoles(GraphSnapshot root, IReadOnlyList<Guid> instancePath,
+        Guid systemId, out Guid ribbon, out Guid sprite)
+    {
+        if (!TryResolveChildSharedRendererRoles(root, instancePath, systemId, out ribbon, out sprite, out var error))
+            throw new InvalidDataException(error);
+        GraphSnapshot Rewrite(GraphSnapshot scope, int depth)
+        {
+            if (depth == instancePath.Count)
+                return RemoveSharedRendererRoles(scope, systemId, out _, out _);
+            return scope with
+            {
+                Nodes = scope.Nodes.Select(node => node.Id == instancePath[depth]
+                    ? node with { ChildGraph = Rewrite(node.ChildGraph!, depth + 1) }
+                    : node).ToArray()
+            };
+        }
+        return Rewrite(root, 0);
     }
 
     private static Dictionary<Guid, (GraphNodeKind Kind, string Label)> BuildRendererLabels(GraphSnapshot? child)

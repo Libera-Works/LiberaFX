@@ -14,12 +14,34 @@ public:
     explicit FLibraSpawnableRenderState(ULibraSpawnableComponent& owner);
     ~FLibraSpawnableRenderState();
     bool Prepare(const liberafx::SpawnablePackage& package);
+    // Only after the schema19 CPU entries and full-package authority have
+    // been validated. Scenes contain GPU bindings only; CPU draws belong to
+    // the CPU journal consumer, never a second generic renderer.
+    bool PrepareMixedGpu(const liberafx::SpawnablePackage& package);
+    // One serialized mixed-effect boundary, after its ONLY Host advance
+    // (or a reserved, time-nonadvancing scoped Force):
+    // apply all lifecycle events, Stage all GPU inputs, publish the prepared
+    // CPU copies, then Issue. No lifecycle/presentation changes between the
+    // last two calls. Any failure requires removal of BOTH render paths.
+    // boundaryOnly requires every surviving GPU scope's previous time to
+    // equal effectTime. It validates/presents, but never consumes burst
+    // counters, clears queued bursts or issues simulation.
+    bool StageGpuFrame(double effectTime, bool rootFinished, bool boundaryOnly = false);
+    bool IssueGpuFrame();
+    bool GpuAdmissionCurrent() const;
+    // Serialized Host boundary only (also while paused), before user event
+    // callbacks. Retires only child scopes that the SAME Host generation
+    // reports absent; finite emission end alone never retires live history.
+    // No Host advance, event consumption, CPU journal drain or GPU dispatch.
+    bool ReconcileGpuScopes();
     // Only after strict LFSA16 scene/identity validation by the component.
     bool PreparePrivateCpuSpriteTopology(const liberafx::SpawnablePackage& package);
     // LFRD 16 shared Sprite only, after LibraValidateCpuRibbonSharedSpriteScene:
     // as above, but also admits the Sprite's own slot-0 material (which must
     // enable Used with Instanced Static Meshes). Texture stays builtin:white.
-    bool PreparePrivateSharedCpuSprite(const liberafx::SpawnablePackage& package);
+    // capacity: the most particles one staged frame may hold (all scopes of
+    // the Ribbon summed), fixed for the component's lifetime.
+    bool PreparePrivateSharedCpuSprite(const liberafx::SpawnablePackage& package, SIZE_T capacity);
     bool UpdatePrivateCpuSpriteTopology(double time,
         const liberafx::topology::internal::CpuSpriteTopologyFrame& frame, FGuid systemId);
     bool PrivateCpuSpriteMaterialCurrent() const;

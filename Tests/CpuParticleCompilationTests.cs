@@ -195,6 +195,175 @@ public static class CpuParticleCompilationTests
         Require(package.CpuPrograms.Length > 0, "CpuParticleReadById must compile cleanly.");
     }
 
+    // Nearby Nearest ID -> Read Particle By ID -> Found (Bool) -> Bool input.
+    // Found must keep its authored Bool type through lowering (op 0x6A).
+    private static void VerifyNearbyReadByIdFound()
+    {
+        Require(Definition("CpuParticleReadById").GetOutputPortType("found") == "Bool" &&
+                Definition("CpuParticleReadByIdBool").GetOutputPortType("value") == "Bool" &&
+                Definition("CpuParticleReadByIdBool").IsInternalRuntime &&
+                Definition("CpuParticleReadByIdScalar").GetOutputPortType("value") == "Float",
+            "Read Particle By ID Found must lower to the hidden Bool runtime read.");
+        var system = Node("CpuParticle", Parameter("rate", "float", 0d), Parameter("burst", "int", 4)) with
+        {
+            Id = new Guid("5d1f0b00-0000-4000-8000-000000000001"),
+            ChildGraph = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind)
+        };
+        var child = system.ChildGraph!;
+        var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
+        var updateOut = update.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+        var neighbors = Node("CpuParticleNeighbors", Parameter("radius", "float", 2d)) with { Id = new Guid("5d1f0b00-0000-4000-8000-000000000002") };
+        var readById = Node("CpuParticleReadById") with { Id = new Guid("5d1f0b00-0000-4000-8000-000000000003") };
+        var foundToFloat = Node("BoolToFloat") with { Id = new Guid("5d1f0b00-0000-4000-8000-000000000004") };
+        update = update with
+        {
+            ChildGraph = update.ChildGraph with
+            {
+                Nodes = [.. update.ChildGraph.Nodes, neighbors, readById, foundToFloat],
+                Connections = [.. update.ChildGraph.Connections
+                        .Where(edge => !(edge.TargetNodeId == updateOut.Id && edge.TargetPortId is "position" or "age")),
+                    new(neighbors.Id, readById.Id, "id", "nearestId"),
+                    new(readById.Id, updateOut.Id, "position", "position"),
+                    new(readById.Id, foundToFloat.Id, "a", "found"),
+                    new(foundToFloat.Id, updateOut.Id, "age")]
+            }
+        };
+        system = system with
+        {
+            ChildGraph = child with
+            {
+                Nodes = child.Nodes.Select(n =>
+                    n.Id == update.Id ? update :
+                    CpuParticleSchema.Name(n.Kind) == "CpuParticleSpriteDraw" ? n with { Parameters = [Parameter("assetPath", "string", "builtin:white")] } :
+                    n).ToArray()
+            }
+        };
+        var graph = new GraphSnapshot([system], []);
+        GraphValidator.ValidateDocument(graph);
+        var package = SpawnableGroupPackage.Compile(graph);
+        bool Contains(string suffix)
+        {
+            var typeId = Guid.Parse("7c7e1000-2521-4bdb-b8a0-210000000" + suffix).ToByteArray(bigEndian: true);
+            return package.CpuPrograms.AsSpan().IndexOf(typeId) >= 0;
+        }
+        Require(Contains("067") && Contains("06a") && Contains("01c") && !Contains("01a"),
+            "Nearest ID must feed the Bool Found read (0x6A) and the Vector3 position read, not the Float 0x1A read.");
+        Require(SpawnableGroupPackage.Compile(graph).CpuPrograms.SequenceEqual(package.CpuPrograms),
+            "Read Particle By ID lowering must stay deterministic.");
+    }
+
+    private static void VerifyParticlePathPosition()
+    {
+        var author = Definition("CpuParticlePathPosition");
+        Require(!author.IsInternalRuntime && (author.InputPorts?.Count ?? 0) == 0 &&
+                author.GetOutputPortType("found") == "Bool" &&
+                new[] { "index", "count", "normalized", "distance", "length", "previousId", "nextId", "segmentId" }
+                    .All(port => author.GetOutputPortType(port) == "Float") &&
+                Definition("CpuParticlePathScalar").IsInternalRuntime &&
+                Definition("CpuParticlePathScalar").GetOutputPortType("value") == "Float" &&
+                Definition("CpuParticlePathBool").IsInternalRuntime &&
+                Definition("CpuParticlePathBool").GetOutputPortType("value") == "Bool",
+            "Particle Path Position must be an author node whose On Path pin stays Bool through hidden runtime reads.");
+        Require(GraphNodeDefinition.ParticlePathPositionAvailable == GraphNodeDefinition.AuthoringCore.Contains(author),
+            "Particle Path Position must stay out of the authoring catalog until its Break semantics are released.");
+        var system = Node("CpuParticle", Parameter("rate", "float", 0d), Parameter("burst", "int", 4)) with
+        {
+            Id = new Guid("5d1f0c00-0000-4000-8000-000000000001"),
+            ChildGraph = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind)
+        };
+        var child = system.ChildGraph!;
+        var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
+        var updateOut = update.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+        var path = Node("CpuParticlePathPosition") with { Id = new Guid("5d1f0c00-0000-4000-8000-000000000002") };
+        var readPrevious = Node("CpuParticleReadById") with { Id = new Guid("5d1f0c00-0000-4000-8000-000000000003") };
+        var foundToFloat = Node("BoolToFloat") with { Id = new Guid("5d1f0c00-0000-4000-8000-000000000004") };
+        var compose = Node("ScalarToVector3") with { Id = new Guid("5d1f0c00-0000-4000-8000-000000000005") };
+        var addSegment = Node("Add") with { Id = new Guid("5d1f0c00-0000-4000-8000-000000000006") };
+        update = update with
+        {
+            ChildGraph = update.ChildGraph with
+            {
+                Nodes = [.. update.ChildGraph.Nodes, path, readPrevious, foundToFloat, compose, addSegment],
+                Connections = [.. update.ChildGraph.Connections
+                        .Where(edge => !(edge.TargetNodeId == updateOut.Id && edge.TargetPortId is "position" or "velocity" or "age" or "life")),
+                    new(path.Id, foundToFloat.Id, "a", "found"),
+                    new(foundToFloat.Id, updateOut.Id, "age"),
+                    new(path.Id, addSegment.Id, "a", "normalized"),
+                    new(path.Id, addSegment.Id, "b", "segmentId"),
+                    new(addSegment.Id, updateOut.Id, "life"),
+                    new(path.Id, compose.Id, "a", "distance"),
+                    new(compose.Id, updateOut.Id, "velocity"),
+                    // Follow the path to the older neighbor.
+                    new(path.Id, readPrevious.Id, "id", "previousId"),
+                    new(readPrevious.Id, updateOut.Id, "position", "position")]
+            }
+        };
+        system = system with
+        {
+            ChildGraph = child with
+            {
+                Nodes = child.Nodes.Select(n =>
+                    n.Id == update.Id ? update :
+                    CpuParticleSchema.Name(n.Kind) == "CpuParticleSpriteDraw" ? n with { Parameters = [Parameter("assetPath", "string", "builtin:white")] } :
+                    n).ToArray()
+            }
+        };
+        var graph = new GraphSnapshot([system], []);
+        GraphValidator.ValidateDocument(graph);
+        var package = SpawnableGroupPackage.Compile(graph);
+        int Count(string suffix)
+        {
+            var typeId = Guid.Parse("7c7e1000-2521-4bdb-b8a0-210000000" + suffix).ToByteArray(bigEndian: true);
+            var count = 0;
+            var bytes = package.CpuPrograms.AsSpan();
+            for (var offset = bytes.IndexOf(typeId); offset >= 0; offset = bytes.IndexOf(typeId))
+            {
+                count++;
+                bytes = bytes[(offset + typeId.Length)..];
+            }
+            return count;
+        }
+        Require(Count("06c") == 1 && Count("06b") == 4 && Count("06d") == 0 && Count("01c") >= 1,
+            "Particle Path Position must lower On Path to one Bool read, normalized/distance/previousId/segmentId to four Float reads, and leave no author node.");
+        Require(SpawnableGroupPackage.Compile(graph).CpuPrograms.SequenceEqual(package.CpuPrograms),
+            "Particle Path Position lowering must stay deterministic.");
+
+        // A spawning particle is never on the start-of-step path, so Spawn
+        // placement is rejected instead of always reading absence.
+        var spawnSystem = Node("CpuParticle", Parameter("rate", "float", 0d), Parameter("burst", "int", 4)) with
+        {
+            Id = new Guid("5d1f0c00-0000-4000-8000-000000000011"),
+            ChildGraph = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind)
+        };
+        var spawnChild = spawnSystem.ChildGraph!;
+        var spawn = spawnChild.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn");
+        var spawnOut = spawn.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+        var spawnPath = Node("CpuParticlePathPosition") with { Id = new Guid("5d1f0c00-0000-4000-8000-000000000012") };
+        spawn = spawn with
+        {
+            ChildGraph = spawn.ChildGraph with
+            {
+                Nodes = [.. spawn.ChildGraph.Nodes, spawnPath],
+                Connections = [.. spawn.ChildGraph.Connections
+                        .Where(edge => !(edge.TargetNodeId == spawnOut.Id && edge.TargetPortId == "life")),
+                    new(spawnPath.Id, spawnOut.Id, "life", "normalized")]
+            }
+        };
+        spawnSystem = spawnSystem with
+        {
+            ChildGraph = spawnChild with
+            {
+                Nodes = spawnChild.Nodes.Select(n =>
+                    n.Id == spawn.Id ? spawn :
+                    CpuParticleSchema.Name(n.Kind) == "CpuParticleSpriteDraw" ? n with { Parameters = [Parameter("assetPath", "string", "builtin:white")] } :
+                    n).ToArray()
+            }
+        };
+        var spawnGraph = new GraphSnapshot([spawnSystem], []);
+        Reject(() => SpawnableGroupPackage.Compile(spawnGraph),
+            "Particle Path Position in the CPU Spawn stage");
+    }
+
     private static GraphSnapshot CreateNearbyParticlesGraph(NodeParameterSnapshot[] parameters, bool connectRadius)
     {
         var system = Node("CpuParticle", Parameter("rate", "float", 0d), Parameter("burst", "int", 4)) with
@@ -334,6 +503,8 @@ public static class CpuParticleCompilationTests
         VerifyUnlimitedCustomAttributes();
         VerifyReadParticleById();
         VerifyNearbyParticles();
+        VerifyNearbyReadByIdFound();
+        VerifyParticlePathPosition();
         VerifyIntegrateMotion();
         VerifyMatrixInputs();
         ParticleMaterialTests.Run();

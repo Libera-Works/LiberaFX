@@ -95,6 +95,8 @@ public sealed class ResourceIdentityRenderContext : IRenderResourceBindingContex
         instancePaths = graph is null ? new Dictionary<Guid, IReadOnlyList<Guid>>() : CollectInstancePaths(graph);
     }
 
+    internal ResourceIdentityResolver Resolver => resolver;
+
     public IReadOnlyList<Guid> GetInstancePath(Guid nodeId) =>
         instancePaths.TryGetValue(nodeId, out var path) ? path : Array.Empty<Guid>();
 

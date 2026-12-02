@@ -3,6 +3,7 @@
 #include "Assets/LibraRibbonMaterialAuthority.h"
 #include "Gpu/LibraGpuEffectAsset.h"
 #include "Gpu/LibraGpuRibbonMaterialApproval.h"
+#include "Gpu/LibraGpuRibbonMaterialSource.h"
 #include "Gpu/LibraGpuRibbonPreviewApproval.h"
 #include "HAL/PlatformProperties.h"
 #include "Materials/Material.h"
@@ -77,7 +78,9 @@ bool ULibraGpuRibbonAuthority::ValidateRegistration(const ULibraGpuEffectAsset* 
         return false;
     }
     const auto descriptor = source->GetPrivateRibbonDelivery();
-    const auto material = Cast<UMaterial>(entry->MaterialAuthority->Material);
+    const auto material = entry->MaterialAuthority->Material.Get();
+    auto materialChain = TArray<UMaterialInterface*>{};
+    const auto baseMaterial = LibraGpuPrivate::resolveRibbonMaterialSource(material, materialChain);
     if (!descriptor || descriptor->bDiagnosticOnly || descriptor->bCookedCarrier != entry->bCookedPackage ||
         descriptor->ProjectId != Project->ProjectId ||
         descriptor->SystemId != entry->SystemId || descriptor->RendererId != entry->RendererId ||
@@ -85,7 +88,8 @@ bool ULibraGpuRibbonAuthority::ValidateRegistration(const ULibraGpuEffectAsset* 
         !source->ValidatePrivateRibbonManifest(error) ||
         source->GetPrivateRibbonDeliverySha256() != entry->ApprovedDeliverySha256 ||
         source->GetPrivateRibbonManifestSha256() != entry->ApprovedManifestSha256 ||
-        !IsValid(material) || material->StateId != entry->ApprovedMaterialStateId ||
+        !baseMaterial || baseMaterial->StateId != entry->ApprovedMaterialStateId ||
+        LibraGpuPrivate::ribbonMaterialUniformRevision(materialChain) != entry->ApprovedMaterialUniformRevision ||
         descriptor->BindingValue != entry->MaterialAuthority->ObjectPath.ToString() ||
         descriptor->BindingValue != material->GetPathName() ||
         !Project->AuthorizesGpuMaterial(Project->ProjectId, entry->MaterialResourceId,
@@ -133,6 +137,20 @@ bool ULibraGpuRibbonAuthority::Issue(ULibraGpuEffectAsset* source,
         error = TEXT("GPU authority/project/source/material must be independently approved cooked assets.");
         return false;
     }
+    auto materialChain = TArray<UMaterialInterface*>{};
+    if (!LibraGpuPrivate::resolveRibbonMaterialSource(entry->MaterialAuthority->Material.Get(), materialChain))
+    {
+        error = TEXT("GPU material requires a base UMaterial or constant-instance chain without static permutations.");
+        return false;
+    }
+    for (const auto material : materialChain)
+    {
+        if (!cooked(material))
+        {
+            error = TEXT("Every GPU constant-instance parent and its base material must be cooked and immutable through retirement.");
+            return false;
+        }
+    }
     // Independently supplied expected IDs, not copied from the descriptor.
     const auto snapshot = source->CreatePrivateRibbonSnapshot(GetTransientPackage(),
         Project->ProjectId, entry->SystemId, error);
@@ -157,6 +175,7 @@ bool ULibraGpuRibbonAuthority::Issue(ULibraGpuEffectAsset* source,
     approval.RendererId = entry->RendererId;
     approval.MaterialResourceId = entry->MaterialResourceId;
     approval.MaterialStateId = entry->ApprovedMaterialStateId;
+    approval.MaterialUniformRevision = entry->ApprovedMaterialUniformRevision;
     approval.RendererFlowId = descriptor->RendererFlowId; // Covered by exact independently approved SHA.
     approval.BindingValue = entry->MaterialAuthority->ObjectPath.ToString();
     approval.Contract = TEXT("unreal.gpu-unlit-translucent-rgba-uv0-v1");

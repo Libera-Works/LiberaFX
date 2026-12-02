@@ -1,5 +1,7 @@
 #include "LbCpuParticlesInternal.h"
 #include "liberafx/math/LbRandomMath.h"
+#include <algorithm>
+#include <cmath>
 
 namespace liberafx::cpu_particle_detail {
 constexpr auto neighborCellBound = 1125899906842624.0;
@@ -280,6 +282,131 @@ auto NeighborIndex::query(const double position[3], double radius, double limit,
     return Result::Ok;
 }
 
+void PathIndex::reserve(std::size_t capacity)
+{
+    order.resize(capacity);
+    rank.assign(capacity, absent);
+    ids.assign(capacity, 0);
+    predecessor.assign(capacity, 0);
+    distance.resize(capacity);
+    segmentBegin.resize(capacity);
+    segmentEnd.resize(capacity);
+    lastBorn = 0;
+    count = 0;
+}
+
+void PathIndex::resetLineage() noexcept
+{
+    std::fill(predecessor.begin(), predecessor.end(), std::uint64_t{});
+    std::fill(rank.begin(), rank.end(), absent);
+    lastBorn = 0;
+    count = 0;
+}
+
+auto PathIndex::capture(const ParticleStorage& storage, std::size_t capacity) noexcept -> Result
+{
+    count = 0;
+    const auto slots = std::min({capacity, order.size(), storage.active.size()});
+    for (auto slot = std::size_t{}; slot < slots; ++slot)
+    {
+        rank[slot] = absent;
+        ids[slot] = storage.id[slot];
+        if (storage.active[slot])
+        {
+            order[count++] = static_cast<std::uint32_t>(slot);
+        }
+    }
+    // Spawn IDs are unique within one system lifetime, so this order is total
+    // and independent of slot reuse.
+    std::sort(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(count),
+        [this](std::uint32_t left, std::uint32_t right)
+        {
+            return ids[left] < ids[right];
+        });
+    auto begin = std::size_t{};
+    auto total = 0.0;
+    const auto closeSegment = [this](std::size_t first, std::size_t end) noexcept
+    {
+        for (auto index = first; index < end; ++index)
+        {
+            segmentBegin[index] = static_cast<std::uint32_t>(first);
+            segmentEnd[index] = static_cast<std::uint32_t>(end);
+        }
+    };
+    for (auto index = std::size_t{}; index < count; ++index)
+    {
+        const auto slot = order[index];
+        const auto x = storage.position[0][slot];
+        const auto y = storage.position[1][slot];
+        const auto z = storage.position[2][slot];
+        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+        {
+            count = 0;
+            return Result::NonFinite;
+        }
+        // Linked only to the particle born immediately before this one; a
+        // death or a dead tail between them is a Break, never a reconnection.
+        const auto linked = index > 0 && predecessor[slot] != 0 && predecessor[slot] == ids[order[index - 1]];
+        if (index > 0 && !linked)
+        {
+            closeSegment(begin, index);
+            begin = index;
+            total = 0.0;
+        }
+        if (linked)
+        {
+            const auto previous = order[index - 1];
+            const auto dx = x - storage.position[0][previous];
+            const auto dy = y - storage.position[1][previous];
+            const auto dz = z - storage.position[2][previous];
+            total += std::sqrt(dx * dx + dy * dy + dz * dz);
+            if (!std::isfinite(total))
+            {
+                count = 0;
+                return Result::NonFinite;
+            }
+        }
+        distance[index] = total;
+    }
+    closeSegment(begin, count);
+    // Ranks are published only after the whole path validated, so a failed
+    // capture leaves every slot off the path.
+    for (auto index = std::size_t{}; index < count; ++index)
+    {
+        rank[order[index]] = static_cast<std::uint32_t>(index);
+    }
+    return Result::Ok;
+}
+
+auto PathIndex::query(std::size_t slot, std::uint64_t id) const noexcept -> PathResult
+{
+    auto result = PathResult{};
+    if (slot >= rank.size() || rank[slot] == absent || ids[slot] != id)
+    {
+        return result;
+    }
+    const auto index = rank[slot];
+    const auto first = segmentBegin[index];
+    const auto end = segmentEnd[index];
+    const auto local = index - first;
+    const auto size = end - first;
+    result.found = true;
+    result.index = static_cast<double>(local);
+    result.count = static_cast<double>(size);
+    result.normalized = size > 1 ? static_cast<double>(local) / static_cast<double>(size - 1) : 0.0;
+    result.distance = distance[index];
+    result.length = distance[end - 1];
+    result.segmentId = static_cast<double>(ids[order[first]]);
+    if (index > first)
+    {
+        result.previousId = static_cast<double>(ids[order[index - 1]]);
+    }
+    if (index + 1 < end)
+    {
+        result.nextId = static_cast<double>(ids[order[index + 1]]);
+    }
+    return result;
+}
 auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
 {
     auto& context = *static_cast<Callback*>(call.context);
@@ -312,6 +439,30 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
     const auto particle = system.current;
     auto& particleData = system.particleData;
     auto operation = context.operation;
+    if (operation == 0x6B || operation == 0x6C)
+    {
+        // Particle Path Position (Break segments). 0x6C Bool: kind 0 found.
+        // 0x6B Float, segment-local: 1 index, 2 count, 3 normalized,
+        // 4 distance, 5 length, 6 previous (older) ID, 7 next (newer) ID,
+        // 8 segment ID (its oldest particle).
+        call.outputs[0] = 0.0;
+        const auto selectorValue = call.inputs[0];
+        if (!std::isfinite(selectorValue) || std::floor(selectorValue) != selectorValue || selectorValue < 0 ||
+            selectorValue > 8)
+        {
+            return Result::InvalidArgument;
+        }
+        const auto selector = static_cast<int>(selectorValue);
+        if ((operation == 0x6C) != (selector == 0))
+        {
+            return Result::InvalidArgument;
+        }
+        const auto path = system.pathIndex.query(particle, particleData.id[particle]);
+        const double values[9] = {path.found ? 1.0 : 0.0, path.index, path.count, path.normalized,
+            path.distance, path.length, path.previousId, path.nextId, path.segmentId};
+        call.outputs[0] = values[selector];
+        return Result::Ok;
+    }
     if (operation >= 0x67 && operation <= 0x69)
     {
         const auto selectorValue = call.inputs[8];

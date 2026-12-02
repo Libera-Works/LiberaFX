@@ -36,6 +36,14 @@ struct FLibraGpuRibbonDelivery
     FGuid SystemId;
     UPROPERTY()
     FGuid RendererId;
+    // LFGD2/source3 only. A second consumer of the same committed cohort,
+    // never a second simulation or a new interpretation of old single Ribbon.
+    UPROPERTY()
+    FGuid TopologyId;
+    UPROPERTY()
+    FGuid SpriteRendererId;
+    UPROPERTY()
+    FString SpriteFlowId;
     UPROPERTY()
     FGuid MaterialResourceId;
     UPROPERTY()

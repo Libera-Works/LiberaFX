@@ -39,6 +39,13 @@ public sealed class GpuParticleMcpTools
             trail = "optional per-particle actual history; PIE diagnostic and cooked material require root identity placement including exact origin; non-origin rejected pending precision-safe support; origin alone does not guarantee large-world or sub-ULP precision; maxParticles equals capacity 1..64, maxPoints 2..8, minDistance 0.0001..10000; seek unsupported; unverified",
             normalExport = false
         },
+        sharedRibbonSprite = new
+        {
+            experimental = true, verified = false, exportAvailable = GpuParticleEditorService.SharedRibbonExportAvailable,
+            add = "gpu_add_shared_ribbon_sprite", removeSprite = "gpu_remove_shared_ribbon_sprite",
+            topologyName = "gpu_set_shared_topology_name", spriteName = "gpu_set_shared_sprite_name",
+            limitations = "Unverified Unreal cooked-only Chain/Trail experiment. Sprite is builtin white with particle color, size and rotation; no Sprite material, texture or overrides. PIE and Local space are unavailable; World float/LWC precision and actual rendering are not guaranteed."
+        },
         futureUnsupported = new[] { "RenderStartTexture", "ComputePass", "Quaternion" },
         resourceKinds = Enum.GetNames<ResourceKind>(),
         resourcePlanKinds = Enum.GetNames<GpuFlowResourceKind>(),
@@ -82,9 +89,9 @@ public sealed class GpuParticleMcpTools
     });
 
     [McpServerTool(Name = "gpu_enable_ribbon_diagnostic", Destructive = false, OpenWorld = false)]
-    [Description("Enable the unverified experimental root GPU sequential Ribbon source as one undoable edit. Requires capacity <=256, explicit rate, and the unmodified default billboard and emitter shape; those defaults are replaced. Separate exports select either Unreal PIE vertex RGBA without material, or independently approved cooked-only material. No normal export.")]
+    [Description("Replace the unmodified default Billboard with an unverified experimental GPU Ribbon renderer in the current root or Spawnable as one undoable edit. Requires capacity <=256, explicit rate and unmodified default billboard and emitter shape. This does not add a simultaneous Sprite consumer. Spawnable material export is Unreal cooked-only with separate authority; no normal export or shared independent topology.")]
     public static Task<string> EnableRibbonDiagnostic(ActiveGraphProvider activeGraph,
-        [Description("Root GPU Particle GUID.")] string nodeId) =>
+        [Description("GPU Particle GUID in the current root or Spawnable graph.")] string nodeId) =>
         OnUi(() =>
         {
             var id = Guid.Parse(nodeId);
@@ -93,14 +100,16 @@ public sealed class GpuParticleMcpTools
             return Json(new
             {
                 nodeId, rendererId = state.Program.Flow[2].RendererId,
-                verified = false, materialDisplayed = false, normalExport = false
+                displayName = activeGraph.Graph.GetNode(id).Name,
+                verified = false, materialDisplayed = false, normalExport = false,
+                spawnableExport = "libera_graph_export_spawnable_gpu_ribbon"
             });
         });
 
     [McpServerTool(Name = "gpu_set_ribbon_mode", Destructive = false, OpenWorld = false)]
-    [Description("Set an enabled root GPU experimental Ribbon source to Single or Cross as one undoable edit, preserving Chain or Trail. Unreal PIE diagnostic and separately approved cooked material only; unverified, no normal export.")]
+    [Description("Set an enabled root or Spawnable GPU experimental Ribbon source to Single or Cross as one undoable edit, preserving Chain or Trail. Spawnable is Unreal cooked-only; unverified, no normal export.")]
     public static Task<string> SetRibbonMode(ActiveGraphProvider activeGraph,
-            [Description("Root GPU Particle GUID.")] string nodeId,
+            [Description("GPU Particle GUID in the current root or Spawnable graph.")] string nodeId,
             [Description("Exact mode: Single or Cross.")] string mode) =>
             OnUi(() =>
             {
@@ -109,10 +118,83 @@ public sealed class GpuParticleMcpTools
                 return Json(new { nodeId, mode, verified = false, normalExport = false });
             });
 
+    [McpServerTool(Name = "gpu_set_ribbon_renderer_name", Destructive = false, OpenWorld = false)]
+    [Description("Set or clear the display name of the existing experimental GPU Ribbon renderer in the current root or Spawnable. This is an undoable editor label and never changes its renderer UUID or runtime binding.")]
+    public static Task<string> SetRibbonRendererName(ActiveGraphProvider activeGraph,
+        [Description("GPU Particle GUID in the current graph.")] string nodeId,
+        [Description("Display name (1..128 characters), or null to use the particle name.")] string? name) =>
+        OnUi(() =>
+        {
+            var id = Guid.Parse(nodeId);
+            GpuParticleEditorService.SetRibbonRendererName(activeGraph.Graph, id, name);
+            var state = GpuParticleEditorService.ReadState(activeGraph.Graph.GetNode(id));
+            return Json(new { nodeId, rendererId = state.Program.Flow[2].RendererId, displayName = state.RibbonRendererName });
+        });
+
+    [McpServerTool(Name = "gpu_add_shared_ribbon_sprite", Destructive = false, OpenWorld = false)]
+    [Description("Add an experimental shared GPU Ribbon/Sprite as one undoable edit, preserving an existing private Ribbon or unmodified default Billboard. Unreal cooked-only, unverified; Chain/Trail, builtin-white Sprite, no PIE or Local.")]
+    public static Task<string> AddSharedRibbonSprite(ActiveGraphProvider activeGraph,
+        [Description("GPU Particle GUID in the current root or Spawnable-only graph.")] string nodeId) =>
+        OnUi(() =>
+        {
+            var id = Guid.Parse(nodeId);
+            var graph = activeGraph.Graph;
+            var state = GpuParticleEditorService.ReadState(graph.GetNode(id));
+            if (state.Program.Version == 1) GpuParticleEditorService.AddSharedRibbonToBillboard(graph, id);
+            else GpuParticleEditorService.AddSharedRibbonSprite(graph, id);
+            state = GpuParticleEditorService.ReadState(graph.GetNode(id));
+            return Json(new
+            {
+                nodeId, topology = state.Program.SharedTopology,
+                ribbonRendererId = state.Program.Flow[2].RendererId,
+                spriteRendererId = state.Program.Flow[3].RendererId,
+                spriteFlowId = state.Program.Flow[3].Id,
+                verified = false, exportAvailable = GpuParticleEditorService.SharedRibbonExportAvailable
+            });
+        });
+
+    [McpServerTool(Name = "gpu_remove_shared_ribbon_sprite", Destructive = true, OpenWorld = false)]
+    [Description("Remove the experimental shared GPU Sprite, keeping the Ribbon and a topology draft with the same UUID. The draft must be attached or explicitly deleted before export. One undoable edit.")]
+    public static Task<string> RemoveSharedRibbonSprite(ActiveGraphProvider activeGraph,
+        [Description("GPU Particle GUID in the current root or Spawnable-only graph.")] string nodeId) =>
+        OnUi(() =>
+        {
+            var id = Guid.Parse(nodeId);
+            GpuParticleEditorService.RemoveSharedRibbonSprite(activeGraph.Graph, id);
+            return Json(new { nodeId, verified = false, exportAvailable = false,
+                topology = ParticleTopology.Read(activeGraph.Graph.GetNode(id).Parameters) });
+        });
+
+    [McpServerTool(Name = "gpu_set_shared_topology_name", Destructive = false, OpenWorld = false)]
+    [Description("Rename a GPU shared topology without changing its UUID. One undoable edit; not runtime approval.")]
+    public static Task<string> SetSharedTopologyName(ActiveGraphProvider activeGraph,
+        [Description("GPU Particle GUID in the current graph.")] string nodeId,
+        [Description("Display name, 1..128 non-control characters.")] string name) =>
+        OnUi(() =>
+        {
+            var id = Guid.Parse(nodeId);
+            GpuParticleEditorService.SetSharedTopologyName(activeGraph.Graph, id, name);
+            var state = GpuParticleEditorService.ReadState(activeGraph.Graph.GetNode(id));
+            return Json(new { nodeId, topology = state.Program.SharedTopology, verified = false });
+        });
+
+    [McpServerTool(Name = "gpu_set_shared_sprite_name", Destructive = false, OpenWorld = false)]
+    [Description("Rename or clear the GPU shared Sprite display name without changing its UUID. One undoable edit; not runtime approval.")]
+    public static Task<string> SetSharedSpriteName(ActiveGraphProvider activeGraph,
+        [Description("GPU Particle GUID in the current graph.")] string nodeId,
+        [Description("Display name, or null for the default.")] string? name) =>
+        OnUi(() =>
+        {
+            var id = Guid.Parse(nodeId);
+            GpuParticleEditorService.SetSharedSpriteRendererName(activeGraph.Graph, id, name);
+            var state = GpuParticleEditorService.ReadState(activeGraph.Graph.GetNode(id));
+            return Json(new { nodeId, rendererId = state.Program.Flow[3].RendererId, displayName = state.SharedSpriteRendererName, verified = false });
+        });
+
     [McpServerTool(Name = "gpu_set_ribbon_trail", Destructive = false, OpenWorld = false)]
-    [Description("Select per-particle GPU Trail or sequential Chain, or edit Trail limits as one undoable edit. Unreal root only; PIE color diagnostic and cooked material require exact origin, identity rotation and unit scale. Non-origin placement is rejected pending precision-safe support; origin does not guarantee large-world or sub-ULP precision. Runtime unverified, no normal export or seek. GPU maxParticles must equal capacity, unlike CPU.")]
+    [Description("Select per-particle GPU Trail or sequential Chain, or edit Trail limits as one undoable edit. Spawnable material export is Unreal cooked-only and uses absolute World positions on native axes. Its unconnected Emitter Position defaults to Actor world translation; rotation and scale are not automatically applied. The separate root diagnostic retains its origin and identity restriction. Float precision and playback are unverified. No normal export or seek. GPU maxParticles must equal capacity, unlike CPU.")]
     public static Task<string> SetRibbonTrail(ActiveGraphProvider activeGraph,
-        [Description("Root GPU Particle GUID.")] string nodeId,
+        [Description("GPU Particle GUID in the current root or Spawnable graph.")] string nodeId,
         [Description("True enables or updates Trail; false selects Chain.")] bool enabled,
         [Description("Trail maximum, exactly the current GPU capacity, 1..64.")] int maxParticles,
         [Description("Points per particle, 2..8.")] int maxPoints = 8,
@@ -129,7 +211,7 @@ public sealed class GpuParticleMcpTools
     [McpServerTool(Name = "gpu_set_ribbon_width_profile", Destructive = false, OpenWorld = false)]
     [Description("Set or remove the experimental UE GPU Ribbon width profile and optional wave in one undoable edit. Null profile with a wave explicitly uses an identity profile; both null disable the feature. GPU float conversion and distance ordering are validated; normal export and other engines are unsupported.")]
     public static Task<string> SetRibbonWidthProfile(ActiveGraphProvider activeGraph,
-        [Description("Root GPU Particle GUID.")] string nodeId,
+        [Description("GPU Particle GUID in the current root or Spawnable graph.")] string nodeId,
         [Description("Null or {widthScale,keys:[{distance,value,inSlope,outSlope,inWeight,outWeight,interpolation}]} with interpolation integer 0..2.")] JsonElement? profile = null,
         [Description("Null or {amplitude,distanceCycles,cyclesPerSecond,phaseCycles}.")] JsonElement? wave = null) =>
         OnUi(() =>

@@ -1,0 +1,111 @@
+#include "/Engine/Public/Platform.ush"
+// Scratch GPU bounds and a final common view gate, never a simulation receipt.
+// The same finalized guard gates Ribbon and Sprite. No readback/Host clock.
+struct SharedParticle { float4 positionAge, velocityLifetime, color, sizeRotation; uint4 seedAlive; };
+StructuredBuffer<float4> RibbonVertices, GroupBounds;
+StructuredBuffer<uint> MeshState, InputGuard;
+StructuredBuffer<SharedParticle> SharedParticles;
+RWStructuredBuffer<float4> PartialBounds, WorldBounds;
+RWStructuredBuffer<uint> Guard, DrawArgs;
+uint Capacity, SharedSprite, MaxVertices, GroupCount;
+float3 CameraRight, CameraUp, PreViewTranslation;
+float4x4 ViewProjection;
+#if !LIBRA_RIBBON_BOUNDS_FINALIZE
+groupshared float3 lowerBounds[64], upperBounds[64];
+groupshared uint invalidPoints[64], pointCounts[64];
+[numthreads(64,1,1)]
+void MainCS(uint3 thread : SV_DispatchThreadID, uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
+{
+    float3 lo=3.402823466e+38, hi=-3.402823466e+38;
+    uint invalid=0u, points=0u;
+    if (InputGuard[0]==1u && MeshState[0]==1u)
+    {
+        uint id=thread.x;
+        if (id<min(MeshState[15],MaxVertices))
+        {
+            float3 p=RibbonVertices[id*3u].xyz;
+            if (!all(isfinite(p))) invalid=1u;
+            else { lo=p; hi=p; points=1u; }
+        }
+        if (SharedSprite!=0u && id<Capacity && SharedParticles[id].seedAlive.y==1u)
+        {
+            SharedParticle p=SharedParticles[id];
+            float c=cos(p.sizeRotation.z), s=sin(p.sizeRotation.z);
+            for (uint corner=0u;corner<4u;++corner)
+            {
+                float2 local=float2((corner&1u)!=0u?1:-1,(corner&2u)!=0u?1:-1)*p.sizeRotation.xy*.5;
+                float2 rotated=float2(c*local.x-s*local.y,s*local.x+c*local.y);
+                float3 world=p.positionAge.xyz+CameraRight*rotated.x+CameraUp*rotated.y;
+                if (!all(isfinite(world))) invalid=1u;
+                else { lo=min(lo,world); hi=max(hi,world); points=1u; }
+            }
+        }
+    }
+    lowerBounds[lane]=lo; upperBounds[lane]=hi;
+    invalidPoints[lane]=invalid; pointCounts[lane]=points;
+    GroupMemoryBarrierWithGroupSync();
+    for (uint stride=32u;stride!=0u;stride>>=1u)
+    {
+        if (lane<stride)
+        {
+            lowerBounds[lane]=min(lowerBounds[lane],lowerBounds[lane+stride]);
+            upperBounds[lane]=max(upperBounds[lane],upperBounds[lane+stride]);
+            invalidPoints[lane]|=invalidPoints[lane+stride];
+            pointCounts[lane]|=pointCounts[lane+stride];
+        }
+        GroupMemoryBarrierWithGroupSync();
+    }
+    if (lane==0u)
+    {
+        PartialBounds[group.x*2u]=float4(lowerBounds[0],float(invalidPoints[0]));
+        PartialBounds[group.x*2u+1u]=float4(upperBounds[0],float(pointCounts[0]));
+    }
+}
+#else
+[numthreads(1,1,1)]
+void MainCS(uint3 group : SV_GroupID)
+{
+    WorldBounds[0]=0; WorldBounds[1]=0;
+    if (any(group!=0u) || Guard[0]!=1u)
+    {
+        DrawArgs[0]=0u; DrawArgs[1]=0u;
+        return;
+    }
+    float3 lo=3.402823466e+38, hi=-3.402823466e+38;
+    uint invalid=0u, points=0u;
+    for (uint index=0u;index<GroupCount;++index)
+    {
+        float4 a=GroupBounds[index*2u], b=GroupBounds[index*2u+1u];
+        invalid|=uint(a.w); points|=uint(b.w);
+        lo=min(lo,a.xyz); hi=max(hi,b.xyz);
+    }
+    if (invalid!=0u || points==0u || !all(isfinite(lo)) || !all(isfinite(hi)))
+    {
+        Guard[0]=invalid!=0u?2u:0u;
+        DrawArgs[0]=0u; DrawArgs[1]=0u;
+        return; // Empty is not a failed simulation; source guard stays immutable.
+    }
+    uint outside=63u;
+    for (uint corner=0u;corner<8u;++corner)
+    {
+        float3 p=float3((corner&1u)!=0u?hi.x:lo.x,(corner&2u)!=0u?hi.y:lo.y,
+            (corner&4u)!=0u?hi.z:lo.z);
+        float4 clip=mul(float4(p+PreViewTranslation,1),ViewProjection);
+        if (!all(isfinite(clip)))
+        {
+            Guard[0]=2u; DrawArgs[0]=0u; DrawArgs[1]=0u;
+            return;
+        }
+        uint mask=(clip.x < -clip.w?1u:0u)|(clip.x > clip.w?2u:0u)|
+            (clip.y < -clip.w?4u:0u)|(clip.y > clip.w?8u:0u)|
+            (clip.z < 0?16u:0u)|(clip.z > clip.w?32u:0u);
+        outside&=mask;
+    }
+    WorldBounds[0]=float4(lo,1);
+    WorldBounds[1]=float4(hi,outside==0u?1:0);
+    if (outside!=0u)
+    {
+        Guard[0]=0u; DrawArgs[0]=0u; DrawArgs[1]=0u;
+    }
+}
+#endif

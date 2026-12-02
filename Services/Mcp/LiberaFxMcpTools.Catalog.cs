@@ -27,9 +27,37 @@ public sealed partial class LiberaFxMcpTools
                 export = "libera_graph_export_cpu_sprite_topology",
                 limitations = "One root CPU system and one Sprite Draw; no warmup, GPU, nested systems or stage I/O. CPU events and GPU rendering are not atomic; material opacity is not guaranteed."
             },
+            experimentalCpuSharedRibbonSprite = new
+            {
+                experimental = true, available = CpuParticleSchema.SharedRendererRolesAvailable,
+                verified = false, normalExport = false, engine = "Unreal only",
+                roleNode = CpuParticleSchema.SharedRendererRolesKind,
+                roleInputs = new[] { "ribbon", "sprite" },
+                rendererOutput = "cpu-renderer:{Sprite Draw GUID}; use libera_graph_describe_node_ports on the CPU Particle",
+                add = "libera_graph_add_shared_cpu_ribbon", remove = "libera_graph_remove_shared_cpu_ribbon",
+                export = "libera_graph_export_cpu_ribbon_sprite",
+                limitations = "One CPU system, two distinct Sprite Draws, Chain or Trail, Single or Cross, optional width profile and wave, capacity 1–256 and builtin:white Sprite texture. Spawnable Max Active Per Template is 1–32; Unreal checks its preallocated stream against a 32 MiB budget and stops both renderers if the frame exceeds capacity. Unreal explicit PIE authored-material preview or separately approved cooked Game only. No Unity/Godot, visual atomicity or verified rendering."
+            },
+            experimentalSpawnableCpuRibbon = new
+            {
+                experimental = true, verified = false, normalExport = false, engine = "Unreal only",
+                export = "libera_graph_export_spawnable_cpu_ribbon",
+                limitations = "One CPU Chain or Trail, Single/Cross, in a Spawnable-only hierarchy, optionally with a width profile and wave, including shared Sprite. Shared Sprite stream capacity is preallocated and budget-checked at play. Capture/Live stage values support Float, Bool, Vector3 and Vector4. Other particle systems, Graph Groups and Game I/O are rejected. PIE and cooked playback require separate authority."
+            },
+            experimentalSpawnableGpuRibbon = new
+            {
+                experimental = true, verified = false, normalExport = false, engine = "Unreal 5.8 DX12 cooked Game only",
+                export = "libera_graph_export_spawnable_gpu_ribbon",
+                limitations = "World/native axes, finite transforms and static emission. Unconnected Emitter Position defaults to Actor world translation; connected position is absolute. Rotation and scale are not automatically applied. World Origin changes fail closed; GPU float/LWC precision is not guaranteed. Local space and PIE material unavailable. One prototype per authored system serves all spawned instances; each has separate runtime ownership and resource budgets.",
+                topology = "Experimental shared GPU topology supports one Ribbon and builtin-white Sprite consumer; reusable topology across systems is not supported. Shared Chain/Trail cooked output is unverified."
+            },
             experimentalDraft = new
             {
                 editable = true, parameter = ParticleTopology.ParameterId, version = ParticleTopology.CurrentVersion,
+                create = "libera_graph_create_topology", rename = "libera_graph_rename_topology_draft",
+                remove = "libera_graph_delete_topology_draft",
+                attach = new[] { "libera_graph_add_shared_cpu_ribbon", "gpu_add_shared_ribbon_sprite" },
+                retainedCpuSettings = "A removed shared CPU Ribbon retains its profile, wave and Trail in suspendedRibbon. Re-adding restores them; generic edits cannot discard them except by explicitly deleting the draft.",
                 topology = new[] { "Trail", "Chain" }, ribbon = new[] { "Single", "Cross" },
                 width = "finite particle-size width multiplier in [0, 10000]; null removes the draft",
                 warning = ParticleTopology.UnsupportedMessage
@@ -40,9 +68,9 @@ public sealed partial class LiberaFxMcpTools
                 topology = "SequentialDiagnostic", version = ParticleTopology.DiagnosticVersion,
                 ribbon = new[] { "Single", "Cross" }, widthScale = "0..10000",
                 distanceCurve = "1..32 keys; normalized path distance 0..1; Constant, Linear or Cubic; private CPU diagnostics only",
-                widthWave = "optional root-only amplitude/distanceCycles/cyclesPerSecond/phaseCycles; seek unsupported",
+                widthWave = "optional amplitude/distanceCycles/cyclesPerSecond/phaseCycles; Spawnable waves use per-instance age; seek unsupported",
                 materialDisplayed = false,
-                trail = "optional root CPU per-particle actual capture history; maxParticles 1..64, maxPoints 2..8, minDistance 0.0001..10000; UE fixed budget may reject; death clears; reverse seek unsupported",
+                trail = "optional CPU per-particle actual capture history; Spawnable history is per instance; maxParticles 1..64, maxPoints 2..8, minDistance 0.0001..10000; UE fixed budget may reject; death clears; reverse seek unsupported",
                 warning = "Unverified Unreal PIE and separate Unity/Godot manual offscreen CPU diagnostics; cooked material remains Unreal-only. Ordinary export unsupported."
             },
             privateCpuOffscreenColorTest = new
@@ -64,6 +92,165 @@ public sealed partial class LiberaFxMcpTools
                 restrictions = "Unreal only; GPU requires UE 5.8 DX12 single GPU and identity placement. No normal export, Unity, Godot or seeking; actual playback and performance unverified."
             }
         }, JsonOptions);
+
+    [McpServerTool(Name = "libera_graph_create_topology", Destructive = false, OpenWorld = false)]
+    [Description("Create one undoable, system-scoped CPU or GPU topology draft. Attach the missing Ribbon or Sprite before export; topologies cannot be shared across systems.")]
+    public static Task<string> CreateTopology(ActiveGraphProvider activeGraph,
+        [Description("Particle system GUID in the current root or Spawnable-only graph, or its CPU Flow.")] string nodeId) =>
+        ChatMcpExecution.InvokeAsync(() =>
+        {
+            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty) throw new McpException("Supply the particle system GUID.");
+            try
+            {
+                var graph = SharedCpuRibbonGraph(activeGraph.Graph, id);
+                var node = graph.GetNode(id);
+                graph.CreateParticleTopologyDraft(node);
+                return JsonSerializer.Serialize(new { nodeId, topology = ParticleTopology.Read(node.Parameters), exportable = false }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or KeyNotFoundException)
+            { throw new McpException(ex.Message); }
+        });
+
+    [McpServerTool(Name = "libera_graph_rename_topology_draft", Destructive = false, OpenWorld = false)]
+    [Description("Rename or clear a system-scoped topology draft without changing its UUID.")]
+    public static Task<string> RenameTopologyDraft(ActiveGraphProvider activeGraph,
+        [Description("Particle system GUID in the current scope or its CPU Flow.")] string nodeId,
+        [Description("Display name, 1..128 non-control characters; null resets the default.")] string? name) =>
+        ChatMcpExecution.InvokeAsync(() =>
+        {
+            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty) throw new McpException("Supply the particle system GUID.");
+            try
+            {
+                var graph = SharedCpuRibbonGraph(activeGraph.Graph, id);
+                var node = graph.GetNode(id);
+                graph.SetParticleTopologyDraftName(node, name);
+                return JsonSerializer.Serialize(new { nodeId, topology = ParticleTopology.Read(node.Parameters) }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or KeyNotFoundException)
+            { throw new McpException(ex.Message); }
+        });
+
+    [McpServerTool(Name = "libera_graph_delete_topology_draft", Destructive = true, OpenWorld = false)]
+    [Description("Delete only a topology draft in the selected system; attached renderers and topologies are not deleted.")]
+    public static Task<string> DeleteTopologyDraft(ActiveGraphProvider activeGraph,
+        [Description("Particle system GUID in the current scope or its CPU Flow.")] string nodeId) =>
+        ChatMcpExecution.InvokeAsync(() =>
+        {
+            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty) throw new McpException("Supply the particle system GUID.");
+            try
+            {
+                var graph = SharedCpuRibbonGraph(activeGraph.Graph, id);
+                var node = graph.GetNode(id);
+                if (!graph.IsRibbonAuthoringScope || ParticleTopology.Read(node.Parameters)?.Version != ParticleTopology.CurrentVersion)
+                    throw new InvalidOperationException("The selected system has no topology draft.");
+                graph.SetParticleTopology(node, ParticleTopology.Encode(null));
+                return JsonSerializer.Serialize(new { nodeId, deleted = true }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or KeyNotFoundException)
+            { throw new McpException(ex.Message); }
+        });
+
+    [McpServerTool(Name = "libera_graph_add_shared_cpu_ribbon", Destructive = false, OpenWorld = false)]
+    [Description("Add the missing Ribbon or Sprite consumer in one undoable edit in the root or a Spawnable-only hierarchy. Keeps the existing renderer's UUID, name and existing Ribbon settings; a new Ribbon starts as Chain Single. Creates distinct renderer identities and explicit Ribbon/Sprite role pins. Chain/Trail, Single/Cross, width profiles and waves are supported; multiple Ribbon consumers are not. Export is experimental, unverified and Unreal-only.")]
+    public static Task<string> AddSharedCpuRibbon(ActiveGraphProvider activeGraph,
+        [Description("CPU Particle GUID in the current root or Spawnable-only graph, or its Flow.")] string nodeId) =>
+        ChatMcpExecution.InvokeAsync(() =>
+        {
+            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty)
+                throw new McpException("Supply the CPU Particle GUID.");
+            try
+            {
+                var graph = SharedCpuRibbonGraph(activeGraph.Graph, id);
+                var result = graph.AddSharedCpuRibbon(id);
+                return JsonSerializer.Serialize(new
+                {
+                    nodeId, result.RibbonRendererId, result.SpriteRendererId, result.RolesNodeId,
+                    verified = false, export = graph.IsRootGraph ? "libera_graph_export_cpu_ribbon_sprite" :
+                        "libera_graph_export_spawnable_cpu_ribbon",
+                    required = graph.IsRootGraph
+                        ? "Connect the Ribbon material input to its own Unreal Engine Material; set capacity 1..256."
+                        : "Connect the Ribbon material and map it in the full Spawnable scope. Unreal checks the preallocated Sprite stream budget at play; overflow stops both renderers."
+                }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
+            { throw new McpException(ex.Message); }
+        });
+
+    [McpServerTool(Name = "libera_graph_remove_shared_cpu_ribbon", Destructive = true, OpenWorld = false)]
+    [Description("Remove the experimental shared CPU Ribbon, role node and material input as one undoable edit. Retain the Sprite and complete topology, including ID, width profile, wave and Trail, as an unexportable draft. Adding a Ribbon restores those settings.")]
+    public static Task<string> RemoveSharedCpuRibbon(ActiveGraphProvider activeGraph,
+        [Description("CPU Particle GUID in the current root or Spawnable-only graph, or its Flow.")] string nodeId) =>
+        ChatMcpExecution.InvokeAsync(() =>
+        {
+            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty)
+                throw new McpException("Supply the CPU Particle GUID.");
+            try
+            {
+                var graph = SharedCpuRibbonGraph(activeGraph.Graph, id);
+                graph.RemoveSharedCpuRibbon(id);
+                return JsonSerializer.Serialize(new { nodeId, removed = true,
+                    topology = ParticleTopology.Read(graph.GetNode(id).Parameters), exportable = false }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
+            { throw new McpException(ex.Message); }
+        });
+
+    private static GraphWorkspaceViewModel SharedCpuRibbonGraph(GraphWorkspaceViewModel graph, Guid id)
+    {
+        var path = graph.CurrentGraphPath;
+        return graph.IsCpuParticleOverview && path.Count > 0 && path[^1] == id
+            ? graph.WorkspaceAtPath(path.Take(path.Count - 1).ToArray()) : graph;
+    }
+
+    [McpServerTool(Name = "libera_graph_set_cpu_ribbon_topology_name", Destructive = false, OpenWorld = false)]
+    [Description("Rename or clear a CPU Ribbon topology's display name in the current root or Spawnable-only scope, preserving its UUID and renderer roles. This is one undoable edit; a legacy topology without an ID receives one. The name is never a runtime binding.")]
+    public static Task<string> SetCpuRibbonTopologyName(ActiveGraphProvider activeGraph,
+        [Description("CPU Particle GUID in the current scope or its Flow.")] string nodeId,
+        [Description("Display name, 1..128 non-control characters; null resets to the localized default.")] string? name) =>
+        ChatMcpExecution.InvokeAsync(() =>
+        {
+            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty)
+                throw new McpException("Supply the CPU Particle GUID.");
+            try
+            {
+                var graph = SharedCpuRibbonGraph(activeGraph.Graph, id);
+                var node = graph.GetNode(id);
+                graph.SetCpuRibbonTopologyName(node, name);
+                var topology = ParticleTopology.Read(node.Parameters)!;
+                return JsonSerializer.Serialize(new { nodeId, topology.TopologyId, topology.TopologyName, verified = false }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or KeyNotFoundException)
+            { throw new McpException(ex.Message); }
+        });
+
+    [McpServerTool(Name = "libera_graph_inspect_cpu_ribbon_effect", ReadOnly = true, OpenWorld = false)]
+    [Description("Inspect authored CPU Ribbon topology, system, scope and renderer identities for the whole effect. Does not select a runtime instance, validate materials or claim playback verification. Multi-system export is experimental and Unreal-only.")]
+    public static Task<string> InspectCpuRibbonEffect(ActiveGraphProvider activeGraph) =>
+        ChatMcpExecution.InvokeAsync(() =>
+        {
+            try
+            {
+                var snapshot = activeGraph.Graph.Document.CreateSnapshot();
+                var selection = ExperimentalCpuRibbonAuthoring.Collect(snapshot);
+                var drafts = ParticleTopology.DescribeDrafts(snapshot).ToDictionary(draft => draft.NodeId);
+                return JsonSerializer.Serialize(new
+                {
+                    entries = selection.Entries.Select(entry => new
+                    {
+                        entry.TopologyId, topologyName = drafts[entry.SystemId].Settings.TopologyName,
+                        entry.ScopePath, entry.SystemId, entry.RibbonRendererId, entry.SpriteRendererId
+                    }),
+                    runtimeInstanceSelectionRequired = false,
+                    exportAvailable = ExperimentalCpuRibbonAuthoring.EffectExportAvailable,
+                    mixedExportAvailable = ExperimentalCpuRibbonAuthoring.MixedExportAvailable, verified = false,
+                    limitations = ExperimentalCpuRibbonAuthoring.MixedExportAvailable
+                        ? "Experimental Unreal 5.8 DX12 cooked Game source implementation; build, playback and pixels are unverified. Mixed output needs a GPU Ribbon. Child Force is source-connected for multi-system effects and single Spawnable CPU Ribbon. GPU actual-material PIE and Local, nonempty procedural resources, Fluid, standalone CPU Sprite-only systems and other CPU renderer kinds are unsupported. GPU large-world precision is not guaranteed."
+                        : "Experimental Unreal source implementation; build and playback are unverified. CPU/GPU mixing, standalone Sprite-only systems and other renderer kinds are unsupported."
+                }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or KeyNotFoundException)
+            { throw new McpException(ex.Message); }
+        });
 
     [McpServerTool(Name = "libera_graph_get_cpu_sprite_topology", ReadOnly = true, OpenWorld = false)]
     [Description("Read the explicitly authored private Unreal CPU Sprite alpha topology, or null when disabled. Not a general topology capability.")]
@@ -163,9 +350,9 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_set_cpu_ribbon_diagnostic", Destructive = false, OpenWorld = false)]
-    [Description("Enable or remove the root CPU Ribbon diagnostic as one undoable edit. Experimental and unverified; Unreal PIE or separate Unity/Godot manual offscreen vertex color, no material or texture, no normal export or general Trail/Chain support.")]
+    [Description("Enable or remove an experimental CPU Ribbon source in the root or a Spawnable-only hierarchy as one undoable edit. Spawnable export is Unreal-only, unverified and separate. No normal export or general Trail/Chain support.")]
     public static Task<string> SetCpuRibbonDiagnostic(ActiveGraphProvider activeGraph,
-        [Description("Root CPU Particle node GUID.")] string nodeId,
+        [Description("CPU Particle GUID in the current root or Spawnable-only graph.")] string nodeId,
         [Description("True enables the fixed diagnostic; false removes it.")] bool enabled) =>
         ChatMcpExecution.InvokeAsync(() =>
         {
@@ -176,15 +363,17 @@ public sealed partial class LiberaFxMcpTools
             { throw new McpException(ex.Message); }
             return JsonSerializer.Serialize(new
             {
-                nodeId, enabled, verified = false, purpose = "Unreal PIE or Unity/Godot manual offscreen vertex-color diagnostic",
+                nodeId, enabled, verified = false, purpose = graph.IsRootGraph
+                    ? "Unreal PIE or Unity/Godot manual offscreen vertex-color diagnostic"
+                    : "Unverified Unreal-only Spawnable material Ribbon source; use libera_graph_export_spawnable_cpu_ribbon",
                 normalExport = false, materialDisplayed = false
             }, JsonOptions);
         });
 
     [McpServerTool(Name = "libera_graph_set_cpu_ribbon_mode", Destructive = false, OpenWorld = false)]
-    [Description("Set an enabled root CPU experimental Ribbon source to Single or Cross as one undoable edit. Unreal PIE and Unity/Godot manual offscreen diagnostics or separately approved UE cooked material; unverified; preserves Chain or Trail; no normal export.")]
+    [Description("Set an enabled root or Spawnable-only CPU experimental Ribbon source to Single or Cross as one undoable edit. Spawnable export is Unreal-only and unverified; no normal export.")]
     public static Task<string> SetCpuRibbonMode(ActiveGraphProvider activeGraph,
-        [Description("Root CPU Particle node GUID.")] string nodeId,
+        [Description("CPU Particle GUID in the current root or Spawnable-only graph.")] string nodeId,
         [Description("Exact mode: Single or Cross.")] string mode) =>
         ChatMcpExecution.InvokeAsync(() =>
         {
@@ -203,9 +392,9 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_set_cpu_ribbon_trail", Destructive = false, OpenWorld = false)]
-    [Description("Switch the root CPU diagnostic Ribbon between sequential Chain and per-particle captured Trail, or update Trail limits, as one undoable edit. Unity/Godot are manual offscreen only; reverse seek and normal export unsupported; rendering unverified.")]
+    [Description("Switch an experimental CPU Ribbon between sequential Chain and per-particle captured Trail, or update Trail limits, as one undoable edit. Spawnable export keeps a separate Trail history per instance. Reverse seek and normal export unsupported; rendering unverified.")]
     public static Task<string> SetCpuRibbonTrail(ActiveGraphProvider activeGraph,
-        [Description("Enabled root CPU Particle node GUID.")] string nodeId,
+        [Description("Enabled CPU Particle GUID in the current root or Spawnable-only graph.")] string nodeId,
         [Description("True enables or updates Trail; false selects sequential Chain.")] bool enabled,
         [Description("Maximum live particles, 1..64.")] int maxParticles = 32,
         [Description("Maximum points per particle, 2..8.")] int maxPoints = 8,
@@ -224,9 +413,9 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_set_cpu_ribbon_width_profile", Destructive = false, OpenWorld = false)]
-    [Description("Set the private CPU Ribbon width scale and normalized per-path distance curve as one undoable edit, preserving an enabled wave. Pass null keys only for an explicit constant identity curve; empty or invalid curves are rejected. Unity/Godot diagnostics are manual offscreen only; GPU nodes and normal export are unsupported.")]
+    [Description("Set the experimental CPU Ribbon width scale and normalized per-path distance curve as one undoable edit in the root or a Spawnable-only hierarchy. Pass null keys only for an explicit constant identity curve; empty or invalid curves are rejected. GPU nodes and normal export are unsupported.")]
     public static Task<string> SetCpuRibbonWidthProfile(ActiveGraphProvider activeGraph,
-        [Description("Enabled root CPU Particle node GUID.")] string nodeId,
+        [Description("Enabled CPU Particle GUID in the current root or Spawnable-only graph.")] string nodeId,
         [Description("Finite particle width multiplier in [0,10000].")] double widthScale,
         [Description("Null for identity, or 1..32 ordered keys with distance, value, inSlope, outSlope, inWeight, outWeight, and interpolation (Constant, Linear or Cubic).")] JsonElement? keys = null) =>
         ChatMcpExecution.InvokeAsync(() =>
@@ -272,9 +461,9 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_set_cpu_ribbon_width_wave", Destructive = false, OpenWorld = false)]
-    [Description("Enable or remove the root CPU Ribbon width wave as one undoable edit. Null removes the wave; enabling without a width profile creates an explicit identity curve. Unity/Godot diagnostics are manual offscreen only; seek unsupported; unverified.")]
+    [Description("Enable or remove an experimental CPU Ribbon width wave as one undoable edit. Null removes it; enabling without a profile creates an identity curve. Spawnable waves begin at each instance's spawn time. Seek unsupported; unverified.")]
     public static Task<string> SetCpuRibbonWidthWave(ActiveGraphProvider activeGraph,
-        [Description("Enabled root CPU Particle node GUID.")] string nodeId,
+        [Description("Enabled CPU Particle GUID in the current root or Spawnable-only graph.")] string nodeId,
         [Description("Null or exactly {amplitude,distanceCycles,cyclesPerSecond,phaseCycles}.")] JsonElement? wave = null) =>
         ChatMcpExecution.InvokeAsync(() =>
         {
@@ -307,7 +496,7 @@ public sealed partial class LiberaFxMcpTools
     [McpServerTool(Name = "libera_graph_reset_cpu_ribbon_width_profile", Destructive = false, OpenWorld = false)]
     [Description("Remove the CPU Ribbon width profile and wave, restoring the legacy unit width in one undoable edit.")]
     public static Task<string> ResetCpuRibbonWidthProfile(ActiveGraphProvider activeGraph,
-        [Description("Enabled root CPU Particle node GUID.")] string nodeId) =>
+        [Description("Enabled CPU Particle GUID in the current root or Spawnable-only graph.")] string nodeId) =>
         ChatMcpExecution.InvokeAsync(() =>
         {
             try
@@ -397,7 +586,18 @@ public sealed partial class LiberaFxMcpTools
         {
             var node = FindNode(activeGraph.Graph, nodeId);
             var result = new JsonObject();
-            AddPorts(result, node.Definition, node.HasPorts);
+            var definition = node.Definition;
+            if (!CpuParticleSchema.SharedRendererRolesAvailable && CpuParticleSchema.IsContainer(definition.Kind))
+            {
+                var visible = node.OutputPorts.Select(port => port.Id).ToHashSet(StringComparer.Ordinal);
+                definition = definition with
+                {
+                    OutputPorts = definition.OutputPorts?.Where(port =>
+                        !port.Id.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal) ||
+                        visible.Contains(port.Id)).ToArray()
+                };
+            }
+            AddPorts(result, definition, node.HasPorts);
             result["parameters"] = JsonSerializer.SerializeToNode(node.Definition.Parameters.Where(parameter => !parameter.Hidden), JsonOptions);
             return result.ToJsonString(JsonOptions);
         });

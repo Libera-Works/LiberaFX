@@ -123,7 +123,11 @@ void limitsAndStationary()
         std::numeric_limits<double>::quiet_NaN(), history) == Result::NonFinite && !history);
     auto child = domain();
     child.instance = 1;
-    assert(CpuTrailHistory::create(child, 1, 2, 1, history) == Result::InvalidArgument && !history);
+    auto childHistory = std::unique_ptr<CpuTrailHistory>{};
+    assert(CpuTrailHistory::create(child, 1, 2, 1, childHistory) == Result::Ok && childHistory);
+    auto particleDomain = domain();
+    particleDomain.particle = 1;
+    assert(CpuTrailHistory::create(particleDomain, 1, 2, 1, history) == Result::InvalidArgument && !history);
     assert(CpuTrailHistory::create(domain(), 1, 2, 1, history) == Result::Ok);
     auto value = node(1, 0);
     auto valueStyle = style(value, 1, 1);
@@ -149,7 +153,9 @@ void limitsAndStationary()
     assert(history->stage(&value, &valueStyle, 1, 0, 7) == Result::Ok);
     assert(history->rebind(domain()) == Result::Busy);
     history->discard();
-    assert(history->rebind(child) == Result::InvalidArgument);
+    // Rebinding to a Spawnable instance clears the previous scope's history.
+    assert(history->rebind(child) == Result::Ok && history->view().nodeCount == 0);
+    assert(history->rebind(particleDomain) == Result::InvalidArgument);
 }
 
 void headThresholdAndAnchorEviction()

@@ -23,6 +23,7 @@
 #include "Widgets/Text/STextBlock.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/internal/LbCpuRibbonPackageInternal.h"
+#include <vector>
 
 #define LOCTEXT_NAMESPACE "LibraCpuRibbonComponentDetails"
 
@@ -45,7 +46,8 @@ FGuid RibbonGuid(const uint8* bytes)
 
 bool LibraCpuRibbonComponentUI::HasAuthoredMaterial(const ULibraEffectComponent* component)
 {
-    return IsValid(component) && IsValid(component->Package) && component->Package->GetPrivateRibbonAuthority() &&
+    return IsValid(component) && IsValid(component->Package) &&
+        (component->Package->GetPrivateRibbonAuthority() || component->Package->IsPrivateCpuRibbonEffect()) &&
         component->Package->GetPrivateRibbonContract() == ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1;
 }
 
@@ -65,7 +67,34 @@ bool LibraCpuRibbonComponentUI::FindUniqueApprovedProject(const ULibraSpawnableA
     auto package = liberafx::SpawnablePackage{};
     auto descriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
     auto* material = static_cast<UMaterialInterface*>(nullptr);
-    if (!source.LoadPrivateCpuRibbon(package, descriptor, material, error) ||
+    // Experimental LFRD 18/19 effect: a candidate must approve every CPU entry
+    // (AuthorizesCpuDirectEffectArtifact), never only one of them.
+    const auto effect = source.IsPrivateCpuRibbonEffect();
+    auto effectKeys = TArray<FLibraCpuRibbonEffectArtifactKey>{};
+    if (effect)
+    {
+        auto entries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
+        auto materials = TArray<UMaterialInterface*>{};
+        if (!source.LoadPrivateCpuRibbonEffect(package, entries, materials, error) || entries.empty())
+        {
+            if (error.IsEmpty())
+            {
+                error = TEXT("The effect package could not be read. / effectパッケージを読み込めません。");
+            }
+            return false;
+        }
+        for (const auto& entry : entries)
+        {
+            if (RibbonGuid(entry.projectId.data()) != readyProject)
+            {
+                error = TEXT("The package does not match the ready Unreal project. / パッケージが登録済みプロジェクトと一致しません。");
+                return false;
+            }
+            effectKeys.Add({RibbonGuid(entry.systemId.data()), RibbonGuid(entry.rendererId.data()),
+                RibbonGuid(entry.materialResourceId.data())});
+        }
+    }
+    else if (!source.LoadPrivateCpuRibbon(package, descriptor, material, error) ||
         RibbonGuid(descriptor.projectId.data()) != readyProject)
     {
         if (error.IsEmpty())
@@ -85,11 +114,14 @@ bool LibraCpuRibbonComponentUI::FindUniqueApprovedProject(const ULibraSpawnableA
         }
         auto ignored = FString{};
         auto digest = FString{};
-        if (!source.IsPrivateRibbonAuthorizedBy(candidate, ignored) ||
-            !candidate->AuthorizesCpuDirectArtifact(readyProject,
+        const auto artifactApproved = effect
+            ? candidate->AuthorizesCpuDirectEffectArtifact(readyProject, &source, effectKeys,
+                source.GetPrivateRibbonSha256(), digest, ignored)
+            : candidate->AuthorizesCpuDirectArtifact(readyProject,
                 RibbonGuid(descriptor.systemId.data()), RibbonGuid(descriptor.rendererId.data()),
                 RibbonGuid(descriptor.materialResourceId.data()), &source,
-                source.GetPrivateRibbonSha256(), digest, ignored))
+                source.GetPrivateRibbonSha256(), digest, ignored);
+        if (!source.IsPrivateRibbonAuthorizedBy(candidate, ignored) || !artifactApproved)
         {
             continue;
         }

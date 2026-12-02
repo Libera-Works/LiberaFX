@@ -69,7 +69,8 @@ public sealed partial class VfxProgram
 
     internal static VfxProgram CompileForPackage(GraphSnapshot graph, out byte[] renderConfiguration,
         IReadOnlyDictionary<Guid, Guid>? signalTypeOverrides = null,
-        IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null)
+        IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null,
+        IReadOnlySet<Guid>? privateGpuRibbonIds = null)
     {
         ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
@@ -111,7 +112,7 @@ public sealed partial class VfxProgram
             return port with { RuntimeNodeIds = outputs.Select(output => output.NodeId).ToArray() };
         }).ToArray();
         graph = RenderProgramBindings.LowerGpuBursts(graph);
-        renderConfiguration = RenderProgramBindings.CreateSceneForPackage(graph, 0, resourceContext, options);
+        renderConfiguration = RenderProgramBindings.CreateSceneForPackage(graph, 0, resourceContext, options, privateGpuRibbonIds);
         graph = SequenceSchema.Lower(graph);
         var nodes = Flatten(graph)
             .Where(node => node.Kind != GraphNodeKind.Comment && node.Kind != GraphNodeKind.GraphGroup &&

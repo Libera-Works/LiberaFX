@@ -25,7 +25,8 @@ internal static class ExperimentalGpuRibbonDelivery
         CompileCore(graph, resolver, systemId, sequence, allowCrossCarrier: false);
 
     private static (byte[] Delivery, byte[] Manifest) CompileCore(GraphSnapshot graph,
-        ResourceIdentityResolver resolver, Guid systemId, long sequence, bool allowCrossCarrier)
+        ResourceIdentityResolver resolver, Guid systemId, long sequence, bool allowCrossCarrier,
+        IReadOnlyList<Guid>? materialScope = null)
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(resolver);
@@ -35,10 +36,17 @@ internal static class ExperimentalGpuRibbonDelivery
             graph.ResourceIdentities is { } identities && !ResourceIdentityStore.ContentEquals(identities, resolver.Document))
             throw new InvalidDataException("Private GPU Ribbon target, source snapshot or sequence is invalid.");
         var state = GpuParticleEditorService.ReadState(system);
+        var shared = state.Program.SharedTopology;
+        if (shared is not null && !GpuParticleEditorService.SharedRibbonExportAvailable)
+            throw new InvalidDataException("Shared GPU Ribbon and Sprite export is not yet available.");
+        if (shared is not null && !allowCrossCarrier)
+            throw new InvalidDataException("Shared GPU Ribbon and Sprite require a cooked carrier.");
         if ((state.RibbonMode is not null || state.RibbonWidthProfile is not null || state.RibbonTrail is not null) && !allowCrossCarrier)
             throw new InvalidDataException("This raw GPU material package does not support Cross, width profiles or Trail.");
         var definition = GraphNodeDefinition.Find(material.Kind)!;
-        var binding = PrivateRibbonResourceDelivery.ResolveRootMaterial(resolver, material.Id);
+        var binding = materialScope is null
+            ? PrivateRibbonResourceDelivery.ResolveRootMaterial(resolver, material.Id)
+            : ResolveScopedMaterial(resolver, material.Id, materialScope);
         if (binding.Binding.Format != "unreal.object-path" ||
             binding.Binding.Value.Length > 1024 ||
             !Regex.IsMatch(binding.Binding.Value, @"^/[A-Za-z0-9_]+(?:/[A-Za-z0-9_]+)+\.[A-Za-z0-9_]+$",
@@ -54,6 +62,10 @@ internal static class ExperimentalGpuRibbonDelivery
         if (backendErrors.Count != 0) throw new GpuValidationException(backendErrors);
         var renderer = state.Program.Flow[2];
         var rendererId = renderer.RendererId!.Value;
+        var sprite = shared is null ? null : state.Program.Flow[3];
+        if (shared is not null && (shared.Id == systemId || rendererId == systemId ||
+            sprite!.RendererId == systemId))
+            throw new InvalidDataException("GPU system, topology and renderer identities must be distinct.");
         var shader = compiled.EmitUsf();
         using var metadata = JsonDocument.Parse(compiled.ExportMetadataJson(ShaderFormat.Usf));
         object descriptor = new
@@ -81,6 +93,29 @@ internal static class ExperimentalGpuRibbonDelivery
                 extended["trail"] = JsonSerializer.SerializeToNode(state.RibbonTrail, Json);
             descriptor = extended;
         }
+        if (shared is not null)
+        {
+            var extended = JsonSerializer.SerializeToNode(descriptor, Json)!.AsObject();
+            extended["sharedTopology"] = JsonSerializer.SerializeToNode(new
+            {
+                topologyId = shared.Id, spriteRendererId = sprite!.RendererId!.Value, spriteFlowId = sprite.Id
+            }, Json);
+            descriptor = extended;
+        }
+        var ribbonBinding = JsonSerializer.SerializeToNode(new
+        {
+            flowId = renderer.Id, rendererId, renderer = "private:ordered-ribbon",
+            material = binding.Binding.Value, projectId = resolver.Project.ProjectId,
+            materialResourceId = binding.Use.ResourceId, materialContract = MaterialContract
+        }, Json)!.AsObject();
+        if (shared is not null) ribbonBinding["topologyId"] = JsonValue.Create(shared.Id);
+        var rendererBindings = new List<JsonNode> { ribbonBinding };
+        if (shared is not null)
+            rendererBindings.Add(JsonSerializer.SerializeToNode(new
+            {
+                flowId = sprite!.Id, rendererId = sprite.RendererId!.Value,
+                renderer = "private:shared-sprite", material = "builtin:white", topologyId = shared.Id
+            }, Json)!);
         var program = new
         {
             programSequence = sequence, nodeId = systemId, canonicalJson = compiled.CanonicalJson,
@@ -91,17 +126,9 @@ internal static class ExperimentalGpuRibbonDelivery
                 base64 = Convert.ToBase64String(kernel.SerializeLittleEndian())
             }).ToArray(),
             resourceAssetPaths = new Dictionary<string, string>(), rendererBindingsVersion = 4,
-            rendererBindings = new[]
-            {
-                new
-                {
-                    flowId = renderer.Id, rendererId, renderer = "private:ordered-ribbon",
-                    material = binding.Binding.Value, projectId = resolver.Project.ProjectId,
-                    materialResourceId = binding.Use.ResourceId, materialContract = MaterialContract
-                }
-            }
+            rendererBindings
         };
-        var delivery = JsonSerializer.SerializeToUtf8Bytes(new { format = "LFGD", version = 1, descriptor, program }, Json);
+        var delivery = JsonSerializer.SerializeToUtf8Bytes(new { format = "LFGD", version = shared is null ? 1 : 2, descriptor, program }, Json);
         var manifest = PrivateRibbonResourceDelivery.CreateManifest(delivery, resolver.Project, systemId,
             rendererId, binding, MaterialContract);
         return (delivery, manifest);
@@ -149,9 +176,34 @@ internal static class ExperimentalGpuRibbonDelivery
     }
 
     internal static (byte[] Package, byte[] Manifest) CompileCookedCarrier(GraphSnapshot graph,
-        ResourceIdentityResolver resolver, Guid systemId)
+        ResourceIdentityResolver resolver, Guid systemId) =>
+        CompileCookedCarrierCore(graph, resolver, systemId, null);
+
+    internal static (byte[] Package, byte[] Manifest) CompileScopedCookedCarrier(GraphSnapshot graph,
+        ResourceIdentityResolver resolver, Guid systemId, IReadOnlyList<Guid> materialScope) =>
+        CompileCookedCarrierCore(graph, resolver, systemId, materialScope);
+
+    private static PrivateRibbonResourceDelivery.Material ResolveScopedMaterial(
+        ResourceIdentityResolver resolver, Guid materialId, IReadOnlyList<Guid> scope)
     {
-        var (delivery, sourceManifest) = CompileCore(graph, resolver, systemId, 0, allowCrossCarrier: true);
+        var uses = resolver.Document.Uses.Where(use => use.NodeId == materialId &&
+            use.Location == "material:0" && ResourceIdentityScope.Equal(use.InstancePath, scope)).ToArray();
+        if (materialId == Guid.Empty || uses.Length != 1 || uses[0].ResourceId == Guid.Empty ||
+            resolver.Document.ParameterUses.Any(use => use.NodeId == materialId &&
+                ResourceIdentityScope.Equal(use.InstancePath, scope)))
+            throw new InvalidDataException("A GPU Ribbon prototype needs one scoped material mapping without parameter overrides.");
+        var resolution = resolver.ResolveResource(uses[0].ResourceId, "material");
+        if (resolution.Status != ResourceResolutionStatus.Resolved || resolution.Binding is null)
+            throw new InvalidDataException("The scoped GPU Ribbon material mapping is unavailable or unsupported.");
+        // The prototype is a root-local carrier; the whole-effect mapping remains scoped.
+        return new(resolver.Project, uses[0] with { InstancePath = null }, resolution.Binding);
+    }
+
+    private static (byte[] Package, byte[] Manifest) CompileCookedCarrierCore(GraphSnapshot graph,
+        ResourceIdentityResolver resolver, Guid systemId, IReadOnlyList<Guid>? materialScope)
+    {
+        var (delivery, sourceManifest) = CompileCore(graph, resolver, systemId, 0, allowCrossCarrier: true,
+            materialScope: materialScope);
         if (delivery.Length > 16 * 1024 * 1024 - 28)
             throw new InvalidDataException("GPU cooked Ribbon package exceeds its limit.");
         try { using var validated = JsonDocument.Parse(delivery, new JsonDocumentOptions { MaxDepth = 32 }); }

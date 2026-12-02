@@ -29,6 +29,8 @@ public enum GpuSpawnShapeKind { Point, Box, Sphere, Circle }
 public sealed record GpuProgram
 {
     public int Version { get; init; } = 1;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuSharedTopology? SharedTopology { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool TransformEmitterShape { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -44,6 +46,7 @@ public sealed record GpuProgram
     public List<KernelGraph> Kernels { get; init; } = [];
     public List<FlowStep> Flow { get; init; } = [];
 }
+public sealed record GpuSharedTopology(Guid Id, string Name);
 public sealed record AttributeDeclaration(string Id, GpuType Type)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -153,6 +156,8 @@ public sealed record FlowStep
     public string? Resource { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? RendererId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? TopologyId { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuSpawnShapeSettings? SpawnShape { get; init; }
 }

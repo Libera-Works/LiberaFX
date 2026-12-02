@@ -131,6 +131,13 @@ public sealed partial class GraphWorkspaceViewModel
             error = "Comment nodes do not have ports.";
             return false;
         }
+        if (!CpuParticleSchema.SharedRendererRolesAvailable &&
+            (sourcePortId?.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal) == true ||
+             CpuParticleSchema.Name(target.Definition.Kind) == CpuParticleSchema.SharedRendererRolesKind))
+        {
+            error = LocalizationService.Shared.Get("Cpu.SharedRoles.Help");
+            return false;
+        }
         if (target.Definition.InputPorts is { } ports)
         {
             targetPortId ??= ports.FirstOrDefault()?.Id;

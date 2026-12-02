@@ -158,6 +158,25 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
         (Nodes.Contains(node) || ReferenceEquals(ContainingSpawnable, node));
 
     public bool IsRootGraph => _graphPath.Count == 0;
+    public bool IsDirectSpawnableGraph => _graphPath.Count == 1 &&
+        _rootSnapshot.Nodes.Any(node => node.Id == _graphPath[0] && node.Kind == GraphNodeKind.SpawnableGroup);
+    public bool IsSpawnableOnlyGraph
+    {
+        get
+        {
+            if (_graphPath.Count == 0) return false;
+            var graph = _rootSnapshot;
+            foreach (var id in _graphPath)
+            {
+                var node = graph.Nodes.FirstOrDefault(item => item.Id == id);
+                if (node?.Kind != GraphNodeKind.SpawnableGroup || node.ChildGraph is not { } child)
+                    return false;
+                graph = child;
+            }
+            return true;
+        }
+    }
+    public bool IsRibbonAuthoringScope => IsRootGraph || IsSpawnableOnlyGraph;
     public IReadOnlyList<Guid> CurrentGraphPath => _graphPath.ToArray();
 
     public bool AutoDestroyWhenIdle
@@ -339,9 +358,13 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
             else
             {
                 var changed = (e.OldItems?.Cast<GraphConnectionViewModel>() ?? [])
-                    .Concat(e.NewItems?.Cast<GraphConnectionViewModel>() ?? []);
+                    .Concat(e.NewItems?.Cast<GraphConnectionViewModel>() ?? []).ToArray();
                 foreach (var node in changed.SelectMany(connection => new[] { connection.Source, connection.Target })
-                             .Distinct().Where(node => Nodes.Contains(node) && node.HasAdvanced))
+                             .Distinct().Where(node => Nodes.Contains(node) && (node.HasAdvanced ||
+                                 !CpuParticleSchema.SharedRendererRolesAvailable &&
+                                 changed.Any(connection => connection.Source == node &&
+                                     connection.SourcePortId?.StartsWith(CpuParticleSchema.RendererReferencePrefix,
+                                         StringComparison.Ordinal) == true))))
                     node.RefreshAdvancedPresentation();
             }
             RefreshSelectedConnections();

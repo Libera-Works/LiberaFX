@@ -4,13 +4,20 @@ Source-only checkpoint. No build, test execution, shader compilation, UE/editor
 launch, pixels, performance or lifetime-stress observation. No acceptance closed.
 Do not publish this internal implementation note as a supported capability.
 
+2026-12-02 continuation: the cooked identity-placement restriction described
+below is superseded by GPU-RIBBON-UE-SPAWNABLE-PRIVATE.txt. Finite actor
+translation supplies an unconnected spawn Position default only; authored
+absolute Position/history and rotation/scale are not transformed. PIE color
+preview retains identity placement and actual-material PIE remains closed.
+Capture/Live input and cooked Chain topology/geometry work are source-only.
+
 Author goal and current boundary
 -------------------------------
 Try an already exported/imported LFXP9/11/13/15 GPU Ribbon actual-material asset
 on the existing Libra Effect Component in PIE. This checkpoint does NOT open
 PIE: Component PlayCookedGpuRibbon, authority Issue and native Begin still reject
-Editor/PIE. Identity placement, immutable cooked-host and native code-lifetime
-restrictions remain. No UI/MCP mode, new approval format or extra import added.
+Editor/PIE. Immutable cooked-host and native code-lifetime restrictions remain.
+No new PIE UI/MCP mode, approval format or import was added at this checkpoint.
 No user project/settings touched. No safe running test project was supplied or
 launched. Target source inspected locally: UE5.8, DX12, single GPU.
 
@@ -265,3 +272,11 @@ or production fence acceptance is established by this fixture.
 Actual full binding/material draw, shader/proxy replacement during recording,
 Stop during execution, multiple generations/views, normal/compact/bindless UBs,
 texture streaming/reimport and delayed consumer-fence retirement remain pending.
+
+Current cooked-only uniform-instance extension
+--------------------------------------------
+GPU-RIBBON-UE-CONSTANT-MATERIAL-PRIVATE.txt records the new exact
+UMaterialInstanceConstant leaf/ancestor pins, existing-owner uniform fingerprint
+and unchanged LIVE leaf-proxy binding. No DEV snapshot is connected to playback.
+PIE remains closed; draw-time short borrowing is a future coherent-consumer
+redesign, not ownership of the current scope-long raw native material resource.

@@ -143,6 +143,50 @@ bool ULibraGpuEffectRuntime::BeginGpuRibbonPlaybackVerification()
 #include "LibraGpuRibbonBegin.inc"
 #include "LibraGpuRibbonPreviewBegin.inc"
 
+bool ULibraGpuEffectRuntime::SetPrivateRibbonEmitterInputs(
+    const FVector3f& position, const FMatrix44f& rows)
+{
+    check(IsInGameThread());
+    const auto control = State ? State->GpuRibbonPlayback : nullptr;
+    auto error = FString{};
+    if (!State || !State->PrivateGpuRibbonPlayback.load() || !control || !control->Material ||
+        position.ContainsNaN() || !IsFiniteAffineDrawTransform(rows) ||
+        GetPrivateRibbonFailure(error))
+    {
+        // A rejected replacement must not leave the previous input/geometry
+        // eligible for presentation. Stop preserves actual fence retirement.
+        Stop();
+        LastError = error.IsEmpty()
+            ? TEXT("Private World GPU Ribbon inputs require a live cooked material scope, finite FloatX3 position and finite affine Matrix rows.")
+            : error;
+        return false;
+    }
+    // Validate the WHOLE snapshot first. No shared asset/program mutation,
+    // generation reset, RT reference to the Host, or implicit local transform.
+    control->EmitterPosition = position;
+    control->EmitterRows = rows;
+    control->bHasEmitterInputs = true;
+    LastError.Reset();
+    return true;
+}
+
+bool ULibraGpuEffectRuntime::RefreshPrivateRibbonPresentation()
+{
+    check(IsInGameThread());
+    auto error = FString{};
+    if (GetPrivateRibbonFailure(error) || !State->GpuRibbonPlayback->Material)
+    {
+        Stop(); // Both consumers close; physical work keeps its real fences.
+        LastError = error.IsEmpty()
+            ? TEXT("View-only GPU Ribbon regeneration requires the cooked material path, not the frozen PIE diagnostic.")
+            : error;
+        return false;
+    }
+    State->GpuRibbonPlayback->RefreshVisibilityOnGameThread();
+    LastError.Reset();
+    return true;
+}
+
 void ULibraGpuEffectRuntime::TickGpuRibbonPlayback(float deltaTime,float emissionDelta)
 {
     check(IsInGameThread());
@@ -168,13 +212,16 @@ void ULibraGpuEffectRuntime::TickGpuRibbonPlayback(float deltaTime,float emissio
         state->ScopeEpoch->close();
     }
     auto position=FVector3f::ZeroVector;
-    // Validate exact identity on GT before recording. Do not silently narrow
-    // or rebase a moved actor, or post-transform sealed World history.
+    // Sample the actor's default emitter on GT before recording. Neither this
+    // default nor a connected input transforms committed World history.
     const auto placementSupported=Owner.IsValid() &&
-        LibraGpuPrivate::captureWorldRibbonEmitterPosition(Owner->GetActorTransform(),position);
+        LibraGpuPrivate::captureWorldRibbonEmitterPosition(Owner->GetActorTransform(), position,
+            control && bool(control->Preview));
     if (control && (!placementSupported || ((control->Material || control->Preview) &&
         (!Owner.IsValid() || !Owner->GetWorld() ||
-            Owner->GetWorld()->Scene != control->TargetScene || Owner->IsHidden()))))
+            Owner->GetWorld()->Scene != control->TargetScene ||
+            Owner->GetWorld()->OriginLocation != control->TargetWorldOrigin ||
+            (control->Preview && Owner->IsHidden())))))
     {
         control->Failure.store(21);
         control->Admission->close();
@@ -195,7 +242,7 @@ void ULibraGpuEffectRuntime::TickGpuRibbonPlayback(float deltaTime,float emissio
         }
         if (!placementSupported)
         {
-            LastError=LibraGpuPrivate::worldRibbonPlacementError();
+            LastError=LibraGpuPrivate::worldRibbonPlacementError(control && bool(control->Preview));
         }
         return;
     }
@@ -207,12 +254,17 @@ void ULibraGpuEffectRuntime::TickGpuRibbonPlayback(float deltaTime,float emissio
         LastError=TEXT("Private GPU Ribbon recording backlog exceeded; frame not admitted, reset required.");
         return;
     }
+    if (control->bHasEmitterInputs)
+    {
+        position = control->EmitterPosition;
+    }
+    const auto emitterRows = control->bHasEmitterInputs ? control->EmitterRows : EmitterTransform;
     const auto rate=DynamicSpawnRate>=0?DynamicSpawnRate:double(SpawnPerSecond);
     const auto time=control->Time+deltaTime;
     const auto amount=control->Remainder+rate*FMath::Min(deltaTime,emissionDelta);
     if (!FMath::IsFinite(rate) || rate<0 || !FMath::IsFinite(time) || time>MAX_flt ||
         !FMath::IsFinite(amount) || position.ContainsNaN() ||
-        !IsFiniteAffineDrawTransform(EmitterTransform) || control->Frame==MAX_uint32)
+        !IsFiniteAffineDrawTransform(emitterRows) || control->Frame==MAX_uint32)
     {
         LastError=TEXT("Private GPU Ribbon input/clock/count is unsupported; nothing recorded.");
         control->Failure.store(4);
@@ -239,7 +291,7 @@ void ULibraGpuEffectRuntime::TickGpuRibbonPlayback(float deltaTime,float emissio
     auto frame=FLibraGpuFrame{};
     frame.SpawnStart=control->Cursor; frame.SpawnCount=count; frame.Frame=ordinal;
     frame.Delta=deltaTime; frame.Time=float(time); frame.Seed=uint32(EmitterSeed);
-    frame.Position=position; frame.EmitterTransform=EmitterTransform; // Owned complete input snapshot.
+    frame.Position=position; frame.EmitterTransform=emitterRows; // Owned complete input snapshot.
     control->InFlight.fetch_add(1);
     ENQUEUE_RENDER_COMMAND(LibraGpuRibbonPlayback)(
         [state,control,scope,ordinal,frame,physical](FRHICommandListImmediate& commands)
@@ -293,18 +345,26 @@ bool ULibraGpuEffectRuntime::GetPrivateRibbonFailure(FString& error) const
     const auto control = State ? State->GpuRibbonPlayback : nullptr;
     auto position = FVector3f::ZeroVector;
     const auto placementSupported = Owner.IsValid() &&
-        LibraGpuPrivate::captureWorldRibbonEmitterPosition(Owner->GetActorTransform(), position);
+        LibraGpuPrivate::captureWorldRibbonEmitterPosition(Owner->GetActorTransform(), position,
+            control && bool(control->Preview));
     if (!control || (!control->Material && !control->Preview) || control->Failure.load() != 0 ||
         !liberafx::gpu::captureGeneration(State->ScopeEpoch).isCurrent() ||
         (control->Material && !control->Material->MatchesOnGameThread()) ||
         (control->Preview && (!control->Preview->current() || !control->PreviewSource.IsValid() ||
             !control->PreviewProject.IsValid() || !control->PreviewAuthority.IsValid())) || !Owner.IsValid() ||
         !Owner->GetWorld() || Owner->GetWorld()->Scene != control->TargetScene ||
-        Owner->IsHidden() || !placementSupported)
+        Owner->GetWorld()->OriginLocation != control->TargetWorldOrigin ||
+        (control->Preview && Owner->IsHidden()) || !placementSupported)
     {
         if (!placementSupported)
         {
-            error = LibraGpuPrivate::worldRibbonPlacementError();
+            error = LibraGpuPrivate::worldRibbonPlacementError(control && bool(control->Preview));
+            return true;
+        }
+        if (control && Owner.IsValid() && Owner->GetWorld() &&
+            Owner->GetWorld()->OriginLocation != control->TargetWorldOrigin)
+        {
+            error = TEXT("GPU Ribbon World origin changed during playback; absolute World particles/Trail are not silently rebased. Stop and explicitly replay with a fresh scope.");
             return true;
         }
         if (control && control->Preview && LastError.IsEmpty())

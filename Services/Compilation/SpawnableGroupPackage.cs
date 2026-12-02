@@ -82,7 +82,17 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     }
 
     public static SpawnableGroupPackage Compile(GraphSnapshot graph, bool includePreviewSignalKeys = false,
-        IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null)
+        IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null) =>
+        CompileCore(graph, includePreviewSignalKeys, resourceContext, options, null);
+
+    internal static SpawnableGroupPackage CompileWithPrivateGpuRibbons(GraphSnapshot graph,
+        IRenderResourceBindingContext resourceContext,
+        IReadOnlyDictionary<Guid, GpuRibbonProgramReference> privateRibbonPrograms) =>
+        CompileCore(graph, false, resourceContext, null, privateRibbonPrograms);
+
+    private static SpawnableGroupPackage CompileCore(GraphSnapshot graph, bool includePreviewSignalKeys,
+        IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options,
+        IReadOnlyDictionary<Guid, GpuRibbonProgramReference>? privateRibbonPrograms)
     {
         VfxProgram.ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
@@ -100,8 +110,23 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var templates = new List<SpawnableTemplate>();
         var destroyRoutes = new List<SpawnableDestroyRoute>();
         var signalRoutes = new List<SpawnableSignalRoute>();
+        var usedRibbonPrograms = new HashSet<Guid>();
         var hasDeferredSignals = false;
         var hasChildDeferredSignals = false;
+
+        IReadOnlyDictionary<Guid, GpuRibbonProgramReference>? ScopeRibbons(GraphSnapshot scope)
+        {
+            if (privateRibbonPrograms is null) return null;
+            var found = new Dictionary<Guid, GpuRibbonProgramReference>();
+            foreach (var node in GpuProgramDeliveryService.Containers(scope))
+                if (privateRibbonPrograms.TryGetValue(node.Id, out var reference))
+                {
+                    if (!usedRibbonPrograms.Add(node.Id))
+                        throw new InvalidDataException("A GPU Ribbon identity occurs in more than one execution scope.");
+                    found.Add(node.Id, reference);
+                }
+            return found;
+        }
 
         ScopeBuild BuildScope(GraphSnapshot source, Guid? ownerContainerId, IRenderResourceBindingContext? scopeResources)
         {
@@ -127,7 +152,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             foreach (var pair in cpu.SignalTypes) signalTypes = AddSignalType(signalTypes, pair.Key, pair.Value);
             signalRoutes.AddRange(CreateSignalRoutes(flat, signalProxies));
             var program = VfxProgram.CompileForPackage(RemoveLocalRoutes(parentWithSignalInputs, routedDelays),
-                out var render, signalTypes, scopeResources, options);
+                out var render, signalTypes, scopeResources, options, privateRibbonPrograms?.Keys.ToHashSet());
             render = CpuParticleCompilation.AddDraws(render, cpuSource, scopeResources, options);
             render = ParticleMaterialRenderCompilation.ApplyGpu(render, cpuSource);
 
@@ -190,10 +215,11 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     new(onStart.SingleOrDefault()?.Id, life.SingleOrDefault()?.Id, ownerDestroy.SingleOrDefault()?.Id),
                     outputs, liveInputs.AsReadOnly(), capturedInputs.AsReadOnly(), signalInputs, signalOutputs)
                 {
-                    GpuPrograms = CreateGpuPrograms(child, childBuild.RenderConfiguration, scopeResources),
+                    GpuPrograms = CreateGpuPrograms(child, childBuild.RenderConfiguration, childResources, ScopeRibbons(child)),
                     ParentContainerId = ownerContainerId,
                     CpuPrograms = childBuild.CpuPrograms,
-                    DynamicEmissionKeepAlive = HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration)
+                    DynamicEmissionKeepAlive = HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration) ||
+                        HasPrivateRibbonEmission(child, privateRibbonPrograms)
                 });
             }
 
@@ -205,7 +231,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         if (starts.Length > 1) throw new InvalidDataException("Only one direct On Start entry is supported.");
         var destroys = graph.Nodes.Where(node => node.Kind.Value == "OnDestroy").ToArray();
         if (destroys.Length > 1) throw new InvalidDataException("Only one root On Destroy entry is supported.");
-        return new(rootBuild.Bytecode, templates.AsReadOnly())
+        var package = new SpawnableGroupPackage(rootBuild.Bytecode, templates.AsReadOnly())
         {
             AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
             OnStartNodeId = starts.SingleOrDefault()?.Id,
@@ -217,10 +243,14 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             GameIoPorts = rootBuild.GameIoPorts,
             RootRenderConfiguration = rootBuild.RenderConfiguration,
             CpuPrograms = rootBuild.CpuPrograms,
-            DynamicEmissionKeepAlive = HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration),
+            DynamicEmissionKeepAlive = HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration) ||
+                HasPrivateRibbonEmission(rootBuild.Graph, privateRibbonPrograms),
             RootGpuContainers = CollectGpu(rootBuild.Graph).ToArray(),
-            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext)
+            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, ScopeRibbons(rootBuild.Graph))
         };
+        if (privateRibbonPrograms is not null && usedRibbonPrograms.Count != privateRibbonPrograms.Count)
+            throw new InvalidDataException("A GPU Ribbon prototype does not belong to this effect.");
+        return package;
     }
 
     private static bool HasDynamicEmission(byte[] cpuPrograms, byte[] renderConfiguration)
@@ -232,6 +262,11 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         return document.RootElement.TryGetProperty("gpuSpawnRates", out var rates) &&
             rates.ValueKind == JsonValueKind.Array && rates.GetArrayLength() != 0;
     }
+
+    private static bool HasPrivateRibbonEmission(GraphSnapshot graph,
+        IReadOnlyDictionary<Guid, GpuRibbonProgramReference>? privateRibbons) =>
+        privateRibbons is not null && GpuProgramDeliveryService.Containers(graph).Any(node =>
+            privateRibbons.ContainsKey(node.Id) && GpuParticleEditorService.ReadState(node).Program.SpawnRate is > 0);
 
     private sealed record ScopeBuild(byte[] Bytecode, byte[] RenderConfiguration, byte[] CpuPrograms,
         GraphSnapshot Graph, IReadOnlyList<GameIoPort> GameIoPorts);
@@ -302,9 +337,12 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     }
 
     private static byte[] CreateGpuPrograms(GraphSnapshot graph, byte[] renderConfiguration,
-        IRenderResourceBindingContext? resources)
+        IRenderResourceBindingContext? resources,
+        IReadOnlyDictionary<Guid, GpuRibbonProgramReference>? privateRibbons)
     {
-        var bytes = LiberaFx.Services.Gpu.GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources);
+        var bytes = privateRibbons is null
+            ? GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources)
+            : GpuProgramDeliveryService.CreateExperimentalExecutablePayload(graph, resources, privateRibbons);
         if (renderConfiguration.Length == 0) return bytes;
         var render = JsonNode.Parse(renderConfiguration)!;
         var bindings = render["nodes"]!.AsArray().Where(node => node?["generatedTextures"] is JsonArray)

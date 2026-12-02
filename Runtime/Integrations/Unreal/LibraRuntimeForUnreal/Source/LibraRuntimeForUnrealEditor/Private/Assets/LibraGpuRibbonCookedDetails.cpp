@@ -37,7 +37,7 @@ void FLibraGpuRibbonCookedDetails::CustomizeDetails(IDetailLayoutBuilder& builde
         .WholeRowContent()
         [
             SNew(SButton).Text(NSLOCTEXT("LibraGpuRibbon", "CookedRegister", "Register independently trusted cooked pair + material..."))
-            .ToolTipText(NSLOCTEXT("LibraGpuRibbon", "CookedRegisterTip", "Project owner action. Choose a separately trusted exact v9/v11/v13/v15 pair and restricted base UMaterial; explicitly approve immutable cooked/code lifetime. Private Trail v15 is source-only and unverified. No UUID/SHA transcription or automatic provenance claim."))
+            .ToolTipText(NSLOCTEXT("LibraGpuRibbon", "CookedRegisterTip", "Project owner action. Choose a separately trusted exact v9/v11/v13/v15 pair and exact restricted base UMaterial or constant instance (scalar/vector/Texture2D overrides, no static permutations). Explicitly approve immutable cooked parameters/parents/code lifetime. Private Trail v15 is source-only and unverified. No UUID/SHA transcription or automatic provenance claim."))
             .OnClicked_Lambda([source]()
             {
                 if (!source.IsValid() || !GEditor || GEditor->PlayWorld)
@@ -61,7 +61,7 @@ void FLibraGpuRibbonCookedDetails::CustomizeDetails(IDetailLayoutBuilder& builde
         .WholeRowContent()
         [
             SNew(SButton).Text(NSLOCTEXT("LibraGpuRibbon", "CookedPlace", "Assign to selected actor's existing Libra Effect..."))
-            .ToolTipText(NSLOCTEXT("LibraGpuRibbon", "CookedPlaceTip", "Requires identity placement (position exactly zero, identity rotation, unit scale). Non-origin placement/motion is disabled pending precision-safe relative storage. Origin placement does not guarantee distant particle or sub-ULP accuracy. Replaces Package/GpuEffect and sets native coordinates (1,2,3)/1; never relocates actors or allows PIE material playback."))
+            .ToolTipText(NSLOCTEXT("LibraGpuRibbon", "CookedPlaceTip", "Requires a finite actor transform and float-range translation. Translation supplies only an unconnected spawn Position default: explicit World Position writes and existing particles/Trail do not move with the actor; rotation/scale are not applied. World float precision remains limited. Replaces Package/GpuEffect and sets native coordinates (1,2,3)/1; never relocates actors or allows PIE material playback."))
             .OnClicked_Lambda([source]()
             {
                 auto actor = GEditor && !GEditor->PlayWorld ? GEditor->GetSelectedActors()->GetTop<AActor>() : nullptr;
@@ -72,11 +72,11 @@ void FLibraGpuRibbonCookedDetails::CustomizeDetails(IDetailLayoutBuilder& builde
                     !component->AssetBindings.IsEmpty() || component->EffectCameraOverride)
                 {
                     FMessageDialog::Open(EAppMsgType::Ok, NSLOCTEXT("LibraGpuRibbon", "CookedPlaceRejected",
-                        "Select an identity-placed actor (position exactly zero, identity rotation, unit scale) with an existing Libra Effect, no AssetBindings or camera override. Non-origin placement/motion is disabled because absolute World float storage can lose widths/movement. Origin placement is not a general precision guarantee. Nothing was added, moved or cleared."));
+                        "Select an actor with a finite transform, float-range translation and an existing Libra Effect, with no AssetBindings or camera override. Translation is only a spawn default, not a World-particle transform or a precision guarantee. Nothing was added, moved or cleared."));
                     return FReply::Handled();
                 }
                 if (FMessageDialog::Open(EAppMsgType::YesNo, NSLOCTEXT("LibraGpuRibbon", "CookedPlaceConfirm",
-                    "Replace this Libra Effect's Package/GpuEffect and set native-world axes (1,2,3), units=1? Identity placement is required; moving the actor closes playback. Even at the origin, particles travelling far away or sub-ULP widths/movement can lose precision. Actual material play remains cooked-only; Editor/PIE will reject.")) != EAppReturnType::Yes)
+                    "Replace this Libra Effect's Package/GpuEffect and set native-world axes (1,2,3), units=1? Actor translation supplies only an unconnected spawn Position default. Authored absolute Position and existing World particles/Trail are not relocated, and rotation/scale are not applied. World float precision remains limited. Actual material play remains cooked-only; Editor/PIE will reject.")) != EAppReturnType::Yes)
                 {
                     return FReply::Handled();
                 }

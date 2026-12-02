@@ -153,7 +153,14 @@ public static class CpuParticleCompilation
                 {
                     throw new InvalidDataException("Use CPU Stage Event and particle Life. Deferred lifecycle continuations are not supported inside CPU particle kernels.");
                 }
-                var loweredAttrs = LowerAttributeStageNodes(GroupBoundaryLowering.Lower(stageGraph));
+                var flattened = GroupBoundaryLowering.Lower(stageGraph);
+                if (stageName == "CpuParticleSpawn" && flattened.Nodes.Any(node =>
+                        CpuParticleSchema.Name(node.Kind) is "CpuParticlePathPosition" or "CpuParticlePathScalar" or "CpuParticlePathBool"))
+                {
+                    // A spawning particle is not on the start-of-step path yet.
+                    throw new InvalidDataException("Particle Path Position is available only in the CPU Update stage; a particle joins the path in the step after its birth.");
+                }
+                var loweredAttrs = LowerAttributeStageNodes(flattened);
                 return (Stage: stage, StageGraph: stageGraph, Entry: entry, LoweredAttrs: loweredAttrs);
             }).ToArray();
             var customCount = 0;
@@ -338,13 +345,16 @@ public static class CpuParticleCompilation
         var neighborNodes = graph.Nodes
             .Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleNeighbors")
             .ToDictionary(node => node.Id);
+        var pathNodes = graph.Nodes
+            .Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticlePathPosition")
+            .ToDictionary(node => node.Id);
         var normalEdges = graph.Connections
             .Where(edge => edge.SourcePortId == "normal" &&
                            graph.Nodes.Any(n => n.Id == edge.SourceNodeId &&
                                                 CpuParticleSchema.Name(n.Kind) is "CpuParticleEmitterSphere" or "CpuParticleEmitterBox" or "CpuParticleEmitterCircle"))
             .ToArray();
         if (inputStageNodes.Count == 0 && outputStageNodes.Count == 0 && readByIdNodes.Count == 0 &&
-            integrateNodes.Count == 0 && neighborNodes.Count == 0 && normalEdges.Length == 0)
+            integrateNodes.Count == 0 && neighborNodes.Count == 0 && pathNodes.Count == 0 && normalEdges.Length == 0)
         {
             return graph;
         }
@@ -352,7 +362,7 @@ public static class CpuParticleCompilation
         var nodes = graph.Nodes
             .Where(node => !inputStageNodes.ContainsKey(node.Id) && !outputStageNodes.ContainsKey(node.Id) &&
                 !readByIdNodes.ContainsKey(node.Id) && !integrateNodes.ContainsKey(node.Id) &&
-                !neighborNodes.ContainsKey(node.Id))
+                !neighborNodes.ContainsKey(node.Id) && !pathNodes.ContainsKey(node.Id))
             .ToList();
         var connections = graph.Connections.ToList();
 
@@ -552,6 +562,46 @@ public static class CpuParticleCompilation
                     }
                 }
                 connections[connections.IndexOf(edge)] = edge with { SourceNodeId = queryId, SourcePortId = "value" };
+            }
+        }
+
+        // Particle Path Position reads the runtime's start-of-step birth-order
+        // Break segments (Update only). Each connected result becomes one
+        // hidden runtime read whose type matches the authored pin (On Path
+        // stays Bool).
+        foreach (var (nodeId, pathNode) in pathNodes)
+        {
+            var outgoing = connections.Where(edge => edge.SourceNodeId == nodeId).ToArray();
+            var portMap = new Dictionary<string, Guid>(StringComparer.Ordinal);
+            foreach (var edge in outgoing)
+            {
+                var portId = edge.SourcePortId ?? "found";
+                if (!portMap.TryGetValue(portId, out var readerId))
+                {
+                    readerId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.Path.v1:{nodeId:D}:{portId}")).AsSpan(0, 16), true);
+                    portMap[portId] = readerId;
+                    var (kindName, resultKind) = portId switch
+                    {
+                        "found" => ("CpuParticlePathBool", 0),
+                        "index" => ("CpuParticlePathScalar", 1),
+                        "count" => ("CpuParticlePathScalar", 2),
+                        "normalized" => ("CpuParticlePathScalar", 3),
+                        "distance" => ("CpuParticlePathScalar", 4),
+                        "length" => ("CpuParticlePathScalar", 5),
+                        "previousId" => ("CpuParticlePathScalar", 6),
+                        "nextId" => ("CpuParticlePathScalar", 7),
+                        "segmentId" => ("CpuParticlePathScalar", 8),
+                        _ => throw new InvalidDataException($"Unknown Particle Path Position output '{portId}'.")
+                    };
+                    var def = GraphNodeDefinition.Find(new(kindName))!;
+                    var parameters = new[]
+                    {
+                        new NodeParameterSnapshot("kind", "int", JsonSerializer.SerializeToElement(resultKind))
+                    };
+                    nodes.Add(new GraphNodeSnapshot(readerId, def.Kind, def.Name, pathNode.X, pathNode.Y,
+                        def.PortType, def.PortCategory, Parameters: parameters));
+                }
+                connections[connections.IndexOf(edge)] = edge with { SourceNodeId = readerId, SourcePortId = "value" };
             }
         }
 

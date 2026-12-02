@@ -141,15 +141,64 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("The particle container or its topology is locked.");
         var parsed = ParticleTopology.Parse(value);
         if (parsed is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } &&
-            (!IsRootGraph || !CpuParticleSchema.IsContainer(node.Definition.Kind)))
-            throw new InvalidOperationException("The CPU Ribbon diagnostic requires a root CPU Particle.");
+            (!IsRibbonAuthoringScope || !CpuParticleSchema.IsContainer(node.Definition.Kind)))
+            throw new InvalidOperationException("The experimental CPU Ribbon source requires a root or Spawnable-only hierarchy CPU Particle.");
         SetParameter(node, ParticleTopology.ParameterId, ParticleTopology.Encode(parsed));
+    }
+
+    public void CreateParticleTopologyDraft(GraphNodeViewModel node)
+    {
+        if (!Nodes.Contains(node) || !IsRibbonAuthoringScope || !ParticleTopology.IsContainer(node.Definition.Kind) ||
+            IsReadOnly || node.IsLocked || node.IsParameterLocked(ParticleTopology.ParameterId) ||
+            ParticleTopology.Read(node.Parameters) is not null ||
+            Services.Gpu.GpuParticleEditorService.IsGpu(node.Definition.Kind) &&
+                Services.Gpu.GpuParticleEditorService.ReadState(node).Program.SharedTopology is not null)
+            throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftCreateUnavailable"));
+        var gpu = Services.Gpu.GpuParticleEditorService.IsGpu(node.Definition.Kind)
+            ? Services.Gpu.GpuParticleEditorService.ReadState(node) : null;
+        SetParticleTopology(node, ParticleTopology.Encode(new(ParticleTopology.CurrentVersion,
+            gpu?.RibbonTrail is null ? ParticleTopologyMode.Chain : ParticleTopologyMode.Trail,
+            gpu?.RibbonMode == "Cross" ? ParticleRibbonMode.Cross : ParticleRibbonMode.Single, 1)
+            { TopologyId = Guid.NewGuid() }));
+    }
+
+    public void SetParticleTopologyDraftName(GraphNodeViewModel node, string? name)
+    {
+        if (!Nodes.Contains(node) || !IsRibbonAuthoringScope ||
+            ParticleTopology.Read(node.Parameters) is not { Version: ParticleTopology.CurrentVersion } draft)
+            throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftUnavailable"));
+        if (name is not null && (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name.Any(char.IsControl)))
+            throw new ArgumentException(LocalizationService.Shared.Get("SharedRibbon.InvalidTopologyName"));
+        if (draft.TopologyName == name) return;
+        SetParticleTopology(node, ParticleTopology.Encode(draft with
+        {
+            TopologyId = draft.TopologyId == Guid.Empty ? Guid.NewGuid() : draft.TopologyId,
+            TopologyName = name
+        }));
+    }
+
+    public void SetGpuStateAndTopology(GraphNodeViewModel node, JsonElement state, ParticleTopologySettings? topology)
+    {
+        if (!Nodes.Contains(node) || !IsRibbonAuthoringScope ||
+            !Services.Gpu.GpuParticleEditorService.IsGpu(node.Definition.Kind) || IsReadOnly || node.IsLocked ||
+            node.IsParameterLocked(ParticleTopology.ParameterId) ||
+            node.IsParameterLocked(Services.Gpu.GpuParticleEditorService.ParameterId))
+            throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftCreateUnavailable"));
+        if (!Services.Gpu.GpuParticleEditorService.IsStateValue(state))
+            throw new InvalidDataException(LocalizationService.Shared.Get("SharedRibbon.DraftUnavailable"));
+        var values = node.Parameters?.Where(p => p.Id != ParticleTopology.ParameterId &&
+            p.Id != Services.Gpu.GpuParticleEditorService.ParameterId).ToList() ?? [];
+        values.Add(new(Services.Gpu.GpuParticleEditorService.ParameterId, "gpuState", state.Clone()));
+        if (topology is not null)
+            values.Add(new(ParticleTopology.ParameterId, ParticleTopology.ParameterType, ParticleTopology.Encode(topology)));
+        ExecuteEdit(new SetNodeParametersCommand(node, node.Parameters, values.AsReadOnly(),
+            LocalizationService.Shared.Get("Particle.TopologyTitle")));
     }
 
     public void SetCpuRibbonDiagnostic(GraphNodeViewModel node, bool enabled)
     {
-        if (!Nodes.Contains(node) || !CpuParticleSchema.IsContainer(node.Definition.Kind) || enabled && !IsRootGraph)
-            throw new InvalidOperationException("Select a CPU Particle; enabling requires the root graph.");
+        if (!Nodes.Contains(node) || !CpuParticleSchema.IsContainer(node.Definition.Kind) || enabled && !IsRibbonAuthoringScope)
+            throw new InvalidOperationException("Select a CPU Particle in the root or a Spawnable-only hierarchy.");
         var current = ParticleTopology.Read(node.Parameters);
         if (current is not null && current.Version is not (ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion))
             throw new InvalidOperationException("Remove the existing Trail/Chain draft before changing the diagnostic.");
@@ -161,7 +210,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     public void SetCpuRibbonMode(GraphNodeViewModel node, ParticleRibbonMode mode)
     {
-        if (!Nodes.Contains(node) || !IsRootGraph || !CpuParticleSchema.IsContainer(node.Definition.Kind) ||
+        if (!Nodes.Contains(node) || !IsRibbonAuthoringScope || !CpuParticleSchema.IsContainer(node.Definition.Kind) ||
             ParticleTopology.Read(node.Parameters) is not { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } current)
             throw new InvalidOperationException("Enable the root CPU Ribbon source first.");
         if (mode is not (ParticleRibbonMode.Single or ParticleRibbonMode.Cross))
@@ -170,12 +219,27 @@ public sealed partial class GraphWorkspaceViewModel
             ? current with { Ribbon = mode }
             : new(
             mode == ParticleRibbonMode.Single ? ParticleTopology.DiagnosticVersion : ParticleTopology.CrossDiagnosticVersion,
-            ParticleTopologyMode.SequentialDiagnostic, mode, 1)));
+            ParticleTopologyMode.SequentialDiagnostic, mode, 1)
+            { TopologyId = current.TopologyId, TopologyName = current.TopologyName }));
+    }
+
+    public void SetCpuRibbonTopologyName(GraphNodeViewModel node, string? name)
+    {
+        if (!Nodes.Contains(node) || !IsRibbonAuthoringScope || !CpuParticleSchema.IsContainer(node.Definition.Kind) ||
+            ParticleTopology.Read(node.Parameters) is not
+                { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or
+                    ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } current)
+            throw new InvalidOperationException("Enable the CPU Ribbon source first.");
+        if (name is not null && (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name.Any(char.IsControl)))
+            throw new ArgumentException("Topology name must contain 1..128 non-control characters.");
+        if (current.TopologyName == name) return;
+        var id = current.TopologyId == Guid.Empty ? Guid.NewGuid() : current.TopologyId;
+        SetParticleTopology(node, ParticleTopology.Encode(current with { TopologyId = id, TopologyName = name }));
     }
 
     public void SetCpuRibbonWidthProfile(GraphNodeViewModel node, double widthScale, FCurveSnapshot? curve)
     {
-        if (!Nodes.Contains(node) || !IsRootGraph || !CpuParticleSchema.IsContainer(node.Definition.Kind) ||
+        if (!Nodes.Contains(node) || !IsRibbonAuthoringScope || !CpuParticleSchema.IsContainer(node.Definition.Kind) ||
             ParticleTopology.Read(node.Parameters) is not { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } current)
             throw new InvalidOperationException("Enable the root CPU Ribbon source first.");
         var profile = curve is null ? CpuRibbonWidthProfile.Identity(widthScale) :
@@ -188,12 +252,13 @@ public sealed partial class GraphWorkspaceViewModel
         SetParticleTopology(node, ParticleTopology.Encode(new ParticleTopologySettings(
             current.WidthWave is null ? ParticleTopology.WidthProfileVersion : ParticleTopology.WidthWaveVersion,
             ParticleTopologyMode.SequentialDiagnostic, current.Ribbon, profile.WidthScale)
-            { WidthCurve = profile.Curve, WidthWave = current.WidthWave }));
+            { TopologyId = current.TopologyId, TopologyName = current.TopologyName,
+                WidthCurve = profile.Curve, WidthWave = current.WidthWave }));
     }
 
     public void SetCpuRibbonWidthWave(GraphNodeViewModel node, CpuRibbonWidthWave? wave)
     {
-        if (!Nodes.Contains(node) || !IsRootGraph || !CpuParticleSchema.IsContainer(node.Definition.Kind) ||
+        if (!Nodes.Contains(node) || !IsRibbonAuthoringScope || !CpuParticleSchema.IsContainer(node.Definition.Kind) ||
             ParticleTopology.Read(node.Parameters) is not { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } current)
             throw new InvalidOperationException("Enable the root CPU Ribbon source first.");
         if (wave is not null) CpuRibbonWidthProfile.ValidateWave(wave);
@@ -207,12 +272,12 @@ public sealed partial class GraphWorkspaceViewModel
         SetParticleTopology(node, ParticleTopology.Encode(new ParticleTopologySettings(
             wave is null ? ParticleTopology.WidthProfileVersion : ParticleTopology.WidthWaveVersion,
             ParticleTopologyMode.SequentialDiagnostic, current.Ribbon, current.Width)
-            { WidthCurve = curve, WidthWave = wave }));
+            { TopologyId = current.TopologyId, TopologyName = current.TopologyName, WidthCurve = curve, WidthWave = wave }));
     }
 
     public void RemoveCpuRibbonWidthProfile(GraphNodeViewModel node)
     {
-        if (!Nodes.Contains(node) || !IsRootGraph || !CpuParticleSchema.IsContainer(node.Definition.Kind) ||
+        if (!Nodes.Contains(node) || !IsRibbonAuthoringScope || !CpuParticleSchema.IsContainer(node.Definition.Kind) ||
             ParticleTopology.Read(node.Parameters) is not { Version: ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } current ||
             current.WidthCurve is null)
             throw new InvalidOperationException("Enable the root CPU Ribbon width profile first.");
@@ -223,12 +288,13 @@ public sealed partial class GraphWorkspaceViewModel
         }
         SetParticleTopology(node, ParticleTopology.Encode(new(
             current.Ribbon == ParticleRibbonMode.Single ? ParticleTopology.DiagnosticVersion : ParticleTopology.CrossDiagnosticVersion,
-            ParticleTopologyMode.SequentialDiagnostic, current.Ribbon, 1)));
+            ParticleTopologyMode.SequentialDiagnostic, current.Ribbon, 1)
+            { TopologyId = current.TopologyId, TopologyName = current.TopologyName }));
     }
 
     public void SetCpuRibbonTrail(GraphNodeViewModel node, CpuRibbonTrailSettings? trail)
     {
-        if (!Nodes.Contains(node) || !IsRootGraph || !CpuParticleSchema.IsContainer(node.Definition.Kind) ||
+        if (!Nodes.Contains(node) || !IsRibbonAuthoringScope || !CpuParticleSchema.IsContainer(node.Definition.Kind) ||
             ParticleTopology.Read(node.Parameters) is not { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } current)
             throw new InvalidOperationException("Enable the root CPU Ribbon source first.");
         if (trail is not null)
@@ -263,10 +329,29 @@ public sealed partial class GraphWorkspaceViewModel
         if (id == ParticleTopology.ParameterId && ParticleTopology.IsContainer(node.Definition.Kind) &&
             (IsReadOnly || node.IsLocked || node.IsParameterLocked(id)))
             throw new InvalidOperationException("The particle container or its topology is unavailable or locked.");
+        if (id == ParticleTopology.ParameterId && ParticleTopology.Read(node.Parameters)?.SuspendedRibbon is { } saved)
+        {
+            var incoming = ParticleTopology.Parse(value);
+            if (incoming is not null && (incoming.SuspendedRibbon is null ||
+                !JsonElement.DeepEquals(ParticleTopology.Encode(saved), ParticleTopology.Encode(incoming.SuspendedRibbon))))
+                throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.PreservedDraftLocked"));
+        }
+        if (id == ParticleTopology.ParameterId && CpuParticleSchema.IsContainer(node.Definition.Kind) &&
+            ParticleTopology.Parse(value) is { Version: not ParticleTopology.CurrentVersion } topology)
+        {
+            var oldId = ParticleTopology.Read(node.Parameters)?.TopologyId ?? Guid.Empty;
+            value = ParticleTopology.Encode(topology with { TopologyId = oldId == Guid.Empty ? Guid.NewGuid() : oldId });
+        }
+        if (id == ParticleTopology.ParameterId && CpuParticleSchema.IsContainer(node.Definition.Kind) &&
+            CpuParticleSchema.TryResolveSharedRendererRoles(CreateCurrentSnapshot(), node.Id, out _, out _, out _) &&
+            ParticleTopology.Parse(value) is not
+                { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or
+                    ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion })
+            throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.TopologyLocked"));
         if (id == ParticleTopology.ParameterId &&
             ParticleTopology.Parse(value) is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } &&
-            (!IsRootGraph || !CpuParticleSchema.IsContainer(node.Definition.Kind)))
-            throw new InvalidOperationException("The CPU Ribbon diagnostic requires a root CPU Particle.");
+            (!IsRibbonAuthoringScope || !CpuParticleSchema.IsContainer(node.Definition.Kind)))
+            throw new InvalidOperationException("The experimental CPU Ribbon source requires a root or Spawnable-only hierarchy CPU Particle.");
 
         if (RenderNodeSchema.IsRenderNode(node.Definition) && id == "materialSchema")
         {

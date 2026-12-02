@@ -48,17 +48,32 @@ struct CpuRibbonPackageDescriptor final {
     std::uint32_t trailMaxParticles = 0, trailMaxPoints = 0;
     double trailMinDistance = 0;
     std::string engine, bindingFormat, materialBinding, materialContract;
-    // Schema 16 only. The author explicitly selected a second, distinct Sprite
-    // Draw on the same root system. The scene is opaque bounded UTF-8 here;
+    // Schema 16, or schema 17 with flags bit 3 (then inside the Ribbon
+    // template; each instance's particles feed both draws). The author
+    // explicitly selected a second, distinct Sprite Draw on the same system. The scene is opaque bounded UTF-8 here;
     // the engine adapter must validate it as exactly one builtin:white-texture
     // billboard Sprite whose nodeId/rendererId match systemId/spriteRendererId,
     // with the builtin Sprite material or one slot-0 engine material path.
     bool sharedSprite = false;
     std::array<std::uint8_t, 16> spriteRendererId{};
     std::string spriteScene;
+    // Schema 17 only (experimental, Unreal artifact reader only). The CPU
+    // system lives in exactly one Spawnable template whose container UUID is
+    // stored after the optional profile/wave/Trail blocks. Every live
+    // instance of that template owns a separate Ribbon owner, journal, Trail
+    // history and clock; the root graph has no CPU system, render nodes or
+    // GPU programs.
+    bool childScope = false;
+    std::array<std::uint8_t, 16> templateContainerId{};
+    // Schema 18 only: the author's engine-neutral Topology UUID (nonzero,
+    // unique in the effect). Zero for single-entry schemas 16/17. Display
+    // names are never stored here and never replace scope/epoch identity.
+    std::array<std::uint8_t, 16> topologyId{};
 };
 
 inline constexpr auto cpuRibbonSharedSpriteSceneMaxBytes = std::size_t{4096};
+inline constexpr auto cpuRibbonEffectMaxEntries = std::size_t{8};
+inline constexpr auto cpuRibbonEffectSectionMaxBytes = std::size_t{65536};
 
 inline constexpr auto cpuRibbonProfileMaxKeys = std::size_t{32};
 inline constexpr auto cpuRibbonProfileSampling = RibbonProfileSampling{1, 1.0 / 16.0, 0};
@@ -70,17 +85,54 @@ LIBRA_RUNTIME_CORE_API auto loadCpuRibbonPrivatePackage(
     CpuRibbonPackageDescriptor& descriptor) noexcept -> Result;
 
 // Unreal cooked artifact reader. Accepts everything the private reader above
-// accepts plus LFRD schema 16: the schema 2 layout (Single, policy 1, flags 0,
-// unreal.cpu-unlit-translucent-rgba-uv0-v1) followed by the explicitly
-// selected Sprite renderer UUID, u32 scene byte length (1..4096) and the
-// Sprite-only render scene bytes. The Sprite renderer must be nonzero and
+// accepts plus LFRD schema 16: policy 1 Chain or 2 Trail, flags bit 0 Cross,
+// bit 1 profile, bit 2 wave (requires profile), the schema 10 optional blocks
+// (profile, wave, Trail limits), unreal.cpu-unlit-translucent-rgba-uv0-v1,
+// followed by the explicitly selected Sprite renderer UUID, u32 scene byte
+// length (1..4096) and the Sprite-only render scene bytes. The Sprite reads
+// the shared particles, never Ribbon geometry, so it combines with every
+// Ribbon shape. The Sprite renderer must be nonzero and
 // differ from the Ribbon renderer. The ordinary private reader rejects 16 so
 // no caller can silently ignore the Sprite consumer. Parsing is not approval.
+// It also accepts experimental LFRD schema 17 (Spawnable child Ribbon):
+// policy 1 Chain or 2 Trail, flags bit 0 Cross, bit 1 profile and bit 2 wave
+// (wave requires profile), the same optional block order as schema 10
+// (profile, wave, Trail limits), then the 16-byte template container UUID.
+// Flags bit 3 (with any policy/shape above) adds the schema 16 Sprite block (renderer UUID, u32 length, scene)
+// before the template UUID; the scene's material path is the one resolved
+// for the template's full Spawnable instance path. Exactly one template (at any Spawnable depth) carries
+// CPU programs, and only for the described system; every template scene/GPU
+// and the root CPU/scene/GPU are empty. Routes, nesting, OnDestroy and child
+// Delay are allowed; Game I/O is not. Ordinary readers reject 17.
 LIBRA_RUNTIME_CORE_API auto loadCpuRibbonUnrealArtifactPackage(
     const std::uint8_t* bytes, std::size_t byteCount,
     const char* expectedEngine, const char* expectedBindingFormat,
     const std::uint8_t expectedProjectId[16], SpawnablePackage& package,
     CpuRibbonPackageDescriptor& descriptor) noexcept -> Result;
+
+// Unreal cooked multi-system reader (experimental). LFRD schema 18 lists
+// 1..8 CPU Ribbon entries of ONE effect sharing one Host:
+//   u32 magic, u16 18, u16 0, GUID project, short engine ("Unreal"),
+//   short binding format ("unreal.object-path"), u32 entryCount, then per
+//   entry: GUID topology, u32 policy (1 Chain, 2 Trail), u32 flags (bit 0
+//   Cross, 1 profile, 2 wave (needs profile), 3 shared Sprite, 4 template
+//   owner), GUID system, GUID Ribbon renderer, GUID material resource,
+//   u32 relation (1), f64 width, short material binding, short contract
+//   (unreal.cpu-unlit-translucent-rgba-uv0-v1), [profile], [wave],
+//   [Trail limits], [Sprite renderer GUID, short scene], [template GUID].
+// Every CPU system of the root and of every template must be listed under
+// its owner (root, or the template it is compiled in) and nothing else may
+// render: no scene nodes, GPU programs or Game I/O anywhere. Root-only lists
+// keep the root-only lifecycle restrictions; any template entry allows the
+// Spawnable lifecycle (routes, nesting, OnDestroy, Delay). Topology, system
+// and renderer UUIDs are all distinct; system UUIDs are therefore unique
+// across owners. Any other schema falls back to the single-entry artifact
+// reader (16/17 as one entry with zero topologyId). Parsing is not approval.
+LIBRA_RUNTIME_CORE_API auto loadCpuRibbonUnrealEffectPackage(
+    const std::uint8_t* bytes, std::size_t byteCount,
+    const char* expectedEngine, const char* expectedBindingFormat,
+    const std::uint8_t expectedProjectId[16], SpawnablePackage& package,
+    std::vector<CpuRibbonPackageDescriptor>& entries) noexcept -> Result;
 
 // Dedicated editor diagnostic only. Accepts schema 3/5/7/9 and the exact diagnostic
 // contract, project and narrow relation/width profile; never approves material.

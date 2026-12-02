@@ -78,14 +78,14 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             var saved = JsonNode.Parse(stream)!;
-            Require(saved["FormatVersion"]!.GetValue<int>() == 22, "Trail requires project format 22.");
-            saved["FormatVersion"] = 21;
+            Require(saved["FormatVersion"]!.GetValue<int>() == 26, "Identified Trail requires project format 26.");
+            saved["FormatVersion"] = 25;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(saved.ToJsonString()));
             try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted Trail."); }
             catch (InvalidDataException) { }
             try { GroupAssetLibrary.SerializeAsset(new(12, Guid.NewGuid(), "Trail", 1, false, beforeInvalid)); throw new Exception("Old group accepted Trail."); }
             catch (InvalidDataException) { }
-            _ = GroupAssetLibrary.SerializeAsset(new(13, Guid.NewGuid(), "Trail", 1, false, beforeInvalid));
+            _ = GroupAssetLibrary.SerializeAsset(new(17, Guid.NewGuid(), "Trail", 1, false, beforeInvalid));
             graph.SetCpuRibbonTrail(cpu, null);
             Require(ParticleTopology.Read(cpu.Parameters) is { Topology: ParticleTopologyMode.SequentialDiagnostic },
                 "Explicit Chain selection leaves per-particle Trail.");
@@ -544,7 +544,7 @@ internal static class ParticleTopologyAuthoringTests
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
         using (var json = JsonDocument.Parse(stream))
-            Require(json.RootElement.GetProperty("FormatVersion").GetInt32() == 17, "Diagnostic projects require format 17.");
+            Require(json.RootElement.GetProperty("FormatVersion").GetInt32() == 26, "Identified diagnostic projects require format 26.");
         stream.Position = 0;
         var saved = JsonNode.Parse(stream)!;
         saved["FormatVersion"] = 16;
@@ -559,7 +559,7 @@ internal static class ParticleTopologyAuthoringTests
             throw new Exception("Old group format accepted the CPU diagnostic.");
         }
         catch (InvalidDataException) { }
-        _ = GroupAssetLibrary.SerializeAsset(new(8, Guid.NewGuid(), "diagnostic", 1, false, enabled));
+        _ = GroupAssetLibrary.SerializeAsset(new(17, Guid.NewGuid(), "diagnostic", 1, false, enabled));
         MustReject(() => ParticleTopology.Parse(JsonSerializer.SerializeToElement(new
         {
             version = 2, topology = "SequentialDiagnostic", ribbon = "Cross", width = 1
@@ -584,13 +584,13 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(crossStream, graph).GetAwaiter().GetResult();
             crossStream.Position = 0;
             var crossDocument = JsonNode.Parse(crossStream)!;
-            Require(crossDocument["FormatVersion"]!.GetValue<int>() == 18, "Cross source requires project format 18.");
+            Require(crossDocument["FormatVersion"]!.GetValue<int>() == 26, "Identified Cross source requires project format 26.");
             crossDocument["FormatVersion"] = 17;
             using var old = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(crossDocument.ToJsonString()));
             MustReject(() => ProjectDocumentReader.LoadAsync(old).GetAwaiter().GetResult());
         }
         MustReject(() => GroupAssetLibrary.SerializeAsset(new(8, Guid.NewGuid(), "cross", 1, false, cross)));
-        _ = GroupAssetLibrary.SerializeAsset(new(9, Guid.NewGuid(), "cross", 1, false, cross));
+        _ = GroupAssetLibrary.SerializeAsset(new(17, Guid.NewGuid(), "cross", 1, false, cross));
         Require(history.Undo() && !ParticleTopology.ContainsCrossDiagnostic(graph.CreateSnapshot()) &&
             history.Redo() && ParticleTopology.ContainsCrossDiagnostic(graph.CreateSnapshot()),
             "CPU Cross selection is one undoable edit.");
@@ -601,8 +601,8 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(historyStream, graph).GetAwaiter().GetResult();
             historyStream.Position = 0;
             var document = JsonNode.Parse(historyStream)!;
-            Require(document["FormatVersion"]!.GetValue<int>() == 18,
-                "CPU Cross in history still requires project format 18.");
+            Require(document["FormatVersion"]!.GetValue<int>() == 26,
+                "Identified CPU Cross in history requires project format 26.");
             document["FormatVersion"] = 17;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
             MustReject(() => ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult());
@@ -630,13 +630,13 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(widthStream, graph).GetAwaiter().GetResult();
             widthStream.Position = 0;
             var document = JsonNode.Parse(widthStream)!;
-            Require(document["FormatVersion"]!.GetValue<int>() == 19, "Width profile requires project format 19.");
+            Require(document["FormatVersion"]!.GetValue<int>() == 26, "Identified width profile requires project format 26.");
             document["FormatVersion"] = 18;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
             MustReject(() => ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult());
         }
         MustReject(() => GroupAssetLibrary.SerializeAsset(new(9, Guid.NewGuid(), "width", 1, false, profiled)));
-        _ = GroupAssetLibrary.SerializeAsset(new(10, Guid.NewGuid(), "width", 1, false, profiled));
+        _ = GroupAssetLibrary.SerializeAsset(new(17, Guid.NewGuid(), "width", 1, false, profiled));
         try
         {
             Wait(LiberaFxMcpTools.SetCpuRibbonWidthProfile(provider, cpu.Id.ToString("D"), 1,
@@ -665,13 +665,13 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(waveStream, graph).GetAwaiter().GetResult();
             waveStream.Position = 0;
             var document = JsonNode.Parse(waveStream)!;
-            Require(document["FormatVersion"]!.GetValue<int>() == 21, "CPU wave requires project format 21.");
+            Require(document["FormatVersion"]!.GetValue<int>() == 26, "Identified CPU wave requires project format 26.");
             document["FormatVersion"] = 20;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
             MustReject(() => ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult());
         }
         MustReject(() => GroupAssetLibrary.SerializeAsset(new(11, Guid.NewGuid(), "wave", 1, false, graph.CreateSnapshot())));
-        _ = GroupAssetLibrary.SerializeAsset(new(12, Guid.NewGuid(), "wave", 1, false, graph.CreateSnapshot()));
+        _ = GroupAssetLibrary.SerializeAsset(new(17, Guid.NewGuid(), "wave", 1, false, graph.CreateSnapshot()));
         try
         {
             Wait(LiberaFxMcpTools.SetCpuRibbonWidthWave(provider, cpu.Id.ToString("D"),
@@ -697,8 +697,8 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(historyOnly, graph).GetAwaiter().GetResult();
             historyOnly.Position = 0;
             var document = JsonNode.Parse(historyOnly)!;
-            Require(document["FormatVersion"]!.GetValue<int>() == 21,
-                "A wave in history still requires project format 21.");
+            Require(document["FormatVersion"]!.GetValue<int>() == 26,
+                "An identified wave in history requires project format 26.");
             document["FormatVersion"] = 20;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
             MustReject(() => ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult());
@@ -765,6 +765,17 @@ internal static class ParticleTopologyAuthoringTests
         var other = new ParticleTopologySettings(1, ParticleTopologyMode.Chain, ParticleRibbonMode.Single, 10000);
         Require(ParticleTopology.Parse(ParticleTopology.Encode(other)) == other,
             "Chain, Single and the maximum width survive typed encoding.");
+        var id = Guid.NewGuid();
+        var identified = other with { TopologyId = id, TopologyName = "Water" };
+        Require(ParticleTopology.Parse(ParticleTopology.Encode(identified)) == identified &&
+            settings.TopologyId == Guid.Empty && !encoded.TryGetProperty("topologyId", out _),
+            "Topology identities round-trip without changing legacy settings.");
+        RejectInvalid(() => ParticleTopology.Parse(JsonSerializer.SerializeToElement(new
+        {
+            version = 1, topology = "Chain", ribbon = "Single", width = 1, topologyId = Guid.Empty
+        })), "An explicit empty topology identity must be rejected.");
+        RejectInvalid(() => ParticleTopology.Encode(other with { TopologyName = "Missing identity" }),
+            "A display name requires an identified topology.");
         foreach (var invalid in new[]
         {
             settings with { Version = 2 }, settings with { Topology = (ParticleTopologyMode)99 },

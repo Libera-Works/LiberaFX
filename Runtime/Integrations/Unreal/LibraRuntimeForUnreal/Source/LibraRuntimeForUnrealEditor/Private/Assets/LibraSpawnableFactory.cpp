@@ -33,6 +33,28 @@ bool IsDiagnosticCpuRibbon(TConstArrayView<uint8> bytes)
          bytes[sectionOffset + 4] == 7 || bytes[sectionOffset + 4] == 9) &&
         bytes[sectionOffset + 5] == 0;
 }
+// Single deliveries keep the v1 path; LFRD 18 effects store one approved
+// authority per listed entry (experimental, cooked Game only).
+bool SetPrivateDelivery(ULibraSpawnableAsset& asset, TConstArrayView<uint8> bytes,
+    const FLibraCpuRibbonImport& delivery, FString& error)
+{
+    if (delivery.EffectEntries.IsEmpty())
+    {
+        return asset.SetPrivateCpuRibbon(bytes, delivery.ProjectId, delivery.Sha256, delivery.Contract,
+            *delivery.Authority, error);
+    }
+    auto authorities = TArray<ULibraRibbonMaterialAuthority*>{};
+    for (const auto& entry : delivery.EffectEntries)
+    {
+        if (!entry.Authority)
+        {
+            error = TEXT("A CPU Ribbon effect entry has no approved material authority.");
+            return false;
+        }
+        authorities.Add(entry.Authority);
+    }
+    return asset.SetPrivateCpuRibbonEffect(bytes, delivery.ProjectId, delivery.Sha256, authorities, error);
+}
 bool IsDirectCpuRibbon(const ULibraSpawnableAsset& asset)
 {
     return !asset.IsPrivateRibbonColorPreviewOnly() &&
@@ -139,10 +161,10 @@ auto ULibraSpawnableFactory::FactoryCreateFile(UClass* inClass, UObject* inParen
         return nullptr;
     }
     auto asset = NewObject<ULibraSpawnableAsset>(inParent, inClass, inName, flags);
-    if (isPrivate ? !asset->SetPrivateCpuRibbon(bytes, privateDelivery.ProjectId,
-            privateDelivery.Sha256, privateDelivery.Contract, *privateDelivery.Authority, error) :
+    if (isPrivate ? !SetPrivateDelivery(*asset, bytes, privateDelivery, error) :
         asset->SetPackageBytes(bytes) != ELibraRuntimeResult::Ok)
     {
+        UE_LOG(LogLibraSpawnableImport, Error, TEXT("Cannot import LIBERA FX package: %s"), *error);
         asset->ClearFlags(RF_Public | RF_Standalone);
         asset->MarkAsGarbage();
         return nullptr;
@@ -248,9 +270,14 @@ auto ULibraSpawnableFactory::Reimport(UObject* object) -> EReimportResult::Type
             TEXT("Cannot replace a CPU direct material asset with a different package contract; import a separate asset."));
         return EReimportResult::Failed;
     }
+    if (wasDirect && isPrivate && asset->IsPrivateCpuRibbonEffect() != !privateDelivery.EffectEntries.IsEmpty())
+    {
+        UE_LOG(LogLibraSpawnableImport, Error,
+            TEXT("Cannot replace a single CPU Ribbon with a multi-system effect (or the reverse); import a separate asset."));
+        return EReimportResult::Failed;
+    }
     asset->Modify();
-    if (isPrivate ? !asset->SetPrivateCpuRibbon(bytes, privateDelivery.ProjectId,
-            privateDelivery.Sha256, privateDelivery.Contract, *privateDelivery.Authority, error) :
+    if (isPrivate ? !SetPrivateDelivery(*asset, bytes, privateDelivery, error) :
         asset->SetPackageBytes(bytes) != ELibraRuntimeResult::Ok)
     {
         UE_LOG(LogLibraSpawnableImport, Error, TEXT("Cannot reimport LIBERA FX package: %s"), *error);

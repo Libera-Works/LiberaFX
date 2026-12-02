@@ -436,6 +436,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
                 if (status==Result::Ok && particleData.life[slot]>0) status=run(slot,1,time,quality);
                 if (status!=Result::Ok) return status;
                 lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
+                pathIndex.noteBirth(slot, particleData.id[slot]);
                 if (particleData.life[slot]<=0)
                 {
                     lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
@@ -447,6 +448,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
             for (auto p=0u;p<size;++p) {
                 const auto slot=particles[p];
                 lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
+                pathIndex.noteBirth(slot, particleData.id[slot]);
                 if (particleData.life[slot]<=0)
                 {
                     lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);

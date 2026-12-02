@@ -1,4 +1,8 @@
 #include "LibraSpawnableRenderState.h"
+#include "LibraScopedGpuKey.h"
+#include "LibraMixedGpuScene.h"
+#include "LibraGpuScopeRetirement.h"
+#include "LibraGpuFrameBoundary.h"
 #include "liberafx/internal/LbCpuSpriteTopologyFrameInternal.h"
 #include "LibraParticleSpriteData.h"
 #include "LibraDebugDrawScope.h"
@@ -10,8 +14,13 @@
 
 #include "LibraSpawnableComponent.h"
 #include "LibraSpawnableAsset.h"
+#include "Assets/LibraSpawnableGpuRibbonManifest.h"
+#include "Assets/LibraGpuRibbonCookedAsset.h"
+#include "Assets/LibraGpuRibbonAuthority.h"
 #include "LibraGpuEffectAsset.h"
 #include "LibraGpuEffectRuntime.h"
+#include "Gpu/LibraGpuRibbonMaterialApproval.h"
+#include "Gpu/LibraGpuRibbonPlacement.h"
 #include "LibraFluid2DJson.h"
 #include "liberafx/gpu/LbFluid2D.h"
 #include "Camera/CameraComponent.h"
@@ -38,6 +47,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "UObject/StrongObjectPtr.h"
+#include "UObject/Package.h"
 #include "liberafx/LbSceneBindings.h"
 #include "LibraSpriteCompositionRender.h"
 #include "liberafx/LbSpawnablePackage.h"
@@ -381,10 +391,14 @@ struct FDefinition
     TArray<FFlexiblePlaneDraw> FlexiblePlanes;
     TArray<TStrongObjectPtr<ULibraGpuEffectAsset>> Gpu;
     TArray<FGuid> GpuNodeIds;
+    TSet<FGuid> GpuRibbonSystems;
+    TWeakObjectPtr<ULibraSpawnableAsset> GpuRibbonPackage;
+    uint64 GpuRibbonPackageRevision = 0;
     TArray<FFluidProgram> FluidPrograms;
     TArray<FGeneratedDrawTexture> GeneratedDrawTextures;
     TMap<FGuid, TArray<FGuid>> GpuDrawTransforms;
     TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
+    TMap<FGuid, FGuid> GpuEmitterPositions;
     TMap<FGuid, TPair<FGuid, FGuid>> GpuBurstTriggers;
     TMap<FGuid, TPair<FGuid, int32>> GpuSpawnRates;
     TMap<FGuid, TMap<FString, FString>> GpuProceduralMaterials;
@@ -445,6 +459,9 @@ struct FLibraSpawnableRenderState::FImpl
     // Last staged particle frame, kept so a paused scope can be re-presented
     // without advancing or resampling the simulation.
     TArray<liberafx::CpuParticleSnapshot> PrivateSharedSpriteParticles;
+    // Fixed at prepare; the retained frame and the instance batch are
+    // reserved to it so staging never reallocates.
+    SIZE_T PrivateSharedSpriteCapacity = 0;
     FGuid PrivateSharedSpriteSystem;
     bool PrivateSharedSpritePiePreview = false;
     // Set only by PreparePrivateSharedCpuSprite: admits the shared Sprite's
@@ -469,11 +486,197 @@ struct FLibraSpawnableRenderState::FImpl
     FGuid SpriteMaterialState;
     TMap<FGuid, TUniquePtr<FDefinition>> Definitions;
     TArray<TUniquePtr<FInstance>> Instances;
+    // Non-owning index of the runtimes pinned by Instances. One registry for
+    // this effect's existing Host; never another Host per system or renderer.
+    TMap<FLibraScopedGpuKey, ULibraGpuEffectRuntime*> GpuScopes;
+    TArray<FLibraScopedGpuDispatch> PendingGpuDispatches;
+    bool bGpuAdmissionClosed = false;
+    bool bGpuFrameStaged = false;
+    bool bGpuBoundaryOnlyStaged = false;
+    bool bMixedGpuOnly = false;
+    uint64 GpuHostGeneration = 0; // Runtime boundary only, never a saved UUID.
     uint64 GpuBytes = 0;
     ELibraRuntimeResult Failure = ELibraRuntimeResult::InvalidValueType;
     explicit FImpl(ULibraSpawnableComponent& owner) : Owner(owner) {}
     bool Fail(const FString& message, ELibraRuntimeResult result = ELibraRuntimeResult::InvalidValueType)
-    { Failure = result; Owner.LastError = message; return false; }
+    {
+        Failure = result;
+        Owner.LastError = message;
+        // A failed mixed-system effect must not leave another system's view
+        // publishing while the caller handles the one effect/Host error.
+        bGpuAdmissionClosed = bGpuAdmissionClosed || bMixedGpuOnly || !GpuScopes.IsEmpty();
+        bGpuFrameStaged = false;
+        bGpuBoundaryOnlyStaged = false;
+        PendingGpuDispatches.Reset();
+        for (auto& instance : Instances)
+        {
+            for (auto index = 0; index < instance->Gpu.Num(); ++index)
+            {
+                auto& runtime = instance->Gpu[index];
+                if (runtime.IsValid())
+                {
+                    runtime->Stop();
+                }
+            }
+        }
+        return false;
+    }
+
+    bool ValidateGpuScope(const FInstance& instance, bool registered = true)
+    {
+        if (GpuHostGeneration && GpuHostGeneration != Owner.GetRenderHostGeneration())
+        {
+            return Fail(TEXT("GPU scope belongs to a replaced Host generation."));
+        }
+        if (!instance.Definition || instance.Gpu.Num() != instance.GpuRuntimeNodeIds.Num() ||
+            instance.Gpu.Num() != instance.GpuRuntimeIsFluid.Num() ||
+            instance.Gpu.Num() != instance.Definition->Gpu.Num() + instance.Definition->FluidPrograms.Num())
+        {
+            return Fail(TEXT("GPU scope does not match its complete prepared system table."));
+        }
+        auto seen = TSet<FGuid>{};
+        for (auto index = 0; index < instance.Gpu.Num(); ++index)
+        {
+            const auto system = instance.GpuRuntimeNodeIds[index];
+            const auto key = FLibraScopedGpuKey{instance.Container, instance.Id, system};
+            const auto runtime = instance.Gpu[index].Get();
+            const auto existing = GpuScopes.Find(key);
+            const auto particle = instance.Definition->GpuNodeIds.IndexOfByKey(system);
+            const auto fluid = instance.Definition->FluidPrograms.ContainsByPredicate(
+                [&](const auto& entry) { return entry.NodeId == system; });
+            if (!key.IsValid() || !IsValid(runtime) || !runtime->bIsPlaying || seen.Contains(system) ||
+                fluid != instance.GpuRuntimeIsFluid[index] ||
+                runtime->IsFluid2D() != fluid ||
+                (fluid ? particle != INDEX_NONE || runtime->Effect != nullptr :
+                    !instance.Definition->Gpu.IsValidIndex(particle) ||
+                        runtime->Effect.Get() != instance.Definition->Gpu[particle].Get()) ||
+                (registered ? !existing || *existing != runtime : existing != nullptr))
+            {
+                return Fail(TEXT("GPU runtime stopped, changed key/type/source or aliases another scope: ") + key.Describe());
+            }
+            seen.Add(system);
+        }
+        return true;
+    }
+
+    bool RegisterGpuScope(const FInstance& instance)
+    {
+        if (!instance.Gpu.IsEmpty() || bMixedGpuOnly)
+        {
+            const auto generation = Owner.GetRenderHostGeneration();
+            if (!generation || (GpuHostGeneration && GpuHostGeneration != generation))
+            {
+                return Fail(TEXT("GPU runtime cannot register across Host generations."));
+            }
+            GpuHostGeneration = generation;
+        }
+        // Validate the WHOLE new scope before exposing any of its keys.
+        if (!ValidateGpuScope(instance, false))
+        {
+            return false;
+        }
+        for (auto index = 0; index < instance.Gpu.Num(); ++index)
+        {
+            GpuScopes.Add(FLibraScopedGpuKey{instance.Container, instance.Id, instance.GpuRuntimeNodeIds[index]},
+                instance.Gpu[index].Get());
+        }
+        PendingGpuDispatches.Reserve(GpuScopes.Num());
+        return true;
+    }
+
+    void RetireScope(FGuid container, int64 instance)
+    {
+        for (auto index = Instances.Num() - 1; index >= 0; --index)
+        {
+            if (Instances[index]->Container != container || Instances[index]->Id != instance)
+            {
+                continue;
+            }
+            for (const auto system : Instances[index]->GpuRuntimeNodeIds)
+            {
+                GpuScopes.Remove(FLibraScopedGpuKey{container, instance, system});
+            }
+            PendingGpuDispatches.RemoveAll([&](const auto& dispatch)
+            {
+                return dispatch.Key.Container == container && dispatch.Key.Instance == instance;
+            });
+            GpuBytes -= Instances[index]->Definition->GpuBytes;
+            // FInstance stops its own runtimes. Their scope/admission closes
+            // now; actual GPU producer/source/consumer fences still own all
+            // admitted physical storage and material pins until retirement.
+            Instances.RemoveAt(index);
+        }
+    }
+
+    bool ReconcileGpuScopes()
+    {
+        check(IsInGameThread());
+        if (bGpuAdmissionClosed)
+        {
+            return false;
+        }
+        if (bGpuFrameStaged)
+        {
+            return Fail(TEXT("GPU retirement must precede mixed frame staging, not alter a staged plan."));
+        }
+        if (!GpuHostGeneration)
+        {
+            return (GpuScopes.IsEmpty() && !bMixedGpuOnly) ||
+                Fail(TEXT("GPU scope reconciliation requires its registered Host generation."));
+        }
+        auto scopes = TArray<LibraGpuScopeRetirement::FScope>{};
+        for (const auto& instance : Instances)
+        {
+            if (bMixedGpuOnly || !instance->Gpu.IsEmpty())
+            {
+                scopes.Add({instance->Container, instance->Id});
+            }
+        }
+        auto retired = TArray<LibraGpuScopeRetirement::FScope>{};
+        auto result = ELibraRuntimeResult::Ok;
+        auto error = FString{};
+        if (!LibraGpuScopeRetirement::Build(scopes, GpuHostGeneration,
+            [&]() { return Owner.GetRenderHostGeneration(); },
+            [&](const auto& scope, double& endTime)
+            {
+                return Owner.ReadScopeEmissionEnd(scope.Container, scope.Instance, endTime);
+            }, retired, result, error))
+        {
+            return Fail(error, result);
+        }
+        for (const auto& scope : retired)
+        {
+            RetireScope(scope.Container, scope.Instance);
+        }
+        return true;
+    }
+
+    bool RibbonContextCurrent(const FDefinition& definition, FGuid container, FGuid system,
+        const ULibraGpuEffectAsset* source)
+    {
+        const auto actor = Owner.GetOwner();
+        const auto root = actor ? actor->GetRootComponent() : nullptr;
+        auto actorPosition = FVector3f::ZeroVector;
+        if (GIsEditor || !FPlatformProperties::RequiresCookedData() ||
+            !IsValid(Owner.Package) || definition.GpuRibbonPackage.Get() != Owner.Package.Get() ||
+            !Owner.Package->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
+            definition.GpuRibbonPackageRevision != Owner.Package->GetGpuRibbonPackageRevision() ||
+            Owner.Package->FindGpuRibbonSource(container, system) != source ||
+            Owner.EffectAxes != FIntVector(1, 2, 3) || Owner.HostUnitsPerMetre != 1.0 ||
+            !Owner.AssetBindings.IsEmpty() || Owner.EffectCameraOverride ||
+            !actor || !actor->GetWorld() || actor->GetWorld()->WorldType != EWorldType::Game ||
+            !actor->GetWorld()->Scene ||
+            !LibraGpuPrivate::captureWorldRibbonEmitterPosition(actor->GetActorTransform(), actorPosition) ||
+            (root && root->GetComponentTransform().ContainsNaN()) ||
+            definition.GpuDrawTransforms.Contains(system) ||
+            definition.GpuBurstTriggers.Contains(system) || definition.GpuSpawnRates.Contains(system) ||
+            definition.GpuProceduralMaterials.Contains(system))
+        {
+            return Fail(TEXT("Spawnable GPU Ribbon needs its unchanged exact prototype binding, immutable cooked Game, finite actor/root and native coordinates (1,2,3)/1. Actor translation supplies only an unconnected spawn Position default. World particles do not inherit rotation/scale or a draw transform; Local, draw Matrix, dynamic rate/burst, camera/resource overrides and actual-material PIE are not implemented."),
+                ELibraRuntimeResult::UnsupportedBinary);
+        }
+        return true;
+    }
 
     bool ReadSharedSpriteCamera(UObject*& object, FQuat& view) const
     {
@@ -737,12 +940,43 @@ struct FLibraSpawnableRenderState::FImpl
         {
             return Fail(TEXT("Unsupported CPU particle scene metadata version."));
         }
+        if (root->HasField(TEXT("gpuEmitterPositions")))
+        {
+            const TArray<TSharedPtr<FJsonValue>>* positions = nullptr;
+            if (!root->TryGetArrayField(TEXT("gpuEmitterPositions"), positions) || positions->Num() > 16)
+            {
+                return Fail(TEXT("GPU emitter positions must be an array of at most 16 bindings."));
+            }
+            for (const auto& value : *positions)
+            {
+                const auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+                auto systemText = FString{};
+                auto sourceText = FString{};
+                auto system = FGuid{};
+                auto source = FGuid{};
+                if (!object || object->Values.Num() != 2 ||
+                    !object->TryGetStringField(TEXT("nodeId"), systemText) ||
+                    !object->TryGetStringField(TEXT("sourceNodeId"), sourceText) ||
+                    !FGuid::Parse(systemText, system) || !system.IsValid() ||
+                    !FGuid::Parse(sourceText, source) || !source.IsValid() || source == system ||
+                    definition.GpuEmitterPositions.Contains(system))
+                {
+                    return Fail(TEXT("GPU emitter position binding is invalid or duplicated."));
+                }
+                definition.GpuEmitterPositions.Add(system, source);
+            }
+        }
         for (const auto emitterBinding : {false, true})
         {
         auto& transformMap = emitterBinding ? definition.GpuEmitterTransforms : definition.GpuDrawTransforms;
         const TArray<TSharedPtr<FJsonValue>>* gpuDrawTransforms = nullptr;
-        if (root->TryGetArrayField(emitterBinding ? TEXT("gpuEmitterTransforms") : TEXT("gpuDrawTransforms"), gpuDrawTransforms))
+        const auto field = emitterBinding ? TEXT("gpuEmitterTransforms") : TEXT("gpuDrawTransforms");
+        if (root->HasField(field))
         {
+            if (!root->TryGetArrayField(field, gpuDrawTransforms))
+            {
+                return Fail(TEXT("GPU Matrix bindings must be an array."));
+            }
             if (gpuDrawTransforms->Num() > 16)
                 return Fail(TEXT("Render configuration exceeds the 16 GPU draw Matrix binding limit."));
             for (const auto& value : *gpuDrawTransforms)
@@ -1170,7 +1404,7 @@ struct FLibraSpawnableRenderState::FImpl
     }
 
     bool ReadGpu(const std::vector<std::uint8_t>& snapshots, const std::vector<std::uint8_t>& bytes,
-        FDefinition& definition)
+        FDefinition& definition, FGuid container)
     {
         auto expectedParticles = TSet<FGuid>{};
         auto expectedFluids = TSet<FGuid>{};
@@ -1213,17 +1447,94 @@ struct FLibraSpawnableRenderState::FImpl
         }
         const auto markedFluids = expectedFluids;
         if (bytes.empty())
-            return (allExpected.IsEmpty() && definition.GpuDrawTransforms.IsEmpty() && definition.GpuEmitterTransforms.IsEmpty()) ||
-                Fail(TEXT("GPU containers or draw Matrix bindings have no executable program manifest; re-export the source graph."));
+            return (allExpected.IsEmpty() && definition.GpuDrawTransforms.IsEmpty() &&
+                definition.GpuEmitterTransforms.IsEmpty() && definition.GpuEmitterPositions.IsEmpty() &&
+                definition.GpuSpawnRates.IsEmpty() && definition.GpuBurstTriggers.IsEmpty()) ||
+                Fail(TEXT("GPU containers or input bindings have no executable program manifest in this scope; re-export the source graph."));
         auto root = TSharedPtr<FJsonObject>{};
         auto reader = TJsonReaderFactory<>::Create(Text(bytes));
         auto version = int32{};
         const TArray<TSharedPtr<FJsonValue>>* programs = nullptr;
         const TArray<TSharedPtr<FJsonValue>>* fluids = nullptr;
         if (!FJsonSerializer::Deserialize(reader, root) || !root || !Integer(root, TEXT("version"), version) ||
-            version != 4 || !root->TryGetArrayField(TEXT("programs"), programs))
+            (version != 4 && version != 5) || !root->TryGetArrayField(TEXT("programs"), programs))
         {
-            return Fail(TEXT("GPU program manifest must use current version 4 and match its containers."));
+            return Fail(TEXT("GPU program manifest must use version 4 or scoped Ribbon version 5 and match its containers."));
+        }
+        auto ribbons = TArray<LibraSpawnableGpuRibbon::FReference>{};
+        auto ribbonError = FString{};
+        if (!LibraSpawnableGpuRibbon::Read(root, version, ribbons, ribbonError))
+        {
+            return Fail(ribbonError);
+        }
+        if (!ribbons.IsEmpty())
+        {
+            definition.GpuRibbonPackage = Owner.Package;
+            definition.GpuRibbonPackageRevision = IsValid(Owner.Package)
+                ? Owner.Package->GetGpuRibbonPackageRevision() : 0;
+        }
+        for (const auto& reference : ribbons)
+        {
+            if (!expectedParticles.Remove(reference.SystemId))
+            {
+                return Fail(TEXT("GPU Ribbon prototype must match a unique non-fluid snapshot in this scope."));
+            }
+            const auto source = IsValid(Owner.Package)
+                ? Owner.Package->FindGpuRibbonSource(container, reference.SystemId) : nullptr;
+            const auto descriptor = IsValid(source) ? source->GetPrivateRibbonDelivery() : nullptr;
+            if (!descriptor || descriptor->SystemId != reference.SystemId ||
+                !source->ValidateCookedSource(ribbonError) ||
+                source->GetPrivateRibbonDeliverySha256() != reference.CarrierSha256 ||
+                source->GetPrivateRibbonManifestSha256() != reference.ManifestSha256)
+            {
+                return Fail(TEXT("Assign the exact imported cooked GPU Ribbon prototype and companion in Package.GpuRibbonSources for this template/system: ") +
+                    reference.SystemId.ToString() + TEXT(". ") + ribbonError, ELibraRuntimeResult::UnsupportedBinary);
+            }
+            if (!RibbonContextCurrent(definition, container, reference.SystemId, source))
+            {
+                return false;
+            }
+            const auto authority = source->GetAuthority();
+            if (!IsValid(authority) || !authority->ValidateRegistration(source, ribbonError))
+            {
+                return Fail(TEXT("Register the GPU Ribbon prototype with its existing cooked material owner before playback: ") +
+                    reference.SystemId.ToString() + TEXT(". ") + ribbonError, ELibraRuntimeResult::UnsupportedBinary);
+            }
+            // Conservatively reserve eight complete physical generations,
+            // including VM/custom scratch, vertices, indices and fixed tables.
+            // Actual producer/consumer retirement still uses the shared native
+            // physical budget; stopping a child never resets that budget.
+            auto registers = uint64{0};
+            auto packetBytes = uint64{0};
+            for (const auto& kernel : source->GetKernels())
+            {
+                if (kernel.Bytes.Num() < 20)
+                {
+                    return Fail(TEXT("Truncated GPU Ribbon prototype kernel."));
+                }
+                auto count = uint32{0};
+                for (auto lane = 0; lane < 4; ++lane)
+                {
+                    count |= uint32(kernel.Bytes[16 + lane]) << (8 * lane);
+                }
+                registers = FMath::Max(registers, uint64(count));
+                packetBytes += kernel.Bytes.Num();
+            }
+            const auto capacity = uint64(source->GetCapacity());
+            const auto segments = uint64(descriptor->TrailPoints ? descriptor->TrailPoints - 1 : 1);
+            const auto slices = uint64(descriptor->bWidthProfile ? 16 : 1);
+            const auto vertices = capacity * segments * descriptor->Planes * slices * 18 * 16;
+            const auto indices = capacity * segments * descriptor->Planes * slices * 6 * 4;
+            const auto scratch = capacity * (1024 + registers * 16 + uint64(source->GetCustomFloatStride()) * 4);
+            const auto requiredBytes = (vertices + indices + scratch + 1024 * 1024) * 8 + packetBytes;
+            if (requiredBytes > ULibraGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
+            {
+                return Fail(TEXT("GPU Ribbon prototype exceeds the conservative 256 MiB scope reservation."));
+            }
+            definition.GpuBytes += requiredBytes;
+            definition.GpuNodeIds.Add(reference.SystemId);
+            definition.GpuRibbonSystems.Add(reference.SystemId);
+            definition.Gpu.Emplace(source);
         }
         auto emptyFluids = TArray<TSharedPtr<FJsonValue>>{};
         if (root->HasField(TEXT("fluidPrograms")))
@@ -1237,7 +1548,7 @@ struct FLibraSpawnableRenderState::FImpl
                 return Fail(TEXT("GPU snapshots contain Fluid2D nodes but the manifest has no fluidPrograms."));
             fluids = &emptyFluids;
         }
-        if (programs->Num() + fluids->Num() > 16)
+        if (programs->Num() + fluids->Num() + ribbons.Num() > 16)
             return Fail(TEXT("GPU manifest exceeds the 16-program scope limit."));
         {
             auto manifestFluidIds = TSet<FGuid>{};
@@ -1455,12 +1766,26 @@ struct FLibraSpawnableRenderState::FImpl
         for (const auto& transform : definition.GpuEmitterTransforms)
             if (!definition.GpuNodeIds.Contains(transform.Key))
                 return Fail(TEXT("Emitter Matrix requires an executable particle container."));
+        for (const auto& position : definition.GpuEmitterPositions)
+        {
+            if (!definition.GpuRibbonSystems.Contains(position.Key))
+            {
+                return Fail(TEXT("Emitter Position requires an experimental World GPU Ribbon prototype; other adapters do not support this input."));
+            }
+        }
         for (auto index = 0; index < definition.Gpu.Num(); ++index)
             if (definition.Gpu[index]->HasDynamicSpawnRate() != definition.GpuSpawnRates.Contains(definition.GpuNodeIds[index]))
                 return Fail(TEXT("GPU spawn rate metadata and scope binding do not match."));
         for (const auto& rate : definition.GpuSpawnRates)
             if (!definition.GpuNodeIds.Contains(rate.Key))
                 return Fail(TEXT("GPU spawn rate requires an executable particle container."));
+        for (const auto& burst : definition.GpuBurstTriggers)
+        {
+            if (!definition.GpuNodeIds.Contains(burst.Key))
+            {
+                return Fail(TEXT("GPU burst requires an executable particle container in the same scope; Fluid does not consume particle bursts."));
+            }
+        }
         return true;
     }
 
@@ -1495,8 +1820,47 @@ struct FLibraSpawnableRenderState::FImpl
         return true;
     }
 
+    bool ReadGpuRibbonEmitterInputs(const FInstance& instance, FGuid system,
+        FVector3f& position, FMatrix44f& rows)
+    {
+        const auto actor = Owner.GetOwner();
+        if (!actor || !LibraGpuPrivate::captureWorldRibbonEmitterPosition(actor->GetActorTransform(), position))
+        {
+            return Fail(LibraGpuPrivate::worldRibbonPlacementError(), ELibraRuntimeResult::InvalidArgument);
+        }
+        if (const auto* source = instance.Definition->GpuEmitterPositions.Find(system))
+        {
+            auto value = FVector4{};
+            auto width = int32{};
+            const auto result = instance.Container.IsValid()
+                ? Owner.ReadChildValue(instance.Container, instance.Id, *source, value, width)
+                : Owner.ReadRootValue(*source, value, width);
+            if (result != ELibraRuntimeResult::Ok || width != 3 ||
+                !FMath::IsFinite(value.X) || !FMath::IsFinite(value.Y) || !FMath::IsFinite(value.Z) ||
+                FMath::Abs(value.X) > MAX_flt || FMath::Abs(value.Y) > MAX_flt || FMath::Abs(value.Z) > MAX_flt)
+            {
+                return Fail(TEXT("GPU Ribbon Emitter Position must evaluate to a finite, float-representable FloatX3 in its own current scope."),
+                    ELibraRuntimeResult::InvalidArgument);
+            }
+            position = FVector3f(static_cast<float>(value.X), static_cast<float>(value.Y), static_cast<float>(value.Z));
+        }
+        auto connected = false;
+        // These are independent input uniforms. No EffectToHost/actor matrix,
+        // no translation extraction and no transform of an authored Position.
+        return ReadGpuDrawTransform(*instance.Definition, system, instance.Container,
+            instance.Id, rows, connected, true);
+    }
+
     bool Spawn(FGuid container, int64 id, double time, uint64 seed)
     {
+        if (bGpuFrameStaged)
+        {
+            return Fail(TEXT("GPU scope creation between mixed frame stage and issue is unsupported."));
+        }
+        if (bGpuAdmissionClosed)
+        {
+            return false; // A failed effect cannot reopen one system alone.
+        }
         auto definition = Definitions.Find(container);
         if (!definition) return Fail(TEXT("Spawn references an unknown rendering template."));
         auto count = 0;
@@ -1691,6 +2055,33 @@ struct FLibraSpawnableRenderState::FImpl
             instance->GpuRuntimeNodeIds.Add(instance->Definition->GpuNodeIds[gpuIndex]);
             instance->GpuRuntimeIsFluid.Add(false);
             auto gpu = instance->Gpu.Last().Get();
+            if (instance->Definition->GpuRibbonSystems.Contains(instance->Definition->GpuNodeIds[gpuIndex]))
+            {
+                const auto source = Cast<ULibraGpuRibbonCookedAsset>(asset.Get());
+                const auto authority = source ? source->GetAuthority() : nullptr;
+                auto approval = FLibraGpuRibbonMaterialApproval{};
+                auto error = FString{};
+                if (!source || !RibbonContextCurrent(*instance->Definition, container,
+                        instance->Definition->GpuNodeIds[gpuIndex], source))
+                {
+                    return false;
+                }
+                if (!IsValid(authority) || !authority->Issue(source, approval, error))
+                {
+                    return Fail(TEXT("GPU Ribbon prototype's existing material owner registration is unavailable: ") + error,
+                        ELibraRuntimeResult::UnsupportedBinary);
+                }
+                if (!gpu->ConfigureEmitter(0, static_cast<int32>(seed), false) ||
+                    !gpu->BeginPrivateRibbon(source, approval))
+                {
+                    RevokePrivateRibbonApprovalEpoch(approval.Epoch);
+                    return Fail(TEXT("Scoped GPU Ribbon initialization failed: ") + gpu->LastError,
+                        ELibraRuntimeResult::UnsupportedBinary);
+                }
+                // A fresh runtime + approval epoch per child instance. Never
+                // SetEffect/Play or post-transform sealed World Ribbon data.
+                continue;
+            }
             if (!gpu->SetEffect(asset.Get()) ||
                 !gpu->ConfigureEmitter(Owner.GpuSpawnPerSecond, static_cast<int32>(seed), true))
                 return Fail(TEXT("GPU instance creation failed: ") + gpu->LastError);
@@ -1736,6 +2127,10 @@ struct FLibraSpawnableRenderState::FImpl
             }
             if (!gpu->Play())
                 return Fail(TEXT("GPU instance creation failed: ") + gpu->LastError);
+        }
+        if (!RegisterGpuScope(*instance))
+        {
+            return false; // Local instance destructor stops every staged runtime.
         }
         GpuBytes += instance->Definition->GpuBytes;
         Instances.Add(MoveTemp(instance));
@@ -1863,8 +2258,40 @@ struct FLibraSpawnableRenderState::FImpl
         return true;
     }
 
-    bool Update(double time)
+    bool StageUpdate(double time, bool boundaryOnly = false)
     {
+        check(IsInGameThread());
+        if (bGpuFrameStaged)
+        {
+            return Fail(TEXT("A GPU frame is already staged; never retry the Host advance or stage."));
+        }
+        if (bGpuAdmissionClosed)
+        {
+            return false;
+        }
+        if (!ReconcileGpuScopes())
+        {
+            return false;
+        }
+        PendingGpuDispatches.Reset();
+        auto gpuCount = 0;
+        for (const auto& instance : Instances)
+        {
+            if (!ValidateGpuScope(*instance))
+            {
+                return false;
+            }
+            gpuCount += instance->Gpu.Num();
+            if (!instance->Gpu.IsEmpty() &&
+                !LibraGpuFrameBoundary::CanStage(time, instance->Previous, boundaryOnly))
+            {
+                return Fail(TEXT("GPU scope frame time is invalid or a nonadvancing boundary would advance it; no system advanced."));
+            }
+        }
+        if (gpuCount != GpuScopes.Num())
+        {
+            return Fail(TEXT("The effect GPU registry contains an orphaned scope."));
+        }
         // Same rule in every engine adapter: births are limited to the part of
         // [previous, current] before the host emission end; a step that starts at
         // or after it neither samples emission inputs nor emits. Released child
@@ -1874,9 +2301,7 @@ struct FLibraSpawnableRenderState::FImpl
             if (instance->Gpu.Num() == 0) continue;
             auto endTime = 0.0;
             const auto endResult = Owner.ReadScopeEmissionEnd(instance->Container, instance->Id, endTime);
-            if (endResult == ELibraRuntimeResult::InvalidHandle && instance->Container.IsValid())
-                endTime = -TNumericLimits<double>::Max();
-            else if (endResult != ELibraRuntimeResult::Ok || FMath::IsNaN(endTime))
+            if (endResult != ELibraRuntimeResult::Ok || FMath::IsNaN(endTime))
                 return Fail(TEXT("GPU scope emission end could not be read."),
                     endResult == ELibraRuntimeResult::Ok ? ELibraRuntimeResult::InvalidArgument : endResult);
             const auto previous = FMath::Max(instance->Previous, instance->Started);
@@ -1893,6 +2318,30 @@ struct FLibraSpawnableRenderState::FImpl
             {
                 auto& gpu = instance->Gpu[gpuIndex];
                 if (!gpu.IsValid()) return Fail(TEXT("An owned GPU runtime was destroyed externally."));
+                if (instance->Definition->GpuRibbonSystems.Contains(instance->GpuRuntimeNodeIds[gpuIndex]))
+                {
+                    if (!RibbonContextCurrent(*instance->Definition, instance->Container,
+                        instance->GpuRuntimeNodeIds[gpuIndex], gpu->Effect.Get()))
+                    {
+                        return false;
+                    }
+                    auto error = FString{};
+                    if (gpu->GetPrivateRibbonFailure(error))
+                    {
+                        return Fail(error, ELibraRuntimeResult::UnsupportedBinary);
+                    }
+                    auto position = FVector3f::ZeroVector;
+                    auto rows = FMatrix44f::Identity;
+                    if (!ReadGpuRibbonEmitterInputs(*instance, instance->GpuRuntimeNodeIds[gpuIndex], position, rows))
+                    {
+                        return false;
+                    }
+                    if (!gpu->SetPrivateRibbonEmitterInputs(position, rows))
+                    {
+                        return Fail(gpu->LastError, ELibraRuntimeResult::UnsupportedBinary);
+                    }
+                    continue;
+                }
                 if (!instance->bGpuEmissionOpen) continue;
                 if (const auto* rate = instance->Definition->GpuSpawnRates.Find(instance->GpuRuntimeNodeIds[gpuIndex]))
                 {
@@ -2435,6 +2884,24 @@ struct FLibraSpawnableRenderState::FImpl
                 {
                     return Fail(TEXT("An owned GPU runtime was destroyed externally."));
                 }
+                if (instance->Definition->GpuRibbonSystems.Contains(instance->GpuRuntimeNodeIds[gpuIndex]))
+                {
+                    if (!RibbonContextCurrent(*instance->Definition, instance->Container,
+                        instance->GpuRuntimeNodeIds[gpuIndex], gpu->Effect.Get()))
+                    {
+                        return false;
+                    }
+                    auto error = FString{};
+                    if (gpu->GetPrivateRibbonFailure(error))
+                    {
+                        return Fail(error, ELibraRuntimeResult::UnsupportedBinary);
+                    }
+                    PendingGpuDispatches.Add(FLibraScopedGpuDispatch{
+                        {instance->Container, instance->Id, instance->GpuRuntimeNodeIds[gpuIndex]},
+                        static_cast<float>(delta), static_cast<float>(FMath::Min(delta, instance->GpuEmissionSeconds)),
+                        0, false, true});
+                    continue;
+                }
                 if (const auto* materials = instance->Definition->GpuProceduralMaterials.Find(instance->GpuRuntimeNodeIds[gpuIndex]))
                 {
                     for (const auto& material : *materials)
@@ -2482,26 +2949,153 @@ struct FLibraSpawnableRenderState::FImpl
                     const auto r2 = instance->Container.IsValid()
                         ? Owner.ReadChildValue(instance->Container, instance->Id, burstPair->Value, valVec, valWidth)
                         : Owner.ReadRootValue(burstPair->Value, valVec, valWidth);
-                    if (r1 == ELibraRuntimeResult::Ok && r2 == ELibraRuntimeResult::Ok && countWidth >= 1 && valWidth >= 1)
+                    if (r1 != ELibraRuntimeResult::Ok || r2 != ELibraRuntimeResult::Ok ||
+                        countWidth < 1 || countWidth > 4 || valWidth < 1 || valWidth > 4 ||
+                        !FMath::IsFinite(countVec.X) || !FMath::IsFinite(valVec.X))
                     {
-                        const auto total = FMath::FloorToDouble(countVec.X);
-                        auto& prev = instance->GpuBurstCounters.FindOrAdd(instance->GpuRuntimeNodeIds[gpuIndex]);
-                        const auto triggers = FMath::Max(0.0, total - prev);
-                        prev = total;
-                        const auto perTrigger = FMath::IsFinite(valVec.X) && valVec.X > 0.0 ? FMath::FloorToDouble(valVec.X) : 0.0;
-                        triggeredBurst = static_cast<uint32>(FMath::Min(double(MAX_uint32), triggers * perTrigger));
-                        if (triggeredBurst > 0) gpu->QueueBurst(triggeredBurst);
+                        return Fail(TEXT("GPU burst source is unreadable or non-finite in its own system scope."));
                     }
+                    // A scoped Force copies the current frame without a Host
+                    // advance. An unseen/changed counter must neither spawn at
+                    // delta zero nor be consumed before the next normal frame.
+                    auto burstPlan = LibraGpuFrameBoundary::FBurstPlan{};
+                    if (!LibraGpuFrameBoundary::BuildBurst(countVec.X, valVec.X,
+                        instance->GpuBurstCounters.FindRef(instance->GpuRuntimeNodeIds[gpuIndex]),
+                        boundaryOnly, burstPlan))
+                    {
+                        return Fail(TEXT("GPU burst source exceeds finite scheduling range."));
+                    }
+                    if (burstPlan.bConsumeCounter)
+                    {
+                        instance->GpuBurstCounters.Add(instance->GpuRuntimeNodeIds[gpuIndex], burstPlan.Counter);
+                    }
+                    triggeredBurst = burstPlan.Burst;
                 }
-                if (!instance->bGpuEmissionOpen) gpu->ClearPendingBursts();
-                if (delta > 0 || triggeredBurst > 0)
-                    gpu->Tick(static_cast<float>(delta), static_cast<float>(FMath::Min(delta, instance->GpuEmissionSeconds)));
+                PendingGpuDispatches.Add(FLibraScopedGpuDispatch{
+                    {instance->Container, instance->Id, instance->GpuRuntimeNodeIds[gpuIndex]},
+                    static_cast<float>(delta), static_cast<float>(FMath::Min(delta, instance->GpuEmissionSeconds)),
+                    triggeredBurst, !boundaryOnly && !instance->bGpuEmissionOpen, false});
             }
             instance->PresentationRootTransform = ownerTransform;
             instance->bHasPresentationRootTransform = true;
             instance->Previous = time;
         }
+        // All root/template instances and all system inputs/material/presentation
+        // bindings have been resolved before the first simulation submission.
+        // Renderer count never enters this scheduling table.
+        bGpuBoundaryOnlyStaged = boundaryOnly;
+        if (!ValidatePendingGpuDispatches())
+        {
+            return false;
+        }
+        bGpuFrameStaged = true;
         return true;
+    }
+
+    bool ValidatePendingGpuDispatches()
+    {
+        auto scheduled = TSet<FLibraScopedGpuKey>{};
+        for (const auto& dispatch : PendingGpuDispatches)
+        {
+            if (!LibraGpuFrameBoundary::CanIssue(dispatch, bGpuBoundaryOnlyStaged))
+            {
+                return Fail(TEXT("A nonadvancing GPU boundary contains simulation or burst mutation."));
+            }
+            const auto runtime = GpuScopes.Find(dispatch.Key);
+            const auto definition = Definitions.Find(dispatch.Key.Container);
+            if (!dispatch.Key.IsValid() || !runtime || !IsValid(*runtime) || scheduled.Contains(dispatch.Key))
+            {
+                return Fail(TEXT("GPU frame contains a missing or duplicate scoped producer: ") + dispatch.Key.Describe());
+            }
+            if (!definition ||
+                dispatch.bPrivateRibbon != (*definition)->GpuRibbonSystems.Contains(dispatch.Key.System))
+            {
+                return Fail(TEXT("GPU staged system changed its prepared producer kind: ") + dispatch.Key.Describe());
+            }
+            scheduled.Add(dispatch.Key);
+            if (dispatch.bPrivateRibbon)
+            {
+                if (!RibbonContextCurrent(**definition, dispatch.Key.Container,
+                    dispatch.Key.System, (*runtime)->Effect.Get()))
+                {
+                    return false;
+                }
+                auto error = FString{};
+                if ((*runtime)->GetPrivateRibbonFailure(error))
+                {
+                    return Fail(dispatch.Key.Describe() + TEXT(": ") + error,
+                        ELibraRuntimeResult::UnsupportedBinary);
+                }
+            }
+        }
+        if (scheduled.Num() != GpuScopes.Num())
+        {
+            return Fail(TEXT("GPU frame omitted an owned system; no producer was submitted."));
+        }
+        return true;
+    }
+
+    bool IssueGpuFrame()
+    {
+        check(IsInGameThread());
+        if (bGpuAdmissionClosed)
+        {
+            return false;
+        }
+        if (!bGpuFrameStaged)
+        {
+            return Fail(TEXT("GPU issue requires one complete staged frame, not another Host advance."));
+        }
+        // CPU scene submission must not turn a stale GPU plan into success.
+        // Recheck the same owners and async revocation immediately before
+        // issuing any producer; no borrowed Host storage survives Stage.
+        for (const auto& instance : Instances)
+        {
+            if (!ValidateGpuScope(*instance))
+            {
+                return false;
+            }
+        }
+        if (!ValidatePendingGpuDispatches())
+        {
+            return false;
+        }
+        for (const auto& dispatch : PendingGpuDispatches)
+        {
+            const auto runtime = GpuScopes.FindChecked(dispatch.Key);
+            if (dispatch.bClearBursts)
+            {
+                runtime->ClearPendingBursts();
+            }
+            if (dispatch.Burst > 0)
+            {
+                runtime->QueueBurst(dispatch.Burst);
+            }
+            if (LibraGpuFrameBoundary::NeedsSimulation(dispatch))
+            {
+                runtime->Tick(dispatch.Delta, dispatch.EmissionDelta);
+            }
+            if (dispatch.bPrivateRibbon)
+            {
+                auto error = FString{};
+                if (runtime->GetPrivateRibbonFailure(error))
+                {
+                    // This revokes all system epochs, including already queued
+                    // producers. Actual submitted work still owns its fences.
+                    return Fail(dispatch.Key.Describe() + TEXT(": ") + error,
+                        ELibraRuntimeResult::UnsupportedBinary);
+                }
+            }
+        }
+        bGpuFrameStaged = false;
+        bGpuBoundaryOnlyStaged = false;
+        PendingGpuDispatches.Reset();
+        return true;
+    }
+
+    bool Update(double time)
+    {
+        return StageUpdate(time) && IssueGpuFrame();
     }
 };
 
@@ -2569,7 +3163,7 @@ bool FLibraSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& packa
     if (package.templates.size() > 128) return Impl->Fail(TEXT("The engine adapter supports at most 128 templates."));
     auto root = MakeUnique<FDefinition>();
     if (!Impl->ReadDraws(package.rootRenderConfiguration, *root) ||
-        !Impl->ReadGpu(package.rootGpuContainersJson, package.rootGpuProgramsJson, *root)) return false;
+        !Impl->ReadGpu(package.rootGpuContainersJson, package.rootGpuProgramsJson, *root, FGuid{})) return false;
     if ((!root->Gpu.IsEmpty() || !root->FluidPrograms.IsEmpty()) && package.autoDestroyWhenIdle &&
         !package.dynamicEmissionKeepAlive)
         return Impl->Fail(TEXT("Root GPU auto-idle draining is unsupported. Disable AutoDestroyWhenIdle and use RequestNaturalEnd or Stop."));
@@ -2578,12 +3172,113 @@ bool FLibraSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& packa
     {
         auto definition = MakeUnique<FDefinition>();
         if (!Impl->ReadDraws(entry.renderConfiguration, *definition) ||
-            !Impl->ReadGpu(entry.gpuContainersJson, entry.gpuProgramsJson, *definition)) return false;
+            !Impl->ReadGpu(entry.gpuContainersJson, entry.gpuProgramsJson, *definition, Guid(entry.containerId))) return false;
         auto id = Guid(entry.containerId);
         if (!id.IsValid() || Impl->Definitions.Contains(id)) return Impl->Fail(TEXT("Invalid rendering template identity."));
         Impl->Definitions.Add(id, MoveTemp(definition));
     }
     return true;
+}
+
+bool FLibraSpawnableRenderState::PrepareMixedGpu(const liberafx::SpawnablePackage& package)
+{
+    check(IsInGameThread());
+    const auto world = Impl->Owner.GetWorld();
+    if (GIsEditor || !FPlatformProperties::RequiresCookedData() ||
+        !world || world->WorldType != EWorldType::Game || !IsValid(Impl->Owner.Package) ||
+        !Impl->Owner.Package->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
+        !Impl->Definitions.IsEmpty() || !Impl->Instances.IsEmpty())
+    {
+        return Impl->Fail(TEXT("Mixed CPU/GPU Ribbon requires a fresh render state and an immutable cooked Game package; PIE is unsupported."),
+            ELibraRuntimeResult::UnsupportedBinary);
+    }
+    const auto sceneValid = [this](const std::vector<std::uint8_t>& bytes)
+    {
+        auto scene = TSharedPtr<FJsonObject>{};
+        auto reader = TJsonReaderFactory<>::Create(Text(bytes));
+        auto error = FString{};
+        if (!FJsonSerializer::Deserialize(reader, scene) || !LibraMixedGpuScene::Validate(scene, error))
+        {
+            return Impl->Fail(error.IsEmpty() ? TEXT("Mixed GPU scene JSON is invalid.") : error,
+                ELibraRuntimeResult::UnsupportedBinary);
+        }
+        return true;
+    };
+    if (!sceneValid(package.rootRenderConfiguration))
+    {
+        return false;
+    }
+    for (const auto& entry : package.templates)
+    {
+        if (!sceneValid(entry.renderConfiguration))
+        {
+            return false;
+        }
+    }
+    if (!Prepare(package))
+    {
+        return false;
+    }
+    auto systemCount = 0;
+    for (const auto& entry : Impl->Definitions)
+    {
+        const auto& definition = *entry.Value;
+        if (!definition.FluidPrograms.IsEmpty())
+        {
+            return Impl->Fail(TEXT("Mixed CPU/GPU Ribbon does not support embedded GPU Fluid2D systems."),
+                ELibraRuntimeResult::UnsupportedBinary);
+        }
+        if (!definition.CpuParticles.IsEmpty() || !definition.Draws.IsEmpty() ||
+            !definition.FlexiblePlanes.IsEmpty() || definition.DebugCount != 0 ||
+            LibraProcedural::Bytes(definition.Procedural) != 0)
+        {
+            return Impl->Fail(TEXT("Mixed GPU render state must not create another CPU/generic draw or early procedural GPU producer."),
+                ELibraRuntimeResult::UnsupportedBinary);
+        }
+        systemCount += definition.Gpu.Num();
+    }
+    if (systemCount == 0)
+    {
+        return Impl->Fail(TEXT("Mixed CPU/GPU package contains no GPU system; never report an ignored GPU path as success."),
+            ELibraRuntimeResult::UnsupportedBinary);
+    }
+    Impl->bMixedGpuOnly = true;
+    return true;
+}
+
+bool FLibraSpawnableRenderState::StageGpuFrame(double effectTime, bool rootFinished, bool boundaryOnly)
+{
+    check(IsInGameThread());
+    if (!Impl->bMixedGpuOnly)
+    {
+        return Impl->Fail(TEXT("Split GPU frame staging requires the validated mixed cooked path."));
+    }
+    if (rootFinished)
+    {
+        Stop(FGuid{}, 0);
+    }
+    return Impl->StageUpdate(effectTime, boundaryOnly);
+}
+
+bool FLibraSpawnableRenderState::IssueGpuFrame()
+{
+    check(IsInGameThread());
+    if (!Impl->bMixedGpuOnly)
+    {
+        return Impl->Fail(TEXT("Split GPU issue requires the validated mixed cooked path."));
+    }
+    return Impl->IssueGpuFrame();
+}
+
+bool FLibraSpawnableRenderState::GpuAdmissionCurrent() const
+{
+    check(IsInGameThread());
+    return !Impl->bGpuAdmissionClosed;
+}
+
+bool FLibraSpawnableRenderState::ReconcileGpuScopes()
+{
+    return Impl->ReconcileGpuScopes();
 }
 
 bool FLibraSpawnableRenderState::PreparePrivateCpuSpriteTopology(const liberafx::SpawnablePackage& package)
@@ -2623,11 +3318,19 @@ bool FLibraSpawnableRenderState::PreparePrivateCpuSpriteTopology(const liberafx:
         Impl->Fail(TEXT("CPU Sprite topology material binding is ambiguous or invalid."));
 }
 
-bool FLibraSpawnableRenderState::PreparePrivateSharedCpuSprite(const liberafx::SpawnablePackage& package)
+bool FLibraSpawnableRenderState::PreparePrivateSharedCpuSprite(const liberafx::SpawnablePackage& package,
+    SIZE_T capacity)
 {
     check(IsInGameThread());
     check(!Impl->PrivateSharedSpriteEverStaged);
+    if (capacity == 0 || capacity > static_cast<SIZE_T>(MAX_int32))
+    {
+        return Impl->Fail(TEXT("Shared CPU Sprite capacity is invalid."));
+    }
     Impl->PrivateSharedSprite = true;
+    Impl->PrivateSharedSpriteCapacity = capacity;
+    Impl->PrivateSharedSpriteParticles.Reset();
+    Impl->PrivateSharedSpriteParticles.Reserve(static_cast<int32>(capacity));
     return PreparePrivateCpuSpriteTopology(package);
 }
 
@@ -2712,11 +3415,16 @@ bool FLibraSpawnableRenderState::StagePrivateSharedCpuSprite(double time,
     {
         return Impl->Fail(TEXT("Shared CPU Ribbon/Sprite requires an immutable cooked game or the explicit PIE material preview."));
     }
-    if (!root || !systemId.IsValid() || (count && !particles) || count > 256 ||
+    if (count > Impl->PrivateSharedSpriteCapacity)
+    {
+        return Impl->Fail(FString::Printf(TEXT("Shared CPU Sprite frame has %llu particles; its prepared capacity is %llu."),
+            static_cast<unsigned long long>(count), static_cast<unsigned long long>(Impl->PrivateSharedSpriteCapacity)));
+    }
+    if (!root || !systemId.IsValid() || (count && !particles) ||
         !Impl->PrivateSpriteTopology || Impl->Instances.Num() != 1 ||
         !PrivateCpuSpriteMaterialCurrent() || !FMath::IsFinite(time))
     {
-        return Impl->Fail(TEXT("Shared CPU Sprite requires a valid material, one root system and at most 256 particles."));
+        return Impl->Fail(TEXT("Shared CPU Sprite requires a valid material and one root system."));
     }
     auto& instance = *Impl->Instances[0];
     if (instance.Container.IsValid() || instance.Id != 0 || !instance.Definition ||
@@ -2770,8 +3478,9 @@ bool FLibraSpawnableRenderState::StagePrivateSharedCpuSprite(double time,
         drawWorld.GetScaledAxis(EAxis::Y).Size(), drawWorld.GetScaledAxis(EAxis::Z).Size());
     batch.Transforms.Reset();
     batch.Colors.Reset();
-    batch.Transforms.Reserve(static_cast<int32>(count));
-    batch.Colors.Reserve(static_cast<int32>(count));
+    // Reserved to the fixed capacity: allocates on the first frame only.
+    batch.Transforms.Reserve(static_cast<int32>(Impl->PrivateSharedSpriteCapacity));
+    batch.Colors.Reserve(static_cast<int32>(Impl->PrivateSharedSpriteCapacity));
     for (auto index = SIZE_T{}; index < count; ++index)
     {
         const auto& particle = particles[index];
@@ -2999,17 +3708,20 @@ bool FLibraSpawnableRenderState::Spawn(FGuid container, int64 instance, double t
 
 void FLibraSpawnableRenderState::Stop(FGuid container, int64 instance)
 {
+    if (Impl->bGpuFrameStaged)
+    {
+        Impl->Fail(TEXT("GPU scope stopped between frame staging and issue; all effect GPU admission was closed."));
+    }
     Impl->PrivateSharedSpriteStaged = false;
-    for (auto index = Impl->Instances.Num() - 1; index >= 0; --index)
-        if (Impl->Instances[index]->Container == container && Impl->Instances[index]->Id == instance)
-        {
-            Impl->GpuBytes -= Impl->Instances[index]->Definition->GpuBytes;
-            Impl->Instances.RemoveAt(index);
-        }
+    Impl->RetireScope(container, instance);
 }
 
 bool FLibraSpawnableRenderState::Update(double time, bool rootFinished)
 {
+    if (Impl->bMixedGpuOnly)
+    {
+        return Impl->Fail(TEXT("Mixed GPU rendering must use the shared CPU frame stage/issue boundary, not standalone Update."));
+    }
     if (rootFinished) Stop(FGuid{}, 0);
     return Impl->Update(time);
 }
@@ -3019,9 +3731,23 @@ ELibraRuntimeResult FLibraSpawnableRenderState::FailureResult() const { return I
 void FLibraSpawnableRenderState::UpdateOwnerPresentation()
 {
     check(IsInGameThread());
+    if (Impl->bGpuFrameStaged)
+    {
+        Impl->Fail(TEXT("GPU presentation changed between frame staging and issue."));
+        return;
+    }
+    if (Impl->bGpuAdmissionClosed)
+    {
+        return;
+    }
+    if (!Impl->ReconcileGpuScopes())
+    {
+        return;
+    }
     auto* actor = Impl->Owner.GetOwner();
     if (!actor)
     {
+        Impl->Fail(TEXT("GPU presentation lost its actor owner."));
         return;
     }
     auto* root = actor->GetRootComponent();
@@ -3029,6 +3755,10 @@ void FLibraSpawnableRenderState::UpdateOwnerPresentation()
     const auto visible = !actor->IsHidden() && (!root || root->IsVisible());
     for (auto& instance : Impl->Instances)
     {
+        if (!Impl->ValidateGpuScope(*instance))
+        {
+            return;
+        }
         const auto canonicalRoot = FTransform(Impl->Owner.EffectToHostMatrix() * rootTransform.ToMatrixWithScale());
         if (instance->Procedural) instance->Procedural->SetPresentation(canonicalRoot, visible);
         const auto transformChanged = !instance->bHasPresentationRootTransform ||
@@ -3044,6 +3774,27 @@ void FLibraSpawnableRenderState::UpdateOwnerPresentation()
         {
             if (!instance->GpuRuntimeIsFluid.IsValidIndex(gpuIndex) || !instance->Gpu[gpuIndex].IsValid())
                 continue;
+            if (instance->Definition->GpuRibbonSystems.Contains(instance->GpuRuntimeNodeIds[gpuIndex]))
+            {
+                const auto runtime = instance->Gpu[gpuIndex].Get();
+                auto error = FString{};
+                if (!Impl->RibbonContextCurrent(*instance->Definition, instance->Container,
+                        instance->GpuRuntimeNodeIds[gpuIndex], runtime->Effect.Get()) ||
+                    runtime->GetPrivateRibbonFailure(error))
+                {
+                    if (!error.IsEmpty())
+                    {
+                        Impl->Fail(error, ELibraRuntimeResult::UnsupportedBinary);
+                    }
+                    return;
+                }
+                if (!runtime->RefreshPrivateRibbonPresentation())
+                {
+                    Impl->Fail(runtime->LastError, ELibraRuntimeResult::UnsupportedBinary);
+                    return;
+                }
+                continue; // View-only regeneration; never move World history.
+            }
             auto drawTransform = FMatrix44f::Identity;
             auto connected = false;
             if (!Impl->ReadGpuDrawTransform(*instance->Definition, instance->GpuRuntimeNodeIds[gpuIndex],

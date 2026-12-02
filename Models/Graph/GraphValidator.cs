@@ -5,12 +5,39 @@ namespace LiberaFx.Models.Graph;
 
 public static class GraphValidator
 {
-    public static void Validate(GraphSnapshot snapshot) => Validate(snapshot, new HashSet<Guid>(), 0);
+    public static void Validate(GraphSnapshot snapshot)
+    {
+        var nodeIds = new HashSet<Guid>();
+        Validate(snapshot, nodeIds, 0);
+        ValidateTopologyIdentities(snapshot, nodeIds);
+    }
 
     public static void ValidateDocument(GraphSnapshot snapshot)
     {
-        Validate(snapshot, new HashSet<Guid>(), 0, false, null, true);
+        var nodeIds = new HashSet<Guid>();
+        Validate(snapshot, nodeIds, 0, false, null, true);
+        ValidateTopologyIdentities(snapshot, nodeIds);
         CpuParticleSchema.ValidateContext(snapshot);
+    }
+
+    private static void ValidateTopologyIdentities(GraphSnapshot snapshot, HashSet<Guid> nodeIds)
+    {
+        var topologyIds = new HashSet<Guid>();
+        void CheckTopologyIds(GraphSnapshot scope)
+        {
+            foreach (var node in scope.Nodes)
+            {
+                var draftId = ParticleTopology.IsContainer(node.Kind) ? ParticleTopology.Read(node.Parameters)?.TopologyId : null;
+                var sharedId = GpuParticleEditorService.IsGpu(node.Kind)
+                    ? GpuParticleEditorService.ReadState(node).Program.SharedTopology?.Id : null;
+                foreach (var id in new[] { draftId, sharedId })
+                    if (id is { } topologyId && topologyId != Guid.Empty &&
+                        (nodeIds.Contains(topologyId) || !topologyIds.Add(topologyId)))
+                        throw new InvalidDataException("Particle topology identities must be unique within the document.");
+                if (node.ChildGraph is { } child) CheckTopologyIds(child);
+            }
+        }
+        CheckTopologyIds(snapshot);
     }
 
     public static void Validate(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth) =>
@@ -86,6 +113,9 @@ public static class GraphValidator
                     ParticleTopology.Read(parameters) is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } &&
                     !CpuParticleSchema.IsContainer(node.Kind))
                     throw new InvalidDataException("The sequential diagnostic is limited to CPU particles.");
+                if (GpuParticleEditorService.IsGpu(node.Kind) &&
+                    ParticleTopology.Read(parameters)?.SuspendedRibbon is not null)
+                    throw new InvalidDataException("Suspended CPU Ribbon settings belong only to a CPU particle system.");
             }
             RenderNodeSchema.ValidateNodeParameters(definition, node.Parameters);
             GameIoSchema.ValidateNodeParameters(definition, node.Parameters);

@@ -1,6 +1,12 @@
 #include "/Engine/Public/Platform.ush"
 #include "/LibraGpu/Private/LibraGpuRibbonWidth.ush"
+#include "/LibraGpu/Private/LibraGpuRibbonViewFacing.ush"
+#ifndef LIBRA_TRAIL_STAGE
+#define LIBRA_TRAIL_STAGE 0
+#endif
 // PRIVATE v14/v15. Actual per-stable-particle capture history, NOT Chain links.
+// Preview keeps stage0. Cooked stage1 commits history once; stage2 only reads
+// that history/receipt and writes renderer geometry. Sprite never owns history.
 struct RibbonParticle { float4 positionAge, velocityLifetime, color, sizeRotation; uint4 seedAlive; };
 StructuredBuffer<RibbonParticle> SourceParticles, Particles;
 StructuredBuffer<uint2> SourceIds, Ids;
@@ -10,6 +16,9 @@ StructuredBuffer<float4> PreviousTrailSamples;
 RWStructuredBuffer<uint4> TrailMeta;
 RWStructuredBuffer<float4> TrailSamples, Vertices;
 RWStructuredBuffer<uint> State;
+StructuredBuffer<uint4> CommittedTrailMeta;
+StructuredBuffer<float4> CommittedTrailSamples;
+StructuredBuffer<uint> CommittedTopology;
 uint Capacity, Start, Count, Bootstrap, Planes, TrailPoints;
 float TrailMinDistance;
 bool eqId(uint2 a,uint2 b) { return all(a==b); }
@@ -17,9 +26,9 @@ bool finite4(float4 a) { return all(isfinite(a)); }
 uint selected(uint parent) { return (((parent>>1u)+1u)<<1u)|((parent&1u)^1u); }
 void failTrail() { uint ignored; InterlockedOr(State[0],2u,ignored); }
 float3 unitVector(float3 a) { float n=length(a); return n<=1e-12?float3(0,0,0):a/n; }
-float3 trailSide(float3 tangent)
+float3 trailSide(float3 tangent, float3 center)
 {
-    float3 side=unitVector(cross(tangent,float3(0,1,0)));
+    float3 side=unitVector(cross(tangent,ribbonFacingAxis(center)));
     if (length(side)<=1e-12)
     {
         float3 a=abs(tangent);
@@ -31,6 +40,15 @@ float3 trailSide(float3 tangent)
 bool shapes()
 {
     uint n,s;
+#if LIBRA_TRAIL_STAGE == 2
+    Particles.GetDimensions(n,s); if (n!=Capacity || s!=80u) return false;
+    Ids.GetDimensions(n,s); if (n!=Capacity || s!=8u) return false;
+    ParticleReceipt.GetDimensions(n,s); if (n!=9u || s!=4u) return false;
+    ParticleSelector.GetDimensions(n,s); if (n!=1u || s!=4u) return false;
+    CommittedTopology.GetDimensions(n,s); if (n!=20u || s!=4u) return false;
+    CommittedTrailMeta.GetDimensions(n,s); if (n!=Capacity+1u || s!=16u) return false;
+    CommittedTrailSamples.GetDimensions(n,s); if (n!=Capacity*TrailPoints*2u || s!=16u) return false;
+#else
     SourceParticles.GetDimensions(n,s); if (n!=Capacity || s!=80u) return false;
     Particles.GetDimensions(n,s); if (n!=Capacity || s!=80u) return false;
     SourceIds.GetDimensions(n,s); if (n!=(Bootstrap!=0u?1u:Capacity) || s!=8u) return false;
@@ -44,8 +62,13 @@ bool shapes()
     TrailMeta.GetDimensions(n,s); if (n!=Capacity+1u || s!=16u) return false;
     PreviousTrailSamples.GetDimensions(n,s); if (n!=Capacity*TrailPoints*2u || s!=16u) return false;
     TrailSamples.GetDimensions(n,s); if (n!=Capacity*TrailPoints*2u || s!=16u) return false;
+#endif
+#if LIBRA_TRAIL_STAGE == 1
+    return true; // History producer owns no renderer geometry.
+#else
     Vertices.GetDimensions(n,s);
     return n==Capacity*(TrailPoints-1u)*18u*Planes*(Profile!=0u?16u:1u) && s==16u;
+#endif
 }
 struct TrailVertexPoint { float3 center,side,secondary; float4 color; float width,u; };
 bool preparePoint(float4 a,float4 b,float4 ca,float4 cb,float3 sa,float3 sb,
@@ -58,7 +81,7 @@ bool preparePoint(float4 a,float4 b,float4 ca,float4 cb,float3 sa,float3 sb,
     outputPoint.color=j==0u?ca:j==pieces?cb:ca+(cb-ca)*t;
     outputPoint.u=(prefix+edgeLength*t)/total;
     float3 tangent=unitVector(b.xyz-a.xyz);
-    float3 interior=trailSide(tangent);
+    float3 interior=trailSide(tangent,pointWidth.xyz);
     outputPoint.side=j==0u?sa:j==pieces?sb:interior;
     outputPoint.secondary=j==0u?xa:j==pieces?xb:unitVector(cross(tangent,interior));
     outputPoint.width=pointWidth.w;
@@ -84,9 +107,13 @@ void MainCS(uint3 group:SV_GroupID)
     uint before; InterlockedCompareExchange(State[0],0u,4u,before);
     if (before!=0u) { failTrail(); return; }
     if (any(group!=0u) || Capacity==0u || Capacity>64u || TrailPoints<2u || TrailPoints>8u ||
-        (Planes!=1u && Planes!=2u) || Start>=Capacity || Count>Capacity || Bootstrap>1u ||
+        Start>=Capacity || Count>Capacity || Bootstrap>1u ||
         !isfinite(TrailMinDistance) || TrailMinDistance<.0001 || TrailMinDistance>10000 ||
-        !isfinite(WidthTime) || WidthTime<0 || !validWidthInput() || !shapes())
+        !isfinite(WidthTime) || WidthTime<0 ||
+#if LIBRA_TRAIL_STAGE != 1
+        (Planes!=1u && Planes!=2u) || !validWidthInput() ||
+#endif
+        !shapes())
     { failTrail(); return; }
     if (ParticleReceipt[0]!=1u || (ParticleReceipt[1]|ParticleReceipt[2])==0u ||
         ParticleReceipt[2]>0x7fffffffu || ParticleReceipt[4]>0x7fffffffu ||
@@ -96,6 +123,18 @@ void MainCS(uint3 group:SV_GroupID)
     { failTrail(); return; }
     uint signature=Profile|(TrailPoints<<8u);
     uint2 last=uint2(0,0); uint tail=0u;
+#if LIBRA_TRAIL_STAGE == 2
+    if (CommittedTopology[0]!=1u || CommittedTopology[10]!=ParticleSelector[0] ||
+        CommittedTopology[16]!=2u || CommittedTopology[17]!=Capacity ||
+        CommittedTopology[18]!=1u || CommittedTopology[19]!=(TrailPoints<<8u) ||
+        CommittedTopology[15]!=0u || CommittedTopology[14]>Capacity*(TrailPoints-1u))
+    { failTrail(); return; }
+    for (uint j=0u;j<9u;++j)
+        if (CommittedTopology[1u+j]!=ParticleReceipt[j]) { failTrail(); return; }
+    uint4 timeHeader=CommittedTrailMeta[Capacity];
+    if (timeHeader.x!=asuint(WidthTime) || any(timeHeader.yzw!=0u)) { failTrail(); return; }
+    last=uint2(CommittedTopology[12],CommittedTopology[13]); tail=CommittedTopology[11];
+#else
     if (Bootstrap!=0u)
     {
         if (ParticleReceipt[6]!=2u) { failTrail(); return; }
@@ -104,7 +143,11 @@ void MainCS(uint3 group:SV_GroupID)
     {
         if (PreviousState[0]!=1u || PreviousState[10]!=ParticleReceipt[6] ||
             PreviousState[16]!=2u || PreviousState[17]!=Capacity ||
+#if LIBRA_TRAIL_STAGE == 1
+            PreviousState[18]!=1u || PreviousState[19]!=(TrailPoints<<8u) || PreviousState[15]!=0u ||
+#else
             PreviousState[18]!=Planes-1u || PreviousState[19]!=signature ||
+#endif
             PreviousReceipt[0]!=1u || PreviousReceipt[1]!=ParticleReceipt[1] ||
             PreviousReceipt[2]!=ParticleReceipt[2] || selected(PreviousReceipt[6])!=ParticleReceipt[6] ||
             eqId(uint2(PreviousReceipt[7],PreviousReceipt[8]),uint2(ParticleReceipt[7],ParticleReceipt[8])) ||
@@ -132,9 +175,36 @@ void MainCS(uint3 group:SV_GroupID)
     }
     if (births!=ParticleReceipt[5] || !eqId(last,uint2(ParticleReceipt[3],ParticleReceipt[4])))
     { failTrail(); return; }
+#endif
     uint vertex=0u, edges=0u;
     for (uint slot=0u;slot<Capacity;++slot)
     {
+#if LIBRA_TRAIL_STAGE == 2
+        uint alive=Particles[slot].seedAlive.y;
+        uint4 meta=CommittedTrailMeta[slot];
+        if (alive>1u || (alive==0u && any(meta!=0u)) ||
+            (alive!=0u && (!eqId(meta.xy,Ids[slot]) || (meta.x|meta.y)==0u ||
+                meta.z==0u || meta.z>TrailPoints || meta.w!=0u)))
+        { failTrail(); return; }
+        float4 anchors[8],colors[8];
+        uint anchorCount=meta.z;
+        for (uint j=0u;j<TrailPoints;++j)
+        {
+            uint address=(slot*TrailPoints+j)*2u;
+            anchors[j]=CommittedTrailSamples[address]; colors[j]=CommittedTrailSamples[address+1u];
+            if (!finite4(anchors[j]) || anchors[j].w<0 || !finite4(colors[j]))
+            { failTrail(); return; }
+        }
+        float4 head=float4(Particles[slot].positionAge.xyz,Particles[slot].sizeRotation.x);
+        float4 headColor=Particles[slot].color;
+        float headDistance=0;
+        if (alive!=0u)
+        {
+            if (!finite4(head) || head.w<0 || !finite4(headColor)) { failTrail(); return; }
+            headDistance=length(head.xyz-anchors[anchorCount-1u].xyz);
+            if (!isfinite(headDistance)) { failTrail(); return; }
+        }
+#else
         uint aliveBefore=SourceParticles[slot].seedAlive.y, alive=Particles[slot].seedAlive.y;
         uint born=aliveBefore==0u && (slot+Capacity-Start)%Capacity<Count?1u:0u;
         uint2 inherited=Bootstrap!=0u?uint2(0,0):SourceIds[slot];
@@ -184,11 +254,15 @@ void MainCS(uint3 group:SV_GroupID)
             TrailSamples[address]=j<anchorCount?anchors[j]:float4(0,0,0,0);
             TrailSamples[address+1u]=j<anchorCount?colors[j]:float4(0,0,0,0);
         }
+#endif
         if (alive==0u) continue;
         bool hasHead=headDistance>1e-6;
         uint first=hasHead && anchorCount==TrailPoints?1u:0u;
         uint count=anchorCount-first+(hasHead?1u:0u);
         if (count<2u) continue;
+#if LIBRA_TRAIL_STAGE == 1
+        edges+=count-1u; // Shared history topology, independent of geometry/profile.
+#else
         float4 points[8], rgba[8]; float3 sides[8], secondary[8]; float prefix[8];
         for (uint j=0u;j<count;++j)
         {
@@ -210,7 +284,7 @@ void MainCS(uint3 group:SV_GroupID)
             float3 direction=afterPoint!=j?points[afterPoint].xyz-points[j].xyz:points[j].xyz-points[beforePoint].xyz;
             float3 smooth=points[afterPoint].xyz-points[beforePoint].xyz;
             if (beforePoint!=j && afterPoint!=j && length(smooth)>1e-12) direction=smooth;
-            float3 tangent=unitVector(direction); sides[j]=trailSide(tangent);
+            float3 tangent=unitVector(direction); sides[j]=trailSide(tangent,points[j].xyz);
             secondary[j]=unitVector(cross(tangent,sides[j]));
             if (!finite4(float4(sides[j],0)) || !finite4(float4(secondary[j],0)))
             { failTrail(); return; }
@@ -241,13 +315,25 @@ void MainCS(uint3 group:SV_GroupID)
             }
             ++edges;
         }
+#endif
     }
+#if LIBRA_TRAIL_STAGE != 2
     TrailMeta[Capacity]=uint4(asuint(WidthTime),0,0,0);
+#else
+    if (edges!=CommittedTopology[14]) { failTrail(); return; }
+#endif
     for (uint j=0u;j<9u;++j) State[1u+j]=ParticleReceipt[j];
     State[10]=ParticleSelector[0]; State[11]=tail; State[12]=last.x; State[13]=last.y;
-    State[14]=edges; State[15]=vertex; State[16]=2u; State[17]=Capacity;
+    State[14]=edges; State[16]=2u; State[17]=Capacity;
+#if LIBRA_TRAIL_STAGE == 1
+    State[15]=0u; State[18]=1u; State[19]=TrailPoints<<8u;
+#else
+    State[15]=vertex;
     State[18]=Planes-1u; State[19]=signature;
+#endif
     DeviceMemoryBarrier();
     InterlockedCompareExchange(State[0],4u,1u,before);
-    if (before!=4u) failTrail(); // History AND geometry publish together, never partially.
+    // Stage0 publishes together; split stages publish independent immutable
+    // candidate receipts. The common downstream Guard is the visibility gate.
+    if (before!=4u) failTrail();
 }

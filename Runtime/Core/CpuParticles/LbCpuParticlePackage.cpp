@@ -233,6 +233,8 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     add(0x68, 3, false, {1, 1, 1}, false);
     add(0x69, 1, false, {1, 1, 1}, false);
     add(0x6A, 1, false, {1, 1, 1}, false);
+    add(0x6B, 1, false, {1}, false);
+    add(0x6C, 1, false, {1}, false);
     callbacks.push_back({this, burstSignalTypeId(), 0x37, 0});
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
@@ -254,6 +256,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     customUpdateAge = false;
     usesReadById = false;
     usesNeighbors = false;
+    usesPath = false;
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
         auto& stage = stages[stageIndex];
@@ -297,6 +300,16 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
                     {
                         usesNeighbors = true;
                     }
+                    if (callback->operation == 0x6B || callback->operation == 0x6C)
+                    {
+                        // A spawning particle is never on the start-of-step
+                        // path, so Spawn placement could only read absence.
+                        if (stageIndex == 0)
+                        {
+                            return Result::UnsupportedBinary;
+                        }
+                        usesPath = true;
+                    }
                 }
             }
         }
@@ -327,6 +340,17 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         }
         totalMemory += neighborBytesPerSlot * capacity;
     }
+    // Particle Path Position per slot: order, rank, segment begin/end,
+    // captured ID, birth predecessor and segment distance (40 bytes).
+    constexpr std::size_t pathBytesPerSlot = 4 * sizeof(std::uint32_t) + 2 * sizeof(std::uint64_t) + sizeof(double);
+    if (usesPath)
+    {
+        if (totalMemory > 512 * 1024 * 1024 || pathBytesPerSlot > (512 * 1024 * 1024 - totalMemory) / capacity)
+        {
+            return Result::InsufficientWork;
+        }
+        totalMemory += pathBytesPerSlot * capacity;
+    }
     // Decode before allocating per-slot VM storage: isolated stages only need
     // one shared reference VM for ordered replay, not capacity copies.
     if (enableBatching) buildBatches();
@@ -340,6 +364,10 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     if (usesNeighbors)
     {
         neighborIndex.reserve(capacity);
+    }
+    if (usesPath)
+    {
+        pathIndex.reserve(capacity);
     }
     if (!sharedSpawn || !sharedUpdate) instances = std::make_unique<ParticleVM[]>(capacity);
     activeIndices.resize(capacity);

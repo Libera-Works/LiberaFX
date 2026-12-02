@@ -1,4 +1,16 @@
 #include "/Engine/Public/Platform.ush"
+#ifndef LIBRA_SHARED_TOPOLOGY_GUARD
+#define LIBRA_SHARED_TOPOLOGY_GUARD 0
+#endif
+#ifndef LIBRA_RIBBON_PRESENTATION_GUARD
+#define LIBRA_RIBBON_PRESENTATION_GUARD 0
+#endif
+#if LIBRA_SHARED_TOPOLOGY_GUARD
+struct SharedParticle { float4 positionAge, velocityLifetime, color, sizeRotation; uint4 seedAlive; };
+StructuredBuffer<SharedParticle> SharedParticles;
+StructuredBuffer<uint2> SharedBirthIds;
+StructuredBuffer<uint> SharedTopology;
+#endif
 // PRIVATE presentation receipt. Never a CPU Host/event publication receipt.
 StructuredBuffer<uint> MeshState, ParticleReceipt, ParticleSelector, PreviousGuard, PreviousReceipt;
 StructuredBuffer<uint> PreviousMeshState;
@@ -54,6 +66,55 @@ void MainCS(uint3 group : SV_GroupID)
     { rejectGuard(); return; }
     for (uint j=0u;j<9u;++j)
         if (MeshState[1u+j]!=ParticleReceipt[j]) { rejectGuard(); return; }
+#if LIBRA_SHARED_TOPOLOGY_GUARD
+    // Both renderers use this one gate. Invalid Sprite inputs must not leave
+    // a successful Ribbon-only presentation (or vice versa).
+    SharedParticles.GetDimensions(n,s); if (n!=Capacity || s!=80u) { rejectGuard(); return; }
+    SharedBirthIds.GetDimensions(n,s); if (n!=Capacity || s!=8u) { rejectGuard(); return; }
+    SharedTopology.GetDimensions(n,s); if (n!=20u || s!=4u) { rejectGuard(); return; }
+    if (SharedTopology[0]!=1u || SharedTopology[10]!=ExpectedSelector ||
+        SharedTopology[11]!=MeshState[11] || SharedTopology[12]!=MeshState[12] ||
+        SharedTopology[13]!=MeshState[13] || SharedTopology[14]!=MeshState[14] ||
+        SharedTopology[15]!=0u || SharedTopology[16]!=MeshState[16] ||
+        SharedTopology[17]!=Capacity || SharedTopology[18]!=1u ||
+        SharedTopology[19]!=(TrailPoints<<8u))
+    { rejectGuard(); return; }
+    for (uint j=0u;j<9u;++j)
+        if (SharedTopology[j+1u]!=ParticleReceipt[j]) { rejectGuard(); return; }
+    for (uint slot=0u;slot<Capacity;++slot)
+    {
+        SharedParticle particle=SharedParticles[slot];
+        if (particle.seedAlive.y>1u) { rejectGuard(); return; }
+        if (particle.seedAlive.y==0u) continue;
+        uint2 birth=SharedBirthIds[slot];
+        float radius=dot(particle.sizeRotation.xy,float2(.5,.5));
+        if ((birth.x|birth.y)==0u || birth.y>0x7fffffffu ||
+            birth.y>ParticleReceipt[4] || (birth.y==ParticleReceipt[4] && birth.x>ParticleReceipt[3]) ||
+            !all(isfinite(particle.positionAge)) || !all(isfinite(particle.color)) ||
+            !all(isfinite(particle.sizeRotation)) || any(particle.sizeRotation.xy<0) ||
+            !isfinite(radius) || !all(isfinite(abs(particle.positionAge.xyz)+radius)))
+        { rejectGuard(); return; }
+    }
+#endif
+#if LIBRA_RIBBON_PRESENTATION_GUARD
+    // View geometry is derived from this SAME immutable cohort. It cannot
+    // bootstrap, advance a selector, or heal a failed source generation.
+    if (Bootstrap!=0u || PreviousGuard[0]!=1u ||
+        PreviousGuard[1]!=ExpectedScopeNonce.x || PreviousGuard[2]!=ExpectedScopeNonce.y ||
+        PreviousGuard[3]!=ExpectedSelector || PreviousGuard[4]!=ExpectedScopeNonce.z ||
+        PreviousGuard[5]!=ExpectedScopeNonce.w || PreviousGuard[6]!=Planes ||
+        PreviousGuard[7]!=Capacity || PreviousMeshState[0]!=1u ||
+        PreviousMeshState[10]!=ExpectedSelector || PreviousMeshState[15]!=MeshState[15])
+    { rejectGuard(); return; }
+    for (uint j=0u;j<20u;++j)
+        if (PreviousMeshState[j]!=MeshState[j]) { rejectGuard(); return; }
+    for (uint j=0u;j<9u;++j)
+        if (PreviousReceipt[j]!=ParticleReceipt[j]) { rejectGuard(); return; }
+    if ((Planes==2u || Profile!=0u || TrailPoints!=0u) &&
+        (PreviousGuard[8]!=MeshState[15] || PreviousGuard[9]!=1u ||
+         PreviousGuard[10]!=0u || PreviousGuard[11]!=0u))
+    { rejectGuard(); return; }
+#else
     if (Bootstrap!=0u)
     {
         if (ParticleReceipt[6]!=2u) { rejectGuard(); return; }
@@ -76,6 +137,7 @@ void MainCS(uint3 group : SV_GroupID)
             PreviousGuard[6]!=Planes || PreviousGuard[7]!=Capacity)
         { rejectGuard(); return; } // Failed ancestors cannot become a later successful display.
     }
+#endif
     Guard[1]=ExpectedScopeNonce.x; Guard[2]=ExpectedScopeNonce.y; Guard[3]=ExpectedSelector;
     Guard[4]=ExpectedScopeNonce.z; Guard[5]=ExpectedScopeNonce.w; Guard[6]=Planes; Guard[7]=Capacity;
     if (Planes==2u || Profile!=0u || TrailPoints!=0u)

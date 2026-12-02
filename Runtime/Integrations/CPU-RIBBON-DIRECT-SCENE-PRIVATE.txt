@@ -29,7 +29,8 @@ Private shared Ribbon/Sprite staging (SOURCE ONLY; not exposed or executed):
   guarantee GPU-visual atomicity or prevent an intermediate rendered frame.
 - This internal path is restricted to immutable cooked Game worlds (or the
   explicit PIE material preview below), one root
-  system and one Sprite, up to 256 particles, either the bound builtin Sprite
+  system and one Sprite (capacity 1..256 per system; see "Shared capacity"),
+  any Ribbon shape (Chain/Trail, Single/Cross, profile, wave), either the bound builtin Sprite
   material or the Sprite's own slot-0 Unreal material (see "Sprite material"),
   and an explicitly authored builtin:white texture. Animation, procedural
   materials, independent textures/material inputs and Draw Matrix are rejected.
@@ -60,8 +61,13 @@ Private shared Ribbon/Sprite staging (SOURCE ONLY; not exposed or executed):
   connections (root role node with Ribbon/Sprite renderer-reference inputs,
   owned by the graph/UI side); renderer names are display labels only and no
   export-time UUID picker exists. The writer rejects empty/identical IDs, IDs
-  that are not the system's only two direct Sprite Draws, curve/wave/trail,
-  non-Single, and capacity outside 1..256. The Sprite renderer may have no
+  that are not the system's only two direct Sprite Draws and capacity outside
+  1..256. Since this revision the Ribbon keeps its authored shape: LFRD 16
+  uses policy 2 for Trail and flags bit 0 Cross, bit 1 profile, bit 2 wave
+  (requires profile) with the schema 10 block order (profile, wave, Trail
+  limits) before the Sprite block, because the Sprite reads the owner's
+  particles (CpuTopologyChainFrame.particles, produced every update for every
+  shape), never Ribbon geometry or Trail history. The Sprite renderer may have no
   connection, or only the Flow view's own CpuParticleInputMaterial boundary
   wired to its material pin when that boundary has no other edge and no
   stored value on the system. Its parent cpu:{boundary} pin is either
@@ -79,6 +85,91 @@ Private shared Ribbon/Sprite staging (SOURCE ONLY; not exposed or executed):
   u32 length (1..4096) and the UTF-8 scene. Companion/manifest, material
   binding peer and same-stem output are the existing direct Ribbon ones; the
   package SHA-256 (and therefore the artifact approval) covers the Sprite.
+- LFRD schema 17 (SOURCE ONLY, experimental, unbuilt and unverified) is the
+  Spawnable child Chain/Trail profile. Writer: ExperimentalCpuRibbonPackage.
+  ValidateChildAuthoredMaterialGraph / CompileChildAuthoredMaterialDelivery /
+  SaveChildAuthoredMaterialDelivery(path, rootSnapshot, resolver, templateId,
+  systemId; templateId is the Ribbon's own Spawnable = last ContainerPath
+  entry). Graph: the Ribbon's Spawnable may be nested in Spawnables; other
+  Spawnables, nested Spawnables, Delay, root On Destroy and destroy/signal
+  routes are allowed, but anywhere in the effect ordinary Graph Groups, group
+  assets, other particle systems and Game I/O are rejected, and every scene
+  other than the Ribbon template's must be the traced empty compiler output
+  with no CPU/GPU programs; inside the Ribbon's Spawnable exactly one
+  CPU system with the authored Ribbon settings (Chain or Trail, Single/Cross,
+  optional width profile and width wave, as validated for the root profile)
+  plus its Engine Material
+  in the same Spawnable; system interior as for the root profile (Sprite
+  Draw, Material Input, Spawn, Update). Stage value inputs (Particle Input
+  Float/Bool/Vector3/Vector4, CPU I/O kind 0) are allowed for 17 only: their
+  system ports may be fed by built-in nodes of the same Spawnable (Group
+  Input Capture/Live, math). Core samples them from the owning instance
+  program at step start (validateCpuRibbonChildParticleProfile), so each
+  simultaneous instance reads its own values. Signal/mesh inputs, outputs,
+  system outputs/renderer references, emission/rate sources and Game I/O stay
+  rejected by both writer and reader. Root CPU/GPU/render must be empty (the
+  writer checks the exact traced compiler output and refuses otherwise,
+  never discarding a root renderer), the template scene must be
+  exactly that system's Sprite draw with the scoped material
+  (instancePath = Spawnable chain root..templateId, material:0); every scene
+  is replaced by the empty scene. Lifecycle runs in the Host; retirements go
+  through finishRetiredInstance and the synchronous Ribbon barrier (see
+  CPU-RIBBON-OWNER.txt). Reader: templates non-empty, root CPU empty, every
+  template scene empty and GPU-free, exactly one template equals the
+  descriptor's container and only it has CPU programs; root Game I/O
+  rejected (template named I/O ports are Spawnable signal ports).
+  Layout: policy 1 (Chain) or 2 (Trail); flags bit 0 Cross, bit 1 profile,
+  bit 2 wave (requires bit 1); schema 6 fields, then the profile block (wave
+  inside it), the Trail block (u32 maxParticles, u32 maxPoints, f64
+  minDistance) and the 16-byte template container UUID. Trail history and
+  owner state are per instance (cleared on bind/release); wave samples the
+  scope-local clock = rootAge - instance spawn time (Host
+  cpuRibbonCapturedEffectTime), so each instance starts at its own phase. The companion use carries the instance
+  path (1..16 Spawnable UUIDs, last = templateId); the import requires the
+  last entry to match the descriptor and walks the package's parentContainerId
+  chain to check the whole path.
+  Flag bit 3 (with any policy and bits 0..2): shared Sprite in the same
+  child system, Sprite block (GUID, u32 length, scene <= 4096) before the
+  template GUID, root-16 Sprite rules (any Ribbon shape,
+  capacity 1..256, builtin:white texture; builtin or own Engine Material at
+  the same full instancePath, material:0, no overrides). Writer:
+  ValidateChildSharedSpriteGraph / SaveChildSharedSpriteDelivery (role-
+  stripped full root snapshot). UE: the Sprite render state gets the
+  descriptor scene as a root-only package (templates cleared) and never
+  simulates; copyPreparedParticles concatenates the frame's per-scope
+  leases (same epochs as the Ribbon command) and the Sprite stages them
+  with the Ribbon's adapter transform. Capacity: see "Shared capacity".
+  Not built, not run.
+  No double simulation (traced in source): the Sprite render state only
+  receives PreparePrivateSharedCpuSprite (scene JSON/material, no cpuPrograms
+  host), Spawn(root 0), Stage/Publish from the scene renderer's Advance,
+  RefreshPausedPrivateSharedCpuSprite (re-presents the retained copy) and
+  RetirePrivateSharedCpuSprites; nothing advances it. Epochs: every lease is
+  visited with its own epoch, scopes[0].epoch must equal the Ribbon stamp,
+  the renderer compares stream/epoch/geometryRevision/copySerial with the
+  Ribbon slot, and the Sprite batch is rebuilt from that frame's leases
+  only (Reset each Stage), so a scope the Ribbon frame no longer carries
+  disappears from both draws in the same staged frame.
+- Shared capacity: the component computes once at Play the most particles
+  one frame can hold, ribbonNodeLimit (256, the owner's nodes limit) x stream
+  capacity (1 root; child 2 x Max Active Per Template, live plus same-epoch
+  retiring), checked for overflow and against a 32 MiB budget (2 x 80-byte
+  snapshots + 3 x (FTransform + FLinearColor) per particle) and int32. Max
+  Active 32 gives 16384 particles (~4.5 MiB estimate). The renderer copy
+  target, the retained frame and the instance transform/color arrays are
+  reserved to it; frames do not reallocate them (the UE instanced primitive
+  upload still copies per publish). A frame above it still fails closed
+  (InsufficientWork, both draws stop with the count and the limit). Bounds
+  come from all instances in the instanced primitive.
+  Native: loadCpuRibbonUnrealArtifactPackage only. Component: PlayPrivateRibbon
+  accepts 17 with Max Active Per Template 1..32; the consumer binds every live
+  (and same-epoch retiring) template instance to its own owner/journal
+  (stream capacity 2x max active), validates each scope's packet and
+  concatenates them in (scope kind, container, instance, host generation)
+  order into one command; the stamp names only the first scope. Vertex budget
+  is per-instance budget x max active, capped at 65536; overflow fails the
+  frame explicitly. Color preview, shared Sprite and Unity/Godot are not
+  available for 17. Approval and cooked admission are unchanged.
 - Native: only loadCpuRibbonUnrealArtifactPackage accepts 16; the private,
   color-preview, engine-material and diagnostic readers still reject it.
   UE: the asset Set/Load, editor import and ContractMatches use the artifact
@@ -131,7 +222,7 @@ Private shared Ribbon/Sprite staging (SOURCE ONLY; not exposed or executed):
   For an approved schema 16 asset GetPackageResourceKeys lists only the
   Sprite material key (the Ribbon material stays fixed by its authority).
 - Not verified: no build, test, cooked package or engine pixels. Independent
-  Sprite textures/material inputs, Cross/profile/trail, PIE pixels and
+  Sprite textures/material inputs, PIE pixels and
   GPU-visual atomicity remain unsupported. Unreal only (Unity/Godot parity gap).
   Tests (source only): Libra.Runtime.Private.CpuRibbonSharedSpriteScene and
   ResourceIdentityTests.VerifySharedRibbonSpriteDelivery custom material cases.
@@ -741,3 +832,13 @@ Private sample workflow, SOURCE ONLY (not a verified tutorial):
   outstanding; standard dynamic reload prevention does not prove native-code or
   GPU retirement safety. Actual PIE label, import/reimport, pixels, shader
   compilation, fence behavior and cooked exclusion remain unverified.
+
+LFRD 18 multi-system CPU Ribbon effect (Unreal, unbuilt, unverified)
+- Asset: PrivateRibbonEffectMaterials (one CpuDirect authority per entry), LoadPrivateCpuRibbonEffect requires schema 18.
+- Authority: AuthorizesCpuDirectEffectArtifact requires one approval per entry with the same digest; single-path approval count rules keep effects off the single path.
+- Render: FLibraCpuRibbonSceneRenderer::AdvanceEffect advances the one consumer-owned Host once, prepares every system, copies shared Sprites, publishes once, then submits every scene and Sprite; any non-retryable failure retires all scenes and Sprites and closes admission.
+- Component: PlayPrivateRibbonEffect, cooked Game only (no PIE), Game I/O rejected, Max Active 1..32 with Spawnable entries.
+- Import: companion version 2 (entries[]), per-entry package agreement and unique authority; mapping assistant rejects effects.
+- Shared Sprite projection clears templates and root GPU JSON (draw-only).
+- Gaps: no build/test/cooked run, Unity/Godot parity missing (UI export gate stays closed), owner approval tool for effects, stream capacity uses the conservative total.
+- Mixed CPU+GPU: planned LFRD 19 (GPU-only scenes, CPU renderers in entries, companion v3); fail-closed until implemented.

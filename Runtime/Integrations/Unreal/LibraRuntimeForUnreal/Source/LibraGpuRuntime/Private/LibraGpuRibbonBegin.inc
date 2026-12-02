@@ -32,15 +32,22 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
     const auto snapshot = IsValid(effect) ? effect->CreatePrivateRibbonSnapshot(this,
         approval.ProjectId, approval.SystemId, error) : nullptr;
     const auto descriptor = snapshot ? snapshot->GetPrivateRibbonDelivery() : nullptr;
-    const auto material = Cast<UMaterial>(approval.Material);
+    const auto material = approval.Material;
+    auto materialChain = TArray<UMaterialInterface*>{};
+    const auto baseMaterial = LibraGpuPrivate::resolveRibbonMaterialSource(material, materialChain);
+    if (!baseMaterial)
+    {
+        LastError = TEXT("GPU Ribbon requires a base UMaterial or at most 16 material/constant-instance chain entries with scalar/vector/Texture2D overrides only. Missing/cyclic parents, dynamic instances, static permutations and other override types are unsupported.");
+        return false;
+    }
     if (!owner || !owner->GetWorld() || !owner->GetWorld()->Scene ||
         GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5 || unsupportedPlacement ||
         !IsFiniteAffineDrawTransform(EmitterTransform) ||
         !descriptor || descriptor->bDiagnosticOnly || descriptor->bCookedCarrier != approval.CookedCarrier ||
         !IsValid(approval.ProjectAuthority) || !IsValid(approval.ContentAuthority) ||
-        !IsValid(approval.Authority) || !IsValid(material) ||
+        !IsValid(approval.Authority) || !IsValid(material) || !baseMaterial ||
         !LibraGpuPrivate::captureWorldRibbonEmitterPosition(owner->GetActorTransform(), emitterPosition) ||
-        owner->IsHidden() || !snapshot->ValidatePrivateRibbonManifest(error) ||
+        !snapshot->ValidatePrivateRibbonManifest(error) ||
         approval.Contract != TEXT("unreal.gpu-unlit-translucent-rgba-uv0-v1") ||
         approval.ProjectId != descriptor->ProjectId || approval.SystemId != descriptor->SystemId ||
         approval.RendererId != descriptor->RendererId ||
@@ -51,9 +58,10 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
         approval.ApprovedDeliverySha256 != snapshot->GetPrivateRibbonDeliverySha256() ||
         approval.ApprovedManifestSha256.Len() != 64 ||
         approval.ApprovedManifestSha256 != snapshot->GetPrivateRibbonManifestSha256() ||
-        !approval.MaterialStateId.IsValid() || material->StateId != approval.MaterialStateId ||
+        !approval.MaterialStateId.IsValid() || baseMaterial->StateId != approval.MaterialStateId ||
+        LibraGpuPrivate::ribbonMaterialUniformRevision(materialChain) != approval.MaterialUniformRevision ||
         material->GetPathName() != approval.BindingValue ||
-        material->MaterialDomain != MD_Surface || material->GetBlendMode() != BLEND_Translucent ||
+        baseMaterial->MaterialDomain != MD_Surface || material->GetBlendMode() != BLEND_Translucent ||
         !material->GetShadingModels().HasOnlyShadingModel(MSM_Unlit) ||
         !approval.Epoch || approval.Revision == 0 ||
         approval.Epoch->GetRevision() != approval.Revision ||
@@ -65,12 +73,20 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
         snapshot->HasDynamicSpawnRate() || snapshot->GetAuthoredSpawnRate() < 0)
     {
         LastError = error.IsEmpty() ?
-            TEXT("Private GPU Ribbon requires matching independent GPU material approval, an explicit authored static spawn rate, supported world-space source and a live identity-placed owner. Absolute World float precision remains limited, including for particles travelling far from an origin actor.") : error;
+            TEXT("Private GPU Ribbon requires matching independent GPU material approval, an explicit authored static spawn rate, supported World source and a live finite owner. Actor translation is an unconnected spawn default only; authored Position and existing history remain absolute World. Absolute World float precision remains limited.") : error;
         return false;
+    }
+    for (const auto source : materialChain)
+    {
+        if (!source->GetOutermost()->HasAnyPackageFlags(PKG_Cooked))
+        {
+            LastError = TEXT("Private GPU Ribbon requires a cooked base material and an immutable cooked constant-instance parent chain; dynamic/static-permutation instances are unsupported.");
+            return false;
+        }
     }
 #if WITH_EDITORONLY_DATA
     auto functions = TArray<UMaterialFunctionInterface*>{};
-    material->GetDependentFunctions(functions);
+    baseMaterial->GetDependentFunctions(functions);
     if (!functions.IsEmpty())
     {
         LastError = TEXT("Private GPU Ribbon material functions lack dependency-revision approval.");
@@ -103,17 +119,26 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
     pin->ProjectAuthority.Reset(approval.ProjectAuthority);
     pin->ContentAuthority.Reset(approval.ContentAuthority);
     pin->Material.Reset(material);
+    pin->BaseMaterial = baseMaterial;
+    for (auto index = 1; index < materialChain.Num(); ++index)
+    {
+        pin->MaterialParents.Emplace(materialChain[index]);
+    }
     pin->Asset.Reset(effect);
     pin->Proxy = material->GetRenderProxy();
     pin->bTwoSided = material->IsTwoSided();
     auto textures = TArray<UTexture*>{};
     material->GetUsedTextures(textures); // UE 5.8 non-deprecated overload, all qualities/platforms.
-    if (textures.Num() > 64 || !pin->Proxy)
+    if (textures.Num() > LibraGpuPrivate::ribbonMaterialTextureLimit || !pin->Proxy)
     {
         LastError = TEXT("Private GPU Ribbon material dependency count/proxy is unsupported.");
         return false;
     }
     auto dependencies = TArray<const UObject*>{};
+    for (const auto& parent : pin->MaterialParents)
+    {
+        dependencies.Add(parent.Get());
+    }
     for (const auto texture : textures)
     {
         const auto image = Cast<UTexture2D>(texture);
@@ -131,6 +156,8 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
     state->ProfileName = GetPathName(); // Diagnostic only, never portable identity.
     state->Capacity = snapshot->GetCapacity();
     state->RibbonPlanes = descriptor->Planes;
+    state->SharedTopologyId = descriptor->TopologyId;
+    state->SharedSpriteRendererId = descriptor->SpriteRendererId;
     state->RibbonProfile = descriptor->bWidthProfile ? 1u : 0u;
     state->RibbonTrailPoints = descriptor->TrailPoints;
     state->RibbonTrailMinDistance = descriptor->TrailMinDistance;
@@ -150,6 +177,7 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
     control->Material = pin;
     control->TargetScene = owner->GetWorld()->Scene;
     control->TargetOwner = owner;
+    control->TargetWorldOrigin = owner->GetWorld()->OriginLocation;
     state->GpuRibbonPlayback = control;
     if (!LibraGpuPrivate::registerRibbonApproval(pin, approval, effect, dependencies,
         state->ScopeEpoch, control->Admission) || !pin->MatchesOnGameThread())
@@ -159,14 +187,39 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
         LastError = TEXT("Private GPU Ribbon approval registration/revision was unavailable.");
         return false;
     }
-    state->ParticleResources->PhysicalBudget = physical;
-    state->ParticleResources->MaterialLifetime = pin;
-    control->Source = state->ParticleResources;
+    // The private bootstrap belongs to the source chain, not the legacy
+    // State.ParticleResources anchor. Otherwise EVERY system permanently pins
+    // an obsolete physical generation until Stop, starving mixed effects.
+    // Its last real source/producer fence still controls retirement.
+    const auto bootstrap = MakeShared<FLibraGpuParticleResources, ESPMode::ThreadSafe>(state->ScopeEpoch);
+    bootstrap->PhysicalBudget = physical;
+    bootstrap->MaterialLifetime = pin;
+    bootstrap->TopologyId = descriptor->TopologyId;
+    bootstrap->SpriteRendererId = descriptor->SpriteRendererId;
+    control->Source = bootstrap;
     const auto scope = liberafx::gpu::captureGeneration(state->ScopeEpoch);
     const auto featureLevel = owner->GetWorld()->GetFeatureLevel();
     ENQUEUE_RENDER_COMMAND(LibraGpuBeginPrivateRibbon)(
-        [state, control, pin, scope, featureLevel](FRHICommandListImmediate& commands)
+        [state, control, pin, scope, featureLevel, bootstrap](FRHICommandListImmediate& commands)
         {
+            const auto shaderMap = GetGlobalShaderMap(featureLevel);
+            if (state->SharedTopologyId.IsValid() && (!shaderMap ||
+                !shaderMap->HasShader(&FLibraGpuSharedTopologyGuardCS::StaticType, 0) ||
+                !shaderMap->HasShader(&FLibraGpuSharedSpriteVS::StaticType, 0) ||
+                !shaderMap->HasShader(&FLibraGpuSharedSpritePS::StaticType, 0) ||
+                (state->RibbonTrailPoints
+                    ? (!shaderMap->HasShader(&FLibraGpuTrailTopologyCS::StaticType, 0) ||
+                        !shaderMap->HasShader(&FLibraGpuTrailGeometryCS::StaticType, 0))
+                    : (!shaderMap->HasShader(&FLibraGpuRibbonTopologyCS::StaticType, 0) ||
+                        !shaderMap->HasShader(&FLibraGpuRibbonGeometryCS::StaticType, 0)))))
+            {
+                control->Failure.store(18);
+                control->Admission->close();
+                state->ScopeEpoch->close();
+                control->Source.Reset();
+                UE_LOG(LogTemp, Error, TEXT("Shared GPU topology shaders unavailable; neither renderer was admitted."));
+                return;
+            }
             if (!scope.isCurrent() || !commands.GetGPUMask().HasSingleIndex() ||
                 !pin->CaptureOnRenderThread(commands, featureLevel))
             {
@@ -180,8 +233,8 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
             // Keep the existing live UE uniform/TextureReferenceRHI path.
             // A one-time physical-texture snapshot would stop following
             // FinalizeStreaming and silently retain the initial mip set.
-            state->ParticleResources->bStrictRetirement = true;
-            if (!state->DispatchParticles(commands, FLibraGpuFrame{}, state->ParticleResources))
+            bootstrap->bStrictRetirement = true;
+            if (!state->DispatchParticles(commands, FLibraGpuFrame{}, bootstrap))
             {
                 control->Failure.store(12);
                 control->Admission->close();

@@ -205,6 +205,8 @@ public partial class MainViewModel : ViewModelBase
     public IAsyncRelayCommand ExportCpuSpriteTopologyCommand { get; }
     public IAsyncRelayCommand ExportCpuRibbonMaterialCommand { get; }
     public IAsyncRelayCommand ExportCpuRibbonSpriteCommand { get; }
+    public IAsyncRelayCommand ExportCpuRibbonEffectCommand { get; }
+    public IAsyncRelayCommand ExportGpuSpawnableRibbonCommand { get; }
     public bool CpuRibbonSpriteExportAvailable => CpuParticleSchema.SharedRendererRolesAvailable;
 
     public IReadOnlyList<string> ColorSchemes => _themeSettings.ColorSchemes;
@@ -267,6 +269,9 @@ public partial class MainViewModel : ViewModelBase
         ExportCpuRibbonMaterialCommand = new AsyncRelayCommand(ExportCpuRibbonMaterialAsync, () => ActiveDocument is not null);
         ExportCpuRibbonSpriteCommand = new AsyncRelayCommand(ExportCpuRibbonSpriteAsync,
             () => CpuRibbonSpriteExportAvailable && ActiveDocument is not null);
+        ExportCpuRibbonEffectCommand = new AsyncRelayCommand(ExportCpuRibbonEffectAsync,
+            () => ExperimentalCpuRibbonAuthoring.EffectExportAvailable && ActiveDocument is not null);
+        ExportGpuSpawnableRibbonCommand = new AsyncRelayCommand(ExportGpuSpawnableRibbonAsync, () => ActiveDocument is not null);
         _dockFactory = new DockFactory(ActiveGraphProvider, initialDocument, this);
         Layout = _dockFactory.CreateLayout();
         _dockFactory.InitLayout(Layout);
@@ -344,6 +349,8 @@ public partial class MainViewModel : ViewModelBase
         ExportCpuSpriteTopologyCommand?.NotifyCanExecuteChanged();
         ExportCpuRibbonMaterialCommand?.NotifyCanExecuteChanged();
         ExportCpuRibbonSpriteCommand?.NotifyCanExecuteChanged();
+        ExportCpuRibbonEffectCommand?.NotifyCanExecuteChanged();
+        ExportGpuSpawnableRibbonCommand?.NotifyCanExecuteChanged();
         ForceRefreshPreviewCommand?.NotifyCanExecuteChanged();
     }
 

@@ -225,12 +225,35 @@
                                 ToolTip.Tip="{DynamicResource Text.Particle.RibbonModeHelp}" />
                         <Button x:Name="CreateRibbonColorTestButton" Content="{DynamicResource Text.Cpu.Diagnostic.Create}"
                                 Command="{Binding ExportRibbonDiagnosticCommand}"
+                                IsVisible="{Binding ShowRootRibbonColorTest}"
                                 IsEnabled="{Binding CanExportRibbonDiagnostic}"
                                 AutomationProperties.Name="{DynamicResource Text.Cpu.Diagnostic.Create}"
                                 AutomationProperties.HelpText="{DynamicResource Text.Cpu.Diagnostic.CreateHelp}"
                                 ToolTip.Tip="{DynamicResource Text.Cpu.Diagnostic.CreateHelp}" />
                         <TextBlock Text="{DynamicResource Text.Cpu.Diagnostic.SelectionHint}"
-                                   IsVisible="{Binding !CanExportRibbonDiagnostic}" TextWrapping="Wrap" />
+                                   IsVisible="{Binding ShowRootRibbonSelectionHint}" TextWrapping="Wrap" />
+                        <Button Content="{DynamicResource Text.SpawnableRibbon.Export}"
+                                Command="{Binding ExportRibbonMaterialCommand}"
+                                IsVisible="{Binding ShowSpawnableRibbonMaterialExport}"
+                                IsEnabled="{Binding CanExportSpawnableRibbonMaterial}"
+                                AutomationProperties.Name="{DynamicResource Text.SpawnableRibbon.Export}"
+                                AutomationProperties.HelpText="{DynamicResource Text.SpawnableRibbon.CpuHelp}"
+                                ToolTip.Tip="{DynamicResource Text.SpawnableRibbon.CpuHelp}" />
+                        <Button Content="{DynamicResource Text.SpawnableRibbon.GpuExport}"
+                                Command="{Binding ExportGpuSpawnableRibbonCommand}"
+                                IsVisible="{Binding ShowGpuSpawnableRibbonExport}"
+                                AutomationProperties.Name="{DynamicResource Text.SpawnableRibbon.GpuExport}"
+                                AutomationProperties.HelpText="{DynamicResource Text.SpawnableRibbon.GpuHelp}"
+                                ToolTip.Tip="{DynamicResource Text.SpawnableRibbon.GpuHelp}" />
+                        <Button Content="{DynamicResource Text.SharedRibbon.EffectExport}"
+                                Command="{Binding ExportCpuRibbonEffectCommand}"
+                                IsVisible="{Binding HasCpuRibbonDiagnostic}"
+                                IsEnabled="{Binding CanExportCpuRibbonEffect}"
+                                AutomationProperties.Name="{DynamicResource Text.SharedRibbon.EffectExport}"
+                                AutomationProperties.HelpText="{Binding CpuRibbonEffectHelp}"
+                                ToolTip.Tip="{Binding CpuRibbonEffectHelp}" />
+                        <TextBlock Text="{DynamicResource Text.SharedRibbon.EffectPending}"
+                                   IsVisible="{Binding ShowCpuRibbonEffectPending}" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel IsVisible="{Binding HasCpuRibbonDiagnostic}" Spacing="4">
                         <Button Content="{Binding CpuTrailAction}" Command="{Binding ToggleCpuRibbonTrailCommand}"

@@ -357,9 +357,14 @@ private:
     Result advanceForEffectWorld(double at, double delta);
     Result advanceImpl(double at, double delta, bool cpuRibbon, bool effectWorld);
     Result cpuRibbonStop();
+    // Graceful root end for private Ribbon playback: runs root On Destroy and
+    // routes like requestNaturalEnd. Retirements with pending journals are
+    // deferred to the next cpuRibbonAdvance barrier (no barrier here).
+    Result cpuRibbonRequestNaturalEnd();
     Result cpuRibbonForceTerminate(const SpawnableScope& scope);
     Result cpuRibbonSetTimeScale(double ratio) noexcept;
     Result stopImpl();
+    Result requestNaturalEndImpl();
     Result forceTerminateImpl(const SpawnableScope& scope);
     Result dispatchSignalImpl(const std::uint8_t nodeId[16]);
     Result notifyEndRequestImpl(const SpawnableScope& scope, const std::uint8_t nodeId[16]);
@@ -405,6 +410,8 @@ private:
     Result cpuRibbonReadCapturedParticles(const SpawnableDebugTarget& target, const std::uint8_t systemId[16],
         CpuTopologyCoordinator coordinator, std::uint64_t token, CpuParticleSnapshot* particles, std::size_t capacity,
         std::size_t expectedCount, const topology::SpawnableCpuRibbonSource* source) noexcept;
+    // Scope-local Ribbon clock: root age for the Effect scope, and the
+    // instance's own age (root age minus its spawn time) for a template scope.
     Result cpuRibbonCapturedEffectTime(const SpawnableDebugTarget& target, const std::uint8_t systemId[16],
         CpuTopologyCoordinator coordinator, std::uint64_t token, double& effectTime,
         const topology::SpawnableCpuRibbonSource* source) noexcept;

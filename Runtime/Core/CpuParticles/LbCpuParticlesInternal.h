@@ -259,8 +259,69 @@ struct NeighborIndex final {
         std::uint64_t selfId, NeighborResult& result) noexcept -> Result;
     void build(NeighborGridLevel& level, int exponent) noexcept;
 };
-struct System;
-auto validatePrivateRibbonSystem(const System& system) noexcept -> Result;
+// Particle Path Position: the birth-order Sequential path of one CPU Particle
+// system with the Break death policy, matching topology::updateSequential fed
+// by this system's lifecycle journal (group 0, order = spawn ID):
+// - every Birth links the previous Birth (the tail) to the new particle only
+//   if that tail is still alive; otherwise the new particle starts a segment;
+// - a Death removes both incident links and never reconnects the neighbors.
+// noteBirth records the tail at exactly the journal Birth sites, including a
+// particle that dies in its birth step. A link (predecessor -> particle) thus
+// exists iff the recorded predecessor is alive; because that predecessor is
+// the last Birth before the particle, it is then the immediately older live
+// particle. At the start of each step the active particles are ordered by
+// spawn ID and split where the older neighbor is not the predecessor.
+// Index, count, distance and length are segment-local. Particles spawned in
+// the step are absent until the next step. Storage is reserved once; capture,
+// noteBirth and query do not allocate. Unused systems neither reserve nor run.
+struct PathResult final {
+    bool found = false;
+    double index = -1;
+    double count = 0;
+    double normalized = -1;
+    double distance = -1;
+    double length = 0;
+    double previousId = 0;
+    double nextId = 0;
+    double segmentId = 0;
+};
+struct PathIndex final {
+    static constexpr std::uint32_t absent = UINT32_MAX;
+    std::vector<std::uint32_t> order;
+    std::vector<std::uint32_t> rank;
+    std::vector<std::uint64_t> ids;
+    // Spawn ID of the Birth immediately before the slot's current particle.
+    std::vector<std::uint64_t> predecessor;
+    // Segment-local distance, first rank and end rank (exclusive) per rank.
+    std::vector<double> distance;
+    std::vector<std::uint32_t> segmentBegin;
+    std::vector<std::uint32_t> segmentEnd;
+    std::uint64_t lastBorn = 0;
+    std::size_t count = 0;
+
+    // May throw std::bad_alloc; called only while creating the system.
+    void reserve(std::size_t capacity);
+    // Forgets lineage and the last capture, e.g. for pool reuse.
+    void resetLineage() noexcept;
+    // Call at every lifecycle Birth, in Birth order, with the new spawn ID.
+    void noteBirth(std::size_t slot, std::uint64_t id) noexcept
+    {
+        if (slot < predecessor.size())
+        {
+            predecessor[slot] = lastBorn;
+            lastBorn = id;
+        }
+    }
+    // Orders active slots by spawn ID, splits Break segments and accumulates
+    // segment arc length. NonFinite for a non-finite position or length; the
+    // index is then empty.
+    auto capture(const ParticleStorage& storage, std::size_t capacity) noexcept -> Result;
+    // A particle is on a segment only if its slot was active at capture with
+    // the same ID. Otherwise found=false, index/normalized/distance are -1,
+    // count/length are 0 and the IDs are 0.
+    auto query(std::size_t slot, std::uint64_t id) const noexcept -> PathResult;
+};struct System;
+auto validatePrivateRibbonSystem(const System& system, bool allowValueInputs = false) noexcept -> Result;
 struct Callback final {
     System* system = nullptr;
     Id node{};
@@ -307,6 +368,8 @@ struct System final {
     ParticleSnapshot readSnapshot;
     bool usesNeighbors = false;
     NeighborIndex neighborIndex;
+    bool usesPath = false;
+    PathIndex pathIndex;
     std::uint64_t nextId = 1;
     std::size_t live = 0;
     Stage stages[2];

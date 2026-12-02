@@ -4,6 +4,7 @@
 #include "Assets/LibraRibbonMaterialAuthority.h"
 #include "Assets/LibraRibbonProjectAuthority.h"
 #include "Gpu/LibraGpuRibbonMaterialApproval.h"
+#include "Gpu/LibraGpuRibbonMaterialSource.h"
 #include "LibraEditorResourceIdentityAdapter.h"
 #include "Materials/Material.h"
 #include "EditorFramework/AssetImportData.h"
@@ -209,11 +210,14 @@ bool ULibraGpuRibbonCookedFactory::RegisterTrustedArtifact(ULibraGpuRibbonCooked
         return false;
     }
     const auto descriptor = trusted->GetPrivateRibbonDelivery();
-    if (!descriptor || descriptor->BindingValue != Material->GetPathName() || !Material->StateId.IsValid() ||
-        Material->MaterialDomain != MD_Surface || Material->GetBlendMode() != BLEND_Translucent ||
+    auto materialChain = TArray<UMaterialInterface*>{};
+    const auto baseMaterial = LibraGpuPrivate::resolveRibbonMaterialSource(Material.Get(), materialChain);
+    if (!descriptor || !baseMaterial || descriptor->BindingValue != Material->GetPathName() ||
+        !baseMaterial->StateId.IsValid() ||
+        baseMaterial->MaterialDomain != MD_Surface || Material->GetBlendMode() != BLEND_Translucent ||
         !Material->GetShadingModels().HasOnlyShadingModel(MSM_Unlit))
     {
-        error = TEXT("Choose the exact independently reviewed unlit/surface/translucent base UMaterial bound by the trusted artifact, not a substitute/material instance.");
+        error = TEXT("Choose the exact artifact-bound unlit/surface/translucent base UMaterial or constant instance. Only scalar/vector/Texture2D uniform overrides are supported; no dynamic instance, static permutation, missing/cyclic parent or chain longer than 16 materials.");
         asset.LastRegistrationError = error;
         return false;
     }
@@ -239,7 +243,8 @@ bool ULibraGpuRibbonCookedFactory::RegisterTrustedArtifact(ULibraGpuRibbonCooked
     entry.RendererId = descriptor->RendererId;
     entry.MaterialResourceId = descriptor->MaterialResourceId;
     entry.MaterialAuthority = material;
-    entry.ApprovedMaterialStateId = Material->StateId;
+    entry.ApprovedMaterialStateId = baseMaterial->StateId;
+    entry.ApprovedMaterialUniformRevision = LibraGpuPrivate::ribbonMaterialUniformRevision(materialChain);
     entry.ApprovedDeliverySha256 = trusted->GetPrivateRibbonDeliverySha256();
     entry.ApprovedManifestSha256 = trusted->GetPrivateRibbonManifestSha256();
     owner->Artifacts.Add(entry);

@@ -67,6 +67,14 @@ public:
     // Ready means initialization recorded on RT, never pixels or gameplay ACK.
     bool GetPrivateRibbonFailure(FString& error) const;
     bool IsPrivateRibbonMaterialReady() const;
+    // Complete GT snapshot for the next private World producer. Position is a
+    // spawn default / explicit uniform, never an offset on authored Position
+    // writes or committed particles/history. Rows are independent uniforms.
+    bool SetPrivateRibbonEmitterInputs(const FVector3f& position, const FMatrix44f& rows);
+    // Cooked material only. Validate scope/material and snapshot visibility. Each real
+    // view derives camera-facing geometry/bounds from the last immutable GPU
+    // cohort; no Tick, clock, birth, Trail append, counter or readback.
+    bool RefreshPrivateRibbonPresentation();
     bool BeginPrivateRibbonPreview(ULibraGpuEffectAsset* effect,
         const FLibraGpuRibbonPreviewApproval& approval);
     bool IsPrivateRibbonPreviewReady() const;

@@ -30,7 +30,7 @@ bool ULibraEffectComponent::ValidateCookedGpuRibbonConfiguration(FString& error)
         (HasCookedGpuRibbonPlayback() && CookedGpuEmitterSeed != GpuEmitterSeed) ||
         !FMath::IsFinite(PlayRate) || PlayRate <= 0 || PlayRate > MAX_flt)
     {
-        error = TEXT("Cooked GPU Ribbon requires one registered visible identity-placed actor, native coordinates EffectAxes=(1,2,3)/HostUnitsPerMetre=1, no Package/AssetBindings/camera override and finite positive PlayRate. Non-origin placement/motion is disabled for unresolved absolute World float precision. Authored static rate replaces component GpuSpawnPerSecond; no normal transparent sorting.");
+        error = TEXT("Cooked GPU Ribbon requires one registered visible finite actor with float-range translation, native coordinates EffectAxes=(1,2,3)/HostUnitsPerMetre=1, no Package/AssetBindings/camera override and finite positive PlayRate. Translation is an unconnected spawn Position default only; authored absolute Position/history and rotation/scale are not transformed. World float precision remains limited. Authored static rate replaces component GpuSpawnPerSecond; no normal transparent sorting.");
         return false;
     }
     return true;

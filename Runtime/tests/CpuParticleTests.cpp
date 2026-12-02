@@ -11,6 +11,8 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
+#include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <fstream>
@@ -1247,6 +1249,868 @@ void compiledFixture(const char* path)
     assert(host->stop() == Result::Ok && host->activeCount() == 0);
 }
 // Nearby Particles: grid query versus brute force over the same snapshot.
+// Read Particle By ID runtime ops. Custom-node inputs are 4-lane records, so
+// id = inputs[0], attr = inputs[4], slot = inputs[8]. Garbage in the unused
+// lanes inputs[1]/inputs[2] must not select the attribute.
+void pathPositionTests()
+{
+    using namespace cpu_particle_detail;
+    constexpr auto capacity = std::size_t{6};
+    constexpr auto eventCapacity = std::size_t{32};
+    // A path that was never reserved ignores births and reports no particle.
+    auto unused = PathIndex{};
+    unused.noteBirth(0, 1);
+    assert(unused.lastBorn == 0 && !unused.query(0, 1).found && unused.query(0, 1).count == 0.0);
+
+    auto storage = ParticleStorage{};
+    storage.initialize(capacity);
+    auto journal = LifecycleJournal{};
+    journal.events.resize(eventCapacity);
+    journal.enabled = true;
+    auto path = PathIndex{};
+    path.reserve(capacity);
+    auto nextId = std::uint64_t{1};
+    // Same hook order as the runtime Birth/Death sites (tick spawn loop and
+    // spawnBatches): record Birth, note the path birth, then Death if needed.
+    const auto birth = [&](std::uint32_t slot, double x)
+    {
+        assert(!storage.active[slot]);
+        const auto id = nextId++;
+        storage.reset(slot, id, 0);
+        storage.position[0][slot] = x;
+        journal.record(CpuParticleLifecycleKind::Birth, storage, slot);
+        path.noteBirth(slot, id);
+        storage.active[slot] = 1;
+        return id;
+    };
+    const auto death = [&](std::uint32_t slot)
+    {
+        assert(storage.active[slot]);
+        journal.record(CpuParticleLifecycleKind::Death, storage, slot);
+        storage.active[slot] = 0;
+    };
+    const auto slotOf = [&](std::uint64_t id)
+    {
+        auto found = capacity;
+        for (auto slot = std::size_t{}; slot < capacity; ++slot)
+        {
+            if (storage.active[slot] && storage.id[slot] == id)
+            {
+                found = slot;
+            }
+        }
+        return found;
+    };
+    const auto queryId = [&](std::uint64_t id)
+    {
+        return path.query(slotOf(id), id);
+    };
+
+    // The real Sequential owner, fed with the journal through the CPU event
+    // conversion at every snapshot boundary (double-buffered storage).
+    auto domain = topology::NodeRef{};
+    domain.scope = 1;
+    domain.generation = 1;
+    domain.system[0] = 0x6B;
+    auto owner = topology::SequentialState{};
+    assert(topology::resetSequential(domain, 1, owner) == Result::Ok);
+    auto nodeBuffers = std::array<std::array<topology::Node, capacity>, 2>{};
+    auto edgeBuffers = std::array<std::array<topology::Edge, capacity>, 2>{};
+    auto tailBuffers = std::array<std::array<topology::SequentialTail, 1>, 2>{};
+    auto buffer = std::size_t{};
+    auto converted = std::array<topology::SequentialEvent, eventCapacity>{};
+    auto finalNodes = std::array<topology::Node, capacity>{};
+    auto finalCount = std::size_t{};
+    const auto applyOwner = [&](const topology::NodeRef& eventDomain, bool reverseFinal)
+    {
+        assert(journal.failure == Result::Ok);
+        auto convertedCount = std::size_t{};
+        assert(topology::convertCpuTopologyEvents(eventDomain, journal.events.data() + journal.committed,
+            journal.used - journal.committed, converted.data(), converted.size(), convertedCount) == Result::Ok);
+        finalCount = 0;
+        for (auto slot = std::size_t{}; slot < capacity; ++slot)
+        {
+            if (storage.active[slot])
+            {
+                auto& node = finalNodes[finalCount++];
+                node = {};
+                node.ref = domain;
+                node.ref.particle = storage.id[slot];
+                node.order = static_cast<std::int64_t>(storage.id[slot]);
+                node.position[0] = storage.position[0][slot];
+            }
+        }
+        std::sort(finalNodes.begin(), finalNodes.begin() + static_cast<std::ptrdiff_t>(finalCount),
+            [](const topology::Node& left, const topology::Node& right)
+            {
+                return topology::compare(left.ref, right.ref) < 0;
+            });
+        if (reverseFinal)
+        {
+            std::reverse(finalNodes.begin(), finalNodes.begin() + static_cast<std::ptrdiff_t>(finalCount));
+        }
+        const auto output = buffer ^ 1;
+        const auto storageOut = topology::SequentialStorage{nodeBuffers[output].data(), capacity,
+            edgeBuffers[output].data(), capacity, tailBuffers[output].data(), 1};
+        auto next = topology::SequentialState{};
+        const auto result = topology::updateSequential(owner, converted.data(), convertedCount,
+            finalNodes.data(), finalCount, storageOut, next);
+        if (result != Result::Ok)
+        {
+            assert(next.view.nodeCount == 0 && next.view.edgeCount == 0);
+            return result;
+        }
+        owner = next;
+        buffer = output;
+        journal.committed = journal.used = 0;
+        return result;
+    };
+    // Every live particle's path query must equal the owner's edges, and the
+    // segment-local index, count, distance and identity must follow them.
+    const auto synchronize = [&]()
+    {
+        assert(applyOwner(domain, false) == Result::Ok);
+        assert(path.capture(storage, capacity) == Result::Ok);
+        assert(owner.view.nodeCount == finalCount);
+        auto incomingEdges = std::size_t{};
+        for (auto index = std::size_t{}; index < finalCount; ++index)
+        {
+            const auto particle = finalNodes[index].ref.particle;
+            const auto result = queryId(particle);
+            assert(result.found);
+            auto incoming = std::uint64_t{};
+            auto outgoing = std::uint64_t{};
+            for (auto edgeIndex = std::size_t{}; edgeIndex < owner.view.edgeCount; ++edgeIndex)
+            {
+                const auto& edge = owner.view.edges[edgeIndex];
+                if (edge.targetRef.particle == particle)
+                {
+                    assert(incoming == 0);
+                    incoming = edge.sourceRef.particle;
+                }
+                if (edge.sourceRef.particle == particle)
+                {
+                    assert(outgoing == 0);
+                    outgoing = edge.targetRef.particle;
+                }
+            }
+            assert(result.previousId == static_cast<double>(incoming));
+            assert(result.nextId == static_cast<double>(outgoing));
+            if (incoming == 0)
+            {
+                assert(result.index == 0.0 && result.distance == 0.0);
+                assert(result.segmentId == static_cast<double>(particle));
+            }
+            else
+            {
+                ++incomingEdges;
+                const auto previous = queryId(incoming);
+                const auto step = std::abs(storage.position[0][slotOf(particle)] -
+                    storage.position[0][slotOf(incoming)]);
+                assert(result.index == previous.index + 1.0 && result.count == previous.count);
+                assert(result.segmentId == previous.segmentId && result.length == previous.length);
+                assert(result.distance == previous.distance + step);
+            }
+            if (outgoing == 0)
+            {
+                assert(result.index == result.count - 1.0 && result.distance == result.length);
+            }
+            const auto normalized = result.count > 1.0 ? result.index / (result.count - 1.0) : 0.0;
+            assert(result.normalized == normalized);
+        }
+        assert(incomingEdges == owner.view.edgeCount);
+    };
+
+    // One segment 1 -> 5; slot order differs from birth order.
+    birth(3, 0);
+    birth(0, 1);
+    birth(4, 3);
+    birth(1, 6);
+    birth(2, 10);
+    synchronize();
+    auto result = queryId(5);
+    assert(result.index == 4.0 && result.count == 5.0 && result.length == 10.0 && result.segmentId == 1.0);
+
+    // Middle death breaks the path; 2 and 4 are never reconnected.
+    death(4);
+    synchronize();
+    result = queryId(2);
+    assert(result.nextId == 0.0 && result.count == 2.0 && result.length == 1.0);
+    result = queryId(4);
+    assert(result.previousId == 0.0 && result.index == 0.0 && result.segmentId == 4.0);
+    result = queryId(5);
+    assert(result.distance == 4.0 && result.length == 4.0 && result.normalized == 1.0);
+
+    // Tail tombstone: the tail 5 dies, so 6 (reusing its slot) starts a new
+    // segment instead of linking to the older survivor 4; 7 then links to 6.
+    death(2);
+    birth(2, 20);
+    birth(4, 21);
+    synchronize();
+    result = queryId(6);
+    assert(result.previousId == 0.0 && result.nextId == 7.0 && result.segmentId == 6.0);
+    result = queryId(4);
+    assert(result.count == 1.0 && result.nextId == 0.0 && result.normalized == 0.0 && result.length == 0.0);
+
+    // Same-step transient 8 is born and dies before 9 reuses its slot; the
+    // dead tail 8 makes 9 a segment head.
+    birth(5, 30);
+    death(5);
+    birth(5, 31);
+    synchronize();
+    result = queryId(9);
+    assert(result.previousId == 0.0 && result.segmentId == 9.0 && result.count == 1.0);
+    assert(queryId(7).nextId == 0.0);
+
+    // Two consecutive deaths in one step, then 10 links to the living tail 9.
+    death(0);
+    death(3);
+    birth(0, 40);
+    synchronize();
+    result = queryId(10);
+    assert(result.previousId == 9.0 && result.index == 1.0 && result.distance == 9.0 && result.segmentId == 9.0);
+
+    // A particle born after the capture (e.g. evaluated in its birth step) is
+    // absent until the next capture, as is the reused slot's previous ID.
+    const auto late = birth(3, 50);
+    result = path.query(3, late);
+    assert(!result.found && result.index == -1.0 && result.normalized == -1.0 && result.distance == -1.0);
+    assert(result.count == 0.0 && result.length == 0.0 && result.previousId == 0.0 && result.nextId == 0.0);
+    assert(result.segmentId == 0.0);
+    assert(!path.query(3, 1).found && !path.query(capacity, late).found);
+
+    // Owner input validation: invalid scope/generation, a foreign domain,
+    // non-ascending snapshot arrays and non-ascending spawn IDs are rejected
+    // and leave the previous owner state usable.
+    auto invalid = topology::SequentialState{};
+    auto badDomain = domain;
+    badDomain.scope = 0;
+    assert(topology::resetSequential(badDomain, 1, invalid) == Result::InvalidArgument);
+    badDomain = domain;
+    badDomain.generation = 0;
+    assert(topology::resetSequential(badDomain, 1, invalid) == Result::InvalidArgument);
+    badDomain = domain;
+    badDomain.generation = 2;
+    assert(applyOwner(badDomain, false) == Result::InvalidHandle);
+    assert(applyOwner(domain, true) != Result::Ok);
+    auto stale = topology::SequentialEvent{};
+    stale.node.ref = domain;
+    stale.node.ref.particle = owner.lastParticle;
+    stale.node.order = static_cast<std::int64_t>(owner.lastParticle);
+    auto staleNext = topology::SequentialState{};
+    const auto staleStorage = topology::SequentialStorage{nodeBuffers[buffer ^ 1].data(), capacity,
+        edgeBuffers[buffer ^ 1].data(), capacity, tailBuffers[buffer ^ 1].data(), 1};
+    assert(topology::updateSequential(owner, &stale, 1, finalNodes.data(), 0, staleStorage, staleNext) ==
+        Result::InvalidHandle);
+    synchronize();
+    assert(queryId(late).previousId == 10.0 && queryId(late).segmentId == 9.0);
+
+    // Journal overflow and a non-finite birth fail the journal; the world then
+    // rejects advance, so the owner and the path never diverge silently.
+    auto small = LifecycleJournal{};
+    small.events.resize(1);
+    small.enabled = true;
+    small.record(CpuParticleLifecycleKind::Birth, storage, 0);
+    small.record(CpuParticleLifecycleKind::Birth, storage, 1);
+    assert(small.failure == Result::InsufficientWork && small.used == 1);
+    auto nonFinite = LifecycleJournal{};
+    nonFinite.events.resize(1);
+    nonFinite.enabled = true;
+    const auto savedX = storage.position[0][0];
+    storage.position[0][0] = std::numeric_limits<double>::quiet_NaN();
+    nonFinite.record(CpuParticleLifecycleKind::Birth, storage, 0);
+    assert(nonFinite.failure == Result::NonFinite && nonFinite.used == 0);
+
+    // Non-finite positions fail the capture and leave every slot off the path.
+    assert(path.capture(storage, capacity) == Result::NonFinite);
+    assert(!queryId(9).found && !queryId(10).found);
+    storage.position[0][0] = 1e308;
+    storage.position[0][5] = -1e308;
+    assert(path.capture(storage, capacity) == Result::NonFinite);
+    assert(!queryId(9).found);
+    storage.position[0][0] = savedX;
+    storage.position[0][5] = 31;
+
+    // Pool reuse restarts spawn IDs and the lineage with a new owner lifetime.
+    for (auto slot = std::size_t{}; slot < capacity; ++slot)
+    {
+        storage.active[slot] = 0;
+    }
+    path.resetLineage();
+    assert(path.lastBorn == 0 && std::all_of(path.predecessor.begin(), path.predecessor.end(),
+        [](std::uint64_t value)
+        {
+            return value == 0;
+        }));
+    assert(!path.query(0, 10).found);
+    nextId = 1;
+    journal.committed = journal.used = 0;
+    domain.generation = 2;
+    assert(topology::resetSequential(domain, 1, owner) == Result::Ok);
+    birth(2, 0);
+    birth(5, 2);
+    synchronize();
+    result = queryId(2);
+    assert(result.previousId == 1.0 && result.index == 1.0 && result.length == 2.0 && result.segmentId == 1.0);
+
+    // Runtime reads: 0x6C Bool kind 0, 0x6B Float kinds 1-8; others rejected.
+    auto system = System{};
+    system.particleData = storage;
+    system.pathIndex = path;
+    system.current = 5;
+    auto context = Callback{&system, {}, 0x6C, 0};
+    auto inputs = std::array<double, 4>{};
+    auto output = std::array<double, 4>{};
+    auto invocation = CustomNodeInvocation{};
+    invocation.inputs = inputs.data();
+    invocation.outputs = output.data();
+    invocation.context = &context;
+    assert(System::invoke(invocation) == Result::Ok && output[0] == 1.0);
+    context.operation = 0x6B;
+    const double expected[] = {1.0, 1.0, 2.0, 1.0, 2.0, 2.0, 1.0, 0.0, 1.0};
+    for (auto kind = 1; kind <= 8; ++kind)
+    {
+        inputs[0] = kind;
+        output[0] = 9;
+        assert(System::invoke(invocation) == Result::Ok && output[0] == expected[kind]);
+    }
+    const double rejectedScalarKinds[] = {0.0, 9.0, -1.0, 1.5, std::nan("")};
+    for (const auto kind : rejectedScalarKinds)
+    {
+        inputs[0] = kind;
+        output[0] = 9;
+        assert(System::invoke(invocation) == Result::InvalidArgument && output[0] == 0.0);
+    }
+    context.operation = 0x6C;
+    inputs[0] = 1.0;
+    output[0] = 9;
+    assert(System::invoke(invocation) == Result::InvalidArgument && output[0] == 0.0);
+    system.current = UINT32_MAX;
+    inputs[0] = 0.0;
+    assert(System::invoke(invocation) == Result::NotReady);
+}
+// Particle Path Position through a real CpuParticleWorld. Hand-built stage
+// programs use the same typed instruction encoding as the other fixtures:
+// Spawn sets life = (ID - center)^2 + offset, so lifetimes, a zero-life
+// transient and middle deaths follow from real ages and step boundaries.
+// Update queries every Path kind and writes it to custom slot = kind.
+struct PathProgramBuilder final {
+    Bytes bytes;
+    explicit PathProgramBuilder(std::uint32_t count)
+        : bytes(16 + std::size_t{count} * 256, 0)
+    {
+        std::memcpy(bytes.data(), "LFXB", 4);
+        bytes[4] = 3;
+        bytes[6] = 1;
+        bytes[8] = static_cast<std::uint8_t>(count);
+        bytes[13] = 1;
+    }
+    auto offset(std::uint32_t index) -> std::size_t
+    {
+        const auto at = std::size_t{16} + std::size_t{index} * 256;
+        bytes[at] = static_cast<std::uint8_t>(index + 1);
+        return at;
+    }
+    void custom(std::uint32_t index, bool signal, std::uint8_t operation, std::uint8_t inputCount)
+    {
+        const auto at = offset(index);
+        const auto type = cpu_particle_detail::typeId(operation);
+        bytes[at + 16] = signal ? 41 : 40;
+        bytes[at + 17] = signal ? 0 : 1;
+        bytes[at + 18] = inputCount;
+        bytes[at + 19] = signal ? 1 : 0;
+        std::copy(type.begin(), type.end(), bytes.begin() + static_cast<std::ptrdiff_t>(at + 24));
+        runtime_test_fixture::put32(bytes, at + 40, 1);
+        for (auto input = 0u; input < 4; ++input)
+        {
+            runtime_test_fixture::put32(bytes, at + 48 + input * 8, UINT32_MAX);
+            runtime_test_fixture::put32(bytes, at + 208 + input * 4, UINT32_MAX);
+        }
+    }
+    void constantInput(std::uint32_t index, std::uint32_t input, double value)
+    {
+        const auto at = std::size_t{16} + std::size_t{index} * 256;
+        std::memcpy(bytes.data() + at + 80 + input * 32, &value, sizeof(value));
+    }
+    void sourceInput(std::uint32_t index, std::uint32_t input, std::uint32_t source)
+    {
+        const auto at = std::size_t{16} + std::size_t{index} * 256;
+        runtime_test_fixture::put32(bytes, at + 48 + input * 8, source);
+        bytes[at + 52 + input * 8] = 1;
+    }
+    void branch(std::uint32_t index, std::uint32_t target)
+    {
+        const auto at = std::size_t{16} + std::size_t{index} * 256;
+        runtime_test_fixture::put32(bytes, at + 208, target);
+    }
+    // Builtin scalar opcode: 1 constant, 3 add, 4 subtract, 5 multiply.
+    void builtin(std::uint32_t index, std::uint8_t opcode, std::uint32_t left, std::uint32_t right, double value)
+    {
+        const auto at = offset(index);
+        bytes[at + 16] = opcode;
+        bytes[at + 17] = 1;
+        bytes[at + 18] = left == UINT32_MAX ? 0 : 1;
+        bytes[at + 19] = right == UINT32_MAX ? 0 : 1;
+        runtime_test_fixture::put32(bytes, at + 24, left);
+        runtime_test_fixture::put32(bytes, at + 28, right);
+        std::memcpy(bytes.data() + at + 32, &value, sizeof(value));
+    }
+};
+// Input shapes for typing only; System::initialize binds its own callbacks.
+auto pathTypingDescriptors() -> std::array<CustomNodeDescriptor, 4>
+{
+    auto descriptors = std::array<CustomNodeDescriptor, 4>{};
+    const auto operations = std::array<std::uint8_t, 4>{0x24, 0x27, 0x6B, 0x6C};
+    for (auto index = std::size_t{}; index < descriptors.size(); ++index)
+    {
+        auto& descriptor = descriptors[index];
+        const auto type = cpu_particle_detail::typeId(operations[index]);
+        std::copy(type.begin(), type.end(), descriptor.typeId);
+        descriptor.abiVersion = 1;
+        const auto signal = operations[index] < 0x30;
+        descriptor.execution = signal ? CustomExecution::Signal : CustomExecution::Parameter;
+        descriptor.branchCount = signal ? 1 : 0;
+        descriptor.outputWidth = signal ? 0 : 1;
+        descriptor.inputCount = operations[index] == 0x27 ? 2 : 1;
+        for (auto input = 0u; input < descriptor.inputCount; ++input)
+        {
+            descriptor.inputWidths[input] = 1;
+        }
+    }
+    return descriptors;
+}
+auto pathSpawnLifeProgram(double center, double offset) -> Bytes
+{
+    // 0 stage event -> 7 SetLife((ID - center)^2 + offset).
+    auto builder = PathProgramBuilder{8};
+    builder.custom(0, true, 5, 0);
+    builder.branch(0, 7);
+    builder.custom(1, false, 0x16, 0);
+    builder.builtin(2, 1, UINT32_MAX, UINT32_MAX, center);
+    builder.builtin(3, 4, 1, 2, 0);
+    builder.builtin(4, 5, 3, 3, 0);
+    builder.builtin(5, 1, UINT32_MAX, UINT32_MAX, offset);
+    builder.builtin(6, 3, 4, 5, 0);
+    builder.custom(7, true, 0x24, 1);
+    builder.sourceInput(7, 0, 6);
+    const auto descriptors = pathTypingDescriptors();
+    return runtime_test_fixture::promoteSimpleProgram(builder.bytes, descriptors.data(), descriptors.size());
+}
+constexpr auto pathKindCount = std::uint32_t{9};
+auto pathQueryProgram() -> Bytes
+{
+    // 0 stage event -> 10..18 Set Material Scalar(slot k, Path kind k);
+    // 1..9 are the queries (0x6C for kind 0, 0x6B for kinds 1..8).
+    auto builder = PathProgramBuilder{1 + pathKindCount * 2};
+    builder.custom(0, true, 5, 0);
+    builder.branch(0, 1 + pathKindCount);
+    for (auto kind = 0u; kind < pathKindCount; ++kind)
+    {
+        const auto query = 1 + kind;
+        const auto command = 1 + pathKindCount + kind;
+        builder.custom(query, false, kind == 0 ? 0x6C : 0x6B, 1);
+        builder.constantInput(query, 0, kind);
+        builder.custom(command, true, 0x27, 2);
+        builder.constantInput(command, 0, kind);
+        builder.sourceInput(command, 1, query);
+        if (kind + 1 < pathKindCount)
+        {
+            builder.branch(command, command + 1);
+        }
+    }
+    const auto descriptors = pathTypingDescriptors();
+    return runtime_test_fixture::promoteSimpleProgram(builder.bytes, descriptors.data(), descriptors.size());
+}
+auto pathWorldPayload(std::uint32_t capacity, std::uint32_t burst, double rate, std::uint32_t customCount,
+    const Bytes& spawnProgram, const Bytes& updateProgram) -> Bytes
+{
+    auto bytes = Bytes{};
+    u32(bytes, 2);
+    u32(bytes, 1);
+    bytes.resize(24, 0);
+    bytes[8] = 1;
+    u32(bytes, capacity);
+    u32(bytes, 1234);
+    u32(bytes, 32);
+    number(bytes, rate);
+    u32(bytes, burst);
+    number(bytes, 0.0);
+    bytes.resize(bytes.size() + 16, 0);
+    u32(bytes, 0);
+    u32(bytes, customCount);
+    for (const auto* program : {&spawnProgram, &updateProgram})
+    {
+        const auto entry = bytes.size();
+        bytes.resize(entry + 16, 0);
+        bytes[entry] = 1; // Stage event is instruction 0 (node ID 1).
+        u32(bytes, static_cast<std::uint32_t>(program->size()));
+        bytes.insert(bytes.end(), program->begin(), program->end());
+        u32(bytes, 0);
+    }
+    u32(bytes, 0);
+    return bytes;
+}
+void pathPositionWorldTests()
+{
+    using namespace cpu_particle_detail;
+    const auto systemId = std::array<std::uint8_t, 16>{1};
+    constexpr auto capacity = std::size_t{16};
+    const auto queryProgram = pathQueryProgram();
+    auto programBytes = emptyProgram();
+    auto program = Program{};
+    assert(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
+    auto root = Instance{};
+    alignas(16) auto work = std::array<double, 128>{};
+    assert(root.initialize(program, work.data(), work.size()) == Result::Ok);
+    assert(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
+
+    // A system without Path nodes neither reserves nor captures the path.
+    {
+        const auto bytes = payload(4, 1, 0);
+        auto systems = std::vector<std::unique_ptr<System>>{};
+        assert(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
+        assert(systems[0]->initialize(nullptr, 0, false) == Result::Ok);
+        assert(!systems[0]->usesPath && systems[0]->pathIndex.order.empty());
+    }
+    {
+        const auto bytes = pathWorldPayload(4, 1, 0, pathKindCount, pathSpawnLifeProgram(6, 0), queryProgram);
+        auto systems = std::vector<std::unique_ptr<System>>{};
+        assert(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
+        assert(systems[0]->initialize(nullptr, 0, false) == Result::Ok);
+        assert(systems[0]->usesPath && systems[0]->pathIndex.order.size() == 4);
+    }
+    // Spawn placement is rejected at load: a spawning particle is never on
+    // the start-of-step path, so it could only read absence.
+    {
+        const auto bytes = pathWorldPayload(4, 1, 0, pathKindCount, queryProgram, queryProgram);
+        auto world = std::unique_ptr<CpuParticleWorld>{};
+        assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) ==
+            Result::UnsupportedBinary && !world);
+    }
+
+    auto domain = topology::NodeRef{};
+    domain.scope = 1;
+    std::copy(systemId.begin(), systemId.end(), domain.system);
+    auto owner = topology::SequentialState{};
+    auto nodeBuffers = std::array<std::array<topology::Node, capacity>, 2>{};
+    auto edgeBuffers = std::array<std::array<topology::Edge, capacity>, 2>{};
+    auto tailBuffers = std::array<std::array<topology::SequentialTail, 1>, 2>{};
+    auto buffer = std::size_t{};
+    const auto incomingOf = [&](std::uint64_t particle)
+    {
+        auto source = std::uint64_t{};
+        for (auto index = std::size_t{}; index < owner.view.edgeCount; ++index)
+        {
+            if (owner.view.edges[index].targetRef.particle == particle)
+            {
+                assert(source == 0);
+                source = owner.view.edges[index].sourceRef.particle;
+            }
+        }
+        return source;
+    };
+    const auto outgoingOf = [&](std::uint64_t particle)
+    {
+        auto target = std::uint64_t{};
+        for (auto index = std::size_t{}; index < owner.view.edgeCount; ++index)
+        {
+            if (owner.view.edges[index].sourceRef.particle == particle)
+            {
+                assert(target == 0);
+                target = owner.view.edges[index].targetRef.particle;
+            }
+        }
+        return target;
+    };
+    const auto ownerNode = [&](std::uint64_t particle) -> const topology::Node*
+    {
+        for (auto index = std::size_t{}; index < owner.view.nodeCount; ++index)
+        {
+            if (owner.view.nodes[index].ref.particle == particle)
+            {
+                return owner.view.nodes + index;
+            }
+        }
+        return nullptr;
+    };
+    const auto gap = [&](std::uint64_t left, std::uint64_t right)
+    {
+        const auto* first = ownerNode(left);
+        const auto* second = ownerNode(right);
+        auto sum = 0.0;
+        for (auto lane = 0u; lane < 3; ++lane)
+        {
+            const auto delta = second->position[lane] - first->position[lane];
+            sum += delta * delta;
+        }
+        return std::sqrt(sum);
+    };
+    // Expected node values derived only from the Sequential owner's state at
+    // the previous step boundary (the same instant as the runtime capture).
+    const auto expectedFor = [&](std::uint64_t particle)
+    {
+        auto expected = std::array<double, pathKindCount>{0, -1, 0, -1, -1, 0, 0, 0, 0};
+        if (!ownerNode(particle))
+        {
+            return expected;
+        }
+        auto head = particle;
+        auto index = 0.0;
+        while (incomingOf(head) != 0)
+        {
+            head = incomingOf(head);
+            index += 1.0;
+        }
+        auto count = 1.0;
+        auto distance = 0.0;
+        auto length = 0.0;
+        for (auto current = head; outgoingOf(current) != 0; current = outgoingOf(current))
+        {
+            length += gap(current, outgoingOf(current));
+            count += 1.0;
+            if (outgoingOf(current) == particle)
+            {
+                distance = length;
+            }
+        }
+        expected[0] = 1;
+        expected[1] = index;
+        expected[2] = count;
+        expected[3] = count > 1.0 ? index / (count - 1.0) : 0.0;
+        expected[4] = distance;
+        expected[5] = length;
+        expected[6] = static_cast<double>(incomingOf(particle));
+        expected[7] = static_cast<double>(outgoingOf(particle));
+        expected[8] = static_cast<double>(head);
+        return expected;
+    };
+
+    const auto run = [&](double lifeOffset, bool batching, const auto& inspect)
+    {
+        const auto bytes = pathWorldPayload(static_cast<std::uint32_t>(capacity), 3, 2, pathKindCount,
+            pathSpawnLifeProgram(6, lifeOffset), queryProgram);
+        auto world = std::unique_ptr<CpuParticleWorld>{};
+        assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, batching) == Result::Ok);
+        // The second lifetime after a pool reset restarts IDs in a new
+        // generation and must reproduce the first one exactly.
+        for (auto generation = std::uint64_t{1}; generation <= 2; ++generation)
+        {
+            if (generation == 2)
+            {
+                assert(world->resetForPoolReuse() == Result::Ok);
+            }
+            assert(world->enableLifecycleJournal(systemId.data(), 32) == Result::Ok);
+            domain.generation = generation;
+            assert(topology::resetSequential(domain, 1, owner) == Result::Ok);
+            for (auto step = 0u; step < 7; ++step)
+            {
+                assert(world->advance(root, step, true, {}) == Result::Ok);
+                auto snapshots = std::array<CpuParticleSnapshot, capacity>{};
+                auto written = std::size_t{};
+                assert(world->read(systemId.data(), 0, snapshots.data(), nullptr, snapshots.size(), written) ==
+                    Result::Ok && written == world->activeCount());
+                auto slots = std::array<std::uint32_t, pathKindCount>{};
+                for (auto kind = 0u; kind < pathKindCount; ++kind)
+                {
+                    slots[kind] = kind;
+                }
+                auto values = std::array<float, capacity * pathKindCount>{};
+                auto valueCount = std::size_t{};
+                assert(world->readMaterialCustom(systemId.data(), 0, slots.data(), slots.size(), values.data(),
+                    capacity, valueCount) == Result::Ok && valueCount == written);
+                auto newborns = std::size_t{};
+                for (auto index = std::size_t{}; index < written; ++index)
+                {
+                    const auto expected = expectedFor(snapshots[index].id);
+                    newborns += expected[0] == 0 ? 1 : 0;
+                    for (auto kind = 0u; kind < pathKindCount; ++kind)
+                    {
+                        assert(values[index * pathKindCount + kind] == static_cast<float>(expected[kind]));
+                    }
+                }
+                assert(newborns == (step == 0 ? 3u : 2u) - (lifeOffset == 0 && step == 2 ? 1u : 0u));
+                const auto lookup = [&](std::uint64_t particle) -> const float*
+                {
+                    for (auto index = std::size_t{}; index < written; ++index)
+                    {
+                        if (snapshots[index].id == particle)
+                        {
+                            return values.data() + index * pathKindCount;
+                        }
+                    }
+                    return nullptr;
+                };
+                inspect(step, lookup);
+
+                // Commit this step to the owner at the same boundary.
+                auto events = std::array<CpuParticleLifecycleEvent, 32>{};
+                auto eventCount = std::size_t{};
+                assert(world->drainLifecycleJournal(systemId.data(), events.data(), events.size(), eventCount) ==
+                    Result::Ok);
+                auto converted = std::array<topology::SequentialEvent, 32>{};
+                auto convertedCount = std::size_t{};
+                assert(topology::convertCpuTopologyEvents(domain, events.data(), eventCount, converted.data(),
+                    converted.size(), convertedCount) == Result::Ok && convertedCount == eventCount);
+                auto finalNodes = std::array<topology::Node, capacity>{};
+                auto finalCount = std::size_t{};
+                assert(world->topologySnapshot(systemId.data(), domain, finalNodes.data(), finalNodes.size(),
+                    finalCount) == Result::Ok && finalCount == written);
+                const auto output = buffer ^ 1;
+                const auto storage = topology::SequentialStorage{nodeBuffers[output].data(), capacity,
+                    edgeBuffers[output].data(), capacity, tailBuffers[output].data(), 1};
+                auto next = topology::SequentialState{};
+                assert(topology::updateSequential(owner, converted.data(), convertedCount, finalNodes.data(),
+                    finalCount, storage, next) == Result::Ok);
+                owner = next;
+                buffer = output;
+            }
+        }
+    };
+    const auto expectValues = [](const float* values, double index, double count, double previous, double next,
+        double segment)
+    {
+        assert(values && values[0] == 1.0f && values[1] == static_cast<float>(index));
+        assert(values[2] == static_cast<float>(count) && values[6] == static_cast<float>(previous));
+        assert(values[7] == static_cast<float>(next) && values[8] == static_cast<float>(segment));
+    };
+    const auto expectAbsent = [](const float* values)
+    {
+        assert(values && values[0] == 0.0f && values[1] == -1.0f && values[2] == 0.0f && values[3] == -1.0f);
+        assert(values[4] == -1.0f && values[5] == 0.0f && values[6] == 0.0f && values[7] == 0.0f &&
+            values[8] == 0.0f);
+    };
+    for (const auto batching : {false, true})
+    {
+        // Lives 25,16,9,4,1,0,1,4,... Two births per step after a burst of 3.
+        // Step 2: tail 5 dies, then 6 (zero life) and 7 are born, all in slot 4.
+        // Step 3: 7's predecessor 6 died at birth, so 7 starts a new segment.
+        // Step 4: 8's predecessor 7 died (tail tombstone); 4 stays the tail.
+        run(0.0, batching, [&](std::uint32_t step, const auto& lookup)
+        {
+            if (step == 2)
+            {
+                expectValues(lookup(4), 3, 5, 3, 5, 1);
+                assert(!lookup(5) && !lookup(6));
+                expectAbsent(lookup(7));
+            }
+            if (step == 4)
+            {
+                expectValues(lookup(4), 3, 4, 3, 0, 1);
+                expectValues(lookup(8), 0, 2, 0, 9, 8);
+                expectValues(lookup(9), 1, 2, 8, 0, 8);
+                expectAbsent(lookup(10));
+            }
+        });
+        // Lives 26,17,10,5,2,1,2,5,... Step 3: middle particles 5 and 6 die
+        // between live 4 and 7. Step 4: 4 is never reconnected to 7.
+        run(1.0, batching, [&](std::uint32_t step, const auto& lookup)
+        {
+            if (step == 3)
+            {
+                expectValues(lookup(4), 3, 7, 3, 5, 1);
+                expectValues(lookup(7), 6, 7, 6, 0, 1);
+                assert(!lookup(5) && !lookup(6));
+            }
+            if (step == 4)
+            {
+                expectValues(lookup(4), 3, 4, 3, 0, 1);
+                assert(!lookup(7));
+                expectValues(lookup(8), 1, 3, 7, 9, 7);
+                expectValues(lookup(9), 2, 3, 8, 0, 7);
+            }
+            if (step == 5)
+            {
+                expectValues(lookup(8), 0, 4, 0, 9, 8);
+                expectValues(lookup(11), 3, 4, 10, 0, 8);
+            }
+        });
+    }
+}
+void readByIdOperationTests()
+{
+    using namespace cpu_particle_detail;
+    constexpr auto capacity = std::size_t{3};
+    auto system = System{};
+    system.particleData.initialize(capacity);
+    for (auto slot = 0u; slot < capacity; ++slot)
+    {
+        system.particleData.reset(slot, 10 + slot, 0);
+    }
+    system.particleData.active[0] = 1;
+    system.particleData.active[1] = 1;
+    system.particleData.active[2] = 0;
+    system.particleData.position[0][1] = 1.0;
+    system.particleData.position[1][1] = 0.5;
+    system.particleData.position[2][1] = 0.25;
+    system.particleData.life[1] = 1.5;
+    system.readSnapshot.capture(system.particleData, capacity);
+    system.neighborIndex.reserve(capacity);
+    assert(system.neighborIndex.capture(system.particleData, capacity) == Result::Ok);
+    system.current = 0;
+    auto context = Callback{&system, {}, 0x67, 0};
+    auto inputs = std::array<double, 16>{};
+    auto output = std::array<double, 4>{};
+    auto invocation = CustomNodeInvocation{};
+    invocation.inputs = inputs.data();
+    invocation.outputs = output.data();
+    invocation.context = &context;
+
+    // Nearby Nearest ID (kind 2) finds particle 11; inactive 12 is ignored.
+    inputs[0] = 2.0;
+    inputs[4] = 256.0;
+    inputs[8] = 2.0;
+    assert(System::invoke(invocation) == Result::Ok && output[0] == 11.0);
+    const auto nearestId = output[0];
+
+    // 0x6A: typed Bool Found.
+    context.operation = 0x6A;
+    inputs = {};
+    inputs[0] = nearestId;
+    inputs[1] = 6.0;
+    inputs[2] = 3.0;
+    output = {9, 9, 9, 9};
+    assert(System::invoke(invocation) == Result::Ok && output[0] == 1.0);
+    const double absentIds[] = {12.0, 99.0, 0.0, -1.0, std::nan("")};
+    for (const auto id : absentIds)
+    {
+        inputs[0] = id;
+        output[0] = 9;
+        assert(System::invoke(invocation) == Result::Ok && output[0] == 0.0);
+    }
+    inputs[0] = nearestId;
+    const double rejectedAttributes[] = {1.0, 5.0, 7.0, std::nan("")};
+    for (const auto attr : rejectedAttributes)
+    {
+        inputs[4] = attr;
+        output[0] = 9;
+        assert(System::invoke(invocation) == Result::InvalidArgument && output[0] == 0.0);
+    }
+
+    // 0x1A..0x1D: attr/slot come from inputs[4]/inputs[8], not lanes 1/2.
+    inputs = {};
+    inputs[0] = nearestId;
+    inputs[1] = 6.0;
+    inputs[2] = 3.0;
+    context.operation = 0x1A;
+    inputs[4] = 0.0;
+    assert(System::invoke(invocation) == Result::Ok && output[0] == 1.0);
+    inputs[4] = 5.0;
+    assert(System::invoke(invocation) == Result::Ok && output[0] == 1.5);
+    inputs[4] = 7.0;
+    inputs[8] = 0.0;
+    assert(System::invoke(invocation) == Result::Ok && output[0] == 0.0);
+    context.operation = 0x1C;
+    inputs[4] = 1.0;
+    inputs[8] = 0.0;
+    assert(System::invoke(invocation) == Result::Ok);
+    assert(output[0] == 1.0 && output[1] == 0.5 && output[2] == 0.25);
+    inputs[0] = 12.0;
+    assert(System::invoke(invocation) == Result::Ok);
+    assert(output[0] == 0.0 && output[1] == 0.0 && output[2] == 0.0);
+    inputs[0] = nearestId;
+    inputs[8] = std::nan("");
+    assert(System::invoke(invocation) == Result::Ok && output[0] == 0.0);
+}
 void neighborIndexTests()
 {
     using cpu_particle_detail::NeighborIndex;
@@ -1383,6 +2247,9 @@ auto main(int argc, char** argv) -> int
     liberafx::cpu_particle_tests::scopedNodeTests();
     liberafx::cpu_particle_tests::syntheticRibbonPlaybackTests();
     liberafx::cpu_particle_tests::neighborIndexTests();
+    liberafx::cpu_particle_tests::readByIdOperationTests();
+    liberafx::cpu_particle_tests::pathPositionTests();
+    liberafx::cpu_particle_tests::pathPositionWorldTests();
     if (argc == 2)
     {
         liberafx::cpu_particle_tests::compiledFixture(argv[1]);

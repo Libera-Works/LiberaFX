@@ -6,11 +6,12 @@ ULibraGpuRibbonCookedAsset::ULibraGpuRibbonCookedAsset()
 {
     Limitations = NSLOCTEXT("LibraGpuRibbon", "CookedLimitations",
         "EXPERIMENTAL ACTUAL MATERIAL: immutable cooked UE5.8/DX12/single-GPU only; NEVER Editor/PIE. "
-        "Use existing Libra Effect.GpuEffect. Root identity placement only (position exactly zero, identity rotation/unit scale); capacity 1..256 (Trail 1..64), static authored rate. "
-        "Non-origin placement/motion is disabled pending precision-safe relative storage. Particles/Trail/vertices remain absolute World float: even from an origin actor, distant particles or sub-ULP widths/motion can lose precision. Pre-view translation cannot recover lost values; no general precision guarantee. "
+        "Use existing Libra Effect.GpuEffect, or the separately exported Spawnable package's exact prototype bindings. Finite actor translation is only an unconnected spawn Position default; explicit Position and existing World history are not transformed. Actor rotation/scale are not applied automatically; capacity 1..256 (Trail 1..64), static authored rate. "
+        "Particles/Trail/vertices remain absolute World float: distant particles or sub-ULP widths/motion can lose precision. Non-origin placement does not solve this; no LWC precision guarantee. Pre-view translation cannot recover lost values; World-origin shifts stop playback without rebasing. "
         "Set EffectAxes=(1,2,3), HostUnitsPerMetre=1; no AssetBindings/camera override. "
         "Single/Cross: restricted unlit translucent RGBA/UV0 material; no normal/cross-effect transparent sorting. "
         "Width profile/wave require explicit v13; old v9/v11 do not support them. Float GPU/CPU numerical equivalence unverified. "
+        "Shared topology needs explicit LFGD2/source3/metadata7: one Ribbon and one camera-facing builtin-white Sprite, same generation and shared failure gate; Sprite has no texture/material/animation overrides. Local and actual-material PIE remain unsupported. "
         "Content digest is NOT a signature or compiler-provenance proof. No GPU/gameplay ACK. "
         "Native/resource lifetime extends past Stop through retirement; performance/pixels unverified.");
 }

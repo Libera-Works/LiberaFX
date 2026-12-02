@@ -72,7 +72,7 @@ auto CpuParticleWorld::systemCount() const noexcept -> std::size_t
     return impl_->systems.size();
 }
 
-auto cpu_particle_detail::validatePrivateRibbonSystem(const System& system) noexcept -> Result
+auto cpu_particle_detail::validatePrivateRibbonSystem(const System& system, bool allowValueInputs) noexcept -> Result
 {
     if (nonzero(system.emissionSource) || nonzero(system.rateSource) ||
         !system.emitterDefinitionBytes.empty())
@@ -81,9 +81,15 @@ auto cpu_particle_detail::validatePrivateRibbonSystem(const System& system) noex
     }
     for (const auto& stage : system.stages)
     {
-        if (!stage.io.empty())
+        for (const auto& io : stage.io)
         {
-            return Result::UnsupportedBinary;
+            // Kind 0 is a pure start-of-step read of the scope program
+            // (Capture/Live values of a Spawnable instance). It emits no
+            // events and adds no lifetime dependency.
+            if (!allowValueInputs || io.kind != 0)
+            {
+                return Result::UnsupportedBinary;
+            }
         }
     }
     return Result::Ok;
@@ -98,6 +104,15 @@ auto topology::internal::validateCpuRibbonParticleProfile(const CpuParticleWorld
     // This does not inspect the root VM for external calls to the always
     // registered burst signal. The private package reader checks the root VM.
     return cpu_particle_detail::validatePrivateRibbonSystem(*world.impl_->systems.front());
+}
+
+auto topology::internal::validateCpuRibbonChildParticleProfile(const CpuParticleWorld& world) noexcept -> Result
+{
+    if (!world.impl_ || world.impl_->systems.size() != 1)
+    {
+        return Result::UnsupportedBinary;
+    }
+    return cpu_particle_detail::validatePrivateRibbonSystem(*world.impl_->systems.front(), true);
 }
 
 auto CpuParticleWorld::systemIdAt(std::size_t index, std::uint8_t out[16]) const noexcept -> Result
@@ -844,6 +859,8 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         system.remainder=system.lastTotal=0; system.lastTime=-1;
         system.stepDelta=system.frameDelta=system.realTime=system.realDelta=0;
         system.nextId=1; system.current=UINT32_MAX; system.failure=Result::Ok;
+        // Spawn IDs restart at 1, so the Break lineage must restart too.
+        system.pathIndex.resetLineage();
         system.spawnBatch.enabled=static_cast<bool>(system.sharedSpawn);
         system.updateBatch.enabled=static_cast<bool>(system.sharedUpdate);
     }

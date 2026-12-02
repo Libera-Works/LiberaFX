@@ -11,7 +11,10 @@ struct FLibraGpuRibbonMaterialScope final
     TStrongObjectPtr<UObject> Authority;
     TStrongObjectPtr<UObject> ProjectAuthority;
     TStrongObjectPtr<UObject> ContentAuthority;
-    TStrongObjectPtr<UMaterial> Material;
+    TStrongObjectPtr<UMaterialInterface> Material;
+    TArray<TStrongObjectPtr<UMaterialInterface>> MaterialParents;
+    // Owned by Material or MaterialParents, never an FMaterial ownership claim.
+    UMaterial* BaseMaterial = nullptr;
     TStrongObjectPtr<ULibraGpuEffectAsset> Asset;
     TArray<TStrongObjectPtr<UTexture>> Textures;
     FLibraGpuRibbonMaterialApproval Approval;
@@ -34,10 +37,28 @@ struct FLibraGpuRibbonMaterialScope final
     bool MatchesOnGameThread() const
     {
         check(IsInGameThread());
-        return IsCurrent() && IsValid(Material.Get()) && IsValid(Authority.Get()) &&
+        if (!(IsCurrent() && IsValid(Material.Get()) && IsValid(BaseMaterial) && IsValid(Authority.Get()) &&
             IsValid(ProjectAuthority.Get()) && IsValid(ContentAuthority.Get()) &&
-            Material->StateId == Approval.MaterialStateId &&
-            Material->GetPathName() == Approval.BindingValue;
+            BaseMaterial->StateId == Approval.MaterialStateId &&
+            Material->GetPathName() == Approval.BindingValue))
+        {
+            return false;
+        }
+        // No per-frame chain allocation or texture enumeration. Explicit
+        // ancestor pins also keep an old parent alive through retirement if
+        // a sanctioned replacement pre-revokes this cooked scope.
+        auto current = Material.Get();
+        for (const auto& parent : MaterialParents)
+        {
+            const auto instance = Cast<UMaterialInstanceConstant>(current);
+            if (!IsValid(instance) || !IsValid(parent.Get()) ||
+                instance->Parent.Get() != parent.Get() || instance->bHasStaticPermutationResource)
+            {
+                return false;
+            }
+            current = parent.Get();
+        }
+        return current == BaseMaterial;
     }
     bool CaptureOnRenderThread(FRHICommandListBase& commands, ERHIFeatureLevel::Type featureLevel)
     {

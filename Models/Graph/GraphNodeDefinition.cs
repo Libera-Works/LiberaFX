@@ -341,8 +341,12 @@ public sealed record GraphNodeDefinition(
     public static IReadOnlyList<GraphNodeDefinition> Core { get; } = _all;
     public static IReadOnlyList<GraphNodeDefinition> AuthoringCore { get; } =
         Array.AsReadOnly(Core.Where(item => !item.IsInternalRuntime &&
+            (ParticlePathPositionAvailable || item.TypeName != "CpuParticlePathPosition") &&
             (CpuParticleSchema.SharedRendererRolesAvailable ||
              item.TypeName != CpuParticleSchema.SharedRendererRolesKind)).ToArray());
+    // Particle Path Position is shown as experimental (Update stage only,
+    // Break segments). Its runtime behavior is not yet verified by execution.
+    public static bool ParticlePathPositionAvailable => true;
     public static IReadOnlyList<string> LoadWarnings => Warnings;
     public string QualifiedName => $"{Namespace}.{TypeName}";
     public string TypeName { get; init; } = string.Empty;
@@ -352,7 +356,7 @@ public sealed record GraphNodeDefinition(
          TypeName is "RuntimeEffectAge" or "RealEffectAge" or "RealInstanceAge" or "RealDeltaTime" ||
          TypeName is "CpuParticleDeltaRow0" or "CpuParticleDeltaRow1" or "CpuParticleDeltaRow2" or "CpuParticleDeltaRow3" ||
          TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
-         TypeName is "CpuParticleReadByIdBool" ||
+         TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
     public string? DisplayNameKey { get; init; }
     public string? DescriptionKey { get; init; }

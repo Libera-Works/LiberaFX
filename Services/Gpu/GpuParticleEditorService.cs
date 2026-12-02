@@ -45,6 +45,10 @@ public sealed record GpuEditorState
     public GpuRibbonWidthWave? RibbonWidthWave { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuRibbonTrailSettings? RibbonTrail { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RibbonRendererName { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SharedSpriteRendererName { get; init; }
 }
 
 public sealed record GpuEdit
@@ -83,6 +87,7 @@ public static class GpuParticleEditorService
     public static readonly GraphNodeKind Kind = new("GpuParticle");
     public const string ParameterId = "gpuState";
     public const int MaxStateBytes = 8 * 1024 * 1024;
+    internal static bool SharedRibbonExportAvailable => true;
     public static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -96,12 +101,17 @@ public static class GpuParticleEditorService
     {
         if (!IsGpu(node.Kind)) return node.Parameters;
         var state = ReadState(node);
+        var cloneShared = cloneRendererIdentity && ids.ContainsKey(node.Id) && state.Program.SharedTopology is not null;
+        var topologyId = cloneShared ? Guid.NewGuid() : state.Program.SharedTopology?.Id;
         var mapped = state with
         {
             Program = cloneRendererIdentity && ids.ContainsKey(node.Id) ? state.Program with
             {
-                Flow = state.Program.Flow.Select(flow => flow.Kind == FlowKind.RenderRibbon && flow.RendererId is not null
-                    ? flow with { RendererId = Guid.NewGuid() } : flow).ToList()
+                SharedTopology = cloneShared ? state.Program.SharedTopology! with { Id = topologyId!.Value } : state.Program.SharedTopology,
+                Flow = state.Program.Flow.Select(flow => flow.RendererId is not null &&
+                    (flow.Kind == FlowKind.RenderRibbon || cloneShared && flow.Kind == FlowKind.RenderBillboard)
+                    ? flow with { RendererId = Guid.NewGuid(), TopologyId = cloneShared ? topologyId : flow.TopologyId }
+                    : flow).ToList()
             } : state.Program,
             GeneratedResources = state.GeneratedResources?.ToDictionary(pair => pair.Key,
                 pair => ids.TryGetValue(pair.Value.ProducerNodeId, out var replacement)
@@ -117,8 +127,11 @@ public static class GpuParticleEditorService
     internal static FlowStep NewPrivateRibbonRenderer(string id) =>
         new() { Id = id, Kind = FlowKind.RenderRibbon, RendererId = Guid.NewGuid() };
     public static bool ContainsPrivateRibbonSource(GraphSnapshot graph) => graph.Nodes.Any(node =>
-        IsGpu(node.Kind) && ReadState(node).Program.Version == 2 ||
+        IsGpu(node.Kind) && ReadState(node).Program.Version is 2 or 3 ||
         node.ChildGraph is { } child && ContainsPrivateRibbonSource(child));
+    public static bool ContainsSharedTopology(GraphSnapshot graph) => graph.Nodes.Any(node =>
+        IsGpu(node.Kind) && ReadState(node).Program.Version == 3 ||
+        node.ChildGraph is { } child && ContainsSharedTopology(child));
     public static bool ContainsCrossRibbonSource(GraphSnapshot graph) => graph.Nodes.Any(node =>
         IsGpu(node.Kind) && ReadState(node).RibbonMode == "Cross" ||
         node.ChildGraph is { } child && ContainsCrossRibbonSource(child));
@@ -169,6 +182,22 @@ public static class GpuParticleEditorService
         try
         {
             if (!GpuRibbonWidthValidation.ValidShape(value)) return false;
+            if (value.TryGetProperty("program", out var programJson) && programJson.ValueKind == JsonValueKind.Object)
+            {
+                var fields = programJson.EnumerateObject().ToArray();
+                if (fields.Count(field => field.Name == "sharedTopology") > 1) return false;
+                if (programJson.TryGetProperty("sharedTopology", out var topologyJson) && topologyJson.ValueKind != JsonValueKind.Null)
+                {
+                    if (topologyJson.ValueKind != JsonValueKind.Object) return false;
+                    var topologyFields = topologyJson.EnumerateObject().ToArray();
+                    if (topologyFields.Length != 2 || topologyFields.Select(field => field.Name).Distinct(StringComparer.Ordinal).Count() != 2 ||
+                        topologyFields.Any(field => field.Name is not ("id" or "name"))) return false;
+                }
+                if (programJson.TryGetProperty("flow", out var flowJson) && flowJson.ValueKind == JsonValueKind.Array &&
+                    flowJson.EnumerateArray().Any(flow => flow.ValueKind == JsonValueKind.Object &&
+                        flow.EnumerateObject().Count(field => field.Name == "topologyId") > 1))
+                    return false;
+            }
             var state = value.Deserialize<GpuEditorState>(Json);
             if (state is null || state.Program is null || state.Program.Kernels is null ||
                 state.Program.Attributes is null || state.Program.Flow is null || state.Program.Resources is null ||
@@ -199,6 +228,7 @@ public static class GpuParticleEditorService
                 return false;
             }
             var p = state.Program;
+            var shared = p.Version == 3;
             var ribbonIds = p.Flow.Where(f => f is not null && f.Kind == FlowKind.RenderRibbon)
                 .Select(f => f.RendererId).ToArray();
             if (state.RibbonWidthProfile is { } widthProfile)
@@ -207,14 +237,30 @@ public static class GpuParticleEditorService
             if (state.RibbonTrail is { } trail)
                 GpuRibbonWidthValidation.ValidateTrail(trail, p.Capacity);
             if (p.Id is not { Length: > 0 and <= 128 } || p.Capacity == 0 ||
+                state.RibbonRendererName is { } displayName &&
+                    (displayName.Length is < 1 or > 128 || string.IsNullOrWhiteSpace(displayName) ||
+                     p.Version is not (2 or 3) || ribbonIds.Length != 1) ||
+                state.SharedSpriteRendererName is { } spriteName &&
+                    (spriteName.Length is < 1 or > 128 || string.IsNullOrWhiteSpace(spriteName) ||
+                     spriteName.Any(char.IsControl) || !shared) ||
                 state.RibbonMode is not (null or "Cross") ||
-                state.RibbonMode == "Cross" && (p.Version != 2 || ribbonIds.Length != 1) ||
-                state.RibbonWidthProfile is not null && (p.Version != 2 || ribbonIds.Length != 1) ||
-                state.RibbonTrail is not null && (p.Version != 2 || ribbonIds.Length != 1) ||
+                state.RibbonMode == "Cross" && (p.Version is not (2 or 3) || ribbonIds.Length != 1) ||
+                state.RibbonWidthProfile is not null && (p.Version is not (2 or 3) || ribbonIds.Length != 1) ||
+                state.RibbonTrail is not null && (p.Version is not (2 or 3) || ribbonIds.Length != 1) ||
                 ribbonIds.Any(id => id is null || id == Guid.Empty) ||
                 ribbonIds.Distinct().Count() != ribbonIds.Length ||
-                p.Flow.Any(f => f is not null && f.Kind != FlowKind.RenderRibbon && f.RendererId is not null) ||
-                (ribbonIds.Length > 0 && p.Version != 2) ||
+                p.Flow.Any(f => f is not null && f.Kind != FlowKind.RenderRibbon &&
+                    !(shared && f.Kind == FlowKind.RenderBillboard) && f.RendererId is not null) ||
+                (ribbonIds.Length > 0 && p.Version is not (2 or 3)) ||
+                (shared ? p.SharedTopology is not { Id: var topologyId, Name: var topologyName } ||
+                    topologyId == Guid.Empty || topologyName is not { Length: > 0 and <= 128 } ||
+                    string.IsNullOrWhiteSpace(topologyName) || topologyName.Any(char.IsControl) ||
+                    p.Flow.Count != 4 || p.Flow.Any(flow => flow is null) || p.Flow[2].Kind != FlowKind.RenderRibbon ||
+                    p.Flow[3].Kind != FlowKind.RenderBillboard || p.Flow[3].RendererId is null || p.Flow[3].RendererId == Guid.Empty ||
+                    p.Flow[2].RendererId == p.Flow[3].RendererId || p.Flow[2].RendererId == topologyId ||
+                    p.Flow[3].RendererId == topologyId || p.Flow[2].TopologyId != topologyId ||
+                    p.Flow[3].TopologyId != topologyId || p.Flow.Take(2).Any(flow => flow.TopologyId is not null)
+                    : p.SharedTopology is not null || p.Flow.Any(flow => flow is not null && flow.TopologyId is not null)) ||
                 (ulong)p.Capacity * ParticleAbi.Stride > new GpuLimits().MaxParticleBytes ||
                 p.Kernels.Count > 64 || p.Flow.Count > 128 || p.Resources.Count > 64 || p.Attributes.Count > 64 ||
                 p.Attributes.Any(a => a is null || a.Id is not { Length: > 0 and <= 128 } || !Enum.IsDefined(a.Type)) ||
@@ -341,6 +387,18 @@ public static class GpuParticleEditorService
                 return [new("FluidSettings", e.Message)];
             }
         }
+        if (state.Program.Version is 2 or 3)
+        {
+            try
+            {
+                _ = GpuCompiler.CompilePrivateRibbon(state.Program);
+                return state.Drafts.SelectMany(d => d.Value.Diagnostics).ToArray();
+            }
+            catch (GpuValidationException error)
+            {
+                return error.Diagnostics.Concat(state.Drafts.SelectMany(d => d.Value.Diagnostics)).ToArray();
+            }
+        }
         return GpuCompiler.Validate(state.Program).Concat(state.Drafts.SelectMany(d => d.Value.Diagnostics)).ToArray();
     }
 
@@ -348,11 +406,19 @@ public static class GpuParticleEditorService
     public static void EnableRibbonDiagnostic(GraphWorkspaceViewModel graph, Guid container)
     {
         var node = graph.GetNode(container);
-        if (!graph.IsRootGraph || !IsGpu(node.Definition.Kind) || graph.IsReadOnly || node.IsLocked ||
+        if (!(graph.IsRootGraph || graph.ContainingSpawnable is not null) || !IsGpu(node.Definition.Kind) || graph.IsReadOnly || node.IsLocked ||
             node.IsParameterLocked(ParameterId))
-            throw new InvalidOperationException("Select an unlocked root GPU Particle.");
+            throw new InvalidOperationException("Select an unlocked GPU Particle in the root or a Spawnable.");
         ParticleTopology.RejectUnsupported(node.Parameters);
         var state = ReadState(node);
+        var next = ConvertDefaultBillboardToRibbon(state);
+        var value = JsonSerializer.SerializeToElement(next, Json);
+        if (!IsStateValue(value)) throw new InvalidDataException("Invalid GPU diagnostic state.");
+        graph.SetParameter(node, ParameterId, value);
+    }
+
+    private static GpuEditorState ConvertDefaultBillboardToRibbon(GpuEditorState state)
+    {
         var p = state.Program;
         if (p.Version != 1 || p.Capacity > 256 || p.SpawnRate is null ||
             p.Flow.Count != 3 || p.Flow[0].Kind != FlowKind.Spawn || p.Flow[1].Kind != FlowKind.Update ||
@@ -378,22 +444,21 @@ public static class GpuParticleEditorService
             Flow = [p.Flow[0] with { SpawnShape = null }, p.Flow[1], NewPrivateRibbonRenderer(p.Flow[2].Id)]
         };
         _ = GpuCompiler.CompilePrivateRibbon(program);
-        var next = state with { Program = program, ResourceAssetPaths = [], RendererSettings = [] };
-        var value = JsonSerializer.SerializeToElement(next, Json);
-        if (!IsStateValue(value)) throw new InvalidDataException("Invalid GPU diagnostic state.");
-        graph.SetParameter(node, ParameterId, value);
+        return state with { Program = program, ResourceAssetPaths = [], RendererSettings = [] };
     }
 
     public static void SetRibbonMode(GraphWorkspaceViewModel graph, Guid container, string mode)
     {
         var node = graph.GetNode(container);
-        if (!graph.IsRootGraph || !IsGpu(node.Definition.Kind) || graph.IsReadOnly || node.IsLocked ||
+        if (!(graph.IsRootGraph || graph.ContainingSpawnable is not null) || !IsGpu(node.Definition.Kind) || graph.IsReadOnly || node.IsLocked ||
             node.IsParameterLocked(ParameterId))
-            throw new InvalidOperationException("Select an unlocked root GPU Particle.");
+            throw new InvalidOperationException("Select an unlocked GPU Particle in the root or a Spawnable.");
         if (mode is not ("Single" or "Cross"))
             throw new ArgumentException("Unsupported GPU Ribbon mode.");
+        if (ParticleTopology.Read(node.Parameters) is not null)
+            throw new InvalidOperationException("Attach or delete the topology draft before changing the Ribbon mode.");
         var state = ReadState(node);
-        if (state.Program.Version != 2 || state.Program.Flow.Count != 3 ||
+        if (state.Program.Version is not (2 or 3) || state.Program.Flow.Count != (state.Program.Version == 3 ? 4 : 3) ||
             state.Program.Flow[2].Kind != FlowKind.RenderRibbon || state.Program.Flow[2].RendererId is null)
             throw new InvalidOperationException("Enable the experimental GPU Ribbon source first.");
         var value = JsonSerializer.SerializeToElement(state with { RibbonMode = mode == "Cross" ? "Cross" : null }, Json);
@@ -401,15 +466,187 @@ public static class GpuParticleEditorService
         graph.SetParameter(node, ParameterId, value);
     }
 
+    public static void SetRibbonRendererName(GraphWorkspaceViewModel graph, Guid container, string? name)
+    {
+        var node = graph.GetNode(container);
+        if (!(graph.IsRootGraph || graph.ContainingSpawnable is not null) || !IsGpu(node.Definition.Kind) ||
+            graph.IsReadOnly || node.IsLocked || node.IsParameterLocked(ParameterId))
+            throw new InvalidOperationException("Select an unlocked GPU Particle in the root or a Spawnable.");
+        if (name is not null && (string.IsNullOrWhiteSpace(name) || name.Length > 128))
+            throw new ArgumentException("Renderer name must contain 1..128 non-blank characters.");
+        var state = ReadState(node);
+        if (state.Program.Version is not (2 or 3) || state.Program.Flow.Count != (state.Program.Version == 3 ? 4 : 3) ||
+            state.Program.Flow[2].Kind != FlowKind.RenderRibbon || state.Program.Flow[2].RendererId is null)
+            throw new InvalidOperationException("Enable the experimental GPU Ribbon renderer first.");
+        var value = JsonSerializer.SerializeToElement(state with { RibbonRendererName = name }, Json);
+        if (!IsStateValue(value)) throw new InvalidDataException("Invalid GPU Ribbon renderer name.");
+        graph.SetParameter(node, ParameterId, value);
+    }
+
+    public static void AddSharedRibbonSprite(GraphWorkspaceViewModel graph, Guid container)
+    {
+        var node = graph.GetNode(container);
+        if (!graph.IsRibbonAuthoringScope || !IsGpu(node.Definition.Kind) || graph.IsReadOnly ||
+            node.IsLocked || node.IsParameterLocked(ParameterId))
+            throw new InvalidOperationException("Select an unlocked GPU Particle in the root or a Spawnable-only hierarchy.");
+        var state = ReadState(node);
+        var program = state.Program;
+        var draft = ParticleTopology.Read(node.Parameters);
+        if (draft is not null && (draft.Version != ParticleTopology.CurrentVersion ||
+            draft.TopologyId == Guid.Empty || draft.Topology != (state.RibbonTrail is null
+                ? ParticleTopologyMode.Chain : ParticleTopologyMode.Trail) ||
+            draft.Ribbon != (state.RibbonMode == "Cross" ? ParticleRibbonMode.Cross : ParticleRibbonMode.Single) ||
+            draft.Width != 1))
+            throw new InvalidOperationException("The topology draft does not match this GPU Ribbon.");
+        if (program.Version != 2 || program.Flow.Count != 3 ||
+            program.Flow[2] is not { Kind: FlowKind.RenderRibbon, RendererId: { } ribbonId } ||
+            ribbonId == Guid.Empty)
+            throw new InvalidOperationException("A shared GPU Sprite requires an experimental Ribbon.");
+        Guid NewIdentity(params Guid[] used)
+        {
+            Guid value;
+            do { value = Guid.NewGuid(); } while (value == Guid.Empty || used.Contains(value));
+            return value;
+        }
+        var topologyId = draft?.TopologyId ?? NewIdentity(container, ribbonId);
+        if (topologyId == container || topologyId == ribbonId)
+            throw new InvalidDataException("The topology draft identity conflicts with the GPU system or renderer.");
+        var spriteId = NewIdentity(container, ribbonId, topologyId);
+        var flowId = "sharedSprite_" + Guid.NewGuid().ToString("N");
+        var topology = new GpuSharedTopology(topologyId, draft?.TopologyName ?? "Topology");
+        var next = state with
+        {
+            Program = program with
+            {
+                Version = 3,
+                SharedTopology = topology,
+                Flow = [program.Flow[0], program.Flow[1], program.Flow[2] with { TopologyId = topologyId },
+                    new FlowStep { Id = flowId, Kind = FlowKind.RenderBillboard, RendererId = spriteId, TopologyId = topologyId }]
+            }
+        };
+        _ = GpuCompiler.CompilePrivateRibbon(next.Program);
+        var value = JsonSerializer.SerializeToElement(next, Json);
+        if (!IsStateValue(value)) throw new InvalidDataException("Invalid shared GPU Ribbon state.");
+        if (draft is null) graph.SetParameter(node, ParameterId, value);
+        else graph.SetGpuStateAndTopology(node, value, null);
+    }
+
+    public static void AddSharedRibbonToBillboard(GraphWorkspaceViewModel graph, Guid container)
+    {
+        var node = graph.GetNode(container);
+        if (!graph.IsRibbonAuthoringScope || !IsGpu(node.Definition.Kind) || graph.IsReadOnly ||
+            node.IsLocked || node.IsParameterLocked(ParameterId))
+            throw new InvalidOperationException("Select an unlocked GPU Particle in the root or a Spawnable-only hierarchy.");
+        var draft = ParticleTopology.Read(node.Parameters);
+        if (draft is not null && (draft.Version != ParticleTopology.CurrentVersion || draft.TopologyId == Guid.Empty ||
+            draft.Topology != ParticleTopologyMode.Chain || draft.Ribbon != ParticleRibbonMode.Single || draft.Width != 1))
+            throw new InvalidOperationException("Only a default Chain topology draft can be attached to a GPU Ribbon.");
+        if (CpuSpriteTopology.Read(node.Parameters) is not null)
+            throw new InvalidOperationException("A CPU Sprite topology cannot be attached to a GPU system.");
+        var original = ReadState(node);
+        var converted = ConvertDefaultBillboardToRibbon(original);
+        var ribbon = converted.Program.Flow[2] with { Id = "sharedRibbon_" + Guid.NewGuid().ToString("N") };
+        var topologyId = draft?.TopologyId ?? Guid.NewGuid();
+        var spriteId = Guid.NewGuid();
+        if (draft is not null && (topologyId == container || topologyId == ribbon.RendererId))
+            throw new InvalidDataException("The topology draft identity conflicts with the GPU system or renderer.");
+        while (topologyId == Guid.Empty || topologyId == container || topologyId == ribbon.RendererId)
+            topologyId = Guid.NewGuid();
+        while (spriteId == Guid.Empty || spriteId == container || spriteId == ribbon.RendererId || spriteId == topologyId)
+            spriteId = Guid.NewGuid();
+        var next = converted with
+        {
+            SharedSpriteRendererName = original.Program.Flow[2].Id,
+            Program = converted.Program with
+            {
+                Version = 3,
+                SharedTopology = new(topologyId, draft?.TopologyName ?? "Topology"),
+                Flow = [converted.Program.Flow[0], converted.Program.Flow[1], ribbon with { TopologyId = topologyId },
+                    new FlowStep { Id = original.Program.Flow[2].Id, Kind = FlowKind.RenderBillboard,
+                        RendererId = spriteId, TopologyId = topologyId }]
+            }
+        };
+        _ = GpuCompiler.CompilePrivateRibbon(next.Program);
+        var value = JsonSerializer.SerializeToElement(next, Json);
+        if (!IsStateValue(value)) throw new InvalidDataException("Invalid shared GPU Ribbon state.");
+        if (draft is null) graph.SetParameter(node, ParameterId, value);
+        else graph.SetGpuStateAndTopology(node, value, null);
+    }
+
+    public static void RemoveSharedRibbonSprite(GraphWorkspaceViewModel graph, Guid container)
+    {
+        var node = graph.GetNode(container);
+        if (!graph.IsRibbonAuthoringScope || !IsGpu(node.Definition.Kind) || graph.IsReadOnly ||
+            node.IsLocked || node.IsParameterLocked(ParameterId))
+            throw new InvalidOperationException("Select an unlocked GPU Particle in the root or a Spawnable-only hierarchy.");
+        var state = ReadState(node);
+        var program = state.Program;
+        if (program.Version != 3 || program.SharedTopology is null || program.Flow.Count != 4 ||
+            program.Flow[2].Kind != FlowKind.RenderRibbon || program.Flow[3].Kind != FlowKind.RenderBillboard)
+            throw new InvalidOperationException("The shared GPU Ribbon and Sprite are not configured.");
+        if (ParticleTopology.Read(node.Parameters) is not null)
+            throw new InvalidOperationException("Remove the existing topology draft before removing the Sprite.");
+        var next = state with
+        {
+            SharedSpriteRendererName = null,
+            Program = program with
+            {
+                Version = 2,
+                SharedTopology = null,
+                Flow = [program.Flow[0], program.Flow[1], program.Flow[2] with { TopologyId = null }]
+            }
+        };
+        var value = JsonSerializer.SerializeToElement(next, Json);
+        if (!IsStateValue(value)) throw new InvalidDataException("Invalid GPU Ribbon state.");
+        var draft = new ParticleTopologySettings(ParticleTopology.CurrentVersion,
+            state.RibbonTrail is null ? ParticleTopologyMode.Chain : ParticleTopologyMode.Trail,
+            state.RibbonMode == "Cross" ? ParticleRibbonMode.Cross : ParticleRibbonMode.Single, 1)
+            { TopologyId = program.SharedTopology.Id, TopologyName = program.SharedTopology.Name };
+        graph.SetGpuStateAndTopology(node, value, draft);
+    }
+
+    public static void SetSharedTopologyName(GraphWorkspaceViewModel graph, Guid container, string name)
+    {
+        var node = graph.GetNode(container);
+        if (!graph.IsRibbonAuthoringScope || !IsGpu(node.Definition.Kind) || graph.IsReadOnly ||
+            node.IsLocked || node.IsParameterLocked(ParameterId))
+            throw new InvalidOperationException("Select an unlocked GPU Particle in the root or a Spawnable-only hierarchy.");
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name.Any(char.IsControl))
+            throw new ArgumentException("Topology name must contain 1..128 non-control characters.");
+        var state = ReadState(node);
+        if (state.Program is not { Version: 3, SharedTopology: { } topology })
+            throw new InvalidOperationException("Add a shared GPU Sprite first.");
+        var next = state with { Program = state.Program with { SharedTopology = topology with { Name = name } } };
+        var value = JsonSerializer.SerializeToElement(next, Json);
+        if (!IsStateValue(value)) throw new InvalidDataException("Invalid GPU topology name.");
+        graph.SetParameter(node, ParameterId, value);
+    }
+
+    public static void SetSharedSpriteRendererName(GraphWorkspaceViewModel graph, Guid container, string? name)
+    {
+        var node = graph.GetNode(container);
+        if (!graph.IsRibbonAuthoringScope || !IsGpu(node.Definition.Kind) || graph.IsReadOnly ||
+            node.IsLocked || node.IsParameterLocked(ParameterId))
+            throw new InvalidOperationException("Select an unlocked GPU Particle in the root or a Spawnable-only hierarchy.");
+        if (name is not null && (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name.Any(char.IsControl)))
+            throw new ArgumentException("Renderer name must contain 1..128 non-control characters.");
+        var state = ReadState(node);
+        if (state.Program is not { Version: 3, SharedTopology: not null })
+            throw new InvalidOperationException("Add a shared GPU Sprite first.");
+        var value = JsonSerializer.SerializeToElement(state with { SharedSpriteRendererName = name }, Json);
+        if (!IsStateValue(value)) throw new InvalidDataException("Invalid GPU Sprite renderer name.");
+        graph.SetParameter(node, ParameterId, value);
+    }
+
     public static void SetRibbonWidthProfile(GraphWorkspaceViewModel graph, Guid container,
         GpuRibbonWidthProfile? profile, GpuRibbonWidthWave? wave)
     {
         var node = graph.GetNode(container);
-        if (!graph.IsRootGraph || !IsGpu(node.Definition.Kind) || graph.IsReadOnly || node.IsLocked ||
+        if (!(graph.IsRootGraph || graph.ContainingSpawnable is not null) || !IsGpu(node.Definition.Kind) || graph.IsReadOnly || node.IsLocked ||
             node.IsParameterLocked(ParameterId))
-            throw new InvalidOperationException("Select an unlocked root GPU Particle.");
+            throw new InvalidOperationException("Select an unlocked GPU Particle in the root or a Spawnable.");
         var state = ReadState(node);
-        if (state.Program.Version != 2 || state.Program.Flow.Count != 3 ||
+        if (state.Program.Version is not (2 or 3) || state.Program.Flow.Count != (state.Program.Version == 3 ? 4 : 3) ||
             state.Program.Flow[2].Kind != FlowKind.RenderRibbon || state.Program.Flow[2].RendererId is null)
             throw new InvalidOperationException("Enable the experimental GPU Ribbon source first.");
         if (profile is null && wave is not null)
@@ -423,12 +660,14 @@ public static class GpuParticleEditorService
     public static void SetRibbonTrail(GraphWorkspaceViewModel graph, Guid container, GpuRibbonTrailSettings? trail)
     {
         var node = graph.GetNode(container);
-        if (!graph.IsRootGraph || !IsGpu(node.Definition.Kind) || graph.IsReadOnly || node.IsLocked ||
+        if (!(graph.IsRootGraph || graph.ContainingSpawnable is not null) || !IsGpu(node.Definition.Kind) || graph.IsReadOnly || node.IsLocked ||
             node.IsParameterLocked(ParameterId))
-            throw new InvalidOperationException("Select an unlocked root GPU Particle.");
+            throw new InvalidOperationException("Select an unlocked GPU Particle in the root or a Spawnable.");
+        if (ParticleTopology.Read(node.Parameters) is not null)
+            throw new InvalidOperationException("Attach or delete the topology draft before changing the Ribbon Trail.");
         if (trail is not null) ParticleTopology.RejectUnsupported(node.Parameters);
         var state = ReadState(node);
-        if (state.Program.Version != 2 || state.Program.Flow.Count != 3 ||
+        if (state.Program.Version is not (2 or 3) || state.Program.Flow.Count != (state.Program.Version == 3 ? 4 : 3) ||
             state.Program.Flow[2].Kind != FlowKind.RenderRibbon || state.Program.Flow[2].RendererId is null)
             throw new InvalidOperationException("Enable the experimental GPU Ribbon source first.");
         if (trail is not null) GpuRibbonWidthValidation.ValidateTrail(trail, state.Program.Capacity);
@@ -553,6 +792,8 @@ public static class GpuParticleEditorService
         {
             var flow = p.Flow.SingleOrDefault(f => f.Id == edit.NodeId && f.Kind == FlowKind.RenderBillboard)
                 ?? throw new ArgumentException("Select a billboard render step.");
+            if (p.SharedTopology is not null)
+                throw new InvalidOperationException("The shared Sprite uses builtin white and does not support renderer overrides.");
             var current = state.RendererSettings.GetValueOrDefault(flow.Id) ?? new GpuRendererSettings();
             state.RendererSettings[flow.Id] = current with {Material=edit.Material ?? current.Material,SizeScale=edit.SizeScale ?? current.SizeScale,
                 SpriteAnimationEnabled=edit.SpriteAnimationEnabled ?? current.SpriteAnimationEnabled};

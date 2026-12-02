@@ -24,8 +24,51 @@ internal static class PrivateRibbonResourceDelivery
         return new(resolver.Project, uses[0], resolution.Binding);
     }
 
+    // Experimental LFRD 17: the material use lives inside the Ribbon's
+    // Spawnable template; its instance path is the full container chain from
+    // the root down to that template (nested Spawnables included).
+    internal static Material ResolveScopedMaterial(ResourceIdentityResolver resolver, Guid nodeId,
+        IReadOnlyList<Guid> instancePath)
+    {
+        ArgumentNullException.ThrowIfNull(resolver);
+        ArgumentNullException.ThrowIfNull(instancePath);
+        ResourceIdentityScope.Validate(instancePath);
+        if (instancePath.Count == 0)
+            throw new InvalidDataException("A Spawnable CPU Ribbon material must be inside a Spawnable.");
+        var uses = resolver.Document.Uses.Where(use => use.NodeId == nodeId &&
+            use.Location == "material:0" && ResourceIdentityScope.Equal(use.InstancePath, instancePath)).ToArray();
+        if (nodeId == Guid.Empty || uses.Length != 1 || uses[0].ResourceId == Guid.Empty ||
+            resolver.Document.ParameterUses.Any(use => use.NodeId == nodeId))
+            throw new InvalidDataException("A Spawnable CPU Ribbon needs one material mapping inside its Spawnable without parameter overrides.");
+        var resolution = resolver.ResolveResource(uses[0].ResourceId, "material");
+        if (resolution.Status != ResourceResolutionStatus.Resolved || resolution.Binding is null)
+            throw new InvalidDataException("The Spawnable CPU Ribbon material mapping is unavailable or unsupported.");
+        return new(resolver.Project, uses[0], resolution.Binding);
+    }
+
+    internal static byte[] CreateScopedManifest(byte[] package, EngineProjectIdentity project, Guid systemId,
+        Guid rendererId, Material material, string materialContract, IReadOnlyList<Guid> instancePath)
+    {
+        ArgumentNullException.ThrowIfNull(material);
+        ArgumentNullException.ThrowIfNull(instancePath);
+        ResourceIdentityScope.Validate(instancePath);
+        if (instancePath.Count == 0 || material.Use is null ||
+            !ResourceIdentityScope.Equal(material.Use.InstancePath, instancePath))
+            throw new InvalidDataException("Invalid Spawnable CPU Ribbon resource scope.");
+        return CreateManifestCore(package, project, systemId, rendererId, material, materialContract, instancePath);
+    }
+
     internal static byte[] CreateManifest(byte[] package, EngineProjectIdentity project, Guid systemId,
         Guid rendererId, Material material, string materialContract)
+    {
+        ArgumentNullException.ThrowIfNull(material);
+        if (material.Use is null || !ResourceIdentityScope.Equal(material.Use.InstancePath, null))
+            throw new InvalidDataException("Invalid private Ribbon resource delivery.");
+        return CreateManifestCore(package, project, systemId, rendererId, material, materialContract, Array.Empty<Guid>());
+    }
+
+    private static byte[] CreateManifestCore(byte[] package, EngineProjectIdentity project, Guid systemId,
+        Guid rendererId, Material material, string materialContract, IReadOnlyList<Guid> instancePath)
     {
         ArgumentNullException.ThrowIfNull(package);
         ArgumentNullException.ThrowIfNull(project);
@@ -35,7 +78,7 @@ internal static class PrivateRibbonResourceDelivery
             material.Use is null || material.Binding is null ||
             material.Use.NodeId == Guid.Empty ||
             material.Use.ResourceId == Guid.Empty || material.Use.Location != "material:0" ||
-            !ResourceIdentityScope.Equal(material.Use.InstancePath, null) ||
+            !ResourceIdentityScope.Equal(material.Use.InstancePath, instancePath) ||
             string.IsNullOrWhiteSpace(material.Binding.Format) || string.IsNullOrWhiteSpace(material.Binding.Value) ||
             string.IsNullOrWhiteSpace(materialContract))
             throw new InvalidDataException("Invalid private Ribbon resource delivery.");
@@ -55,7 +98,7 @@ internal static class PrivateRibbonResourceDelivery
                 {
                     nodeId = material.Use.NodeId, location = material.Use.Location,
                     resourceId = material.Use.ResourceId, kind = "material",
-                    binding = material.Binding, instancePath = Array.Empty<Guid>()
+                    binding = material.Binding, instancePath = instancePath.ToArray()
                 }
             }
         }, new JsonSerializerOptions(JsonSerializerDefaults.Web));

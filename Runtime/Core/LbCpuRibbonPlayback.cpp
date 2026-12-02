@@ -46,6 +46,15 @@ struct CpuRibbonPlayback::Impl final {
     std::vector<SpawnableCpuTopologyStream> streams;
     std::vector<Entry> entries;
     std::vector<std::unique_ptr<CpuRibbonOwner>> availableOwners;
+    // Per-system Trail owner banks (configureSystemTrail). A stream of a
+    // listed system binds and returns only its own bank, so Trail history,
+    // its scratch and minDistance are never shared across systems; every
+    // other system uses the plain bank above.
+    struct TrailBank final {
+        std::array<std::uint8_t, 16> systemId{};
+        std::vector<std::unique_ptr<CpuRibbonOwner>> available;
+    };
+    std::vector<TrailBank> trailBanks;
     CpuRibbonPlaybackDiagnostic diagnostic{};
     const std::thread::id ownerThread = std::this_thread::get_id();
     Result terminalResult = Result::NotReady;
@@ -83,6 +92,18 @@ struct CpuRibbonPlayback::Impl final {
             return cpu_ribbon_playback_detail::sameStream(entry.stream, stream);
         });
         return found == entries.end() ? nullptr : &*found;
+    }
+
+    auto bankFor(const std::uint8_t* systemId) noexcept -> std::vector<std::unique_ptr<CpuRibbonOwner>>&
+    {
+        for (auto& bank : trailBanks)
+        {
+            if (std::memcmp(bank.systemId.data(), systemId, 16) == 0)
+            {
+                return bank.available;
+            }
+        }
+        return availableOwners;
     }
 
     auto prepareOwners(std::size_t capacity) -> Result
@@ -209,7 +230,12 @@ struct CpuRibbonPlayback::Impl final {
             {
                 return fail(retired, true);
             }
-            availableOwners.push_back(std::move(entries[index].owner));
+            auto& released = bankFor(entries[index].stream.systemId);
+            if (released.size() >= released.capacity())
+            {
+                return fail(Result::InsufficientWork, true);
+            }
+            released.push_back(std::move(entries[index].owner));
             entries.erase(entries.begin() + index);
         }
         for (auto index = std::size_t{}; index < written; ++index)
@@ -218,11 +244,12 @@ struct CpuRibbonPlayback::Impl final {
             auto entry = find(stream);
             if (!entry)
             {
-                if (availableOwners.empty())
+                auto& bank = bankFor(stream.systemId);
+                if (bank.empty())
                 {
                     return fail(Result::InsufficientWork, false);
                 }
-                auto& owner = availableOwners.back();
+                auto& owner = bank.back();
                 result = owner->bindForPlayback(host, pool, lease, stream.target, stream.systemId);
                 if (result != Result::Ok)
                 {
@@ -232,7 +259,7 @@ struct CpuRibbonPlayback::Impl final {
                     return fail(result, result != Result::InsufficientWork && result != Result::Busy);
                 }
                 entries.push_back({stream, std::move(owner)});
-                availableOwners.pop_back();
+                bank.pop_back();
                 entry = &entries.back();
             }
         }
@@ -339,6 +366,7 @@ CpuRibbonPlayback::~CpuRibbonPlayback()
         impl_->reservedHost->cpuRibbonSetPublicationBlocked(true);
         impl_->entries.clear();
         impl_->availableOwners.clear();
+        impl_->trailBanks.clear();
         impl_->reservedHost->cpuRibbonSetPublicationBlocked(false);
         impl_->reservedHost->releaseCpuRibbonExecution();
         impl_->reservedHost = nullptr;
@@ -400,11 +428,12 @@ auto CpuRibbonPlayback::maintenanceBarrier(void* context, const SpawnableDebugTa
         {
             return result;
         }
-        if (state.availableOwners.size() >= state.availableOwners.capacity())
+        auto& released = state.bankFor(state.entries[index].stream.systemId);
+        if (released.size() >= released.capacity())
         {
             return Result::InsufficientWork;
         }
-        state.availableOwners.push_back(std::move(state.entries[index].owner));
+        released.push_back(std::move(state.entries[index].owner));
         state.entries.erase(state.entries.begin() + index);
     }
     // Bind new short-lived scopes from the fixed bank before any journal
@@ -422,12 +451,13 @@ auto CpuRibbonPlayback::maintenanceBarrier(void* context, const SpawnableDebugTa
         {
             continue;
         }
-        if (state.availableOwners.empty() || state.entries.size() >= state.streams.size() ||
+        auto& bank = state.bankFor(stream.systemId);
+        if (bank.empty() || state.entries.size() >= state.streams.size() ||
             state.entries.size() >= state.entries.capacity())
         {
             return Result::InsufficientWork;
         }
-        auto& owner = state.availableOwners.back();
+        auto& owner = bank.back();
         result = host->cpuRibbonAuthorizeSource(owner->sourceForPlayback(), target);
         if (result != Result::Ok)
         {
@@ -440,7 +470,7 @@ auto CpuRibbonPlayback::maintenanceBarrier(void* context, const SpawnableDebugTa
             return result;
         }
         state.entries.push_back({stream, std::move(owner)});
-        state.availableOwners.pop_back();
+        bank.pop_back();
     }
     // Inspect every system and total stream-table usage before the first
     // irreversible drain. Any later failure makes the whole host terminal.
@@ -687,6 +717,69 @@ auto CpuRibbonPlayback::configureTrail(std::size_t maxParticles, std::size_t max
     return Result::Ok;
 }
 
+auto CpuRibbonPlayback::configureSystemTrail(const std::uint8_t systemId[16], std::size_t maxParticles,
+    std::size_t maxPoints, double minDistance, std::size_t ownerCount) noexcept -> Result
+{
+    if (!impl_->isOwnerThread() || impl_->active)
+    {
+        return Result::Busy;
+    }
+    if (impl_->started || impl_->terminal || !impl_->entries.empty())
+    {
+        return Result::NotReady;
+    }
+    if (!systemId || !ownerCount || ownerCount > impl_->streams.size() ||
+        impl_->trailBanks.size() >= cpuRibbonPlaybackMaxTrailSystems)
+    {
+        return Result::InvalidArgument;
+    }
+    // A global Trail (configureTrail) and per-system banks never mix.
+    if (impl_->trailEnabled && impl_->trailBanks.empty())
+    {
+        return Result::NotReady;
+    }
+    for (const auto& bank : impl_->trailBanks)
+    {
+        if (std::memcmp(bank.systemId.data(), systemId, 16) == 0)
+        {
+            return Result::InvalidArgument;
+        }
+    }
+    try
+    {
+        auto bank = Impl::TrailBank{};
+        std::copy_n(systemId, 16, bank.systemId.begin());
+        bank.available.reserve(ownerCount);
+        for (auto index = std::size_t{}; index < ownerCount; ++index)
+        {
+            auto owner = std::unique_ptr<CpuRibbonOwner>{};
+            auto result = CpuRibbonOwner::createPreparedForPlayback(impl_->relation, impl_->initialLimits, owner);
+            if (result == Result::Ok)
+            {
+                result = owner->configureTrail(maxParticles, maxPoints, minDistance);
+            }
+            if (result != Result::Ok)
+            {
+                // Nothing of this bank was published; earlier banks remain.
+                return result;
+            }
+            bank.available.push_back(std::move(owner));
+        }
+        impl_->trailBanks.reserve(cpuRibbonPlaybackMaxTrailSystems);
+        impl_->trailBanks.push_back(std::move(bank));
+        impl_->trailEnabled = true;
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return Result::InsufficientWork;
+    }
+    catch (const std::length_error&)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
 auto CpuRibbonPlayback::synchronize() noexcept -> Result
 {
     if (!impl_->isOwnerThread() || impl_->active)
@@ -736,6 +829,11 @@ auto CpuRibbonPlayback::forceForPrivateFrame(const SpawnableScope& scope) noexce
     return runHostAction(HostAction::ForceTerminate, &scope, true);
 }
 
+auto CpuRibbonPlayback::requestNaturalEndForPrivateFrame() noexcept -> Result
+{
+    return runHostAction(HostAction::NaturalEnd, nullptr, true);
+}
+
 auto CpuRibbonPlayback::runHostAction(HostAction action, const SpawnableScope* scope,
     bool terminalOnPostFailure) noexcept -> Result
 {
@@ -775,6 +873,10 @@ auto CpuRibbonPlayback::runHostAction(HostAction action, const SpawnableScope* s
         if (action == HostAction::Stop)
         {
             result = value->cpuRibbonStop();
+        }
+        else if (action == HostAction::NaturalEnd)
+        {
+            result = value->cpuRibbonRequestNaturalEnd();
         }
         else
         {
@@ -1005,6 +1107,55 @@ auto CpuRibbonPlayback::shutdown() noexcept -> Result
         impl_->reservedHost = nullptr;
     }
     return finish(Result::Ok);
+}
+
+auto CpuRibbonPlayback::rootValue(const std::uint8_t nodeId[16], double out[4], std::uint8_t& width) noexcept
+    -> Result
+{
+    auto* host = static_cast<SpawnableHost*>(nullptr);
+    const auto result = readableHost(host);
+    if (result != Result::Ok)
+    {
+        return result;
+    }
+    return host->rootValue(nodeId, out, width);
+}
+
+auto CpuRibbonPlayback::childValue(const std::uint8_t containerId[16], GeneratorInstanceId instanceId,
+    const std::uint8_t nodeId[16], double out[4], std::uint8_t& width) noexcept -> Result
+{
+    auto* host = static_cast<SpawnableHost*>(nullptr);
+    const auto result = readableHost(host);
+    if (result != Result::Ok)
+    {
+        return result;
+    }
+    return host->childValue(containerId, instanceId, nodeId, out, width);
+}
+
+auto CpuRibbonPlayback::scopeEmissionEnd(const SpawnableScope& scope, double& endTime) noexcept -> Result
+{
+    auto* host = static_cast<SpawnableHost*>(nullptr);
+    const auto result = readableHost(host);
+    if (result != Result::Ok)
+    {
+        return result;
+    }
+    return host->scopeEmissionEnd(scope, endTime);
+}
+
+auto CpuRibbonPlayback::readableHost(SpawnableHost*& host) noexcept -> Result
+{
+    host = nullptr;
+    if (!impl_->isOwnerThread() || impl_->active)
+    {
+        return Result::Busy;
+    }
+    if (impl_->terminal || !impl_->ready)
+    {
+        return impl_->terminal ? impl_->terminalResult : Result::NotReady;
+    }
+    return impl_->resolve(host);
 }
 
 auto CpuRibbonPlayback::timeSnapshot(EffectTimeSnapshot& time, bool& rootFinished) noexcept -> Result

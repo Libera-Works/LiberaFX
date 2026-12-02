@@ -1,5 +1,6 @@
 #include "LibraGpuRibbonApprovalRegistry.h"
 #include "LibraGpuDeferredRetirement.h"
+#include "Gpu/LibraGpuRibbonMaterialSource.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/World.h"
 #include <array>
@@ -75,7 +76,7 @@ namespace LibraGpuPrivate
             !approval.Epoch || approval.Revision == 0 ||
             approval.Epoch->GetRevision() != approval.Revision ||
             !effect || !approval.ProjectAuthority || !approval.ContentAuthority || !approval.Authority ||
-            !approval.Material || dependencies.Num() > 65)
+            !approval.Material || dependencies.Num() > ribbonMaterialDependencyLimit)
         {
             return false;
         }

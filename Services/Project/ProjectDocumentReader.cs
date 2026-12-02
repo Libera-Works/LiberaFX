@@ -11,7 +11,7 @@ namespace LiberaFx.Services.Project;
 
 public static class ProjectDocumentReader
 {
-    public const int CurrentFormatVersion = 25;
+    public const int CurrentFormatVersion = 27;
     private static readonly JsonSerializerOptions Options = new()
     {
         Converters = { new JsonStringEnumConverter() }
@@ -51,6 +51,15 @@ public static class ProjectDocumentReader
         if (document.FormatVersion >= 2 && document.History is null)
             throw new InvalidDataException("The project file is missing its history timeline.");
         if (document.History is { } history) ValidateHistory(history, graph);
+        if (document.FormatVersion < 27 &&
+            (ParticleTopology.ContainsSuspendedRibbon(graph) ||
+             document.History?.Entries.Any(entry => ParticleTopology.ContainsSuspendedRibbon(entry.State)) == true))
+            throw new InvalidDataException("Suspended CPU Ribbon settings require project format 27 or later.");
+        if (document.FormatVersion < 26 &&
+            (ParticleTopology.ContainsIdentifiedTopology(graph) || GpuParticleEditorService.ContainsSharedTopology(graph) ||
+             document.History?.Entries.Any(entry => ParticleTopology.ContainsIdentifiedTopology(entry.State) ||
+                 GpuParticleEditorService.ContainsSharedTopology(entry.State)) == true))
+            throw new InvalidDataException("Identified particle topology requires project format 26 or later.");
         if (document.FormatVersion < 25 &&
             (CpuParticleSchema.ContainsSharedRendererRoles(graph) ||
              document.History?.Entries.Any(entry => CpuParticleSchema.ContainsSharedRendererRoles(entry.State)) == true))

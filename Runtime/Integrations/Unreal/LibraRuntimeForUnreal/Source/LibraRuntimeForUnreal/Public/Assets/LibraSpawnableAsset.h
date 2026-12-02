@@ -5,16 +5,63 @@
 #include "LibraRuntimeTypes.h"
 #include "LibraRibbonMaterialAuthority.h"
 #include "UObject/SoftObjectPath.h"
+#include <vector>
 #include "LibraSpawnableAsset.generated.h"
 
 class UAssetImportData;
 class ULibraRibbonMaterialAuthority;
 class ULibraRibbonProjectAuthority;
 class UMaterialInterface;
+class ULibraGpuRibbonCookedAsset;
 namespace liberafx { struct SpawnablePackage; namespace topology { namespace internal { struct CpuRibbonPackageDescriptor; } } }
 
 UENUM()
 enum class ELibraPackageResourceKind : uint8 { Model, Texture, Material };
+
+// Engine-side prototype binding, not another approval record. One binding is
+// shared by every live instance of the same (template, GPU system).
+USTRUCT()
+struct FLibraSpawnableGpuRibbonSource
+{
+    GENERATED_BODY()
+
+    // Zero denotes the effect scope; otherwise the saved Spawnable UUID.
+    UPROPERTY(EditAnywhere, Category = "GPU Ribbon",
+        meta = (ToolTip = "Saved Spawnable template UUID from the export index. Zero GUID is the effect scope, not a wildcard."))
+    FGuid ContainerId;
+
+    UPROPERTY(EditAnywhere, Category = "GPU Ribbon",
+        meta = (ToolTip = "Stable GPU system UUID from the export index, not its display name or renderer UUID."))
+    FGuid SystemId;
+
+    UPROPERTY(EditAnywhere, Category = "GPU Ribbon",
+        meta = (ToolTip = "Exact imported cooked prototype and companion, using its existing material owner registration. Shared by instances; not a new approval."))
+    TObjectPtr<ULibraGpuRibbonCookedAsset> Source;
+};
+
+// Experimental LFRD 18: one approved Ribbon material per package entry, in
+// the package's entry order. Each entry keeps its own authority snapshot; the
+// single-entry PrivateRibbon* fields stay empty for an effect import.
+USTRUCT()
+struct FLibraPrivateCpuRibbonEffectMaterial
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    TObjectPtr<ULibraRibbonMaterialAuthority> Authority;
+
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> Material;
+
+    UPROPERTY()
+    FGuid ResourceId;
+
+    UPROPERTY()
+    FGuid MaterialStateId;
+
+    UPROPERTY()
+    FString Binding;
+};
 
 // Identity is the exact key emitted into this package's engine delivery, not
 // a portable Libera resource ID. Kind is part of the key.
@@ -50,6 +97,16 @@ public:
     static bool TryComputePrivateRibbonSha256(TConstArrayView<uint8> bytes, FString& digest);
     TConstArrayView<uint8> GetPackageBytes() const { return PackageBytes; }
     uint64 GetPrivateSpriteTopologyRevision() const { return PrivateSpriteTopologyRevision; }
+    // The existing transient revision also advances on package replacement.
+    uint64 GetGpuRibbonPackageRevision() const { return PrivateSpriteTopologyRevision; }
+    // Null also means duplicate bindings. No implicit root/template fallback.
+    ULibraGpuRibbonCookedAsset* FindGpuRibbonSource(FGuid containerId, FGuid systemId) const;
+    // Exact carrier/companion hashes in the package must match this source;
+    // its existing cooked owner registration is independently required.
+    UPROPERTY(EditAnywhere, Category = "LIBERA FX GPU Ribbon",
+        meta = (DisplayName = "GPU Ribbon Prototypes (Experimental World / Cooked Only)",
+            ToolTip = "Match the export index's template/system UUIDs. World/identity placement only; no Local or actual-material PIE. Instances share this asset but own independent GPU scopes and retirement."))
+    TArray<FLibraSpawnableGpuRibbonSource> GpuRibbonSources;
     const FString& GetPrivateRibbonSha256() const { return PrivateRibbonPackageSha256; }
     UObject* FindResourceOverride(const FString& identity, ELibraPackageResourceKind kind) const;
     // Checks the selected key without changing the existing lookup behavior.
@@ -60,6 +117,18 @@ public:
         liberafx::topology::internal::CpuRibbonPackageDescriptor& descriptor,
         UMaterialInterface*& material, FString& error) const;
     bool IsPrivateRibbonAuthorityCurrent(UMaterialInterface* material, FString& error) const;
+    // Experimental LFRD 18 effect import (several CPU Ribbon systems). The
+    // entries and materials are returned in package order; any changed
+    // authority, digest or descriptor fails the whole effect.
+    bool IsPrivateCpuRibbonEffect() const { return !PrivateRibbonEffectMaterials.IsEmpty(); }
+    ULibraRibbonMaterialAuthority* GetPrivateRibbonEffectAuthority(int32 index) const
+    {
+        return PrivateRibbonEffectMaterials.IsValidIndex(index) ? PrivateRibbonEffectMaterials[index].Authority.Get() : nullptr;
+    }
+    bool LoadPrivateCpuRibbonEffect(liberafx::SpawnablePackage& package,
+        std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>& entries,
+        TArray<UMaterialInterface*>& materials, FString& error) const;
+    bool IsPrivateRibbonEffectAuthorityCurrent(TConstArrayView<UMaterialInterface*> materials, FString& error) const;
     bool IsPrivateRibbonAuthorizedBy(const ULibraRibbonProjectAuthority* authority, FString& error) const;
     ELibraRibbonMaterialContract GetPrivateRibbonContract() const { return PrivateRibbonContract; }
     bool IsPrivateRibbonColorPreviewOnly() const { return bPrivateRibbonColorPreviewOnly; }
@@ -83,6 +152,9 @@ public:
     bool SetPrivateCpuRibbon(TConstArrayView<uint8> bytes, const FGuid& expectedProject,
         const FString& expectedSha256, ELibraRibbonMaterialContract expectedContract,
         ULibraRibbonMaterialAuthority& authority, FString& error);
+    // LFRD 18: one CPU direct-material authority per package entry, in entry order.
+    bool SetPrivateCpuRibbonEffect(TConstArrayView<uint8> bytes, const FGuid& expectedProject,
+        const FString& expectedSha256, TConstArrayView<ULibraRibbonMaterialAuthority*> authorities, FString& error);
     // Caller must validate the companion and independently selected project first.
     bool SetPrivateCpuRibbonColorPreview(TConstArrayView<uint8> bytes, const FGuid& expectedProject,
         const FGuid& expectedResource, const FString& expectedBinding, const FString& expectedSha256, FString& error);
@@ -124,6 +196,8 @@ private:
     TObjectPtr<UMaterialInterface> PrivateRibbonMaterial;
     UPROPERTY()
     FGuid PrivateRibbonProjectId;
+    UPROPERTY()
+    TArray<FLibraPrivateCpuRibbonEffectMaterial> PrivateRibbonEffectMaterials;
     UPROPERTY()
     FGuid PrivateRibbonResourceId;
     UPROPERTY()

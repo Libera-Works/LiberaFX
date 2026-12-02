@@ -42,12 +42,13 @@ bool KnownGpuFields(const TSharedPtr<FJsonObject>& object,const TCHAR* const (&a
     return true;
 }
 
-bool NoGpuTopologyDraft(const TSharedPtr<FJsonObject>& object,FString& error)
+bool NoGpuTopologyDraft(const TSharedPtr<FJsonObject>& object,FString& error, bool allowShared = false)
 {
     for (const auto& pair : object->Values)
     {
         const auto key=pair.Key.ToLower();
-        if (key.Contains(TEXT("topology")) || key.Contains(TEXT("ribbon")))
+        if ((key.Contains(TEXT("topology")) || key.Contains(TEXT("ribbon"))) &&
+            !(allowShared && pair.Key == TEXT("sharedTopology")))
         {
             error=FString::Printf(TEXT("Unsupported GPU Topology/Ribbon draft field '%s'."),*pair.Key);
             return false;
@@ -539,6 +540,11 @@ bool ULibraGpuEffectAsset::ImportPrivateRibbonInternal(const FString& json, cons
         return false;
     }
     descriptor.bCookedCarrier = cookedPackage != nullptr;
+    if (descriptor.TopologyId.IsValid() && !descriptor.bCookedCarrier)
+    {
+        error = TEXT("Shared GPU topology requires the cooked carrier; raw and PIE diagnostic delivery are unsupported.");
+        return false;
+    }
     if (manifest && !(diagnosticPackage ?
         LibraGpuPrivate::validateRibbonDiagnosticManifest(*manifest, descriptor, LibraGpuPrivate::hashRibbonBytes(*diagnosticPackage), error) :
         LibraGpuPrivate::validateRibbonManifest(*manifest, descriptor,
@@ -597,6 +603,15 @@ bool ULibraGpuEffectAsset::ImportPrivateRibbonInternal(const FString& json, cons
             descriptor.Planes == 2 ?
             TEXT("LFXP v11 Cross COOKED actual-material candidate ONLY. No provenance/owner approval inferred. Editor/PIE actual materials denied; performance/pixels unverified.") :
             TEXT("LFXP v9 Single COOKED actual-material candidate ONLY. Import/hash validation is not owner approval or compiler provenance. Editor/PIE actual materials denied; performance/pixels unverified.");
+    }
+    if (descriptor.TopologyId.IsValid())
+    {
+        ImportedRibbonIdentities += FString::Printf(
+            TEXT(" SHARED LFGD2/source3/metadata7: Topology=%s RibbonRenderer=%s SpriteRenderer=%s SpriteFlow=%s. One committed cohort; builtin-white Sprite only. Local/PIE unsupported, no LWC precision guarantee; unverified."),
+            *descriptor.TopologyId.ToString(EGuidFormats::DigitsWithHyphensLower),
+            *descriptor.RendererId.ToString(EGuidFormats::DigitsWithHyphensLower),
+            *descriptor.SpriteRendererId.ToString(EGuidFormats::DigitsWithHyphensLower),
+            *descriptor.SpriteFlowId);
     }
     return true;
 }
@@ -828,7 +843,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
     TSharedPtr<FJsonObject> canonicalObject;
     auto canonicalReader=TJsonReaderFactory<>::Create(canonical);
     if (!BoundedJsonDepth(canonical) || !FJsonSerializer::Deserialize(canonicalReader,canonicalObject) ||
-        !canonicalObject || !NoGpuTopologyDraft(canonicalObject,error))
+        !canonicalObject || !NoGpuTopologyDraft(canonicalObject, error, ribbon && ribbon->TopologyId.IsValid()))
     {
         if (error.IsEmpty())
         {
@@ -903,7 +918,8 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
     FString hash, sourceHash, format, metadataPurpose;
     bool metadataExecuted = true;
     if (!(*metadata)->TryGetNumberField(TEXT("version"), version) ||
-        (ribbon ? version != 6 : (version != 1 && version != 2 && version != 3 && version != 4 && version != 5)) ||
+        (ribbon ? version != (ribbon->TopologyId.IsValid() ? 7 : 6) :
+            (version != 1 && version != 2 && version != 3 && version != 4 && version != 5)) ||
         !(*metadata)->TryGetNumberField(TEXT("capacity"), capacityNumber) ||
         capacityNumber < 1 || capacityNumber > double(MAX_int32) || FMath::FloorToDouble(capacityNumber) != capacityNumber ||
         !(*metadata)->TryGetNumberField(TEXT("particleStride"), stride) || stride != 80 ||
@@ -1227,7 +1243,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
         if (!object || !object->TryGetStringField(TEXT("kind"), kind)) { error = TEXT("Invalid GPU flow."); return false; }
         static const TCHAR* const flowFields[]={TEXT("id"),TEXT("kind"),TEXT("kernelId"),TEXT("resourceId")};
         static const TCHAR* const ribbonFlowFields[]={
-            TEXT("id"),TEXT("kind"),TEXT("kernelId"),TEXT("resourceId"),TEXT("rendererId")};
+            TEXT("id"),TEXT("kind"),TEXT("kernelId"),TEXT("resourceId"),TEXT("rendererId"),TEXT("topologyId")};
         if (ribbon ? !KnownGpuFields(object,ribbonFlowFields,TEXT("private flow"),error) :
             !KnownGpuFields(object,flowFields,TEXT("flow"),error))
         {
@@ -1249,6 +1265,11 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
         {
             step.RendererId = ribbon->RendererId;
             seenRender = true;
+        }
+        else if (ribbon && ribbon->TopologyId.IsValid() && kind == TEXT("RenderBillboard"))
+        {
+            step.RendererId = ribbon->SpriteRendererId;
+            seenRender = true; // Dedicated shared white consumer, not legacy texture rendering.
         }
         else if (!ribbon && kind == TEXT("RenderBillboard"))
         {
@@ -1287,7 +1308,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
         error = TEXT("GPU renderer binding targets an unknown or non-billboard flow.");
         return false;
     }
-    if (ribbon && (newKernels.Num() != 2 || newFlow.Num() != 3 ||
+    if (ribbon && (newKernels.Num() != 2 || newFlow.Num() != (ribbon->TopologyId.IsValid() ? 4 : 3) ||
         !seenSpawn || !seenUpdate || !seenRender || !newTextures.IsEmpty()))
     {
         error = TEXT("Private LFGD requires exactly two referenced kernels and one root Ribbon, without texture/field resources.");

@@ -109,6 +109,8 @@ internal static class ExperimentalGpuRibbonDiagnostic
         var node = graph.Nodes[0];
         ParticleTopology.RejectUnsupported(node.Parameters);
         var state = GpuParticleEditorService.ReadState(node);
+        if (state.Program.SharedTopology is not null || state.Program.Version == 3)
+            throw new InvalidDataException("Shared GPU Ribbon and Sprite do not support PIE color diagnostics.");
         if (state.Fluid2D is not null || state.FluidRenderer is not null || state.FluidAutomaticPlane is not null ||
             state.ResourcePlanDraft is not null || state.GeneratedResources is { Count: > 0 } ||
             state.GeneratedConsumers is { Count: > 0 } || state.ResourceAssetPaths.Count != 0 ||

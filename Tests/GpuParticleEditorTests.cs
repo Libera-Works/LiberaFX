@@ -147,6 +147,15 @@ internal static class GpuParticleEditorTests
         var draftBefore = JsonSerializer.Serialize(draft);
         Check(GpuGraphLayout.CreatePositions(draft).Count == 3 && JsonSerializer.Serialize(draft) == draftBefore,
             "Cyclic, disconnected and missing-input drafts remain editable without IR mutation");
+        var matrixInputs = new KernelGraph { Id = "matrixInputs", Nodes =
+        [
+            .. Enumerable.Range(0, 4).Select(row => new GpuNode
+                { Id = $"row{row}", Op = GpuOp.ReadUniform, Uniform = $"emitterRow{row}", Type = GpuType.Float4 }),
+            new() { Id = "consumer", Op = GpuOp.Add, Type = GpuType.Float4, Inputs = ["row0", "row1"] }
+        ] };
+        var matrixLayout = GpuGraphLayout.CreatePositions(matrixInputs);
+        Check(matrixLayout.Count == 1 && matrixLayout.ContainsKey(GpuParticleEditorService.Key("matrixInputs", "consumer")),
+            "Emitter Matrix row uniforms belong to the stage input card, not standalone node layout.");
     }
     private static void VerifyPrivateRibbonIdentity()
     {
@@ -226,6 +235,97 @@ internal static class GpuParticleEditorTests
         _ = GroupAssetLibrary.SerializeAsset(new(7, Guid.NewGuid(), "private", 1, false, snapshot));
     }
 
+    private static void VerifySharedGpuTopology()
+    {
+        var history = new UndoRedoManager();
+        var graph = new GraphWorkspaceViewModel(history);
+        var node = GpuParticleEditorService.Create(graph);
+        GpuParticleEditorService.Apply(graph, node.Id,
+            [new() { Action = "capacity", Capacity = 128 }, new() { Action = "spawn-rate", SpawnRate = 10 }]);
+        var before = graph.CreateSnapshot();
+        var originalFlowId = GpuParticleEditorService.ReadState(node).Program.Flow[2].Id;
+        GpuParticleEditorService.AddSharedRibbonToBillboard(graph, node.Id);
+        var after = graph.CreateSnapshot();
+        var state = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
+        var p = state.Program;
+        var topology = p.SharedTopology?.Id ?? Guid.Empty;
+        Check(p.Version == 3 && topology != Guid.Empty &&
+            p.Flow[3].Id == originalFlowId && p.Flow[2].TopologyId == topology &&
+            p.Flow[3].TopologyId == topology && p.Flow[2].RendererId != p.Flow[3].RendererId,
+            "Shared GPU authoring retains the Sprite flow and distinct topology and renderer identities.");
+        using var canonical = JsonDocument.Parse(GpuCompiler.CompilePrivateRibbon(p).CanonicalJson);
+        using var metadata = JsonDocument.Parse(GpuCompiler.CompilePrivateRibbon(p).ExportMetadataJson(ShaderFormat.Usf));
+        Check(canonical.RootElement.GetProperty("sharedTopology").GetProperty("id").GetGuid() == topology &&
+            metadata.RootElement.GetProperty("version").GetInt32() == 7 &&
+            !metadata.RootElement.TryGetProperty("sharedTopology", out _) &&
+            metadata.RootElement.GetProperty("flow")[2].GetProperty("topologyId").GetGuid() == topology &&
+            metadata.RootElement.GetProperty("flow")[3].GetProperty("topologyId").GetGuid() == topology,
+            "Version 3 canonical and version 7 metadata preserve the shared topology contract.");
+        var partial = p with { Flow = [p.Flow[0], p.Flow[1], p.Flow[2], p.Flow[3] with { TopologyId = null }] };
+        try { GpuCompiler.CompilePrivateRibbon(partial); throw new Exception("Partial shared topology accepted."); }
+        catch (GpuValidationException) { }
+        Check(!GpuParticleEditorService.IsStateValue(JsonSerializer.SerializeToElement(state with { Program = partial },
+            GpuParticleEditorService.Json)), "An incomplete shared GPU topology cannot be persisted.");
+        Check(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
+            history.Redo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()),
+            "Shared GPU authoring is one undoable edit.");
+        using (var stream = new MemoryStream())
+        {
+            new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
+            var saved = JsonNode.Parse(stream.ToArray())!;
+            Check(saved["FormatVersion"]!.GetValue<int>() == 26, "Shared GPU topology requires project format 26.");
+            saved["FormatVersion"] = 25;
+            using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(saved.ToJsonString()));
+            try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted shared topology."); }
+            catch (InvalidDataException) { }
+        }
+        graph.PasteSnapshot(after, 400, 0);
+        var copy = GpuParticleEditorService.ReadState(graph.CreateSnapshot().Nodes.Single(n => n.Id != node.Id)).Program;
+        Check(copy.SharedTopology!.Id != topology && copy.Flow[2].RendererId != p.Flow[2].RendererId &&
+            copy.Flow[3].RendererId != p.Flow[3].RendererId && copy.Flow[2].TopologyId == copy.SharedTopology.Id &&
+            copy.Flow[3].TopologyId == copy.SharedTopology.Id, "A copied shared GPU topology remaps all identities.");
+
+        var draftHistory = new UndoRedoManager();
+        var draftGraph = new GraphWorkspaceViewModel(draftHistory);
+        var draftNode = GpuParticleEditorService.Create(draftGraph);
+        GpuParticleEditorService.Apply(draftGraph, draftNode.Id,
+            [new() { Action = "capacity", Capacity = 128 }, new() { Action = "spawn-rate", SpawnRate = 10 }]);
+        draftGraph.CreateParticleTopologyDraft(draftNode);
+        draftGraph.SetParticleTopologyDraftName(draftNode, "Path");
+        var draftSnapshot = draftGraph.CreateSnapshot();
+        var draftId = ParticleTopology.Read(draftNode.Parameters)!.TopologyId;
+        using (var stream = new MemoryStream())
+        {
+            new ProjectFileService().SaveAsync(stream, draftGraph).GetAwaiter().GetResult();
+            var saved = JsonNode.Parse(stream.ToArray())!;
+            Check(saved["FormatVersion"]!.GetValue<int>() == 26, "GPU topology drafts must use the identified topology format.");
+            stream.Position = 0;
+            Check(GraphSnapshot.ContentEquals(draftSnapshot,
+                ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
+                "GPU topology draft identity survives save and load.");
+        }
+        try { ParticleTopology.RejectUnsupported(draftSnapshot); throw new Exception("Draft was exported."); }
+        catch (InvalidDataException) { }
+        var cloneHistory = new UndoRedoManager();
+        var cloneGraph = new GraphWorkspaceViewModel(cloneHistory);
+        cloneGraph.PasteSnapshot(draftSnapshot, 0, 0);
+        var copiedDraft = ParticleTopology.Read(cloneGraph.CreateSnapshot().Nodes.Single().Parameters)!;
+        Check(copiedDraft.TopologyId != Guid.Empty && copiedDraft.TopologyId != draftId &&
+            copiedDraft.TopologyName == "Path", "Copying a GPU topology draft must create a new identity and retain its name.");
+        GpuParticleEditorService.AddSharedRibbonToBillboard(draftGraph, draftNode.Id);
+        var attached = GpuParticleEditorService.ReadState(draftNode).Program;
+        Check(attached.SharedTopology is { Name: "Path" } && attached.SharedTopology.Id == draftId &&
+            ParticleTopology.Read(draftNode.Parameters) is null, "Attaching GPU consumers must promote the same draft identity.");
+        Check(draftHistory.Undo() && GraphSnapshot.ContentEquals(draftSnapshot, draftGraph.CreateSnapshot()) &&
+            draftHistory.Redo(), "GPU topology promotion must be one undoable edit.");
+        GpuParticleEditorService.RemoveSharedRibbonSprite(draftGraph, draftNode.Id);
+        Check(ParticleTopology.Read(draftNode.Parameters)?.TopologyId == draftId,
+            "Removing a GPU consumer must retain the topology as an unexportable draft.");
+        GpuParticleEditorService.AddSharedRibbonSprite(draftGraph, draftNode.Id);
+        Check(GpuParticleEditorService.ReadState(draftNode).Program.SharedTopology?.Id == draftId,
+            "Reattaching the GPU Sprite must retain the topology identity.");
+    }
+
     private static void VerifyGpuRibbonDiagnostic()
     {
         var history = new UndoRedoManager();
@@ -250,6 +350,13 @@ internal static class GpuParticleEditorTests
         Check(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
             history.Redo() && GraphSnapshot.ContentEquals(enabled, graph.CreateSnapshot()),
             "GPU diagnostic creation is one undoable edit.");
+        GpuParticleEditorService.SetRibbonRendererName(graph, node.Id, "Ribbon A");
+        var named = graph.CreateSnapshot();
+        Check(GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).RibbonRendererName == "Ribbon A" &&
+            GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program.Flow[2].RendererId == rendererId &&
+            history.Undo() && GraphSnapshot.ContentEquals(enabled, graph.CreateSnapshot()) &&
+            history.Redo() && GraphSnapshot.ContentEquals(named, graph.CreateSnapshot()),
+            "Renderer display names persist and undo independently of the stable renderer identity.");
         try { GpuCompiler.Compile(program); throw new Exception("Normal GPU compilation accepted diagnostic source."); }
         catch (GpuValidationException) { }
         var project = new EngineProjectIdentity("Unreal", Guid.NewGuid());
@@ -527,6 +634,7 @@ internal static class GpuParticleEditorTests
         Fluid2DAuthoringTests.Run();
         VerifyFlowVisualization();
         VerifyPrivateRibbonIdentity();
+        VerifySharedGpuTopology();
         VerifyGpuRibbonDiagnostic();
         VerifyGpuRibbonTrail();
         using (var cpuCapabilities = JsonDocument.Parse(LiberaFxMcpTools.ParticleCapabilities()))
@@ -724,6 +832,9 @@ internal static class GpuParticleEditorTests
             nodeLabels.Any(text => text.Contains("deltaTime", StringComparison.Ordinal)) &&
             nodeLabels.All(text => !text.Contains("in0", StringComparison.Ordinal)),
             "GPU graph labels expose particle attributes, uniforms and semantic math inputs");
+        Check(Enumerable.Range(0, 4).All(row => nodeLabels.Any(label =>
+                label.Contains(LocalizationService.Shared.Get($"Gpu.Uniform.emitterRow{row}"), StringComparison.Ordinal))),
+            "The stage input card exposes all four localized Emitter Matrix rows.");
         foreach (var (language, expected) in new[] { ("en", "Kernel Graph"), ("ja", "カーネルグラフ") })
         {
             using var strings = AssetLoader.Open(new Uri($"avares://LiberaFx/Assets/Translations/Gpu.{language}.json"));

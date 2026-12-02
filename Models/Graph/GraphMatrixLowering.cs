@@ -306,6 +306,28 @@ public static class GraphMatrixLowering
                     }
                     continue;
                 }
+                if (original[edge.TargetNodeId].Kind.Value == "GpuParticle" && edge.TargetPortId == "emitterPosition")
+                {
+                    if (source.Count != 1)
+                        throw new InvalidDataException("A GPU emitter position requires one Vector3 value.");
+                    var target = original[edge.TargetNodeId];
+                    var definition = byName["LiberaFx.FloatX3"];
+                    var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.gpu-emitter-position.v1:{target.Id:D}"));
+                    var positionId = new Guid(hash.AsSpan(0, 16));
+                    if (edge.SourceNodeId == positionId && original[edge.SourceNodeId].Kind == definition.Kind &&
+                        source[0].NodeId == positionId)
+                    {
+                        edges.Add(new(positionId, target.Id, "emitterPosition", source[0].PortId));
+                        continue;
+                    }
+                    if (positionId == Guid.Empty || !occupied.Add(positionId))
+                        throw new InvalidDataException($"GPU emitter position ID conflicts at node {target.Id}.");
+                    lowered.Add(new(positionId, definition.Kind, $"{target.Name}: emitter position",
+                        target.X, target.Y, definition.PortType, definition.PortCategory));
+                    edges.Add(new(source[0].NodeId, positionId, SourcePortId: source[0].PortId));
+                    edges.Add(new(positionId, target.Id, "emitterPosition"));
+                    continue;
+                }
                 if (source.Count != 1)
                     throw new InvalidDataException("A Matrix output requires a Matrix-aware input.");
                 edges.Add(new(source[0].NodeId, edge.TargetNodeId, edge.TargetPortId, source[0].PortId));

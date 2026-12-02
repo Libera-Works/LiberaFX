@@ -761,6 +761,18 @@ bool FLibraCpuRibbonPrivateImportTest::RunTest(const FString&)
         TestTrue(TEXT("Direct candidate can be inspected without granting authority"),
             FLibraCpuRibbonImport::InspectDirectMaterialCandidate(file, bytes, candidate, error));
         TestNull(TEXT("Candidate inspection does not grant material authority"), candidate.Authority);
+        auto* effectMapping = NewObject<ULibraRibbonMaterialAuthority>(GetTransientPackage(), NAME_None, RF_Transactional | RF_Transient);
+        auto fakeEntry = FLibraCpuRibbonImportEntry{};
+        fakeEntry.SystemId = candidate.SystemId;
+        fakeEntry.RendererId = candidate.RendererId;
+        fakeEntry.ResourceId = candidate.ResourceId;
+        fakeEntry.Binding = candidate.Binding;
+        TestFalse(TEXT("Single delivery cannot be treated as an effect material entry"),
+            LibraCpuRibbonMaterialSetup::PrepareEffectMapping(*effectMapping, file,
+                candidate.ProjectId, candidate.Sha256, fakeEntry, error));
+        TestTrue(TEXT("A rejected effect mapping leaves the empty authority unchanged"),
+            !effectMapping->ProjectId.IsValid() && !effectMapping->MaterialResourceId.IsValid() &&
+            !effectMapping->Material && effectMapping->Contract == ELibraRibbonMaterialContract::None);
         auto* mapping = NewObject<ULibraRibbonMaterialAuthority>(GetTransientPackage(), NAME_None, RF_Transactional | RF_Transient);
         if (TestTrue(TEXT("Empty independent mapping can be prepared from the pair"),
             LibraCpuRibbonMaterialSetup::PrepareMapping(*mapping, file, error)))

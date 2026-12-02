@@ -184,6 +184,216 @@ public sealed partial class MainViewModel
     private Task ExportCpuRibbonDiagnosticAsync() => ExportCpuRibbonAsync(directMaterial: false);
     private Task ExportCpuRibbonMaterialAsync() => ExportCpuRibbonAsync(directMaterial: true);
 
+    private async Task ExportCpuRibbonEffectAsync()
+    {
+        if (!ExperimentalCpuRibbonAuthoring.EffectExportAvailable)
+        {
+            SetFileStatus("SharedRibbon.EffectPending");
+            return;
+        }
+        var document = ActiveDocument;
+        if (document is null) { SetFileStatus("Messages.NoDocumentToExport"); return; }
+        if (_storageProvider is null) { SetFileStatus("Messages.FilePickerUnavailable"); return; }
+        var workspace = document.Workspace;
+        if (!ReferenceEquals(ActiveGraphProvider.Graph.Document, workspace))
+        {
+            SetFileStatus("SpawnableRibbon.Changed");
+            return;
+        }
+        var snapshot = workspace.CreateSnapshot();
+        IStorageFile? file = null;
+        try
+        {
+            var selection = ExperimentalCpuRibbonAuthoring.Collect(snapshot);
+            var mixed = ExperimentalCpuRibbonAuthoring.ContainsGpu(snapshot);
+            if (mixed && !ExperimentalCpuRibbonAuthoring.MixedExportAvailable)
+                throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.MixedPending"));
+            if (!mixed)
+                ExperimentalCpuRibbonPackage.ValidateEffectEntries(selection.Projected, selection.Entries);
+            var peers = PreviewTelemetry.Clients()
+                .Where(peer => PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
+            if (peers.Length != 1)
+                throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.MaterialExperiment.OnePeer"));
+            file = await _storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = LocalizationService.Shared.Get("SharedRibbon.EffectPicker"),
+                DefaultExtension = "lfxp",
+                SuggestedFileName = Path.GetFileNameWithoutExtension(document.FileName) +
+                    (mixed ? ".mixed-ribbon-effect.lfxp" : ".cpu-ribbon-effect.lfxp"),
+                FileTypeChoices = [new FilePickerFileType(LocalizationService.Shared.Get("Cpu.MaterialExperiment.FileType"))
+                    { Patterns = ["*.lfxp"] }]
+            });
+            if (file is null) return;
+            var path = file.TryGetLocalPath()
+                ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.Diagnostic.LocalPath"));
+            var context = await PreviewResourceBindings.ResolveUnrealRibbonEffectAsync(
+                snapshot, PreviewAssets, peers[0].ClientId, CancellationToken.None);
+            if (!ReferenceEquals(ActiveDocument, document) ||
+                !ReferenceEquals(ActiveGraphProvider.Graph.Document, workspace) ||
+                !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
+                throw new InvalidOperationException(LocalizationService.Shared.Get("SpawnableRibbon.Changed"));
+            if (mixed)
+            {
+                var delivery = ExperimentalCpuRibbonAuthoring.PrepareMixedDelivery(path, snapshot, context.Resolver);
+                ExperimentalGpuSpawnableRibbonPackage.SaveMixed(delivery.Plan, delivery.Package, delivery.Manifest,
+                    delivery.Prototypes);
+                SetFileStatus("SharedRibbon.MixedSaved", file.Name, delivery.Prototypes.Count);
+            }
+            else
+            {
+                ExperimentalCpuRibbonPackage.SaveEffectDelivery(path, selection.Projected, context.Resolver, selection.Entries);
+                SetFileStatus("SharedRibbon.EffectSaved", file.Name,
+                    Path.GetFileName(Path.ChangeExtension(path, ".lfxribbon.json")));
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (IsFileOperationException(ex) ||
+                                   ex is InvalidDataException or InvalidOperationException or ArgumentException or TimeoutException or
+                                       LibraGpu.Core.GpuValidationException)
+        {
+            SetFileStatus(ex is IOException or UnauthorizedAccessException
+                ? "Cpu.Diagnostic.SaveRecovery" : "Cpu.MaterialExperiment.Failed",
+                ex is LibraGpu.Core.GpuValidationException gpu
+                    ? string.Join("; ", gpu.Diagnostics.Select(item => $"{item.Code}: {item.Message}")) : ex.Message);
+        }
+        finally { file?.Dispose(); }
+    }
+
+    private async Task ExportGpuSpawnableRibbonAsync()
+    {
+        var document = ActiveDocument;
+        if (document is null) { SetFileStatus("Messages.NoDocumentToExport"); return; }
+        if (_storageProvider is null) { SetFileStatus("Messages.FilePickerUnavailable"); return; }
+        var workspace = document.Workspace;
+        if (!ReferenceEquals(ActiveGraphProvider.Graph.Document, workspace))
+        {
+            SetFileStatus("SpawnableRibbon.Changed");
+            return;
+        }
+        var snapshot = workspace.CreateSnapshot();
+        IStorageFile? file = null;
+        try
+        {
+            var peers = PreviewTelemetry.Clients()
+                .Where(peer => PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
+            if (peers.Length != 1)
+                throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.MaterialExperiment.OnePeer"));
+            file = await _storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = LocalizationService.Shared.Get("SpawnableRibbon.GpuPicker"),
+                DefaultExtension = "lfxp",
+                SuggestedFileName = Path.GetFileNameWithoutExtension(document.FileName) + ".gpu-ribbon-experimental.lfxp",
+                FileTypeChoices = [new FilePickerFileType(LocalizationService.Shared.Get("Cpu.MaterialExperiment.FileType"))
+                    { Patterns = ["*.lfxp"] }]
+            });
+            if (file is null) return;
+            var path = file.TryGetLocalPath()
+                ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.Diagnostic.LocalPath"));
+            var context = await PreviewResourceBindings.ResolveGpuSpawnableRibbonAsync(
+                snapshot, PreviewAssets, peers[0].ClientId, CancellationToken.None);
+            if (!ReferenceEquals(ActiveDocument, document) ||
+                !ReferenceEquals(ActiveGraphProvider.Graph.Document, workspace) ||
+                !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
+                throw new InvalidOperationException(LocalizationService.Shared.Get("SpawnableRibbon.Changed"));
+            var delivery = ExperimentalGpuSpawnableRibbonPackage.Compile(snapshot, context);
+            _ = ExperimentalGpuSpawnableRibbonPackage.Save(path, delivery);
+            SetFileStatus("SpawnableRibbon.GpuSaved", file.Name, delivery.Prototypes.Count,
+                Path.GetFileNameWithoutExtension(path) + ".gpu-ribbons.json");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (IsFileOperationException(ex) ||
+                                   ex is InvalidDataException or InvalidOperationException or ArgumentException or TimeoutException or
+                                       LibraGpu.Core.GpuValidationException)
+        {
+            SetFileStatus("Cpu.MaterialExperiment.Failed", ex.Message);
+        }
+        finally { file?.Dispose(); }
+    }
+
+    private async Task ExportSpawnableCpuRibbonMaterialAsync()
+    {
+        var document = ActiveDocument;
+        if (document is null) { SetFileStatus("Messages.NoDocumentToExport"); return; }
+        if (_storageProvider is null) { SetFileStatus("Messages.FilePickerUnavailable"); return; }
+        var workspace = ActiveGraphProvider.Graph;
+        if (!ReferenceEquals(workspace.Document, document.Workspace) || !workspace.IsSpawnableOnlyGraph ||
+            workspace.SelectedNodes.Count != 1 || workspace.SelectedNode is not { } selected ||
+            !CpuParticleSchema.IsContainer(selected.Definition.Kind))
+        {
+            SetFileStatus("SpawnableRibbon.Select");
+            return;
+        }
+        var instancePath = workspace.CurrentGraphPath.ToArray();
+        var templateId = instancePath[^1];
+        var snapshot = workspace.CreateSnapshot();
+        IStorageFile? file = null;
+        try
+        {
+            var shared = CpuParticleSchema.ContainsSharedRendererRoles(workspace.CreateCurrentSnapshot());
+            var ribbon = Guid.Empty;
+            var sprite = Guid.Empty;
+            var deliverySnapshot = snapshot;
+            Guid materialId;
+            Guid? spriteMaterialId = null;
+            if (shared)
+            {
+                if (!CpuParticleSchema.SpawnableSharedRendererExportAvailable)
+                    throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.ChildExportPending"));
+                deliverySnapshot = CpuParticleSchema.RemoveChildSharedRendererRoles(snapshot, instancePath,
+                    selected.Id, out ribbon, out sprite);
+                var sharedProfile = ExperimentalCpuRibbonPackage.ValidateChildSharedSpriteGraph(
+                    deliverySnapshot, templateId, selected.Id, ribbon, sprite);
+                materialId = sharedProfile.MaterialId;
+                spriteMaterialId = sharedProfile.SpriteMaterialId;
+            }
+            else
+                materialId = ExperimentalCpuRibbonPackage.ValidateChildAuthoredMaterialGraph(snapshot, templateId, selected.Id).MaterialNodeId;
+            var peers = PreviewTelemetry.Clients()
+                .Where(peer => PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
+            if (peers.Length != 1)
+                throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.MaterialExperiment.OnePeer"));
+            file = await _storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = LocalizationService.Shared.Get("SpawnableRibbon.Picker"),
+                DefaultExtension = "lfxp",
+                SuggestedFileName = Path.GetFileNameWithoutExtension(document.FileName) + ".spawnable-ribbon-experimental.lfxp",
+                FileTypeChoices = [new FilePickerFileType(LocalizationService.Shared.Get("Cpu.MaterialExperiment.FileType"))
+                    { Patterns = ["*.lfxp"] }]
+            });
+            if (file is null) return;
+            var path = file.TryGetLocalPath();
+            if (path is null || !Path.IsPathFullyQualified(path) ||
+                !path.EndsWith(".lfxp", StringComparison.OrdinalIgnoreCase) || new Uri(path).IsUnc ||
+                OperatingSystem.IsWindows() && path.AsSpan(Path.GetPathRoot(path)!.Length).Contains(':'))
+                throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.Diagnostic.LocalPath"));
+            var resolver = shared
+                ? await PreviewResourceBindings.ResolveSharedCpuRibbonAsync(deliverySnapshot, materialId, spriteMaterialId,
+                    PreviewAssets, peers[0].ClientId, CancellationToken.None, instancePath)
+                : await PreviewResourceBindings.ResolveCpuRibbonChildMaterialAsync(snapshot, instancePath,
+                    materialId, PreviewAssets, peers[0].ClientId, CancellationToken.None);
+            if (!ReferenceEquals(ActiveDocument, document) ||
+                !ReferenceEquals(ActiveGraphProvider.Graph, workspace) || !workspace.IsSpawnableOnlyGraph ||
+                !workspace.CurrentGraphPath.SequenceEqual(instancePath) || workspace.SelectedNodes.Count != 1 ||
+                workspace.SelectedNode?.Id != selected.Id || !GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()))
+                throw new InvalidOperationException(LocalizationService.Shared.Get("SpawnableRibbon.Changed"));
+            if (shared)
+                ExperimentalCpuRibbonPackage.SaveChildSharedSpriteDelivery(path, deliverySnapshot, resolver,
+                    templateId, selected.Id, ribbon, sprite);
+            else
+                ExperimentalCpuRibbonPackage.SaveChildAuthoredMaterialDelivery(path, snapshot, resolver, templateId, selected.Id);
+            SetFileStatus("Cpu.MaterialExperiment.SavedPair", file.Name,
+                Path.GetFileName(Path.ChangeExtension(path, ".lfxribbon.json")));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (IsFileOperationException(ex) ||
+                                   ex is InvalidDataException or InvalidOperationException or ArgumentException or TimeoutException)
+        {
+            SetFileStatus(ex is IOException or UnauthorizedAccessException
+                ? "Cpu.Diagnostic.SaveRecovery" : "Cpu.MaterialExperiment.Failed", ex.Message);
+        }
+        finally { file?.Dispose(); }
+    }
+
     private async Task ExportCpuRibbonSpriteAsync()
     {
         if (!CpuRibbonSpriteExportAvailable) return;
@@ -221,8 +431,8 @@ public sealed partial class MainViewModel
                 !path.EndsWith(".lfxp", StringComparison.OrdinalIgnoreCase) || new Uri(path).IsUnc ||
                 OperatingSystem.IsWindows() && path.AsSpan(Path.GetPathRoot(path)!.Length).Contains(':'))
                 throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.Diagnostic.LocalPath"));
-            var resolver = await PreviewResourceBindings.ResolveCpuRibbonDiagnosticAsync(sanitized, profile.MaterialId,
-                PreviewAssets, peers[0].ClientId, CancellationToken.None);
+            var resolver = await PreviewResourceBindings.ResolveSharedCpuRibbonAsync(sanitized, profile.MaterialId,
+                profile.SpriteMaterialId, PreviewAssets, peers[0].ClientId, CancellationToken.None);
             if (!ReferenceEquals(ActiveDocument, document) ||
                 !ReferenceEquals(ActiveGraphProvider.Graph, workspace) || !workspace.IsRootGraph ||
                 workspace.SelectedNodes.Count != 1 || workspace.SelectedNode?.Id != selected.Id ||
@@ -291,6 +501,14 @@ public sealed partial class MainViewModel
         if (document is null) { SetFileStatus("Messages.NoDocumentToExport"); return; }
         if (_storageProvider is null) { SetFileStatus("Messages.FilePickerUnavailable"); return; }
         var workspace = document.Workspace;
+        if (directMaterial && !ActiveGraphProvider.Graph.IsRootGraph)
+        {
+            if (ActiveGraphProvider.Graph.SelectedNode is { } child && GpuParticleEditorService.IsGpu(child.Definition.Kind))
+                SetFileStatus("SpawnableRibbon.GpuHelp");
+            else
+                await ExportSpawnableCpuRibbonMaterialAsync();
+            return;
+        }
         if (!ReferenceEquals(ActiveGraphProvider.Graph, workspace) || !workspace.IsRootGraph ||
             workspace.SelectedNodes.Count != 1 || workspace.SelectedNode is not { } selected)
         {
@@ -312,7 +530,7 @@ public sealed partial class MainViewModel
             SetFileStatus(directMaterial ? "Cpu.MaterialExperiment.SelectSystem" : "Cpu.Diagnostic.SelectSystem");
             return;
         }
-        if (gpu && GpuParticleEditorService.ReadState(selected).Program is not { Version: 2 })
+        if (gpu && GpuParticleEditorService.ReadState(selected).Program is not { Version: 2 or 3 })
         {
             SetFileStatus("Gpu.Diagnostic.EnableFirst");
             return;

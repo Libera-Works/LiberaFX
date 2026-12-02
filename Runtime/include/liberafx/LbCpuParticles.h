@@ -10,6 +10,10 @@ class CpuParticleWorld;
 namespace topology::internal {
 // Internal validation hook for the deliberately restricted CPU Ribbon profile.
 LIBRA_RUNTIME_CORE_API Result validateCpuRibbonParticleProfile(const CpuParticleWorld& world) noexcept;
+// Spawnable child (LFRD 17) variant: additionally permits stage value inputs
+// (I/O kind 0), which only read the owning scope program at step start. Signal
+// and output I/O, emission/rate sources and emitter definitions stay rejected.
+LIBRA_RUNTIME_CORE_API Result validateCpuRibbonChildParticleProfile(const CpuParticleWorld& world) noexcept;
 }
 
 struct CpuParticleSnapshot final {
@@ -150,6 +154,7 @@ public:
     Result resetForPoolReuse() noexcept;
 private:
     friend Result topology::internal::validateCpuRibbonParticleProfile(const CpuParticleWorld& world) noexcept;
+    friend Result topology::internal::validateCpuRibbonChildParticleProfile(const CpuParticleWorld& world) noexcept;
     struct Impl;
     explicit CpuParticleWorld(std::unique_ptr<Impl> impl) noexcept;
     std::unique_ptr<Impl> impl_;

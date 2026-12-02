@@ -46,8 +46,13 @@ struct FLibraGpuRibbonArtifactApproval
     FGuid MaterialResourceId;
     UPROPERTY(EditAnywhere, Category = "Private GPU Ribbon")
     TObjectPtr<ULibraRibbonMaterialAuthority> MaterialAuthority;
+    // Base UMaterial StateId, including when ObjectPath binds a constant instance.
     UPROPERTY(EditAnywhere, Category = "Private GPU Ribbon")
     FGuid ApprovedMaterialStateId;
+    // Automatically captured by the same existing owner-registration action.
+    // Binds exact MIC parent paths/uniform overrides; empty for a base material.
+    UPROPERTY(VisibleAnywhere, Category = "Private GPU Ribbon")
+    FString ApprovedMaterialUniformRevision;
     UPROPERTY(EditAnywhere, Category = "Private GPU Ribbon")
     FString ApprovedDeliverySha256;
     UPROPERTY(EditAnywhere, Category = "Private GPU Ribbon")

@@ -5,6 +5,7 @@ using LiberaFx.Services.Assets;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
@@ -99,6 +100,10 @@ public sealed partial class GraphWorkspaceViewModel
             }
 
             var sourcePortId = specification.SourcePortId;
+            if (!CpuParticleSchema.SharedRendererRolesAvailable &&
+                (sourcePortId?.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal) == true ||
+                 CpuParticleSchema.Name(target.Definition.Kind) == CpuParticleSchema.SharedRendererRolesKind))
+                throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.SharedRoles.Help"));
             if (source.Definition.OutputPorts is { } outputPorts)
             {
                 if (sourcePortId is null || !outputPorts.Any(port => port.Id == sourcePortId))

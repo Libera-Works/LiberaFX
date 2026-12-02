@@ -1,0 +1,17 @@
+// Only the derived cooked view geometry uses the current camera. Legacy
+// producer/diagnostic geometry keeps its original frame and shader contract.
+#ifndef LIBRA_RIBBON_VIEW_GEOMETRY
+#define LIBRA_RIBBON_VIEW_GEOMETRY 0
+#endif
+#if LIBRA_RIBBON_VIEW_GEOMETRY
+float3 RibbonViewOrigin, RibbonViewDirection;
+uint RibbonViewPerspective;
+#endif
+float3 ribbonFacingAxis(float3 center)
+{
+#if LIBRA_RIBBON_VIEW_GEOMETRY
+    return RibbonViewPerspective != 0u ? RibbonViewOrigin - center : -RibbonViewDirection;
+#else
+    return float3(0,1,0);
+#endif
+}

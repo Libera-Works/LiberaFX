@@ -456,7 +456,7 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
     const liberafx::DrawCommand& draw,
     const liberafx::topology::CpuRibbonFrameInputs& inputs, double at, double delta,
     const FMatrix& worldTransform, bool visible, bool& retryable,
-    FLibraSpawnableRenderState* sharedSprite) -> liberafx::Result
+    FLibraSpawnableRenderState* sharedSprite, const liberafx::SpawnableScope* forceScope) -> liberafx::Result
 {
     check(IsInGameThread());
     retryable = false;
@@ -531,7 +531,10 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
         retryable = result == liberafx::Result::Busy;
         return result;
     }
-    result = consumer.advanceReserved(ticket, at, delta, inputs);
+    // Child Force uses the shared Core boundary frame (no time advance); the
+    // rest of this frame (prepare, shared Sprite, publish) is unchanged.
+    result = forceScope ? consumer.forceScopeReserved(ticket, *forceScope)
+                        : consumer.advanceReserved(ticket, at, delta, inputs);
     if (result != liberafx::Result::Ok)
     {
         // A pre-advance Busy can still be abandoned. If the consumer has
@@ -542,7 +545,13 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
             Remove();
             consumer.closeFrameAdmission();
         }
-        retryable = result == liberafx::Result::Busy && abandoned == liberafx::Result::Ok;
+        const auto staleTarget = forceScope &&
+            (result == liberafx::Result::InvalidHandle || result == liberafx::Result::InvalidArgument);
+        retryable = (result == liberafx::Result::Busy || staleTarget) && abandoned == liberafx::Result::Ok;
+        if (staleTarget && retryable)
+        {
+            DirectError = TEXT("The child instance to force-terminate no longer exists; playback continues.");
+        }
         return result;
     }
     const auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
@@ -574,11 +583,17 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
     if (sharedSprite)
     {
         auto& particles = SharedParticles;
+        if (particles.IsEmpty())
+        {
+            DirectError = TEXT("Shared CPU Sprite has no prepared particle capacity.");
+            return liberafx::Result::InvalidHandle;
+        }
+        const auto capacity = static_cast<std::size_t>(particles.Num());
         auto particleCount = std::size_t{};
         auto required = std::size_t{};
         auto stamp = liberafx::topology::CpuRibbonCpuStamp{};
         auto time = liberafx::EffectTimeSnapshot{};
-        result = consumer.copyPreparedParticles(ticket, particles.data(), particles.size(),
+        result = consumer.copyPreparedParticles(ticket, particles.GetData(), capacity,
             particleCount, required, stamp, &time);
         const auto sameStream = stamp.epoch == 0 ||
             (stamp.stream.target.hostGeneration == slot.Stamp.stream.target.hostGeneration &&
@@ -592,7 +607,12 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
             stamp.epoch != slot.Stamp.epoch || stamp.geometryRevision != slot.Stamp.geometryRevision ||
             stamp.copySerial != slot.Stamp.copySerial)
         {
-            DirectError = TEXT("CPU Ribbon and Sprite could not stage the same particle epoch.");
+            // The capacity covers every live and retiring scope at the owner
+            // particle limit; overflow still stops both draws visibly.
+            DirectError = result == liberafx::Result::InsufficientWork
+                ? FString::Printf(TEXT("Shared CPU Sprite needs %llu particles in one frame (all instances together); the limit is %llu. Lower capacity or Max Active Per Template."),
+                    static_cast<unsigned long long>(required), static_cast<unsigned long long>(capacity))
+                : TEXT("CPU Ribbon and Sprite could not stage the same particle epoch.");
             return result == liberafx::Result::Ok ? liberafx::Result::InvalidHandle : result;
         }
         auto words = std::array<uint32, 4>{};
@@ -603,7 +623,7 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
                 words[index] = (words[index] << 8) | systemId[index * 4 + byte];
             }
         }
-        if (!sharedSprite->StagePrivateSharedCpuSprite(time.effectTime, particles.data(), particleCount,
+        if (!sharedSprite->StagePrivateSharedCpuSprite(time.effectTime, particles.GetData(), particleCount,
             FGuid(words[0], words[1], words[2], words[3]), worldTransform, visible))
         {
             DirectError = TEXT("Shared CPU Sprite staging failed; both draws were retired.");
@@ -710,6 +730,320 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
     return publishShared();
 }
 
+auto FLibraCpuRibbonSceneRenderer::AdvanceEffect(liberafx::topology::CpuRibbonCpuConsumer& consumer,
+    TArrayView<FLibraCpuRibbonEffectDraw> draws, const liberafx::topology::CpuRibbonFrameInputs& inputs,
+    double at, double delta, const FMatrix& worldTransform, bool visible, bool& retryable,
+    FString& error, const FLibraCpuRibbonMixedFrameHooks* mixed,
+    const liberafx::SpawnableScope* forceScope) -> liberafx::Result
+{
+    check(IsInGameThread());
+    retryable = false;
+    error.Reset();
+    auto accepted = false;
+    if (mixed && (!mixed->Stage || !mixed->Issue))
+    {
+        error = TEXT("Mixed CPU + GPU Ribbon frame hooks are incomplete.");
+        return liberafx::Result::InvalidArgument;
+    }
+    const auto retireAll = [&]() {
+        for (auto& entry : draws)
+        {
+            if (entry.Scene)
+            {
+                entry.Scene->Remove();
+            }
+            if (entry.SharedSprite)
+            {
+                entry.SharedSprite->RetirePrivateSharedCpuSprites();
+            }
+        }
+        consumer.closeFrameAdmission();
+    };
+    ON_SCOPE_EXIT {
+        if (!accepted && !retryable)
+        {
+            retireAll();
+        }
+    };
+    if (draws.IsEmpty() || draws.Num() > static_cast<int32>(liberafx::topology::cpuRibbonCpuMaxFrameSystems) ||
+        !IsSupportedDirectTransform(worldTransform))
+    {
+        error = TEXT("CPU Ribbon effect frame is invalid.");
+        return liberafx::Result::InvalidArgument;
+    }
+    // Presentation: every entry is a direct cooked scene, or (editor only)
+    // every entry is the explicit PIE material preview mesh. Never mixed, and
+    // the PIE preview never carries the GPU half of an LFRD 19 effect.
+    const auto isPreview = [](const FLibraCpuRibbonSceneRenderer* scene) {
+        auto preview = false;
+#if WITH_EDITOR
+        preview = scene && !scene->DirectScene && IsValid(scene->PreviewMesh.Get()) &&
+            scene->PreviewMesh->IsRegistered();
+#endif
+        return preview;
+    };
+    const auto preview = isPreview(draws[0].Scene);
+    auto legacyTransform = FTransform{};
+    if (preview && (mixed || !RepresentableTransform(worldTransform, legacyTransform)))
+    {
+        error = mixed
+            ? TEXT("The PIE material preview does not support a mixed CPU + GPU Ribbon effect.")
+            : TEXT("CPU Ribbon material preview does not support a sheared transform.");
+        return liberafx::Result::InvalidArgument;
+    }
+    const auto identity = liberafx::DrawCommand{};
+    for (auto index = 0; index < draws.Num(); ++index)
+    {
+        const auto& entry = draws[index];
+        const auto* scene = entry.Scene;
+        const auto& draw = entry.Draw;
+        auto invalid = !scene || (preview ? !isPreview(scene) : !scene->DirectScene) ||
+            scene->HasMaterialFailure() || !entry.SystemId ||
+            !entry.ProfileKeys ||
+            (entry.SharedSprite && !scene->SharedBindingCurrent(*entry.SharedSprite)) ||
+            (entry.SharedSprite && !entry.SharedSprite->PrivateCpuSpriteMaterialCurrent()) ||
+            !FMath::IsFinite(entry.WidthScale) || entry.WidthScale < 0 || entry.WidthScale > 10000 ||
+            (entry.Mode != liberafx::topology::RibbonMode::Single && entry.Mode != liberafx::topology::RibbonMode::Cross) ||
+            (entry.WaveEnabled && (entry.ProfileKeys->empty() ||
+                liberafx::topology::validateRibbonWidthWave(entry.Wave) != liberafx::Result::Ok)) ||
+            draw.material.value == 0 || draw.texture.value != 0 || draw.geometry.value != 0 ||
+            draw.blend != liberafx::BlendMode::Alpha || !draw.depthTest || draw.depthWrite || draw.sortKey != 0;
+        for (auto other = 0; other < index && !invalid; ++other)
+        {
+            invalid = draws[other].Scene == scene ||
+                (entry.SharedSprite && draws[other].SharedSprite == entry.SharedSprite) ||
+                FMemory::Memcmp(draws[other].SystemId, entry.SystemId, 16) == 0;
+        }
+        for (auto value = 0u; value < UE_ARRAY_COUNT(draw.transform) && !invalid; ++value)
+        {
+            invalid = draw.transform[value] != identity.transform[value];
+        }
+        for (auto value : draw.tint)
+        {
+            invalid = invalid || value != 1;
+        }
+        if (invalid)
+        {
+            error = FString::Printf(TEXT("CPU Ribbon effect entry %d draw is invalid; playback stopped."), index);
+            return liberafx::Result::InvalidArgument;
+        }
+    }
+    // Every entry advances on the same Core slot index, so each scene's slot
+    // with that index must have retired its previous upload.
+    auto selected = INDEX_NONE;
+    for (auto attempt = 0; attempt < UE_ARRAY_COUNT(draws[0].Scene->Slots); ++attempt)
+    {
+        const auto index = (draws[0].Scene->NextSlot + attempt) % UE_ARRAY_COUNT(draws[0].Scene->Slots);
+        auto ready = true;
+        for (const auto& entry : draws)
+        {
+            ready = ready && entry.Scene->Slots[index].UploadFence.IsFenceComplete();
+        }
+        if (ready)
+        {
+            selected = index;
+            break;
+        }
+    }
+    if (selected == INDEX_NONE)
+    {
+        retryable = true;
+        return liberafx::Result::Busy;
+    }
+    for (auto& entry : draws)
+    {
+        entry.Scene->Slots[selected].Indices.Reserve(entry.Scene->Slots[selected].IndexCapacity);
+    }
+    auto ticket = std::uint64_t{};
+    auto result = consumer.reserveDetachedCopy(selected, ticket);
+    if (result != liberafx::Result::Ok)
+    {
+        retryable = result == liberafx::Result::Busy;
+        return result;
+    }
+    result = forceScope ? consumer.forceScopeReserved(ticket, *forceScope)
+                        : consumer.advanceReserved(ticket, at, delta, inputs);
+    if (result != liberafx::Result::Ok)
+    {
+        // Only a still-Reserved ticket can be abandoned; a Host failure has
+        // already closed admission, so that stays fatal for every entry.
+        const auto abandoned = consumer.abandonFrame(ticket);
+        const auto staleTarget = forceScope &&
+            (result == liberafx::Result::InvalidHandle || result == liberafx::Result::InvalidArgument);
+        retryable = (result == liberafx::Result::Busy || staleTarget) && abandoned == liberafx::Result::Ok;
+        if (staleTarget && retryable)
+        {
+            error = TEXT("The child instance to force-terminate no longer exists; playback continues.");
+        }
+        return result;
+    }
+    const auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto profiles = std::array<liberafx::topology::RibbonProfile, liberafx::topology::cpuRibbonCpuMaxFrameSystems>{};
+    auto systems = std::array<liberafx::topology::CpuRibbonCpuSystemFrame, liberafx::topology::cpuRibbonCpuMaxFrameSystems>{};
+    for (auto index = 0; index < draws.Num(); ++index)
+    {
+        auto& entry = draws[index];
+        auto& system = systems[index];
+        system.systemId = entry.SystemId;
+        system.width = entry.WidthScale;
+        system.options = options;
+        system.mode = entry.Mode;
+        system.draw = entry.Draw;
+        system.copy = Copy;
+        system.context = &entry.Scene->Slots[selected];
+        if (!entry.ProfileKeys->empty())
+        {
+            profiles[index] = liberafx::topology::RibbonProfile{entry.ProfileKeys->data(), entry.ProfileKeys->size()};
+            system.profile = &profiles[index];
+            system.sampling = liberafx::topology::internal::cpuRibbonProfileSampling;
+            system.wave = entry.WaveEnabled ? &entry.Wave : nullptr;
+        }
+    }
+    result = consumer.prepareFrameSystems(ticket, systems.data(), static_cast<std::size_t>(draws.Num()));
+    if (result != liberafx::Result::Ok)
+    {
+        error = result == liberafx::Result::InsufficientWork
+            ? TEXT("A CPU Ribbon effect entry exceeded a fixed geometry or topology capacity; every entry stopped.")
+            : TEXT("CPU Ribbon effect geometry failed; every entry stopped without a substitute.");
+        return result;
+    }
+    for (auto index = 0; index < draws.Num(); ++index)
+    {
+        auto& entry = draws[index];
+        if (!entry.SharedSprite)
+        {
+            continue;
+        }
+        auto& slot = entry.Scene->Slots[selected];
+        auto& particles = entry.Scene->SharedParticles;
+        if (particles.IsEmpty())
+        {
+            error = FString::Printf(TEXT("CPU Ribbon effect entry %d shared Sprite has no particle capacity."), index);
+            return liberafx::Result::InvalidHandle;
+        }
+        const auto capacity = static_cast<std::size_t>(particles.Num());
+        auto particleCount = std::size_t{};
+        auto required = std::size_t{};
+        auto stamp = liberafx::topology::CpuRibbonCpuStamp{};
+        auto time = liberafx::EffectTimeSnapshot{};
+        result = consumer.copyPreparedSystemParticles(ticket, static_cast<std::size_t>(index), particles.GetData(),
+            capacity, particleCount, required, stamp, &time);
+        const auto sameStream = stamp.epoch == 0 ||
+            (stamp.stream.target.hostGeneration == slot.Stamp.stream.target.hostGeneration &&
+             stamp.stream.target.scope.kind == slot.Stamp.stream.target.scope.kind &&
+             stamp.stream.target.scope.instanceId == slot.Stamp.stream.target.scope.instanceId &&
+             std::equal(std::begin(stamp.stream.target.scope.containerId),
+                 std::end(stamp.stream.target.scope.containerId), slot.Stamp.stream.target.scope.containerId) &&
+             std::equal(std::begin(stamp.stream.systemId), std::end(stamp.stream.systemId),
+                 slot.Stamp.stream.systemId));
+        if (result != liberafx::Result::Ok || particleCount != required || !sameStream ||
+            stamp.epoch != slot.Stamp.epoch || stamp.geometryRevision != slot.Stamp.geometryRevision ||
+            stamp.copySerial != slot.Stamp.copySerial)
+        {
+            error = result == liberafx::Result::InsufficientWork
+                ? FString::Printf(TEXT("CPU Ribbon effect entry %d shared Sprite needs %llu particles; the limit is %llu. Every entry stopped."),
+                    index, static_cast<unsigned long long>(required), static_cast<unsigned long long>(capacity))
+                : FString::Printf(TEXT("CPU Ribbon effect entry %d Ribbon and Sprite could not stage the same particle epoch."), index);
+            return result == liberafx::Result::Ok ? liberafx::Result::InvalidHandle : result;
+        }
+        auto words = std::array<uint32, 4>{};
+        for (auto word = 0; word < 4; ++word)
+        {
+            for (auto byte = 0; byte < 4; ++byte)
+            {
+                words[word] = (words[word] << 8) | entry.SystemId[word * 4 + byte];
+            }
+        }
+        if (!entry.SharedSprite->StagePrivateSharedCpuSprite(time.effectTime, particles.GetData(), particleCount,
+            FGuid(words[0], words[1], words[2], words[3]), worldTransform, visible))
+        {
+            error = FString::Printf(TEXT("CPU Ribbon effect entry %d shared Sprite staging failed; every entry stopped."), index);
+            return liberafx::Result::NotReady;
+        }
+    }
+    for (const auto& entry : draws)
+    {
+        if (!preview && entry.Scene->DirectSerial == (std::numeric_limits<uint64>::max)())
+        {
+            error = TEXT("CPU Ribbon effect presentation serial exhausted.");
+            return liberafx::Result::CounterOverflow;
+        }
+    }
+    // Core's ticket finishes once for the whole effect; only then are the
+    // engine copies made visible. A rejected submission stops every entry.
+    result = consumer.publishDetachedCopy(ticket);
+    if (result != liberafx::Result::Ok)
+    {
+        error = TEXT("CPU Ribbon effect frame could not be published.");
+        return result;
+    }
+    // Mixed: lifecycle and every GPU input are staged against the same Host
+    // boundary before the first CPU scene becomes visible.
+    if (mixed && !mixed->Stage(error))
+    {
+        if (error.IsEmpty())
+        {
+            error = TEXT("Mixed effect GPU frame could not be staged; every CPU and GPU draw stopped.");
+        }
+        return liberafx::Result::NotReady;
+    }
+#if WITH_EDITOR
+    if (preview)
+    {
+        // Same ticket, slot and validation as the direct scenes; only the UE
+        // preview mesh (which copies the data) presents each entry.
+        for (auto index = 0; index < draws.Num(); ++index)
+        {
+            auto& scene = *draws[index].Scene;
+            if (UpdateMaterialPreviewMesh(*scene.PreviewMesh, scene.Slots[selected], legacyTransform, visible,
+                    scene.PreviewScratch) == EPreviewMeshWrite::Rejected)
+            {
+                error = FString::Printf(TEXT("CPU Ribbon effect entry %d material preview geometry is invalid; every entry stopped."), index);
+                return liberafx::Result::InvalidArgument;
+            }
+            scene.NextSlot = (selected + 1) % UE_ARRAY_COUNT(scene.Slots);
+        }
+    }
+#endif
+    for (auto index = 0; index < draws.Num() && !preview; ++index)
+    {
+        auto& scene = *draws[index].Scene;
+        auto& slot = scene.Slots[selected];
+        if (!SubmitPrivateCpuRibbonScene(scene.DirectScene, slot.DirectVertices, slot.Indices, worldTransform,
+                visible, scene.DirectSerial + 1, scene.DirectError))
+        {
+            error = FString::Printf(TEXT("CPU Ribbon effect entry %d scene submission failed: %s"), index, *scene.DirectError);
+            return liberafx::Result::NotReady;
+        }
+        ++scene.DirectSerial;
+        scene.DirectTransform = worldTransform;
+        scene.DirectVisible = visible;
+        scene.DirectHasFrame = true;
+        scene.DirectLocalBounds = slot.DirectBounds.IsValid
+            ? FBoxSphereBounds(slot.DirectBounds) : FBoxSphereBounds(ForceInit);
+        scene.DirectBounds = scene.DirectLocalBounds.TransformBy(worldTransform);
+        scene.NextSlot = (selected + 1) % UE_ARRAY_COUNT(scene.Slots);
+    }
+    for (auto index = 0; index < draws.Num(); ++index)
+    {
+        if (draws[index].SharedSprite && !draws[index].SharedSprite->PublishPrivateSharedCpuSprite())
+        {
+            error = FString::Printf(TEXT("CPU Ribbon effect entry %d shared Sprite publication failed; every entry stopped."), index);
+            return liberafx::Result::NotReady;
+        }
+    }
+    if (mixed && !mixed->Issue(error))
+    {
+        if (error.IsEmpty())
+        {
+            error = TEXT("Mixed effect GPU frame could not be issued; every CPU and GPU draw stopped.");
+        }
+        return liberafx::Result::NotReady;
+    }
+    accepted = true;
+    return liberafx::Result::Ok;
+}
+
 bool FLibraCpuRibbonSceneRenderer::HasMaterialFailure() const
 {
     if (DirectScene)
@@ -743,6 +1077,17 @@ FString FLibraCpuRibbonSceneRenderer::GetDirectError() const
         return GetPrivateCpuRibbonSceneStatus(DirectScene).Error;
     }
     return DirectError;
+}
+
+bool FLibraCpuRibbonSceneRenderer::ReserveSharedParticles(SIZE_T capacity)
+{
+    check(IsInGameThread());
+    if (capacity == 0 || capacity > static_cast<SIZE_T>(MAX_int32) || !SharedParticles.IsEmpty())
+    {
+        return false;
+    }
+    SharedParticles.SetNumUninitialized(static_cast<int32>(capacity));
+    return true;
 }
 
 void FLibraCpuRibbonSceneRenderer::SetVisible(bool visible)

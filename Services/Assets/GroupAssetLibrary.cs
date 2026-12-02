@@ -21,7 +21,7 @@ public sealed record GroupAsset(int FormatVersion, Guid Id, string Name, long Re
 public sealed class GroupAssetLibrary
 {
     public const string FileExtension = ".lfxgroup";
-    private const int CurrentFormatVersion = 16;
+    private const int CurrentFormatVersion = 18;
     private const long MaxFileBytes = 16 * 1024 * 1024;
     private static readonly ConcurrentDictionary<Guid, byte> StandardAssetIds = new();
     private readonly string _directory;
@@ -169,6 +169,11 @@ public sealed class GroupAssetLibrary
             throw new InvalidDataException("Particle topology drafts require group asset format 6 or later.");
         if (asset.FormatVersion < 7 && GpuParticleEditorService.ContainsPrivateRibbonSource(asset.Graph))
             throw new InvalidDataException("Private GPU Ribbon source requires group asset format 7 or later.");
+        if (asset.FormatVersion < 18 && ParticleTopology.ContainsSuspendedRibbon(asset.Graph))
+            throw new InvalidDataException("Suspended CPU Ribbon settings require group asset format 18 or later.");
+        if (asset.FormatVersion < 17 && (ParticleTopology.ContainsIdentifiedTopology(asset.Graph) ||
+            GpuParticleEditorService.ContainsSharedTopology(asset.Graph)))
+            throw new InvalidDataException("Identified particle topology requires group asset format 17 or later.");
         if (asset.FormatVersion < 16 && CpuParticleSchema.ContainsSharedRendererRoles(asset.Graph))
             throw new InvalidDataException("Experimental CPU renderer roles require group asset format 16 or later.");
         if (asset.FormatVersion < 15 && CpuSpriteTopology.Contains(asset.Graph))
@@ -191,7 +196,10 @@ public sealed class GroupAssetLibrary
     }
 
     private static int FormatForGraph(GraphSnapshot graph) =>
-        CpuParticleSchema.ContainsSharedRendererRoles(graph) ? CurrentFormatVersion :
+        ParticleTopology.ContainsSuspendedRibbon(graph) ? CurrentFormatVersion :
+        ParticleTopology.ContainsIdentifiedTopology(graph) || ParticleTopology.ContainsIdentifiedGpuDraft(graph) ||
+        GpuParticleEditorService.ContainsSharedTopology(graph) ? 17 :
+        CpuParticleSchema.ContainsSharedRendererRoles(graph) ? 16 :
         CpuSpriteTopology.Contains(graph) ? 15 :
         GpuParticleEditorService.ContainsRibbonTrail(graph) ? 14 :
         ParticleTopology.ContainsCpuTrail(graph) ? 13 :

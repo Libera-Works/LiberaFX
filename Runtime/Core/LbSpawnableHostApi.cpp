@@ -1134,11 +1134,22 @@ auto SpawnableHost::setGameSpatialProperty(const char* name, SpatialValueKind ki
 }
 
 auto SpawnableHost::requestNaturalEnd() -> Result {
-  auto &host = *impl_;
-  auto reservation = Impl::DirectReservation{host.executionReservation, host.options.cpuTopologyRequireCoordinator};
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
   if (!reservation.acquired) {
     return Result::Busy;
   }
+  return requestNaturalEndImpl();
+}
+
+auto SpawnableHost::cpuRibbonRequestNaturalEnd() -> Result {
+  if (impl_->executionReservation.load(std::memory_order_acquire) != Impl::ExecutionReservation::CpuRibbon) {
+    return Result::Busy;
+  }
+  return requestNaturalEndImpl();
+}
+
+auto SpawnableHost::requestNaturalEndImpl() -> Result {
+  auto &host = *impl_;
   if (host.operationActive) {
     return Result::Busy;
   }

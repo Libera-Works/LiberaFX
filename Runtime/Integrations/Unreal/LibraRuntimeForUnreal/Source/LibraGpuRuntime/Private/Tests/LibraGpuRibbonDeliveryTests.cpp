@@ -33,6 +33,12 @@ bool FLibraGpuRibbonWorldEmitterPlacementTest::RunTest(const FString&)
     TestTrue(TEXT("Identity remains supported"),
         LibraGpuPrivate::captureWorldRibbonEmitterPosition(FTransform::Identity, position));
     TestTrue(TEXT("Identity captures world origin"), position.Equals(FVector3f::ZeroVector, 0));
+    auto previewPosition = FVector3f(7, 8, 9);
+    TestFalse(TEXT("Existing PIE preview policy does not inherit cooked placement permissions"),
+        LibraGpuPrivate::captureWorldRibbonEmitterPosition(
+            FTransform(FQuat::Identity, FVector(128, 0, 0)), previewPosition, true));
+    TestTrue(TEXT("Rejected preview pose does not substitute an input"),
+        previewPosition.Equals(FVector3f(7, 8, 9), 0));
     const auto rejected = [this](const TCHAR* label, const FTransform& invalid)
     {
         const auto sentinel = FVector3f(7, 8, 9);
@@ -40,19 +46,21 @@ bool FLibraGpuRibbonWorldEmitterPlacementTest::RunTest(const FString&)
         TestFalse(label, LibraGpuPrivate::captureWorldRibbonEmitterPosition(invalid, output));
         TestTrue(TEXT("Rejected placement never substitutes a position"), output.Equals(sentinel, 0));
     };
-    const auto location = FVector::ZeroVector; // Isolate rotation/scale from translation rejection.
-    rejected(TEXT("Rotation is not silently discarded"),
-        FTransform(FRotator(0, 10, 0), location));
-    rejected(TEXT("Uniform scale is not silently discarded"),
-        FTransform(FQuat::Identity, location, FVector(2)));
-    rejected(TEXT("Nonuniform scale is not silently discarded"),
-        FTransform(FQuat::Identity, location, FVector(1, 2, 1)));
-    rejected(TEXT("Mirroring is not silently discarded"),
-        FTransform(FQuat::Identity, location, FVector(-1, 1, 1)));
-    rejected(TEXT("Collapsed scale is not silently discarded"),
-        FTransform(FQuat::Identity, location, FVector(1, 0, 1)));
+    const auto location = FVector(128, -64, 32);
+    for (const auto& transform : {
+        FTransform(FRotator(0, 10, 0), location),
+        FTransform(FQuat::Identity, location, FVector(2)),
+        FTransform(FQuat::Identity, location, FVector(1, 2, 1)),
+        FTransform(FQuat::Identity, location, FVector(-1, 1, 1)),
+        FTransform(FQuat::Identity, location, FVector(1, 0, 1))})
+    {
+        TestTrue(TEXT("Finite actor pose supplies only its World translation default"),
+            LibraGpuPrivate::captureWorldRibbonEmitterPosition(transform, position));
+        TestTrue(TEXT("Default is not rotated/scaled or converted to Local"),
+            position.Equals(FVector3f(128, -64, 32), 0));
+    }
     const auto offsets = {128.0, -64.0, 2097152.0, -2097152.0, 1.0 / 60.0,
-        1e-100, -1e-100, double(MAX_flt) * 2};
+        1e-100, -1e-100};
     for (auto axis = 0; axis < 3; ++axis)
     {
         for (const auto offset : offsets)
@@ -60,10 +68,16 @@ bool FLibraGpuRibbonWorldEmitterPlacementTest::RunTest(const FString&)
             auto translation = FVector::ZeroVector;
             translation[axis] = offset;
             const auto transform = FTransform(FQuat::Identity, translation, FVector::OneVector);
-            rejected(TEXT("Every nonzero translation is rejected before float narrowing, not just overflow"), transform);
-            TestTrue(TEXT("Rejection does not normalize or relocate the input actor"),
+            TestTrue(TEXT("Finite in-range translation becomes an absolute World float default"),
+                LibraGpuPrivate::captureWorldRibbonEmitterPosition(transform, position));
+            TestEqual(TEXT("World default uses the same explicit float narrowing"), position[axis], float(offset));
+            TestTrue(TEXT("Sampling does not normalize or relocate the input actor"),
                 transform.GetTranslation().Equals(translation, 0));
         }
+        auto overflow = FVector::ZeroVector;
+        overflow[axis] = double(MAX_flt) * 2;
+        rejected(TEXT("Translation overflow is rejected before narrowing"),
+            FTransform(FQuat::Identity, overflow));
     }
     // Regression evidence for why finite float range was not sufficient.
     // Volatile stores force each demonstrated result to binary32 before use.
@@ -75,9 +89,10 @@ bool FLibraGpuRibbonWorldEmitterPlacementTest::RunTest(const FString&)
     volatile auto right = far + .1f * .5f;
     TestEqual(TEXT("A 1/60 step can be rounded away"), float(moved), far);
     TestEqual(TEXT("Positive width 0.1 can collapse when added to a large center"), float(left), float(right));
-    TestTrue(TEXT("The visible rejection explains the precision blocker and remaining origin limitation"),
-        FString(LibraGpuPrivate::worldRibbonPlacementError()).Contains(TEXT("float range is not a precision guarantee")) &&
-        FString(LibraGpuPrivate::worldRibbonPlacementError()).Contains(TEXT("particles travelling far away")));
+    TestTrue(TEXT("Visible error explains World/default-only semantics and unresolved float precision"),
+        FString(LibraGpuPrivate::worldRibbonPlacementError()).Contains(TEXT("spawn Position default")) &&
+        FString(LibraGpuPrivate::worldRibbonPlacementError()).Contains(TEXT("float precision")) &&
+        FString(LibraGpuPrivate::worldRibbonPlacementError()).Contains(TEXT("no rebase")));
     return !HasAnyErrors(); // Pure host-value checks, no world, GPU or file access.
 }
 
@@ -300,6 +315,8 @@ namespace LibraGpuPrivate
         return manifest;
     }
 }
+
+#include "LibraGpuSharedTopologyDeliveryTests.inc"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuRibbonDeliveryReaderTest,
     "Libra.GPU.Ribbon.PrivateLfgdStructuralDecoder",

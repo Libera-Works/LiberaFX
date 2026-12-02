@@ -5,6 +5,7 @@
 #include "liberafx/internal/LbCpuSpriteTopologyPackageInternal.h"
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <limits>
 #include <new>
@@ -657,27 +658,45 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
             !descriptorReader.readShortString(descriptor.bindingFormat, 128) ||
             !descriptorReader.readShortString(descriptor.materialBinding, 512))
             return Result::InvalidBinary;
+        const auto childScope = unrealArtifact && schema == 17;
+        // Schema 17 selects Trail exactly like the root Trail schemas: by the
+        // topology policy (2 = Trail, 1 = Chain), never by a flag bit.
+        const auto childTrail = childScope && policy == 2;
+        // Root shared Sprite (schema 16) selects Trail by policy and the shape
+        // by flag bits exactly like schema 17; the Sprite reads particles, not
+        // Ribbon geometry, so every Ribbon shape is allowed with it.
+        const auto rootShared = unrealArtifact && schema == 16;
+        const auto sharedTrail = rootShared && policy == 2;
+        const auto flaggedShape = childScope || rootShared;
         const auto trail = schema == 10 || schema == 11 || (engineMaterial && schema == 13) ||
-            (engineDiagnostic && schema == 15);
+            (engineDiagnostic && schema == 15) || childTrail || sharedTrail;
         const auto extendedFlags = trail || engineExtended;
-        const auto waveEnabled = schema == 8 || schema == 9 || (extendedFlags && (flags & 4u));
+        const auto waveEnabled = schema == 8 || schema == 9 || ((extendedFlags || flaggedShape) && (flags & 4u));
         const auto profiled = schema == 6 || schema == 7 || schema == 8 || schema == 9 ||
-            (extendedFlags && (flags & 2u));
+            ((extendedFlags || flaggedShape) && (flags & 2u));
         if ((engineMaterial ? (schema != 12 && schema != 13) :
             engineDiagnostic ? (schema != 14 && schema != 15) :
             colorPreview ? (schema != 3 && schema != 5 && schema != 7 && schema != 9 && schema != 11) :
             (schema != 1 && schema != 2 && schema != 4 && schema != 6 && schema != 8 && schema != 10 &&
-                !(unrealArtifact && schema == 16))) ||
+                !(unrealArtifact && (schema == 16 || schema == 17)))) ||
             policy != (trail ? 2u : 1u))
             return Result::UnsupportedBinary;
-        const auto sharedSprite = schema == 16;
-        if (sharedSprite && flags != 0)
+        // Schema 17 bit 3 selects the same shared Sprite consumer as root
+        // schema 16. Both combine with Chain or Trail, Single/Cross, profile
+        // and wave.
+        const auto childSharedSprite = childScope && (flags & 8u);
+        const auto sharedSprite = rootShared || childSharedSprite;
+        // Schema 16 flags: bit 0 Cross, bit 1 profile, bit 2 wave (only with a
+        // profile). Schema 17 adds bit 3 shared Sprite. Same meaning as the
+        // root Trail/engine schemas.
+        if (flaggedShape && ((flags & (childScope ? ~15u : ~7u)) || ((flags & 4u) && !(flags & 2u))))
         {
             return Result::InvalidBinary;
         }
-        if ((extendedFlags && ((flags & ~7u) || (waveEnabled && !profiled))) ||
-            (!extendedFlags && profiled && flags > 1) ||
-            (!extendedFlags && !profiled && !sharedSprite && (section.size() > 1024 || flags != ((schema == 4 || schema == 5) ? 1u : 0u))))
+        if (!flaggedShape &&
+            ((extendedFlags && ((flags & ~7u) || (waveEnabled && !profiled))) ||
+             (!extendedFlags && profiled && flags > 1) ||
+             (!extendedFlags && !profiled && (section.size() > 1024 || flags != ((schema == 4 || schema == 5) ? 1u : 0u)))))
         {
             return Result::InvalidBinary;
         }
@@ -696,7 +715,7 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
         {
             return Result::UnsupportedBinary;
         }
-        if ((schema == 4 || schema == 6 || schema == 8 || schema == 10 || schema == 16) &&
+        if ((schema == 4 || schema == 6 || schema == 8 || schema == 10 || schema == 16 || schema == 17) &&
             (descriptor.materialContract != "unreal.cpu-unlit-translucent-rgba-uv0-v1" ||
             descriptor.engine != "Unreal" || descriptor.bindingFormat != "unreal.object-path"))
         {
@@ -803,6 +822,14 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
             }
             descriptor.sharedSprite = true;
         }
+        if (childScope)
+        {
+            if (!descriptorReader.readGuid(descriptor.templateContainerId))
+            {
+                return Result::InvalidBinary;
+            }
+            descriptor.childScope = true;
+        }
         if (descriptorReader.remaining()) return Result::InvalidBinary;
         std::memcpy(&descriptor.widthScale, &widthBits, sizeof(widthBits));
         if ((colorPreview && (descriptor.relation != 1 || (!profiled && !trail && descriptor.widthScale != 1.0))) ||
@@ -818,6 +845,13 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
             !descriptor.relation || !std::isfinite(descriptor.widthScale) ||
             descriptor.widthScale < 0 || descriptor.widthScale > 10000)
             return Result::InvalidBinary;
+        if (childScope &&
+            (descriptor.relation != 1 || !nonzero(descriptor.templateContainerId) ||
+             descriptor.templateContainerId == descriptor.systemId ||
+             descriptor.templateContainerId == descriptor.rendererId))
+        {
+            return Result::InvalidBinary;
+        }
         if (sharedSprite &&
             (descriptor.relation != 1 || !nonzero(descriptor.spriteRendererId) ||
              descriptor.spriteRendererId == descriptor.rendererId ||
@@ -835,14 +869,60 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
             const auto size = std::strlen(text);
             return value.size() == size && std::equal(value.begin(), value.end(), text);
         };
-        if (!package.templates.empty() || !package.destroyRoutes.empty() || !package.signalRoutes.empty() ||
-            !package.gameIoPorts.empty() || package.onStartNodeId || package.onDestroyNodeId ||
-            package.hasDeferredSignals || package.hasChildDeferredSignals ||
+        // Schema 17 keeps the ordinary Spawnable semantics (destroy/signal
+        // routes, root On Destroy, child Delay, nested templates) because the
+        // Host retires every scope through the same synchronous CPU Ribbon
+        // barrier. Game I/O stays excluded from every private Ribbon package.
+        const auto rootOnlyViolation = !package.destroyRoutes.empty() || !package.signalRoutes.empty() ||
+            package.onDestroyNodeId || package.hasChildDeferredSignals ||
+            !package.templates.empty() || package.onStartNodeId || package.hasDeferredSignals;
+        if (!package.gameIoPorts.empty() || (!childScope && rootOnlyViolation) ||
             !equals(package.rootRenderConfiguration, emptyScene) ||
-            !equals(package.rootGpuContainersJson, "[]") || !equals(package.rootGpuProgramsJson, emptyGpu) ||
-            package.cpuPrograms.size() < 24)
+            !equals(package.rootGpuContainersJson, "[]") || !equals(package.rootGpuProgramsJson, emptyGpu))
             return Result::InvalidBinary;
-        auto cpu = Reader(package.cpuPrograms.data(), package.cpuPrograms.size());
+        // Schema 17: the only CPU system is in the descriptor's template, at
+        // any Spawnable depth; each live instance of it gets its own owner in
+        // the consumer. Every other scope must be render- and particle-free so
+        // nothing is simulated without being drawn.
+        const auto* cpuPrograms = &package.cpuPrograms;
+        if (childScope)
+        {
+            if (package.templates.empty() || !package.cpuPrograms.empty())
+            {
+                return Result::InvalidBinary;
+            }
+            const auto* ribbonTemplate = static_cast<const SpawnablePackageTemplate*>(nullptr);
+            for (const auto& child : package.templates)
+            {
+                if (!equals(child.renderConfiguration, emptyScene) || !equals(child.gpuContainersJson, "[]") ||
+                    (!child.gpuProgramsJson.empty() && !equals(child.gpuProgramsJson, emptyGpu)))
+                {
+                    return Result::InvalidBinary;
+                }
+                // Template named I/O ports are Spawnable signal ports (Host
+                // routes them); engine Game I/O exists only at the root.
+                if (child.containerId == descriptor.templateContainerId)
+                {
+                    if (ribbonTemplate)
+                    {
+                        return Result::InvalidBinary;
+                    }
+                    ribbonTemplate = &child;
+                }
+                else if (!child.cpuPrograms.empty())
+                {
+                    return Result::InvalidBinary;
+                }
+            }
+            if (!ribbonTemplate)
+            {
+                return Result::InvalidBinary;
+            }
+            cpuPrograms = &ribbonTemplate->cpuPrograms;
+        }
+        if (cpuPrograms->size() < 24)
+            return Result::InvalidBinary;
+        auto cpu = Reader(cpuPrograms->data(), cpuPrograms->size());
         auto cpuVersion = std::uint32_t{}, systems = std::uint32_t{};
         auto systemId = std::array<std::uint8_t, 16>{};
         if (!cpu.readU32(cpuVersion) || (cpuVersion != 2 && cpuVersion != 3) ||
@@ -850,17 +930,19 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
             systemId != descriptor.systemId)
             return Result::InvalidBinary;
         auto world = std::unique_ptr<CpuParticleWorld>{};
-        status = CpuParticleWorld::create(package.cpuPrograms.data(), package.cpuPrograms.size(),
+        status = CpuParticleWorld::create(cpuPrograms->data(), cpuPrograms->size(),
             nullptr, 0, world);
         if (status != Result::Ok) return status;
         if (!world || world->systemCount() != 1 ||
             world->systemIdAt(0, systemId.data()) != Result::Ok || systemId != descriptor.systemId)
             return Result::InvalidBinary;
-        status = validateCpuRibbonParticleProfile(*world);
+        // Child scopes may read Capture/Live values of their own instance
+        // through stage value inputs; the root profile stays input-free.
+        status = childScope ? validateCpuRibbonChildParticleProfile(*world) : validateCpuRibbonParticleProfile(*world);
         if (status != Result::Ok) return status;
         auto parent = Program{};
         status = Program::load(package.parentBytecode.data(), package.parentBytecode.size(), parent);
-        if (status != Result::Ok || parent.nodeCount() != 0 || parent.gameIoPortCount() != 0)
+        if (status != Result::Ok || (!childScope && parent.nodeCount() != 0) || parent.gameIoPortCount() != 0)
             return Result::InvalidBinary;
         outPackage = std::move(package);
         outDescriptor = std::move(descriptor);
@@ -868,6 +950,576 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
     } catch (const std::bad_alloc&) {
         return Result::InsufficientWork;
     }
+}
+
+// Schema 19 scope scene: the canonical C# form
+// {"type":"render_config","programSequence":0,"nodes":[] then optionally,
+// in this order and at most once each, the GPU binding keys below}. CPU draw
+// keys, ordinary draw nodes and non-empty procedural resources are rejected;
+// the GPU values themselves are validated by the engine GPU consumer.
+static auto mixedGpuSceneValid(const std::vector<std::uint8_t>& scene) noexcept -> bool
+{
+    constexpr auto prefix = "{\"type\":\"render_config\",\"programSequence\":0,\"nodes\":[]";
+    constexpr const char* keys[] = {
+        "gpuDrawTransforms", "gpuEmitterTransforms", "gpuEmitterPositions", "gpuBurstTriggers", "gpuSpawnRates",
+        "proceduralVersion", "proceduralResources"
+    };
+    constexpr auto keyCount = sizeof(keys) / sizeof(keys[0]);
+    const auto prefixSize = std::strlen(prefix);
+    if (scene.size() > 16u * 1024u * 1024u || scene.size() < prefixSize + 1 ||
+        !std::equal(prefix, prefix + prefixSize, scene.begin()))
+    {
+        return false;
+    }
+    auto position = prefixSize;
+    auto nextKey = std::size_t{};
+    // Skips one JSON value (no whitespace in the canonical form); returns
+    // false on malformed or excessively nested input.
+    const auto skipValue = [&]() -> bool {
+        auto depth = std::size_t{};
+        auto inString = false;
+        auto start = position;
+        while (position < scene.size())
+        {
+            const auto c = static_cast<char>(scene[position]);
+            if (inString)
+            {
+                if (c == '\\')
+                {
+                    position += 2;
+                    continue;
+                }
+                if (c == '"')
+                {
+                    inString = false;
+                }
+                ++position;
+                if (depth == 0 && !inString)
+                {
+                    return true;
+                }
+                continue;
+            }
+            if (c == '"')
+            {
+                inString = true;
+                ++position;
+                continue;
+            }
+            if (c == '[' || c == '{')
+            {
+                if (++depth > 64)
+                {
+                    return false;
+                }
+                ++position;
+                continue;
+            }
+            if (c == ']' || c == '}')
+            {
+                if (depth == 0)
+                {
+                    return position != start;
+                }
+                --depth;
+                ++position;
+                if (depth == 0)
+                {
+                    return true;
+                }
+                continue;
+            }
+            if (c == ',' && depth == 0)
+            {
+                return position != start;
+            }
+            if (c == ' ' || c == '\n' || c == '\r' || c == '\t' || (c == ':' && depth == 0))
+            {
+                return false;
+            }
+            ++position;
+        }
+        return false;
+    };
+    while (position < scene.size())
+    {
+        const auto c = static_cast<char>(scene[position]);
+        if (c == '}')
+        {
+            return position + 1 == scene.size();
+        }
+        if (c != ',' || position + 1 >= scene.size() || scene[position + 1] != '"')
+        {
+            return false;
+        }
+        position += 2;
+        auto matched = false;
+        while (nextKey < keyCount && !matched)
+        {
+            const auto key = keys[nextKey++];
+            const auto keySize = std::strlen(key);
+            if (scene.size() - position > keySize + 1 &&
+                std::equal(key, key + keySize, scene.begin() + static_cast<std::ptrdiff_t>(position)) &&
+                scene[position + keySize] == '"' && scene[position + keySize + 1] == ':')
+            {
+                position += keySize + 2;
+                matched = true;
+                if (nextKey == keyCount)
+                {
+                    // proceduralResources: absent or exactly [].
+                    if (scene.size() - position < 2 || scene[position] != '[' || scene[position + 1] != ']')
+                    {
+                        return false;
+                    }
+                    position += 2;
+                }
+                else if (!skipValue())
+                {
+                    return false;
+                }
+            }
+        }
+        if (!matched)
+        {
+            return false;
+        }
+    }
+    return false;
+}
+
+static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t byteCount,
+    const char* expectedEngine, const char* expectedBindingFormat,
+    const std::uint8_t expectedProjectId[16], SpawnablePackage& outPackage,
+    std::vector<CpuRibbonPackageDescriptor>& outEntries) noexcept -> Result
+{
+    if (!bytes || !expectedEngine || !expectedBindingFormat || !expectedProjectId)
+    {
+        return Result::InvalidArgument;
+    }
+    if (byteCount < headerSize || byteCount > maximumPackageBytes)
+    {
+        return Result::InvalidBinary;
+    }
+    try
+    {
+        auto reader = Reader(bytes, byteCount);
+        auto signature = std::uint32_t{};
+        auto version = std::uint16_t{}, header = std::uint16_t{};
+        auto length = std::uint64_t{};
+        auto metadata = std::uint32_t{}, reserved = std::uint32_t{};
+        if (!reader.readU32(signature) || signature != 0x5058464c ||
+            !reader.readU16(version) || !reader.readU16(header) || header != headerSize ||
+            !reader.readU64(length) || length != byteCount || !reader.readU32(metadata) ||
+            !reader.readU32(reserved) || reserved)
+        {
+            return Result::InvalidBinary;
+        }
+        if (version != 7 || metadata != 13)
+        {
+            return Result::UnsupportedBinary;
+        }
+        auto base = std::vector<std::uint8_t>{};
+        auto section = std::vector<std::uint8_t>{};
+        if (!reader.readBlob(base) || base.empty() ||
+            !reader.readBlob(section, cpuRibbonEffectSectionMaxBytes) || section.empty() || reader.remaining())
+        {
+            return Result::InvalidBinary;
+        }
+        auto descriptorReader = Reader(section.data(), section.size());
+        auto magic = std::uint32_t{};
+        auto schema = std::uint16_t{}, sectionReserved = std::uint16_t{};
+        if (!descriptorReader.readU32(magic) || magic != 0x4452464c ||
+            !descriptorReader.readU16(schema) || !descriptorReader.readU16(sectionReserved) || sectionReserved)
+        {
+            return Result::InvalidBinary;
+        }
+        if (schema != 18 && schema != 19)
+        {
+            return Result::UnsupportedBinary;
+        }
+        // Schema 19 (experimental Unreal): the listed CPU Ribbons exactly as in
+        // 18, plus GPU systems run by the same effect Host. Scope scenes then
+        // carry GPU bindings only (see mixedGpuSceneValid).
+        const auto mixed = schema == 19;
+        auto package = SpawnablePackage{};
+        auto status = loadSpawnablePackage(base.data(), base.size(), package);
+        if (status != Result::Ok)
+        {
+            return status;
+        }
+        auto projectId = std::array<std::uint8_t, 16>{};
+        auto engine = std::string{}, bindingFormat = std::string{};
+        auto entryCount = std::uint32_t{};
+        if (!descriptorReader.readGuid(projectId) ||
+            !descriptorReader.readShortString(engine, 32) ||
+            !descriptorReader.readShortString(bindingFormat, 128) ||
+            !descriptorReader.readU32(entryCount))
+        {
+            return Result::InvalidBinary;
+        }
+        if (entryCount == 0 || entryCount > cpuRibbonEffectMaxEntries)
+        {
+            return Result::InvalidBinary;
+        }
+        if (engine != "Unreal" || bindingFormat != "unreal.object-path")
+        {
+            return Result::UnsupportedBinary;
+        }
+        if (engine != expectedEngine || bindingFormat != expectedBindingFormat ||
+            !std::equal(projectId.begin(), projectId.end(), expectedProjectId))
+        {
+            return Result::UnsupportedBinary;
+        }
+        const auto nonzero = [](const auto& id) {
+            return std::any_of(id.begin(), id.end(), [](auto value) { return value != 0; });
+        };
+        const auto readDouble = [&](double& value) {
+            auto bits = std::uint64_t{};
+            if (!descriptorReader.readU64(bits))
+            {
+                return false;
+            }
+            std::memcpy(&value, &bits, sizeof(value));
+            return true;
+        };
+        auto entries = std::vector<CpuRibbonPackageDescriptor>{};
+        entries.reserve(entryCount);
+        for (auto entryIndex = std::uint32_t{}; entryIndex < entryCount; ++entryIndex)
+        {
+            auto descriptor = CpuRibbonPackageDescriptor{};
+            auto policy = std::uint32_t{}, flags = std::uint32_t{};
+            if (!descriptorReader.readGuid(descriptor.topologyId) ||
+                !descriptorReader.readU32(policy) || !descriptorReader.readU32(flags) ||
+                !descriptorReader.readGuid(descriptor.systemId) ||
+                !descriptorReader.readGuid(descriptor.rendererId) ||
+                !descriptorReader.readGuid(descriptor.materialResourceId) ||
+                !descriptorReader.readU32(descriptor.relation) ||
+                !readDouble(descriptor.widthScale) ||
+                !descriptorReader.readShortString(descriptor.materialBinding, 512) ||
+                !descriptorReader.readShortString(descriptor.materialContract, 128))
+            {
+                return Result::InvalidBinary;
+            }
+            // Flags: bit 0 Cross, bit 1 profile, bit 2 wave (requires
+            // profile), bit 3 shared Sprite, bit 4 Spawnable template owner.
+            if ((flags & ~31u) || ((flags & 4u) && !(flags & 2u)) || (policy != 1 && policy != 2))
+            {
+                return Result::InvalidBinary;
+            }
+            if (descriptor.materialContract != "unreal.cpu-unlit-translucent-rgba-uv0-v1")
+            {
+                return Result::UnsupportedBinary;
+            }
+            descriptor.schemaVersion = schema;
+            descriptor.projectId = projectId;
+            descriptor.engine = engine;
+            descriptor.bindingFormat = bindingFormat;
+            descriptor.mode = (flags & 1u) ? RibbonMode::Cross : RibbonMode::Single;
+            if (flags & 2u)
+            {
+                auto keyCount = std::uint32_t{};
+                if (!descriptorReader.readU32(keyCount) || keyCount == 0 || keyCount > cpuRibbonProfileMaxKeys)
+                {
+                    return Result::InvalidBinary;
+                }
+                descriptor.profileKeys.resize(keyCount);
+                for (auto& key : descriptor.profileKeys)
+                {
+                    auto interpolation = std::uint32_t{};
+                    if (!readDouble(key.distance) || !readDouble(key.value) ||
+                        !readDouble(key.inSlope) || !readDouble(key.outSlope) ||
+                        !readDouble(key.inWeight) || !readDouble(key.outWeight) ||
+                        !descriptorReader.readU32(interpolation) || interpolation > 2)
+                    {
+                        return Result::InvalidBinary;
+                    }
+                    key.interpolation = static_cast<RibbonProfileInterpolation>(interpolation);
+                }
+                auto profileDiagnostic = RibbonProfileDiagnostic{};
+                if (validateRibbonProfile({descriptor.profileKeys.data(), descriptor.profileKeys.size()},
+                    cpuRibbonProfileSampling, profileDiagnostic) != Result::Ok)
+                {
+                    return Result::InvalidBinary;
+                }
+            }
+            if (flags & 4u)
+            {
+                if (!readDouble(descriptor.wave.amplitude) || !readDouble(descriptor.wave.distanceCycles) ||
+                    !readDouble(descriptor.wave.cyclesPerSecond) || !readDouble(descriptor.wave.phaseCycles) ||
+                    validateRibbonWidthWave(descriptor.wave) != Result::Ok)
+                {
+                    return Result::InvalidBinary;
+                }
+                descriptor.waveEnabled = true;
+            }
+            if (policy == 2)
+            {
+                auto distanceBits = std::uint64_t{};
+                if (!descriptorReader.readU32(descriptor.trailMaxParticles) ||
+                    !descriptorReader.readU32(descriptor.trailMaxPoints) ||
+                    !descriptorReader.readU64(distanceBits))
+                {
+                    return Result::InvalidBinary;
+                }
+                std::memcpy(&descriptor.trailMinDistance, &distanceBits, sizeof(distanceBits));
+                if (descriptor.trailMaxParticles == 0 || descriptor.trailMaxParticles > 64 ||
+                    descriptor.trailMaxPoints < 2 || descriptor.trailMaxPoints > 8 ||
+                    !std::isfinite(descriptor.trailMinDistance) ||
+                    descriptor.trailMinDistance < 0.0001 || descriptor.trailMinDistance > 10000)
+                {
+                    return Result::InvalidBinary;
+                }
+                descriptor.trailEnabled = true;
+            }
+            if (flags & 8u)
+            {
+                if (!descriptorReader.readGuid(descriptor.spriteRendererId) ||
+                    !descriptorReader.readShortString(descriptor.spriteScene,
+                        static_cast<std::uint32_t>(cpuRibbonSharedSpriteSceneMaxBytes)))
+                {
+                    return Result::InvalidBinary;
+                }
+                descriptor.sharedSprite = true;
+            }
+            if (flags & 16u)
+            {
+                if (!descriptorReader.readGuid(descriptor.templateContainerId) ||
+                    !nonzero(descriptor.templateContainerId))
+                {
+                    return Result::InvalidBinary;
+                }
+                descriptor.childScope = true;
+            }
+            if (!nonzero(descriptor.topologyId) || !nonzero(descriptor.systemId) ||
+                !nonzero(descriptor.rendererId) || !nonzero(descriptor.materialResourceId) ||
+                descriptor.relation != 1 || !std::isfinite(descriptor.widthScale) ||
+                descriptor.widthScale < 0 || descriptor.widthScale > 10000 ||
+                (descriptor.sharedSprite && !nonzero(descriptor.spriteRendererId)))
+            {
+                return Result::InvalidBinary;
+            }
+            entries.push_back(std::move(descriptor));
+        }
+        if (descriptorReader.remaining())
+        {
+            return Result::InvalidBinary;
+        }
+        // Identity: every Topology, system, renderer and template-owner UUID
+        // is distinct from every other identity role in the effect; only the
+        // template UUID may repeat (several systems in one template).
+        auto identities = std::vector<std::array<std::uint8_t, 16>>{};
+        auto templates = std::vector<std::array<std::uint8_t, 16>>{};
+        for (const auto& entry : entries)
+        {
+            identities.push_back(entry.topologyId);
+            identities.push_back(entry.systemId);
+            identities.push_back(entry.rendererId);
+            if (entry.sharedSprite)
+            {
+                identities.push_back(entry.spriteRendererId);
+            }
+            if (entry.childScope &&
+                std::find(templates.begin(), templates.end(), entry.templateContainerId) == templates.end())
+            {
+                templates.push_back(entry.templateContainerId);
+            }
+        }
+        auto sortedIdentities = identities;
+        std::sort(sortedIdentities.begin(), sortedIdentities.end());
+        if (std::adjacent_find(sortedIdentities.begin(), sortedIdentities.end()) != sortedIdentities.end())
+        {
+            return Result::InvalidBinary;
+        }
+        for (const auto& id : templates)
+        {
+            if (std::find(identities.begin(), identities.end(), id) != identities.end())
+            {
+                return Result::InvalidBinary;
+            }
+        }
+        constexpr auto emptyScene = "{\"type\":\"render_config\",\"programSequence\":0,\"nodes\":[]}";
+        constexpr auto emptyGpu = "{\"version\":4,\"programs\":[]}";
+        const auto equals = [](const auto& value, const char* text) {
+            const auto size = std::strlen(text);
+            return value.size() == size && std::equal(value.begin(), value.end(), text);
+        };
+        // Nothing may be simulated or drawn outside the listed entries: no
+        // ordinary scene, GPU program or unlisted CPU system anywhere, and no
+        // engine Game I/O. Renderers outside the list are rejected, not
+        // dropped.
+        // Schema 19 keeps that rule for CPU work and ordinary draws, while each
+        // scope may carry GPU containers/programs and GPU-only scene bindings;
+        // at least one scope must actually have a GPU program.
+        const auto sceneValid = [&](const std::vector<std::uint8_t>& scene) {
+            return mixed ? mixedGpuSceneValid(scene) : equals(scene, emptyScene);
+        };
+        const auto hasGpu = [&](const std::vector<std::uint8_t>& containers,
+            const std::vector<std::uint8_t>& programs) {
+            return !programs.empty() && !equals(programs, emptyGpu) && !equals(containers, "[]");
+        };
+        const auto gpuValid = [&](const std::vector<std::uint8_t>& containers,
+            const std::vector<std::uint8_t>& programs) {
+            return mixed || (equals(containers, "[]") && (programs.empty() || equals(programs, emptyGpu)));
+        };
+        if (!package.gameIoPorts.empty() || !sceneValid(package.rootRenderConfiguration) ||
+            !gpuValid(package.rootGpuContainersJson, package.rootGpuProgramsJson) ||
+            (!mixed && package.rootGpuProgramsJson.empty()))
+        {
+            return Result::InvalidBinary;
+        }
+        if (mixed)
+        {
+            auto anyGpu = hasGpu(package.rootGpuContainersJson, package.rootGpuProgramsJson);
+            for (const auto& child : package.templates)
+            {
+                if (hasGpu(child.gpuContainersJson, child.gpuProgramsJson))
+                {
+                    anyGpu = true;
+                }
+            }
+            if (!anyGpu)
+            {
+                return Result::InvalidBinary;
+            }
+        }
+        const auto anyChild = !templates.empty();
+        const auto rootOnlyViolation = !package.destroyRoutes.empty() || !package.signalRoutes.empty() ||
+            package.onDestroyNodeId || package.hasChildDeferredSignals ||
+            !package.templates.empty() || package.onStartNodeId || package.hasDeferredSignals;
+        if (!mixed && !anyChild && rootOnlyViolation)
+        {
+            return Result::InvalidBinary;
+        }
+        // Each CPU program set must contain exactly the entries of its owner.
+        const auto validateOwner = [&](const std::vector<std::uint8_t>& programs, bool child,
+            const std::array<std::uint8_t, 16>& owner) -> Result {
+            auto expected = std::size_t{};
+            for (const auto& entry : entries)
+            {
+                if (entry.childScope == child && (!child || entry.templateContainerId == owner))
+                {
+                    ++expected;
+                }
+            }
+            if (programs.empty())
+            {
+                return expected == 0 ? Result::Ok : Result::InvalidBinary;
+            }
+            if (expected == 0)
+            {
+                return Result::InvalidBinary;
+            }
+            auto world = std::unique_ptr<CpuParticleWorld>{};
+            auto result = CpuParticleWorld::create(programs.data(), programs.size(), nullptr, 0, world);
+            if (result != Result::Ok)
+            {
+                return result;
+            }
+            if (!world || world->systemCount() != expected)
+            {
+                return Result::InvalidBinary;
+            }
+            for (auto index = std::size_t{}; index < world->systemCount(); ++index)
+            {
+                auto systemId = std::array<std::uint8_t, 16>{};
+                if (world->systemIdAt(index, systemId.data()) != Result::Ok)
+                {
+                    return Result::InvalidBinary;
+                }
+                const auto found = std::find_if(entries.begin(), entries.end(), [&](const auto& entry) {
+                    return entry.systemId == systemId && entry.childScope == child &&
+                        (!child || entry.templateContainerId == owner);
+                });
+                if (found == entries.end())
+                {
+                    return Result::InvalidBinary;
+                }
+            }
+            return child ? validateCpuRibbonChildParticleProfile(*world) : validateCpuRibbonParticleProfile(*world);
+        };
+        status = validateOwner(package.cpuPrograms, false, {});
+        if (status != Result::Ok)
+        {
+            return status;
+        }
+        for (const auto& child : package.templates)
+        {
+            if (!sceneValid(child.renderConfiguration) || !gpuValid(child.gpuContainersJson, child.gpuProgramsJson))
+            {
+                return Result::InvalidBinary;
+            }
+            status = validateOwner(child.cpuPrograms, true, child.containerId);
+            if (status != Result::Ok)
+            {
+                return status;
+            }
+        }
+        for (const auto& id : templates)
+        {
+            const auto found = std::find_if(package.templates.begin(), package.templates.end(),
+                [&](const auto& child) { return child.containerId == id; });
+            if (found == package.templates.end())
+            {
+                return Result::InvalidBinary;
+            }
+        }
+        auto parent = Program{};
+        status = Program::load(package.parentBytecode.data(), package.parentBytecode.size(), parent);
+        if (status != Result::Ok || (!mixed && !anyChild && parent.nodeCount() != 0) || parent.gameIoPortCount() != 0)
+        {
+            return Result::InvalidBinary;
+        }
+        outPackage = std::move(package);
+        outEntries = std::move(entries);
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return Result::InsufficientWork;
+    }
+    catch (const std::length_error&)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+auto loadCpuRibbonUnrealEffectPackage(const std::uint8_t* bytes, std::size_t byteCount,
+    const char* expectedEngine, const char* expectedBindingFormat,
+    const std::uint8_t expectedProjectId[16], SpawnablePackage& outPackage,
+    std::vector<CpuRibbonPackageDescriptor>& outEntries) noexcept -> Result
+{
+    auto package = SpawnablePackage{};
+    auto entries = std::vector<CpuRibbonPackageDescriptor>{};
+    auto result = loadCpuRibbonEffectEntries(bytes, byteCount, expectedEngine, expectedBindingFormat,
+        expectedProjectId, package, entries);
+    if (result == Result::UnsupportedBinary)
+    {
+        // Not schema 18 (or a rejected tuple): the single-entry artifact
+        // reader decides, so 16/17 keep their exact existing validation.
+        auto single = CpuRibbonPackageDescriptor{};
+        result = loadCpuRibbonPrivatePackageImpl(bytes, byteCount, expectedEngine, expectedBindingFormat,
+            expectedProjectId, package, single, CpuRibbonReaderKind::UnrealArtifact);
+        if (result != Result::Ok)
+        {
+            return result;
+        }
+        try
+        {
+            entries.clear();
+            entries.push_back(std::move(single));
+        }
+        catch (const std::bad_alloc&)
+        {
+            return Result::InsufficientWork;
+        }
+    }
+    else if (result != Result::Ok)
+    {
+        return result;
+    }
+    outPackage = std::move(package);
+    outEntries = std::move(entries);
+    return Result::Ok;
 }
 
 auto loadCpuRibbonPrivatePackage(const std::uint8_t* bytes, std::size_t byteCount,

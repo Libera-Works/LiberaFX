@@ -197,8 +197,45 @@ shader contract and must not enable playback.
 The private writer/reader conservatively require an empty root VM; its CPU
 program has exactly one system, no stage boundary IO, and no externally
 connected emission/rate source. Root script instructions and burst signal
-calls are rejected rather than inferred safe. The experimental component rejects Game IO, child/routed scopes and CPU
+calls are rejected rather than inferred safe. The experimental component rejects Game IO, routed scopes and CPU
 particle events, and does not implement external signal/property delivery.
+Child scopes are rejected except for experimental LFRD 17 (one Spawnable
+template, optional shared Sprite via flag bit 3; see
+Integrations/CPU-RIBBON-DIRECT-SCENE-PRIVATE.txt): there the
+consumer's child frame mode updates one owner per live or retiring template
+instance and concatenates their validated packets. Each pooled owner keeps
+its own Trail history (cleared on bindForPlayback/releaseForPlayback) and its
+captured effect time is scope-local: rootAge for the Effect scope, rootAge -
+InstanceInfo.start for a template instance, so wave and Trail timing follow
+each instance's age and retiring instances keep aging. Ordinary Spawnable
+semantics are kept in that mode: nested templates (any depth), destroy/signal
+routes, child Delay and root On Destroy run in the Host, and every retirement
+(including route-spawned and same-step scopes) passes finishRetiredInstance,
+which waits for descendants/continuations/CPU drain and, with journals
+pending under cpuRibbonFailOnPending, runs the synchronous Ribbon barrier
+before publishNaturalDestroy dispatches destroy routes. Only the Ribbon
+template may hold CPU programs or scenes (reader rejects others); Game I/O
+keeps the consumer out of that mode. Graceful end:
+CpuRibbonCpuConsumer::requestNaturalEnd (frame mode, between frames) ->
+CpuRibbonPlayback::requestNaturalEndForPrivateFrame -> SpawnableHost::
+cpuRibbonRequestNaturalEnd (CpuRibbon reservation) runs root On Destroy and
+routes; outside an advance no barrier is registered, so retirements with
+pending journals are deferred by finishRetiredInstance to the next advance
+barrier. UE RequestNaturalEnd uses it; Stop stays immediate. Only LFRD 17 relaxes the stage-I/O rule: I/O kind
+0 value inputs (Capture/Live values sampled from the owning instance program
+at step start) pass validateCpuRibbonChildParticleProfile; signal/output I/O
+and emission/rate sources stay rejected. Traced control path: the component
+tick calls CpuRibbonPlayback::advanceFrameInternal -> reconcile ->
+SpawnableHost::cpuRibbonAdvance (preflight + cpuRibbonFailOnPending) ->
+advanceImpl, where startRoot runs the root On Start lifecycle and spawns the
+template; instance worlds get journals, reconcile binds owners to new
+streams, and instances that retire inside the step are bound and drained by
+the synchronous maintenanceBarrier on the same scheduler stack (the
+Destroy/OnDestroy timing limitation below concerns the direct public hold,
+not this path). UE DrainPrivateRibbonEvents acknowledges every Host event
+after each frame (and fails explicitly on any Game IO event), so spawn and
+retire events do not stall outputPending. Source only, unbuilt and
+unverified.
 Busy before advance preserves elapsed time; a changed rate while time is
 pending is rejected. Terminal failure removes the primitive and destructively
 retires detached Core storage. Natural root finish delivers the committed
@@ -1070,8 +1107,9 @@ Private owned-Host frame API (source only, not engine-connected)
 ----------------------------------------------------------------
 `CpuRibbonCpuConsumer` constructs and exclusively owns its Host; the private
 headers are under `liberafx/internal`, not a supported player API. Its new
-frame path admits only packages without child templates, child routes or
-child deferred signals, and limits Game IO names to 127 bytes. It reserves
+frame path admits root-only packages, or (LFRD 17 child frame mode)
+Spawnable templates with their routes/Delay but no Game IO, and limits Game
+IO names to 127 bytes. It reserves
 one of two Core tickets after the adapter has reserved a physical engine
 slot. Busy/InsufficientWork before advance leave input and clock untouched;
 the producer must retain the exact update and ordered inputs for retry.

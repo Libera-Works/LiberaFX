@@ -2,6 +2,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Assets;
+using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Preview;
 
@@ -77,21 +78,141 @@ internal static class PreviewResourceBindings
         }
     }
 
-    public static async Task<ResourceIdentityRenderContext> ResolveAsync(GraphSnapshot graph,
+    internal static async Task<ResourceIdentityResolver> ResolveCpuRibbonChildMaterialAsync(
+        GraphSnapshot graph, IReadOnlyList<Guid> instancePath, Guid materialNodeId,
         PreviewAssetStore assets, Guid peer, CancellationToken cancellation)
+    {
+        var document = graph.ResourceIdentities
+            ?? throw new InvalidDataException("A registered Spawnable material mapping is required.");
+        ResourceIdentityStore.Validate(document);
+        if (instancePath.Count == 0 || instancePath.Any(id => id == Guid.Empty) || materialNodeId == Guid.Empty ||
+            ResourceIdentityExport.HasEmbeddedMetadata(graph) || document.ParameterUses.Count != 0 ||
+            document.Uses.Count != 1 || document.Uses[0].NodeId != materialNodeId ||
+            document.Uses[0].Location != "material:0" ||
+            !ResourceIdentityScope.Equal(document.Uses[0].InstancePath, instancePath) ||
+            !assets.Supports(peer, "resourceIdentity"))
+            throw new InvalidDataException("The Spawnable Ribbon requires one material:0 mapping in its template scope, without parameter overrides, and a resource-identity Unreal peer.");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        try
+        {
+            var state = await assets.EngineProjectAsync(peer, cancellation: timeout.Token);
+            if (state.ProjectState != "Ready" || state.Project is not { Engine: "Unreal" } project)
+                throw new InvalidDataException("A ready Unreal project identity is required.");
+            var use = document.Uses[0];
+            var mapping = document.ResourceBindings.SingleOrDefault(item =>
+                item.Project == project && item.ResourceId == use.ResourceId &&
+                item.Kind == "material" && item.Binding.Format == "unreal.object-path")
+                ?? throw new InvalidDataException("The Spawnable material binding is not registered for this Unreal project.");
+            var result = await assets.ProbeResourceAsync(peer, project, mapping.Binding, timeout.Token);
+            var latest = await assets.EngineProjectAsync(peer, cancellation: timeout.Token);
+            if (latest.ProjectState != "Ready" || latest.Project != project)
+                throw new InvalidDataException("The Unreal project changed during material resolution.");
+            var resolver = new ResourceIdentityResolver(document, project, new LiveProbe(project,
+                new() { [mapping.Binding] = result }, new()));
+            RequireResolved(resolver.ResolveResource(use.ResourceId, "material"), "material:0");
+            return resolver;
+        }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+        {
+            throw new InvalidDataException("Live resource binding resolution timed out.");
+        }
+    }
+
+    internal static async Task<ResourceIdentityRenderContext> ResolveGpuSpawnableRibbonAsync(
+        GraphSnapshot graph, PreviewAssetStore assets, Guid peer, CancellationToken cancellation)
+        => await ResolveUnrealRibbonEffectAsync(graph, assets, peer, cancellation);
+
+    internal static async Task<ResourceIdentityRenderContext> ResolveUnrealRibbonEffectAsync(
+        GraphSnapshot graph, PreviewAssetStore assets, Guid peer, CancellationToken cancellation)
+    {
+        var context = await ResolveAsync(graph, assets, peer, cancellation, allowEffectResourceNodes: true);
+        var project = context.Resolver.Project;
+        if (project.Engine != "Unreal")
+            throw new InvalidDataException("Experimental Ribbon effect export requires an Unreal peer.");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        try
+        {
+            var latest = await assets.EngineProjectAsync(peer, cancellation: timeout.Token);
+            if (latest.ProjectState != "Ready" || latest.Project != project)
+                throw new InvalidDataException("The Unreal project changed during resource resolution.");
+            return context;
+        }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+        {
+            throw new InvalidDataException("Live project identity resolution timed out.");
+        }
+    }
+
+    internal static async Task<ResourceIdentityResolver> ResolveSharedCpuRibbonAsync(
+        GraphSnapshot graph, Guid ribbonMaterialNodeId, Guid? spriteMaterialNodeId,
+        PreviewAssetStore assets, Guid peer, CancellationToken cancellation,
+        IReadOnlyList<Guid>? instancePath = null)
+    {
+        var document = ValidateSharedCpuRibbonMappings(graph, ribbonMaterialNodeId, spriteMaterialNodeId, instancePath);
+        if (!assets.Supports(peer, "resourceIdentity"))
+            throw new InvalidDataException("A resource-identity capable Unreal peer is required.");
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        try
+        {
+            var state = await assets.EngineProjectAsync(peer, cancellation: timeout.Token);
+            if (state.ProjectState != "Ready" || state.Project is not { Engine: "Unreal" } project)
+                throw new InvalidDataException("A ready Unreal project identity is required.");
+            var probes = new Dictionary<OpaqueBinding, ResourceProbeResult>();
+            foreach (var use in document.Uses)
+            {
+                var mapping = document.ResourceBindings.SingleOrDefault(item =>
+                    item.Project == project && item.ResourceId == use.ResourceId &&
+                    item.Kind == "material" && item.Binding.Format == "unreal.object-path")
+                    ?? throw new InvalidDataException("Each Unreal material provenance binding must be registered for this project.");
+                if (!probes.ContainsKey(mapping.Binding))
+                    probes.Add(mapping.Binding, await assets.ProbeResourceAsync(peer, project, mapping.Binding, timeout.Token));
+            }
+            var latest = await assets.EngineProjectAsync(peer, cancellation: timeout.Token);
+            if (latest.ProjectState != "Ready" || latest.Project != project)
+                throw new InvalidDataException("The Unreal project changed during material resolution.");
+            var resolver = new ResourceIdentityResolver(document, project, new LiveProbe(project, probes, new()));
+            foreach (var use in document.Uses)
+                RequireResolved(resolver.ResolveResource(use.ResourceId, "material"), "material:0");
+            return resolver;
+        }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+        {
+            throw new InvalidDataException("Live resource binding resolution timed out.");
+        }
+    }
+
+    internal static ResourceIdentityDocument ValidateSharedCpuRibbonMappings(
+        GraphSnapshot graph, Guid ribbonMaterialNodeId, Guid? spriteMaterialNodeId,
+        IReadOnlyList<Guid>? instancePath = null)
+    {
+        var document = graph.ResourceIdentities
+            ?? throw new InvalidDataException("A registered material mapping is required.");
+        ResourceIdentityStore.Validate(document);
+        Guid[] materialIds = spriteMaterialNodeId is { } spriteId
+            ? [ribbonMaterialNodeId, spriteId] : [ribbonMaterialNodeId];
+        if (instancePath is not null && (instancePath.Count == 0 || instancePath.Any(id => id == Guid.Empty)) ||
+            materialIds.Any(id => id == Guid.Empty) || materialIds.Distinct().Count() != materialIds.Length ||
+            ResourceIdentityExport.HasEmbeddedMetadata(graph) || document.ParameterUses.Count != 0 ||
+            document.Uses.Count != materialIds.Length ||
+            document.Uses.Any(use => !materialIds.Contains(use.NodeId) || use.Location != "material:0" ||
+                !ResourceIdentityScope.Equal(use.InstancePath, instancePath)) ||
+            materialIds.Any(id => document.Uses.Count(use => use.NodeId == id) != 1))
+            throw new InvalidDataException("Ribbon and Sprite require separate material mappings in the full execution scope without parameter overrides.");
+        return document;
+    }
+
+    public static async Task<ResourceIdentityRenderContext> ResolveAsync(GraphSnapshot graph,
+        PreviewAssetStore assets, Guid peer, CancellationToken cancellation, bool allowEffectResourceNodes = false)
     {
         var document = ResourceIdentityExport.MergeEmbedded(graph, graph.ResourceIdentities ??
             new ResourceIdentityDocument(1, [], [], [], [], []));
         if (!assets.Supports(peer, "resourceIdentity"))
             throw new InvalidDataException("This preview peer cannot resolve project-scoped resource bindings.");
-        var nodes = ResourceIdentityExport.ScopedNodes(graph);
-        foreach (var binding in document.Uses.Select(use => (use.InstancePath, use.NodeId))
-                     .Concat(document.ParameterUses.Select(use => (use.InstancePath, use.NodeId))))
-        {
-            if (!nodes.TryGetValue((ResourceIdentityScope.Key(binding.InstancePath), binding.NodeId), out var node) ||
-                !RenderProgramBindings.IsRenderNode(node.Kind))
-                throw new InvalidDataException($"Live resource mapping refers to a missing or unsupported render node {binding.NodeId}.");
-        }
+        ValidateScopedResourceNodes(graph, document, allowEffectResourceNodes);
         using var requestTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         requestTimeout.CancelAfter(TimeSpan.FromSeconds(20));
         var token = requestTimeout.Token;
@@ -135,6 +256,21 @@ internal static class PreviewResourceBindings
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
         {
             throw new InvalidDataException("Live resource binding resolution timed out.");
+        }
+    }
+
+    internal static void ValidateScopedResourceNodes(GraphSnapshot graph, ResourceIdentityDocument document,
+        bool allowEffectResourceNodes)
+    {
+        var nodes = ResourceIdentityExport.ScopedNodes(graph);
+        foreach (var binding in document.Uses.Select(use => (use.InstancePath, use.NodeId))
+                     .Concat(document.ParameterUses.Select(use => (use.InstancePath, use.NodeId))))
+        {
+            if (!nodes.TryGetValue((ResourceIdentityScope.Key(binding.InstancePath), binding.NodeId), out var node) ||
+                !RenderProgramBindings.IsRenderNode(node.Kind) &&
+                !(allowEffectResourceNodes && (GraphNodeDefinition.Find(node.Kind)?.TypeName == "EngineMaterial" ||
+                    GpuParticleEditorService.IsGpu(node.Kind) || CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw")))
+                throw new InvalidDataException($"Live resource mapping refers to a missing or unsupported render node {binding.NodeId}.");
         }
     }
 

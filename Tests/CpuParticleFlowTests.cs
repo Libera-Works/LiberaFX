@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -6,6 +7,9 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Assets;
+using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
@@ -18,6 +22,8 @@ internal static class CpuParticleFlowTests
     public static void Run()
     {
         CheckSharedRendererRoleIdentity();
+        CheckSharedRibbonAuthoring();
+        CheckSuspendedTopology();
         var text = LocalizationService.Shared;
         var language = text.SelectedLanguage;
         var history = new UndoRedoManager();
@@ -40,8 +46,17 @@ internal static class CpuParticleFlowTests
             Require(flow.IsEffectivelyVisible && !editor.FindControl<ScrollViewer>("GraphScrollViewer")!.IsVisible,
                 "The CPU overview must display Flow cards instead of structural graph nodes.");
             var originalIds = graph.Nodes.Select(node => node.Id).Order().ToArray();
-            Require(Buttons().Length == 3, "The fixed CPU Flow has exactly Spawn, Update and Draw actions.");
+            Require(Buttons().Length == 4 && Buttons().Any(button =>
+                button.Tag is CpuParticleFlowStage { IsTopology: true }),
+                "CPU Flow must show Spawn, Update, the clearly planned topology card and Draw.");
             var beforeNavigation = graph.CreateSnapshot();
+            Invoke(Buttons().Single(button => button.Tag is CpuParticleFlowStage { IsTopology: true }));
+            Pump();
+            Require(graph.IsRootGraph && graph.SelectedNode?.Id == cpu.Id &&
+                GraphSnapshot.ContentEquals(beforeNavigation, graph.CreateSnapshot()),
+                "The planned topology card must open the particle Inspector without changing the graph.");
+            Require(graph.EnterGraph(graph.GetNode(cpu.Id)), "Return to the CPU Flow after opening the source.");
+            Pump();
             Open("CpuParticleSpawn");
             Require(!graph.IsCpuParticleOverview && graph.CurrentGraphPath.Count == 2,
                 "The Spawn card must open the ordinary per-particle child graph.");
@@ -148,7 +163,7 @@ internal static class CpuParticleFlowTests
             editor = new GraphEditorView { DataContext = inline };
             window.Content = editor;
             Pump();
-            Require(inline.IsCpuParticleOverview && Buttons().Length == 3,
+            Require(inline.IsCpuParticleOverview && Buttons().Length == 4,
                 "Inline CPU systems must expose the same Flow projection.");
             Open("CpuParticleSpawn");
             Require(inline.CurrentGraphPath.Count == 2 && !inline.IsCpuParticleOverview,
@@ -161,13 +176,266 @@ internal static class CpuParticleFlowTests
                 "A removed inline system must not retain actionable stale Flow cards.");
             Require(history.Undo(), "Removing an inline CPU system must remain undoable.");
             Pump();
-            Require(!inline.IsReadOnly && inline.IsCpuParticleOverview && Buttons().Length == 3,
+            Require(!inline.IsReadOnly && inline.IsCpuParticleOverview && Buttons().Length == 4,
                 "Undo must reconnect the inline Flow to the restored stage identities.");
         }
         finally
         {
             window.Close();
             text.SelectedLanguage = language;
+        }
+
+        static void CheckSharedRibbonAuthoring()
+        {
+            var history = new UndoRedoManager();
+            var graph = new GraphWorkspaceViewModel(history);
+            var system = graph.CreateNode(GraphNodeDefinition.Core.Single(node => node.TypeName == "CpuParticle").Kind, 0, 0);
+            graph.CreateParticleTopologyDraft(system);
+            graph.SetParticleTopologyDraftName(system, "Path");
+            var before = graph.CreateSnapshot();
+            var draftId = ParticleTopology.Read(system.Parameters)!.TopologyId;
+            var originalSprite = before.Nodes.Single(node => node.Id == system.Id).ChildGraph!.Nodes
+                .Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw").Id;
+            var result = graph.AddSharedCpuRibbon(system.Id);
+            var added = graph.CreateSnapshot();
+            Require(ParticleTopology.Read(added.Nodes.Single(node => node.Id == system.Id).Parameters) is
+                { TopologyName: "Path" } attachedTopology && attachedTopology.TopologyId == draftId,
+                "Adding the Ribbon must promote the same topology draft identity and name.");
+            Require(result.SpriteRendererId == originalSprite && result.RibbonRendererId != originalSprite &&
+                CpuParticleSchema.TryResolveSharedRendererRoles(added, system.Id, out var ribbon, out var sprite, out _) &&
+                ribbon == result.RibbonRendererId && sprite == originalSprite,
+                "Adding a shared Ribbon must preserve the Sprite and connect distinct stable renderer roles.");
+            GraphValidator.ValidateDocument(added);
+            try { graph.AddSharedCpuRibbon(system.Id); throw new InvalidOperationException("Duplicate shared Ribbon accepted."); }
+            catch (InvalidOperationException ex) when (ex.Message != "Duplicate shared Ribbon accepted.") { }
+            Require(GraphSnapshot.ContentEquals(added, graph.CreateSnapshot()),
+                "Rejected duplicate creation must not alter the graph.");
+            Require(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
+                history.Redo() && GraphSnapshot.ContentEquals(added, graph.CreateSnapshot()),
+                "Shared renderer creation must be a single undoable document edit.");
+            using (var stream = new MemoryStream())
+            {
+                new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
+                stream.Position = 0;
+                var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
+                Require(GraphSnapshot.ContentEquals(added, loaded.Graph), "Shared renderer roles must survive project save and load.");
+            }
+            graph.RemoveSharedCpuRibbon(system.Id);
+            var removedDraft = ParticleTopology.Read(graph.GetNode(system.Id).Parameters);
+            Require(removedDraft is { Version: ParticleTopology.CurrentVersion } &&
+                removedDraft.TopologyId == ParticleTopology.Read(added.Nodes.Single(node => node.Id == system.Id).Parameters)!.TopologyId &&
+                history.Undo() && GraphSnapshot.ContentEquals(added, graph.CreateSnapshot()),
+                "Removing the shared Ribbon must preserve its topology as a draft and be undoable.");
+
+            var nestedHistory = new UndoRedoManager();
+            var nested = new GraphWorkspaceViewModel(nestedHistory) { AutoDestroyWhenIdle = false };
+            var outer = nested.CreateNode(GraphNodeKind.SpawnableGroup);
+            nested.EnterGraph(outer);
+            var inner = nested.CreateNode(GraphNodeKind.SpawnableGroup);
+            nested.EnterGraph(inner);
+            var nestedSystem = nested.CreateNode(GraphNodeDefinition.Core.Single(node => node.TypeName == "CpuParticle").Kind);
+            var nestedBefore = nested.CreateSnapshot();
+            var path = new[] { outer.Id, inner.Id };
+            var nestedResult = nested.AddSharedCpuRibbon(nestedSystem.Id);
+            var nestedAdded = nested.CreateSnapshot();
+            var topologyId = ParticleTopology.Read(nested.GetNode(nestedSystem.Id).Parameters)!.TopologyId;
+            Require(topologyId != Guid.Empty, "A new CPU topology must have a stable identity.");
+            Require(!nestedAdded.AutoDestroyWhenIdle &&
+                CpuParticleSchema.TryResolveChildSharedRendererRoles(nestedAdded, path, nestedSystem.Id,
+                    out var nestedRibbon, out var nestedSprite, out _) &&
+                nestedRibbon == nestedResult.RibbonRendererId && nestedSprite == nestedResult.SpriteRendererId,
+                "Nested shared roles must preserve document settings and stable renderer identities.");
+            var delivery = CpuParticleSchema.RemoveChildSharedRendererRoles(nestedAdded, path, nestedSystem.Id,
+                out var deliveryRibbon, out var deliverySprite);
+            Require(deliveryRibbon == nestedRibbon && deliverySprite == nestedSprite &&
+                !CpuParticleSchema.ContainsSharedRendererRoles(delivery) &&
+                CpuParticleSchema.ContainsSharedRendererRoles(nestedAdded) &&
+                !CpuParticleSchema.TryResolveChildSharedRendererRoles(nestedAdded, [inner.Id], nestedSystem.Id,
+                    out _, out _, out _),
+                "Export projection must remove only the scoped roles without changing the saved document.");
+            Require(nestedHistory.Undo() && GraphSnapshot.ContentEquals(nestedBefore, nested.CreateSnapshot()) &&
+                nestedHistory.Redo() && GraphSnapshot.ContentEquals(nestedAdded, nested.CreateSnapshot()),
+                "Nested shared authoring must be one undoable edit.");
+            nested.SetCpuRibbonTrail(nested.GetNode(nestedSystem.Id), CpuRibbonTrailSettings.Default);
+            Require(ParticleTopology.Read(nested.GetNode(nestedSystem.Id).Parameters)?.Version == ParticleTopology.TrailVersion &&
+                ParticleTopology.Read(nested.GetNode(nestedSystem.Id).Parameters)?.TopologyId == topologyId &&
+                nestedHistory.Undo() && GraphSnapshot.ContentEquals(nestedAdded, nested.CreateSnapshot()),
+                "Shared Trail must be editable and undoable without changing renderer roles.");
+            using (var stream = new MemoryStream())
+            {
+                new ProjectFileService().SaveAsync(stream, nested).GetAwaiter().GetResult();
+                stream.Position = 0;
+                var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
+                Require(GraphSnapshot.ContentEquals(nestedAdded, loaded.Graph),
+                    "Nested shared roles must survive project save and load.");
+            }
+            nested.RemoveSharedCpuRibbon(nestedSystem.Id);
+            Require(ParticleTopology.Read(nested.GetNode(nestedSystem.Id).Parameters) is
+                    { Version: ParticleTopology.CurrentVersion, TopologyId: var retainedId } && retainedId != Guid.Empty &&
+                nestedHistory.Undo() && GraphSnapshot.ContentEquals(nestedAdded, nested.CreateSnapshot()),
+                "Removing nested shared Ribbon must retain its topology draft and be undoable.");
+
+            var ribbonHistory = new UndoRedoManager();
+            var ribbonGraph = new GraphWorkspaceViewModel(ribbonHistory);
+            var existingSystem = ribbonGraph.CreateNode(GraphNodeDefinition.Core.Single(node => node.TypeName == "CpuParticle").Kind);
+            var originalRibbon = ribbonGraph.CreateSnapshot().Nodes.Single().ChildGraph!.Nodes
+                .Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw").Id;
+            var inline = ribbonGraph.OpenInlineGraph(existingSystem);
+            inline.RenameNode(inline.GetNode(originalRibbon), "Custom Ribbon");
+            ribbonGraph.SetCpuRibbonDiagnostic(ribbonGraph.GetNode(existingSystem.Id), true);
+            var unnamed = ribbonGraph.CreateSnapshot();
+            ribbonGraph.SetCpuRibbonTopologyName(ribbonGraph.GetNode(existingSystem.Id), "River");
+            var named = ribbonGraph.CreateSnapshot();
+            Require(ribbonHistory.Undo() && GraphSnapshot.ContentEquals(unnamed, ribbonGraph.CreateSnapshot()) &&
+                ribbonHistory.Redo() && GraphSnapshot.ContentEquals(named, ribbonGraph.CreateSnapshot()),
+                "Topology name changes must be one undoable edit.");
+            ribbonGraph.SetCpuRibbonMode(ribbonGraph.GetNode(existingSystem.Id), ParticleRibbonMode.Cross);
+            var oldTopology = ParticleTopology.Read(ribbonGraph.GetNode(existingSystem.Id).Parameters)!.TopologyId;
+            var converted = ribbonGraph.AddSharedCpuRibbon(existingSystem.Id);
+            var convertedChild = ribbonGraph.CreateSnapshot().Nodes.Single(node => node.Id == existingSystem.Id).ChildGraph!;
+            Require(converted.RibbonRendererId == originalRibbon && converted.SpriteRendererId != originalRibbon &&
+                convertedChild.Nodes.Single(node => node.Id == originalRibbon).Name == "Custom Ribbon" &&
+                ParticleTopology.Read(ribbonGraph.GetNode(existingSystem.Id).Parameters) is
+                    { Ribbon: ParticleRibbonMode.Cross, TopologyName: "River", TopologyId: var retainedId } && retainedId == oldTopology,
+                "Adding a Sprite must preserve the Ribbon UUID, name, topology name and Cross mode.");
+
+            var copies = new GraphWorkspaceViewModel(new UndoRedoManager());
+            var first = copies.CreateNode(GraphNodeDefinition.Core.Single(node => node.TypeName == "CpuParticle").Kind);
+            copies.SetCpuRibbonDiagnostic(first, true);
+            copies.SetCpuRibbonTopologyName(first, "Water");
+            var source = copies.CreateSnapshot();
+            var sourceId = ParticleTopology.Read(first.Parameters)!.TopologyId;
+            copies.PasteSnapshot(source, 400, 0);
+            var copy = copies.CreateSnapshot().Nodes.Single(node => node.Id != first.Id);
+            Require(ParticleTopology.Read(copy.Parameters)! is { TopologyName: "Water", TopologyId: var copiedId } &&
+                copiedId != Guid.Empty && copiedId != sourceId,
+                "A copied CPU topology must have a distinct persistent UUID.");
+
+            var multi = new GraphWorkspaceViewModel(new UndoRedoManager());
+            var a = multi.CreateNode(GraphNodeDefinition.Core.Single(node => node.TypeName == "CpuParticle").Kind);
+            var b = multi.CreateNode(GraphNodeDefinition.Core.Single(node => node.TypeName == "CpuParticle").Kind);
+            var roleA = multi.AddSharedCpuRibbon(a.Id);
+            var roleB = multi.AddSharedCpuRibbon(b.Id);
+            var multiSnapshot = multi.CreateSnapshot();
+            Require(CpuParticleSchema.TryResolveSharedRendererRoles(multiSnapshot, a.Id, out var ribbonA, out _, out _) &&
+                CpuParticleSchema.TryResolveSharedRendererRoles(multiSnapshot, b.Id, out var ribbonB, out _, out _) &&
+                ribbonA == roleA.RibbonRendererId && ribbonB == roleB.RibbonRendererId,
+                "Each CPU system resolves its own roles when multiple systems share a scope.");
+            var withoutA = CpuParticleSchema.RemoveSharedRendererRoles(multiSnapshot, a.Id, out _, out _);
+            Require(CpuParticleSchema.TryResolveSharedRendererRoles(withoutA, b.Id, out _, out _, out _) &&
+                CpuParticleSchema.ContainsSharedRendererRoles(withoutA),
+                "Projecting one role must retain the other system's roles.");
+            var selection = ExperimentalCpuRibbonAuthoring.Collect(multiSnapshot);
+            Require(selection.Entries.Count == 2 && !CpuParticleSchema.ContainsSharedRendererRoles(selection.Projected) &&
+                selection.Entries.Single(entry => entry.SystemId == a.Id).RibbonRendererId == roleA.RibbonRendererId &&
+                selection.Entries.Single(entry => entry.SystemId == b.Id).SpriteRendererId == roleB.SpriteRendererId &&
+                CpuParticleSchema.ContainsSharedRendererRoles(multiSnapshot),
+                "Multi-system collection strips each role only from the export projection.");
+        }
+
+        static void CheckSuspendedTopology()
+        {
+            for (var scenario = 0; scenario < 3; scenario++)
+            {
+                var history = new UndoRedoManager();
+                var graph = new GraphWorkspaceViewModel(history);
+                if (scenario == 2)
+                {
+                    var spawnable = graph.CreateNode(GraphNodeKind.SpawnableGroup);
+                    graph.EnterGraph(spawnable);
+                }
+                var node = graph.CreateNode(GraphNodeDefinition.Core.Single(d => d.TypeName == "CpuParticle").Kind);
+                var id = node.Id;
+                graph.AddSharedCpuRibbon(id);
+                node = graph.GetNode(id);
+                graph.SetCpuRibbonTopologyName(node, "Stream");
+                graph.SetCpuRibbonMode(node, ParticleRibbonMode.Cross);
+                graph.SetCpuRibbonWidthProfile(node, 2.5, null);
+                if (scenario >= 1)
+                    graph.SetCpuRibbonWidthWave(node, new(0.25, 1.5, -2, 0.3));
+                if (scenario == 2)
+                    graph.SetCpuRibbonTrail(node, new(16, 5, 0.2));
+                var original = ParticleTopology.Read(node.Parameters)!;
+                var before = graph.CreateSnapshot();
+                var provider = new ActiveGraphProvider(graph);
+                Wait(LiberaFxMcpTools.RemoveSharedCpuRibbon(provider, id.ToString("D")));
+                var removed = graph.CreateSnapshot();
+                var draft = ParticleTopology.Read(graph.GetNode(id).Parameters)!;
+                Require(draft.TopologyId == original.TopologyId && draft.SuspendedRibbon is not null &&
+                    draft.Version == ParticleTopology.CurrentVersion &&
+                    JsonElement.DeepEquals(ParticleTopology.Encode(draft.SuspendedRibbon),
+                        ParticleTopology.Encode(original with { TopologyId = Guid.Empty, TopologyName = null })),
+                    "Removing the Ribbon must retain its complete topology as an unexportable draft.");
+                try { ExperimentalCpuRibbonAuthoring.Collect(removed); throw new Exception("Draft exported."); }
+                catch (InvalidDataException ex) { Require(ex.Message.Contains("topology draft"), "Draft export reports the missing renderer."); }
+                Require(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
+                    history.Redo() && GraphSnapshot.ContentEquals(removed, graph.CreateSnapshot()),
+                    "Removing a profiled Ribbon is one undoable edit.");
+                using (var stream = new MemoryStream())
+                {
+                    new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
+                    var document = JsonNode.Parse(stream.ToArray())!;
+                    Require(document["FormatVersion"]!.GetValue<int>() == 27, "Suspended topology requires project format 27.");
+                    stream.Position = 0;
+                    Require(GraphSnapshot.ContentEquals(removed, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
+                        "A saved draft retains its full settings.");
+                    document["FormatVersion"] = 26;
+                    using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
+                    try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted suspended topology."); }
+                    catch (InvalidDataException) { }
+                }
+                try { GroupAssetLibrary.SerializeAsset(new(17, Guid.NewGuid(), "suspended", 1, false, removed)); throw new Exception("Old group accepted suspended topology."); }
+                catch (InvalidDataException) { }
+                _ = GroupAssetLibrary.SerializeAsset(new(18, Guid.NewGuid(), "suspended", 1, false, removed));
+                var current = graph.GetNode(id);
+                try
+                {
+                    graph.SetParticleTopology(current, ParticleTopology.Encode(draft with { SuspendedRibbon = null }));
+                    throw new Exception("Preserved settings were silently discarded.");
+                }
+                catch (InvalidOperationException) { }
+                graph.SetParticleTopologyDraftName(current, "Renamed");
+                original = original with { TopologyName = "Renamed" };
+                var scopedDraft = graph.CreateCurrentSnapshot();
+                graph.PasteSnapshot(scopedDraft, 400, 0);
+                var copy = graph.Nodes.Single(n => n.Id != id && CpuParticleSchema.IsContainer(n.Definition.Kind));
+                var copiedDraft = ParticleTopology.Read(copy.Parameters)!;
+                Require(copiedDraft.TopologyId != draft.TopologyId && copiedDraft.TopologyId != Guid.Empty &&
+                    copiedDraft.SuspendedRibbon is not null &&
+                    JsonElement.DeepEquals(ParticleTopology.Encode(copiedDraft.SuspendedRibbon),
+                        ParticleTopology.Encode(draft.SuspendedRibbon)),
+                    "Pasting a retained draft remaps its topology identity without changing settings.");
+                Wait(LiberaFxMcpTools.AddSharedCpuRibbon(provider, copy.Id.ToString("D")));
+                var copied = ParticleTopology.Read(graph.GetNode(copy.Id).Parameters)!;
+                Require(JsonElement.DeepEquals(ParticleTopology.Encode(copied),
+                    ParticleTopology.Encode(original with { TopologyId = copiedDraft.TopologyId })),
+                    "MCP re-adding the Ribbon restores the copied topology.");
+                var namedDraft = graph.CreateSnapshot();
+                Wait(LiberaFxMcpTools.AddSharedCpuRibbon(provider, id.ToString("D")));
+                var restored = graph.CreateSnapshot();
+                Require(JsonElement.DeepEquals(ParticleTopology.Encode(ParticleTopology.Read(graph.GetNode(id).Parameters)),
+                    ParticleTopology.Encode(original)) &&
+                    history.Undo() && GraphSnapshot.ContentEquals(namedDraft, graph.CreateSnapshot()) &&
+                    history.Redo() && GraphSnapshot.ContentEquals(restored, graph.CreateSnapshot()),
+                    "Re-adding restores the original profile, wave and Trail in one undoable edit.");
+                using (var stream = new MemoryStream())
+                {
+                    new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
+                    var document = JsonNode.Parse(stream.ToArray())!;
+                    Require(document["FormatVersion"]!.GetValue<int>() == 27,
+                        "A suspended topology in history requires project format 27 even after re-adding the Ribbon.");
+                    document["FormatVersion"] = 26;
+                    using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
+                    try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted suspended history."); }
+                    catch (InvalidDataException) { }
+                }
+            }
+
+            static string Wait(Task<string> task)
+            {
+                while (!task.IsCompleted) Dispatcher.UIThread.RunJobs();
+                return task.GetAwaiter().GetResult();
+            }
         }
 
         static void CheckSharedRendererRoleIdentity()
@@ -190,6 +458,10 @@ internal static class CpuParticleFlowTests
                 outputs.Any(port => port.Id == CpuParticleSchema.RendererPortId(second.Id) &&
                     port.PortType == CpuParticleSchema.RendererReferenceType),
                 "Renderer references must expose distinct UUID-based typed outputs.");
+            if (!CpuParticleSchema.SharedRendererRolesAvailable)
+                Require(source.GetNode(system.Id).OutputPorts.All(port =>
+                    !port.Id.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal)),
+                    "Unconnected experimental outputs must remain hidden while authoring is unavailable.");
             var role = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 10, 10,
                 definition.PortType, definition.PortCategory);
             var graph = new GraphSnapshot([cpu, role],
@@ -197,19 +469,53 @@ internal static class CpuParticleFlowTests
                 new(cpu.Id, role.Id, "ribbon", CpuParticleSchema.RendererPortId(first.Id)),
                 new(cpu.Id, role.Id, "sprite", CpuParticleSchema.RendererPortId(second.Id))
             ]);
+            if (CpuParticleSchema.SharedRendererRolesAvailable)
+            {
+                var authoring = new GraphWorkspaceViewModel(new UndoRedoManager());
+                authoring.InitializeFromSnapshot(new GraphSnapshot([cpu, role], []));
+                var cpuNode = authoring.GetNode(cpu.Id);
+                var roleNode = authoring.GetNode(role.Id);
+                Require(authoring.TryConnectNodes(cpuNode, roleNode, out _, targetPortId: "ribbon",
+                    sourcePortId: CpuParticleSchema.RendererPortId(first.Id)) &&
+                    authoring.TryConnectNodes(cpuNode, roleNode, out _, targetPortId: "sprite",
+                    sourcePortId: CpuParticleSchema.RendererPortId(second.Id)) &&
+                    CpuParticleSchema.TryResolveSharedRendererRoles(authoring.CreateSnapshot(), system.Id,
+                        out var authoredRibbon, out var authoredSprite, out _) &&
+                    authoredRibbon == first.Id && authoredSprite == second.Id,
+                    "The open experiment must permit explicit typed connections and resolve their renderer IDs.");
+            }
             Require(CpuParticleSchema.TryResolveSharedRendererRoles(graph, system.Id, out var ribbon, out var sprite, out _) &&
                 ribbon == first.Id && sprite == second.Id, "Renderer roles must resolve UUIDs independently of duplicate names.");
-            if (CpuParticleSchema.SharedRendererRolesAvailable)
             {
                 var history = new UndoRedoManager();
                 var workspace = new GraphWorkspaceViewModel(history);
                 workspace.InitializeFromSnapshot(graph);
+                Require(workspace.GetNode(system.Id).OutputPorts.Count(port =>
+                    port.Id.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal)) == 2,
+                    "Existing renderer role connections must remain visible even when authoring is unavailable.");
+                if (!CpuParticleSchema.SharedRendererRolesAvailable)
+                    Require(!workspace.CanConnectNodes(workspace.GetNode(system.Id), workspace.GetNode(role.Id),
+                        out _, targetPortId: "ribbon", sourcePortId: CpuParticleSchema.RendererPortId(first.Id),
+                        replaceExisting: true), "The closed profile must reject new role connections.");
                 using (var stream = new MemoryStream())
                 {
                     new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
                     stream.Position = 0;
                     var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
                     Require(GraphSnapshot.ContentEquals(graph, loaded.Graph), "Renderer role connections must survive project save and load.");
+                }
+                if (!CpuParticleSchema.SharedRendererRolesAvailable)
+                {
+                    var rootNode = workspace.GetNode(system.Id);
+                    var notified = false;
+                    rootNode.PropertyChanged += (_, args) =>
+                        notified |= args.PropertyName == nameof(GraphNodeViewModel.VisibleOutputPorts);
+                    workspace.DisconnectConnection(workspace.Connections.Single(edge =>
+                        edge.SourcePortId == CpuParticleSchema.RendererPortId(first.Id)));
+                    Require(notified && rootNode.OutputPorts.All(port => port.Id != CpuParticleSchema.RendererPortId(first.Id)),
+                        "Disconnecting a gated renderer output must hide and refresh that pin.");
+                    Require(history.Undo() && GraphSnapshot.ContentEquals(graph, workspace.CreateSnapshot()),
+                        "Undo must restore the gated renderer connection.");
                 }
                 Require(workspace.EnterGraph(workspace.GetNode(system.Id)), "The CPU system remains navigable.");
                 workspace.RenameNode(workspace.GetNode(first.Id), "Renamed");
@@ -220,6 +526,12 @@ internal static class CpuParticleFlowTests
                 Require(history.Redo() && CpuParticleSchema.TryResolveSharedRendererRoles(workspace.CreateSnapshot(),
                     system.Id, out ribbon, out sprite, out _) && ribbon == first.Id && sprite == second.Id,
                     "Redoing a rename must retain both role connections.");
+                workspace.NavigateToGraph(0);
+                var renamedOutput = workspace.GetNode(system.Id).OutputPorts.Single(port =>
+                    port.Id == CpuParticleSchema.RendererPortId(first.Id));
+                Require(renamedOutput.Name.Contains("Renamed", StringComparison.Ordinal) &&
+                    renamedOutput.Name.Contains("#1", StringComparison.Ordinal),
+                    "The parent renderer pin must display the new name without changing its UUID.");
             }
             var renamed = graph with { Nodes = [cpu with { ChildGraph = cpu.ChildGraph! with
             {

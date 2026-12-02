@@ -825,10 +825,8 @@ Result CpuRibbonOwner::bindForPlayback(std::shared_ptr<SpawnableHost> host,
     std::memcpy(domain.system, systemId, 16);
     if (owner.trail)
     {
-        if (target.scope.kind != SpawnableScopeKind::Effect)
-        {
-            return Result::UnsupportedBinary;
-        }
+        // Rebinding always clears the history, so a pooled owner never
+        // carries a retired instance's Trail into a new scope.
         const auto trailStatus = owner.trail->rebind(domain);
         if (trailStatus != Result::Ok)
         {
@@ -1206,13 +1204,9 @@ Result CpuRibbonOwner::updateImpl(double widthScale, const LibraFlexiblePlaneOpt
     {
         return owner.rejectInput(Result::InvalidArgument);
     }
-    // The existing host capture exposes rootAge, not child-local time.
-    // Until a child-scoped capture clock exists, never animate a child using
-    // the root clock. The current UE private delivery is root-only.
-    if (wave && owner.domain.instance != 0)
-    {
-        return owner.rejectInput(Result::UnsupportedBinary);
-    }
+    // The Host's captured clock is scope-local: root age for the root scope
+    // and instance age for a Spawnable instance, so a child wave never runs
+    // on the root clock.
     if (wave)
     {
         const auto waveStatus = validateRibbonWidthWave(*wave);

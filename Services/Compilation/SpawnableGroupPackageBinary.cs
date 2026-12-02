@@ -26,7 +26,7 @@ public static class SpawnableGroupPackageBinary
     {
         ArgumentNullException.ThrowIfNull(package);
         ValidateHierarchy(package.Templates);
-        RejectUnsupportedTopology(package.RootGpuContainers, package.Templates);
+        RejectUnsupportedTopology(package.RootGpuContainers, package.RootGpuPrograms, package.Templates);
 
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
@@ -172,7 +172,7 @@ public static class SpawnableGroupPackageBinary
         if (stream.Position != stream.Length)
             throw new InvalidDataException("Unexpected trailing data in Spawnable binary package.");
         ValidateHierarchy(templates);
-        RejectUnsupportedTopology(rootGpuContainers, templates);
+        RejectUnsupportedTopology(rootGpuContainers, rootGpuPrograms, templates);
         return new(parentBytecode, Array.AsReadOnly(templates))
         {
             AutoDestroyWhenIdle = autoDestroyWhenIdle,
@@ -191,22 +191,97 @@ public static class SpawnableGroupPackageBinary
         };
     }
 
-    private static void RejectUnsupportedTopology(IReadOnlyList<GraphNodeSnapshot> root,
+    private static void RejectUnsupportedTopology(IReadOnlyList<GraphNodeSnapshot> root, byte[] rootPrograms,
         IReadOnlyList<SpawnableTemplate> templates)
     {
-        foreach (var node in root.Concat(templates.SelectMany(template => template.GpuContainers)))
+        ValidateScope(root, rootPrograms);
+        foreach (var template in templates) ValidateScope(template.GpuContainers, template.GpuPrograms);
+
+        static void ValidateScope(IReadOnlyList<GraphNodeSnapshot> nodes, byte[] payload)
         {
-            if (node is null) throw new InvalidDataException("Invalid GPU container metadata.");
-            ParticleTopology.RejectUnsupported(node.Parameters);
-            if (GpuParticleEditorService.IsGpu(node.Kind) && GpuParticleEditorService.ReadState(node).RibbonTrail is not null)
-                throw new InvalidDataException("GPU Trail requires a private Unreal Ribbon carrier.");
-            if (node.ChildGraph is { } child)
+            var ribbonIds = new HashSet<Guid>();
+            foreach (var node in nodes)
             {
-                ParticleTopology.RejectUnsupported(child);
-                if (GpuParticleEditorService.ContainsRibbonTrail(child))
-                    throw new InvalidDataException("GPU Trail requires a private Unreal Ribbon carrier.");
+                if (node is null) throw new InvalidDataException("Invalid GPU container metadata.");
+                ParticleTopology.RejectUnsupported(node.Parameters);
+                if (GpuParticleEditorService.IsGpu(node.Kind))
+                {
+                    var state = GpuParticleEditorService.ReadState(node);
+                    if (state.Program.Flow.Any(flow => flow.Kind == LibraGpu.Core.FlowKind.RenderRibbon))
+                        ribbonIds.Add(node.Id);
+                    else if (state.RibbonTrail is not null)
+                        throw new InvalidDataException("GPU Trail requires a private Unreal Ribbon carrier.");
+                }
+                if (node.ChildGraph is { } child)
+                {
+                    ParticleTopology.RejectUnsupported(child);
+                    if (GpuParticleEditorService.ContainsRibbonTrail(child))
+                        throw new InvalidDataException("Nested GPU Trail requires a private Unreal Ribbon carrier.");
+                }
             }
+            if (ribbonIds.Count == 0)
+            {
+                if (payload.Length != 0)
+                {
+                    try
+                    {
+                        using var optional = JsonDocument.Parse(payload);
+                        if (optional.RootElement.ValueKind == JsonValueKind.Object &&
+                            optional.RootElement.TryGetProperty("version", out var value) &&
+                            value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && number == 5)
+                            throw new InvalidDataException("GPU Ribbon payload has no matching Ribbon container.");
+                    }
+                    catch (JsonException) { }
+                }
+                return;
+            }
+            try
+            {
+                using var document = JsonDocument.Parse(payload);
+                var root = document.RootElement;
+                if (!root.TryGetProperty("version", out var version) || version.GetInt32() != 5 ||
+                    !root.TryGetProperty("programs", out var programs) || programs.ValueKind != JsonValueKind.Array ||
+                    !root.TryGetProperty("ribbonPrograms", out var ribbons) || ribbons.ValueKind != JsonValueKind.Array ||
+                    ribbons.GetArrayLength() is < 1 or > 16)
+                    throw new InvalidDataException("GPU Trail requires a private Unreal Ribbon carrier.");
+                var ids = new HashSet<Guid>();
+                void AddIds(JsonElement array, bool ribbon)
+                {
+                    foreach (var entry in array.EnumerateArray())
+                    {
+                        if (entry.ValueKind != JsonValueKind.Object ||
+                            !entry.TryGetProperty("nodeId", out var idValue) ||
+                            !Guid.TryParseExact(idValue.GetString(), "D", out var id) || id == Guid.Empty ||
+                            !ids.Add(id) || ribbon != ribbonIds.Contains(id))
+                            throw new InvalidDataException("GPU payload has an invalid or duplicate program identity.");
+                        if (!ribbon) continue;
+                        var properties = entry.EnumerateObject().Select(property => property.Name).ToArray();
+                        if (properties.Length != 3 || properties.Distinct(StringComparer.Ordinal).Count() != 3 ||
+                            !entry.TryGetProperty("carrierSha256", out var carrier) ||
+                            !entry.TryGetProperty("manifestSha256", out var manifest) ||
+                            !IsDigest(carrier) || !IsDigest(manifest))
+                            throw new InvalidDataException("GPU Ribbon payload has an invalid prototype digest.");
+                    }
+                }
+                AddIds(programs, false);
+                if (root.TryGetProperty("fluidPrograms", out var fluids))
+                {
+                    if (fluids.ValueKind != JsonValueKind.Array)
+                        throw new InvalidDataException("GPU fluid programs must be an array.");
+                    AddIds(fluids, false);
+                }
+                AddIds(ribbons, true);
+                if (ids.Count > 16 || ids.Count != nodes.Count || !ids.SetEquals(nodes.Select(node => node.Id)) ||
+                    ribbons.GetArrayLength() != ribbonIds.Count)
+                    throw new InvalidDataException("GPU payload must match all scope container identities.");
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+            { throw new InvalidDataException("Invalid private GPU Ribbon payload.", ex); }
         }
+
+        static bool IsDigest(JsonElement item) => item.ValueKind == JsonValueKind.String &&
+            item.GetString() is { Length: 64 } text &&
+            text.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
     }
 
     private static void WriteTemplate(BinaryWriter writer, SpawnableTemplate template)

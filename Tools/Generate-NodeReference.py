@@ -11,7 +11,9 @@ ASSETS = ROOT / "Assets"
 INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "GameIoRuntime")
 INTERNAL_KINDS = {"RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",
                   "CpuParticleNeighborScalar", "CpuParticleNeighborVec3", "CpuParticleNeighborBool",
-                  "CpuParticleReadByIdBool"}
+                  "CpuParticleReadByIdBool", "CpuParticlePathScalar", "CpuParticlePathBool",
+                  # Unreleased until its Break-segment semantics pass review.
+                  "CpuParticlePathPosition"}
 
 OPERATIONS = {
     "Abs": ("Absolute value.", "絶対値を求めます。"),

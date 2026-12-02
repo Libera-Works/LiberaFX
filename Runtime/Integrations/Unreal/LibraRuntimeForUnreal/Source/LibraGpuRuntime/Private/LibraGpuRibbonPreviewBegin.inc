@@ -23,7 +23,8 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbonPreview(ULibraGpuEffectAsset* eff
     auto error = FString{};
     const auto snapshot = effect->CreatePrivateRibbonSnapshot(this, approval.ProjectId, approval.SystemId, error);
     const auto descriptor = snapshot ? snapshot->GetPrivateRibbonDelivery() : nullptr;
-    if (!descriptor || descriptor->bCookedCarrier || descriptor->bDiagnosticOnly != approval.DiagnosticOnly ||
+    if (!descriptor || descriptor->TopologyId.IsValid() || descriptor->bCookedCarrier ||
+        descriptor->bDiagnosticOnly != approval.DiagnosticOnly ||
         descriptor->RendererId != approval.RendererId ||
         descriptor->MaterialResourceId != approval.MaterialResourceId ||
         !snapshot->ValidatePrivateRibbonManifest(error) ||
@@ -35,6 +36,7 @@ bool ULibraGpuEffectRuntime::BeginPrivateRibbonPreview(ULibraGpuEffectAsset* eff
         return false;
     }
     const auto control = std::make_shared<FLibraGpuRibbonPlaybackControl>();
+    control->TargetWorldOrigin = owner->GetWorld()->OriginLocation;
     const auto physical = ReserveLibraGpuRibbonPhysical(control->PhysicalLive);
     if (!physical)
     {

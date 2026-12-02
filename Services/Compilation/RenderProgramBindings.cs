@@ -87,12 +87,14 @@ public static class RenderProgramBindings
         CreateSceneCore(graph, programSequence, resourceContext, options, allowSourceMetadata: false, allowProceduralScene: true);
 
     internal static byte[] CreateSceneForPackage(GraphSnapshot graph, long programSequence,
-        IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null) =>
-        CreateSceneCore(graph, programSequence, resourceContext, options, allowSourceMetadata: true);
+        IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null,
+        IReadOnlySet<Guid>? privateGpuRibbonIds = null) =>
+        CreateSceneCore(graph, programSequence, resourceContext, options, allowSourceMetadata: true,
+            privateGpuRibbonIds: privateGpuRibbonIds);
 
     private static byte[] CreateSceneCore(GraphSnapshot graph, long programSequence,
         IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options, bool allowSourceMetadata,
-        bool allowProceduralScene = false)
+        bool allowProceduralScene = false, IReadOnlySet<Guid>? privateGpuRibbonIds = null)
     {
         if (!allowSourceMetadata && CpuParticleCompilation.Contains(graph))
         {
@@ -134,11 +136,22 @@ public static class RenderProgramBindings
         var renderNodes = new List<object>();
         var gpuDrawTransforms = new List<object>();
         var gpuEmitterTransforms = new List<object>();
+        var gpuEmitterPositions = new List<object>();
         var gpuBurstTriggers = new List<object>();
         var gpuSpawnRates = new List<object>();
         foreach (var node in nodes.Values.Where(node => GpuParticleEditorService.IsGpu(node.Kind)))
         {
             if (options?.HiddenPreviewNodeIds?.Contains(node.Id) == true) continue;
+            var emitterPosition = connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == "emitterPosition");
+            if (emitterPosition is not null)
+            {
+                if (!allowSourceMetadata || privateGpuRibbonIds?.Contains(node.Id) != true)
+                    throw new InvalidDataException("GPU Emitter Position is supported only by the experimental Unreal Spawnable Ribbon export.");
+                if (gpuEmitterPositions.Count >= 16 || !nodes.TryGetValue(emitterPosition.SourceNodeId, out var positionSource) ||
+                    positionSource.Kind != GraphNodeKind.FloatX3)
+                    throw new InvalidDataException("GPU Emitter Position requires a lowered Vector3 value; at most 16 are supported per scope.");
+                gpuEmitterPositions.Add(new { nodeId = node.Id, sourceNodeId = positionSource.Id });
+            }
             var spawnRate = connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == "spawnRate");
             if (spawnRate is not null)
             {
@@ -432,6 +445,12 @@ public static class RenderProgramBindings
             {
                 var document = JsonNode.Parse(bytes)!;
                 document["gpuEmitterTransforms"] = JsonSerializer.SerializeToNode(gpuEmitterTransforms, JsonOptions);
+                bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
+            }
+            if (gpuEmitterPositions.Count != 0)
+            {
+                var document = JsonNode.Parse(bytes)!;
+                document["gpuEmitterPositions"] = JsonSerializer.SerializeToNode(gpuEmitterPositions, JsonOptions);
                 bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
             }
             if (gpuBurstTriggers.Count != 0)

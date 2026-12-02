@@ -14,6 +14,7 @@
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/internal/LbCpuRibbonPackageInternal.h"
 #include <array>
+#include <vector>
 
 #define LOCTEXT_NAMESPACE "LibraCpuRibbonOwnerApproval"
 
@@ -30,6 +31,212 @@ FGuid GuidFromBytes(const uint8* bytes)
         }
     }
     return FGuid(words[0], words[1], words[2], words[3]);
+}
+
+bool SameArtifactApproval(const FLibraCpuRibbonArtifactApproval& left, const FLibraCpuRibbonArtifactApproval& right)
+{
+    return left.Source == right.Source && left.SystemId == right.SystemId &&
+        left.RendererId == right.RendererId && left.MaterialResourceId == right.MaterialResourceId &&
+        left.ApprovedSha256 == right.ApprovedSha256;
+}
+
+bool SameArtifactApprovals(const TArray<FLibraCpuRibbonArtifactApproval>& left,
+    const TArray<FLibraCpuRibbonArtifactApproval>& right)
+{
+    if (left.Num() != right.Num())
+    {
+        return false;
+    }
+    for (auto index = 0; index < left.Num(); ++index)
+    {
+        if (!SameArtifactApproval(left[index], right[index]))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+struct FEffectApprovalSnapshot
+{
+    TArray<FLibraCpuRibbonEffectArtifactKey> Keys;
+    TArray<ULibraRibbonMaterialAuthority*> Authorities;
+    TArray<UMaterialInterface*> Materials;
+};
+
+// Reads every CPU entry of an LFRD 18/19 effect (GPU systems of 19 are
+// approved through their own GPU sources, not here). Fails as a whole.
+bool ReadEffectApprovalSnapshot(const ULibraSpawnableAsset& source, const FGuid& readyProject,
+    FEffectApprovalSnapshot& snapshot, FString& error)
+{
+    auto package = liberafx::SpawnablePackage{};
+    auto entries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
+    auto materials = TArray<UMaterialInterface*>{};
+    if (!source.LoadPrivateCpuRibbonEffect(package, entries, materials, error))
+    {
+        return false;
+    }
+    if (entries.empty() || entries.size() > 8 || materials.Num() != static_cast<int32>(entries.size()))
+    {
+        error = TEXT("The CPU Ribbon effect has no approvable entry list.");
+        return false;
+    }
+    snapshot = FEffectApprovalSnapshot{};
+    for (auto index = 0; index < static_cast<int32>(entries.size()); ++index)
+    {
+        const auto& descriptor = entries[index];
+        auto key = FLibraCpuRibbonEffectArtifactKey{};
+        key.SystemId = GuidFromBytes(descriptor.systemId.data());
+        key.RendererId = GuidFromBytes(descriptor.rendererId.data());
+        key.MaterialResourceId = GuidFromBytes(descriptor.materialResourceId.data());
+        auto* authority = source.GetPrivateRibbonEffectAuthority(index);
+        if (GuidFromBytes(descriptor.projectId.data()) != readyProject || !IsValid(authority) ||
+            authority->MaterialResourceId != key.MaterialResourceId || !key.SystemId.IsValid() ||
+            !key.RendererId.IsValid() || !key.MaterialResourceId.IsValid())
+        {
+            error = FString::Printf(TEXT("CPU Ribbon effect entry %d project, identity or material authority does not match this source."), index);
+            return false;
+        }
+        for (const auto& previous : snapshot.Keys)
+        {
+            if (previous.SystemId == key.SystemId && previous.RendererId == key.RendererId &&
+                previous.MaterialResourceId == key.MaterialResourceId)
+            {
+                error = TEXT("The CPU Ribbon effect lists the same entry twice.");
+                return false;
+            }
+        }
+        snapshot.Keys.Add(key);
+        snapshot.Authorities.Add(authority);
+        snapshot.Materials.Add(materials[index]);
+    }
+    return true;
+}
+
+bool SameEffectApprovalSnapshot(const FEffectApprovalSnapshot& left, const FEffectApprovalSnapshot& right)
+{
+    if (left.Keys.Num() != right.Keys.Num() || left.Authorities != right.Authorities || left.Materials != right.Materials)
+    {
+        return false;
+    }
+    for (auto index = 0; index < left.Keys.Num(); ++index)
+    {
+        if (left.Keys[index].SystemId != right.Keys[index].SystemId ||
+            left.Keys[index].RendererId != right.Keys[index].RendererId ||
+            left.Keys[index].MaterialResourceId != right.Keys[index].MaterialResourceId)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Replaces ALL approvals of this effect source with exactly one approval per
+// CPU entry, atomically: every material authority and the whole prospective
+// registry are validated on a transient copy first, then rechecked inside the
+// transaction. Approvals of other sources keep their order and content.
+bool RegisterEffect(ULibraSpawnableAsset& source, ULibraRibbonProjectAuthority& project,
+    const FGuid& readyProject, const FString& digest, FString& error)
+{
+    auto snapshot = FEffectApprovalSnapshot{};
+    if (!ReadEffectApprovalSnapshot(source, readyProject, snapshot, error))
+    {
+        return false;
+    }
+    if (digest != source.GetPrivateRibbonSha256())
+    {
+        error = TEXT("The independently verified lowercase SHA-256 does not match this exact effect source.");
+        return false;
+    }
+    const auto previousMaterials = project.Materials;
+    const auto previousArtifacts = project.CpuDirectArtifacts;
+    auto* candidate = DuplicateObject<ULibraRibbonProjectAuthority>(&project, GetTransientPackage());
+    for (auto index = 0; index < snapshot.Keys.Num(); ++index)
+    {
+        auto* authority = snapshot.Authorities[index];
+        if (!candidate->Materials.Contains(authority))
+        {
+            candidate->Materials.Add(authority);
+        }
+        if (!candidate->AuthorizesCpuDirectMaterial(readyProject, snapshot.Keys[index].MaterialResourceId, authority, error))
+        {
+            error = FString::Printf(TEXT("CPU Ribbon effect entry %d: %s"), index, *error);
+            return false;
+        }
+    }
+    // Existing approvals of this source: duplicates of one entry are a broken
+    // registry the owner must resolve, exactly like the single-system path.
+    auto replacement = TArray<FLibraCpuRibbonArtifactApproval>{};
+    auto insertAt = INDEX_NONE;
+    for (auto index = 0; index < previousArtifacts.Num(); ++index)
+    {
+        const auto& approval = previousArtifacts[index];
+        if (approval.Source != &source)
+        {
+            replacement.Add(approval);
+            continue;
+        }
+        for (auto other = index + 1; other < previousArtifacts.Num(); ++other)
+        {
+            const auto& next = previousArtifacts[other];
+            if (next.Source == &source && next.SystemId == approval.SystemId &&
+                next.RendererId == approval.RendererId && next.MaterialResourceId == approval.MaterialResourceId)
+            {
+                error = TEXT("This project authority contains duplicate source approvals; resolve them before registering.");
+                return false;
+            }
+        }
+        if (insertAt == INDEX_NONE)
+        {
+            insertAt = replacement.Num();
+        }
+    }
+    auto approvals = TArray<FLibraCpuRibbonArtifactApproval>{};
+    for (const auto& key : snapshot.Keys)
+    {
+        auto& entry = approvals.AddDefaulted_GetRef();
+        entry.Source = &source;
+        entry.SystemId = key.SystemId;
+        entry.RendererId = key.RendererId;
+        entry.MaterialResourceId = key.MaterialResourceId;
+        entry.ApprovedSha256 = digest;
+    }
+    replacement.Insert(approvals, insertAt == INDEX_NONE ? replacement.Num() : insertAt);
+    candidate->CpuDirectArtifacts = replacement;
+    // This temporary value tests the registry only; it is never copied back.
+    candidate->bCpuDirectImmutableCookedHostApproved = true;
+    auto approved = FString{};
+    if (!candidate->AuthorizesCpuDirectEffectArtifact(readyProject, &source, snapshot.Keys, digest, approved, error))
+    {
+        return false;
+    }
+    auto transaction = FScopedTransaction(LOCTEXT("ApproveEffectTransaction", "Register independent CPU Ribbon effect owner approval"));
+    project.PreEditChange(nullptr);
+    auto latest = FEffectApprovalSnapshot{};
+    const auto unchanged = project.ProjectId == readyProject && project.Materials == previousMaterials &&
+        SameArtifactApprovals(project.CpuDirectArtifacts, previousArtifacts) &&
+        source.GetPrivateRibbonSha256() == digest &&
+        ReadEffectApprovalSnapshot(source, readyProject, latest, error) &&
+        SameEffectApprovalSnapshot(snapshot, latest);
+    if (!unchanged)
+    {
+        transaction.Cancel();
+        error = TEXT("Source or project authority changed during approval; no registration was written.");
+        return false;
+    }
+    project.SetFlags(RF_Transactional);
+    project.Modify();
+    for (auto* authority : snapshot.Authorities)
+    {
+        if (!project.Materials.Contains(authority))
+        {
+            project.Materials.Add(authority);
+        }
+    }
+    project.CpuDirectArtifacts = MoveTemp(replacement);
+    project.PostEditChange();
+    project.MarkPackageDirty();
+    return true;
 }
 }
 
@@ -101,6 +308,11 @@ bool LibraCpuRibbonOwnerApproval::Register(ULibraSpawnableAsset& source,
             error = TEXT("The selected authority does not match the ready Unreal project.");
         }
         return false;
+    }
+    if (source.IsPrivateCpuRibbonEffect())
+    {
+        // Experimental LFRD 18/19 effect: one approval per CPU entry, all or none.
+        return RegisterEffect(source, project, readyProject, independentlyVerifiedSha256, error);
     }
     auto package = liberafx::SpawnablePackage{};
     auto descriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};

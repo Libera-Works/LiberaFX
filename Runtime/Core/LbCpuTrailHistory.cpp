@@ -20,7 +20,9 @@ auto CpuTrailHistory::create(NodeRef domain, std::size_t maxParticles,
     std::size_t maxPoints, double minDistance, std::unique_ptr<CpuTrailHistory>& output) noexcept -> Result
 {
     output.reset();
-    if (!domain.scope || !domain.generation || domain.particle || domain.instance ||
+    // A Spawnable instance domain (instance != 0) is as valid as the root
+    // scope: the history belongs to exactly one bound owner and domain.
+    if (!domain.scope || !domain.generation || domain.particle ||
         maxParticles == 0 || maxParticles > 64 || maxPoints < 2 || maxPoints > 8)
     {
         return Result::InvalidArgument;
@@ -238,7 +240,7 @@ auto CpuTrailHistory::rebind(NodeRef domain) noexcept -> Result
     {
         return Result::Busy;
     }
-    if (!domain.scope || !domain.generation || domain.particle || domain.instance)
+    if (!domain.scope || !domain.generation || domain.particle)
     {
         return Result::InvalidArgument;
     }

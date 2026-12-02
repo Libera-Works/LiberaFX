@@ -148,6 +148,10 @@ void FLibraSpawnableAssetDetails::CustomizeDetails(IDetailLayoutBuilder& detailB
     {
         AddResourceDetails(detailBuilder, selectedAsset, utilities);
     }
+    // Experimental LFRD 18/19 effect: the same owner approval registers every
+    // CPU entry of the effect at once (LibraCpuRibbonOwnerApproval).
+    const auto effectCpu = selectedAsset && selectedAsset->IsPrivateCpuRibbonEffect() &&
+        selectedAsset->GetPrivateRibbonContract() == ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1;
     auto& category = detailBuilder.EditCategory("LibraPackage",
         LOCTEXT("PackageCategory", "LIBERA FX Package"), ECategoryPriority::Important);
     if (selectedAsset && selectedAsset->IsPrivateRibbonColorPreviewOnly())
@@ -159,7 +163,7 @@ void FLibraSpawnableAssetDetails::CustomizeDetails(IDetailLayoutBuilder& detailB
                     "Experimental PIE vertex-color diagnostic only. This does not display the authored material or textures and is not a shipping asset."))
             ];
     }
-    else if (directCpu)
+    else if (directCpu || effectCpu)
     {
         category.AddCustomRow(LOCTEXT("CpuDirectSearch", "CPU Ribbon direct material experimental"))
             .WholeRowContent()
@@ -169,6 +173,19 @@ void FLibraSpawnableAssetDetails::CustomizeDetails(IDetailLayoutBuilder& detailB
                     "A separate project owner must approve this exact artifact, material and host lifetime. "
                     "Import and approval do not prove a rendered result. Reimport needs fresh artifact approval."))
             ];
+        if (effectCpu)
+        {
+            category.AddCustomRow(LOCTEXT("CpuEffectSearch", "Multi-system CPU Ribbon effect approval"))
+                .WholeRowContent()
+                [
+                    SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("CpuEffectNotice",
+                        "Multi-system effect: registration approves every CPU Ribbon system of this effect together "
+                        "(one digest, every mapped material) and replaces earlier approvals of this asset. "
+                        "GPU Ribbon systems of a mixed effect use their own GPU Ribbon sources. Experimental; unbuilt and unverified. / "
+                        "複数システムeffect: 登録はこのeffectの全CPU Ribbonシステムを同時に承認し（同一digest・全マッピング済み素材）、"
+                        "このアセットの以前の承認を置き換えます。混在effectのGPU RibbonシステムはGPU Ribbonソース側で扱います。実験的・未ビルド・未検証。"))
+                ];
+        }
         const auto input = MakeShared<FCpuOwnerApprovalInput>();
         category.AddCustomRow(LOCTEXT("CpuOwnerProjectSearch", "CPU Ribbon owner project authority"))
             .NameContent()[SNew(STextBlock).Text(LOCTEXT("CpuOwnerProject", "Owner project authority"))]

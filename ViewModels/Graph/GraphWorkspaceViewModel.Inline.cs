@@ -151,6 +151,26 @@ public sealed partial class GraphWorkspaceViewModel
         return workspace;
     }
 
+    internal GraphWorkspaceViewModel WorkspaceAtPath(IReadOnlyList<Guid> path)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (_document._graphPath.SequenceEqual(path)) return _document;
+        var snapshot = _document.CreateSnapshot();
+        var key = string.Join("/", path);
+        if (_document._inlineWorkspaces.TryGetValue(key, out var weak) && weak.TryGetTarget(out var existing))
+        {
+            existing.ReceiveInlineDocument(snapshot);
+            return existing;
+        }
+        var workspace = new GraphWorkspaceViewModel(_history, GroupAssets, NodeDefinitions, _document, path)
+        {
+            _inlineRootDepth = path.Count
+        };
+        workspace.ReceiveInlineDocument(snapshot);
+        _document._inlineWorkspaces[key] = new(workspace);
+        return workspace;
+    }
+
     public bool MaximizeInlineGraph(GraphNodeViewModel node)
     {
         Dispatcher.UIThread.VerifyAccess();

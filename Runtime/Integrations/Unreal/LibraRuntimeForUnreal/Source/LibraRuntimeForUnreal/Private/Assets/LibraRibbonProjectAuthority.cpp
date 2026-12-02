@@ -103,6 +103,78 @@ bool ULibraRibbonProjectAuthority::AuthorizesCpuDirectArtifact(const FGuid& proj
     return true;
 }
 
+bool ULibraRibbonProjectAuthority::AuthorizesCpuDirectEffectArtifact(const FGuid& projectId,
+    const ULibraSpawnableAsset* source, TConstArrayView<FLibraCpuRibbonEffectArtifactKey> entries,
+    const FString& digest, FString& approvedDigest, FString& error) const
+{
+    check(IsInGameThread());
+    approvedDigest.Reset();
+    if (!bCpuDirectImmutableCookedHostApproved || !ProjectId.IsValid() || ProjectId != projectId ||
+        !IsValid(source) || digest.Len() != 64 || entries.IsEmpty() || entries.Num() > 8 ||
+        CpuDirectArtifacts.Num() > 1024)
+    {
+        error = TEXT("CPU Ribbon effect artifact or immutable host is not independently approved.");
+        return false;
+    }
+    for (const auto character : digest)
+    {
+        if (!((character >= TEXT('0') && character <= TEXT('9')) ||
+            (character >= TEXT('a') && character <= TEXT('f'))))
+        {
+            error = TEXT("CPU Ribbon direct artifact digest must be lowercase SHA-256.");
+            return false;
+        }
+    }
+    auto matched = TArray<int32>{};
+    matched.Init(0, entries.Num());
+    auto sourceApprovals = 0;
+    for (const auto& approval : CpuDirectArtifacts)
+    {
+        if (!IsValid(approval.Source) || !approval.SystemId.IsValid() || !approval.RendererId.IsValid() ||
+            !approval.MaterialResourceId.IsValid() || approval.ApprovedSha256.Len() != 64)
+        {
+            error = TEXT("CPU Ribbon direct artifact registry contains an invalid entry.");
+            return false;
+        }
+        if (approval.Source != source)
+        {
+            continue;
+        }
+        ++sourceApprovals;
+        auto found = INDEX_NONE;
+        for (auto index = 0; index < entries.Num(); ++index)
+        {
+            if (entries[index].SystemId == approval.SystemId && entries[index].RendererId == approval.RendererId &&
+                entries[index].MaterialResourceId == approval.MaterialResourceId)
+            {
+                found = index;
+                break;
+            }
+        }
+        if (found == INDEX_NONE || approval.ApprovedSha256 != digest)
+        {
+            error = TEXT("CPU Ribbon effect artifact approval does not match one of its entries.");
+            return false;
+        }
+        ++matched[found];
+    }
+    for (const auto count : matched)
+    {
+        if (count != 1)
+        {
+            error = TEXT("Every CPU Ribbon effect entry needs exactly one independent owner approval.");
+            return false;
+        }
+    }
+    if (sourceApprovals != entries.Num())
+    {
+        error = TEXT("CPU Ribbon effect approvals do not list exactly its entries.");
+        return false;
+    }
+    approvedDigest = digest;
+    return true;
+}
+
 bool ULibraRibbonProjectAuthority::AuthorizesGpuMaterial(const FGuid& projectId, const FGuid& resourceId,
     const ULibraRibbonMaterialAuthority* approval, FString& error) const
 {

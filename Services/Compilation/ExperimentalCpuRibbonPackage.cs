@@ -8,19 +8,21 @@ using LiberaFx.Services.Assets;
 namespace LiberaFx.Services.Compilation;
 
 // Private fixture/adapter path. This is not the Trail/Chain authoring contract.
-internal static class ExperimentalCpuRibbonPackage
+internal static partial class ExperimentalCpuRibbonPackage
 {
     internal sealed record Descriptor(Guid SystemId, Guid RendererId, Guid MaterialResourceId,
         Guid ProjectId, uint Relation, double WidthScale, string Engine, string BindingFormat, string MaterialBinding,
         string? MaterialContract = null, bool Cross = false, FCurveSnapshot? WidthCurve = null,
         CpuRibbonWidthWave? WidthWave = null, CpuRibbonTrailSettings? TrailSettings = null,
-        Guid SpriteRendererId = default, byte[]? SpriteScene = null);
+        Guid SpriteRendererId = default, byte[]? SpriteScene = null, Guid TemplateContainerId = default);
 
     // Explicit Ribbon + Sprite selection for one root CPU system (LFRD 16).
     // SpriteMaterialId is the Sprite's own root Engine Material, or null for
-    // the builtin CPU Sprite material.
+    // the builtin CPU Sprite material. Settings is the Ribbon's own shape
+    // (Chain/Trail, Single/Cross, profile, wave); the Sprite never reads it.
     internal sealed record SharedSpriteSelection(GraphSnapshot RibbonGraph, GraphSnapshot SpriteGraph,
-        Guid MaterialId, int Capacity, double Width, Guid? SpriteMaterialId = null);
+        Guid MaterialId, int Capacity, double Width, Guid? SpriteMaterialId = null,
+        ParticleTopologySettings? Settings = null);
 
     private sealed record SharedSprite(Guid RendererId, byte[] Scene, byte[] CpuPrograms);
 
@@ -33,7 +35,7 @@ internal static class ExperimentalCpuRibbonPackage
     internal const string UnityColorDiagnosticContract = "unity.cpu-vertex-color-diagnostic-v1";
     internal const string GodotColorDiagnosticContract = "godot.cpu-vertex-color-diagnostic-v1";
 
-    private enum Profile { Legacy, DirectMaterial, ColorDiagnostic, CrossMaterial, CrossDiagnostic, WidthMaterial, WidthDiagnostic, WaveMaterial, WaveDiagnostic, TrailMaterial, TrailDiagnostic, EngineColorDiagnostic, SharedSpriteMaterial }
+    private enum Profile { Legacy, DirectMaterial, ColorDiagnostic, CrossMaterial, CrossDiagnostic, WidthMaterial, WidthDiagnostic, WaveMaterial, WaveDiagnostic, TrailMaterial, TrailDiagnostic, EngineColorDiagnostic, SharedSpriteMaterial, ChildMaterial }
 
     private static readonly byte[] EmptyScene = """{"type":"render_config","programSequence":0,"nodes":[]}"""u8.ToArray();
     private static readonly byte[] EmptyGpu = """{"version":4,"programs":[]}"""u8.ToArray();
@@ -86,8 +88,9 @@ internal static class ExperimentalCpuRibbonPackage
             settings.WidthCurve, settings.WidthWave, settings.TrailSettings);
     }
 
-    // Experimental Unreal artifact: one Chain Single Ribbon and one billboard
-    // Sprite (builtin:white texture) drawn from the same root CPU particles.
+    // Experimental Unreal artifact: one Ribbon (Chain or Trail, Single/Cross,
+    // optional width profile and wave) and one billboard Sprite
+    // (builtin:white texture) drawn from the same root CPU particles.
     // Both renderer UUIDs are explicit author choices; nothing is inferred from
     // wiring. The Sprite uses the builtin CPU Sprite material, or its own
     // Engine Material connected to its own material input on the CPU system.
@@ -99,12 +102,61 @@ internal static class ExperimentalCpuRibbonPackage
         if (ribbonRendererId == spriteRendererId)
             throw new InvalidDataException("The Ribbon renderer and the Sprite renderer must be different Sprite Draw nodes.");
         var (sanitized, settings) = RemoveAuthoredDiagnostic(graph, systemId);
-        if (settings is not { Version: ParticleTopology.DiagnosticVersion, Ribbon: ParticleRibbonMode.Single } ||
-            settings.WidthCurve is not null || settings.WidthWave is not null || settings.TrailSettings is not null)
-            throw new InvalidDataException("Ribbon + Sprite supports only the Chain Single Ribbon without width profile, wave or Trail.");
         var system = sanitized.Nodes.SingleOrDefault(node => node.Id == systemId);
         if (system?.ChildGraph is not { } child)
             throw new InvalidDataException("Ribbon + Sprite requires the selected root CPU system.");
+        var (spriteEdges, spriteBoundaryId, spriteMaterialEdge) =
+            ValidateSpriteRole(sanitized, system, ribbonRendererId, spriteRendererId);
+        var spriteMaterialId = spriteMaterialEdge?.SourceNodeId;
+        var ribbonGraph = sanitized with
+        {
+            Nodes = sanitized.Nodes.Where(node => node.Id != spriteMaterialId).Select(node => node.Id == systemId
+                ? node with
+                {
+                    ChildGraph = child with
+                    {
+                        Nodes = child.Nodes.Where(item => item.Id != spriteRendererId && item.Id != spriteBoundaryId).ToArray(),
+                        Connections = child.Connections.Except(spriteEdges).ToArray()
+                    }
+                }
+                : node).ToArray(),
+            Connections = sanitized.Connections.Where(edge => edge != spriteMaterialEdge).ToArray()
+        };
+        var materialId = ValidateGraphProfile(ribbonGraph, systemId, ribbonRendererId);
+        if (spriteMaterialId == materialId)
+            throw new InvalidDataException("The Sprite and the Ribbon need separate Engine Material nodes.");
+        var inputId = child.Connections.Single(edge => edge.TargetNodeId == ribbonRendererId &&
+            edge.TargetPortId == "material").SourceNodeId;
+        // The builtin Sprite drops its empty boundary (unchanged LFRD 16 white
+        // scene); a custom Sprite keeps exactly its boundary and material edge.
+        var spriteChild = child with
+        {
+            Nodes = child.Nodes.Where(item => item.Id != ribbonRendererId && item.Id != inputId &&
+                (spriteMaterialEdge is not null || item.Id != spriteBoundaryId)).ToArray(),
+            Connections = spriteMaterialEdge is null ? [] : spriteEdges
+        };
+        var spriteGraph = sanitized with
+        {
+            Nodes = spriteMaterialEdge is null
+                ? [system with { ChildGraph = spriteChild }]
+                : [system with { ChildGraph = spriteChild },
+                    sanitized.Nodes.Single(node => node.Id == spriteMaterialId)],
+            Connections = spriteMaterialEdge is null ? [] : [spriteMaterialEdge],
+            ResourceIdentities = null
+        };
+        var capacity = SharedSpriteCapacity(system);
+        return new(ribbonGraph, spriteGraph, materialId, capacity, settings.Width, spriteMaterialId, settings);
+    }
+
+    // Shared by root LFRD 16 and Spawnable LFRD 17: the two explicitly
+    // selected Sprite Draws directly inside the system, and the Sprite's own
+    // material boundary/Engine Material in the system's own graph scope.
+    private static (GraphConnectionSnapshot[] SpriteEdges, Guid? BoundaryId, GraphConnectionSnapshot? MaterialEdge)
+        ValidateSpriteRole(GraphSnapshot scope, GraphNodeSnapshot system, Guid ribbonRendererId, Guid spriteRendererId)
+    {
+        var systemId = system.Id;
+        var child = system.ChildGraph ?? throw new InvalidDataException("Ribbon + Sprite requires the selected CPU system.");
+        var sanitized = scope;
         var renderers = child.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)).ToArray();
         if (renderers.Length != 2 ||
             renderers.Any(node => CpuParticleSchema.Name(node.Kind) != "CpuParticleSpriteDraw"))
@@ -151,50 +203,18 @@ internal static class ExperimentalCpuRibbonPackage
             }
             spriteBoundaryId = boundaryId;
         }
-        var spriteMaterialId = spriteMaterialEdge?.SourceNodeId;
-        var ribbonGraph = sanitized with
-        {
-            Nodes = sanitized.Nodes.Where(node => node.Id != spriteMaterialId).Select(node => node.Id == systemId
-                ? node with
-                {
-                    ChildGraph = child with
-                    {
-                        Nodes = child.Nodes.Where(item => item.Id != spriteRendererId && item.Id != spriteBoundaryId).ToArray(),
-                        Connections = child.Connections.Except(spriteEdges).ToArray()
-                    }
-                }
-                : node).ToArray(),
-            Connections = sanitized.Connections.Where(edge => edge != spriteMaterialEdge).ToArray()
-        };
-        var materialId = ValidateGraphProfile(ribbonGraph, systemId, ribbonRendererId);
-        if (spriteMaterialId == materialId)
-            throw new InvalidDataException("The Sprite and the Ribbon need separate Engine Material nodes.");
-        var inputId = child.Connections.Single(edge => edge.TargetNodeId == ribbonRendererId &&
-            edge.TargetPortId == "material").SourceNodeId;
-        // The builtin Sprite drops its empty boundary (unchanged LFRD 16 white
-        // scene); a custom Sprite keeps exactly its boundary and material edge.
-        var spriteChild = child with
-        {
-            Nodes = child.Nodes.Where(item => item.Id != ribbonRendererId && item.Id != inputId &&
-                (spriteMaterialEdge is not null || item.Id != spriteBoundaryId)).ToArray(),
-            Connections = spriteMaterialEdge is null ? [] : spriteEdges
-        };
-        var spriteGraph = sanitized with
-        {
-            Nodes = spriteMaterialEdge is null
-                ? [system with { ChildGraph = spriteChild }]
-                : [system with { ChildGraph = spriteChild },
-                    sanitized.Nodes.Single(node => node.Id == spriteMaterialId)],
-            Connections = spriteMaterialEdge is null ? [] : [spriteMaterialEdge],
-            ResourceIdentities = null
-        };
+        return (spriteEdges, spriteBoundaryId, spriteMaterialEdge);
+    }
+
+    private static int SharedSpriteCapacity(GraphNodeSnapshot system)
+    {
         var capacityParameter = system.Parameters?.SingleOrDefault(parameter => parameter.Id == "capacity");
         var capacity = capacityParameter is null
             ? 1024 : capacityParameter.Value.ValueKind == JsonValueKind.Number &&
                 capacityParameter.Value.TryGetInt32(out var count) ? count : 0;
         if (capacity is < 1 or > SharedSpriteMaxCapacity)
             throw new InvalidDataException($"Ribbon + Sprite requires the CPU system capacity 1..{SharedSpriteMaxCapacity}.");
-        return new(ribbonGraph, spriteGraph, materialId, capacity, settings.Width, spriteMaterialId);
+        return capacity;
     }
 
     internal static (byte[] Package, byte[] Manifest) CompileSharedSpriteDelivery(GraphSnapshot graph,
@@ -239,8 +259,10 @@ internal static class ExperimentalCpuRibbonPackage
         var sceneMaterial = ValidateSharedSpriteScene(scene, systemId, spriteRendererId);
         if (sceneMaterial != expectedSpriteMaterial)
             throw new InvalidDataException("The compiled Sprite material differs from its explicit mapping.");
+        var settings = selection.Settings ?? throw new InvalidDataException("Ribbon + Sprite requires the Ribbon settings.");
         return CompileDeliveryCore(selection.RibbonGraph, resolver, systemId, ribbonRendererId, 1, selection.Width,
-            Profile.SharedSpriteMaterial, shared: new(spriteRendererId, scene, spritePackage.CpuPrograms));
+            Profile.SharedSpriteMaterial, settings.Ribbon == ParticleRibbonMode.Cross, settings.WidthCurve,
+            settings.WidthWave, settings.TrailSettings, new(spriteRendererId, scene, spritePackage.CpuPrograms));
     }
 
     internal static void SaveSharedSpriteDelivery(string path, GraphSnapshot graph, ResourceIdentityResolver resolver,
@@ -387,6 +409,410 @@ internal static class ExperimentalCpuRibbonPackage
         return (binary, manifest);
     }
 
+    // Experimental Unreal LFRD 17: one CPU Chain Ribbon system directly inside
+    // one Spawnable, which may itself be nested in other Spawnables. Every
+    // live instance is a separate Core owner and journal; per-instance values
+    // arrive through Capture/Live stage inputs. Ordinary Spawnable semantics
+    // (nested Spawnables, destroy/signal routes, Delay, root On Destroy) are
+    // kept; the Host retires every scope through the Ribbon barrier. Only the
+    // Ribbon's Spawnable may simulate or draw. Chain or Trail, Single/Cross,
+    // optional width profile and wave; each instance owns its Trail history
+    // and samples wave with its own age (the root's semantics per instance).
+    internal static (Guid RendererId, Guid MaterialNodeId) ValidateChildAuthoredMaterialGraph(GraphSnapshot rootSnapshot,
+        Guid templateId, Guid systemId)
+    {
+        var (sanitized, _, path) = RemoveChildAuthoredSettings(rootSnapshot, templateId, systemId);
+        return ValidateChildGraphProfile(sanitized, path, systemId);
+    }
+
+    internal static (byte[] Package, byte[] Manifest) CompileChildAuthoredMaterialDelivery(GraphSnapshot rootSnapshot,
+        ResourceIdentityResolver resolver, Guid templateId, Guid systemId)
+    {
+        ArgumentNullException.ThrowIfNull(resolver);
+        var (graph, settings, path) = RemoveChildAuthoredSettings(rootSnapshot, templateId, systemId);
+        var (rendererId, materialId) = ValidateChildGraphProfile(graph, path, systemId);
+        return CompileChildDeliveryCore(graph, settings, path, resolver, templateId, systemId, rendererId, materialId, null);
+    }
+
+    // Explicit Ribbon + Sprite selection for one CPU system inside a
+    // Spawnable (LFRD 17 flags bit 3). Same author rules as root LFRD 16:
+    // any Ribbon shape (Chain/Trail, Single/Cross, profile, wave); exactly two Sprite Draws,
+    // both chosen explicitly; the Sprite uses the builtin CPU Sprite material
+    // or its own Engine Material in the same Spawnable. The caller passes the
+    // full root snapshot without renderer-role metadata.
+    internal sealed record ChildSharedSpriteSelection(GraphSnapshot RibbonGraph, GraphSnapshot SpriteGraph,
+        IReadOnlyList<Guid> Path, ParticleTopologySettings Settings, Guid MaterialId, int Capacity,
+        Guid? SpriteMaterialId);
+
+    internal static ChildSharedSpriteSelection ValidateChildSharedSpriteGraph(GraphSnapshot rootSnapshot,
+        Guid templateId, Guid systemId, Guid ribbonRendererId, Guid spriteRendererId)
+    {
+        if (ribbonRendererId == Guid.Empty || spriteRendererId == Guid.Empty)
+            throw new InvalidDataException("Select both the Ribbon renderer and the Sprite renderer explicitly.");
+        if (ribbonRendererId == spriteRendererId)
+            throw new InvalidDataException("The Ribbon renderer and the Sprite renderer must be different Sprite Draw nodes.");
+        var (sanitized, settings, path) = RemoveChildAuthoredSettings(rootSnapshot, templateId, systemId);
+        var scope = sanitized;
+        foreach (var containerId in path)
+        {
+            scope = scope.Nodes.SingleOrDefault(node => node.Id == containerId)?.ChildGraph
+                ?? throw new InvalidDataException("The CPU Ribbon's Spawnable may be nested only inside other Spawnables.");
+        }
+        if (scope.Nodes.SingleOrDefault(node => node.Id == systemId) is not { ChildGraph: { } child } system)
+            throw new InvalidDataException("Ribbon + Sprite requires one CPU particle system directly inside its Spawnable.");
+        var (spriteEdges, spriteBoundaryId, spriteMaterialEdge) =
+            ValidateSpriteRole(scope, system, ribbonRendererId, spriteRendererId);
+        var spriteMaterialId = spriteMaterialEdge?.SourceNodeId;
+        var ribbonScope = scope with
+        {
+            Nodes = scope.Nodes.Where(node => node.Id != spriteMaterialId).Select(node => node.Id == systemId
+                ? node with
+                {
+                    ChildGraph = child with
+                    {
+                        Nodes = child.Nodes.Where(item => item.Id != spriteRendererId && item.Id != spriteBoundaryId).ToArray(),
+                        Connections = child.Connections.Except(spriteEdges).ToArray()
+                    }
+                }
+                : node).ToArray(),
+            Connections = scope.Connections.Where(edge => edge != spriteMaterialEdge).ToArray()
+        };
+        var ribbonGraph = ReplaceSpawnableScope(sanitized, path, 0, ribbonScope);
+        var (rendererId, materialId) = ValidateChildGraphProfile(ribbonGraph, path, systemId);
+        if (rendererId != ribbonRendererId)
+            throw new InvalidDataException("The selected Ribbon renderer is not the Ribbon's Sprite Draw.");
+        if (spriteMaterialId == materialId)
+            throw new InvalidDataException("The Sprite and the Ribbon need separate Engine Material nodes.");
+        // The Sprite graph keeps every Spawnable, route and value input of the
+        // original (identical CPU programs); only the Ribbon renderer, its
+        // material boundary and Engine Material are removed. The builtin
+        // Sprite also drops its empty boundary, as in LFRD 16.
+        var inputId = child.Connections.Single(edge => edge.TargetNodeId == ribbonRendererId &&
+            edge.TargetPortId == "material").SourceNodeId;
+        var inputPort = CpuParticleSchema.PortId(inputId);
+        var droppedSpriteBoundary = spriteMaterialEdge is null ? spriteBoundaryId : null;
+        var spriteScope = scope with
+        {
+            Nodes = scope.Nodes.Where(node => node.Id != materialId).Select(node => node.Id == systemId
+                ? node with
+                {
+                    ChildGraph = child with
+                    {
+                        Nodes = child.Nodes.Where(item => item.Id != ribbonRendererId && item.Id != inputId &&
+                            item.Id != droppedSpriteBoundary).ToArray(),
+                        Connections = child.Connections.Where(edge =>
+                            edge.TargetNodeId != ribbonRendererId && edge.SourceNodeId != ribbonRendererId &&
+                            edge.SourceNodeId != inputId && edge.TargetNodeId != inputId &&
+                            (droppedSpriteBoundary is null || !spriteEdges.Contains(edge))).ToArray()
+                    }
+                }
+                : node).ToArray(),
+            Connections = scope.Connections.Where(edge => edge.SourceNodeId != materialId &&
+                !(edge.TargetNodeId == systemId && edge.TargetPortId == inputPort)).ToArray()
+        };
+        var spriteGraph = ReplaceSpawnableScope(sanitized, path, 0, spriteScope);
+        return new(ribbonGraph, spriteGraph, path, settings, materialId, SharedSpriteCapacity(system), spriteMaterialId);
+    }
+
+    internal static (byte[] Package, byte[] Manifest) CompileChildSharedSpriteDelivery(GraphSnapshot rootSnapshot,
+        ResourceIdentityResolver resolver, Guid templateId, Guid systemId, Guid ribbonRendererId, Guid spriteRendererId)
+    {
+        ArgumentNullException.ThrowIfNull(resolver);
+        var selection = ValidateChildSharedSpriteGraph(rootSnapshot, templateId, systemId, ribbonRendererId, spriteRendererId);
+        if (resolver.Project.Engine != "Unreal" || resolver.Project.ProjectId == Guid.Empty)
+            throw new InvalidDataException("Spawnable Ribbon + Sprite is an experimental Unreal export.");
+        var scope = selection.Path.ToArray();
+        var expectedSpriteMaterial = (string?)null;
+        var context = new ResourceIdentityRenderContext(resolver, requireMappings: true, graph: selection.SpriteGraph);
+        if (selection.SpriteMaterialId is { } spriteMaterialId)
+        {
+            // Same explicit mapping rules as the Ribbon material: one use at
+            // the full Spawnable instance path, no parameter overrides.
+            _ = PrivateRibbonResourceDelivery.ResolveScopedMaterial(resolver, spriteMaterialId, scope);
+            expectedSpriteMaterial = context.ResolvePath(spriteMaterialId, "material:0", "material", "", scope);
+            if (!expectedSpriteMaterial.StartsWith("/Game/", StringComparison.Ordinal) &&
+                !expectedSpriteMaterial.StartsWith("/Engine/", StringComparison.Ordinal))
+                throw new InvalidDataException("The Sprite material mapping must be an Unreal object path.");
+        }
+        var spritePackage = SpawnableGroupPackage.Compile(selection.SpriteGraph, resourceContext: context);
+        if (spritePackage.Templates.Count(item => item.ContainerId == templateId) != 1)
+            throw new InvalidDataException("The Sprite scene does not match the Ribbon's Spawnable.");
+        var spriteTemplate = spritePackage.Templates.Single(item => item.ContainerId == templateId);
+        var root = System.Text.Json.Nodes.JsonNode.Parse(spriteTemplate.RenderConfiguration)?.AsObject()
+            ?? throw new InvalidDataException("Missing Sprite scene.");
+        if (root["cpuParticles"] is not System.Text.Json.Nodes.JsonArray { Count: 1 } draws ||
+            draws[0] is not System.Text.Json.Nodes.JsonObject draw ||
+            !Guid.TryParse(draw["nodeId"]?.GetValue<string>(), out var sceneSystemId) || sceneSystemId != systemId)
+            throw new InvalidDataException("The Sprite scene does not match the selected CPU system.");
+        draw["rendererId"] = spriteRendererId.ToString("D");
+        root["cpuParticleVersion"] = 7;
+        var scene = JsonSerializer.SerializeToUtf8Bytes(root);
+        var sceneMaterial = ValidateSharedSpriteScene(scene, systemId, spriteRendererId);
+        if (sceneMaterial != expectedSpriteMaterial)
+            throw new InvalidDataException("The compiled Sprite material differs from its explicit mapping.");
+        return CompileChildDeliveryCore(selection.RibbonGraph, selection.Settings, selection.Path, resolver,
+            templateId, systemId, ribbonRendererId, selection.MaterialId,
+            new(spriteRendererId, scene, spriteTemplate.CpuPrograms));
+    }
+
+    internal static void SaveChildSharedSpriteDelivery(string path, GraphSnapshot rootSnapshot,
+        ResourceIdentityResolver resolver, Guid templateId, Guid systemId, Guid ribbonRendererId, Guid spriteRendererId)
+    {
+        var (package, manifest) = CompileChildSharedSpriteDelivery(rootSnapshot, resolver, templateId, systemId,
+            ribbonRendererId, spriteRendererId);
+        PrivateRibbonResourceDelivery.WritePair(path, ".lfxp", package, manifest);
+    }
+
+    private static GraphSnapshot ReplaceSpawnableScope(GraphSnapshot graph, IReadOnlyList<Guid> path, int depth,
+        GraphSnapshot replacement)
+    {
+        if (depth == path.Count)
+            return replacement;
+        return graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Id == path[depth] && node.ChildGraph is { } child
+                ? node with { ChildGraph = ReplaceSpawnableScope(child, path, depth + 1, replacement) }
+                : node).ToArray()
+        };
+    }
+
+    private static (byte[] Package, byte[] Manifest) CompileChildDeliveryCore(GraphSnapshot graph,
+        ParticleTopologySettings settings, IReadOnlyList<Guid> path, ResourceIdentityResolver resolver,
+        Guid templateId, Guid systemId, Guid rendererId, Guid materialId, SharedSprite? shared)
+    {
+        if (resolver.Project.Engine != "Unreal" || resolver.Project.ProjectId == Guid.Empty ||
+            !double.IsFinite(settings.Width) || settings.Width < 0 || settings.Width > 10000)
+            throw new InvalidDataException("Spawnable CPU Ribbon is an experimental Unreal export; the target or width is unsupported.");
+        if (graph.ResourceIdentities is { } identities && !ResourceIdentityStore.ContentEquals(identities, resolver.Document))
+            throw new InvalidDataException("Spawnable CPU Ribbon resource snapshot differs from the graph.");
+        // The material scope is the Spawnable chain from the root down to the
+        // Ribbon's Spawnable, exactly as BuildScope nests resource contexts.
+        var scope = path.ToArray();
+        var delivery = PrivateRibbonResourceDelivery.ResolveScopedMaterial(resolver, materialId, scope);
+        if (delivery.Binding is not { } binding || binding.Format != "unreal.object-path")
+            throw new InvalidDataException("Spawnable CPU Ribbon material binding is unavailable or unsupported.");
+        var context = new ResourceIdentityRenderContext(resolver, requireMappings: true, graph: graph);
+        var package = SpawnableGroupPackage.Compile(graph, resourceContext: context);
+        var parentId = path.Count > 1 ? path[^2] : (Guid?)null;
+        if (package.Templates.Count(item => item.ContainerId == templateId) != 1 ||
+            package.Templates.Single(item => item.ContainerId == templateId) is not { } template ||
+            template.ParentContainerId != parentId ||
+            package.CpuPrograms.Length != 0 || package.RootGpuContainers.Count != 0 ||
+            package.RootGpuPrograms.Length != 0 && !package.RootGpuPrograms.AsSpan().SequenceEqual(EmptyGpu) ||
+            package.GameIoPorts.Count != 0)
+            throw new InvalidDataException("Spawnable CPU Ribbon supports one CPU system in one Spawnable and no root particles, GPU scopes or Game I/O.");
+        if (shared is not null && !template.CpuPrograms.AsSpan().SequenceEqual(shared.CpuPrograms))
+            throw new InvalidDataException("Ribbon + Sprite renderers must read identical CPU particle programs.");
+        foreach (var item in package.Templates)
+        {
+            if (item.GpuContainers.Count != 0 ||
+                item.GpuPrograms.Length != 0 && !item.GpuPrograms.AsSpan().SequenceEqual(EmptyGpu) ||
+                item.ContainerId != templateId && item.CpuPrograms.Length != 0)
+                throw new InvalidDataException("Spawnable CPU Ribbon cannot export because another Spawnable simulates GPU or CPU particles; only the Ribbon's Spawnable may hold particles.");
+            if (item.ContainerId != templateId)
+                ValidateNoRootRender(item.RenderConfiguration);
+        }
+        ValidateNoRootRender(package.RootRenderConfiguration);
+        ValidateScene(template.RenderConfiguration, systemId,
+            context.ResolvePath(materialId, "material:0", "material", "", scope));
+        var descriptor = new Descriptor(systemId, rendererId, delivery.Use.ResourceId, resolver.Project.ProjectId,
+            1, settings.Width, resolver.Project.Engine, binding.Format, binding.Value, DirectMaterialContract,
+            settings.Ribbon == ParticleRibbonMode.Cross, settings.WidthCurve, settings.WidthWave,
+            settings.TrailSettings, shared?.RendererId ?? default, shared?.Scene, templateId);
+        // Every scene was verified above: only the Ribbon template draws, and
+        // its draw is carried by the descriptor, so all scenes become the
+        // canonical empty scene the reader checks byte-for-byte.
+        var binary = Serialize(package with
+        {
+            RootRenderConfiguration = EmptyScene,
+            Templates = package.Templates.Select(item => item with { RenderConfiguration = EmptyScene }).ToArray()
+        }, descriptor);
+        var manifest = PrivateRibbonResourceDelivery.CreateScopedManifest(binary, resolver.Project,
+            systemId, rendererId, delivery, DirectMaterialContract, scope);
+        return (binary, manifest);
+    }
+
+    internal static void SaveChildAuthoredMaterialDelivery(string path, GraphSnapshot rootSnapshot,
+        ResourceIdentityResolver resolver, Guid templateId, Guid systemId)
+    {
+        var (package, manifest) = CompileChildAuthoredMaterialDelivery(rootSnapshot, resolver, templateId, systemId);
+        PrivateRibbonResourceDelivery.WritePair(path, ".lfxp", package, manifest);
+    }
+
+    private static (GraphSnapshot Sanitized, ParticleTopologySettings Settings, IReadOnlyList<Guid> Path)
+        RemoveChildAuthoredSettings(GraphSnapshot graph, Guid templateId, Guid systemId)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        GraphValidator.ValidateDocument(graph);
+        var drafts = ParticleTopology.DescribeDrafts(graph);
+        if (drafts.Count != 1 || drafts[0].NodeId != systemId || systemId == Guid.Empty ||
+            drafts[0].ContainerPath.Count == 0 || drafts[0].ContainerPath[^1] != templateId ||
+            drafts[0].Backend != ParticleTopologyBackend.CPU || !HasAuthoredMaterialSource(drafts[0].Settings))
+            throw new InvalidDataException("Enable the CPU Ribbon on exactly one CPU particle system placed directly inside the selected Spawnable.");
+        var path = drafts[0].ContainerPath.ToArray();
+        var settings = drafts[0].Settings;
+        GraphSnapshot Sanitize(GraphSnapshot scope, int depth)
+        {
+            if (depth == path.Length)
+            {
+                return scope with
+                {
+                    Nodes = scope.Nodes.Select(node => node.Id == systemId
+                        ? node with { Parameters = node.Parameters?.Where(parameter =>
+                            parameter.Id != ParticleTopology.ParameterId).ToArray() }
+                        : node).ToArray()
+                };
+            }
+            if (scope.Nodes.SingleOrDefault(node => node.Id == path[depth]) is not
+                { Kind: GraphNodeKind.SpawnableGroup, GroupAsset: null, ChildGraph: { } child } container)
+                throw new InvalidDataException("The CPU Ribbon's Spawnable may be nested only inside other Spawnables (not groups or group assets).");
+            return scope with
+            {
+                Nodes = scope.Nodes.Select(node => node.Id == container.Id
+                    ? container with { ChildGraph = Sanitize(child, depth + 1) }
+                    : node).ToArray()
+            };
+        }
+        return (Sanitize(graph, 0), settings, path);
+    }
+
+    // Visits the root and every Spawnable scope (not particle systems).
+    private static IEnumerable<(GraphSnapshot Scope, Guid? ContainerId)> SpawnableScopes(GraphSnapshot graph,
+        Guid? containerId = null)
+    {
+        yield return (graph, containerId);
+        foreach (var node in graph.Nodes.Where(node => node.Kind == GraphNodeKind.SpawnableGroup &&
+            node.ChildGraph is not null))
+        {
+            foreach (var nested in SpawnableScopes(node.ChildGraph!, node.Id))
+                yield return nested;
+        }
+    }
+
+    private static (Guid RendererId, Guid MaterialNodeId) ValidateChildGraphProfile(GraphSnapshot graph,
+        IReadOnlyList<Guid> path, Guid systemId)
+    {
+        GraphValidator.ValidateDocument(graph);
+        ParticleTopology.RejectUnsupported(graph);
+        if (ResourceIdentityExport.HasEmbeddedMetadata(graph))
+            throw new InvalidDataException("Spawnable CPU Ribbon does not support embedded resource mappings.");
+        if (path.Count == 0)
+            throw new InvalidDataException("Spawnable CPU Ribbon requires its CPU system inside a Spawnable.");
+        var templateId = path[^1];
+        var child = default(GraphSnapshot);
+        foreach (var (scope, containerId) in SpawnableScopes(graph))
+        {
+            // Other Spawnables may carry lifecycle, routes, Delay and nested
+            // Spawnables, but nothing that simulates, draws or reaches Game I/O.
+            if (scope.Nodes.Any(node => node.GroupAsset is not null ||
+                    node.ChildGraph is not null && node.Kind != GraphNodeKind.SpawnableGroup &&
+                    !(containerId == templateId && node.Id == systemId) ||
+                    ParticleTopology.IsContainer(node.Kind) && !(containerId == templateId && node.Id == systemId)))
+                throw new InvalidDataException("Spawnable CPU Ribbon allows only Spawnables as groups and only its one CPU system as a particle system; remove other groups, group assets and particle systems.");
+            if (scope.Nodes.Any(node => GameIoSchema.IsNode(node.Kind)))
+                throw new InvalidDataException("Spawnable CPU Ribbon does not support Game I/O; pass per-instance values through Spawnable inputs (Capture or Live).");
+            if (containerId == templateId)
+                child = scope;
+        }
+        var parent = graph;
+        for (var depth = 0; depth < path.Count; ++depth)
+        {
+            if (parent.Nodes.SingleOrDefault(node => node.Id == path[depth]) is not
+                { Kind: GraphNodeKind.SpawnableGroup, GroupAsset: null, ChildGraph: { } next })
+                throw new InvalidDataException("The CPU Ribbon's Spawnable may be nested only inside other Spawnables.");
+            parent = next;
+        }
+        if (child is null || !ReferenceEquals(child, parent) ||
+            child.Nodes.SingleOrDefault(node => node.Id == systemId) is not { ChildGraph: { } system } systemNode ||
+            !CpuParticleSchema.IsContainer(systemNode.Kind) || systemNode.GroupAsset is not null)
+            throw new InvalidDataException("Spawnable CPU Ribbon requires one CPU particle system directly inside its Spawnable.");
+        var renderers = system.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)).ToArray();
+        if (renderers.Length != 1 || renderers[0].Id == Guid.Empty ||
+            CpuParticleSchema.Name(renderers[0].Kind) != "CpuParticleSpriteDraw")
+            throw new InvalidDataException("Spawnable CPU Ribbon requires exactly one Sprite Draw renderer in its CPU system.");
+        var rendererId = renderers[0].Id;
+        if (system.Nodes.Count != 4 || system.Connections.Count != 1 ||
+            system.Nodes.Count(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial") != 1 ||
+            system.Nodes.Count(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn") != 1 ||
+            system.Nodes.Count(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate") != 1 ||
+            system.Nodes.Where(node => CpuParticleSchema.IsStage(node.Kind)).Any(stage =>
+                stage.ChildGraph is null || stage.ChildGraph.Nodes.Any(node =>
+                    CpuParticleSchema.IsBoundary(node.Kind) && !IsChildValueInput(node.Kind) ||
+                    GameIoSchema.IsNode(node.Kind) ||
+                    node.ChildGraph is not null || node.GroupAsset is not null ||
+                    !GraphNodeDefinition.Core.Any(definition => definition.Kind == node.Kind))))
+            throw new InvalidDataException("Spawnable CPU Ribbon supports only Particle Input Float/Bool/Vector3/Vector4 as stage I/O; signal, mesh and output boundaries, particle events, nested scopes and project-defined stage nodes are not supported yet.");
+        var valueInputs = system.Nodes.Where(node => CpuParticleSchema.IsStage(node.Kind))
+            .SelectMany(stage => stage.ChildGraph!.Nodes.Where(node => IsChildValueInput(node.Kind)))
+            .Select(node => CpuParticleSchema.PortId(node.Id)).ToHashSet(StringComparer.Ordinal);
+        var materialEdge = system.Connections.Where(edge => edge.TargetNodeId == rendererId &&
+            edge.TargetPortId == "material").ToArray();
+        if (materialEdge.Length != 1 || materialEdge[0].SourcePortId != "value" ||
+            system.Nodes.SingleOrDefault(node => node.Id == materialEdge[0].SourceNodeId) is not { } input ||
+            CpuParticleSchema.Name(input.Kind) != "CpuParticleInputMaterial")
+            throw new InvalidDataException("Spawnable CPU Ribbon requires an explicit material input.");
+        // Capture/Live values reach the particles only as stage value inputs;
+        // the source is evaluated in the owning Spawnable instance program.
+        var materialPort = CpuParticleSchema.PortId(input.Id);
+        var outer = child.Connections.Where(edge => edge.TargetNodeId == systemId || edge.SourceNodeId == systemId).ToArray();
+        if (outer.Any(edge => edge.SourceNodeId == systemId || edge.TargetPortId != materialPort &&
+                !valueInputs.Contains(edge.TargetPortId)))
+            throw new InvalidDataException("Spawnable CPU Ribbon accepts only its Engine Material and Particle Input value ports as system connections; system outputs, renderer references, emission, rate and signal inputs are not supported yet.");
+        var materialEdges = outer.Where(edge => edge.TargetPortId == materialPort).ToArray();
+        if (materialEdges.Length != 1 || materialEdges[0].SourcePortId != "value" ||
+            child.Nodes.SingleOrDefault(node => node.Id == materialEdges[0].SourceNodeId) is not { } material ||
+            GraphNodeDefinition.Find(material.Kind)?.TypeName != "EngineMaterial")
+            throw new InvalidDataException("Spawnable CPU Ribbon requires an explicit Engine Material inside the same Spawnable.");
+        if (outer.Where(edge => edge.TargetPortId != materialPort).Any(edge =>
+                child.Nodes.SingleOrDefault(node => node.Id == edge.SourceNodeId) is not { } source ||
+                source.Id == systemId || ParticleTopology.IsContainer(source.Kind) ||
+                !GraphNodeDefinition.Core.Any(definition => definition.Kind == source.Kind)))
+            throw new InvalidDataException("Spawnable CPU Ribbon value inputs must come from built-in nodes in the same Spawnable, such as its Capture or Live inputs.");
+        return (rendererId, material.Id);
+    }
+
+    private static bool IsChildValueInput(GraphNodeKind kind) => CpuParticleSchema.Name(kind) is
+        "CpuParticleInputFloat" or "CpuParticleInputBool" or "CpuParticleInputVector3" or "CpuParticleInputVector4";
+
+    // The root scene and every non-Ribbon template scene of LFRD 17 must not
+    // draw anything (templates are compiled by the same BuildScope path); each
+    // is replaced with
+    // the canonical empty scene so the reader can verify it byte-for-byte.
+    // Traced compiler output for a root that holds only the Spawnable:
+    // RenderProgramBindings.CreateSceneForPackage emits type/programSequence 0/
+    // nodes [] (GPU transform/emitter/burst/rate, procedural and generated
+    // texture properties only when non-empty), and CpuParticleCompilation
+    // .AddDraws appends cpuParticleVersion 1 with an empty cpuParticles list
+    // because Contains() sees the child CPU system while CollectDraws skips
+    // Spawnables. Anything else would be a renderer this export would discard,
+    // so it is rejected instead of being replaced.
+    private static void ValidateNoRootRender(byte[] scene)
+    {
+        using var document = JsonDocument.Parse(scene);
+        var root = document.RootElement;
+        var empty = root.ValueKind == JsonValueKind.Object &&
+            root.EnumerateObject().All(property => property.Name is
+                "type" or "programSequence" or "nodes" or "cpuParticles" or "cpuParticleVersion") &&
+            root.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String &&
+            type.GetString() == "render_config" &&
+            root.TryGetProperty("programSequence", out var sequence) && sequence.ValueKind == JsonValueKind.Number &&
+            sequence.TryGetInt64(out var sequenceValue) && sequenceValue == 0 &&
+            root.TryGetProperty("nodes", out var nodes) && nodes.ValueKind == JsonValueKind.Array &&
+            nodes.GetArrayLength() == 0;
+        var particles = default(JsonElement);
+        var version = default(JsonElement);
+        var hasParticles = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("cpuParticles", out particles);
+        var hasVersion = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("cpuParticleVersion", out version);
+        if (empty && (hasParticles || hasVersion))
+        {
+            empty = hasParticles && hasVersion &&
+                particles.ValueKind == JsonValueKind.Array && particles.GetArrayLength() == 0 &&
+                version.ValueKind == JsonValueKind.Number && version.TryGetInt64(out var versionValue) && versionValue == 1;
+        }
+        if (!empty)
+            throw new InvalidDataException("Spawnable CPU Ribbon cannot export because the root graph or another Spawnable produces renderers or render data outside the Ribbon's Spawnable; move them into that Spawnable or remove them.");
+    }
+
     internal static Guid ValidateGraphProfile(GraphSnapshot graph, Guid systemId, Guid rendererId)
     {
         ArgumentNullException.ThrowIfNull(graph);
@@ -509,6 +935,7 @@ internal static class ExperimentalCpuRibbonPackage
             writer.Write((ushort)(descriptor.MaterialContract switch
             {
                 null => 1,
+                DirectMaterialContract when descriptor.TemplateContainerId != Guid.Empty => 17,
                 DirectMaterialContract when descriptor.SpriteScene is not null => 16,
                 DirectMaterialContract => descriptor.TrailSettings is not null ? 10 : descriptor.WidthWave is not null ? 8 : descriptor.WidthCurve is not null ? 6 : descriptor.Cross ? 4 : 2,
                 ColorDiagnosticContract => descriptor.TrailSettings is not null ? 11 : descriptor.WidthWave is not null ? 9 : descriptor.WidthCurve is not null ? 7 : descriptor.Cross ? 5 : 3,
@@ -517,9 +944,12 @@ internal static class ExperimentalCpuRibbonPackage
             }));
             writer.Write((ushort)0);
             writer.Write(descriptor.TrailSettings is null ? 1u : 2u);
-            var extended = descriptor.TrailSettings is not null ||
+            var extended = descriptor.TrailSettings is not null || descriptor.TemplateContainerId != Guid.Empty ||
+                descriptor.SpriteScene is not null ||
                 (descriptor.MaterialContract is UnityColorDiagnosticContract or GodotColorDiagnosticContract);
-            writer.Write((descriptor.Cross ? 1u : 0u) | (extended && descriptor.WidthCurve is not null ? 2u : 0u) | (extended && descriptor.WidthWave is not null ? 4u : 0u));
+            var childSprite = descriptor.TemplateContainerId != Guid.Empty && descriptor.SpriteScene is not null;
+            writer.Write((descriptor.Cross ? 1u : 0u) | (extended && descriptor.WidthCurve is not null ? 2u : 0u) |
+                (extended && descriptor.WidthWave is not null ? 4u : 0u) | (childSprite ? 8u : 0u));
             foreach (var id in new[] { descriptor.SystemId, descriptor.RendererId, descriptor.MaterialResourceId, descriptor.ProjectId })
                 writer.Write(id.ToByteArray(bigEndian: true));
             writer.Write(descriptor.Relation);
@@ -562,6 +992,8 @@ internal static class ExperimentalCpuRibbonPackage
                 writer.Write(spriteScene.Length);
                 writer.Write(spriteScene);
             }
+            if (descriptor.TemplateContainerId != Guid.Empty)
+                writer.Write(descriptor.TemplateContainerId.ToByteArray(bigEndian: true));
         }
         var sectionBytes = section.ToArray();
         if (baseBytes.Length > MaxBlob || sectionBytes.Length > MaxBlob ||
@@ -630,6 +1062,10 @@ internal static class ExperimentalCpuRibbonPackage
         ReadOnlySpan<byte> bytes, EngineProjectIdentity target, string bindingFormat) =>
         DeserializeCore(bytes, target, bindingFormat, Profile.SharedSpriteMaterial);
 
+    internal static (SpawnableGroupPackage Package, Descriptor Descriptor) DeserializeChildMaterial(
+        ReadOnlySpan<byte> bytes, EngineProjectIdentity target, string bindingFormat) =>
+        DeserializeCore(bytes, target, bindingFormat, Profile.ChildMaterial);
+
     private static (SpawnableGroupPackage Package, Descriptor Descriptor) DeserializeCore(
         ReadOnlySpan<byte> bytes, EngineProjectIdentity target, string bindingFormat, Profile profile)
     {
@@ -649,7 +1085,8 @@ internal static class ExperimentalCpuRibbonPackage
             var widthProfile = profile is Profile.WidthMaterial or Profile.WidthDiagnostic or Profile.WaveMaterial or Profile.WaveDiagnostic;
             var widthWave = profile is Profile.WaveMaterial or Profile.WaveDiagnostic;
             var sharedSprite = profile == Profile.SharedSpriteMaterial;
-            var section = ReadBlob(reader, sharedSprite ? 8192 : widthProfile || trail ? 4096 : 1024);
+            var childScope = profile == Profile.ChildMaterial;
+            var section = ReadBlob(reader, sharedSprite || childScope ? 8192 : widthProfile || trail ? 4096 : 1024);
             if (stream.Position != stream.Length) throw new InvalidDataException("Unexpected package data.");
             var package = SpawnableGroupPackageBinary.Deserialize(baseBytes);
             if (!SpawnableGroupPackageBinary.Serialize(package).AsSpan().SequenceEqual(baseBytes))
@@ -671,15 +1108,26 @@ internal static class ExperimentalCpuRibbonPackage
                     Profile.TrailMaterial => 10,
                     Profile.TrailDiagnostic => 11,
                     Profile.SharedSpriteMaterial => 16,
+                    Profile.ChildMaterial => 17,
                     _ => 0
                 }) ||
-                fields.ReadUInt16() != 0 || fields.ReadUInt32() != (trail ? 2u : 1u))
+                fields.ReadUInt16() != 0)
+                throw new InvalidDataException("Unsupported private CPU Ribbon policy.");
+            // LFRD 17 selects Trail by policy 2 (like schemas 10/11) instead of
+            // by schema number.
+            var policy = fields.ReadUInt32();
+            if ((childScope || sharedSprite) && policy == 2u) trail = true;
+            if (policy != (trail ? 2u : 1u))
                 throw new InvalidDataException("Unsupported private CPU Ribbon policy.");
             var flags = fields.ReadUInt32();
-            if (trail ? (flags & ~7u) != 0 || (flags & 4u) != 0 && (flags & 2u) == 0 :
+            // LFRD 16 bits 0..2 and LFRD 17 bits 0..3 (bit 3 shared Sprite)
+            // combine freely with Chain/Trail; wave still requires a profile.
+            if (childScope ? (flags & ~15u) != 0 || (flags & 4u) != 0 && (flags & 2u) == 0 :
+                trail || sharedSprite ? (flags & ~7u) != 0 || (flags & 4u) != 0 && (flags & 2u) == 0 :
                 widthProfile ? flags > 1 : flags != (profile is Profile.CrossMaterial or Profile.CrossDiagnostic ? 1u : 0u))
                 throw new InvalidDataException("Unsupported private CPU Ribbon flags.");
-            if (trail) { widthProfile = (flags & 2u) != 0; widthWave = (flags & 4u) != 0; }
+            if (childScope) { widthProfile = (flags & 2u) != 0; widthWave = (flags & 4u) != 0; sharedSprite = (flags & 8u) != 0; }
+            if (trail || sharedSprite) { widthProfile = (flags & 2u) != 0; widthWave = (flags & 4u) != 0; }
             Guid Id() { var b = fields.ReadBytes(16); if (b.Length != 16) throw new EndOfStreamException(); return new Guid(b, bigEndian: true); }
             var descriptor = new Descriptor(Id(), Id(), Id(), Id(), fields.ReadUInt32(), fields.ReadDouble(),
                 ReadText(fields, 32), ReadText(fields, 128), ReadText(fields, 512),
@@ -726,9 +1174,16 @@ internal static class ExperimentalCpuRibbonPackage
                     throw new InvalidDataException("Invalid Ribbon + Sprite scene length.");
                 descriptor = descriptor with { SpriteRendererId = spriteRendererId, SpriteScene = fields.ReadBytes(sceneLength) };
             }
+            if (childScope)
+            {
+                var templateId = Id();
+                if (templateId == Guid.Empty)
+                    throw new InvalidDataException("Invalid Spawnable CPU Ribbon template.");
+                descriptor = descriptor with { TemplateContainerId = templateId };
+            }
             if (sectionStream.Position != sectionStream.Length || target.ProjectId != descriptor.ProjectId ||
                 target.Engine != descriptor.Engine || bindingFormat != descriptor.BindingFormat ||
-                (profile is Profile.DirectMaterial or Profile.CrossMaterial or Profile.WidthMaterial or Profile.WaveMaterial or Profile.TrailMaterial or Profile.SharedSpriteMaterial) && descriptor.MaterialContract != DirectMaterialContract ||
+                (profile is Profile.DirectMaterial or Profile.CrossMaterial or Profile.WidthMaterial or Profile.WaveMaterial or Profile.TrailMaterial or Profile.SharedSpriteMaterial or Profile.ChildMaterial) && descriptor.MaterialContract != DirectMaterialContract ||
                 (profile is Profile.ColorDiagnostic or Profile.CrossDiagnostic or Profile.WidthDiagnostic or Profile.WaveDiagnostic or Profile.TrailDiagnostic) && descriptor.MaterialContract != ColorDiagnosticContract)
                 throw new InvalidDataException("Private CPU Ribbon target or section mismatch.");
             Validate(package, descriptor);
@@ -757,19 +1212,23 @@ internal static class ExperimentalCpuRibbonPackage
             d.TrailSettings is not null && (d.Relation != 1 || d.MaterialContract is null) ||
             d.SystemId == Guid.Empty || d.RendererId == Guid.Empty || d.MaterialResourceId == Guid.Empty ||
             d.ProjectId == Guid.Empty || d.Relation == 0 || !double.IsFinite(d.WidthScale) ||
-            d.WidthScale < 0 || d.WidthScale > 10000 || package.Templates.Count != 0 ||
-            package.RootGpuContainers.Count != 0 || package.DestroyRoutes.Count != 0 ||
-            package.SignalRoutes.Count != 0 || package.GameIoPorts.Count != 0 || package.HasDeferredSignals ||
-            package.HasChildDeferredSignals || package.OnStartNodeId is not null || package.OnDestroyNodeId is not null ||
-            !IsEmptyParent(package.ParentBytecode) ||
+            d.WidthScale < 0 || d.WidthScale > 10000 ||
+            package.RootGpuContainers.Count != 0 || package.GameIoPorts.Count != 0 ||
+            // Spawnable lifecycle (routes, child Delay, root On Destroy) is
+            // only meaningful, and only accepted, with child scopes (LFRD 17).
+            d.TemplateContainerId == Guid.Empty && (package.DestroyRoutes.Count != 0 ||
+                package.SignalRoutes.Count != 0 || package.HasChildDeferredSignals ||
+                package.OnDestroyNodeId is not null) ||
             !package.RootRenderConfiguration.AsSpan().SequenceEqual(EmptyScene) ||
             package.RootGpuPrograms.Length != 0 && !package.RootGpuPrograms.AsSpan().SequenceEqual(EmptyGpu) ||
-            !HasCpuProfile(package.CpuPrograms, d.SystemId))
+            (d.TemplateContainerId == Guid.Empty
+                ? package.Templates.Count != 0 || package.HasDeferredSignals || package.OnStartNodeId is not null ||
+                  !IsEmptyParent(package.ParentBytecode) || !HasCpuProfile(package.CpuPrograms, d.SystemId)
+                : !IsChildPackage(package, d)))
             throw new InvalidDataException("Invalid private root CPU Ribbon package.");
         if (d.SpriteScene is not null || d.SpriteRendererId != Guid.Empty)
         {
-            if (d.SpriteScene is null || d.MaterialContract != DirectMaterialContract || d.Cross ||
-                d.WidthCurve is not null || d.WidthWave is not null || d.TrailSettings is not null ||
+            if (d.SpriteScene is null || d.MaterialContract != DirectMaterialContract ||
                 d.Relation != 1 || d.SpriteRendererId == Guid.Empty || d.SpriteRendererId == d.RendererId ||
                 d.SpriteRendererId == d.SystemId || d.SpriteRendererId == d.MaterialResourceId)
                 throw new InvalidDataException("Invalid Ribbon + Sprite descriptor.");
@@ -784,6 +1243,19 @@ internal static class ExperimentalCpuRibbonPackage
         ValidateText(d.MaterialBinding, 512);
         if (d.MaterialContract is not null) ValidateText(d.MaterialContract, 128);
     }
+
+    // LFRD 17: exactly the one root-level template carries the CPU system.
+    private static bool IsChildPackage(SpawnableGroupPackage package, Descriptor d) =>
+        d.MaterialContract == DirectMaterialContract && d.Relation == 1 &&
+        d.TemplateContainerId != d.SystemId && d.TemplateContainerId != d.RendererId &&
+        package.CpuPrograms.Length == 0 &&
+        package.Templates.Count(item => item.ContainerId == d.TemplateContainerId) == 1 &&
+        package.Templates.All(item => item.GpuContainers.Count == 0 &&
+            item.RenderConfiguration.AsSpan().SequenceEqual(EmptyScene) &&
+            (item.GpuPrograms.Length == 0 || item.GpuPrograms.AsSpan().SequenceEqual(EmptyGpu)) &&
+            (item.ContainerId == d.TemplateContainerId
+                ? HasCpuProfile(item.CpuPrograms, d.SystemId)
+                : item.CpuPrograms.Length == 0));
 
     private static void ValidateText(string text, int limit)
     {

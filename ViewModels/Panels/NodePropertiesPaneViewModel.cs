@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Mvvm.Controls;
 using LiberaFx.Models.Appearance;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Extensions;
 using LiberaFx.Services.Gpu;
@@ -74,43 +75,70 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     }
     public bool HasCpuRibbonDiagnostic => ShowCpuRibbonDiagnostic &&
         ParticleTopology.Read(_node!.Parameters) is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion };
+    private bool HasSharedCpuRibbon => _node is not null && ShowCpuRibbonDiagnostic &&
+        CpuParticleSchema.TryResolveSharedRendererRoles(_graph.CreateCurrentSnapshot(), _node.Id, out _, out _, out _);
     public bool CanChangeCpuRibbonDiagnostic => ShowCpuRibbonDiagnostic && _node is not null &&
-        _graph.Nodes.Contains(_node) && !_graph.IsReadOnly && !_node.IsLocked &&
+        !HasSharedCpuRibbon && _graph.Nodes.Contains(_node) && !_graph.IsReadOnly && !_node.IsLocked &&
         !_node.IsParameterLocked(ParticleTopology.ParameterId) &&
-        (HasCpuRibbonDiagnostic || _graph.IsRootGraph && ParticleTopology.Read(_node.Parameters) is null);
+        (HasCpuRibbonDiagnostic || _graph.IsRibbonAuthoringScope && ParticleTopology.Read(_node.Parameters) is null);
     public string CpuRibbonDiagnosticAction => LocalizationService.Shared.Get(
         HasCpuRibbonDiagnostic ? "Cpu.Diagnostic.Disable" : "Cpu.Diagnostic.Enable");
     public IRelayCommand ToggleCpuRibbonDiagnosticCommand { get; }
     public bool ShowGpuRibbonDiagnostic => _node is not null &&
         GpuParticleEditorService.IsGpu(_node.Definition.Kind);
     public bool HasGpuRibbonDiagnostic => ShowGpuRibbonDiagnostic &&
-        GpuParticleEditorService.ReadState(_node!).Program is { Version: 2 } program &&
+        GpuParticleEditorService.ReadState(_node!).Program is { Version: 2 or 3 } program &&
         program.Flow.Any(flow => flow.Kind == LibraGpu.Core.FlowKind.RenderRibbon && flow.RendererId is not null);
-    public bool CanEnableGpuRibbonDiagnostic => ShowGpuRibbonDiagnostic && _graph.IsRootGraph && !HasGpuRibbonDiagnostic &&
+    public bool CanEnableGpuRibbonDiagnostic => ShowGpuRibbonDiagnostic &&
+        (_graph.IsRootGraph || _graph.ContainingSpawnable is not null) && !HasGpuRibbonDiagnostic &&
         _node is not null && _graph.Nodes.Contains(_node) && !_graph.IsReadOnly && !_node.IsLocked &&
         !_node.IsParameterLocked(GpuParticleEditorService.ParameterId);
     public bool ShowRibbonDiagnostic => ShowCpuRibbonDiagnostic || ShowGpuRibbonDiagnostic;
     public bool HasRibbonDiagnostic => HasCpuRibbonDiagnostic || HasGpuRibbonDiagnostic;
     public ICommand? ExportRibbonDiagnosticCommand { get; }
+    public ICommand? ExportRibbonMaterialCommand { get; }
+    public ICommand? ExportGpuSpawnableRibbonCommand { get; }
+    public ICommand? ExportCpuRibbonEffectCommand { get; }
+    public bool CanExportCpuRibbonEffect => ExperimentalCpuRibbonAuthoring.EffectExportAvailable;
+    public bool ShowCpuRibbonEffectPending => HasCpuRibbonDiagnostic && !CanExportCpuRibbonEffect;
+    public string CpuRibbonEffectHelp => LocalizationService.Shared.Get(!CanExportCpuRibbonEffect
+        ? "SharedRibbon.EffectPending" : ExperimentalCpuRibbonAuthoring.MixedExportAvailable
+            ? "SharedRibbon.MixedHelp" : "SharedRibbon.EffectHelp");
+    public bool ShowRootRibbonColorTest => _graph.IsRootGraph;
+    public bool ShowRootRibbonSelectionHint => ShowRootRibbonColorTest && !CanExportRibbonDiagnostic &&
+        !HasSharedCpuRibbon &&
+        !(ShowGpuRibbonDiagnostic && HasGpuRibbonDiagnostic &&
+          GpuParticleEditorService.ReadState(_node!).Program.SharedTopology is not null);
+    public bool ShowSpawnableRibbonMaterialExport => _graph.IsSpawnableOnlyGraph && HasCpuRibbonDiagnostic;
+    public bool ShowGpuSpawnableRibbonExport => _graph.IsRibbonAuthoringScope && HasGpuRibbonDiagnostic;
+    public bool CanExportSpawnableRibbonMaterial => ShowSpawnableRibbonMaterialExport &&
+        (!HasSharedCpuRibbon || CpuParticleSchema.SpawnableSharedRendererExportAvailable) &&
+        ExportRibbonMaterialCommand is not null && _graph.SelectedNodes.Count == 1 && ReferenceEquals(_graph.SelectedNode, _node);
     public bool CanExportRibbonDiagnostic => ExportRibbonDiagnosticCommand is not null && HasRibbonDiagnostic &&
-        _graph.IsRootGraph && _graph.SelectedNodes.Count == 1 && ReferenceEquals(_graph.SelectedNode, _node);
+        _graph.IsRootGraph && _graph.SelectedNodes.Count == 1 && ReferenceEquals(_graph.SelectedNode, _node) &&
+        !HasSharedCpuRibbon &&
+        (!ShowGpuRibbonDiagnostic || GpuParticleEditorService.ReadState(_node!).Program.SharedTopology is null);
     public string RibbonTopologyStatus => LocalizationService.Shared.Get(
         HasCpuRibbonTrail || HasGpuRibbonTrail ? "Particle.RibbonTopology.Trail" : "Particle.RibbonTopology.Chain");
-    public string RibbonDiagnosticTitle => LocalizationService.Shared.Get(
-        ShowGpuRibbonDiagnostic ? "Gpu.Diagnostic.AuthorTitle" : "Cpu.Diagnostic.AuthorTitle");
-    public string RibbonDiagnosticHelp => LocalizationService.Shared.Get(
-        ShowGpuRibbonDiagnostic ? "Gpu.Diagnostic.AuthorHelp" : "Cpu.Diagnostic.AuthorHelp");
-    public string RibbonDiagnosticEnabled => LocalizationService.Shared.Get(
-        ShowGpuRibbonDiagnostic ? "Gpu.Diagnostic.Enabled" : "Cpu.Diagnostic.Enabled");
+    public string RibbonDiagnosticTitle => LocalizationService.Shared.Get(!_graph.IsRootGraph
+        ? "SpawnableRibbon.Title" : ShowGpuRibbonDiagnostic ? "Gpu.Diagnostic.AuthorTitle" : "Cpu.Diagnostic.AuthorTitle");
+    public string RibbonDiagnosticHelp => LocalizationService.Shared.Get(ShowGpuRibbonDiagnostic && HasGpuRibbonDiagnostic &&
+        GpuParticleEditorService.ReadState(_node!).Program.SharedTopology is not null ? "Gpu.SharedSpritePending" : !_graph.IsRootGraph
+        ? ShowGpuRibbonDiagnostic ? "SpawnableRibbon.GpuHelp" : "SpawnableRibbon.CpuHelp"
+        : ShowGpuRibbonDiagnostic ? "Gpu.Diagnostic.AuthorHelp" : "Cpu.Diagnostic.AuthorHelp");
+    public string RibbonDiagnosticEnabled => LocalizationService.Shared.Get(!_graph.IsRootGraph
+        ? "SpawnableRibbon.Enabled" : ShowGpuRibbonDiagnostic ? "Gpu.Diagnostic.Enabled" : "Cpu.Diagnostic.Enabled");
     public string RibbonDiagnosticAction => ShowGpuRibbonDiagnostic
         ? LocalizationService.Shared.Get("Gpu.Diagnostic.Enable") : CpuRibbonDiagnosticAction;
     public bool ShowRibbonDiagnosticAction => !ShowGpuRibbonDiagnostic || !HasGpuRibbonDiagnostic;
     public bool ShowRibbonDiagnosticLocked => ShowRibbonDiagnosticAction && !CanChangeRibbonDiagnostic;
     public bool CanChangeRibbonDiagnostic => ShowGpuRibbonDiagnostic ? CanEnableGpuRibbonDiagnostic : CanChangeCpuRibbonDiagnostic;
-    public string RibbonDiagnosticLocked => LocalizationService.Shared.Get(
-        ShowGpuRibbonDiagnostic ? "Gpu.Diagnostic.Locked" : "Cpu.Diagnostic.Locked");
+    public string RibbonDiagnosticLocked => LocalizationService.Shared.Get(HasSharedCpuRibbon
+        ? "SharedRibbon.TopologyLocked" : !_graph.IsRootGraph
+        ? "SpawnableRibbon.Locked" : ShowGpuRibbonDiagnostic ? "Gpu.Diagnostic.Locked" : "Cpu.Diagnostic.Locked");
     public IRelayCommand ChangeRibbonDiagnosticCommand { get; }
-    public bool CanChangeRibbonMode => HasRibbonDiagnostic && _graph.IsRootGraph && _node is not null &&
+    public bool CanChangeRibbonMode => HasRibbonDiagnostic &&
+        (ShowGpuRibbonDiagnostic ? _graph.IsRootGraph || _graph.ContainingSpawnable is not null : _graph.IsRibbonAuthoringScope) && _node is not null &&
         _graph.Nodes.Contains(_node) && !_graph.IsReadOnly && !_node.IsLocked &&
         !_node.IsParameterLocked(ShowGpuRibbonDiagnostic ? GpuParticleEditorService.ParameterId : ParticleTopology.ParameterId);
     public bool IsCrossRibbon => _node is not null && (ShowGpuRibbonDiagnostic
@@ -340,13 +368,18 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
 
     public NodePropertiesPaneViewModel(ActiveGraphProvider activeGraph, EditorPlayback? playback = null,
         AssetBrowserCoordinator? assetBrowser = null, ExecutionDebugPaneViewModel? debugger = null,
-        ICommand? exportRibbonDiagnostic = null, ICommand? exportCpuSpriteTopology = null)
+        ICommand? exportRibbonDiagnostic = null, ICommand? exportCpuSpriteTopology = null,
+        ICommand? exportRibbonMaterial = null, ICommand? exportGpuSpawnableRibbon = null,
+        ICommand? exportCpuRibbonEffect = null)
     {
         _activeGraph = activeGraph;
         _playback = playback;
         _assetBrowser = assetBrowser;
         _debugger = debugger;
         ExportRibbonDiagnosticCommand = exportRibbonDiagnostic;
+        ExportRibbonMaterialCommand = exportRibbonMaterial;
+        ExportGpuSpawnableRibbonCommand = exportGpuSpawnableRibbon;
+        ExportCpuRibbonEffectCommand = exportCpuRibbonEffect;
         ExportCpuSpriteTopologyCommand = exportCpuSpriteTopology;
         _graph = activeGraph.Graph;
         ApplyCpuSpriteTopologyCommand = new RelayCommand(() =>
@@ -541,18 +574,27 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.SelectedNode))
         {
             OnPropertyChanged(nameof(CanExportRibbonDiagnostic));
+            OnPropertyChanged(nameof(ShowRootRibbonSelectionHint));
+            OnPropertyChanged(nameof(CanExportSpawnableRibbonMaterial));
             OnPropertyChanged(nameof(CanExportCpuSpriteTopology));
         }
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.IsRootGraph))
         {
             OnPropertyChanged(nameof(ShowRootEffectSettings));
+            OnPropertyChanged(nameof(ShowRootRibbonColorTest));
+            OnPropertyChanged(nameof(ShowRootRibbonSelectionHint));
             RefreshNodeLockState();
         }
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsRibbonAuthoringScope) or nameof(GraphWorkspaceViewModel.IsSpawnableOnlyGraph) or
+            nameof(GraphWorkspaceViewModel.ContainingSpawnable))
+            RefreshNodeLockState();
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.IsReadOnly)) RefreshNodeLockState();
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.SelectionCount))
         {
             OnPropertyChanged(nameof(CanPublishCurves));
             OnPropertyChanged(nameof(CanExportRibbonDiagnostic));
+            OnPropertyChanged(nameof(ShowRootRibbonSelectionHint));
+            OnPropertyChanged(nameof(CanExportSpawnableRibbonMaterial));
             OnPropertyChanged(nameof(CanExportCpuSpriteTopology));
             PublishCurvesCommand.NotifyCanExecuteChanged();
         }
@@ -615,6 +657,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(InspectorTitle));
         OnPropertyChanged(nameof(InspectorNodeType));
         OnPropertyChanged(nameof(InspectorPinHint));
+        OnPropertyChanged(nameof(CpuRibbonEffectHelp));
         RefreshNodeLockState();
         RefreshGroupState();
     }
@@ -632,6 +675,8 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(RemoveUnsupportedParticleTopologyHint));
         OnPropertyChanged(nameof(ShowCpuRibbonDiagnostic));
         OnPropertyChanged(nameof(HasCpuRibbonDiagnostic));
+        OnPropertyChanged(nameof(ShowCpuRibbonEffectPending));
+        OnPropertyChanged(nameof(CpuRibbonEffectHelp));
         OnPropertyChanged(nameof(CanChangeCpuRibbonDiagnostic));
         OnPropertyChanged(nameof(CpuRibbonDiagnosticAction));
         ToggleCpuRibbonDiagnosticCommand.NotifyCanExecuteChanged();
@@ -641,6 +686,10 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(ShowRibbonDiagnostic));
         OnPropertyChanged(nameof(HasRibbonDiagnostic));
         OnPropertyChanged(nameof(CanExportRibbonDiagnostic));
+        OnPropertyChanged(nameof(ShowRootRibbonSelectionHint));
+        OnPropertyChanged(nameof(ShowSpawnableRibbonMaterialExport));
+        OnPropertyChanged(nameof(ShowGpuSpawnableRibbonExport));
+        OnPropertyChanged(nameof(CanExportSpawnableRibbonMaterial));
         OnPropertyChanged(nameof(RibbonTopologyStatus));
         OnPropertyChanged(nameof(CanChangeRibbonMode));
         OnPropertyChanged(nameof(IsCrossRibbon));

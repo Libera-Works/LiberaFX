@@ -11,11 +11,45 @@ namespace liberafx::topology {
 
 struct CpuRibbonCpuStamp final {
     SpawnableCpuTopologyStream stream{};
-    // Zero epoch/revision with a nonzero serial represents a terminal empty
-    // frame after natural root finish; no stream or geometry is borrowed.
+    // Zero epoch/revision with a nonzero serial represents an empty frame with
+    // no borrowed stream or geometry: after natural root finish, or (child
+    // scope mode) when no scope of the selected system is currently listed.
+    // In child scope mode a nonempty frame aggregates every listed scope of
+    // the system; stream/epoch/revision then identify only its first scope in
+    // (kind, containerId, instanceId) order and are not a per-scope lease.
     std::uint64_t epoch = 0, geometryRevision = 0, copySerial = 0;
 };
 using CpuRibbonCpuSink = bool (*)(void*, const CpuRibbonCpuStamp&, RenderBatch) noexcept;
+
+// Child scope mode: one recorded (stream, epoch) per scope appended to an
+// issued frame, in draw order. The shared particle copy reads exactly these
+// scopes, so a Sprite never draws an instance the Ribbon frame did not.
+inline constexpr auto cpuRibbonCpuMaxFrameScopes = std::size_t{128};
+struct CpuRibbonCpuScopeLease final {
+    SpawnableCpuTopologyStream stream{};
+    std::uint64_t epoch = 0;
+};
+
+// Multi-system frame: one Host advance, then every listed CPU system of the
+// SAME effect is prepared from its own scope/system owners into its own sink,
+// in list order. Systems never share geometry, Trail history, wave clock,
+// material or particle copies. systemId values must be distinct; profile and
+// wave pointers are borrowed for the call only (wave requires profile).
+// Failure of any system fails the whole frame: the caller must discard every
+// copy already accepted by earlier sinks of the same ticket and publish none.
+inline constexpr auto cpuRibbonCpuMaxFrameSystems = std::size_t{8};
+struct CpuRibbonCpuSystemFrame final {
+    const std::uint8_t* systemId = nullptr;
+    double width = 1;
+    LibraFlexiblePlaneOptions options{};
+    RibbonMode mode{};
+    const RibbonProfile* profile = nullptr;
+    RibbonProfileSampling sampling{};
+    const RibbonWidthWave* wave = nullptr;
+    DrawCommand draw{};
+    CpuRibbonCpuSink copy = nullptr;
+    void* context = nullptr;
+};
 
 // Private CPU-only slice, not a supported engine API. It creates its own Host and never lends it to the
 // caller. The callback must synchronously consume/copy the complete batch;
@@ -41,6 +75,11 @@ public:
 
     // Explicit, root-only and before any frame or playback operation.
     Result configureTrail(std::size_t maxParticles, std::size_t maxPoints, double minDistance) noexcept;
+    // Multi-system form: Trail for one system only, with ownerCount owners
+    // reserved for its (root or instance) scopes. Repeat per Trail system
+    // before any frame; never combined with configureTrail.
+    Result configureSystemTrail(const std::uint8_t systemId[16], std::size_t maxParticles,
+        std::size_t maxPoints, double minDistance, std::size_t ownerCount) noexcept;
     Result advance(double at, double delta) noexcept;
     // The engine reserves its physical slot first. ReserveFrame then reserves
     // the matching Core slot; no input or clock is changed on backpressure.
@@ -52,9 +91,25 @@ public:
     Result reserveDetachedCopy(std::size_t slot, std::uint64_t& ticket) noexcept;
     Result advanceReserved(std::uint64_t ticket, double at, double delta,
         const CpuRibbonFrameInputs& inputs) noexcept;
+    // Frame mode only, instead of advanceReserved: a boundary frame that does
+    // not advance effect time. Force-terminates one existing child instance
+    // and its descendants (siblings and root remain) and reconciles owners,
+    // so the frame prepared from this ticket omits their streams. A missing
+    // target returns InvalidHandle without touching the Host (abandon the
+    // ticket); any later failure is terminal for the frame path.
+    Result forceScopeReserved(std::uint64_t ticket, const SpawnableScope& scope) noexcept;
     // Copies the selected root system's packet synchronously into a
     // caller-owned, already-reserved engine slot. The callback must not
     // retain Core's borrow or invoke engine submission.
+    // Child scope mode (package with Spawnable templates, including nested
+    // templates, destroy/signal routes and Delay, but no Game I/O): every listed root/instance
+    // scope of systemId is updated by its own owner, then appended to ONE
+    // command in deterministic scope order with rebased indices. Chains never
+    // cross scopes. Geometry stays effect space, so one adapter transform
+    // applies to all instances. Each pooled owner keeps its own Trail history
+    // (cleared on bind/release) and samples wave with its scope-local clock
+    // (instance age). copyPreparedParticles concatenates the unmodified
+    // particles of exactly the scopes appended to that frame, in the same order.
     Result prepareFrame(std::uint64_t ticket, const std::uint8_t systemId[16], double width,
         const LibraFlexiblePlaneOptions& options, RibbonMode mode, const DrawCommand& draw,
         CpuRibbonCpuSink copy, void* context) noexcept;
@@ -66,6 +121,10 @@ public:
         const LibraFlexiblePlaneOptions& options, RibbonMode mode, RibbonProfile profile,
         RibbonProfileSampling sampling, RibbonWidthWave wave, const DrawCommand& draw,
         CpuRibbonCpuSink copy, void* context) noexcept;
+    // Prepares 1..cpuRibbonCpuMaxFrameSystems systems for one Advanced ticket.
+    // The single-system overloads are this call with one entry (index 0).
+    Result prepareFrameSystems(std::uint64_t ticket, const CpuRibbonCpuSystemFrame* systems,
+        std::size_t count) noexcept;
     // Copies the unmodified owner particle snapshot for an Issued ticket, on
     // the owner thread, before recording or detached publication. The stamp is
     // exactly the one delivered to prepareFrame's sink. No Host or Core
@@ -73,6 +132,12 @@ public:
     // frame returns zero particles and the sink's zero-epoch stamp.
     // Optional time receives the same Host's clock, checked against the
     // captured Chain's effect time before any output is accepted.
+    // Child scope mode: every scope recorded for the ticket must still hold
+    // its recorded epoch (otherwise InvalidHandle, nothing accepted); the
+    // particles of all scopes are concatenated in the frame's scope order.
+    // Their effect times are scope-local (instance age), so only finiteness
+    // and the root Host clock are checked; an empty child frame (no live
+    // scope) is valid while the root is still running.
     // Output, written, required, stamp and time must not overlap; invalid ranges
     // are rejected before changing any output. On insufficient
     // capacity, output and stamp are unchanged, written is zero and required
@@ -85,6 +150,12 @@ public:
     Result copyPreparedParticles(std::uint64_t ticket, CpuParticleSnapshot* output,
         std::size_t capacity, std::size_t& written, std::size_t& required,
         CpuRibbonCpuStamp& stamp, EffectTimeSnapshot* time = nullptr) noexcept;
+    // Same contract for the system at systemIndex of prepareFrameSystems. An
+    // index outside the prepared list returns InvalidArgument without failing
+    // the frame. Index 0 is equivalent to copyPreparedParticles.
+    Result copyPreparedSystemParticles(std::uint64_t ticket, std::size_t systemIndex,
+        CpuParticleSnapshot* output, std::size_t capacity, std::size_t& written,
+        std::size_t& required, CpuRibbonCpuStamp& stamp, EffectTimeSnapshot* time = nullptr) noexcept;
     Result beginFrame(std::uint64_t ticket) noexcept;
     Result recordedFrame(std::uint64_t ticket) noexcept;
     Result abandonFrame(std::uint64_t ticket) noexcept;
@@ -106,6 +177,15 @@ public:
     Result acknowledgeGameIoEvent(std::uint64_t serial) noexcept;
     Result gameIoPortName(std::size_t index, std::array<char, 128>& name) noexcept;
     Result timeSnapshot(EffectTimeSnapshot& time, bool& rootFinished) noexcept;
+    // Read-only value copies from this consumer's own Host for a co-owned GPU
+    // path of the same effect (mixed CPU+GPU, experimental). Owner thread,
+    // non-reentrant, and only between frames (no advanced frame awaiting
+    // publication), so values are those of the last published Host state.
+    // The Host is never lent; events are not consumed.
+    Result rootValue(const std::uint8_t nodeId[16], double out[4], std::uint8_t& width) noexcept;
+    Result childValue(const std::uint8_t containerId[16], GeneratorInstanceId instanceId,
+        const std::uint8_t nodeId[16], double out[4], std::uint8_t& width) noexcept;
+    Result scopeEmissionEnd(const SpawnableScope& scope, double& endTime) noexcept;
     Result copyStreams(SpawnableCpuTopologyStream* output, std::size_t capacity,
         std::size_t& written, std::size_t& required) noexcept;
     Result update(const SpawnableCpuTopologyStream& stream, double width,
@@ -120,6 +200,11 @@ public:
         const DrawCommand& draw, CpuRibbonCpuSink callback, void* context) noexcept;
     Result forceTerminate(const SpawnableScope& scope) noexcept;
     Result stop() noexcept;
+    // Frame mode only: graceful root end between frames (no reserved slot in
+    // flight). Root On Destroy and destroy routes run in the Host; admission
+    // stays open so the remaining instances keep drawing until they retire.
+    // Failure is terminal for the frame path, like an advance failure.
+    Result requestNaturalEnd() noexcept;
     Result shutdown() noexcept;
     // Destructive owner-thread teardown for this private, exclusively owned
     // detached-copy path only. Admission is closed, all pending outputs are
@@ -152,18 +237,38 @@ private:
         RibbonProfileSampling sampling, const RibbonWidthWave* wave, const DrawCommand& draw,
         CpuRibbonCpuSink copy, void* context) noexcept -> Result;
     enum class FrameState { Empty, Reserved, Advanced, Issued, Recording, Submitted };
+    struct SystemRecord final {
+        CpuRibbonCpuStamp stamp{};
+        std::size_t scopeCount = 0;
+        std::array<CpuRibbonCpuScopeLease, cpuRibbonCpuMaxFrameScopes> scopes{};
+    };
     struct FrameSlot final {
         std::uint64_t ticket = 0;
         FrameState state = FrameState::Empty;
         std::thread::id thread{};
         bool detachedCopy = false;
-        CpuRibbonCpuStamp stamp{};
+        // Only [0, systemCount) is meaningful; stale records are never read.
+        std::size_t systemCount = 0;
+        std::array<SystemRecord, cpuRibbonCpuMaxFrameSystems> systems{};
     };
+    // Resets in place; the slot is too large for a temporary.
+    static void resetSlot(FrameSlot& slot) noexcept;
+    auto prepareSystem(const CpuRibbonCpuSystemFrame& frame, const SpawnableCpuTopologyStream* streams,
+        std::size_t count, SystemRecord& record) noexcept -> Result;
     enum class FrameAction { None, Stop, Force };
     auto closeForAction(FrameAction action, bool& completed) noexcept -> Result;
     void finishFrameAction(FrameAction action, Result result) noexcept;
     void releaseRetentionIfIdle() noexcept;
     static auto copyPacket(void* context, const CpuRibbonPacket& packet) noexcept -> Result;
+    static auto appendPacket(void* context, const CpuRibbonPacket& packet) noexcept -> Result;
+    auto framePathAllowed() const noexcept -> bool { return rootOnly_ || childScopes_; }
+    auto submitCopied(const CpuRibbonCpuStamp& stamp, const DrawCommand& draw,
+        CpuRibbonCpuSink callback, void* context) noexcept -> RenderResult;
+    auto prepareChildScopes(const std::uint8_t systemId[16], double width,
+        const LibraFlexiblePlaneOptions& options, RibbonMode mode, const RibbonProfile* profile,
+        RibbonProfileSampling sampling, const RibbonWidthWave* wave,
+        const SpawnableCpuTopologyStream* streams, std::size_t count,
+        const DrawCommand& draw, CpuRibbonCpuSink copy, void* context, CpuRibbonCpuStamp& stamp) noexcept -> Result;
     std::thread::id thread_;
     bool active_ = false;
     CoordinateBasis basis_{};
@@ -176,11 +281,17 @@ private:
     std::vector<std::array<char, 128>> portNames_;
     std::size_t vertexCount_ = 0, indexCount_ = 0;
     std::uint64_t packetEpoch_ = 0, packetRevision_ = 0, copySerial_ = 0;
+    // Scratch filled by prepareChildScopes; moved into the Issued frame slot.
+    std::size_t preparedScopeCount_ = 0;
+    std::array<CpuRibbonCpuScopeLease, cpuRibbonCpuMaxFrameScopes> preparedScopes_{};
+    // Per-system records of the frame being prepared; moved into the slot
+    // only after every system succeeded.
+    std::array<SystemRecord, cpuRibbonCpuMaxFrameSystems> preparedSystems_{};
     SpawnableHostEvent pendingHostEvent_{};
     NamedIoEvent pendingGameIoEvent_{};
     std::uint64_t eventSerial_ = 0, hostEventSerial_ = 0, gameIoEventSerial_ = 0;
-    bool inputMode_ = false, legacyAdvanced_ = false, rootOnly_ = false;
-    bool trailEnabled_ = false;
+    bool inputMode_ = false, legacyAdvanced_ = false, rootOnly_ = false, childScopes_ = false;
+    bool trailEnabled_ = false, systemTrails_ = false;
     bool hostEventsDrained_ = true, gameIoEventsDrained_ = true;
     std::mutex frameMutex_;
     std::array<FrameSlot, 2> frameSlots_{};

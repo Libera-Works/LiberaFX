@@ -4,7 +4,9 @@
 #include "LibraGpuRibbonCookedFactory.h"
 #include "Assets/LibraGpuRibbonCookedAsset.h"
 #include "Assets/LibraGpuRibbonDiagnosticAsset.h"
+#include "Assets/LibraRibbonMaterialAuthority.h"
 #include "Gpu/LibraGpuEffectAsset.h"
+#include "Gpu/LibraGpuRibbonMaterialSource.h"
 #include "Misc/AutomationTest.h"
 #include "UObject/UnrealType.h"
 
@@ -37,6 +39,10 @@ bool FLibraGpuRibbonImportBoundaryTest::RunTest(const FString&)
     TestTrue(TEXT("Rejected diagnostic reimport fabricates no raw source"), diagnostic->GetSource() == nullptr);
     TestTrue(TEXT("Rejected diagnostic reimport does not change saved import path"), diagnostic->AssetImportData == nullptr);
     const auto cookedFactory = NewObject<ULibraGpuRibbonCookedFactory>();
+    cookedFactory->Material = NewObject<UMaterialInstanceConstant>();
+    TestTrue(TEXT("Existing cooked owner form accepts an exact constant-instance reference"),
+        cookedFactory->Material->IsA<UMaterialInstanceConstant>());
+    cookedFactory->Material = nullptr;
     TestFalse(TEXT("Automatic .lfxp import never selects cooked GPU v9"), cookedFactory->FactoryCanImport(TEXT("explicit.lfxp")));
     TestFalse(TEXT("Trusted source is not inferred from incoming file"), cookedFactory->bOwnerIndependentlyReviewedTrustedArtifact);
     TestFalse(TEXT("Material contract is not inferred from imported binding"), cookedFactory->bOwnerApprovesRestrictedMaterialContract);
@@ -56,5 +62,44 @@ bool FLibraGpuRibbonImportBoundaryTest::RunTest(const FString&)
         cookedFactory->RegisterTrustedArtifact(*cooked, error));
     TestNull(TEXT("Rejected owner registration remains disarmed"), cooked->GetAuthority());
     return true; // No application, world, settings or RHI initialization.
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuRibbonMaterialContractBoundaryTest,
+    "Libra.Editor.Assets.GpuConstantMaterialContractBoundary",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLibraGpuRibbonMaterialContractBoundaryTest::RunTest(const FString&)
+{
+    const auto base = NewObject<UMaterial>();
+    base->StateId = FGuid::NewGuid();
+    base->MaterialDomain = MD_Surface;
+    base->BlendMode = BLEND_Translucent;
+    base->SetShadingModel(MSM_Unlit);
+    const auto instance = NewObject<UMaterialInstanceConstant>();
+    instance->Parent = base;
+    instance->UpdateOverridableBaseProperties(); // Metadata only, not a render-resource capture.
+    const auto authority = NewObject<ULibraRibbonMaterialAuthority>();
+    authority->ProjectId = FGuid::NewGuid();
+    authority->MaterialResourceId = FGuid::NewGuid();
+    authority->Material = instance;
+    authority->ObjectPath = FSoftObjectPath(instance);
+    auto error = FString{};
+    authority->Contract = ELibraRibbonMaterialContract::GpuUnlitTranslucentVertexRgbaUv0V1;
+    TestTrue(TEXT("GPU-specific contract accepts a uniform-only constant instance"), authority->Validate(error));
+    authority->ObjectPath = FSoftObjectPath(base);
+    TestFalse(TEXT("Exact instance binding is not substituted with its base path"), authority->Validate(error));
+    authority->ObjectPath = FSoftObjectPath(instance);
+    for (const auto contract : {ELibraRibbonMaterialContract::TranslucentVertexRgbaUv0V1,
+        ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1})
+    {
+        authority->Contract = contract;
+        TestFalse(TEXT("GPU support does not widen either CPU contract"), authority->Validate(error));
+        authority->Material = base;
+        authority->ObjectPath = FSoftObjectPath(base);
+        TestTrue(TEXT("Existing CPU base-material contract stays valid"), authority->Validate(error));
+        authority->Material = instance;
+        authority->ObjectPath = FSoftObjectPath(instance);
+    }
+    return !HasAnyErrors(); // Transient metadata, not imported/cooked/material draw acceptance.
 }
 #endif

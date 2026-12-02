@@ -10,9 +10,14 @@ namespace LiberaFx.Views.Graph;
 
 public sealed record CpuParticleFlowStage(GraphNodeViewModel? Node, string Title,
     string Detail, string ButtonText, bool HasPredecessor, bool IsSelected,
-    bool IsDraw = false, bool CanRemove = false)
+    bool IsDraw = false, bool CanRemove = false, bool IsTopology = false, bool CanToggleTopology = false,
+    bool IsSharedRibbon = false, string RemoveText = "",
+    bool HasTopologyName = false, string? TopologyName = null, Guid TopologyOwnerId = default,
+    bool CanCreateTopology = false, bool CanDeleteTopologyDraft = false, bool CanAddTopologyRenderer = false,
+    string AddTopologyRendererText = "", bool CanEditTopologyName = false, Guid TopologyId = default,
+    bool ShowAddTopologyRenderer = false)
 {
-    public bool CanActivate => Node is not null;
+    public bool CanActivate => Node is not null || IsTopology;
 }
 
 public partial class CpuParticleFlowView : UserControl
@@ -54,6 +59,7 @@ public partial class CpuParticleFlowView : UserControl
             _graph.Nodes.CollectionChanged -= OnNodesChanged;
             _graph.Connections.CollectionChanged -= OnConnectionsChanged;
             _graph.PropertyChanged -= OnGraphChanged;
+            _graph.History.StateChanged -= OnHistoryChanged;
         }
         if (subscribe)
         {
@@ -63,11 +69,13 @@ public partial class CpuParticleFlowView : UserControl
                 _graph.Nodes.CollectionChanged += OnNodesChanged;
                 _graph.Connections.CollectionChanged += OnConnectionsChanged;
                 _graph.PropertyChanged += OnGraphChanged;
+                _graph.History.StateChanged += OnHistoryChanged;
             }
         }
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e) => RefreshStages();
+    private void OnHistoryChanged(object? sender, EventArgs e) => RefreshStages();
     private void OnNodesChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshStages();
     private void OnConnectionsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshStages();
 
@@ -96,27 +104,164 @@ public partial class CpuParticleFlowView : UserControl
             Stage(graph.Nodes.FirstOrDefault(item => CpuParticleSchema.Name(item.Definition.Kind) == "CpuParticleUpdate"),
                 $"2. {text.Get("Cpu.Flow.Update")}", text.Get("Cpu.Flow.UpdateDetail"), text.Get("Cpu.Flow.OpenStage"), true)
         };
+        var (ownerGraph, owner) = Owner(graph);
+        var settings = owner is null ? null : ParticleTopology.Read(owner.Parameters);
+        var ribbon = settings is
+            { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or
+                ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion };
+        var ribbonId = Guid.Empty;
+        var spriteId = Guid.Empty;
+        var shared = ownerGraph is not null && owner is not null && ownerGraph.IsRibbonAuthoringScope &&
+            CpuParticleSchema.TryResolveSharedRendererRoles(ownerGraph.CreateCurrentSnapshot(), owner.Id,
+                out ribbonId, out spriteId, out _);
+        var editable = ownerGraph is not null && owner is not null && ownerGraph.IsRibbonAuthoringScope &&
+            !ownerGraph.IsReadOnly && !owner.IsLocked && !owner.IsParameterLocked(ParticleTopology.ParameterId);
+        var draft = settings is { Version: ParticleTopology.CurrentVersion };
+        var drawsForTopology = graph.Nodes.Where(item => CpuParticleSchema.IsRenderer(item.Definition.Kind)).ToArray();
+        var canAdd = editable && !shared && (draft || ribbon) && drawsForTopology.Length == 1 &&
+            CpuParticleSchema.Name(drawsForTopology[0].Definition.Kind) == "CpuParticleSpriteDraw";
+        var topologyDetail = draft ? text.Get("SharedRibbon.DraftHelp") : shared
+            ? text.Get("SharedRibbon.TopologyHelp")
+            : ribbon
+            ? $"{text.Get(settings!.Version == ParticleTopology.TrailVersion ? "SpawnableRibbon.TopologyTrail" : "SpawnableRibbon.TopologyChain")}\n{text.Get("SpawnableRibbon.TopologyHelp")}"
+            : text.Get("SpawnableRibbon.TopologyHelp");
+        if ((draft || ribbon) && !shared && !canAdd)
+            topologyDetail += "\n" + text.Get("SharedRibbon.AttachRequirement");
+        if (settings?.SuspendedRibbon is not null)
+            topologyDetail += "\n" + text.Get("SharedRibbon.PreservedDraftHelp");
+        if (settings?.TopologyId is { } topologyId && topologyId != Guid.Empty)
+            topologyDetail += "\n" + text.Get("SharedRibbon.TopologyId", topologyId);
+        items.Add(new(null, text.Get("SpawnableRibbon.TopologyTitle"), topologyDetail,
+            text.Get("SpawnableRibbon.TopologyAction"), false, false, IsTopology: true,
+            CanToggleTopology: ribbon && ownerGraph is not null && ownerGraph.IsRibbonAuthoringScope && owner is not null &&
+                !ownerGraph.IsReadOnly && !owner.IsLocked && !owner.IsParameterLocked(ParticleTopology.ParameterId),
+            HasTopologyName: ribbon || draft, TopologyName: settings?.TopologyName, TopologyOwnerId: owner?.Id ?? Guid.Empty,
+            CanCreateTopology: editable && settings is null, CanDeleteTopologyDraft: editable && draft,
+            CanAddTopologyRenderer: canAdd,
+            AddTopologyRendererText: text.Get(ribbon ? "SharedRibbon.AddSpriteRenderer" : "SharedRibbon.AddRenderer"),
+            CanEditTopologyName: editable && (ribbon || draft), TopologyId: settings?.TopologyId ?? Guid.Empty,
+            ShowAddTopologyRenderer: (draft || ribbon) && !shared));
         var draws = graph.Nodes.Where(item => CpuParticleSchema.IsRenderer(item.Definition.Kind)).ToArray();
         for (var i = 0; i < draws.Length; i++)
         {
             var draw = draws[i];
-            var title = draws.Length == 1
+            var isSharedRibbon = shared && draw.Id == ribbonId;
+            var title = isSharedRibbon
+                ? text.Get("SharedRibbon.NamedRenderer", draw.Name, text.Get("SpawnableRibbon.CpuRendererTitle"))
+                : shared && draw.Id == spriteId
+                ? text.Get("SharedRibbon.NamedRenderer", draw.Name, text.Get("SharedRibbon.SpriteTitle"))
+                : ribbon && draws.Length == 1
+                ? text.Get("SpawnableRibbon.CpuRendererTitle")
+                : draws.Length == 1
                 ? $"3. {text.Get("Cpu.Flow.Draw")}"
                 : $"{3 + i}. {text.Get("Cpu.Flow.Draw")} #{i + 1}";
-            var detail = string.IsNullOrEmpty(draw.CpuSpriteDrawSummary)
+            var detail = isSharedRibbon
+                ? text.Get("SharedRibbon.RendererHelp")
+                : ribbon && draws.Length == 1
+                ? text.Get("SpawnableRibbon.CpuRendererHelp")
+                : string.IsNullOrEmpty(draw.CpuSpriteDrawSummary)
                 ? text.Get("Cpu.Flow.DrawDetail")
                 : $"{draw.CpuSpriteDrawSummary} — {text.Get("Cpu.Flow.DrawDetail")}";
+            if ((isSharedRibbon || shared && draw.Id == spriteId || ribbon && draws.Length == 1) &&
+                settings?.TopologyId is { } linkedTopology && linkedTopology != Guid.Empty)
+                detail += "\n" + text.Get("SharedRibbon.RendererTopology", linkedTopology);
             items.Add(new(draw, title, detail, text.Get("Cpu.Flow.InspectDraw"), true,
-                ReferenceEquals(draw, graph.SelectedNode), IsDraw: true, CanRemove: draws.Length > 1 && !graph.IsReadOnly));
+                ReferenceEquals(draw, graph.SelectedNode), IsDraw: !shared,
+                CanRemove: !graph.IsReadOnly && (shared ? isSharedRibbon : draws.Length > 1),
+                IsSharedRibbon: isSharedRibbon,
+                RemoveText: text.Get(isSharedRibbon ? "SharedRibbon.RemoveRenderer" : "Cpu.Flow.RemoveRenderer")));
         }
+
         StageList.ItemsSource = items;
 
         CpuParticleFlowStage Stage(GraphNodeViewModel? node, string title, string detail, string action, bool hasPredecessor) =>
             new(node, title, detail, action, hasPredecessor, node is not null && ReferenceEquals(node, graph.SelectedNode));
     }
 
+    private static (GraphWorkspaceViewModel? Graph, GraphNodeViewModel? Node) Owner(GraphWorkspaceViewModel overview)
+    {
+        var path = overview.CurrentGraphPath;
+        if (path.Count == 0) return (null, null);
+        var graph = overview.WorkspaceAtPath(path.Take(path.Count - 1).ToArray());
+        return (graph, graph.Nodes.FirstOrDefault(node => node.Id == path[^1]));
+    }
+
+    private void OnTopologyToggleClick(object? sender, RoutedEventArgs e)
+    {
+        if (_graph is not { IsCpuParticleOverview: true } overview) return;
+        var (graph, node) = Owner(overview);
+        if (graph is null || node is null) return;
+        try
+        {
+            var settings = ParticleTopology.Read(node.Parameters);
+            if (settings is not { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or
+                ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion })
+                throw new InvalidOperationException();
+            graph.SetCpuRibbonTrail(node, settings.Version == ParticleTopology.TrailVersion ? null : CpuRibbonTrailSettings.Default);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
+        {
+            overview.ReportStatus(LocalizationService.Shared.Get("SpawnableRibbon.TopologyChangeFailed"));
+        }
+    }
+
+    private void OnTopologyNameLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (_graph is not { IsCpuParticleOverview: true } overview ||
+            sender is not TextBox { Tag: CpuParticleFlowStage stage } input) return;
+        var (graph, node) = Owner(overview);
+        var current = node is null ? null : ParticleTopology.Read(node.Parameters);
+        if (graph is null || node is null || stage.TopologyOwnerId != node.Id ||
+            current?.TopologyId != stage.TopologyId || current.TopologyName != stage.TopologyName) return;
+        try
+        {
+            var name = string.IsNullOrEmpty(input.Text) ? null : input.Text;
+            if (ParticleTopology.Read(node.Parameters)?.Version == ParticleTopology.CurrentVersion)
+                graph.SetParticleTopologyDraftName(node, name);
+            else graph.SetCpuRibbonTopologyName(node, name);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
+        {
+            overview.ReportStatus(LocalizationService.Shared.Get("SharedRibbon.InvalidTopologyName"));
+            RefreshStages();
+        }
+
+        private void OnCreateTopologyClick(object? sender, RoutedEventArgs e) => EditTopology((graph, node) =>
+            graph.CreateParticleTopologyDraft(node));
+
+        private void OnDeleteTopologyDraftClick(object? sender, RoutedEventArgs e) => EditTopology((graph, node) =>
+        {
+            if (ParticleTopology.Read(node.Parameters)?.Version != ParticleTopology.CurrentVersion)
+                throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftUnavailable"));
+            graph.SetParticleTopology(node, ParticleTopology.Encode(null));
+        });
+
+        private void OnAddTopologyRendererClick(object? sender, RoutedEventArgs e) => EditTopology((graph, node) =>
+            graph.AddSharedCpuRibbon(node.Id));
+
+        private void EditTopology(Action<GraphWorkspaceViewModel, GraphNodeViewModel> action)
+        {
+            if (_graph is not { IsCpuParticleOverview: true } overview) return;
+            var (graph, node) = Owner(overview);
+            if (graph is null || node is null) return;
+            try { action(graph, node); }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
+            { overview.ReportStatus(LocalizationService.Shared.Get("SharedRibbon.TopologyOperationFailed", ex.Message)); }
+        }
+    }
+
     private void OnStageClick(object? sender, RoutedEventArgs e)
     {
+        if (_graph is { IsCpuParticleOverview: true } overview &&
+            sender is Button { Tag: CpuParticleFlowStage { IsTopology: true } })
+        {
+            var path = overview.CurrentGraphPath;
+            if (path.Count == 0) return;
+            var document = overview.Document;
+            document.NavigateToNode(path.Take(path.Count - 1).ToArray(), path[^1]);
+            document.ActivateEditingWorkspace();
+            return;
+        }
         if (_graph is not { } graph ||
             sender is not Button { Tag: CpuParticleFlowStage { Node: { } node } } ||
             !graph.Nodes.Contains(node))
@@ -136,24 +281,62 @@ public partial class CpuParticleFlowView : UserControl
         var text = LocalizationService.Shared;
         string Label(GraphNodeDefinition def) =>
             string.IsNullOrEmpty(def.DisplayNameKey) ? def.Name : text.Get(def.DisplayNameKey);
-        var renderers = GraphNodeDefinition.All
+        var renderers = graph.AvailableNodeDefinitions
             .Where(d => d.IsCpuRenderer)
             .OrderBy(d => d.TypeName == "CpuParticleSpriteDraw" ? 0 : d.TypeName == "CpuParticleSpriteAnimationDraw" ? 1 : 2)
             .ThenBy(Label, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
         if (renderers.Length == 0) return;
-        if (renderers.Length == 1 || sender is not Button anchor)
+        if (sender is not Button anchor)
         {
             AddRenderer(graph, renderers[0]);
             return;
         }
         var menu = new MenuFlyout();
+        var (ownerGraph, owner) = Owner(graph);
+        var hasTopology = owner is not null && ParticleTopology.Read(owner.Parameters) is not null;
         foreach (var def in renderers)
         {
-            var item = new MenuItem { Header = Label(def), Tag = def };
+            var item = new MenuItem { Header = Label(def), Tag = def, IsEnabled = !hasTopology };
             item.Click += (_, _) => AddRenderer(graph, def);
             menu.Items.Add(item);
         }
+        var canConvert = ownerGraph is not null && owner is not null && ownerGraph.IsRibbonAuthoringScope &&
+            !ownerGraph.IsReadOnly && !owner.IsLocked && !owner.IsParameterLocked(ParticleTopology.ParameterId) &&
+            ParticleTopology.Read(owner.Parameters) is null &&
+            graph.Nodes.Count(n => CpuParticleSchema.IsRenderer(n.Definition.Kind)) == 1 &&
+            graph.Nodes.Any(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleSpriteDraw");
+        var ribbonItem = new MenuItem { Header = text.Get("SpawnableRibbon.ConvertRenderer"), IsEnabled = canConvert };
+        ribbonItem.Click += (_, _) =>
+        {
+            if (ownerGraph is null || owner is null) return;
+            try { ownerGraph.SetCpuRibbonDiagnostic(owner, true); }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
+            { graph.ReportStatus(LocalizationService.Shared.Get("SpawnableRibbon.ConvertFailed")); }
+        };
+        menu.Items.Add(ribbonItem);
+        var existingRibbon = owner is not null && ParticleTopology.Read(owner.Parameters) is
+            { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or
+                ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion };
+        var canShare = canConvert || (existingRibbon || owner is not null &&
+            ParticleTopology.Read(owner.Parameters) is { Version: ParticleTopology.CurrentVersion }) && ownerGraph is not null && owner is not null &&
+            ownerGraph.IsRibbonAuthoringScope && !ownerGraph.IsReadOnly && !owner.IsLocked &&
+            !owner.IsParameterLocked(ParticleTopology.ParameterId) &&
+            graph.Nodes.Count(n => CpuParticleSchema.IsRenderer(n.Definition.Kind)) == 1 &&
+            graph.Nodes.Any(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleSpriteDraw");
+        var sharedItem = new MenuItem
+        {
+            Header = text.Get(existingRibbon ? "SharedRibbon.AddSpriteRenderer" : "SharedRibbon.AddRenderer"),
+            IsEnabled = canShare
+        };
+        sharedItem.Click += (_, _) =>
+        {
+            if (ownerGraph is null || owner is null) return;
+            try { ownerGraph.AddSharedCpuRibbon(owner.Id); }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
+            { graph.ReportStatus(text.Get("SharedRibbon.AddFailed", ex.Message)); }
+        };
+        menu.Items.Add(sharedItem);
         anchor.Flyout = menu;
         menu.ShowAt(anchor);
     }
@@ -191,9 +374,19 @@ public partial class CpuParticleFlowView : UserControl
     private void OnRemoveRendererClick(object? sender, RoutedEventArgs e)
     {
         if (_graph is not { IsCpuParticleOverview: true, IsReadOnly: false } graph ||
-            sender is not Button { DataContext: CpuParticleFlowStage { Node: { } draw, CanRemove: true } } ||
+            sender is not Button { DataContext: CpuParticleFlowStage { Node: { } draw, CanRemove: true } stage } ||
             !graph.Nodes.Contains(draw))
         {
+            return;
+        }
+
+        if (stage.IsSharedRibbon)
+        {
+            var (ownerGraph, owner) = Owner(graph);
+            if (ownerGraph is null || owner is null) return;
+            try { ownerGraph.RemoveSharedCpuRibbon(owner.Id); }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
+            { graph.ReportStatus(LocalizationService.Shared.Get("SharedRibbon.RemoveFailed", ex.Message)); }
             return;
         }
 

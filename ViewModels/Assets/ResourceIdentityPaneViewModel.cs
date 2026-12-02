@@ -343,11 +343,13 @@ public sealed partial class ResourceIdentityPaneViewModel : ObservableObject, ID
 
     private void OnGraphPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.SelectedNode) or nameof(GraphWorkspaceViewModel.Nodes))
+        if (e.PropertyName == nameof(GraphWorkspaceViewModel.SelectedNode))
+            RefreshTargetNodes(preferGraphSelection: true);
+        else if (e.PropertyName == nameof(GraphWorkspaceViewModel.Nodes))
             RefreshTargetNodes();
     }
 
-    private void RefreshTargetNodes()
+    private void RefreshTargetNodes(bool preferGraphSelection = false)
     {
         if (_disposed) return;
         var previousId = SelectedTargetNode?.Id;
@@ -355,20 +357,21 @@ public sealed partial class ResourceIdentityPaneViewModel : ObservableObject, ID
         var root = _observedGraph?.CreateSnapshot();
         if (root is not null)
         {
-            void Visit(GraphSnapshot graph)
+            void Visit(GraphSnapshot graph, IReadOnlyList<string> path)
             {
                 foreach (var node in graph.Nodes)
                 {
                     if (GraphNodeDefinition.All.FirstOrDefault(definition => definition.Kind == node.Kind) is { } definition &&
                         RenderNodeSchema.IsRenderNode(definition))
-                        TargetNodes.Add(new(node.Id, $"{node.Name} · {node.Kind.Value} · {node.Id.ToString("D")[..8]}", node.Kind));
-                    if (node.ChildGraph is { } child) Visit(child);
+                        TargetNodes.Add(new(node.Id, $"{string.Join(" › ", path.Append(node.Name))} · {node.Kind.Value} · {node.Id.ToString("D")[..8]}", node.Kind));
+                    if (node.ChildGraph is { } child) Visit(child, [.. path, node.Name]);
                 }
             }
-            Visit(root);
+            Visit(root, []);
         }
-        SelectedTargetNode = TargetNodes.FirstOrDefault(node => node.Id == previousId) ??
-            TargetNodes.FirstOrDefault(node => node.Id == _observedGraph?.SelectedNode?.Id);
+        var selected = TargetNodes.FirstOrDefault(node => node.Id == _observedGraph?.SelectedNode?.Id);
+        SelectedTargetNode = preferGraphSelection && selected is not null ? selected :
+            TargetNodes.FirstOrDefault(node => node.Id == previousId) ?? selected;
     }
 
     private void RefreshLocations()
