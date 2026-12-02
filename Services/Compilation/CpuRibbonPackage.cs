@@ -90,6 +90,8 @@ internal static partial class CpuRibbonPackage
             var customSlots = new List<int>();
             var specializedId = ParticleMaterialRenderCompilation.Specialize(
                 sceneObj, materialId, rendererId, null, bindings, customSlots: customSlots);
+            sceneObj.Remove("cpuParticles");
+            sceneObj.Remove("cpuParticleVersion");
             var updatedScene = JsonSerializer.SerializeToUtf8Bytes(sceneObj);
             var slotsArray = customSlots.Count > 0 ? customSlots.Take(16).ToArray() : new int[16];
             if (slotsArray.Length < 16)
@@ -462,7 +464,7 @@ internal static partial class CpuRibbonPackage
         if (package.Templates.Count != 0 || package.RootGpuContainers.Count != 0 ||
             package.DestroyRoutes.Count != 0 || package.SignalRoutes.Count != 0 || package.GameIoPorts.Count != 0 ||
             package.HasDeferredSignals || package.HasChildDeferredSignals || package.OnStartNodeId is not null ||
-            package.OnDestroyNodeId is not null || !IsEmptyParent(package.ParentBytecode) ||
+            package.OnDestroyNodeId is not null || (!isProc && !IsEmptyParent(package.ParentBytecode)) ||
             package.RootGpuPrograms.Length != 0 && !package.RootGpuPrograms.AsSpan().SequenceEqual(EmptyGpu))
             throw new InvalidDataException("Private CPU Ribbon does not support child or GPU scopes.");
         if (shared is not null && !package.CpuPrograms.AsSpan().SequenceEqual(shared.CpuPrograms))
@@ -1051,9 +1053,9 @@ internal static partial class CpuRibbonPackage
             writer.Write((ushort)(descriptor.MaterialContract switch
             {
                 null => 1,
-                DirectMaterialContract when descriptor.TemplateContainerId != Guid.Empty => 17,
-                DirectMaterialContract when descriptor.SpriteScene is not null => 16,
-                DirectMaterialContract => descriptor.TrailSettings is not null ? 10 : descriptor.WidthWave is not null ? 8 : descriptor.WidthCurve is not null ? 6 : descriptor.Cross ? 4 : 2,
+                DirectMaterialContract or ProceduralMaterialContract when descriptor.TemplateContainerId != Guid.Empty => 17,
+                DirectMaterialContract or ProceduralMaterialContract when descriptor.SpriteScene is not null => 16,
+                DirectMaterialContract or ProceduralMaterialContract => descriptor.TrailSettings is not null ? 10 : descriptor.WidthWave is not null ? 8 : descriptor.WidthCurve is not null ? 6 : descriptor.Cross ? 4 : 2,
                 ColorDiagnosticContract => descriptor.TrailSettings is not null ? 11 : descriptor.WidthWave is not null ? 9 : descriptor.WidthCurve is not null ? 7 : descriptor.Cross ? 5 : 3,
                 UnityColorDiagnosticContract or GodotColorDiagnosticContract => descriptor.TrailSettings is null ? 14 : 15,
                 _ => throw new InvalidDataException("Unknown private CPU Ribbon contract.")
@@ -1298,8 +1300,10 @@ internal static partial class CpuRibbonPackage
                 descriptor = descriptor with { TemplateContainerId = templateId };
             }
             if (sectionStream.Position != sectionStream.Length || target.ProjectId != descriptor.ProjectId ||
-                target.Engine != descriptor.Engine || bindingFormat != descriptor.BindingFormat ||
-                (profile is Profile.DirectMaterial or Profile.CrossMaterial or Profile.WidthMaterial or Profile.WaveMaterial or Profile.TrailMaterial or Profile.SharedSpriteMaterial or Profile.ChildMaterial) && descriptor.MaterialContract != DirectMaterialContract ||
+                target.Engine != descriptor.Engine ||
+                (bindingFormat != descriptor.BindingFormat &&
+                 !(descriptor.MaterialContract == ProceduralMaterialContract && descriptor.BindingFormat == "libera.procedural-material")) ||
+                (profile is Profile.DirectMaterial or Profile.CrossMaterial or Profile.WidthMaterial or Profile.WaveMaterial or Profile.TrailMaterial or Profile.SharedSpriteMaterial or Profile.ChildMaterial) && descriptor.MaterialContract is not (DirectMaterialContract or ProceduralMaterialContract) ||
                 (profile is Profile.ColorDiagnostic or Profile.CrossDiagnostic or Profile.WidthDiagnostic or Profile.WaveDiagnostic or Profile.TrailDiagnostic) && descriptor.MaterialContract != ColorDiagnosticContract)
                 throw new InvalidDataException("Private CPU Ribbon target or section mismatch.");
             Validate(package, descriptor);
@@ -1356,7 +1360,8 @@ internal static partial class CpuRibbonPackage
             package.RootGpuPrograms.Length != 0 && !package.RootGpuPrograms.AsSpan().SequenceEqual(EmptyGpu) ||
             (d.TemplateContainerId == Guid.Empty
                 ? package.Templates.Count != 0 || package.HasDeferredSignals || package.OnStartNodeId is not null ||
-                  !IsEmptyParent(package.ParentBytecode) || !HasCpuProfile(package.CpuPrograms, d.SystemId)
+                  (d.MaterialContract != ProceduralMaterialContract && !IsEmptyParent(package.ParentBytecode)) ||
+                  !HasCpuProfile(package.CpuPrograms, d.SystemId)
                 : !IsChildPackage(package, d)))
             throw new InvalidDataException("Invalid private root CPU Ribbon package.");
         if (d.SpriteScene is not null || d.SpriteRendererId != Guid.Empty)

@@ -102,7 +102,9 @@ internal static partial class CpuRibbonPackage
         if (rootEntries.Length == projected.Count &&
             (package.Templates.Count != 0 || package.DestroyRoutes.Count != 0 || package.SignalRoutes.Count != 0 ||
              package.HasDeferredSignals || package.HasChildDeferredSignals || package.OnStartNodeId is not null ||
-             package.OnDestroyNodeId is not null || !IsEmptyParent(package.ParentBytecode)))
+             package.OnDestroyNodeId is not null ||
+             (!projected.Any(item => item.Descriptor.MaterialContract == ProceduralMaterialContract) &&
+              !IsEmptyParent(package.ParentBytecode))))
             throw new InvalidDataException("A root-only CPU Ribbon effect cannot contain Spawnables or lifecycle nodes; place a Ribbon inside the Spawnable or remove it.");
         var descriptors = projected.Select(item => new EffectEntryDescriptor(item.Entry.TopologyId, item.Descriptor)).ToArray();
         var binary = SerializeEffect(package with
@@ -309,27 +311,101 @@ internal static partial class CpuRibbonPackage
     // and the nodes wired directly into it; a Spawnable entry keeps every
     // Spawnable but drops the other listed systems and the Engine Materials
     // used only by them.
+    private static GraphSnapshot IsolateSystemForEntry(GraphSnapshot scope, CpuRibbonEffectEntry entry,
+        IReadOnlyList<CpuRibbonEffectEntry> entries, out HashSet<string> keptInputPorts)
+    {
+        var ports = new HashSet<string>(StringComparer.Ordinal);
+        var updatedNodes = scope.Nodes.Select(node =>
+        {
+            if (node.Id != entry.SystemId || node.ChildGraph is not { } child)
+                return node;
+            var keepDrawIds = new HashSet<Guid> { entry.RibbonRendererId };
+            if (entry.SpriteRendererId != Guid.Empty)
+                keepDrawIds.Add(entry.SpriteRendererId);
+            var keepInputIds = child.Connections
+                .Where(e => keepDrawIds.Contains(e.TargetNodeId) && e.TargetPortId == "material")
+                .Select(e => e.SourceNodeId)
+                .ToHashSet();
+            foreach (var inputId in keepInputIds)
+                ports.Add(CpuParticleSchema.PortId(inputId));
+            var keepChildIds = child.Nodes
+                .Where(n => !CpuParticleSchema.IsRenderer(n.Kind) && CpuParticleSchema.Name(n.Kind) != "CpuParticleInputMaterial" ||
+                            keepDrawIds.Contains(n.Id) || keepInputIds.Contains(n.Id))
+                .Select(n => n.Id)
+                .ToHashSet();
+            var filteredChild = child with
+            {
+                Nodes = child.Nodes.Where(n => keepChildIds.Contains(n.Id)).ToArray(),
+                Connections = child.Connections.Where(e =>
+                    keepChildIds.Contains(e.SourceNodeId) && keepChildIds.Contains(e.TargetNodeId)).ToArray()
+            };
+            var parameters = node.Parameters?.Where(p => p.Id != ParticleTopologyGraph.ParameterId).ToList() ?? [];
+            var topoGraph = ParticleTopologyGraph.Read(node.Parameters);
+            if (topoGraph is not null)
+            {
+                var topoNode = topoGraph.Nodes.FirstOrDefault(n => n.TopologyId == entry.TopologyId);
+                var settings = topoNode?.Settings ?? new ParticleTopologySettings(
+                    ParticleTopology.DiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic,
+                    ParticleRibbonMode.Single, 1.0)
+                {
+                    TopologyId = entry.TopologyId,
+                    TopologyName = topoNode?.Name
+                };
+                if (settings.Version == ParticleTopology.CurrentVersion)
+                {
+                    settings = settings with
+                    {
+                        Version = ParticleTopology.DiagnosticVersion,
+                        Topology = ParticleTopologyMode.SequentialDiagnostic,
+                        Ribbon = ParticleRibbonMode.Single,
+                        Width = 1.0,
+                        TopologyId = entry.TopologyId,
+                        TopologyName = topoNode?.Name
+                    };
+                }
+                var idx = parameters.FindIndex(p => p.Id == ParticleTopology.ParameterId);
+                var encoded = new NodeParameterSnapshot(ParticleTopology.ParameterId, ParticleTopology.ParameterType,
+                    ParticleTopology.Encode(settings));
+                if (idx >= 0) parameters[idx] = encoded;
+                else parameters.Add(encoded);
+            }
+            return node with { ChildGraph = filteredChild, Parameters = parameters.ToArray() };
+        }).ToArray();
+
+        keptInputPorts = ports;
+        return scope with
+        {
+            Nodes = updatedNodes,
+            Connections = scope.Connections.Where(edge =>
+                edge.TargetNodeId != entry.SystemId ||
+                edge.TargetPortId is null ||
+                !edge.TargetPortId.StartsWith("cpu:", StringComparison.Ordinal) ||
+                ports.Contains(edge.TargetPortId)).ToArray()
+        };
+    }
+
     private static GraphSnapshot ProjectEntry(GraphSnapshot rootSnapshot, CpuRibbonEffectEntry entry,
         IReadOnlyList<CpuRibbonEffectEntry> entries, bool mixed = false)
     {
         if (entry.ScopePath.Count == 0)
         {
+            var isolated = IsolateSystemForEntry(rootSnapshot, entry, entries, out _);
             var keep = new HashSet<Guid> { entry.SystemId };
             var queue = new Queue<Guid>();
             queue.Enqueue(entry.SystemId);
             while (queue.Count > 0)
             {
                 var target = queue.Dequeue();
-                foreach (var edge in rootSnapshot.Connections)
+                foreach (var edge in isolated.Connections)
                 {
                     if (edge.TargetNodeId == target && keep.Add(edge.SourceNodeId))
                         queue.Enqueue(edge.SourceNodeId);
                 }
             }
-            return rootSnapshot with
+            return isolated with
             {
-                Nodes = rootSnapshot.Nodes.Where(node => keep.Contains(node.Id)).ToArray(),
-                Connections = rootSnapshot.Connections.Where(edge =>
+                Nodes = isolated.Nodes.Where(node => keep.Contains(node.Id)).ToArray(),
+                Connections = isolated.Connections.Where(edge =>
                     keep.Contains(edge.SourceNodeId) && keep.Contains(edge.TargetNodeId)).ToArray()
             };
         }
@@ -488,17 +564,26 @@ internal static partial class CpuRibbonPackage
         var root = JsonNode.Parse(scene)?.AsObject() ?? throw new InvalidDataException("Missing CPU Ribbon scene.");
         if (mixed)
             _ = ToMixedScene(scene, owned.Count);
+        var hasProc = owned.Any(candidate => candidate.Descriptor.MaterialContract == ProceduralMaterialContract);
         if (root.Any(property => property.Key is not
                 ("type" or "programSequence" or "nodes" or "cpuParticles" or "cpuParticleVersion") &&
+                !(hasProc && property.Key is "proceduralVersion" or "proceduralResources") &&
                 !(mixed && MixedGpuSceneKeys.Contains(property.Key))) ||
-            root["cpuParticles"] is not JsonArray draws || draws.Count != owned.Count)
+            root["cpuParticles"] is not JsonArray draws || draws.Count < owned.Count)
             throw new InvalidDataException("A CPU Ribbon effect cannot discard other render features or unlisted CPU draws.");
-        var seen = new HashSet<Guid>();
+        var unmatched = owned.ToList();
         foreach (var draw in draws)
         {
-            if (draw is not JsonObject item || !Guid.TryParse(item["nodeId"]?.GetValue<string>(), out var systemId) ||
-                !seen.Add(systemId) || owned.SingleOrDefault(candidate => candidate.Entry.SystemId == systemId) is not { } entry)
+            if (draw is not JsonObject item || !Guid.TryParse(item["nodeId"]?.GetValue<string>(), out var systemId))
                 throw new InvalidDataException("A CPU Ribbon effect scene draws an unlisted CPU system.");
+            Guid.TryParse(item["rendererId"]?.GetValue<string>(), out var rendererId);
+            var matchIndex = unmatched.FindIndex(candidate =>
+                candidate.Entry.SystemId == systemId &&
+                (rendererId == Guid.Empty || candidate.Entry.RibbonRendererId == rendererId));
+            if (matchIndex < 0)
+                continue;
+            var entry = unmatched[matchIndex];
+            unmatched.RemoveAt(matchIndex);
             var single = new JsonObject
             {
                 ["type"] = root["type"]?.DeepClone(),
@@ -516,6 +601,8 @@ internal static partial class CpuRibbonPackage
                 throw new InvalidDataException("A CPU Ribbon material differs between the effect and its single-system export.");
             ValidateScene(JsonSerializer.SerializeToUtf8Bytes(single), systemId, binding);
         }
+        if (unmatched.Count != 0)
+            throw new InvalidDataException("A CPU Ribbon effect scene is missing a listed Ribbon draw.");
     }
 
     // Version 2 (LFRD 18). Version 3 (LFRD 19) adds gpu.indexSha256, binding

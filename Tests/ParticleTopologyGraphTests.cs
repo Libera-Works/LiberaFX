@@ -1,6 +1,8 @@
 using System.Text.Json;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Models.Resources;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Compilation;
 using LiberaFx.ViewModels.Graph;
 
@@ -134,10 +136,14 @@ internal static class ParticleTopologyGraphTests
         var cpuKind = GraphNodeDefinition.Core.Single(d => d.TypeName == "CpuParticle").Kind;
         var spriteDef = GraphNodeDefinition.Core.Single(d => d.TypeName == "CpuParticleSpriteDraw");
         var spriteKind = spriteDef.Kind;
+        var inputMatDef = GraphNodeDefinition.Core.Single(d => d.TypeName == "CpuParticleInputMaterial");
         var matKind = GraphNodeDefinition.Core.Single(d => d.TypeName == "ProceduralMaterial").Kind;
+        var texKind = GraphNodeDefinition.Core.Single(d => d.TypeName == "ProceduralTexture").Kind;
 
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var tex = workspace.CreateNode(texKind, -200, 80);
         var mat = workspace.CreateNode(matKind, 40, 80);
+        Require(workspace.TryConnectNodes(tex, mat, out var texErr, "texture0", "value"), $"Texture connect failed: {texErr}");
         var cpu = workspace.CreateNode(cpuKind, 300, 80);
         var matPort = cpu.InputPorts.First(p => p.PortType is "Material" or "ProceduralMaterial").Id;
         Require(workspace.TryConnectNodes(mat, cpu, out var err, matPort, "value"), $"Material connect failed: {err}");
@@ -146,6 +152,8 @@ internal static class ParticleTopologyGraphTests
         var topo2 = Guid.NewGuid();
         var child = cpu.ChildGraph!;
         var existingDraw = child.Nodes.Single(n => CpuParticleSchema.IsRenderer(n.Kind));
+        var extraInputMat = new GraphNodeSnapshot(Guid.NewGuid(), inputMatDef.Kind, "Material 2", 480, 200,
+            inputMatDef.PortType, inputMatDef.PortCategory);
         var extraDraw1 = new GraphNodeSnapshot(Guid.NewGuid(), spriteKind, "SpriteDraw2", 720, 200,
             spriteDef.PortType, spriteDef.PortCategory, Parameters:
             [new NodeParameterSnapshot(ParticleTopology.RendererTopologyParameterId, "string", JsonSerializer.SerializeToElement(topo2.ToString("D")))]);
@@ -157,7 +165,8 @@ internal static class ParticleTopologyGraphTests
         };
         var updatedChild = child with
         {
-            Nodes = child.Nodes.Where(n => n.Id != existingDraw.Id).Concat([boundDraw1, extraDraw1, extraDraw2]).ToArray()
+            Nodes = child.Nodes.Where(n => n.Id != existingDraw.Id).Concat([boundDraw1, extraInputMat, extraDraw1, extraDraw2]).ToArray(),
+            Connections = child.Connections.Append(new GraphConnectionSnapshot(extraInputMat.Id, extraDraw1.Id, "material", "value")).ToArray()
         };
 
         var primarySettings = new ParticleTopologySettings(ParticleTopology.DiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic,
@@ -186,7 +195,9 @@ internal static class ParticleTopologyGraphTests
                             ParticleTopologyGraph.Write(topoGraph))
                     ]
                 }
-                : n).ToArray()
+                : n).ToArray(),
+            Connections = rootSnap.Connections.Append(
+                new GraphConnectionSnapshot(mat.Id, cpu.Id, CpuParticleSchema.PortId(extraInputMat.Id), "value")).ToArray()
         };
 
         var selection = CpuRibbonAuthoring.Collect(updatedRoot);
@@ -194,6 +205,14 @@ internal static class ParticleTopologyGraphTests
                 selection.Entries[0].TopologyId == topo1 && selection.Entries[0].RibbonRendererId == boundDraw1.Id &&
                 selection.Entries[1].TopologyId == topo2 && selection.Entries[1].RibbonRendererId == extraDraw1.Id,
             "Multi-topology system with 3 SpriteDraws (2 bound + 1 unbound) must collect 2 distinct Ribbon entries.");
+
+        var project = new EngineProjectIdentity("Unreal", Guid.NewGuid());
+        var resolver = new ResourceIdentityResolver(
+            new ResourceIdentityDocument(1, [], [], [], [], []),
+            project,
+            new ResourceIdentitySnapshotProbe(new ResourceBindingSnapshot(1, project, true, [], [])));
+        var (packageBytes, _) = CpuRibbonPackage.CompileEffectDelivery(selection.Projected, resolver, selection.Entries);
+        Require(packageBytes.Length > 0, "Multi-topology CompileEffectDelivery must produce a non-empty LFRD 18 binary.");
     }
 
     private static void ExpectInvalid(Action action, string message)
