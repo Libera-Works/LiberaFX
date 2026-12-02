@@ -385,13 +385,18 @@ public sealed class PreviewHost : IDisposable
                     resourceGraph = publication.Graph;
                     resourceContext = null;
                     resourceFailed = false;
-                    if (PreviewResourceBindings.HasMappings(publication.Graph))
+                    var hasRibbon = ParticleTopology.DescribeDrafts(publication.Graph)
+                        .Any(draft => draft.Backend == ParticleTopologyBackend.CPU &&
+                                      draft.Settings.Version != ParticleTopology.CurrentVersion);
+                    if (hasRibbon || PreviewResourceBindings.HasMappings(publication.Graph))
                     {
                         if (godotPreview)
                         {
                             throw new InvalidDataException("This package preview backend does not resolve project-scoped resources.");
                         }
-                        resourceContext = await PreviewResourceBindings.ResolveAsync(publication.Graph, _assets!, id, cancellation);
+                        resourceContext = hasRibbon
+                            ? await PreviewResourceBindings.ResolveUnrealRibbonEffectAsync(publication.Graph, _assets!, id, cancellation)
+                            : await PreviewResourceBindings.ResolveAsync(publication.Graph, _assets!, id, cancellation);
                     }
                 }
                 if (resourceFailed)
