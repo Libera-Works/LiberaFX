@@ -1,14 +1,30 @@
 #include "/Engine/Public/Platform.ush"
 // Scratch GPU bounds and a final common view gate, never a simulation receipt.
 // The same finalized guard gates Ribbon and Sprite. No readback/Host clock.
-struct SharedParticle { float4 positionAge, velocityLifetime, color, sizeRotation; uint4 seedAlive; };
-StructuredBuffer<float4> RibbonVertices, GroupBounds;
-StructuredBuffer<uint> MeshState, InputGuard;
+struct SharedParticle
+{
+    float4 positionAge;
+    float4 velocityLifetime;
+    float4 color;
+    float4 sizeRotation;
+    uint4 seedAlive;
+};
+StructuredBuffer<float4> RibbonVertices;
+StructuredBuffer<float4> GroupBounds;
+StructuredBuffer<uint> MeshState;
+StructuredBuffer<uint> InputGuard;
 StructuredBuffer<SharedParticle> SharedParticles;
-RWStructuredBuffer<float4> PartialBounds, WorldBounds;
-RWStructuredBuffer<uint> Guard, DrawArgs;
-uint Capacity, SharedSprite, MaxVertices, GroupCount;
-float3 CameraRight, CameraUp, PreViewTranslation;
+RWStructuredBuffer<float4> PartialBounds;
+RWStructuredBuffer<float4> WorldBounds;
+RWStructuredBuffer<uint> Guard;
+RWStructuredBuffer<uint> DrawArgs;
+uint Capacity;
+uint SharedSprite;
+uint MaxVertices;
+uint GroupCount;
+float3 CameraRight;
+float3 CameraUp;
+float3 PreViewTranslation;
 float4x4 LocalToWorld;
 float4x4 ViewProjection;
 #if !LIBRA_RIBBON_BOUNDS_FINALIZE
