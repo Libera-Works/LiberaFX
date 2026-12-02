@@ -39,6 +39,83 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         ParticleTopology.Read(_node.Parameters) is { Version: ParticleTopology.CurrentVersion };
     public bool ShowCpuRibbonDiagnostic => _node is not null &&
         CpuParticleSchema.IsContainer(_node.Definition.Kind);
+    public bool ShowCpuRendererTopology => _node is not null && _graph.IsCpuParticleOverview &&
+        CpuParticleSchema.IsRenderer(_node.Definition.Kind) && CpuRendererOwner() is ({ } _, { } _);
+    public bool CanEditCpuRendererTopology => ShowCpuRendererTopology &&
+        CpuRendererOwner() is ({ IsReadOnly: false } og, { IsLocked: false } on) &&
+        og.IsRibbonAuthoringScope && !on.IsParameterLocked(ParticleTopology.ParameterId) &&
+        ParticleTopology.Read(on.Parameters) is not null;
+    public IReadOnlyList<string> CpuRendererTopologyOptions
+    {
+        get
+        {
+            if (CpuRendererOwner() is not (_, { } owner) ||
+                ParticleTopology.Read(owner.Parameters) is not { } settings)
+                return ["(None)"];
+            var label = !string.IsNullOrWhiteSpace(settings.TopologyName)
+                ? settings.TopologyName!
+                : settings.Topology == ParticleTopologyMode.Trail ? "Trail Topology" : "Topology";
+            return ["(None)", label];
+        }
+    }
+    public int SelectedCpuRendererTopologyIndex
+    {
+        get
+        {
+            if (_node is null || CpuRendererOwner() is not (_, { } owner) ||
+                ParticleTopology.Read(owner.Parameters) is not { } settings)
+                return 0;
+            return settings.RibbonRendererId == _node.Id ? 1 : 0;
+        }
+        set
+        {
+            if (_node is null || CpuRendererOwner() is not ({ } ownerGraph, { } owner) ||
+                ParticleTopology.Read(owner.Parameters) is not { } settings)
+                return;
+            var wantTopology = value == 1;
+            var isCurrent = settings.RibbonRendererId == _node.Id;
+            if (wantTopology == isCurrent) return;
+            try
+            {
+                if (wantTopology)
+                {
+                    var next = settings.Version == ParticleTopology.CurrentVersion
+                        ? new ParticleTopologySettings(
+                            settings.Topology == ParticleTopologyMode.Trail
+                                ? ParticleTopology.TrailVersion : ParticleTopology.DiagnosticVersion,
+                            settings.Topology == ParticleTopologyMode.Trail
+                                ? ParticleTopologyMode.Trail : ParticleTopologyMode.SequentialDiagnostic,
+                            settings.Ribbon, 1)
+                        {
+                            TopologyId = settings.TopologyId == Guid.Empty ? Guid.NewGuid() : settings.TopologyId,
+                            TopologyName = settings.TopologyName,
+                            TrailSettings = settings.Topology == ParticleTopologyMode.Trail
+                                ? settings.TrailSettings ?? CpuRibbonTrailSettings.Default : null,
+                            RibbonRendererId = _node.Id,
+                            SpriteRendererId = settings.SpriteRendererId
+                        }
+                        : settings with { RibbonRendererId = _node.Id };
+                    ownerGraph.SetParticleTopology(owner, ParticleTopology.Encode(next));
+                }
+                else
+                {
+                    ownerGraph.SetParticleTopology(owner, ParticleTopology.Encode(settings with { RibbonRendererId = null }));
+                }
+                OnPropertyChanged(nameof(SelectedCpuRendererTopologyIndex));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
+            {
+                _graph.ReportStatus(ex.Message);
+            }
+        }
+    }
+    private (GraphWorkspaceViewModel? Graph, GraphNodeViewModel? Node) CpuRendererOwner()
+    {
+        if (!_graph.IsCpuParticleOverview || _graph.CurrentGraphPath.Count == 0) return (null, null);
+        var ownerGraph = _graph.WorkspaceAtPath(_graph.CurrentGraphPath.Take(_graph.CurrentGraphPath.Count - 1).ToArray());
+        var ownerNode = ownerGraph.Nodes.FirstOrDefault(n => n.Id == _graph.CurrentGraphPath[^1]);
+        return (ownerGraph, ownerNode);
+    }
     public bool ShowCpuSpriteTopology => ShowCpuRibbonDiagnostic;
     public bool HasCpuSpriteTopology => ShowCpuSpriteTopology && CpuSpriteTopology.Read(_node!.Parameters) is not null;
     public bool CanEditCpuSpriteTopology => ShowCpuSpriteTopology && _node is not null &&
@@ -632,6 +709,10 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         {
             RefreshCpuSpriteTopology();
             OnPropertyChanged(nameof(HasUnsupportedParticleTopology));
+        OnPropertyChanged(nameof(ShowCpuRendererTopology));
+        OnPropertyChanged(nameof(CanEditCpuRendererTopology));
+        OnPropertyChanged(nameof(CpuRendererTopologyOptions));
+        OnPropertyChanged(nameof(SelectedCpuRendererTopologyIndex));
             RefreshNodeLockState();
             foreach (var parameter in Parameters) parameter.Refresh();
         }
@@ -1019,6 +1100,10 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(GroupExposedDiagnostics));
         OnPropertyChanged(nameof(InspectorNode));
         OnPropertyChanged(nameof(HasUnsupportedParticleTopology));
+        OnPropertyChanged(nameof(ShowCpuRendererTopology));
+        OnPropertyChanged(nameof(CanEditCpuRendererTopology));
+        OnPropertyChanged(nameof(CpuRendererTopologyOptions));
+        OnPropertyChanged(nameof(SelectedCpuRendererTopologyIndex));
         OnPropertyChanged(nameof(HasInspectorTarget));
         OnPropertyChanged(nameof(ShowRootEffectSettings));
         OnPropertyChanged(nameof(IsPinned));

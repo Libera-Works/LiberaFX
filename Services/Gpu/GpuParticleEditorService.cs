@@ -612,6 +612,25 @@ public static class GpuParticleEditorService
         graph.SetGpuStateAndTopology(node, value, draft);
     }
 
+    public static void AddRibbonRenderer(GraphWorkspaceViewModel graph, Guid container)
+    {
+        var node = graph.GetNode(container);
+        if (!IsGpu(node.Definition.Kind) || graph.IsReadOnly || node.IsLocked || node.IsParameterLocked(ParameterId))
+            throw new InvalidOperationException("Select an unlocked GPU Particle.");
+        var state = ReadState(node);
+        if (state.Program.SharedTopology is not null)
+            throw new InvalidOperationException("Cannot add a standalone Ribbon while SharedTopology is active.");
+        var ribbon = NewPrivateRibbonRenderer("ribbon_" + Guid.NewGuid().ToString("N"));
+        var program = state.Program with
+        {
+            Version = state.Program.Version == 1 ? 2 : state.Program.Version,
+            Flow = [.. state.Program.Flow, ribbon]
+        };
+        var value = JsonSerializer.SerializeToElement(state with { Program = program }, Json);
+        if (!IsStateValue(value)) throw new InvalidDataException("Invalid GPU Ribbon state.");
+        graph.SetParameter(node, ParameterId, value);
+    }
+
     public static void SetSharedTopologyName(GraphWorkspaceViewModel graph, Guid container, string name)
     {
         var node = graph.GetNode(container);

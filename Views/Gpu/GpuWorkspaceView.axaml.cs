@@ -261,7 +261,7 @@ public partial class GpuWorkspaceView : UserControl
                 foreach (var kind in new[] { FlowKind.Spawn, FlowKind.Update, FlowKind.RenderBillboard })
                 {
                     var button = Button(kind.ToString(), () => vm.AddFlow(kind));
-                    button.IsEnabled = !vm.State.Program.Flow.Any(f => f.Kind == kind);
+                    button.IsEnabled = kind == FlowKind.RenderBillboard || !vm.State.Program.Flow.Any(f => f.Kind == kind);
                     Palette.Children.Add(button);
                 }
                 BuildFlow();

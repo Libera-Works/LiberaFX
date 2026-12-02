@@ -55,7 +55,15 @@
                                   ToolTip.Tip="{Binding NodeLockHint}"
                                   AutomationProperties.Name="{Binding NodeLockHint}" />
             </Grid>
-            <Border Classes="editor-card" IsVisible="{Binding ShowCpuSpriteTopology}">
+            <Border Classes="editor-card" IsVisible="{Binding ShowCpuRendererTopology}">
+                <StackPanel Spacing="5">
+                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.SpawnableRibbon.TopologyTitle}" />
+                    <ComboBox ItemsSource="{Binding CpuRendererTopologyOptions}"
+                              SelectedIndex="{Binding SelectedCpuRendererTopologyIndex, Mode=TwoWay}"
+                              IsEnabled="{Binding CanEditCpuRendererTopology}" />
+                </StackPanel>
+            </Border>
+            <Border Classes="editor-card" IsVisible="False">
                 <StackPanel Spacing="5">
                     <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Cpu.SpriteTopology.Title}" />
                     <TextBlock Text="{DynamicResource Text.Cpu.SpriteTopology.Help}" TextWrapping="Wrap" />

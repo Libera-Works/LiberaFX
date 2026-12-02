@@ -179,20 +179,6 @@ public partial class GpuWorkspaceView : UserControl
                     create.IsEnabled = canEditShared;
                     AddTopologyAction(create);
                 }
-                if (vm.State.Program.SharedTopology is null && topologyDraft is not null &&
-                    flow.Kind is FlowKind.RenderRibbon or FlowKind.RenderBillboard)
-                {
-                    var add = Button(resourceText.Get(flow.Kind == FlowKind.RenderRibbon
-                        ? "SharedRibbon.AddSpriteRenderer" : "SharedRibbon.AddRenderer"), () => Run(() =>
-                    {
-                        if (flow.Kind == FlowKind.RenderRibbon)
-                            GpuParticleEditorService.AddSharedRibbonSprite(vm.Graph, vm.ContainerId);
-                        else GpuParticleEditorService.AddSharedRibbonToBillboard(vm.Graph, vm.ContainerId);
-                    }));
-                    add.IsEnabled = canEditShared;
-                    ToolTip.SetTip(add, resourceText.Get("Gpu.SharedSpritePending"));
-                    AddTopologyAction(add);
-                }
                 if (flow.Kind == FlowKind.RenderRibbon && flow.RendererId is not null)
                 {
                     var toggle = Button(resourceText.Get("SpawnableRibbon.ToggleTopology"), () => Run(() =>
@@ -204,12 +190,6 @@ public partial class GpuWorkspaceView : UserControl
                     ToolTip.SetTip(toggle, resourceText.Get("SpawnableRibbon.ToggleTopologyHelp"));
                     AddTopologyAction(toggle);
                 }
-                AddTopologyAction(Button(resourceText.Get("SpawnableRibbon.TopologyAction"), () =>
-                {
-                    var document = vm.Graph.Document;
-                    document.NavigateToNode(vm.Graph.CurrentGraphPath, vm.ContainerId);
-                    document.ActivateEditingWorkspace();
-                }));
                 topology.Children.Add(topologyActions);
                 FlowPanel.Children.Add(FluidCard(topology));
             }
@@ -385,7 +365,9 @@ public partial class GpuWorkspaceView : UserControl
             ToolTip.SetTip(down, LocalizationService.Shared.Get("Gpu.MoveFlowLaterTip"));
             down.IsEnabled = vm.State.Program.SharedTopology is null && i + 1 < vm.State.Program.Flow.Count;
             actions.Children.Add(up); actions.Children.Add(down);
-            if (vm.State.Program.SharedTopology is null)
+            if (vm.State.Program.SharedTopology is null ||
+                flow.Kind == FlowKind.RenderBillboard && !sharedSprite &&
+                vm.State.Program.Flow.Count(f => f.Kind == FlowKind.RenderBillboard) > 1)
                 actions.Children.Add(Button(LocalizationService.Shared.Get("Gpu.Remove"), () => vm.Edit(new() { Action = "flow-remove", NodeId = flow.Id })));
             panel.Children.Add(actions);
             var border = new Border
@@ -396,7 +378,7 @@ public partial class GpuWorkspaceView : UserControl
             };
             border.PointerPressed += (_, e) =>
             {
-                if (flow.Kind == FlowKind.RenderBillboard && !sharedSprite) InspectRenderFlow(flow.Id);
+                if (flow.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon) InspectRenderFlow(flow.Id);
                 if (e.ClickCount >= 2 && (flow.Kind is FlowKind.Spawn or FlowKind.Update) &&
                     step.Kernel is { } kernel)
                 {
@@ -410,22 +392,16 @@ public partial class GpuWorkspaceView : UserControl
 
         if (canEditShared)
         {
-            var hasRibbon = vm.State.Program.Flow.Any(f => f.Kind == FlowKind.RenderRibbon);
-            var hasBillboard = vm.State.Program.Flow.Any(f => f.Kind == FlowKind.RenderBillboard);
             var addRendererFlyout = new MenuFlyout();
-            if (hasBillboard && !hasRibbon)
+            var spriteItem = new MenuItem { Header = resourceText.Get("Gpu.SharedSpriteAdd") };
+            spriteItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderBillboard));
+            addRendererFlyout.Items.Add(spriteItem);
+            if (vm.State.Program.SharedTopology is null)
             {
                 var ribbonItem = new MenuItem { Header = resourceText.Get("Gpu.SharedRibbonAdd") };
                 ribbonItem.Click += (_, _) => Run(() =>
-                    GpuParticleEditorService.AddSharedRibbonToBillboard(vm.Graph, vm.ContainerId));
+                    GpuParticleEditorService.AddRibbonRenderer(vm.Graph, vm.ContainerId));
                 addRendererFlyout.Items.Add(ribbonItem);
-            }
-            if (hasRibbon && !hasBillboard && vm.State.Program.SharedTopology is null)
-            {
-                var spriteItem = new MenuItem { Header = resourceText.Get("Gpu.SharedSpriteAdd") };
-                spriteItem.Click += (_, _) => Run(() =>
-                    GpuParticleEditorService.AddSharedRibbonSprite(vm.Graph, vm.ContainerId));
-                addRendererFlyout.Items.Add(spriteItem);
             }
             if (addRendererFlyout.Items.Count > 0)
             {

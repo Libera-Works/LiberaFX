@@ -169,7 +169,7 @@ public partial class CpuParticleFlowView : UserControl
                 detail += "\n" + text.Get("SharedRibbon.RendererTopology", linkedTopology);
             items.Add(new(draw, title, detail, text.Get("Cpu.Flow.InspectDraw"), true,
                 ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
-                CanRemove: !graph.IsReadOnly && (shared ? isSharedRibbon : draws.Length > 1),
+                CanRemove: !graph.IsReadOnly && (isSharedRibbon || draws.Length > 1 && (!shared || draw.Id != spriteId)),
                 IsSharedRibbon: isSharedRibbon,
                 RemoveText: text.Get(isSharedRibbon ? "SharedRibbon.RemoveRenderer" : "Cpu.Flow.RemoveRenderer")));
         }
@@ -261,6 +261,15 @@ public partial class CpuParticleFlowView : UserControl
         { overview.ReportStatus(LocalizationService.Shared.Get("SharedRibbon.TopologyOperationFailed", ex.Message)); }
     }
 
+    private void OnStageCardPointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (_graph is not { } graph ||
+            sender is not Border { DataContext: CpuParticleFlowStage { Node: { } node } } ||
+            !graph.Nodes.Contains(node))
+            return;
+        graph.SelectNode(node);
+    }
+
     private void OnStageClick(object? sender, RoutedEventArgs e)
     {
         if (_graph is { IsCpuParticleOverview: true } overview &&
@@ -304,47 +313,33 @@ public partial class CpuParticleFlowView : UserControl
             return;
         }
         var menu = new MenuFlyout();
-        var (ownerGraph, owner) = Owner(graph);
-        var hasTopology = owner is not null && ParticleTopology.Read(owner.Parameters) is not null;
         foreach (var def in renderers)
         {
-            var item = new MenuItem { Header = Label(def), Tag = def, IsEnabled = !hasTopology };
+            var item = new MenuItem { Header = Label(def), Tag = def };
             item.Click += (_, _) => AddRenderer(graph, def);
             menu.Items.Add(item);
         }
-        var existingRibbon = owner is not null && ParticleTopology.Read(owner.Parameters) is
-            { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or
-                ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion };
-        var canShare = (existingRibbon || owner is null ||
-            ParticleTopology.Read(owner.Parameters) is null or { Version: ParticleTopology.CurrentVersion }) &&
-            ownerGraph is not null && owner is not null &&
-            ownerGraph.IsRibbonAuthoringScope && !ownerGraph.IsReadOnly && !owner.IsLocked &&
-            !owner.IsParameterLocked(ParticleTopology.ParameterId) &&
-            graph.Nodes.Count(n => CpuParticleSchema.IsRenderer(n.Definition.Kind)) == 1 &&
-            graph.Nodes.Any(n => CpuParticleSchema.Name(n.Definition.Kind) == "CpuParticleSpriteDraw");
-        var sharedItem = new MenuItem
+        var spriteDef = renderers.FirstOrDefault(d => d.TypeName == "CpuParticleSpriteDraw") ?? renderers[0];
+        var ribbonItem = new MenuItem
         {
-            Header = text.Get(existingRibbon ? "SharedRibbon.AddSpriteRenderer" : "SharedRibbon.AddRenderer"),
-            IsEnabled = canShare
+            Header = text.Get("SharedRibbon.AddRenderer")
         };
-        sharedItem.Click += (_, _) =>
-        {
-            if (ownerGraph is null || owner is null) return;
-            try { ownerGraph.AddSharedCpuRibbon(owner.Id); }
-            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
-            { graph.ReportStatus(text.Get("SharedRibbon.AddFailed", ex.Message)); }
-        };
-        menu.Items.Add(sharedItem);
+        ribbonItem.Click += (_, _) => AddRenderer(
+            graph,
+            spriteDef,
+            text.GetEnglishOrDefault("SharedRibbon.DefaultName", spriteDef.Name));
+        menu.Items.Add(ribbonItem);
         anchor.Flyout = menu;
         menu.ShowAt(anchor);
     }
 
-    private static void AddRenderer(GraphWorkspaceViewModel graph, GraphNodeDefinition drawDef)
+    private static void AddRenderer(GraphWorkspaceViewModel graph, GraphNodeDefinition drawDef, string? customName = null)
     {
         var count = graph.Nodes.Count(n => CpuParticleSchema.IsRenderer(n.Definition.Kind));
         graph.RunAuthoringAction(() =>
         {
             var node = graph.CreateNode(drawDef.Kind, 720, 80 + count * 180);
+            if (!string.IsNullOrEmpty(customName)) node.Name = customName;
             WireRendererInputs(graph, node);
             graph.SelectNode(node);
         });

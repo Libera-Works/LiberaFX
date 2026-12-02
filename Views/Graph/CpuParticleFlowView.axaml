@@ -27,6 +27,7 @@
                                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                             <Border Classes="cpu-flow-stage" Classes.selected="{Binding IsSelected}"
                                     Padding="16" CornerRadius="6" BorderThickness="1"
+                                    PointerPressed="OnStageCardPointerPressed"
                                     Background="{DynamicResource EffectSurfaceBrush}">
                                 <StackPanel Spacing="8">
                                     <DockPanel>
@@ -64,12 +65,9 @@
                                         <Button Content="{DynamicResource Text.SharedRibbon.DeleteDraft}"
                                                 Margin="0,0,8,6"
                                                 IsVisible="{Binding CanDeleteTopologyDraft}" Click="OnDeleteTopologyDraftClick" />
-                                        <Button Content="{Binding AddTopologyRendererText}"
-                                                Margin="0,0,8,6"
-                                                IsVisible="{Binding ShowAddTopologyRenderer}"
-                                                IsEnabled="{Binding CanAddTopologyRenderer}" Click="OnAddTopologyRendererClick" />
                                         <Button Content="{Binding ButtonText}" Tag="{Binding}"
                                                 Margin="0,0,8,6"
+                                                IsVisible="{Binding !IsTopology}"
                                                 AutomationProperties.Name="{Binding Title}"
                                                 IsEnabled="{Binding CanActivate}" Click="OnStageClick" />
                                         <Button Content="{DynamicResource Text.SpawnableRibbon.ToggleTopology}"

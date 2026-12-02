@@ -30,17 +30,17 @@ public sealed partial class GraphWorkspaceViewModel
             (draft.Topology is not (ParticleTopologyMode.Chain or ParticleTopologyMode.Trail) || draft.Width != 1))
             throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftChainRequired"));
         var draws = child.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)).ToArray();
-        if (draws.Length != 1 || CpuParticleSchema.Name(draws[0].Kind) != "CpuParticleSpriteDraw")
-            throw new InvalidOperationException("Shared Ribbon requires exactly one existing Sprite Draw.");
+        var baseDraw = draws.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw")
+            ?? throw new InvalidOperationException("Shared Ribbon requires at least one existing Sprite Draw.");
         var drawDefinition = AvailableNodeDefinitions.Single(definition => definition.TypeName == "CpuParticleSpriteDraw");
         var inputDefinition = AvailableNodeDefinitions.Single(definition => definition.TypeName == "CpuParticleInputMaterial");
         var existingRibbon = existingTopology is not null && existingTopology.Version != ParticleTopology.CurrentVersion;
         var added = new GraphNodeSnapshot(Guid.NewGuid(), drawDefinition.Kind,
             existingRibbon ? drawDefinition.Name :
                 LocalizationService.Shared.GetEnglishOrDefault("SharedRibbon.DefaultName", drawDefinition.Name),
-            draws[0].X, draws[0].Y + 180, drawDefinition.PortType, drawDefinition.PortCategory);
-        var ribbon = existingRibbon ? draws[0] : added;
-        var sprite = existingRibbon ? added : draws[0];
+            baseDraw.X, baseDraw.Y + 180 * draws.Length, drawDefinition.PortType, drawDefinition.PortCategory);
+        var ribbon = existingRibbon ? baseDraw : added;
+        var sprite = existingRibbon ? added : baseDraw;
         var input = new GraphNodeSnapshot(Guid.NewGuid(), inputDefinition.Kind, inputDefinition.Name,
             added.X - 240, added.Y, inputDefinition.PortType, inputDefinition.PortCategory);
         var ribbonMode = existingTopology?.Ribbon ?? ParticleRibbonMode.Single;

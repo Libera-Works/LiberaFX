@@ -26,11 +26,47 @@ public partial class GpuWorkspaceView : UserControl
         NodeInspector.Children.Clear();
         var vm = Workspace!;
         if (vm.Kernel is not null) _selectedRenderFlow = null;
-        if (_selectedRenderFlow is { } flow && vm.State.Program.Flow.Any(f => f.Id == flow && f.Kind == FlowKind.RenderBillboard))
+        if (_selectedRenderFlow is { } flow &&
+            vm.State.Program.Flow.FirstOrDefault(f => f.Id == flow && f.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon) is { } flowStep)
         {
-            SelectionLabel.Text = "RenderBillboard · " + flow;
+            SelectionLabel.Text = (flowStep.Kind == FlowKind.RenderRibbon ? "RenderRibbon · " : "RenderBillboard · ") + flow;
             WritesSeparator.IsVisible = WritesHeading.IsVisible = WritesPanel.IsVisible = BindingsPanel.IsVisible = false;
-            NodeInspector.Children.Add(new LiberaFx.Views.Graph.ParticleMaterialBindingsView(vm.Graph, vm.ContainerId, flow));
+            var ownerNode = vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId);
+            var draft = ownerNode is null ? null : LiberaFx.Models.Graph.ParticleTopology.Read(ownerNode.Parameters);
+            var topologyLabel = vm.State.Program.SharedTopology?.Name
+                ?? draft?.TopologyName
+                ?? (vm.State.RibbonTrail is not null || draft is { Topology: LiberaFx.Models.Graph.ParticleTopologyMode.Trail } ? "Trail Topology" : null)
+                ?? (vm.State.Program.SharedTopology is not null || draft is not null || flowStep.Kind == FlowKind.RenderRibbon ? "Topology" : null);
+            NodeInspector.Children.Add(new TextBlock
+            {
+                Text = LocalizationService.Shared.Get("SpawnableRibbon.TopologyTitle")
+            });
+            var options = topologyLabel is not null ? new[] { "(None)", topologyLabel } : new[] { "(None)" };
+            var currentIndex = topologyLabel is not null &&
+                (flowStep.Kind == FlowKind.RenderRibbon || flowStep.TopologyId is not null) ? 1 : 0;
+            var topologyCombo = new ComboBox
+            {
+                ItemsSource = options,
+                SelectedIndex = currentIndex,
+                IsEnabled = !vm.Graph.IsReadOnly && topologyLabel is not null
+            };
+            topologyCombo.SelectionChanged += (_, _) =>
+            {
+                if (topologyCombo.SelectedIndex == currentIndex) return;
+                if (topologyCombo.SelectedIndex == 1 && flowStep.Kind == FlowKind.RenderBillboard &&
+                    vm.State.Program.SharedTopology is null)
+                {
+                    Run(() => GpuParticleEditorService.AddSharedRibbonToBillboard(vm.Graph, vm.ContainerId));
+                }
+                else if (topologyCombo.SelectedIndex == 0 && flowStep.Kind == FlowKind.RenderRibbon &&
+                         vm.State.Program.SharedTopology is not null)
+                {
+                    Run(() => GpuParticleEditorService.RemoveSharedRibbonSprite(vm.Graph, vm.ContainerId));
+                }
+            };
+            NodeInspector.Children.Add(topologyCombo);
+            if (flowStep.Kind == FlowKind.RenderBillboard)
+                NodeInspector.Children.Add(new LiberaFx.Views.Graph.ParticleMaterialBindingsView(vm.Graph, vm.ContainerId, flow));
             return;
         }
         var n = vm.Kernel?.Nodes.FirstOrDefault(n => n.Id == _selection);
