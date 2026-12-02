@@ -350,6 +350,7 @@ public sealed class PreviewHost : IDisposable
         string? displayedDocument = null;
         double[]? lastMotion = null;
         var unsupportedReported = false;
+        string? lastLoggedError = null;
         await foreach (var publication in client.Channel.Reader.ReadAllAsync(cancellation))
         {
             var godotPreview = client.PackagePreview || _assets?.Supports(id, "godotPackagePreview") == true;
@@ -418,8 +419,19 @@ public sealed class PreviewHost : IDisposable
             {
                 if (message.Kind == CompiledPreviewKind.Program)
                 {
+                    lastLoggedError = null;
                     _telemetry?.ExpectProgramAcknowledgement(id, publication.Sequence);
                     Dispatcher.UIThread.Post(() => _model?.RefreshPreviewConnections());
+                }
+                else if (message.Kind == CompiledPreviewKind.CompileError &&
+                         message.Bytes.Length > CompiledPreviewProtocol.HeaderSize)
+                {
+                    var errorText = Encoding.UTF8.GetString(message.Bytes.AsSpan(CompiledPreviewProtocol.HeaderSize));
+                    if (!string.Equals(errorText, lastLoggedError, StringComparison.Ordinal))
+                    {
+                        lastLoggedError = errorText;
+                        Dispatcher.UIThread.Post(() => _model?.Log.Add("Preview", errorText));
+                    }
                 }
                 await SendSerializedAsync(socket, client, message.Bytes, WebSocketMessageType.Binary, cancellation);
                 if (unityPreview)
