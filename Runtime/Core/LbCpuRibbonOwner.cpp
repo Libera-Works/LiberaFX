@@ -315,13 +315,19 @@ struct CpuRibbonOwner::Impl final {
     std::unique_ptr<internal::CpuTrailHistory> trail;
     std::unique_ptr<TrailScratch> trailScratch;
     bool spatialEnabled = false;
+    bool shortestPathEnabled = false;
     double spatialRadius = 100.0;
     std::size_t spatialMaxNeighbors = 4;
     std::size_t spatialBudget = 1024;
+    double shortestPathMaxDistance = 500.0;
+    Metric shortestPathMetric = Metric::Hops;
+    Falloff shortestPathFalloff = Falloff::Linear;
     std::vector<topology::Node> spatialNodes;
     std::vector<topology::Cell> spatialCells;
     std::vector<topology::Candidate> spatialCandidates;
     std::vector<topology::Edge> spatialEdges;
+    std::vector<topology::Distance> shortestPathDistances;
+    std::vector<std::uint8_t> shortestPathVisited;
     std::vector<PathNodeWork> pathNodes;
     std::vector<std::size_t> pathEdges, queue, pathIndices;
     std::vector<Path> paths;
@@ -740,6 +746,53 @@ struct CpuRibbonOwner::Impl final {
                 fatal = spatialStatus != Result::InsufficientWork;
                 return spatialStatus;
             }
+            if (shortestPathEnabled)
+            {
+                if (view.nodeCount > shortestPathDistances.size() || view.nodeCount > shortestPathVisited.size())
+                {
+                    fatal = true;
+                    return Result::InsufficientWork;
+                }
+                const auto spatialView = View{spatialNodes.data(), view.nodeCount, spatialEdges.data(), writtenEdges};
+                const auto seedIndex = std::size_t{0};
+                const auto distStatus = topology::distances(
+                    spatialView, &seedIndex, 1, shortestPathMetric, Direction::Outgoing, false, relation,
+                    shortestPathMaxDistance, spatialBudget,
+                    shortestPathDistances.data(), shortestPathVisited.data(), view.nodeCount);
+                if (distStatus != Result::Ok)
+                {
+                    fatal = distStatus != Result::InsufficientWork;
+                    return distStatus;
+                }
+                auto keptEdges = std::size_t{};
+                for (auto eIdx = std::size_t{}; eIdx < writtenEdges; ++eIdx)
+                {
+                    const auto& edge = spatialEdges[eIdx];
+                    if (edge.source < view.nodeCount && edge.target < view.nodeCount &&
+                        shortestPathDistances[edge.source].reachable &&
+                        shortestPathDistances[edge.target].reachable)
+                    {
+                        spatialEdges[keptEdges++] = edge;
+                    }
+                }
+                writtenEdges = keptEdges;
+                for (auto i = std::size_t{}; i < view.nodeCount && i < styleCount; ++i)
+                {
+                    if (!shortestPathDistances[i].reachable)
+                    {
+                        styles[i].width = 0.0;
+                    }
+                    else if (shortestPathMaxDistance > 0.0)
+                    {
+                        auto factor = 1.0;
+                        if (topology::influence(shortestPathDistances[i].value, shortestPathMaxDistance,
+                                shortestPathFalloff, factor) == Result::Ok)
+                        {
+                            styles[i].width *= factor;
+                        }
+                    }
+                }
+            }
             view = View{spatialNodes.data(), view.nodeCount, spatialEdges.data(), writtenEdges};
         }
         const auto work = RibbonWork{pathNodes.data(), pathNodes.size(),
@@ -785,6 +838,37 @@ Result CpuRibbonOwner::configureTopology(const CpuTopologyConfig& config) noexce
         return configureTrail(config.maxParticles, config.maxPoints, config.minDistance);
     case CpuTopologyKind::Spatial:
         return configureSpatial(config.radius, config.maxNeighbors, config.budget);
+    case CpuTopologyKind::ShortestPath:
+    {
+        if (!std::isfinite(config.maxDistance) || config.maxDistance < 0 || config.maxDistance > 1e15 ||
+            (config.metric != Metric::Hops && config.metric != Metric::Weighted) ||
+            (config.falloff != Falloff::Linear && config.falloff != Falloff::Smoothstep &&
+             config.falloff != Falloff::Constant))
+        {
+            return Result::InvalidArgument;
+        }
+        const auto spatialStatus = configureSpatial(config.radius, config.maxNeighbors, config.budget);
+        if (spatialStatus != Result::Ok)
+        {
+            return spatialStatus;
+        }
+        try
+        {
+            const auto nodeCap = impl_->capturedNodes.size();
+            impl_->shortestPathDistances.resize(nodeCap > 0 ? nodeCap : 1);
+            impl_->shortestPathVisited.resize(nodeCap > 0 ? nodeCap : 1);
+            impl_->shortestPathMaxDistance = config.maxDistance;
+            impl_->shortestPathMetric = config.metric;
+            impl_->shortestPathFalloff = config.falloff;
+            impl_->shortestPathEnabled = true;
+            return Result::Ok;
+        }
+        catch (const std::bad_alloc&)
+        {
+            impl_->spatialEnabled = false;
+            return Result::InsufficientWork;
+        }
+    }
     default:
         return Result::InvalidArgument;
     }

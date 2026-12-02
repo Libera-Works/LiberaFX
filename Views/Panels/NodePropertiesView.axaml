@@ -335,6 +335,40 @@
                                      IsEnabled="{Binding CanEditTopologyType}" />
                         </Grid>
                     </StackPanel>
+                    <StackPanel IsVisible="{Binding HasCpuShortestPathTopology}" Spacing="4">
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Radius" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding CpuShortestPathRadius, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditTopologyType}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Max Neighbors (K)" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding CpuShortestPathMaxNeighbors, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditTopologyType}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Budget" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding CpuShortestPathBudget, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditTopologyType}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Max Distance" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding CpuShortestPathMaxDistance, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditTopologyType}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Metric" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding ShortestPathMetricOptions}"
+                                      SelectedIndex="{Binding CpuShortestPathMetricIndex, Mode=TwoWay}"
+                                      IsEnabled="{Binding CanEditTopologyType}" HorizontalAlignment="Stretch" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Falloff" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding ShortestPathFalloffOptions}"
+                                      SelectedIndex="{Binding CpuShortestPathFalloffIndex, Mode=TwoWay}"
+                                      IsEnabled="{Binding CanEditTopologyType}" HorizontalAlignment="Stretch" />
+                        </Grid>
+                    </StackPanel>
                     <StackPanel IsVisible="{Binding HasGpuRibbonDiagnostic}" Spacing="4">
                         <TextBlock Text="{DynamicResource Text.Gpu.Trail.CapacityWarning}"
                                    IsVisible="{Binding ShowGpuTrailCapacityWarning}" TextWrapping="Wrap" />

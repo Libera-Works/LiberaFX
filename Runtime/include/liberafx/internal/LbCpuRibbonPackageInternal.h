@@ -49,8 +49,11 @@ struct CpuRibbonPackageDescriptor final {
     std::uint32_t trailMaxParticles = 0, trailMaxPoints = 0;
     double trailMinDistance = 0;
     bool spatialEnabled = false;
+    bool shortestPathEnabled = false;
     double spatialRadius = 100.0;
     std::uint32_t spatialMaxNeighbors = 4, spatialBudget = 1024;
+    double shortestPathMaxDistance = 500.0;
+    std::uint32_t shortestPathMetric = 0, shortestPathFalloff = 0;
     CpuTopologyConfig resolvedTopology() const noexcept
     {
         CpuTopologyConfig cfg{};
@@ -60,6 +63,16 @@ struct CpuRibbonPackageDescriptor final {
             cfg.maxParticles = trailMaxParticles;
             cfg.maxPoints = trailMaxPoints;
             cfg.minDistance = trailMinDistance;
+        }
+        else if (shortestPathEnabled)
+        {
+            cfg.kind = CpuTopologyKind::ShortestPath;
+            cfg.radius = spatialRadius;
+            cfg.maxNeighbors = spatialMaxNeighbors;
+            cfg.budget = spatialBudget;
+            cfg.maxDistance = shortestPathMaxDistance;
+            cfg.metric = static_cast<Metric>(shortestPathMetric);
+            cfg.falloff = static_cast<Falloff>(shortestPathFalloff);
         }
         else if (spatialEnabled)
         {

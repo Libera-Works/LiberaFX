@@ -1203,7 +1203,8 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
             }
             // Flags: bit 0 Cross, bit 1 profile, bit 2 wave (requires
             // profile), bit 3 shared Sprite, bit 4 Spawnable template owner.
-            if ((flags & ~31u) || ((flags & 4u) && !(flags & 2u)) || (policy != 1 && policy != 2 && policy != 3))
+            if ((flags & ~31u) || ((flags & 4u) && !(flags & 2u)) ||
+                (policy != 1 && policy != 2 && policy != 3 && policy != 4))
             {
                 return Result::InvalidBinary;
             }
@@ -1291,7 +1292,7 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
                 }
                 descriptor.childScope = true;
             }
-            if (policy == 3)
+            if (policy == 3 || policy == 4)
             {
                 if (!readDouble(descriptor.spatialRadius) ||
                     !descriptorReader.readU32(descriptor.spatialMaxNeighbors) ||
@@ -1303,7 +1304,23 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
                 {
                     return Result::InvalidBinary;
                 }
-                descriptor.spatialEnabled = true;
+                if (policy == 4)
+                {
+                    if (!readDouble(descriptor.shortestPathMaxDistance) ||
+                        !descriptorReader.readU32(descriptor.shortestPathMetric) ||
+                        !descriptorReader.readU32(descriptor.shortestPathFalloff) ||
+                        !std::isfinite(descriptor.shortestPathMaxDistance) ||
+                        descriptor.shortestPathMaxDistance < 0 || descriptor.shortestPathMaxDistance > 1e15 ||
+                        descriptor.shortestPathMetric > 1 || descriptor.shortestPathFalloff > 2)
+                    {
+                        return Result::InvalidBinary;
+                    }
+                    descriptor.shortestPathEnabled = true;
+                }
+                else
+                {
+                    descriptor.spatialEnabled = true;
+                }
             }
             if (!nonzero(descriptor.topologyId) || !nonzero(descriptor.systemId) ||
                 !nonzero(descriptor.rendererId) || !nonzero(descriptor.materialResourceId) ||

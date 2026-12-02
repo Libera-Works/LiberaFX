@@ -126,6 +126,7 @@ public partial class CpuParticleFlowView : UserControl
         {
             ParticleTopologyMode.Trail => $"●···●  Trail ({settings.TrailSettings?.MaxParticles ?? CpuRibbonTrailSettings.Default.MaxParticles} × {settings.TrailSettings?.MaxPoints ?? CpuRibbonTrailSettings.Default.MaxPoints} pts)",
             ParticleTopologyMode.Spatial => $"✳  Spatial (Radius {(settings.SpatialSettings ?? CpuTopologySpatialSettings.Default).Radius:0.##}, K={(settings.SpatialSettings ?? CpuTopologySpatialSettings.Default).MaxNeighbors})",
+            ParticleTopologyMode.ShortestPath => $"⎇  Shortest Path (MaxDist {(settings.ShortestPathSettings ?? CpuTopologyShortestPathSettings.Default).MaxDistance:0.##}, R={(settings.ShortestPathSettings ?? CpuTopologyShortestPathSettings.Default).Radius:0.##})",
             _ when settings is not null => "●─●─●  Chain",
             _ => null
         };
