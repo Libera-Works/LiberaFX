@@ -139,6 +139,15 @@ public sealed partial class MainViewModel
                 await ExportGpuSpawnableRibbonAsync();
                 return;
             }
+            var cpuRibbonDrafts = ParticleTopology.DescribeDrafts(snapshot);
+            if (cpuRibbonDrafts.Count > 0 &&
+                cpuRibbonDrafts.All(draft => draft.Backend == ParticleTopologyBackend.CPU &&
+                                             draft.Settings.Version != ParticleTopology.CurrentVersion) &&
+                CpuRibbonAuthoring.EffectExportAvailable)
+            {
+                await ExportCpuRibbonEffectAsync();
+                return;
+            }
             if (TryGetTopologyExportWarning(snapshot, out var warningKey, out var warningArgs))
             {
                 SetFileStatus(warningKey, warningArgs);
