@@ -50,10 +50,14 @@ struct CpuRibbonPackageDescriptor final {
     double trailMinDistance = 0;
     bool spatialEnabled = false;
     bool shortestPathEnabled = false;
+    bool neighborPropEnabled = false;
     double spatialRadius = 100.0;
     std::uint32_t spatialMaxNeighbors = 4, spatialBudget = 1024;
     double shortestPathMaxDistance = 500.0;
     std::uint32_t shortestPathMetric = 0, shortestPathFalloff = 0;
+    std::uint32_t neighborPropAggregate = 1, neighborPropPasses = 1;
+    bool neighborPropIncludeSelf = true;
+    double neighborPropBlendWeight = 0.5;
     CpuTopologyConfig resolvedTopology() const noexcept
     {
         CpuTopologyConfig cfg{};
@@ -63,6 +67,17 @@ struct CpuRibbonPackageDescriptor final {
             cfg.maxParticles = trailMaxParticles;
             cfg.maxPoints = trailMaxPoints;
             cfg.minDistance = trailMinDistance;
+        }
+        else if (neighborPropEnabled)
+        {
+            cfg.kind = CpuTopologyKind::NeighborPropagation;
+            cfg.radius = spatialRadius;
+            cfg.maxNeighbors = spatialMaxNeighbors;
+            cfg.budget = spatialBudget;
+            cfg.aggregate = static_cast<Aggregate>(neighborPropAggregate);
+            cfg.includeSelf = neighborPropIncludeSelf;
+            cfg.passes = neighborPropPasses;
+            cfg.blendWeight = neighborPropBlendWeight;
         }
         else if (shortestPathEnabled)
         {

@@ -214,6 +214,7 @@ enum class CpuTopologyKind : std::uint32_t {
     Trail = 2,
     Spatial = 3,
     ShortestPath = 4,
+    NeighborPropagation = 5,
 };
 
 struct CpuTopologyConfig final {
@@ -227,6 +228,10 @@ struct CpuTopologyConfig final {
     double maxDistance = 500.0;
     Metric metric = Metric::Hops;
     Falloff falloff = Falloff::Linear;
+    Aggregate aggregate = Aggregate::Average;
+    bool includeSelf = true;
+    std::size_t passes = 1;
+    double blendWeight = 0.5;
 };
 
 class LIBRA_RUNTIME_CORE_API CpuRibbonOwner final {

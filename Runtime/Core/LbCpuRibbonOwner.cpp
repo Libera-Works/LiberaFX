@@ -316,18 +316,25 @@ struct CpuRibbonOwner::Impl final {
     std::unique_ptr<TrailScratch> trailScratch;
     bool spatialEnabled = false;
     bool shortestPathEnabled = false;
+    bool neighborPropEnabled = false;
     double spatialRadius = 100.0;
     std::size_t spatialMaxNeighbors = 4;
     std::size_t spatialBudget = 1024;
     double shortestPathMaxDistance = 500.0;
     Metric shortestPathMetric = Metric::Hops;
     Falloff shortestPathFalloff = Falloff::Linear;
+    Aggregate neighborPropAggregate = Aggregate::Average;
+    bool neighborPropIncludeSelf = true;
+    std::size_t neighborPropPasses = 1;
+    double neighborPropBlendWeight = 0.5;
     std::vector<topology::Node> spatialNodes;
     std::vector<topology::Cell> spatialCells;
     std::vector<topology::Candidate> spatialCandidates;
     std::vector<topology::Edge> spatialEdges;
     std::vector<topology::Distance> shortestPathDistances;
     std::vector<std::uint8_t> shortestPathVisited;
+    std::vector<double> propValuesIn, propValuesOut;
+    std::vector<std::size_t> propScratch;
     std::vector<PathNodeWork> pathNodes;
     std::vector<std::size_t> pathEdges, queue, pathIndices;
     std::vector<Path> paths;
@@ -793,6 +800,51 @@ struct CpuRibbonOwner::Impl final {
                     }
                 }
             }
+            if (neighborPropEnabled)
+            {
+                if (view.nodeCount > propValuesIn.size() || view.nodeCount > propValuesOut.size() ||
+                    writtenEdges + 1 > propScratch.size())
+                {
+                    fatal = true;
+                    return Result::InsufficientWork;
+                }
+                const auto propView = View{spatialNodes.data(), view.nodeCount, spatialEdges.data(), writtenEdges};
+                for (auto i = std::size_t{}; i < view.nodeCount; ++i)
+                {
+                    propValuesIn[i] = i < styleCount ? styles[i].width : 1.0;
+                }
+                const auto passBudget = std::max<std::size_t>(
+                    spatialBudget, view.nodeCount * (writtenEdges + 1));
+                for (auto pass = std::size_t{}; pass < neighborPropPasses; ++pass)
+                {
+                    auto writtenProps = std::size_t{};
+                    const auto propStatus = topology::propagateNeighbors(
+                        propView, propValuesIn.data(), view.nodeCount,
+                        Direction::Either, false, relation, neighborPropAggregate,
+                        neighborPropIncludeSelf, EmptyNeighbors::KeepInput, passBudget,
+                        propScratch.data(), propScratch.size(),
+                        propValuesOut.data(), view.nodeCount, writtenProps);
+                    if (propStatus != Result::Ok)
+                    {
+                        fatal = propStatus != Result::InsufficientWork;
+                        return propStatus;
+                    }
+                    for (auto i = std::size_t{}; i < view.nodeCount; ++i)
+                    {
+                        propValuesIn[i] = propValuesOut[i];
+                    }
+                }
+                for (auto i = std::size_t{}; i < view.nodeCount && i < styleCount; ++i)
+                {
+                    const double pairValues[2] = {styles[i].width, propValuesIn[i]};
+                    const double pairWeights[2] = {1.0 - neighborPropBlendWeight, neighborPropBlendWeight};
+                    auto blended = styles[i].width;
+                    if (topology::blend(pairValues, pairWeights, 2, true, blended) == Result::Ok)
+                    {
+                        styles[i].width = blended;
+                    }
+                }
+            }
             view = View{spatialNodes.data(), view.nodeCount, spatialEdges.data(), writtenEdges};
         }
         const auto work = RibbonWork{pathNodes.data(), pathNodes.size(),
@@ -861,6 +913,40 @@ Result CpuRibbonOwner::configureTopology(const CpuTopologyConfig& config) noexce
             impl_->shortestPathMetric = config.metric;
             impl_->shortestPathFalloff = config.falloff;
             impl_->shortestPathEnabled = true;
+            return Result::Ok;
+        }
+        catch (const std::bad_alloc&)
+        {
+            impl_->spatialEnabled = false;
+            return Result::InsufficientWork;
+        }
+    }
+    case CpuTopologyKind::NeighborPropagation:
+    {
+        if (config.passes < 1 || config.passes > 4 ||
+            !std::isfinite(config.blendWeight) || config.blendWeight < 0.0 || config.blendWeight > 1.0 ||
+            (config.aggregate != Aggregate::Sum && config.aggregate != Aggregate::Average &&
+             config.aggregate != Aggregate::Minimum && config.aggregate != Aggregate::Maximum))
+        {
+            return Result::InvalidArgument;
+        }
+        const auto spatialStatus = configureSpatial(config.radius, config.maxNeighbors, config.budget);
+        if (spatialStatus != Result::Ok)
+        {
+            return spatialStatus;
+        }
+        try
+        {
+            const auto nodeCap = impl_->capturedNodes.size();
+            const auto edgeCap = nodeCap * config.maxNeighbors;
+            impl_->propValuesIn.resize(nodeCap > 0 ? nodeCap : 1);
+            impl_->propValuesOut.resize(nodeCap > 0 ? nodeCap : 1);
+            impl_->propScratch.resize(edgeCap + 1);
+            impl_->neighborPropAggregate = config.aggregate;
+            impl_->neighborPropIncludeSelf = config.includeSelf;
+            impl_->neighborPropPasses = config.passes;
+            impl_->neighborPropBlendWeight = config.blendWeight;
+            impl_->neighborPropEnabled = true;
             return Result::Ok;
         }
         catch (const std::bad_alloc&)

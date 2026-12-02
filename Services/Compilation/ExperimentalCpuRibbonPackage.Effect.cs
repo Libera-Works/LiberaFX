@@ -589,7 +589,7 @@ internal static partial class ExperimentalCpuRibbonPackage
             {
                 var d = item.Descriptor;
                 writer.Write(item.TopologyId.ToByteArray(bigEndian: true));
-                writer.Write(d.ShortestPathSettings is not null ? 4u : d.SpatialSettings is not null ? 3u : d.TrailSettings is null ? 1u : 2u);
+                writer.Write(d.NeighborPropagationSettings is not null ? 5u : d.ShortestPathSettings is not null ? 4u : d.SpatialSettings is not null ? 3u : d.TrailSettings is null ? 1u : 2u);
                 writer.Write((d.Cross ? 1u : 0u) | (d.WidthCurve is not null ? 2u : 0u) |
                     (d.WidthWave is not null ? 4u : 0u) | (d.SpriteScene is not null ? 8u : 0u) |
                     (d.TemplateContainerId != Guid.Empty ? 16u : 0u));
@@ -648,6 +648,16 @@ internal static partial class ExperimentalCpuRibbonPackage
                     writer.Write(sp.MaxDistance);
                     writer.Write((uint)sp.Metric);
                     writer.Write((uint)sp.Falloff);
+                }
+                if (d.NeighborPropagationSettings is { } np)
+                {
+                    writer.Write(np.Radius);
+                    writer.Write((uint)np.MaxNeighbors);
+                    writer.Write((uint)np.Budget);
+                    writer.Write((uint)np.Aggregate);
+                    writer.Write(np.IncludeSelf ? 1u : 0u);
+                    writer.Write((uint)np.Passes);
+                    writer.Write(np.BlendWeight);
                 }
             }
         }

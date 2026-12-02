@@ -57,6 +57,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
                 ParticleTopologyMode.Trail => "●···●",
                 ParticleTopologyMode.Spatial => "✳",
                 ParticleTopologyMode.ShortestPath => "⎇",
+                ParticleTopologyMode.NeighborPropagation => "⇄",
                 _ => "●─●─●"
             };
             var label = !string.IsNullOrWhiteSpace(settings.TopologyName)
@@ -66,6 +67,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
                     ParticleTopologyMode.Trail => $"{icon}  Trail Topology",
                     ParticleTopologyMode.Spatial => $"{icon}  Spatial Topology",
                     ParticleTopologyMode.ShortestPath => $"{icon}  Shortest Path Topology",
+                    ParticleTopologyMode.NeighborPropagation => $"{icon}  Neighbor Propagation Topology",
                     _ => $"{icon}  Chain Topology"
                 };
             return ["(None)", label];
@@ -201,7 +203,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(CanExportCpuSpriteTopology));
     }
     public bool HasCpuRibbonDiagnostic => ShowCpuRibbonDiagnostic &&
-        ParticleTopology.Read(_node!.Parameters) is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion or ParticleTopology.SpatialVersion or ParticleTopology.ShortestPathVersion };
+        ParticleTopology.Read(_node!.Parameters) is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion or ParticleTopology.SpatialVersion or ParticleTopology.ShortestPathVersion or ParticleTopology.NeighborPropagationVersion };
     private bool HasSharedCpuRibbon => _node is not null && ShowCpuRibbonDiagnostic &&
         CpuParticleSchema.TryResolveSharedRendererRoles(_graph.CreateCurrentSnapshot(), _node.Id, out _, out _, out _);
     public bool CanChangeCpuRibbonDiagnostic => ShowCpuRibbonDiagnostic && _node is not null &&
@@ -243,12 +245,14 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         $"●─●─●  {LocalizationService.Shared.Get("Particle.RibbonTopology.Chain")}",
         $"●···●  {LocalizationService.Shared.Get("Particle.RibbonTopology.Trail")}",
         "✳  Spatial (Radius / Nearest-K)",
-        "⎇  Shortest Path (Graph Distance)"
+        "⎇  Shortest Path (Graph Distance)",
+        "⇄  Neighbor Propagation (Aggregate)"
     ];
     public int SelectedTopologyTypeIndex
     {
         get
         {
+            if (HasCpuNeighborPropagationTopology) return 4;
             if (HasCpuShortestPathTopology) return 3;
             if (HasCpuSpatialTopology) return 2;
             if (HasCpuRibbonTrail || HasGpuRibbonTrail ||
@@ -258,7 +262,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         }
         set
         {
-            if (!CanEditTopologyType || _node is not { } node || value is < 0 or > 3 || value == SelectedTopologyTypeIndex)
+            if (!CanEditTopologyType || _node is not { } node || value is < 0 or > 4 || value == SelectedTopologyTypeIndex)
                 return;
             var og = TopologyOwnerGraph();
             try
@@ -270,6 +274,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
                         1 => ParticleTopologyMode.Trail,
                         2 => ParticleTopologyMode.Spatial,
                         3 => ParticleTopologyMode.ShortestPath,
+                        4 => ParticleTopologyMode.NeighborPropagation,
                         _ => ParticleTopologyMode.Chain
                     };
                     og.SetParticleTopology(node, ParticleTopology.Encode(draft with
@@ -278,12 +283,24 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
                         SpatialSettings = mode == ParticleTopologyMode.Spatial
                             ? draft.SpatialSettings ?? CpuTopologySpatialSettings.Default : null,
                         ShortestPathSettings = mode == ParticleTopologyMode.ShortestPath
-                            ? draft.ShortestPathSettings ?? CpuTopologyShortestPathSettings.Default : null
+                            ? draft.ShortestPathSettings ?? CpuTopologyShortestPathSettings.Default : null,
+                        NeighborPropagationSettings = mode == ParticleTopologyMode.NeighborPropagation
+                            ? draft.NeighborPropagationSettings ?? CpuTopologyNeighborPropagationSettings.Default : null
                     }));
                 }
                 else if (HasCpuRibbonDiagnostic && ParticleTopology.Read(node.Parameters) is { } current)
                 {
-                    if (value == 3)
+                    if (value == 4)
+                    {
+                        og.SetParticleTopology(node, ParticleTopology.Encode(new ParticleTopologySettings(
+                            ParticleTopology.NeighborPropagationVersion, ParticleTopologyMode.NeighborPropagation, current.Ribbon, current.Width)
+                        {
+                            TopologyId = current.TopologyId,
+                            TopologyName = current.TopologyName,
+                            NeighborPropagationSettings = current.NeighborPropagationSettings ?? CpuTopologyNeighborPropagationSettings.Default
+                        }));
+                    }
+                    else if (value == 3)
                     {
                         og.SetParticleTopology(node, ParticleTopology.Encode(new ParticleTopologySettings(
                             ParticleTopology.ShortestPathVersion, ParticleTopologyMode.ShortestPath, current.Ribbon, current.Width)
@@ -305,7 +322,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
                     }
                     else if (value == 1)
                     {
-                        if (current.Version is ParticleTopology.SpatialVersion or ParticleTopology.ShortestPathVersion)
+                        if (current.Version is ParticleTopology.SpatialVersion or ParticleTopology.ShortestPathVersion or ParticleTopology.NeighborPropagationVersion)
                             og.SetParticleTopology(node, ParticleTopology.Encode(new ParticleTopologySettings(
                                 ParticleTopology.TrailVersion, ParticleTopologyMode.Trail, current.Ribbon, current.Width)
                             {
@@ -318,7 +335,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
                     }
                     else
                     {
-                        if (current.Version is ParticleTopology.SpatialVersion or ParticleTopology.ShortestPathVersion)
+                        if (current.Version is ParticleTopology.SpatialVersion or ParticleTopology.ShortestPathVersion or ParticleTopology.NeighborPropagationVersion)
                             og.SetParticleTopology(node, ParticleTopology.Encode(new ParticleTopologySettings(
                                 ParticleTopology.DiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic, current.Ribbon, current.Width)
                             {
@@ -346,6 +363,8 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
                 OnPropertyChanged(nameof(CpuShortestPathMaxDistance));
                 OnPropertyChanged(nameof(CpuShortestPathMetricIndex));
                 OnPropertyChanged(nameof(CpuShortestPathFalloffIndex));
+                OnPropertyChanged(nameof(HasCpuNeighborPropagationTopology));
+                NotifyNeighborPropagationChanged();
             }
             catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException)
             {
@@ -482,6 +501,87 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(CpuShortestPathMaxDistance));
         OnPropertyChanged(nameof(CpuShortestPathMetricIndex));
         OnPropertyChanged(nameof(CpuShortestPathFalloffIndex));
+    }
+    public bool HasCpuNeighborPropagationTopology => ShowCpuRibbonDiagnostic &&
+        ParticleTopology.Read(_node!.Parameters)?.Topology == ParticleTopologyMode.NeighborPropagation;
+    public IReadOnlyList<string> NeighborPropagationAggregateOptions { get; } = ["Sum", "Average", "Minimum", "Maximum"];
+    public string CpuNeighborPropRadius
+    {
+        get => (CpuNeighborProp()?.Radius ?? CpuTopologyNeighborPropagationSettings.Default.Radius).ToString("0.###", CultureInfo.InvariantCulture);
+        set => EditCpuNeighborProp(value, (s, n) => s with { Radius = n }, false);
+    }
+    public string CpuNeighborPropMaxNeighbors
+    {
+        get => (CpuNeighborProp()?.MaxNeighbors ?? CpuTopologyNeighborPropagationSettings.Default.MaxNeighbors).ToString(CultureInfo.InvariantCulture);
+        set => EditCpuNeighborProp(value, (s, n) => s with { MaxNeighbors = checked((int)n) }, true);
+    }
+    public string CpuNeighborPropBudget
+    {
+        get => (CpuNeighborProp()?.Budget ?? CpuTopologyNeighborPropagationSettings.Default.Budget).ToString(CultureInfo.InvariantCulture);
+        set => EditCpuNeighborProp(value, (s, n) => s with { Budget = checked((int)n) }, true);
+    }
+    public int CpuNeighborPropAggregateIndex
+    {
+        get => CpuNeighborProp()?.Aggregate ?? CpuTopologyNeighborPropagationSettings.Default.Aggregate;
+        set
+        {
+            if (value is < 0 or > 3) return;
+            EditCpuNeighborProp(value.ToString(CultureInfo.InvariantCulture), (s, n) => s with { Aggregate = (int)n }, true);
+        }
+    }
+    public bool CpuNeighborPropIncludeSelf
+    {
+        get => CpuNeighborProp()?.IncludeSelf ?? CpuTopologyNeighborPropagationSettings.Default.IncludeSelf;
+        set => EditCpuNeighborProp(value ? "1" : "0", (s, n) => s with { IncludeSelf = n != 0 }, true);
+    }
+    public string CpuNeighborPropPasses
+    {
+        get => (CpuNeighborProp()?.Passes ?? CpuTopologyNeighborPropagationSettings.Default.Passes).ToString(CultureInfo.InvariantCulture);
+        set => EditCpuNeighborProp(value, (s, n) => s with { Passes = checked((int)n) }, true);
+    }
+    public string CpuNeighborPropBlendWeight
+    {
+        get => (CpuNeighborProp()?.BlendWeight ?? CpuTopologyNeighborPropagationSettings.Default.BlendWeight).ToString("0.###", CultureInfo.InvariantCulture);
+        set => EditCpuNeighborProp(value, (s, n) => s with { BlendWeight = n }, false);
+    }
+    private CpuTopologyNeighborPropagationSettings? CpuNeighborProp() =>
+        HasCpuNeighborPropagationTopology && _node is { } node ? ParticleTopology.Read(node.Parameters)?.NeighborPropagationSettings : null;
+    private void EditCpuNeighborProp(string text, Func<CpuTopologyNeighborPropagationSettings, double, CpuTopologyNeighborPropagationSettings> update, bool integer)
+    {
+        if (!CanEditTopologyType || _node is not { } node ||
+            ParticleTopology.Read(node.Parameters) is not { Topology: ParticleTopologyMode.NeighborPropagation } current)
+            return;
+        var baseSettings = current.NeighborPropagationSettings ?? CpuTopologyNeighborPropagationSettings.Default;
+        var parsed = integer
+            ? (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) ? (double?)i : null)
+            : (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : null);
+        if (parsed is not { } num)
+        {
+            _graph.ReportStatus("Invalid NeighborPropagation topology parameter.");
+            NotifyNeighborPropagationChanged();
+            return;
+        }
+        try
+        {
+            var next = update(baseSettings, num);
+            CpuTopologyNeighborPropagationSettings.Validate(next);
+            TopologyOwnerGraph().SetParticleTopology(node, ParticleTopology.Encode(current with { NeighborPropagationSettings = next }));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException)
+        {
+            _graph.ReportStatus(ex.Message);
+        }
+        NotifyNeighborPropagationChanged();
+    }
+    private void NotifyNeighborPropagationChanged()
+    {
+        OnPropertyChanged(nameof(CpuNeighborPropRadius));
+        OnPropertyChanged(nameof(CpuNeighborPropMaxNeighbors));
+        OnPropertyChanged(nameof(CpuNeighborPropBudget));
+        OnPropertyChanged(nameof(CpuNeighborPropAggregateIndex));
+        OnPropertyChanged(nameof(CpuNeighborPropIncludeSelf));
+        OnPropertyChanged(nameof(CpuNeighborPropPasses));
+        OnPropertyChanged(nameof(CpuNeighborPropBlendWeight));
     }
     public IReadOnlyList<string> RibbonModeOptions { get; } =
     [
@@ -1227,6 +1327,8 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(CpuSpatialBudget));
         OnPropertyChanged(nameof(HasCpuShortestPathTopology));
         NotifyShortestPathChanged();
+        OnPropertyChanged(nameof(HasCpuNeighborPropagationTopology));
+        NotifyNeighborPropagationChanged();
         OnPropertyChanged(nameof(CpuTrailAction));
         OnPropertyChanged(nameof(CpuTrailMaxParticles));
         OnPropertyChanged(nameof(CpuTrailMaxPoints));

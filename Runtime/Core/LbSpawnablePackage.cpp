@@ -1204,7 +1204,7 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
             // Flags: bit 0 Cross, bit 1 profile, bit 2 wave (requires
             // profile), bit 3 shared Sprite, bit 4 Spawnable template owner.
             if ((flags & ~31u) || ((flags & 4u) && !(flags & 2u)) ||
-                (policy != 1 && policy != 2 && policy != 3 && policy != 4))
+                (policy != 1 && policy != 2 && policy != 3 && policy != 4 && policy != 5))
             {
                 return Result::InvalidBinary;
             }
@@ -1292,7 +1292,7 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
                 }
                 descriptor.childScope = true;
             }
-            if (policy == 3 || policy == 4)
+            if (policy == 3 || policy == 4 || policy == 5)
             {
                 if (!readDouble(descriptor.spatialRadius) ||
                     !descriptorReader.readU32(descriptor.spatialMaxNeighbors) ||
@@ -1304,7 +1304,24 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
                 {
                     return Result::InvalidBinary;
                 }
-                if (policy == 4)
+                if (policy == 5)
+                {
+                    auto includeSelf = std::uint32_t{};
+                    if (!descriptorReader.readU32(descriptor.neighborPropAggregate) ||
+                        !descriptorReader.readU32(includeSelf) ||
+                        !descriptorReader.readU32(descriptor.neighborPropPasses) ||
+                        !readDouble(descriptor.neighborPropBlendWeight) ||
+                        descriptor.neighborPropAggregate > 3 || includeSelf > 1 ||
+                        descriptor.neighborPropPasses < 1 || descriptor.neighborPropPasses > 4 ||
+                        !std::isfinite(descriptor.neighborPropBlendWeight) ||
+                        descriptor.neighborPropBlendWeight < 0.0 || descriptor.neighborPropBlendWeight > 1.0)
+                    {
+                        return Result::InvalidBinary;
+                    }
+                    descriptor.neighborPropIncludeSelf = includeSelf != 0;
+                    descriptor.neighborPropEnabled = true;
+                }
+                else if (policy == 4)
                 {
                     if (!readDouble(descriptor.shortestPathMaxDistance) ||
                         !descriptorReader.readU32(descriptor.shortestPathMetric) ||

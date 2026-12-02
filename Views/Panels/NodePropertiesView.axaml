@@ -369,6 +369,44 @@
                                       IsEnabled="{Binding CanEditTopologyType}" HorizontalAlignment="Stretch" />
                         </Grid>
                     </StackPanel>
+                    <StackPanel IsVisible="{Binding HasCpuNeighborPropagationTopology}" Spacing="4">
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Radius" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding CpuNeighborPropRadius, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditTopologyType}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Max Neighbors (K)" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding CpuNeighborPropMaxNeighbors, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditTopologyType}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Budget" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding CpuNeighborPropBudget, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditTopologyType}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Aggregate" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding NeighborPropagationAggregateOptions}"
+                                      SelectedIndex="{Binding CpuNeighborPropAggregateIndex, Mode=TwoWay}"
+                                      IsEnabled="{Binding CanEditTopologyType}" HorizontalAlignment="Stretch" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Include Self" VerticalAlignment="Center" />
+                            <CheckBox Grid.Column="1" IsChecked="{Binding CpuNeighborPropIncludeSelf, Mode=TwoWay}"
+                                      IsEnabled="{Binding CanEditTopologyType}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Passes (1-4)" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding CpuNeighborPropPasses, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditTopologyType}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Blend Weight" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding CpuNeighborPropBlendWeight, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditTopologyType}" />
+                        </Grid>
+                    </StackPanel>
                     <StackPanel IsVisible="{Binding HasGpuRibbonDiagnostic}" Spacing="4">
                         <TextBlock Text="{DynamicResource Text.Gpu.Trail.CapacityWarning}"
                                    IsVisible="{Binding ShowGpuTrailCapacityWarning}" TextWrapping="Wrap" />

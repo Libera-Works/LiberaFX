@@ -16,7 +16,8 @@ internal static partial class ExperimentalCpuRibbonPackage
         CpuRibbonWidthWave? WidthWave = null, CpuRibbonTrailSettings? TrailSettings = null,
         Guid SpriteRendererId = default, byte[]? SpriteScene = null, Guid TemplateContainerId = default,
         CpuTopologySpatialSettings? SpatialSettings = null,
-        CpuTopologyShortestPathSettings? ShortestPathSettings = null);
+        CpuTopologyShortestPathSettings? ShortestPathSettings = null,
+        CpuTopologyNeighborPropagationSettings? NeighborPropagationSettings = null);
 
     // Explicit Ribbon + Sprite selection for one root CPU system (LFRD 16).
     // SpriteMaterialId is the Sprite's own root Engine Material, or null for
@@ -57,7 +58,7 @@ internal static partial class ExperimentalCpuRibbonPackage
         settings is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or
             ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or
             ParticleTopology.TrailVersion or ParticleTopology.SpatialVersion or
-            ParticleTopology.ShortestPathVersion };
+            ParticleTopology.ShortestPathVersion or ParticleTopology.NeighborPropagationVersion };
 
     internal static (byte[] Package, byte[] Manifest) CompileColorDiagnosticDelivery(GraphSnapshot graph,
         ResourceIdentityResolver resolver, Guid systemId, Guid rendererId)
@@ -81,7 +82,8 @@ internal static partial class ExperimentalCpuRibbonPackage
             settings.Version == ParticleTopology.WidthProfileVersion ? Profile.WidthMaterial :
             settings.Ribbon == ParticleRibbonMode.Cross ? Profile.CrossMaterial : Profile.DirectMaterial,
             settings.Ribbon == ParticleRibbonMode.Cross, settings.WidthCurve, settings.WidthWave, settings.TrailSettings,
-            spatialSettings: settings.SpatialSettings, shortestPathSettings: settings.ShortestPathSettings);
+            spatialSettings: settings.SpatialSettings, shortestPathSettings: settings.ShortestPathSettings,
+            neighborPropagationSettings: settings.NeighborPropagationSettings);
     }
 
     internal static (byte[] Package, byte[] Manifest) CompileEngineColorDiagnosticDelivery(GraphSnapshot graph,
@@ -268,7 +270,7 @@ internal static partial class ExperimentalCpuRibbonPackage
         return CompileDeliveryCore(selection.RibbonGraph, resolver, systemId, ribbonRendererId, 1, selection.Width,
             Profile.SharedSpriteMaterial, settings.Ribbon == ParticleRibbonMode.Cross, settings.WidthCurve,
             settings.WidthWave, settings.TrailSettings, new(spriteRendererId, scene, spritePackage.CpuPrograms),
-            settings.SpatialSettings, settings.ShortestPathSettings);
+            settings.SpatialSettings, settings.ShortestPathSettings, settings.NeighborPropagationSettings);
     }
 
     internal static void SaveSharedSpriteDelivery(string path, GraphSnapshot graph, ResourceIdentityResolver resolver,
@@ -364,7 +366,8 @@ internal static partial class ExperimentalCpuRibbonPackage
         bool cross = false, FCurveSnapshot? widthCurve = null, CpuRibbonWidthWave? widthWave = null,
         CpuRibbonTrailSettings? trailSettings = null, SharedSprite? shared = null,
         CpuTopologySpatialSettings? spatialSettings = null,
-        CpuTopologyShortestPathSettings? shortestPathSettings = null)
+        CpuTopologyShortestPathSettings? shortestPathSettings = null,
+        CpuTopologyNeighborPropagationSettings? neighborPropagationSettings = null)
     {
         ArgumentNullException.ThrowIfNull(graph);
         if ((profile == Profile.SharedSpriteMaterial) != (shared is not null))
@@ -411,7 +414,8 @@ internal static partial class ExperimentalCpuRibbonPackage
                 _ => throw new InvalidDataException("Unknown private CPU Ribbon profile.")
             }, cross || profile is Profile.CrossMaterial or Profile.CrossDiagnostic, widthCurve, widthWave, trailSettings,
             shared?.RendererId ?? default, shared?.Scene, SpatialSettings: spatialSettings,
-            ShortestPathSettings: shortestPathSettings);
+            ShortestPathSettings: shortestPathSettings,
+            NeighborPropagationSettings: neighborPropagationSettings);
         var binary = Serialize(package with { RootRenderConfiguration = EmptyScene }, descriptor);
         var manifest = PrivateRibbonResourceDelivery.CreateManifest(binary, resolver.Project,
             systemId, rendererId, delivery, descriptor.MaterialContract ?? LegacyMaterialContract);
@@ -628,7 +632,7 @@ internal static partial class ExperimentalCpuRibbonPackage
             1, settings.Width, resolver.Project.Engine, binding.Format, binding.Value, DirectMaterialContract,
             settings.Ribbon == ParticleRibbonMode.Cross, settings.WidthCurve, settings.WidthWave,
             settings.TrailSettings, shared?.RendererId ?? default, shared?.Scene, templateId, settings.SpatialSettings,
-            settings.ShortestPathSettings);
+            settings.ShortestPathSettings, settings.NeighborPropagationSettings);
         // Every scene was verified above: only the Ribbon template draws, and
         // its draw is carried by the descriptor, so all scenes become the
         // canonical empty scene the reader checks byte-for-byte.
