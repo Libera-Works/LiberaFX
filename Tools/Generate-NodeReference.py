@@ -102,6 +102,10 @@ NOTES = {
     "Reroute": ("Pass a wire through a compact waypoint without changing its value.", "値を変えずに配線を中継するコンパクトな経由ノードです。"),
     "NamedRerouteDeclaration": ("Declare a named reroute value from an input wire (with optional passthrough) so Usage nodes can read it without long wires.", "入力ワイヤーの値を名前付きルーターとして宣言し、離れた場所の参照ノードから配線なしで受け取れるようにします。"),
     "NamedRerouteUsage": ("Read the value of the Named Reroute Declaration with the same Name in the current graph.", "同じグラフ内にある同名の「名前付きルーター宣言」から値を受け取ります。"),
+    "CpuParticleSetMaterialScalar": ("Write a per-particle scalar value to a named material parameter.", "名前付きマテリアルパラメータにパーティクル単位のスカラー値を書き込みます。"),
+    "CpuParticleSetMaterialVector2": ("Write a per-particle Vector2 value to a named material parameter.", "名前付きマテリアルパラメータにパーティクル単位の Vector2 値を書き込みます。"),
+    "CpuParticleSetMaterialVector3": ("Write a per-particle Vector3 value to a named material parameter.", "名前付きマテリアルパラメータにパーティクル単位の Vector3 値を書き込みます。"),
+    "CpuParticleSetMaterialVector4": ("Write a per-particle Vector4 value to a named material parameter.", "名前付きマテリアルパラメータにパーティクル単位の Vector4 値を書き込みます。"),
 }
 
 

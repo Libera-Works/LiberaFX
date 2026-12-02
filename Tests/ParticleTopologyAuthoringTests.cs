@@ -144,7 +144,7 @@ internal static class ParticleTopologyAuthoringTests
         Require(history.Redo() && GraphSnapshot.ContentEquals(edited, graph.CreateSnapshot()),
             "Redo restores the topology edit.");
         Wait(LiberaFxMcpTools.SetParticleTopology(provider, id,
-            JsonSerializer.SerializeToElement(new { version = 1, topology = "Trail", ribbon = "Cross", width = 0 }));
+            JsonSerializer.SerializeToElement(new { version = 1, topology = "Trail", ribbon = "Cross", width = 0 })));
         Require(ParticleTopology.Read(graph.GetNode(cpu.Id).Parameters) is { Width: 0 },
             "A zero-width ribbon remains a valid editable draft.");
         Require(history.Undo() && GraphSnapshot.ContentEquals(edited, graph.CreateSnapshot()),
@@ -1103,7 +1103,7 @@ internal static class ParticleTopologyAuthoringTests
                 Choice(second, "RibbonMode").SelectedItem is ComboBoxItem { Tag: "Cross" },
                 "UI edits use shared workspace history and refresh another view.");
             using (var read = JsonDocument.Parse(Wait(LiberaFxMcpTools.ReadParticleTopology(
-                       new ActiveGraphProvider(graph), nodeId.ToString("D"))))
+                       new ActiveGraphProvider(graph), nodeId.ToString("D")))))
                 Require(read.RootElement.GetProperty("draft").GetProperty("topology").GetString() == "Trail" &&
                     read.RootElement.GetProperty("draft").GetProperty("ribbon").GetString() == "Cross" &&
                     read.RootElement.GetProperty("draft").GetProperty("width").GetDouble() == 3.5,

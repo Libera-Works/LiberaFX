@@ -468,7 +468,7 @@ internal static class ResourceIdentityTests
                 render.RootElement.GetProperty("gpuEmitterTransforms")[0].GetProperty("rowNodeIds").GetArrayLength() == 4,
                 "Private Ribbon inputs retain a normalized position and four independent matrix rows.");
         }
-        Reject(() => GpuProgramDelivery.Create(withInputs, 0));
+        Reject(() => GpuProgramDeliveryService.Create(withInputs, 0));
         Reject(() => SpawnableGroupPackage.Compile(withInputs));
         Reject(() => SpawnableGroupPackage.Compile(wholeGraph, resourceContext: scopedContext));
         var extraInput = wholeGraph with { Nodes = [template with { ChildGraph = graph with
@@ -563,14 +563,14 @@ internal static class ResourceIdentityTests
         }
         Reject(() => ExperimentalGpuRibbonDelivery.Compile(profileGraph, resolver, systemId));
         var gpuTrail = new GpuRibbonTrailSettings(64, 8, 0.0001);
-        var topologyId = Guid.NewGuid();
+        var sharedTopologyId = Guid.NewGuid();
         var sharedState = state with
         {
             Program = state.Program with
             {
-                Version = 3, Capacity = 64, SharedTopology = new(topologyId, "Topology"),
-                Flow = [state.Program.Flow[0], state.Program.Flow[1], renderer with { TopologyId = topologyId },
-                    new FlowStep { Id = "sprite", Kind = FlowKind.RenderBillboard, RendererId = Guid.NewGuid(), TopologyId = topologyId }]
+                Version = 3, Capacity = 64, SharedTopology = new(sharedTopologyId, "Topology"),
+                Flow = [state.Program.Flow[0], state.Program.Flow[1], renderer with { TopologyId = sharedTopologyId },
+                    new FlowStep { Id = "sprite", Kind = FlowKind.RenderBillboard, RendererId = Guid.NewGuid(), TopologyId = sharedTopologyId }]
             }
         };
         foreach (var trail in new GpuRibbonTrailSettings?[] { null, gpuTrail })

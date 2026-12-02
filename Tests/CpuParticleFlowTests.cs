@@ -240,9 +240,9 @@ internal static class CpuParticleFlowTests
             var nestedAdded = nested.CreateSnapshot();
             var topologyId = ParticleTopology.Read(nested.GetNode(nestedSystem.Id).Parameters)!.TopologyId;
             Require(topologyId != Guid.Empty, "A new CPU topology must have a stable identity.");
-            Require(!nestedAdded.AutoDestroyWhenIdle &&
-                CpuParticleSchema.TryResolveChildSharedRendererRoles(nestedAdded, path, nestedSystem.Id,
-                    out var nestedRibbon, out var nestedSprite, out _) &&
+            var resolvedNested = CpuParticleSchema.TryResolveChildSharedRendererRoles(nestedAdded, path, nestedSystem.Id,
+                out var nestedRibbon, out var nestedSprite, out _);
+            Require(!nestedAdded.AutoDestroyWhenIdle && resolvedNested &&
                 nestedRibbon == nestedResult.RibbonRendererId && nestedSprite == nestedResult.SpriteRendererId,
                 "Nested shared roles must preserve document settings and stable renderer identities.");
             var delivery = CpuParticleSchema.RemoveChildSharedRendererRoles(nestedAdded, path, nestedSystem.Id,
@@ -296,7 +296,7 @@ internal static class CpuParticleFlowTests
             Require(converted.RibbonRendererId == originalRibbon && converted.SpriteRendererId != originalRibbon &&
                 convertedChild.Nodes.Single(node => node.Id == originalRibbon).Name == "Custom Ribbon" &&
                 ParticleTopology.Read(ribbonGraph.GetNode(existingSystem.Id).Parameters) is
-                    { Ribbon: ParticleRibbonMode.Cross, TopologyName: "River", TopologyId: var retainedId } && retainedId == oldTopology,
+                    { Ribbon: ParticleRibbonMode.Cross, TopologyName: "River", TopologyId: var preservedId } && preservedId == oldTopology,
                 "Adding a Sprite must preserve the Ribbon UUID, name, topology name and Cross mode.");
 
             var copies = new GraphWorkspaceViewModel(new UndoRedoManager());
