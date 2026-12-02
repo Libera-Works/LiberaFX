@@ -159,16 +159,13 @@ auto CpuRibbonCpuConsumer::outputPending() const noexcept -> bool
         hostEventSerial_ || gameIoEventSerial_);
 }
 
-auto CpuRibbonCpuConsumer::configureTrail(std::size_t maxParticles, std::size_t maxPoints,
-    double minDistance) noexcept -> Result
+auto CpuRibbonCpuConsumer::configureTopology(const CpuTopologyConfig& config) noexcept -> Result
 {
     auto keepAlive = weak_from_this().lock();
     if (!keepAlive || !available())
     {
         return Result::Busy;
     }
-    // Child scopes configure every pooled owner; each owner's history is
-    // cleared when it is bound to, or released from, an instance scope.
     if (!rootOnly_ && !childScopes_)
     {
         return Result::UnsupportedBinary;
@@ -178,90 +175,72 @@ auto CpuRibbonCpuConsumer::configureTrail(std::size_t maxParticles, std::size_t 
         return Result::NotReady;
     }
     auto guard = Guard{active_};
-    const auto result = playback_->configureTrail(maxParticles, maxPoints, minDistance);
-    if (result == Result::Ok)
+    const auto result = playback_->configureTopology(config);
+    if (result == Result::Ok && config.kind != CpuTopologyKind::Chain)
     {
         trailEnabled_ = true;
     }
     return result;
+}
+
+auto CpuRibbonCpuConsumer::configureSystemTopology(const std::uint8_t systemId[16],
+    const CpuTopologyConfig& config, std::size_t ownerCount) noexcept -> Result
+{
+    auto keepAlive = weak_from_this().lock();
+    if (!keepAlive || !available())
+    {
+        return Result::Busy;
+    }
+    if (!rootOnly_ && !childScopes_)
+    {
+        return Result::UnsupportedBinary;
+    }
+    if (inputMode_ || frameMode_ || legacyAdvanced_ || (trailEnabled_ && !systemTrails_))
+    {
+        return Result::NotReady;
+    }
+    auto guard = Guard{active_};
+    const auto result = playback_->configureSystemTopology(systemId, config, ownerCount);
+    if (result == Result::Ok && config.kind != CpuTopologyKind::Chain)
+    {
+        trailEnabled_ = true;
+        systemTrails_ = true;
+    }
+    return result;
+}
+
+auto CpuRibbonCpuConsumer::configureTrail(std::size_t maxParticles, std::size_t maxPoints,
+    double minDistance) noexcept -> Result
+{
+    return configureTopology({CpuTopologyKind::Trail, maxParticles, maxPoints, minDistance});
 }
 
 auto CpuRibbonCpuConsumer::configureSystemTrail(const std::uint8_t systemId[16], std::size_t maxParticles,
     std::size_t maxPoints, double minDistance, std::size_t ownerCount) noexcept -> Result
 {
-    auto keepAlive = weak_from_this().lock();
-    if (!keepAlive || !available())
-    {
-        return Result::Busy;
-    }
-    if (!rootOnly_ && !childScopes_)
-    {
-        return Result::UnsupportedBinary;
-    }
-    if (inputMode_ || frameMode_ || legacyAdvanced_ || (trailEnabled_ && !systemTrails_))
-    {
-        return Result::NotReady;
-    }
-    auto guard = Guard{active_};
-    const auto result = playback_->configureSystemTrail(systemId, maxParticles, maxPoints,
-        minDistance, ownerCount);
-    if (result == Result::Ok)
-    {
-        trailEnabled_ = true;
-        systemTrails_ = true;
-    }
-    return result;
+    return configureSystemTopology(systemId, {CpuTopologyKind::Trail, maxParticles, maxPoints, minDistance}, ownerCount);
 }
 
 auto CpuRibbonCpuConsumer::configureSpatial(double radius, std::size_t maxNeighbors,
     std::size_t budget) noexcept -> Result
 {
-    auto keepAlive = weak_from_this().lock();
-    if (!keepAlive || !available())
-    {
-        return Result::Busy;
-    }
-    if (!rootOnly_ && !childScopes_)
-    {
-        return Result::UnsupportedBinary;
-    }
-    if (inputMode_ || frameMode_ || legacyAdvanced_ || trailEnabled_)
-    {
-        return Result::NotReady;
-    }
-    auto guard = Guard{active_};
-    const auto result = playback_->configureSpatial(radius, maxNeighbors, budget);
-    if (result == Result::Ok)
-    {
-        trailEnabled_ = true;
-    }
-    return result;
+    CpuTopologyConfig cfg{};
+    cfg.kind = CpuTopologyKind::Spatial;
+    cfg.radius = radius;
+    cfg.maxNeighbors = maxNeighbors;
+    cfg.budget = budget;
+    return configureTopology(cfg);
 }
 
 auto CpuRibbonCpuConsumer::configureSystemSpatial(const std::uint8_t systemId[16], double radius,
     std::size_t maxNeighbors, std::size_t budget, std::size_t ownerCount) noexcept -> Result
 {
-    auto keepAlive = weak_from_this().lock();
-    if (!keepAlive || !available())
-    {
-        return Result::Busy;
-    }
-    if (!rootOnly_ && !childScopes_)
-    {
-        return Result::UnsupportedBinary;
-    }
-    if (inputMode_ || frameMode_ || legacyAdvanced_ || (trailEnabled_ && !systemTrails_))
-    {
-        return Result::NotReady;
-    }
-    auto guard = Guard{active_};
-    const auto result = playback_->configureSystemSpatial(systemId, radius, maxNeighbors, budget, ownerCount);
-    if (result == Result::Ok)
-    {
-        trailEnabled_ = true;
-        systemTrails_ = true;
-    }
-    return result;
+    CpuTopologyConfig cfg{};
+    cfg.kind = CpuTopologyKind::Spatial;
+    cfg.radius = radius;
+    cfg.maxNeighbors = maxNeighbors;
+    cfg.budget = budget;
+    return configureSystemTopology(systemId, cfg, ownerCount);
 }
 
 auto CpuRibbonCpuConsumer::advance(double at, double delta) noexcept -> Result

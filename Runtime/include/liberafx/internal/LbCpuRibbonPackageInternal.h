@@ -1,5 +1,6 @@
 #pragma once
 
+#include "liberafx/LbCpuRibbonOwner.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/LbTopologyRibbon.h"
 
@@ -50,6 +51,25 @@ struct CpuRibbonPackageDescriptor final {
     bool spatialEnabled = false;
     double spatialRadius = 100.0;
     std::uint32_t spatialMaxNeighbors = 4, spatialBudget = 1024;
+    CpuTopologyConfig resolvedTopology() const noexcept
+    {
+        CpuTopologyConfig cfg{};
+        if (trailEnabled)
+        {
+            cfg.kind = CpuTopologyKind::Trail;
+            cfg.maxParticles = trailMaxParticles;
+            cfg.maxPoints = trailMaxPoints;
+            cfg.minDistance = trailMinDistance;
+        }
+        else if (spatialEnabled)
+        {
+            cfg.kind = CpuTopologyKind::Spatial;
+            cfg.radius = spatialRadius;
+            cfg.maxNeighbors = spatialMaxNeighbors;
+            cfg.budget = spatialBudget;
+        }
+        return cfg;
+    }
     std::string engine, bindingFormat, materialBinding, materialContract;
     // Schema 16, or schema 17 with flags bit 3 (then inside the Ribbon
     // template; each instance's particles feed both draws). The author

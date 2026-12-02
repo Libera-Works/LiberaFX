@@ -63,6 +63,9 @@ public:
     CpuRibbonPlayback& operator=(const CpuRibbonPlayback&) = delete;
     // Must run before the first reconciliation/advance. All owner scratch is
     // allocated here, not in a scheduler barrier.
+    Result configureTopology(const CpuTopologyConfig& config) noexcept;
+    Result configureSystemTopology(const std::uint8_t systemId[16], const CpuTopologyConfig& config,
+        std::size_t ownerCount) noexcept;
     Result configureTrail(std::size_t maxParticles, std::size_t maxPoints, double minDistance) noexcept;
     // Multi-system alternative to configureTrail: a dedicated bank of
     // ownerCount (1..streamCapacity) Trail owners for one system, allocated

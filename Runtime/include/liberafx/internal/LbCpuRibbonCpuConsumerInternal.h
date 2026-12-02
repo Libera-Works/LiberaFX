@@ -74,6 +74,9 @@ public:
     CpuRibbonCpuConsumer& operator=(const CpuRibbonCpuConsumer&) = delete;
 
     // Explicit, root-only and before any frame or playback operation.
+    Result configureTopology(const CpuTopologyConfig& config) noexcept;
+    Result configureSystemTopology(const std::uint8_t systemId[16], const CpuTopologyConfig& config,
+        std::size_t ownerCount) noexcept;
     Result configureTrail(std::size_t maxParticles, std::size_t maxPoints, double minDistance) noexcept;
     // Multi-system form: Trail for one system only, with ownerCount owners
     // reserved for its (root or instance) scopes. Repeat per Trail system

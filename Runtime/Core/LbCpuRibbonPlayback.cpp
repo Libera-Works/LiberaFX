@@ -694,8 +694,7 @@ auto CpuRibbonPlayback::createForPreparedHost(host::PlaybackHost& prepared, std:
     }
 }
 
-auto CpuRibbonPlayback::configureTrail(std::size_t maxParticles, std::size_t maxPoints,
-    double minDistance) noexcept -> Result
+auto CpuRibbonPlayback::configureTopology(const CpuTopologyConfig& config) noexcept -> Result
 {
     if (!impl_->isOwnerThread() || impl_->active)
     {
@@ -705,9 +704,13 @@ auto CpuRibbonPlayback::configureTrail(std::size_t maxParticles, std::size_t max
     {
         return Result::NotReady;
     }
+    if (config.kind == CpuTopologyKind::Chain)
+    {
+        return Result::Ok;
+    }
     for (auto& owner : impl_->availableOwners)
     {
-        const auto result = owner->configureTrail(maxParticles, maxPoints, minDistance);
+        const auto result = owner->configureTopology(config);
         if (result != Result::Ok)
         {
             return impl_->fail(result, true);
@@ -715,153 +718,105 @@ auto CpuRibbonPlayback::configureTrail(std::size_t maxParticles, std::size_t max
     }
     impl_->trailEnabled = true;
     return Result::Ok;
+}
+
+auto CpuRibbonPlayback::configureSystemTopology(const std::uint8_t systemId[16],
+    const CpuTopologyConfig& config, std::size_t ownerCount) noexcept -> Result
+{
+    if (!impl_->isOwnerThread() || impl_->active)
+    {
+        return Result::Busy;
+    }
+    if (impl_->started || impl_->terminal || !impl_->entries.empty())
+    {
+        return Result::NotReady;
+    }
+    if (!systemId || !ownerCount || ownerCount > impl_->streams.size() ||
+        impl_->trailBanks.size() >= cpuRibbonPlaybackMaxTrailSystems)
+    {
+        return Result::InvalidArgument;
+    }
+    if (impl_->trailEnabled && impl_->trailBanks.empty())
+    {
+        return Result::NotReady;
+    }
+    for (const auto& bank : impl_->trailBanks)
+    {
+        if (std::memcmp(bank.systemId.data(), systemId, 16) == 0)
+        {
+            return Result::InvalidArgument;
+        }
+    }
+    if (config.kind == CpuTopologyKind::Chain)
+    {
+        return Result::Ok;
+    }
+    try
+    {
+        auto bank = Impl::TrailBank{};
+        std::copy_n(systemId, 16, bank.systemId.begin());
+        bank.available.reserve(ownerCount);
+        for (auto index = std::size_t{}; index < ownerCount; ++index)
+        {
+            auto owner = std::unique_ptr<CpuRibbonOwner>{};
+            auto result = CpuRibbonOwner::createPreparedForPlayback(impl_->relation, impl_->initialLimits, owner);
+            if (result == Result::Ok)
+            {
+                result = owner->configureTopology(config);
+            }
+            if (result != Result::Ok)
+            {
+                return result;
+            }
+            bank.available.push_back(std::move(owner));
+        }
+        impl_->trailBanks.reserve(cpuRibbonPlaybackMaxTrailSystems);
+        impl_->trailBanks.push_back(std::move(bank));
+        impl_->trailEnabled = true;
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return Result::InsufficientWork;
+    }
+    catch (const std::length_error&)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+auto CpuRibbonPlayback::configureTrail(std::size_t maxParticles, std::size_t maxPoints,
+    double minDistance) noexcept -> Result
+{
+    return configureTopology({CpuTopologyKind::Trail, maxParticles, maxPoints, minDistance});
 }
 
 auto CpuRibbonPlayback::configureSystemTrail(const std::uint8_t systemId[16], std::size_t maxParticles,
     std::size_t maxPoints, double minDistance, std::size_t ownerCount) noexcept -> Result
 {
-    if (!impl_->isOwnerThread() || impl_->active)
-    {
-        return Result::Busy;
-    }
-    if (impl_->started || impl_->terminal || !impl_->entries.empty())
-    {
-        return Result::NotReady;
-    }
-    if (!systemId || !ownerCount || ownerCount > impl_->streams.size() ||
-        impl_->trailBanks.size() >= cpuRibbonPlaybackMaxTrailSystems)
-    {
-        return Result::InvalidArgument;
-    }
-    // A global Trail (configureTrail) and per-system banks never mix.
-    if (impl_->trailEnabled && impl_->trailBanks.empty())
-    {
-        return Result::NotReady;
-    }
-    for (const auto& bank : impl_->trailBanks)
-    {
-        if (std::memcmp(bank.systemId.data(), systemId, 16) == 0)
-        {
-            return Result::InvalidArgument;
-        }
-    }
-    try
-    {
-        auto bank = Impl::TrailBank{};
-        std::copy_n(systemId, 16, bank.systemId.begin());
-        bank.available.reserve(ownerCount);
-        for (auto index = std::size_t{}; index < ownerCount; ++index)
-        {
-            auto owner = std::unique_ptr<CpuRibbonOwner>{};
-            auto result = CpuRibbonOwner::createPreparedForPlayback(impl_->relation, impl_->initialLimits, owner);
-            if (result == Result::Ok)
-            {
-                result = owner->configureTrail(maxParticles, maxPoints, minDistance);
-            }
-            if (result != Result::Ok)
-            {
-                // Nothing of this bank was published; earlier banks remain.
-                return result;
-            }
-            bank.available.push_back(std::move(owner));
-        }
-        impl_->trailBanks.reserve(cpuRibbonPlaybackMaxTrailSystems);
-        impl_->trailBanks.push_back(std::move(bank));
-        impl_->trailEnabled = true;
-        return Result::Ok;
-    }
-    catch (const std::bad_alloc&)
-    {
-        return Result::InsufficientWork;
-    }
-    catch (const std::length_error&)
-    {
-        return Result::InsufficientWork;
-    }
+    return configureSystemTopology(systemId, {CpuTopologyKind::Trail, maxParticles, maxPoints, minDistance}, ownerCount);
 }
 
 auto CpuRibbonPlayback::configureSpatial(double radius, std::size_t maxNeighbors,
     std::size_t budget) noexcept -> Result
 {
-    if (!impl_->isOwnerThread() || impl_->active)
-    {
-        return Result::Busy;
-    }
-    if (impl_->started || impl_->terminal || impl_->trailEnabled || impl_->availableOwners.empty())
-    {
-        return Result::NotReady;
-    }
-    for (auto& owner : impl_->availableOwners)
-    {
-        const auto result = owner->configureSpatial(radius, maxNeighbors, budget);
-        if (result != Result::Ok)
-        {
-            return impl_->fail(result, true);
-        }
-    }
-    impl_->trailEnabled = true;
-    return Result::Ok;
+    CpuTopologyConfig cfg{};
+    cfg.kind = CpuTopologyKind::Spatial;
+    cfg.radius = radius;
+    cfg.maxNeighbors = maxNeighbors;
+    cfg.budget = budget;
+    return configureTopology(cfg);
 }
 
 auto CpuRibbonPlayback::configureSystemSpatial(const std::uint8_t systemId[16], double radius,
     std::size_t maxNeighbors, std::size_t budget, std::size_t ownerCount) noexcept -> Result
 {
-    if (!impl_->isOwnerThread() || impl_->active)
-    {
-        return Result::Busy;
-    }
-    if (impl_->started || impl_->terminal || !impl_->entries.empty())
-    {
-        return Result::NotReady;
-    }
-    if (!systemId || !ownerCount || ownerCount > impl_->streams.size() ||
-        impl_->trailBanks.size() >= cpuRibbonPlaybackMaxTrailSystems)
-    {
-        return Result::InvalidArgument;
-    }
-    if (impl_->trailEnabled && impl_->trailBanks.empty())
-    {
-        return Result::NotReady;
-    }
-    for (const auto& bank : impl_->trailBanks)
-    {
-        if (std::memcmp(bank.systemId.data(), systemId, 16) == 0)
-        {
-            return Result::InvalidArgument;
-        }
-    }
-    try
-    {
-        auto bank = Impl::TrailBank{};
-        std::copy_n(systemId, 16, bank.systemId.begin());
-        bank.available.reserve(ownerCount);
-        for (auto index = std::size_t{}; index < ownerCount; ++index)
-        {
-            auto owner = std::unique_ptr<CpuRibbonOwner>{};
-            auto result = CpuRibbonOwner::createPreparedForPlayback(impl_->relation, impl_->initialLimits, owner);
-            if (result == Result::Ok)
-            {
-                result = owner->configureSpatial(radius, maxNeighbors, budget);
-            }
-            if (result != Result::Ok)
-            {
-                return result;
-            }
-            bank.available.push_back(std::move(owner));
-        }
-        impl_->trailBanks.reserve(cpuRibbonPlaybackMaxTrailSystems);
-        impl_->trailBanks.push_back(std::move(bank));
-        impl_->trailEnabled = true;
-        return Result::Ok;
-    }
-    catch (const std::bad_alloc&)
-    {
-        return Result::InsufficientWork;
-    }
-    catch (const std::length_error&)
-    {
-        return Result::InsufficientWork;
-    }
+    CpuTopologyConfig cfg{};
+    cfg.kind = CpuTopologyKind::Spatial;
+    cfg.radius = radius;
+    cfg.maxNeighbors = maxNeighbors;
+    cfg.budget = budget;
+    return configureSystemTopology(systemId, cfg, ownerCount);
 }
 
 auto CpuRibbonPlayback::synchronize() noexcept -> Result

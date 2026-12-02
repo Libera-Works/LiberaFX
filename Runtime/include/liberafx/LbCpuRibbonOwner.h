@@ -209,6 +209,22 @@ using CpuTopologyChainVisitor = Result (*)(void* context, const CpuTopologyChain
 // Owner operations and destruction must be serialized on that host's owner/
 // job thread. Never destroy the owner from its own update/visitor callback.
 // Destroy adapter-owned copies/resources on every invalidation.
+enum class CpuTopologyKind : std::uint32_t {
+    Chain = 1,
+    Trail = 2,
+    Spatial = 3,
+};
+
+struct CpuTopologyConfig final {
+    CpuTopologyKind kind = CpuTopologyKind::Chain;
+    std::size_t maxParticles = 0;
+    std::size_t maxPoints = 0;
+    double minDistance = 0.0;
+    double radius = 100.0;
+    std::size_t maxNeighbors = 4;
+    std::size_t budget = 1024;
+};
+
 class LIBRA_RUNTIME_CORE_API CpuRibbonOwner final {
 public:
     static Result createForHost(std::shared_ptr<SpawnableHost> host, SpawnableDebugTarget target,
@@ -227,6 +243,7 @@ public:
     // Private experimental opt-in before the first capture. Retains actual
     // per-particle snapshots, not the sequential Chain topology. A fixed
     // capacity failure stops the caller; dynamic grow is not supported.
+    Result configureTopology(const CpuTopologyConfig& config) noexcept;
     Result configureTrail(std::size_t maxParticles, std::size_t maxPoints, double minDistance) noexcept;
     Result configureSpatial(double radius, std::size_t maxNeighbors, std::size_t budget) noexcept;
     CpuRibbonOwner(const CpuRibbonOwner&) = delete;

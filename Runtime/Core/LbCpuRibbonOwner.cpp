@@ -774,6 +774,22 @@ struct CpuRibbonOwner::Impl final {
 CpuRibbonOwner::CpuRibbonOwner(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl)) {}
 CpuRibbonOwner::~CpuRibbonOwner() = default;
 
+Result CpuRibbonOwner::configureTopology(const CpuTopologyConfig& config) noexcept
+{
+    switch (config.kind)
+    {
+    case CpuTopologyKind::Chain:
+        return (impl_->processed || impl_->terminal || impl_->trail || impl_->spatialEnabled)
+            ? Result::NotReady : Result::Ok;
+    case CpuTopologyKind::Trail:
+        return configureTrail(config.maxParticles, config.maxPoints, config.minDistance);
+    case CpuTopologyKind::Spatial:
+        return configureSpatial(config.radius, config.maxNeighbors, config.budget);
+    default:
+        return Result::InvalidArgument;
+    }
+}
+
 Result CpuRibbonOwner::configureTrail(std::size_t maxParticles, std::size_t maxPoints, double minDistance) noexcept
 {
     auto& owner = *impl_;

@@ -1976,24 +1976,14 @@ auto ULibraSpawnableComponent::PlayPrivateRibbon(bool colorPreview) -> ELibraRun
         LastError = TEXT("CPU Ribbon private Host creation failed.");
         return Report(ToLibraResult(status));
     }
-    if (descriptor.trailEnabled)
+    const auto topology = descriptor.resolvedTopology();
+    if (topology.kind != liberafx::CpuTopologyKind::Chain)
     {
-        const auto trailStatus = state->Consumer->configureTrail(descriptor.trailMaxParticles,
-            descriptor.trailMaxPoints, descriptor.trailMinDistance);
-        if (trailStatus != liberafx::Result::Ok)
+        const auto topologyStatus = state->Consumer->configureTopology(topology);
+        if (topologyStatus != liberafx::Result::Ok)
         {
-            LastError = TEXT("CPU Trail history configuration failed.");
-            return Report(ToLibraResult(trailStatus));
-        }
-    }
-    else if (descriptor.spatialEnabled)
-    {
-        const auto spatialStatus = state->Consumer->configureSpatial(descriptor.spatialRadius,
-            descriptor.spatialMaxNeighbors, descriptor.spatialBudget);
-        if (spatialStatus != liberafx::Result::Ok)
-        {
-            LastError = TEXT("CPU Spatial topology configuration failed.");
-            return Report(ToLibraResult(spatialStatus));
+            LastError = TEXT("CPU Ribbon topology configuration failed.");
+            return Report(ToLibraResult(topologyStatus));
         }
     }
     state->Scene = MakeUnique<FLibraCpuRibbonSceneRenderer>();
@@ -2329,27 +2319,17 @@ auto ULibraSpawnableComponent::PlayPrivateRibbonEffect() -> ELibraRuntimeResult
     for (auto index = 0; index < static_cast<int32>(entries.size()); ++index)
     {
         const auto& descriptor = entries[index];
-        if (descriptor.trailEnabled)
+        const auto topology = descriptor.resolvedTopology();
+        if (topology.kind == liberafx::CpuTopologyKind::Chain)
         {
-            const auto trailStatus = state->Consumer->configureSystemTrail(descriptor.systemId.data(),
-                descriptor.trailMaxParticles, descriptor.trailMaxPoints, descriptor.trailMinDistance,
-                descriptor.childScope ? childOwners : 1);
-            if (trailStatus != liberafx::Result::Ok)
-            {
-                LastError = FString::Printf(TEXT("CPU Ribbon effect entry %d Trail history configuration failed."), index);
-                return Report(ToLibraResult(trailStatus));
-            }
+            continue;
         }
-        else if (descriptor.spatialEnabled)
+        const auto topologyStatus = state->Consumer->configureSystemTopology(descriptor.systemId.data(),
+            topology, descriptor.childScope ? childOwners : 1);
+        if (topologyStatus != liberafx::Result::Ok)
         {
-            const auto spatialStatus = state->Consumer->configureSystemSpatial(descriptor.systemId.data(),
-                descriptor.spatialRadius, descriptor.spatialMaxNeighbors, descriptor.spatialBudget,
-                descriptor.childScope ? childOwners : 1);
-            if (spatialStatus != liberafx::Result::Ok)
-            {
-                LastError = FString::Printf(TEXT("CPU Ribbon effect entry %d Spatial topology configuration failed."), index);
-                return Report(ToLibraResult(spatialStatus));
-            }
+            LastError = FString::Printf(TEXT("CPU Ribbon effect entry %d topology configuration failed."), index);
+            return Report(ToLibraResult(topologyStatus));
         }
     }
     for (auto index = 0; index < static_cast<int32>(entries.size()); ++index)
