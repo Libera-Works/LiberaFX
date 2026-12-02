@@ -161,6 +161,12 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLibraFlexiblePlaneDefinition& o
     definition.history = sourceKind == TEXT("history");
     definition.capacity = static_cast<uint32>(capacity);
     definition.maxAge = age;
+    auto ribbonMode = FString{};
+    if ((*plane)->TryGetStringField(TEXT("ribbonMode"), ribbonMode))
+    {
+        if (ribbonMode != TEXT("single") && ribbonMode != TEXT("cross")) return false;
+        definition.crossRibbon = ribbonMode == TEXT("cross");
+    }
     definition.options = {facing == TEXT("camera") ? 1u : 0u, uv == TEXT("repeat") ? 1u : 0u,
         static_cast<float>(up[0]), static_cast<float>(up[1]), static_cast<float>(up[2]),
         0, 0, 0, static_cast<float>(repeat)};

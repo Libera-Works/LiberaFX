@@ -52,9 +52,20 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
             if (CpuRendererOwner() is not (_, { } owner) ||
                 ParticleTopology.Read(owner.Parameters) is not { } settings)
                 return ["(None)"];
+            var icon = settings.Topology switch
+            {
+                ParticleTopologyMode.Trail => "●···●",
+                ParticleTopologyMode.Spatial => "✳",
+                _ => "●─●─●"
+            };
             var label = !string.IsNullOrWhiteSpace(settings.TopologyName)
-                ? settings.TopologyName!
-                : settings.Topology == ParticleTopologyMode.Trail ? "Trail Topology" : "Topology";
+                ? $"{icon}  {settings.TopologyName}"
+                : settings.Topology switch
+                {
+                    ParticleTopologyMode.Trail => $"{icon}  Trail Topology",
+                    ParticleTopologyMode.Spatial => $"{icon}  Spatial Topology",
+                    _ => $"{icon}  Chain Topology"
+                };
             return ["(None)", label];
         }
     }
@@ -188,7 +199,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(CanExportCpuSpriteTopology));
     }
     public bool HasCpuRibbonDiagnostic => ShowCpuRibbonDiagnostic &&
-        ParticleTopology.Read(_node!.Parameters) is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion };
+        ParticleTopology.Read(_node!.Parameters) is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion or ParticleTopology.SpatialVersion };
     private bool HasSharedCpuRibbon => _node is not null && ShowCpuRibbonDiagnostic &&
         CpuParticleSchema.TryResolveSharedRendererRoles(_graph.CreateCurrentSnapshot(), _node.Id, out _, out _, out _);
     public bool CanChangeCpuRibbonDiagnostic => ShowCpuRibbonDiagnostic && _node is not null &&
@@ -227,43 +238,146 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     }
     public IReadOnlyList<string> TopologyTypeOptions { get; } =
     [
-        LocalizationService.Shared.Get("Particle.RibbonTopology.Chain"),
-        LocalizationService.Shared.Get("Particle.RibbonTopology.Trail")
+        $"●─●─●  {LocalizationService.Shared.Get("Particle.RibbonTopology.Chain")}",
+        $"●···●  {LocalizationService.Shared.Get("Particle.RibbonTopology.Trail")}",
+        "✳  Spatial (Radius / Nearest-K)"
     ];
     public int SelectedTopologyTypeIndex
     {
-        get => HasCpuRibbonTrail || HasGpuRibbonTrail ||
-               (HasCpuTopologyDraft && ParticleTopology.Read(_node!.Parameters)?.Topology == ParticleTopologyMode.Trail) ? 1 : 0;
+        get
+        {
+            if (HasCpuSpatialTopology) return 2;
+            if (HasCpuRibbonTrail || HasGpuRibbonTrail ||
+                (HasCpuTopologyDraft && ParticleTopology.Read(_node!.Parameters)?.Topology == ParticleTopologyMode.Trail))
+                return 1;
+            return 0;
+        }
         set
         {
-            if (!CanEditTopologyType || _node is not { } node || value is not (0 or 1) || value == SelectedTopologyTypeIndex)
+            if (!CanEditTopologyType || _node is not { } node || value is < 0 or > 2 || value == SelectedTopologyTypeIndex)
                 return;
             var og = TopologyOwnerGraph();
             try
             {
                 if (HasCpuTopologyDraft && ParticleTopology.Read(node.Parameters) is { } draft)
                 {
+                    var mode = value switch
+                    {
+                        1 => ParticleTopologyMode.Trail,
+                        2 => ParticleTopologyMode.Spatial,
+                        _ => ParticleTopologyMode.Chain
+                    };
                     og.SetParticleTopology(node, ParticleTopology.Encode(draft with
                     {
-                        Topology = value == 1 ? ParticleTopologyMode.Trail : ParticleTopologyMode.Chain
+                        Topology = mode,
+                        SpatialSettings = mode == ParticleTopologyMode.Spatial
+                            ? draft.SpatialSettings ?? CpuTopologySpatialSettings.Default : null
                     }));
                 }
-                else if (HasCpuRibbonDiagnostic)
+                else if (HasCpuRibbonDiagnostic && ParticleTopology.Read(node.Parameters) is { } current)
                 {
-                    og.SetCpuRibbonTrail(node, value == 1 ? CpuRibbonTrailSettings.Default : null);
+                    if (value == 2)
+                    {
+                        og.SetParticleTopology(node, ParticleTopology.Encode(new ParticleTopologySettings(
+                            ParticleTopology.SpatialVersion, ParticleTopologyMode.Spatial, current.Ribbon, current.Width)
+                        {
+                            TopologyId = current.TopologyId,
+                            TopologyName = current.TopologyName,
+                            SpatialSettings = current.SpatialSettings ?? CpuTopologySpatialSettings.Default
+                        }));
+                    }
+                    else if (value == 1)
+                    {
+                        if (current.Version == ParticleTopology.SpatialVersion)
+                            og.SetParticleTopology(node, ParticleTopology.Encode(new ParticleTopologySettings(
+                                ParticleTopology.TrailVersion, ParticleTopologyMode.Trail, current.Ribbon, current.Width)
+                            {
+                                TopologyId = current.TopologyId,
+                                TopologyName = current.TopologyName,
+                                TrailSettings = CpuRibbonTrailSettings.Default
+                            }));
+                        else
+                            og.SetCpuRibbonTrail(node, CpuRibbonTrailSettings.Default);
+                    }
+                    else
+                    {
+                        if (current.Version == ParticleTopology.SpatialVersion)
+                            og.SetParticleTopology(node, ParticleTopology.Encode(new ParticleTopologySettings(
+                                ParticleTopology.DiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic, current.Ribbon, current.Width)
+                            {
+                                TopologyId = current.TopologyId,
+                                TopologyName = current.TopologyName
+                            }));
+                        else
+                            og.SetCpuRibbonTrail(node, null);
+                    }
                 }
-                else if (HasGpuRibbonDiagnostic)
+                else if (HasGpuRibbonDiagnostic && value is 0 or 1)
                 {
                     var capacity = GpuParticleEditorService.ReadState(node).Program.Capacity;
                     GpuParticleEditorService.SetRibbonTrail(og, node.Id, value == 1 ? new((int)capacity, 8, 0.1) : null);
                 }
                 OnPropertyChanged(nameof(SelectedTopologyTypeIndex));
+                OnPropertyChanged(nameof(HasCpuSpatialTopology));
+                OnPropertyChanged(nameof(CpuSpatialRadius));
+                OnPropertyChanged(nameof(CpuSpatialMaxNeighbors));
+                OnPropertyChanged(nameof(CpuSpatialBudget));
             }
             catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException)
             {
                 _graph.ReportStatus(ex.Message);
             }
         }
+    }
+    public bool HasCpuSpatialTopology => ShowCpuRibbonDiagnostic &&
+        ParticleTopology.Read(_node!.Parameters)?.Topology == ParticleTopologyMode.Spatial;
+    public string CpuSpatialRadius
+    {
+        get => (CpuSpatial()?.Radius ?? CpuTopologySpatialSettings.Default.Radius).ToString("0.###", CultureInfo.InvariantCulture);
+        set => EditCpuSpatial(value, (s, n) => s with { Radius = n }, false);
+    }
+    public string CpuSpatialMaxNeighbors
+    {
+        get => (CpuSpatial()?.MaxNeighbors ?? CpuTopologySpatialSettings.Default.MaxNeighbors).ToString(CultureInfo.InvariantCulture);
+        set => EditCpuSpatial(value, (s, n) => s with { MaxNeighbors = checked((int)n) }, true);
+    }
+    public string CpuSpatialBudget
+    {
+        get => (CpuSpatial()?.Budget ?? CpuTopologySpatialSettings.Default.Budget).ToString(CultureInfo.InvariantCulture);
+        set => EditCpuSpatial(value, (s, n) => s with { Budget = checked((int)n) }, true);
+    }
+    private CpuTopologySpatialSettings? CpuSpatial() =>
+        HasCpuSpatialTopology && _node is { } node ? ParticleTopology.Read(node.Parameters)?.SpatialSettings : null;
+    private void EditCpuSpatial(string text, Func<CpuTopologySpatialSettings, double, CpuTopologySpatialSettings> update, bool integer)
+    {
+        if (!CanEditTopologyType || _node is not { } node ||
+            ParticleTopology.Read(node.Parameters) is not { Topology: ParticleTopologyMode.Spatial } current)
+            return;
+        var baseSettings = current.SpatialSettings ?? CpuTopologySpatialSettings.Default;
+        var parsed = integer
+            ? (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) ? (double?)i : null)
+            : (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : null);
+        if (parsed is not { } num)
+        {
+            _graph.ReportStatus("Invalid Spatial topology parameter.");
+            OnPropertyChanged(nameof(CpuSpatialRadius));
+            OnPropertyChanged(nameof(CpuSpatialMaxNeighbors));
+            OnPropertyChanged(nameof(CpuSpatialBudget));
+            return;
+        }
+        try
+        {
+            var next = update(baseSettings, num);
+            CpuTopologySpatialSettings.Validate(next);
+            TopologyOwnerGraph().SetParticleTopology(node, ParticleTopology.Encode(current with { SpatialSettings = next }));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException)
+        {
+            _graph.ReportStatus(ex.Message);
+        }
+        OnPropertyChanged(nameof(CpuSpatialRadius));
+        OnPropertyChanged(nameof(CpuSpatialMaxNeighbors));
+        OnPropertyChanged(nameof(CpuSpatialBudget));
     }
     public IReadOnlyList<string> RibbonModeOptions { get; } =
     [
@@ -1003,6 +1117,10 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(RibbonModeAction));
         ChangeRibbonModeCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(HasCpuRibbonTrail));
+        OnPropertyChanged(nameof(HasCpuSpatialTopology));
+        OnPropertyChanged(nameof(CpuSpatialRadius));
+        OnPropertyChanged(nameof(CpuSpatialMaxNeighbors));
+        OnPropertyChanged(nameof(CpuSpatialBudget));
         OnPropertyChanged(nameof(CpuTrailAction));
         OnPropertyChanged(nameof(CpuTrailMaxParticles));
         OnPropertyChanged(nameof(CpuTrailMaxPoints));

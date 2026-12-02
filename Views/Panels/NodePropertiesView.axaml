@@ -318,6 +318,23 @@
                             </Grid>
                         </StackPanel>
                     </StackPanel>
+                    <StackPanel IsVisible="{Binding HasCpuSpatialTopology}" Spacing="4">
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Radius" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding CpuSpatialRadius, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditTopologyType}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Max Neighbors (K)" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding CpuSpatialMaxNeighbors, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditTopologyType}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                            <TextBlock Text="Budget" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding CpuSpatialBudget, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding CanEditTopologyType}" />
+                        </Grid>
+                    </StackPanel>
                     <StackPanel IsVisible="{Binding HasGpuRibbonDiagnostic}" Spacing="4">
                         <TextBlock Text="{DynamicResource Text.Gpu.Trail.CapacityWarning}"
                                    IsVisible="{Binding ShowGpuTrailCapacityWarning}" TextWrapping="Wrap" />

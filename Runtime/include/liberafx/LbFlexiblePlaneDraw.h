@@ -58,6 +58,12 @@ LIBRA_FLEXIBLE_API LibraResult LIBRA_INTEROP_CALL libra_flexible_plane_generate(
     uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
     LibraFlexiblePlaneCounts* counts);
 
+LIBRA_FLEXIBLE_API LibraResult LIBRA_INTEROP_CALL libra_flexible_plane_generate_ribbon(
+    const LibraFlexiblePoint* points, uint32_t pointCount,
+    const LibraFlexiblePlaneOptions* options, uint32_t ribbonMode,
+    LibraSpriteVertex* vertices, uint32_t vertexCapacity,
+    uint32_t* indices, uint32_t indexCapacity, LibraFlexiblePlaneCounts* counts);
+
 LIBRA_FLEXIBLE_API void LIBRA_INTEROP_CALL libra_flexible_history_reset(
     LibraFlexibleHistory* history);
 

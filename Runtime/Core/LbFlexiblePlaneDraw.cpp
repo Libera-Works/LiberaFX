@@ -43,54 +43,69 @@ auto validHistory(const LibraFlexibleHistory& history, const LibraFlexibleTimedP
 }
 
 auto generatePass(const LibraFlexiblePoint* points, uint32_t pointCount,
-                  const LibraFlexiblePlaneOptions& options, double total,
+                  const LibraFlexiblePlaneOptions& options, uint32_t ribbonMode,
+                  double total, uint32_t segmentCount,
                   LibraSpriteVertex* vertices, uint32_t* indices) -> bool
 {
-    auto previous = 0u;
-    auto current = 0u;
-    auto next = nextPoint(points, pointCount, current);
-    auto distance = 0.0;
-    auto vertexIndex = 0u;
-    while (true)
+    auto emitPlane = [&](uint32_t planeIndex, uint32_t vertexOffset, uint32_t indexOffset) -> bool
     {
-        auto p = position(points[current]);
-        auto side = frame(points, previous, current, next < pointCount ? next : current, options).side;
-        auto half = static_cast<double>(points[current].width) * 0.5;
-        auto u = options.uvMode == 0 ? distance / total : distance / options.repeatLength;
-        auto left = Vec3{p.x - side.x * half, p.y - side.y * half, p.z - side.z * half};
-        auto right = Vec3{p.x + side.x * half, p.y + side.y * half, p.z + side.z * half};
-        if (!validFloat(u) || !validFloat(left.x) || !validFloat(left.y) || !validFloat(left.z) ||
-            !validFloat(right.x) || !validFloat(right.y) || !validFloat(right.z))
+        auto previous = 0u;
+        auto current = 0u;
+        auto next = nextPoint(points, pointCount, current);
+        auto distance = 0.0;
+        auto vertexIndex = 0u;
+        while (true)
         {
-            return false;
-        }
-        if (vertices)
-        {
-            const auto& c = points[current];
-            vertices[vertexIndex] = {static_cast<float>(left.x), static_cast<float>(left.y),
-                static_cast<float>(left.z), static_cast<float>(u), 0, c.r, c.g, c.b, c.a};
-            vertices[vertexIndex + 1] = {static_cast<float>(right.x), static_cast<float>(right.y),
-                static_cast<float>(right.z), static_cast<float>(u), 1, c.r, c.g, c.b, c.a};
-            if (vertexIndex)
+            auto p = position(points[current]);
+            auto f = frame(points, previous, current, next < pointCount ? next : current, options);
+            auto side = planeIndex == 0 ? f.side : normalized(cross(f.tangent, f.side));
+            auto half = static_cast<double>(points[current].width) * 0.5;
+            auto u = options.uvMode == 0 ? distance / total : distance / options.repeatLength;
+            auto left = Vec3{p.x - side.x * half, p.y - side.y * half, p.z - side.z * half};
+            auto right = Vec3{p.x + side.x * half, p.y + side.y * half, p.z + side.z * half};
+            if (!validFloat(u) || !validFloat(left.x) || !validFloat(left.y) || !validFloat(left.z) ||
+                !validFloat(right.x) || !validFloat(right.y) || !validFloat(right.z))
             {
-                auto index = (vertexIndex / 2 - 1) * 6;
-                indices[index] = vertexIndex - 2;
-                indices[index + 1] = vertexIndex - 1;
-                indices[index + 2] = vertexIndex;
-                indices[index + 3] = vertexIndex;
-                indices[index + 4] = vertexIndex - 1;
-                indices[index + 5] = vertexIndex + 1;
+                return false;
             }
+            if (vertices)
+            {
+                const auto& c = points[current];
+                const auto vBase = vertexOffset + vertexIndex;
+                vertices[vBase] = {static_cast<float>(left.x), static_cast<float>(left.y),
+                    static_cast<float>(left.z), static_cast<float>(u), 0, c.r, c.g, c.b, c.a};
+                vertices[vBase + 1] = {static_cast<float>(right.x), static_cast<float>(right.y),
+                    static_cast<float>(right.z), static_cast<float>(u), 1, c.r, c.g, c.b, c.a};
+                if (vertexIndex)
+                {
+                    auto index = indexOffset + (vertexIndex / 2 - 1) * 6;
+                    indices[index] = vBase - 2;
+                    indices[index + 1] = vBase - 1;
+                    indices[index + 2] = vBase;
+                    indices[index + 3] = vBase;
+                    indices[index + 4] = vBase - 1;
+                    indices[index + 5] = vBase + 1;
+                }
+            }
+            vertexIndex += 2;
+            if (next == pointCount)
+            {
+                break;
+            }
+            distance += length(subtract(position(points[next]), p));
+            previous = current;
+            current = next;
+            next = nextPoint(points, pointCount, current);
         }
-        vertexIndex += 2;
-        if (next == pointCount)
-        {
-            break;
-        }
-        distance += length(subtract(position(points[next]), p));
-        previous = current;
-        current = next;
-        next = nextPoint(points, pointCount, current);
+        return true;
+    };
+    if (!emitPlane(0, 0, 0))
+    {
+        return false;
+    }
+    if (ribbonMode == 1 && !emitPlane(1, segmentCount * 2, (segmentCount - 1) * 6))
+    {
+        return false;
     }
     return true;
 }
@@ -103,12 +118,21 @@ LibraResult LIBRA_INTEROP_CALL libra_flexible_plane_generate(
     LibraSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices,
     uint32_t indexCapacity, LibraFlexiblePlaneCounts* counts)
 {
+    return libra_flexible_plane_generate_ribbon(
+        points, pointCount, options, 0, vertices, vertexCapacity, indices, indexCapacity, counts);
+}
+
+LibraResult LIBRA_INTEROP_CALL libra_flexible_plane_generate_ribbon(
+    const LibraFlexiblePoint* points, uint32_t pointCount, const LibraFlexiblePlaneOptions* options,
+    uint32_t ribbonMode, LibraSpriteVertex* vertices, uint32_t vertexCapacity,
+    uint32_t* indices, uint32_t indexCapacity, LibraFlexiblePlaneCounts* counts)
+{
     if (!counts)
     {
         return LIBRA_INVALID_ARGUMENT;
     }
     *counts = {};
-    if (!options || pointCount > LIBRA_FLEXIBLE_MAX_POINTS || (pointCount && !points) ||
+    if (!options || ribbonMode > 1 || pointCount > LIBRA_FLEXIBLE_MAX_POINTS || (pointCount && !points) ||
         options->facing > 1 || options->uvMode > 1 || !std::isfinite(options->upX) ||
         !std::isfinite(options->upY) || !std::isfinite(options->upZ) ||
         !std::isfinite(options->cameraX) || !std::isfinite(options->cameraY) ||
@@ -146,18 +170,19 @@ LibraResult LIBRA_INTEROP_CALL libra_flexible_plane_generate(
     {
         return LIBRA_OK;
     }
-    if (!generatePass(points, pointCount, *options, total, nullptr, nullptr))
+    if (!generatePass(points, pointCount, *options, ribbonMode, total, count, nullptr, nullptr))
     {
         return LIBRA_ARITHMETIC_OVERFLOW;
     }
-    counts->vertices = count * 2;
-    counts->indices = (count - 1) * 6;
+    const auto planes = ribbonMode == 1 ? 2u : 1u;
+    counts->vertices = count * 2 * planes;
+    counts->indices = (count - 1) * 6 * planes;
     if (vertexCapacity < counts->vertices || indexCapacity < counts->indices ||
         !vertices || !indices)
     {
         return LIBRA_INSUFFICIENT_WORK;
     }
-    generatePass(points, pointCount, *options, total, vertices, indices);
+    generatePass(points, pointCount, *options, ribbonMode, total, count, vertices, indices);
     return LIBRA_OK;
 }
 

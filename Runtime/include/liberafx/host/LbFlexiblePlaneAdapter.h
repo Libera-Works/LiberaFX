@@ -32,6 +32,7 @@ struct Definition {
     double maxAge = 0;
     LibraFlexiblePlaneOptions options{};
     bool history = false;
+    bool crossRibbon = false;
 };
 
 // The supplied read callback executes on the owning engine thread.
@@ -346,7 +347,8 @@ public:
         options.cameraX = cameraX;
         options.cameraY = cameraY;
         options.cameraZ = cameraZ;
-        return libra_flexible_plane_generate(points_.data(), count, &options, vertices_.data(),
+        return libra_flexible_plane_generate_ribbon(points_.data(), count, &options,
+            definition.crossRibbon ? 1u : 0u, vertices_.data(),
             static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
             static_cast<std::uint32_t>(indices_.size()), &counts_);
     }

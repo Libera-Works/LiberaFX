@@ -117,20 +117,21 @@ public partial class CpuParticleFlowView : UserControl
         var editable = ownerGraph is not null && owner is not null && ownerGraph.IsRibbonAuthoringScope &&
             !ownerGraph.IsReadOnly && !owner.IsLocked && !owner.IsParameterLocked(ParticleTopology.ParameterId);
         var draft = settings is { Version: ParticleTopology.CurrentVersion };
-        var drawsForTopology = graph.Nodes.Where(item => CpuParticleSchema.IsRenderer(item.Definition.Kind)).ToArray();
-        var canAdd = editable && !shared && (draft || ribbon) && drawsForTopology.Length == 1 &&
-            CpuParticleSchema.Name(drawsForTopology[0].Definition.Kind) == "CpuParticleSpriteDraw";
-        var topologyDetail = draft
-            ? $"{text.Get(settings!.Topology == ParticleTopologyMode.Trail ? "SpawnableRibbon.TopologyTrail" : "SpawnableRibbon.TopologyChain")}\n{text.Get("SharedRibbon.DraftHelp")}"
-            : shared
-            ? text.Get("SharedRibbon.TopologyHelp")
-            : ribbon
-            ? $"{text.Get(settings!.Version == ParticleTopology.TrailVersion ? "SpawnableRibbon.TopologyTrail" : "SpawnableRibbon.TopologyChain")}\n{text.Get("SpawnableRibbon.TopologyHelp")}"
+        var draws = graph.Nodes.Where(item => CpuParticleSchema.IsRenderer(item.Definition.Kind)).ToArray();
+        var boundNames = settings is { TopologyId: var tid } && tid != Guid.Empty
+            ? draws.Where(d => ParticleTopology.ReadRendererTopologyId(d.Parameters) == tid || shared && d.Id == ribbonId)
+                .Select(d => d.Name).ToArray()
+            : [];
+        var modeVisual = settings?.Topology switch
+        {
+            ParticleTopologyMode.Trail => $"●···●  Trail ({settings.TrailSettings?.MaxParticles ?? CpuRibbonTrailSettings.Default.MaxParticles} × {settings.TrailSettings?.MaxPoints ?? CpuRibbonTrailSettings.Default.MaxPoints} pts)",
+            ParticleTopologyMode.Spatial => $"✳  Spatial (Radius {(settings.SpatialSettings ?? CpuTopologySpatialSettings.Default).Radius:0.##}, K={(settings.SpatialSettings ?? CpuTopologySpatialSettings.Default).MaxNeighbors})",
+            _ when settings is not null => "●─●─●  Chain",
+            _ => null
+        };
+        var topologyDetail = modeVisual is not null
+            ? modeVisual + (boundNames.Length > 0 ? $"\nBound: {string.Join(", ", boundNames)}" : "")
             : text.Get("SpawnableRibbon.TopologyHelp");
-        if ((draft || ribbon) && !shared && !canAdd)
-            topologyDetail += "\n" + text.Get("SharedRibbon.AttachRequirement");
-        if (settings?.SuspendedRibbon is not null)
-            topologyDetail += "\n" + text.Get("SharedRibbon.PreservedDraftHelp");
         if (settings?.TopologyId is { } topologyId && topologyId != Guid.Empty)
             topologyDetail += "\n" + text.Get("SharedRibbon.TopologyId", topologyId);
         items.Add(new(null, text.Get("SpawnableRibbon.TopologyTitle"), topologyDetail,
@@ -139,11 +140,10 @@ public partial class CpuParticleFlowView : UserControl
                 !ownerGraph.IsReadOnly && !owner.IsLocked && !owner.IsParameterLocked(ParticleTopology.ParameterId),
             HasTopologyName: ribbon || draft, TopologyName: settings?.TopologyName, TopologyOwnerId: owner?.Id ?? Guid.Empty,
             CanCreateTopology: editable && settings is null, CanDeleteTopologyDraft: editable && draft,
-            CanAddTopologyRenderer: canAdd,
+            CanAddTopologyRenderer: false,
             AddTopologyRendererText: text.Get(ribbon ? "SharedRibbon.AddSpriteRenderer" : "SharedRibbon.AddRenderer"),
             CanEditTopologyName: editable && (ribbon || draft), TopologyId: settings?.TopologyId ?? Guid.Empty,
             ShowAddTopologyRenderer: (draft || ribbon) && !shared));
-        var draws = graph.Nodes.Where(item => CpuParticleSchema.IsRenderer(item.Definition.Kind)).ToArray();
         for (var i = 0; i < draws.Length; i++)
         {
             var draw = draws[i];

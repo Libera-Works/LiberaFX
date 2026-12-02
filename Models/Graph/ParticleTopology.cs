@@ -4,7 +4,19 @@ using System.Text.Json.Serialization;
 namespace LiberaFx.Models.Graph;
 
 [JsonConverter(typeof(JsonStringEnumConverter<ParticleTopologyMode>))]
-public enum ParticleTopologyMode { Trail, Chain, SequentialDiagnostic }
+public enum ParticleTopologyMode { Trail, Chain, SequentialDiagnostic, Spatial }
+
+public sealed record CpuTopologySpatialSettings(double Radius, int MaxNeighbors, int Budget)
+{
+    public static readonly CpuTopologySpatialSettings Default = new(100.0, 4, 1024);
+
+    public static void Validate(CpuTopologySpatialSettings s)
+    {
+        if (!double.IsFinite(s.Radius) || s.Radius <= 0 || s.Radius > 1e15 ||
+            s.MaxNeighbors is < 1 or > 64 || s.Budget is < 1 or > 65536)
+            throw new InvalidDataException("Spatial topology requires finite Radius (0..1e15), MaxNeighbors (1..64), and Budget (1..65536).");
+    }
+}
 
 [JsonConverter(typeof(JsonStringEnumConverter<ParticleRibbonMode>))]
 public enum ParticleRibbonMode { Single, Cross }
@@ -24,6 +36,8 @@ public sealed record ParticleTopologySettings(int Version, ParticleTopologyMode 
     public CpuRibbonWidthWave? WidthWave { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CpuRibbonTrailSettings? TrailSettings { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CpuTopologySpatialSettings? SpatialSettings { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ParticleTopologySettings? SuspendedRibbon { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -54,6 +68,7 @@ public static class ParticleTopology
     public const int WidthProfileVersion = 4;
     public const int WidthWaveVersion = 5;
     public const int TrailVersion = 6;
+    public const int SpatialVersion = 7;
     public const double MaxWidth = 10000;
     public const string UnsupportedMessage = "A Trail/Chain topology draft cannot be compiled or exported. Attach a supported renderer or explicitly delete the draft.";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -84,15 +99,16 @@ public static class ParticleTopology
             (value.TryGetProperty("topologyName", out _) ? 1 : 0) +
             (value.TryGetProperty("suspendedRibbon", out _) ? 1 : 0) +
             (value.TryGetProperty("ribbonRendererId", out _) ? 1 : 0) +
-            (value.TryGetProperty("spriteRendererId", out _) ? 1 : 0);
+            (value.TryGetProperty("spriteRendererId", out _) ? 1 : 0) +
+            (value.TryGetProperty("spatialSettings", out _) ? 1 : 0);
         if (properties.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() != properties.Length ||
-            properties.Any(p => p.Name is not ("version" or "topology" or "ribbon" or "width" or "widthCurve" or "widthWave" or "trailSettings" or "topologyId" or "topologyName" or "suspendedRibbon" or "ribbonRendererId" or "spriteRendererId")) ||
+            properties.Any(p => p.Name is not ("version" or "topology" or "ribbon" or "width" or "widthCurve" or "widthWave" or "trailSettings" or "spatialSettings" or "topologyId" or "topologyName" or "suspendedRibbon" or "ribbonRendererId" or "spriteRendererId")) ||
             !value.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
-            !version.TryGetInt32(out var v) || v is not (CurrentVersion or DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion) ||
+            !version.TryGetInt32(out var v) || v is not (CurrentVersion or DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion or SpatialVersion) ||
             (v == TrailVersion ? properties.Length - optionalCount is < 5 or > 7 :
                 properties.Length - optionalCount != (v == WidthWaveVersion ? 6 : v == WidthProfileVersion ? 5 : 4)) ||
             !value.TryGetProperty("topology", out var topology) || topology.ValueKind != JsonValueKind.String ||
-            topology.GetString() is not ("Trail" or "Chain" or "SequentialDiagnostic") ||
+            topology.GetString() is not ("Trail" or "Chain" or "SequentialDiagnostic" or "Spatial") ||
             !value.TryGetProperty("ribbon", out var ribbon) || ribbon.ValueKind != JsonValueKind.String ||
             ribbon.GetString() is not ("Single" or "Cross") ||
             !value.TryGetProperty("width", out var width) || width.ValueKind != JsonValueKind.Number ||
@@ -189,16 +205,26 @@ public static class ParticleTopology
             catch (JsonException ex) { throw new InvalidDataException("Invalid CPU Ribbon Trail settings.", ex); }
             if (trail is null) throw new InvalidDataException("An explicit CPU Ribbon Trail configuration is required.");
         }
+        CpuTopologySpatialSettings? spatial = null;
+        if (value.TryGetProperty("spatialSettings", out var spatialValue))
+        {
+            if (spatialValue.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Invalid Spatial topology settings.");
+            try { spatial = JsonSerializer.Deserialize<CpuTopologySpatialSettings>(spatialValue.GetRawText(), Json); }
+            catch (JsonException ex) { throw new InvalidDataException("Invalid Spatial topology settings.", ex); }
+            if (spatial is null) throw new InvalidDataException("Invalid Spatial topology settings.");
+        }
         return Validate(new ParticleTopologySettings(v,
             topology.GetString() switch
             {
                 "Trail" => ParticleTopologyMode.Trail,
                 "Chain" => ParticleTopologyMode.Chain,
+                "Spatial" => ParticleTopologyMode.Spatial,
                 _ => ParticleTopologyMode.SequentialDiagnostic
             },
             ribbon.GetString() == "Single" ? ParticleRibbonMode.Single : ParticleRibbonMode.Cross, w)
             { TopologyId = topologyId, TopologyName = topologyName, WidthCurve = curve, WidthWave = wave,
-                TrailSettings = trail, SuspendedRibbon = suspended,
+                TrailSettings = trail, SpatialSettings = spatial, SuspendedRibbon = suspended,
                 RibbonRendererId = ribbonRendererId, SpriteRendererId = spriteRendererId });
     }
 
@@ -258,7 +284,8 @@ public static class ParticleTopology
     private static ParticleTopologySettings Validate(ParticleTopologySettings settings)
     {
         if (!(settings.Version == CurrentVersion &&
-                (settings.Topology is ParticleTopologyMode.Trail or ParticleTopologyMode.Chain) ||
+                (settings.Topology is ParticleTopologyMode.Trail or ParticleTopologyMode.Chain or ParticleTopologyMode.Spatial) ||
+              settings.Version == SpatialVersion && settings.Topology == ParticleTopologyMode.Spatial ||
               settings.Version == DiagnosticVersion && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
                 settings.Ribbon == ParticleRibbonMode.Single && settings.Width == 1 ||
               settings.Version == CrossDiagnosticVersion && settings.Topology == ParticleTopologyMode.SequentialDiagnostic &&
@@ -283,6 +310,7 @@ public static class ParticleTopology
             CpuRibbonWidthProfile.Validate(new(settings.Width, settings.WidthCurve!));
         if (settings.WidthWave is { } wave) CpuRibbonWidthProfile.ValidateWave(wave);
         if (settings.TrailSettings is { } trail) CpuRibbonTrailSettings.Validate(trail);
+        if (settings.SpatialSettings is { } spatial) CpuTopologySpatialSettings.Validate(spatial);
         if (settings.SuspendedRibbon is { } suspended)
         {
             if (settings.Version != CurrentVersion || settings.TopologyId == Guid.Empty ||
