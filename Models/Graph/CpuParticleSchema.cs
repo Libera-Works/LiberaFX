@@ -95,16 +95,17 @@ public static class CpuParticleSchema
         var roles = root.Nodes.Where(node => Name(node.Kind) == SharedRendererRolesKind &&
             root.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.SourceNodeId == systemId)).ToArray();
         if (roles.Length == 0 &&
-            ParticleTopology.Read(systems[0].Parameters) is
-            {
-                RibbonRendererId: { } inlineRibbon,
-                SpriteRendererId: { } inlineSprite
-            } &&
-            inlineRibbon != Guid.Empty && inlineSprite != Guid.Empty && inlineRibbon != inlineSprite &&
-            draws.Any(node => node.Id == inlineRibbon) && draws.Any(node => node.Id == inlineSprite))
+            ParticleTopology.Read(systems[0].Parameters) is { RibbonRendererId: { } inlineRibbon } settings &&
+            inlineRibbon != Guid.Empty &&
+            draws.Any(node => node.Id == inlineRibbon))
         {
+            var resolvedSprite = settings.SpriteRendererId is { } inlineSprite &&
+                inlineSprite != Guid.Empty && inlineSprite != inlineRibbon &&
+                draws.Any(node => node.Id == inlineSprite)
+                ? inlineSprite
+                : draws.First(node => node.Id != inlineRibbon).Id;
             ribbon = inlineRibbon;
-            sprite = inlineSprite;
+            sprite = resolvedSprite;
             error = string.Empty;
             return true;
         }
