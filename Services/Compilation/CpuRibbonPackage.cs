@@ -935,8 +935,9 @@ internal static partial class CpuRibbonPackage
         ParticleTopology.RejectUnsupported(graph);
         if (ResourceIdentityExport.HasEmbeddedMetadata(graph))
             throw new InvalidDataException("Private CPU Ribbon does not support embedded resource mappings.");
-        if (graph.Nodes.Count != 2 || graph.Connections.Count != 1 || graph.ExposedItems is { Count: > 0 } ||
-            graph.Nodes.Any(node => node.GroupAsset is not null))
+        if (graph.ExposedItems is { Count: > 0 } ||
+            graph.Nodes.Any(node => node.GroupAsset is not null || node.Kind == GraphNodeKind.SpawnableGroup ||
+                GameIoSchema.IsNode(node.Kind) || node.KindDomain == "GpuParticle"))
             throw new InvalidDataException("Private CPU Ribbon requires one root system and one material source without external inputs.");
         var systems = graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)).ToArray();
         if (systems.Length != 1 || systems[0].Id != systemId || systemId == Guid.Empty ||

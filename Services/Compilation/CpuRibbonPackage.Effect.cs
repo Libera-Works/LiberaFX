@@ -312,8 +312,18 @@ internal static partial class CpuRibbonPackage
     {
         if (entry.ScopePath.Count == 0)
         {
-            var keep = rootSnapshot.Connections.Where(edge => edge.TargetNodeId == entry.SystemId)
-                .Select(edge => edge.SourceNodeId).Append(entry.SystemId).ToHashSet();
+            var keep = new HashSet<Guid> { entry.SystemId };
+            var queue = new Queue<Guid>();
+            queue.Enqueue(entry.SystemId);
+            while (queue.Count > 0)
+            {
+                var target = queue.Dequeue();
+                foreach (var edge in rootSnapshot.Connections)
+                {
+                    if (edge.TargetNodeId == target && keep.Add(edge.SourceNodeId))
+                        queue.Enqueue(edge.SourceNodeId);
+                }
+            }
             return rootSnapshot with
             {
                 Nodes = rootSnapshot.Nodes.Where(node => keep.Contains(node.Id)).ToArray(),
