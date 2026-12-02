@@ -491,7 +491,13 @@ bool PrivateRibbonEffectBindingCurrent(ULibraSpawnableComponent& effect,
     const FLibraCpuRibbonComponentState& state, FString& error)
 {
     auto* world = effect.GetWorld();
-    if (!effect.Package || effect.Package != state.Source.Get() || !effect.PrivateRibbonProjectAuthority ||
+    auto editorPreview = false;
+#if WITH_EDITOR
+    editorPreview = state.MaterialPreview && effect.bExperimentalCpuRibbonMaterialPreview && GIsEditor &&
+        world && world->WorldType == EWorldType::EditorPreview && !state.MixedGpu;
+#endif
+    if (!effect.Package || effect.Package != state.Source.Get() ||
+        (!editorPreview && !effect.PrivateRibbonProjectAuthority) ||
         effect.PrivateRibbonProjectAuthority != state.ProjectAuthority.Get() ||
         !world || world != state.World.Get() || state.ColorPreview ||
         !effect.Package->IsPrivateCpuRibbonEffect() || state.EffectEntries.IsEmpty())
@@ -500,15 +506,16 @@ bool PrivateRibbonEffectBindingCurrent(ULibraSpawnableComponent& effect,
         return false;
     }
     // Exactly one host mode for the whole effect: an immutable cooked Game,
-    // or the explicitly enabled PIE material preview (CPU-only LFRD 18).
+    // or the explicitly enabled PIE / Editor Preview material preview (CPU-only LFRD 18).
     auto piePreview = false;
 #if WITH_EDITOR
     piePreview = state.MaterialPreview && effect.bExperimentalCpuRibbonMaterialPreview && GIsEditor &&
         world->WorldType == EWorldType::PIE && !state.MixedGpu;
 #endif
+    const auto previewAllowed = piePreview || editorPreview;
     const auto cookedGame = !state.MaterialPreview && !GIsEditor && FPlatformProperties::RequiresCookedData() &&
         world->WorldType == EWorldType::Game;
-    if (!cookedGame && !piePreview)
+    if (!cookedGame && !previewAllowed)
     {
         error = TEXT("CPU Ribbon effect requires a cooked Game or the explicit PIE material preview; the mode changed.");
         return false;
@@ -523,10 +530,11 @@ bool PrivateRibbonEffectBindingCurrent(ULibraSpawnableComponent& effect,
     }
     auto approvedDigest = FString{};
     if (effect.Package->GetPrivateRibbonSha256() != state.PackageSha256 ||
-        (!piePreview && !effect.PrivateRibbonProjectAuthority->AuthorizesCpuDirectEffectArtifact(
+        (!previewAllowed && !effect.PrivateRibbonProjectAuthority->AuthorizesCpuDirectEffectArtifact(
             LibraGuid(state.EffectEntries[0].Descriptor.projectId.data()), effect.Package, keys,
             state.PackageSha256, approvedDigest, error)) ||
-        !effect.Package->IsPrivateRibbonAuthorizedBy(effect.PrivateRibbonProjectAuthority, error) ||
+        ((!editorPreview || effect.PrivateRibbonProjectAuthority) &&
+            !effect.Package->IsPrivateRibbonAuthorizedBy(effect.PrivateRibbonProjectAuthority, error)) ||
         !effect.Package->IsPrivateRibbonEffectAuthorityCurrent(materials, error))
     {
         return false;
@@ -2106,20 +2114,27 @@ auto ULibraSpawnableComponent::PlayPrivateRibbonEffect() -> ELibraRuntimeResult
     auto entries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
     auto materials = TArray<UMaterialInterface*>{};
     auto error = FString{};
+    auto* world = GetWorld();
+    // CPU-only effects (LFRD 18) may use the explicit PIE or Editor Preview
+    // material preview: every entry gets its own preview mesh without cooked
+    // artifact approval. Mixed effects (LFRD 19) stay cooked-only.
+    auto editorPreview = false;
+#if WITH_EDITOR
+    editorPreview = bExperimentalCpuRibbonMaterialPreview && world &&
+        world->WorldType == EWorldType::EditorPreview;
+#endif
     if (!Package->LoadPrivateCpuRibbonEffect(package, entries, materials, error) ||
-        !Package->IsPrivateRibbonAuthorizedBy(PrivateRibbonProjectAuthority, error))
+        ((!editorPreview || PrivateRibbonProjectAuthority) &&
+            !Package->IsPrivateRibbonAuthorizedBy(PrivateRibbonProjectAuthority, error)) ||
+        !Package->IsPrivateRibbonEffectAuthorityCurrent(materials, error))
     {
         LastError = error;
         return Report(ELibraRuntimeResult::UnsupportedBinary);
     }
-    auto* world = GetWorld();
-    // CPU-only effects (LFRD 18) may use the same explicit PIE material
-    // preview as one system: every entry gets its own preview mesh and the
-    // unchanged import authority, without cooked artifact approval. Mixed
-    // effects (LFRD 19) stay cooked-only because GPU Ribbon has no PIE path.
     auto materialPreview = false;
 #if WITH_EDITOR
-    materialPreview = bExperimentalCpuRibbonMaterialPreview && world && world->WorldType == EWorldType::PIE &&
+    materialPreview = bExperimentalCpuRibbonMaterialPreview && world &&
+        (world->WorldType == EWorldType::PIE || world->WorldType == EWorldType::EditorPreview) &&
         entries.front().schemaVersion == 18;
 #endif
     if (!world || (!materialPreview &&
