@@ -1311,12 +1311,29 @@ internal static partial class CpuRibbonPackage
         }
     }
 
+    private static bool IsValidRibbonScene(byte[] scene, string? materialContract)
+    {
+        if (materialContract != ProceduralMaterialContract)
+            return scene.AsSpan().SequenceEqual(EmptyScene);
+        if (scene.AsSpan().SequenceEqual(EmptyScene))
+            return true;
+        using var doc = JsonDocument.Parse(scene);
+        var root = doc.RootElement;
+        return root.ValueKind == JsonValueKind.Object &&
+            root.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String &&
+            type.GetString() == "render_config" &&
+            root.TryGetProperty("nodes", out var nodes) && nodes.ValueKind == JsonValueKind.Array &&
+            nodes.GetArrayLength() == 0 &&
+            !root.TryGetProperty("cpuParticles", out _);
+    }
+
     private static void Validate(SpawnableGroupPackage package, Descriptor d)
     {
         var validContract = d.MaterialContract switch
         {
             null => true,
             DirectMaterialContract or ColorDiagnosticContract => d.Engine == "Unreal" && d.BindingFormat == "unreal.object-path",
+            ProceduralMaterialContract => d.Engine == "Unreal" && d.BindingFormat == "libera.procedural-material",
             UnityColorDiagnosticContract => d.Engine == "Unity" && d.BindingFormat == "unity.asset-guid-local-id.v1",
             GodotColorDiagnosticContract => d.Engine == "Godot" && d.BindingFormat == "godot.res-path.v1",
             _ => false
@@ -1335,7 +1352,7 @@ internal static partial class CpuRibbonPackage
             d.TemplateContainerId == Guid.Empty && (package.DestroyRoutes.Count != 0 ||
                 package.SignalRoutes.Count != 0 || package.HasChildDeferredSignals ||
                 package.OnDestroyNodeId is not null) ||
-            !package.RootRenderConfiguration.AsSpan().SequenceEqual(EmptyScene) ||
+            !IsValidRibbonScene(package.RootRenderConfiguration, d.MaterialContract) ||
             package.RootGpuPrograms.Length != 0 && !package.RootGpuPrograms.AsSpan().SequenceEqual(EmptyGpu) ||
             (d.TemplateContainerId == Guid.Empty
                 ? package.Templates.Count != 0 || package.HasDeferredSignals || package.OnStartNodeId is not null ||
@@ -1367,7 +1384,7 @@ internal static partial class CpuRibbonPackage
         package.CpuPrograms.Length == 0 &&
         package.Templates.Count(item => item.ContainerId == d.TemplateContainerId) == 1 &&
         package.Templates.All(item => item.GpuContainers.Count == 0 &&
-            item.RenderConfiguration.AsSpan().SequenceEqual(EmptyScene) &&
+            IsValidRibbonScene(item.RenderConfiguration, d.MaterialContract) &&
             (item.GpuPrograms.Length == 0 || item.GpuPrograms.AsSpan().SequenceEqual(EmptyGpu)) &&
             (item.ContainerId == d.TemplateContainerId
                 ? HasCpuProfile(item.CpuPrograms, d.SystemId)
