@@ -539,12 +539,19 @@ public static class GpuParticleEditorService
             throw new InvalidOperationException("Select an unlocked GPU Particle in the root or a Spawnable-only hierarchy.");
         var draft = ParticleTopology.Read(node.Parameters);
         if (draft is not null && (draft.Version != ParticleTopology.CurrentVersion || draft.TopologyId == Guid.Empty ||
-            draft.Topology != ParticleTopologyMode.Chain || draft.Ribbon != ParticleRibbonMode.Single || draft.Width != 1))
-            throw new InvalidOperationException("Only a default Chain topology draft can be attached to a GPU Ribbon.");
+            draft.Topology is not (ParticleTopologyMode.Chain or ParticleTopologyMode.Trail) ||
+            draft.Ribbon != ParticleRibbonMode.Single || draft.Width != 1))
+            throw new InvalidOperationException("Only a default Chain or Trail topology draft can be attached to a GPU Ribbon.");
         if (CpuSpriteTopology.Read(node.Parameters) is not null)
             throw new InvalidOperationException("A CPU Sprite topology cannot be attached to a GPU system.");
         var original = ReadState(node);
         var converted = ConvertDefaultBillboardToRibbon(original);
+        if (draft?.Topology == ParticleTopologyMode.Trail)
+        {
+            if (converted.Program.Capacity > 64)
+                throw new InvalidOperationException("GPU Trail topology requires capacity 1..64.");
+            converted = converted with { RibbonTrail = new((int)converted.Program.Capacity, 8, 0.1) };
+        }
         var ribbon = converted.Program.Flow[2] with { Id = "sharedRibbon_" + Guid.NewGuid().ToString("N") };
         var topologyId = draft?.TopologyId ?? Guid.NewGuid();
         var spriteId = Guid.NewGuid();

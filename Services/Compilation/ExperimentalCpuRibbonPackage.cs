@@ -757,8 +757,8 @@ internal static partial class ExperimentalCpuRibbonPackage
         // the source is evaluated in the owning Spawnable instance program.
         var materialPort = CpuParticleSchema.PortId(input.Id);
         var outer = child.Connections.Where(edge => edge.TargetNodeId == systemId || edge.SourceNodeId == systemId).ToArray();
-        if (outer.Any(edge => edge.SourceNodeId == systemId || edge.TargetPortId != materialPort &&
-                !valueInputs.Contains(edge.TargetPortId)))
+        if (outer.Any(edge => edge.SourceNodeId == systemId || edge.TargetPortId is not string targetPort ||
+                targetPort != materialPort && !valueInputs.Contains(targetPort)))
             throw new InvalidDataException("Spawnable CPU Ribbon accepts only its Engine Material and Particle Input value ports as system connections; system outputs, renderer references, emission, rate and signal inputs are not supported yet.");
         var materialEdges = outer.Where(edge => edge.TargetPortId == materialPort).ToArray();
         if (materialEdges.Length != 1 || materialEdges[0].SourcePortId != "value" ||

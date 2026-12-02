@@ -94,6 +94,20 @@ public static class CpuParticleSchema
         }
         var roles = root.Nodes.Where(node => Name(node.Kind) == SharedRendererRolesKind &&
             root.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.SourceNodeId == systemId)).ToArray();
+        if (roles.Length == 0 &&
+            ParticleTopology.Read(systems[0].Parameters) is
+            {
+                RibbonRendererId: { } inlineRibbon,
+                SpriteRendererId: { } inlineSprite
+            } &&
+            inlineRibbon != Guid.Empty && inlineSprite != Guid.Empty && inlineRibbon != inlineSprite &&
+            draws.Any(node => node.Id == inlineRibbon) && draws.Any(node => node.Id == inlineSprite))
+        {
+            ribbon = inlineRibbon;
+            sprite = inlineSprite;
+            error = string.Empty;
+            return true;
+        }
         if (roles.Length != 1)
         {
             error = "Cpu.SharedRoles.OneRoleNode";
@@ -136,8 +150,9 @@ public static class CpuParticleSchema
     {
         if (!TryResolveSharedRendererRoles(root, systemId, out ribbon, out sprite, out var error))
             throw new InvalidDataException(error);
-        var role = root.Nodes.Single(node => Name(node.Kind) == SharedRendererRolesKind &&
+        var role = root.Nodes.SingleOrDefault(node => Name(node.Kind) == SharedRendererRolesKind &&
             root.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.SourceNodeId == systemId));
+        if (role is null) return root;
         return root with
         {
             Nodes = root.Nodes.Where(node => node.Id != role.Id).ToArray(),

@@ -202,19 +202,9 @@
                 </Grid>
             </Border>
             <ContentControl x:Name="ParticleMaterialLinksHost" IsVisible="False" />
-            <Border Classes="editor-card" IsVisible="{Binding ShowRibbonDiagnostic}">
+            <Border Classes="editor-card" IsVisible="{Binding HasRibbonDiagnostic}">
                 <StackPanel Spacing="6">
-                    <TextBlock Classes="editor-heading" Text="{Binding RibbonDiagnosticTitle}" />
-                    <TextBlock Text="{Binding RibbonDiagnosticHelp}" TextWrapping="Wrap" />
-                    <Button Content="{Binding RibbonDiagnosticAction}"
-                            Command="{Binding ChangeRibbonDiagnosticCommand}"
-                            IsVisible="{Binding ShowRibbonDiagnosticAction}"
-                            AutomationProperties.Name="{Binding RibbonDiagnosticAction}"
-                            ToolTip.Tip="{Binding RibbonDiagnosticHelp}" />
-                    <TextBlock Text="{Binding RibbonDiagnosticLocked}"
-                               IsVisible="{Binding ShowRibbonDiagnosticLocked}" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding RibbonDiagnosticEnabled}"
-                               IsVisible="{Binding HasRibbonDiagnostic}" TextWrapping="Wrap" />
+                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.SpawnableRibbon.TopologyTitle}" />
                     <StackPanel IsVisible="{Binding HasRibbonDiagnostic}" Spacing="4">
                         <TextBlock Text="{Binding RibbonTopologyStatus}" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding RibbonModeStatus}" TextWrapping="Wrap" />
@@ -225,35 +215,31 @@
                                 ToolTip.Tip="{DynamicResource Text.Particle.RibbonModeHelp}" />
                         <Button x:Name="CreateRibbonColorTestButton" Content="{DynamicResource Text.Cpu.Diagnostic.Create}"
                                 Command="{Binding ExportRibbonDiagnosticCommand}"
-                                IsVisible="{Binding ShowRootRibbonColorTest}"
+                                IsVisible="False"
                                 IsEnabled="{Binding CanExportRibbonDiagnostic}"
                                 AutomationProperties.Name="{DynamicResource Text.Cpu.Diagnostic.Create}"
                                 AutomationProperties.HelpText="{DynamicResource Text.Cpu.Diagnostic.CreateHelp}"
                                 ToolTip.Tip="{DynamicResource Text.Cpu.Diagnostic.CreateHelp}" />
-                        <TextBlock Text="{DynamicResource Text.Cpu.Diagnostic.SelectionHint}"
-                                   IsVisible="{Binding ShowRootRibbonSelectionHint}" TextWrapping="Wrap" />
                         <Button Content="{DynamicResource Text.SpawnableRibbon.Export}"
                                 Command="{Binding ExportRibbonMaterialCommand}"
-                                IsVisible="{Binding ShowSpawnableRibbonMaterialExport}"
+                                IsVisible="False"
                                 IsEnabled="{Binding CanExportSpawnableRibbonMaterial}"
                                 AutomationProperties.Name="{DynamicResource Text.SpawnableRibbon.Export}"
                                 AutomationProperties.HelpText="{DynamicResource Text.SpawnableRibbon.CpuHelp}"
                                 ToolTip.Tip="{DynamicResource Text.SpawnableRibbon.CpuHelp}" />
                         <Button Content="{DynamicResource Text.SpawnableRibbon.GpuExport}"
                                 Command="{Binding ExportGpuSpawnableRibbonCommand}"
-                                IsVisible="{Binding ShowGpuSpawnableRibbonExport}"
+                                IsVisible="False"
                                 AutomationProperties.Name="{DynamicResource Text.SpawnableRibbon.GpuExport}"
                                 AutomationProperties.HelpText="{DynamicResource Text.SpawnableRibbon.GpuHelp}"
                                 ToolTip.Tip="{DynamicResource Text.SpawnableRibbon.GpuHelp}" />
                         <Button Content="{DynamicResource Text.SharedRibbon.EffectExport}"
                                 Command="{Binding ExportCpuRibbonEffectCommand}"
-                                IsVisible="{Binding HasCpuRibbonDiagnostic}"
+                                IsVisible="False"
                                 IsEnabled="{Binding CanExportCpuRibbonEffect}"
                                 AutomationProperties.Name="{DynamicResource Text.SharedRibbon.EffectExport}"
                                 AutomationProperties.HelpText="{Binding CpuRibbonEffectHelp}"
                                 ToolTip.Tip="{Binding CpuRibbonEffectHelp}" />
-                        <TextBlock Text="{DynamicResource Text.SharedRibbon.EffectPending}"
-                                   IsVisible="{Binding ShowCpuRibbonEffectPending}" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel IsVisible="{Binding HasCpuRibbonDiagnostic}" Spacing="4">
                         <Button Content="{Binding CpuTrailAction}" Command="{Binding ToggleCpuRibbonTrailCommand}"
@@ -324,10 +310,10 @@
                                 <DataTemplate x:DataType="vmPanels:CpuRibbonWidthKeyViewModel">
                                     <Grid ColumnDefinitions="*,*,Auto,Auto" ColumnSpacing="4" Margin="0,2">
                                         <TextBox Text="{Binding Distance, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding IsEditable}"
-                                                 Watermark="{DynamicResource Text.Cpu.RibbonWidth.Distance}"
+                                                 PlaceholderText="{DynamicResource Text.Cpu.RibbonWidth.Distance}"
                                                  AutomationProperties.Name="{DynamicResource Text.Cpu.RibbonWidth.Distance}" />
                                         <TextBox Grid.Column="1" Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding IsEditable}"
-                                                 Watermark="{DynamicResource Text.Cpu.RibbonWidth.Value}"
+                                                 PlaceholderText="{DynamicResource Text.Cpu.RibbonWidth.Value}"
                                                  AutomationProperties.Name="{DynamicResource Text.Cpu.RibbonWidth.Value}" />
                                         <Button Grid.Column="2" Content="{Binding Interpolation}" Command="{Binding InterpolationCommand}"
                                                 ToolTip.Tip="{DynamicResource Text.Cpu.RibbonWidth.InterpolationHelp}"

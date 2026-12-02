@@ -297,7 +297,7 @@ public sealed class GraphNodeViewModel : ObservableObject
             if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) && ChildGraph is { } child)
             {
                 var draws = child.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)).ToArray();
-                return ports.Where(port => CpuParticleSchema.SharedRendererRolesAvailable ||
+                return ports.Where(port =>
                     !port.Id.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal) ||
                     _workspace.Connections.Any(edge => edge.Source == this && edge.SourcePortId == port.Id))
                     .Select(port =>

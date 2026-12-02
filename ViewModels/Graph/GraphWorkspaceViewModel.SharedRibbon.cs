@@ -34,7 +34,6 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("Shared Ribbon requires exactly one existing Sprite Draw.");
         var drawDefinition = AvailableNodeDefinitions.Single(definition => definition.TypeName == "CpuParticleSpriteDraw");
         var inputDefinition = AvailableNodeDefinitions.Single(definition => definition.TypeName == "CpuParticleInputMaterial");
-        var roleDefinition = AvailableNodeDefinitions.Single(definition => definition.TypeName == CpuParticleSchema.SharedRendererRolesKind);
         var existingRibbon = existingTopology is not null && existingTopology.Version != ParticleTopology.CurrentVersion;
         var added = new GraphNodeSnapshot(Guid.NewGuid(), drawDefinition.Kind,
             existingRibbon ? drawDefinition.Name :
@@ -44,28 +43,47 @@ public sealed partial class GraphWorkspaceViewModel
         var sprite = existingRibbon ? added : draws[0];
         var input = new GraphNodeSnapshot(Guid.NewGuid(), inputDefinition.Kind, inputDefinition.Name,
             added.X - 240, added.Y, inputDefinition.PortType, inputDefinition.PortCategory);
-        var roles = new GraphNodeSnapshot(Guid.NewGuid(), roleDefinition.Kind, roleDefinition.Name,
-            system.X + 320, system.Y, roleDefinition.PortType, roleDefinition.PortCategory);
         var ribbonMode = existingTopology?.Ribbon ?? ParticleRibbonMode.Single;
         var topologyId = existingTopology?.TopologyId is { } id && id != Guid.Empty ? id : Guid.NewGuid();
         var restored = existingTopology?.SuspendedRibbon is { } saved
-            ? saved with { TopologyId = topologyId, TopologyName = existingTopology.TopologyName }
+            ? saved with
+            {
+                TopologyId = topologyId,
+                TopologyName = existingTopology.TopologyName,
+                RibbonRendererId = ribbon.Id,
+                SpriteRendererId = sprite.Id
+            }
             : existingTopology is { Version: ParticleTopology.CurrentVersion, Topology: ParticleTopologyMode.Trail }
                 ? new ParticleTopologySettings(ParticleTopology.TrailVersion,
                     ParticleTopologyMode.Trail, ribbonMode, 1)
-                    { TopologyId = topologyId, TopologyName = existingTopology.TopologyName }
+                    {
+                        TopologyId = topologyId,
+                        TopologyName = existingTopology.TopologyName,
+                        RibbonRendererId = ribbon.Id,
+                        SpriteRendererId = sprite.Id
+                    }
                 : new ParticleTopologySettings(ribbonMode == ParticleRibbonMode.Cross
                     ? ParticleTopology.CrossDiagnosticVersion : ParticleTopology.DiagnosticVersion,
                 ParticleTopologyMode.SequentialDiagnostic, ribbonMode, 1)
-                { TopologyId = topologyId, TopologyName = existingTopology?.TopologyName };
+                {
+                    TopologyId = topologyId,
+                    TopologyName = existingTopology?.TopologyName,
+                    RibbonRendererId = ribbon.Id,
+                    SpriteRendererId = sprite.Id
+                };
         var topology = ParticleTopology.Encode(restored);
         var nextSystem = system with
         {
-            Parameters = existingRibbon ? existingTopology!.TopologyId != Guid.Empty ? system.Parameters :
-                [.. (system.Parameters ?? []).Where(parameter => parameter.Id != ParticleTopology.ParameterId),
+            Parameters = existingRibbon
+                ? [.. (system.Parameters ?? []).Where(parameter => parameter.Id != ParticleTopology.ParameterId),
                     new(ParticleTopology.ParameterId, ParticleTopology.ParameterType,
-                        ParticleTopology.Encode(existingTopology with { TopologyId = Guid.NewGuid() }))] :
-                [.. (system.Parameters ?? []).Where(parameter => parameter.Id != ParticleTopology.ParameterId),
+                        ParticleTopology.Encode(existingTopology! with
+                        {
+                            TopologyId = topologyId,
+                            RibbonRendererId = ribbon.Id,
+                            SpriteRendererId = sprite.Id
+                        }))]
+                : [.. (system.Parameters ?? []).Where(parameter => parameter.Id != ParticleTopology.ParameterId),
                     new(ParticleTopology.ParameterId, ParticleTopology.ParameterType, topology)],
             ChildGraph = child with
             {
@@ -75,10 +93,7 @@ public sealed partial class GraphWorkspaceViewModel
         };
         var nextScope = scope with
         {
-            Nodes = [.. scope.Nodes.Select(node => node.Id == systemId ? nextSystem : node), roles],
-            Connections = [.. scope.Connections,
-                new(systemId, roles.Id, "ribbon", CpuParticleSchema.RendererPortId(ribbon.Id)),
-                new(systemId, roles.Id, "sprite", CpuParticleSchema.RendererPortId(sprite.Id))]
+            Nodes = scope.Nodes.Select(node => node.Id == systemId ? nextSystem : node).ToArray()
         };
         var after = ReplaceGraph(before, _graphPath, 0, nextScope) with { ResourceIdentities = before.ResourceIdentities };
         GraphValidator.ValidateDocument(after);
@@ -87,7 +102,7 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidDataException("Unable to create the shared CPU renderer roles.");
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after,
             LocalizationService.Shared.Get("SharedRibbon.AddHistory")));
-        return (ribbon.Id, sprite.Id, roles.Id);
+        return (ribbon.Id, sprite.Id, Guid.Empty);
     }
 
     public void RemoveSharedCpuRibbon(Guid systemId)
@@ -104,11 +119,11 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("The shared CPU renderer roles are incomplete.");
         var system = scope.Nodes.Single(node => node.Id == systemId);
         var child = system.ChildGraph!;
-        var roles = scope.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == CpuParticleSchema.SharedRendererRolesKind &&
+        var roles = scope.Nodes.SingleOrDefault(node => CpuParticleSchema.Name(node.Kind) == CpuParticleSchema.SharedRendererRolesKind &&
             scope.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.SourceNodeId == systemId));
         var workspace = OpenInlineGraph(owner);
         if (workspace.IsReadOnly || workspace.Nodes.FirstOrDefault(node => node.Id == ribbonId) is not { IsLocked: false } ||
-            Nodes.FirstOrDefault(node => node.Id == roles.Id) is not { IsLocked: false })
+            (roles is not null && Nodes.FirstOrDefault(node => node.Id == roles.Id) is not { IsLocked: false }))
             throw new InvalidOperationException("The Ribbon or renderer roles are locked.");
         var boundaryIds = child.Connections.Where(edge => edge.TargetNodeId == ribbonId)
             .Select(edge => edge.SourceNodeId).Distinct()
@@ -125,7 +140,7 @@ public sealed partial class GraphWorkspaceViewModel
             ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion))
             throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftUnavailable"));
         var suspended = oldTopology.Version is ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion
-            ? oldTopology with { TopologyId = Guid.Empty, TopologyName = null } : null;
+            ? oldTopology with { TopologyId = Guid.Empty, TopologyName = null, RibbonRendererId = null, SpriteRendererId = null } : null;
         var remainingParameters = (system.Parameters ?? []).Where(parameter => parameter.Id != ParticleTopology.ParameterId &&
             !removedPorts.Contains(parameter.Id)).Append(new(ParticleTopology.ParameterId, ParticleTopology.ParameterType,
                 ParticleTopology.Encode(new(ParticleTopology.CurrentVersion,
@@ -146,9 +161,9 @@ public sealed partial class GraphWorkspaceViewModel
         var identities = workspace.RemoveSelectedResourceUses(removedIds) ?? before.ResourceIdentities;
         var nextScope = scope with
         {
-            Nodes = scope.Nodes.Where(node => node.Id != roles.Id)
+            Nodes = scope.Nodes.Where(node => roles is null || node.Id != roles.Id)
                 .Select(node => node.Id == systemId ? nextSystem : node).ToArray(),
-            Connections = scope.Connections.Where(edge => edge.SourceNodeId != roles.Id && edge.TargetNodeId != roles.Id &&
+            Connections = scope.Connections.Where(edge => (roles is null || edge.SourceNodeId != roles.Id && edge.TargetNodeId != roles.Id) &&
                 !(edge.TargetNodeId == systemId && edge.TargetPortId is { } port && removedPorts.Contains(port))).ToArray()
         };
         var after = ReplaceGraph(before, _graphPath, 0, nextScope) with { ResourceIdentities = identities };

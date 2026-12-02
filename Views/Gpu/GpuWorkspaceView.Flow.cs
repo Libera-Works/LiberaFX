@@ -109,7 +109,7 @@ public partial class GpuWorkspaceView : UserControl
                     var label = resourceText.Get("SharedRibbon.TopologyName");
                     topology.Children.Add(new TextBlock { Text = label });
                     var name = new TextBox { Text = draft.TopologyName ?? "", MaxLength = 128,
-                        Watermark = resourceText.Get("SharedRibbon.TopologyNameDefault"), IsEnabled = canEditShared };
+                        PlaceholderText = resourceText.Get("SharedRibbon.TopologyNameDefault"), IsEnabled = canEditShared };
                     AutomationProperties.SetName(name, label);
                     name.LostFocus += (_, _) => Run(() =>
                     {
@@ -121,23 +121,63 @@ public partial class GpuWorkspaceView : UserControl
                     topology.Children.Add(name);
                     if (draft.TopologyId != Guid.Empty)
                         topology.Children.Add(new TextBlock { Text = resourceText.Get("SharedRibbon.TopologyId", draft.TopologyId) });
+                    topology.Children.Add(new TextBlock
+                    {
+                        Text = resourceText.Get(draft.Topology == ParticleTopologyMode.Trail
+                            ? "SpawnableRibbon.TopologyTrail" : "SpawnableRibbon.TopologyChain"),
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                }
+                else if (flow.Kind == FlowKind.RenderRibbon && flow.RendererId is not null)
+                {
+                    topology.Children.Add(new TextBlock
+                    {
+                        Text = resourceText.Get(vm.State.RibbonTrail is null
+                            ? "SpawnableRibbon.TopologyChain" : "SpawnableRibbon.TopologyTrail"),
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                }
+                var topologyActions = new WrapPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
+                void AddTopologyAction(Control control)
+                {
+                    control.Margin = new Avalonia.Thickness(0, 0, 8, 6);
+                    topologyActions.Children.Add(control);
+                }
+                if (vm.State.Program.SharedTopology is null && topologyDraft is { Version: ParticleTopology.CurrentVersion } activeDraft)
+                {
                     var delete = Button(resourceText.Get("SharedRibbon.DeleteDraft"), () => Run(() =>
                     {
                         var current = vm.Graph.GetNode(vm.ContainerId);
                         var now = ParticleTopology.Read(current.Parameters);
-                        if (now?.Version != ParticleTopology.CurrentVersion || now.TopologyId != draft.TopologyId)
+                        if (now?.Version != ParticleTopology.CurrentVersion || now.TopologyId != activeDraft.TopologyId)
                             throw new InvalidOperationException(resourceText.Get("SharedRibbon.DraftUnavailable"));
                         vm.Graph.SetParticleTopology(current, ParticleTopology.Encode(null));
                     }));
                     delete.IsEnabled = canEditShared;
-                    topology.Children.Add(delete);
+                    AddTopologyAction(delete);
+                    var toggleDraft = Button(resourceText.Get("SpawnableRibbon.ToggleTopology"), () => Run(() =>
+                    {
+                        var current = vm.Graph.GetNode(vm.ContainerId);
+                        var now = ParticleTopology.Read(current.Parameters);
+                        if (now?.Version != ParticleTopology.CurrentVersion || now.TopologyId != activeDraft.TopologyId)
+                            throw new InvalidOperationException(resourceText.Get("SharedRibbon.DraftUnavailable"));
+                        var nextMode = now.Topology == ParticleTopologyMode.Trail
+                            ? ParticleTopologyMode.Chain : ParticleTopologyMode.Trail;
+                        if (nextMode == ParticleTopologyMode.Trail && vm.State.Program.Capacity > 64)
+                            throw new InvalidOperationException("GPU Trail topology requires capacity 1..64.");
+                        vm.Graph.SetParticleTopology(current, ParticleTopology.Encode(now with { Topology = nextMode }));
+                    }));
+                    toggleDraft.IsEnabled = canEditShared &&
+                        (activeDraft.Topology == ParticleTopologyMode.Trail || vm.State.Program.Capacity <= 64);
+                    ToolTip.SetTip(toggleDraft, resourceText.Get("SpawnableRibbon.ToggleTopologyHelp"));
+                    AddTopologyAction(toggleDraft);
                 }
-                else if (topologyDraft is null)
+                else if (vm.State.Program.SharedTopology is null && topologyDraft is null)
                 {
                     var create = Button(resourceText.Get("SharedRibbon.CreateTopology"), () => Run(() =>
                         vm.Graph.CreateParticleTopologyDraft(vm.Graph.GetNode(vm.ContainerId))));
                     create.IsEnabled = canEditShared;
-                    topology.Children.Add(create);
+                    AddTopologyAction(create);
                 }
                 if (vm.State.Program.SharedTopology is null && topologyDraft is not null &&
                     flow.Kind is FlowKind.RenderRibbon or FlowKind.RenderBillboard)
@@ -151,16 +191,10 @@ public partial class GpuWorkspaceView : UserControl
                     }));
                     add.IsEnabled = canEditShared;
                     ToolTip.SetTip(add, resourceText.Get("Gpu.SharedSpritePending"));
-                    topology.Children.Add(add);
+                    AddTopologyAction(add);
                 }
                 if (flow.Kind == FlowKind.RenderRibbon && flow.RendererId is not null)
                 {
-                    topology.Children.Add(new TextBlock
-                    {
-                        Text = resourceText.Get(vm.State.RibbonTrail is null
-                            ? "SpawnableRibbon.TopologyChain" : "SpawnableRibbon.TopologyTrail"),
-                        TextWrapping = TextWrapping.Wrap
-                    });
                     var toggle = Button(resourceText.Get("SpawnableRibbon.ToggleTopology"), () => Run(() =>
                         GpuParticleEditorService.SetRibbonTrail(vm.Graph, vm.ContainerId,
                             vm.State.RibbonTrail is null
@@ -168,14 +202,15 @@ public partial class GpuWorkspaceView : UserControl
                     toggle.IsEnabled = !vm.Graph.IsReadOnly &&
                         topologyDraft is null && (vm.State.RibbonTrail is not null || vm.State.Program.Capacity <= 64);
                     ToolTip.SetTip(toggle, resourceText.Get("SpawnableRibbon.ToggleTopologyHelp"));
-                    topology.Children.Add(toggle);
+                    AddTopologyAction(toggle);
                 }
-                topology.Children.Add(Button(resourceText.Get("SpawnableRibbon.TopologyAction"), () =>
+                AddTopologyAction(Button(resourceText.Get("SpawnableRibbon.TopologyAction"), () =>
                 {
                     var document = vm.Graph.Document;
                     document.NavigateToNode(vm.Graph.CurrentGraphPath, vm.ContainerId);
                     document.ActivateEditingWorkspace();
                 }));
+                topology.Children.Add(topologyActions);
                 FlowPanel.Children.Add(FluidCard(topology));
             }
             if (i != 0)
@@ -208,7 +243,7 @@ public partial class GpuWorkspaceView : UserControl
                 var name = new TextBox
                 {
                     Text = vm.State.RibbonRendererName ?? "",
-                    Watermark = resourceText.Get("SpawnableRibbon.RendererNameDefault"),
+                    PlaceholderText = resourceText.Get("SpawnableRibbon.RendererNameDefault"),
                     MaxLength = 128,
                     IsEnabled = !vm.Graph.IsReadOnly
                 };
@@ -218,12 +253,6 @@ public partial class GpuWorkspaceView : UserControl
                     GpuParticleEditorService.SetRibbonRendererName(vm.Graph, vm.ContainerId,
                         string.IsNullOrEmpty(name.Text) ? null : name.Text));
                 panel.Children.Add(name);
-                var addSprite = Button(resourceText.Get("Gpu.SharedSpriteAdd"), () => Run(() =>
-                    GpuParticleEditorService.AddSharedRibbonSprite(vm.Graph, vm.ContainerId)));
-                addSprite.IsEnabled = canEditShared &&
-                    vm.State.Program.SharedTopology is null && topologyDraft is null;
-                ToolTip.SetTip(addSprite, resourceText.Get("Gpu.SharedSpritePending"));
-                panel.Children.Add(addSprite);
             }
             if (sharedSprite)
             {
@@ -232,7 +261,7 @@ public partial class GpuWorkspaceView : UserControl
                 var name = new TextBox
                 {
                     Text = vm.State.SharedSpriteRendererName ?? "", MaxLength = 128,
-                    Watermark = resourceText.Get("Gpu.SharedSpriteDefault"), IsEnabled = canEditShared
+                    PlaceholderText = resourceText.Get("Gpu.SharedSpriteDefault"), IsEnabled = canEditShared
                 };
                 AutomationProperties.SetName(name, label);
                 var originalName = vm.State.SharedSpriteRendererName;
@@ -284,18 +313,6 @@ public partial class GpuWorkspaceView : UserControl
                 AddEmitterShapeControls(panel, vm, flow);
             else if (flow.Kind == FlowKind.RenderBillboard && !sharedSprite)
             {
-                {
-                    var addRibbon = Button(resourceText.Get("Gpu.SharedRibbonAdd"), () => Run(() =>
-                        GpuParticleEditorService.AddSharedRibbonToBillboard(vm.Graph, vm.ContainerId)));
-                    addRibbon.IsEnabled = canEditShared && topologyDraft is null;
-                    ToolTip.SetTip(addRibbon, resourceText.Get("Gpu.SharedSpritePending"));
-                    panel.Children.Add(addRibbon);
-                }
-                var convert = Button(resourceText.Get("SpawnableRibbon.ConvertRenderer"), () =>
-                    Run(() => GpuParticleEditorService.EnableRibbonDiagnostic(vm.Graph, vm.ContainerId)));
-                convert.IsEnabled = !vm.Graph.IsReadOnly && (vm.Graph.IsRootGraph || vm.Graph.ContainingSpawnable is not null);
-                ToolTip.SetTip(convert, resourceText.Get("SpawnableRibbon.GpuConvertHelp"));
-                panel.Children.Add(convert);
                 var inspect = Button(LocalizationService.Shared.Get("Cpu.Flow.InspectDraw"), () => InspectRenderFlow(flow.Id));
                 inspect.Name = "InspectParticleMaterial"; inspect.Tag = flow.Id;
                 panel.Children.Add(inspect);
@@ -389,6 +406,37 @@ public partial class GpuWorkspaceView : UserControl
                 }
             };
             FlowPanel.Children.Add(border);
+        }
+
+        if (canEditShared)
+        {
+            var hasRibbon = vm.State.Program.Flow.Any(f => f.Kind == FlowKind.RenderRibbon);
+            var hasBillboard = vm.State.Program.Flow.Any(f => f.Kind == FlowKind.RenderBillboard);
+            var addRendererFlyout = new MenuFlyout();
+            if (hasBillboard && !hasRibbon)
+            {
+                var ribbonItem = new MenuItem { Header = resourceText.Get("Gpu.SharedRibbonAdd") };
+                ribbonItem.Click += (_, _) => Run(() =>
+                    GpuParticleEditorService.AddSharedRibbonToBillboard(vm.Graph, vm.ContainerId));
+                addRendererFlyout.Items.Add(ribbonItem);
+            }
+            if (hasRibbon && !hasBillboard && vm.State.Program.SharedTopology is null)
+            {
+                var spriteItem = new MenuItem { Header = resourceText.Get("Gpu.SharedSpriteAdd") };
+                spriteItem.Click += (_, _) => Run(() =>
+                    GpuParticleEditorService.AddSharedRibbonSprite(vm.Graph, vm.ContainerId));
+                addRendererFlyout.Items.Add(spriteItem);
+            }
+            if (addRendererFlyout.Items.Count > 0)
+            {
+                var addRendererButton = new Button
+                {
+                    Content = resourceText.Get("Cpu.Flow.AddRenderer"),
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                    Flyout = addRendererFlyout
+                };
+                FlowPanel.Children.Add(addRendererButton);
+            }
         }
 
         var relationTitle = new TextBlock

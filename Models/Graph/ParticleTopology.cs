@@ -26,6 +26,10 @@ public sealed record ParticleTopologySettings(int Version, ParticleTopologyMode 
     public CpuRibbonTrailSettings? TrailSettings { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ParticleTopologySettings? SuspendedRibbon { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? RibbonRendererId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? SpriteRendererId { get; init; }
 }
 public sealed record ParticleTopologyDraftDiagnostic(Guid NodeId, IReadOnlyList<Guid> ContainerPath,
     ParticleTopologyBackend Backend, ParticleTopologySettings Settings);
@@ -66,12 +70,17 @@ public static class ParticleTopology
         if (value.ValueKind != JsonValueKind.Object || value.GetRawText().Length > 16384)
             throw new InvalidDataException("Particle topology must be null or a supported versioned settings object.");
         var properties = value.EnumerateObject().ToArray();
+        var optionalCount = (value.TryGetProperty("topologyId", out _) ? 1 : 0) +
+            (value.TryGetProperty("topologyName", out _) ? 1 : 0) +
+            (value.TryGetProperty("suspendedRibbon", out _) ? 1 : 0) +
+            (value.TryGetProperty("ribbonRendererId", out _) ? 1 : 0) +
+            (value.TryGetProperty("spriteRendererId", out _) ? 1 : 0);
         if (properties.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() != properties.Length ||
-            properties.Any(p => p.Name is not ("version" or "topology" or "ribbon" or "width" or "widthCurve" or "widthWave" or "trailSettings" or "topologyId" or "topologyName" or "suspendedRibbon")) ||
+            properties.Any(p => p.Name is not ("version" or "topology" or "ribbon" or "width" or "widthCurve" or "widthWave" or "trailSettings" or "topologyId" or "topologyName" or "suspendedRibbon" or "ribbonRendererId" or "spriteRendererId")) ||
             !value.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
             !version.TryGetInt32(out var v) || v is not (CurrentVersion or DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion) ||
-            (v == TrailVersion ? properties.Length - (value.TryGetProperty("topologyId", out _) ? 1 : 0) - (value.TryGetProperty("topologyName", out _) ? 1 : 0) - (value.TryGetProperty("suspendedRibbon", out _) ? 1 : 0) is < 5 or > 7 :
-                properties.Length - (value.TryGetProperty("topologyId", out _) ? 1 : 0) - (value.TryGetProperty("topologyName", out _) ? 1 : 0) - (value.TryGetProperty("suspendedRibbon", out _) ? 1 : 0) != (v == WidthWaveVersion ? 6 : v == WidthProfileVersion ? 5 : 4)) ||
+            (v == TrailVersion ? properties.Length - optionalCount is < 5 or > 7 :
+                properties.Length - optionalCount != (v == WidthWaveVersion ? 6 : v == WidthProfileVersion ? 5 : 4)) ||
             !value.TryGetProperty("topology", out var topology) || topology.ValueKind != JsonValueKind.String ||
             topology.GetString() is not ("Trail" or "Chain" or "SequentialDiagnostic") ||
             !value.TryGetProperty("ribbon", out var ribbon) || ribbon.ValueKind != JsonValueKind.String ||
@@ -89,6 +98,22 @@ public static class ParticleTopology
             if (topologyNameValue.ValueKind != JsonValueKind.String)
                 throw new InvalidDataException("Particle topology name must be a string.");
             topologyName = topologyNameValue.GetString();
+        }
+        Guid? ribbonRendererId = null;
+        if (value.TryGetProperty("ribbonRendererId", out var ribbonRendererValue))
+        {
+            if (ribbonRendererValue.ValueKind != JsonValueKind.String ||
+                !ribbonRendererValue.TryGetGuid(out var parsedRibbonId) || parsedRibbonId == Guid.Empty)
+                throw new InvalidDataException("Particle topology ribbon renderer identity must be a nonempty UUID.");
+            ribbonRendererId = parsedRibbonId;
+        }
+        Guid? spriteRendererId = null;
+        if (value.TryGetProperty("spriteRendererId", out var spriteRendererValue))
+        {
+            if (spriteRendererValue.ValueKind != JsonValueKind.String ||
+                !spriteRendererValue.TryGetGuid(out var parsedSpriteId) || parsedSpriteId == Guid.Empty)
+                throw new InvalidDataException("Particle topology sprite renderer identity must be a nonempty UUID.");
+            spriteRendererId = parsedSpriteId;
         }
         FCurveSnapshot? curve = null;
         CpuRibbonWidthWave? wave = null;
@@ -163,7 +188,8 @@ public static class ParticleTopology
             },
             ribbon.GetString() == "Single" ? ParticleRibbonMode.Single : ParticleRibbonMode.Cross, w)
             { TopologyId = topologyId, TopologyName = topologyName, WidthCurve = curve, WidthWave = wave,
-                TrailSettings = trail, SuspendedRibbon = suspended });
+                TrailSettings = trail, SuspendedRibbon = suspended,
+                RibbonRendererId = ribbonRendererId, SpriteRendererId = spriteRendererId });
     }
 
     public static JsonElement Encode(ParticleTopologySettings? settings)
@@ -201,6 +227,10 @@ public static class ParticleTopology
                 encoded["topologyId"] = JsonSerializer.SerializeToNode(settings.TopologyId);
             if (settings.TopologyName is { } topologyName)
                 encoded["topologyName"] = topologyName;
+            if (settings.RibbonRendererId is { } rId)
+                encoded["ribbonRendererId"] = JsonSerializer.SerializeToNode(rId);
+            if (settings.SpriteRendererId is { } sId)
+                encoded["spriteRendererId"] = JsonSerializer.SerializeToNode(sId);
             return JsonSerializer.SerializeToElement(encoded);
         }
         return JsonSerializer.SerializeToElement(settings, Json);
@@ -234,7 +264,10 @@ public static class ParticleTopology
             settings.Ribbon is not (ParticleRibbonMode.Single or ParticleRibbonMode.Cross) ||
             !double.IsFinite(settings.Width) || settings.Width < 0 || settings.Width > MaxWidth ||
             settings.Version is not (WidthProfileVersion or WidthWaveVersion or TrailVersion) && (settings.WidthCurve is not null || settings.WidthWave is not null) ||
-            settings.Version != TrailVersion && settings.TrailSettings is not null)
+            settings.Version != TrailVersion && settings.TrailSettings is not null ||
+            (settings.RibbonRendererId is { } rr && rr == Guid.Empty) ||
+            (settings.SpriteRendererId is { } sr && sr == Guid.Empty) ||
+            (settings.RibbonRendererId is { } rr2 && settings.SpriteRendererId is { } sr2 && rr2 == sr2))
             throw new InvalidDataException("Invalid particle topology settings.");
         if (settings.WidthCurve is not null)
             CpuRibbonWidthProfile.Validate(new(settings.Width, settings.WidthCurve!));
