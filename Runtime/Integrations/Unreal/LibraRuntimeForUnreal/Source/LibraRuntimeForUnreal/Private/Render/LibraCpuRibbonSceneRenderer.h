@@ -35,6 +35,8 @@ struct FLibraCpuRibbonEffectDraw
     liberafx::topology::RibbonWidthWave Wave{};
     liberafx::DrawCommand Draw{};
     FLibraSpawnableRenderState* SharedSprite = nullptr;
+    bool HasProceduralMaterial = false;
+    TFunction<void(TConstArrayView<liberafx::CpuParticleSnapshot>)> OnProceduralParticles;
 };
 
 // LFRD 19 (experimental mixed CPU + GPU effect) frame hooks, owned by the

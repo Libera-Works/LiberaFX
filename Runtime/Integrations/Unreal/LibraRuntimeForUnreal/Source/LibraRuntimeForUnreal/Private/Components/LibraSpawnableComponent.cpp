@@ -13,8 +13,16 @@
 #include "LibraRibbonProjectAuthority.h"
 #include "LibraSpawnableRenderState.h"
 #include "LibraCpuRibbonSceneRenderer.h"
+#include "LibraProceduralMaterial.h"
+#include "LibraProceduralScope.h"
 #include "LibraSkeletalPoseRuntime.h"
 #include "LibraQualityContext.h"
+#include "liberafx/procedural/LbParticleMaterial.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "TextureResource.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
@@ -190,10 +198,14 @@ public:
         TUniquePtr<FLibraSpawnableRenderState> SharedSprite;
         liberafx::topology::internal::CpuRibbonPackageDescriptor Descriptor;
         TWeakObjectPtr<UMaterialInterface> Material;
+        TStrongObjectPtr<UMaterialInstanceDynamic> ProceduralMaterial;
+        TStrongObjectPtr<UTexture2D> ParticleValuesTexture;
+        FString ProceduralMaterialId;
         FString Binding;
         liberafx::DrawCommand Draw;
     };
     TArray<FEffectEntry> EffectEntries;
+    TUniquePtr<FLibraProceduralScope> ProceduralScope;
     // Experimental LFRD 19 only: the effect's GPU systems, prepared with
     // PrepareMixedGpu from the same package and fed by the same Consumer
     // Host (component Read* forward to it). The only GPU consumer of this
@@ -2332,12 +2344,66 @@ auto ULibraSpawnableComponent::PlayPrivateRibbonEffect() -> ELibraRuntimeResult
             return Report(ToLibraResult(topologyStatus));
         }
     }
+    auto hasAnyProcedural = false;
+    for (const auto& descriptor : entries)
+    {
+        if (descriptor.hasProceduralMaterial)
+        {
+            hasAnyProcedural = true;
+            break;
+        }
+    }
+    if (hasAnyProcedural && !package.rootRenderConfiguration.empty())
+    {
+        const auto sceneJson = FString(static_cast<int32>(package.rootRenderConfiguration.size()),
+            UTF8_TO_TCHAR(reinterpret_cast<const char*>(package.rootRenderConfiguration.data())));
+        TSharedPtr<FJsonObject> rootObj;
+        const auto reader = TJsonReaderFactory<>::Create(sceneJson);
+        if (FJsonSerializer::Deserialize(reader, rootObj) && rootObj.IsValid())
+        {
+            TSharedPtr<FLibraProceduralDefinition> procDef;
+            if (LibraProcedural::Prepare(rootObj, procDef, error))
+            {
+                state->ProceduralScope = MakeUnique<FLibraProceduralScope>();
+                if (!state->ProceduralScope->Create(*this, procDef, error))
+                {
+                    state->ProceduralScope.Reset();
+                }
+            }
+        }
+    }
     for (auto index = 0; index < static_cast<int32>(entries.size()); ++index)
     {
         auto& entry = state->EffectEntries[index];
         const auto& descriptor = entries[index];
         auto* material = materials[index];
         entry.Scene = MakeUnique<FLibraCpuRibbonSceneRenderer>();
+        if (descriptor.hasProceduralMaterial)
+        {
+#if WITH_EDITOR
+            auto* master = LibraProceduralMaterial::Resolve(false, true, error, false, true);
+            if (!master)
+            {
+                LastError = error.IsEmpty() ? TEXT("CPU Ribbon ProceduralMaterial master could not be resolved.") : error;
+                return Report(ELibraRuntimeResult::NotReady);
+            }
+            auto* dynMat = UMaterialInstanceDynamic::Create(master, this);
+            entry.ProceduralMaterial.Reset(dynMat);
+            entry.ProceduralMaterialId = FString(UTF8_TO_TCHAR(descriptor.materialBinding.c_str()));
+            if (state->ProceduralScope)
+            {
+                state->ProceduralScope->BindMaterial(entry.ProceduralMaterialId, dynMat);
+            }
+            if (!entry.Scene->CreateMaterialPreview(*this, *dynMat, vertexCapacity, indexCapacity, error) ||
+                !entry.Scene->ReserveSharedParticles(ribbonNodeLimit * (descriptor.childScope ? childOwners : 1)))
+            {
+                LastError = error.IsEmpty() ? FString::Printf(TEXT("CPU Ribbon effect entry %d ProceduralMaterial scene could not be created."), index) : error;
+                return Report(ELibraRuntimeResult::NotReady);
+            }
+            entry.Descriptor = descriptor;
+            continue;
+#endif
+        }
         if (materialPreview)
         {
             auto created = false;
@@ -2488,6 +2554,68 @@ auto ULibraSpawnableComponent::AdvancePrivateRibbon(double at, double delta,
             draw.Wave = entry.Descriptor.wave;
             draw.Draw = entry.Draw;
             draw.SharedSprite = entry.SharedSprite.Get();
+            if (entry.Descriptor.hasProceduralMaterial && entry.ProceduralMaterial.IsValid())
+            {
+                draw.HasProceduralMaterial = true;
+                draw.OnProceduralParticles = [this, &entry](TConstArrayView<liberafx::CpuParticleSnapshot> particles)
+                {
+                    if (particles.IsEmpty())
+                    {
+                        return;
+                    }
+                    const auto sysGuid = LibraGuid(entry.Descriptor.systemId.data());
+                    TArray<LibraParticleMaterialValues> values;
+                    values.SetNumUninitialized(particles.Num());
+                    auto offset = SIZE_T{0};
+                    while (offset < static_cast<SIZE_T>(particles.Num()))
+                    {
+                        const auto chunk = FMath::Min<SIZE_T>(256, static_cast<SIZE_T>(particles.Num()) - offset);
+                        auto written = SIZE_T{0};
+                        if (ReadCpuParticleMaterialBatch({}, 0, sysGuid, offset, values.GetData() + offset, chunk,
+                            written, entry.Descriptor.materialCustomSlots.data()) != ELibraRuntimeResult::Ok)
+                        {
+                            break;
+                        }
+                        offset += chunk;
+                    }
+                    using namespace liberafx::procedural;
+                    const auto rows = static_cast<int32>(particleMaterialRows(values.Num()));
+                    if (rows == 0)
+                    {
+                        return;
+                    }
+                    const auto byteCount = particleMaterialWidth * rows * 16;
+                    if (!entry.ParticleValuesTexture.IsValid() || entry.ParticleValuesTexture->GetSizeY() != rows)
+                    {
+                        auto* tex = UTexture2D::CreateTransient(particleMaterialWidth, rows, PF_A32B32G32R32F);
+                        if (!tex)
+                        {
+                            return;
+                        }
+                        tex->SRGB = false;
+                        tex->Filter = TF_Nearest;
+                        tex->AddressX = TA_Clamp;
+                        tex->AddressY = TA_Clamp;
+                        auto& mip = tex->GetPlatformData()->Mips[0];
+                        auto* pixels = mip.BulkData.Lock(LOCK_READ_WRITE);
+                        FMemory::Memzero(pixels, byteCount);
+                        FMemory::Memcpy(pixels, values.GetData(), values.Num() * sizeof(LibraParticleMaterialValues));
+                        mip.BulkData.Unlock();
+                        tex->UpdateResource();
+                        entry.ParticleValuesTexture.Reset(tex);
+                    }
+                    else
+                    {
+                        auto* bytes = static_cast<uint8*>(FMemory::Malloc(byteCount));
+                        FMemory::Memzero(bytes, byteCount);
+                        FMemory::Memcpy(bytes, values.GetData(), values.Num() * sizeof(LibraParticleMaterialValues));
+                        const auto region = new FUpdateTextureRegion2D(0, 0, 0, 0, particleMaterialWidth, rows);
+                        entry.ParticleValuesTexture->UpdateTextureRegions(0, 1, region, particleMaterialWidth * 16, 16, bytes,
+                            [](uint8* src, const FUpdateTextureRegion2D* r) { FMemory::Free(src); delete r; });
+                    }
+                    entry.ProceduralMaterial->SetTextureParameterValue(TEXT("ParticleValues"), entry.ParticleValuesTexture.Get());
+                };
+            }
         }
         auto hooks = FLibraCpuRibbonMixedFrameHooks{};
         auto* gpu = PrivateRibbon->MixedGpu.Get();

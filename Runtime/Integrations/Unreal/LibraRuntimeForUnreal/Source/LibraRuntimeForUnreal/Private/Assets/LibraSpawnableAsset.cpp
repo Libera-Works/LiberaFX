@@ -494,6 +494,10 @@ bool ULibraSpawnableAsset::IsPrivateRibbonAuthorizedBy(
         }
         for (const auto& entry : PrivateRibbonEffectMaterials)
         {
+            if (entry.Material == nullptr && entry.Authority == nullptr)
+            {
+                continue;
+            }
             if (!authority->AuthorizesCpuDirectMaterial(PrivateRibbonProjectId, entry.ResourceId,
                 entry.Authority, error))
             {
@@ -535,6 +539,10 @@ bool ULibraSpawnableAsset::IsPrivateRibbonEffectAuthorityCurrent(
     for (auto index = 0; index < PrivateRibbonEffectMaterials.Num(); ++index)
     {
         const auto& entry = PrivateRibbonEffectMaterials[index];
+        if (entry.Material == nullptr && entry.Authority == nullptr && materials[index] == nullptr)
+        {
+            continue;
+        }
         if (!IsValid(entry.Authority) || !IsValid(entry.Material) || materials[index] != entry.Material ||
             !entry.ResourceId.IsValid() || !entry.MaterialStateId.IsValid() ||
             !entry.Authority->Validate(error) ||
@@ -572,9 +580,13 @@ static bool LibraValidateCpuRibbonEffectEntries(
         uint8 resourceBytes[16]{};
         LibraNodeIdBytes(resources[static_cast<int32>(index)], resourceBytes);
         const auto text = FUTF8ToTCHAR(entry.materialBinding.data(), static_cast<int32>(entry.materialBinding.size()));
+        const auto contractOk = entry.hasProceduralMaterial
+            ? (entry.materialContract == "unreal.cpu-procedural-material-v1" &&
+               entry.bindingFormat == "libera.procedural-material")
+            : LibraCpuRibbonContractMatches(entry, ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1);
         if ((entry.schemaVersion != 18 && entry.schemaVersion != 19) ||
             entry.schemaVersion != entries.front().schemaVersion ||
-            !LibraCpuRibbonContractMatches(entry, ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1) ||
+            !contractOk ||
             FMemory::Memcmp(entry.materialResourceId.data(), resourceBytes, 16) != 0 ||
             FString(text.Length(), text.Get()) != bindings[static_cast<int32>(index)])
         {

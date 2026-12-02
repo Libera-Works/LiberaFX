@@ -919,7 +919,7 @@ auto FLibraCpuRibbonSceneRenderer::AdvanceEffect(liberafx::topology::CpuRibbonCp
     for (auto index = 0; index < draws.Num(); ++index)
     {
         auto& entry = draws[index];
-        if (!entry.SharedSprite)
+        if (!entry.SharedSprite && !entry.HasProceduralMaterial)
         {
             continue;
         }
@@ -955,19 +955,58 @@ auto FLibraCpuRibbonSceneRenderer::AdvanceEffect(liberafx::topology::CpuRibbonCp
                 : FString::Printf(TEXT("CPU Ribbon effect entry %d Ribbon and Sprite could not stage the same particle epoch."), index);
             return result == liberafx::Result::Ok ? liberafx::Result::InvalidHandle : result;
         }
-        auto words = std::array<uint32, 4>{};
-        for (auto word = 0; word < 4; ++word)
+        if (entry.HasProceduralMaterial)
         {
-            for (auto byte = 0; byte < 4; ++byte)
+            const auto vertCount = slot.MaterialVertices.Num();
+            slot.VertexParticleIndices.SetNumUninitialized(vertCount);
+            if (particleCount > 0)
             {
-                words[word] = (words[word] << 8) | entry.SystemId[word * 4 + byte];
+                for (auto v = 0; v < vertCount; ++v)
+                {
+                    const auto& mv = slot.MaterialVertices[v];
+                    auto bestIdx = uint32{0};
+                    auto bestDistSq = std::numeric_limits<double>::max();
+                    for (auto p = std::size_t{}; p < particleCount; ++p)
+                    {
+                        const auto dx = static_cast<double>(mv.position[0]) - particles[p].position[0];
+                        const auto dy = static_cast<double>(mv.position[1]) - particles[p].position[1];
+                        const auto dz = static_cast<double>(mv.position[2]) - particles[p].position[2];
+                        const auto d2 = dx * dx + dy * dy + dz * dz;
+                        if (d2 < bestDistSq)
+                        {
+                            bestDistSq = d2;
+                            bestIdx = static_cast<uint32>(p);
+                        }
+                    }
+                    slot.VertexParticleIndices[v] = bestIdx;
+                }
+            }
+            else
+            {
+                FMemory::Memzero(slot.VertexParticleIndices.GetData(),
+                    static_cast<SIZE_T>(vertCount) * sizeof(uint32));
+            }
+            if (entry.OnProceduralParticles)
+            {
+                entry.OnProceduralParticles(MakeArrayView(particles.GetData(), static_cast<int32>(particleCount)));
             }
         }
-        if (!entry.SharedSprite->StagePrivateSharedCpuSprite(time.effectTime, particles.GetData(), particleCount,
-            FGuid(words[0], words[1], words[2], words[3]), worldTransform, visible))
+        if (entry.SharedSprite)
         {
-            error = FString::Printf(TEXT("CPU Ribbon effect entry %d shared Sprite staging failed; every entry stopped."), index);
-            return liberafx::Result::NotReady;
+            auto words = std::array<uint32, 4>{};
+            for (auto word = 0; word < 4; ++word)
+            {
+                for (auto byte = 0; byte < 4; ++byte)
+                {
+                    words[word] = (words[word] << 8) | entry.SystemId[word * 4 + byte];
+                }
+            }
+            if (!entry.SharedSprite->StagePrivateSharedCpuSprite(time.effectTime, particles.GetData(), particleCount,
+                FGuid(words[0], words[1], words[2], words[3]), worldTransform, visible))
+            {
+                error = FString::Printf(TEXT("CPU Ribbon effect entry %d shared Sprite staging failed; every entry stopped."), index);
+                return liberafx::Result::NotReady;
+            }
         }
     }
     for (const auto& entry : draws)
