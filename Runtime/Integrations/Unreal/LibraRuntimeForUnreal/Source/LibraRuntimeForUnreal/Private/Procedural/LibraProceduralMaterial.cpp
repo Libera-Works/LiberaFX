@@ -44,15 +44,17 @@ UTexture2D* WhiteTexture()
     }
     return white.Get();
 }
-UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, bool particle)
+UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, bool particle, bool ribbon)
 {
-    static TStrongObjectPtr<UMaterialInterface> materials[8];
-    const auto index = (particle ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 0 : 1);
+    static TStrongObjectPtr<UMaterialInterface> materials[12];
+    const auto mode = ribbon ? 2 : (particle ? 1 : 0);
+    const auto index = mode * 4 + (additive ? 2 : 0) + (doubleSided ? 0 : 1);
     if (materials[index].IsValid())
     {
         return materials[index].Get();
     }
-    const auto name = FString::Printf(TEXT("M_Procedural_v4_%s_%s_%s"), particle ? TEXT("Particle") : TEXT("Mesh"),
+    const TCHAR* modeName = ribbon ? TEXT("Ribbon") : (particle ? TEXT("Particle") : TEXT("Mesh"));
+    const auto name = FString::Printf(TEXT("M_Procedural_v4_%s_%s_%s"), modeName,
         additive ? TEXT("Additive") : TEXT("Alpha"), doubleSided ? TEXT("Double") : TEXT("Single"));
     const auto packageName = TEXT("/LibraRuntimeForUnreal/Materials/") + name;
     auto* material = LoadObject<UMaterial>(nullptr, *(packageName + TEXT(".") + name), nullptr, LOAD_NoWarn);
@@ -96,13 +98,26 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
         textureInput(TEXT("Texture0"), TEXT("PixelTexture0")); textureInput(TEXT("Texture1"), TEXT("PixelTexture1"));
         textureInput(TEXT("Texture2"), TEXT("PixelTexture2")); textureInput(TEXT("Texture3"), TEXT("PixelTexture3"));
         textureInput(TEXT("ExtraValues"), TEXT("ParticleExtraValues"));
-        if (particle)
+        const bool hasParticleValues = particle || ribbon;
+        if (hasParticleValues)
         {
             textureInput(TEXT("ParticleValues"), TEXT("ParticleValues"));
-            auto* attribute = NewObject<UMaterialExpressionPerInstanceCustomData>(material);
-            attribute->DataIndex = 4; expressions.AddExpression(attribute);
-            auto* varying = NewObject<UMaterialExpressionVertexInterpolator>(material);
-            varying->Input.Connect(0, attribute); expressions.AddExpression(varying); addInput(TEXT("ParticleIndex"), varying);
+            if (ribbon)
+            {
+                auto* uv1 = NewObject<UMaterialExpressionTextureCoordinate>(material);
+                uv1->CoordinateIndex = 1; expressions.AddExpression(uv1);
+                auto* mask = NewObject<UMaterialExpressionComponentMask>(material);
+                mask->R = 1; mask->G = 0; mask->B = 0; mask->A = 0;
+                mask->Input.Connect(0, uv1); expressions.AddExpression(mask);
+                addInput(TEXT("ParticleIndex"), mask);
+            }
+            else
+            {
+                auto* attribute = NewObject<UMaterialExpressionPerInstanceCustomData>(material);
+                attribute->DataIndex = 4; expressions.AddExpression(attribute);
+                auto* varying = NewObject<UMaterialExpressionVertexInterpolator>(material);
+                varying->Input.Connect(0, attribute); expressions.AddExpression(varying); addInput(TEXT("ParticleIndex"), varying);
+            }
         }
         auto scalarInput = [&](const TCHAR* inputName, const TCHAR* parameter)
         {
@@ -113,16 +128,16 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
         scalarInput(TEXT("ExtraCount"), TEXT("ParticleExtraCount")); scalarInput(TEXT("ExtraWidth"), TEXT("ParticleExtraWidth"));
         auto* uv = NewObject<UMaterialExpressionTextureCoordinate>(material); expressions.AddExpression(uv); addInput(TEXT("UV"), uv);
         evaluator->Code = TEXT("PixelProgramContext context;context.count=(uint)Count;context.outputRegister=(uint)Output;context.time=LocalTime;context.extraCount=(uint)ExtraCount;context.extraWidth=(uint)ExtraWidth; ParticleMaterialValues particle;");
-        evaluator->Code += particle ? TEXT("particle.index=ParticleIndex;") : TEXT("particle.index=0.0;");
+        evaluator->Code += hasParticleValues ? TEXT("particle.index=(uint)(ParticleIndex+0.5);") : TEXT("particle.index=0.0;");
         for (auto block = 0; block < 6; ++block)
         {
             const TCHAR* fields[] = {TEXT("color"), TEXT("standard"), TEXT("custom0"), TEXT("custom1"), TEXT("custom2"), TEXT("custom3")};
-            if (particle)
+            if (hasParticleValues)
             {
                 // One interpolated instance index avoids reserving six TEXCOORD
                 // registers (including registers used by UE's hit-proxy pass).
                 const auto texel = block == 0 ? 1 : block == 1 ? 0 : block;
-                evaluator->Code += FString::Printf(TEXT("particle.%s=ParticleValues.Load(int3(((uint)ParticleIndex%%256u)*6u+%du,(uint)ParticleIndex/256u,0));"), fields[block], texel);
+                evaluator->Code += FString::Printf(TEXT("particle.%s=ParticleValues.Load(int3((((uint)(ParticleIndex+0.5))%%256u)*6u+%du,((uint)(ParticleIndex+0.5))/256u,0));"), fields[block], texel);
                 continue;
             }
             evaluator->Code += FString::Printf(TEXT("particle.%s=float4("), fields[block]);
@@ -132,7 +147,7 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
                 evaluator->Code += lane == 3 ? TEXT(");") : TEXT(",");
             }
         }
-        evaluator->Code += particle
+        evaluator->Code += hasParticleValues
             ? TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler)*particle.color:float4(1,1,1,1);")
             : TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler):float4(1,1,1,1);");
         expressions.AddExpression(evaluator);

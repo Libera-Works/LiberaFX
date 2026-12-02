@@ -376,7 +376,7 @@ internal static partial class CpuRibbonPackage
         var descriptor = DeserializeProjection(bytes, resolver.Project);
         if (descriptor.SystemId != entry.SystemId || descriptor.RendererId != entry.RibbonRendererId ||
             descriptor.SpriteRendererId != entry.SpriteRendererId ||
-            descriptor.MaterialContract != DirectMaterialContract || descriptor.Relation != 1 ||
+            descriptor.MaterialContract is not (DirectMaterialContract or ProceduralMaterialContract) || descriptor.Relation != 1 ||
             descriptor.TemplateContainerId != (entry.ScopePath.Count == 0 ? Guid.Empty : entry.ScopePath[^1]))
             throw new InvalidDataException("A CPU Ribbon effect entry does not match its single-system export.");
         using var document = JsonDocument.Parse(manifest);
@@ -494,6 +494,8 @@ internal static partial class CpuRibbonPackage
                 ["cpuParticles"] = new JsonArray(item.DeepClone()),
                 ["cpuParticleVersion"] = root["cpuParticleVersion"]?.DeepClone()
             };
+            if (entry.Descriptor.MaterialContract == ProceduralMaterialContract)
+                continue;
             var binding = entry.Entry.ScopePath.Count == 0
                 ? context.ResolvePath(entry.MaterialNodeId, "material:0", "material", "")
                 : context.ResolvePath(entry.MaterialNodeId, "material:0", "material", "", entry.Entry.ScopePath.ToArray());
@@ -559,7 +561,8 @@ internal static partial class CpuRibbonPackage
         {
             var d = item.Descriptor;
             if (item.TopologyId == Guid.Empty || d.ProjectId != projectId || d.Engine != "Unreal" ||
-                d.BindingFormat != "unreal.object-path" || d.MaterialContract != DirectMaterialContract ||
+                !(d.BindingFormat == "unreal.object-path" && d.MaterialContract == DirectMaterialContract ||
+                  d.BindingFormat == "libera.procedural-material" && d.MaterialContract == ProceduralMaterialContract) ||
                 d.Relation != 1 || d.WidthWave is not null && d.WidthCurve is null ||
                 d.SpriteScene is null != (d.SpriteRendererId == Guid.Empty) ||
                 d.SystemId == Guid.Empty || d.RendererId == Guid.Empty || d.MaterialResourceId == Guid.Empty ||
@@ -592,7 +595,8 @@ internal static partial class CpuRibbonPackage
                 writer.Write(d.NeighborPropagationSettings is not null ? 5u : d.ShortestPathSettings is not null ? 4u : d.SpatialSettings is not null ? 3u : d.TrailSettings is null ? 1u : 2u);
                 writer.Write((d.Cross ? 1u : 0u) | (d.WidthCurve is not null ? 2u : 0u) |
                     (d.WidthWave is not null ? 4u : 0u) | (d.SpriteScene is not null ? 8u : 0u) |
-                    (d.TemplateContainerId != Guid.Empty ? 16u : 0u));
+                    (d.TemplateContainerId != Guid.Empty ? 16u : 0u) |
+                    (d.MaterialCustomSlots is { Length: 16 } ? 32u : 0u));
                 foreach (var id in new[] { d.SystemId, d.RendererId, d.MaterialResourceId })
                     writer.Write(id.ToByteArray(bigEndian: true));
                 writer.Write(d.Relation);
@@ -658,6 +662,11 @@ internal static partial class CpuRibbonPackage
                     writer.Write(np.IncludeSelf ? 1u : 0u);
                     writer.Write((uint)np.Passes);
                     writer.Write(np.BlendWeight);
+                }
+                if (d.MaterialCustomSlots is { Length: 16 } customSlots)
+                {
+                    foreach (var slot in customSlots)
+                        writer.Write((uint)slot);
                 }
             }
         }

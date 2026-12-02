@@ -17,7 +17,8 @@ internal static partial class CpuRibbonPackage
         Guid SpriteRendererId = default, byte[]? SpriteScene = null, Guid TemplateContainerId = default,
         CpuTopologySpatialSettings? SpatialSettings = null,
         CpuTopologyShortestPathSettings? ShortestPathSettings = null,
-        CpuTopologyNeighborPropagationSettings? NeighborPropagationSettings = null);
+        CpuTopologyNeighborPropagationSettings? NeighborPropagationSettings = null,
+        int[]? MaterialCustomSlots = null);
 
     // Explicit Ribbon + Sprite selection for one root CPU system (LFRD 16).
     // SpriteMaterialId is the Sprite's own root Engine Material, or null for
@@ -34,6 +35,7 @@ internal static partial class CpuRibbonPackage
 
     internal const string LegacyMaterialContract = "cpu-ribbon-translucent-vertex-rgba-uv-v1";
     internal const string DirectMaterialContract = "unreal.cpu-unlit-translucent-rgba-uv0-v1";
+    internal const string ProceduralMaterialContract = "unreal.cpu-procedural-material-v1";
     internal const string ColorDiagnosticContract = "unreal.cpu-pie-vertex-color-diagnostic-v1";
     internal const string UnityColorDiagnosticContract = "unity.cpu-vertex-color-diagnostic-v1";
     internal const string GodotColorDiagnosticContract = "godot.cpu-vertex-color-diagnostic-v1";
@@ -53,6 +55,66 @@ internal static partial class CpuRibbonPackage
     internal static (byte[] Package, byte[] Manifest) CompileDirectMaterialDelivery(GraphSnapshot graph,
         ResourceIdentityResolver resolver, Guid systemId, Guid rendererId, uint relation, double widthScale) =>
         CompileDeliveryCore(graph, resolver, systemId, rendererId, relation, widthScale, Profile.DirectMaterial);
+
+    private static bool IsSupportedRibbonMaterial(GraphNodeSnapshot node) =>
+        GraphNodeDefinition.Find(node.Kind)?.TypeName == "EngineMaterial" ||
+        ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial";
+
+    private static bool IsProceduralMaterial(GraphSnapshot graph, Guid materialId) =>
+        graph.Nodes.Any(node => node.Id == materialId && ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial") ||
+        graph.Nodes.Any(node => node.ChildGraph is { } child && IsProceduralMaterial(child, materialId));
+
+    private static GraphNodeSnapshot? FindRendererNode(GraphSnapshot graph, Guid systemId, Guid rendererId)
+    {
+        foreach (var node in graph.Nodes)
+        {
+            if (node.Id == systemId && CpuParticleSchema.IsContainer(node.Kind) && node.ChildGraph is { } child)
+                return child.Nodes.FirstOrDefault(r => r.Id == rendererId && CpuParticleSchema.IsRenderer(r.Kind));
+            if (node.ChildGraph is { } nested && FindRendererNode(nested, systemId, rendererId) is { } found)
+                return found;
+        }
+        return null;
+    }
+
+    private static (string MaterialBinding, string Contract, int[]? CustomSlots, byte[] RootRenderConfig) ResolveRibbonMaterial(
+        GraphSnapshot graph, ResourceIdentityResolver resolver, Guid systemId, Guid rendererId, Guid materialId,
+        byte[] rootRenderConfig, Profile profile, string expectedFormat, params Guid[] scope)
+    {
+        if (IsProceduralMaterial(graph, materialId))
+        {
+            var rendererNode = FindRendererNode(graph, systemId, rendererId)
+                ?? throw new InvalidDataException("CPU Ribbon renderer not found.");
+            var bindings = ParticleMaterialBindings.Read(rendererNode.Parameters);
+            var sceneObj = System.Text.Json.Nodes.JsonNode.Parse(rootRenderConfig)?.AsObject()
+                ?? throw new InvalidDataException("Missing CPU Ribbon render configuration.");
+            var customSlots = new List<int>();
+            var specializedId = ParticleMaterialRenderCompilation.Specialize(
+                sceneObj, materialId, rendererId, null, bindings, customSlots: customSlots);
+            var updatedScene = JsonSerializer.SerializeToUtf8Bytes(sceneObj);
+            var slotsArray = customSlots.Count > 0 ? customSlots.Take(16).ToArray() : new int[16];
+            if (slotsArray.Length < 16)
+            {
+                var padded = new int[16];
+                for (var i = 0; i < 16; ++i) padded[i] = i < slotsArray.Length ? slotsArray[i] : i;
+                slotsArray = padded;
+            }
+            return (specializedId.ToString("D"), ProceduralMaterialContract, slotsArray, updatedScene);
+        }
+        var context = new ResourceIdentityRenderContext(resolver, requireMappings: true, graph: graph);
+        var bindingPath = scope.Length == 0
+            ? context.ResolvePath(materialId, "material:0", "material", "")
+            : context.ResolvePath(materialId, "material:0", "material", "", scope);
+        var contract = profile switch
+        {
+            Profile.Legacy => LegacyMaterialContract,
+            Profile.DirectMaterial or Profile.CrossMaterial or Profile.WidthMaterial or Profile.WaveMaterial or Profile.TrailMaterial or Profile.SharedSpriteMaterial or Profile.ChildMaterial => DirectMaterialContract,
+            Profile.ColorDiagnostic or Profile.CrossDiagnostic or Profile.WidthDiagnostic or Profile.WaveDiagnostic or Profile.TrailDiagnostic => ColorDiagnosticContract,
+            Profile.EngineColorDiagnostic when resolver.Project.Engine == "Unity" => UnityColorDiagnosticContract,
+            Profile.EngineColorDiagnostic when resolver.Project.Engine == "Godot" => GodotColorDiagnosticContract,
+            _ => throw new InvalidDataException("Unknown private CPU Ribbon profile.")
+        };
+        return (bindingPath, contract, null, rootRenderConfig);
+    }
 
     internal static bool HasAuthoredMaterialSource(ParticleTopologySettings? settings) =>
         settings is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or
@@ -202,7 +264,7 @@ internal static partial class CpuRibbonPackage
                 var sourceId = parentEdges[0].SourceNodeId;
                 if (parentEdges[0].SourcePortId != "value" ||
                     sanitized.Nodes.SingleOrDefault(node => node.Id == sourceId) is not { } source ||
-                    GraphNodeDefinition.Find(source.Kind)?.TypeName != "EngineMaterial" ||
+                    !IsSupportedRibbonMaterial(source) ||
                     source.GroupAsset is not null || source.ChildGraph is not null ||
                     sanitized.Connections.Count(edge => edge.SourceNodeId == sourceId || edge.TargetNodeId == sourceId) != 1)
                     throw new InvalidDataException("The Sprite material must be its own Engine Material, connected only to the Sprite's material input and without driven parameters.");
@@ -381,15 +443,20 @@ internal static partial class CpuRibbonPackage
             throw new InvalidDataException("Unsupported private CPU Ribbon settings or target.");
         if (graph.ResourceIdentities is { } identities && !ResourceIdentityStore.ContentEquals(identities, resolver.Document))
             throw new InvalidDataException("Private CPU Ribbon resource snapshot differs from the graph.");
-        var delivery = PrivateRibbonResourceDelivery.ResolveRootMaterial(resolver, materialId);
+        var isProc = IsProceduralMaterial(graph, materialId);
         var expectedFormat = resolver.Project.Engine switch
         {
             "Unity" when engineDiagnostic => "unity.asset-guid-local-id.v1",
             "Godot" when engineDiagnostic => "godot.res-path.v1",
             _ => "unreal.object-path"
         };
-        if (delivery.Binding is not { } binding || binding.Format != expectedFormat)
-            throw new InvalidDataException("Private CPU Ribbon material binding is unavailable or unsupported.");
+        PrivateRibbonResourceDelivery.Material? delivery = null;
+        if (!isProc)
+        {
+            delivery = PrivateRibbonResourceDelivery.ResolveRootMaterial(resolver, materialId);
+            if (delivery.Binding is not { } b || b.Format != expectedFormat)
+                throw new InvalidDataException("Private CPU Ribbon material binding is unavailable or unsupported.");
+        }
         var context = new ResourceIdentityRenderContext(resolver, requireMappings: true, graph: graph);
         var package = SpawnableGroupPackage.Compile(graph, resourceContext: context);
         if (package.Templates.Count != 0 || package.RootGpuContainers.Count != 0 ||
@@ -400,25 +467,35 @@ internal static partial class CpuRibbonPackage
             throw new InvalidDataException("Private CPU Ribbon does not support child or GPU scopes.");
         if (shared is not null && !package.CpuPrograms.AsSpan().SequenceEqual(shared.CpuPrograms))
             throw new InvalidDataException("Ribbon + Sprite renderers must read identical CPU particle programs.");
-        ValidateScene(package.RootRenderConfiguration, systemId,
-            context.ResolvePath(materialId, "material:0", "material", ""));
-        var descriptor = new Descriptor(systemId, rendererId, delivery.Use.ResourceId, resolver.Project.ProjectId,
-            relation, widthScale, resolver.Project.Engine, binding.Format, binding.Value,
-            profile switch
-            {
-                Profile.Legacy => null,
-                Profile.DirectMaterial or Profile.CrossMaterial or Profile.WidthMaterial or Profile.WaveMaterial or Profile.TrailMaterial or Profile.SharedSpriteMaterial => DirectMaterialContract,
-                Profile.ColorDiagnostic or Profile.CrossDiagnostic or Profile.WidthDiagnostic or Profile.WaveDiagnostic or Profile.TrailDiagnostic => ColorDiagnosticContract,
-                Profile.EngineColorDiagnostic when resolver.Project.Engine == "Unity" => UnityColorDiagnosticContract,
-                Profile.EngineColorDiagnostic when resolver.Project.Engine == "Godot" => GodotColorDiagnosticContract,
-                _ => throw new InvalidDataException("Unknown private CPU Ribbon profile.")
-            }, cross || profile is Profile.CrossMaterial or Profile.CrossDiagnostic, widthCurve, widthWave, trailSettings,
+        var (resolvedBinding, resolvedContract, customSlots, updatedScene) = ResolveRibbonMaterial(
+            graph, resolver, systemId, rendererId, materialId, package.RootRenderConfiguration, profile, expectedFormat);
+        if (!isProc)
+        {
+            ValidateScene(package.RootRenderConfiguration, systemId, resolvedBinding);
+        }
+        var descriptor = new Descriptor(systemId, rendererId,
+            isProc ? materialId : delivery!.Use.ResourceId, resolver.Project.ProjectId,
+            relation, widthScale, resolver.Project.Engine,
+            isProc ? "libera.procedural-material" : delivery!.Binding!.Format,
+            resolvedBinding,
+            profile == Profile.Legacy && !isProc ? null : resolvedContract,
+            cross || profile is Profile.CrossMaterial or Profile.CrossDiagnostic, widthCurve, widthWave, trailSettings,
             shared?.RendererId ?? default, shared?.Scene, SpatialSettings: spatialSettings,
             ShortestPathSettings: shortestPathSettings,
-            NeighborPropagationSettings: neighborPropagationSettings);
-        var binary = Serialize(package with { RootRenderConfiguration = EmptyScene }, descriptor);
-        var manifest = PrivateRibbonResourceDelivery.CreateManifest(binary, resolver.Project,
-            systemId, rendererId, delivery, descriptor.MaterialContract ?? LegacyMaterialContract);
+            NeighborPropagationSettings: neighborPropagationSettings,
+            MaterialCustomSlots: customSlots);
+        var binary = Serialize(package with { RootRenderConfiguration = isProc ? updatedScene : EmptyScene }, descriptor);
+        var manifest = isProc
+            ? System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                version = 1,
+                project = resolver.Project,
+                packageSha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(binary)).ToLowerInvariant(),
+                materialContract = ProceduralMaterialContract,
+                uses = new[] { new { nodeId = materialId, resourceId = materialId, kind = "proceduralMaterial" } }
+            }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))
+            : PrivateRibbonResourceDelivery.CreateManifest(binary, resolver.Project,
+                systemId, rendererId, delivery!, descriptor.MaterialContract ?? LegacyMaterialContract);
         return (binary, manifest);
     }
 
@@ -600,10 +677,15 @@ internal static partial class CpuRibbonPackage
             throw new InvalidDataException("Spawnable CPU Ribbon resource snapshot differs from the graph.");
         // The material scope is the Spawnable chain from the root down to the
         // Ribbon's Spawnable, exactly as BuildScope nests resource contexts.
+        var isProc = IsProceduralMaterial(graph, materialId);
         var scope = path.ToArray();
-        var delivery = PrivateRibbonResourceDelivery.ResolveScopedMaterial(resolver, materialId, scope);
-        if (delivery.Binding is not { } binding || binding.Format != "unreal.object-path")
-            throw new InvalidDataException("Spawnable CPU Ribbon material binding is unavailable or unsupported.");
+        PrivateRibbonResourceDelivery.Material? delivery = null;
+        if (!isProc)
+        {
+            delivery = PrivateRibbonResourceDelivery.ResolveScopedMaterial(resolver, materialId, scope);
+            if (delivery.Binding is not { } b || b.Format != "unreal.object-path")
+                throw new InvalidDataException("Spawnable CPU Ribbon material binding is unavailable or unsupported.");
+        }
         var context = new ResourceIdentityRenderContext(resolver, requireMappings: true, graph: graph);
         var package = SpawnableGroupPackage.Compile(graph, resourceContext: context);
         var parentId = path.Count > 1 ? path[^2] : (Guid?)null;
@@ -626,23 +708,40 @@ internal static partial class CpuRibbonPackage
                 ValidateNoRootRender(item.RenderConfiguration);
         }
         ValidateNoRootRender(package.RootRenderConfiguration);
-        ValidateScene(template.RenderConfiguration, systemId,
-            context.ResolvePath(materialId, "material:0", "material", "", scope));
-        var descriptor = new Descriptor(systemId, rendererId, delivery.Use.ResourceId, resolver.Project.ProjectId,
-            1, settings.Width, resolver.Project.Engine, binding.Format, binding.Value, DirectMaterialContract,
+        var (resolvedBinding, resolvedContract, customSlots, updatedScene) = ResolveRibbonMaterial(
+            graph, resolver, systemId, rendererId, materialId, template.RenderConfiguration,
+            Profile.ChildMaterial, "unreal.object-path", scope);
+        if (!isProc)
+        {
+            ValidateScene(template.RenderConfiguration, systemId, resolvedBinding);
+        }
+        var descriptor = new Descriptor(systemId, rendererId,
+            isProc ? materialId : delivery!.Use.ResourceId, resolver.Project.ProjectId,
+            1, settings.Width, resolver.Project.Engine,
+            isProc ? "libera.procedural-material" : delivery!.Binding!.Format,
+            resolvedBinding, resolvedContract,
             settings.Ribbon == ParticleRibbonMode.Cross, settings.WidthCurve, settings.WidthWave,
             settings.TrailSettings, shared?.RendererId ?? default, shared?.Scene, templateId, settings.SpatialSettings,
-            settings.ShortestPathSettings, settings.NeighborPropagationSettings);
-        // Every scene was verified above: only the Ribbon template draws, and
-        // its draw is carried by the descriptor, so all scenes become the
-        // canonical empty scene the reader checks byte-for-byte.
+            settings.ShortestPathSettings, settings.NeighborPropagationSettings, customSlots);
         var binary = Serialize(package with
         {
             RootRenderConfiguration = EmptyScene,
-            Templates = package.Templates.Select(item => item with { RenderConfiguration = EmptyScene }).ToArray()
+            Templates = package.Templates.Select(item => item with
+            {
+                RenderConfiguration = isProc && item.ContainerId == templateId ? updatedScene : EmptyScene
+            }).ToArray()
         }, descriptor);
-        var manifest = PrivateRibbonResourceDelivery.CreateScopedManifest(binary, resolver.Project,
-            systemId, rendererId, delivery, DirectMaterialContract, scope);
+        var manifest = isProc
+            ? System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                version = 1,
+                project = resolver.Project,
+                packageSha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(binary)).ToLowerInvariant(),
+                materialContract = ProceduralMaterialContract,
+                uses = new[] { new { nodeId = materialId, resourceId = materialId, kind = "proceduralMaterial" } }
+            }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))
+            : PrivateRibbonResourceDelivery.CreateScopedManifest(binary, resolver.Project,
+                systemId, rendererId, delivery!, DirectMaterialContract, scope);
         return (binary, manifest);
     }
 
@@ -777,8 +876,8 @@ internal static partial class CpuRibbonPackage
         var materialEdges = outer.Where(edge => edge.TargetPortId == materialPort).ToArray();
         if (materialEdges.Length != 1 || materialEdges[0].SourcePortId != "value" ||
             child.Nodes.SingleOrDefault(node => node.Id == materialEdges[0].SourceNodeId) is not { } material ||
-            GraphNodeDefinition.Find(material.Kind)?.TypeName != "EngineMaterial")
-            throw new InvalidDataException("Spawnable CPU Ribbon requires an explicit Engine Material inside the same Spawnable.");
+            !IsSupportedRibbonMaterial(material))
+            throw new InvalidDataException("Spawnable CPU Ribbon requires an explicit Engine Material or Procedural Material inside the same Spawnable.");
         if (outer.Where(edge => edge.TargetPortId != materialPort).Any(edge =>
                 child.Nodes.SingleOrDefault(node => node.Id == edge.SourceNodeId) is not { } source ||
                 source.Id == systemId || ParticleTopology.IsContainer(source.Kind) ||
@@ -867,8 +966,8 @@ internal static partial class CpuRibbonPackage
             edge.TargetPortId == CpuParticleSchema.PortId(input.Id)).ToArray();
         if (outer.Length != 1 || outer[0].SourcePortId != "value" ||
             graph.Nodes.SingleOrDefault(node => node.Id == outer[0].SourceNodeId) is not { } material ||
-            GraphNodeDefinition.Find(material.Kind)?.TypeName != "EngineMaterial")
-            throw new InvalidDataException("Private CPU Ribbon requires an explicit Engine Material.");
+            !IsSupportedRibbonMaterial(material))
+            throw new InvalidDataException("Private CPU Ribbon requires an explicit Engine Material or Procedural Material.");
         return material.Id;
     }
 

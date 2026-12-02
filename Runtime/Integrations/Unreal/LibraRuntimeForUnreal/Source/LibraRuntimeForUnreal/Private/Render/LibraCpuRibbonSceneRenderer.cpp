@@ -200,14 +200,22 @@ auto FLibraCpuRibbonSceneRenderer::UpdateMaterialPreviewMesh(UProceduralMeshComp
     auto& positions = scratch.Positions;
     auto& colors = scratch.Colors;
     auto& uvs = scratch.Uvs;
+    auto& uv1s = scratch.Uv1s;
     positions.Reset(vertexCount);
     colors.Reset(vertexCount);
     uvs.Reset(vertexCount);
-    for (const auto& vertex : slot.MaterialVertices)
+    uv1s.Reset(vertexCount);
+    const auto hasUv1 = slot.VertexParticleIndices.Num() == vertexCount;
+    for (auto i = 0; i < vertexCount; ++i)
     {
+        const auto& vertex = slot.MaterialVertices[i];
         positions.Emplace(vertex.position[0], vertex.position[1], vertex.position[2]);
         colors.Emplace(vertex.color[0], vertex.color[1], vertex.color[2], vertex.color[3]);
         uvs.Emplace(vertex.uv[0], vertex.uv[1]);
+        if (hasUv1)
+        {
+            uv1s.Emplace(static_cast<double>(slot.VertexParticleIndices[i]), 0.0);
+        }
     }
     mesh.SetWorldTransform(transform);
     auto result = EPreviewMeshWrite::Updated;
@@ -215,7 +223,7 @@ auto FLibraCpuRibbonSceneRenderer::UpdateMaterialPreviewMesh(UProceduralMeshComp
     {
         // UE copies the vertex data for its render-thread update, or keeps
         // it in the component when the scene proxy is pending recreation.
-        mesh.UpdateMeshSection_LinearColor(0, positions, {}, uvs, colors, {}, false);
+        mesh.UpdateMeshSection_LinearColor(0, positions, {}, uvs, uv1s, {}, {}, colors, {}, false);
     }
     else
     {
@@ -227,7 +235,7 @@ auto FLibraCpuRibbonSceneRenderer::UpdateMaterialPreviewMesh(UProceduralMeshComp
         }
         // The UE component copies the section and owns its render state.
         // Its color buffer is linear 8-bit, not the cooked float format.
-        mesh.CreateMeshSection_LinearColor(0, positions, triangles, {}, uvs, colors, {},
+        mesh.CreateMeshSection_LinearColor(0, positions, triangles, {}, uvs, uv1s, {}, {}, colors, {},
             false, false);
         result = EPreviewMeshWrite::Rebuilt;
     }
@@ -307,6 +315,7 @@ bool FLibraCpuRibbonSceneRenderer::Copy(void* context,
     auto& slot = *static_cast<FSlot*>(context);
     slot.Vertices.Reset();
     slot.MaterialVertices.Reset();
+    slot.VertexParticleIndices.Reset();
     slot.DirectVertices.Reset();
     slot.DirectBounds = FBox(ForceInit);
     slot.Indices.Reset();

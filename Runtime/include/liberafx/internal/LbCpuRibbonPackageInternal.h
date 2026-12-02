@@ -99,6 +99,8 @@ struct CpuRibbonPackageDescriptor final {
         return cfg;
     }
     std::string engine, bindingFormat, materialBinding, materialContract;
+    bool hasProceduralMaterial = false;
+    std::array<std::uint32_t, 16> materialCustomSlots{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
     // Schema 16, or schema 17 with flags bit 3 (then inside the Ribbon
     // template; each instance's particles feed both draws). The author
     // explicitly selected a second, distinct Sprite Draw on the same system. The scene is opaque bounded UTF-8 here;

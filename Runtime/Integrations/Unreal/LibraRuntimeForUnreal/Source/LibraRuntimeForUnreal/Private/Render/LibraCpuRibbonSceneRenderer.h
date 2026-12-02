@@ -121,6 +121,7 @@ private:
         // Full linear RGBA/UV0 for the separate material pass. The original
         // FDynamicMeshVertex copy is 8-bit and is not its shader input.
         TArray<liberafx::RenderVertex> MaterialVertices;
+        TArray<uint32> VertexParticleIndices;
         // Direct scene accepts this format. Its lifetime ends only after
         // SubmitPrivateCpuRibbonScene has made its independent immutable copy.
         TArray<FLibraPrivateCpuRibbonSceneVertex> DirectVertices;
@@ -153,6 +154,7 @@ private:
         TArray<FVector> Positions;
         TArray<FLinearColor> Colors;
         TArray<FVector2D> Uvs;
+        TArray<FVector2D> Uv1s;
         TArray<int32> Triangles;
     };
     static EPreviewMeshWrite UpdateMaterialPreviewMesh(UProceduralMeshComponent& mesh, const FSlot& slot,

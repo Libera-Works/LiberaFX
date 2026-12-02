@@ -1203,12 +1203,13 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
             }
             // Flags: bit 0 Cross, bit 1 profile, bit 2 wave (requires
             // profile), bit 3 shared Sprite, bit 4 Spawnable template owner.
-            if ((flags & ~31u) || ((flags & 4u) && !(flags & 2u)) ||
+            if ((flags & ~63u) || ((flags & 4u) && !(flags & 2u)) ||
                 (policy != 1 && policy != 2 && policy != 3 && policy != 4 && policy != 5))
             {
                 return Result::InvalidBinary;
             }
-            if (descriptor.materialContract != "unreal.cpu-unlit-translucent-rgba-uv0-v1")
+            if (descriptor.materialContract != "unreal.cpu-unlit-translucent-rgba-uv0-v1" &&
+                descriptor.materialContract != "unreal.cpu-procedural-material-v1")
             {
                 return Result::UnsupportedBinary;
             }
@@ -1338,6 +1339,17 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
                 {
                     descriptor.spatialEnabled = true;
                 }
+            }
+            if (flags & 32u)
+            {
+                for (auto& slot : descriptor.materialCustomSlots)
+                {
+                    if (!descriptorReader.readU32(slot))
+                    {
+                        return Result::InvalidBinary;
+                    }
+                }
+                descriptor.hasProceduralMaterial = true;
             }
             if (!nonzero(descriptor.topologyId) || !nonzero(descriptor.systemId) ||
                 !nonzero(descriptor.rendererId) || !nonzero(descriptor.materialResourceId) ||
