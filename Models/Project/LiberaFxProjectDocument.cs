@@ -11,6 +11,10 @@ public sealed record LiberaFxProjectDocument
 
     public bool AutoDestroyWhenIdle { get; init; } = true;
 
+    public double WarmupTime { get; init; }
+
+    public int WarmupFps { get; init; } = WarmupSettings.DefaultFps;
+
     public List<LiberaFxProjectNode>? Nodes { get; init; } = [];
 
     public List<LiberaFxProjectConnection>? Connections { get; init; } = [];

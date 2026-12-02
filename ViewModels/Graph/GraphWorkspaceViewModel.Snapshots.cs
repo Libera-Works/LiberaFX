@@ -50,7 +50,12 @@ public sealed partial class GraphWorkspaceViewModel
                 connection.SourcePortId))
             .ToArray();
 
-        return new GraphSnapshot(nodes, connections, GetCurrentGraph().ExposedItems);
+        var currentGraph = GetCurrentGraph();
+        return new GraphSnapshot(nodes, connections, currentGraph.ExposedItems)
+        {
+            WarmupTime = currentGraph.WarmupTime,
+            WarmupFps = currentGraph.WarmupFps
+        };
     }
 
     private static GraphSnapshot ReplaceGraph(GraphSnapshot root, IReadOnlyList<Guid> path, int depth, GraphSnapshot replacement)
@@ -246,6 +251,8 @@ public sealed partial class GraphWorkspaceViewModel
         RestoreCurrentGraph(snapshot);
         RefreshBreadcrumbs();
         OnPropertyChanged(nameof(AutoDestroyWhenIdle));
+        OnPropertyChanged(nameof(WarmupTime));
+        OnPropertyChanged(nameof(WarmupFps));
         _history.Clear();
     }
 
@@ -275,6 +282,8 @@ public sealed partial class GraphWorkspaceViewModel
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;
         OnPropertyChanged(nameof(AutoDestroyWhenIdle));
+        OnPropertyChanged(nameof(WarmupTime));
+        OnPropertyChanged(nameof(WarmupFps));
         var graph = snapshot;
         var validDepth = 0;
         foreach (var id in _graphPath)

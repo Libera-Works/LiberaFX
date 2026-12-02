@@ -210,6 +210,62 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
         }
     }
 
+    public double WarmupTime
+    {
+        get => _rootSnapshot.WarmupTime;
+        set => SetRootWarmup(value, WarmupFps);
+    }
+
+    public int WarmupFps
+    {
+        get => _rootSnapshot.WarmupFps;
+        set => SetRootWarmup(WarmupTime, value);
+    }
+
+    public void SetRootWarmup(double warmupTime, int warmupFps)
+    {
+        WarmupSettings.Validate(warmupTime, warmupFps);
+        var before = CreateSnapshot();
+        if (before.WarmupTime.Equals(warmupTime) && before.WarmupFps == warmupFps) return;
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before,
+            before with { WarmupTime = warmupTime, WarmupFps = warmupFps },
+            "Update Effect Warmup"));
+        OnPropertyChanged(nameof(WarmupTime));
+        OnPropertyChanged(nameof(WarmupFps));
+    }
+
+    public void SetSpawnableWarmup(GraphNodeViewModel spawnableNode, double warmupTime, int warmupFps)
+    {
+        WarmupSettings.Validate(warmupTime, warmupFps);
+        if (IsReadOnly || spawnableNode.IsLocked || spawnableNode.Definition.Kind != GraphNodeKind.SpawnableGroup)
+            return;
+        var before = CreateSnapshot();
+        var updatedScope = ReplaceNodeChildWarmup(before, spawnableNode.Id, warmupTime, warmupFps);
+        if (updatedScope is null) return;
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, updatedScope, "Update Spawnable Warmup"));
+    }
+
+    private static GraphSnapshot? ReplaceNodeChildWarmup(GraphSnapshot graph, Guid targetId, double warmupTime, int warmupFps)
+    {
+        var changed = false;
+        var nodes = graph.Nodes.Select(node =>
+        {
+            if (node.Id == targetId && node.ChildGraph is { } child)
+            {
+                if (child.WarmupTime.Equals(warmupTime) && child.WarmupFps == warmupFps) return node;
+                changed = true;
+                return node with { ChildGraph = child with { WarmupTime = warmupTime, WarmupFps = warmupFps } };
+            }
+            if (node.ChildGraph is { } nested && ReplaceNodeChildWarmup(nested, targetId, warmupTime, warmupFps) is { } updatedNested)
+            {
+                changed = true;
+                return node with { ChildGraph = updatedNested };
+            }
+            return node;
+        }).ToArray();
+        return changed ? graph with { Nodes = nodes } : null;
+    }
+
     public string SelectedNodeName
     {
         get => SelectedNode?.Name ?? string.Empty;

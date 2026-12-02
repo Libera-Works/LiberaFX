@@ -48,8 +48,28 @@ public sealed class EditorNativeHostSession : IDisposable
                 32, 4 * 1024 * 1024, 128, instructionBudget, out _handle));
             _counted = true;
             Interlocked.Increment(ref _activeOwners);
+            RunRootWarmup();
         }
         catch { Dispose(); throw; }
+    }
+
+    private void RunRootWarmup()
+    {
+        var (fullSteps, stepDt, remainderDt, _) = Models.Graph.WarmupSettings.ComputeSchedule(
+            _package.WarmupTime, _package.WarmupFps);
+        if (fullSteps <= 0 && remainderDt <= 0) return;
+        var t = 0.0;
+        for (var i = 0; i < fullSteps; i++)
+        {
+            t += stepDt;
+            Advance(t, stepDt);
+            if (_finished) return;
+        }
+        if (remainderDt > 0)
+        {
+            t += remainderDt;
+            Advance(t, remainderDt);
+        }
     }
 
     public void Advance(double time, double delta = 0)

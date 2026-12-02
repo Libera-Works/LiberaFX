@@ -43,8 +43,11 @@ public static class ProjectDocumentReader
         var graph = new GraphSnapshot(nodes, connections)
         {
             AutoDestroyWhenIdle = document.AutoDestroyWhenIdle,
+            WarmupTime = document.WarmupTime,
+            WarmupFps = document.WarmupFps > 0 ? document.WarmupFps : WarmupSettings.DefaultFps,
             ResourceIdentities = document.ResourceIdentities
         };
+        WarmupSettings.Validate(graph.WarmupTime, graph.WarmupFps);
         if (document.ResourceIdentities is { } resourceIdentities)
             ResourceIdentityStore.Validate(resourceIdentities);
         ValidateGraph(graph);

@@ -272,11 +272,14 @@ public static class FlexiblePlaneDrawSchema
                 path = resources?.ResolvePath(node.Id, $"material:{slot.Slot}", "material",
                     slot.Path, instancePath ?? []) ?? slot.Path
             }).ToArray();
+        var crossRibbon = Parameter(node, "crossRibbon", definition).GetBoolean();
+        var cameraFacing = Parameter(node, "cameraFacing", definition).GetBoolean();
         var plane = new
         {
             version = 1, sourceKind = isList ? "list" : "history", sourceNodeId = source.Id,
             points, capacity, maxAge,
-            facing = Parameter(node, "cameraFacing", definition).GetBoolean() ? "camera" : "fixedUp",
+            ribbonMode = crossRibbon ? "cross" : "single",
+            facing = !crossRibbon && cameraFacing ? "camera" : "fixedUp",
             up = Vector(Parameter(node, "up", definition), 3, "up"),
             uvMode = Parameter(node, "repeat", definition).GetBoolean() ? "repeat" : "stretch",
             repeatLength

@@ -86,6 +86,8 @@ public sealed class ProjectFileService
                     connection.SourcePortId))
                 .ToList(),
             AutoDestroyWhenIdle = snapshot.AutoDestroyWhenIdle,
+            WarmupTime = snapshot.WarmupTime,
+            WarmupFps = snapshot.WarmupFps,
             History = history,
             ResourceIdentities = snapshot.ResourceIdentities
         };

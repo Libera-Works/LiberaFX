@@ -411,9 +411,6 @@ internal static class ParticleTopologyAuthoringTests
         try { GroupAssetLibrary.SerializeAsset(new(14, Guid.NewGuid(), "Sprite", 1, false, authored)); throw new Exception("Old group accepted Sprite topology."); }
         catch (InvalidDataException) { }
         _ = GroupAssetLibrary.SerializeAsset(new(15, Guid.NewGuid(), "Sprite", 1, false, authored));
-        graph.SetParameter(cpu, "warmupTime", JsonSerializer.SerializeToElement(1d));
-        try { ExperimentalCpuSpriteTopologyPackage.CompileAuthored(graph.CreateSnapshot()); throw new Exception("Warmup accepted."); }
-        catch (InvalidDataException) { }
         using (var scene = JsonDocument.Parse(basePackage.RootRenderConfiguration))
             Require(scene.RootElement.GetProperty("cpuParticleVersion").GetInt32() == 7 &&
                 scene.RootElement.GetProperty("cpuParticles")[0].GetProperty("rendererId").GetGuid() == renderer.Id,

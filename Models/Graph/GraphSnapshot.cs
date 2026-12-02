@@ -11,12 +11,16 @@ public sealed record GraphSnapshot(
     IReadOnlyList<GroupExposedItem>? ExposedItems = null)
 {
     public bool AutoDestroyWhenIdle { get; init; } = true;
+    public double WarmupTime { get; init; }
+    public int WarmupFps { get; init; } = WarmupSettings.DefaultFps;
     // Resource identities are document state, not editor preferences. Keeping them on the
     // root snapshot makes edits participate in the same undo tree as graph/material edits.
     public ResourceIdentityDocument? ResourceIdentities { get; init; }
 
     public static bool ContentEquals(GraphSnapshot left, GraphSnapshot right) =>
         left.AutoDestroyWhenIdle == right.AutoDestroyWhenIdle &&
+        left.WarmupTime.Equals(right.WarmupTime) &&
+        left.WarmupFps == right.WarmupFps &&
         ResourceIdentitiesEqual(left.ResourceIdentities, right.ResourceIdentities) &&
         GroupExposedItems.Equal(left.ExposedItems, right.ExposedItems) &&
         left.Nodes.Count == right.Nodes.Count &&
@@ -46,6 +50,8 @@ public sealed record GraphSnapshot(
     public static bool EquivalentIgnoringIds(GraphSnapshot left, GraphSnapshot right)
     {
         if (left.AutoDestroyWhenIdle != right.AutoDestroyWhenIdle ||
+            !left.WarmupTime.Equals(right.WarmupTime) ||
+            left.WarmupFps != right.WarmupFps ||
             left.Nodes.Count != right.Nodes.Count || left.Connections.Count != right.Connections.Count) return false;
         var ids = new Dictionary<Guid, Guid>();
         for (var index = 0; index < left.Nodes.Count; index++)
@@ -108,3 +114,49 @@ public sealed record GroupAssetReference(Guid Id, long Revision, bool Locked);
 
 public sealed record GraphConnectionSnapshot(
     Guid SourceNodeId, Guid TargetNodeId, string? TargetPortId = null, string? SourcePortId = null);
+
+public static class WarmupSettings
+{
+    public const int DefaultFps = 60;
+    public const int MinFps = 1;
+    public const int MaxFps = 240;
+    public const double MaxTimeSeconds = 600.0;
+    public const int MaxSteps = 1200;
+
+    public static void Validate(double timeSeconds, int fps)
+    {
+        if (!double.IsFinite(timeSeconds) || timeSeconds < 0 || timeSeconds > MaxTimeSeconds)
+            throw new InvalidDataException($"Warmup time must be between 0 and {MaxTimeSeconds} seconds.");
+        if (fps < MinFps || fps > MaxFps)
+            throw new InvalidDataException($"Warmup FPS must be between {MinFps} and {MaxFps}.");
+    }
+
+    public static (int FullSteps, double StepDt, double RemainderDt, bool Capped) ComputeSchedule(double timeSeconds, int fps)
+    {
+        var safeFps = Math.Clamp(fps, MinFps, MaxFps);
+        if (!double.IsFinite(timeSeconds) || timeSeconds <= 0)
+            return (0, 1.0 / safeFps, 0, false);
+        var stepDt = 1.0 / safeFps;
+        var exactSteps = timeSeconds * safeFps;
+        var fullSteps = (int)Math.Floor(exactSteps + 1e-9);
+        var remainder = Math.Max(0.0, timeSeconds - fullSteps * stepDt);
+        if (remainder < 1e-9) remainder = 0.0;
+        var totalSteps = fullSteps + (remainder > 0 ? 1 : 0);
+        if (totalSteps > MaxSteps)
+        {
+            return (MaxSteps, stepDt, 0.0, true);
+        }
+        return (fullSteps, stepDt, remainder, false);
+    }
+
+    public static string FormatSummary(double timeSeconds, int fps)
+    {
+        var (fullSteps, stepDt, remainderDt, capped) = ComputeSchedule(timeSeconds, fps);
+        var totalSteps = fullSteps + (remainderDt > 0 ? 1 : 0);
+        var dtMs = stepDt * 1000.0;
+        if (totalSteps == 0) return $"0 steps · dt = {dtMs:0.##} ms";
+        return capped
+            ? $"{totalSteps} steps (max {MaxSteps}) · dt = {dtMs:0.##} ms"
+            : $"{totalSteps} steps · dt = {dtMs:0.##} ms";
+    }
+}

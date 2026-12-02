@@ -44,6 +44,28 @@
                    IsVisible="{Binding !HasInspectorTarget}"
                    Foreground="{DynamicResource EffectMutedForegroundBrush}"
                    TextWrapping="Wrap" Margin="2,4" />
+        <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="editor-heading" Text="Effect Warmup" />
+                <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                    <TextBlock Text="Warmup time (s)" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Text="{Binding RootWarmupTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                             IsEnabled="{Binding CanEditRootWarmup}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                    <TextBlock Text="Subdivisions (FPS)" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Text="{Binding RootWarmupFps, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                             IsEnabled="{Binding CanEditRootWarmup}" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Content="15" Command="{Binding SetRootWarmupFpsCommand}" CommandParameter="15" IsEnabled="{Binding CanEditRootWarmup}" />
+                    <Button Content="30" Command="{Binding SetRootWarmupFpsCommand}" CommandParameter="30" IsEnabled="{Binding CanEditRootWarmup}" />
+                    <Button Content="60" Command="{Binding SetRootWarmupFpsCommand}" CommandParameter="60" IsEnabled="{Binding CanEditRootWarmup}" />
+                    <Button Content="120" Command="{Binding SetRootWarmupFpsCommand}" CommandParameter="120" IsEnabled="{Binding CanEditRootWarmup}" />
+                </StackPanel>
+                <TextBlock Text="{Binding RootWarmupSummary}" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+            </StackPanel>
+        </Border>
         <StackPanel IsVisible="{Binding HasInspectorTarget}" Spacing="6">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.Name}" />
@@ -55,6 +77,28 @@
                                   ToolTip.Tip="{Binding NodeLockHint}"
                                   AutomationProperties.Name="{Binding NodeLockHint}" />
             </Grid>
+            <Border Classes="editor-card" IsVisible="{Binding ShowSpawnableWarmupSettings}">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="editor-heading" Text="Spawnable Warmup" />
+                    <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                        <TextBlock Text="Warmup time (s)" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="1" Text="{Binding SpawnableWarmupTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                 IsEnabled="{Binding CanEditSpawnableWarmup}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                        <TextBlock Text="Subdivisions (FPS)" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="1" Text="{Binding SpawnableWarmupFps, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                 IsEnabled="{Binding CanEditSpawnableWarmup}" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button Content="15" Command="{Binding SetSpawnableWarmupFpsCommand}" CommandParameter="15" IsEnabled="{Binding CanEditSpawnableWarmup}" />
+                        <Button Content="30" Command="{Binding SetSpawnableWarmupFpsCommand}" CommandParameter="30" IsEnabled="{Binding CanEditSpawnableWarmup}" />
+                        <Button Content="60" Command="{Binding SetSpawnableWarmupFpsCommand}" CommandParameter="60" IsEnabled="{Binding CanEditSpawnableWarmup}" />
+                        <Button Content="120" Command="{Binding SetSpawnableWarmupFpsCommand}" CommandParameter="120" IsEnabled="{Binding CanEditSpawnableWarmup}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding SpawnableWarmupSummary}" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </StackPanel>
+            </Border>
             <Border Classes="editor-card" IsVisible="{Binding ShowCpuRendererTopology}">
                 <StackPanel Spacing="5">
                     <TextBlock Classes="editor-heading" Text="{DynamicResource Text.SpawnableRibbon.TopologyTitle}" />

@@ -22,6 +22,7 @@
     { "id": "width", "name": "Width multiplier", "displayNameKey": "FlexiblePlane.WidthMultiplier", "type": "float", "defaultValue": 1 },
     { "id": "tint", "name": "Tint", "displayNameKey": "FlexiblePlane.Tint", "type": "vector4", "defaultValue": [1, 1, 1, 1] },
     { "id": "cameraFacing", "name": "Camera facing", "displayNameKey": "FlexiblePlane.CameraFacing", "type": "bool", "defaultValue": true },
+    { "id": "crossRibbon", "name": "Cross ribbon (2 planes)", "displayNameKey": "FlexiblePlane.CrossRibbon", "type": "bool", "defaultValue": false },
     { "id": "up", "name": "Fixed up", "displayNameKey": "FlexiblePlane.Up", "type": "vector3", "defaultValue": [0, 1, 0] },
     { "id": "repeat", "name": "Repeat UV", "displayNameKey": "FlexiblePlane.Repeat", "type": "bool", "defaultValue": false },
     { "id": "repeatLength", "name": "Repeat length", "displayNameKey": "FlexiblePlane.RepeatLength", "type": "float", "defaultValue": 1 }

@@ -132,7 +132,7 @@ public static class GpuCompiler
         var shared = program.Version == 3;
         if (program.Capacity > 256 || program.Resources.Count != 0 || program.Kernels.Count != 2 ||
             program.Flow.Count != (shared ? 4 : 3) || program.TransformEmitterShape ||
-            program.SpawnRate is null || program.InitialBurst is not null || program.WarmupTime is not null ||
+            program.SpawnRate is null || program.InitialBurst is not null ||
             program.Flow.Any(f => f.SpawnShape is not null) ||
             program.Flow[0].Kind != FlowKind.Spawn || program.Flow[1].Kind != FlowKind.Update ||
             program.Flow[2].Kind != FlowKind.RenderRibbon ||
@@ -176,8 +176,6 @@ public static class GpuCompiler
             Add("SpawnRate", "Spawn rate must be finite and between 0 and 1000000 particles per second.");
         if (p.InitialBurst is { } burst && burst > p.Capacity)
             Add("InitialBurst", "Initial burst must not exceed particle capacity.");
-        if (p.WarmupTime is { } warmup && (!double.IsFinite(warmup) || warmup < 0 || warmup > 600))
-            Add("WarmupTime", "Warmup time must be finite and between 0 and 600 seconds.");
         if (!ValidId(p.Id)) Add("Id", "Program ID must contain 1–128 non-control characters.");
         if (p.Capacity == 0 || (ulong)p.Capacity * ParticleAbi.Stride > limits.MaxParticleBytes ||
             (ulong)p.Capacity * ParticleAbi.Stride > uint.MaxValue)

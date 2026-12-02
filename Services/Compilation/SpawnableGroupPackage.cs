@@ -33,6 +33,9 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     public byte[] CpuPrograms { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DynamicEmissionKeepAlive { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double WarmupTime { get; init; }
+    public int WarmupFps { get; init; } = WarmupSettings.DefaultFps;
     public bool UsesExtendedCaptureInputs => Inputs.Count > 4 || Inputs.Sum(input => input.Width) > 16;
 }
 public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<SpawnableTemplate> Templates)
@@ -43,6 +46,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DynamicEmissionKeepAlive { get; init; }
     public bool AutoDestroyWhenIdle { get; init; } = true;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double WarmupTime { get; init; }
+    public int WarmupFps { get; init; } = WarmupSettings.DefaultFps;
     public bool HasLiveInputs => Templates.Any(template => template.Inputs.Any(input => input.IsLive));
     public bool HasSignalPorts => Templates.Any(template =>
         template.SignalInputs is { Count: > 0 } || template.SignalOutputs is { Count: > 0 });
@@ -219,7 +225,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     ParentContainerId = ownerContainerId,
                     CpuPrograms = childBuild.CpuPrograms,
                     DynamicEmissionKeepAlive = HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration) ||
-                        HasPrivateRibbonEmission(child, privateRibbonPrograms)
+                        HasPrivateRibbonEmission(child, privateRibbonPrograms),
+                    WarmupTime = child.WarmupTime,
+                    WarmupFps = child.WarmupFps
                 });
             }
 
@@ -234,6 +242,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var package = new SpawnableGroupPackage(rootBuild.Bytecode, templates.AsReadOnly())
         {
             AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
+            WarmupTime = graph.WarmupTime,
+            WarmupFps = graph.WarmupFps,
             OnStartNodeId = starts.SingleOrDefault()?.Id,
             OnDestroyNodeId = destroys.SingleOrDefault()?.Id,
             HasDeferredSignals = hasDeferredSignals,

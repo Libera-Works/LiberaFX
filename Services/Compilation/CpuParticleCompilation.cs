@@ -129,14 +129,7 @@ public static class CpuParticleCompilation
             }
             writer.Write(rate);
             writer.Write(Integer(system, "burst", 0, capacity));
-            var warmupTime = system.Parameters?.Any(parameter => parameter.Id == "warmupTime") == true
-                ? Number(system, "warmupTime")
-                : 0d;
-            if (!double.IsFinite(warmupTime) || warmupTime < 0 || warmupTime > 600)
-            {
-                throw new InvalidDataException("CPU Particle warmup time must be between 0 and 600 seconds.");
-            }
-            writer.Write(warmupTime);
+            writer.Write(0d);
             var emission = graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "emitted");
             GuidId(writer, emission?.SourceNodeId ?? Guid.Empty);
             writer.Write(emission is null ? 0 : Component(graph, emission));

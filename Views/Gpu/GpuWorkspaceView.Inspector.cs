@@ -583,19 +583,6 @@ public partial class GpuWorkspaceView : UserControl
             vm.Edit(new() { Action = "initial-burst", InitialBurst = (uint)(initialBurst.Value ?? 0) }));
         BindingsPanel.Children.Add(initialBurst);
 
-        BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.GetOrDefault("Cpu.Parameter.WarmupTime", "Warmup time (s)") });
-        var warmupTime = new NumericUpDown
-        {
-            Name = "GpuWarmupTime",
-            Minimum = 0,
-            Maximum = 600,
-            Increment = 0.1m,
-            Value = (decimal)(vm.State.Program.WarmupTime ?? 0),
-            IsEnabled = !vm.Graph.IsReadOnly
-        };
-        warmupTime.ValueChanged += (_, _) => Run(() =>
-            vm.Edit(new() { Action = "warmup-time", WarmupTime = (double)(warmupTime.Value ?? 0) }));
-        BindingsPanel.Children.Add(warmupTime);
         BindingsPanel.Children.Add(Button(LocalizationService.Shared.Get("Gpu.AddFlowMap"), () =>
         {
             var resource = new ResourceDeclaration

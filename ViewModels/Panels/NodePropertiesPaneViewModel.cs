@@ -463,6 +463,88 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         CanRemoveUnsupportedParticleTopology ? "Particle.TopologyRemoveHelp" : "Particle.TopologyRemoveUnavailable");
     public IRelayCommand RemoveUnsupportedParticleTopologyCommand { get; }
     public bool ShowRootEffectSettings => _graph.IsRootGraph && !HasInspectorTarget;
+    public bool CanEditRootWarmup => ShowRootEffectSettings && !_graph.IsReadOnly;
+    public string RootWarmupTime
+    {
+        get => _graph.WarmupTime.ToString("0.###", CultureInfo.InvariantCulture);
+        set
+        {
+            if (!CanEditRootWarmup) return;
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+            {
+                _graph.ReportStatus("Warmup time must be a valid number (0..600).");
+                OnPropertyChanged(nameof(RootWarmupTime));
+                return;
+            }
+            try { _graph.SetRootWarmup(parsed, _graph.WarmupFps); }
+            catch (InvalidDataException ex) { _graph.ReportStatus(ex.Message); }
+            OnPropertyChanged(nameof(RootWarmupTime));
+            OnPropertyChanged(nameof(RootWarmupSummary));
+        }
+    }
+    public string RootWarmupFps
+    {
+        get => _graph.WarmupFps.ToString(CultureInfo.InvariantCulture);
+        set
+        {
+            if (!CanEditRootWarmup) return;
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+            {
+                _graph.ReportStatus("Warmup FPS must be an integer (1..240).");
+                OnPropertyChanged(nameof(RootWarmupFps));
+                return;
+            }
+            try { _graph.SetRootWarmup(_graph.WarmupTime, parsed); }
+            catch (InvalidDataException ex) { _graph.ReportStatus(ex.Message); }
+            OnPropertyChanged(nameof(RootWarmupFps));
+            OnPropertyChanged(nameof(RootWarmupSummary));
+        }
+    }
+    public string RootWarmupSummary => WarmupSettings.FormatSummary(_graph.WarmupTime, _graph.WarmupFps);
+    public IRelayCommand<string> SetRootWarmupFpsCommand { get; }
+
+    public bool ShowSpawnableWarmupSettings => _node is not null && _node.Definition.Kind == GraphNodeKind.SpawnableGroup;
+    public bool CanEditSpawnableWarmup => ShowSpawnableWarmupSettings && !_graph.IsReadOnly && !_node!.IsLocked;
+    public string SpawnableWarmupTime
+    {
+        get => (_node?.ChildGraph?.WarmupTime ?? 0).ToString("0.###", CultureInfo.InvariantCulture);
+        set
+        {
+            if (!CanEditSpawnableWarmup || _node is not { } node) return;
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+            {
+                _graph.ReportStatus("Warmup time must be a valid number (0..600).");
+                OnPropertyChanged(nameof(SpawnableWarmupTime));
+                return;
+            }
+            try { _graph.SetSpawnableWarmup(node, parsed, node.ChildGraph?.WarmupFps ?? WarmupSettings.DefaultFps); }
+            catch (InvalidDataException ex) { _graph.ReportStatus(ex.Message); }
+            OnPropertyChanged(nameof(SpawnableWarmupTime));
+            OnPropertyChanged(nameof(SpawnableWarmupSummary));
+        }
+    }
+    public string SpawnableWarmupFps
+    {
+        get => (_node?.ChildGraph?.WarmupFps ?? WarmupSettings.DefaultFps).ToString(CultureInfo.InvariantCulture);
+        set
+        {
+            if (!CanEditSpawnableWarmup || _node is not { } node) return;
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+            {
+                _graph.ReportStatus("Warmup FPS must be an integer (1..240).");
+                OnPropertyChanged(nameof(SpawnableWarmupFps));
+                return;
+            }
+            try { _graph.SetSpawnableWarmup(node, node.ChildGraph?.WarmupTime ?? 0, parsed); }
+            catch (InvalidDataException ex) { _graph.ReportStatus(ex.Message); }
+            OnPropertyChanged(nameof(SpawnableWarmupFps));
+            OnPropertyChanged(nameof(SpawnableWarmupSummary));
+        }
+    }
+    public string SpawnableWarmupSummary => WarmupSettings.FormatSummary(
+        _node?.ChildGraph?.WarmupTime ?? 0,
+        _node?.ChildGraph?.WarmupFps ?? WarmupSettings.DefaultFps);
+    public IRelayCommand<string> SetSpawnableWarmupFpsCommand { get; }
     public bool IsPinned => _pinnedNode is not null;
     public bool CanTogglePin => IsPinned || (_node is not null && _graph.Nodes.Contains(_node));
     public EditorIcon InspectorPinIcon => IsPinned ? EditorIcon.Lock : EditorIcon.Unlock;
@@ -688,6 +770,14 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
             if (_node is not null && CanToggleNodeLock)
                 _graph.SetNodeLocked(_node, !IsNodeLocked);
         }, () => CanToggleNodeLock);
+        SetRootWarmupFpsCommand = new RelayCommand<string>(fps =>
+        {
+            if (fps is not null) RootWarmupFps = fps;
+        });
+        SetSpawnableWarmupFpsCommand = new RelayCommand<string>(fps =>
+        {
+            if (fps is not null) SpawnableWarmupFps = fps;
+        });
         _activeGraph.PropertyChanged += OnActiveGraphChanged;
         InspectorPluginService.Shared.DefaultsChanged += OnInspectorDefaultsChanged;
         InspectorPluginService.Shared.PropertyChanged += OnInspectorPluginServiceChanged;
@@ -765,9 +855,16 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
             OnPropertyChanged(nameof(CanExportSpawnableRibbonMaterial));
             OnPropertyChanged(nameof(CanExportCpuSpriteTopology));
         }
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.WarmupTime) or nameof(GraphWorkspaceViewModel.WarmupFps))
+        {
+            OnPropertyChanged(nameof(RootWarmupTime));
+            OnPropertyChanged(nameof(RootWarmupFps));
+            OnPropertyChanged(nameof(RootWarmupSummary));
+        }
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.IsRootGraph))
         {
             OnPropertyChanged(nameof(ShowRootEffectSettings));
+            OnPropertyChanged(nameof(CanEditRootWarmup));
             OnPropertyChanged(nameof(ShowRootRibbonColorTest));
             OnPropertyChanged(nameof(ShowRootRibbonSelectionHint));
             RefreshNodeLockState();
@@ -1230,6 +1327,15 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(SelectedCpuRendererRibbonModeIndex));
         OnPropertyChanged(nameof(HasInspectorTarget));
         OnPropertyChanged(nameof(ShowRootEffectSettings));
+        OnPropertyChanged(nameof(CanEditRootWarmup));
+        OnPropertyChanged(nameof(RootWarmupTime));
+        OnPropertyChanged(nameof(RootWarmupFps));
+        OnPropertyChanged(nameof(RootWarmupSummary));
+        OnPropertyChanged(nameof(ShowSpawnableWarmupSettings));
+        OnPropertyChanged(nameof(CanEditSpawnableWarmup));
+        OnPropertyChanged(nameof(SpawnableWarmupTime));
+        OnPropertyChanged(nameof(SpawnableWarmupFps));
+        OnPropertyChanged(nameof(SpawnableWarmupSummary));
         OnPropertyChanged(nameof(IsPinned));
         OnPropertyChanged(nameof(CanTogglePin));
         OnPropertyChanged(nameof(InspectorPinIcon));
