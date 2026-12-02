@@ -1,9 +1,16 @@
 #include "/Engine/Public/Platform.ush"
 #include "/LibraGpu/Private/LibraGpuRibbonVaryings.ush"
 StructuredBuffer<float4> RibbonVertices;
-StructuredBuffer<uint> MeshState, ParticleReceipt, ParticleSelector, Guard;
+StructuredBuffer<uint> MeshState;
+StructuredBuffer<uint> ParticleReceipt;
+StructuredBuffer<uint> ParticleSelector;
+StructuredBuffer<uint> Guard;
 uint4 ExpectedScopeNonce;
-uint ExpectedSelector, Capacity, Planes, Profile, TrailPoints;
+uint ExpectedSelector;
+uint Capacity;
+uint Planes;
+uint Profile;
+uint TrailPoints;
 float4x4 LocalToWorld;
 float4x4 ViewProjection;
 float3 PreViewTranslation;

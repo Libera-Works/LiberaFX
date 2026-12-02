@@ -11,8 +11,16 @@ RWStructuredBuffer<uint2> CandidateIds;
 RWStructuredBuffer<uint> ExpectedBirths;
 RWStructuredBuffer<uint> Receipt;
 RWStructuredBuffer<uint> FrameSelector;
-uint Capacity, SpawnStart, SpawnCount, ExpectedPasses, Bootstrap, SourceSelector, Phase;
-uint2 Scope, Nonce, SourceNonce;
+uint Capacity;
+uint SpawnStart;
+uint SpawnCount;
+uint ExpectedPasses;
+uint Bootstrap;
+uint SourceSelector;
+uint Phase;
+uint2 Scope;
+uint2 Nonce;
+uint2 SourceNonce;
 
 bool IdLe(uint2 a, uint2 b)
 {
