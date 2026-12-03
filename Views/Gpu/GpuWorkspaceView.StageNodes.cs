@@ -334,6 +334,7 @@ public partial class GpuWorkspaceView
             Margin = new Thickness(4, 2)
         });
         var pins = new Dictionary<string, (Button Pin, GpuType Type)>();
+        StackPanel? matrixRowsPanel = null;
         foreach (var (key, labelText, type, isUniform) in items)
         {
             var pin = PortButton("gpu-stage-input-" + key);
@@ -410,8 +411,34 @@ public partial class GpuWorkspaceView
             row.Children.Add(label);
             Grid.SetColumn(pin, 1);
             row.Children.Add(pin);
-            panel.Children.Add(row);
+            if (key.StartsWith("emitterRow", StringComparison.Ordinal) ||
+                key.StartsWith("emitterDeltaRow", StringComparison.Ordinal))
+            {
+                matrixRowsPanel ??= new StackPanel { Spacing = 4 };
+                matrixRowsPanel.Children.Add(row);
+            }
+            else
+            {
+                panel.Children.Add(row);
+            }
             pins[key] = (pin, type);
+        }
+        if (matrixRowsPanel is not null)
+        {
+            var hasConnectedRow = k.Nodes.Any(n => n.Op == GpuOp.ReadUniform &&
+                (n.Uniform?.StartsWith("emitterRow", StringComparison.Ordinal) == true ||
+                 n.Uniform?.StartsWith("emitterDeltaRow", StringComparison.Ordinal) == true));
+            var matrixExpander = new Expander
+            {
+                Header = "Emitter Matrix (Rows)",
+                IsExpanded = hasConnectedRow,
+                Content = matrixRowsPanel,
+                Padding = new Thickness(0),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
+            };
+            matrixExpander.Expanded += (_, _) => { _anchorsDirty = true; ScheduleFrame(); };
+            matrixExpander.Collapsed += (_, _) => { _anchorsDirty = true; ScheduleFrame(); };
+            panel.Children.Add(matrixExpander);
         }
 
         var border = new Border
