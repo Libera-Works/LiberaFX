@@ -141,6 +141,14 @@ public partial class GraphEditorView : UserControl
         }
         if (breadcrumb.IsSpecialized)
         {
+            if (ReferenceEquals(SpecializedWorkspace.Content, _topologyWorkspace) &&
+                _specializedNodeId is { } specializedId &&
+                breadcrumb.Depth == graph.CurrentGraphPath.Count + 1 &&
+                graph.Nodes.FirstOrDefault(node => node.Id == specializedId)?.IsGpuParticle == true)
+            {
+                OpenGpuWorkspace(graph, specializedId);
+                return;
+            }
             _gpuWorkspace?.Workspace?.Back();
             return;
         }

@@ -115,6 +115,13 @@ public partial class GraphEditorView
         if (e.Property == IsVisibleProperty && sender is Control { IsVisible: false } &&
             SpecializedWorkspace.IsVisible && ReferenceEquals(SpecializedWorkspace.Content, sender))
         {
+            if (ReferenceEquals(sender, _topologyWorkspace) &&
+                _specializedNodeId is { } id && _specializedDocument is not null &&
+                _specializedDocument.Nodes.FirstOrDefault(node => node.Id == id)?.IsGpuParticle == true)
+            {
+                OpenGpuWorkspace(_specializedDocument, id);
+                return;
+            }
             CloseSpecializedWorkspace();
             _specializedDocument?.RecordGraphNavigation();
         }
