@@ -16,7 +16,8 @@ public enum GpuOp
     Dot = 33, Cross = 34, Distance = 35, Saturate = 36,
     GradientNoise3D = 37, Fbm = 38, Turbulence = 39, CurlNoise = 40, SampleFlowMap = 41,
     GreaterThan = 42, LessThan = 43, FCurve = 44, Reroute = 45,
-    ReadAttributeById = 46, ReadParticleFound = 47, Ease = 48
+    ReadAttributeById = 46, ReadParticleFound = 47, Ease = 48,
+    EmitterBox = 49, EmitterSphere = 50, EmitterCircle = 51
 }
 public enum KernelStage { Spawn, Update }
 public enum FlowKind { Spawn, Update, RenderBillboard, RenderStartTexture, ComputePass, RenderRibbon }

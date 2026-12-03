@@ -283,15 +283,29 @@ public partial class GpuWorkspaceView : UserControl
     private void OpenQuickSearchCore(Point position, string? pendingSourceId = null, GpuType? pendingSourceType = null)
     {
         if (Workspace is not { Kernel: { } kernel } vm) return;
-        var items = vm.Palette
+        var entries = vm.Palette
             .Where(op => op.Op is not (GpuOp.ReadAttribute or GpuOp.ReadUniform))
             .Where(op => pendingSourceId is null || op.MaxInputs > 0)
-            .ToArray();
+            .Select(op => (Label: op.DisplayName, SearchKey: op.Op.ToString(), Descriptor: (GpuOperationDescriptor?)op, Uniform: (string?)null, UniformType: GpuType.Float))
+            .ToList();
+        if (pendingSourceId is null)
+        {
+            entries.Add(("Emitter Position", "emitterPosition", null, "emitterPosition", GpuType.Float3));
+            entries.Add(("Emitter Delta Position", "emitterDeltaPosition", null, "emitterDeltaPosition", GpuType.Float3));
+            for (var row = 0; row < 4; row++)
+                entries.Add(($"Emitter Row {row}", $"emitterRow{row}", null, $"emitterRow{row}", GpuType.Float4));
+            for (var row = 0; row < 4; row++)
+                entries.Add(($"Emitter Delta Row {row}", $"emitterDeltaRow{row}", null, $"emitterDeltaRow{row}", GpuType.Float4));
+            entries.Add(("Delta Time", "deltaTime", null, "deltaTime", GpuType.Float));
+            entries.Add(("Time", "time", null, "time", GpuType.Float));
+            entries.Add(("Particle ID", "particleId", null, "particleId", GpuType.Float));
+        }
+        var items = entries.ToArray();
         var search = new TextBox { PlaceholderText = pendingSourceId is null ? "Search GPU node…" : "Search & connect…" };
         var list = new ListBox
         {
             MaxHeight = 240,
-            ItemsSource = items.Select(op => op.DisplayName).ToArray()
+            ItemsSource = items.Select(entry => entry.Label).ToArray()
         };
         if (list.ItemCount > 0) list.SelectedIndex = 0;
         var filtered = items;
@@ -300,9 +314,9 @@ public partial class GpuWorkspaceView : UserControl
             var q = search.Text?.Trim() ?? "";
             filtered = string.IsNullOrEmpty(q)
                 ? items
-                : items.Where(op => op.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                                    op.Op.ToString().Contains(q, StringComparison.OrdinalIgnoreCase)).ToArray();
-            list.ItemsSource = filtered.Select(op => op.DisplayName).ToArray();
+                : items.Where(entry => entry.Label.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                                       entry.SearchKey.Contains(q, StringComparison.OrdinalIgnoreCase)).ToArray();
+            list.ItemsSource = filtered.Select(entry => entry.Label).ToArray();
             if (filtered.Length > 0) list.SelectedIndex = 0;
         };
         var popup = new Avalonia.Controls.Primitives.Popup
@@ -316,24 +330,39 @@ public partial class GpuWorkspaceView : UserControl
             var idx = list.SelectedIndex;
             if (idx >= 0 && idx < filtered.Length)
             {
-                var descriptor = filtered[idx];
+                var entry = filtered[idx];
                 popup.IsOpen = false;
                 Run(() =>
                 {
-                    var inferredType = InferNodeTypeForConnection(descriptor, pendingSourceType);
-                    var created = vm.Add(descriptor.Op, inferredType, new(position.X, position.Y));
-                    if (pendingSourceId is not null)
+                    if (entry.Descriptor is { } descriptor)
                     {
-                        vm.Edit(new()
+                        var inferredType = InferNodeTypeForConnection(descriptor, pendingSourceType);
+                        var created = vm.Add(descriptor.Op, inferredType, new(position.X, position.Y));
+                        if (pendingSourceId is not null)
                         {
-                            Action = "connect",
-                            KernelId = kernel.Id,
-                            NodeId = created.Id,
-                            SourceId = pendingSourceId,
-                            Input = 0
-                        });
+                            vm.Edit(new()
+                            {
+                                Action = "connect",
+                                KernelId = kernel.Id,
+                                NodeId = created.Id,
+                                SourceId = pendingSourceId,
+                                Input = 0
+                            });
+                        }
+                        SelectVisualNode(created.Id);
                     }
-                    SelectVisualNode(created.Id);
+                    else if (entry.Uniform is { } uniformKey)
+                    {
+                        var id = "n_" + Guid.NewGuid().ToString("N");
+                        vm.Edit(new GpuEdit
+                        {
+                            Action = "add",
+                            KernelId = kernel.Id,
+                            Position = new(position.X, position.Y),
+                            Node = new GpuNode { Id = id, Op = GpuOp.ReadUniform, Type = entry.UniformType, Uniform = uniformKey }
+                        });
+                        SelectVisualNode(id);
+                    }
                 });
             }
         }

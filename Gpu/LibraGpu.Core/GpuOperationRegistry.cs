@@ -6,7 +6,7 @@ public enum TypePolicy
 {
     Literal, Attribute, Uniform, ArithmeticBroadcast, FloatUnary, VectorUnary, Length, Compose, Select, Random, Component,
     NumericUnary, FloatBroadcast, Dot, Cross, Distance, Remap, GradientNoise, FractalNoise, FlowMapSample, ScalarComparison, Identity,
-    ReadById, ReadByIdFound
+    ReadById, ReadByIdFound, EmitterShape
 }
 public sealed record GpuInputDescriptor(string Id, GpuType DefaultType, IReadOnlyList<double> DefaultValue,
     bool OptionalInDsl = false, double? Minimum = null, double? Maximum = null);
@@ -47,10 +47,12 @@ public static class GpuOperationRegistry
         if (d.Op == GpuOp.Smoothstep) inputs = [Input("edge0", GpuType.Float), Input("edge1", GpuType.Float, 1), Input("value", GpuType.Float, 0.5)];
         if (d.Op == GpuOp.FCurve) inputs = [Input("time", GpuType.Float, 0)];
         if (d.Op == GpuOp.Ease) inputs = [Input("t", GpuType.Float, 0), Input("type", GpuType.Float, 0)];
+        if (d.Op == GpuOp.EmitterBox) inputs = [Input("halfExtents", GpuType.Float3, 1)];
+        if (d.Op is GpuOp.EmitterSphere or GpuOp.EmitterCircle) inputs = [Input("radius", GpuType.Float, 1)];
         if (d.Op is GpuOp.Div or GpuOp.Mod or GpuOp.Pow) inputs = [Input("a", GpuType.Float), Input("b", GpuType.Float, 1)];
         return d with
         {
-            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", _ => d.Op.ToString() },
+            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", GpuOp.EmitterBox => "Emitter Box", GpuOp.EmitterSphere => "Emitter Sphere", GpuOp.EmitterCircle => "Emitter Circle", _ => d.Op.ToString() },
             DslName = d.Op == GpuOp.SampleFlowMap ? "sampleFlowMap" : d.Op.ToString().ToLowerInvariant(),
             Inputs = Array.AsReadOnly(inputs)
         };
@@ -85,7 +87,10 @@ public static class GpuOperationRegistry
             new(GpuOp.Reroute,1,1,TypePolicy.Identity),
             new(GpuOp.ReadAttributeById,1,1,TypePolicy.ReadById),
             new(GpuOp.ReadParticleFound,1,1,TypePolicy.ReadByIdFound),
-            new(GpuOp.Ease,2,2,TypePolicy.FloatBroadcast)
+            new(GpuOp.Ease,2,2,TypePolicy.FloatBroadcast),
+            new(GpuOp.EmitterBox,1,1,TypePolicy.EmitterShape),
+            new(GpuOp.EmitterSphere,1,1,TypePolicy.EmitterShape),
+            new(GpuOp.EmitterCircle,1,1,TypePolicy.EmitterShape)
         }.Select(Describe).ToDictionary(x => x.Op));
 
     public static bool TryInferType(GpuOp op, IReadOnlyList<GpuType> inputs, out GpuType result)
@@ -97,7 +102,7 @@ public static class GpuOperationRegistry
         result = d.Policy switch
         {
             TypePolicy.Length or TypePolicy.Random or TypePolicy.Component or TypePolicy.Dot or TypePolicy.Distance or TypePolicy.GradientNoise => GpuType.Float,
-            TypePolicy.Cross => GpuType.Float3,
+            TypePolicy.Cross or TypePolicy.EmitterShape => GpuType.Float3,
             TypePolicy.FractalNoise => op == GpuOp.CurlNoise ? GpuType.Float3 : GpuType.Float,
             TypePolicy.FlowMapSample => inputs[0],
             TypePolicy.ScalarComparison or TypePolicy.ReadByIdFound => GpuType.Bool,
@@ -137,6 +142,8 @@ public static class GpuOperationRegistry
             TypePolicy.ScalarComparison => result == GpuType.Bool && inputs.All(type => type == GpuType.Float),
             TypePolicy.ReadById => inputs.Count == 1 && IsIdInput(inputs[0]),
             TypePolicy.ReadByIdFound => result == GpuType.Bool && inputs.Count == 1 && IsIdInput(inputs[0]),
+            TypePolicy.EmitterShape => result == GpuType.Float3 && inputs.Count == 1 &&
+                inputs[0] == (op == GpuOp.EmitterBox ? GpuType.Float3 : GpuType.Float),
             _ => false
         };
     }

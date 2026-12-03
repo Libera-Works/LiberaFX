@@ -286,11 +286,17 @@ public partial class GpuWorkspaceView
         items.Add(("deltaTime", "DeltaTime", GpuType.Float, true));
         items.Add(("time", "Time", GpuType.Float, true));
         items.Add(("emitterPosition", "Emitter Position", GpuType.Float3, true));
+        items.Add(("emitterDeltaPosition", "Emitter Delta Position", GpuType.Float3, true));
         items.Add(("particleId", "Particle ID", GpuType.Float, true));
         for (var row = 0; row < 4; row++)
         {
             var key = $"emitterRow{row}";
             items.Add((key, LocalizationService.Shared.Get("Gpu.Uniform." + key), GpuType.Float4, true));
+        }
+        for (var row = 0; row < 4; row++)
+        {
+            var key = $"emitterDeltaRow{row}";
+            items.Add((key, $"Emitter Delta Row {row}", GpuType.Float4, true));
         }
 
         foreach (var (key, labelText, type, isUniform) in items)
