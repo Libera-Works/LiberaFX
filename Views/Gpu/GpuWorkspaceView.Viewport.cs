@@ -250,8 +250,12 @@ public partial class GpuWorkspaceView : UserControl
                 TypeChoice.SelectedItem is GpuType type ? type : GpuType.Float, new(position.X, position.Y)).Id));
             return item;
         }).ToArray();
-        var quickAdd = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.AddNode") + " (Search…)" };
+        var quickAdd = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.AddNode") + "…" };
         quickAdd.Click += (_, _) => OpenQuickSearch(position);
+        var arrange = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.Arrange") };
+        arrange.Click += (_, _) => OnArrange(this, new());
+        var frameAll = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.FrameAll") };
+        frameAll.Click += (_, _) => OnFrameAll(this, new());
         var remove = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.Delete"), IsEnabled = _selectedNodes.Count > 0 };
         remove.Click += (_, _) => DeleteSelection();
         var copy = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.Copy"), IsEnabled = _selectedNodes.Count > 0 };
@@ -263,6 +267,9 @@ public partial class GpuWorkspaceView : UserControl
         menuItems.Add(quickAdd);
         menuItems.Add(add);
         menuItems.Add(new Separator());
+        menuItems.Add(arrange);
+        menuItems.Add(frameAll);
+        menuItems.Add(new Separator());
         menuItems.Add(copy);
         menuItems.Add(cut);
         menuItems.Add(paste);
@@ -271,13 +278,16 @@ public partial class GpuWorkspaceView : UserControl
         NodeCanvas.ContextMenu.Open(NodeCanvas);
     }
 
-    private void OpenQuickSearch(Point position)
+    private void OpenQuickSearch(Point position) => OpenQuickSearchCore(position, null, null);
+
+    private void OpenQuickSearchCore(Point position, string? pendingSourceId = null, GpuType? pendingSourceType = null)
     {
-        if (Workspace is not { Kernel: not null } vm) return;
+        if (Workspace is not { Kernel: { } kernel } vm) return;
         var items = vm.Palette
             .Where(op => op.Op is not (GpuOp.ReadAttribute or GpuOp.ReadUniform))
+            .Where(op => pendingSourceId is null || op.MaxInputs > 0)
             .ToArray();
-        var search = new TextBox { PlaceholderText = "Search GPU node…" };
+        var search = new TextBox { PlaceholderText = pendingSourceId is null ? "Search GPU node…" : "Search & connect…" };
         var list = new ListBox
         {
             MaxHeight = 240,
@@ -306,10 +316,25 @@ public partial class GpuWorkspaceView : UserControl
             var idx = list.SelectedIndex;
             if (idx >= 0 && idx < filtered.Length)
             {
-                var op = filtered[idx].Op;
+                var descriptor = filtered[idx];
                 popup.IsOpen = false;
-                Run(() => SelectVisualNode(vm.Add(op,
-                    TypeChoice.SelectedItem is GpuType type ? type : GpuType.Float, new(position.X, position.Y)).Id));
+                Run(() =>
+                {
+                    var inferredType = InferNodeTypeForConnection(descriptor, pendingSourceType);
+                    var created = vm.Add(descriptor.Op, inferredType, new(position.X, position.Y));
+                    if (pendingSourceId is not null)
+                    {
+                        vm.Edit(new()
+                        {
+                            Action = "connect",
+                            KernelId = kernel.Id,
+                            NodeId = created.Id,
+                            SourceId = pendingSourceId,
+                            Input = 0
+                        });
+                    }
+                    SelectVisualNode(created.Id);
+                });
             }
         }
         search.KeyDown += (_, e) =>
@@ -340,6 +365,17 @@ public partial class GpuWorkspaceView : UserControl
         };
         popup.Opened += (_, _) => search.Focus();
         popup.IsOpen = true;
+    }
+
+    private static GpuType InferNodeTypeForConnection(GpuOperationDescriptor descriptor, GpuType? sourceType)
+    {
+        if (sourceType is { } st)
+        {
+            var probeInputs = Enumerable.Repeat(st, Math.Max(1, descriptor.MinInputs)).ToArray();
+            if (GpuOperationRegistry.TryInferType(descriptor.Op, probeInputs, out var inferred))
+                return inferred;
+        }
+        return GpuType.Float;
     }
     private void DeleteSelection()
     {

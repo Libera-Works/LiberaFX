@@ -250,43 +250,42 @@ public partial class GpuWorkspaceView : UserControl
             }
             CapacityLabel.Text = LocalizationService.Shared.Get(fluid ? "Fluid.CellCount" : "Gpu.Capacity");
             Capacity.IsEnabled = ApplyCapacityButton.IsEnabled = !fluid;
-            PaletteBorder.IsVisible = fluid || vm.Kernel is null;
-            TypeChoiceLabel.IsVisible = TypeChoice.IsVisible = !fluid && vm.Kernel is not null;
-            FutureTextureButton.IsVisible = !fluid;
+            PaletteBorder.IsVisible = fluid;
+            TypeChoiceLabel.IsVisible = TypeChoice.IsVisible = false;
+            FutureTextureButton.IsVisible = false;
             BackButton.Content = LocalizationService.Shared.Get(vm.Kernel is null ? "Gpu.Close" : "Gpu.FlowBack");
             FlowScroll.IsVisible = fluid || vm.Kernel is null;
             KernelTabs.IsVisible = !fluid && vm.Kernel is not null;
             Palette.Children.Clear();
-            AddSimulationModeControl(vm);
             if (fluid)
             {
+                AddSimulationModeControl(vm);
                 BuildFluidFlow();
                 AddTopologyDraftNotice(vm);
             }
             else if (vm.Kernel is null)
             {
+                BuildFlow();
+                AddSimulationModeControl(vm);
+                var addStageRow = new StackPanel
+                {
+                    Orientation = Avalonia.Layout.Orientation.Horizontal,
+                    Spacing = 6,
+                    Margin = new Thickness(0, 8, 0, 0),
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center
+                };
                 foreach (var kind in new[] { FlowKind.Spawn, FlowKind.Update, FlowKind.RenderBillboard })
                 {
-                    var button = Button(kind.ToString(), () => vm.AddFlow(kind));
-                    button.IsEnabled = kind == FlowKind.RenderBillboard || !vm.State.Program.Flow.Any(f => f.Kind == kind);
-                    Palette.Children.Add(button);
+                    var enabled = kind == FlowKind.RenderBillboard || !vm.State.Program.Flow.Any(f => f.Kind == kind);
+                    if (!enabled) continue;
+                    var button = Button("+ " + kind, () => vm.AddFlow(kind));
+                    button.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+                    addStageRow.Children.Add(button);
                 }
-                BuildFlow();
+                if (addStageRow.Children.Count > 0) FlowPanel.Children.Add(addStageRow);
             }
             else
             {
-                foreach (var op in vm.Palette)
-                {
-                    if (op.Op is GpuOp.ReadAttribute or GpuOp.ReadUniform) continue;
-                    var opButton = Button("+ " + OperationDisplayName(op.Op), () => AddPaletteNode(vm, op.Op));
-                    ToolTip.SetTip(opButton, OpDescription(op.Op));
-                    AttachPaletteDrag(opButton, op.Op);
-                    Palette.Children.Add(opButton);
-                }
-                Palette.Children.Add(Button(LocalizationService.Shared.Get("Gpu.AddAttributeWrite"), () =>
-                {
-                    Status.Text = LocalizationService.Shared.Get("Gpu.SelectValueNodeHint");
-                }));
                 BuildGraph();
                 _displayedText = vm.Text;
                 KernelText.Text = _displayedText;

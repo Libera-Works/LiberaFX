@@ -140,7 +140,8 @@ public partial class GpuWorkspaceView : UserControl
         var n = vm.Kernel?.Nodes.FirstOrDefault(n => n.Id == _selection);
         SelectionLabel.Text = n is null ? LocalizationService.Shared.Get("Gpu.SelectVisualNode") : NodeDisplayName(n);
         ToolTip.SetTip(SelectionLabel, n?.Id);
-        WritesSeparator.IsVisible = WritesHeading.IsVisible = WritesPanel.IsVisible = BindingsPanel.IsVisible = n is null;
+        WritesSeparator.IsVisible = WritesHeading.IsVisible = WritesPanel.IsVisible = false;
+        BindingsPanel.IsVisible = n is null && vm.Kernel is null;
         if (n is null) return;
         var type = new ComboBox
         {
@@ -556,6 +557,8 @@ public partial class GpuWorkspaceView : UserControl
         if (LiberaFx.Models.Graph.ParticleTopology.Read(vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId)?.Parameters) is not null)
             DiagnosticText.Text += (DiagnosticText.Text.Length == 0 ? "" : "\n") +
                LocalizationService.Shared.Get("Particle.TopologyDraftWarning");
+        var hasDiagnostics = !string.IsNullOrWhiteSpace(DiagnosticText.Text);
+        DiagnosticsSeparator.IsVisible = DiagnosticsHeading.IsVisible = DiagnosticText.IsVisible = hasDiagnostics;
     }
     private void BuildBindings()
     {
@@ -779,6 +782,19 @@ public partial class GpuWorkspaceView : UserControl
                 UpdateSelectionStyles(); BuildInspector();
             }
             else if (shortcuts.Matches("graph.search", e)) OpenQuickSearch(_viewport.LastPointer ?? _pastePosition);
+            else if (e.KeyModifiers == KeyModifiers.None && Workspace?.Kernel is not null &&
+                e.Key is Key.Add or Key.Subtract or Key.Multiply or Key.Divide)
+            {
+                var op = e.Key switch
+                {
+                    Key.Add => GpuOp.Add,
+                    Key.Subtract => GpuOp.Sub,
+                    Key.Multiply => GpuOp.Mul,
+                    _ => GpuOp.Div
+                };
+                var pos = _viewport.LastPointer ?? _pastePosition;
+                Run(() => SelectVisualNode(Workspace.Add(op, GpuType.Float, new(pos.X, pos.Y)).Id));
+            }
             else if (shortcuts.Matches("graph.frame", e)) OnFrame(sender, new());
             else if (shortcuts.Matches("graph.zoomIn", e)) OnZoomIn(sender, new());
             else if (shortcuts.Matches("graph.zoomOut", e)) OnZoomOut(sender, new());

@@ -110,6 +110,65 @@ public partial class GpuWorkspaceView : UserControl
                 portsGrid.Children.Add(outputRow);
                 panel.Children.Add(portsGrid);
 
+                if (n.Op == GpuOp.Constant && n.Type is GpuType.Float or GpuType.Bool)
+                {
+                    if (n.Type == GpuType.Bool)
+                    {
+                        var cb = new CheckBox
+                        {
+                            Content = "True",
+                            IsChecked = n.Value.Count > 0 && n.Value[0] != 0d,
+                            Margin = new Thickness(8, 0, 8, 4)
+                        };
+                        cb.IsCheckedChanged += (_, _) => Run(() =>
+                            vm.Edit(new() { Action = "update", KernelId = k.Id, Node = n with { Value = [cb.IsChecked == true ? 1d : 0d] } }));
+                        panel.Children.Add(cb);
+                    }
+                    else
+                    {
+                        var box = new TextBox
+                        {
+                            Text = (n.Value.Count > 0 ? n.Value[0] : 0d).ToString("G", CultureInfo.InvariantCulture),
+                            FontSize = 11,
+                            MinHeight = 22,
+                            Padding = new Thickness(6, 2),
+                            Margin = new Thickness(8, 0, 8, 4)
+                        };
+                        void CommitInline()
+                        {
+                            if (double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+                                Run(() => vm.Edit(new() { Action = "update", KernelId = k.Id, Node = n with { Value = [parsed] } }));
+                        }
+                        box.LostFocus += (_, _) => CommitInline();
+                        box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { CommitInline(); e.Handled = true; } };
+                        panel.Children.Add(box);
+                    }
+                }
+                else if (n.Op == GpuOp.Ease && n.Inputs.Count >= 2 &&
+                         k.Nodes.FirstOrDefault(src => src.Id == n.Inputs[1] && src.Op == GpuOp.Constant) is { } easeTypeNode &&
+                         LiberaFx.Models.Graph.GraphEnumDefinition.All.TryGetValue(
+                             Guid.Parse("74305ac1-91b2-4c33-8d44-00000000013a"), out var easingEnum))
+                {
+                    var currentType = easeTypeNode.Value.Count > 0 ? (int)Math.Round(easeTypeNode.Value[0]) : 0;
+                    var combo = new ComboBox
+                    {
+                        ItemsSource = easingEnum.Values.Select(v => v.Name).ToArray(),
+                        SelectedIndex = Math.Clamp(currentType, 0, easingEnum.Values.Count - 1),
+                        FontSize = 11,
+                        MinHeight = 22,
+                        Margin = new Thickness(8, 0, 8, 4),
+                        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
+                    };
+                    combo.SelectionChanged += (_, _) =>
+                    {
+                        if (combo.SelectedIndex < 0 || combo.SelectedIndex >= easingEnum.Values.Count) return;
+                        var nextVal = (double)easingEnum.Values[combo.SelectedIndex].Value;
+                        if (easeTypeNode.Value.Count > 0 && Math.Abs(easeTypeNode.Value[0] - nextVal) < 1e-6) return;
+                        Run(() => vm.Edit(new() { Action = "update", KernelId = k.Id, Node = easeTypeNode with { Value = [nextVal] } }));
+                    };
+                    panel.Children.Add(combo);
+                }
+
                 var footer = new TextBlock
                 {
                     Text = OperationDisplayName(n.Op),
@@ -522,10 +581,15 @@ public partial class GpuWorkspaceView : UserControl
             }));
             _wireSource = null;
         }
+        else if (clicked)
+        {
+            _wireSource = source.Model.Id;
+            Status.Text = LocalizationService.Shared.Get("Gpu.SelectTargetInput");
+        }
         else
         {
-            _wireSource = clicked ? source.Model.Id : null;
-            if (clicked) Status.Text = LocalizationService.Shared.Get("Gpu.SelectTargetInput");
+            _wireSource = null;
+            OpenQuickSearchCore(_viewport.ToGraphPoint(point), source.Model.Id, source.Model.Type);
         }
         e.Handled = true;
     }

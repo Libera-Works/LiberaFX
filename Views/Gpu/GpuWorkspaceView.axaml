@@ -22,18 +22,14 @@
                               AutomationProperties.Name="{DynamicResource Text.Gpu.Compile}" />
           </StackPanel>
         </Border>
-        <Border Grid.Column="3" Background="Transparent" Padding="4" VerticalAlignment="Center"
-                ToolTip.Tip="{DynamicResource Text.Gpu.Status}">
-          <viewsControls:EditorIconView Icon="Info" />
-        </Border>
       </Grid>
     </Border>
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
-      <Border x:Name="PaletteBorder" Width="190" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource EffectBorderBrush}" Padding="8">
+      <Border x:Name="PaletteBorder" Width="190" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource EffectBorderBrush}" Padding="8" IsVisible="False">
         <ScrollViewer><StackPanel Spacing="6">
           <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Gpu.Palette}" />
-          <TextBlock x:Name="TypeChoiceLabel" Classes="editor-label" Text="{DynamicResource Text.Gpu.NewNodeType}" />
-          <ComboBox x:Name="TypeChoice" HorizontalAlignment="Stretch"
+          <TextBlock x:Name="TypeChoiceLabel" Classes="editor-label" Text="{DynamicResource Text.Gpu.NewNodeType}" IsVisible="False" />
+          <ComboBox x:Name="TypeChoice" HorizontalAlignment="Stretch" IsVisible="False"
                     ToolTip.Tip="{DynamicResource Text.Gpu.NewNodeTypeHint}" />
           <StackPanel x:Name="Palette" Spacing="3" />
           <Separator />
@@ -51,7 +47,7 @@
                               ToolTip.Tip="{DynamicResource Text.Gpu.Export}"
                               AutomationProperties.Name="{DynamicResource Text.Gpu.Export}" />
           </Grid>
-          <Button x:Name="FutureTextureButton" Classes="editor-action" IsEnabled="False" Content="{DynamicResource Text.Gpu.FutureTexture}"
+          <Button x:Name="FutureTextureButton" Classes="editor-action" IsEnabled="False" IsVisible="False" Content="{DynamicResource Text.Gpu.FutureTexture}"
                   ToolTip.Tip="{DynamicResource Text.Gpu.FutureHint}" />
         </StackPanel></ScrollViewer>
       </Border>
@@ -116,9 +112,9 @@
           <TextBlock x:Name="WritesHeading" Classes="editor-heading" Text="{DynamicResource Text.Gpu.Writes}" />
           <StackPanel x:Name="WritesPanel" Spacing="4" />
           <StackPanel x:Name="BindingsPanel" Spacing="4" />
-          <Separator />
-          <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Gpu.Diagnostics}" />
-          <TextBlock x:Name="DiagnosticText" TextWrapping="Wrap" Foreground="#ef7474" />
+          <Separator x:Name="DiagnosticsSeparator" IsVisible="False" />
+          <TextBlock x:Name="DiagnosticsHeading" Classes="editor-heading" Text="{DynamicResource Text.Gpu.Diagnostics}" IsVisible="False" />
+          <TextBlock x:Name="DiagnosticText" TextWrapping="Wrap" Foreground="#ef7474" IsVisible="False" />
         </StackPanel></ScrollViewer>
       </Border>
     </Grid>

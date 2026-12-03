@@ -147,7 +147,7 @@ public partial class GraphEditorView : UserControl
         };
         if (initial is null) return;
         (sender as ContextMenu)?.Close();
-        ShowNodeSearch(_pastePosition, initial);
+        ShowNodeSearchCore(_pastePosition, initial);
         e.Handled = true;
     }
 
@@ -155,7 +155,7 @@ public partial class GraphEditorView : UserControl
     {
         if (NodeSearchPopup.IsOpen || string.IsNullOrEmpty(e.Text) || char.IsControl(e.Text[0])) return;
         (sender as ContextMenu)?.Close();
-        ShowNodeSearch(_pastePosition, e.Text);
+        ShowNodeSearchCore(_pastePosition, e.Text);
         e.Handled = true;
     }
 
@@ -165,10 +165,12 @@ public partial class GraphEditorView : UserControl
     {
         source.Workspace.CancelConnection();
         _pendingSearchConnection = (source, sourcePortId);
-        ShowNodeSearch(position, keepPendingConnection: true);
+        ShowNodeSearchCore(position, keepPendingConnection: true);
     }
 
-    private void ShowNodeSearch(Point position, string? initialText = null, bool keepPendingConnection = false)
+    private void ShowNodeSearch(Point position) => ShowNodeSearchCore(position, null, false);
+
+    private void ShowNodeSearchCore(Point position, string? initialText = null, bool keepPendingConnection = false)
     {
         if (DataContext is GraphWorkspaceViewModel { IsReadOnly: true }) return;
         if (!keepPendingConnection) _pendingSearchConnection = null;

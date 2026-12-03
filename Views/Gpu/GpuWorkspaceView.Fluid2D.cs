@@ -27,7 +27,16 @@ public partial class GpuWorkspaceView
         };
         button.Name = "FluidModeButton";
         button.IsEnabled = !vm.Graph.IsReadOnly;
-        Palette.Children.Add(button);
+        if (fluid)
+        {
+            Palette.Children.Add(button);
+        }
+        else if (vm.Kernel is null)
+        {
+            button.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
+            button.Margin = new Thickness(0, 0, 0, 6);
+            FlowPanel.Children.Add(button);
+        }
     }
 
     private void BuildFluidFlow()
