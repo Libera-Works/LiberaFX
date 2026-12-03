@@ -414,10 +414,21 @@ public static class CpuParticleModuleLibrary
             inputDef.PortType, inputDef.PortCategory);
         var identityNode = new GraphNodeSnapshot(identityId, identityDef.Kind, "World Space (Identity)", 40, 240,
             identityDef.PortType, identityDef.PortCategory);
+        var gpuBaseNode = new GraphNodeSnapshot(particleId, particleDef.Kind, "GPU Particle", 360, 120,
+            particleDef.PortType, particleDef.PortCategory);
         var particleNode = isGpu
-            ? new GraphNodeSnapshot(particleId, particleDef.Kind, "GPU Particle", 360, 120,
-                particleDef.PortType, particleDef.PortCategory,
-                Parameters: Gpu.GpuParticleEditorService.InitialParameters(particleId))
+            ? gpuBaseNode with
+            {
+                Parameters =
+                [
+                    new NodeParameterSnapshot(
+                        Gpu.GpuParticleEditorService.ParameterId,
+                        "gpuState",
+                        JsonSerializer.SerializeToElement(
+                            Gpu.GpuParticleEditorService.ReadState(gpuBaseNode),
+                            Gpu.GpuParticleEditorService.Json))
+                ]
+            }
             : new GraphNodeSnapshot(particleId, particleDef.Kind, "CPU Particle", 360, 120,
                 particleDef.PortType, particleDef.PortCategory,
                 ChildGraph: CpuParticleSchema.CreateChild(particleDef.Kind));
