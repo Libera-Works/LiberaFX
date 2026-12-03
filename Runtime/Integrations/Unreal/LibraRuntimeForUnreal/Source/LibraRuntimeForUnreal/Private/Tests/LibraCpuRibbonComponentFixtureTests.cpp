@@ -1283,5 +1283,108 @@ bool FLibraCpuRibbonEditorPreviewTransferTest::RunTest(const FString&)
     TestEqual(TEXT("Stop clears active ribbon draw primitive"), effect->GetNativeDrawPrimitiveCount(), 0);
     return !HasAnyErrors();
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraUnifiedRibbonEditorPreviewTest,
+    "Libra.Runtime.Private.UnifiedRibbonEditorPreview",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::RequiresUser |
+    EAutomationTestFlags::NonNullRHI | EAutomationTestFlags::EngineFilter)
+
+bool FLibraUnifiedRibbonEditorPreviewTest::RunTest(const FString&)
+{
+    FString transferFile;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LibraUnifiedRibbonFile="), transferFile))
+    {
+        AddWarning(TEXT("SKIPPED: supply -LibraUnifiedRibbonFile=<path>."));
+        return true;
+    }
+
+    TArray<uint8> packageBytes;
+    if (!TestTrue(TEXT("Load unified LFXP v8 package bytes"),
+        FFileHelper::LoadFileToArray(packageBytes, *transferFile)) || packageBytes.IsEmpty())
+    {
+        return false;
+    }
+
+    auto* package = NewObject<ULibraSpawnableAsset>(GetTransientPackage());
+    if (!TestNotNull(TEXT("Transient ULibraSpawnableAsset"), package) ||
+        !TestEqual(TEXT("Standard SetPackageBytes accepts unified LFXP v8"),
+            package->SetPackageBytes(packageBytes), ELibraRuntimeResult::Ok))
+    {
+        return false;
+    }
+
+    if (!TestNotNull(TEXT("GEngine available"), GEngine))
+    {
+        return false;
+    }
+
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
+        .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
+        .ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::EditorPreview, false, NAME_None, nullptr,
+        true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("Isolated EditorPreview world"), world))
+    {
+        return false;
+    }
+    GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(world);
+    ON_SCOPE_EXIT { world->DestroyWorld(false); GEngine->DestroyWorldContext(world); };
+
+    auto* actor = world->SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor);
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+
+    auto* effect = NewObject<ULibraEffectComponent>(actor);
+    effect->bAutoPlay = false;
+    effect->bUseSharedSimulation = false;
+    effect->bExperimentalCpuRibbonMaterialPreview = true;
+    actor->AddInstanceComponent(effect);
+    effect->RegisterComponent();
+
+    if (!TestEqual(TEXT("EditorPreview accepts unified LFXP v8"),
+            effect->SetPackage(package), ELibraRuntimeResult::Ok) ||
+        !TestEqual(TEXT("EditorPreview plays unified LFXP v8"),
+            effect->Play(true), ELibraRuntimeResult::Ok))
+    {
+        AddError(effect->LastError);
+        return false;
+    }
+
+    for (auto frame = 0; frame < 4; ++frame)
+    {
+        effect->TickComponent(1.0f / 60.0f, LEVELTICK_All, nullptr);
+        if (!TestEqual(TEXT("Unified LFXP v8 frame succeeds"),
+            effect->LastResult, ELibraRuntimeResult::Ok))
+        {
+            AddError(effect->LastError);
+            return false;
+        }
+    }
+
+    TestTrue(TEXT("No runtime error reported"), effect->LastError.IsEmpty());
+    TestEqual(TEXT("One unified ribbon draw primitive is active"),
+        effect->GetNativeDrawPrimitiveCount(), 1);
+
+    TInlineComponentArray<UProceduralMeshComponent*> meshes(actor);
+    if (!TestEqual(TEXT("One UProceduralMeshComponent created for unified ribbon"), meshes.Num(), 1))
+    {
+        return false;
+    }
+
+    int32 totalVertices = 0;
+    for (int32 sectionIndex = 0; sectionIndex < meshes[0]->GetNumSections(); ++sectionIndex)
+    {
+        if (const FProcMeshSection* section = meshes[0]->GetProcMeshSection(sectionIndex))
+        {
+            totalVertices += section->ProcVertexBuffer.Num();
+        }
+    }
+    TestTrue(TEXT("Unified ribbon mesh generated non-zero vertices"), totalVertices > 0);
+
+    effect->Stop();
+    TestEqual(TEXT("Stop clears active primitives"), effect->GetNativeDrawPrimitiveCount(), 0);
+    return !HasAnyErrors();
+}
 #endif
 #endif

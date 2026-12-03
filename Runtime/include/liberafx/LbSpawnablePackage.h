@@ -86,6 +86,37 @@ struct SpawnablePackageSignalRoute final {
     std::array<std::uint8_t, 16> targetNodeId{};
 };
 
+struct SpawnablePackageRibbonProfileKey final {
+    double distance = 0.0;
+    double value = 1.0;
+    double inSlope = 0.0;
+    double outSlope = 0.0;
+    double inWeight = 0.0;
+    double outWeight = 0.0;
+    std::uint32_t interpolation = 0;
+};
+
+struct SpawnablePackageRibbonEntry final {
+    std::array<std::uint8_t, 16> topologyId{};
+    std::array<std::uint8_t, 16> systemId{};
+    std::array<std::uint8_t, 16> rendererId{};
+    std::array<std::uint8_t, 16> templateContainerId{};
+    std::uint8_t kind = 0; // 0=Chain, 1=Trail, 2=Spatial, 3=ShortestPath, 4=NeighborPropagation
+    std::uint8_t ribbonMode = 0; // 0=Single, 1=Cross
+    double widthScale = 1.0;
+    std::uint32_t trailMaxParticles = 0;
+    std::uint32_t trailMaxPoints = 0;
+    double trailMinDistance = 0.0;
+    bool waveEnabled = false;
+    double waveAmplitude = 0.0;
+    double waveDistanceCycles = 0.0;
+    double waveCyclesPerSecond = 0.0;
+    double wavePhaseCycles = 0.0;
+    std::vector<SpawnablePackageRibbonProfileKey> profileKeys;
+    std::array<std::uint8_t, 16> materialResourceId{};
+    std::string materialBinding;
+};
+
 struct SpawnablePackage final {
     std::uint32_t packageVersion = 0;
     bool autoDestroyWhenIdle = true;
@@ -103,6 +134,7 @@ struct SpawnablePackage final {
     std::vector<SpawnablePackageTemplate> templates;
     std::vector<SpawnablePackageDestroyRoute> destroyRoutes;
     std::vector<SpawnablePackageSignalRoute> signalRoutes;
+    std::vector<SpawnablePackageRibbonEntry> ribbonEntries;
 };
 
 // Loads an LFXP package without engine or JSON dependencies. The output changes

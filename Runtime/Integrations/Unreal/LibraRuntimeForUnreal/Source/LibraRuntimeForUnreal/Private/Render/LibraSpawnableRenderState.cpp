@@ -11,6 +11,8 @@
 #include "LibraProceduralMaterial.h"
 #include "LibraProceduralGpu.h"
 #include "LibraNativeRenderPrimitives.h"
+#include "Render/LibraCpuRibbonSceneRenderer.h"
+#include "Materials/Material.h"
 
 #include "LibraSpawnableComponent.h"
 #include "LibraSpawnableAsset.h"
@@ -353,6 +355,7 @@ struct FCpuParticleDraw
     bool bCustomMaterial = false;
     // Scene identity of the slot-0 custom material; empty otherwise.
     FString MaterialIdentity;
+    TArray<liberafx::SpawnablePackageRibbonEntry> RibbonEntries;
 };
 
 struct FFlexiblePlaneDraw
@@ -422,6 +425,8 @@ struct FInstance
     TArray<FDrawBatch> DrawBatches;
     TArray<TArray<TStrongObjectPtr<UMaterialInstanceDynamic>>> DrawMaterials;
     TArray<LibraCpuParticleRendering::FBatch> CpuDraws;
+    TMap<FGuid, TUniquePtr<FLibraCpuRibbonSceneRenderer>> UnifiedRibbons;
+    TMap<FGuid, TMap<uint64, TArray<FVector>>> UnifiedTrailHistory;
     TArray<TUniquePtr<FLibraFlexiblePlaneRenderer>> FlexiblePlanes;
     FLibraFlexiblePlaneHistoryScope FlexibleHistory;
     TArray<TStrongObjectPtr<ULibraGpuEffectRuntime>> Gpu;
@@ -2709,6 +2714,58 @@ struct FLibraSpawnableRenderState::FImpl
                 const auto ownerScale = FVector(drawWorld.GetScaledAxis(EAxis::X).Size(),
                     drawWorld.GetScaledAxis(EAxis::Y).Size(), drawWorld.GetScaledAxis(EAxis::Z).Size());
                 const auto count = static_cast<int32>(particleCount);
+                if (!system.RibbonEntries.IsEmpty())
+                {
+#if WITH_EDITOR
+                    TArray<liberafx::CpuParticleSnapshot> allParticles;
+                    allParticles.SetNumUninitialized(count);
+                    for (int32 offset = 0; offset < count; offset += 256)
+                    {
+                        const int32 chunk = FMath::Min(256, count - offset);
+                        SIZE_T written = 0;
+                        result = Owner.ReadCpuParticleBatch(
+                            instance->Container, instance->Id, system.Id, offset,
+                            allParticles.GetData() + offset, nullptr, chunk, written);
+                        if (result != ELibraRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
+                        {
+                            return Fail(TEXT("CPU ribbon particle batch read failed."));
+                        }
+                    }
+                    auto* previewMaterial = system.Material.IsValid()
+                        ? system.Material.Get()
+                        : UMaterial::GetDefaultMaterial(MD_Surface);
+                    if (previewMaterial)
+                    {
+                        for (const auto& ribbonEntry : system.RibbonEntries)
+                        {
+                            const FGuid topoGuid = Guid(ribbonEntry.topologyId);
+                            auto& rendererPtr = instance->UnifiedRibbons.FindOrAdd(topoGuid);
+                            if (!rendererPtr)
+                            {
+                                auto created = MakeUnique<FLibraCpuRibbonSceneRenderer>();
+                                FString ribbonError;
+                                if (!created->CreateMaterialPreview(Owner, *previewMaterial, 10240, 30720, ribbonError))
+                                {
+                                    return Fail(ribbonError);
+                                }
+                                rendererPtr = MoveTemp(created);
+                            }
+                            auto& trailHist = instance->UnifiedTrailHistory.FindOrAdd(topoGuid);
+                            FString publishError;
+                            const bool ribbonVisible = root->IsVisible() && (!Owner.GetOwner() || !Owner.GetOwner()->IsHidden());
+                            if (!rendererPtr->PublishUnifiedParticles(
+                                allParticles, drawWorld, ribbonVisible, ribbonEntry.widthScale,
+                                ribbonEntry.kind, ribbonEntry.ribbonMode, trailHist,
+                                ribbonEntry.trailMaxPoints, ribbonEntry.trailMinDistance,
+                                system.DrawScale, publishError))
+                            {
+                                return Fail(publishError);
+                            }
+                        }
+                    }
+#endif
+                    continue;
+                }
                 batch.Transforms.Reset();
                 batch.Colors.Reset();
                 batch.ParticleValues.Reset();
@@ -3176,6 +3233,21 @@ bool FLibraSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& packa
         auto id = Guid(entry.containerId);
         if (!id.IsValid() || Impl->Definitions.Contains(id)) return Impl->Fail(TEXT("Invalid rendering template identity."));
         Impl->Definitions.Add(id, MoveTemp(definition));
+    }
+    for (const auto& ribbonEntry : package.ribbonEntries)
+    {
+        const auto scopeId = Guid(ribbonEntry.templateContainerId);
+        const auto systemId = Guid(ribbonEntry.systemId);
+        if (auto* defPtr = Impl->Definitions.Find(scopeId); defPtr && *defPtr)
+        {
+            for (auto& cpuDraw : (*defPtr)->CpuParticles)
+            {
+                if (cpuDraw.Id == systemId)
+                {
+                    cpuDraw.RibbonEntries.Add(ribbonEntry);
+                }
+            }
+        }
     }
     return true;
 }
@@ -3916,6 +3988,7 @@ int32 FLibraSpawnableRenderState::NativeDrawPrimitiveCount() const
         {
             count += draw.IsValid() ? 1 : 0;
         }
+        count += instance->UnifiedRibbons.Num();
     }
     return count;
 }

@@ -96,28 +96,14 @@ internal sealed class GodotPackagePreviewSender
                 GpuProgramDeliveryService.Containers(publication.Graph).Any()
                 ? publication.Graph with { AutoDestroyWhenIdle = false }
                 : publication.Graph;
-            byte[] bytes;
-            if (hasCpuRibbon)
-            {
-                if (resources is null)
-                    throw new InvalidDataException("CPU Ribbon Live Preview requires an Unreal Resource Identity connection.");
-                if (CpuRibbonAuthoring.ContainsGpu(compileGraph))
-                    throw new InvalidDataException("Mixed CPU Ribbon + GPU Live Preview is not yet supported.");
-                var selection = CpuRibbonAuthoring.Collect(compileGraph);
-                bytes = CpuRibbonPackage.CompileEffectDelivery(
-                    selection.Projected, resources.Resolver, selection.Entries).Package;
-            }
-            else
-            {
-                var package = SpawnableGroupPackage.Compile(compileGraph, includePreviewSignalKeys: true,
-                    options: new VfxCompileOptions
-                    {
-                        IncludePreviewDebugDraw = publication.IncludePreviewDebugDraw &&
-                            publication.Playback?.DebugDrawStopped != true,
-                        HiddenPreviewNodeIds = publication.HiddenPreviewNodeIds
-                    }, resourceContext: resources);
-                bytes = SpawnableGroupPackageBinary.Serialize(package);
-            }
+            var package = SpawnableGroupPackage.Compile(compileGraph, includePreviewSignalKeys: true,
+                options: new VfxCompileOptions
+                {
+                    IncludePreviewDebugDraw = publication.IncludePreviewDebugDraw &&
+                        publication.Playback?.DebugDrawStopped != true,
+                    HiddenPreviewNodeIds = publication.HiddenPreviewNodeIds
+                }, resourceContext: resources);
+            var bytes = SpawnableGroupPackageBinary.Serialize(package);
             if (bytes.Length > MaxPackageBytes)
                 throw new InvalidDataException("Godot preview package exceeds the 16 MiB packet limit.");
             return CompiledPreviewProtocol.CreatePayload(publication, CompiledPreviewKind.Program, bytes, 0);

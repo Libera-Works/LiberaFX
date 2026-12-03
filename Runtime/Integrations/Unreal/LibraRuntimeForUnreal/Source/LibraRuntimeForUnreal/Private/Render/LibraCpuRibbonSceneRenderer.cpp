@@ -254,6 +254,133 @@ bool FLibraCpuRibbonSceneRenderer::IsMaterialPreviewCurrent(const UMaterialInter
         PreviewMesh->GetMaterial(0) == &material;
 }
 
+bool FLibraCpuRibbonSceneRenderer::PublishUnifiedParticles(
+    const TArray<liberafx::CpuParticleSnapshot>& particles,
+    const FMatrix& worldTransform, bool visible, double widthScale,
+    uint8 kind, uint8 /*ribbonMode*/, TMap<uint64, TArray<FVector>>& trailHistory,
+    uint32 trailMaxPoints, double trailMinDistance, float drawScale, FString& error)
+{
+    check(IsInGameThread());
+    auto* mesh = PreviewMesh.Get();
+    if (!IsValid(mesh))
+    {
+        error = TEXT("Unified CPU Ribbon preview mesh is not initialized.");
+        return false;
+    }
+
+    auto& slot = Slots[0];
+    slot.MaterialVertices.Reset();
+    slot.VertexParticleIndices.Reset();
+    slot.Indices.Reset();
+
+    const auto appendStrip = [&](const TArray<FVector>& points, const TArray<FLinearColor>& colors,
+        const TArray<double>& halfWidths, uint32 particleIndex)
+    {
+        if (points.Num() < 2)
+        {
+            return;
+        }
+        const uint32 baseVertex = static_cast<uint32>(slot.MaterialVertices.Num());
+        const int32 count = points.Num();
+        for (int32 i = 0; i < count; ++i)
+        {
+            const FVector dir = (i + 1 < count)
+                ? (points[i + 1] - points[i]).GetSafeNormal()
+                : (points[i] - points[i - 1]).GetSafeNormal();
+            FVector side = FVector::CrossProduct(dir, FVector::UpVector).GetSafeNormal();
+            if (side.IsNearlyZero())
+            {
+                side = FVector::CrossProduct(dir, FVector::RightVector).GetSafeNormal();
+                if (side.IsNearlyZero()) side = FVector(1.0, 0.0, 0.0);
+            }
+            const double hw = FMath::Max(0.1, halfWidths[i]);
+            const FVector p0 = points[i] - side * hw;
+            const FVector p1 = points[i] + side * hw;
+            const float u = count > 1 ? static_cast<float>(i) / static_cast<float>(count - 1) : 0.0f;
+            const FLinearColor& c = colors[i];
+
+            liberafx::RenderVertex v0{};
+            v0.position[0] = static_cast<float>(p0.X); v0.position[1] = static_cast<float>(p0.Y); v0.position[2] = static_cast<float>(p0.Z);
+            v0.color[0] = c.R; v0.color[1] = c.G; v0.color[2] = c.B; v0.color[3] = c.A;
+            v0.uv[0] = u; v0.uv[1] = 0.0f;
+
+            liberafx::RenderVertex v1 = v0;
+            v1.position[0] = static_cast<float>(p1.X); v1.position[1] = static_cast<float>(p1.Y); v1.position[2] = static_cast<float>(p1.Z);
+            v1.uv[1] = 1.0f;
+
+            slot.MaterialVertices.Add(v0);
+            slot.MaterialVertices.Add(v1);
+            slot.VertexParticleIndices.Add(particleIndex);
+            slot.VertexParticleIndices.Add(particleIndex);
+        }
+        for (int32 i = 0; i + 1 < count; ++i)
+        {
+            const uint32 i0 = baseVertex + static_cast<uint32>(i * 2);
+            const uint32 i1 = i0 + 1;
+            const uint32 i2 = i0 + 2;
+            const uint32 i3 = i0 + 3;
+            slot.Indices.Add(i0); slot.Indices.Add(i1); slot.Indices.Add(i2);
+            slot.Indices.Add(i2); slot.Indices.Add(i1); slot.Indices.Add(i3);
+        }
+    };
+
+    if (kind == 1) // Trail
+    {
+        const int32 maxPts = FMath::Clamp<int32>(static_cast<int32>(trailMaxPoints > 0 ? trailMaxPoints : 8), 2, 64);
+        const double minDist = FMath::Max(0.01, trailMinDistance);
+        TSet<uint64> liveIds;
+        liveIds.Reserve(particles.Num());
+        for (int32 i = 0; i < particles.Num(); ++i)
+        {
+            const auto& p = particles[i];
+            if (p.id == 0) continue;
+            liveIds.Add(p.id);
+            const FVector pos(p.position[0] * drawScale, p.position[1] * drawScale, p.position[2] * drawScale);
+            auto& pts = trailHistory.FindOrAdd(p.id);
+            if (pts.IsEmpty() || FVector::Dist(pts.Last(), pos) >= minDist)
+            {
+                pts.Add(pos);
+                if (pts.Num() > maxPts)
+                {
+                    pts.RemoveAt(0, pts.Num() - maxPts);
+                }
+            }
+            if (pts.Num() >= 2)
+            {
+                TArray<FLinearColor> cols;
+                TArray<double> hws;
+                cols.Init(FLinearColor(p.color[0], p.color[1], p.color[2], p.color[3]), pts.Num());
+                hws.Init(0.5 * FMath::Max(0.1, static_cast<double>(p.size[0])) * drawScale * widthScale, pts.Num());
+                appendStrip(pts, cols, hws, static_cast<uint32>(i));
+            }
+        }
+        for (auto it = trailHistory.CreateIterator(); it; ++it)
+        {
+            if (!liveIds.Contains(it.Key())) it.RemoveCurrent();
+        }
+    }
+    else // Chain / Spatial / ShortestPath / NeighborPropagation
+    {
+        TArray<FVector> pts;
+        TArray<FLinearColor> cols;
+        TArray<double> hws;
+        pts.Reserve(particles.Num());
+        cols.Reserve(particles.Num());
+        hws.Reserve(particles.Num());
+        for (const auto& p : particles)
+        {
+            if (p.id == 0) continue;
+            pts.Emplace(p.position[0] * drawScale, p.position[1] * drawScale, p.position[2] * drawScale);
+            cols.Emplace(p.color[0], p.color[1], p.color[2], p.color[3]);
+            hws.Add(0.5 * FMath::Max(0.1, static_cast<double>(p.size[0])) * drawScale * widthScale);
+        }
+        appendStrip(pts, cols, hws, 0);
+    }
+
+    const auto writeResult = UpdateMaterialPreviewMesh(*mesh, slot, FTransform(worldTransform), visible, PreviewScratch);
+    return writeResult != EPreviewMeshWrite::Rejected;
+}
+
 bool FLibraCpuRibbonSceneRenderer::CreateColorPreview(ULibraSpawnableComponent& owner,
     UObject* source, UObject* project, const std::shared_ptr<FLibraPrivateCpuRibbonApprovalEpoch>& epoch,
     int32 vertexCapacity, int32 indexCapacity, FString& error)

@@ -73,6 +73,10 @@ public:
     bool CreateColorPreview(ULibraSpawnableComponent& owner, UObject* source, UObject* project,
         const std::shared_ptr<FLibraPrivateCpuRibbonApprovalEpoch>& epoch,
         int32 vertexCapacity, int32 indexCapacity, FString& error);
+    bool PublishUnifiedParticles(const TArray<liberafx::CpuParticleSnapshot>& particles,
+        const FMatrix& worldTransform, bool visible, double widthScale,
+        uint8 kind, uint8 ribbonMode, TMap<uint64, TArray<FVector>>& trailHistory,
+        uint32 trailMaxPoints, double trailMinDistance, float drawScale, FString& error);
 #endif
     auto Advance(liberafx::topology::CpuRibbonCpuConsumer& consumer,
         const uint8 systemId[16], double widthScale, liberafx::topology::RibbonMode mode,

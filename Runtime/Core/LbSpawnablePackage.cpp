@@ -294,7 +294,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         !reader.readU32(reserved) || encodedHeaderSize != headerSize ||
         totalLength != byteCount || reserved != 0)
         return Result::InvalidBinary;
-    if ((formatVersion != 5 && formatVersion != 6) || packageVersion != 13)
+    if ((formatVersion != 5 && formatVersion != 6 && formatVersion != 8) || packageVersion != 13)
         return Result::UnsupportedBinary;
 
     try {
@@ -375,7 +375,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                 return Result::InvalidBinary;
             }
         }
-        if (formatVersion == 6)
+        if (formatVersion == 6 || formatVersion == 8)
         {
             if (!reader.readBoolean(package.dynamicEmissionKeepAlive))
                 return Result::InvalidBinary;
@@ -386,7 +386,45 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                     return Result::InvalidBinary;
                 anyDynamic = anyDynamic || item.dynamicEmissionKeepAlive;
             }
-            if (!anyDynamic) return Result::InvalidBinary;
+            if (formatVersion == 6 && !anyDynamic) return Result::InvalidBinary;
+        }
+        if (formatVersion == 8)
+        {
+            const auto readDouble = [&](double& value) {
+                auto bits = std::uint64_t{};
+                if (!reader.readU64(bits)) return false;
+                std::memcpy(&value, &bits, sizeof(value));
+                return std::isfinite(value);
+            };
+            if (!readList(reader, package.ribbonEntries, [&](SpawnablePackageRibbonEntry& entry) {
+                if (!reader.readGuid(entry.topologyId) ||
+                    !reader.readGuid(entry.systemId) ||
+                    !reader.readGuid(entry.rendererId) ||
+                    !reader.readGuid(entry.templateContainerId) ||
+                    !reader.readU8(entry.kind) || entry.kind > 4 ||
+                    !reader.readU8(entry.ribbonMode) || entry.ribbonMode > 1 ||
+                    !readDouble(entry.widthScale) || entry.widthScale < 0.0 || entry.widthScale > 10000.0 ||
+                    !reader.readU32(entry.trailMaxParticles) ||
+                    !reader.readU32(entry.trailMaxPoints) ||
+                    !readDouble(entry.trailMinDistance) ||
+                    !reader.readBoolean(entry.waveEnabled) ||
+                    !readDouble(entry.waveAmplitude) ||
+                    !readDouble(entry.waveDistanceCycles) ||
+                    !readDouble(entry.waveCyclesPerSecond) ||
+                    !readDouble(entry.wavePhaseCycles))
+                    return false;
+                if (!readList(reader, entry.profileKeys, [&](SpawnablePackageRibbonProfileKey& key) {
+                    return readDouble(key.distance) && readDouble(key.value) &&
+                        readDouble(key.inSlope) && readDouble(key.outSlope) &&
+                        readDouble(key.inWeight) && readDouble(key.outWeight) &&
+                        reader.readU32(key.interpolation) && key.interpolation <= 2;
+                }))
+                    return false;
+                return reader.readGuid(entry.materialResourceId) &&
+                    reader.readString(entry.materialBinding) &&
+                    entry.materialBinding.size() <= 2048;
+            }))
+                return Result::InvalidBinary;
         }
         if (reader.remaining() != 0)
         {

@@ -272,6 +272,20 @@ internal static class ParticleTopologyGraphTests
             new ResourceIdentitySnapshotProbe(new ResourceBindingSnapshot(1, project, true, [], [])));
         var (packageBytes, _) = CpuRibbonPackage.CompileEffectDelivery(selection.Projected, resolver, selection.Entries);
         Require(packageBytes.Length > 0, "Multi-topology CompileEffectDelivery must produce a non-empty LFRD 18 binary.");
+
+        // Unified LFXP v8: Ribbon + ordinary Sprite CPU Particle + OnStart in the same graph
+        var extraSpriteCpu = workspace.CreateNode(cpuKind, 300, 320);
+        var extraSpriteSnap = workspace.CreateSnapshot().Nodes.Single(n => n.Id == extraSpriteCpu.Id);
+        var mixedRoot = updatedRoot with
+        {
+            Nodes = updatedRoot.Nodes.Append(extraSpriteSnap).ToArray()
+        };
+        var unifiedPkg = SpawnableGroupPackage.Compile(mixedRoot);
+        Require(unifiedPkg.RibbonEntries.Count == 2,
+            $"Unified SpawnableGroupPackage must collect 2 RibbonEntries alongside ordinary CpuParticle, got {unifiedPkg.RibbonEntries.Count}.");
+        var unifiedBytes = SpawnableGroupPackageBinary.Serialize(unifiedPkg);
+        Require(unifiedBytes.Length > 0 && BitConverter.ToUInt16(unifiedBytes, 4) == 8,
+            "Unified package must serialize as LFXP format version 8.");
     }
 
     public static void WriteUeRibbonTransferFixture(string outputPath)
@@ -334,6 +348,39 @@ internal static class ParticleTopologyGraphTests
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         File.WriteAllBytes(fullPath, packageBytes);
         Console.WriteLine($"Wrote UE ribbon transfer fixture ({packageBytes.Length} bytes) to {fullPath}");
+    }
+
+    public static void WriteUeUnifiedRibbonFixture(string outputPath)
+    {
+        var cpuKind = GraphNodeDefinition.Core.Single(d => d.TypeName == "CpuParticle").Kind;
+        var matKind = GraphNodeDefinition.Core.Single(d => d.TypeName == "ProceduralMaterial").Kind;
+        var texKind = GraphNodeDefinition.Core.Single(d => d.TypeName == "ProceduralTexture").Kind;
+        var onStartKind = GraphNodeDefinition.Core.Single(d => d.Kind.Value == "OnStart").Kind;
+
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.CreateNode(onStartKind, 0, -120);
+        var tex = workspace.CreateNode(texKind, -200, 80);
+        var mat = workspace.CreateNode(matKind, 40, 80);
+        Require(workspace.TryConnectNodes(tex, mat, out var texErr, "texture0", "value"), $"Texture connect failed: {texErr}");
+        var ribbonCpu = workspace.CreateNode(cpuKind, 300, 80);
+        var matPort = ribbonCpu.InputPorts.First(p => p.PortType is "Material" or "ProceduralMaterial").Id;
+        Require(workspace.TryConnectNodes(mat, ribbonCpu, out var err, matPort, "value"), $"Material connect failed: {err}");
+        workspace.AddTopologyGraphNode(ribbonCpu, ParticleTopologyGraphNodeKind.Chain, "Chain");
+        // Also place an ordinary Sprite CPU Particle alongside the Ribbon CPU Particle + OnStart
+        var spriteCpu = workspace.CreateNode(cpuKind, 300, 320);
+        var spriteMatPort = spriteCpu.InputPorts.First(p => p.PortType is "Material" or "ProceduralMaterial").Id;
+        Require(workspace.TryConnectNodes(mat, spriteCpu, out var spriteMatErr, spriteMatPort, "value"),
+            $"Sprite material connect failed: {spriteMatErr}");
+
+        var package = SpawnableGroupPackage.Compile(workspace.CreateSnapshot());
+        Require(package.RibbonEntries.Count == 1, $"Expected 1 unified RibbonEntry, got {package.RibbonEntries.Count}.");
+        var bytes = SpawnableGroupPackageBinary.Serialize(package);
+        Require(bytes.Length > 0 && BitConverter.ToUInt16(bytes, 4) == 8, "Unified fixture must be LFXP v8.");
+
+        var fullPath = Path.GetFullPath(outputPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllBytes(fullPath, bytes);
+        Console.WriteLine($"Wrote UE unified LFXP v8 fixture ({bytes.Length} bytes) to {fullPath}");
     }
 
     private static void ExpectInvalid(Action action, string message)

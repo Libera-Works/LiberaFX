@@ -38,6 +38,35 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     public int WarmupFps { get; init; } = WarmupSettings.DefaultFps;
     public bool UsesExtendedCaptureInputs => Inputs.Count > 4 || Inputs.Sum(input => input.Width) > 16;
 }
+public sealed record SpawnableRibbonProfileKey(
+    double Distance,
+    double Value,
+    double InSlope,
+    double OutSlope,
+    double InWeight,
+    double OutWeight,
+    uint Interpolation);
+
+public sealed record SpawnableRibbonEntry(
+    Guid TopologyId,
+    Guid SystemId,
+    Guid RendererId,
+    Guid TemplateContainerId,
+    byte Kind,
+    byte RibbonMode,
+    double WidthScale,
+    uint TrailMaxParticles,
+    uint TrailMaxPoints,
+    double TrailMinDistance,
+    bool WaveEnabled,
+    double WaveAmplitude,
+    double WaveDistanceCycles,
+    double WaveCyclesPerSecond,
+    double WavePhaseCycles,
+    IReadOnlyList<SpawnableRibbonProfileKey> ProfileKeys,
+    Guid MaterialResourceId,
+    string MaterialBinding);
+
 public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<SpawnableTemplate> Templates)
 {
     public const int FormatVersion = 13;
@@ -62,6 +91,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     public byte[] RootRenderConfiguration { get; init; } = [];
     public IReadOnlyList<GraphNodeSnapshot> RootGpuContainers { get; init; } = [];
     public byte[] RootGpuPrograms { get; init; } = [];
+    public IReadOnlyList<SpawnableRibbonEntry> RibbonEntries { get; init; } = [];
     public static readonly Guid SignalPassthroughTypeId = Guid.Parse("989fa5b5-485f-4e75-8542-9c5500000001");
 
     public static Guid SignalTypeId(Guid containerId, GraphSnapshot child)
@@ -256,11 +286,90 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             DynamicEmissionKeepAlive = HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration) ||
                 HasPrivateRibbonEmission(rootBuild.Graph, privateRibbonPrograms),
             RootGpuContainers = CollectGpu(rootBuild.Graph).ToArray(),
-            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, ScopeRibbons(rootBuild.Graph))
+            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, ScopeRibbons(rootBuild.Graph)),
+            RibbonEntries = CollectUnifiedRibbonEntries(graph, resourceContext as ResourceIdentityRenderContext)
         };
         if (privateRibbonPrograms is not null && usedRibbonPrograms.Count != privateRibbonPrograms.Count)
             throw new InvalidDataException("A GPU Ribbon prototype does not belong to this effect.");
         return package;
+    }
+
+    private static IReadOnlyList<SpawnableRibbonEntry> CollectUnifiedRibbonEntries(
+        GraphSnapshot root, ResourceIdentityRenderContext? resourceContext)
+    {
+        var entries = new List<SpawnableRibbonEntry>();
+        void Visit(GraphSnapshot scope, Guid templateContainerId)
+        {
+            foreach (var node in scope.Nodes)
+            {
+                if (node.Kind == GraphNodeKind.SpawnableGroup && node.ChildGraph is { } child)
+                {
+                    Visit(child, node.Id);
+                    continue;
+                }
+                if (!CpuParticleSchema.IsContainer(node.Kind) || node.ChildGraph is not { } systemGraph)
+                    continue;
+                var topoGraph = ParticleTopologyGraph.ReadEffective(node.Parameters);
+                if (topoGraph is not { Nodes.Count: > 0 })
+                    continue;
+                var renderers = systemGraph.Nodes.Where(n => CpuParticleSchema.IsRenderer(n.Kind)).ToArray();
+                if (renderers.Length == 0) continue;
+
+                var usedRenderers = new HashSet<Guid>();
+                var legacy = ParticleTopology.Read(node.Parameters);
+                foreach (var topoNode in ParticleTopologyGraph.Schedule(topoGraph))
+                {
+                    var bound = renderers
+                        .Where(r => ParticleTopology.ReadRendererTopologyId(r.Parameters) == topoNode.TopologyId)
+                        .ToArray();
+                    if (bound.Length == 0 && topoGraph.Nodes.Count == 1 && renderers.Length == 1 &&
+                        ParticleTopology.ReadRendererTopologyId(renderers[0].Parameters) is null &&
+                        legacy is { Version: not ParticleTopology.CurrentVersion })
+                    {
+                        bound = [renderers[0]];
+                    }
+                    if (bound.Length == 0 || !usedRenderers.Add(bound[0].Id)) continue;
+
+                    var settings = ParticleTopologyGraph.ToAuthoredSettings(topoNode);
+                    byte kind = topoNode.Kind switch
+                    {
+                        ParticleTopologyGraphNodeKind.Trail => 1,
+                        ParticleTopologyGraphNodeKind.Spatial => 2,
+                        ParticleTopologyGraphNodeKind.ShortestPath => 3,
+                        ParticleTopologyGraphNodeKind.NeighborPropagation => 4,
+                        _ => 0
+                    };
+                    byte ribbonMode = settings.Ribbon == ParticleRibbonMode.Cross ? (byte)1 : (byte)0;
+                    var trail = kind == 1 ? (settings.TrailSettings ?? CpuRibbonTrailSettings.Default) : null;
+                    var wave = settings.WidthWave;
+                    var profileKeys = settings.WidthCurve?.Keys
+                        .Select(k => new SpawnableRibbonProfileKey(
+                            k.TimeSeconds, k.Value, k.InSlope, k.OutSlope, k.InWeight, k.OutWeight, (uint)k.Interpolation))
+                        .ToArray() ?? [];
+                    entries.Add(new SpawnableRibbonEntry(
+                        topoNode.TopologyId,
+                        node.Id,
+                        bound[0].Id,
+                        templateContainerId,
+                        kind,
+                        ribbonMode,
+                        settings.Width,
+                        (uint)(trail?.MaxParticles ?? 0),
+                        (uint)(trail?.MaxPoints ?? 0),
+                        trail?.MinDistance ?? 0.0,
+                        wave is not null,
+                        wave?.Amplitude ?? 0.0,
+                        wave?.DistanceCycles ?? 0.0,
+                        wave?.CyclesPerSecond ?? 0.0,
+                        wave?.PhaseCycles ?? 0.0,
+                        profileKeys,
+                        Guid.Empty,
+                        string.Empty));
+                }
+            }
+        }
+        Visit(root, Guid.Empty);
+        return entries;
     }
 
     private static bool HasDynamicEmission(byte[] cpuPrograms, byte[] renderConfiguration)

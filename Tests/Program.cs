@@ -144,6 +144,12 @@ internal static class Program
             LiberaFx.Tests.ParticleTopologyGraphTests.WriteUeRibbonTransferFixture(ueRibbonOutputPath);
             return;
         }
+        if (args is ["--write-ue-unified-ribbon-fixture", var ueUnifiedOutputPath])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ParticleTopologyGraphTests.WriteUeUnifiedRibbonFixture(ueUnifiedOutputPath);
+            return;
+        }
         if (args is ["--cpu-particles"])
         {
             InitializeIsolatedUi();

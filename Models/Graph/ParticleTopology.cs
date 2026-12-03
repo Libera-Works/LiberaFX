@@ -412,13 +412,9 @@ public static class ParticleTopology
     {
         if (CpuSpriteTopology.Read(parameters) is not null)
             throw new InvalidDataException(CpuSpriteTopology.UnsupportedMessage);
-        if (ParticleTopologyGraph.Read(parameters) is not null)
-            throw new InvalidDataException("The experimental CPU Ribbon diagnostic cannot use normal compilation or export.");
         var settings = Read(parameters);
-        if (settings is not null)
-            throw new InvalidDataException(settings.Version is DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion
-                ? "The experimental CPU Ribbon diagnostic cannot use normal compilation or export."
-                : UnsupportedMessage);
+        if (settings is { Version: CurrentVersion })
+            throw new InvalidDataException(UnsupportedMessage);
     }
 
     public static void RejectUnsupported(GraphSnapshot graph)
@@ -426,11 +422,10 @@ public static class ParticleTopology
         if (CpuParticleSchema.ContainsSharedRendererRoles(graph))
             throw new InvalidDataException("Experimental CPU Ribbon and Sprite role connections require their dedicated export.");
         CpuSpriteTopology.RejectUnsupported(graph);
-        var draft = EnumerateDrafts(graph).FirstOrDefault();
+        var draft = EnumerateDrafts(graph).FirstOrDefault(d =>
+            d.Backend == ParticleTopologyBackend.GPU || d.Settings.Version == CurrentVersion);
         if (draft is not null)
-            throw new InvalidDataException(draft.Settings.Version is DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion
-                ? $"The experimental CPU Ribbon diagnostic cannot use normal compilation or export. Particle node: {draft.NodeId:D}."
-                : $"{UnsupportedMessage} Particle node: {draft.NodeId:D}.");
+            throw new InvalidDataException($"{UnsupportedMessage} Particle node: {draft.NodeId:D}.");
     }
 
     public static IReadOnlyList<ParticleTopologyDraftDiagnostic> DescribeDrafts(GraphSnapshot graph) =>

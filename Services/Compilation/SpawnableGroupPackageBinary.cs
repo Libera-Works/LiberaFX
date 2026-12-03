@@ -10,6 +10,7 @@ public static class SpawnableGroupPackageBinary
 {
     private const ushort FormatVersion = 5;
     private const ushort DynamicEmissionFormatVersion = 6;
+    private const ushort UnifiedRibbonFormatVersion = 8;
     private const ushort HeaderSize = 24;
     private const int MaximumPackageBytes = 512 * 1024 * 1024;
     private const int MaximumBlobBytes = 256 * 1024 * 1024;
@@ -33,7 +34,10 @@ public static class SpawnableGroupPackageBinary
         writer.Write(Magic);
         var dynamicEmission = package.DynamicEmissionKeepAlive ||
             package.Templates.Any(template => template.DynamicEmissionKeepAlive);
-        writer.Write(dynamicEmission ? DynamicEmissionFormatVersion : FormatVersion);
+        var hasRibbons = package.RibbonEntries.Count > 0;
+        writer.Write(hasRibbons
+            ? UnifiedRibbonFormatVersion
+            : (dynamicEmission ? DynamicEmissionFormatVersion : FormatVersion));
         writer.Write(HeaderSize);
         writer.Write(0L);
         writer.Write(package.Version);
@@ -78,11 +82,46 @@ public static class SpawnableGroupPackageBinary
             WriteOptionalGuid(writer, template.ParentContainerId);
             WriteBlob(writer, template.CpuPrograms);
         }
-        if (dynamicEmission)
+        if (dynamicEmission || hasRibbons)
         {
             writer.Write(package.DynamicEmissionKeepAlive);
             foreach (var template in package.Templates)
                 writer.Write(template.DynamicEmissionKeepAlive);
+        }
+        if (hasRibbons)
+        {
+            WriteCount(writer, package.RibbonEntries.Count);
+            foreach (var entry in package.RibbonEntries)
+            {
+                WriteGuid(writer, entry.TopologyId);
+                WriteGuid(writer, entry.SystemId);
+                WriteGuid(writer, entry.RendererId);
+                WriteGuid(writer, entry.TemplateContainerId);
+                writer.Write(entry.Kind);
+                writer.Write(entry.RibbonMode);
+                writer.Write(BitConverter.DoubleToInt64Bits(entry.WidthScale));
+                writer.Write(entry.TrailMaxParticles);
+                writer.Write(entry.TrailMaxPoints);
+                writer.Write(BitConverter.DoubleToInt64Bits(entry.TrailMinDistance));
+                writer.Write(entry.WaveEnabled);
+                writer.Write(BitConverter.DoubleToInt64Bits(entry.WaveAmplitude));
+                writer.Write(BitConverter.DoubleToInt64Bits(entry.WaveDistanceCycles));
+                writer.Write(BitConverter.DoubleToInt64Bits(entry.WaveCyclesPerSecond));
+                writer.Write(BitConverter.DoubleToInt64Bits(entry.WavePhaseCycles));
+                WriteCount(writer, entry.ProfileKeys.Count);
+                foreach (var key in entry.ProfileKeys)
+                {
+                    writer.Write(BitConverter.DoubleToInt64Bits(key.Distance));
+                    writer.Write(BitConverter.DoubleToInt64Bits(key.Value));
+                    writer.Write(BitConverter.DoubleToInt64Bits(key.InSlope));
+                    writer.Write(BitConverter.DoubleToInt64Bits(key.OutSlope));
+                    writer.Write(BitConverter.DoubleToInt64Bits(key.InWeight));
+                    writer.Write(BitConverter.DoubleToInt64Bits(key.OutWeight));
+                    writer.Write(key.Interpolation);
+                }
+                WriteGuid(writer, entry.MaterialResourceId);
+                WriteString(writer, entry.MaterialBinding ?? string.Empty);
+            }
         }
 
         writer.Flush();
