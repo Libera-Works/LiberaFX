@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Globalization;
 using System.Text.Json;
 using Avalonia.Media;
@@ -214,6 +215,7 @@ public sealed class NodeParameterEditorViewModel : ObservableObject, IDisposable
             { Reject(MessageLocalization.Error(ex.Message)); }
         }, () => ShowPublish);
         MessageLocalization.Observe(this, static editor => editor.Refresh());
+        if (_exposed is null) _graph.Connections.CollectionChanged += OnGraphConnectionsChanged;
     }
 
     public string ValueText
@@ -421,10 +423,22 @@ public sealed class NodeParameterEditorViewModel : ObservableObject, IDisposable
 
     internal void ClearStatus() => Status = string.Empty;
 
+    private void OnGraphConnectionsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_disposed) return;
+        if (e.Action == NotifyCollectionChangedAction.Reset ||
+            (e.OldItems?.OfType<GraphConnectionViewModel>().Any(connection => connection.Target == _node) ?? false) ||
+            (e.NewItems?.OfType<GraphConnectionViewModel>().Any(connection => connection.Target == _node) ?? false))
+        {
+            Refresh();
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+        if (_exposed is null) _graph.Connections.CollectionChanged -= OnGraphConnectionsChanged;
         ClearStatus();
     }
 }

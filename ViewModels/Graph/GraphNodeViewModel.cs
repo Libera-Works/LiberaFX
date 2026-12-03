@@ -13,6 +13,8 @@ using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
+public sealed record GraphInputPortItem(GraphInputPortDefinition Port, NodeParameterEditorViewModel? Parameter);
+
 public sealed class GraphNodeViewModel : ObservableObject
 {
     public const double NodeWidth = 240;
@@ -203,6 +205,7 @@ public sealed class GraphNodeViewModel : ObservableObject
         else map[portId] = trimmed;
         _workspace.SetParameter(this, "customNames", JsonSerializer.SerializeToElement(JsonSerializer.Serialize(map)));
         OnPropertyChanged(nameof(InputPorts));
+        OnPropertyChanged(nameof(VisibleInputPortItems));
         OnPropertyChanged(nameof(OutputPorts));
         OnPropertyChanged(nameof(CpuCustomPinNames));
         RefreshAdvancedPresentation();
@@ -384,7 +387,10 @@ public sealed class GraphNodeViewModel : ObservableObject
             var needed = (left > 0 && right > 0)
                 ? Math.Max(left, right) * 2 + 28
                 : left + right + 28;
-            return Math.Clamp(Math.Ceiling(needed), NodeWidth, 520);
+            var minWidth = !HasConstantEditor && VisibleInputPortItems.Any(item => item.Parameter is not null)
+                ? 280.0
+                : NodeWidth;
+            return Math.Clamp(Math.Ceiling(needed), minWidth, 520);
         }
     }
 
@@ -505,6 +511,12 @@ public sealed class GraphNodeViewModel : ObservableObject
         IsAdvancedExpanded || !Definition.IsAdvancedInput(port.Id) ||
         _workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port.Id)).ToArray();
 
+    public IReadOnlyList<GraphInputPortItem> VisibleInputPortItems => VisibleInputPorts
+        .Select(port => new GraphInputPortItem(
+            port,
+            InlineParameters.FirstOrDefault(parameter => parameter.Id == port.Id)))
+        .ToArray();
+
     public IReadOnlyList<GraphOutputPortDefinition> VisibleOutputPorts => OutputPorts.Where(port =>
         IsAdvancedExpanded || !Definition.IsAdvancedOutput(port.Id) ||
         _workspace.Connections.Any(connection => connection.Source == this && connection.SourcePortId == port.Id)).ToArray();
@@ -545,6 +557,7 @@ public sealed class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(HasCustomOutputs));
         OnPropertyChanged(nameof(InputColumnSpan));
         OnPropertyChanged(nameof(VisibleInputPorts));
+        OnPropertyChanged(nameof(VisibleInputPortItems));
         OnPropertyChanged(nameof(VisibleOutputPorts));
         OnPropertyChanged(nameof(VisibleInlineParameters));
         OnPropertyChanged(nameof(ConnectedAdvancedInlineParameters));
@@ -880,6 +893,7 @@ public sealed class GraphNodeViewModel : ObservableObject
             .Select(parameter => new NodeParameterEditorViewModel(_workspace, this, parameter)).ToArray();
         OnPropertyChanged(nameof(InlineParameters));
         OnPropertyChanged(nameof(InputPorts));
+        OnPropertyChanged(nameof(VisibleInputPortItems));
         OnPropertyChanged(nameof(HasCustomInputs));
         OnPropertyChanged(nameof(HasLegacyInput));
         OnPropertyChanged(nameof(HasParameters));
@@ -917,6 +931,7 @@ public sealed class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(PortType));
         OnPropertyChanged(nameof(DisplayPortType));
         OnPropertyChanged(nameof(InputPorts));
+        OnPropertyChanged(nameof(VisibleInputPortItems));
         OnPropertyChanged(nameof(OutputPorts));
         OnPropertyChanged(nameof(RenderedWidth));
         OnPropertyChanged(nameof(HasCustomInputs));

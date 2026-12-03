@@ -138,6 +138,7 @@ public partial class GraphNodeView : UserControl
         if (e.PropertyName is nameof(GraphNodeViewModel.InputPorts) or
             nameof(GraphNodeViewModel.OutputPorts) or
             nameof(GraphNodeViewModel.VisibleInputPorts) or
+            nameof(GraphNodeViewModel.VisibleInputPortItems) or
             nameof(GraphNodeViewModel.VisibleOutputPorts) or
             nameof(GraphNodeViewModel.HasVisibleLegacyInput) or
             nameof(GraphNodeViewModel.HasPorts) or

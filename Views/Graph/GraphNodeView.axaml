@@ -136,20 +136,20 @@
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource EffectForegroundBrush}" />
                 </StackPanel>
-                <ItemsControl ItemsSource="{Binding VisibleInputPorts}" IsVisible="{Binding HasCustomInputs}"
+                <ItemsControl ItemsSource="{Binding VisibleInputPortItems}" IsVisible="{Binding HasCustomInputs}"
                               Grid.ColumnSpan="{Binding InputColumnSpan}"
                               HorizontalAlignment="Stretch" VerticalAlignment="Top">
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="graph:GraphInputPortDefinition">
+                        <DataTemplate DataType="vmGraph:GraphInputPortItem">
                             <StackPanel Spacing="0">
-                                <TextBlock Text="{Binding GroupHeader}"
-                                           IsVisible="{Binding HasGroupHeader}"
+                                <TextBlock Text="{Binding Port.GroupHeader}"
+                                           IsVisible="{Binding Port.HasGroupHeader}"
                                            FontSize="10" FontWeight="SemiBold"
                                            Margin="2,4,4,1"
                                            Foreground="{DynamicResource EffectMutedForegroundBrush}"
                                            TextTrimming="CharacterEllipsis" />
                                 <Grid ColumnDefinitions="18,*" ColumnSpacing="4" Height="24">
-                                    <Button Width="18" Height="18" Padding="0" Tag="{Binding}"
+                                    <Button Width="18" Height="18" Padding="0" Tag="{Binding Port}"
                                             Background="Transparent" Click="OnCustomInputClick">
                                         <Ellipse Width="9" Height="9"
                                                  HorizontalAlignment="Center"
@@ -157,15 +157,26 @@
                                                  IsHitTestVisible="False">
                                             <Ellipse.Fill>
                                                 <MultiBinding Converter="{StaticResource PortBrushConverter}">
-                                                    <Binding Path="Category" />
+                                                    <Binding Path="Port.Category" />
                                                     <Binding Path="$parent[viewsGraph:GraphNodeView].((vmGraph:GraphNodeViewModel)DataContext).PortBrush" />
                                                 </MultiBinding>
                                             </Ellipse.Fill>
                                         </Ellipse>
                                     </Button>
-                                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ToolTip}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Port.Name}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Port.ToolTip}" />
                                 </Grid>
+                                <Border Margin="18,0,4,4">
+                                    <Border.IsVisible>
+                                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                            <Binding Path="Parameter" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                                            <Binding Path="!Parameter.HasConnection" FallbackValue="False" />
+                                        </MultiBinding>
+                                    </Border.IsVisible>
+                                    <viewsControls:ParameterEditorHost DataContext="{Binding Parameter}"
+                                                                       Compact="True"
+                                                                       WrapVectorComponents="True" />
+                                </Border>
                             </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -311,11 +322,11 @@
                         <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
                                 <TextBlock Text="{Binding Name}"
+                                           VerticalAlignment="Center"
                                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                                <TextBlock Grid.Column="1" Text="{Binding InlineDisplayValue}"
-                                           ToolTip.Tip="{Binding InlineDisplayValue}"
-                                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
-                                           Foreground="{DynamicResource EffectForegroundBrush}" />
+                                <viewsControls:ParameterEditorHost Grid.Column="1"
+                                                                   Compact="True"
+                                                                   WrapVectorComponents="True" />
                             </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

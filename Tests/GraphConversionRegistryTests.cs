@@ -143,6 +143,18 @@ public static class GraphConversionRegistryTests
         workspace.CompleteConnection(breakTarget, "a");
         Require(workspace.Nodes.Count == beforeNodes && workspace.Connections.Count == beforeConnections,
             "Ambiguous conversions (e.g. FloatX3 -> Float) must not auto-insert a node.");
+
+        var addNode = workspace.CreateNode(new GraphNodeKind("Add"), x: 900, y: 120);
+        var aItem = addNode.VisibleInputPortItems.Single(item => item.Port.Id == "a");
+        Require(aItem.Parameter is { HasConnection: false, CanEditValue: true },
+            "Unconnected input pins with matching parameters must expose an editable inline parameter.");
+        var scalar = workspace.CreateNode(GraphNodeKind.Float, x: 700, y: 120);
+        Require(workspace.TryConnectNodes(scalar, addNode, out _, targetPortId: "a"),
+            "Connecting scalar to Add.a must succeed.");
+        Require(aItem.Parameter!.HasConnection && !aItem.Parameter.CanEditValue,
+            "Connecting an input pin must immediately update Parameter.HasConnection/CanEditValue.");
+        Require(workspace.History.Undo() && !aItem.Parameter.HasConnection && aItem.Parameter.CanEditValue,
+            "Undoing a connection must immediately restore Parameter.HasConnection=false.");
     }
 
     private static void VerifyExternalDefinitions()
