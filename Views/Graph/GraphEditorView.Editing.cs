@@ -163,6 +163,7 @@ public partial class GraphEditorView : UserControl
 
     internal void ShowNodeSearchForPendingOutput(GraphNodeViewModel source, string? sourcePortId, Point position)
     {
+        source.Workspace.CancelConnection();
         _pendingSearchConnection = (source, sourcePortId);
         ShowNodeSearch(position, keepPendingConnection: true);
     }

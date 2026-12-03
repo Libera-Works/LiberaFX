@@ -157,7 +157,7 @@ public sealed class GraphNodeViewModel : ObservableObject
     // These are authored sources. Keep old relay connections readable in saved projects,
     // but do not offer an input connector on new constant/event nodes.
     public bool HasLegacyInput => HasPorts && Definition.InputPorts is null &&
-        BaseDefinition.Kind.Value is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool" or "Signal");
+        BaseDefinition.Kind.Value is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool" or "Signal" or "OwnerMatrix");
     public bool HasVisibleLegacyInput => HasLegacyInput && (IsAdvancedExpanded ||
         !Definition.IsAdvancedInput(null) || _workspace.Connections.Any(c => c.Target == this && c.TargetPortId is null));
     public bool HasCustomInputs => HasPorts && Definition.InputPorts is { Count: > 0 };

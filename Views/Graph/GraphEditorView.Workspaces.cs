@@ -60,7 +60,6 @@ public partial class GraphEditorView
         _gpuWorkspace.PropertyChanged += OnSpecializedVisibilityChanged;
         SpecializedWorkspace.Content = _gpuWorkspace;
         SpecializedWorkspace.IsVisible = true;
-        _gpuWorkspace.IsVisible = true;
         _gpuWorkspace.Open(_specializedDocument!, nodeId);
         _gpuWorkspace.Workspace!.Refreshed += RefreshSpecializedBreadcrumbs;
         RefreshSpecializedBreadcrumbs(this, EventArgs.Empty);
@@ -74,7 +73,6 @@ public partial class GraphEditorView
         _proceduralWorkspace.PropertyChanged += OnSpecializedVisibilityChanged;
         SpecializedWorkspace.Content = _proceduralWorkspace;
         SpecializedWorkspace.IsVisible = true;
-        _proceduralWorkspace.IsVisible = true;
         // Open closes an earlier session before making the workspace visible.
         _proceduralWorkspace.Open(_specializedDocument!, nodeId);
         RefreshSpecializedBreadcrumbs(this, EventArgs.Empty);
