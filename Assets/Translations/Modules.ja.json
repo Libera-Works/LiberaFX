@@ -128,5 +128,11 @@
   "Modules.MeshShell.Description": "メッシュ表面位置を法線方向に Thickness Min〜Max の範囲でオフセットし、厚みを持たせます。",
   "Modules.Inputs.MeshShell": "Surface Position (Vector3), Surface Normal (Vector3), Thickness Min (Float), Thickness Max (Float)",
   "Modules.Outputs.MeshShell": "Position (Vector3)",
+  "Modules.WorldCpuParticle.Name": "ワールド CPU パーティクル (World CPU Particle)",
+  "Modules.WorldCpuParticle.Description": "Owner Matrix → Emitter Matrix と Identity → Draw Matrix を接続済みの編集可能なグラフグループです。発生点がオーナーに追従しつつ、発生済みパーティクルはワールド空間に留まります。",
+  "Modules.WorldGpuParticle.Name": "ワールド GPU パーティクル (World GPU Particle)",
+  "Modules.WorldGpuParticle.Description": "Owner Matrix → Emitter Matrix と Identity → Draw Matrix を接続済みの編集可能なグラフグループです。発生点がオーナーに追従しつつ、発生済みパーティクルはワールド空間に留まります。",
+  "Modules.Inputs.WorldParticle": "なし（ダブルクリックして内部グラフを直接編集できます）",
+  "Modules.Outputs.WorldParticle": "なし（ワールド空間に直接パーティクルを描画します）",
   "Modules.Units.InitialPosition": "位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。"
 }

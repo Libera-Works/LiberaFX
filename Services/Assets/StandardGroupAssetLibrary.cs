@@ -23,6 +23,7 @@ public sealed record StandardGroupMetadata(
     IReadOnlyList<StandardGroupParameterMetadata> Parameters)
 {
     public bool Legacy { get; init; }
+    public bool EditableInstance { get; init; }
 }
 
 /// <summary>

@@ -120,6 +120,7 @@ internal static class StandardModuleTests
             throw new InvalidOperationException("A built-in group asset was editable in place.");
 
         VerifyCompiledModules(catalog, positionAsset, root, exportNativeFixtures);
+        VerifyEditableWorldParticleModules(catalog);
         VerifyExtensionRegistration(catalog, positionAsset, nodeList);
 
         var projectLibraryDirectory = Path.Combine(root, "project-groups");
@@ -393,6 +394,22 @@ internal static class StandardModuleTests
             var lanes = bindings.Count == 4 ? expected.Skip(row * 4).Take(4).ToArray() : expected;
             writer.WriteLine($"{seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} {index} {lanes.Length} " +
                 string.Join(" ", lanes.Select(value => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture))));
+        }
+    }
+
+    private static void VerifyEditableWorldParticleModules(GroupAssetCatalog catalog)
+    {
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager(), catalog);
+        foreach (var id in new[] { CpuParticleModuleLibrary.WorldCpuParticleId, CpuParticleModuleLibrary.WorldGpuParticleId })
+        {
+            var group = workspace.CreateGroupAssetNode(id, 120, 100);
+            if (group.GroupAsset is not null || !workspace.EnterGraph(group))
+                throw new InvalidOperationException($"Editable standard module {id} did not open as an editable Graph Group instance.");
+            if (!workspace.Nodes.Any(n => n.Kind.Value == "OwnerMatrix") ||
+                !workspace.Connections.Any(c => c.TargetPortId == "emitterMatrix") ||
+                !workspace.Connections.Any(c => c.TargetPortId == "drawMatrix"))
+                throw new InvalidOperationException($"Editable world particle module {id} is missing OwnerMatrix/emitterMatrix/drawMatrix wiring.");
+            workspace.NavigateToGraph(0);
         }
     }
 

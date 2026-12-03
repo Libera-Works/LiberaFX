@@ -19,6 +19,8 @@ public static class CpuParticleModuleLibrary
     public static readonly Guid TorusLocationId = Guid.Parse("29000000-0000-4000-8000-000000000012");
     public static readonly Guid ConeLocationId = Guid.Parse("29000000-0000-4000-8000-000000000013");
     public static readonly Guid MeshShellId = Guid.Parse("29000000-0000-4000-8000-000000000014");
+    public static readonly Guid WorldCpuParticleId = Guid.Parse("29000000-0000-4000-8000-000000000015");
+    public static readonly Guid WorldGpuParticleId = Guid.Parse("29000000-0000-4000-8000-000000000016");
 
     public static bool TryCreate(Guid id, out GroupAsset asset)
     {
@@ -80,6 +82,16 @@ public static class CpuParticleModuleLibrary
         if (id == MeshShellId)
         {
             asset = new GroupAsset(5, id, "Mesh Shell", 1, true, CreateMeshShell()) { Origin = GroupAssetOrigin.Standard };
+            return true;
+        }
+        if (id == WorldCpuParticleId)
+        {
+            asset = new GroupAsset(5, id, "World CPU Particle", 1, true, CreateWorldCpuParticle()) { Origin = GroupAssetOrigin.Standard };
+            return true;
+        }
+        if (id == WorldGpuParticleId)
+        {
+            asset = new GroupAsset(5, id, "World GPU Particle", 1, true, CreateWorldGpuParticle()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         asset = null!;
@@ -378,6 +390,44 @@ public static class CpuParticleModuleLibrary
         var outPos = b.Binary("AddVector3", surfPos, delta, "Shell Position");
         b.OutputVec3("Position", outPos);
         return b.Build();
+    }
+
+    private static GraphSnapshot CreateWorldCpuParticle() => CreateWorldParticle(isGpu: false);
+
+    private static GraphSnapshot CreateWorldGpuParticle() => CreateWorldParticle(isGpu: true);
+
+    private static GraphSnapshot CreateWorldParticle(bool isGpu)
+    {
+        var scope = isGpu ? "WorldGpuParticle" : "WorldCpuParticle";
+        static Guid DeterministicId(string key) =>
+            new(SHA256.HashData(Encoding.UTF8.GetBytes(key)).AsSpan(0, 16), true);
+
+        var ownerDef = GraphNodeDefinition.Find(new("OwnerMatrix"))!;
+        var identityDef = GraphNodeDefinition.Find(new("MatrixCompose"))!;
+        var particleDef = GraphNodeDefinition.Find(new(isGpu ? "GpuParticle" : "CpuParticle"))!;
+
+        var ownerId = DeterministicId($"LiberaFx.CpuModule.{scope}.OwnerMatrix");
+        var identityId = DeterministicId($"LiberaFx.CpuModule.{scope}.IdentityMatrix");
+        var particleId = DeterministicId($"LiberaFx.CpuModule.{scope}.{particleDef.Kind.Value}");
+
+        var ownerNode = new GraphNodeSnapshot(ownerId, ownerDef.Kind, "Owner Matrix", 40, 80,
+            ownerDef.PortType, ownerDef.PortCategory);
+        var identityNode = new GraphNodeSnapshot(identityId, identityDef.Kind, "World Space (Identity)", 40, 240,
+            identityDef.PortType, identityDef.PortCategory);
+        var particleNode = isGpu
+            ? new GraphNodeSnapshot(particleId, particleDef.Kind, "GPU Particle", 360, 120,
+                particleDef.PortType, particleDef.PortCategory,
+                Parameters: Gpu.GpuParticleEditorService.InitialParameters(particleId))
+            : new GraphNodeSnapshot(particleId, particleDef.Kind, "CPU Particle", 360, 120,
+                particleDef.PortType, particleDef.PortCategory,
+                ChildGraph: CpuParticleSchema.CreateChild(particleDef.Kind));
+
+        return new GraphSnapshot(
+            [ownerNode, identityNode, particleNode],
+            [
+                new GraphConnectionSnapshot(ownerId, particleId, "emitterMatrix", "value"),
+                new GraphConnectionSnapshot(identityId, particleId, "drawMatrix", "value")
+            ]);
     }
 
     private sealed class Builder(string scope)

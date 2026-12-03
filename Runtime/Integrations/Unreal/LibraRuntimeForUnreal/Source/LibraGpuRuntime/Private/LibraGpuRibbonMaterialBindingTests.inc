@@ -2,6 +2,7 @@
 // cache-revision checkpoint under independent review. Not a public test mode.
 // Binding snapshots are an UNCONNECTED prototype, not the cooked draw path.
 #include "Misc/CommandLine.h"
+#include "Misc/EngineVersionComparison.h"
 #include "Misc/Parse.h"
 #include "RHITextureReference.h"
 
@@ -11,7 +12,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuRibbonMaterialBindingDataTest,
 
 bool FLibraGpuRibbonMaterialBindingDataTest::RunTest(const FString&)
 {
-#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+#if !UE_VERSION_OLDER_THAN(5, 8, 0)
     auto source = TArray<uint8>{0, 1, 2, 3, 4, 5, 6, 7};
     auto destination = TArray<uint8>{99, 99, 99, 99, 99, 99, 99, 99};
     auto compact = FCompactUniformExpressionSet{};
@@ -200,7 +201,7 @@ bool FLibraGpuRibbonMaterialStreamingReferenceTest::RunTest(const FString&)
             }
             const auto frozen = low; // What the removed Begin snapshot would keep.
             commands.EnqueueLambda(
-#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+#if !UE_VERSION_OLDER_THAN(5, 8, 0)
                 FRHICommandListBase::EThreadFence::Enabled,
 #endif
                 TEXT("LibraGpu.CheckStreamingReferenceInitial"),
@@ -214,7 +215,7 @@ bool FLibraGpuRibbonMaterialStreamingReferenceTest::RunTest(const FString&)
             // Same reference-update operation used by FinalizeStreaming.
             commands.UpdateTextureReference(reference, high);
             commands.EnqueueLambda(
-#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+#if !UE_VERSION_OLDER_THAN(5, 8, 0)
                 FRHICommandListBase::EThreadFence::Enabled,
 #endif
                 TEXT("LibraGpu.CheckStreamingReferenceHigh"),
@@ -226,7 +227,7 @@ bool FLibraGpuRibbonMaterialStreamingReferenceTest::RunTest(const FString&)
                 });
             commands.UpdateTextureReference(reference, low);
             commands.EnqueueLambda(
-#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+#if !UE_VERSION_OLDER_THAN(5, 8, 0)
                 FRHICommandListBase::EThreadFence::Enabled,
 #endif
                 TEXT("LibraGpu.CheckStreamingReferenceLow"),

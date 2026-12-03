@@ -416,5 +416,35 @@
     "backendKey": "Modules.Backend.GenericPortable",
     "keywords": ["mesh", "shell", "thickness", "volume", "surface", "メッシュ", "厚み", "殻"],
     "parameters": []
+  },
+  {
+    "id": "29000000-0000-4000-8000-000000000015",
+    "nameKey": "Modules.WorldCpuParticle.Name",
+    "descriptionKey": "Modules.WorldCpuParticle.Description",
+    "categoryKey": "Modules.Category.Emitter",
+    "phaseKey": "Modules.Phase.Initialize",
+    "unitsKey": "Modules.Units.InitialPosition",
+    "inputsKey": "Modules.Inputs.WorldParticle",
+    "outputsKey": "Modules.Outputs.WorldParticle",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "editableInstance": true,
+    "keywords": ["world", "cpu", "particle", "owner", "emitter", "matrix", "ワールド", "パーティクル"],
+    "parameters": []
+  },
+  {
+    "id": "29000000-0000-4000-8000-000000000016",
+    "nameKey": "Modules.WorldGpuParticle.Name",
+    "descriptionKey": "Modules.WorldGpuParticle.Description",
+    "categoryKey": "Modules.Category.Emitter",
+    "phaseKey": "Modules.Phase.Initialize",
+    "unitsKey": "Modules.Units.InitialPosition",
+    "inputsKey": "Modules.Inputs.WorldParticle",
+    "outputsKey": "Modules.Outputs.WorldParticle",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "editableInstance": true,
+    "keywords": ["world", "gpu", "particle", "owner", "emitter", "matrix", "ワールド", "パーティクル"],
+    "parameters": []
   }
 ]
