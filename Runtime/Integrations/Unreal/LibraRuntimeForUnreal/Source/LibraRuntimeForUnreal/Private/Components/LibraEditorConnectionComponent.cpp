@@ -33,6 +33,7 @@ struct FLibraEditorConnectionState final
     int64 lastValueSequence = -1;
     double lastValueTime = 0;
     double nextFeedback = 0;
+    FVector previewMotionOffset = FVector::ZeroVector;
     FString lastTransportStatus;
 };
 
@@ -46,6 +47,31 @@ bool ApplyControl(FLibraEditorConnectionState& state, const liberafx::liveprevie
     if (!FJsonSerializer::Deserialize(reader, object) || !object || !object->TryGetStringField(TEXT("type"), type))
     {
         return false;
+    }
+    if (type == TEXT("preview_motion"))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* offsetValues = nullptr;
+        if (object->Values.Num() != 2 || !object->TryGetArrayField(TEXT("offset"), offsetValues) ||
+            !offsetValues || offsetValues->Num() != 3)
+        {
+            return false;
+        }
+        double coords[3] = { 0.0, 0.0, 0.0 };
+        for (int32 index = 0; index < 3; ++index)
+        {
+            if (!(*offsetValues)[index] || !(*offsetValues)[index]->TryGetNumber(coords[index]) ||
+                !FMath::IsFinite(coords[index]) || FMath::Abs(coords[index]) > 1000.0)
+            {
+                return false;
+            }
+        }
+        const auto nextOffset = FVector(coords[0] * 100.0, coords[2] * 100.0, coords[1] * 100.0);
+        if (auto target = state.target.Get())
+        {
+            target->SetRelativeLocation(target->GetRelativeLocation() - state.previewMotionOffset + nextOffset);
+            state.previewMotionOffset = nextOffset;
+        }
+        return true;
     }
     if (type != TEXT("watch_values"))
     {
@@ -291,7 +317,15 @@ auto ULibraEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messag
             type == TEXT("preview_reset") && object->Values.Num() == 1)
         {
             state->pendingEvaluation = false;
-            if (auto target = state->target.Get()) target->Stop();
+            if (auto target = state->target.Get())
+            {
+                if (!state->previewMotionOffset.IsZero())
+                {
+                    target->SetRelativeLocation(target->GetRelativeLocation() - state->previewMotionOffset);
+                    state->previewMotionOffset = FVector::ZeroVector;
+                }
+                target->Stop();
+            }
             return true;
         }
         return ApplyControl(*state, frame);
