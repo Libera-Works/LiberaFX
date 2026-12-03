@@ -1,6 +1,7 @@
 #pragma once
 
 #include "MaterialShader.h"
+#include "MaterialDomain.h"
 #include "Materials/Material.h"
 #include "SceneView.h"
 #include "ShaderParameterStruct.h"

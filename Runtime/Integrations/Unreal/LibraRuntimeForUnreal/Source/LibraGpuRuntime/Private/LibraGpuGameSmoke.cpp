@@ -1,3 +1,5 @@
+#include "CoreMinimal.h"
+
 #if !UE_BUILD_SHIPPING
 
 #include "Components/SceneComponent.h"

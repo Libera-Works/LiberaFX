@@ -154,9 +154,14 @@ bool FLibraCpuDirectAdmissionMechanicsTest::RunTest(const FString&)
         const auto unaffected = MakeShared<FLibraPrivateCpuRibbonScene, ESPMode::ThreadSafe>();
         affected->material = std::make_shared<FMaterialLease>();
         unaffected->material = std::make_shared<FMaterialLease>();
+#if WITH_EDITOR
         affected->material->colorPreview = true;
         affected->material->previewSource = source;
         affected->material->previewProject = otherSource;
+#else
+        affected->material->source.Reset(source);
+        affected->material->project.Reset(otherSource);
+#endif
         unaffected->material->source.Reset(otherSource);
         affected->material->approval.Epoch = CreatePrivateCpuRibbonApprovalEpoch(11);
         affected->material->approval.Revision = 11;

@@ -9,6 +9,7 @@
 #include "GlobalShader.h"
 #include "HAL/PlatformProperties.h"
 #include "Materials/Material.h"
+#include "MaterialDomain.h"
 #include "Materials/MaterialRenderProxy.h"
 #include "Misc/CoreDelegates.h"
 #include "MultiGPU.h"
