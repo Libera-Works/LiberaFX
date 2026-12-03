@@ -519,12 +519,12 @@ internal static class GpuParticleEditorTests
         var oversizedGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var oversizedNode = GpuParticleEditorService.Create(oversizedGraph);
         GpuParticleEditorService.Apply(oversizedGraph, oversizedNode.Id,
-            [new() { Action = "capacity", Capacity = 65 }, new() { Action = "spawn-rate", SpawnRate = 10 }]);
+            [new() { Action = "capacity", Capacity = 1_000_001 }, new() { Action = "spawn-rate", SpawnRate = 10 }]);
         GpuParticleEditorService.EnableRibbonDiagnostic(oversizedGraph, oversizedNode.Id);
         oversizedGraph.SelectNode(oversizedNode);
         using (var oversizedPane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(oversizedGraph)))
             Check(oversizedPane.ShowGpuTrailCapacityWarning && !oversizedPane.CanChangeGpuRibbonTrail,
-                "The inspector explains why a capacity above 64 cannot become a Trail.");
+                "The inspector explains why a capacity above 1,000,000 cannot become a Trail.");
 
         var history = new UndoRedoManager();
         var graph = new GraphWorkspaceViewModel(history);

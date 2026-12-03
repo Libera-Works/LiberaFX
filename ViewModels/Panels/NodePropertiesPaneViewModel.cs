@@ -841,9 +841,9 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     public bool HasGpuRibbonTrail => HasGpuRibbonDiagnostic && _node is { } node &&
         GpuParticleEditorService.ReadState(node).RibbonTrail is not null;
     public bool CanChangeGpuRibbonTrail => ShowGpuRibbonDiagnostic && CanChangeRibbonMode &&
-        _node is { } node && (HasGpuRibbonTrail || GpuParticleEditorService.ReadState(node).Program.Capacity <= 64);
+        _node is { } node && (HasGpuRibbonTrail || GpuParticleEditorService.ReadState(node).Program.Capacity <= 1_000_000);
     public bool ShowGpuTrailCapacityWarning => HasGpuRibbonDiagnostic && !HasGpuRibbonTrail &&
-        _node is { } node && GpuParticleEditorService.ReadState(node).Program.Capacity > 64;
+        _node is { } node && GpuParticleEditorService.ReadState(node).Program.Capacity > 1_000_000;
     public string GpuTrailAction => LocalizationService.Shared.Get(HasGpuRibbonTrail ? "Gpu.Trail.UseChain" : "Gpu.Trail.UseTrail");
     public string GpuTrailCapacity => _node is { } node && ShowGpuRibbonDiagnostic
         ? GpuParticleEditorService.ReadState(node).Program.Capacity.ToString(CultureInfo.InvariantCulture) : "";

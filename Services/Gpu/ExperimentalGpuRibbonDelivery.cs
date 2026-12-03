@@ -80,7 +80,8 @@ internal static class ExperimentalGpuRibbonDelivery
             color = "ParticleRgba", engine = "Unreal", bindingFormat = binding.Binding.Format,
             bindingValue = binding.Binding.Value, materialContract = MaterialContract
         };
-        if (state.RibbonTrail is not null || state.RibbonWidthProfile is not null)
+        var topologyGraphPlan = GpuParticleEditorService.CompileTopologyGraphPlan(system);
+        if (state.RibbonTrail is not null || state.RibbonWidthProfile is not null || topologyGraphPlan is not null)
         {
             if (state.RibbonWidthProfile is { } profile)
                 GpuRibbonWidthValidation.Validate(profile, state.RibbonWidthWave);
@@ -91,6 +92,8 @@ internal static class ExperimentalGpuRibbonDelivery
             extended["widthWave"] = JsonSerializer.SerializeToNode(state.RibbonWidthWave, Json);
             if (state.RibbonTrail is not null)
                 extended["trail"] = JsonSerializer.SerializeToNode(state.RibbonTrail, Json);
+            if (topologyGraphPlan is not null)
+                extended["topologyGraphPlan"] = JsonSerializer.SerializeToNode(topologyGraphPlan, Json);
             descriptor = extended;
         }
         if (shared is not null)

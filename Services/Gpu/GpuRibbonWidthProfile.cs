@@ -22,10 +22,10 @@ internal static class GpuRibbonWidthValidation
 
     internal static void ValidateTrail(GpuRibbonTrailSettings trail, uint capacity)
     {
-        if (trail is null || capacity is < 1 or > 64 || trail.MaxParticles != capacity ||
-            trail.MaxPoints is < 2 or > 8 || !FloatValue(trail.MinDistance) ||
+        if (trail is null || capacity is < 1 or > 1_000_000 || trail.MaxParticles != capacity ||
+            trail.MaxPoints is < 2 or > 1024 || !FloatValue(trail.MinDistance) ||
             trail.MinDistance < 0.0001 || trail.MinDistance > 10000)
-            throw new InvalidDataException("GPU Trail requires capacity 1..64, maxParticles equal to capacity, 2..8 points and finite minimum movement 0.0001..10000.");
+            throw new InvalidDataException("GPU Trail requires capacity 1..1000000, maxParticles equal to capacity, 2..1024 points and finite minimum movement 0.0001..10000.");
     }
 
     internal static void Validate(GpuRibbonWidthProfile profile, GpuRibbonWidthWave? wave)

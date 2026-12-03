@@ -49,7 +49,7 @@ public partial class GpuWorkspaceView : UserControl
                 },
                 SelectedIndex = isTrail ? 1 : 0,
                 IsEnabled = !vm.Graph.IsReadOnly && (draft is not null || hasRibbon) &&
-                    (isTrail || vm.State.Program.Capacity <= 64)
+                    (isTrail || vm.State.Program.Capacity <= 1_000_000)
             };
             typeCombo.SelectionChanged += (_, _) =>
             {
@@ -72,6 +72,37 @@ public partial class GpuWorkspaceView : UserControl
                 }
             };
             NodeInspector.Children.Add(typeCombo);
+            if (isTrail && hasRibbon && vm.State.RibbonTrail is { } trailSettings)
+            {
+                NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.GetOrDefault("Particle.TrailMaxPoints", "Trail Max Points") });
+                var pointsBox = new TextBox
+                {
+                    Text = trailSettings.MaxPoints.ToString(CultureInfo.InvariantCulture),
+                    IsEnabled = !vm.Graph.IsReadOnly
+                };
+                NodeInspector.Children.Add(pointsBox);
+                NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.GetOrDefault("Particle.TrailMinDistance", "Trail Min Distance") });
+                var distBox = new TextBox
+                {
+                    Text = trailSettings.MinDistance.ToString(CultureInfo.InvariantCulture),
+                    IsEnabled = !vm.Graph.IsReadOnly
+                };
+                NodeInspector.Children.Add(distBox);
+                var applyTrail = Button(LocalizationService.Shared.Get("Fluid.Apply"), () => Run(() =>
+                {
+                    if (!int.TryParse(pointsBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pts) ||
+                        !double.TryParse(distBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var dist))
+                        throw new ArgumentException("Invalid Trail settings.");
+                    GpuParticleEditorService.SetRibbonTrail(vm.Graph, vm.ContainerId,
+                        new((int)vm.State.Program.Capacity, pts, dist));
+                }));
+                applyTrail.IsEnabled = !vm.Graph.IsReadOnly;
+                NodeInspector.Children.Add(applyTrail);
+            }
+            var editDag = Button(LocalizationService.Shared.GetOrDefault("Particle.EditTopologyDag", "Edit Topology DAG"), () =>
+                this.FindAncestorOfType<LiberaFx.Views.Graph.GraphEditorView>()?.OpenTopologyWorkspace(vm.Graph, vm.ContainerId));
+            editDag.IsEnabled = !vm.Graph.IsReadOnly;
+            NodeInspector.Children.Add(editDag);
             return;
         }
         if (_selectedRenderFlow is { } spawnFlowId &&
