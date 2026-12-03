@@ -70,6 +70,7 @@ public sealed class CompiledRegisterKernel
     public IReadOnlyList<InstructionMapping> Mappings { get; }
     internal CompiledRegisterKernel(KernelGraph k, IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<AttributeDeclaration> attributes)
     {
+        k = GpuCompiler.MaterializeUnconnectedDefaults(k);
         var customLayout = ParticleAbi.ComputeExtendedLayout(attributes);
         CustomFloatStride = (uint)customLayout.FloatStride;
         KernelId = k.Id; Stage = k.Stage;

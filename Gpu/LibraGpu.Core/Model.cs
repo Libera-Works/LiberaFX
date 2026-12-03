@@ -144,6 +144,8 @@ public sealed record GpuNode
     public TextSpan? SourceSpan { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuCurveData? Curve { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<List<double>>? InputDefaults { get; init; }
 }
 public sealed record AttributeWrite(string Id, string Attribute, string Value, TextSpan? SourceSpan = null);
 public sealed record FlowStep

@@ -18,6 +18,32 @@ namespace LiberaFx.Views.Gpu;
 
 public partial class GpuWorkspaceView : UserControl
 {
+    private static GpuNode WithInputDefault(GpuNode node, int inputIndex, IReadOnlyList<double> values)
+    {
+        var defaults = GpuOperationRegistry.GetDefaultInputs(node.Op, node.Type);
+        var list = new List<List<double>>(Math.Max(inputIndex + 1, node.InputDefaults?.Count ?? defaults.Count));
+        for (var i = 0; i < Math.Max(inputIndex + 1, Math.Max(node.Inputs.Count, defaults.Count)); i++)
+        {
+            if (i == inputIndex)
+            {
+                list.Add(values.ToList());
+            }
+            else if (node.InputDefaults is not null && i < node.InputDefaults.Count && node.InputDefaults[i].Count > 0)
+            {
+                list.Add(node.InputDefaults[i].ToList());
+            }
+            else if (i < defaults.Count)
+            {
+                list.Add(defaults[i].DefaultValue.ToList());
+            }
+            else
+            {
+                list.Add([0d]);
+            }
+        }
+        return node with { InputDefaults = list };
+    }
+
     private void BuildGraph()
     {
         var vm = Workspace!; var k = vm.Kernel!;
@@ -93,10 +119,39 @@ public partial class GpuWorkspaceView : UserControl
                     inputLabels[i] = PortLabel();
                     inputLabels[i].Margin = new Thickness(4, 0, 0, 0);
                     inputLabels[i].IsVisible = n.Op != GpuOp.Reroute;
-                    var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+                    var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
                     row.Children.Add(inputs[i]);
                     Grid.SetColumn(inputLabels[i], 1);
                     row.Children.Add(inputLabels[i]);
+                    if (n.Op != GpuOp.Reroute && n.Op != GpuOp.Constant &&
+                        string.IsNullOrEmpty(n.Inputs.ElementAtOrDefault(i)) &&
+                        !(n.Op == GpuOp.Ease && i == 1) &&
+                        GpuOperationRegistry.GetDefaultInputs(n.Op, n.Type).ElementAtOrDefault(i) is { DefaultType: GpuType.Float } inputDef)
+                    {
+                        var initialVal = n.InputDefaults is not null && i < n.InputDefaults.Count && n.InputDefaults[i].Count > 0
+                            ? n.InputDefaults[i][0]
+                            : (inputDef.DefaultValue.Count > 0 ? inputDef.DefaultValue[0] : 0d);
+                        var box = new TextBox
+                        {
+                            Text = initialVal.ToString("G", CultureInfo.InvariantCulture),
+                            Width = 52,
+                            FontSize = 10,
+                            MinHeight = 20,
+                            Padding = new Thickness(4, 1),
+                            Margin = new Thickness(4, 0, 0, 0),
+                            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+                        };
+                        void CommitDefault()
+                        {
+                            if (!double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ||
+                                !double.IsFinite(parsed)) return;
+                            Run(() => vm.Edit(new() { Action = "update", KernelId = k.Id, Node = WithInputDefault(n, input, [parsed]) }));
+                        }
+                        box.LostFocus += (_, _) => CommitDefault();
+                        box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { CommitDefault(); e.Handled = true; } };
+                        Grid.SetColumn(box, 2);
+                        row.Children.Add(box);
+                    }
                     inputsPanel.Children.Add(row);
                 }
 
@@ -145,28 +200,41 @@ public partial class GpuWorkspaceView : UserControl
                     }
                 }
                 else if (n.Op == GpuOp.Ease && n.Inputs.Count >= 2 &&
-                         k.Nodes.FirstOrDefault(src => src.Id == n.Inputs[1] && src.Op == GpuOp.Constant) is { } easeTypeNode &&
                          LiberaFx.Models.Graph.GraphEnumDefinition.All.TryGetValue(
                              Guid.Parse("74305ac1-91b2-4c33-8d44-00000000013a"), out var easingEnum))
                 {
-                    var currentType = easeTypeNode.Value.Count > 0 ? (int)Math.Round(easeTypeNode.Value[0]) : 0;
-                    var combo = new ComboBox
+                    var easeTypeNode = k.Nodes.FirstOrDefault(src => src.Id == n.Inputs[1] && src.Op == GpuOp.Constant);
+                    if (string.IsNullOrEmpty(n.Inputs[1]) || easeTypeNode is not null)
                     {
-                        ItemsSource = easingEnum.Values.Select(v => v.Name).ToArray(),
-                        SelectedIndex = Math.Clamp(currentType, 0, easingEnum.Values.Count - 1),
-                        FontSize = 11,
-                        MinHeight = 22,
-                        Margin = new Thickness(8, 0, 8, 4),
-                        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
-                    };
-                    combo.SelectionChanged += (_, _) =>
-                    {
-                        if (combo.SelectedIndex < 0 || combo.SelectedIndex >= easingEnum.Values.Count) return;
-                        var nextVal = (double)easingEnum.Values[combo.SelectedIndex].Value;
-                        if (easeTypeNode.Value.Count > 0 && Math.Abs(easeTypeNode.Value[0] - nextVal) < 1e-6) return;
-                        Run(() => vm.Edit(new() { Action = "update", KernelId = k.Id, Node = easeTypeNode with { Value = [nextVal] } }));
-                    };
-                    panel.Children.Add(combo);
+                        var currentType = easeTypeNode is not null
+                            ? (easeTypeNode.Value.Count > 0 ? (int)Math.Round(easeTypeNode.Value[0]) : 0)
+                            : (n.InputDefaults is not null && n.InputDefaults.Count > 1 && n.InputDefaults[1].Count > 0
+                                ? (int)Math.Round(n.InputDefaults[1][0]) : 0);
+                        var combo = new ComboBox
+                        {
+                            ItemsSource = easingEnum.Values.Select(v => v.Name).ToArray(),
+                            SelectedIndex = Math.Clamp(currentType, 0, easingEnum.Values.Count - 1),
+                            FontSize = 11,
+                            MinHeight = 22,
+                            Margin = new Thickness(8, 0, 8, 4),
+                            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
+                        };
+                        combo.SelectionChanged += (_, _) =>
+                        {
+                            if (combo.SelectedIndex < 0 || combo.SelectedIndex >= easingEnum.Values.Count) return;
+                            var nextVal = (double)easingEnum.Values[combo.SelectedIndex].Value;
+                            if (easeTypeNode is not null)
+                            {
+                                if (easeTypeNode.Value.Count > 0 && Math.Abs(easeTypeNode.Value[0] - nextVal) < 1e-6) return;
+                                Run(() => vm.Edit(new() { Action = "update", KernelId = k.Id, Node = easeTypeNode with { Value = [nextVal] } }));
+                            }
+                            else
+                            {
+                                Run(() => vm.Edit(new() { Action = "update", KernelId = k.Id, Node = WithInputDefault(n, 1, [nextVal]) }));
+                            }
+                        };
+                        panel.Children.Add(combo);
+                    }
                 }
 
                 var footer = new TextBlock

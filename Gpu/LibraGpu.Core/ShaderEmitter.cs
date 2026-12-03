@@ -13,6 +13,7 @@ internal static partial class ShaderEmitter
     private static partial Regex Identifier();
     internal static ShaderSource Emit(GpuProgram p, IReadOnlyList<KernelMetadata> kernels, ShaderFormat format, ShaderBindings b)
     {
+        p = GpuCompiler.MaterializeUnconnectedDefaults(p);
         var generatedFieldBuffer = format == ShaderFormat.UnityCompute && p.Resources.Any(resource => resource.FlowMap?.Coordinates == FlowMapCoordinates.GeneratedPlane);
         // Custom names are deliberately namespaced to prevent keyword/local/function collisions.
         if (!Identifier().IsMatch(b.ParticleBuffer ?? "") || !Identifier().IsMatch(b.UniformBuffer ?? "") ||

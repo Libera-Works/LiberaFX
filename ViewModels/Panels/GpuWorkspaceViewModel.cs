@@ -178,8 +178,6 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         if (op == GpuOp.Compose) descriptors = descriptors.Take(Math.Max(2, components)).ToArray();
         if (GpuOperationRegistry.TryInferType(op, descriptors.Select(d => d.DefaultType).ToArray(), out var inferred))
             type = inferred;
-        var defaults = descriptors.Select(d => new GpuNode { Id = "n_" + Guid.NewGuid().ToString("N"),
-            Op = GpuOp.Constant, Type = d.DefaultType, Value = d.DefaultValue.ToList() }).ToArray();
         if (op == GpuOp.ReadAttributeById)
         {
             var targetAttr = State.Program.Attributes.FirstOrDefault(a => a.Type == type)
@@ -198,20 +196,13 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
                 ? State.Program.Resources.FirstOrDefault(resource => resource.Kind == ResourceKind.FlowMap2D)?.Id
                 : null,
             Curve = op == GpuOp.FCurve ? GpuCurveData.DefaultLinear() : null,
-            Inputs = defaults.Select(d => d.Id).ToList()
+            Inputs = descriptors.Select(_ => "").ToList()
         };
         position ??= new(350, k.Nodes.Select(node => GetPosition(node).Y + GpuGraphLayout.NodeHeight(node))
             .DefaultIfEmpty(0).Max() + 60);
-        var edits = new List<GpuEdit>();
-        for (var i = 0; i < defaults.Length; i++)
-        {
-            edits.Add(new() { Action = "add", KernelId = k.Id, Node = defaults[i] });
-            edits.Add(new() { Action = "move", KernelId = k.Id, NodeId = defaults[i].Id,
-                Position = new(position.X - 280, position.Y + i * 105) });
-        }
-        edits.Add(new() { Action = "add", KernelId = k.Id, Node = n });
-        edits.Add(new() { Action = "move", KernelId = k.Id, NodeId = n.Id, Position = position });
-        Edit(edits[0], edits.Skip(1).ToArray());
+        Edit(
+            new GpuEdit { Action = "add", KernelId = k.Id, Node = n },
+            new GpuEdit { Action = "move", KernelId = k.Id, NodeId = n.Id, Position = position });
         return n;
     }
     public GpuPosition GetPosition(GpuNode node)

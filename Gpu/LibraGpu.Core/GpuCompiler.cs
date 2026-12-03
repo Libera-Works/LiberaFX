@@ -356,9 +356,20 @@ public static class GpuCompiler
             if (n.Inputs.Count < op.MinInputs || n.Inputs.Count > op.MaxInputs)
             { Add("Arity", "Wrong operation input count.", n.Id); continue; }
             var input = new List<GpuType>();
+            var defaultDescriptors = n.Op == GpuOp.Constant ? null : GpuOperationRegistry.GetDefaultInputs(n.Op, n.Type);
             for (int i = 0; i < n.Inputs.Count; i++)
             {
-                if (n.Inputs[i] is null || !nodes.TryGetValue(n.Inputs[i], out var referenced))
+                if (n.Inputs[i] == "" && defaultDescriptors is not null && i < defaultDescriptors.Count)
+                {
+                    input.Add(defaultDescriptors[i].DefaultType);
+                    if (n.InputDefaults is not null && i < n.InputDefaults.Count && n.InputDefaults[i] is { } overrideValues)
+                    {
+                        foreach (var v in overrideValues)
+                            if (!double.IsFinite(v))
+                                Add("Literal", "Unconnected input default must be finite.", n.Id, $"in{i}");
+                    }
+                }
+                else if (n.Inputs[i] is null || !nodes.TryGetValue(n.Inputs[i], out var referenced))
                     Add("UndefinedNode", "Undefined input reference.", n.Id, $"in{i}");
                 else input.Add(referenced.Type);
             }
@@ -447,5 +458,47 @@ public static class GpuCompiler
             foreach (var next in consumers[id]) if (--incoming[next] == 0) ready.Add(next);
         }
         return result;
+    }
+
+    internal static GpuProgram MaterializeUnconnectedDefaults(GpuProgram program)
+    {
+        if (!program.Kernels.Any(k => k.Nodes.Any(n => n.Inputs.Any(id => id == ""))))
+            return program;
+        return program with { Kernels = program.Kernels.Select(MaterializeUnconnectedDefaults).ToList() };
+    }
+
+    internal static KernelGraph MaterializeUnconnectedDefaults(KernelGraph k)
+    {
+        if (!k.Nodes.Any(n => n.Inputs.Any(id => id == "")))
+            return k;
+        var extra = new List<GpuNode>();
+        var updated = new List<GpuNode>(k.Nodes.Count);
+        foreach (var n in k.Nodes)
+        {
+            if (!n.Inputs.Any(id => id == ""))
+            {
+                updated.Add(n);
+                continue;
+            }
+            var defs = GpuOperationRegistry.GetDefaultInputs(n.Op, n.Type);
+            var inputs = new List<string>(n.Inputs);
+            for (var i = 0; i < inputs.Count; i++)
+            {
+                if (inputs[i] != "" || i >= defs.Count) continue;
+                var def = defs[i];
+                var constId = $"__default_{n.Id}_{i}";
+                var values = n.InputDefaults is not null && i < n.InputDefaults.Count && n.InputDefaults[i] is { Count: > 0 } custom
+                    ? custom.ToList()
+                    : def.DefaultValue.ToList();
+                var expectedCount = GpuOperationRegistry.Components(def.DefaultType);
+                while (values.Count < expectedCount) values.Add(0d);
+                if (values.Count > expectedCount) values = values.Take(expectedCount).ToList();
+                extra.Add(new GpuNode { Id = constId, Op = GpuOp.Constant, Type = def.DefaultType, Value = values });
+                inputs[i] = constId;
+            }
+            updated.Add(n with { Inputs = inputs, InputDefaults = null });
+        }
+        updated.AddRange(extra);
+        return k with { Nodes = updated };
     }
 }

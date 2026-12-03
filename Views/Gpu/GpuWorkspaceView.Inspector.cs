@@ -586,6 +586,27 @@ public partial class GpuWorkspaceView : UserControl
             vm.Edit(new() { Action = "initial-burst", InitialBurst = (uint)(initialBurst.Value ?? 0) }));
         BindingsPanel.Children.Add(initialBurst);
 
+        var customNameInput = new TextBox { Watermark = "Custom attribute name", IsEnabled = !vm.Graph.IsReadOnly };
+        var customTypeInput = new ComboBox
+        {
+            ItemsSource = new[] { GpuType.Float, GpuType.Float2, GpuType.Float3, GpuType.Float4 },
+            SelectedItem = GpuType.Float,
+            IsEnabled = !vm.Graph.IsReadOnly
+        };
+        BindingsPanel.Children.Add(customNameInput);
+        BindingsPanel.Children.Add(customTypeInput);
+        BindingsPanel.Children.Add(Button(LocalizationService.Shared.Get("Gpu.AddCustomAttribute"), () => Run(() =>
+        {
+            var rawName = customNameInput.Text?.Trim();
+            var attrName = !string.IsNullOrEmpty(rawName)
+                ? rawName
+                : Enumerable.Range(0, 10000)
+                    .Select(i => $"Custom{i}")
+                    .First(candidate => !vm.State.Program.Attributes.Any(a => a.Id == candidate));
+            var attrType = customTypeInput.SelectedItem is GpuType selected ? selected : GpuType.Float;
+            vm.Edit(new GpuEdit { Action = "attribute-add", Attribute = new AttributeDeclaration(attrName, attrType) });
+        })));
+
         BindingsPanel.Children.Add(Button(LocalizationService.Shared.Get("Gpu.AddFlowMap"), () =>
         {
             var resource = new ResourceDeclaration
