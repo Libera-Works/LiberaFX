@@ -241,7 +241,9 @@ bool FLibraCpuRibbonColorPreviewFixtureTest::RunTest(const FString&)
     effect->bAutoPlay = false;
     effect->Package = source;
     effect->PrivateRibbonProjectAuthority = project;
+#if WITH_EDITORONLY_DATA
     effect->bExperimentalCpuRibbonColorPreview = true;
+#endif
     actor->AddInstanceComponent(effect);
     effect->RegisterComponent();
     if (!world->GetGameViewport())

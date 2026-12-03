@@ -29,6 +29,7 @@
 #include "EngineGlobals.h"
 #include "MaterialShared.h"
 #include "Materials/Material.h"
+#include "MaterialDomain.h"
 #include "Misc/EngineVersionComparison.h"
 #include "SceneInterface.h"
 #include "GameFramework/PlayerController.h"
@@ -2120,17 +2121,24 @@ auto ULibraSpawnableComponent::PlayPrivateRibbonEffect() -> ELibraRuntimeResult
     // material preview: every entry gets its own preview mesh without cooked
     // artifact approval. Mixed effects (LFRD 19) stay cooked-only.
     auto editorPreview = false;
+    auto liveEditorPreview = false;
+    auto loaded = false;
 #if WITH_EDITOR
     editorPreview = bExperimentalCpuRibbonMaterialPreview && world &&
         world->WorldType == EWorldType::EditorPreview;
+    liveEditorPreview = editorPreview && Package->IsPrivateCpuRibbonEditorPreview();
+    if (liveEditorPreview)
+    {
+        loaded = Package->LoadPrivateCpuRibbonEditorPreviewEffect(package, entries, materials, error);
+    }
+    else
 #endif
-    const auto liveEditorPreview = editorPreview && Package->IsPrivateCpuRibbonEditorPreview();
-    const auto loaded = liveEditorPreview
-        ? Package->LoadPrivateCpuRibbonEditorPreviewEffect(package, entries, materials, error)
-        : (Package->LoadPrivateCpuRibbonEffect(package, entries, materials, error) &&
+    {
+        loaded = Package->LoadPrivateCpuRibbonEffect(package, entries, materials, error) &&
             ((!editorPreview || PrivateRibbonProjectAuthority) &&
                 Package->IsPrivateRibbonAuthorizedBy(PrivateRibbonProjectAuthority, error)) &&
-            Package->IsPrivateRibbonEffectAuthorityCurrent(materials, error));
+            Package->IsPrivateRibbonEffectAuthorityCurrent(materials, error);
+    }
     if (!loaded)
     {
         LastError = error;

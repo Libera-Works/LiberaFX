@@ -2,6 +2,7 @@
 
 #include "Materials/MaterialInterface.h"
 #include "Materials/Material.h"
+#include "MaterialDomain.h"
 #include "Gpu/LibraGpuRibbonMaterialSource.h"
 #include "Misc/PackageName.h"
 #if WITH_EDITOR

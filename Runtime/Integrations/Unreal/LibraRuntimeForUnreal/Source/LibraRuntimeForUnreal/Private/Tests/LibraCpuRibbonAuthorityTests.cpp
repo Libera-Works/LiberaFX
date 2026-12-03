@@ -5,6 +5,7 @@
 #include "LibraRibbonProjectAuthority.h"
 #include "LibraSpawnableAsset.h"
 #include "Materials/Material.h"
+#include "MaterialDomain.h"
 #include "Misc/AutomationTest.h"
 #include "UObject/Package.h"
 
