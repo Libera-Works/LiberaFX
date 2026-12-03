@@ -89,6 +89,7 @@ public sealed partial class ProceduralWorkspaceView
         _texturePreviewCancellation?.Cancel();
         _texturePreviewCancellation?.Dispose();
         var cancellation = _texturePreviewCancellation = new CancellationTokenSource();
+        var token = cancellation.Token;
         var generation = ++_texturePreviewGeneration;
         if (!PreviewNativeLibrary.TryResolveLibraryPath(out _, out var nativeError))
         {
@@ -106,8 +107,8 @@ public sealed partial class ProceduralWorkspaceView
         {
             if (Model)
             {
-                var mesh = await Task.Run(() => ProceduralMeshPreview.Render(snapshot, time, cancellation.Token));
-                if (cancellation.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
+                var mesh = await Task.Run(() => ProceduralMeshPreview.Render(snapshot, time, token));
+                if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
                 _meshPreview.Show(mesh);
                 _texturePreviewStatus.Text = T("MeshPreviewHelp");
                 return;
@@ -130,10 +131,10 @@ public sealed partial class ProceduralWorkspaceView
                 var renderedInputs = new ProceduralTexturePreviewFrame?[4];
                 for (var slot = 0; slot < 4; slot++)
                     if (textureInputs[slot] is { } texSnap)
-                        renderedInputs[slot] = ProceduralTexturePreview.Render(texSnap, time, cancellation.Token);
-                return ProceduralTexturePreview.Render(snapshot, time, cancellation.Token, textures: renderedInputs);
+                        renderedInputs[slot] = ProceduralTexturePreview.Render(texSnap, time, token);
+                return ProceduralTexturePreview.Render(snapshot, time, token, textures: renderedInputs);
             });
-            if (cancellation.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
+            if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
             var bitmap = new WriteableBitmap(new PixelSize(frame.Width, frame.Height), new Vector(96, 96),
                 PixelFormat.Bgra8888, AlphaFormat.Premul);
             using (var buffer = bitmap.Lock())

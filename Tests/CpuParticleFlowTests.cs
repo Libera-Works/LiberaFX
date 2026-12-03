@@ -82,7 +82,8 @@ internal static class CpuParticleFlowTests
                 "The topology card must open the Topology DAG workspace without changing the graph.");
             graph.NavigateToGraph(graph.CurrentGraphPath.Count);
             Pump();
-            Require(graph.EnterGraph(graph.GetNode(cpu.Id)), "Return to the CPU Flow after opening the source.");
+            Require(graph.IsCpuParticleOverview && graph.CurrentGraphPath.SequenceEqual([cpu.Id]),
+                "Closing Topology DAG must return directly to the CPU Flow overview.");
             Pump();
             Open("CpuParticleSpawn");
             Require(!graph.IsCpuParticleOverview && graph.CurrentGraphPath.Count == 2,

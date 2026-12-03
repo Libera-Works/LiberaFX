@@ -45,33 +45,43 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         CpuRendererOwner() is ({ IsReadOnly: false } og, { IsLocked: false } on) &&
         og.IsRibbonAuthoringScope && !on.IsParameterLocked(ParticleTopology.ParameterId) &&
         ParticleTopologyGraph.ReadEffective(on.Parameters) is { Nodes.Count: > 0 };
-    public IReadOnlyList<string> CpuRendererTopologyOptions
+    private string[] _cpuRendererTopologyOptions = ["(None)"];
+    public IReadOnlyList<string> CpuRendererTopologyOptions => _cpuRendererTopologyOptions;
+
+    private string[] BuildCpuRendererTopologyOptions()
     {
-        get
+        if (CpuRendererOwner() is not (_, { } owner) ||
+            ParticleTopologyGraph.ReadEffective(owner.Parameters) is not { Nodes.Count: > 0 } topoGraph)
+            return ["(None)"];
+        var options = new string[topoGraph.Nodes.Count + 1];
+        options[0] = "(None)";
+        for (var i = 0; i < topoGraph.Nodes.Count; i++)
         {
-            if (CpuRendererOwner() is not (_, { } owner) ||
-                ParticleTopologyGraph.ReadEffective(owner.Parameters) is not { Nodes.Count: > 0 } topoGraph)
-                return ["(None)"];
-            var options = new List<string>(topoGraph.Nodes.Count + 1) { "(None)" };
-            foreach (var node in topoGraph.Nodes)
+            var node = topoGraph.Nodes[i];
+            var icon = node.Kind switch
             {
-                var icon = node.Kind switch
-                {
-                    ParticleTopologyGraphNodeKind.Trail => "●···●",
-                    ParticleTopologyGraphNodeKind.Spatial => "✳",
-                    ParticleTopologyGraphNodeKind.ShortestPath => "⎇",
-                    ParticleTopologyGraphNodeKind.NeighborPropagation => "⇄",
-                    ParticleTopologyGraphNodeKind.Filter => "◇",
-                    ParticleTopologyGraphNodeKind.Merge => "⑂",
-                    _ => "●─●─●"
-                };
-                var label = !string.IsNullOrWhiteSpace(node.Name)
-                    ? $"{icon}  {node.Name}"
-                    : $"{icon}  {node.Kind}";
-                options.Add(label);
-            }
-            return options;
+                ParticleTopologyGraphNodeKind.Trail => "●···●",
+                ParticleTopologyGraphNodeKind.Spatial => "✳",
+                ParticleTopologyGraphNodeKind.ShortestPath => "⎇",
+                ParticleTopologyGraphNodeKind.NeighborPropagation => "⇄",
+                ParticleTopologyGraphNodeKind.Filter => "◇",
+                ParticleTopologyGraphNodeKind.Merge => "⑂",
+                _ => "●─●─●"
+            };
+            options[i + 1] = !string.IsNullOrWhiteSpace(node.Name)
+                ? $"{icon}  {node.Name}"
+                : $"{icon}  {node.Kind}";
         }
+        return options;
+    }
+
+    private void RefreshCpuRendererTopologyOptions()
+    {
+        var next = BuildCpuRendererTopologyOptions();
+        if (_cpuRendererTopologyOptions.SequenceEqual(next, StringComparer.Ordinal))
+            return;
+        _cpuRendererTopologyOptions = next;
+        OnPropertyChanged(nameof(CpuRendererTopologyOptions));
     }
     public int SelectedCpuRendererTopologyIndex
     {
@@ -1243,7 +1253,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
             OnPropertyChanged(nameof(HasUnsupportedParticleTopology));
         OnPropertyChanged(nameof(ShowCpuRendererTopology));
         OnPropertyChanged(nameof(CanEditCpuRendererTopology));
-        OnPropertyChanged(nameof(CpuRendererTopologyOptions));
+        RefreshCpuRendererTopologyOptions();
         OnPropertyChanged(nameof(SelectedCpuRendererTopologyIndex));
         OnPropertyChanged(nameof(ShowCpuRendererRibbonMode));
         OnPropertyChanged(nameof(CanEditCpuRendererRibbonMode));
@@ -1655,7 +1665,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(HasUnsupportedParticleTopology));
         OnPropertyChanged(nameof(ShowCpuRendererTopology));
         OnPropertyChanged(nameof(CanEditCpuRendererTopology));
-        OnPropertyChanged(nameof(CpuRendererTopologyOptions));
+        RefreshCpuRendererTopologyOptions();
         OnPropertyChanged(nameof(SelectedCpuRendererTopologyIndex));
         OnPropertyChanged(nameof(ShowCpuRendererRibbonMode));
         OnPropertyChanged(nameof(CanEditCpuRendererRibbonMode));
