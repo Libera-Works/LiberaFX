@@ -1,5 +1,6 @@
 #include "LibraEditorConnectionComponent.h"
 
+#include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
 #include "LibraEditorTransport.h"
 #include "LibraEffectComponent.h"
@@ -78,8 +79,14 @@ bool ApplyControl(FLibraEditorConnectionState& state, const liberafx::liveprevie
                 return false;
             }
             const auto nextOffset = FVector(hostCoords[0], hostCoords[1], hostCoords[2]);
-            target->SetRelativeLocation(target->GetRelativeLocation() - state.previewMotionOffset + nextOffset);
-            state.previewMotionOffset = nextOffset;
+            if (auto* owner = target->GetOwner())
+            {
+                if (auto* root = owner->GetRootComponent())
+                {
+                    root->SetRelativeLocation(root->GetRelativeLocation() - state.previewMotionOffset + nextOffset);
+                    state.previewMotionOffset = nextOffset;
+                }
+            }
         }
         return true;
     }
@@ -331,7 +338,13 @@ auto ULibraEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messag
             {
                 if (!state->previewMotionOffset.IsZero())
                 {
-                    target->SetRelativeLocation(target->GetRelativeLocation() - state->previewMotionOffset);
+                    if (auto* owner = target->GetOwner())
+                    {
+                        if (auto* root = owner->GetRootComponent())
+                        {
+                            root->SetRelativeLocation(root->GetRelativeLocation() - state->previewMotionOffset);
+                        }
+                    }
                     state->previewMotionOffset = FVector::ZeroVector;
                 }
                 target->Stop();
