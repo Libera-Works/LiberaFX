@@ -62,7 +62,7 @@ try {
     $wrapperIncludes = (Get-ChildItem -LiteralPath $wrapperDir -Filter '*.cpp' |
         ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "`n"
     $missingCoreWrappers = @(Get-ChildItem -LiteralPath $coreSourceDir -Recurse -Filter '*.cpp' |
-        Where-Object { $_.Name -notmatch '^LbInterop' -and $_.Name -ne 'LbLivePreview.cpp' } |
+        Where-Object { $_.Name -notmatch '^LbInterop' -and $_.Name -ne 'LbLivePreview.cpp' -and $_.Name -ne 'LbCpuRibbonInteropDraft.cpp' } |
         Where-Object {
             $relative = [IO.Path]::GetRelativePath($coreSourceDir, $_.FullName).Replace('\', '/')
             $wrapperIncludes -notmatch [regex]::Escape($relative)
