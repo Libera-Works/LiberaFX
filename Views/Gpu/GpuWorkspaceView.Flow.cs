@@ -402,48 +402,6 @@ public partial class GpuWorkspaceView : UserControl
             }
         }
 
-        var relationTitle = new TextBlock
-        {
-            Text = LocalizationService.Shared.Get("Gpu.CrossFlowRelations"),
-            TextWrapping = TextWrapping.Wrap,
-            FontWeight = FontWeight.SemiBold,
-            Margin = new Thickness(0, 10, 0, 2)
-        };
-        FlowPanel.Children.Add(relationTitle);
-        if (map.Transfers.Count == 0)
-            FlowPanel.Children.Add(new TextBlock
-            {
-                Text = LocalizationService.Shared.Get("Gpu.NoCrossFlowMatch"),
-                TextWrapping = TextWrapping.Wrap,
-                MaxWidth = 640,
-                Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
-            });
-        foreach (var transfer in map.Transfers)
-        {
-            var producer = map.Steps[transfer.ProducerIndex];
-            var consumer = map.Steps[transfer.ConsumerIndex];
-            var transferText =
-                $"{producer.Index + 1}. {producer.Flow.Kind} ({transfer.ProducerFlowId}) → " +
-                $"{consumer.Index + 1}. {consumer.Flow.Kind} ({transfer.ConsumerFlowId})\n" +
-                $"{transfer.Attribute} : {transfer.TypeLabel} · write {string.Join(", ", transfer.ProducerWriteIds)} " +
-                $"(value node {string.Join(", ", transfer.ProducerValueNodeIds)}) → " +
-                $"read {string.Join(", ", transfer.ConsumerIds)}\n" +
-                LocalizationService.Shared.Get(transfer.IsTypeCompatible ? "Gpu.StaticDependency" : "Gpu.TypeMismatchOrUnresolved") +
-                (transfer.ProducerPrecedesConsumer
-                    ? ""
-                    : LocalizationService.Shared.Get("Gpu.InvalidTransferOrder"));
-            FlowPanel.Children.Add(new Border
-            {
-                Child = new TextBlock { Text = transferText, TextWrapping = TextWrapping.Wrap, MaxWidth = 640 },
-                Padding = new Thickness(10),
-                BorderThickness = new Thickness(1),
-                BorderBrush = transfer.IsTypeCompatible
-                    ? ThemeSettingsService.EditorBrush("GraphParameter")
-                    : ThemeSettingsService.EditorBrush("GraphSignal"),
-                Background = this.FindResource("EffectSurfaceBrush") as IBrush ?? Brushes.DimGray
-            });
-        }
-
         if (map.Diagnostics.Count > 0)
         {
             FlowPanel.Children.Add(new TextBlock

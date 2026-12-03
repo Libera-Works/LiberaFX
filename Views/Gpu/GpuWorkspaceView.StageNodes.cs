@@ -192,28 +192,6 @@ public partial class GpuWorkspaceView
             row.Children.Add(pin);
             Grid.SetColumn(label, 1);
             row.Children.Add(label);
-            if (writesByAttr.TryGetValue(attr.Id, out var write))
-            {
-                var disconnect = new Button
-                {
-                    Content = "×",
-                    Padding = new Thickness(4, 0),
-                    MinWidth = 20,
-                    MinHeight = 20,
-                    FontSize = 11,
-                    IsEnabled = !vm.Graph.IsReadOnly
-                };
-                var writeId = write.Id;
-                disconnect.Click += (_, _) => Run(() =>
-                {
-                    if (Workspace?.KernelId is { } kernelId)
-                    {
-                        vm.Edit(new GpuEdit { Action = "write-remove", KernelId = kernelId, NodeId = writeId });
-                    }
-                });
-                Grid.SetColumn(disconnect, 2);
-                row.Children.Add(disconnect);
-            }
             panel.Children.Add(row);
             pins[attr.Id] = (pin, attr.Type);
         }

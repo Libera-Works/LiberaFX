@@ -237,17 +237,6 @@ public partial class GpuWorkspaceView : UserControl
             menuItems.Add(rerouteItem);
             menuItems.Add(new Separator());
         }
-        var add = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.AddNode") };
-        add.ItemsSource = vm.Palette
-            .Where(op => op.Op is not (GpuOp.ReadAttribute or GpuOp.ReadUniform))
-            .Select(op =>
-        {
-            var item = new MenuItem { Header = op.DisplayName };
-            ToolTip.SetTip(item, OpDescription(op.Op));
-            item.Click += (_, _) => Run(() => SelectVisualNode(vm.Add(op.Op,
-                TypeChoice.SelectedItem is GpuType type ? type : GpuType.Float, new(position.X, position.Y)).Id));
-            return item;
-        }).ToArray();
         var quickAdd = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.AddNode") + "…" };
         quickAdd.Click += (_, _) => OpenQuickSearch(position);
         var arrange = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.Arrange") };
@@ -263,7 +252,6 @@ public partial class GpuWorkspaceView : UserControl
         var paste = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.Paste") };
         paste.Click += async (_, _) => await PasteAsync();
         menuItems.Add(quickAdd);
-        menuItems.Add(add);
         menuItems.Add(new Separator());
         menuItems.Add(arrange);
         menuItems.Add(frameAll);

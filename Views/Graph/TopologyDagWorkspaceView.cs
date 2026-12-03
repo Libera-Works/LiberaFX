@@ -35,6 +35,7 @@ public sealed class TopologyDagWorkspaceView : UserControl
     private readonly Button _disconnectButton = new() { Content = "Disconnect", IsEnabled = false };
     private readonly Button _autoLayoutButton = new() { Content = "Auto Layout" };
     private readonly Dictionary<Guid, Point> _nodePositions = new();
+    private readonly List<(Guid ParentId, Guid ChildId, Avalonia.Controls.Shapes.Path Wire, Avalonia.Controls.Shapes.Path HitWire)> _wireVisuals = [];
 
     public TopologyDagWorkspaceView()
     {
@@ -205,6 +206,7 @@ public sealed class TopologyDagWorkspaceView : UserControl
     {
         _canvas.Children.Clear();
         _nodePositions.Clear();
+        _wireVisuals.Clear();
         _pendingWire = null;
         var system = SystemNode;
         if (system is null)
@@ -219,8 +221,7 @@ public sealed class TopologyDagWorkspaceView : UserControl
             return;
         }
 
-        var useAutoLayout = graph.Nodes.Count > 1 &&
-            graph.Nodes.All(n => Math.Abs(n.X) < 1 && Math.Abs(n.Y) < 1);
+        var useAutoLayout = graph.Nodes.All(n => Math.Abs(n.X) < 1 && Math.Abs(n.Y) < 1);
         var positions = useAutoLayout
             ? ComputeAutoLayout(graph)
             : graph.Nodes.ToDictionary(n => n.TopologyId, n => new Point(n.X, n.Y));
@@ -273,6 +274,7 @@ public sealed class TopologyDagWorkspaceView : UserControl
                     e.Handled = true;
                 };
                 _canvas.Children.Add(hitWire);
+                _wireVisuals.Add((parentId, node.TopologyId, wire, hitWire));
             }
         }
 
@@ -425,6 +427,18 @@ public sealed class TopologyDagWorkspaceView : UserControl
             {
                 Canvas.SetLeft(_draggingCard, _dragCurrentPos.X);
                 Canvas.SetTop(_draggingCard, _dragCurrentPos.Y);
+            }
+            foreach (var (pId, cId, wire, hitWire) in _wireVisuals)
+            {
+                if ((pId == dragId || cId == dragId) &&
+                    _nodePositions.TryGetValue(pId, out var pPos) &&
+                    _nodePositions.TryGetValue(cId, out var cPos))
+                {
+                    var s = new Point(pPos.X + NodeWidth * 0.5, pPos.Y + NodeHeight);
+                    var t = new Point(cPos.X + NodeWidth * 0.5, cPos.Y);
+                    UpdateBezierWire(wire, s, t);
+                    hitWire.Data = wire.Data;
+                }
             }
             return;
         }
