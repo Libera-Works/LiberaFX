@@ -533,6 +533,12 @@ public sealed partial class VfxProgram
                     customInputs[inputIndex] = new VfxCustomInput(source, source < 0 ? 0 : width,
                         sourceComponent, inputIsColor, defaults);
                 }
+                if (definition.Kind.Value == "Ease")
+                {
+                    var typeParam = definition.Parameters.First(p => p.Id == "type");
+                    var typeVal = (node.Parameters?.FirstOrDefault(p => p.Id == "type")?.Value ?? typeParam.DefaultValue).GetDouble();
+                    customInputs = [.. customInputs, new VfxCustomInput(-1, 0, 0, false, [typeVal, 0, 0, 0])];
+                }
 
                 var branchTargets = new int[signalOutputs.Length];
                 var additionalTargets = new int[signalOutputs.Length][];

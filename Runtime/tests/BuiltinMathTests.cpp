@@ -236,7 +236,7 @@ int main(int argc, char** argv)
     assert(evaluate(registry[46], input, output) == Result::Ok &&
            output[0] == 0.25 && output[1] == 0.5 && output[2] == 0.75 && output[3] == 1);
 
-    for (auto i = 0u; i < 10; ++i)
+    for (auto i = 0u; i < 11; ++i)
     {
         auto& descriptor = registry[79 + i];
         assert(std::memcmp(descriptor.typeId, expectedPrefix, sizeof(expectedPrefix)) == 0);
@@ -258,6 +258,10 @@ int main(int argc, char** argv)
     assert(evaluate(registry[80], input, output) == Result::Ok && output[0] == 0.75);
     assert(evaluate(registry[81], input, output) == Result::Ok && output[0] == -1);
     assert(evaluate(registry[88], input, output) == Result::Ok && output[0] == -1);
+    input = {}; input[0] = 0.5; input[4] = 4; // InQuad(0.5) == 0.25
+    assert(evaluate(registry[89], input, output) == Result::Ok && output[0] == 0.25);
+    input[4] = 8; // OutCubic(0.5) == 0.875
+    assert(evaluate(registry[89], input, output) == Result::Ok && std::abs(output[0] - 0.875) < 1e-12);
     input[0] = 0;
     assert(evaluate(registry[82], input, output) == Result::Ok && output[0] == 1);
     input[0] = 3;

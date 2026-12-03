@@ -6,6 +6,8 @@
   "ScalarMath.Start": "Start",
   "ScalarMath.End": "End",
   "ScalarMath.Edge": "Edge",
+  "ScalarMath.Time01": "Time (0..1)",
+  "ScalarMath.EaseType": "Type",
   "ScalarMath.Node.Modulo": "Modulo",
   "ScalarMath.Node.Fraction": "Fraction",
   "ScalarMath.Node.Ceil": "Ceil",
@@ -16,6 +18,7 @@
   "ScalarMath.Node.Saturate": "Saturate",
   "ScalarMath.Node.Step": "Step",
   "ScalarMath.Node.Truncate": "Truncate",
+  "ScalarMath.Node.Ease": "Ease",
   "ScalarMath.Help.Modulo": "Remainder after division; the result has the dividend's sign. A zero divisor fails.",
   "ScalarMath.Help.Fraction": "Value minus floor(Value); for example, -1.25 becomes 0.75.",
   "ScalarMath.Help.Ceil": "Round toward positive infinity to an integer.",
@@ -25,5 +28,6 @@
   "ScalarMath.Help.InverseLerp": "Return (Value - Start) / (End - Start), without clamping; equal endpoints fail.",
   "ScalarMath.Help.Saturate": "Clamp Value to the range 0 to 1.",
   "ScalarMath.Help.Step": "Return 0 below Edge and 1 at or above Edge.",
-  "ScalarMath.Help.Truncate": "Round toward zero to an integer."
+  "ScalarMath.Help.Truncate": "Round toward zero to an integer.",
+  "ScalarMath.Help.Ease": "Apply an easings.net easing curve to a 0..1 progress value."
 }

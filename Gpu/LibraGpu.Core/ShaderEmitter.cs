@@ -416,6 +416,7 @@ internal static partial class ShaderEmitter
             GpuOp.Log => PerLane("LibraGpuLog"),
             GpuOp.Lerp => PerLane("LibraGpuLerp"),
             GpuOp.Smoothstep => PerLane("LibraGpuSmoothstep"),
+            GpuOp.Ease => PerLane("LibraGpuEase"),
             GpuOp.Saturate => PerLane("LibraGpuSaturate"),
             GpuOp.Remap => PerLane("LibraGpuRemap", true),
             GpuOp.Dot => RawCall("LibraGpuDot"),

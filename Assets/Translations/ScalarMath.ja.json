@@ -6,6 +6,8 @@
   "ScalarMath.Start": "開始値",
   "ScalarMath.End": "終了値",
   "ScalarMath.Edge": "境界",
+  "ScalarMath.Time01": "進行度 (0〜1)",
+  "ScalarMath.EaseType": "イージング種別",
   "ScalarMath.Node.Modulo": "剰余",
   "ScalarMath.Node.Fraction": "小数部分",
   "ScalarMath.Node.Ceil": "切り上げ",
@@ -16,6 +18,7 @@
   "ScalarMath.Node.Saturate": "0〜1に制限",
   "ScalarMath.Node.Step": "ステップ",
   "ScalarMath.Node.Truncate": "ゼロ方向に切り捨て",
+  "ScalarMath.Node.Ease": "イージング (Ease)",
   "ScalarMath.Help.Modulo": "除算の剰余。結果の符号は被除数と同じです。除数がゼロの場合は失敗します。",
   "ScalarMath.Help.Fraction": "値からその床関数を引きます。例：-1.25 は 0.75 になります。",
   "ScalarMath.Help.Ceil": "正の無限大の方向に整数へ丸めます。",
@@ -25,5 +28,6 @@
   "ScalarMath.Help.InverseLerp": "(値 - 開始値) / (終了値 - 開始値) を返し、範囲制限しません。両端が等しい場合は失敗します。",
   "ScalarMath.Help.Saturate": "値を0〜1の範囲に制限します。",
   "ScalarMath.Help.Step": "境界より小さければ0、境界以上なら1を返します。",
-  "ScalarMath.Help.Truncate": "ゼロに近づく方向に整数へ丸めます。"
+  "ScalarMath.Help.Truncate": "ゼロに近づく方向に整数へ丸めます。",
+  "ScalarMath.Help.Ease": "0〜1の進行度に対して easings.net 準拠のイージング補間を適用します。"
 }

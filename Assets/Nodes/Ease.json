@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1, "typeId": "74305ac1-91b2-4c33-8d44-00000000003a",
+  "namespace": "LiberaFx", "kind": "Ease", "name": "Ease", "displayNameKey": "ScalarMath.Node.Ease", "descriptionKey": "ScalarMath.Help.Ease",
+  "group": "Math", "portType": "Float", "portCategory": "Parameter",
+  "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
+  "inputPorts": [{ "id": "t", "name": "Time (0..1)" }],
+  "outputPorts": [{ "id": "value", "name": "Value" }],
+  "parameters": [
+    { "id": "t", "name": "Time (0..1)", "displayNameKey": "ScalarMath.Time01", "type": "float", "defaultValue": 0.0 },
+    { "id": "type", "name": "Type", "displayNameKey": "ScalarMath.EaseType", "type": "enum:74305ac1-91b2-4c33-8d44-00000000013a", "defaultValue": 0 }
+  ]
+}

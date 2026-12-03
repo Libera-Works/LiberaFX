@@ -62,6 +62,53 @@ float LibraGpuSmoothstep(float edge0, float edge1, float a)
     float t=LibraGpuSaturate(LibraGpuFiniteOrZero(LibraGpuDiv(a-edge0,edge1-edge0)));
     return t*t*(3.0f-2.0f*t);
 }
+float LibraGpuEaseOutBounce(float v)
+{
+    const float n1=7.5625f, d1=2.75f;
+    if (v<1.0f/d1) return n1*v*v;
+    if (v<2.0f/d1) { v-=1.5f/d1; return n1*v*v+0.75f; }
+    if (v<2.5f/d1) { v-=2.25f/d1; return n1*v*v+0.9375f; }
+    v-=2.625f/d1; return n1*v*v+0.984375f;
+}
+float LibraGpuEase(float t, float type)
+{
+    if (!LibraGpuIsFinite(t) || !LibraGpuIsFinite(type)) return 0.0f;
+    float x=clamp(t,0.0f,1.0f);
+    int k=(int)round(type);
+    const float pi=3.14159265f, c1=1.70158f, c2=c1*1.525f, c3=c1+1.0f;
+    const float c4=(2.0f*pi)/3.0f, c5=(2.0f*pi)/4.5f;
+    if (k==1) return 1.0f-cos((x*pi)*0.5f);
+    if (k==2) return sin((x*pi)*0.5f);
+    if (k==3) return -(cos(pi*x)-1.0f)*0.5f;
+    if (k==4) return x*x;
+    if (k==5) return 1.0f-(1.0f-x)*(1.0f-x);
+    if (k==6) return x<0.5f ? 2.0f*x*x : 1.0f-pow(-2.0f*x+2.0f,2.0f)*0.5f;
+    if (k==7) return x*x*x;
+    if (k==8) return 1.0f-pow(1.0f-x,3.0f);
+    if (k==9) return x<0.5f ? 4.0f*x*x*x : 1.0f-pow(-2.0f*x+2.0f,3.0f)*0.5f;
+    if (k==10) return x*x*x*x;
+    if (k==11) return 1.0f-pow(1.0f-x,4.0f);
+    if (k==12) return x<0.5f ? 8.0f*x*x*x*x : 1.0f-pow(-2.0f*x+2.0f,4.0f)*0.5f;
+    if (k==13) return x*x*x*x*x;
+    if (k==14) return 1.0f-pow(1.0f-x,5.0f);
+    if (k==15) return x<0.5f ? 16.0f*x*x*x*x*x : 1.0f-pow(-2.0f*x+2.0f,5.0f)*0.5f;
+    if (k==16) return x==0.0f ? 0.0f : pow(2.0f,10.0f*x-10.0f);
+    if (k==17) return x==1.0f ? 1.0f : 1.0f-pow(2.0f,-10.0f*x);
+    if (k==18) return x==0.0f ? 0.0f : x==1.0f ? 1.0f : x<0.5f ? pow(2.0f,20.0f*x-10.0f)*0.5f : (2.0f-pow(2.0f,-20.0f*x+10.0f))*0.5f;
+    if (k==19) return 1.0f-sqrt(max(0.0f,1.0f-x*x));
+    if (k==20) return sqrt(max(0.0f,1.0f-pow(x-1.0f,2.0f)));
+    if (k==21) return x<0.5f ? (1.0f-sqrt(max(0.0f,1.0f-pow(2.0f*x,2.0f))))*0.5f : (sqrt(max(0.0f,1.0f-pow(-2.0f*x+2.0f,2.0f)))+1.0f)*0.5f;
+    if (k==22) return c3*x*x*x-c1*x*x;
+    if (k==23) return 1.0f+c3*pow(x-1.0f,3.0f)+c1*pow(x-1.0f,2.0f);
+    if (k==24) return x<0.5f ? (pow(2.0f*x,2.0f)*((c2+1.0f)*2.0f*x-c2))*0.5f : (pow(2.0f*x-2.0f,2.0f)*((c2+1.0f)*(x*2.0f-2.0f)+c2)+2.0f)*0.5f;
+    if (k==25) return x==0.0f ? 0.0f : x==1.0f ? 1.0f : -pow(2.0f,10.0f*x-10.0f)*sin((x*10.0f-10.75f)*c4);
+    if (k==26) return x==0.0f ? 0.0f : x==1.0f ? 1.0f : pow(2.0f,-10.0f*x)*sin((x*10.0f-0.75f)*c4)+1.0f;
+    if (k==27) return x==0.0f ? 0.0f : x==1.0f ? 1.0f : x<0.5f ? -(pow(2.0f,20.0f*x-10.0f)*sin((20.0f*x-11.125f)*c5))*0.5f : (pow(2.0f,-20.0f*x+10.0f)*sin((20.0f*x-11.125f)*c5))*0.5f+1.0f;
+    if (k==28) return 1.0f-LibraGpuEaseOutBounce(1.0f-x);
+    if (k==29) return LibraGpuEaseOutBounce(x);
+    if (k==30) return x<0.5f ? (1.0f-LibraGpuEaseOutBounce(1.0f-2.0f*x))*0.5f : (1.0f+LibraGpuEaseOutBounce(2.0f*x-1.0f))*0.5f;
+    return x;
+}
 float LibraGpuRemap(float a, float2 sourceRange, float2 targetRange)
 {
     if (!LibraGpuIsFinite(a) || !LibraGpuIsFinite(sourceRange) || !LibraGpuIsFinite(targetRange) || sourceRange.x==sourceRange.y) return 0.0f;

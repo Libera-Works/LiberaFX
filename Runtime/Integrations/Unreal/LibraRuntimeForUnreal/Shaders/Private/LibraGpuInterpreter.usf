@@ -201,6 +201,7 @@ float ExtendedScalar(uint op, float a, float b, float c, float2 sourceRange, flo
     if (op == 30) return LibraGpuLerp(a, b, c);
     if (op == 31) return LibraGpuSmoothstep(a, b, c);
     if (op == 32) return LibraGpuRemap(a, sourceRange, targetRange);
+    if (op == 48) return LibraGpuEase(a, b);
     return LibraGpuSaturate(a);
 }
 

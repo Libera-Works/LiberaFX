@@ -46,6 +46,7 @@ public static class GpuOperationRegistry
         if (d.Op == GpuOp.Lerp) inputs = [Input("a", GpuType.Float), Input("b", GpuType.Float, 1), Input("amount", GpuType.Float, 0.5)];
         if (d.Op == GpuOp.Smoothstep) inputs = [Input("edge0", GpuType.Float), Input("edge1", GpuType.Float, 1), Input("value", GpuType.Float, 0.5)];
         if (d.Op == GpuOp.FCurve) inputs = [Input("time", GpuType.Float, 0)];
+        if (d.Op == GpuOp.Ease) inputs = [Input("t", GpuType.Float, 0), Input("type", GpuType.Float, 0)];
         if (d.Op is GpuOp.Div or GpuOp.Mod or GpuOp.Pow) inputs = [Input("a", GpuType.Float), Input("b", GpuType.Float, 1)];
         return d with
         {
@@ -83,7 +84,8 @@ public static class GpuOperationRegistry
             new(GpuOp.FCurve,1,1,TypePolicy.FloatBroadcast),
             new(GpuOp.Reroute,1,1,TypePolicy.Identity),
             new(GpuOp.ReadAttributeById,1,1,TypePolicy.ReadById),
-            new(GpuOp.ReadParticleFound,1,1,TypePolicy.ReadByIdFound)
+            new(GpuOp.ReadParticleFound,1,1,TypePolicy.ReadByIdFound),
+            new(GpuOp.Ease,2,2,TypePolicy.FloatBroadcast)
         }.Select(Describe).ToDictionary(x => x.Op));
 
     public static bool TryInferType(GpuOp op, IReadOnlyList<GpuType> inputs, out GpuType result)

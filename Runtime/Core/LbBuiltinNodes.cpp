@@ -11,6 +11,7 @@
 #include "ScalarNodes/LbSaturateNode.h"
 #include "ScalarNodes/LbStepNode.h"
 #include "ScalarNodes/LbTruncateNode.h"
+#include "ScalarNodes/LbEaseNode.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -43,7 +44,7 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
             descriptor(48, 2, modulo), descriptor(49, 1, fraction), descriptor(50, 1, ceilValue),
             descriptor(51, 1, expValue), descriptor(52, 1, exp2Value), descriptor(53, 3, smoothstep),
             descriptor(54, 3, inverseLerp), descriptor(55, 1, saturate), descriptor(56, 2, step),
-            descriptor(57, 1, truncate)};
+            descriptor(57, 1, truncate), descriptor(58, 2, ease)};
         append(scalarNodes);
         append(quaternion_random_node_detail::quaternionRandomNodeDescriptors());
         auto emitterCount = std::size_t{};

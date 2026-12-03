@@ -300,6 +300,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("74305ac1-91b2-4c33-8d44-000000000037")] = "Saturate",
         [Guid.Parse("74305ac1-91b2-4c33-8d44-000000000038")] = "Step",
         [Guid.Parse("74305ac1-91b2-4c33-8d44-000000000039")] = "Truncate",
+        [Guid.Parse("74305ac1-91b2-4c33-8d44-00000000003a")] = "Ease",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000101")] = "MatrixCompose",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000102")] = "MatrixBreak",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000103")] = "Transform",

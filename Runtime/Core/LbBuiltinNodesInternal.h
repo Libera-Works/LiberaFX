@@ -7,7 +7,7 @@
 namespace liberafx::builtin_node_detail
 {
 constexpr auto arithmeticNodeCount = 47;
-constexpr auto scalarNodeCount = 10;
+constexpr auto scalarNodeCount = 11;
 constexpr auto matrixNodeCount = 13;
 constexpr auto orderedMatrixNodeCount = 4;
 constexpr auto signalNodeCount = 2;
