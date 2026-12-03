@@ -57,7 +57,7 @@ public partial class GraphNodeView : UserControl
             .Select(button => (Pin: button, Node: button.FindAncestorOfType<GraphNodeView>()?.DataContext as GraphNodeViewModel,
                 PortId: (button.Tag as GraphInputPortDefinition)?.Id))
             .Where(item => item.Node is not null && (item.Pin.Tag is GraphInputPortDefinition or "InputPort") &&
-                node.Workspace.CanConnectNodes(node, item.Node, out _, item.PortId, _connectionSourcePortId))
+                node.Workspace.CanConnectNodes(node, item.Node, out _, item.PortId, _connectionSourcePortId, replaceExisting: true))
             .Select(item => (item.Pin, item.Node!, item.PortId)).ToArray();
         if (_connectionSourcePortId is null) node.SelectOutputPortCommand.Execute(null);
         else node.Workspace.BeginConnection(node, _connectionSourcePortId);
