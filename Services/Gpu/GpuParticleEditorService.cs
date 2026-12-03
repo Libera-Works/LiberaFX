@@ -173,6 +173,22 @@ public static class GpuParticleEditorService
     public static GpuProgram ReadProgram(GraphNodeViewModel node) => ReadState(node).Program;
 #endif
     public static GpuProgram ReadProgram(GraphNodeSnapshot node) => ReadState(node).Program;
+
+    public static GpuTopologyGraphPlan? CompileTopologyGraphPlan(GraphNodeSnapshot node)
+    {
+        var state = ReadState(node);
+        var dag = ParticleTopologyGraph.ReadEffective(node.Parameters);
+        if (dag is null || dag.Nodes.Count == 0) return null;
+        var specs = dag.Nodes.Select(n => new GpuTopologyGraphNodeSpec(
+            n.TopologyId,
+            (GpuTopologyPassKind)(int)n.Kind,
+            n.ParentTopologyIds,
+            n.Settings?.SpatialSettings?.Radius ?? n.Settings?.ShortestPathSettings?.Radius ?? n.Settings?.NeighborPropagationSettings?.Radius ?? 100.0,
+            n.Settings?.SpatialSettings?.MaxNeighbors ?? n.Settings?.ShortestPathSettings?.MaxNeighbors ?? n.Settings?.NeighborPropagationSettings?.MaxNeighbors ?? 4,
+            8,
+            n.Settings?.TrailSettings?.MaxPoints ?? 16)).ToArray();
+        return GpuTopologyGraphCompiler.Compile(state.Program.Capacity, specs);
+    }
     public static bool IsStateValue(JsonElement value)
     {
         if (value.ValueKind != JsonValueKind.Object || Encoding.UTF8.GetByteCount(value.GetRawText()) > MaxStateBytes)

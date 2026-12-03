@@ -73,6 +73,24 @@ internal static partial class Program
                 }
                 catch (ArgumentException) { }
             });
+            Run("scalable GPU topology DAG plan (100k particles)", () =>
+            {
+                var chainId = Guid.NewGuid();
+                var spatialId = Guid.NewGuid();
+                var mergeId = Guid.NewGuid();
+                var filterId = Guid.NewGuid();
+                var plan = GpuTopologyGraphCompiler.Compile(100_000, [
+                    new(chainId, GpuTopologyPassKind.Chain, []),
+                    new(spatialId, GpuTopologyPassKind.Spatial, [], SearchRadius: 2.5, MaxNeighbors: 12),
+                    new(mergeId, GpuTopologyPassKind.Merge, [chainId, spatialId]),
+                    new(filterId, GpuTopologyPassKind.Filter, [mergeId])
+                ]);
+                Check(plan.ParticleCapacity == 100_000 && plan.DispatchGroupsX == 1563 &&
+                    plan.Passes.Count == 4 && plan.Passes[1].UsesSpatialHashGrid &&
+                    plan.Passes[2].ParentPassIndices.Count == 2 &&
+                    plan.TotalEstimatedSegments > 1_000_000,
+                    "Scalable GPU topology DAG compiles beyond legacy 64/256 cap.");
+            });
             Run("private GPU Ribbon source and packet profile", () =>
             {
                 var sample = GpuSamples.CreateEmitter(128);
