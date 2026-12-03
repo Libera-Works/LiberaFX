@@ -78,7 +78,7 @@ public partial class GraphEditorView
         RefreshSpecializedBreadcrumbs(this, EventArgs.Empty);
     }
 
-    private void OpenTopologyWorkspace(object? sender, Guid nodeId)
+    internal void OpenTopologyWorkspace(object? sender, Guid nodeId)
     {
         if (sender is not GraphWorkspaceViewModel source || _specializedDocument is not { } document ||
             !ReferenceEquals(source.Document, document)) return;

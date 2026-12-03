@@ -43,13 +43,19 @@ public partial class GpuWorkspaceView : UserControl
         }
         resources.Children.Add(new TextBlock { Text = resourceText.Get("Gpu.ResourcePassAccess"), TextWrapping = TextWrapping.Wrap });
         resources.Children.Add(BuildResourcePlanEditor());
-        FlowPanel.Children.Add(FluidCard(resources));
-        FlowPanel.Children.Add(new TextBlock
+        resources.Children.Add(new TextBlock
         {
             Text = map.Summary,
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 640,
             Foreground = ThemeSettingsService.EditorBrush("GraphParameter")
+        });
+        FlowPanel.Children.Add(new Expander
+        {
+            Header = resourceText.Get("Gpu.ResourcesTargets"),
+            IsExpanded = false,
+            Content = resources,
+            Margin = new Thickness(0, 0, 0, 4)
         });
         if (!ParticleAuthoringCapabilities.TrailChainAvailable)
             FlowPanel.Children.Add(new TextBlock
@@ -163,6 +169,18 @@ public partial class GpuWorkspaceView : UserControl
                     create.IsEnabled = canEditShared;
                     AddTopologyAction(create);
                 }
+                if (vm.State.Program.SharedTopology is null &&
+                    vm.State.Program.Flow.Any(f => f.Kind == FlowKind.RenderBillboard))
+                {
+                    var addRibbon = Button(resourceText.GetOrDefault("Gpu.AddRibbon", "Add GPU Ribbon"), () =>
+                        GpuParticleEditorService.AddSharedRibbonToBillboard(vm.Graph, vm.ContainerId));
+                    addRibbon.IsEnabled = canEditShared;
+                    AddTopologyAction(addRibbon);
+                }
+                var editDag = Button(resourceText.GetOrDefault("Particle.EditTopologyDag", "Edit Topology DAG"), () =>
+                    this.FindAncestorOfType<LiberaFx.Views.Graph.GraphEditorView>()?.OpenTopologyWorkspace(vm.Graph, vm.ContainerId));
+                editDag.IsEnabled = !vm.Graph.IsReadOnly;
+                AddTopologyAction(editDag);
                 topology.Children.Add(topologyActions);
                 var topologyCard = FluidCard(topology);
                 topologyCard.PointerPressed += (_, e) => { InspectTopology(); e.Handled = true; };
