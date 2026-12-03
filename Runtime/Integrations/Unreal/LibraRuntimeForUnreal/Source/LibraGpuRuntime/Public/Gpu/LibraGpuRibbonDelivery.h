@@ -3,6 +3,48 @@
 #include "CoreMinimal.h"
 #include "LibraGpuRibbonDelivery.generated.h"
 
+USTRUCT()
+struct FLibraGpuTopologyPassPlan
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    int32 PassIndex = 0;
+    UPROPERTY()
+    FGuid TopologyId;
+    UPROPERTY()
+    uint8 Kind = 0; // 0=Chain, 1=Trail, 2=SequentialDiagnostic, 3=Spatial, 4=Merge, 5=Filter, 6=ShortestPath, 7=NeighborPropagation
+    UPROPERTY()
+    TArray<int32> ParentPassIndices;
+    UPROPERTY()
+    uint32 DispatchGroupsX = 0;
+    UPROPERTY()
+    uint32 ThreadsX = 0;
+    UPROPERTY()
+    bool bUsesSpatialHashGrid = false;
+    UPROPERTY()
+    uint32 EstimatedSegmentCapacity = 0;
+};
+
+USTRUCT()
+struct FLibraGpuTopologyGraphPlan
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    bool bValid = false;
+    UPROPERTY()
+    uint32 ParticleCapacity = 0;
+    UPROPERTY()
+    uint32 ThreadsPerGroup = 64;
+    UPROPERTY()
+    uint32 DispatchGroupsX = 0;
+    UPROPERTY()
+    uint32 TotalEstimatedSegments = 0;
+    UPROPERTY()
+    TArray<FLibraGpuTopologyPassPlan> Passes;
+};
+
 // Private delivery data, NOT a material authority or permission to play.
 // Runtime scope/nonce and effect-instance ownership never come from this wire.
 USTRUCT()
@@ -58,4 +100,6 @@ struct FLibraGpuRibbonDelivery
     FString BindingValue;
     UPROPERTY()
     int32 Capacity = 0;
+    UPROPERTY()
+    FLibraGpuTopologyGraphPlan TopologyGraphPlan;
 };

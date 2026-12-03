@@ -51,7 +51,7 @@ void MainCS(uint3 group : SV_GroupID)
 {
     uint n,s; Guard.GetDimensions(n,s);
     if ((Planes!=1u && Planes!=2u) || Profile>1u ||
-        (TrailPoints!=0u && (TrailPoints<2u || TrailPoints>8u || Capacity>64u)) ||
+        (TrailPoints!=0u && (TrailPoints<2u || TrailPoints>1024u || Capacity>1000000u)) ||
         n!=(Planes==2u || Profile!=0u || TrailPoints!=0u?12u:8u) || s!=4u) return;
     DrawArgs.GetDimensions(n,s); if (n!=5u || s!=4u) return;
     if (Guard[0]==1u) return; // Frozen, exactly one group/one dispatch per owner.

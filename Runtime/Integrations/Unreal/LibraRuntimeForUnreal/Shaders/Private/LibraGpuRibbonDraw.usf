@@ -19,7 +19,7 @@ RibbonOutput MainVS(uint id:SV_VertexID)
     RibbonOutput o=(RibbonOutput)0; o.position=float4(0,0,0,1);
     uint n,s; Guard.GetDimensions(n,s);
     if((Planes!=1u && Planes!=2u) || Profile>1u ||
-       (TrailPoints!=0u && (TrailPoints<2u || TrailPoints>8u || Capacity>64u)) ||
+       (TrailPoints!=0u && (TrailPoints<2u || TrailPoints>1024u || Capacity>1000000u)) ||
        n!=(Planes==2u || Profile!=0u || TrailPoints!=0u?12u:8u) || s!=4u) return o;
     if(Guard[0]!=1u || Guard[1]!=ExpectedScopeNonce.x || Guard[2]!=ExpectedScopeNonce.y ||
        Guard[3]!=ExpectedSelector || Guard[4]!=ExpectedScopeNonce.z || Guard[5]!=ExpectedScopeNonce.w ||

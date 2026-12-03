@@ -40,7 +40,7 @@ bool ready()
     MeshState.GetDimensions(n,s); if (n!=20u || s!=4u) return false;
     Guard.GetDimensions(n,s);
     if (Capacity==0u || Capacity>256u || (Planes!=1u && Planes!=2u) || Profile>1u ||
-        (TrailPoints!=0u && (TrailPoints<2u || TrailPoints>8u || Capacity>64u)) ||
+        (TrailPoints!=0u && (TrailPoints<2u || TrailPoints>1024u || Capacity>1000000u)) ||
         n!=(Planes==2u || Profile!=0u || TrailPoints!=0u?12u:8u) || s!=4u) return false;
     if (ParticleReceipt[0]!=1u || TopologyState[0]!=1u || MeshState[0]!=1u || Guard[0]!=1u ||
         Guard[1]!=ExpectedScopeNonce.x || Guard[2]!=ExpectedScopeNonce.y ||

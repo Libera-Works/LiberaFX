@@ -125,7 +125,7 @@ void MainCS(uint3 group:SV_GroupID)
     if (State[0]==1u) return;
     uint before; InterlockedCompareExchange(State[0],0u,4u,before);
     if (before!=0u) { failTrail(); return; }
-    if (any(group!=0u) || Capacity==0u || Capacity>64u || TrailPoints<2u || TrailPoints>8u ||
+    if (any(group!=0u) || Capacity==0u || Capacity>1000000u || TrailPoints<2u || TrailPoints>1024u ||
         Start>=Capacity || Count>Capacity || Bootstrap>1u ||
         !isfinite(TrailMinDistance) || TrailMinDistance<.0001 || TrailMinDistance>10000 ||
         !isfinite(WidthTime) || WidthTime<0 ||
@@ -205,14 +205,14 @@ void MainCS(uint3 group:SV_GroupID)
             (alive!=0u && (!eqId(meta.xy,Ids[slot]) || (meta.x|meta.y)==0u ||
                 meta.z==0u || meta.z>TrailPoints || meta.w!=0u)))
         { failTrail(); return; }
-        float4 anchors[8],colors[8];
         uint anchorCount=meta.z;
+        float4 lastAnchor=float4(0,0,0,0);
         for (uint j=0u;j<TrailPoints;++j)
         {
             uint address=(slot*TrailPoints+j)*2u;
-            anchors[j]=CommittedTrailSamples[address]; colors[j]=CommittedTrailSamples[address+1u];
-            if (!finite4(anchors[j]) || anchors[j].w<0 || !finite4(colors[j]))
-            { failTrail(); return; }
+            float4 a=CommittedTrailSamples[address], c=CommittedTrailSamples[address+1u];
+            if (!finite4(a) || a.w<0 || !finite4(c)) { failTrail(); return; }
+            if (alive!=0u && j+1u==anchorCount) lastAnchor=a;
         }
         float4 head=float4(Particles[slot].positionAge.xyz,Particles[slot].sizeRotation.x);
         float4 headColor=Particles[slot].color;
@@ -220,7 +220,7 @@ void MainCS(uint3 group:SV_GroupID)
         if (alive!=0u)
         {
             if (!finite4(head) || head.w<0 || !finite4(headColor)) { failTrail(); return; }
-            headDistance=length(head.xyz-anchors[anchorCount-1u].xyz);
+            headDistance=length(head.xyz-lastAnchor.xyz);
             if (!isfinite(headDistance)) { failTrail(); return; }
         }
 #else
@@ -234,44 +234,55 @@ void MainCS(uint3 group:SV_GroupID)
             (aliveBefore==0u && any(meta!=0u)) ||
             (aliveBefore!=0u && (!eqId(meta.xy,inherited) || meta.z==0u || meta.z>TrailPoints || meta.w!=0u)))
         { failTrail(); return; }
-        float4 anchors[8], colors[8];
+        uint anchorCount=aliveBefore!=0u?meta.z:0u;
+        float4 lastAnchor=float4(0,0,0,0);
         for (uint j=0u;j<TrailPoints;++j)
         {
             uint address=(slot*TrailPoints+j)*2u;
-            anchors[j]=aliveBefore!=0u && j<meta.z?PreviousTrailSamples[address]:float4(0,0,0,0);
-            colors[j]=aliveBefore!=0u && j<meta.z?PreviousTrailSamples[address+1u]:float4(0,0,0,0);
-            if (!finite4(anchors[j]) || anchors[j].w<0 || !finite4(colors[j]))
-            { failTrail(); return; }
+            float4 a=aliveBefore!=0u && j<meta.z?PreviousTrailSamples[address]:float4(0,0,0,0);
+            float4 c=aliveBefore!=0u && j<meta.z?PreviousTrailSamples[address+1u]:float4(0,0,0,0);
+            if (!finite4(a) || a.w<0 || !finite4(c)) { failTrail(); return; }
+            TrailSamples[address]=a; TrailSamples[address+1u]=c;
+            if (aliveBefore!=0u && j+1u==anchorCount) lastAnchor=a;
         }
-        uint anchorCount=aliveBefore!=0u?meta.z:0u;
         float4 head=float4(Particles[slot].positionAge.xyz,Particles[slot].sizeRotation.x);
         float4 headColor=Particles[slot].color;
         float headDistance=0;
         if (alive!=0u)
         {
             if (!finite4(head) || head.w<0 || !finite4(headColor)) { failTrail(); return; }
-            if (born!=0u) { anchors[0]=head; colors[0]=headColor; anchorCount=1u; }
-            headDistance=length(head.xyz-anchors[anchorCount-1u].xyz);
+            if (born!=0u)
+            {
+                uint addr0=(slot*TrailPoints)*2u;
+                TrailSamples[addr0]=head; TrailSamples[addr0+1u]=headColor;
+                lastAnchor=head; anchorCount=1u;
+            }
+            headDistance=length(head.xyz-lastAnchor.xyz);
             if (!isfinite(headDistance)) { failTrail(); return; }
             if (headDistance>=TrailMinDistance)
             {
                 if (anchorCount==TrailPoints)
                 {
-                    for (uint j=1u;j<TrailPoints;++j) { anchors[j-1u]=anchors[j]; colors[j-1u]=colors[j]; }
+                    for (uint j=1u;j<TrailPoints;++j)
+                    {
+                        uint dst=(slot*TrailPoints+(j-1u))*2u, src=(slot*TrailPoints+j)*2u;
+                        TrailSamples[dst]=TrailSamples[src]; TrailSamples[dst+1u]=TrailSamples[src+1u];
+                    }
                     --anchorCount;
                 }
-                anchors[anchorCount]=head; colors[anchorCount]=headColor; ++anchorCount;
+                uint appendAddr=(slot*TrailPoints+anchorCount)*2u;
+                TrailSamples[appendAddr]=head; TrailSamples[appendAddr+1u]=headColor;
+                ++anchorCount;
                 headDistance=0; // Newly appended actual head is now exactly the last anchor.
             }
         }
         else anchorCount=0u;
         // Full overwrite, including dead/reused/unused entries. Candidate only.
         TrailMeta[slot]=alive!=0u?uint4(Ids[slot],anchorCount,0u):uint4(0,0,0,0);
-        for (uint j=0u;j<TrailPoints;++j)
+        for (uint j=anchorCount;j<TrailPoints;++j)
         {
             uint address=(slot*TrailPoints+j)*2u;
-            TrailSamples[address]=j<anchorCount?anchors[j]:float4(0,0,0,0);
-            TrailSamples[address+1u]=j<anchorCount?colors[j]:float4(0,0,0,0);
+            TrailSamples[address]=float4(0,0,0,0); TrailSamples[address+1u]=float4(0,0,0,0);
         }
 #endif
         if (alive==0u) continue;
@@ -282,48 +293,82 @@ void MainCS(uint3 group:SV_GroupID)
 #if LIBRA_TRAIL_STAGE == 1
         edges+=count-1u; // Shared history topology, independent of geometry/profile.
 #else
-        float4 points[8], rgba[8]; float3 sides[8], secondary[8]; float prefix[8];
+        float total=0;
+        float4 prevPt=float4(0,0,0,0), prevClr=float4(0,0,0,0);
         for (uint j=0u;j<count;++j)
         {
             bool useHead=(hasHead && j==count-1u) || (!hasHead && j+first==anchorCount-1u);
-            uint anchorIndex=min(first+j,anchorCount-1u); // Safe even if select is flattened at a full live head.
-            points[j]=useHead?head:anchors[anchorIndex]; rgba[j]=useHead?headColor:colors[anchorIndex];
-            prefix[j]=0;
+            uint anchorIndex=min(first+j,anchorCount-1u);
+            uint addr=(slot*TrailPoints+anchorIndex)*2u;
+#if LIBRA_TRAIL_STAGE == 2
+            float4 pt=useHead?head:CommittedTrailSamples[addr];
+            float4 clr=useHead?headColor:CommittedTrailSamples[addr+1u];
+#else
+            float4 pt=useHead?head:TrailSamples[addr];
+            float4 clr=useHead?headColor:TrailSamples[addr+1u];
+#endif
             if (j!=0u)
             {
-                float d=length(points[j].xyz-points[j-1u].xyz);
+                float d=length(pt.xyz-prevPt.xyz);
                 if (!(d>1e-6) || !isfinite(d)) { failTrail(); return; }
-                prefix[j]=prefix[j-1u]+d;
+                total+=d;
             }
+            prevPt=pt; prevClr=clr;
         }
-        float total=prefix[count-1u]; if (!isfinite(total) || total<=1e-6) { failTrail(); return; }
-        for (uint j=0u;j<count;++j)
-        {
-            uint beforePoint=j==0u?j:j-1u, afterPoint=j+1u==count?j:j+1u;
-            float3 direction=afterPoint!=j?points[afterPoint].xyz-points[j].xyz:points[j].xyz-points[beforePoint].xyz;
-            float3 smooth=points[afterPoint].xyz-points[beforePoint].xyz;
-            if (beforePoint!=j && afterPoint!=j && length(smooth)>1e-12) direction=smooth;
-            float3 tangent=unitVector(direction); sides[j]=trailSide(tangent,points[j].xyz);
-            secondary[j]=unitVector(cross(tangent,sides[j]));
-            if (!finite4(float4(sides[j],0)) || !finite4(float4(secondary[j],0)))
-            { failTrail(); return; }
-        }
+        if (!isfinite(total) || total<=1e-6) { failTrail(); return; }
+        float prefixDist=0;
         for (uint edge=0u;edge+1u<count;++edge)
         {
-            float edgeLength=length(points[edge+1u].xyz-points[edge].xyz), ratio=edgeLength/total;
+            uint bIdx[2]={edge==0u?0u:edge-1u, edge};
+            uint aIdx[2]={edge+1u, edge+2u==count?edge+1u:edge+2u};
+            float4 pt[2], clr[2]; float3 sd[2], sc[2];
+            for (uint k=0u;k<2u;++k)
+            {
+                uint j=edge+k;
+                bool useHead=(hasHead && j==count-1u) || (!hasHead && j+first==anchorCount-1u);
+                uint anchorIndex=min(first+j,anchorCount-1u);
+                uint addr=(slot*TrailPoints+anchorIndex)*2u;
+#if LIBRA_TRAIL_STAGE == 2
+                pt[k]=useHead?head:CommittedTrailSamples[addr];
+                clr[k]=useHead?headColor:CommittedTrailSamples[addr+1u];
+#else
+                pt[k]=useHead?head:TrailSamples[addr];
+                clr[k]=useHead?headColor:TrailSamples[addr+1u];
+#endif
+                uint bp=j==0u?j:j-1u, ap=j+1u==count?j:j+1u;
+                bool useHeadB=(hasHead && bp==count-1u) || (!hasHead && bp+first==anchorCount-1u);
+                bool useHeadA=(hasHead && ap==count-1u) || (!hasHead && ap+first==anchorCount-1u);
+                uint addrB=(slot*TrailPoints+min(first+bp,anchorCount-1u))*2u;
+                uint addrA=(slot*TrailPoints+min(first+ap,anchorCount-1u))*2u;
+#if LIBRA_TRAIL_STAGE == 2
+                float3 ptB=useHeadB?head.xyz:CommittedTrailSamples[addrB].xyz;
+                float3 ptA=useHeadA?head.xyz:CommittedTrailSamples[addrA].xyz;
+#else
+                float3 ptB=useHeadB?head.xyz:TrailSamples[addrB].xyz;
+                float3 ptA=useHeadA?head.xyz:TrailSamples[addrA].xyz;
+#endif
+                float3 direction=ap!=j?ptA-pt[k].xyz:pt[k].xyz-ptB;
+                float3 smooth=ptA-ptB;
+                if (bp!=j && ap!=j && length(smooth)>1e-12) direction=smooth;
+                float3 tangent=unitVector(direction);
+                sd[k]=trailSide(tangent,pt[k].xyz);
+                sc[k]=unitVector(cross(tangent,sd[k]));
+                if (!finite4(float4(sd[k],0)) || !finite4(float4(sc[k],0))) { failTrail(); return; }
+            }
+            float edgeLength=length(pt[1].xyz-pt[0].xyz), ratio=edgeLength/total;
             if (!isfinite(ratio) || ratio<=0 || ratio>1) { failTrail(); return; }
             uint pieces=Profile!=0u?uint(max(1.0,ceil(ratio*16))):1u;
             if (pieces>16u || vertex+pieces*6u*Planes>Capacity*(TrailPoints-1u)*6u*Planes*(Profile!=0u?16u:1u))
             { failTrail(); return; }
             TrailVertexPoint a,b;
-            if (!preparePoint(points[edge],points[edge+1u],rgba[edge],rgba[edge+1u],
-                sides[edge],sides[edge+1u],secondary[edge],secondary[edge+1u],
-                prefix[edge],edgeLength,total,0u,pieces,a)) { failTrail(); return; }
+            if (!preparePoint(pt[0],pt[1],clr[0],clr[1],
+                sd[0],sd[1],sc[0],sc[1],
+                prefixDist,edgeLength,total,0u,pieces,a)) { failTrail(); return; }
             for (uint j=1u;j<=pieces;++j)
             {
-                if (!preparePoint(points[edge],points[edge+1u],rgba[edge],rgba[edge+1u],
-                    sides[edge],sides[edge+1u],secondary[edge],secondary[edge+1u],
-                    prefix[edge],edgeLength,total,j,pieces,b) || !(length(b.center-a.center)>1e-6) ||
+                if (!preparePoint(pt[0],pt[1],clr[0],clr[1],
+                    sd[0],sd[1],sc[0],sc[1],
+                    prefixDist,edgeLength,total,j,pieces,b) || !(length(b.center-a.center)>1e-6) ||
                     (Profile!=0u && !(b.u>a.u))) { failTrail(); return; }
                 for (uint plane=0u;plane<Planes;++plane)
                 {
@@ -332,6 +377,7 @@ void MainCS(uint3 group:SV_GroupID)
                 }
                 a=b;
             }
+            prefixDist+=edgeLength;
             ++edges;
         }
 #endif

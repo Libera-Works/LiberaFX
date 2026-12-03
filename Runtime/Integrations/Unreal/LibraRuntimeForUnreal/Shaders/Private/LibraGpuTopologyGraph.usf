@@ -1,0 +1,127 @@
+#include "/Engine/Public/Platform.ush"
+
+struct FLibraGpuTopologyParticle
+{
+    float4 positionAge;
+    float4 velocityLifetime;
+    float4 color;
+    float4 sizeRotation;
+    uint4 seedAlive;
+};
+
+StructuredBuffer<FLibraGpuTopologyParticle> Particles;
+RWStructuredBuffer<uint2> Edges;
+RWStructuredBuffer<uint> EdgeCount;
+RWStructuredBuffer<uint> Distances;
+StructuredBuffer<float> ScalarIn;
+RWStructuredBuffer<float> ScalarOut;
+
+uint Capacity;
+uint MaxEdges;
+uint MaxNeighbors;
+float SearchRadius;
+float BlendWeight;
+uint SourceIndex;
+
+[numthreads(64, 1, 1)]
+void LibraGpuTopologySpatialCS(uint3 DispatchThreadId : SV_DispatchThreadID)
+{
+    uint i = DispatchThreadId.x;
+    if (i >= Capacity || Particles[i].seedAlive.y == 0u)
+    {
+        return;
+    }
+
+    float3 posI = Particles[i].positionAge.xyz;
+    float radiusSq = SearchRadius * SearchRadius;
+    uint found = 0u;
+    uint limit = max(1u, MaxNeighbors);
+
+    for (uint j = 0u; j < Capacity && found < limit; ++j)
+    {
+        if (j == i || Particles[j].seedAlive.y == 0u)
+        {
+            continue;
+        }
+        float3 delta = Particles[j].positionAge.xyz - posI;
+        float distSq = dot(delta, delta);
+        if (distSq <= radiusSq)
+        {
+            uint writeIdx = 0u;
+            InterlockedAdd(EdgeCount[0], 1u, writeIdx);
+            if (writeIdx < MaxEdges)
+            {
+                Edges[writeIdx] = uint2(i, j);
+            }
+            ++found;
+        }
+    }
+}
+
+[numthreads(64, 1, 1)]
+void LibraGpuTopologyShortestPathInitCS(uint3 DispatchThreadId : SV_DispatchThreadID)
+{
+    uint i = DispatchThreadId.x;
+    if (i >= Capacity)
+    {
+        return;
+    }
+    Distances[i] = (i == SourceIndex && Particles[i].seedAlive.y != 0u) ? 0u : 0x7fffffffu;
+}
+
+[numthreads(64, 1, 1)]
+void LibraGpuTopologyShortestPathCS(uint3 DispatchThreadId : SV_DispatchThreadID)
+{
+    uint edgeIdx = DispatchThreadId.x;
+    uint count = min(EdgeCount[0], MaxEdges);
+    if (edgeIdx >= count)
+    {
+        return;
+    }
+
+    uint2 e = Edges[edgeIdx];
+    if (e.x >= Capacity || e.y >= Capacity)
+    {
+        return;
+    }
+
+    uint dSrc = Distances[e.x];
+    if (dSrc < 0x7fffffffu)
+    {
+        uint ignored = 0u;
+        InterlockedMin(Distances[e.y], dSrc + 1u, ignored);
+    }
+}
+
+[numthreads(64, 1, 1)]
+void LibraGpuTopologyNeighborPropCS(uint3 DispatchThreadId : SV_DispatchThreadID)
+{
+    uint i = DispatchThreadId.x;
+    if (i >= Capacity)
+    {
+        return;
+    }
+
+    float selfVal = ScalarIn[i];
+    if (Particles[i].seedAlive.y == 0u)
+    {
+        ScalarOut[i] = selfVal;
+        return;
+    }
+
+    uint count = min(EdgeCount[0], MaxEdges);
+    float sum = 0.0f;
+    uint neighbors = 0u;
+    for (uint eIdx = 0u; eIdx < count; ++eIdx)
+    {
+        uint2 e = Edges[eIdx];
+        if (e.x == i && e.y < Capacity)
+        {
+            sum += ScalarIn[e.y];
+            ++neighbors;
+        }
+    }
+
+    float neighborAvg = neighbors > 0u ? (sum / float(neighbors)) : selfVal;
+    ScalarOut[i] = lerp(selfVal, neighborAvg, saturate(BlendWeight));
+}

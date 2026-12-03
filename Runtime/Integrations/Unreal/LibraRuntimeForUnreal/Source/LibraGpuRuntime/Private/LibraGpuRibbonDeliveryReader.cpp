@@ -9,7 +9,8 @@ namespace LibraGpuPrivate
         const TCHAR* const (&fields)[count], bool profile, bool trail)
     {
         if (!object || object->Values.Num() != count + (profile ? 2 : 0) + (trail ? 1 : 0) +
-            (object->HasField(TEXT("sharedTopology")) ? 1 : 0))
+            (object->HasField(TEXT("sharedTopology")) ? 1 : 0) +
+            (object->HasField(TEXT("topologyGraphPlan")) ? 1 : 0))
         {
             return false;
         }
@@ -239,7 +240,7 @@ namespace LibraGpuPrivate
             !hashField(*data, TEXT("contentHash"), candidate.ContentHash) ||
             !hashField(*data, TEXT("sourceHash"), candidate.SourceHash) ||
             !(*data)->TryGetNumberField(TEXT("capacity"), capacity) ||
-            !FMath::IsFinite(capacity) || capacity < 1 || capacity > 256 ||
+            !FMath::IsFinite(capacity) || capacity < 1 || capacity > 1000000 ||
             capacity != FMath::FloorToDouble(capacity) ||
             !stringIs(*data, TEXT("scope"), TEXT("Root")) ||
             !stringIs(*data, TEXT("space"), TEXT("World")) ||
@@ -293,17 +294,76 @@ namespace LibraGpuPrivate
             static const TCHAR* const trailFields[] = {TEXT("maxParticles"), TEXT("maxPoints"), TEXT("minDistance")};
             const TSharedPtr<FJsonObject>* settings = nullptr;
             auto points = double{}, particles = double{};
-            if (!widthProfile || capacity > 64 || !(*data)->TryGetObjectField(TEXT("trail"), settings) ||
+            if (!widthProfile || capacity > 1000000 || !(*data)->TryGetObjectField(TEXT("trail"), settings) ||
                 !exactFields(*settings, trailFields) ||
                 !(*settings)->TryGetNumberField(TEXT("maxParticles"), particles) || particles != capacity ||
                 !(*settings)->TryGetNumberField(TEXT("maxPoints"), points) || !FMath::IsFinite(points) ||
-                points < 2 || points > 8 || points != FMath::FloorToDouble(points) ||
+                points < 2 || points > 1024 || points != FMath::FloorToDouble(points) ||
                 !ribbonFloat(*settings, TEXT("minDistance"), .0001, 10000, candidate.TrailMinDistance))
             {
-                error = TEXT("GPU Trail requires a Root/World prototype, maxParticles=capacity<=64, maxPoints2..8, minDistance.0001..10000; no Chain fallback.");
+                error = TEXT("GPU Trail requires a Root/World prototype, maxParticles=capacity<=1000000, maxPoints 2..1024, minDistance .0001..10000; no Chain fallback.");
                 return false;
             }
             candidate.TrailPoints = uint32(points);
+        }
+        const TSharedPtr<FJsonObject>* planObject = nullptr;
+        if ((*data)->HasField(TEXT("topologyGraphPlan")))
+        {
+            const TArray<TSharedPtr<FJsonValue>>* passArray = nullptr;
+            auto planCap = double{}, planTpg = double{}, planGroups = double{}, planSegs = double{};
+            if (!(*data)->TryGetObjectField(TEXT("topologyGraphPlan"), planObject) ||
+                !(*planObject)->TryGetNumberField(TEXT("particleCapacity"), planCap) || planCap < 1 || planCap > 1000000 ||
+                !(*planObject)->TryGetNumberField(TEXT("threadsPerGroup"), planTpg) || planTpg < 1 || planTpg > 1024 ||
+                !(*planObject)->TryGetNumberField(TEXT("dispatchGroupsX"), planGroups) || planGroups < 1 ||
+                !(*planObject)->TryGetNumberField(TEXT("totalEstimatedSegments"), planSegs) || planSegs < 0 ||
+                !(*planObject)->TryGetArrayField(TEXT("passes"), passArray) || passArray->Num() < 1)
+            {
+                error = TEXT("Invalid topologyGraphPlan in GPU Ribbon descriptor.");
+                return false;
+            }
+            candidate.TopologyGraphPlan.bValid = true;
+            candidate.TopologyGraphPlan.ParticleCapacity = uint32(planCap);
+            candidate.TopologyGraphPlan.ThreadsPerGroup = uint32(planTpg);
+            candidate.TopologyGraphPlan.DispatchGroupsX = uint32(planGroups);
+            candidate.TopologyGraphPlan.TotalEstimatedSegments = uint32(planSegs);
+            for (const auto& passVal : *passArray)
+            {
+                const TSharedPtr<FJsonObject>* passObj = nullptr;
+                auto pIdx = double{}, pKind = double{}, pGroups = double{}, pThreads = double{}, pSegs = double{};
+                auto pHash = false;
+                const TArray<TSharedPtr<FJsonValue>>* parents = nullptr;
+                FLibraGpuTopologyPassPlan pass;
+                if (!passVal || !passVal->TryGetObject(passObj) ||
+                    !(*passObj)->TryGetNumberField(TEXT("passIndex"), pIdx) || pIdx < 0 ||
+                    !guidField(*passObj, TEXT("topologyId"), pass.TopologyId) ||
+                    !(*passObj)->TryGetNumberField(TEXT("kind"), pKind) || pKind < 0 || pKind > 7 ||
+                    !(*passObj)->TryGetArrayField(TEXT("parentPassIndices"), parents) ||
+                    !(*passObj)->TryGetNumberField(TEXT("dispatchGroupsX"), pGroups) || pGroups < 1 ||
+                    !(*passObj)->TryGetNumberField(TEXT("threadsX"), pThreads) || pThreads < 1 ||
+                    !(*passObj)->TryGetBoolField(TEXT("usesSpatialHashGrid"), pHash) ||
+                    !(*passObj)->TryGetNumberField(TEXT("estimatedSegmentCapacity"), pSegs) || pSegs < 0)
+                {
+                    error = TEXT("Invalid pass entry in topologyGraphPlan.");
+                    return false;
+                }
+                pass.PassIndex = int32(pIdx);
+                pass.Kind = uint8(pKind);
+                pass.DispatchGroupsX = uint32(pGroups);
+                pass.ThreadsX = uint32(pThreads);
+                pass.bUsesSpatialHashGrid = pHash;
+                pass.EstimatedSegmentCapacity = uint32(pSegs);
+                for (const auto& parentVal : *parents)
+                {
+                    auto parentIdx = double{};
+                    if (!parentVal || !parentVal->TryGetNumber(parentIdx) || parentIdx < 0)
+                    {
+                        error = TEXT("Invalid parentPassIndex in topologyGraphPlan.");
+                        return false;
+                    }
+                    pass.ParentPassIndices.Add(int32(parentIdx));
+                }
+                candidate.TopologyGraphPlan.Passes.Add(MoveTemp(pass));
+            }
         }
         if (diagnostic)
         {

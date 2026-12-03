@@ -1341,7 +1341,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
         }
         const auto source = sourceOverride ? sourceOverride.ToSharedRef() : ParticleResources;
         if (gpuRibbon && ((RibbonPlanes != 1 && RibbonPlanes != 2) || RibbonProfile > 1 ||
-            (RibbonTrailPoints && (RibbonTrailPoints < 2 || RibbonTrailPoints > 8 || Capacity > 64 ||
+            (RibbonTrailPoints && (RibbonTrailPoints < 2 || RibbonTrailPoints > 1024 || Capacity > 1000000 ||
                 !FMath::IsFinite(RibbonTrailMinDistance) || RibbonTrailMinDistance < .0001f || RibbonTrailMinDistance > 10000)) ||
             (RibbonProfile && (RibbonWidthKeys.Num() < 8 || RibbonWidthKeys.Num() > 256 || RibbonWidthKeys.Num() % 8)) ||
             Capacity > int32(liberafx::gpu::OrderedRibbonWire::maxCapacity) ||

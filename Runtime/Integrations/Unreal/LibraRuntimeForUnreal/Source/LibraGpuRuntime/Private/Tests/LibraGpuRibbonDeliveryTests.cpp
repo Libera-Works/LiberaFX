@@ -372,7 +372,7 @@ bool FLibraGpuRibbonDeliveryReaderTest::RunTest(const FString&)
         case 4: data->SetStringField(TEXT("rendererId"), TEXT("00000000-0000-0000-0000-000000000000")); break;
         case 5: data->SetStringField(TEXT("policy"), TEXT("cpu-journal-v1")); break;
         case 6: data->SetStringField(TEXT("space"), TEXT("EffectLocal")); break;
-        case 7: data->SetNumberField(TEXT("capacity"), 257); break;
+        case 7: data->SetNumberField(TEXT("capacity"), 1000001); break;
         case 8: data->SetStringField(TEXT("rootScopeId"), TEXT("invented")); break;
         case 9: metadata->SetNumberField(TEXT("version"), 5); break;
         case 10: metadata->GetArrayField(TEXT("flow"))[2]->AsObject()->SetStringField(TEXT("rendererId"),
@@ -1156,7 +1156,7 @@ bool FLibraGpuRibbonDiagnosticPackageTest::RunTest(const FString&)
         case 11: payload->GetObjectField(TEXT("metadata"))->SetBoolField(TEXT("hasSpawnRate"), false); break;
         case 12: payload->GetObjectField(TEXT("metadata"))->SetBoolField(TEXT("dynamicSpawnRate"), true); break;
         case 13: candidate->SetBoolField(TEXT("approved"), true); break;
-        case 14: data->SetNumberField(TEXT("capacity"), 257); break;
+        case 14: data->SetNumberField(TEXT("capacity"), 1000001); break;
         case 15: data->SetStringField(TEXT("rendererId"), project.ToString(EGuidFormats::DigitsWithHyphensLower)); break;
         case 16: payload->GetObjectField(TEXT("resourceAssetPaths"))->SetStringField(TEXT("unexpected"), TEXT("/Game/Bad.Bad")); break;
         case 22: payload->GetObjectField(TEXT("metadata"))->SetNumberField(TEXT("capacity"), 65); break;
