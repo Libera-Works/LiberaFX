@@ -12,7 +12,7 @@
   "inputPorts": [
     { "id": "burstTrigger", "name": "Burst", "displayNameKey": "Cpu.Port.BurstTrigger", "portType": "Signal", "category": "Signal" },
     { "id": "burstCount", "name": "Burst count", "displayNameKey": "Cpu.Port.BurstCount", "portType": "Float", "category": "Parameter", "defaultValue": 0 },
-    { "id": "emitterPosition", "name": "Emitter Position (default)", "displayNameKey": "Gpu.EmitterPositionDefault", "portType": "FloatX3", "category": "Parameter", "advanced": true },
+    { "id": "emitterPosition", "name": "Emitter Position (default)", "displayNameKey": "Gpu.EmitterPositionDefault", "portType": "FloatX3", "category": "Parameter" },
     { "id": "emitterMatrix", "name": "Emitter Matrix", "displayNameKey": "Gpu.EmitterMatrix", "portType": "Matrix" },
     { "id": "drawMatrix", "name": "Draw Matrix", "displayNameKey": "Gpu.DrawMatrix", "portType": "Matrix" },
     { "id": "proceduralMaterial", "name": "Material", "portType": "Material" }

@@ -508,8 +508,10 @@ public sealed class GraphNodeViewModel : ObservableObject
         OutputPorts.Any(port => port.Advanced);
 
     public IReadOnlyList<GraphInputPortDefinition> VisibleInputPorts => InputPorts.Where(port =>
-        IsAdvancedExpanded || !Definition.IsAdvancedInput(port.Id) ||
-        _workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port.Id)).ToArray();
+        !(IsGpuParticle && port.Id == "emitterPosition" &&
+          !_workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port.Id)) &&
+        (IsAdvancedExpanded || !Definition.IsAdvancedInput(port.Id) ||
+         _workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port.Id))).ToArray();
 
     public IReadOnlyList<GraphInputPortItem> VisibleInputPortItems => VisibleInputPorts
         .Select(port => new GraphInputPortItem(
