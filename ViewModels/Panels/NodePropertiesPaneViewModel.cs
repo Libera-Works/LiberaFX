@@ -103,7 +103,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         }
         set
         {
-            if (_node is null || CpuRendererOwner() is not ({ } ownerGraph, { } owner) ||
+            if (value < 0 || _node is null || CpuRendererOwner() is not ({ } ownerGraph, { } owner) ||
                 ParticleTopologyGraph.ReadEffective(owner.Parameters) is not { Nodes.Count: > 0 } topoGraph)
                 return;
             if (value == SelectedCpuRendererTopologyIndex) return;
