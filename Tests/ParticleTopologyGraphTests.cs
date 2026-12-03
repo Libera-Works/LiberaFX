@@ -152,6 +152,17 @@ internal static class ParticleTopologyGraphTests
             new(idA, ParticleTopologyGraphNodeKind.Filter, [idA])
         ]);
         ExpectInvalid(() => ParticleTopologyGraph.Validate(selfDep), "Self-dependency must be rejected.");
+
+        // Authoring flexibility: unconnected Filter/Merge and parented Chain/Spatial are valid DAGs
+        var flexible = new ParticleTopologyGraph(ParticleTopologyGraph.CurrentVersion,
+        [
+            new(idA, ParticleTopologyGraphNodeKind.Chain, []),
+            new(idB, ParticleTopologyGraphNodeKind.Spatial, [idA]),
+            new(idFilter, ParticleTopologyGraphNodeKind.Filter, []),
+            new(idMerge, ParticleTopologyGraphNodeKind.Merge, [])
+        ]);
+        var flexScheduled = ParticleTopologyGraph.Schedule(flexible);
+        Require(flexScheduled.Count == 4, "Flexible DAG must schedule all 4 nodes.");
     }
 
     private static void VerifyLegacyLift()

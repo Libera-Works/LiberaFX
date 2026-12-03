@@ -195,21 +195,10 @@ public sealed record ParticleTopologyGraph(int Version, IReadOnlyList<ParticleTo
                 case ParticleTopologyGraphNodeKind.Trail:
                 case ParticleTopologyGraphNodeKind.SequentialDiagnostic:
                 case ParticleTopologyGraphNodeKind.Spatial:
-                    if (node.ParentTopologyIds.Count != 0)
-                        throw new InvalidDataException($"Root topology node '{node.Kind}' cannot have parent inputs.");
-                    break;
                 case ParticleTopologyGraphNodeKind.Merge:
-                    if (node.ParentTopologyIds.Count == 0)
-                        throw new InvalidDataException("Merge topology node requires at least one parent input.");
-                    break;
                 case ParticleTopologyGraphNodeKind.Filter:
-                    if (node.ParentTopologyIds.Count != 1)
-                        throw new InvalidDataException("Filter topology node requires exactly one parent input.");
-                    break;
                 case ParticleTopologyGraphNodeKind.ShortestPath:
                 case ParticleTopologyGraphNodeKind.NeighborPropagation:
-                    if (node.ParentTopologyIds.Count > 1)
-                        throw new InvalidDataException($"{node.Kind} topology node accepts at most one parent input.");
                     break;
                 default:
                     throw new InvalidDataException($"Unsupported topology node kind '{node.Kind}'.");

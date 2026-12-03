@@ -146,25 +146,38 @@ public sealed class TopologyDagWorkspaceView : UserControl
             : null;
     }
 
-    private static Dictionary<Guid, Point> ComputeAutoLayout(ParticleTopologyGraph graph)
+    private Dictionary<Guid, Point> ComputeAutoLayout(ParticleTopologyGraph graph)
     {
         var scheduled = ParticleTopologyGraph.Schedule(graph);
         var depthById = new Dictionary<Guid, int>(scheduled.Count);
-        var colCounts = new Dictionary<int, int>();
+        var rowNodes = new Dictionary<int, List<ParticleTopologyGraphNode>>();
         foreach (var node in scheduled)
         {
             var depth = node.ParentTopologyIds.Count == 0
                 ? 0
                 : node.ParentTopologyIds.Max(pid => depthById[pid]) + 1;
             depthById[node.TopologyId] = depth;
+            if (!rowNodes.TryGetValue(depth, out var list))
+            {
+                list = [];
+                rowNodes[depth] = list;
+            }
+            list.Add(node);
         }
+
+        var maxCols = rowNodes.Values.Count > 0 ? rowNodes.Values.Max(list => list.Count) : 1;
+        var minCenterX = 60.0 + (maxCols - 1) * ColSpacing * 0.5;
+        var viewportCenterX = _canvas.Bounds.Width > NodeWidth ? (_canvas.Bounds.Width - NodeWidth) * 0.5 : 320.0;
+        var centerX = Math.Max(minCenterX, viewportCenterX);
+
         var positions = new Dictionary<Guid, Point>(graph.Nodes.Count);
-        foreach (var node in scheduled)
+        foreach (var (depth, list) in rowNodes)
         {
-            var depth = depthById[node.TopologyId];
-            colCounts.TryGetValue(depth, out var col);
-            colCounts[depth] = col + 1;
-            positions[node.TopologyId] = new Point(60 + col * ColSpacing, 44 + depth * RowSpacing);
+            for (var col = 0; col < list.Count; col++)
+            {
+                var x = centerX + (col - (list.Count - 1) * 0.5) * ColSpacing;
+                positions[list[col].TopologyId] = new Point(x, 44 + depth * RowSpacing);
+            }
         }
         return positions;
     }
@@ -367,9 +380,7 @@ public sealed class TopologyDagWorkspaceView : UserControl
         }
     }
 
-    private static bool CanAcceptParent(ParticleTopologyGraphNodeKind kind) =>
-        kind is ParticleTopologyGraphNodeKind.Merge or ParticleTopologyGraphNodeKind.Filter or
-            ParticleTopologyGraphNodeKind.ShortestPath or ParticleTopologyGraphNodeKind.NeighborPropagation;
+    private static bool CanAcceptParent(ParticleTopologyGraphNodeKind kind) => true;
 
     private static Avalonia.Controls.Shapes.Path CreateBezierWire(Point start, Point end, Color color, double thickness)
     {
