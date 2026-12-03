@@ -40,21 +40,51 @@ public partial class NodePropertiesView : UserControl
 
     private void ObserveInspector()
     {
-        if (_observedPane is not null) _observedPane.PropertyChanged -= OnInspectorChanged;
+        if (_observedPane is not null)
+        {
+            _observedPane.PropertyChanged -= OnInspectorChanged;
+            _observedPane.Graph.Document.PropertyChanged -= OnDocumentChanged;
+        }
         _observedPane = _inspectorAttached ? DataContext as NodePropertiesPaneViewModel : null;
-        if (_observedPane is not null) _observedPane.PropertyChanged += OnInspectorChanged;
+        if (_observedPane is not null)
+        {
+            _observedPane.PropertyChanged += OnInspectorChanged;
+            _observedPane.Graph.Document.PropertyChanged += OnDocumentChanged;
+        }
         RefreshMaterialInspector();
+    }
+
+    private void OnDocumentChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel.SelectedTopologyNode))
+            RefreshMaterialInspector();
     }
 
     private void OnInspectorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(NodePropertiesPaneViewModel.InspectorNode) or nameof(NodePropertiesPaneViewModel.Graph))
+        {
+            if (_observedPane is not null)
+            {
+                _observedPane.Graph.Document.PropertyChanged -= OnDocumentChanged;
+                _observedPane.Graph.Document.PropertyChanged += OnDocumentChanged;
+            }
             RefreshMaterialInspector();
+        }
     }
 
     private void RefreshMaterialInspector()
     {
         var pane = DataContext as NodePropertiesPaneViewModel;
+        if (pane?.Graph.Document.SelectedTopologyNode is { } selectedTopo)
+        {
+            ParticleTopologyHost.Content = new LiberaFx.Views.Graph.TopologyDagNodeInspectorView(
+                pane.Graph.Document, selectedTopo.SystemId, selectedTopo.TopologyId);
+            ParticleTopologyHost.IsVisible = true;
+            ParticleMaterialLinksHost.Content = null;
+            ParticleMaterialLinksHost.IsVisible = false;
+            return;
+        }
         var node = pane?.InspectorNode;
         var topologyVisible = LiberaFx.Models.Graph.ParticleAuthoringCapabilities.TrailChainAvailable &&
             node is not null && pane is not null && pane.Graph.Nodes.Contains(node) &&

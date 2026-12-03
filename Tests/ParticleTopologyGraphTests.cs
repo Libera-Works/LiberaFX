@@ -4,7 +4,9 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Mcp;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Graph;
 
 namespace LiberaFx.Tests;
 
@@ -16,7 +18,50 @@ internal static class ParticleTopologyGraphTests
         VerifyLegacyLift();
         VerifyMultipleSpriteDrawsAndMultiTopologyCollect();
         VerifyWorkspaceDagEditingAndUndo();
+        VerifyMcpDagAndDagWindow();
         Console.WriteLine("ParticleTopologyGraphTests passed.");
+    }
+
+    private static void VerifyMcpDagAndDagWindow()
+    {
+        var history = new UndoRedoManager();
+        var workspace = new GraphWorkspaceViewModel(history);
+        var cpuKind = GraphNodeDefinition.Core.Single(d => d.TypeName == "CpuParticle").Kind;
+        var cpu = workspace.CreateNode(cpuKind, 100, 100);
+        var rendererId = cpu.ChildGraph!.Nodes.Single(n => CpuParticleSchema.IsRenderer(n.Kind)).Id;
+        var provider = new ActiveGraphProvider(workspace);
+
+        static T RunMcp<T>(Task<T> task)
+        {
+            while (!task.IsCompleted)
+            {
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Thread.Sleep(5);
+            }
+            return task.GetAwaiter().GetResult();
+        }
+
+        var chainJson = RunMcp(LiberaFxMcpTools.AddTopologyNode(provider, cpu.Id.ToString("D"), "Chain", "C1"));
+        var spatialJson = RunMcp(LiberaFxMcpTools.AddTopologyNode(provider, cpu.Id.ToString("D"), "Spatial", "S1"));
+        var chainId = JsonDocument.Parse(chainJson).RootElement.GetProperty("created").GetProperty("topologyId").GetGuid();
+        var spatialId = JsonDocument.Parse(spatialJson).RootElement.GetProperty("created").GetProperty("topologyId").GetGuid();
+
+        var mergeJson = RunMcp(LiberaFxMcpTools.AddTopologyNode(provider, cpu.Id.ToString("D"), "Merge", "M1",
+            [chainId.ToString("D"), spatialId.ToString("D")]));
+        var mergeId = JsonDocument.Parse(mergeJson).RootElement.GetProperty("created").GetProperty("topologyId").GetGuid();
+
+        // Bind renderer from root scope without entering CPU Particle
+        var bindJson = RunMcp(LiberaFxMcpTools.BindRendererTopology(provider, rendererId.ToString("D"), mergeId.ToString("D")));
+        Require(JsonDocument.Parse(bindJson).RootElement.GetProperty("topologyId").GetGuid() == mergeId,
+            "MCP BindRendererTopology from root scope must bind renderer to Merge node.");
+
+        var dagView = new TopologyDagWorkspaceView();
+        dagView.Open(workspace, cpu.Id);
+        var inspectorView = new TopologyDagNodeInspectorView(workspace, cpu.Id, mergeId);
+        workspace.SelectedTopologyNode = (cpu.Id, mergeId);
+        Require(workspace.SelectedTopologyNode == (cpu.Id, mergeId), "SelectedTopologyNode must track active selection.");
+        dagView.CloseWorkspace();
+        Require(workspace.SelectedTopologyNode is null, "Closing TopologyDagWorkspaceView must clear SelectedTopologyNode.");
     }
 
     private static void VerifyWorkspaceDagEditingAndUndo()

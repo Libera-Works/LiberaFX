@@ -20,7 +20,23 @@ namespace LiberaFx.ViewModels.Graph;
 public sealed partial class GraphWorkspaceViewModel : ObservableObject
 {
     public event EventHandler<Guid>? GpuEditorRequested;
+    public event EventHandler<Guid>? TopologyEditorRequested;
     public event EventHandler<Guid>? GpuProgramChanged;
+
+    private (Guid SystemId, Guid TopologyId)? _selectedTopologyNode;
+    public (Guid SystemId, Guid TopologyId)? SelectedTopologyNode
+    {
+        get => ReferenceEquals(_document, this) ? _selectedTopologyNode : _document.SelectedTopologyNode;
+        set
+        {
+            if (!ReferenceEquals(_document, this))
+            {
+                _document.SelectedTopologyNode = value;
+                return;
+            }
+            SetProperty(ref _selectedTopologyNode, value);
+        }
+    }
     // Transient preview intent only: never a graph edit or an undoable command.
     public event EventHandler<Guid>? PreviewSignalRequested;
     public event EventHandler? PreviewRefreshRequested;
@@ -62,6 +78,23 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
         }
 
         if (_document.GpuEditorRequested is { } requested)
+        {
+            requested.Invoke(this, node.Id);
+        }
+        else
+        {
+            SetConnectionStatus("Inline.ExternalEditorUnavailable");
+        }
+    }
+
+    public void OpenTopologyEditor(GraphNodeViewModel node)
+    {
+        if (!Nodes.Contains(node) || !ParticleTopology.IsContainer(node.Definition.Kind))
+        {
+            return;
+        }
+
+        if (_document.TopologyEditorRequested is { } requested)
         {
             requested.Invoke(this, node.Id);
         }

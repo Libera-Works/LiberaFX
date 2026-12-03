@@ -1,0 +1,442 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using LiberaFx.Models.Graph;
+using LiberaFx.ViewModels.Graph;
+
+namespace LiberaFx.Views.Graph;
+
+public sealed class TopologyDagWorkspaceView : UserControl
+{
+    private const double NodeWidth = 200;
+    private const double NodeHeight = 76;
+    private const double ColSpacing = 240;
+    private const double RowSpacing = 126;
+
+    private GraphWorkspaceViewModel? _ownerGraph;
+    private Guid _systemNodeId;
+    private readonly Canvas _canvas = new() { Width = 2000, Height = 1400, Background = new SolidColorBrush(Color.Parse("#14171C")) };
+    private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.LightGray };
+    private readonly ComboBox _addKindCombo = new() { Width = 170 };
+
+    private Guid? _selectedId;
+    private (Guid ParentId, Guid ChildId)? _selectedEdge;
+    private Guid? _wiringParentId;
+    private Avalonia.Controls.Shapes.Path? _pendingWire;
+    private readonly Dictionary<Guid, Point> _nodePositions = new();
+
+    public TopologyDagWorkspaceView()
+    {
+        foreach (var kind in Enum.GetValues<ParticleTopologyGraphNodeKind>())
+            _addKindCombo.Items.Add(kind);
+        _addKindCombo.SelectedIndex = 0;
+
+        var addButton = new Button { Content = "+ Add" };
+        addButton.Click += (_, _) => OnAddNode(_addKindCombo.SelectedItem is ParticleTopologyGraphNodeKind k ? k : ParticleTopologyGraphNodeKind.Chain);
+
+        var toolbar = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Margin = new Thickness(10, 8),
+            Children = { _addKindCombo, addButton }
+        };
+
+        var scroller = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Content = _canvas
+        };
+
+        var root = new DockPanel();
+        DockPanel.SetDock(toolbar, Avalonia.Controls.Dock.Top);
+        DockPanel.SetDock(_status, Avalonia.Controls.Dock.Bottom);
+        _status.Margin = new Thickness(10, 6);
+        root.Children.Add(toolbar);
+        root.Children.Add(_status);
+        root.Children.Add(scroller);
+        Content = root;
+
+        _canvas.ContextMenu = BuildCanvasContextMenu();
+        _canvas.PointerMoved += OnCanvasPointerMoved;
+        _canvas.PointerReleased += OnCanvasPointerReleased;
+        _canvas.PointerPressed += (_, e) =>
+        {
+            if (e.GetCurrentPoint(_canvas).Properties.IsLeftButtonPressed)
+            {
+                _selectedId = null;
+                _selectedEdge = null;
+                SyncSelectionToInspector();
+                RefreshCanvas();
+            }
+        };
+        KeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Delete or Key.Back)
+            {
+                OnDeleteSelected();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape && _wiringParentId is not null)
+            {
+                _wiringParentId = null;
+                RefreshCanvas();
+                e.Handled = true;
+            }
+        };
+        Focusable = true;
+    }
+
+    private ContextMenu BuildCanvasContextMenu()
+    {
+        var menu = new ContextMenu();
+        foreach (var kind in Enum.GetValues<ParticleTopologyGraphNodeKind>())
+        {
+            var item = new MenuItem { Header = $"Add {kind}" };
+            var captured = kind;
+            item.Click += (_, _) => OnAddNode(captured);
+            menu.Items.Add(item);
+        }
+        return menu;
+    }
+
+    public void Open(GraphWorkspaceViewModel document, Guid systemNodeId)
+    {
+        CloseWorkspace();
+        _ownerGraph = document;
+        _systemNodeId = systemNodeId;
+        _ownerGraph.History.StateChanged += OnHistoryChanged;
+        _selectedId = null;
+        _selectedEdge = null;
+        _wiringParentId = null;
+        SyncSelectionToInspector();
+        RefreshCanvas();
+    }
+
+    public void CloseWorkspace()
+    {
+        if (_ownerGraph is not null)
+        {
+            _ownerGraph.History.StateChanged -= OnHistoryChanged;
+            if (_ownerGraph.Document.SelectedTopologyNode?.SystemId == _systemNodeId)
+                _ownerGraph.Document.SelectedTopologyNode = null;
+        }
+        _ownerGraph = null;
+        _systemNodeId = Guid.Empty;
+        _selectedId = null;
+        _selectedEdge = null;
+        _wiringParentId = null;
+        _canvas.Children.Clear();
+        _nodePositions.Clear();
+    }
+
+    private void OnHistoryChanged(object? sender, EventArgs e) => RefreshCanvas();
+
+    private GraphNodeViewModel? SystemNode => _ownerGraph?.Nodes.FirstOrDefault(n => n.Id == _systemNodeId);
+
+    private void SyncSelectionToInspector()
+    {
+        if (_ownerGraph is null) return;
+        _ownerGraph.Document.SelectedTopologyNode = _selectedId is { } tid && _systemNodeId != Guid.Empty
+            ? (_systemNodeId, tid)
+            : null;
+    }
+
+    private static Dictionary<Guid, Point> ComputeAutoLayout(ParticleTopologyGraph graph)
+    {
+        var scheduled = ParticleTopologyGraph.Schedule(graph);
+        var depthById = new Dictionary<Guid, int>(scheduled.Count);
+        var colCounts = new Dictionary<int, int>();
+        foreach (var node in scheduled)
+        {
+            var depth = node.ParentTopologyIds.Count == 0
+                ? 0
+                : node.ParentTopologyIds.Max(pid => depthById[pid]) + 1;
+            depthById[node.TopologyId] = depth;
+        }
+        var positions = new Dictionary<Guid, Point>(graph.Nodes.Count);
+        foreach (var node in scheduled)
+        {
+            var depth = depthById[node.TopologyId];
+            colCounts.TryGetValue(depth, out var col);
+            colCounts[depth] = col + 1;
+            positions[node.TopologyId] = new Point(60 + col * ColSpacing, 44 + depth * RowSpacing);
+        }
+        return positions;
+    }
+
+    private void RefreshCanvas()
+    {
+        _canvas.Children.Clear();
+        _nodePositions.Clear();
+        _pendingWire = null;
+        var system = SystemNode;
+        if (system is null)
+        {
+            _status.Text = "Target particle system is no longer in the graph.";
+            return;
+        }
+        var graph = ParticleTopologyGraph.ReadEffective(system.Parameters);
+        if (graph is null || graph.Nodes.Count == 0)
+        {
+            _status.Text = "Right-click or use '+ Add' to create topology nodes. Drag bottom ● to top ○ to wire parents; Alt+Click or right-click a wire to disconnect.";
+            return;
+        }
+
+        var positions = ComputeAutoLayout(graph);
+        foreach (var kvp in positions) _nodePositions[kvp.Key] = kvp.Value;
+
+        // Draw parent -> child wires (top-to-bottom Houdini SOP style)
+        foreach (var node in graph.Nodes)
+        {
+            var endPos = positions[node.TopologyId];
+            var end = new Point(endPos.X + NodeWidth * 0.5, endPos.Y);
+            foreach (var parentId in node.ParentTopologyIds)
+            {
+                if (!positions.TryGetValue(parentId, out var parentPos)) continue;
+                var start = new Point(parentPos.X + NodeWidth * 0.5, parentPos.Y + NodeHeight);
+                var isEdgeSelected = _selectedEdge == (parentId, node.TopologyId);
+                var wire = CreateBezierWire(start, end,
+                    isEdgeSelected ? Color.Parse("#F5A623") : Color.Parse("#5FA8FF"),
+                    isEdgeSelected ? 4.0 : 2.5);
+                wire.Cursor = new Cursor(StandardCursorType.Hand);
+                var disconnectItem = new MenuItem { Header = "Disconnect" };
+                disconnectItem.Click += (_, _) =>
+                    TryAction(() => _ownerGraph!.DisconnectTopologyGraphNodes(system, parentId, node.TopologyId));
+                wire.ContextMenu = new ContextMenu { Items = { disconnectItem } };
+                wire.PointerPressed += (_, e) =>
+                {
+                    if (e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+                    {
+                        _selectedEdge = null;
+                        TryAction(() => _ownerGraph!.DisconnectTopologyGraphNodes(system, parentId, node.TopologyId));
+                        e.Handled = true;
+                        return;
+                    }
+                    _selectedEdge = (parentId, node.TopologyId);
+                    _selectedId = null;
+                    SyncSelectionToInspector();
+                    RefreshCanvas();
+                    e.Handled = true;
+                };
+                _canvas.Children.Add(wire);
+            }
+        }
+
+        // Draw auto-laid-out node cards with top input pin and bottom output pin
+        foreach (var node in graph.Nodes)
+        {
+            var pos = positions[node.TopologyId];
+            var isSelected = _selectedId == node.TopologyId;
+            var card = new Border
+            {
+                Width = NodeWidth,
+                Height = NodeHeight,
+                CornerRadius = new CornerRadius(6),
+                BorderThickness = new Thickness(isSelected ? 2 : 1),
+                BorderBrush = isSelected
+                    ? new SolidColorBrush(Color.Parse("#5FA8FF"))
+                    : new SolidColorBrush(Color.Parse("#3A414D")),
+                Background = new SolidColorBrush(Color.Parse("#1F242D")),
+                Padding = new Thickness(12, 10),
+                Child = new StackPanel
+                {
+                    Spacing = 2,
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Text = string.IsNullOrWhiteSpace(node.Name) ? node.Kind.ToString() : node.Name,
+                            FontWeight = FontWeight.SemiBold,
+                            Foreground = Brushes.White
+                        },
+                        new TextBlock
+                        {
+                            Text = $"{node.Kind}  •  parents: {node.ParentTopologyIds.Count}",
+                            FontSize = 11,
+                            Foreground = new SolidColorBrush(Color.Parse("#9AA5B4"))
+                        },
+                        new TextBlock
+                        {
+                            Text = node.TopologyId.ToString("D")[..8],
+                            FontSize = 10,
+                            Foreground = new SolidColorBrush(Color.Parse("#6F7A88"))
+                        }
+                    }
+                }
+            };
+
+            var deleteItem = new MenuItem { Header = "Delete Node" };
+            deleteItem.Click += (_, _) =>
+            {
+                if (_selectedId == node.TopologyId) _selectedId = null;
+                SyncSelectionToInspector();
+                TryAction(() => _ownerGraph!.RemoveTopologyGraphNode(system, node.TopologyId));
+            };
+            card.ContextMenu = new ContextMenu { Items = { deleteItem } };
+
+            Canvas.SetLeft(card, pos.X);
+            Canvas.SetTop(card, pos.Y);
+            card.PointerPressed += (_, e) =>
+            {
+                _selectedId = node.TopologyId;
+                _selectedEdge = null;
+                SyncSelectionToInspector();
+                RefreshCanvas();
+                e.Handled = true;
+            };
+            _canvas.Children.Add(card);
+
+            if (CanAcceptParent(node.Kind))
+            {
+                var inPin = new Ellipse
+                {
+                    Width = 14,
+                    Height = 14,
+                    Fill = new SolidColorBrush(Color.Parse("#2B3340")),
+                    Stroke = new SolidColorBrush(Color.Parse("#7CB7FF")),
+                    StrokeThickness = 2,
+                    Cursor = new Cursor(StandardCursorType.Hand)
+                };
+                Canvas.SetLeft(inPin, pos.X + NodeWidth * 0.5 - 7);
+                Canvas.SetTop(inPin, pos.Y - 7);
+                _canvas.Children.Add(inPin);
+            }
+
+            var outPin = new Ellipse
+            {
+                Width = 14,
+                Height = 14,
+                Fill = new SolidColorBrush(Color.Parse("#5FA8FF")),
+                Stroke = Brushes.White,
+                StrokeThickness = 1.5,
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+            Canvas.SetLeft(outPin, pos.X + NodeWidth * 0.5 - 7);
+            Canvas.SetTop(outPin, pos.Y + NodeHeight - 7);
+            outPin.PointerPressed += (_, e) =>
+            {
+                _wiringParentId = node.TopologyId;
+                var start = new Point(pos.X + NodeWidth * 0.5, pos.Y + NodeHeight);
+                _pendingWire = CreateBezierWire(start, e.GetPosition(_canvas), Color.Parse("#F5A623"), 2.5);
+                _pendingWire.IsHitTestVisible = false;
+                _canvas.Children.Add(_pendingWire);
+                e.Pointer.Capture(_canvas);
+                e.Handled = true;
+            };
+            _canvas.Children.Add(outPin);
+        }
+
+        _status.Text = _selectedEdge is { } edge
+            ? $"Wire {edge.ParentId.ToString("D")[..8]} -> {edge.ChildId.ToString("D")[..8]} selected (Delete / Alt+Click / Right-Click to disconnect)."
+            : $"Topology DAG ({graph.Nodes.Count} nodes) • Drag bottom ● to top ○ to connect • Alt+Click or Right-Click wire to disconnect • Select node for Inspector.";
+    }
+
+    private void OnCanvasPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_wiringParentId is { } parentId && _pendingWire is not null &&
+            _nodePositions.TryGetValue(parentId, out var pos))
+        {
+            var start = new Point(pos.X + NodeWidth * 0.5, pos.Y + NodeHeight);
+            UpdateBezierWire(_pendingWire, start, e.GetPosition(_canvas));
+        }
+    }
+
+    private void OnCanvasPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_wiringParentId is not { } parentId) return;
+        _wiringParentId = null;
+        e.Pointer.Capture(null);
+        var pos = e.GetPosition(_canvas);
+        var targetId = _nodePositions
+            .FirstOrDefault(kvp => kvp.Key != parentId &&
+                pos.X >= kvp.Value.X - 10 && pos.X <= kvp.Value.X + NodeWidth + 10 &&
+                pos.Y >= kvp.Value.Y - 14 && pos.Y <= kvp.Value.Y + NodeHeight + 10)
+            .Key;
+        if (targetId != Guid.Empty && SystemNode is { } system && _ownerGraph is not null)
+        {
+            TryAction(() => _ownerGraph.ConnectTopologyGraphNodes(system, parentId, targetId));
+        }
+        else
+        {
+            RefreshCanvas();
+        }
+    }
+
+    private static bool CanAcceptParent(ParticleTopologyGraphNodeKind kind) =>
+        kind is ParticleTopologyGraphNodeKind.Merge or ParticleTopologyGraphNodeKind.Filter or
+            ParticleTopologyGraphNodeKind.ShortestPath or ParticleTopologyGraphNodeKind.NeighborPropagation;
+
+    private static Avalonia.Controls.Shapes.Path CreateBezierWire(Point start, Point end, Color color, double thickness)
+    {
+        var wire = new Avalonia.Controls.Shapes.Path
+        {
+            Stroke = new SolidColorBrush(color),
+            StrokeThickness = thickness
+        };
+        UpdateBezierWire(wire, start, end);
+        return wire;
+    }
+
+    private static void UpdateBezierWire(Avalonia.Controls.Shapes.Path wire, Point start, Point end)
+    {
+        var dy = Math.Max(40, Math.Abs(end.Y - start.Y) * 0.5);
+        var geom = new PathGeometry();
+        var fig = new PathFigure { StartPoint = start, IsClosed = false };
+        fig.Segments!.Add(new BezierSegment
+        {
+            Point1 = new Point(start.X, start.Y + dy),
+            Point2 = new Point(end.X, end.Y - dy),
+            Point3 = end
+        });
+        geom.Figures!.Add(fig);
+        wire.Data = geom;
+    }
+
+    private void OnAddNode(ParticleTopologyGraphNodeKind kind)
+    {
+        if (_ownerGraph is null || SystemNode is not { } system) return;
+        IReadOnlyList<Guid>? parents = null;
+        if (CanAcceptParent(kind) && _selectedId is { } selId)
+            parents = [selId];
+        TryAction(() =>
+        {
+            var created = _ownerGraph.AddTopologyGraphNode(system, kind, parentTopologyIds: parents);
+            _selectedId = created.TopologyId;
+            _selectedEdge = null;
+            SyncSelectionToInspector();
+        });
+    }
+
+    private void OnDeleteSelected()
+    {
+        if (_ownerGraph is null || SystemNode is not { } system) return;
+        if (_selectedEdge is { } edge)
+        {
+            _selectedEdge = null;
+            TryAction(() => _ownerGraph.DisconnectTopologyGraphNodes(system, edge.ParentId, edge.ChildId));
+            return;
+        }
+        if (_selectedId is not { } sel) return;
+        _selectedId = null;
+        SyncSelectionToInspector();
+        TryAction(() => _ownerGraph.RemoveTopologyGraphNode(system, sel));
+    }
+
+    private void TryAction(Action action)
+    {
+        try
+        {
+            action();
+            RefreshCanvas();
+        }
+        catch (Exception ex)
+        {
+            _status.Text = ex.Message;
+        }
+    }
+}

@@ -655,10 +655,11 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_bind_renderer_topology", Destructive = false, OpenWorld = false)]
-    [Description("Bind a CPU Particle Sprite Draw renderer to a Topology GUID, or null to unbind to ordinary Sprite.")]
+    [Description("Bind a CPU Particle Sprite Draw renderer to a Topology GUID, or null to unbind to ordinary Sprite. Works from either inside the CPU Particle scope or its parent scope.")]
     public static Task<string> BindRendererTopology(ActiveGraphProvider activeGraph,
-        [Description("CpuParticleSpriteDraw renderer GUID in the current CPU Particle scope.")] string rendererId,
-        [Description("Topology GUID to bind, or null to unbind.")] string? topologyId = null) =>
+        [Description("CpuParticleSpriteDraw renderer GUID.")] string rendererId,
+        [Description("Topology GUID to bind, or null to unbind.")] string? topologyId = null,
+        [Description("Optional CPU Particle system GUID when calling from the parent scope.")] string? systemId = null) =>
         ChatMcpExecution.InvokeAsync(() =>
         {
             if (!Guid.TryParse(rendererId, out var rId) || rId == Guid.Empty)
@@ -672,8 +673,29 @@ public sealed partial class LiberaFxMcpTools
             }
             try
             {
-                var renderer = activeGraph.Graph.GetNode(rId);
-                activeGraph.Graph.SetRendererTopologyId(renderer, tId);
+                var targetGraph = activeGraph.Graph;
+                var renderer = targetGraph.Nodes.FirstOrDefault(n => n.Id == rId);
+                if (renderer is null)
+                {
+                    if (Guid.TryParse(systemId, out var sId) && sId != Guid.Empty)
+                    {
+                        var ownerGraph = SharedCpuRibbonGraph(targetGraph, sId);
+                        var path = ownerGraph.CurrentGraphPath.Append(sId).ToArray();
+                        targetGraph = ownerGraph.WorkspaceAtPath(path);
+                        renderer = targetGraph.GetNode(rId);
+                    }
+                    else
+                    {
+                        var cpuOwner = targetGraph.Nodes.FirstOrDefault(n =>
+                            CpuParticleSchema.IsContainer(n.Definition.Kind) &&
+                            n.ChildGraph?.Nodes.Any(c => c.Id == rId) == true);
+                        if (cpuOwner is null)
+                            throw new KeyNotFoundException($"Renderer '{rendererId}' was not found in the active scope.");
+                        targetGraph = targetGraph.WorkspaceAtPath(targetGraph.CurrentGraphPath.Append(cpuOwner.Id).ToArray());
+                        renderer = targetGraph.GetNode(rId);
+                    }
+                }
+                targetGraph.SetRendererTopologyId(renderer, tId);
                 return JsonSerializer.Serialize(new { rendererId, topologyId = ParticleTopology.ReadRendererTopologyId(renderer.Parameters) }, JsonOptions);
             }
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or KeyNotFoundException)

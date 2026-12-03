@@ -165,14 +165,19 @@ public sealed partial class GraphWorkspaceViewModel
     {
         var current = ParticleTopologyGraph.ReadEffective(node.Parameters);
         var existing = current?.Nodes.ToList() ?? [];
-        var col = existing.Count % 3;
-        var row = existing.Count / 3;
+        var parents = parentTopologyIds ?? Array.Empty<Guid>();
+        var parentNodes = existing.Where(n => parents.Contains(n.TopologyId)).ToArray();
+        var y = parentNodes.Length > 0 ? parentNodes.Max(n => n.Y) + 130 : 40;
+        var sameRowCount = existing.Count(n => Math.Abs(n.Y - y) < 60);
+        var x = parentNodes.Length > 0
+            ? parentNodes.Average(n => n.X) + sameRowCount * 40
+            : 40 + sameRowCount * 230;
         var created = new ParticleTopologyGraphNode(
             Guid.NewGuid(),
             kind,
-            parentTopologyIds ?? Array.Empty<Guid>(),
-            40 + col * 240,
-            40 + row * 150)
+            parents,
+            x,
+            y)
         {
             Name = string.IsNullOrWhiteSpace(name) ? kind.ToString() : name.Trim()
         };

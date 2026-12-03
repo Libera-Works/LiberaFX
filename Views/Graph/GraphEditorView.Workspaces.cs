@@ -13,6 +13,7 @@ public partial class GraphEditorView
     private Guid? _specializedNodeId;
     private GpuWorkspaceView? _gpuWorkspace;
     private ProceduralWorkspaceView? _proceduralWorkspace;
+    private TopologyDagWorkspaceView? _topologyWorkspace;
 
     private void ObserveSpecializedWorkspaces(bool subscribe)
     {
@@ -20,6 +21,7 @@ public partial class GraphEditorView
         {
             previous.GpuEditorRequested -= OpenGpuWorkspace;
             previous.ProceduralEditorRequested -= OpenProceduralWorkspace;
+            previous.TopologyEditorRequested -= OpenTopologyWorkspace;
             previous.SpecializedNavigationRequested -= RestoreSpecializedNavigation;
         }
         _specializedDocument = null;
@@ -32,6 +34,7 @@ public partial class GraphEditorView
         _specializedDocument = graph.Document;
         _specializedDocument.GpuEditorRequested += OpenGpuWorkspace;
         _specializedDocument.ProceduralEditorRequested += OpenProceduralWorkspace;
+        _specializedDocument.TopologyEditorRequested += OpenTopologyWorkspace;
         _specializedDocument.SpecializedNavigationRequested += RestoreSpecializedNavigation;
     }
 
@@ -75,6 +78,18 @@ public partial class GraphEditorView
         RefreshSpecializedBreadcrumbs(this, EventArgs.Empty);
     }
 
+    private void OpenTopologyWorkspace(object? sender, Guid nodeId)
+    {
+        if (!PrepareSpecializedWorkspace(sender, nodeId)) return;
+        _topologyWorkspace ??= new TopologyDagWorkspaceView();
+        _topologyWorkspace.PropertyChanged -= OnSpecializedVisibilityChanged;
+        _topologyWorkspace.PropertyChanged += OnSpecializedVisibilityChanged;
+        SpecializedWorkspace.Content = _topologyWorkspace;
+        SpecializedWorkspace.IsVisible = true;
+        _topologyWorkspace.Open(_specializedDocument!, nodeId);
+        RefreshSpecializedBreadcrumbs(this, EventArgs.Empty);
+    }
+
     private void OnSpecializedVisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == IsVisibleProperty && sender is Control { IsVisible: false } &&
@@ -111,6 +126,10 @@ public partial class GraphEditorView
         {
             OpenProceduralWorkspace(graph, id);
         }
+        else if (LiberaFx.Models.Graph.ParticleTopology.IsContainer(node.Definition.Kind))
+        {
+            OpenTopologyWorkspace(graph, id);
+        }
     }
 
     private void CloseSpecializedWorkspace()
@@ -122,6 +141,7 @@ public partial class GraphEditorView
         if (_gpuWorkspace?.Workspace is { } gpu) gpu.Refreshed -= RefreshSpecializedBreadcrumbs;
         _gpuWorkspace?.CloseWorkspace();
         _proceduralWorkspace?.CloseWorkspace();
+        _topologyWorkspace?.CloseWorkspace();
     }
 
     private void RefreshSpecializedBreadcrumbs(object? sender, EventArgs e)

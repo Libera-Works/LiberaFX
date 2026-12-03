@@ -261,11 +261,7 @@ public partial class CpuParticleFlowView : UserControl
         if (_graph is not { IsCpuParticleOverview: true } overview) return;
         var (graph, node) = Owner(overview);
         if (graph is null || node is null) return;
-        var window = new TopologyDagEditorWindow(graph, node.Id);
-        if (TopLevel.GetTopLevel(this) is Window owner)
-            window.Show(owner);
-        else
-            window.Show();
+        graph.OpenTopologyEditor(node);
     }
 
     private void EditTopology(Action<GraphWorkspaceViewModel, GraphNodeViewModel> action)

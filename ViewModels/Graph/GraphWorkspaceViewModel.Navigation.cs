@@ -65,7 +65,9 @@ public sealed partial class GraphWorkspaceViewModel
             return true;
         }
         var node = graph.Nodes.FirstOrDefault(item => item.Id == nodeId);
-        return node is not null && (GpuParticleEditorService.IsGpu(node.Kind) || ProceduralResourceSchema.IsMetadata(node.Kind));
+        return node is not null && (GpuParticleEditorService.IsGpu(node.Kind) ||
+            ProceduralResourceSchema.IsMetadata(node.Kind) ||
+            ParticleTopology.IsContainer(node.Kind));
     }
 
     private void NavigateHistory(int direction)
