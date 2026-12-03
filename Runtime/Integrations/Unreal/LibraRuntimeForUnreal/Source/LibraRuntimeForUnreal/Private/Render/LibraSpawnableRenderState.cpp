@@ -2731,9 +2731,9 @@ struct FLibraSpawnableRenderState::FImpl
                             return Fail(TEXT("CPU ribbon particle batch read failed."));
                         }
                     }
-                    auto* previewMaterial = system.Material.IsValid()
-                        ? system.Material.Get()
-                        : UMaterial::GetDefaultMaterial(MD_Surface);
+                    auto* previewMaterial = batch.Material.IsValid()
+                        ? static_cast<UMaterialInterface*>(batch.Material.Get())
+                        : (system.Material.IsValid() ? system.Material.Get() : UMaterial::GetDefaultMaterial(MD_Surface));
                     if (previewMaterial)
                     {
                         for (const auto& ribbonEntry : system.RibbonEntries)
@@ -2753,8 +2753,15 @@ struct FLibraSpawnableRenderState::FImpl
                             auto& trailHist = instance->UnifiedTrailHistory.FindOrAdd(topoGuid);
                             FString publishError;
                             const bool ribbonVisible = root->IsVisible() && (!Owner.GetOwner() || !Owner.GetOwner()->IsHidden());
+                            FVector camPos = FVector::ZeroVector;
+                            bool hasCamPos = false;
+                            if (IsValid(overrideCamera)) { camPos = overrideCamera->GetComponentLocation(); hasCamPos = true; }
+                            else if (IsValid(camera)) { camPos = camera->GetCameraLocation(); hasCamPos = true; }
+#if WITH_EDITOR
+                            else if (hasEditorViewport && GCurrentLevelEditingViewportClient) { camPos = GCurrentLevelEditingViewportClient->GetViewLocation(); hasCamPos = true; }
+#endif
                             if (!rendererPtr->PublishUnifiedParticles(
-                                allParticles, drawWorld, ribbonVisible, ribbonEntry.widthScale,
+                                allParticles, drawWorld, camPos, hasCamPos, ribbonVisible, ribbonEntry.widthScale,
                                 ribbonEntry.kind, ribbonEntry.ribbonMode, trailHist,
                                 ribbonEntry.trailMaxPoints, ribbonEntry.trailMinDistance,
                                 system.DrawScale, publishError))

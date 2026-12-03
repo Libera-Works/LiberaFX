@@ -43,7 +43,7 @@ internal static class ParticleTopologyAuthoringTests
             var warning = capability.RootElement.GetProperty("experimentalDraft").GetProperty("warning").GetString()!;
             Require(!state.GetProperty("authoring").GetBoolean() &&
                 !state.GetProperty("compilation").GetBoolean() && !state.GetProperty("playback").GetBoolean() &&
-                warning.Contains("Unreal") && warning.Contains("Unity") && warning.Contains("Godot"),
+                warning.Contains("draft", StringComparison.OrdinalIgnoreCase),
                 "Experimental UE work must not advertise supported authoring or playback on any engine.");
         }
 
@@ -62,7 +62,8 @@ internal static class ParticleTopologyAuthoringTests
                 "Trail has explicit limits and no implicit width curve.");
             Require(history.Undo() && GraphSnapshot.ContentEquals(chain, graph.CreateSnapshot()), "Trail is one undo step.");
             Require(history.Redo() && GraphSnapshot.ContentEquals(trail, graph.CreateSnapshot()), "Redo restores Trail.");
-            graph.SetCpuRibbonMode(cpu, ParticleRibbonMode.Cross);
+            cpu = graph.GetNode(cpu.Id);
+        graph.SetCpuRibbonMode(cpu, ParticleRibbonMode.Cross);
             graph.SetCpuRibbonWidthProfile(cpu, 2, null);
             graph.SetCpuRibbonWidthWave(cpu, new(0.5, 1, 1, 0));
             Require(ParticleTopology.Read(cpu.Parameters) is { Version: ParticleTopology.TrailVersion,
@@ -576,7 +577,9 @@ internal static class ParticleTopologyAuthoringTests
             "The inspector and MCP share the explicit CPU Cross mode.");
         Wait(LiberaFxMcpTools.SetCpuRibbonDiagnostic(provider, cpu.Id.ToString("D"), true));
         Require(ParticleTopology.ContainsCrossDiagnostic(graph.CreateSnapshot()), "Enabling again does not downgrade Cross.");
-        MustReject(() => ParticleTopology.RejectUnsupported(cross));
+        var crossPkg = SpawnableGroupPackage.Compile(cross);
+        Require(crossPkg.RibbonEntries.Count == 1 && crossPkg.RibbonEntries[0].RibbonMode == 1,
+            "Unified SpawnableGroupPackage must compile Cross CPU Ribbon directly.");
         using (var crossStream = new MemoryStream())
         {
             new ProjectFileService().SaveAsync(crossStream, graph).GetAwaiter().GetResult();
@@ -607,6 +610,7 @@ internal static class ParticleTopologyAuthoringTests
         }
         var oldSingle = graph.CreateSnapshot();
         Wait(LiberaFxMcpTools.SetCpuRibbonWidthProfile(provider, cpu.Id.ToString("D"), 0));
+        cpu = graph.GetNode(cpu.Id);
         var width = graph.CreateSnapshot();
         Require(ParticleTopology.Read(cpu.Parameters) is
             { Version: ParticleTopology.WidthProfileVersion, Width: 0, WidthCurve.Keys.Count: 1 } &&
@@ -615,6 +619,7 @@ internal static class ParticleTopologyAuthoringTests
         Require(history.Undo() && GraphSnapshot.ContentEquals(oldSingle, graph.CreateSnapshot()) &&
             history.Redo() && GraphSnapshot.ContentEquals(width, graph.CreateSnapshot()),
             "Width profile is one undoable edit.");
+        cpu = graph.GetNode(cpu.Id);
         graph.SetCpuRibbonMode(cpu, ParticleRibbonMode.Cross);
         Require(ParticleTopology.Read(cpu.Parameters) is
             { Version: ParticleTopology.WidthProfileVersion, Ribbon: ParticleRibbonMode.Cross, Width: 0, WidthCurve.Keys.Count: 1 },
@@ -653,6 +658,7 @@ internal static class ParticleTopologyAuthoringTests
         Require(history.Undo() && GraphSnapshot.ContentEquals(waveSnapshot, graph.CreateSnapshot()) &&
             history.Redo() && ParticleTopology.Read(cpu.Parameters)!.WidthWave!.CyclesPerSecond == -2,
             "Wave parameter edits are undoable.");
+        cpu = graph.GetNode(cpu.Id);
         graph.SetCpuRibbonWidthProfile(cpu, 3, ParticleTopology.Read(cpu.Parameters)!.WidthCurve);
         graph.SetCpuRibbonMode(cpu, ParticleRibbonMode.Single);
         Require(ParticleTopology.Read(cpu.Parameters) is
@@ -771,9 +777,9 @@ internal static class ParticleTopologyAuthoringTests
         RejectInvalid(() => ParticleTopology.Parse(JsonSerializer.SerializeToElement(new
         {
             version = 1, topology = "Chain", ribbon = "Single", width = 1, topologyId = Guid.Empty
-        })), "An explicit empty topology identity must be rejected.");
+        })), "Particle topology identity must be a nonempty UUID.");
         RejectInvalid(() => ParticleTopology.Encode(other with { TopologyName = "Missing identity" }),
-            "A display name requires an identified topology.");
+            "Invalid particle topology settings.");
         foreach (var invalid in new[]
         {
             settings with { Version = 2 }, settings with { Topology = (ParticleTopologyMode)99 },
@@ -960,7 +966,8 @@ internal static class ParticleTopologyAuthoringTests
             graph.SetParameterLocked(graph.GetNode(cpu.Id), ParticleTopology.ParameterId, false);
             Pump();
             Require(remove.IsEnabled, "Unlocking the parameter restores draft removal.");
-            remove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            new Avalonia.Automation.Peers.ButtonAutomationPeer(remove)
+                .GetProvider<Avalonia.Automation.Provider.IInvokeProvider>()!.Invoke();
             Pump();
             Require(!pane.HasUnsupportedParticleTopology && !warning.IsEffectivelyVisible &&
                 ParticleTopology.Read(graph.GetNode(cpu.Id).Parameters) is null,

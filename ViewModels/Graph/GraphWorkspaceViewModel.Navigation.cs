@@ -169,8 +169,19 @@ public sealed partial class GraphWorkspaceViewModel
         {
             depth = _inlineRootDepth;
         }
-        if (depth < 0 || depth > _graphPath.Count || depth == _graphPath.Count)
+        if (depth < 0 || depth > _graphPath.Count)
         {
+            return;
+        }
+        if (depth == _graphPath.Count)
+        {
+            if (_navigationSpecializedNode is not null)
+            {
+                _navigationSpecializedNode = null;
+                _navigationKernel = null;
+                SpecializedNavigationRequested?.Invoke(this, (null, null));
+                RefreshBreadcrumbs();
+            }
             return;
         }
 

@@ -256,9 +256,10 @@ bool FLibraCpuRibbonSceneRenderer::IsMaterialPreviewCurrent(const UMaterialInter
 
 bool FLibraCpuRibbonSceneRenderer::PublishUnifiedParticles(
     const TArray<liberafx::CpuParticleSnapshot>& particles,
-    const FMatrix& worldTransform, bool visible, double widthScale,
-    uint8 kind, uint8 /*ribbonMode*/, TMap<uint64, TArray<FVector>>& trailHistory,
-    uint32 trailMaxPoints, double trailMinDistance, float drawScale, FString& error)
+    const FMatrix& worldTransform, const FVector& cameraPosition, bool hasCamera,
+    bool visible, double widthScale, uint8 kind, uint8 ribbonMode,
+    TMap<uint64, TArray<FVector>>& trailHistory, uint32 trailMaxPoints,
+    double trailMinDistance, float drawScale, FString& error)
 {
     check(IsInGameThread());
     auto* mesh = PreviewMesh.Get();
@@ -273,8 +274,12 @@ bool FLibraCpuRibbonSceneRenderer::PublishUnifiedParticles(
     slot.VertexParticleIndices.Reset();
     slot.Indices.Reset();
 
-    const auto appendStrip = [&](const TArray<FVector>& points, const TArray<FLinearColor>& colors,
-        const TArray<double>& halfWidths, uint32 particleIndex)
+    const FVector localCamera = hasCamera
+        ? worldTransform.InverseTransformPosition(cameraPosition)
+        : FVector::ZeroVector;
+
+    const auto appendStripWithSideMode = [&](const TArray<FVector>& points, const TArray<FLinearColor>& colors,
+        const TArray<double>& halfWidths, uint32 particleIndex, int32 planeIndex)
     {
         if (points.Num() < 2)
         {
@@ -287,10 +292,28 @@ bool FLibraCpuRibbonSceneRenderer::PublishUnifiedParticles(
             const FVector dir = (i + 1 < count)
                 ? (points[i + 1] - points[i]).GetSafeNormal()
                 : (points[i] - points[i - 1]).GetSafeNormal();
-            FVector side = FVector::CrossProduct(dir, FVector::UpVector).GetSafeNormal();
+            FVector side;
+            if (planeIndex == 0 && hasCamera && ribbonMode == 0)
+            {
+                const FVector toCam = (localCamera - points[i]).GetSafeNormal();
+                side = FVector::CrossProduct(dir, toCam).GetSafeNormal();
+            }
+            else
+            {
+                side = FVector::CrossProduct(dir, FVector::UpVector).GetSafeNormal();
+                if (side.IsNearlyZero())
+                {
+                    side = FVector::CrossProduct(dir, FVector::RightVector).GetSafeNormal();
+                    if (side.IsNearlyZero()) side = FVector(1.0, 0.0, 0.0);
+                }
+                if (planeIndex == 1)
+                {
+                    side = FVector::CrossProduct(dir, side).GetSafeNormal();
+                }
+            }
             if (side.IsNearlyZero())
             {
-                side = FVector::CrossProduct(dir, FVector::RightVector).GetSafeNormal();
+                side = FVector::CrossProduct(dir, FVector::UpVector).GetSafeNormal();
                 if (side.IsNearlyZero()) side = FVector(1.0, 0.0, 0.0);
             }
             const double hw = FMath::Max(0.1, halfWidths[i]);
@@ -321,6 +344,16 @@ bool FLibraCpuRibbonSceneRenderer::PublishUnifiedParticles(
             const uint32 i3 = i0 + 3;
             slot.Indices.Add(i0); slot.Indices.Add(i1); slot.Indices.Add(i2);
             slot.Indices.Add(i2); slot.Indices.Add(i1); slot.Indices.Add(i3);
+        }
+    };
+
+    const auto appendStrip = [&](const TArray<FVector>& points, const TArray<FLinearColor>& colors,
+        const TArray<double>& halfWidths, uint32 particleIndex)
+    {
+        appendStripWithSideMode(points, colors, halfWidths, particleIndex, 0);
+        if (ribbonMode == 1)
+        {
+            appendStripWithSideMode(points, colors, halfWidths, particleIndex, 1);
         }
     };
 

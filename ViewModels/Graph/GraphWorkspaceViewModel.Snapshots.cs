@@ -188,13 +188,23 @@ public sealed partial class GraphWorkspaceViewModel
             Breadcrumbs.Add(new GraphBreadcrumb(node.Name, Breadcrumbs.Count, icon));
             graph = node.ChildGraph!;
         }
-        if (_navigationSpecializedNode is { } specializedId && Nodes.FirstOrDefault(node => node.Id == specializedId) is { } specialized)
+        if (_navigationSpecializedNode is { } specializedId)
         {
-            var icon = specialized.IsGpuParticle ? Models.Appearance.EditorIcon.Settings : Models.Appearance.EditorIcon.Image;
-            Breadcrumbs.Add(new GraphBreadcrumb(specialized.DisplayName, _graphPath.Count + 1, icon, IsSpecialized: true));
-            if (_navigationKernel is { } kernel)
+            if (Nodes.FirstOrDefault(node => node.Id == specializedId) is { } specialized)
             {
-                Breadcrumbs.Add(new GraphBreadcrumb(kernel, _graphPath.Count + 2, Models.Appearance.EditorIcon.SignalRuntime, IsKernel: true));
+                var icon = specialized.IsGpuParticle ? Models.Appearance.EditorIcon.Settings : Models.Appearance.EditorIcon.Image;
+                var label = ParticleTopology.IsContainer(specialized.Definition.Kind)
+                    ? "Topology DAG"
+                    : specialized.DisplayName;
+                Breadcrumbs.Add(new GraphBreadcrumb(label, _graphPath.Count + 1, icon, IsSpecialized: true));
+                if (_navigationKernel is { } kernel)
+                {
+                    Breadcrumbs.Add(new GraphBreadcrumb(kernel, _graphPath.Count + 2, Models.Appearance.EditorIcon.SignalRuntime, IsKernel: true));
+                }
+            }
+            else if (_graphPath.Count > 0 && _graphPath[^1] == specializedId)
+            {
+                Breadcrumbs.Add(new GraphBreadcrumb("Topology DAG", _graphPath.Count + 1, Models.Appearance.EditorIcon.Settings, IsSpecialized: true));
             }
         }
         RefreshContainingSpawnable();

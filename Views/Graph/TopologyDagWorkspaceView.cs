@@ -37,12 +37,19 @@ public sealed class TopologyDagWorkspaceView : UserControl
         var addButton = new Button { Content = "+ Add" };
         addButton.Click += (_, _) => OnAddNode(_addKindCombo.SelectedItem is ParticleTopologyGraphNodeKind k ? k : ParticleTopologyGraphNodeKind.Chain);
 
+        var backButton = new Button
+        {
+            Content = "← Back",
+            Padding = new Thickness(10, 4)
+        };
+        backButton.Click += (_, _) => IsVisible = false;
+
         var toolbar = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
             Margin = new Thickness(10, 8),
-            Children = { _addKindCombo, addButton }
+            Children = { backButton, _addKindCombo, addButton }
         };
 
         var scroller = new ScrollViewer

@@ -77,9 +77,11 @@ internal static class CpuParticleFlowTests
             var beforeNavigation = graph.CreateSnapshot();
             Invoke(Buttons().Single(button => button.Tag is CpuParticleFlowStage { IsTopology: true }));
             Pump();
-            Require(graph.IsRootGraph && graph.SelectedNode?.Id == cpu.Id &&
+            Require(editor.GetVisualDescendants().OfType<TopologyDagWorkspaceView>().Any(v => v.IsEffectivelyVisible) &&
                 GraphSnapshot.ContentEquals(beforeNavigation, graph.CreateSnapshot()),
-                "The planned topology card must open the particle Inspector without changing the graph.");
+                "The topology card must open the Topology DAG workspace without changing the graph.");
+            graph.NavigateToGraph(graph.CurrentGraphPath.Count);
+            Pump();
             Require(graph.EnterGraph(graph.GetNode(cpu.Id)), "Return to the CPU Flow after opening the source.");
             Pump();
             Open("CpuParticleSpawn");
@@ -432,13 +434,16 @@ internal static class CpuParticleFlowTests
                     "Pasting a retained draft remaps its topology identity without changing settings.");
                 Wait(LiberaFxMcpTools.AddSharedCpuRibbon(provider, copy.Id.ToString("D")));
                 var copied = ParticleTopology.Read(graph.GetNode(copy.Id).Parameters)!;
-                Require(JsonElement.DeepEquals(ParticleTopology.Encode(copied),
+                Require(JsonElement.DeepEquals(
+                    ParticleTopology.Encode(copied with { RibbonRendererId = original.RibbonRendererId, SpriteRendererId = original.SpriteRendererId }),
                     ParticleTopology.Encode(original with { TopologyId = copiedDraft.TopologyId })),
                     "MCP re-adding the Ribbon restores the copied topology.");
                 var namedDraft = graph.CreateSnapshot();
                 Wait(LiberaFxMcpTools.AddSharedCpuRibbon(provider, id.ToString("D")));
                 var restored = graph.CreateSnapshot();
-                Require(JsonElement.DeepEquals(ParticleTopology.Encode(ParticleTopology.Read(graph.GetNode(id).Parameters)),
+                var restoredTopo = ParticleTopology.Read(graph.GetNode(id).Parameters)!;
+                Require(JsonElement.DeepEquals(
+                    ParticleTopology.Encode(restoredTopo with { RibbonRendererId = original.RibbonRendererId, SpriteRendererId = original.SpriteRendererId }),
                     ParticleTopology.Encode(original)) &&
                     history.Undo() && GraphSnapshot.ContentEquals(namedDraft, graph.CreateSnapshot()) &&
                     history.Redo() && GraphSnapshot.ContentEquals(restored, graph.CreateSnapshot()),

@@ -324,7 +324,12 @@ public sealed partial class GraphWorkspaceViewModel
             : new(
             mode == ParticleRibbonMode.Single ? ParticleTopology.DiagnosticVersion : ParticleTopology.CrossDiagnosticVersion,
             ParticleTopologyMode.SequentialDiagnostic, mode, 1)
-            { TopologyId = current.TopologyId, TopologyName = current.TopologyName }));
+            {
+                TopologyId = current.TopologyId,
+                TopologyName = current.TopologyName,
+                RibbonRendererId = current.RibbonRendererId,
+                SpriteRendererId = current.SpriteRendererId
+            }));
     }
 
     public void SetCpuRibbonTopologyName(GraphNodeViewModel node, string? name)
@@ -356,8 +361,14 @@ public sealed partial class GraphWorkspaceViewModel
         SetParticleTopology(node, ParticleTopology.Encode(new ParticleTopologySettings(
             current.WidthWave is null ? ParticleTopology.WidthProfileVersion : ParticleTopology.WidthWaveVersion,
             ParticleTopologyMode.SequentialDiagnostic, current.Ribbon, profile.WidthScale)
-            { TopologyId = current.TopologyId, TopologyName = current.TopologyName,
-                WidthCurve = profile.Curve, WidthWave = current.WidthWave }));
+            {
+                TopologyId = current.TopologyId,
+                TopologyName = current.TopologyName,
+                WidthCurve = profile.Curve,
+                WidthWave = current.WidthWave,
+                RibbonRendererId = current.RibbonRendererId,
+                SpriteRendererId = current.SpriteRendererId
+            }));
     }
 
     public void SetCpuRibbonWidthWave(GraphNodeViewModel node, CpuRibbonWidthWave? wave)
@@ -376,7 +387,14 @@ public sealed partial class GraphWorkspaceViewModel
         SetParticleTopology(node, ParticleTopology.Encode(new ParticleTopologySettings(
             wave is null ? ParticleTopology.WidthProfileVersion : ParticleTopology.WidthWaveVersion,
             ParticleTopologyMode.SequentialDiagnostic, current.Ribbon, current.Width)
-            { TopologyId = current.TopologyId, TopologyName = current.TopologyName, WidthCurve = curve, WidthWave = wave }));
+            {
+                TopologyId = current.TopologyId,
+                TopologyName = current.TopologyName,
+                WidthCurve = curve,
+                WidthWave = wave,
+                RibbonRendererId = current.RibbonRendererId,
+                SpriteRendererId = current.SpriteRendererId
+            }));
     }
 
     public void RemoveCpuRibbonWidthProfile(GraphNodeViewModel node)
@@ -393,7 +411,12 @@ public sealed partial class GraphWorkspaceViewModel
         SetParticleTopology(node, ParticleTopology.Encode(new(
             current.Ribbon == ParticleRibbonMode.Single ? ParticleTopology.DiagnosticVersion : ParticleTopology.CrossDiagnosticVersion,
             ParticleTopologyMode.SequentialDiagnostic, current.Ribbon, 1)
-            { TopologyId = current.TopologyId, TopologyName = current.TopologyName }));
+            {
+                TopologyId = current.TopologyId,
+                TopologyName = current.TopologyName,
+                RibbonRendererId = current.RibbonRendererId,
+                SpriteRendererId = current.SpriteRendererId
+            }));
     }
 
     public void SetCpuRibbonTrail(GraphNodeViewModel node, CpuRibbonTrailSettings? trail)

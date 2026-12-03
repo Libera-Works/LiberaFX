@@ -73,6 +73,7 @@ public static class CpuParticleSchema
 
     public static bool ContainsSharedRendererRoles(GraphSnapshot graph) =>
         graph.Nodes.Any(node => Name(node.Kind) == SharedRendererRolesKind ||
+            (IsContainer(node.Kind) && ParticleTopology.Read(node.Parameters) is { RibbonRendererId: { } rid } && rid != Guid.Empty) ||
             node.ChildGraph is { } child && ContainsSharedRendererRoles(child)) ||
         graph.Connections.Any(edge => edge.SourcePortId?.StartsWith(RendererReferencePrefix,
             StringComparison.Ordinal) == true);
@@ -166,7 +167,34 @@ public static class CpuParticleSchema
             throw new InvalidDataException(error);
         var role = root.Nodes.SingleOrDefault(node => Name(node.Kind) == SharedRendererRolesKind &&
             root.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.SourceNodeId == systemId));
-        if (role is null) return root;
+        if (role is null)
+        {
+            return root with
+            {
+                Nodes = root.Nodes.Select(node =>
+                {
+                    if (node.Id != systemId || ParticleTopology.Read(node.Parameters) is not { } settings)
+                        return node;
+                    var cleared = ParticleTopology.Encode(settings with { RibbonRendererId = null, SpriteRendererId = null });
+                    var updatedChild = node.ChildGraph is { } child
+                        ? child with
+                        {
+                            Nodes = child.Nodes.Select(c => IsRenderer(c.Kind) && c.Parameters is not null
+                                ? c with { Parameters = c.Parameters.Where(p => p.Id != ParticleTopology.RendererTopologyParameterId).ToArray() }
+                                : c).ToArray()
+                        }
+                        : null;
+                    return node with
+                    {
+                        Parameters = (node.Parameters ?? []).Select(p =>
+                            p.Id == ParticleTopology.ParameterId
+                                ? new NodeParameterSnapshot(p.Id, p.Type, cleared)
+                                : p).ToArray(),
+                        ChildGraph = updatedChild
+                    };
+                }).ToArray()
+            };
+        }
         return root with
         {
             Nodes = root.Nodes.Where(node => node.Id != role.Id).ToArray(),

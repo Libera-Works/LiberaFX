@@ -563,6 +563,7 @@
                            TextWrapping="Wrap" />
                 <Button x:Name="RemoveParticleTopologyDraft" Classes="editor-action"
                         Content="{DynamicResource Text.Particle.TopologyRemoveDraft}"
+                        IsEnabled="{Binding CanRemoveUnsupportedParticleTopology}"
                         Command="{Binding RemoveUnsupportedParticleTopologyCommand}"
                         ToolTip.Tip="{Binding RemoveUnsupportedParticleTopologyHint}"
                         AutomationProperties.Name="{DynamicResource Text.Particle.TopologyRemoveDraft}"

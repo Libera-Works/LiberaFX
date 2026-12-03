@@ -19,6 +19,7 @@ public sealed partial class GraphWorkspaceViewModel
         var system = scope.Nodes.Single(node => node.Id == systemId);
         var existingTopology = ParticleTopology.Read(system.Parameters);
         if (system.ChildGraph is not { } child ||
+            CpuParticleSchema.TryResolveSharedRendererRoles(scope, systemId, out _, out _, out _) ||
             existingTopology is not null && existingTopology.Version is not
                 (ParticleTopology.CurrentVersion or ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or
                  ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion) ||
@@ -140,7 +141,7 @@ public sealed partial class GraphWorkspaceViewModel
             ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion))
             throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftUnavailable"));
         var suspended = oldTopology.Version is ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion
-            ? oldTopology with { TopologyId = Guid.Empty, TopologyName = null, RibbonRendererId = null, SpriteRendererId = null } : null;
+            ? oldTopology with { TopologyId = Guid.Empty, TopologyName = null } : null;
         var remainingParameters = (system.Parameters ?? []).Where(parameter => parameter.Id != ParticleTopology.ParameterId &&
             !removedPorts.Contains(parameter.Id)).Append(new(ParticleTopology.ParameterId, ParticleTopology.ParameterType,
                 ParticleTopology.Encode(new(ParticleTopology.CurrentVersion,

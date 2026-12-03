@@ -695,8 +695,9 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     }
     public IRelayCommand ToggleGpuRibbonTrailCommand { get; }
     private GraphNodeViewModel? CpuRibbonWidthOwner() => ShowCpuRendererRibbonMode ? CpuRendererOwner().Node : _node;
-    public bool ShowCpuRibbonWidth => ShowCpuRendererRibbonMode;
-    public bool CanEditCpuRibbonWidth => ShowCpuRibbonWidth && CanEditCpuRendererRibbonMode;
+    public bool ShowCpuRibbonWidth => ShowCpuRendererRibbonMode || HasCpuRibbonDiagnostic;
+    public bool CanEditCpuRibbonWidth => ShowCpuRibbonWidth &&
+        (ShowCpuRendererRibbonMode ? CanEditCpuRendererRibbonMode : CanChangeCpuRibbonDiagnostic);
     public bool ShowRibbonWidthCard => ShowCpuRibbonWidth || ShowGpuRibbonWidth;
     public ObservableCollection<CpuRibbonWidthKeyViewModel> CpuRibbonWidthKeys { get; } = [];
     public string CpuRibbonWidthScale
@@ -1247,6 +1248,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(ShowCpuRendererRibbonMode));
         OnPropertyChanged(nameof(CanEditCpuRendererRibbonMode));
         OnPropertyChanged(nameof(SelectedCpuRendererRibbonModeIndex));
+            RefreshCpuRibbonWidth();
             RefreshNodeLockState();
             foreach (var parameter in Parameters) parameter.Refresh();
         }
@@ -1288,6 +1290,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(NodeLockHint));
         OnPropertyChanged(nameof(CanRemoveUnsupportedParticleTopology));
         OnPropertyChanged(nameof(RemoveUnsupportedParticleTopologyHint));
+        RemoveUnsupportedParticleTopologyCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ShowCpuRibbonDiagnostic));
         OnPropertyChanged(nameof(HasCpuRibbonDiagnostic));
         OnPropertyChanged(nameof(ShowCpuRibbonEffectPending));

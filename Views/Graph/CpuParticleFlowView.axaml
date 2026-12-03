@@ -62,7 +62,7 @@
                                         <Button Content="{DynamicResource Text.SharedRibbon.DeleteDraft}"
                                                 Margin="0,0,8,6"
                                                 IsVisible="{Binding CanDeleteTopologyDraft}" Click="OnDeleteTopologyDraftClick" />
-                                        <Button Content="Edit DAG..."
+                                        <Button Content="Edit DAG..." Tag="{Binding}"
                                                 Margin="0,0,8,6"
                                                 IsVisible="{Binding IsTopology}" Click="OnEditTopologyDagClick" />
                                         <Button Content="{Binding ButtonText}" Tag="{Binding}"
