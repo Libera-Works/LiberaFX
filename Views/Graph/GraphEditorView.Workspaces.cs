@@ -189,6 +189,7 @@ public partial class GraphEditorView
             return;
         }
         _specializedDocument.RecordSpecializedNavigation(id,
-            ReferenceEquals(SpecializedWorkspace.Content, _gpuWorkspace) ? _gpuWorkspace?.Workspace?.KernelId : null);
+            ReferenceEquals(SpecializedWorkspace.Content, _gpuWorkspace) ? _gpuWorkspace?.Workspace?.KernelId : null,
+            isTopologyDag: ReferenceEquals(SpecializedWorkspace.Content, _topologyWorkspace));
     }
 }

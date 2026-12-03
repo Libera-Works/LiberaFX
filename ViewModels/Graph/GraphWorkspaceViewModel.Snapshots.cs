@@ -193,13 +193,28 @@ public sealed partial class GraphWorkspaceViewModel
             if (Nodes.FirstOrDefault(node => node.Id == specializedId) is { } specialized)
             {
                 var icon = specialized.IsGpuParticle ? Models.Appearance.EditorIcon.Settings : Models.Appearance.EditorIcon.Image;
-                var label = ParticleTopology.IsContainer(specialized.Definition.Kind)
-                    ? "Topology DAG"
-                    : specialized.DisplayName;
-                Breadcrumbs.Add(new GraphBreadcrumb(label, _graphPath.Count + 1, icon, IsSpecialized: true));
-                if (_navigationKernel is { } kernel)
+                if (specialized.IsGpuParticle)
                 {
-                    Breadcrumbs.Add(new GraphBreadcrumb(kernel, _graphPath.Count + 2, Models.Appearance.EditorIcon.SignalRuntime, IsKernel: true));
+                    Breadcrumbs.Add(new GraphBreadcrumb(specialized.DisplayName, _graphPath.Count + 1, icon, IsSpecialized: true));
+                    if (_navigationIsTopologyDag)
+                    {
+                        Breadcrumbs.Add(new GraphBreadcrumb("Topology DAG", _graphPath.Count + 2, Models.Appearance.EditorIcon.Settings, IsSpecialized: true));
+                    }
+                    else if (_navigationKernel is { } kernel)
+                    {
+                        Breadcrumbs.Add(new GraphBreadcrumb(kernel, _graphPath.Count + 2, Models.Appearance.EditorIcon.SignalRuntime, IsKernel: true));
+                    }
+                }
+                else
+                {
+                    var label = ParticleTopology.IsContainer(specialized.Definition.Kind)
+                        ? "Topology DAG"
+                        : specialized.DisplayName;
+                    Breadcrumbs.Add(new GraphBreadcrumb(label, _graphPath.Count + 1, icon, IsSpecialized: true));
+                    if (_navigationKernel is { } kernel)
+                    {
+                        Breadcrumbs.Add(new GraphBreadcrumb(kernel, _graphPath.Count + 2, Models.Appearance.EditorIcon.SignalRuntime, IsKernel: true));
+                    }
                 }
             }
             else if (_graphPath.Count > 0 && _graphPath[^1] == specializedId)

@@ -14,14 +14,16 @@ public sealed partial class GraphWorkspaceViewModel
     private bool _restoringNavigation;
     private Guid? _navigationSpecializedNode;
     private string? _navigationKernel;
+    private bool _navigationIsTopologyDag;
     public bool CanNavigateBack => _navigationHistory.Take(_navigationIndex).Any(IsNavigationEntryValid);
     public bool CanNavigateForward => _navigationHistory.Skip(_navigationIndex + 1).Any(IsNavigationEntryValid);
     public event EventHandler<(Guid? Node, string? Kernel)>? SpecializedNavigationRequested;
 
-    private void RecordNavigation(Guid? specializedNode = null, string? kernel = null)
+    private void RecordNavigation(Guid? specializedNode = null, string? kernel = null, bool isTopologyDag = false)
     {
         _navigationSpecializedNode = specializedNode;
         _navigationKernel = kernel;
+        _navigationIsTopologyDag = isTopologyDag;
         RefreshBreadcrumbs();
         if (_restoringNavigation)
         {
@@ -43,7 +45,8 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(CanNavigateForward));
     }
 
-    public void RecordSpecializedNavigation(Guid nodeId, string? kernel = null) => RecordNavigation(nodeId, kernel);
+    public void RecordSpecializedNavigation(Guid nodeId, string? kernel = null, bool isTopologyDag = false) =>
+        RecordNavigation(nodeId, kernel, isTopologyDag);
     public void RecordGraphNavigation() => RecordNavigation();
     public void NavigateBack() => NavigateHistory(-1);
     public void NavigateForward() => NavigateHistory(1);

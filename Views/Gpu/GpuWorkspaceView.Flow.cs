@@ -190,13 +190,6 @@ public partial class GpuWorkspaceView : UserControl
                     delete.IsEnabled = canEditShared;
                     AddTopologyAction(delete);
                 }
-                else if (vm.State.Program.SharedTopology is null && topologyDraft is null)
-                {
-                    var create = Button(resourceText.Get("SharedRibbon.CreateTopology"), () => Run(() =>
-                        vm.Graph.CreateParticleTopologyDraft(vm.Graph.GetNode(vm.ContainerId))));
-                    create.IsEnabled = canEditShared;
-                    AddTopologyAction(create);
-                }
                 var editDag = Button(resourceText.GetOrDefault("Particle.EditTopologyDag", "Edit Topology DAG"), () =>
                     this.FindAncestorOfType<LiberaFx.Views.Graph.GraphEditorView>()?.OpenTopologyWorkspace(vm.Graph, vm.ContainerId));
                 editDag.IsEnabled = !vm.Graph.IsReadOnly;
@@ -280,25 +273,21 @@ public partial class GpuWorkspaceView : UserControl
             }
             if (vm.State.Program.SharedTopology is { } linkedTopology && flow.TopologyId == linkedTopology.Id)
                 panel.Children.Add(new TextBlock { Text = resourceText.Get("SharedRibbon.RendererTopology", linkedTopology.Id) });
-            if (step.CompiledMetadata is not null)
-                panel.Children.Add(new TextBlock
-                {
-                    Text = LocalizationService.Shared.Get("Gpu.CompiledSourceRef", step.CompiledMetadata.Kind),
-                    TextWrapping = TextWrapping.Wrap,
-                    Foreground = ThemeSettingsService.EditorBrush("GraphSignal")
-                });
             if ((flow.Kind is FlowKind.Spawn or FlowKind.Update) && step.Kernel is { } kernel)
             {
-                panel.Children.Add(Button(LocalizationService.Shared.Get("Gpu.OpenKernel"), () =>
+                var openKernel = Button(LocalizationService.Shared.Get("Gpu.OpenKernel"), () =>
                 {
                     _selection = null;
                     vm.EnterKernel(kernel.Id);
-                }));
+                });
+                openKernel.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+                panel.Children.Add(openKernel);
             }
             else if (flow.Kind == FlowKind.RenderBillboard && !sharedSprite)
             {
                 var inspect = Button(LocalizationService.Shared.Get("Cpu.Flow.InspectDraw"), () => InspectRenderFlow(flow.Id));
                 inspect.Name = "InspectParticleMaterial"; inspect.Tag = flow.Id;
+                inspect.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
                 panel.Children.Add(inspect);
                 if (flow.Kernel is not null)
                 {
