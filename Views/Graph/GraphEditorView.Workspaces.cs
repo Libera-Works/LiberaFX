@@ -87,7 +87,11 @@ public partial class GraphEditorView
         if (!document.CurrentGraphPath.SequenceEqual(targetPath))
         {
             document.NavigateToNode(source.GraphPath, nodeId, frameSelection: false);
-            if (document.Nodes.FirstOrDefault(node => node.Id == nodeId) is not { } container ||
+            if (document.Nodes.FirstOrDefault(node => node.Id == nodeId) is not { } container)
+            {
+                return;
+            }
+            if (!LiberaFx.Services.Gpu.GpuParticleEditorService.IsGpu(container.Definition.Kind) &&
                 !document.EnterGraph(container))
             {
                 return;

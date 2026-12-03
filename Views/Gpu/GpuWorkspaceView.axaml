@@ -52,8 +52,8 @@
         </StackPanel></ScrollViewer>
       </Border>
       <Grid Grid.Column="1">
-        <ScrollViewer x:Name="FlowScroll" Background="Transparent">
-          <StackPanel x:Name="FlowPanel" Margin="40,20" Spacing="6" HorizontalAlignment="Center" MinWidth="300" />
+        <ScrollViewer x:Name="FlowScroll" Background="Transparent" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="FlowPanel" Margin="32,20" Spacing="12" MaxWidth="680" HorizontalAlignment="Stretch" />
         </ScrollViewer>
         <TabControl x:Name="KernelTabs" IsVisible="False">
           <TabItem Header="{DynamicResource Text.Gpu.Visual}">

@@ -74,6 +74,14 @@ public partial class GpuWorkspaceView : UserControl
             NodeInspector.Children.Add(typeCombo);
             return;
         }
+        if (_selectedRenderFlow is { } spawnFlowId &&
+            vm.State.Program.Flow.FirstOrDefault(f => f.Id == spawnFlowId && f.Kind == FlowKind.Spawn) is { } spawnFlow)
+        {
+            SelectionLabel.Text = "Spawn";
+            WritesSeparator.IsVisible = WritesHeading.IsVisible = WritesPanel.IsVisible = BindingsPanel.IsVisible = false;
+            AddEmitterShapeControls(NodeInspector, vm, spawnFlow);
+            return;
+        }
         if (_selectedRenderFlow is { } flow &&
             vm.State.Program.Flow.FirstOrDefault(f => f.Id == flow && f.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon) is { } flowStep)
         {
@@ -586,7 +594,7 @@ public partial class GpuWorkspaceView : UserControl
             vm.Edit(new() { Action = "initial-burst", InitialBurst = (uint)(initialBurst.Value ?? 0) }));
         BindingsPanel.Children.Add(initialBurst);
 
-        var customNameInput = new TextBox { Watermark = "Custom attribute name", IsEnabled = !vm.Graph.IsReadOnly };
+        var customNameInput = new TextBox { PlaceholderText = "Custom attribute name", IsEnabled = !vm.Graph.IsReadOnly };
         var customTypeInput = new ComboBox
         {
             ItemsSource = new[] { GpuType.Float, GpuType.Float2, GpuType.Float3, GpuType.Float4 },

@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -167,7 +168,7 @@ internal static class Fluid2DAuthoringTests
                 text.SelectedLanguage = text.Languages.Single(item => item.Id == id);
                 Pump(reopenedWindow);
                 Require(reopened.FindControl<TextBlock>("CapacityLabel")!.Text == text.Get("Fluid.CellCount") &&
-                    reopened.GetVisualDescendants().OfType<TextBox>().Single(input => input.Name == "FluidWidth").Text == "24" &&
+                    reopened.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<TextBox>().Single(input => input.Name == "FluidWidth").Text == "24" &&
                     graph.History.CurrentNodeId == reopenedHistory,
                     "Opening saved fluid mode and changing language must preserve its grid caption and authored settings.");
             }
@@ -180,7 +181,11 @@ internal static class Fluid2DAuthoringTests
         }
 
         T Find<T>(string name) where T : Control =>
-            view.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+            view.GetLogicalDescendants()
+                .Concat(view.FindControl<StackPanel>("NodeInspector")?.GetLogicalDescendants() ?? [])
+                .OfType<T>()
+                .Distinct()
+                .Single(control => control.Name == name);
     }
 
     public static void WriteFixtures(string directory)

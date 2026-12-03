@@ -851,13 +851,18 @@ internal static class GpuParticleEditorTests
         var shapeUiContainer = GpuParticleEditorService.Create(shapeUiGraph);
         var shapeUiView = new GpuWorkspaceView();
         shapeUiView.Open(shapeUiGraph, shapeUiContainer.Id);
-        ComboBox ShapePicker() => shapeUiView.FindControl<StackPanel>("FlowPanel")!
+        var spawnFlowId = GpuParticleEditorService.ReadProgram(shapeUiGraph.GetNode(shapeUiContainer.Id)).Flow
+            .Single(flow => flow.Kind == FlowKind.Spawn).Id;
+        typeof(GpuWorkspaceView).GetMethod("InspectRenderFlow",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(shapeUiView, [spawnFlowId]);
+        ComboBox ShapePicker() => shapeUiView.FindControl<StackPanel>("NodeInspector")!
             .GetLogicalDescendants().OfType<ComboBox>().Single(combo =>
                 Avalonia.Automation.AutomationProperties.GetName(combo) ==
                 LocalizationService.Shared.Get("Gpu.EmitterShape"));
         ShapePicker().SelectedItem = ShapePicker().Items.OfType<ComboBoxItem>()
             .Single(item => item.Tag is GpuSpawnShapeKind.Box);
-        var boxInputs = shapeUiView.FindControl<StackPanel>("FlowPanel")!
+        var boxInputs = shapeUiView.FindControl<StackPanel>("NodeInspector")!
             .GetLogicalDescendants().OfType<TextBox>().Where(input => new[] {
                 "Gpu.EmitterHalfExtentX", "Gpu.EmitterHalfExtentY", "Gpu.EmitterHalfExtentZ" }.Any(key =>
                 Avalonia.Automation.AutomationProperties.GetName(input) == LocalizationService.Shared.Get(key))).ToArray();
@@ -866,7 +871,7 @@ internal static class GpuParticleEditorTests
         boxInputs[0].Text = "2";
         boxInputs[1].Text = "3";
         boxInputs[2].Text = "4";
-        var applyShape = shapeUiView.FindControl<StackPanel>("FlowPanel")!
+        var applyShape = shapeUiView.FindControl<StackPanel>("NodeInspector")!
             .GetLogicalDescendants().OfType<Button>().Single(button =>
                 button.Content as string == LocalizationService.Shared.Get("Gpu.ApplyEmitterShape"));
         applyShape.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
