@@ -55,7 +55,8 @@ public sealed partial class GraphWorkspaceViewModel
         ConnectionPreviewPoint = null;
         OnPropertyChanged(nameof(PendingOutputNode));
         OnPropertyChanged(nameof(PendingOutputPortId));
-        if (TryConnectNodes(source, target, out var error, targetPortId, sourcePortId, replaceExisting: true))
+        if (TryConnectNodes(source, target, out var error, targetPortId, sourcePortId,
+            replaceExisting: true, allowAutoConversion: true))
         {
             SetConnectionStatus("Messages.NodesConnected", source.Name, target.Name);
         }
@@ -82,35 +83,62 @@ public sealed partial class GraphWorkspaceViewModel
         out string? error,
         string? targetPortId = null,
         string? sourcePortId = null,
-        bool replaceExisting = false)
+        bool replaceExisting = false,
+        bool allowAutoConversion = false)
     {
         if (sourcePortId is null && source.BaseDefinition.Kind.Value == "InstanceAge") sourcePortId = "value";
-        if (!CanConnectNodes(source, target, out error, targetPortId, sourcePortId, replaceExisting)) return false;
+        if (!CanConnectNodes(source, target, out error, targetPortId, sourcePortId, replaceExisting, allowAutoConversion))
+            return false;
         targetPortId ??= target.Definition.InputPorts?.FirstOrDefault()?.Id;
-        var add = new AddGraphConnectionCommand(this, source, target,
-            targetPortId: targetPortId, sourcePortId: sourcePortId);
+        var commands = new List<IUndoableCommand>();
         if (replaceExisting &&
             (target.IsReroute || target.IsNamedRerouteDeclaration ||
              target.Definition.GetInputPortCategory(targetPortId) != GraphPortCategory.Signal))
         {
             var existing = Connections.Where(connection =>
                 connection.Target == target && connection.TargetPortId == targetPortId).ToArray();
-            if (existing.Length > 0)
-            {
-                var commands = new List<IUndoableCommand>(existing.Length + 1);
-                foreach (var old in existing)
-                    commands.Add(new RemoveGraphConnectionCommand(this, old));
-                commands.Add(add);
-                ExecuteEdit(new CompositeUndoableCommand(add.Description, commands));
-                return true;
-            }
+            foreach (var old in existing)
+                commands.Add(new RemoveGraphConnectionCommand(this, old));
+        }
+
+        if (allowAutoConversion &&
+            TryResolveAutoConversion(source, target, targetPortId, sourcePortId, out var conversionRule) &&
+            conversionRule is not null)
+        {
+            var midX = Math.Round((source.X + target.X) * 0.5);
+            var midY = Math.Round((source.Y + target.Y) * 0.5);
+            var converter = new GraphNodeViewModel(
+                this,
+                conversionRule.Node,
+                conversionRule.Node.Name,
+                midX,
+                midY,
+                id: Guid.NewGuid());
+            commands.Add(new AddGraphNodeCommand(this, converter, Nodes.Count));
+            commands.Add(new AddGraphConnectionCommand(this, source, converter,
+                targetPortId: conversionRule.InputPortId, sourcePortId: sourcePortId));
+            commands.Add(new AddGraphConnectionCommand(this, converter, target,
+                targetPortId: targetPortId, sourcePortId: conversionRule.OutputPortId));
+            ExecuteEdit(new CompositeUndoableCommand(
+                $"Connect {source.Name} to {target.Name} via {conversionRule.Node.Name}", commands));
+            return true;
+        }
+
+        var add = new AddGraphConnectionCommand(this, source, target,
+            targetPortId: targetPortId, sourcePortId: sourcePortId);
+        if (commands.Count > 0)
+        {
+            commands.Add(add);
+            ExecuteEdit(new CompositeUndoableCommand(add.Description, commands));
+            return true;
         }
         ExecuteEdit(add);
         return true;
     }
 
     public bool CanConnectNodes(GraphNodeViewModel source, GraphNodeViewModel target, out string? error,
-        string? targetPortId = null, string? sourcePortId = null, bool replaceExisting = false)
+        string? targetPortId = null, string? sourcePortId = null, bool replaceExisting = false,
+        bool allowAutoConversion = false)
     {
         if (sourcePortId is null && source.BaseDefinition.Kind.Value == "InstanceAge") sourcePortId = "value";
         if (IsReadOnly) { error = LocalizationService.Shared.Get("Inline.Locked"); return false; }
@@ -197,16 +225,24 @@ public sealed partial class GraphWorkspaceViewModel
               srcEff.PortType != dstEff.PortType) ||
              ((source.IsAnyReroute || target.IsAnyReroute) && srcEff.PortType != dstEff.PortType)))
         {
-            error = "Port categories and data types must match.";
-            if (srcEff.Category == GraphPortCategory.Parameter && dstEff.Category == GraphPortCategory.Parameter)
+            if (allowAutoConversion &&
+                TryResolveAutoConversion(source, target, targetPortId, sourcePortId, out _))
             {
-                error = LocalizationService.Shared.Get("Messages.Error.PortTypeMismatch") + " " +
-                    GraphConversionPresentation.Describe(
-                        new GraphConversionRegistry(AvailableNodeDefinitions).Resolve(
-                            srcEff.PortType, dstEff.PortType));
+                // A unique explicit conversion node will be auto-inserted on connection.
             }
+            else
+            {
+                error = "Port categories and data types must match.";
+                if (srcEff.Category == GraphPortCategory.Parameter && dstEff.Category == GraphPortCategory.Parameter)
+                {
+                    error = LocalizationService.Shared.Get("Messages.Error.PortTypeMismatch") + " " +
+                        GraphConversionPresentation.Describe(
+                            new GraphConversionRegistry(AvailableNodeDefinitions).Resolve(
+                                srcEff.PortType, dstEff.PortType));
+                }
 
-            return false;
+                return false;
+            }
         }
 
         if (Connections.Any(connection =>
@@ -235,6 +271,50 @@ public sealed partial class GraphWorkspaceViewModel
             ExecuteEdit(new RemoveGraphConnectionCommand(this, connection));
             SetConnectionStatus("Messages.ConnectionRemoved");
         }
+    }
+
+    private bool TryResolveAutoConversion(
+        GraphNodeViewModel source,
+        GraphNodeViewModel target,
+        string? targetPortId,
+        string? sourcePortId,
+        out GraphConversionRule? rule)
+    {
+        rule = null;
+        var sourceEffective = source.IsAnyReroute
+            ? ResolveReroutePort(source)
+            : (Category: source.Definition.GetOutputPortCategory(sourcePortId),
+               PortType: source.Definition.GetOutputPortType(sourcePortId) ?? source.PortType);
+        var targetEffective = target.IsAnyReroute
+            ? ResolveReroutePort(target)
+            : (Category: target.Definition.GetInputPortCategory(targetPortId),
+               PortType: target.Definition.GetInputPortType(targetPortId) ?? target.PortType);
+        if (sourceEffective is not { Category: GraphPortCategory.Parameter } srcEff ||
+            targetEffective is not { Category: GraphPortCategory.Parameter } dstEff ||
+            srcEff.PortType == dstEff.PortType)
+        {
+            return false;
+        }
+
+        if ((source.IsPolymorphic || target.IsPolymorphic) && !source.IsAnyReroute && !target.IsAnyReroute)
+        {
+            return false;
+        }
+
+        var resolution = new GraphConversionRegistry(AvailableNodeDefinitions).Resolve(srcEff.PortType, dstEff.PortType);
+        if (resolution.Status != GraphConversionStatus.Unique)
+        {
+            return false;
+        }
+
+        var candidate = resolution.Candidates[0];
+        if (!CanCreateNode(candidate.Node.Kind, out _))
+        {
+            return false;
+        }
+
+        rule = candidate;
+        return true;
     }
 
     private void RefreshSelectedConnections()

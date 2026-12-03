@@ -21,6 +21,7 @@ public static class GraphConversionRegistryTests
     {
         VerifyExactTypesAndNamedOutputs();
         VerifyExplicitEditorWorkflow();
+        VerifyInteractiveAutoConversion();
         VerifyExternalDefinitions();
     }
 
@@ -105,6 +106,43 @@ public static class GraphConversionRegistryTests
                 "The actual catalog view must display the conversion signature.");
         }
         finally { window.Close(); }
+    }
+
+    private static void VerifyInteractiveAutoConversion()
+    {
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var vec2 = workspace.CreateNode(GraphNodeKind.FloatX2, x: 100, y: 120);
+        var vec3 = workspace.CreateNode(GraphNodeKind.Vector3ToVector4, x: 500, y: 120);
+        Require(!workspace.CanConnectNodes(vec2, vec3, out _, targetPortId: "a"),
+            "Strict direct connection checks must still reject mismatched types.");
+        Require(workspace.CanConnectNodes(vec2, vec3, out _, targetPortId: "a", allowAutoConversion: true),
+            "Interactive connection checks must allow unique explicit conversions.");
+
+        workspace.BeginConnection(vec2);
+        workspace.CompleteConnection(vec3, "a");
+        var inserted = workspace.Nodes.SingleOrDefault(node => node.Definition.Kind == GraphNodeKind.Vector2ToVector3);
+        Require(inserted is not null &&
+                workspace.Connections.Any(edge => edge.Source == vec2 && edge.Target == inserted && edge.TargetPortId == "a") &&
+                workspace.Connections.Any(edge => edge.Source == inserted && edge.Target == vec3 && edge.TargetPortId == "a") &&
+                workspace.TypeProblems.Count == 0,
+            "CompleteConnection must auto-insert a unique Vector2ToVector3 conversion node between FloatX2 and FloatX3.");
+        Require(workspace.History.Undo() &&
+                !workspace.Nodes.Contains(inserted!) &&
+                workspace.Connections.Count == 0,
+            "Undoing an auto-converted connection must remove both edges and the inserted converter node.");
+        Require(workspace.History.Redo() &&
+                workspace.Nodes.Any(node => node.Id == inserted!.Id) &&
+                workspace.Connections.Count == 2,
+            "Redoing an auto-converted connection must restore the converter node and both edges.");
+
+        var breakTarget = workspace.CreateNode(new GraphNodeKind("FloatToInt32"), x: 700, y: 260);
+        var vec3Source = workspace.CreateNode(GraphNodeKind.FloatX3, x: 100, y: 260);
+        var beforeNodes = workspace.Nodes.Count;
+        var beforeConnections = workspace.Connections.Count;
+        workspace.BeginConnection(vec3Source);
+        workspace.CompleteConnection(breakTarget, "a");
+        Require(workspace.Nodes.Count == beforeNodes && workspace.Connections.Count == beforeConnections,
+            "Ambiguous conversions (e.g. FloatX3 -> Float) must not auto-insert a node.");
     }
 
     private static void VerifyExternalDefinitions()
