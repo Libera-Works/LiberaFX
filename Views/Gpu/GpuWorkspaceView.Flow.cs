@@ -189,8 +189,7 @@ public partial class GpuWorkspaceView : UserControl
             if (i != 0)
                 FlowPanel.Children.Add(new TextBlock
                 {
-                    Text = LocalizationService.Shared.Get("Gpu.FlowOrderHint"),
-                    TextWrapping = TextWrapping.Wrap,
+                    Text = "↓",
                     HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
                     Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
                 });
@@ -205,7 +204,7 @@ public partial class GpuWorkspaceView : UserControl
                     : sharedSprite
                     ? resourceText.Get("SpawnableRibbon.RendererFlow", index + 1,
                         vm.State.SharedSpriteRendererName ?? resourceText.Get("Gpu.SharedSpriteDefault"))
-                    : $"{index + 1}. {flow.Kind}  ·  {flow.Id}",
+                    : $"{index + 1}. {flow.Kind}",
                 TextWrapping = TextWrapping.Wrap,
                 FontWeight = FontWeight.SemiBold
             });
@@ -269,11 +268,6 @@ public partial class GpuWorkspaceView : UserControl
                 });
             if ((flow.Kind is FlowKind.Spawn or FlowKind.Update) && step.Kernel is { } kernel)
             {
-                panel.Children.Add(new TextBlock
-                {
-                    Text = LocalizationService.Shared.Get("Gpu.KernelLabel", kernel.Id, kernel.Stage),
-                    TextWrapping = TextWrapping.Wrap
-                });
                 panel.Children.Add(Button(LocalizationService.Shared.Get("Gpu.OpenKernel"), () =>
                 {
                     _selection = null;
@@ -304,11 +298,6 @@ public partial class GpuWorkspaceView : UserControl
                             vm.EnterKernel(referencedKernel.Id);
                         }));
                 }
-                panel.Children.Add(new TextBlock
-                {
-                    Text = LocalizationService.Shared.Get("Gpu.BillboardSourceBindingPending"),
-                    TextWrapping = TextWrapping.Wrap
-                });
                 var texture = new ComboBox
                 {
                     ItemsSource = vm.State.Program.Resources.Where(r => r.Kind == ResourceKind.Texture2D).Select(r => r.Id).ToArray(),
@@ -338,8 +327,6 @@ public partial class GpuWorkspaceView : UserControl
                     }));
             }
 
-            AddFlowPorts(panel, LocalizationService.Shared.Get("Gpu.Inputs"), step.Inputs);
-            AddFlowPorts(panel, LocalizationService.Shared.Get("Gpu.Outputs"), step.Outputs);
             foreach (var reason in step.UnsupportedReasons)
                 panel.Children.Add(new TextBlock
                 {
