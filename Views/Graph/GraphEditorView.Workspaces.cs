@@ -60,6 +60,7 @@ public partial class GraphEditorView
         _gpuWorkspace.PropertyChanged += OnSpecializedVisibilityChanged;
         SpecializedWorkspace.Content = _gpuWorkspace;
         SpecializedWorkspace.IsVisible = true;
+        _gpuWorkspace.IsVisible = true;
         _gpuWorkspace.Open(_specializedDocument!, nodeId);
         _gpuWorkspace.Workspace!.Refreshed += RefreshSpecializedBreadcrumbs;
         RefreshSpecializedBreadcrumbs(this, EventArgs.Empty);
@@ -73,6 +74,7 @@ public partial class GraphEditorView
         _proceduralWorkspace.PropertyChanged += OnSpecializedVisibilityChanged;
         SpecializedWorkspace.Content = _proceduralWorkspace;
         SpecializedWorkspace.IsVisible = true;
+        _proceduralWorkspace.IsVisible = true;
         // Open closes an earlier session before making the workspace visible.
         _proceduralWorkspace.Open(_specializedDocument!, nodeId);
         RefreshSpecializedBreadcrumbs(this, EventArgs.Empty);
@@ -80,13 +82,29 @@ public partial class GraphEditorView
 
     private void OpenTopologyWorkspace(object? sender, Guid nodeId)
     {
-        if (!PrepareSpecializedWorkspace(sender, nodeId)) return;
+        if (sender is not GraphWorkspaceViewModel source || _specializedDocument is not { } document ||
+            !ReferenceEquals(source.Document, document)) return;
+        CloseSpecializedWorkspace();
+        var targetPath = source.GraphPath.Concat([nodeId]).ToArray();
+        if (!document.CurrentGraphPath.SequenceEqual(targetPath))
+        {
+            document.NavigateToNode(source.GraphPath, nodeId, frameSelection: false);
+            if (document.Nodes.FirstOrDefault(node => node.Id == nodeId) is not { } container ||
+                !document.EnterGraph(container))
+            {
+                return;
+            }
+        }
+        var ownerGraph = document.WorkspaceAtPath(source.GraphPath);
+        _specializedNodeId = nodeId;
+        document.ActivateEditingWorkspace();
         _topologyWorkspace ??= new TopologyDagWorkspaceView();
         _topologyWorkspace.PropertyChanged -= OnSpecializedVisibilityChanged;
         _topologyWorkspace.PropertyChanged += OnSpecializedVisibilityChanged;
         SpecializedWorkspace.Content = _topologyWorkspace;
         SpecializedWorkspace.IsVisible = true;
-        _topologyWorkspace.Open(_specializedDocument!, nodeId);
+        _topologyWorkspace.IsVisible = true;
+        _topologyWorkspace.Open(ownerGraph, nodeId);
         RefreshSpecializedBreadcrumbs(this, EventArgs.Empty);
     }
 
@@ -110,6 +128,16 @@ public partial class GraphEditorView
         var node = graph.Nodes.FirstOrDefault(item => item.Id == id);
         if (node is null)
         {
+            if (graph.CurrentGraphPath.Count > 0 && graph.CurrentGraphPath[^1] == id)
+            {
+                var owner = graph.WorkspaceAtPath(graph.CurrentGraphPath.Take(graph.CurrentGraphPath.Count - 1).ToArray());
+                if (owner.Nodes.FirstOrDefault(item => item.Id == id) is { } container &&
+                    LiberaFx.Models.Graph.ParticleTopology.IsContainer(container.Definition.Kind))
+                {
+                    OpenTopologyWorkspace(owner, id);
+                    return;
+                }
+            }
             CloseSpecializedWorkspace();
             return;
         }
@@ -146,7 +174,14 @@ public partial class GraphEditorView
 
     private void RefreshSpecializedBreadcrumbs(object? sender, EventArgs e)
     {
-        if (_specializedNodeId is not { } id || _specializedDocument?.Nodes.FirstOrDefault(node => node.Id == id) is null)
+        if (_specializedNodeId is not { } id || _specializedDocument is null)
+        {
+            CloseSpecializedWorkspace();
+            return;
+        }
+        var insideTopologyContainer = _specializedDocument.CurrentGraphPath.Count > 0 &&
+            _specializedDocument.CurrentGraphPath[^1] == id;
+        if (!insideTopologyContainer && _specializedDocument.Nodes.FirstOrDefault(node => node.Id == id) is null)
         {
             CloseSpecializedWorkspace();
             return;

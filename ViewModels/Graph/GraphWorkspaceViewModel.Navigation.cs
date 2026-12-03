@@ -51,9 +51,11 @@ public sealed partial class GraphWorkspaceViewModel
     private bool IsNavigationEntryValid(NavigationEntry entry)
     {
         var graph = _rootSnapshot;
+        GraphNodeSnapshot? currentContainer = null;
         foreach (var id in entry.Path)
         {
-            var child = graph.Nodes.FirstOrDefault(node => node.Id == id)?.ChildGraph;
+            currentContainer = graph.Nodes.FirstOrDefault(node => node.Id == id);
+            var child = currentContainer?.ChildGraph;
             if (child is null)
             {
                 return false;
@@ -63,6 +65,10 @@ public sealed partial class GraphWorkspaceViewModel
         if (entry.SpecializedNode is not { } nodeId)
         {
             return true;
+        }
+        if (entry.Path.Length > 0 && entry.Path[^1] == nodeId && currentContainer is not null)
+        {
+            return ParticleTopology.IsContainer(currentContainer.Kind);
         }
         var node = graph.Nodes.FirstOrDefault(item => item.Id == nodeId);
         return node is not null && (GpuParticleEditorService.IsGpu(node.Kind) ||
