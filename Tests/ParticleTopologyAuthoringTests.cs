@@ -73,7 +73,7 @@ internal static class ParticleTopologyAuthoringTests
             Require(ParticleTopology.Read(cpu.Parameters) is { Version: ParticleTopology.TrailVersion, WidthCurve: null, WidthWave: null },
                 "Removing profile preserves Trail and removes subdivision.");
             var beforeInvalid = graph.CreateSnapshot();
-            try { Wait(LiberaFxMcpTools.SetCpuRibbonTrail(provider, cpu.Id.ToString("D"), true, 65, 4, 0.25)); throw new Exception("Invalid Trail accepted."); }
+            try { Wait(LiberaFxMcpTools.SetCpuRibbonTrail(provider, cpu.Id.ToString("D"), true, 1025, 4, 0.25)); throw new Exception("Invalid Trail accepted."); }
             catch (McpException) { }
             Require(GraphSnapshot.ContentEquals(beforeInvalid, graph.CreateSnapshot()), "Invalid Trail edit is atomic.");
             using var stream = new MemoryStream();
