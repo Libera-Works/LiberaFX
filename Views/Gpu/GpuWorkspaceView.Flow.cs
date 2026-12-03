@@ -341,21 +341,14 @@ public partial class GpuWorkspaceView : UserControl
                     Foreground = ThemeSettingsService.EditorBrush("GraphSignal")
                 });
 
-            var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 5 };
-            var up = Button("↑", () => vm.Edit(new() { Action = "flow-move", NodeId = flow.Id, Input = index - 1 }));
-            Avalonia.Automation.AutomationProperties.SetName(up, LocalizationService.Shared.Get("Gpu.MoveFlowEarlier"));
-            ToolTip.SetTip(up, LocalizationService.Shared.Get("Gpu.MoveFlowEarlierTip"));
-            up.IsEnabled = vm.State.Program.SharedTopology is null && i > 0;
-            var down = Button("↓", () => vm.Edit(new() { Action = "flow-move", NodeId = flow.Id, Input = index + 1 }));
-            Avalonia.Automation.AutomationProperties.SetName(down, LocalizationService.Shared.Get("Gpu.MoveFlowLater"));
-            ToolTip.SetTip(down, LocalizationService.Shared.Get("Gpu.MoveFlowLaterTip"));
-            down.IsEnabled = vm.State.Program.SharedTopology is null && i + 1 < vm.State.Program.Flow.Count;
-            actions.Children.Add(up); actions.Children.Add(down);
-            if (vm.State.Program.SharedTopology is null ||
-                flow.Kind == FlowKind.RenderBillboard && !sharedSprite &&
-                vm.State.Program.Flow.Count(f => f.Kind == FlowKind.RenderBillboard) > 1)
-                actions.Children.Add(Button(LocalizationService.Shared.Get("Gpu.Remove"), () => vm.Edit(new() { Action = "flow-remove", NodeId = flow.Id })));
-            panel.Children.Add(actions);
+            var rendererCount = vm.State.Program.Flow.Count(f => f.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon);
+            if (flow.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon &&
+                !sharedSprite && rendererCount > 1)
+            {
+                var remove = Button(LocalizationService.Shared.Get("Gpu.Remove"), () => vm.Edit(new() { Action = "flow-remove", NodeId = flow.Id }));
+                remove.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+                panel.Children.Add(remove);
+            }
             var border = new Border
             {
                 Child = panel, Padding = new Thickness(14), CornerRadius = new CornerRadius(6),
