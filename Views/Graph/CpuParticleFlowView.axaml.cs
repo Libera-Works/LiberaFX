@@ -266,6 +266,16 @@ public partial class CpuParticleFlowView : UserControl
         { overview.ReportStatus(LocalizationService.Shared.Get("SharedRibbon.TopologyOperationFailed", ex.Message)); }
     }
 
+    private void OnBackgroundPointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (e.Handled || _graph is not { IsCpuParticleOverview: true } graph) return;
+        var (_, owner) = Owner(graph);
+        if (owner is not null)
+        {
+            graph.SelectContainer(owner);
+        }
+    }
+
     private void OnStageCardPointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
     {
         if (_graph is not { } graph ||
@@ -275,10 +285,14 @@ public partial class CpuParticleFlowView : UserControl
         {
             var (_, owner) = Owner(graph);
             if (owner is not null) graph.SelectTopology(owner);
+            e.Handled = true;
             return;
         }
         if (stage.Node is { } node && graph.Nodes.Contains(node))
+        {
             graph.SelectNode(node);
+            e.Handled = true;
+        }
     }
 
     private void OnStageClick(object? sender, RoutedEventArgs e)

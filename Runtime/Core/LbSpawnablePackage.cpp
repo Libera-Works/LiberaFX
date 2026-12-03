@@ -859,7 +859,7 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
             }
             std::memcpy(&descriptor.trailMinDistance, &distanceBits, sizeof(distanceBits));
             if (descriptor.trailMaxParticles == 0 || descriptor.trailMaxParticles > 64 ||
-                descriptor.trailMaxPoints < 2 || descriptor.trailMaxPoints > 256 ||
+                descriptor.trailMaxPoints < 2 || descriptor.trailMaxPoints > 4096 ||
                 !std::isfinite(descriptor.trailMinDistance) ||
                 descriptor.trailMinDistance < 0.0001 || descriptor.trailMinDistance > 10000)
             {
@@ -1320,7 +1320,7 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
                 }
                 std::memcpy(&descriptor.trailMinDistance, &distanceBits, sizeof(distanceBits));
                 if (descriptor.trailMaxParticles == 0 || descriptor.trailMaxParticles > 64 ||
-                    descriptor.trailMaxPoints < 2 || descriptor.trailMaxPoints > 256 ||
+                    descriptor.trailMaxPoints < 2 || descriptor.trailMaxPoints > 4096 ||
                     !std::isfinite(descriptor.trailMinDistance) ||
                     descriptor.trailMinDistance < 0.0001 || descriptor.trailMinDistance > 10000)
                 {

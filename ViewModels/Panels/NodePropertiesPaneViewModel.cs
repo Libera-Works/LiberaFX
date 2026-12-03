@@ -33,6 +33,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     public object? ActiveGpuInspector => _activeGraph.ActiveGpuInspector;
     public bool HasGpuInspector => _activeGraph.ActiveGpuInspector is not null;
     public GraphNodeViewModel? InspectorNode => _node;
+    public bool ShowInspectorNodeParameters => _node is not null && !_graph.IsTopologyCardSelected;
     public bool HasInspectorTarget => _node is not null;
     public bool HasUnsupportedParticleTopology => !ParticleAuthoringCapabilities.TrailChainAvailable && _node is not null &&
         ParticleTopology.IsContainer(_node.Definition.Kind) &&
@@ -1816,6 +1817,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         _unavailableExposedItems.Clear();
         OnPropertyChanged(nameof(GroupExposedDiagnostics));
         OnPropertyChanged(nameof(InspectorNode));
+        OnPropertyChanged(nameof(ShowInspectorNodeParameters));
         OnPropertyChanged(nameof(HasUnsupportedParticleTopology));
         OnPropertyChanged(nameof(ShowCpuRendererTopology));
         OnPropertyChanged(nameof(CanEditCpuRendererTopology));

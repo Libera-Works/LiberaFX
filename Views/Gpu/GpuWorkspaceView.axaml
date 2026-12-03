@@ -56,7 +56,7 @@
         </StackPanel></ScrollViewer>
       </Border>
       <Grid Grid.Column="1">
-        <ScrollViewer x:Name="FlowScroll">
+        <ScrollViewer x:Name="FlowScroll" Background="Transparent">
           <StackPanel x:Name="FlowPanel" Margin="40,20" Spacing="6" HorizontalAlignment="Center" MinWidth="300" />
         </ScrollViewer>
         <TabControl x:Name="KernelTabs" IsVisible="False">

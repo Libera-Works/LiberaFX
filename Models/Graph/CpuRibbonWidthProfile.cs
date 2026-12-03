@@ -7,7 +7,7 @@ public sealed record CpuRibbonTrailSettings(int MaxParticles, int MaxPoints, dou
 
     internal static void Validate(CpuRibbonTrailSettings trail)
     {
-        if (trail is null || trail.MaxParticles is < 1 or > 64 || trail.MaxPoints is < 2 or > 256 ||
+        if (trail is null || trail.MaxParticles is < 1 or > 1024 || trail.MaxPoints is < 2 or > 4096 ||
             !double.IsFinite(trail.MinDistance) || trail.MinDistance < 0.0001 || trail.MinDistance > 10000)
             throw new InvalidDataException("Invalid CPU Ribbon Trail settings.");
     }

@@ -106,6 +106,13 @@ public partial class GpuWorkspaceView : UserControl
         _viewport = new(GpuGraphScrollViewer, GpuZoomHost, NodeCanvas);
         _viewport.Changed += OnViewportChanged;
         _viewport.ContextRequested += OpenGraphContext;
+        FlowScroll.PointerPressed += (_, e) =>
+        {
+            if (e.Handled || (e.Source is Visual v && v.GetSelfAndVisualAncestors().OfType<Button>().Any())) return;
+            _selectedRenderFlow = null;
+            _selection = null;
+            BuildInspector();
+        };
         NodeCanvas.PointerPressed += OnBackgroundPressed;
         NodeCanvas.PointerMoved += OnBackgroundMoved;
         NodeCanvas.PointerReleased += OnBackgroundReleased;

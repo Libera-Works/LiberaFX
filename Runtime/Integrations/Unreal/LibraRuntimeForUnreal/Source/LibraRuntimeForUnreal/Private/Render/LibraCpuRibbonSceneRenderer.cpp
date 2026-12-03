@@ -477,7 +477,7 @@ bool FLibraCpuRibbonSceneRenderer::PublishUnifiedParticles(
 
     if (kind == 1) // Trail
     {
-        const int32 maxPts = FMath::Clamp<int32>(static_cast<int32>(trailMaxPoints > 0 ? trailMaxPoints : 8), 2, 256);
+        const int32 maxPts = FMath::Clamp<int32>(static_cast<int32>(trailMaxPoints > 0 ? trailMaxPoints : 8), 2, 4096);
         const double minDist = FMath::Max(0.01, trailMinDistance);
         TSet<uint64> liveIds;
         liveIds.Reserve(particles.Num());

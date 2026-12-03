@@ -165,7 +165,7 @@ public partial class GpuWorkspaceView : UserControl
                 }
                 topology.Children.Add(topologyActions);
                 var topologyCard = FluidCard(topology);
-                topologyCard.PointerPressed += (_, _) => InspectTopology();
+                topologyCard.PointerPressed += (_, e) => { InspectTopology(); e.Handled = true; };
                 FlowPanel.Children.Add(topologyCard);
             }
             if (i != 0)
@@ -353,7 +353,11 @@ public partial class GpuWorkspaceView : UserControl
             };
             border.PointerPressed += (_, e) =>
             {
-                if (flow.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon) InspectRenderFlow(flow.Id);
+                if (flow.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon)
+                {
+                    InspectRenderFlow(flow.Id);
+                    e.Handled = true;
+                }
                 if (e.ClickCount >= 2 && (flow.Kind is FlowKind.Spawn or FlowKind.Update) &&
                     step.Kernel is { } kernel)
                 {

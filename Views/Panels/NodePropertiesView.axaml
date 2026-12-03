@@ -627,6 +627,7 @@
                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
             <Grid x:Name="ParameterHeader" ColumnDefinitions="124,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="4" Margin="0,2,0,0"
+                  IsVisible="{Binding ShowInspectorNodeParameters}"
                   SizeChanged="OnParameterHeaderSizeChanged">
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.Name}" TextTrimming="CharacterEllipsis" Margin="0,0,4,0" />
                 <TextBlock Grid.Column="1" Classes="editor-label" Text="{DynamicResource Text.Panels.Value}" />

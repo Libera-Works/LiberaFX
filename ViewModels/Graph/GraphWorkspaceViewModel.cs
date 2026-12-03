@@ -185,18 +185,38 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
     public bool HasNoSelection => SelectedNode is null;
 
     private GraphNodeViewModel? _selectedTopologyOwner;
+    private GraphNodeViewModel? _selectedContainerOwner;
     public GraphNodeViewModel? ContainingSpawnable => _containingSpawnable;
-    public GraphNodeViewModel? InspectorNode => SelectedNode ?? _selectedTopologyOwner ?? ContainingSpawnable;
+    public bool IsTopologyCardSelected => SelectedNode is null && _selectedTopologyOwner is not null;
+    public GraphNodeViewModel? InspectorNode => SelectedNode ?? _selectedTopologyOwner ?? _selectedContainerOwner ?? ContainingSpawnable;
 
     public void SelectTopology(GraphNodeViewModel? owner)
     {
         SelectedNode = null;
+        _selectedContainerOwner = null;
         if (ReferenceEquals(_selectedTopologyOwner, owner))
         {
+            OnPropertyChanged(nameof(IsTopologyCardSelected));
             OnPropertyChanged(nameof(InspectorNode));
             return;
         }
         _selectedTopologyOwner = owner;
+        OnPropertyChanged(nameof(IsTopologyCardSelected));
+        OnPropertyChanged(nameof(InspectorNode));
+    }
+
+    public void SelectContainer(GraphNodeViewModel? owner)
+    {
+        SelectedNode = null;
+        _selectedTopologyOwner = null;
+        if (ReferenceEquals(_selectedContainerOwner, owner))
+        {
+            OnPropertyChanged(nameof(IsTopologyCardSelected));
+            OnPropertyChanged(nameof(InspectorNode));
+            return;
+        }
+        _selectedContainerOwner = owner;
+        OnPropertyChanged(nameof(IsTopologyCardSelected));
         OnPropertyChanged(nameof(InspectorNode));
     }
 
