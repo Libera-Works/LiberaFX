@@ -5,6 +5,7 @@
 #include "LibraEffectComponent.h"
 #include "LibraSpawnableAsset.h"
 #include "LibraNativeState.h"
+#include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbLivePreview.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 #include "Dom/JsonObject.h"
@@ -65,9 +66,18 @@ bool ApplyControl(FLibraEditorConnectionState& state, const liberafx::liveprevie
                 return false;
             }
         }
-        const auto nextOffset = FVector(coords[0] * 100.0, coords[2] * 100.0, coords[1] * 100.0);
         if (auto target = state.target.Get())
         {
+            const auto basis = liberafx::CoordinateBasis{
+                { target->EffectAxes.X, target->EffectAxes.Y, target->EffectAxes.Z },
+                target->HostUnitsPerMetre
+            };
+            double hostCoords[3] = { coords[0], coords[1], coords[2] };
+            if (liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::Position, true, coords, 3, hostCoords) != liberafx::Result::Ok)
+            {
+                return false;
+            }
+            const auto nextOffset = FVector(hostCoords[0], hostCoords[1], hostCoords[2]);
             target->SetRelativeLocation(target->GetRelativeLocation() - state.previewMotionOffset + nextOffset);
             state.previewMotionOffset = nextOffset;
         }
