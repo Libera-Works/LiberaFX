@@ -51,6 +51,22 @@ auto ULibraEffectComponent::SetPackage(ULibraSpawnableAsset* newPackage) -> ELib
                 LastError = error;
             }
         }
+        else if (newPackage->IsPrivateCpuRibbonEditorPreview() && bExperimentalCpuRibbonMaterialPreview &&
+            GetWorld() && GetWorld()->WorldType == EWorldType::EditorPreview)
+        {
+            auto package = liberafx::SpawnablePackage{};
+            auto entries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
+            auto materials = TArray<UMaterialInterface*>{};
+            auto error = FString{};
+            if (newPackage->LoadPrivateCpuRibbonEditorPreviewEffect(package, entries, materials, error))
+            {
+                result = ELibraRuntimeResult::Ok;
+            }
+            else
+            {
+                LastError = error;
+            }
+        }
         else
 #endif
         {

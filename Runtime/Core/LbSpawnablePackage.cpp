@@ -1093,7 +1093,7 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
     const std::uint8_t expectedProjectId[16], SpawnablePackage& outPackage,
     std::vector<CpuRibbonPackageDescriptor>& outEntries) noexcept -> Result
 {
-    if (!bytes || !expectedEngine || !expectedBindingFormat || !expectedProjectId)
+    if (!bytes || !expectedEngine || !expectedBindingFormat)
     {
         return Result::InvalidArgument;
     }
@@ -1167,7 +1167,7 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
             return Result::UnsupportedBinary;
         }
         if (engine != expectedEngine || bindingFormat != expectedBindingFormat ||
-            !std::equal(projectId.begin(), projectId.end(), expectedProjectId))
+            (expectedProjectId && !std::equal(projectId.begin(), projectId.end(), expectedProjectId)))
         {
             return Result::UnsupportedBinary;
         }
@@ -1549,6 +1549,10 @@ auto loadCpuRibbonUnrealEffectPackage(const std::uint8_t* bytes, std::size_t byt
     const std::uint8_t expectedProjectId[16], SpawnablePackage& outPackage,
     std::vector<CpuRibbonPackageDescriptor>& outEntries) noexcept -> Result
 {
+    if (!expectedProjectId)
+    {
+        return Result::InvalidArgument;
+    }
     auto package = SpawnablePackage{};
     auto entries = std::vector<CpuRibbonPackageDescriptor>{};
     auto result = loadCpuRibbonEffectEntries(bytes, byteCount, expectedEngine, expectedBindingFormat,
@@ -1577,6 +1581,26 @@ auto loadCpuRibbonUnrealEffectPackage(const std::uint8_t* bytes, std::size_t byt
     else if (result != Result::Ok)
     {
         return result;
+    }
+    outPackage = std::move(package);
+    outEntries = std::move(entries);
+    return Result::Ok;
+}
+
+auto loadCpuRibbonEditorPreviewEffectPackage(const std::uint8_t* bytes, std::size_t byteCount,
+    SpawnablePackage& outPackage, std::vector<CpuRibbonPackageDescriptor>& outEntries) noexcept -> Result
+{
+    auto package = SpawnablePackage{};
+    auto entries = std::vector<CpuRibbonPackageDescriptor>{};
+    const auto result = loadCpuRibbonEffectEntries(bytes, byteCount, "Unreal", "unreal.object-path",
+        nullptr, package, entries);
+    if (result != Result::Ok)
+    {
+        return result;
+    }
+    if (entries.empty() || entries.front().schemaVersion != 18)
+    {
+        return Result::UnsupportedBinary;
     }
     outPackage = std::move(package);
     outEntries = std::move(entries);

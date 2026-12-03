@@ -87,9 +87,13 @@ bool FLibraCpuRibbonSceneRenderer::CreateMaterialPreview(ULibraSpawnableComponen
     check(IsInGameThread());
     auto* actor = owner.GetOwner();
     auto* world = owner.GetWorld();
-    if (Primitive || DirectScene || PreviewMesh.IsValid() || !actor || !world ||
-        world->WorldType != EWorldType::PIE || vertexCapacity < 0 || vertexCapacity > 1000000 ||
-        indexCapacity < 0 || indexCapacity > 3000000 || material.GetBlendMode() != BLEND_Translucent)
+    const bool validWorld = world &&
+        (world->WorldType == EWorldType::PIE || world->WorldType == EWorldType::EditorPreview);
+    const bool validBlend = material.GetBlendMode() == BLEND_Translucent ||
+        (world && world->WorldType == EWorldType::EditorPreview);
+    if (Primitive || DirectScene || PreviewMesh.IsValid() || !actor || !validWorld ||
+        vertexCapacity < 0 || vertexCapacity > 1000000 ||
+        indexCapacity < 0 || indexCapacity > 3000000 || !validBlend)
     {
         error = TEXT("CPU Ribbon material preview requires a PIE actor, translucent material and supported capacity.");
         return false;
@@ -1110,7 +1114,8 @@ bool FLibraCpuRibbonSceneRenderer::SharedBindingCurrent(const FLibraSpawnableRen
 #if WITH_EDITOR
     if (!hasScene && IsValid(PreviewMesh.Get()) && PreviewMesh->IsRegistered())
     {
-        hasScene = SharedWorld.IsValid() && SharedWorld->WorldType == EWorldType::PIE &&
+        hasScene = SharedWorld.IsValid() &&
+            (SharedWorld->WorldType == EWorldType::PIE || SharedWorld->WorldType == EWorldType::EditorPreview) &&
             PreviewMesh->GetWorld() == SharedWorld.Get();
     }
 #endif

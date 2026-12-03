@@ -121,6 +121,14 @@ public:
     // entries and materials are returned in package order; any changed
     // authority, digest or descriptor fails the whole effect.
     bool IsPrivateCpuRibbonEffect() const { return !PrivateRibbonEffectMaterials.IsEmpty(); }
+    bool IsPrivateCpuRibbonEditorPreview() const
+    {
+#if WITH_EDITOR
+        return bPrivateRibbonEditorPreview;
+#else
+        return false;
+#endif
+    }
     ULibraRibbonMaterialAuthority* GetPrivateRibbonEffectAuthority(int32 index) const
     {
         return PrivateRibbonEffectMaterials.IsValidIndex(index) ? PrivateRibbonEffectMaterials[index].Authority.Get() : nullptr;
@@ -155,6 +163,11 @@ public:
     // LFRD 18: one CPU direct-material authority per package entry, in entry order.
     bool SetPrivateCpuRibbonEffect(TConstArrayView<uint8> bytes, const FGuid& expectedProject,
         const FString& expectedSha256, TConstArrayView<ULibraRibbonMaterialAuthority*> authorities, FString& error);
+    // Transient EditorPreview live-transfer only (LFRD 18); never persisted or used in cooked/PIE.
+    ELibraRuntimeResult SetPrivateCpuRibbonEditorPreviewBytes(TConstArrayView<uint8> bytes);
+    bool LoadPrivateCpuRibbonEditorPreviewEffect(liberafx::SpawnablePackage& package,
+        std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>& entries,
+        TArray<UMaterialInterface*>& materials, FString& error) const;
     // Caller must validate the companion and independently selected project first.
     bool SetPrivateCpuRibbonColorPreview(TConstArrayView<uint8> bytes, const FGuid& expectedProject,
         const FGuid& expectedResource, const FString& expectedBinding, const FString& expectedSha256, FString& error);
@@ -209,4 +222,7 @@ private:
     // Missing property on older private imports retains the legacy contract.
     UPROPERTY()
     ELibraRibbonMaterialContract PrivateRibbonContract = ELibraRibbonMaterialContract::TranslucentVertexRgbaUv0V1;
+#if WITH_EDITOR
+    bool bPrivateRibbonEditorPreview = false;
+#endif
 };

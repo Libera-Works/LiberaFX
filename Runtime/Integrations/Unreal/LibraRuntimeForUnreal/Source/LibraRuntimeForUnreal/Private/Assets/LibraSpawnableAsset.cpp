@@ -371,6 +371,9 @@ auto ULibraSpawnableAsset::SetPackageBytes(TConstArrayView<uint8> bytes) -> ELib
     PrivateRibbonBinding.Reset();
     PrivateRibbonPackageSha256.Reset();
     PrivateRibbonContract = ELibraRibbonMaterialContract::TranslucentVertexRgbaUv0V1;
+#if WITH_EDITOR
+    bPrivateRibbonEditorPreview = false;
+#endif
     return ELibraRuntimeResult::Ok;
 }
 
@@ -919,6 +922,78 @@ bool ULibraSpawnableAsset::SetPrivateCpuRibbonEffect(TConstArrayView<uint8> byte
     PrivateRibbonBinding.Reset();
     PrivateRibbonPackageSha256 = expectedSha256;
     PrivateRibbonContract = ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1;
+    bPrivateRibbonEditorPreview = false;
+    return true;
+}
+
+ELibraRuntimeResult ULibraSpawnableAsset::SetPrivateCpuRibbonEditorPreviewBytes(TConstArrayView<uint8> bytes)
+{
+    check(IsInGameThread());
+    RevokePrivateCpuRibbonApprovalsFor(this);
+    if (bPrivateRibbonColorPreviewOnly)
+    {
+        return ELibraRuntimeResult::UnsupportedBinary;
+    }
+    if (bytes.Num() <= 0 || bytes.Num() > MaximumPackageBytes)
+    {
+        return ELibraRuntimeResult::InvalidBinary;
+    }
+    auto package = liberafx::SpawnablePackage{};
+    auto entries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
+    const auto status = liberafx::topology::internal::loadCpuRibbonEditorPreviewEffectPackage(
+        bytes.GetData(), bytes.Num(), package, entries);
+    if (status != liberafx::Result::Ok)
+    {
+        return ToLibraResult(status);
+    }
+    ++PrivateSpriteTopologyRevision;
+    PackageBytes.Reset(bytes.Num());
+    PackageBytes.Append(bytes.GetData(), bytes.Num());
+    PrivateRibbonAuthority = nullptr;
+    PrivateRibbonMaterial = nullptr;
+    PrivateRibbonEffectMaterials.Reset();
+    PrivateRibbonProjectId.Invalidate();
+    PrivateRibbonResourceId.Invalidate();
+    PrivateRibbonMaterialStateId.Invalidate();
+    PrivateRibbonBinding.Reset();
+    PrivateRibbonPackageSha256.Reset();
+    PrivateRibbonContract = ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1;
+    bPrivateRibbonEditorPreview = true;
+    return ELibraRuntimeResult::Ok;
+}
+
+bool ULibraSpawnableAsset::LoadPrivateCpuRibbonEditorPreviewEffect(liberafx::SpawnablePackage& package,
+    std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>& entries,
+    TArray<UMaterialInterface*>& materials, FString& error) const
+{
+    check(IsInGameThread());
+    if (!bPrivateRibbonEditorPreview || bPrivateRibbonColorPreviewOnly || PackageBytes.IsEmpty())
+    {
+        error = TEXT("EditorPreview CPU Ribbon package is not loaded.");
+        return false;
+    }
+    auto candidate = liberafx::SpawnablePackage{};
+    auto candidateEntries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
+    const auto status = liberafx::topology::internal::loadCpuRibbonEditorPreviewEffectPackage(
+        PackageBytes.GetData(), PackageBytes.Num(), candidate, candidateEntries);
+    if (status != liberafx::Result::Ok || candidateEntries.empty())
+    {
+        error = TEXT("EditorPreview CPU Ribbon package was rejected by the runtime reader.");
+        return false;
+    }
+    auto* defaultMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
+    if (!defaultMaterial)
+    {
+        error = TEXT("Default surface material is unavailable for EditorPreview CPU Ribbon.");
+        return false;
+    }
+    materials.Reset(static_cast<int32>(candidateEntries.size()));
+    for (std::size_t index = 0; index < candidateEntries.size(); ++index)
+    {
+        materials.Add(defaultMaterial);
+    }
+    package = MoveTemp(candidate);
+    entries = std::move(candidateEntries);
     return true;
 }
 #endif

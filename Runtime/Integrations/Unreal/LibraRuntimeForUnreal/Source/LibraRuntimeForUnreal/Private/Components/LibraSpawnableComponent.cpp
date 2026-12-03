@@ -496,11 +496,12 @@ bool PrivateRibbonEffectBindingCurrent(ULibraSpawnableComponent& effect,
     editorPreview = state.MaterialPreview && effect.bExperimentalCpuRibbonMaterialPreview && GIsEditor &&
         world && world->WorldType == EWorldType::EditorPreview && !state.MixedGpu;
 #endif
+    const auto liveEditorPreview = editorPreview && effect.Package && effect.Package->IsPrivateCpuRibbonEditorPreview();
     if (!effect.Package || effect.Package != state.Source.Get() ||
         (!editorPreview && !effect.PrivateRibbonProjectAuthority) ||
         effect.PrivateRibbonProjectAuthority != state.ProjectAuthority.Get() ||
         !world || world != state.World.Get() || state.ColorPreview ||
-        !effect.Package->IsPrivateCpuRibbonEffect() || state.EffectEntries.IsEmpty())
+        !(effect.Package->IsPrivateCpuRibbonEffect() || liveEditorPreview) || state.EffectEntries.IsEmpty())
     {
         error = TEXT("CPU Ribbon effect source, project authority, world or cooked host changed.");
         return false;
@@ -529,13 +530,13 @@ bool PrivateRibbonEffectBindingCurrent(ULibraSpawnableComponent& effect,
         materials.Add(entry.Material.Get());
     }
     auto approvedDigest = FString{};
-    if (effect.Package->GetPrivateRibbonSha256() != state.PackageSha256 ||
+    if (!liveEditorPreview && (effect.Package->GetPrivateRibbonSha256() != state.PackageSha256 ||
         (!previewAllowed && !effect.PrivateRibbonProjectAuthority->AuthorizesCpuDirectEffectArtifact(
             LibraGuid(state.EffectEntries[0].Descriptor.projectId.data()), effect.Package, keys,
             state.PackageSha256, approvedDigest, error)) ||
         ((!editorPreview || effect.PrivateRibbonProjectAuthority) &&
             !effect.Package->IsPrivateRibbonAuthorizedBy(effect.PrivateRibbonProjectAuthority, error)) ||
-        !effect.Package->IsPrivateRibbonEffectAuthorityCurrent(materials, error))
+        !effect.Package->IsPrivateRibbonEffectAuthorityCurrent(materials, error)))
     {
         return false;
     }
@@ -558,8 +559,8 @@ bool PrivateRibbonEffectBindingCurrent(ULibraSpawnableComponent& effect,
 #endif
         auto* resolved = static_cast<UMaterialInterface*>(nullptr);
         if (!material || !previewCurrent || !PrivateRibbonMaterialReady(effect, *material) || !state.MaterialResolver ||
-            !state.MaterialResolver->ResolvePrivateRibbonMaterial(entry.Binding, resolved, material) ||
-            resolved != material)
+            (!liveEditorPreview && (!state.MaterialResolver->ResolvePrivateRibbonMaterial(entry.Binding, resolved, material) ||
+            resolved != material)))
         {
             error = FString::Printf(TEXT("CPU Ribbon effect entry %d material binding changed or is not ready."), index);
             return false;
@@ -1019,7 +1020,7 @@ auto ULibraSpawnableComponent::Play(bool bRestart) -> ELibraRuntimeResult
         // redirect an authored-material package to the diagnostic reader.
         colorPreview = Package->IsPrivateRibbonColorPreviewOnly() && bExperimentalCpuRibbonColorPreview;
 #endif
-        if (Package->IsPrivateCpuRibbonEffect())
+        if (Package->IsPrivateCpuRibbonEffect() || Package->IsPrivateCpuRibbonEditorPreview())
         {
             return PlayPrivateRibbonEffect();
         }
@@ -2123,10 +2124,14 @@ auto ULibraSpawnableComponent::PlayPrivateRibbonEffect() -> ELibraRuntimeResult
     editorPreview = bExperimentalCpuRibbonMaterialPreview && world &&
         world->WorldType == EWorldType::EditorPreview;
 #endif
-    if (!Package->LoadPrivateCpuRibbonEffect(package, entries, materials, error) ||
-        ((!editorPreview || PrivateRibbonProjectAuthority) &&
-            !Package->IsPrivateRibbonAuthorizedBy(PrivateRibbonProjectAuthority, error)) ||
-        !Package->IsPrivateRibbonEffectAuthorityCurrent(materials, error))
+    const auto liveEditorPreview = editorPreview && Package->IsPrivateCpuRibbonEditorPreview();
+    const auto loaded = liveEditorPreview
+        ? Package->LoadPrivateCpuRibbonEditorPreviewEffect(package, entries, materials, error)
+        : (Package->LoadPrivateCpuRibbonEffect(package, entries, materials, error) &&
+            ((!editorPreview || PrivateRibbonProjectAuthority) &&
+                Package->IsPrivateRibbonAuthorizedBy(PrivateRibbonProjectAuthority, error)) &&
+            Package->IsPrivateRibbonEffectAuthorityCurrent(materials, error));
+    if (!loaded)
     {
         LastError = error;
         return Report(ELibraRuntimeResult::UnsupportedBinary);
@@ -2222,8 +2227,9 @@ auto ULibraSpawnableComponent::PlayPrivateRibbonEffect() -> ELibraRuntimeResult
             static_cast<int32>(descriptor.materialBinding.size()));
         entry.Binding = FString(converted.Length(), converted.Get());
         auto* resolved = static_cast<UMaterialInterface*>(nullptr);
-        if (!material || !state->MaterialResolver->ResolvePrivateRibbonMaterial(entry.Binding, resolved, material) ||
-            resolved != material)
+        if (!material || (!liveEditorPreview &&
+            (!state->MaterialResolver->ResolvePrivateRibbonMaterial(entry.Binding, resolved, material) ||
+            resolved != material)))
         {
             LastError = FString::Printf(TEXT("CPU Ribbon effect entry %d material differs from its approved import authority."), index);
             return Report(ELibraRuntimeResult::InvalidValueType);

@@ -187,6 +187,13 @@ LIBRA_RUNTIME_CORE_API auto loadCpuRibbonUnrealEffectPackage(
     const std::uint8_t expectedProjectId[16], SpawnablePackage& package,
     std::vector<CpuRibbonPackageDescriptor>& entries) noexcept -> Result;
 
+// EditorPreview live-transfer only: parses schema 18 Unreal CPU Ribbon effects
+// without requiring a pre-bound ProjectId authority. Never use for cooked/PIE.
+LIBRA_RUNTIME_CORE_API auto loadCpuRibbonEditorPreviewEffectPackage(
+    const std::uint8_t* bytes, std::size_t byteCount,
+    SpawnablePackage& package,
+    std::vector<CpuRibbonPackageDescriptor>& entries) noexcept -> Result;
+
 // Dedicated editor diagnostic only. Accepts schema 3/5/7/9 and the exact diagnostic
 // contract, project and narrow relation/width profile; never approves material.
 LIBRA_RUNTIME_CORE_API auto loadCpuRibbonColorPreviewPackage(

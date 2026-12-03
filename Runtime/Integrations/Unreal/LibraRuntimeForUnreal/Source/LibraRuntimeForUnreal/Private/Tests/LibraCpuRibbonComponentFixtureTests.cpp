@@ -14,6 +14,7 @@
 #include "GameFramework/Actor.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
@@ -1171,6 +1172,115 @@ bool FLibraCpuRibbonSharedSpritePieFixtureTest::RunTest(const FString&)
         effect->Stop();
         expectRetired(TEXT("Stop"));
     }
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraCpuRibbonEditorPreviewTransferTest,
+    "Libra.Runtime.Private.CpuRibbonEditorPreviewTransfer",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::RequiresUser |
+    EAutomationTestFlags::NonNullRHI | EAutomationTestFlags::EngineFilter)
+
+bool FLibraCpuRibbonEditorPreviewTransferTest::RunTest(const FString&)
+{
+    FString transferFile;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LibraCpuRibbonTransferFile="), transferFile))
+    {
+        AddWarning(TEXT("SKIPPED: supply -LibraCpuRibbonTransferFile=<path>."));
+        return true;
+    }
+
+    TArray<uint8> packageBytes;
+    if (!TestTrue(TEXT("Load transferred LFRD 18 package bytes"),
+        FFileHelper::LoadFileToArray(packageBytes, *transferFile)) || packageBytes.IsEmpty())
+    {
+        return false;
+    }
+
+    auto* package = NewObject<ULibraSpawnableAsset>(GetTransientPackage());
+    if (!TestNotNull(TEXT("Transient ULibraSpawnableAsset"), package) ||
+        !TestTrue(TEXT("Standard SetPackageBytes still rejects raw LFRD 18"),
+            package->SetPackageBytes(packageBytes) != ELibraRuntimeResult::Ok) ||
+        !TestEqual(TEXT("SetPrivateCpuRibbonEditorPreviewBytes accepts transferred ribbon LFXP"),
+            package->SetPrivateCpuRibbonEditorPreviewBytes(packageBytes), ELibraRuntimeResult::Ok))
+    {
+        return false;
+    }
+
+    if (!TestNotNull(TEXT("GEngine available"), GEngine))
+    {
+        return false;
+    }
+
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
+        .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
+        .ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::EditorPreview, false, NAME_None, nullptr,
+        true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("Isolated EditorPreview world"), world))
+    {
+        return false;
+    }
+    GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(world);
+    ON_SCOPE_EXIT { world->DestroyWorld(false); GEngine->DestroyWorldContext(world); };
+
+    auto* actor = world->SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor);
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+
+    auto* effect = NewObject<ULibraEffectComponent>(actor);
+    effect->bAutoPlay = false;
+    effect->bUseSharedSimulation = false;
+    effect->bExperimentalCpuRibbonMaterialPreview = true;
+    actor->AddInstanceComponent(effect);
+    effect->RegisterComponent();
+
+    if (!TestEqual(TEXT("EditorPreview accepts transferred package"),
+            effect->SetPackage(package), ELibraRuntimeResult::Ok) ||
+        !TestEqual(TEXT("EditorPreview starts transferred ribbon playback"),
+            effect->Play(true), ELibraRuntimeResult::Ok))
+    {
+        AddError(effect->LastError);
+        return false;
+    }
+
+    for (auto frame = 0; frame < 4; ++frame)
+    {
+        effect->TickComponent(1.0f / 60.0f, LEVELTICK_All, nullptr);
+        if (!TestEqual(TEXT("EditorPreview ribbon frame succeeds"),
+            effect->LastResult, ELibraRuntimeResult::Ok))
+        {
+            AddError(effect->LastError);
+            return false;
+        }
+    }
+
+    TestTrue(TEXT("No runtime error reported"), effect->LastError.IsEmpty());
+    TestEqual(TEXT("One native draw primitive is active for transferred ribbon"),
+        effect->GetNativeDrawPrimitiveCount(), 1);
+
+    TInlineComponentArray<UProceduralMeshComponent*> meshes(actor);
+    if (!TestEqual(TEXT("One UProceduralMeshComponent created for ribbon"), meshes.Num(), 1))
+    {
+        return false;
+    }
+
+    const int32 numSections = meshes[0]->GetNumSections();
+    TestTrue(TEXT("Ribbon mesh has at least one section"), numSections > 0);
+    int32 totalVertices = 0;
+    for (int32 sectionIndex = 0; sectionIndex < numSections; ++sectionIndex)
+    {
+        if (const FProcMeshSection* section = meshes[0]->GetProcMeshSection(sectionIndex))
+        {
+            totalVertices += section->ProcVertexBuffer.Num();
+        }
+    }
+    AddInfo(FString::Printf(TEXT("Transferred ribbon rendered %d mesh section(s), %d vertices."),
+        numSections, totalVertices));
+    TestTrue(TEXT("Ribbon mesh generated non-zero vertices"), totalVertices > 0);
+
+    effect->Stop();
+    TestEqual(TEXT("Stop clears active ribbon draw primitive"), effect->GetNativeDrawPrimitiveCount(), 0);
     return !HasAnyErrors();
 }
 #endif

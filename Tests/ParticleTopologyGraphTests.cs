@@ -260,6 +260,65 @@ internal static class ParticleTopologyGraphTests
         Require(packageBytes.Length > 0, "Multi-topology CompileEffectDelivery must produce a non-empty LFRD 18 binary.");
     }
 
+    public static void WriteUeRibbonTransferFixture(string outputPath)
+    {
+        var cpuKind = GraphNodeDefinition.Core.Single(d => d.TypeName == "CpuParticle").Kind;
+        var matKind = GraphNodeDefinition.Core.Single(d => d.TypeName == "ProceduralMaterial").Kind;
+        var texKind = GraphNodeDefinition.Core.Single(d => d.TypeName == "ProceduralTexture").Kind;
+
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var tex = workspace.CreateNode(texKind, -200, 80);
+        var mat = workspace.CreateNode(matKind, 40, 80);
+        Require(workspace.TryConnectNodes(tex, mat, out var texErr, "texture0", "value"), $"Texture connect failed: {texErr}");
+        var cpu = workspace.CreateNode(cpuKind, 300, 80);
+        var matPort = cpu.InputPorts.First(p => p.PortType is "Material" or "ProceduralMaterial").Id;
+        Require(workspace.TryConnectNodes(mat, cpu, out var err, matPort, "value"), $"Material connect failed: {err}");
+
+        var topoId = Guid.NewGuid();
+        var primarySettings = new ParticleTopologySettings(ParticleTopology.DiagnosticVersion, ParticleTopologyMode.SequentialDiagnostic,
+            ParticleRibbonMode.Single, 1.0)
+        {
+            TopologyId = topoId,
+            TopologyName = "Chain"
+        };
+        var topoGraph = new ParticleTopologyGraph(ParticleTopologyGraph.CurrentVersion,
+        [
+            new(topoId, ParticleTopologyGraphNodeKind.Chain, [], 0, 0) { Name = "Chain", Settings = primarySettings }
+        ]);
+        var rootSnap = workspace.CreateSnapshot();
+        var updatedRoot = rootSnap with
+        {
+            Nodes = rootSnap.Nodes.Select(n => n.Id == cpu.Id
+                ? n with
+                {
+                    Parameters =
+                    [
+                        new NodeParameterSnapshot(ParticleTopology.ParameterId, ParticleTopology.ParameterType,
+                            JsonSerializer.SerializeToElement(primarySettings, new JsonSerializerOptions(JsonSerializerDefaults.Web))),
+                        new NodeParameterSnapshot(ParticleTopologyGraph.ParameterId, ParticleTopologyGraph.ParameterType,
+                            ParticleTopologyGraph.Write(topoGraph))
+                    ]
+                }
+                : n).ToArray()
+        };
+
+        var selection = CpuRibbonAuthoring.Collect(updatedRoot);
+        Require(selection.Entries.Count == 1, $"Expected 1 ribbon entry, got {selection.Entries.Count}.");
+
+        var project = new EngineProjectIdentity("Unreal", Guid.NewGuid());
+        var resolver = new ResourceIdentityResolver(
+            new ResourceIdentityDocument(1, [], [], [], [], []),
+            project,
+            new ResourceIdentitySnapshotProbe(new ResourceBindingSnapshot(1, project, true, [], [])));
+        var (packageBytes, _) = CpuRibbonPackage.CompileEffectDelivery(selection.Projected, resolver, selection.Entries);
+        Require(packageBytes.Length > 0, "CompileEffectDelivery must produce a non-empty LFRD 18 binary.");
+
+        var fullPath = Path.GetFullPath(outputPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllBytes(fullPath, packageBytes);
+        Console.WriteLine($"Wrote UE ribbon transfer fixture ({packageBytes.Length} bytes) to {fullPath}");
+    }
+
     private static void ExpectInvalid(Action action, string message)
     {
         try { action(); }
