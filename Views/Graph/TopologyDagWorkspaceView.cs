@@ -25,7 +25,15 @@ public sealed class TopologyDagWorkspaceView : UserControl
     private Guid? _selectedId;
     private (Guid ParentId, Guid ChildId)? _selectedEdge;
     private Guid? _wiringParentId;
+    private Guid? _wiringChildId;
     private Avalonia.Controls.Shapes.Path? _pendingWire;
+    private Guid? _draggingNodeId;
+    private Border? _draggingCard;
+    private Point _dragPointerStart;
+    private Point _dragNodeStart;
+    private Point _dragCurrentPos;
+    private readonly Button _disconnectButton = new() { Content = "Disconnect", IsEnabled = false };
+    private readonly Button _autoLayoutButton = new() { Content = "Auto Layout" };
     private readonly Dictionary<Guid, Point> _nodePositions = new();
 
     public TopologyDagWorkspaceView()
@@ -36,6 +44,9 @@ public sealed class TopologyDagWorkspaceView : UserControl
 
         var addButton = new Button { Content = "+ Add" };
         addButton.Click += (_, _) => OnAddNode(_addKindCombo.SelectedItem is ParticleTopologyGraphNodeKind k ? k : ParticleTopologyGraphNodeKind.Chain);
+
+        _disconnectButton.Click += (_, _) => OnDeleteSelected();
+        _autoLayoutButton.Click += (_, _) => OnAutoLayout();
 
         var backButton = new Button
         {
@@ -49,7 +60,7 @@ public sealed class TopologyDagWorkspaceView : UserControl
             Orientation = Orientation.Horizontal,
             Spacing = 8,
             Margin = new Thickness(10, 8),
-            Children = { backButton, _addKindCombo, addButton }
+            Children = { backButton, _addKindCombo, addButton, _disconnectButton, _autoLayoutButton }
         };
 
         var scroller = new ScrollViewer
@@ -88,9 +99,10 @@ public sealed class TopologyDagWorkspaceView : UserControl
                 OnDeleteSelected();
                 e.Handled = true;
             }
-            else if (e.Key == Key.Escape && _wiringParentId is not null)
+            else if (e.Key == Key.Escape && (_wiringParentId is not null || _wiringChildId is not null))
             {
                 _wiringParentId = null;
+                _wiringChildId = null;
                 RefreshCanvas();
                 e.Handled = true;
             }
@@ -207,7 +219,11 @@ public sealed class TopologyDagWorkspaceView : UserControl
             return;
         }
 
-        var positions = ComputeAutoLayout(graph);
+        var useAutoLayout = graph.Nodes.Count > 1 &&
+            graph.Nodes.All(n => Math.Abs(n.X) < 1 && Math.Abs(n.Y) < 1);
+        var positions = useAutoLayout
+            ? ComputeAutoLayout(graph)
+            : graph.Nodes.ToDictionary(n => n.TopologyId, n => new Point(n.X, n.Y));
         foreach (var kvp in positions) _nodePositions[kvp.Key] = kvp.Value;
 
         // Draw parent -> child wires (top-to-bottom Houdini SOP style)
@@ -223,13 +239,26 @@ public sealed class TopologyDagWorkspaceView : UserControl
                 var wire = CreateBezierWire(start, end,
                     isEdgeSelected ? Color.Parse("#F5A623") : Color.Parse("#5FA8FF"),
                     isEdgeSelected ? 4.0 : 2.5);
-                wire.Cursor = new Cursor(StandardCursorType.Hand);
+                wire.IsHitTestVisible = false;
+                _canvas.Children.Add(wire);
+
+                var hitWire = new Avalonia.Controls.Shapes.Path
+                {
+                    Stroke = Brushes.Transparent,
+                    StrokeThickness = 16,
+                    Data = wire.Data,
+                    Cursor = new Cursor(StandardCursorType.Hand)
+                };
                 var disconnectItem = new MenuItem { Header = "Disconnect" };
                 disconnectItem.Click += (_, _) =>
-                    TryAction(() => _ownerGraph!.DisconnectTopologyGraphNodes(system, parentId, node.TopologyId));
-                wire.ContextMenu = new ContextMenu { Items = { disconnectItem } };
-                wire.PointerPressed += (_, e) =>
                 {
+                    if (_selectedEdge == (parentId, node.TopologyId)) _selectedEdge = null;
+                    TryAction(() => _ownerGraph!.DisconnectTopologyGraphNodes(system, parentId, node.TopologyId));
+                };
+                hitWire.ContextMenu = new ContextMenu { Items = { disconnectItem } };
+                hitWire.PointerPressed += (_, e) =>
+                {
+                    Focus();
                     if (e.KeyModifiers.HasFlag(KeyModifiers.Alt))
                     {
                         _selectedEdge = null;
@@ -243,7 +272,7 @@ public sealed class TopologyDagWorkspaceView : UserControl
                     RefreshCanvas();
                     e.Handled = true;
                 };
-                _canvas.Children.Add(wire);
+                _canvas.Children.Add(hitWire);
             }
         }
 
@@ -303,10 +332,23 @@ public sealed class TopologyDagWorkspaceView : UserControl
             Canvas.SetTop(card, pos.Y);
             card.PointerPressed += (_, e) =>
             {
+                Focus();
                 _selectedId = node.TopologyId;
                 _selectedEdge = null;
                 SyncSelectionToInspector();
-                RefreshCanvas();
+                if (e.GetCurrentPoint(_canvas).Properties.IsLeftButtonPressed)
+                {
+                    _draggingNodeId = node.TopologyId;
+                    _draggingCard = card;
+                    _dragPointerStart = e.GetPosition(_canvas);
+                    _dragNodeStart = pos;
+                    _dragCurrentPos = pos;
+                    e.Pointer.Capture(_canvas);
+                }
+                else
+                {
+                    RefreshCanvas();
+                }
                 e.Handled = true;
             };
             _canvas.Children.Add(card);
@@ -324,6 +366,18 @@ public sealed class TopologyDagWorkspaceView : UserControl
                 };
                 Canvas.SetLeft(inPin, pos.X + NodeWidth * 0.5 - 7);
                 Canvas.SetTop(inPin, pos.Y - 7);
+                inPin.PointerPressed += (_, e) =>
+                {
+                    Focus();
+                    _wiringChildId = node.TopologyId;
+                    _wiringParentId = null;
+                    var end = new Point(pos.X + NodeWidth * 0.5, pos.Y);
+                    _pendingWire = CreateBezierWire(e.GetPosition(_canvas), end, Color.Parse("#F5A623"), 2.5);
+                    _pendingWire.IsHitTestVisible = false;
+                    _canvas.Children.Add(_pendingWire);
+                    e.Pointer.Capture(_canvas);
+                    e.Handled = true;
+                };
                 _canvas.Children.Add(inPin);
             }
 
@@ -351,40 +405,99 @@ public sealed class TopologyDagWorkspaceView : UserControl
             _canvas.Children.Add(outPin);
         }
 
+        _disconnectButton.IsEnabled = _selectedEdge is not null;
+        _autoLayoutButton.IsEnabled = graph.Nodes.Count > 0;
         _status.Text = _selectedEdge is { } edge
-            ? $"Wire {edge.ParentId.ToString("D")[..8]} -> {edge.ChildId.ToString("D")[..8]} selected (Delete / Alt+Click / Right-Click to disconnect)."
-            : $"Topology DAG ({graph.Nodes.Count} nodes) • Drag bottom ● to top ○ to connect • Alt+Click or Right-Click wire to disconnect • Select node for Inspector.";
+            ? $"Wire {edge.ParentId.ToString("D")[..8]} -> {edge.ChildId.ToString("D")[..8]} selected (Delete / Disconnect / Alt+Click / Right-Click)."
+            : $"Topology DAG ({graph.Nodes.Count} nodes) • Drag pins (● ↔ ○) to add parents • Click wire to select/disconnect • Drag cards or click Auto Layout.";
     }
 
     private void OnCanvasPointerMoved(object? sender, PointerEventArgs e)
     {
+        if (_draggingNodeId is { } dragId)
+        {
+            var delta = e.GetPosition(_canvas) - _dragPointerStart;
+            _dragCurrentPos = new Point(
+                Math.Max(16, _dragNodeStart.X + delta.X),
+                Math.Max(16, _dragNodeStart.Y + delta.Y));
+            _nodePositions[dragId] = _dragCurrentPos;
+            if (_draggingCard is not null)
+            {
+                Canvas.SetLeft(_draggingCard, _dragCurrentPos.X);
+                Canvas.SetTop(_draggingCard, _dragCurrentPos.Y);
+            }
+            return;
+        }
         if (_wiringParentId is { } parentId && _pendingWire is not null &&
             _nodePositions.TryGetValue(parentId, out var pos))
         {
             var start = new Point(pos.X + NodeWidth * 0.5, pos.Y + NodeHeight);
             UpdateBezierWire(_pendingWire, start, e.GetPosition(_canvas));
         }
+        else if (_wiringChildId is { } childId && _pendingWire is not null &&
+            _nodePositions.TryGetValue(childId, out var childPos))
+        {
+            var end = new Point(childPos.X + NodeWidth * 0.5, childPos.Y);
+            UpdateBezierWire(_pendingWire, e.GetPosition(_canvas), end);
+        }
     }
 
     private void OnCanvasPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (_wiringParentId is not { } parentId) return;
-        _wiringParentId = null;
-        e.Pointer.Capture(null);
-        var pos = e.GetPosition(_canvas);
-        var targetId = _nodePositions
-            .FirstOrDefault(kvp => kvp.Key != parentId &&
-                pos.X >= kvp.Value.X - 10 && pos.X <= kvp.Value.X + NodeWidth + 10 &&
-                pos.Y >= kvp.Value.Y - 14 && pos.Y <= kvp.Value.Y + NodeHeight + 10)
-            .Key;
-        if (targetId != Guid.Empty && SystemNode is { } system && _ownerGraph is not null)
+        if (_draggingNodeId is { } dragId)
         {
-            TryAction(() => _ownerGraph.ConnectTopologyGraphNodes(system, parentId, targetId));
+            _draggingNodeId = null;
+            _draggingCard = null;
+            e.Pointer.Capture(null);
+            if ((Math.Abs(_dragCurrentPos.X - _dragNodeStart.X) > 2 || Math.Abs(_dragCurrentPos.Y - _dragNodeStart.Y) > 2) &&
+                SystemNode is { } dragSystem && _ownerGraph is not null)
+            {
+                TryAction(() => _ownerGraph.MoveTopologyGraphNode(dragSystem, dragId, _dragCurrentPos.X, _dragCurrentPos.Y));
+            }
+            else
+            {
+                RefreshCanvas();
+            }
+            return;
         }
-        else
+        if (_wiringParentId is { } parentId)
         {
-            RefreshCanvas();
+            _wiringParentId = null;
+            e.Pointer.Capture(null);
+            var pos = e.GetPosition(_canvas);
+            var targetId = FindTargetNodeAt(pos, parentId);
+            if (targetId != Guid.Empty && SystemNode is { } system && _ownerGraph is not null)
+                TryAction(() => _ownerGraph.ConnectTopologyGraphNodes(system, parentId, targetId));
+            else
+                RefreshCanvas();
+            return;
         }
+        if (_wiringChildId is { } childId)
+        {
+            _wiringChildId = null;
+            e.Pointer.Capture(null);
+            var pos = e.GetPosition(_canvas);
+            var sourceParentId = FindTargetNodeAt(pos, childId);
+            if (sourceParentId != Guid.Empty && SystemNode is { } system && _ownerGraph is not null)
+                TryAction(() => _ownerGraph.ConnectTopologyGraphNodes(system, sourceParentId, childId));
+            else
+                RefreshCanvas();
+        }
+    }
+
+    private Guid FindTargetNodeAt(Point pos, Guid excludeId) => _nodePositions
+        .FirstOrDefault(kvp => kvp.Key != excludeId &&
+            pos.X >= kvp.Value.X - 14 && pos.X <= kvp.Value.X + NodeWidth + 14 &&
+            pos.Y >= kvp.Value.Y - 16 && pos.Y <= kvp.Value.Y + NodeHeight + 16)
+        .Key;
+
+    private void OnAutoLayout()
+    {
+        if (_ownerGraph is null || SystemNode is not { } system) return;
+        var graph = ParticleTopologyGraph.ReadEffective(system.Parameters);
+        if (graph is null || graph.Nodes.Count == 0) return;
+        var layout = ComputeAutoLayout(graph).ToDictionary(kvp => kvp.Key, kvp => (kvp.Value.X, kvp.Value.Y));
+        TryAction(() => _ownerGraph.LayoutTopologyGraphNodes(system, layout));
     }
 
     private static bool CanAcceptParent(ParticleTopologyGraphNodeKind kind) => true;

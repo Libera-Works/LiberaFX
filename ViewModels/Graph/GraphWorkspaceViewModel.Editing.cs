@@ -196,9 +196,21 @@ public sealed partial class GraphWorkspaceViewModel
     {
         var current = ParticleTopologyGraph.ReadEffective(node.Parameters)
             ?? throw new InvalidOperationException("The selected system has no topology graph.");
-        var updated = current.Nodes.Select(item => item.TopologyId == childTopologyId
-            ? item with { ParentTopologyIds = item.ParentTopologyIds.Contains(parentTopologyId) ? item.ParentTopologyIds : [.. item.ParentTopologyIds, parentTopologyId] }
-            : item).ToArray();
+        var parentNode = current.Nodes.FirstOrDefault(item => item.TopologyId == parentTopologyId);
+        var updated = current.Nodes.Select(item =>
+        {
+            if (item.TopologyId != childTopologyId) return item;
+            var parents = item.ParentTopologyIds.Contains(parentTopologyId)
+                ? item.ParentTopologyIds
+                : [.. item.ParentTopologyIds, parentTopologyId];
+            var moveBelowParent = parentNode is not null && item.Y < parentNode.Y + 90;
+            return item with
+            {
+                ParentTopologyIds = parents,
+                X = moveBelowParent ? parentNode!.X + (parents.Count - 1) * 40 : item.X,
+                Y = moveBelowParent ? parentNode!.Y + 126 : item.Y
+            };
+        }).ToArray();
         SetParticleTopologyGraph(node, current with { Nodes = updated });
     }
 
@@ -236,6 +248,26 @@ public sealed partial class GraphWorkspaceViewModel
         SetParticleTopologyGraph(node, remaining.Length == 0
             ? null
             : current with { Nodes = remaining });
+    }
+
+    public void MoveTopologyGraphNode(GraphNodeViewModel node, Guid topologyId, double x, double y)
+    {
+        var current = ParticleTopologyGraph.ReadEffective(node.Parameters)
+            ?? throw new InvalidOperationException("The selected system has no topology graph.");
+        var updated = current.Nodes.Select(item => item.TopologyId == topologyId
+            ? item with { X = x, Y = y }
+            : item).ToArray();
+        SetParticleTopologyGraph(node, current with { Nodes = updated });
+    }
+
+    public void LayoutTopologyGraphNodes(GraphNodeViewModel node, IReadOnlyDictionary<Guid, (double X, double Y)> positions)
+    {
+        var current = ParticleTopologyGraph.ReadEffective(node.Parameters)
+            ?? throw new InvalidOperationException("The selected system has no topology graph.");
+        var updated = current.Nodes.Select(item => positions.TryGetValue(item.TopologyId, out var pos)
+            ? item with { X = pos.X, Y = pos.Y }
+            : item).ToArray();
+        SetParticleTopologyGraph(node, current with { Nodes = updated });
     }
 
     public void SetRendererTopologyId(GraphNodeViewModel renderer, Guid? topologyId)

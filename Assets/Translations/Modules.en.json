@@ -129,10 +129,10 @@
   "Modules.Inputs.MeshShell": "Surface Position (Vector3), Surface Normal (Vector3), Thickness Min (Float), Thickness Max (Float).",
   "Modules.Outputs.MeshShell": "Position (Vector3).",
   "Modules.WorldCpuParticle.Name": "World CPU Particle",
-  "Modules.WorldCpuParticle.Description": "Editable Graph Group pre-wired with Owner Matrix -> Emitter Matrix and Identity -> Draw Matrix so CPU particles spawn at the owner and stay in world space.",
+  "Modules.WorldCpuParticle.Description": "Editable Graph Group pre-wired with an Emitter Matrix input and Identity -> Draw Matrix so CPU particles spawn at the emitter and stay in world space.",
   "Modules.WorldGpuParticle.Name": "World GPU Particle",
-  "Modules.WorldGpuParticle.Description": "Editable Graph Group pre-wired with Owner Matrix -> Emitter Matrix and Identity -> Draw Matrix so GPU particles spawn at the owner and stay in world space.",
-  "Modules.Inputs.WorldParticle": "None (double-click to edit internal particle graph).",
+  "Modules.WorldGpuParticle.Description": "Editable Graph Group pre-wired with an Emitter Matrix input and Identity -> Draw Matrix so GPU particles spawn at the emitter and stay in world space.",
+  "Modules.Inputs.WorldParticle": "Emitter Matrix (Matrix4x4, e.g. Owner Matrix).",
   "Modules.Outputs.WorldParticle": "None (renders particles directly in world space).",
   "Modules.Units.InitialPosition": "Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors."
 }

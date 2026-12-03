@@ -402,16 +402,16 @@ public static class CpuParticleModuleLibrary
         static Guid DeterministicId(string key) =>
             new(SHA256.HashData(Encoding.UTF8.GetBytes(key)).AsSpan(0, 16), true);
 
-        var ownerDef = GraphNodeDefinition.Find(new("OwnerMatrix"))!;
+        var inputDef = GraphNodeDefinition.Find(new("GroupInputMatrix"))!;
         var identityDef = GraphNodeDefinition.Find(new("MatrixCompose"))!;
         var particleDef = GraphNodeDefinition.Find(new(isGpu ? "GpuParticle" : "CpuParticle"))!;
 
-        var ownerId = DeterministicId($"LiberaFx.CpuModule.{scope}.OwnerMatrix");
+        var inputId = DeterministicId($"LiberaFx.CpuModule.{scope}.EmitterMatrix");
         var identityId = DeterministicId($"LiberaFx.CpuModule.{scope}.IdentityMatrix");
         var particleId = DeterministicId($"LiberaFx.CpuModule.{scope}.{particleDef.Kind.Value}");
 
-        var ownerNode = new GraphNodeSnapshot(ownerId, ownerDef.Kind, "Owner Matrix", 40, 80,
-            ownerDef.PortType, ownerDef.PortCategory);
+        var inputNode = new GraphNodeSnapshot(inputId, inputDef.Kind, "Emitter Matrix", 40, 80,
+            inputDef.PortType, inputDef.PortCategory);
         var identityNode = new GraphNodeSnapshot(identityId, identityDef.Kind, "World Space (Identity)", 40, 240,
             identityDef.PortType, identityDef.PortCategory);
         var particleNode = isGpu
@@ -423,9 +423,10 @@ public static class CpuParticleModuleLibrary
                 ChildGraph: CpuParticleSchema.CreateChild(particleDef.Kind));
 
         return new GraphSnapshot(
-            [ownerNode, identityNode, particleNode],
+            [inputNode, identityNode, particleNode],
             [
-                new GraphConnectionSnapshot(ownerId, particleId, "emitterMatrix", "value"),
+                new GraphConnectionSnapshot(inputId, particleId, "emitterMatrix",
+                    inputDef.OutputPorts?.FirstOrDefault()?.Id),
                 new GraphConnectionSnapshot(identityId, particleId, "drawMatrix", "value")
             ]);
     }

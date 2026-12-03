@@ -1,4 +1,6 @@
 // Included in the existing WITH_DEV_AUTOMATION_TESTS section after fixture helpers.
+#include "MaterialDomain.h"
+#include "Materials/MaterialRenderProxy.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 

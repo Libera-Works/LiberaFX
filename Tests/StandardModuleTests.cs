@@ -405,10 +405,10 @@ internal static class StandardModuleTests
             var group = workspace.CreateGroupAssetNode(id, 120, 100);
             if (group.GroupAsset is not null || !workspace.EnterGraph(group))
                 throw new InvalidOperationException($"Editable standard module {id} did not open as an editable Graph Group instance.");
-            if (!workspace.Nodes.Any(n => n.Kind.Value == "OwnerMatrix") ||
+            if (!workspace.Nodes.Any(n => n.Definition.Kind.Value == "GroupInputMatrix") ||
                 !workspace.Connections.Any(c => c.TargetPortId == "emitterMatrix") ||
                 !workspace.Connections.Any(c => c.TargetPortId == "drawMatrix"))
-                throw new InvalidOperationException($"Editable world particle module {id} is missing OwnerMatrix/emitterMatrix/drawMatrix wiring.");
+                throw new InvalidOperationException($"Editable world particle module {id} is missing GroupInputMatrix/emitterMatrix/drawMatrix wiring.");
             workspace.NavigateToGraph(0);
         }
     }
