@@ -44,33 +44,33 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
     public bool CanEditCpuRendererTopology => ShowCpuRendererTopology &&
         CpuRendererOwner() is ({ IsReadOnly: false } og, { IsLocked: false } on) &&
         og.IsRibbonAuthoringScope && !on.IsParameterLocked(ParticleTopology.ParameterId) &&
-        ParticleTopology.Read(on.Parameters) is not null;
+        ParticleTopologyGraph.ReadEffective(on.Parameters) is { Nodes.Count: > 0 };
     public IReadOnlyList<string> CpuRendererTopologyOptions
     {
         get
         {
             if (CpuRendererOwner() is not (_, { } owner) ||
-                ParticleTopology.Read(owner.Parameters) is not { } settings)
+                ParticleTopologyGraph.ReadEffective(owner.Parameters) is not { Nodes.Count: > 0 } topoGraph)
                 return ["(None)"];
-            var icon = settings.Topology switch
+            var options = new List<string>(topoGraph.Nodes.Count + 1) { "(None)" };
+            foreach (var node in topoGraph.Nodes)
             {
-                ParticleTopologyMode.Trail => "●···●",
-                ParticleTopologyMode.Spatial => "✳",
-                ParticleTopologyMode.ShortestPath => "⎇",
-                ParticleTopologyMode.NeighborPropagation => "⇄",
-                _ => "●─●─●"
-            };
-            var label = !string.IsNullOrWhiteSpace(settings.TopologyName)
-                ? $"{icon}  {settings.TopologyName}"
-                : settings.Topology switch
+                var icon = node.Kind switch
                 {
-                    ParticleTopologyMode.Trail => $"{icon}  Trail Topology",
-                    ParticleTopologyMode.Spatial => $"{icon}  Spatial Topology",
-                    ParticleTopologyMode.ShortestPath => $"{icon}  Shortest Path Topology",
-                    ParticleTopologyMode.NeighborPropagation => $"{icon}  Neighbor Propagation Topology",
-                    _ => $"{icon}  Chain Topology"
+                    ParticleTopologyGraphNodeKind.Trail => "●···●",
+                    ParticleTopologyGraphNodeKind.Spatial => "✳",
+                    ParticleTopologyGraphNodeKind.ShortestPath => "⎇",
+                    ParticleTopologyGraphNodeKind.NeighborPropagation => "⇄",
+                    ParticleTopologyGraphNodeKind.Filter => "◇",
+                    ParticleTopologyGraphNodeKind.Merge => "⑂",
+                    _ => "●─●─●"
                 };
-            return ["(None)", label];
+                var label = !string.IsNullOrWhiteSpace(node.Name)
+                    ? $"{icon}  {node.Name}"
+                    : $"{icon}  {node.Kind}";
+                options.Add(label);
+            }
+            return options;
         }
     }
     public int SelectedCpuRendererTopologyIndex
@@ -78,51 +78,48 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         get
         {
             if (_node is null || CpuRendererOwner() is not (_, { } owner) ||
-                ParticleTopology.Read(owner.Parameters) is not { } settings)
+                ParticleTopologyGraph.ReadEffective(owner.Parameters) is not { Nodes.Count: > 0 } topoGraph)
                 return 0;
             var boundId = ParticleTopology.ReadRendererTopologyId(_node.Parameters);
-            return (boundId is { } id && id == settings.TopologyId && settings.TopologyId != Guid.Empty) ||
-                settings.RibbonRendererId == _node.Id ? 1 : 0;
+            if (boundId is { } id && id != Guid.Empty)
+            {
+                for (var i = 0; i < topoGraph.Nodes.Count; i++)
+                {
+                    if (topoGraph.Nodes[i].TopologyId == id)
+                        return i + 1;
+                }
+            }
+            var legacy = ParticleTopology.Read(owner.Parameters);
+            if (legacy is not null && legacy.RibbonRendererId == _node.Id)
+            {
+                for (var i = 0; i < topoGraph.Nodes.Count; i++)
+                {
+                    if (topoGraph.Nodes[i].TopologyId == legacy.TopologyId)
+                        return i + 1;
+                }
+                return 1;
+            }
+            return 0;
         }
         set
         {
             if (_node is null || CpuRendererOwner() is not ({ } ownerGraph, { } owner) ||
-                ParticleTopology.Read(owner.Parameters) is not { } settings)
+                ParticleTopologyGraph.ReadEffective(owner.Parameters) is not { Nodes.Count: > 0 } topoGraph)
                 return;
-            var wantTopology = value == 1;
-            var isCurrent = SelectedCpuRendererTopologyIndex == 1;
-            if (wantTopology == isCurrent) return;
+            if (value == SelectedCpuRendererTopologyIndex) return;
             try
             {
-                if (wantTopology)
+                if (value >= 1 && value <= topoGraph.Nodes.Count)
                 {
-                    var topologyId = settings.TopologyId == Guid.Empty ? Guid.NewGuid() : settings.TopologyId;
-                    if (settings.Version == ParticleTopology.CurrentVersion || settings.TopologyId == Guid.Empty)
-                    {
-                        var next = settings.Version == ParticleTopology.CurrentVersion
-                            ? new ParticleTopologySettings(
-                                settings.Topology == ParticleTopologyMode.Trail
-                                    ? ParticleTopology.TrailVersion : ParticleTopology.DiagnosticVersion,
-                                settings.Topology == ParticleTopologyMode.Trail
-                                    ? ParticleTopologyMode.Trail : ParticleTopologyMode.SequentialDiagnostic,
-                                settings.Ribbon, 1)
-                            {
-                                TopologyId = topologyId,
-                                TopologyName = settings.TopologyName,
-                                TrailSettings = settings.Topology == ParticleTopologyMode.Trail
-                                    ? settings.TrailSettings ?? CpuRibbonTrailSettings.Default : null
-                            }
-                            : settings with { TopologyId = topologyId };
-                        ownerGraph.SetParticleTopology(owner, ParticleTopology.Encode(next));
-                    }
+                    var selected = topoGraph.Nodes[value - 1];
                     _graph.SetParameter(_node, ParticleTopology.RendererTopologyParameterId,
-                        System.Text.Json.JsonSerializer.SerializeToElement(topologyId.ToString("D")));
+                        System.Text.Json.JsonSerializer.SerializeToElement(selected.TopologyId.ToString("D")));
                 }
                 else
                 {
                     _graph.SetParameter(_node, ParticleTopology.RendererTopologyParameterId,
                         System.Text.Json.JsonSerializer.SerializeToElement(string.Empty));
-                    if (settings.RibbonRendererId == _node.Id)
+                    if (ParticleTopology.Read(owner.Parameters) is { } settings && settings.RibbonRendererId == _node.Id)
                         ownerGraph.SetParticleTopology(owner, ParticleTopology.Encode(settings with { RibbonRendererId = null }));
                 }
                 OnPropertyChanged(nameof(SelectedCpuRendererTopologyIndex));
@@ -137,7 +134,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
             }
         }
     }
-    public bool ShowCpuRendererRibbonMode => ShowCpuRendererTopology && SelectedCpuRendererTopologyIndex == 1;
+    public bool ShowCpuRendererRibbonMode => ShowCpuRendererTopology && SelectedCpuRendererTopologyIndex >= 1;
     public bool CanEditCpuRendererRibbonMode => ShowCpuRendererRibbonMode && CanEditCpuRendererTopology;
     public int SelectedCpuRendererRibbonModeIndex
     {
