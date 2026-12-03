@@ -448,6 +448,7 @@ public static class GpuDsl
     public static DslSource Emit(KernelGraph kernel, GpuLimits? limits = null, IReadOnlyList<ResourceDeclaration>? resources = null)
     {
         resources ??= [];
+        kernel = GpuCompiler.MaterializeUnconnectedDefaults(kernel);
         var p = new GpuProgram { Id = "__dsl_program", Resources = resources.ToList(),
             Kernels = [kernel], Flow = [new() { Id = "__dsl_flow", Kind = kernel.Stage == KernelStage.Spawn ? FlowKind.Spawn : FlowKind.Update, Kernel = kernel.Id }] };
         var errors = GpuCompiler.Validate(p, limits);

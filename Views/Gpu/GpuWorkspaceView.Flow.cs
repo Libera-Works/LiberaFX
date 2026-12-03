@@ -285,6 +285,22 @@ public partial class GpuWorkspaceView : UserControl
             }
             else if (flow.Kind == FlowKind.RenderBillboard && !sharedSprite)
             {
+                var boundMaterialName = vm.Graph.CreateCurrentSnapshot().Connections
+                    .Where(e => e.TargetNodeId == vm.ContainerId && e.TargetPortId == "proceduralMaterial")
+                    .Select(e => vm.Graph.Nodes.FirstOrDefault(n => n.Id == e.SourceNodeId)?.DisplayName)
+                    .FirstOrDefault(name => !string.IsNullOrEmpty(name));
+                var customBindingCount = ParticleMaterialBindings.Read(owner?.Parameters, flow.Id).Count;
+                var materialSummary = boundMaterialName is not null
+                    ? $"Material: {boundMaterialName}" + (customBindingCount > 0 ? $" ({customBindingCount} bindings)" : "")
+                    : customBindingCount > 0
+                        ? $"Material ({customBindingCount} bindings)"
+                        : "Material Pin — Select Material in Draw Settings";
+                panel.Children.Add(new TextBlock
+                {
+                    Text = materialSummary,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
+                });
                 var inspect = Button(LocalizationService.Shared.Get("Cpu.Flow.InspectDraw"), () => InspectRenderFlow(flow.Id));
                 inspect.Name = "InspectParticleMaterial"; inspect.Tag = flow.Id;
                 inspect.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
@@ -304,19 +320,6 @@ public partial class GpuWorkspaceView : UserControl
                             vm.EnterKernel(referencedKernel.Id);
                         }));
                 }
-                var texture = new ComboBox
-                {
-                    ItemsSource = vm.State.Program.Resources.Where(r => r.Kind == ResourceKind.Texture2D).Select(r => r.Id).ToArray(),
-                    SelectedItem = flow.Resource
-                };
-                Avalonia.Automation.AutomationProperties.SetName(
-                    texture, LocalizationService.Shared.Get("Gpu.BillboardTextureResource"));
-                texture.SelectionChanged += (_, _) =>
-                {
-                    if (texture.SelectedItem is string resource && resource != flow.Resource)
-                        Run(() => vm.Edit(new() { Action = "flow-update", Flow = flow with { Resource = resource } }));
-                };
-                panel.Children.Add(texture);
             }
             else if (flow.Kernel is { } kernelId)
             {

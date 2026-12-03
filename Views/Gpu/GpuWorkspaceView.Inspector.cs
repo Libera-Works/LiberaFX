@@ -173,7 +173,24 @@ public partial class GpuWorkspaceView : UserControl
                 NodeInspector.Children.Add(modeCombo);
             }
             if (flowStep.Kind == FlowKind.RenderBillboard)
+            {
                 NodeInspector.Children.Add(new LiberaFx.Views.Graph.ParticleMaterialBindingsView(vm.Graph, vm.ContainerId, flow));
+                var textureLabel = LocalizationService.Shared.Get("Gpu.BillboardTextureResource");
+                NodeInspector.Children.Add(new TextBlock { Text = textureLabel, Margin = new Thickness(0, 6, 0, 0) });
+                var texture = new ComboBox
+                {
+                    ItemsSource = vm.State.Program.Resources.Where(r => r.Kind == ResourceKind.Texture2D).Select(r => r.Id).ToArray(),
+                    SelectedItem = flowStep.Resource,
+                    IsEnabled = !vm.Graph.IsReadOnly
+                };
+                Avalonia.Automation.AutomationProperties.SetName(texture, textureLabel);
+                texture.SelectionChanged += (_, _) =>
+                {
+                    if (texture.SelectedItem is string resource && resource != flowStep.Resource)
+                        Run(() => vm.Edit(new() { Action = "flow-update", Flow = flowStep with { Resource = resource } }));
+                };
+                NodeInspector.Children.Add(texture);
+            }
             return;
         }
         var n = vm.Kernel?.Nodes.FirstOrDefault(n => n.Id == _selection);
