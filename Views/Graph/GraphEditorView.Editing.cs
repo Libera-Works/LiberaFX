@@ -128,7 +128,7 @@ public partial class GraphEditorView : UserControl
     {
         Key.Add => GraphNodeKind.Add,
         Key.Subtract => GraphNodeKind.Subtract,
-        Key.Multiply or Key.X => GraphNodeKind.Multiply,
+        Key.Multiply => GraphNodeKind.Multiply,
         Key.Divide or Key.OemQuestion => GraphNodeKind.Divide,
         _ => null
     };
