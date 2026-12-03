@@ -60,7 +60,7 @@ namespace LibraGpuPrivate
         return true;
     }
 
-#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+#if !UE_VERSION_OLDER_THAN(5, 8, 0)
     static bool compactRibbonUniformBytes(TArrayView<uint8> destination,
         TConstArrayView<uint8> source, const FCompactUniformExpressionSet& compact)
     {
@@ -146,7 +146,7 @@ struct FLibraGpuRibbonMaterialBindings final
         FeatureLevel = scene->GetFeatureLevel();
         const auto& expressions = Source->ShaderMap->GetUniformExpressionSet();
         const auto layout = Source->ShaderMap->GetUniformBufferLayout();
-#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+#if !UE_VERSION_OLDER_THAN(5, 8, 0)
         const auto layoutVS = Source->ShaderMap->GetUniformBufferLayoutVS();
         const auto compact = expressions.GetCompactUniformsVS();
 #endif
@@ -178,7 +178,7 @@ struct FLibraGpuRibbonMaterialBindings final
             // RHIUpdateTextureReference can mutate it on the RHI thread.
             textures.Add({image->TextureReference.TextureReferenceRHI.GetReference(), resource->TextureRHI});
         }
-#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+#if !UE_VERSION_OLDER_THAN(5, 8, 0)
         const auto size = uint64(layout->ConstantBufferSize) + uint64(expressions.GetTemporaryBufferSize()) * 16;
 #else
         const auto size = uint64(layout->ConstantBufferSize);
@@ -203,7 +203,7 @@ struct FLibraGpuRibbonMaterialBindings final
             return false;
         }
         Uniform = RHICreateUniformBuffer(bytes.GetData(), layout, UniformBuffer_MultiFrame);
-#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+#if !UE_VERSION_OLDER_THAN(5, 8, 0)
         if (compact && !compact->CompactionSegments.IsEmpty())
         {
             // CompactUniformBuffer is not ENGINE_API in UE5.8. Copy its public

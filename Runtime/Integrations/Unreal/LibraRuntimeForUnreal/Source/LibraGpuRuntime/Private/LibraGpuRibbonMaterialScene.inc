@@ -166,7 +166,7 @@ static void AddLibraGpuRibbonMaterialScenePass(FRDGBuilder& graph, const FSceneV
         parameters->SpriteVS.PreViewTranslation = parameters->VS.PreViewTranslation;
         parameters->SpriteVS.CameraRight = FVector3f(view.GetViewRight());
         parameters->SpriteVS.CameraUp = FVector3f(view.GetViewUp());
-#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+#if !UE_VERSION_OLDER_THAN(5, 8, 0)
         parameters->SpritePS.PreExposure = view.PreExposure;
 #else
         parameters->SpritePS.PreExposure = 1.0f;

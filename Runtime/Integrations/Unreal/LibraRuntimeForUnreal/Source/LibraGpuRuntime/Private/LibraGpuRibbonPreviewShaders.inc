@@ -23,7 +23,7 @@ struct TLibraFrozenRibbonShader final
     FShaderParameterBindings bindings;
     bool capture(const TShaderRef<TShader>& shader, TRhi* actual)
     {
-#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+#if !UE_VERSION_OLDER_THAN(5, 8, 0)
         if (!shader.IsValid() || !actual || actual->HasSpecializationConstants())
 #else
         if (!shader.IsValid() || !actual)
@@ -37,7 +37,7 @@ struct TLibraFrozenRibbonShader final
     }
     void set(FRHICommandList& commands, const typename TShader::FParameters& parameters) const
     {
-#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+#if !UE_VERSION_OLDER_THAN(5, 8, 0)
         SetShaderParameters(commands, rhi.GetReference(), bindings,
             TShader::FParameters::FTypeInfo::GetStructMetadata(), &parameters, FResourceExclusionArrayView{});
 #else
