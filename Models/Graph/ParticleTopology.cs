@@ -436,6 +436,17 @@ public static class ParticleTopology
     public static IReadOnlyList<ParticleTopologyDraftDiagnostic> DescribeDrafts(GraphSnapshot graph) =>
         Array.AsReadOnly(EnumerateDrafts(graph).ToArray());
 
+    private static ParticleTopologySettings? ReadEffectiveSettings(IReadOnlyList<NodeParameterSnapshot>? parameters)
+    {
+        if (Read(parameters) is { } settings)
+            return settings;
+        if (ParticleTopologyGraph.Read(parameters) is not { Nodes.Count: > 0 } topoGraph)
+            return null;
+        var primary = topoGraph.Nodes.FirstOrDefault(n => ParticleTopologyGraph.ToLegacyMode(n.Kind) is not null)
+            ?? topoGraph.Nodes[0];
+        return ParticleTopologyGraph.ToAuthoredSettings(primary);
+    }
+
     private static IEnumerable<ParticleTopologyDraftDiagnostic> EnumerateDrafts(GraphSnapshot graph)
     {
         var path = new List<Guid>();
@@ -448,7 +459,7 @@ public static class ParticleTopology
             foreach (var node in current.Nodes)
             {
                 if (node is null) throw new InvalidDataException("Invalid particle topology graph node.");
-                if (IsContainer(node.Kind) && Read(node.Parameters) is { } settings)
+                if (IsContainer(node.Kind) && ReadEffectiveSettings(node.Parameters) is { } settings)
                     yield return new(node.Id, path.ToArray(),
                         Services.Gpu.GpuParticleEditorService.IsGpu(node.Kind)
                             ? ParticleTopologyBackend.GPU : ParticleTopologyBackend.CPU, settings);

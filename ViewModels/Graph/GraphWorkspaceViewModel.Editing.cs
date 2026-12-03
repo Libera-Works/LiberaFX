@@ -155,6 +155,12 @@ public sealed partial class GraphWorkspaceViewModel
         if (graph is not null)
             ParticleTopologyGraph.Validate(graph);
         SetParameter(node, ParticleTopologyGraph.ParameterId, ParticleTopologyGraph.Encode(graph));
+        if (graph is { Nodes.Count: > 0 } && CpuParticleSchema.IsContainer(node.Definition.Kind) &&
+            IsRibbonAuthoringScope && !node.IsParameterLocked(ParticleTopology.ParameterId))
+        {
+            var primary = graph.Nodes.FirstOrDefault(n => ParticleTopologyGraph.ToLegacyMode(n.Kind) is not null) ?? graph.Nodes[0];
+            SetParameter(node, ParticleTopology.ParameterId, ParticleTopology.Encode(ParticleTopologyGraph.ToAuthoredSettings(primary)));
+        }
     }
 
     public ParticleTopologyGraphNode AddTopologyGraphNode(
