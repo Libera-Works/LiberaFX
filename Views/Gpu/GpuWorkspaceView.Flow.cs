@@ -395,7 +395,12 @@ public partial class GpuWorkspaceView : UserControl
             {
                 var ribbonItem = new MenuItem { Header = resourceText.Get("Gpu.SharedRibbonAdd") };
                 ribbonItem.Click += (_, _) => Run(() =>
-                    GpuParticleEditorService.AddRibbonRenderer(vm.Graph, vm.ContainerId));
+                {
+                    if (vm.State.Program.Flow.Any(f => f.Kind == FlowKind.RenderBillboard))
+                        GpuParticleEditorService.AddSharedRibbonToBillboard(vm.Graph, vm.ContainerId);
+                    else
+                        GpuParticleEditorService.AddRibbonRenderer(vm.Graph, vm.ContainerId);
+                });
                 addRendererFlyout.Items.Add(ribbonItem);
             }
             if (addRendererFlyout.Items.Count > 0)

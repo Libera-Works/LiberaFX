@@ -82,7 +82,7 @@ bool FLibraGpuTopologyGraphDeliveryTest::RunTest(const FString& Parameters)
     FLibraGpuRibbonDelivery Delivery;
     TSharedPtr<FJsonObject> Program;
     FString Error;
-    const bool bOk = LibraGpuPrivate::ReadRibbonEnvelope(
+    const bool bOk = LibraGpuPrivate::readRibbonEnvelope(
         Root, ProjectId, SystemId, Delivery, Program, Error,
         /*diagnostic=*/false, /*planes=*/1, /*widthProfile=*/true, /*trail=*/true);
 

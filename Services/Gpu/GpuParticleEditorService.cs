@@ -563,8 +563,8 @@ public static class GpuParticleEditorService
         var converted = ConvertDefaultBillboardToRibbon(original);
         if (draft?.Topology == ParticleTopologyMode.Trail)
         {
-            if (converted.Program.Capacity > 64)
-                throw new InvalidOperationException("GPU Trail topology requires capacity 1..64.");
+            if (converted.Program.Capacity > 1_000_000)
+                throw new InvalidOperationException("GPU Trail topology requires capacity 1..1,000,000.");
             converted = converted with { RibbonTrail = new((int)converted.Program.Capacity, 8, 0.1) };
         }
         var ribbon = converted.Program.Flow[2] with { Id = "sharedRibbon_" + Guid.NewGuid().ToString("N") };
