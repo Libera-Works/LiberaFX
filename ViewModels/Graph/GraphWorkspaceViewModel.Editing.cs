@@ -328,8 +328,36 @@ public sealed partial class GraphWorkspaceViewModel
                 TopologyId = current.TopologyId,
                 TopologyName = current.TopologyName,
                 RibbonRendererId = current.RibbonRendererId,
-                SpriteRendererId = current.SpriteRendererId
+                SpriteRendererId = current.SpriteRendererId,
+                UvSettings = current.UvSettings,
+                CurveSettings = current.CurveSettings
             }));
+    }
+
+    public void SetCpuRibbonUvSettings(GraphNodeViewModel node, ParticleRibbonUvSettings uv)
+    {
+        if (!Nodes.Contains(node) || !IsRibbonAuthoringScope || !CpuParticleSchema.IsContainer(node.Definition.Kind))
+            throw new InvalidOperationException("Select a CPU Particle container in this graph.");
+        ParticleRibbonUvSettings.Validate(uv);
+        var current = ParticleTopology.Read(node.Parameters) ?? new ParticleTopologySettings(
+            ParticleTopology.CurrentVersion, ParticleTopologyMode.Chain, ParticleRibbonMode.Single, 1.0)
+        {
+            TopologyId = Guid.NewGuid()
+        };
+        SetParticleTopology(node, ParticleTopology.Encode(current with { UvSettings = uv }));
+    }
+
+    public void SetCpuRibbonCurveSettings(GraphNodeViewModel node, ParticleRibbonCurveSettings curve)
+    {
+        if (!Nodes.Contains(node) || !IsRibbonAuthoringScope || !CpuParticleSchema.IsContainer(node.Definition.Kind))
+            throw new InvalidOperationException("Select a CPU Particle container in this graph.");
+        ParticleRibbonCurveSettings.Validate(curve);
+        var current = ParticleTopology.Read(node.Parameters) ?? new ParticleTopologySettings(
+            ParticleTopology.CurrentVersion, ParticleTopologyMode.Chain, ParticleRibbonMode.Single, 1.0)
+        {
+            TopologyId = Guid.NewGuid()
+        };
+        SetParticleTopology(node, ParticleTopology.Encode(current with { CurveSettings = curve }));
     }
 
     public void SetCpuRibbonTopologyName(GraphNodeViewModel node, string? name)
@@ -415,7 +443,9 @@ public sealed partial class GraphWorkspaceViewModel
                 TopologyId = current.TopologyId,
                 TopologyName = current.TopologyName,
                 RibbonRendererId = current.RibbonRendererId,
-                SpriteRendererId = current.SpriteRendererId
+                SpriteRendererId = current.SpriteRendererId,
+                UvSettings = current.UvSettings,
+                CurveSettings = current.CurveSettings
             }));
     }
 

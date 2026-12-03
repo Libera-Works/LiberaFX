@@ -259,7 +259,8 @@ bool FLibraCpuRibbonSceneRenderer::PublishUnifiedParticles(
     const FMatrix& worldTransform, const FVector& cameraPosition, bool hasCamera,
     bool visible, double widthScale, uint8 kind, uint8 ribbonMode,
     TMap<uint64, TArray<FVector>>& trailHistory, uint32 trailMaxPoints,
-    double trailMinDistance, float drawScale, FString& error)
+    double trailMinDistance, float drawScale, FString& error,
+    const FLibraRibbonUvCurveOptions& uvCurve)
 {
     check(IsInGameThread());
     auto* mesh = PreviewMesh.Get();
@@ -278,15 +279,73 @@ bool FLibraCpuRibbonSceneRenderer::PublishUnifiedParticles(
         ? worldTransform.InverseTransformPosition(cameraPosition)
         : FVector::ZeroVector;
 
-    const auto appendStripWithSideMode = [&](const TArray<FVector>& points, const TArray<FLinearColor>& colors,
-        const TArray<double>& halfWidths, uint32 particleIndex, int32 planeIndex)
+    const auto appendStripWithSideMode = [&](const TArray<FVector>& rawPoints, const TArray<FLinearColor>& rawColors,
+        const TArray<double>& rawHalfWidths, uint32 particleIndex, int32 planeIndex)
     {
-        if (points.Num() < 2)
+        if (rawPoints.Num() < 2)
         {
             return;
         }
+        TArray<FVector> smoothPoints;
+        TArray<FLinearColor> smoothColors;
+        TArray<double> smoothHalfWidths;
+        const TArray<FVector>* pointsPtr = &rawPoints;
+        const TArray<FLinearColor>* colorsPtr = &rawColors;
+        const TArray<double>* widthsPtr = &rawHalfWidths;
+        if (uvCurve.CurveEnabled && rawPoints.Num() >= 2)
+        {
+            const int32 subdiv = FMath::Clamp<int32>(static_cast<int32>(uvCurve.CurveSubdivisions), 1, 16);
+            if (subdiv > 1)
+            {
+                const int32 rawCount = rawPoints.Num();
+                const int32 outCount = (rawCount - 1) * subdiv + 1;
+                smoothPoints.Reserve(outCount);
+                smoothColors.Reserve(outCount);
+                smoothHalfWidths.Reserve(outCount);
+                for (int32 i = 0; i + 1 < rawCount; ++i)
+                {
+                    const FVector& p0 = rawPoints[FMath::Max(0, i - 1)];
+                    const FVector& p1 = rawPoints[i];
+                    const FVector& p2 = rawPoints[i + 1];
+                    const FVector& p3 = rawPoints[FMath::Min(rawCount - 1, i + 2)];
+                    for (int32 s = 0; s < subdiv; ++s)
+                    {
+                        const double t = static_cast<double>(s) / static_cast<double>(subdiv);
+                        const double t2 = t * t;
+                        const double t3 = t2 * t;
+                        const FVector pt = 0.5 * ((2.0 * p1) +
+                            (-p0 + p2) * t +
+                            (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 +
+                            (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3);
+                        smoothPoints.Add(pt);
+                        smoothColors.Add(FMath::Lerp(rawColors[i], rawColors[i + 1], static_cast<float>(t)));
+                        smoothHalfWidths.Add(FMath::Lerp(rawHalfWidths[i], rawHalfWidths[i + 1], t));
+                    }
+                }
+                smoothPoints.Add(rawPoints.Last());
+                smoothColors.Add(rawColors.Last());
+                smoothHalfWidths.Add(rawHalfWidths.Last());
+                pointsPtr = &smoothPoints;
+                colorsPtr = &smoothColors;
+                widthsPtr = &smoothHalfWidths;
+            }
+        }
+        const TArray<FVector>& points = *pointsPtr;
+        const TArray<FLinearColor>& colors = *colorsPtr;
+        const TArray<double>& halfWidths = *widthsPtr;
         const uint32 baseVertex = static_cast<uint32>(slot.MaterialVertices.Num());
         const int32 count = points.Num();
+        TArray<double> cumDist;
+        cumDist.SetNumUninitialized(count);
+        cumDist[0] = 0.0;
+        for (int32 i = 1; i < count; ++i)
+        {
+            cumDist[i] = cumDist[i - 1] + FVector::Dist(points[i - 1], points[i]);
+        }
+        const double totalLen = cumDist[count - 1];
+        const double scaleUnits = FMath::Max(1e-4, static_cast<double>(drawScale));
+        const double headUvEnd = FMath::Clamp(uvCurve.UvHeadEnd, 0.0, 1.0);
+        const double tailUvStart = FMath::Clamp(uvCurve.UvTailStart, headUvEnd, 1.0);
         for (int32 i = 0; i < count; ++i)
         {
             const FVector dir = (i + 1 < count)
@@ -319,7 +378,66 @@ bool FLibraCpuRibbonSceneRenderer::PublishUnifiedParticles(
             const double hw = FMath::Max(0.1, halfWidths[i]);
             const FVector p0 = points[i] - side * hw;
             const FVector p1 = points[i] + side * hw;
-            const float u = count > 1 ? static_cast<float>(i) / static_cast<float>(count - 1) : 0.0f;
+            const double d = cumDist[i];
+            double uCoord = count > 1 ? static_cast<double>(i) / static_cast<double>(count - 1) : 0.0;
+            if (uvCurve.UvMode == 0) // Stretch
+            {
+                if (totalLen > 1e-6) uCoord = d / totalLen;
+            }
+            else if (uvCurve.UvMode == 1) // Tile (fixed length repeat)
+            {
+                const double tileLen = FMath::Max(1e-4, uvCurve.UvTileLength * scaleUnits);
+                uCoord = d / tileLen;
+            }
+            else if (uvCurve.UvMode == 2) // 3-Slice (fixed length)
+            {
+                if (totalLen <= 1e-6)
+                {
+                    uCoord = 0.0;
+                }
+                else
+                {
+                    double effHead = FMath::Max(0.0, uvCurve.UvHeadLength * scaleUnits);
+                    double effTail = FMath::Max(0.0, uvCurve.UvTailLength * scaleUnits);
+                    if (effHead + effTail > totalLen)
+                    {
+                        const double s = totalLen / (effHead + effTail);
+                        effHead *= s;
+                        effTail *= s;
+                    }
+                    const double midLen = totalLen - effHead - effTail;
+                    if (effHead > 1e-6 && d <= effHead)
+                        uCoord = (d / effHead) * headUvEnd;
+                    else if (effTail > 1e-6 && d >= totalLen - effTail)
+                        uCoord = tailUvStart + ((d - (totalLen - effTail)) / effTail) * (1.0 - tailUvStart);
+                    else if (midLen > 1e-6)
+                        uCoord = headUvEnd + ((d - effHead) / midLen) * (tailUvStart - headUvEnd);
+                    else
+                        uCoord = headUvEnd;
+                }
+            }
+            else if (uvCurve.UvMode == 3) // 3-Slice (ratio)
+            {
+                const double t = totalLen > 1e-6 ? (d / totalLen) : uCoord;
+                double effHeadR = FMath::Clamp(uvCurve.UvHeadLength, 0.0, 1.0);
+                double effTailR = FMath::Clamp(uvCurve.UvTailLength, 0.0, 1.0);
+                if (effHeadR + effTailR > 1.0)
+                {
+                    const double s = 1.0 / (effHeadR + effTailR);
+                    effHeadR *= s;
+                    effTailR *= s;
+                }
+                const double midR = 1.0 - effHeadR - effTailR;
+                if (effHeadR > 1e-6 && t <= effHeadR)
+                    uCoord = (t / effHeadR) * headUvEnd;
+                else if (effTailR > 1e-6 && t >= 1.0 - effTailR)
+                    uCoord = tailUvStart + ((t - (1.0 - effTailR)) / effTailR) * (1.0 - tailUvStart);
+                else if (midR > 1e-6)
+                    uCoord = headUvEnd + ((t - effHeadR) / midR) * (tailUvStart - headUvEnd);
+                else
+                    uCoord = headUvEnd;
+            }
+            const float u = static_cast<float>(uCoord);
             const FLinearColor& c = colors[i];
 
             liberafx::RenderVertex v0{};
@@ -359,7 +477,7 @@ bool FLibraCpuRibbonSceneRenderer::PublishUnifiedParticles(
 
     if (kind == 1) // Trail
     {
-        const int32 maxPts = FMath::Clamp<int32>(static_cast<int32>(trailMaxPoints > 0 ? trailMaxPoints : 8), 2, 64);
+        const int32 maxPts = FMath::Clamp<int32>(static_cast<int32>(trailMaxPoints > 0 ? trailMaxPoints : 8), 2, 256);
         const double minDist = FMath::Max(0.01, trailMinDistance);
         TSet<uint64> liveIds;
         liveIds.Reserve(particles.Num());

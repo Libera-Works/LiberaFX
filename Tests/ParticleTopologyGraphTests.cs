@@ -280,12 +280,34 @@ internal static class ParticleTopologyGraphTests
         {
             Nodes = updatedRoot.Nodes.Append(extraSpriteSnap).ToArray()
         };
-        var unifiedPkg = SpawnableGroupPackage.Compile(mixedRoot);
-        Require(unifiedPkg.RibbonEntries.Count == 2,
-            $"Unified SpawnableGroupPackage must collect 2 RibbonEntries alongside ordinary CpuParticle, got {unifiedPkg.RibbonEntries.Count}.");
+        var uvSettings = new ParticleRibbonUvSettings(ParticleRibbonUvMode.ThreeSliceLength, 1.0, 0.3, 0.2, 0.4, 0.8);
+        var curveSettings = new ParticleRibbonCurveSettings(true, 6);
+        var uvRoot = mixedRoot with
+        {
+            Nodes = mixedRoot.Nodes.Select(n => n.Id == cpu.Id
+                ? n with
+                {
+                    Parameters = (n.Parameters ?? []).Select(p =>
+                        p.Id == ParticleTopology.ParameterId
+                            ? new NodeParameterSnapshot(p.Id, p.Type,
+                                ParticleTopology.Encode(primarySettings with { UvSettings = uvSettings, CurveSettings = curveSettings }))
+                            : p).ToArray()
+                }
+                : n).ToArray()
+        };
+        var unifiedPkg = SpawnableGroupPackage.Compile(uvRoot);
+        Require(unifiedPkg.RibbonEntries.Count == 2 &&
+                unifiedPkg.RibbonEntries[0].UvMode == (byte)ParticleRibbonUvMode.ThreeSliceLength &&
+                Math.Abs(unifiedPkg.RibbonEntries[0].UvHeadLength - 0.3) < 1e-6 &&
+                Math.Abs(unifiedPkg.RibbonEntries[0].UvHeadEnd - 0.2) < 1e-6 &&
+                Math.Abs(unifiedPkg.RibbonEntries[0].UvTailLength - 0.4) < 1e-6 &&
+                Math.Abs(unifiedPkg.RibbonEntries[0].UvTailStart - 0.8) < 1e-6 &&
+                unifiedPkg.RibbonEntries[0].CurveEnabled &&
+                unifiedPkg.RibbonEntries[0].CurveSubdivisions == 6,
+            $"Unified SpawnableGroupPackage must preserve RibbonEntries UV/Curve settings, got {unifiedPkg.RibbonEntries.Count} entries.");
         var unifiedBytes = SpawnableGroupPackageBinary.Serialize(unifiedPkg);
-        Require(unifiedBytes.Length > 0 && BitConverter.ToUInt16(unifiedBytes, 4) == 8,
-            "Unified package must serialize as LFXP format version 8.");
+        Require(unifiedBytes.Length > 0 && BitConverter.ToUInt16(unifiedBytes, 4) == 9,
+            "Unified package must serialize as LFXP format version 9.");
     }
 
     public static void WriteUeRibbonTransferFixture(string outputPath)

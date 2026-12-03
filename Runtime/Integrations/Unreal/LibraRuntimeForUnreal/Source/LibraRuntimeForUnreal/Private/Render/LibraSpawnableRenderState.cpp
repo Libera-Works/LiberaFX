@@ -2760,11 +2760,21 @@ struct FLibraSpawnableRenderState::FImpl
 #if WITH_EDITOR
                             else if (hasEditorViewport && GCurrentLevelEditingViewportClient) { camPos = GCurrentLevelEditingViewportClient->GetViewLocation(); hasCamPos = true; }
 #endif
+                            const FLibraRibbonUvCurveOptions uvCurve{
+                                ribbonEntry.uvMode,
+                                ribbonEntry.uvTileLength,
+                                ribbonEntry.uvHeadLength,
+                                ribbonEntry.uvHeadEnd,
+                                ribbonEntry.uvTailLength,
+                                ribbonEntry.uvTailStart,
+                                ribbonEntry.curveEnabled,
+                                ribbonEntry.curveSubdivisions
+                            };
                             if (!rendererPtr->PublishUnifiedParticles(
                                 allParticles, drawWorld, camPos, hasCamPos, ribbonVisible, ribbonEntry.widthScale,
                                 ribbonEntry.kind, ribbonEntry.ribbonMode, trailHist,
                                 ribbonEntry.trailMaxPoints, ribbonEntry.trailMinDistance,
-                                system.DrawScale, publishError))
+                                system.DrawScale, publishError, uvCurve))
                             {
                                 return Fail(publishError);
                             }

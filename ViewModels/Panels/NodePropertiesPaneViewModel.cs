@@ -168,6 +168,159 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
             }
         }
     }
+
+    public IReadOnlyList<string> CpuRendererUvModeOptions { get; } =
+        ["Stretch", "Tile (Fixed Length)", "3-Slice (Length)", "3-Slice (Ratio)"];
+
+    private ParticleRibbonUvSettings CurrentCpuRendererUvSettings =>
+        CpuRendererOwner() is (_, { } owner)
+            ? ParticleTopology.Read(owner.Parameters)?.UvSettings ?? ParticleRibbonUvSettings.Default
+            : ParticleRibbonUvSettings.Default;
+
+    private ParticleRibbonCurveSettings CurrentCpuRendererCurveSettings =>
+        CpuRendererOwner() is (_, { } owner)
+            ? ParticleTopology.Read(owner.Parameters)?.CurveSettings ?? ParticleRibbonCurveSettings.Default
+            : ParticleRibbonCurveSettings.Default;
+
+    public int SelectedCpuRendererUvModeIndex
+    {
+        get => (int)CurrentCpuRendererUvSettings.Mode;
+        set
+        {
+            if (!CanEditCpuRendererRibbonMode || value is < 0 or > 3 || value == SelectedCpuRendererUvModeIndex)
+                return;
+            UpdateCpuRendererUvSettings(CurrentCpuRendererUvSettings with { Mode = (ParticleRibbonUvMode)value });
+        }
+    }
+
+    public bool ShowCpuRendererUvTile => ShowCpuRendererRibbonMode && CurrentCpuRendererUvSettings.Mode == ParticleRibbonUvMode.Tile;
+    public bool ShowCpuRendererUvThreeSlice => ShowCpuRendererRibbonMode &&
+        CurrentCpuRendererUvSettings.Mode is ParticleRibbonUvMode.ThreeSliceLength or ParticleRibbonUvMode.ThreeSliceRatio;
+    public string CpuRendererUvHeadLabel => CurrentCpuRendererUvSettings.Mode == ParticleRibbonUvMode.ThreeSliceRatio
+        ? "Head Ratio (0–1)" : "Head Length (m)";
+    public string CpuRendererUvTailLabel => CurrentCpuRendererUvSettings.Mode == ParticleRibbonUvMode.ThreeSliceRatio
+        ? "Tail Ratio (0–1)" : "Tail Length (m)";
+
+    public string CpuRendererUvTileLengthText
+    {
+        get => CurrentCpuRendererUvSettings.TileLength.ToString("G", CultureInfo.CurrentCulture);
+        set
+        {
+            if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var parsed) &&
+                double.IsFinite(parsed) && parsed > 0)
+                UpdateCpuRendererUvSettings(CurrentCpuRendererUvSettings with { TileLength = parsed });
+        }
+    }
+
+    public string CpuRendererUvHeadLengthText
+    {
+        get => CurrentCpuRendererUvSettings.HeadLength.ToString("G", CultureInfo.CurrentCulture);
+        set
+        {
+            if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var parsed) &&
+                double.IsFinite(parsed) && parsed >= 0)
+                UpdateCpuRendererUvSettings(CurrentCpuRendererUvSettings with { HeadLength = parsed });
+        }
+    }
+
+    public string CpuRendererUvHeadEndText
+    {
+        get => CurrentCpuRendererUvSettings.HeadUvEnd.ToString("G", CultureInfo.CurrentCulture);
+        set
+        {
+            if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var parsed) &&
+                double.IsFinite(parsed) && parsed is >= 0 and <= 1)
+                UpdateCpuRendererUvSettings(CurrentCpuRendererUvSettings with { HeadUvEnd = parsed });
+        }
+    }
+
+    public string CpuRendererUvTailLengthText
+    {
+        get => CurrentCpuRendererUvSettings.TailLength.ToString("G", CultureInfo.CurrentCulture);
+        set
+        {
+            if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var parsed) &&
+                double.IsFinite(parsed) && parsed >= 0)
+                UpdateCpuRendererUvSettings(CurrentCpuRendererUvSettings with { TailLength = parsed });
+        }
+    }
+
+    public string CpuRendererUvTailStartText
+    {
+        get => CurrentCpuRendererUvSettings.TailUvStart.ToString("G", CultureInfo.CurrentCulture);
+        set
+        {
+            if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var parsed) &&
+                double.IsFinite(parsed) && parsed is >= 0 and <= 1)
+                UpdateCpuRendererUvSettings(CurrentCpuRendererUvSettings with { TailUvStart = parsed });
+        }
+    }
+
+    public bool CpuRendererCurveEnabled
+    {
+        get => CurrentCpuRendererCurveSettings.Enabled;
+        set
+        {
+            if (!CanEditCpuRendererRibbonMode || value == CpuRendererCurveEnabled)
+                return;
+            UpdateCpuRendererCurveSettings(CurrentCpuRendererCurveSettings with { Enabled = value });
+        }
+    }
+
+    public string CpuRendererCurveSubdivisionsText
+    {
+        get => CurrentCpuRendererCurveSettings.Subdivisions.ToString(CultureInfo.CurrentCulture);
+        set
+        {
+            if (int.TryParse(value, NumberStyles.Integer, CultureInfo.CurrentCulture, out var parsed) &&
+                parsed is >= 1 and <= 16)
+                UpdateCpuRendererCurveSettings(CurrentCpuRendererCurveSettings with { Subdivisions = parsed });
+        }
+    }
+
+    private void UpdateCpuRendererUvSettings(ParticleRibbonUvSettings next)
+    {
+        if (!CanEditCpuRendererRibbonMode || CpuRendererOwner() is not ({ } og, { } owner)) return;
+        try
+        {
+            og.SetCpuRibbonUvSettings(owner, next);
+            NotifyCpuRendererUvAndCurveProperties();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
+        {
+            _graph.ReportStatus(ex.Message);
+        }
+    }
+
+    private void UpdateCpuRendererCurveSettings(ParticleRibbonCurveSettings next)
+    {
+        if (!CanEditCpuRendererRibbonMode || CpuRendererOwner() is not ({ } og, { } owner)) return;
+        try
+        {
+            og.SetCpuRibbonCurveSettings(owner, next);
+            NotifyCpuRendererUvAndCurveProperties();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
+        {
+            _graph.ReportStatus(ex.Message);
+        }
+    }
+
+    private void NotifyCpuRendererUvAndCurveProperties()
+    {
+        OnPropertyChanged(nameof(SelectedCpuRendererUvModeIndex));
+        OnPropertyChanged(nameof(ShowCpuRendererUvTile));
+        OnPropertyChanged(nameof(ShowCpuRendererUvThreeSlice));
+        OnPropertyChanged(nameof(CpuRendererUvHeadLabel));
+        OnPropertyChanged(nameof(CpuRendererUvTailLabel));
+        OnPropertyChanged(nameof(CpuRendererUvTileLengthText));
+        OnPropertyChanged(nameof(CpuRendererUvHeadLengthText));
+        OnPropertyChanged(nameof(CpuRendererUvHeadEndText));
+        OnPropertyChanged(nameof(CpuRendererUvTailLengthText));
+        OnPropertyChanged(nameof(CpuRendererUvTailStartText));
+        OnPropertyChanged(nameof(CpuRendererCurveEnabled));
+        OnPropertyChanged(nameof(CpuRendererCurveSubdivisionsText));
+    }
     private (GraphWorkspaceViewModel? Graph, GraphNodeViewModel? Node) CpuRendererOwner()
     {
         if (!_graph.IsCpuParticleOverview || _graph.CurrentGraphPath.Count == 0) return (null, null);
@@ -1258,6 +1411,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(ShowCpuRendererRibbonMode));
         OnPropertyChanged(nameof(CanEditCpuRendererRibbonMode));
         OnPropertyChanged(nameof(SelectedCpuRendererRibbonModeIndex));
+        NotifyCpuRendererUvAndCurveProperties();
             RefreshCpuRibbonWidth();
             RefreshNodeLockState();
             foreach (var parameter in Parameters) parameter.Refresh();
@@ -1670,6 +1824,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(ShowCpuRendererRibbonMode));
         OnPropertyChanged(nameof(CanEditCpuRendererRibbonMode));
         OnPropertyChanged(nameof(SelectedCpuRendererRibbonModeIndex));
+        NotifyCpuRendererUvAndCurveProperties();
         OnPropertyChanged(nameof(HasInspectorTarget));
         OnPropertyChanged(nameof(ShowRootEffectSettings));
         OnPropertyChanged(nameof(CanEditRootWarmup));

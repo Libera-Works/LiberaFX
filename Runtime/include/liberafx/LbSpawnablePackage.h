@@ -115,6 +115,14 @@ struct SpawnablePackageRibbonEntry final {
     std::vector<SpawnablePackageRibbonProfileKey> profileKeys;
     std::array<std::uint8_t, 16> materialResourceId{};
     std::string materialBinding;
+    std::uint8_t uvMode = 0; // 0=Stretch, 1=Tile, 2=ThreeSliceLength, 3=ThreeSliceRatio
+    double uvTileLength = 1.0;
+    double uvHeadLength = 0.25;
+    double uvHeadEnd = 0.25;
+    double uvTailLength = 0.25;
+    double uvTailStart = 0.75;
+    bool curveEnabled = false;
+    std::uint32_t curveSubdivisions = 4;
 };
 
 struct SpawnablePackage final {

@@ -65,7 +65,15 @@ public sealed record SpawnableRibbonEntry(
     double WavePhaseCycles,
     IReadOnlyList<SpawnableRibbonProfileKey> ProfileKeys,
     Guid MaterialResourceId,
-    string MaterialBinding);
+    string MaterialBinding,
+    byte UvMode = 0,
+    double UvTileLength = 1.0,
+    double UvHeadLength = 0.25,
+    double UvHeadEnd = 0.25,
+    double UvTailLength = 0.25,
+    double UvTailStart = 0.75,
+    bool CurveEnabled = false,
+    uint CurveSubdivisions = 4);
 
 public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<SpawnableTemplate> Templates)
 {
@@ -330,6 +338,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     }
                     if (bound.Length == 0 || !usedRenderers.Add(bound[0].Id)) continue;
 
+                    var ownerSettings = ParticleTopology.Read(node.Parameters);
+                    var uv = ownerSettings?.UvSettings ?? ParticleRibbonUvSettings.Default;
+                    var curve = ownerSettings?.CurveSettings ?? ParticleRibbonCurveSettings.Default;
                     var settings = ParticleTopologyGraph.ToAuthoredSettings(topoNode);
                     byte kind = topoNode.Kind switch
                     {
@@ -364,7 +375,15 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                         wave?.PhaseCycles ?? 0.0,
                         profileKeys,
                         Guid.Empty,
-                        string.Empty));
+                        string.Empty,
+                        (byte)uv.Mode,
+                        uv.TileLength,
+                        uv.HeadLength,
+                        uv.HeadUvEnd,
+                        uv.TailLength,
+                        uv.TailUvStart,
+                        curve.Enabled,
+                        (uint)curve.Subdivisions));
                 }
             }
         }

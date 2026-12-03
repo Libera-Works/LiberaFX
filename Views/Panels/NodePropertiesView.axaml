@@ -110,6 +110,51 @@
                               IsVisible="{Binding ShowCpuRendererRibbonMode}"
                               IsEnabled="{Binding CanEditCpuRendererRibbonMode}"
                               ToolTip.Tip="{DynamicResource Text.Particle.RibbonModeHelp}" />
+                    <StackPanel Spacing="5" IsVisible="{Binding ShowCpuRendererRibbonMode}">
+                        <TextBlock Text="UV Mode" />
+                        <ComboBox ItemsSource="{Binding CpuRendererUvModeOptions}"
+                                  SelectedIndex="{Binding SelectedCpuRendererUvModeIndex, Mode=TwoWay}"
+                                  IsEnabled="{Binding CanEditCpuRendererRibbonMode}" />
+                        <StackPanel Spacing="3" IsVisible="{Binding ShowCpuRendererUvTile}">
+                            <TextBlock Text="Tile Length (m)" />
+                            <TextBox Text="{Binding CpuRendererUvTileLengthText}"
+                                     IsEnabled="{Binding CanEditCpuRendererRibbonMode}" />
+                        </StackPanel>
+                        <StackPanel Spacing="4" IsVisible="{Binding ShowCpuRendererUvThreeSlice}">
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{Binding CpuRendererUvHeadLabel}" />
+                                    <TextBox Text="{Binding CpuRendererUvHeadLengthText}"
+                                             IsEnabled="{Binding CanEditCpuRendererRibbonMode}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock Text="Head UV End" />
+                                    <TextBox Text="{Binding CpuRendererUvHeadEndText}"
+                                             IsEnabled="{Binding CanEditCpuRendererRibbonMode}" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{Binding CpuRendererUvTailLabel}" />
+                                    <TextBox Text="{Binding CpuRendererUvTailLengthText}"
+                                             IsEnabled="{Binding CanEditCpuRendererRibbonMode}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock Text="Tail UV Start" />
+                                    <TextBox Text="{Binding CpuRendererUvTailStartText}"
+                                             IsEnabled="{Binding CanEditCpuRendererRibbonMode}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                        <CheckBox Content="Curve Interpolation"
+                                  IsChecked="{Binding CpuRendererCurveEnabled, Mode=TwoWay}"
+                                  IsEnabled="{Binding CanEditCpuRendererRibbonMode}" />
+                        <StackPanel Spacing="2" IsVisible="{Binding CpuRendererCurveEnabled}">
+                            <TextBlock Text="Subdivisions (1–16)" />
+                            <TextBox Text="{Binding CpuRendererCurveSubdivisionsText}"
+                                     IsEnabled="{Binding CanEditCpuRendererRibbonMode}" />
+                        </StackPanel>
+                    </StackPanel>
                 </StackPanel>
             </Border>
             <Border Classes="editor-card" IsVisible="False">

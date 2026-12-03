@@ -73,11 +73,24 @@ public:
     bool CreateColorPreview(ULibraSpawnableComponent& owner, UObject* source, UObject* project,
         const std::shared_ptr<FLibraPrivateCpuRibbonApprovalEpoch>& epoch,
         int32 vertexCapacity, int32 indexCapacity, FString& error);
+struct FLibraRibbonUvCurveOptions final
+{
+    uint8 UvMode = 0; // 0=Stretch, 1=Tile, 2=ThreeSliceLength, 3=ThreeSliceRatio
+    double UvTileLength = 1.0;
+    double UvHeadLength = 0.25;
+    double UvHeadEnd = 0.25;
+    double UvTailLength = 0.25;
+    double UvTailStart = 0.75;
+    bool CurveEnabled = false;
+    uint32 CurveSubdivisions = 4;
+};
+
     bool PublishUnifiedParticles(const TArray<liberafx::CpuParticleSnapshot>& particles,
         const FMatrix& worldTransform, const FVector& cameraPosition, bool hasCamera,
         bool visible, double widthScale, uint8 kind, uint8 ribbonMode,
         TMap<uint64, TArray<FVector>>& trailHistory, uint32 trailMaxPoints,
-        double trailMinDistance, float drawScale, FString& error);
+        double trailMinDistance, float drawScale, FString& error,
+        const FLibraRibbonUvCurveOptions& uvCurve = {});
 #endif
     auto Advance(liberafx::topology::CpuRibbonCpuConsumer& consumer,
         const uint8 systemId[16], double widthScale, liberafx::topology::RibbonMode mode,

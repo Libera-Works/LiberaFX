@@ -50,6 +50,44 @@ public sealed record CpuTopologyNeighborPropagationSettings(
 [JsonConverter(typeof(JsonStringEnumConverter<ParticleRibbonMode>))]
 public enum ParticleRibbonMode { Single, Cross }
 
+[JsonConverter(typeof(JsonStringEnumConverter<ParticleRibbonUvMode>))]
+public enum ParticleRibbonUvMode { Stretch = 0, Tile = 1, ThreeSliceLength = 2, ThreeSliceRatio = 3 }
+
+public sealed record ParticleRibbonUvSettings(
+    ParticleRibbonUvMode Mode = ParticleRibbonUvMode.Stretch,
+    double TileLength = 1.0,
+    double HeadLength = 0.25,
+    double HeadUvEnd = 0.25,
+    double TailLength = 0.25,
+    double TailUvStart = 0.75)
+{
+    public static ParticleRibbonUvSettings Default => new();
+
+    internal static void Validate(ParticleRibbonUvSettings uv)
+    {
+        if (uv is null ||
+            uv.Mode is < ParticleRibbonUvMode.Stretch or > ParticleRibbonUvMode.ThreeSliceRatio ||
+            !double.IsFinite(uv.TileLength) || uv.TileLength <= 0 || uv.TileLength > 100000 ||
+            !double.IsFinite(uv.HeadLength) || uv.HeadLength < 0 || uv.HeadLength > 100000 ||
+            !double.IsFinite(uv.TailLength) || uv.TailLength < 0 || uv.TailLength > 100000 ||
+            !double.IsFinite(uv.HeadUvEnd) || uv.HeadUvEnd < 0 || uv.HeadUvEnd > 1 ||
+            !double.IsFinite(uv.TailUvStart) || uv.TailUvStart < 0 || uv.TailUvStart > 1 ||
+            uv.HeadUvEnd > uv.TailUvStart)
+            throw new InvalidDataException("Invalid ribbon UV settings.");
+    }
+}
+
+public sealed record ParticleRibbonCurveSettings(bool Enabled = false, int Subdivisions = 4)
+{
+    public static ParticleRibbonCurveSettings Default => new();
+
+    internal static void Validate(ParticleRibbonCurveSettings curve)
+    {
+        if (curve is null || curve.Subdivisions is < 1 or > 16)
+            throw new InvalidDataException("Ribbon curve interpolation subdivisions must be between 1 and 16.");
+    }
+}
+
 [JsonConverter(typeof(JsonStringEnumConverter<ParticleTopologyBackend>))]
 public enum ParticleTopologyBackend { CPU, GPU }
 
@@ -77,6 +115,10 @@ public sealed record ParticleTopologySettings(int Version, ParticleTopologyMode 
     public Guid? RibbonRendererId { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? SpriteRendererId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ParticleRibbonUvSettings? UvSettings { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ParticleRibbonCurveSettings? CurveSettings { get; init; }
 }
 public sealed record ParticleTopologyDraftDiagnostic(Guid NodeId, IReadOnlyList<Guid> ContainerPath,
     ParticleTopologyBackend Backend, ParticleTopologySettings Settings);
@@ -137,9 +179,11 @@ public static class ParticleTopology
             (value.TryGetProperty("spriteRendererId", out _) ? 1 : 0) +
             (value.TryGetProperty("spatialSettings", out _) ? 1 : 0) +
             (value.TryGetProperty("shortestPathSettings", out _) ? 1 : 0) +
-            (value.TryGetProperty("neighborPropagationSettings", out _) ? 1 : 0);
+            (value.TryGetProperty("neighborPropagationSettings", out _) ? 1 : 0) +
+            (value.TryGetProperty("uvSettings", out _) ? 1 : 0) +
+            (value.TryGetProperty("curveSettings", out _) ? 1 : 0);
         if (properties.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() != properties.Length ||
-            properties.Any(p => p.Name is not ("version" or "topology" or "ribbon" or "width" or "widthCurve" or "widthWave" or "trailSettings" or "spatialSettings" or "shortestPathSettings" or "neighborPropagationSettings" or "topologyId" or "topologyName" or "suspendedRibbon" or "ribbonRendererId" or "spriteRendererId")) ||
+            properties.Any(p => p.Name is not ("version" or "topology" or "ribbon" or "width" or "widthCurve" or "widthWave" or "trailSettings" or "spatialSettings" or "shortestPathSettings" or "neighborPropagationSettings" or "topologyId" or "topologyName" or "suspendedRibbon" or "ribbonRendererId" or "spriteRendererId" or "uvSettings" or "curveSettings")) ||
             !value.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
             !version.TryGetInt32(out var v) || v is not (CurrentVersion or DiagnosticVersion or CrossDiagnosticVersion or WidthProfileVersion or WidthWaveVersion or TrailVersion or SpatialVersion or ShortestPathVersion or NeighborPropagationVersion) ||
             (v == TrailVersion ? properties.Length - optionalCount is < 5 or > 7 :
@@ -269,6 +313,24 @@ public static class ParticleTopology
             catch (JsonException ex) { throw new InvalidDataException("Invalid NeighborPropagation topology settings.", ex); }
             if (neighborProp is null) throw new InvalidDataException("Invalid NeighborPropagation topology settings.");
         }
+        ParticleRibbonUvSettings? uvSettings = null;
+        if (value.TryGetProperty("uvSettings", out var uvValue))
+        {
+            if (uvValue.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Invalid ribbon UV settings.");
+            try { uvSettings = JsonSerializer.Deserialize<ParticleRibbonUvSettings>(uvValue.GetRawText(), Json); }
+            catch (JsonException ex) { throw new InvalidDataException("Invalid ribbon UV settings.", ex); }
+            if (uvSettings is null) throw new InvalidDataException("Invalid ribbon UV settings.");
+        }
+        ParticleRibbonCurveSettings? curveSettings = null;
+        if (value.TryGetProperty("curveSettings", out var curveSettingsValue))
+        {
+            if (curveSettingsValue.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Invalid ribbon curve settings.");
+            try { curveSettings = JsonSerializer.Deserialize<ParticleRibbonCurveSettings>(curveSettingsValue.GetRawText(), Json); }
+            catch (JsonException ex) { throw new InvalidDataException("Invalid ribbon curve settings.", ex); }
+            if (curveSettings is null) throw new InvalidDataException("Invalid ribbon curve settings.");
+        }
         return Validate(new ParticleTopologySettings(v,
             topology.GetString() switch
             {
@@ -283,7 +345,8 @@ public static class ParticleTopology
             { TopologyId = topologyId, TopologyName = topologyName, WidthCurve = curve, WidthWave = wave,
                 TrailSettings = trail, SpatialSettings = spatial, ShortestPathSettings = shortestPath,
                 NeighborPropagationSettings = neighborProp, SuspendedRibbon = suspended,
-                RibbonRendererId = ribbonRendererId, SpriteRendererId = spriteRendererId });
+                RibbonRendererId = ribbonRendererId, SpriteRendererId = spriteRendererId,
+                UvSettings = uvSettings, CurveSettings = curveSettings });
     }
 
     public static JsonElement Encode(ParticleTopologySettings? settings)
@@ -379,6 +442,8 @@ public static class ParticleTopology
         if (settings.SpatialSettings is { } spatial) CpuTopologySpatialSettings.Validate(spatial);
         if (settings.ShortestPathSettings is { } shortestPath) CpuTopologyShortestPathSettings.Validate(shortestPath);
         if (settings.NeighborPropagationSettings is { } neighborProp) CpuTopologyNeighborPropagationSettings.Validate(neighborProp);
+        if (settings.UvSettings is { } uv) ParticleRibbonUvSettings.Validate(uv);
+        if (settings.CurveSettings is { } curve) ParticleRibbonCurveSettings.Validate(curve);
         if (settings.SuspendedRibbon is { } suspended)
         {
             if (settings.Version != CurrentVersion || settings.TopologyId == Guid.Empty ||

@@ -294,7 +294,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         !reader.readU32(reserved) || encodedHeaderSize != headerSize ||
         totalLength != byteCount || reserved != 0)
         return Result::InvalidBinary;
-    if ((formatVersion != 5 && formatVersion != 6 && formatVersion != 8) || packageVersion != 13)
+    if ((formatVersion != 5 && formatVersion != 6 && formatVersion != 8 && formatVersion != 9) || packageVersion != 13)
         return Result::UnsupportedBinary;
 
     try {
@@ -375,7 +375,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                 return Result::InvalidBinary;
             }
         }
-        if (formatVersion == 6 || formatVersion == 8)
+        if (formatVersion == 6 || formatVersion == 8 || formatVersion == 9)
         {
             if (!reader.readBoolean(package.dynamicEmissionKeepAlive))
                 return Result::InvalidBinary;
@@ -388,7 +388,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             }
             if (formatVersion == 6 && !anyDynamic) return Result::InvalidBinary;
         }
-        if (formatVersion == 8)
+        if (formatVersion == 8 || formatVersion == 9)
         {
             const auto readDouble = [&](double& value) {
                 auto bits = std::uint64_t{};
@@ -420,9 +420,25 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                         reader.readU32(key.interpolation) && key.interpolation <= 2;
                 }))
                     return false;
-                return reader.readGuid(entry.materialResourceId) &&
-                    reader.readString(entry.materialBinding) &&
-                    entry.materialBinding.size() <= 2048;
+                if (!reader.readGuid(entry.materialResourceId) ||
+                    !reader.readString(entry.materialBinding) ||
+                    entry.materialBinding.size() > 2048)
+                    return false;
+                if (formatVersion >= 9)
+                {
+                    if (!reader.readU8(entry.uvMode) || entry.uvMode > 3 ||
+                        !readDouble(entry.uvTileLength) || entry.uvTileLength <= 0.0 ||
+                        !readDouble(entry.uvHeadLength) || entry.uvHeadLength < 0.0 ||
+                        !readDouble(entry.uvHeadEnd) || entry.uvHeadEnd < 0.0 || entry.uvHeadEnd > 1.0 ||
+                        !readDouble(entry.uvTailLength) || entry.uvTailLength < 0.0 ||
+                        !readDouble(entry.uvTailStart) || entry.uvTailStart < 0.0 || entry.uvTailStart > 1.0 ||
+                        entry.uvHeadEnd > entry.uvTailStart ||
+                        !reader.readBoolean(entry.curveEnabled) ||
+                        !reader.readU32(entry.curveSubdivisions) ||
+                        entry.curveSubdivisions < 1 || entry.curveSubdivisions > 16)
+                        return false;
+                }
+                return true;
             }))
                 return Result::InvalidBinary;
         }
@@ -843,7 +859,7 @@ static auto loadCpuRibbonPrivatePackageImpl(const std::uint8_t* bytes, std::size
             }
             std::memcpy(&descriptor.trailMinDistance, &distanceBits, sizeof(distanceBits));
             if (descriptor.trailMaxParticles == 0 || descriptor.trailMaxParticles > 64 ||
-                descriptor.trailMaxPoints < 2 || descriptor.trailMaxPoints > 8 ||
+                descriptor.trailMaxPoints < 2 || descriptor.trailMaxPoints > 256 ||
                 !std::isfinite(descriptor.trailMinDistance) ||
                 descriptor.trailMinDistance < 0.0001 || descriptor.trailMinDistance > 10000)
             {
@@ -1304,7 +1320,7 @@ static auto loadCpuRibbonEffectEntries(const std::uint8_t* bytes, std::size_t by
                 }
                 std::memcpy(&descriptor.trailMinDistance, &distanceBits, sizeof(distanceBits));
                 if (descriptor.trailMaxParticles == 0 || descriptor.trailMaxParticles > 64 ||
-                    descriptor.trailMaxPoints < 2 || descriptor.trailMaxPoints > 8 ||
+                    descriptor.trailMaxPoints < 2 || descriptor.trailMaxPoints > 256 ||
                     !std::isfinite(descriptor.trailMinDistance) ||
                     descriptor.trailMinDistance < 0.0001 || descriptor.trailMinDistance > 10000)
                 {

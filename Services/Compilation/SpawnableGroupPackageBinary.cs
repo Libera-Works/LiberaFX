@@ -10,7 +10,7 @@ public static class SpawnableGroupPackageBinary
 {
     private const ushort FormatVersion = 5;
     private const ushort DynamicEmissionFormatVersion = 6;
-    private const ushort UnifiedRibbonFormatVersion = 8;
+    private const ushort UnifiedRibbonFormatVersion = 9;
     private const ushort HeaderSize = 24;
     private const int MaximumPackageBytes = 512 * 1024 * 1024;
     private const int MaximumBlobBytes = 256 * 1024 * 1024;
@@ -121,6 +121,14 @@ public static class SpawnableGroupPackageBinary
                 }
                 WriteGuid(writer, entry.MaterialResourceId);
                 WriteString(writer, entry.MaterialBinding ?? string.Empty);
+                writer.Write(entry.UvMode);
+                writer.Write(BitConverter.DoubleToInt64Bits(entry.UvTileLength));
+                writer.Write(BitConverter.DoubleToInt64Bits(entry.UvHeadLength));
+                writer.Write(BitConverter.DoubleToInt64Bits(entry.UvHeadEnd));
+                writer.Write(BitConverter.DoubleToInt64Bits(entry.UvTailLength));
+                writer.Write(BitConverter.DoubleToInt64Bits(entry.UvTailStart));
+                writer.Write(entry.CurveEnabled);
+                writer.Write(entry.CurveSubdivisions);
             }
         }
 
