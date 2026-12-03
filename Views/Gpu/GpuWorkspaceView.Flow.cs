@@ -275,6 +275,14 @@ public partial class GpuWorkspaceView : UserControl
                 panel.Children.Add(new TextBlock { Text = resourceText.Get("SharedRibbon.RendererTopology", linkedTopology.Id) });
             if ((flow.Kind is FlowKind.Spawn or FlowKind.Update) && step.Kernel is { } kernel)
             {
+                panel.Children.Add(new TextBlock
+                {
+                    Text = LocalizationService.Shared.Get(flow.Kind == FlowKind.Spawn
+                        ? "Cpu.Flow.SpawnDetail"
+                        : "Cpu.Flow.UpdateDetail"),
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
+                });
                 var openKernel = Button(LocalizationService.Shared.Get("Gpu.OpenKernel"), () =>
                 {
                     _selection = null;
