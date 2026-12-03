@@ -111,7 +111,27 @@ public partial class GraphEditorView : UserControl
             ZoomBy(shortcuts.Matches("graph.zoomIn", e) ? 1.25 : 1 / 1.25);
             e.Handled = true;
         }
+        else if (e.KeyModifiers == KeyModifiers.None && !graph.IsReadOnly &&
+                 TryGetQuickMathKind(e.Key) is { } mathKind && graph.CanCreateNode(mathKind, out _))
+        {
+            var center = new Point(
+                (GraphScrollViewer.Offset.X + GraphScrollViewer.Viewport.Width / 2) / _zoom - _graphOrigin.X,
+                (GraphScrollViewer.Offset.Y + GraphScrollViewer.Viewport.Height / 2) / _zoom - _graphOrigin.Y);
+            var pos = _lastGraphPointer ?? center;
+            graph.RunAuthoringAction(() =>
+                graph.CreateNode(mathKind, pos.X, pos.Y, GraphPolymorphism.TryFamily(mathKind, out _)));
+            e.Handled = true;
+        }
     }
+
+    private static GraphNodeKind? TryGetQuickMathKind(Key key) => key switch
+    {
+        Key.Add => GraphNodeKind.Add,
+        Key.Subtract => GraphNodeKind.Subtract,
+        Key.Multiply or Key.X => GraphNodeKind.Multiply,
+        Key.Divide or Key.OemQuestion => GraphNodeKind.Divide,
+        _ => null
+    };
 
     private NodeCatalogEntryViewModel[]? _searchEntries;
 
@@ -139,9 +159,18 @@ public partial class GraphEditorView : UserControl
         e.Handled = true;
     }
 
-    private void ShowNodeSearch(Point position, string? initialText = null)
+    private (GraphNodeViewModel Source, string? SourcePortId)? _pendingSearchConnection;
+
+    internal void ShowNodeSearchForPendingOutput(GraphNodeViewModel source, string? sourcePortId, Point position)
+    {
+        _pendingSearchConnection = (source, sourcePortId);
+        ShowNodeSearch(position, keepPendingConnection: true);
+    }
+
+    private void ShowNodeSearch(Point position, string? initialText = null, bool keepPendingConnection = false)
     {
         if (DataContext is GraphWorkspaceViewModel { IsReadOnly: true }) return;
+        if (!keepPendingConnection) _pendingSearchConnection = null;
         _nodeSearchPosition = position;
         _searchEntries = BuildNodeSearchEntries();
         if (!string.IsNullOrEmpty(initialText))
@@ -153,6 +182,8 @@ public partial class GraphEditorView : UserControl
             RefreshNodeSearch();
         else
             NodeSearchBox.Text = string.Empty;
+        NodeSearchPopup.Closed -= OnNodeSearchPopupClosed;
+        NodeSearchPopup.Closed += OnNodeSearchPopupClosed;
         NodeSearchPopup.Placement = _lastGraphPointer.HasValue ? PlacementMode.Pointer : PlacementMode.Center;
         NodeSearchPopup.IsOpen = true;
         Dispatcher.UIThread.Post(() =>
@@ -162,6 +193,15 @@ public partial class GraphEditorView : UserControl
         });
     }
 
+    private void OnNodeSearchPopupClosed(object? sender, EventArgs e)
+    {
+        if (_pendingSearchConnection is not null)
+        {
+            _pendingSearchConnection = null;
+            (DataContext as GraphWorkspaceViewModel)?.CancelConnection();
+        }
+    }
+
     private NodeCatalogEntryViewModel[] BuildNodeSearchEntries()
     {
         var workspace = DataContext as GraphWorkspaceViewModel;
@@ -169,13 +209,61 @@ public partial class GraphEditorView : UserControl
         var allowedKinds = workspace?.CreatableNodeKinds();
         var definitions = (workspace?.AvailableNodeDefinitions ?? GraphNodeDefinition.Core)
             .Where(definition => !GraphPolymorphism.IsHiddenVariant(definition.Kind) &&
-                                 (allowedKinds is null || allowedKinds.Contains(definition.Kind)))
-            .Select(definition => new NodeCatalogEntryViewModel(definition, projectName));
-        var groups = (workspace is null || workspace.CanCreateNode(GraphNodeKind.GraphGroup, out _)
+                                 (allowedKinds is null || allowedKinds.Contains(definition.Kind)));
+        if (_pendingSearchConnection is { } pending && workspace is not null)
+        {
+            var conversions = new GraphConversionRegistry(workspace.AvailableNodeDefinitions);
+            definitions = definitions.Where(definition => CanConnectToDefinition(workspace, pending.Source, pending.SourcePortId, definition, conversions));
+        }
+        var definitionEntries = definitions.Select(definition => new NodeCatalogEntryViewModel(definition, projectName));
+        var groups = _pendingSearchConnection is null && (workspace is null || workspace.CanCreateNode(GraphNodeKind.GraphGroup, out _))
             ? workspace?.GroupAssets?.Assets
                 .Select(asset => new NodeCatalogEntryViewModel(asset, workspace?.GroupAssets))
-            : null) ?? [];
-        return [.. definitions, .. groups];
+            : null;
+        return [.. definitionEntries, .. (groups ?? [])];
+    }
+
+    private static bool CanConnectToDefinition(
+        GraphWorkspaceViewModel workspace,
+        GraphNodeViewModel source,
+        string? sourcePortId,
+        GraphNodeDefinition target,
+        GraphConversionRegistry conversions)
+    {
+        if (target.Kind.Value is "Reroute" or "NamedRerouteDeclaration")
+            return true;
+        var hasLegacyInput = target.InputPorts is null && target.Kind != GraphNodeKind.Comment &&
+            target.Kind.Value is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool" or "Signal");
+        var srcCategory = source.Definition.GetOutputPortCategory(sourcePortId);
+        var srcType = source.Definition.GetOutputPortType(sourcePortId) ?? source.PortType;
+        if (source.IsAnyReroute)
+        {
+            return target.InputPorts is { Count: > 0 } || hasLegacyInput;
+        }
+        if (target.InputPorts is { Count: > 0 } inputs)
+        {
+            return inputs.Any(port =>
+            {
+                var dstCategory = target.GetInputPortCategory(port.Id);
+                var dstType = target.GetInputPortType(port.Id) ?? target.PortType;
+                return dstCategory == srcCategory &&
+                    (dstType == srcType ||
+                     source.IsPolymorphic ||
+                     GraphPolymorphism.TryFamily(target.Kind, out _) ||
+                     (srcCategory == GraphPortCategory.Parameter &&
+                      conversions.Resolve(srcType, dstType).Status == GraphConversionStatus.Unique));
+            });
+        }
+        if (hasLegacyInput)
+        {
+            return target.PortCategory == srcCategory &&
+                   (target.PortType == srcType ||
+                    source.IsPolymorphic ||
+                    GraphPolymorphism.TryFamily(target.Kind, out _) ||
+                    (srcCategory == GraphPortCategory.Parameter &&
+                     conversions.Resolve(srcType, target.PortType).Status == GraphConversionStatus.Unique));
+        }
+        return false;
     }
 
     private void OnNodeSearchTextChanged(object? sender, TextChangedEventArgs e) => RefreshNodeSearch();
@@ -226,8 +314,24 @@ public partial class GraphEditorView : UserControl
     {
         if (DataContext is not GraphWorkspaceViewModel graph ||
             NodeSearchResults.SelectedItem is not NodeCatalogEntryViewModel entry) return;
-        AddCatalogEntryAt(graph, entry, _nodeSearchPosition);
+        var pending = _pendingSearchConnection;
+        _pendingSearchConnection = null;
+        var created = AddCatalogEntryAt(graph, entry, _nodeSearchPosition);
         NodeSearchPopup.IsOpen = false;
+        if (created is not null && pending is { } connection)
+        {
+            var targetPortId = created.Definition.InputPorts?
+                .Select(port => port.Id)
+                .FirstOrDefault(portId => graph.CanConnectNodes(connection.Source, created, out _, portId,
+                    connection.SourcePortId, replaceExisting: true, allowAutoConversion: true));
+            if (targetPortId is not null || created.Definition.InputPorts is null)
+            {
+                graph.RunAuthoringAction(() =>
+                    graph.TryConnectNodes(connection.Source, created, out _, targetPortId,
+                        connection.SourcePortId, replaceExisting: true, allowAutoConversion: true));
+            }
+            graph.CancelConnection();
+        }
     }
 
     private void OnToggleBreakpointClick(object? sender, RoutedEventArgs e)

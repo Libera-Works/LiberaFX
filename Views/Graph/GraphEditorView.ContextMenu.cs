@@ -65,13 +65,14 @@ public partial class GraphEditorView : UserControl
         }
     }
 
-    private void AddCatalogEntryAt(GraphWorkspaceViewModel graph, NodeCatalogEntryViewModel entry, Point position)
+    private GraphNodeViewModel? AddCatalogEntryAt(GraphWorkspaceViewModel graph, NodeCatalogEntryViewModel entry, Point position)
     {
+        GraphNodeViewModel? created = null;
         try
         {
-            if (entry.GroupAssetId is { } id) graph.CreateGroupAssetNode(id, position.X, position.Y);
+            if (entry.GroupAssetId is { } id) created = graph.CreateGroupAssetNode(id, position.X, position.Y);
             else if (GraphNodeDefinition.TryFind(entry.KindName, out var definition, graph.AvailableNodeDefinitions))
-                graph.CreateNode(definition!.Kind, position.X, position.Y, entry.IsPolymorphic);
+                created = graph.CreateNode(definition!.Kind, position.X, position.Y, entry.IsPolymorphic);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
                                    InvalidOperationException or ArgumentException)
@@ -79,6 +80,7 @@ public partial class GraphEditorView : UserControl
             graph.ReportStatus(ex.Message);
         }
         Focus();
+        return created;
     }
 
     private void OnAddRerouteClick(object? sender, RoutedEventArgs e)

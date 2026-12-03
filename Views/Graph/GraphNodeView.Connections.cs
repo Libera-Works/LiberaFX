@@ -118,6 +118,10 @@ public partial class GraphNodeView : UserControl
             input.Node.Workspace.RunAuthoringAction(() =>
                 input.Node.Workspace.CompleteConnection(input.Node, input.PortId, sourcePortId));
         }
+        else if (moved && !source.Workspace.IsReadOnly && this.FindAncestorOfType<GraphEditorView>() is { } editor)
+        {
+            editor.ShowNodeSearchForPendingOutput(source, sourcePortId, editor.ToGraphPoint(position));
+        }
         else if (moved)
         {
             source.Workspace.CancelConnection();
