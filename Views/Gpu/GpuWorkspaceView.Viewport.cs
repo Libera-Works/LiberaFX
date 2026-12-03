@@ -170,31 +170,29 @@ public partial class GpuWorkspaceView : UserControl
                 SelectVisualNode(rerouteId);
             };
         }
-        if (_stageInput is { } inputCard)
+        foreach (var wire in _inputWires)
         {
-            foreach (var wire in _inputWires)
+            if (FindStageInputCard(wire.Key) is not { } inputCard ||
+                !inputCard.Anchors.TryGetValue(wire.Key, out var startAnchor) ||
+                wire.Input >= wire.Target.InputAnchors.Length) continue;
+            var start = inputCard.CanvasPosition + (Vector)startAnchor;
+            var end = wire.Target.CanvasPosition + (Vector)wire.Target.InputAnchors[wire.Input];
+            if (!IsNearBezier(canvasPoint, start, end)) continue;
+            var srcNodeId = wire.Target.Model.Inputs.ElementAtOrDefault(wire.Input);
+            if (string.IsNullOrEmpty(srcNodeId)) continue;
+            var srcNode = k.Nodes.FirstOrDefault(n => n.Id == srcNodeId);
+            if (srcNode is null) continue;
+            var dstId = wire.Target.Model.Id;
+            var dstInput = wire.Input;
+            return () =>
             {
-                if (!inputCard.Anchors.TryGetValue(wire.Key, out var startAnchor) ||
-                    wire.Input >= wire.Target.InputAnchors.Length) continue;
-                var start = inputCard.CanvasPosition + (Vector)startAnchor;
-                var end = wire.Target.CanvasPosition + (Vector)wire.Target.InputAnchors[wire.Input];
-                if (!IsNearBezier(canvasPoint, start, end)) continue;
-                var srcNodeId = wire.Target.Model.Inputs.ElementAtOrDefault(wire.Input);
-                if (string.IsNullOrEmpty(srcNodeId)) continue;
-                var srcNode = k.Nodes.FirstOrDefault(n => n.Id == srcNodeId);
-                if (srcNode is null) continue;
-                var dstId = wire.Target.Model.Id;
-                var dstInput = wire.Input;
-                return () =>
-                {
-                    var rerouteId = "n_" + Guid.NewGuid().ToString("N");
-                    vm.Edit(
-                        new GpuEdit { Action = "add", KernelId = k.Id, Position = new(graphPosition.X - 28, graphPosition.Y - 14),
-                            Node = new GpuNode { Id = rerouteId, Op = GpuOp.Reroute, Type = srcNode.Type, Inputs = [srcNode.Id] } },
-                        new GpuEdit { Action = "connect", KernelId = k.Id, NodeId = dstId, SourceId = rerouteId, Input = dstInput });
-                    SelectVisualNode(rerouteId);
-                };
-            }
+                var rerouteId = "n_" + Guid.NewGuid().ToString("N");
+                vm.Edit(
+                    new GpuEdit { Action = "add", KernelId = k.Id, Position = new(graphPosition.X - 28, graphPosition.Y - 14),
+                        Node = new GpuNode { Id = rerouteId, Op = GpuOp.Reroute, Type = srcNode.Type, Inputs = [srcNode.Id] } },
+                    new GpuEdit { Action = "connect", KernelId = k.Id, NodeId = dstId, SourceId = rerouteId, Input = dstInput });
+                SelectVisualNode(rerouteId);
+            };
         }
         if (_stageOutput is { } stage)
         {
@@ -203,7 +201,7 @@ public partial class GpuWorkspaceView : UserControl
                 if (!stage.Anchors.TryGetValue(wire.Attribute, out var endAnchor)) continue;
                 Point? startPoint = wire.Source is not null
                     ? wire.Source.CanvasPosition + (Vector)wire.Source.OutputAnchor
-                    : wire.StageInputKey is not null && _stageInput is { } inCard &&
+                    : wire.StageInputKey is not null && FindStageInputCard(wire.StageInputKey) is { } inCard &&
                       inCard.Anchors.TryGetValue(wire.StageInputKey, out var startAnchor)
                         ? inCard.CanvasPosition + (Vector)startAnchor
                         : null;

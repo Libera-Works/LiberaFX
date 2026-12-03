@@ -51,13 +51,19 @@ public partial class GpuWorkspaceView
 
     private static bool IsStageInputNode(GpuNode node) =>
         (node.Op == GpuOp.ReadAttribute && node.Attribute is not null) ||
-        (node.Op == GpuOp.ReadUniform && node.Uniform is "deltaTime" or "time" or "emitterPosition" or "particleId" or
-            "emitterRow0" or "emitterRow1" or "emitterRow2" or "emitterRow3");
+        (node.Op == GpuOp.ReadUniform && node.Uniform is "deltaTime" or "time" or "emitterPosition" or "emitterDeltaPosition" or "particleId" or
+            "emitterRow0" or "emitterRow1" or "emitterRow2" or "emitterRow3" or
+            "emitterDeltaRow0" or "emitterDeltaRow1" or "emitterDeltaRow2" or "emitterDeltaRow3");
 
     private StageCardVisual? _stageOutput;
     private StageCardVisual? _stageInput;
+    private StageCardVisual? _emitterInput;
     private readonly Dictionary<string, Point> _stageOutputPositions = [];
     private readonly Dictionary<string, Point> _stageInputPositions = [];
+    private readonly Dictionary<string, Point> _emitterInputPositions = [];
+    private StageCardVisual? FindStageInputCard(string key) =>
+        _stageInput?.Pins.ContainsKey(key) == true ? _stageInput :
+        _emitterInput?.Pins.ContainsKey(key) == true ? _emitterInput : null;
     private (StageCardVisual Card, Dictionary<string, Point> Store, IPointer Pointer, Point Start, Point Original)? _stageCardDrag;
     private (string Key, bool IsUniform, GpuType Type, Button Pin, IPointer Pointer, GpuConnectionCurve Preview, Point Start, Point Latest)? _stageInputDrag;
     private readonly List<OutputWireVisual> _outputWires = [];
@@ -84,6 +90,11 @@ public partial class GpuWorkspaceView
         {
             NodeCanvas.Children.Remove(_stageInput.Border);
             _stageInput = null;
+        }
+        if (_emitterInput is not null)
+        {
+            NodeCanvas.Children.Remove(_emitterInput.Border);
+            _emitterInput = null;
         }
         foreach (var wire in _outputWires)
         {
@@ -160,7 +171,7 @@ public partial class GpuWorkspaceView
         foreach (var attr in activeAttrs)
         {
             var pin = PortButton("gpu-stage-output-" + attr.Id);
-            pin.Background = TypeBrush(attr.Type);
+            pin.Foreground = TypeBrush(attr.Type);
             var attrId = attr.Id;
             pin.Click += (_, _) => Run(() =>
             {
@@ -263,15 +274,7 @@ public partial class GpuWorkspaceView
 
     private void RebuildStageInput(GpuWorkspaceViewModel vm, KernelGraph k)
     {
-        var panel = new StackPanel { Spacing = 4 };
-        panel.Children.Add(new TextBlock
-        {
-            Text = LocalizationService.Shared.Get("Gpu.StageInput"),
-            FontWeight = FontWeight.SemiBold,
-            Margin = new Thickness(4, 2)
-        });
-        var pins = new Dictionary<string, (Button Pin, GpuType Type)>();
-        var items = new List<(string Key, string Label, GpuType Type, bool IsUniform)>();
+        var particleItems = new List<(string Key, string Label, GpuType Type, bool IsUniform)>();
         foreach (var attr in vm.State.Program.Attributes)
         {
             if (attr.Id is "Alive" or "Custom0" or "Custom1" or "Custom2" &&
@@ -281,28 +284,82 @@ public partial class GpuWorkspaceView
             {
                 continue;
             }
-            items.Add((attr.Id, AttributePinLabel(attr.Id), attr.Type, false));
+            particleItems.Add((attr.Id, AttributePinLabel(attr.Id), attr.Type, false));
         }
-        items.Add(("deltaTime", "DeltaTime", GpuType.Float, true));
-        items.Add(("time", "Time", GpuType.Float, true));
-        items.Add(("emitterPosition", "Emitter Position", GpuType.Float3, true));
-        items.Add(("emitterDeltaPosition", "Emitter Delta Position", GpuType.Float3, true));
-        items.Add(("particleId", "Particle ID", GpuType.Float, true));
+        particleItems.Add(("particleId", "Particle ID", GpuType.Float, true));
+
+        var emitterItems = new List<(string Key, string Label, GpuType Type, bool IsUniform)>
+        {
+            ("deltaTime", "DeltaTime", GpuType.Float, true),
+            ("time", "Time", GpuType.Float, true),
+            ("emitterPosition", "Emitter Position", GpuType.Float3, true),
+            ("emitterDeltaPosition", "Emitter Delta Position", GpuType.Float3, true)
+        };
         for (var row = 0; row < 4; row++)
         {
             var key = $"emitterRow{row}";
-            items.Add((key, LocalizationService.Shared.Get("Gpu.Uniform." + key), GpuType.Float4, true));
+            emitterItems.Add((key, LocalizationService.Shared.Get("Gpu.Uniform." + key), GpuType.Float4, true));
         }
         for (var row = 0; row < 4; row++)
         {
             var key = $"emitterDeltaRow{row}";
-            items.Add((key, $"Emitter Delta Row {row}", GpuType.Float4, true));
+            emitterItems.Add((key, $"Emitter Delta Row {row}", GpuType.Float4, true));
         }
 
+        var minX = _nodeVisuals.Values.Select(v => v.Position.X).DefaultIfEmpty(300).Min();
+        var minY = _nodeVisuals.Values.Select(v => v.Position.Y).DefaultIfEmpty(40).Min();
+        var particlePos = _stageInputPositions.TryGetValue(k.Id, out var savedParticlePos) ? savedParticlePos : new Point(minX - 270, minY);
+        var emitterPos = _emitterInputPositions.TryGetValue(k.Id, out var savedEmitterPos) ? savedEmitterPos : new Point(minX - 270, minY + 340);
+
+        _stageInput = BuildStageInputCard(vm, k, LocalizationService.Shared.GetOrDefault("Gpu.ParticleStageInput", "Particle Stage Input"),
+            "gpu-stage-input", particleItems, particlePos, _stageInputPositions);
+        _emitterInput = BuildStageInputCard(vm, k, LocalizationService.Shared.GetOrDefault("Gpu.EmitterStateInput", "Emitter State Input"),
+            "gpu-emitter-input", emitterItems, emitterPos, _emitterInputPositions);
+
+        var modelsById = k.Nodes.ToDictionary(n => n.Id);
+        foreach (var n in k.Nodes)
+        {
+            if (IsStageInputNode(n) || !_nodeVisuals.TryGetValue(n.Id, out var target)) continue;
+            for (var input = 0; input < n.Inputs.Count; input++)
+            {
+                if (!modelsById.TryGetValue(n.Inputs[input], out var src) || !IsStageInputNode(src)) continue;
+                var key = src.Op == GpuOp.ReadUniform ? src.Uniform! : src.Attribute!;
+                if (FindStageInputCard(key) is null) continue;
+                var curve = new GpuConnectionCurve
+                {
+                    Width = NodeCanvas.Width,
+                    Height = NodeCanvas.Height,
+                    Stroke = TypeBrush(src.Type),
+                    StrokeThickness = 2,
+                    IsHitTestVisible = false
+                };
+                _inputWires.Add(new InputWireVisual(key, target, input, curve));
+                NodeCanvas.Children.Insert(1, curve);
+            }
+        }
+    }
+
+    private StageCardVisual BuildStageInputCard(
+        GpuWorkspaceViewModel vm,
+        KernelGraph k,
+        string title,
+        string cardTag,
+        List<(string Key, string Label, GpuType Type, bool IsUniform)> items,
+        Point pos,
+        Dictionary<string, Point> positionStore)
+    {
+        var panel = new StackPanel { Spacing = 4 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontWeight = FontWeight.SemiBold,
+            Margin = new Thickness(4, 2)
+        });
+        var pins = new Dictionary<string, (Button Pin, GpuType Type)>();
         foreach (var (key, labelText, type, isUniform) in items)
         {
             var pin = PortButton("gpu-stage-input-" + key);
-            pin.Background = TypeBrush(type);
+            pin.Foreground = TypeBrush(type);
             var capturedKey = key;
             var capturedType = type;
             var capturedUniform = isUniform;
@@ -379,9 +436,6 @@ public partial class GpuWorkspaceView
             pins[key] = (pin, type);
         }
 
-        var minX = _nodeVisuals.Values.Select(v => v.Position.X).DefaultIfEmpty(300).Min();
-        var minY = _nodeVisuals.Values.Select(v => v.Position.Y).DefaultIfEmpty(40).Min();
-        var pos = _stageInputPositions.TryGetValue(k.Id, out var savedPos) ? savedPos : new Point(minX - 270, minY);
         var border = new Border
         {
             Width = 225,
@@ -391,36 +445,15 @@ public partial class GpuWorkspaceView
             Background = this.FindResource("EffectSurfaceBrush") as IBrush ?? Brushes.DimGray,
             BorderBrush = this.FindResource("EffectBorderBrush") as IBrush ?? Brushes.Gray,
             BorderThickness = new Thickness(1.5),
-            Tag = "gpu-stage-input"
+            Tag = cardTag
         };
-        _stageInput = new StageCardVisual(border, pins, pos) { CanvasOrigin = _viewport.Origin };
-        border.RenderTransform = _stageInput.Translation;
-        _stageInput.SyncTransform();
-        AttachStageCardDrag(_stageInput, _stageInputPositions, k.Id);
+        var card = new StageCardVisual(border, pins, pos) { CanvasOrigin = _viewport.Origin };
+        border.RenderTransform = card.Translation;
+        card.SyncTransform();
+        AttachStageCardDrag(card, positionStore, k.Id);
         border.SizeChanged += (_, _) => { _anchorsDirty = true; ScheduleFrame(); };
         NodeCanvas.Children.Add(border);
-
-        var modelsById = k.Nodes.ToDictionary(n => n.Id);
-        foreach (var n in k.Nodes)
-        {
-            if (IsStageInputNode(n) || !_nodeVisuals.TryGetValue(n.Id, out var target)) continue;
-            for (var input = 0; input < n.Inputs.Count; input++)
-            {
-                if (!modelsById.TryGetValue(n.Inputs[input], out var src) || !IsStageInputNode(src)) continue;
-                var key = src.Op == GpuOp.ReadUniform ? src.Uniform! : src.Attribute!;
-                if (!pins.ContainsKey(key)) continue;
-                var curve = new GpuConnectionCurve
-                {
-                    Width = NodeCanvas.Width,
-                    Height = NodeCanvas.Height,
-                    Stroke = TypeBrush(src.Type),
-                    StrokeThickness = 2,
-                    IsHitTestVisible = false
-                };
-                _inputWires.Add(new InputWireVisual(key, target, input, curve));
-                NodeCanvas.Children.Insert(1, curve);
-            }
-        }
+        return card;
     }
 
     private string EnsureStageInputNode(GpuWorkspaceViewModel vm, KernelGraph k, string key, bool isUniform, GpuType type)
@@ -429,8 +462,9 @@ public partial class GpuWorkspaceView
             isUniform ? n.Op == GpuOp.ReadUniform && n.Uniform == key : n.Op == GpuOp.ReadAttribute && n.Attribute == key);
         if (existing is not null) return existing.Id;
         var id = "n_" + Guid.NewGuid().ToString("N");
-        var pos = _stageInput is not null
-            ? new GpuPosition(_stageInput.Position.X + 240, _stageInput.Position.Y + (k.Nodes.Count % 6) * 45)
+        var sourceCard = FindStageInputCard(key) ?? _stageInput;
+        var pos = sourceCard is not null
+            ? new GpuPosition(sourceCard.Position.X + 240, sourceCard.Position.Y + (k.Nodes.Count % 6) * 45)
             : new GpuPosition(80, 80);
         vm.Edit(new GpuEdit
         {
@@ -486,7 +520,7 @@ public partial class GpuWorkspaceView
 
     private void UpdateStageOutputAnchors()
     {
-        foreach (var card in new[] { _stageOutput, _stageInput })
+        foreach (var card in new[] { _stageOutput, _stageInput, _emitterInput })
         {
             if (card is null) continue;
             card.CanvasOrigin = _viewport.Origin;
@@ -509,7 +543,7 @@ public partial class GpuWorkspaceView
                 if (!stage.Anchors.TryGetValue(wire.Attribute, out var endAnchor)) continue;
                 Point? startPoint = wire.Source is not null
                     ? wire.Source.CanvasPosition + (Vector)wire.Source.OutputAnchor
-                    : wire.StageInputKey is not null && _stageInput is { } inputCard &&
+                    : wire.StageInputKey is not null && FindStageInputCard(wire.StageInputKey) is { } inputCard &&
                       inputCard.Anchors.TryGetValue(wire.StageInputKey, out var startAnchor)
                         ? inputCard.CanvasPosition + (Vector)startAnchor
                         : null;
@@ -521,19 +555,17 @@ public partial class GpuWorkspaceView
                 }
             }
         }
-        if (_stageInput is { } inputStage)
+        foreach (var wire in _inputWires)
         {
-            foreach (var wire in _inputWires)
+            if (FindStageInputCard(wire.Key) is { } inputStage &&
+                inputStage.Anchors.TryGetValue(wire.Key, out var startAnchor) &&
+                wire.Input < wire.Target.InputAnchors.Length)
             {
-                if (inputStage.Anchors.TryGetValue(wire.Key, out var startAnchor) &&
-                    wire.Input < wire.Target.InputAnchors.Length)
-                {
-                    wire.Curve.Width = NodeCanvas.Width;
-                    wire.Curve.Height = NodeCanvas.Height;
-                    wire.Curve.SetEndpoints(
-                        inputStage.CanvasPosition + (Vector)startAnchor,
-                        wire.Target.CanvasPosition + (Vector)wire.Target.InputAnchors[wire.Input]);
-                }
+                wire.Curve.Width = NodeCanvas.Width;
+                wire.Curve.Height = NodeCanvas.Height;
+                wire.Curve.SetEndpoints(
+                    inputStage.CanvasPosition + (Vector)startAnchor,
+                    wire.Target.CanvasPosition + (Vector)wire.Target.InputAnchors[wire.Input]);
             }
         }
     }
