@@ -9,6 +9,7 @@ title: リリースノート
 
 | バージョン | 公開日 | 主な変更 |
 | --- | --- | --- |
+| [2026.12.280 Preview](releases/2026.12.280.md) | 2026-12-03 | 変換ノード自動挿入とインライン編集、リボン UV モード＆カーブ補間、トポロジ DAG のワイヤー切断・複数親・半自動/整列レイアウト、編集可能な `World CPU/GPU Particle`（`#92`）、`Ease` ノード（31種）、UE 5.7 `UnrealGame` Win64 バイナリプラグイン対応。 |
 | [2026.11.191 Preview](releases/2026.11.191.md) | 2026-11-30 | CPU パーティクルのマルチ Renderer Flow・自動ピン公開と Renderer 名付きピンラベル、`rendererTarget` 定義と `CpuParticleSpriteAnimationDraw` 分離、`CpuParticleEmitterInput` / `Delta Matrix` / Signal `Burst` 整理、Solo/Mute 表示フィルタリング。 |
 | [2026.11.169 Preview](releases/2026.11.169.md) | 2026-11-29 | Named Reroute ノード、CPU パーティクルモジュール（`Integrate Motion`・`Radial Velocity`・`Normalize Age`）、`CpuParticleEmitterInput`、メッシュ頂点/サーフェスサンプリング、Runtime / SDK 共通化。 |
 | [2026.11.155 Preview](releases/2026.11.155.md) | 2026-11-29 | CPU/GPU ステージ入出力カード統一、動的カスタム属性（CPU 64・GPU 無制限）、GPU Inspector 統合とクイックサーチ、Warmup・GPU Initial Burst、F-Curve カラーバー、CPU/GPU リルート対応。 |
