@@ -539,6 +539,15 @@ internal static partial class CpuRibbonPackage
                     Connections = scope.Connections.Where(edge => edge != spriteMaterialEdge).ToArray()
                 };
             }
+            if (containerId is null && entries.All(entry => entry.ScopePath.Count == 0))
+            {
+                scope = scope with
+                {
+                    Nodes = scope.Nodes.Where(node =>
+                        !(node.Kind.Value == "OnStart" &&
+                          !scope.Connections.Any(edge => edge.SourceNodeId == node.Id || edge.TargetNodeId == node.Id))).ToArray()
+                };
+            }
             return scope;
         }
         return Transform(rootSnapshot, null);

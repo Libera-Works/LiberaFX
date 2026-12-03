@@ -226,9 +226,12 @@ internal static class ParticleTopologyGraphTests
             new(topo2, ParticleTopologyGraphNodeKind.Spatial, [], 0, 120) { Name = "SpatialNet" }
         ]);
         var rootSnap = workspace.CreateSnapshot();
+        var onStartDef = GraphNodeDefinition.Core.Single(d => d.Kind.Value == "OnStart");
+        var onStartNode = new GraphNodeSnapshot(Guid.NewGuid(), onStartDef.Kind, "On Start", 0, -120,
+            onStartDef.PortType, onStartDef.PortCategory);
         var updatedRoot = rootSnap with
         {
-            Nodes = rootSnap.Nodes.Select(n => n.Id == cpu.Id
+            Nodes = rootSnap.Nodes.Prepend(onStartNode).Select(n => n.Id == cpu.Id
                 ? n with
                 {
                     ChildGraph = updatedChild,
@@ -286,9 +289,12 @@ internal static class ParticleTopologyGraphTests
             new(topoId, ParticleTopologyGraphNodeKind.Chain, [], 0, 0) { Name = "Chain", Settings = primarySettings }
         ]);
         var rootSnap = workspace.CreateSnapshot();
+        var onStartDef = GraphNodeDefinition.Core.Single(d => d.Kind.Value == "OnStart");
+        var onStartNode = new GraphNodeSnapshot(Guid.NewGuid(), onStartDef.Kind, "On Start", 0, -120,
+            onStartDef.PortType, onStartDef.PortCategory);
         var updatedRoot = rootSnap with
         {
-            Nodes = rootSnap.Nodes.Select(n => n.Id == cpu.Id
+            Nodes = rootSnap.Nodes.Prepend(onStartNode).Select(n => n.Id == cpu.Id
                 ? n with
                 {
                     Parameters =
