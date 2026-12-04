@@ -11,10 +11,27 @@ class Page(HTMLParser):
         self.links = []
         self.ids = set()
         self.lang = None
+        self.cards = []
+        self.card_depth = 0
+        self.card_title_tag = None
         self.feed(text)
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        classes = attrs.get("class", "").split()
+        if tag == "div":
+            if self.card_depth:
+                self.card_depth += 1
+            elif "doc-card" in classes:
+                self.card_depth = 1
+                self.cards.append({"title_link": False, "code": False})
+        if self.card_depth:
+            if "doc-card-title" in classes:
+                self.card_title_tag = tag
+            if tag == "a" and self.card_title_tag and attrs.get("href"):
+                self.cards[-1]["title_link"] = True
+            if tag in ("pre", "code"):
+                self.cards[-1]["code"] = True
         if tag == "html":
             self.lang = attrs.get("lang")
         if "id" in attrs:
@@ -22,6 +39,14 @@ class Page(HTMLParser):
         for key in ("href", "src"):
             if attrs.get(key):
                 self.links.append(attrs[key])
+
+    def handle_endtag(self, tag):
+        if tag == self.card_title_tag:
+            self.card_title_tag = None
+        if tag == "div" and self.card_depth:
+            self.card_depth -= 1
+            if not self.card_depth:
+                self.card_title_tag = None
 
 
 def main():
@@ -37,6 +62,11 @@ def main():
         expected = "ja" if name.startswith("ja/") else "en"
         if page.lang != expected:
             errors.append(f"{name}: expected language {expected}")
+        if name in ("index.html", "ja/index.html") and not page.cards:
+            errors.append(f"{name}: missing home navigation cards")
+        for index, card in enumerate(page.cards, 1):
+            if not card["title_link"] or card["code"]:
+                errors.append(f"{name}: navigation card {index} must render a title link, not a code block")
         for link in page.links:
             url = urlsplit(urljoin("https://documentation.invalid/LibraFX/" + name, link))
             if url.netloc != "documentation.invalid" or url.scheme not in ("http", "https"):

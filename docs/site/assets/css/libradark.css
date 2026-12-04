@@ -177,11 +177,13 @@ body {
   transform: translateY(-2px);
 }
 .doc-card-title {
+  margin: 0;
   font-weight: 700;
   font-size: 1.02rem;
   color: var(--libra-link);
 }
 .doc-card-desc {
+  margin: 0;
   font-size: .9rem;
   color: var(--libra-muted);
   line-height: 1.5;
