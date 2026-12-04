@@ -29,7 +29,7 @@ jobs:
           cp docs/site/assets/css/libradark.css pages-source/assets/css/
           cp Assets/Brand/LibraFx.ico pages-source/assets/libera-fx.ico
           cp docs/images/{afterimage-gate-editor,sprite-animation-en,sprite-animation-ja}.png pages-source/images/
-          cp docs/site/images/editor/{chat,content,crash-reports,engine-connection,f-curve,gpu-dsl,gpu-flow,gpu-kernel,history,inspector,live-game,log,node-list,outliner,profiler,revision-history,search,settings-appearance,settings-extensions,settings-inspectors,settings-projects,settings-servers,settings-shortcuts,sprite,startup,timeline,workspace}.png pages-source/images/editor/
+          cp docs/site/images/editor/{chat,content,crash-reports,engine-connection,f-curve,gpu-dsl,gpu-flow,gpu-kernel,history,inspector,live-game,log,node-list,outliner,profiler,revision-history,search,settings-appearance,settings-extensions,settings-inspectors,settings-projects,settings-servers,settings-shortcuts,sprite,startup,timeline,workspace,workspace-graph}.png pages-source/images/editor/
           cp docs/site/images/editor/cpu-particles-*.png pages-source/images/editor/
           cp docs/site/images/editor/fluid-2d-*.png pages-source/images/editor/
           cp docs/site/images/editor/procedural-model-flow-*.png pages-source/images/editor/

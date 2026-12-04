@@ -106,6 +106,11 @@ NOTES = {
     "CpuParticleSetMaterialVector2": ("Write a per-particle Vector2 value to a named material parameter.", "名前付きマテリアルパラメータにパーティクル単位の Vector2 値を書き込みます。"),
     "CpuParticleSetMaterialVector3": ("Write a per-particle Vector3 value to a named material parameter.", "名前付きマテリアルパラメータにパーティクル単位の Vector3 値を書き込みます。"),
     "CpuParticleSetMaterialVector4": ("Write a per-particle Vector4 value to a named material parameter.", "名前付きマテリアルパラメータにパーティクル単位の Vector4 値を書き込みます。"),
+    "TemporalPreviousFloat": ("Read the previous simulation frame's Float value from a host-side temporal snapshot.", "ホスト側の時間スナップショットから前フレームの Float 値を読み取ります。"),
+    "TemporalPreviousVector2": ("Read the previous simulation frame's Vector2 value from a host-side temporal snapshot.", "ホスト側の時間スナップショットから前フレームの Vector2 値を読み取ります。"),
+    "TemporalPreviousVector3": ("Read the previous simulation frame's Vector3 value from a host-side temporal snapshot.", "ホスト側の時間スナップショットから前フレームの Vector3 値を読み取ります。"),
+    "TemporalPreviousVector4": ("Read the previous simulation frame's Vector4 value from a host-side temporal snapshot.", "ホスト側の時間スナップショットから前フレームの Vector4 値を読み取ります。"),
+    "TemporalPreviousValid": ("Check whether a valid previous simulation frame value exists in the temporal snapshot.", "時間スナップショットに有効な前フレームの値が存在するか判定します。"),
 }
 
 
