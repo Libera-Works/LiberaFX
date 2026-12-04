@@ -34,7 +34,7 @@ static void AddLibraGpuRibbonScenePass(FRDGBuilder& graph,
 {
     check(IsInRenderingThread());
     if (!target || !owner->RibbonGuard || !owner->RibbonVertices ||
-        (indexed && (!owner->RibbonIndices || !owner->RibbonDrawArgs)) || capacity<=0 || capacity>256 ||
+        (indexed && (!owner->RibbonIndices || !owner->RibbonDrawArgs)) || capacity<=0 || capacity>int32(liberafx::gpu::OrderedRibbonWire::maxCapacity) ||
         !liberafx::gpu::captureGeneration(owner->ScopeEpoch).isCurrent() ||
         !liberafx::gpu::captureGeneration(owner->Epoch).isCurrent() ||
         (admission.origin && !admission.isCurrent()))
@@ -462,7 +462,7 @@ static auto RecordLibraGpuRibbonDraw(FRHICommandListImmediate& commands,
 {
     check(IsInRenderingThread());
     if (!owner->RibbonGuard || !owner->RibbonVertices || !owner->RibbonIndices || !owner->RibbonDrawArgs ||
-        capacity<=0 || capacity>256 ||
+        capacity<=0 || capacity>int32(liberafx::gpu::OrderedRibbonWire::maxCapacity) ||
         !liberafx::gpu::captureGeneration(owner->ScopeEpoch).isCurrent() ||
         !liberafx::gpu::captureGeneration(owner->Epoch).isCurrent())
     {

@@ -60,7 +60,7 @@ void MainCS(uint3 group : SV_GroupID)
     // Frozen candidates are immutable. Replays must not damage their receipt.
     if (FrameSelector[0] != 0u) return;
     if (any(group != 0u)) { if (Phase != 2u) FailReceipt(); return; }
-    if (Capacity == 0u || Capacity > 4096u || SpawnStart >= Capacity || SpawnCount > Capacity ||
+    if (Capacity == 0u || Capacity > 1000000u || SpawnStart >= Capacity || SpawnCount > Capacity ||
         ExpectedPasses == 0u || (Scope.x | Scope.y) == 0u || (Nonce.x | Nonce.y) == 0u ||
         (SourceSelector >> 1u) == 0u || (SourceSelector >> 1u) == 0x7fffffffu ||
         (Bootstrap != 0u && SourceSelector != 2u) || !Shapes())

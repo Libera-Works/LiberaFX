@@ -87,6 +87,7 @@ public static class RenderNodeSchema
     {
         ArgumentNullException.ThrowIfNull(baseDefinition);
         baseDefinition = ProceduralResourceSchema.Effective(baseDefinition, nodeParameters);
+        baseDefinition = Services.Gpu.GpuParticleEditorService.WithRendererMaterialLabels(baseDefinition, nodeParameters);
         if (!IsRenderNode(baseDefinition)) return baseDefinition;
 
         var schemaParameter = baseDefinition.Parameters.FirstOrDefault(parameter => parameter.Id == "materialSchema");

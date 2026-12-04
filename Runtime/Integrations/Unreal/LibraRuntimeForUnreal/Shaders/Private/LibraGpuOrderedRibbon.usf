@@ -8,7 +8,7 @@
 // (topology commit) then stage 2 (read-only topology consumer). No second
 // simulation, birth allocation, topology mutation or receipt commit in stage 2.
 // PRIVATE sequential-root policy, not inferred authored topology.
-// One serial invocation is deliberately bounded to 256 slots. No CPU particle
+// One serial invocation uses the validated particle capacity and GPU memory budget. No CPU particle
 // data, append-buffer overflow, global selector write or partial draw is used.
 struct RibbonParticle
 {
@@ -143,7 +143,7 @@ void MainCS(uint3 group : SV_GroupID)
     // Frozen candidates are write-once. A repeated dispatch cannot revoke a
     // selected mesh. Host must issue exactly one group.
     if (State[0] == 1u) return;
-    if (any(group != 0u) || Capacity == 0u || Capacity > 256u ||
+    if (any(group != 0u) || Capacity == 0u || Capacity > 1000000u ||
         Start >= Capacity || Count > Capacity || Bootstrap > 1u ||
 #if LIBRA_RIBBON_STAGE != 1
         (Planes != 1u && Planes != 2u) || !validWidthInput() ||

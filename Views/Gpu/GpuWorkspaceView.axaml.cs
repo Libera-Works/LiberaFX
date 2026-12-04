@@ -232,7 +232,7 @@ public partial class GpuWorkspaceView : UserControl
     private void Run(Action action)
     {
         try { action(); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or GpuValidationException or IOException or FormatException or OverflowException)
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or GpuValidationException or IOException or InvalidDataException or FormatException or OverflowException)
         { Status.Text = e is GpuValidationException gpu ? string.Join("\n", gpu.Diagnostics.Select(d => d.Message)) : e.Message; }
     }
     private void Refresh()

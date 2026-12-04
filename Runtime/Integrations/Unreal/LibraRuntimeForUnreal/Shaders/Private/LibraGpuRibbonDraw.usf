@@ -28,7 +28,7 @@ RibbonOutput MainVS(uint id:SV_VertexID)
     ParticleReceipt.GetDimensions(n,s); if(n!=9u || s!=4u) return o;
     ParticleSelector.GetDimensions(n,s); if(n!=1u || s!=4u) return o;
     if(MeshState[0]!=1u || ParticleReceipt[0]!=1u || ParticleSelector[0]!=Guard[3] ||
-       MeshState[10]!=Guard[3] || Capacity==0u || Capacity>256u ||
+       MeshState[10]!=Guard[3] || Capacity==0u || Capacity>1000000u ||
        MeshState[14]>(TrailPoints!=0u?Capacity*(TrailPoints-1u):Capacity-1u) || MeshState[15]<MeshState[14]*6u*Planes ||
        MeshState[15]>MeshState[14]*6u*Planes*(Profile!=0u?16u:1u) || MeshState[15]%(6u*Planes)!=0u ||
        MeshState[16]!=(TrailPoints!=0u?2u:1u) || MeshState[17]!=Capacity ||

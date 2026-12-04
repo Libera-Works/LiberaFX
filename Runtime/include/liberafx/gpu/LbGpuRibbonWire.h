@@ -2,13 +2,24 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 namespace liberafx::gpu {
 // PRIVATE wire policies: 1 sequential Chain, 2 per-particle position-history
 // Trail (explicit point cap). One root system, no authored branches,
 // group changes or parent inputs. Not a public asset/runtime capability.
 struct OrderedRibbonWire final {
-    static constexpr auto maxCapacity = std::uint32_t{256};
+    static constexpr auto maxCapacity = std::uint32_t{1000000};
+    static constexpr auto maxTrailPoints = std::uint32_t{1024};
+    static constexpr auto vertexCapacity(std::uint32_t capacity, std::uint32_t planes,
+        std::uint32_t profile, std::uint32_t trailPoints) noexcept -> std::uint32_t
+    {
+        if (capacity == 0 || capacity > maxCapacity || (planes != 1 && planes != 2) || profile > 1 ||
+            (trailPoints && (trailPoints < 2 || trailPoints > maxTrailPoints))) return 0;
+        const auto count = std::uint64_t{capacity} * (trailPoints ? trailPoints - 1 : 1) * 6 * planes * (profile ? 16 : 1);
+        // Each vertex occupies three float4 elements in the shader buffer.
+        return count <= std::numeric_limits<std::uint32_t>::max() / 3 ? static_cast<std::uint32_t>(count) : 0;
+    }
     static constexpr auto stateWords = std::size_t{20};
     static constexpr auto vertexStride = std::size_t{48}; // Three float4s.
     using State = std::array<std::uint32_t, stateWords>;
@@ -28,8 +39,7 @@ struct OrderedRibbonWire final {
             return scope!=0 && scope<=0x7fffffffffffffffull &&
                 nonce!=0 && nonce<=0x7fffffffffffffffull &&
                 (selector>>1)>=2 && (selector&1)==(((selector>>1)&1)^1) &&
-                capacity!=0 && capacity<=maxCapacity && (planes==1 || planes==2) && profile<=1 &&
-                (trailPoints==0 || (trailPoints>=2 && trailPoints<=8 && capacity<=64));
+                vertexCapacity(capacity,planes,profile,trailPoints)!=0;
         }
     };
     // Validation-only CPU mirror. Does NOT grant GPU acceptance or Host ACK.
@@ -44,8 +54,7 @@ struct OrderedRibbonWire final {
         std::uint32_t selector, std::uint32_t capacity, std::uint32_t planes=1,
         std::uint32_t profile=0, std::uint32_t trailPoints=0) noexcept -> bool
     {
-        if ((planes!=1 && planes!=2) || profile>1 ||
-            (trailPoints && (trailPoints<2 || trailPoints>8 || capacity>64)) ||
+        if (vertexCapacity(capacity,planes,profile,trailPoints)==0 ||
             capacity == 0 || capacity > maxCapacity || state[0] != 1 || receipt[0] != 1 ||
             (receipt[1] | receipt[2]) == 0 || receipt[2] > 0x7fffffffu ||
             receipt[4] > 0x7fffffffu || receipt[5] > capacity ||

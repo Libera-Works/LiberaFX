@@ -7,6 +7,13 @@ inline auto testGpuRibbonWire() -> bool
 {
     using Wire = liberafx::gpu::OrderedRibbonWire;
     const auto key=Wire::DisplayKey{7,19,5,4};
+    for (const auto capacity : {257u,4096u,100000u,Wire::maxCapacity})
+    {
+        auto larger=key; larger.capacity=capacity;
+        if (!larger.valid() || Wire::vertexCapacity(capacity,1,0,0)!=capacity*6u) return false;
+    }
+    if (Wire::vertexCapacity(Wire::maxCapacity,2,1,Wire::maxTrailPoints)!=0 ||
+        Wire::vertexCapacity(4096,2,1,16)!=4096u*2u*16u*15u*6u) return false;
     const auto guard=Wire::Guard{1,7,0,5,19,0,1,4};
     if (!key.valid() || !Wire::guardMatches(guard,key))
     {
@@ -35,7 +42,7 @@ inline auto testGpuRibbonWire() -> bool
                 return false;
             }
         }
-        for (auto capacity : {0u,257u,0xffffffffu})
+        for (auto capacity : {0u,Wire::maxCapacity+1u,0xffffffffu})
         {
             auto bad=key; bad.capacity=capacity;
             if (bad.valid())
@@ -181,8 +188,8 @@ inline auto testGpuRibbonWire() -> bool
             }
         }
     }
-    if (Wire::DisplayKey{7,19,5,65,1,0,8}.valid() || Wire::DisplayKey{7,19,5,4,1,0,1}.valid() ||
-        Wire::DisplayKey{7,19,5,4,1,0,9}.valid())
+    if (!Wire::DisplayKey{7,19,5,4096,1,0,16}.valid() || Wire::DisplayKey{7,19,5,4,1,0,1}.valid() ||
+        Wire::DisplayKey{7,19,5,4,1,0,Wire::maxTrailPoints+1}.valid())
     {
         return false;
     }

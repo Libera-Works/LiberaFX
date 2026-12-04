@@ -6,7 +6,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuRibbonIndexedLayoutTest,
 
 bool FLibraGpuRibbonIndexedLayoutTest::RunTest(const FString&)
 {
-    for (const auto capacity : {1u,2u,64u,256u})
+    for (const auto capacity : {1u,2u,64u,256u,4096u})
     {
         for (const auto planes : {1u,2u})
         {
@@ -15,11 +15,6 @@ bool FLibraGpuRibbonIndexedLayoutTest::RunTest(const FString&)
                 for (const auto points : {0u,2u,8u})
                 {
                     const auto count=LibraGpuPrivate::ribbonDrawVertexCapacity(capacity,planes,profile,points);
-                    if (points && capacity>64)
-                    {
-                        TestEqual(TEXT("Existing Trail capacity limit"),count,0u);
-                        continue;
-                    }
                     const auto expected=capacity*(points?points-1:1)*6*planes*(profile?16:1);
                     TestEqual(TEXT("Index count matches existing triangle soup allocation"),count,expected);
                     auto valid=true;
@@ -42,6 +37,8 @@ bool FLibraGpuRibbonIndexedLayoutTest::RunTest(const FString&)
     TestEqual(TEXT("No empty-capacity allocation"),LibraGpuPrivate::ribbonDrawVertexCapacity(0,1,0,0),0u);
     TestEqual(TEXT("No invalid plane allocation"),LibraGpuPrivate::ribbonDrawVertexCapacity(2,3,0,0),0u);
     TestEqual(TEXT("No invalid profile allocation"),LibraGpuPrivate::ribbonDrawVertexCapacity(2,1,2,0),0u);
-    TestEqual(TEXT("No unsupported history allocation"),LibraGpuPrivate::ribbonDrawVertexCapacity(2,1,0,9),0u);
+    TestEqual(TEXT("Extended history allocation"),LibraGpuPrivate::ribbonDrawVertexCapacity(2,1,0,9),96u);
+    TestEqual(TEXT("No unsupported history allocation"),LibraGpuPrivate::ribbonDrawVertexCapacity(2,1,0,1025),0u);
+    TestEqual(TEXT("No overflowing vertex count"),LibraGpuPrivate::ribbonDrawVertexCapacity(1000000,2,1,1024),0u);
     return !HasAnyErrors();
 }

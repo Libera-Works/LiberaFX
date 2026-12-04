@@ -221,6 +221,7 @@ public struct LibraGpuUniforms
 }
 public static class ParticleAbi
 {
+    public const uint MaximumRibbonCapacity = 1_000_000;
     public const int Stride = 80;
     public static IReadOnlyList<AttributeDeclaration> Attributes { get; } = Array.AsReadOnly(new[]
     {

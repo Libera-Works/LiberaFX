@@ -129,7 +129,9 @@ internal static partial class Program
                     try { GpuCompiler.CompilePrivateRibbon(invalid); throw new InvalidOperationException("Invalid private profile accepted."); }
                     catch (GpuValidationException) { }
                 }
-                PrivateReject(program with { Capacity = 257 });
+                foreach (var capacity in new uint[] { 257, 4096, 100000 })
+                    Check(GpuCompiler.CompilePrivateRibbon(program with { Capacity = capacity }).Capacity == capacity, "Ribbon keeps the authored capacity above 256.");
+                PrivateReject(program with { Capacity = uint.MaxValue });
                 PrivateReject(program with { SpawnRate = null });
                 PrivateReject(program with { Flow = [program.Flow[0], program.Flow[1],
                     program.Flow[2] with { RendererId = Guid.Empty }] });

@@ -11,12 +11,7 @@ namespace LibraGpuPrivate
 
     static uint32 ribbonDrawVertexCapacity(uint32 capacity, uint32 planes, uint32 profile, uint32 trailPoints)
     {
-        if (capacity == 0 || capacity > 256 || (planes != 1 && planes != 2) || profile > 1 ||
-            (trailPoints && (trailPoints < 2 || trailPoints > 8 || capacity > 64)))
-        {
-            return 0;
-        }
-        return capacity * (trailPoints ? trailPoints - 1 : 1) * 6 * planes * (profile ? 16 : 1);
+        return liberafx::gpu::OrderedRibbonWire::vertexCapacity(capacity, planes, profile, trailPoints);
     }
 
     static uint32 ribbonQuadVertexIndex(uint32 index)

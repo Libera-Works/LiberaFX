@@ -1360,7 +1360,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
             (source->bWriteSealed && !source->ParticleReceipt) ||
             (source->SourceTicket.origin && source->SourceTicket.origin != ScopeEpoch) ||
             (source->SourceTicket.origin && !source->SourceTicket.isCurrent()) ||
-            bFluid2D || Capacity <= 0 || Capacity > 4096 || !source->Particles || !source->CustomData || !source->Registers ||
+            bFluid2D || Capacity <= 0 || Capacity > (gpuRibbon ? int32(liberafx::gpu::OrderedRibbonWire::maxCapacity) : 4096) || !source->Particles || !source->CustomData || !source->Registers ||
             Programs.Num() != Kernels.Num() || Programs.IsEmpty() ||
             frame.SpawnStart > uint32(Capacity) || frame.SpawnCount > uint32(Capacity) ||
             (frame.SpawnStart == uint32(Capacity) && frame.SpawnCount != 0) ||

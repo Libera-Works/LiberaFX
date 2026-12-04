@@ -130,7 +130,7 @@ public static class GpuCompiler
         var diagnostics = ValidateInternal(program, limits, true);
         if (diagnostics.Count != 0) throw new GpuValidationException(diagnostics);
         var shared = program.Version == 3;
-        if (program.Capacity > 256 || program.Resources.Count != 0 || program.Kernels.Count != 2 ||
+        if (program.Capacity > ParticleAbi.MaximumRibbonCapacity || program.Resources.Count != 0 || program.Kernels.Count != 2 ||
             program.Flow.Count != (shared ? 4 : 3) || program.TransformEmitterShape ||
             program.SpawnRate is null || program.InitialBurst is not null ||
             program.Flow.Any(f => f.SpawnShape is not null) ||

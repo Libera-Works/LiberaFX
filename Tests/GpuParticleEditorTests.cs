@@ -236,6 +236,58 @@ internal static class GpuParticleEditorTests
         _ = GroupAssetLibrary.SerializeAsset(new(7, Guid.NewGuid(), "private", 1, false, snapshot));
     }
 
+    private static void VerifyRibbonAddFromDefaultEmitter()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var node = GpuParticleEditorService.Create(graph);
+        var view = new GpuWorkspaceView();
+        void AddRibbonFromMenu()
+        {
+            var add = view.FindControl<StackPanel>("FlowPanel")!.GetLogicalDescendants().OfType<Button>()
+                .Single(button => button.Content as string == LocalizationService.Shared.Get("Cpu.Flow.AddRenderer"));
+            var item = ((MenuFlyout)add.Flyout!).Items.OfType<MenuItem>()
+                .Single(menu => menu.Header as string == LocalizationService.Shared.Get("Gpu.SharedRibbonAdd"));
+            item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        }
+        var initial = GpuParticleEditorService.ReadState(node);
+        GpuParticleEditorService.Apply(graph, node.Id, [new() { Action = "flow-update", Flow = initial.Program.Flow[0] with
+            { SpawnShape = new() { Kind = GpuSpawnShapeKind.Box, HalfExtents = [1, 1, 1] } } }]);
+        view.Open(graph, node.Id);
+        var before = graph.CreateSnapshot();
+        AddRibbonFromMenu();
+        Check(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
+            view.FindControl<TextBlock>("Status")!.Text!.Contains("unmodified", StringComparison.Ordinal),
+            "Unsupported Ribbon inputs must show a reason without crashing or changing the graph.");
+        view.CloseWorkspace();
+        Check(graph.History.Undo(), "Restore the original emitter shape.");
+        node = graph.GetNode(node.Id);
+        Check(GpuParticleEditorService.ReadState(node).Program.SpawnRate is null,
+            "The regression fixture must use the new Emission graph instead of a legacy explicit rate.");
+        before = graph.CreateSnapshot();
+        var emission = ParticleEmission.Stage(node.ChildGraph)!.ChildGraph!;
+        view.Open(graph, node.Id);
+        AddRibbonFromMenu();
+        var state = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
+        Check(state.Program.Version == 3 && state.Program.SharedTopology is not null && state.Program.Capacity == initial.Program.Capacity &&
+            state.Program.Capacity > 256 &&
+            GraphSnapshot.ContentEquals(emission, ParticleEmission.Stage(graph.GetNode(node.Id).ChildGraph)!.ChildGraph!),
+            "Ribbon creation must resolve the default Emission rate while preserving the editable host graph.");
+        var after = graph.CreateSnapshot();
+        Check(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
+            graph.History.Redo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()),
+            "Adding Ribbon from the menu must remain one undoable edit.");
+        GpuParticleEditorService.SetSharedSpriteRendererName(graph, node.Id, "Sparks");
+        var material = graph.GetNode(node.Id).Definition.InputPorts!.Single(port => port.Id == "proceduralMaterial");
+        Check(material.Name == "RenderBillboard · Sparks: Material", "Material pins must follow their renderer name.");
+        var sprite = GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program.Flow.Single(flow => flow.Kind == FlowKind.RenderBillboard);
+        typeof(GpuWorkspaceView).GetMethod("InspectRenderFlow", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(view, [sprite.Id]);
+        Check(!view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<ComboBox>()
+            .Any(combo => Avalonia.Automation.AutomationProperties.GetName(combo) == LocalizationService.Shared.Get("Gpu.BillboardTextureResource")),
+            "Material-based renderer controls must not show the old billboard texture resource picker.");
+        view.CloseWorkspace();
+    }
+
     private static void VerifySharedGpuTopology()
     {
         var history = new UndoRedoManager();
@@ -640,6 +692,7 @@ internal static class GpuParticleEditorTests
         VerifyFlowVisualization();
         VerifyPrivateRibbonIdentity();
         VerifySharedGpuTopology();
+        VerifyRibbonAddFromDefaultEmitter();
         VerifyGpuRibbonDiagnostic();
         VerifyGpuRibbonTrail();
         using (var cpuCapabilities = JsonDocument.Parse(LiberaFxMcpTools.ParticleCapabilities()))

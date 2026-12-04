@@ -6,7 +6,7 @@ ULibraGpuRibbonCookedAsset::ULibraGpuRibbonCookedAsset()
 {
     Limitations = NSLOCTEXT("LibraGpuRibbon", "CookedLimitations",
         "EXPERIMENTAL ACTUAL MATERIAL: immutable cooked UE5.8/DX12/single-GPU only; NEVER Editor/PIE. "
-        "Use existing Libra Effect.GpuEffect, or the separately exported Spawnable package's exact prototype bindings. Finite actor translation is only an unconnected spawn Position default; explicit Position and existing World history are not transformed. Actor rotation/scale are not applied automatically; capacity 1..256 (Trail 1..64), static authored rate. "
+        "Use existing Libra Effect.GpuEffect, or the separately exported Spawnable package's exact prototype bindings. Finite actor translation is only an unconnected spawn Position default; explicit Position and existing World history are not transformed. Actor rotation/scale are not applied automatically; capacity 1..1000000 subject to GPU memory and vertex-count budgets, static authored rate. "
         "Particles/Trail/vertices remain absolute World float: distant particles or sub-ULP widths/motion can lose precision. Non-origin placement does not solve this; no LWC precision guarantee. Pre-view translation cannot recover lost values; World-origin shifts stop playback without rebasing. "
         "Set EffectAxes=(1,2,3), HostUnitsPerMetre=1; no AssetBindings/camera override. "
         "Single/Cross: restricted unlit translucent RGBA/UV0 material; no normal/cross-effect transparent sorting. "

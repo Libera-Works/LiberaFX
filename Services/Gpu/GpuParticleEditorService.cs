@@ -123,6 +123,26 @@ public static class GpuParticleEditorService
     }
 
     public static bool IsGpu(GraphNodeKind kind) => kind == Kind;
+    public static GraphNodeDefinition WithRendererMaterialLabels(GraphNodeDefinition definition,
+        IReadOnlyList<NodeParameterSnapshot>? parameters)
+    {
+        if (!IsGpu(definition.Kind)) return definition;
+        var state = ReadState(parameters, Guid.Empty);
+        if (state.Fluid2D is not null) return definition;
+        var renderers = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderBillboard).ToArray();
+        if (renderers.Length == 0)
+            renderers = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderRibbon).ToArray();
+        if (renderers.Length == 0) return definition;
+        string RendererName(FlowStep flow)
+        {
+            var name = flow.Kind == FlowKind.RenderRibbon ? state.RibbonRendererName :
+                state.Program.SharedTopology is not null ? state.SharedSpriteRendererName : null;
+            return $"{flow.Kind} · {name ?? flow.Id}";
+        }
+        var label = string.Join(" / ", renderers.Select(RendererName)) + ": Material";
+        return definition with { InputPorts = definition.InputPorts?.Select(port => port.Id == "proceduralMaterial"
+            ? port with { Name = label, DisplayNameKey = null, ToolTip = label } : port).ToArray() };
+    }
     internal static FlowStep NewPrivateRibbonRenderer(string id) =>
         new() { Id = id, Kind = FlowKind.RenderRibbon, RendererId = Guid.NewGuid() };
     public static bool ContainsPrivateRibbonSource(GraphSnapshot graph) => graph.Nodes.Any(node =>
@@ -438,7 +458,7 @@ public static class GpuParticleEditorService
     private static GpuEditorState ConvertDefaultBillboardToRibbon(GpuEditorState state)
     {
         var p = state.Program;
-        if (p.Version != 1 || p.Capacity > 256 || p.SpawnRate is null ||
+        if (p.Version != 1 || p.SpawnRate is null ||
             p.Flow.Count != 3 || p.Flow[0].Kind != FlowKind.Spawn || p.Flow[1].Kind != FlowKind.Update ||
             p.Flow[2] is not { Kind: FlowKind.RenderBillboard, Resource: "billboardTexture", Kernel: null } ||
             p.Resources.Count != 1 || p.Resources[0] is not { Id: "billboardTexture", Kind: ResourceKind.Texture2D } ||
@@ -454,7 +474,7 @@ public static class GpuParticleEditorService
             state.GeneratedResources is { Count: > 0 } || state.GeneratedConsumers is { Count: > 0 } ||
             state.ResourcePlanDraft is not null ||
             p.Flow[0].SpawnShape is { } shape && JsonSerializer.Serialize(shape, Json) != JsonSerializer.Serialize(new GpuSpawnShapeSettings(), Json))
-            throw new InvalidDataException("GPU diagnostic requires capacity at most 256, an explicit rate and unmodified default billboard and emitter shape.");
+            throw new InvalidDataException("GPU diagnostic requires an explicit rate and unmodified default billboard and emitter shape.");
         var program = p with
         {
             Version = 2,
@@ -563,7 +583,7 @@ public static class GpuParticleEditorService
         if (CpuSpriteTopology.Read(node.Parameters) is not null)
             throw new InvalidOperationException("A CPU Sprite topology cannot be attached to a GPU system.");
         var original = ReadState(node);
-        var converted = ConvertDefaultBillboardToRibbon(original);
+        var converted = ConvertDefaultBillboardToRibbon(WithEmissionDefaults(original, node.ChildGraph));
         if (draft?.Topology == ParticleTopologyMode.Trail)
         {
             if (converted.Program.Capacity > 1_000_000)

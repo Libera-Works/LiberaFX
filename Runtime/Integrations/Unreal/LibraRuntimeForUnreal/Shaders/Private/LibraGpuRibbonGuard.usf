@@ -57,7 +57,7 @@ void MainCS(uint3 group : SV_GroupID)
     if (Guard[0]==1u) return; // Frozen, exactly one group/one dispatch per owner.
     uint before; InterlockedCompareExchange(Guard[0],0u,4u,before);
     if (before!=0u) { rejectGuard(); return; }
-    if (any(group!=0u) || Capacity==0u || Capacity>256u || Bootstrap>1u ||
+    if (any(group!=0u) || Capacity==0u || Capacity>1000000u || Bootstrap>1u ||
         (ExpectedScopeNonce.x|ExpectedScopeNonce.y)==0u || ExpectedScopeNonce.y>0x7fffffffu ||
         (ExpectedScopeNonce.z|ExpectedScopeNonce.w)==0u || ExpectedScopeNonce.w>0x7fffffffu)
     { rejectGuard(); return; }
