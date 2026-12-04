@@ -9,6 +9,8 @@ translation_url: /cpu-particles/
 
 **CPU Particle** では、通常のグラフノードを使って粒子の初期位置・動き・寿命・Sprite の見た目を作れます。編集は **Emission（生成制御）→ Spawn（生成）→ Update（更新）→ Topology → Draw（描画）** の順に進めます。
 
+<a id="emission-host-graph"></a>
+
 ## Emission ホストグラフ（CPU／GPU 共通）
 
 フロー先頭の **Emission** カードからは、**CPU Particle** と **GPU Particle** で共通のホスト側グラフを開き、連続レートとイベント駆動のバーストを組み合わせて `Spawn requests` へ出力できます（開発中のカードを含みます）：

@@ -8,6 +8,8 @@ lang: en
 
 Use **CPU Particle** to give each particle an initial position, motion, lifetime and Sprite appearance with ordinary graph nodes. Work through **Emission → Spawn → Update → Topology → Draw**.
 
+<a id="emission-host-graph"></a>
+
 ## Emission host graph (CPU & GPU shared)
 
 The **Emission** card opens a host-side graph shared by both **CPU Particle** and **GPU Particle** to combine continuous rate and event-driven bursts into `Spawn requests`:

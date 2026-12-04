@@ -8,7 +8,7 @@ title: GPU パーティクル制作
 
 大量の粒子を動かすには **GPU Particle** を使います。コンテナーをダブルクリックすると、CPU パーティクルと共通の流れ（**Emission → Spawn → Update → Topology → RenderBillboard / RenderRibbon**）で編集できる Flow 画面が開きます。
 
-- **Emission**: CPU パーティクルと共通のホスト側グラフです（`Emission Start`、`Burst`、`Emitter Context`、`Previous Value`、Group Input に対応。詳細は [CPU パーティクルとエミッター](cpu-particles.md#emission-ホストグラフcpu-gpu-共通) を参照してください）。
+- **Emission**: CPU パーティクルと共通のホスト側グラフです（`Emission Start`、`Burst`、`Emitter Context`、`Previous Value`、Group Input に対応。詳細は [CPU パーティクルとエミッター](cpu-particles.md#emission-host-graph) を参照してください）。
 - **Spawn / Update カーネル**: 左側に粒子属性用の **Particle Stage Input** と、エミッター／時間情報用の **Emitter State Input**（`DeltaTime`, `Time`, `Emitter Position`, `Emitter Delta Position`, 折りたたみ可能な `Emitter Matrix (Rows)`）が並びます。ノード検索（`Tab` / 右クリック **Add GPU node...**）から **Ease**（31 種類のイージング）や **Emitter Box / Sphere / Circle** などのノードを追加でき、未接続入力はデフォルト値にフォールバックします。
 - **RenderBillboard / RenderRibbon**: カード上に接続中の Material サマリーを表示し、**Edit draw settings** からインスペクターでマテリアルバインディングやフォールバックテクスチャーを設定できます。追加はカード下の **+ Add Renderer** から行います。
 - **Topology**: 現在のトポロジーモード表示と **Edit Topology DAG** ボタンを備えています（パンくずは `ドキュメント > GPU Particle > Topology DAG`）。GPU Trail の上限はエディターおよび UE5 側リーダー／シェーダーで **最大 1,000,000 粒子・1,024 ポイント** まで引き上げられており、マルチパス DAG（`Spatial` / `ShortestPath` / `NeighborPropagation`）の `topologyGraphPlan` 出力にも対応しています（UE5 RDG での実機描画検証は今後の対象です）。
