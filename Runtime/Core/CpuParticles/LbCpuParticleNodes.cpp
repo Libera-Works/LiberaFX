@@ -417,7 +417,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         {
             const auto count = static_cast<std::uint64_t>(std::floor(call.inputs[0]));
             system.triggeredBurst = static_cast<std::uint32_t>(
-                std::min<std::uint64_t>(UINT32_MAX - system.triggeredBurst, count));
+                system.triggeredBurst + std::min<std::uint64_t>(UINT32_MAX - system.triggeredBurst, count));
         }
         call.selectedBranch = 0;
         return Result::Ok;

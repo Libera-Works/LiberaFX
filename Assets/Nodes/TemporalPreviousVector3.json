@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c00000000b",
+  "namespace": "LiberaFx",
+  "kind": "TemporalPreviousVector3",
+  "name": "TemporalPreviousVector3",
+  "group": "Internal",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "value",
+      "name": "Value",
+      "portType": "FloatX3",
+      "category": "Parameter"
+    },
+    {
+      "id": "reset",
+      "name": "Reset",
+      "portType": "Signal",
+      "category": "Signal"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Value",
+      "portType": "FloatX3",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "mode",
+      "name": "Mode",
+      "type": "int",
+      "defaultValue": 0,
+      "hidden": true
+    }
+  ]
+}

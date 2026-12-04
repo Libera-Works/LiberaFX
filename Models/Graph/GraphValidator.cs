@@ -18,6 +18,8 @@ public static class GraphValidator
         Validate(snapshot, nodeIds, 0, false, null, true);
         ValidateTopologyIdentities(snapshot, nodeIds);
         CpuParticleSchema.ValidateContext(snapshot);
+        ParticleEmission.Validate(snapshot);
+        TemporalValueSchema.ValidateContext(snapshot);
     }
 
     private static void ValidateTopologyIdentities(GraphSnapshot snapshot, HashSet<Guid> nodeIds)
@@ -65,7 +67,7 @@ public static class GraphValidator
             if (node is not null && GameIoSchema.IsInstanceNode(node.Kind) &&
                 (isDocumentRoot || depth != 0 && parentKind != GraphNodeKind.SpawnableGroup))
                 throw new InvalidDataException("Instance Game I/O nodes must be directly inside a Spawnable Group.");
-            if (node is not null && (isDocumentRoot || parentKind is not null && parentKind != GraphNodeKind.GraphGroup) &&
+            if (node is not null && (isDocumentRoot || parentKind is not null && parentKind != GraphNodeKind.GraphGroup && !ParticleEmission.IsStage(parentKind.Value)) &&
                 (GroupBoundarySchema.IsInput(node.Kind) || GroupBoundarySchema.IsOutput(node.Kind)))
                 throw new InvalidDataException("Group boundary nodes must be directly inside a Graph Group.");
             if (node is null || node.Id == Guid.Empty || !allIds.Add(node.Id) ||
@@ -74,8 +76,9 @@ public static class GraphValidator
                 (node.IsPolymorphic && !GraphPolymorphism.TryFamily(node.Kind, out _)) ||
                 node.PortType != definition.PortType || node.PortCategory != definition.PortCategory ||
                 (node.Kind == GraphNodeKind.FloatFCurve) != (node.Curve is not null) ||
-                (node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup ||
-                 CpuParticleSchema.HasChild(node.Kind)) != (node.ChildGraph is not null) ||
+                ((node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup ||
+                 CpuParticleSchema.HasChild(node.Kind)) != (node.ChildGraph is not null) &&
+                    !(GpuParticleEditorService.IsGpu(node.Kind) && node.ChildGraph is not null)) ||
                 (node.GroupAsset is not null &&
                  (node.Kind != GraphNodeKind.GraphGroup && node.Kind != GraphNodeKind.SpawnableGroup || node.GroupAsset.Id == Guid.Empty || node.GroupAsset.Revision < 1)) ||
                 !nodes.TryAdd(node.Id, node))

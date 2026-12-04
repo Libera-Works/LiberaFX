@@ -46,6 +46,7 @@ internal static class CpuSpriteTopologyPackage
         ArgumentNullException.ThrowIfNull(graph);
         ValidateContract(contract);
         GraphValidator.ValidateDocument(graph);
+        graph = ParticleEmission.StaticCpuExport(graph);
         ParticleTopology.RejectUnsupported(graph);
         if (graph.Nodes.Count != 1 || graph.Connections.Count != 0 ||
             graph.ExposedItems is { Count: > 0 } ||

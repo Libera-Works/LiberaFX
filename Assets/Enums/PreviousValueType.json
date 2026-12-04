@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "typeId": "6de117f0-f386-4cc6-a43d-920000000005",
+  "namespace": "LiberaFx",
+  "name": "PreviousValueType",
+  "values": [
+    {
+      "value": 0,
+      "name": "Float"
+    },
+    {
+      "value": 1,
+      "name": "Vector2"
+    },
+    {
+      "value": 2,
+      "name": "Vector3"
+    },
+    {
+      "value": 3,
+      "name": "Vector4"
+    },
+    {
+      "value": 4,
+      "name": "Matrix"
+    }
+  ]
+}

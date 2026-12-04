@@ -437,6 +437,7 @@ internal static partial class CpuRibbonPackage
         if ((profile == Profile.SharedSpriteMaterial) != (shared is not null))
             throw new InvalidDataException("Ribbon + Sprite requires its explicit Sprite renderer.");
         ArgumentNullException.ThrowIfNull(resolver);
+        graph = ParticleEmission.StaticCpuExport(graph);
         var materialId = ValidateGraphProfile(graph, systemId, rendererId);
         var engineDiagnostic = profile == Profile.EngineColorDiagnostic;
         if ((engineDiagnostic ? resolver.Project.Engine is not ("Unity" or "Godot") : resolver.Project.Engine != "Unreal") ||
@@ -672,6 +673,7 @@ internal static partial class CpuRibbonPackage
         ParticleTopologySettings settings, IReadOnlyList<Guid> path, ResourceIdentityResolver resolver,
         Guid templateId, Guid systemId, Guid rendererId, Guid materialId, SharedSprite? shared)
     {
+        graph = ParticleEmission.StaticCpuExport(graph);
         if (resolver.Project.Engine != "Unreal" || resolver.Project.ProjectId == Guid.Empty ||
             !double.IsFinite(settings.Width) || settings.Width < 0 || settings.Width > 10000)
             throw new InvalidDataException("Spawnable CPU Ribbon is an experimental Unreal export; the target or width is unsupported.");
@@ -809,6 +811,7 @@ internal static partial class CpuRibbonPackage
         IReadOnlyList<Guid> path, Guid systemId)
     {
         GraphValidator.ValidateDocument(graph);
+        graph = ParticleEmission.StaticCpuExport(graph);
         ParticleTopology.RejectUnsupported(graph);
         if (ResourceIdentityExport.HasEmbeddedMetadata(graph))
             throw new InvalidDataException("Spawnable CPU Ribbon does not support embedded resource mappings.");
@@ -934,6 +937,7 @@ internal static partial class CpuRibbonPackage
     {
         ArgumentNullException.ThrowIfNull(graph);
         GraphValidator.ValidateDocument(graph);
+        graph = ParticleEmission.StaticCpuExport(graph);
         ParticleTopology.RejectUnsupported(graph);
         if (ResourceIdentityExport.HasEmbeddedMetadata(graph))
             throw new InvalidDataException("Private CPU Ribbon does not support embedded resource mappings.");

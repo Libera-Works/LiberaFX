@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c00000000d",
+  "namespace": "LiberaFx",
+  "kind": "TemporalPreviousValid",
+  "name": "TemporalPreviousValid",
+  "group": "Internal",
+  "portType": "Bool",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "reset",
+      "name": "Reset",
+      "portType": "Signal",
+      "category": "Signal"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Has previous",
+      "portType": "Bool",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": []
+}

@@ -208,7 +208,8 @@ internal static class GpuParticleDragTests
     private static Border Node(Canvas canvas, string id) => canvas.Children.OfType<Border>().Single(b => b.Tag as string == id);
     private static Point Origin(Border border, Canvas canvas) => border.TranslatePoint(default, canvas)!.Value;
     private static Button[] Ports(Border border) => border.GetVisualDescendants().OfType<Button>()
-        .Where(b => b.Tag is string tag && tag.StartsWith("gpu-", StringComparison.Ordinal)).ToArray();
+        .Where(b => b.Tag is string tag && (tag == "gpu-output" || tag.StartsWith("gpu-input-", StringComparison.Ordinal)))
+        .OrderBy(b => b.Tag is "gpu-output" ? 0 : int.Parse(((string)b.Tag!)["gpu-input-".Length..]) + 1).ToArray();
     private static Point Output(Border border, Canvas canvas)
     {
         var port = Ports(border)[0];
@@ -366,10 +367,12 @@ internal static class GpuParticleDragTests
         Check(GraphSnapshot.ContentEquals(before, vm.Graph.CreateSnapshot()), "Undo removes the entire pasted subgraph and positions");
         before = vm.Graph.CreateSnapshot();
         var curl = vm.Add(GpuOp.CurlNoise, GpuType.Float);
-        var operands = curl.Inputs.Select(id => vm.Kernel!.Nodes.Single(n => n.Id == id)).ToArray();
-        Check(curl.Type == GpuType.Float3 && operands.Select(n => n.Type).SequenceEqual(
+        var operands = GpuOperationRegistry.GetDefaultInputs(curl.Op, curl.Type);
+        Check(curl.Type == GpuType.Float3 && operands.Select(n => n.DefaultType).SequenceEqual(
             new[] { GpuType.Float3, GpuType.UInt, GpuType.Int, GpuType.Float }) &&
-            operands[2].Value.Single() == 4 && operands[3].Value.Single() == 0.5 && vm.TryCompile(out _),
+            curl.Inputs.All(string.IsNullOrEmpty) &&
+            (curl.InputDefaults?.ElementAtOrDefault(2) ?? operands[2].DefaultValue).Single() == 4 &&
+            (curl.InputDefaults?.ElementAtOrDefault(3) ?? operands[3].DefaultValue).Single() == 0.5 && vm.TryCompile(out _),
             "Adding Curl Noise creates valid editable typed defaults and the inferred vector output");
         vm.Graph.History.Undo();
         Check(GraphSnapshot.ContentEquals(before, vm.Graph.CreateSnapshot()), "One undo removes operation and all its default operands");
@@ -410,8 +413,8 @@ internal static class GpuParticleDragTests
         view.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.A, KeyModifiers = KeyModifiers.Control });
         view.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Delete });
         Frame(window);
-        Check(vm.Kernel!.Nodes.Count == 0 && vm.Graph.Nodes.Any(n => n.Id == vm.ContainerId),
-            "Select-all/Delete affects the GPU kernel, not its CPU container");
+        Check(vm.Kernel!.Nodes.All(GpuGraphLayout.IsStageInputNode) && vm.Graph.Nodes.Any(n => n.Id == vm.ContainerId),
+            "Select-all/Delete removes editable kernel nodes while preserving its stage inputs and CPU container");
         view.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Z, KeyModifiers = KeyModifiers.Control });
         Frame(window);
         Check(GraphSnapshot.ContentEquals(before, vm.Graph.CreateSnapshot()), "Keyboard undo restores deleted kernel nodes and writes");

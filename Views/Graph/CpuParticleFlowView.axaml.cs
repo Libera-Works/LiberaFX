@@ -99,10 +99,12 @@ public partial class CpuParticleFlowView : UserControl
         var text = LocalizationService.Shared;
         var items = new List<CpuParticleFlowStage>
         {
+            Stage(graph.Nodes.FirstOrDefault(item => ParticleEmission.IsStage(item.Definition.Kind)),
+                $"1. {text.Get("Emission.Node.ParticleEmission")}", text.Get("Emission.Detail"), text.Get("Cpu.Flow.OpenStage"), false),
             Stage(graph.Nodes.FirstOrDefault(item => CpuParticleSchema.Name(item.Definition.Kind) == "CpuParticleSpawn"),
-                $"1. {text.Get("Cpu.Flow.Spawn")}", text.Get("Cpu.Flow.SpawnDetail"), text.Get("Cpu.Flow.OpenStage"), false),
+                $"2. {text.Get("Cpu.Flow.Spawn")}", text.Get("Cpu.Flow.SpawnDetail"), text.Get("Cpu.Flow.OpenStage"), true),
             Stage(graph.Nodes.FirstOrDefault(item => CpuParticleSchema.Name(item.Definition.Kind) == "CpuParticleUpdate"),
-                $"2. {text.Get("Cpu.Flow.Update")}", text.Get("Cpu.Flow.UpdateDetail"), text.Get("Cpu.Flow.OpenStage"), true)
+                $"3. {text.Get("Cpu.Flow.Update")}", text.Get("Cpu.Flow.UpdateDetail"), text.Get("Cpu.Flow.OpenStage"), true)
         };
         var (ownerGraph, owner) = Owner(graph);
         var settings = owner is null ? null : ParticleTopology.Read(owner.Parameters);
@@ -153,7 +155,7 @@ public partial class CpuParticleFlowView : UserControl
             var isBoundRibbon = settings is not null && settings.TopologyId != Guid.Empty &&
                 boundTopologyId == settings.TopologyId;
             var isSharedRibbon = isBoundRibbon || (shared && draw.Id == ribbonId);
-            var title = $"{3 + i}. {draw.Name}";
+            var title = $"{4 + i}. {draw.Name}";
             var detail = isSharedRibbon
                 ? text.Get("SharedRibbon.RendererHelp")
                 : ribbon && draws.Length == 1
@@ -314,7 +316,7 @@ public partial class CpuParticleFlowView : UserControl
             return;
         }
         graph.ActivateEditingWorkspace();
-        if (CpuParticleSchema.IsStage(node.Definition.Kind))
+        if (CpuParticleSchema.IsStage(node.Definition.Kind) || ParticleEmission.IsStage(node.Definition.Kind))
             graph.EnterInlineStage(node);
         else
             graph.SelectNode(node);

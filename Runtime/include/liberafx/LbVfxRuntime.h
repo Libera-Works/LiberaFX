@@ -128,6 +128,8 @@ struct LogicalNodeInvocation final {
     double time = 0;
     const HostQualitySnapshot* quality = nullptr;
     bool captureSignalValue = false;
+    // Host simulation time, independent of a particle's authored age.
+    double stepTime = 0;
 };
 
 struct LogicalQueuedSignal final {

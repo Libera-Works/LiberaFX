@@ -138,6 +138,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options,
         IReadOnlyDictionary<Guid, GpuRibbonProgramReference>? privateRibbonPrograms)
     {
+        // Older programmatic callers may still pass the retired Burst pins.
+        if (HasLegacyBurst(graph)) graph = ParticleEmission.Migrate(graph);
         VfxProgram.ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
         CpuParticleSchema.ValidateContext(graph);
@@ -174,6 +176,12 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
 
         ScopeBuild BuildScope(GraphSnapshot source, Guid? ownerContainerId, IRenderResourceBindingContext? scopeResources)
         {
+            var emissionScope = GroupBoundaryLowering.Lower(source);
+            var emissionKeepAlive = emissionScope.Nodes.Where(ParticleNode).Any(n =>
+                ParticleEmission.Stage(n.ChildGraph) is not null &&
+                (!ParticleEmission.TryStaticDefaults(n.ChildGraph, out var staticRate, out _) || staticRate > 0)) ||
+                emissionScope.Connections.Any(e => e.TargetPortId is "rate" or "spawnRate");
+            source = ParticleEmissionLowering.Lower(source, gpu: true);
             ValidateScope(source, ownerContainerId);
             var cpuSource = source;
             var cpu = CpuParticleCompilation.Lower(source, scopeResources, options);
@@ -262,18 +270,18 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     GpuPrograms = CreateGpuPrograms(child, childBuild.RenderConfiguration, childResources, ScopeRibbons(child)),
                     ParentContainerId = ownerContainerId,
                     CpuPrograms = childBuild.CpuPrograms,
-                    DynamicEmissionKeepAlive = HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration) ||
+                    DynamicEmissionKeepAlive = childBuild.EmissionKeepAlive || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph) ||
                         HasPrivateRibbonEmission(child, privateRibbonPrograms),
                     WarmupTime = child.WarmupTime,
                     WarmupFps = child.WarmupFps
                 });
             }
 
-            return new(program.ToPackageBinary(), render, cpu.Payload, flat, program.GameIoPorts);
+            return new(program.ToPackageBinary(), render, cpu.Payload, flat, program.GameIoPorts, emissionKeepAlive);
         }
 
         var rootBuild = BuildScope(graph, null, resourceContext);
-        var starts = graph.Nodes.Where(node => node.Kind.Value == "OnStart").ToArray();
+        var starts = rootBuild.Graph.Nodes.Where(node => node.Kind.Value == "OnStart").ToArray();
         if (starts.Length > 1) throw new InvalidDataException("Only one direct On Start entry is supported.");
         var destroys = graph.Nodes.Where(node => node.Kind.Value == "OnDestroy").ToArray();
         if (destroys.Length > 1) throw new InvalidDataException("Only one root On Destroy entry is supported.");
@@ -291,7 +299,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             GameIoPorts = rootBuild.GameIoPorts,
             RootRenderConfiguration = rootBuild.RenderConfiguration,
             CpuPrograms = rootBuild.CpuPrograms,
-            DynamicEmissionKeepAlive = HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration) ||
+            DynamicEmissionKeepAlive = rootBuild.EmissionKeepAlive || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph) ||
                 HasPrivateRibbonEmission(rootBuild.Graph, privateRibbonPrograms),
             RootGpuContainers = CollectGpu(rootBuild.Graph).ToArray(),
             RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, ScopeRibbons(rootBuild.Graph)),
@@ -301,6 +309,10 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             throw new InvalidDataException("A GPU Ribbon prototype does not belong to this effect.");
         return package;
     }
+
+    private static bool HasLegacyBurst(GraphSnapshot graph) => graph?.Connections?.Any(e =>
+        e is not null && e.TargetPortId is "burstTrigger" or "burstCount") == true ||
+        graph?.Nodes?.Any(n => n?.ChildGraph is { } child && HasLegacyBurst(child)) == true;
 
     private static IReadOnlyList<SpawnableRibbonEntry> CollectUnifiedRibbonEntries(
         GraphSnapshot root, ResourceIdentityRenderContext? resourceContext)
@@ -391,14 +403,21 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         return entries;
     }
 
-    private static bool HasDynamicEmission(byte[] cpuPrograms, byte[] renderConfiguration)
+    private static bool ParticleNode(GraphNodeSnapshot node) => ParticleEmission.IsContainer(node.Kind);
+
+    private static bool HasDynamicEmission(byte[] cpuPrograms, byte[] renderConfiguration, GraphSnapshot graph)
     {
         if (cpuPrograms.Length >= 4 && BinaryPrimitives.ReadUInt32LittleEndian(cpuPrograms) == 3)
             return true;
         if (renderConfiguration.Length == 0) return false;
         using var document = JsonDocument.Parse(renderConfiguration);
         return document.RootElement.TryGetProperty("gpuSpawnRates", out var rates) &&
-            rates.ValueKind == JsonValueKind.Array && rates.GetArrayLength() != 0;
+            rates.ValueKind == JsonValueKind.Array && rates.GetArrayLength() != 0 ||
+            document.RootElement.TryGetProperty("gpuBurstTriggers", out var bursts) &&
+            bursts.ValueKind == JsonValueKind.Array && bursts.EnumerateArray().Any(entry =>
+                !entry.TryGetProperty("nodeId", out var id) ||
+                graph.Nodes.SingleOrDefault(n => n.Id == id.GetGuid())?.Parameters?
+                    .SingleOrDefault(p => p.Id == "liberafxEmissionCanContinue")?.Value.GetBoolean() != false);
     }
 
     private static bool HasPrivateRibbonEmission(GraphSnapshot graph,
@@ -407,7 +426,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             privateRibbons.ContainsKey(node.Id) && GpuParticleEditorService.ReadState(node).Program.SpawnRate is > 0);
 
     private sealed record ScopeBuild(byte[] Bytecode, byte[] RenderConfiguration, byte[] CpuPrograms,
-        GraphSnapshot Graph, IReadOnlyList<GameIoPort> GameIoPorts);
+        GraphSnapshot Graph, IReadOnlyList<GameIoPort> GameIoPorts, bool EmissionKeepAlive);
 
     private static IReadOnlyDictionary<Guid, Guid> AddSignalType(IReadOnlyDictionary<Guid, Guid> source,
         Guid nodeId, Guid typeId)

@@ -7,7 +7,17 @@ translation_url: /cpu-particles/
 
 # CPU パーティクルとエミッター
 
-**CPU Particle** では、通常のグラフノードを使って粒子の初期位置・動き・寿命・Sprite の見た目を作れます。編集は **Spawn（生成）→ Update（更新）→ Draw（描画）** の順に進めます。
+**CPU Particle** では、通常のグラフノードを使って粒子の初期位置・動き・寿命・Sprite の見た目を作れます。編集は **Emission（生成制御）→ Spawn（生成）→ Update（更新）→ Topology → Draw（描画）** の順に進めます。
+
+## Emission ホストグラフ（CPU／GPU 共通）
+
+フロー先頭の **Emission** カードからは、**CPU Particle** と **GPU Particle** で共通のホスト側グラフを開き、連続レートとイベント駆動のバーストを組み合わせて `Spawn requests` へ出力できます（開発中のカードを含みます）：
+
+- **Emission Start**: Emitter のスコープ開始時に `Then` を 1 度送信します（生成数が 0 の場合も発火します）。
+- **Burst**: `Emit` を受け取るたびに `Count` をサンプルして `Requested total` に加算し、`Then` を送ります。
+- **Emitter Context**: パーティクルバックエンドへ渡す現在の変換行列スナップショット（`Matrix`）と、直前に完了した更新の `Previous matrix` / `Previous time` / 時間差を取得します（`Reset` で履歴初期化）。
+- **Previous Value**: ホスト側グラフでシミュレーション時刻ごとに値（`Float` / `Vector2`〜`Vector4`）をスナップショットし、`Previous` と `Has previous` を返します（GPU の粒子単位バッファではなくホスト側専用です）。
+- **Group Input**: Emission 内に置いた Group Input ノードは、外側の **CPU Particle** / **GPU Particle** ノードの入力ピンとして公開されます。
 
 一般の Trail・Chain 出力は未対応です。下記の UE CPU 専用 private 構成は実験的で、描画未検証です。
 開発用の非公開 CPU・GPU 実験は実行方式が異なり、互換ではありません。エディターや MCP から通常のリボン制作・エフェクトのパッケージ出力・再生を行うことはできません。

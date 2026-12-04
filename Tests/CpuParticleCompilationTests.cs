@@ -665,7 +665,7 @@ public static class CpuParticleCompilationTests
         var workspace = new GraphWorkspaceViewModel(history);
         var cpuDefinition = Definition("CpuParticle");
         var vm = workspace.CreateNode(cpuDefinition.Kind, 80, 80);
-        Require(vm.ChildGraph?.Nodes.Count == 4 && workspace.EnterGraph(vm), "CPU authoring must use ordinary child navigation.");
+        Require(vm.ChildGraph?.Nodes.Count == 5 && ParticleEmission.Stage(vm.ChildGraph) is not null && workspace.EnterGraph(vm), "CPU authoring must include Emission and use ordinary child navigation.");
         var spawn = workspace.Nodes.Single(node => CpuParticleSchema.Name(node.Definition.Kind) == "CpuParticleSpawn");
         var initialSpawnCount = spawn.ChildGraph!.Nodes.Count;
         Require(workspace.EnterGraph(spawn), "Spawn stage must be navigable.");
@@ -915,12 +915,12 @@ public static class CpuParticleCompilationTests
         var cpuWithBurst = new GraphSnapshot(
             cpuGraph.Nodes.Select(n => n.Id == system.Id ? n with { Parameters = cpuParams } : n).Append(start).ToArray(),
             cpuGraph.Connections.Append(new GraphConnectionSnapshot(start.Id, system.Id, "burstTrigger", "then")).ToArray());
+        cpuWithBurst = ParticleEmission.Migrate(cpuWithBurst);
         GraphValidator.ValidateDocument(cpuWithBurst);
         var cpuPkg = SpawnableGroupPackage.Compile(cpuWithBurst);
-        var expectedBurstTypeId = system.Id.ToByteArray(bigEndian: true);
-        expectedBurstTypeId[0] ^= 0x4c; expectedBurstTypeId[1] ^= 0x42; expectedBurstTypeId[2] ^= 0x46; expectedBurstTypeId[3] ^= 0x58;
+        var expectedBurstTypeId = Guid.Parse("e9778c40-209b-4ce8-918d-35c000000008").ToByteArray(bigEndian: true);
         Require(cpuPkg.ParentBytecode.AsSpan().IndexOf(expectedBurstTypeId) >= 0,
-            "CPU burstTrigger must compile into the parent VFX program with deterministic burst signal TypeId.");
+            "Migrated CPU bursts must compile into the shared emission accumulator.");
 
         // 2. GPU Particle: OnStart -> GpuParticle.burstTrigger with wired burstCount=24
         var gpuGraph = ParticleSamples.Create("GpuCurl100k");
@@ -933,6 +933,7 @@ public static class CpuParticleCompilationTests
                 new GraphConnectionSnapshot(gpuStart.Id, gpuNode.Id, "burstTrigger", "then"),
                 new GraphConnectionSnapshot(countNode.Id, gpuNode.Id, "burstCount")
             ]).ToArray());
+        gpuWithBurst = ParticleEmission.Migrate(gpuWithBurst);
         GraphValidator.ValidateDocument(gpuWithBurst);
         var gpuPkg = SpawnableGroupPackage.Compile(gpuWithBurst);
         using var renderDoc = JsonDocument.Parse(gpuPkg.RootRenderConfiguration);

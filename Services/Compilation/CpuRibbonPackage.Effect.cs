@@ -72,7 +72,7 @@ internal static partial class CpuRibbonPackage
         var projected = new List<ProjectedEntry>(entries.Count);
         foreach (var entry in entries)
             projected.Add(CompileProjectedEntry(rootSnapshot, resolver, entry, entries));
-        var full = BuildEffectRibbonGraph(rootSnapshot, entries);
+        var full = ParticleEmission.StaticCpuExport(BuildEffectRibbonGraph(rootSnapshot, entries));
         var context = new ResourceIdentityRenderContext(resolver, requireMappings: true, graph: full);
         var package = SpawnableGroupPackage.Compile(full, resourceContext: context);
         if (package.GameIoPorts.Count != 0 || package.RootGpuContainers.Count != 0 ||
@@ -194,7 +194,7 @@ internal static partial class CpuRibbonPackage
         var projected = new List<ProjectedEntry>(entries.Count);
         foreach (var entry in entries)
             projected.Add(CompileProjectedEntry(rootSnapshot, resolver, entry, entries, mixed: true));
-        var full = BuildEffectRibbonGraph(rootSnapshot, entries);
+        var full = ParticleEmission.StaticCpuExport(BuildEffectRibbonGraph(rootSnapshot, entries));
         var context = new ResourceIdentityRenderContext(resolver, requireMappings: true, graph: full);
         var package = SpawnableGroupPackage.CompileWithPrivateGpuRibbons(full, context, gpuReferences);
         if (package.GameIoPorts.Count != 0)

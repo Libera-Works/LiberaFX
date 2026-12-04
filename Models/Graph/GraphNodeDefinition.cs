@@ -174,6 +174,16 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000024")] = "EnterEnd",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000005")] = "LoopClock",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000006")] = "QualityBranch",
+        [Guid.Parse("6de117f0-f386-4cc6-a43d-920000000001")] = "ParticleEmission",
+        [Guid.Parse("6de117f0-f386-4cc6-a43d-920000000003")] = "EmitterContext",
+        [Guid.Parse("6de117f0-f386-4cc6-a43d-920000000004")] = "PreviousValue",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000009")] = "TemporalPreviousFloat",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c00000000a")] = "TemporalPreviousVector2",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c00000000b")] = "TemporalPreviousVector3",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c00000000c")] = "TemporalPreviousVector4",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c00000000d")] = "TemporalPreviousValid",
+        [Guid.Parse("6de117f0-f386-4cc6-a43d-920000000002")] = "EmissionStart",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000008")] = "EmissionBurst",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000007")] = "SignalCaptureVector4",
         [Guid.Parse("c982e1be-8f78-4d28-9a65-4f4aa45249e0")] = "InstanceAge",
         [Guid.Parse("c982e1be-8f78-4d28-9a65-4f4aa45249e1")] = "InstanceRemaining",
@@ -352,7 +362,8 @@ public sealed record GraphNodeDefinition(
     public string QualifiedName => $"{Namespace}.{TypeName}";
     public string TypeName { get; init; } = string.Empty;
     public bool IsInternalRuntime => Namespace == "LiberaFx" &&
-        (TypeName.StartsWith("MatrixRuntime", StringComparison.Ordinal) ||
+        (TypeName.StartsWith("TemporalPrevious", StringComparison.Ordinal) ||
+         TypeName.StartsWith("MatrixRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("LifecycleRuntime", StringComparison.Ordinal) ||
          TypeName is "RuntimeEffectAge" or "RealEffectAge" or "RealInstanceAge" or "RealDeltaTime" ||
          TypeName is "CpuParticleDeltaRow0" or "CpuParticleDeltaRow1" or "CpuParticleDeltaRow2" or "CpuParticleDeltaRow3" ||

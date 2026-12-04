@@ -376,6 +376,7 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
                                               0xff,
                                               0,
                                               time_};
+      invocation.stepTime = evaluatedTimeContext_ ? effectTime_ : time_;
       auto debugStatus =
           debugResolvedInputs(index, time_, inputs.data(), inputWidths.data());
       if (debugStatus != Result::Ok) {

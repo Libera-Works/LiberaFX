@@ -31,6 +31,7 @@ internal static class Program
     private static void Main(string[] args)
     {
         try { MainCore(args); }
+        catch (Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode = 1; }
         finally { CompleteTestApplication(); }
     }
 
@@ -46,6 +47,20 @@ internal static class Program
 
     private static void MainCore(string[] args)
     {
+        if (args is ["--emission-ui"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.CpuParticleFlowTests.Run();
+            Console.WriteLine("Emission UI: card navigation, measured layout, history and persistence passed.");
+            return;
+        }
+        if (args is ["--emission-graphs", var emissionDirectory])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.EmissionGraphTests.Run(emissionDirectory);
+            LiberaFx.Tests.TemporalGraphTests.Run(emissionDirectory);
+            return;
+        }
         if (args is ["--particle-benchmark-fixtures", var benchmarkDirectory])
         {
             InitializeIsolatedUi();
@@ -801,7 +816,6 @@ internal static class Program
         }
         if (args is ["--particle-dynamic-rate"])
         {
-            InitializeIsolatedUi();
             LiberaFx.Tests.ParticleDynamicRateTests.Run();
             return;
         }

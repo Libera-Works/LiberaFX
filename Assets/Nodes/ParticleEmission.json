@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "typeId": "6de117f0-f386-4cc6-a43d-920000000001",
+  "namespace": "LiberaFx",
+  "kind": "ParticleEmission",
+  "name": "Emission",
+  "displayNameKey": "Emission.Node.ParticleEmission",
+  "descriptionKey": "Emission.Help.Graph",
+  "group": "Emission",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": []
+}

@@ -217,14 +217,15 @@ public sealed partial class VfxProgram
         {
             var definition = effective[node.Id];
             var isEventValue = GraphLogicalSchema.IsAnd(definition) || GraphLogicalSchema.IsOr(definition) ||
-                GraphLogicalSchema.IsSignalToNumber(definition) || GraphLogicalSchema.IsSignalCapture(definition) ||
-                GraphLogicalSchema.IsQualityBranch(definition) || GraphLogicalSchema.IsLoopClock(definition);
+                GraphLogicalSchema.IsSignalToNumber(definition) || GraphLogicalSchema.IsSignalCapture(definition) || GraphLogicalSchema.IsEmissionBurst(definition) ||
+                GraphLogicalSchema.IsQualityBranch(definition) || GraphLogicalSchema.IsLoopClock(definition) ||
+                TemporalValueSchema.IsRuntime(definition.Kind) && incoming[node.Id].Any(e => e.TargetPortId == "reset");
             var dependsOnEventValue = incoming[node.Id].Any(edge =>
                 lateValues.Contains(edge.SourceNodeId) &&
                 effective[edge.SourceNodeId].GetOutputPortCategory(edge.SourcePortId) == GraphPortCategory.Parameter &&
                 definition.GetInputPortCategory(edge.TargetPortId) == GraphPortCategory.Parameter);
             if (dependsOnEventValue &&
-                (GraphLogicalSchema.IsLogical(definition) && !GraphLogicalSchema.IsSignalCapture(definition) ||
+                (GraphLogicalSchema.IsLogical(definition) && !GraphLogicalSchema.IsSignalCapture(definition) && !GraphLogicalSchema.IsEmissionBurst(definition) && !TemporalValueSchema.IsRuntime(definition.Kind) ||
                  definition.Runtime is { Execution: "parameter" } && !SupportsLateRefresh(definition)))
                 throw new InvalidDataException(
                     $"Node '{node.Name}' cannot consume a same-update Signal-derived value: " +
@@ -374,27 +375,30 @@ public sealed partial class VfxProgram
                 var loopClock = GraphLogicalSchema.IsLoopClock(definition);
                 var qualityBranch = GraphLogicalSchema.IsQualityBranch(definition);
                 var signalCapture = GraphLogicalSchema.IsSignalCapture(definition);
-                var expectedNumericInputs = signalCapture ? 1 : loopClock ? 4 : GraphLogicalSchema.IsCompare(definition) ? 2 : 0;
+                var emissionBurst = GraphLogicalSchema.IsEmissionBurst(definition);
+                var temporal = TemporalValueSchema.IsRuntime(definition.Kind);
+                var temporalValue = temporal && !TemporalValueSchema.IsValid(definition.Kind);
+                var expectedNumericInputs = signalCapture || emissionBurst || temporalValue ? 1 : loopClock ? 4 : GraphLogicalSchema.IsCompare(definition) ? 2 : 0;
                 var expectedSignalInputs = GraphLogicalSchema.IsAnd(definition) ||
                     GraphLogicalSchema.IsOr(definition) ? 3 :
-                    qualityBranch || signalCapture ? 1 :
+                    qualityBranch || signalCapture || emissionBurst || temporal ? 1 :
                     GraphLogicalSchema.IsSignalToNumber(definition) || loopClock ? 2 : 0;
-                var expectedBranches = qualityBranch ? 2 : signalCapture ? 1 : loopClock ? 3 : GraphLogicalSchema.IsCompare(definition) ||
+                var expectedBranches = qualityBranch ? 2 : signalCapture || emissionBurst ? 1 : loopClock ? 3 : GraphLogicalSchema.IsCompare(definition) ||
                     GraphLogicalSchema.IsAnd(definition) || GraphLogicalSchema.IsOr(definition) ? 1 : 0;
-                var expectedNumericInputIds = signalCapture ? new[] { "value" } : loopClock ? new[] { "time", "length", "count", "bounded" } :
+                var expectedNumericInputIds = signalCapture || emissionBurst || temporalValue ? new[] { "value" } : loopClock ? new[] { "time", "length", "count", "bounded" } :
                     GraphLogicalSchema.IsCompare(definition)
                     ? GraphLogicalSchema.CompareInputPortIds : Array.Empty<string>();
-                var expectedSignalInputIds = qualityBranch || signalCapture ? new[] { "signal" } :
+                var expectedSignalInputIds = temporal ? new[] { "reset" } : qualityBranch || signalCapture || emissionBurst ? new[] { "signal" } :
                     loopClock ? new[] { "arm", "reset" } : GraphLogicalSchema.IsAnd(definition) ||
                     GraphLogicalSchema.IsOr(definition) ? GraphLogicalSchema.GateSignalInputPortIds :
                     GraphLogicalSchema.IsSignalToNumber(definition) || loopClock
                         ? GraphLogicalSchema.SignalToNumberInputPortIds : Array.Empty<string>();
                 var expectedParameterOutputId = GraphLogicalSchema.IsCompare(definition) || qualityBranch
                     ? GraphLogicalSchema.ConditionOutput :
-                    GraphLogicalSchema.IsSignalToNumber(definition) || loopClock || signalCapture
+                    GraphLogicalSchema.IsSignalToNumber(definition) || loopClock || signalCapture || emissionBurst || temporal
                         ? GraphLogicalSchema.ValueOutput : GraphLogicalSchema.PulseOutput;
                 var expectedSignalOutputIds = qualityBranch ? new[] { "whenTrue", "whenFalse" } :
-                    signalCapture ? new[] { "signal" } : loopClock ? new[] { "boundary", "complete", "armedBoundary" } :
+                    signalCapture || emissionBurst ? new[] { "signal" } : loopClock ? new[] { "boundary", "complete", "armedBoundary" } :
                     expectedBranches == 0 ? Array.Empty<string>() :
                     new[] { GraphLogicalSchema.IsCompare(definition)
                         ? GraphLogicalSchema.EventOutput : GraphLogicalSchema.SignalOutput };
@@ -405,7 +409,7 @@ public sealed partial class VfxProgram
                     !signalInputs.Select(port => port.Id).SequenceEqual(expectedSignalInputIds) ||
                     parameterOutputs[0].Id != expectedParameterOutputId ||
                     !signalOutputs.Select(port => port.Id).SequenceEqual(expectedSignalOutputIds) ||
-                    definition.GetOutputPortType(parameterOutputs[0].Id) != (loopClock || signalCapture ? "FloatX4" : "Float") ||
+                    definition.GetOutputPortType(parameterOutputs[0].Id) != (temporal ? definition.PortType : loopClock || signalCapture ? "FloatX4" : "Float") ||
                     signalInputs.Any(port => definition.GetInputPortType(port.Id) != "Signal"))
                     throw new InvalidDataException($"Logical node '{node.Name}' has an unsupported port layout.");
 
@@ -413,8 +417,8 @@ public sealed partial class VfxProgram
                 for (var inputIndex = 0; inputIndex < inputPorts.Length; inputIndex++)
                 {
                     var port = inputPorts[inputIndex];
-                    var inputType = signalCapture ? "FloatX4" : "Float";
-                    var inputWidth = signalCapture ? 4 : 1;
+                    var inputType = temporalValue ? definition.PortType : signalCapture ? "FloatX4" : "Float";
+                    var inputWidth = Width(inputType);
                     if (definition.GetInputPortType(port.Id) != inputType)
                         throw new InvalidDataException($"Logical input '{port.Id}' must be {inputType}.");
                     var source = Input(node, definition, port.Id, inputWidth, out var sourceComponent, out var sourceColor);
@@ -426,9 +430,9 @@ public sealed partial class VfxProgram
                     var defaults = new double[4];
                     if (value is { } defaultValue)
                     {
-                        if (!NodeParameter.IsValidValue(signalCapture ? "vector4" : "float", defaultValue))
+                        if (!NodeParameter.IsValidValue(inputWidth > 1 ? "vector" + inputWidth : "float", defaultValue))
                             throw new InvalidDataException($"Logical input '{port.Id}' has an invalid default.");
-                        if (signalCapture)
+                        if (inputWidth > 1)
                             defaultValue.EnumerateArray().Select(item => item.GetDouble()).ToArray().CopyTo(defaults, 0);
                         else defaults[0] = defaultValue.GetDouble();
                         if (defaults.Any(item => !double.IsFinite(item)))

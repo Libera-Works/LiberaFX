@@ -7,6 +7,16 @@ internal static partial class Program
         => Check(float.IsFinite(a) && MathF.Abs(a - b) <= tolerance, $"{message}: {a} vs {b}");
     private static void RunExtensionTests()
     {
+        Run("read-by-id attribute payload validation", () =>
+        {
+            var read = new LibraGpu.Core.GpuNode { Id = "read", Op = LibraGpu.Core.GpuOp.ReadAttributeById,
+                Type = LibraGpu.Core.GpuType.Float3, Attribute = "Position", Inputs = ["id"] };
+            var program = WithWrite(One(C("id", LibraGpu.Core.GpuType.Float, 0), read), "Velocity", "read");
+            var compiled = LibraGpu.Core.GpuCompiler.Compile(program);
+            Check(compiled.EmitHlslInclude(new()).Text.Contains("LibraGpuReadById_Position("), "Read By ID reaches shader generation.");
+            Reject(WithWrite(One(C("id", LibraGpu.Core.GpuType.Float, 0), read with { Attribute = "Missing" }), "Velocity", "read"), "TypeMismatch");
+            Reject(One(C("id", LibraGpu.Core.GpuType.Float, 0), read with { Op = LibraGpu.Core.GpuOp.ReadParticleFound, Type = LibraGpu.Core.GpuType.Bool }), "Payload");
+        });
         Run("new math policies and four-lane lowering", () =>
         {
             var p = LibraGpu.Core.GpuSamples.CreateMathProbe();

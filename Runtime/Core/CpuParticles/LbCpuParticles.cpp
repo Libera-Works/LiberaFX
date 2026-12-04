@@ -762,7 +762,8 @@ auto CpuParticleWorld::canEmit() const noexcept -> bool
 {
     for (auto& system : impl_->systems)
     {
-        if (system->burst != 0 || system->rate > 0 || nonzero(system->emissionSource) || nonzero(system->rateSource))
+        if (system->burst != 0 || system->rate > 0 ||
+            (nonzero(system->emissionSource) && system->emissionCanContinue) || nonzero(system->rateSource))
         {
             return true;
         }

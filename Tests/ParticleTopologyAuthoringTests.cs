@@ -80,7 +80,7 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             var saved = JsonNode.Parse(stream)!;
-            Require(saved["FormatVersion"]!.GetValue<int>() == 26, "Identified Trail requires project format 26.");
+            Require(saved["FormatVersion"]!.GetValue<int>() == 28, "Identified Trail requires project format 26.");
             saved["FormatVersion"] = 25;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(saved.ToJsonString()));
             try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted Trail."); }
@@ -157,7 +157,7 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             using (var json = JsonDocument.Parse(stream))
-                Require(json.RootElement.GetProperty("FormatVersion").GetInt32() == 15,
+                Require(json.RootElement.GetProperty("FormatVersion").GetInt32() == 28,
                     "A project containing a topology draft requires the new format.");
             stream.Position = 0;
             var downgraded = JsonNode.Parse(stream)!;
@@ -238,7 +238,7 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(historyOnly, graph).GetAwaiter().GetResult();
             historyOnly.Position = 0;
             using (var json = JsonDocument.Parse(historyOnly))
-                Require(json.RootElement.GetProperty("FormatVersion").GetInt32() == 15,
+                Require(json.RootElement.GetProperty("FormatVersion").GetInt32() == 28,
                     "A draft retained only in undo history still requires the new project format.");
             historyOnly.Position = 0;
             var restored = ProjectDocumentReader.LoadAsync(historyOnly).GetAwaiter().GetResult();
@@ -250,7 +250,7 @@ internal static class ParticleTopologyAuthoringTests
             old["FormatVersion"] = 14;
             using var oldStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(old.ToJsonString()));
             try { ProjectDocumentReader.LoadAsync(oldStream).GetAwaiter().GetResult(); throw new Exception("Downgraded history-only draft loaded."); }
-            catch (InvalidDataException ex) { Require(ex.Message.Contains("format 15"), "History-only draft rejects the old project format."); }
+            catch (InvalidDataException ex) { Require(ex.Message.Contains("format 28"), "History-only emission and topology drafts reject the old project format."); }
         }
         var gpuId = gpu.Id.ToString("D");
         Wait(LiberaFxMcpTools.SetParticleTopology(provider, gpuId,
@@ -386,7 +386,7 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(project, graph).GetAwaiter().GetResult();
             project.Position = 0;
             var saved = JsonNode.Parse(project)!;
-            Require(saved["FormatVersion"]!.GetValue<int>() == 24, "History with Sprite settings requires project format 24.");
+            Require(saved["FormatVersion"]!.GetValue<int>() == 28, "History with Sprite settings requires project format 24.");
             saved["FormatVersion"] = 23;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(saved.ToJsonString()));
             try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted Sprite history."); }
@@ -543,7 +543,7 @@ internal static class ParticleTopologyAuthoringTests
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
         using (var json = JsonDocument.Parse(stream))
-            Require(json.RootElement.GetProperty("FormatVersion").GetInt32() == 26, "Identified diagnostic projects require format 26.");
+            Require(json.RootElement.GetProperty("FormatVersion").GetInt32() == 28, "Identified diagnostic projects require format 26.");
         stream.Position = 0;
         var saved = JsonNode.Parse(stream)!;
         saved["FormatVersion"] = 16;
@@ -585,7 +585,7 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(crossStream, graph).GetAwaiter().GetResult();
             crossStream.Position = 0;
             var crossDocument = JsonNode.Parse(crossStream)!;
-            Require(crossDocument["FormatVersion"]!.GetValue<int>() == 26, "Identified Cross source requires project format 26.");
+            Require(crossDocument["FormatVersion"]!.GetValue<int>() == 28, "Identified Cross source requires project format 26.");
             crossDocument["FormatVersion"] = 17;
             using var old = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(crossDocument.ToJsonString()));
             MustReject(() => ProjectDocumentReader.LoadAsync(old).GetAwaiter().GetResult());
@@ -602,7 +602,7 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(historyStream, graph).GetAwaiter().GetResult();
             historyStream.Position = 0;
             var document = JsonNode.Parse(historyStream)!;
-            Require(document["FormatVersion"]!.GetValue<int>() == 26,
+            Require(document["FormatVersion"]!.GetValue<int>() == 28,
                 "Identified CPU Cross in history requires project format 26.");
             document["FormatVersion"] = 17;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
@@ -633,7 +633,7 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(widthStream, graph).GetAwaiter().GetResult();
             widthStream.Position = 0;
             var document = JsonNode.Parse(widthStream)!;
-            Require(document["FormatVersion"]!.GetValue<int>() == 26, "Identified width profile requires project format 26.");
+            Require(document["FormatVersion"]!.GetValue<int>() == 28, "Identified width profile requires project format 26.");
             document["FormatVersion"] = 18;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
             MustReject(() => ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult());
@@ -669,7 +669,7 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(waveStream, graph).GetAwaiter().GetResult();
             waveStream.Position = 0;
             var document = JsonNode.Parse(waveStream)!;
-            Require(document["FormatVersion"]!.GetValue<int>() == 26, "Identified CPU wave requires project format 26.");
+            Require(document["FormatVersion"]!.GetValue<int>() == 28, "Identified CPU wave requires project format 26.");
             document["FormatVersion"] = 20;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
             MustReject(() => ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult());
@@ -701,7 +701,7 @@ internal static class ParticleTopologyAuthoringTests
             new ProjectFileService().SaveAsync(historyOnly, graph).GetAwaiter().GetResult();
             historyOnly.Position = 0;
             var document = JsonNode.Parse(historyOnly)!;
-            Require(document["FormatVersion"]!.GetValue<int>() == 26,
+            Require(document["FormatVersion"]!.GetValue<int>() == 28,
                 "An identified wave in history requires project format 26.");
             document["FormatVersion"] = 20;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));

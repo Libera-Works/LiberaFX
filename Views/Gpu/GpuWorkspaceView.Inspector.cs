@@ -620,28 +620,6 @@ public partial class GpuWorkspaceView : UserControl
     {
         BindingsPanel.Children.Clear();
         var vm = Workspace!;
-        BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.SpawnRate") });
-        var spawnRate = new NumericUpDown { Name = "GpuSpawnRate", Minimum = 0, Maximum = 1_000_000,
-            Value = (decimal)(vm.State.Program.SpawnRate ?? 100), IsEnabled = !vm.Graph.IsReadOnly };
-        BindingsPanel.Children.Add(spawnRate);
-        var applySpawnRate = Button(LocalizationService.Shared.Get("Fluid.Apply"), () =>
-            vm.Edit(new() { Action = "spawn-rate", SpawnRate = (double)(spawnRate.Value ?? 0) }));
-        applySpawnRate.IsEnabled = !vm.Graph.IsReadOnly;
-        BindingsPanel.Children.Add(applySpawnRate);
-
-        BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.GetOrDefault("Cpu.Parameter.Burst", "Initial burst") });
-        var initialBurst = new NumericUpDown
-        {
-            Name = "GpuInitialBurst",
-            Minimum = 0,
-            Maximum = vm.State.Program.Capacity,
-            Value = vm.State.Program.InitialBurst ?? 0,
-            IsEnabled = !vm.Graph.IsReadOnly
-        };
-        initialBurst.ValueChanged += (_, _) => Run(() =>
-            vm.Edit(new() { Action = "initial-burst", InitialBurst = (uint)(initialBurst.Value ?? 0) }));
-        BindingsPanel.Children.Add(initialBurst);
-
         var customNameInput = new TextBox { PlaceholderText = "Custom attribute name", IsEnabled = !vm.Graph.IsReadOnly };
         var customTypeInput = new ComboBox
         {

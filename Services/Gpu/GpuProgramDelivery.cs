@@ -49,10 +49,13 @@ public sealed record GpuContainerDiagnostic(Guid NodeId, GpuDiagnostic Diagnosti
 
 public static class GpuProgramDeliveryService
 {
-    private static GpuEditorState StateForDelivery(GraphSnapshot graph, GraphNodeSnapshot node)
+    private static GpuEditorState StateForDelivery(GraphSnapshot graph, GraphNodeSnapshot node, bool hostEmission = true)
     {
         ParticleTopology.RejectUnsupported(node.Parameters);
         var state = GpuParticleEditorService.ReadState(node);
+        if (!hostEmission) state = GpuParticleEditorService.WithEmissionDefaults(state, node.ChildGraph);
+        if (hostEmission && (ParticleEmission.Stage(node.ChildGraph) is not null || node.Parameters?.Any(p => p.Id == "liberafxEmissionTotal") == true))
+            state = state with { Program = state.Program with { SpawnRate = 0, InitialBurst = null } };
         if (state.RibbonTrail is not null)
             throw new InvalidDataException("GPU Trail requires a private Unreal Ribbon carrier.");
         bool Connected(GraphSnapshot scope) => scope.Connections.Any(e => e.TargetNodeId == node.Id && e.TargetPortId == "emitterMatrix") ||
@@ -188,6 +191,8 @@ public static class GpuProgramDeliveryService
     public static IReadOnlyList<GpuProgramDelivery> Create(GraphSnapshot graph, long programSequence,
         ShaderFormat format = ShaderFormat.Usf)
     {
+        if (Containers(graph).Any(n => ParticleEmission.Stage(n.ChildGraph) is not null && !ParticleEmission.TryStaticDefaults(n.ChildGraph, out _, out _)))
+            throw new InvalidDataException("Emission graphs require whole-effect package delivery; shader-only export cannot execute the host emission graph.");
         if (GroupBoundaryLowering.Lower(graph).Connections.Any(edge =>
                 edge.TargetPortId == "emitterPosition" && Containers(graph).Any(node => node.Id == edge.TargetNodeId)))
             throw new InvalidDataException("GPU Emitter Position requires experimental Unreal Spawnable Ribbon delivery.");
@@ -196,7 +201,7 @@ public static class GpuProgramDeliveryService
             throw new InvalidDataException("A connected GPU spawn rate requires whole-effect package delivery.");
         return Containers(graph).Select(node =>
         {
-            var state = StateForDelivery(graph, node);
+            var state = StateForDelivery(graph, node, hostEmission: false);
             if (state.Fluid2D is not null)
             {
                 throw new InvalidDataException("2D fluid requires the executable effect-package transport, not particle source delivery.");

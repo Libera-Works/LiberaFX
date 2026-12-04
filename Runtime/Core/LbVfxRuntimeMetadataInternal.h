@@ -436,9 +436,15 @@ inline auto validLogicalConfiguration(const std::uint8_t *typeId,
     return (configuration & 0xffff0000u) == 0 && (configuration & 0xffu) <= 5 &&
            ((configuration >> 8u) & 0xffu) <= 4;
   }
-  if (std::memcmp(typeId, logicalSignalCaptureTypeId.data(), 16) == 0) {
+  if (std::memcmp(typeId, logicalSignalCaptureTypeId.data(), 16) == 0 ||
+      std::memcmp(typeId, logicalEmissionBurstTypeId.data(), 16) == 0) {
     return configuration == 0;
   }
+  if (std::memcmp(typeId, logicalTemporal1TypeId.data(), 16) == 0 ||
+      std::memcmp(typeId, logicalTemporal2TypeId.data(), 16) == 0 ||
+      std::memcmp(typeId, logicalTemporal3TypeId.data(), 16) == 0 ||
+      std::memcmp(typeId, logicalTemporal4TypeId.data(), 16) == 0) return configuration <= 1;
+  if (std::memcmp(typeId, logicalTemporal5TypeId.data(), 16) == 0) return configuration == 0;
   return false;
 }
 
@@ -520,10 +526,16 @@ inline auto validLogicalEventMetadata(
         : std::memcmp(record + 4, logicalOrTypeId.data(), 16) == 0 ||
                 std::memcmp(record + 4, logicalLoopClockTypeId.data(), 16) ==
                     0 ||
+                std::memcmp(record + 4, logicalTemporal5TypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, logicalEmissionBurstTypeId.data(), 16) == 0 ||
                 std::memcmp(record + 4, logicalSignalCaptureTypeId.data(),
                             16) == 0
             ? 0
-        : std::memcmp(record + 4, logicalAndTypeId.data(), 16) == 0 ||
+        : std::memcmp(record + 4, logicalTemporal1TypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, logicalTemporal2TypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, logicalTemporal3TypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, logicalTemporal4TypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, logicalAndTypeId.data(), 16) == 0 ||
                 std::memcmp(record + 4, logicalSignalToNumberTypeId.data(),
                             16) == 0
             ? 1

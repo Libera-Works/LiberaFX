@@ -6,7 +6,17 @@ lang: en
 
 # CPU particles and emitters
 
-Use **CPU Particle** to give each particle an initial position, motion, lifetime and Sprite appearance with ordinary graph nodes. Work through **Spawn → Update → Draw**.
+Use **CPU Particle** to give each particle an initial position, motion, lifetime and Sprite appearance with ordinary graph nodes. Work through **Emission → Spawn → Update → Topology → Draw**.
+
+## Emission host graph (CPU & GPU shared)
+
+The **Emission** card opens a host-side graph shared by both **CPU Particle** and **GPU Particle** to combine continuous rate and event-driven bursts into `Spawn requests`:
+
+- **Emission Start**: Sends `Then` once when the emitter scope starts (even if the initial requested count is `0`).
+- **Burst**: Samples `Count` each time it receives `Emit` and adds it to `Requested total`, forwarding `Then` per event.
+- **Emitter Context**: Reads the exact transform `Matrix` snapshot sent to the particle backend, along with `Previous matrix`, `Previous time`, and delta time from the previous completed simulation update (`Reset` clears both histories).
+- **Previous Value**: Snapshots a host-side `Float` or `Vector2`/`Vector3`/`Vector4` value once per simulation time (`Previous`, `Has previous`, and `Reset`; host graphs only, not per-particle GPU storage).
+- **Group Input**: Any Group Input nodes placed inside **Emission** appear as input pins on the outer **CPU Particle** or **GPU Particle** node.
 
 General Trail and Chain output is not supported. The private Unreal CPU profiles below are experimental and their rendering is unverified.
 Private development-only CPU and GPU experiments use different execution policies and are not interchangeable. They do not enable normal Ribbon authoring, effect package export, or playback through the editor or MCP.

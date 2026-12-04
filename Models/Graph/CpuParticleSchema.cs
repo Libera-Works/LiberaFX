@@ -8,7 +8,7 @@ public static class CpuParticleSchema
     public const string Prefix = "CpuParticle";
     public static bool IsContainer(GraphNodeKind kind) => Name(kind) == "CpuParticle";
     public static bool IsStage(GraphNodeKind kind) => Name(kind) is "CpuParticleSpawn" or "CpuParticleUpdate";
-    public static bool HasChild(GraphNodeKind kind) => IsContainer(kind) || IsStage(kind);
+    public static bool HasChild(GraphNodeKind kind) => IsContainer(kind) || IsStage(kind) || ParticleEmission.IsStage(kind);
     public static string Name(GraphNodeKind kind) =>
         GraphNodeDefinition.Find(kind)?.TypeName ?? kind.Value;
     public static bool IsBoundary(GraphNodeKind kind) => Name(kind).StartsWith("CpuParticleInput", StringComparison.Ordinal) ||
@@ -58,6 +58,7 @@ public static class CpuParticleSchema
             }
             return boundary.Name;
         }
+        definition = ParticleEmission.Effective(definition, child);
         return definition with
         {
             InputPorts = [.. definition.InputPorts ?? [], .. boundaries.Where(node => IsInput(node.Kind))
@@ -282,6 +283,7 @@ public static class CpuParticleSchema
                 draw,
                 inputMat], [new(inputMat.Id, draw.Id, "material", "value")]);
         }
+        if (ParticleEmission.IsStage(kind)) return ParticleEmission.Create(Guid.NewGuid(), 30, 0).ChildGraph!;
         var entry = Node("CpuParticleStageEvent", 80, 60);
         var output = Node("CpuParticleAttributesOutput", Name(kind) == "CpuParticleUpdate" ? 780 : 960, 60);
         if (Name(kind) == "CpuParticleUpdate")
@@ -339,7 +341,7 @@ public static class CpuParticleSchema
                 if (stages.Count(item => Name(item.Kind) == "CpuParticleSpawn") != 1 ||
                     stages.Count(item => Name(item.Kind) == "CpuParticleUpdate") != 1 ||
                     node.ChildGraph!.Nodes.Any(item => !IsStage(item.Kind) &&
-                        !IsRenderer(item.Kind) && Name(item.Kind) != "CpuParticleInputMaterial" &&
+                        !IsRenderer(item.Kind) && !ParticleEmission.IsStage(item.Kind) && Name(item.Kind) != "CpuParticleInputMaterial" &&
                         item.Kind != GraphNodeKind.Comment) ||
                     node.ChildGraph.Nodes.Count(item => IsRenderer(item.Kind)) < 1 ||
                     !validContainerConnections)

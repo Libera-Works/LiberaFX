@@ -6,7 +6,12 @@ title: GPU Particle Authoring
 
 # GPU Particle Authoring
 
-Use **GPU Particle** for large particle fields. Set initial values in **Spawn**, motion in **Update**, and appearance in **RenderBillboard**. Double-click the container to open its workspace.
+Use **GPU Particle** for large particle fields. Double-click the container to open its Flow workspace (**Emission → Spawn → Update → Topology → RenderBillboard / RenderRibbon**), matching the CPU Particle Flow layout:
+
+- **Emission**: Host-side graph shared with CPU Particle (`Emission Start`, `Burst`, `Emitter Context`, `Previous Value`, and Group Inputs). See [CPU particles and emitters](cpu-particles.md#emission-host-graph-cpu--gpu-shared) for details.
+- **Spawn / Update kernels**: Inside a kernel, **Particle Stage Input** provides per-particle attributes and `Particle ID`, while **Emitter State Input** provides `DeltaTime`, `Time`, `Emitter Position`, `Emitter Delta Position`, and collapsible `Emitter Matrix (Rows)`. Standard math, **Ease** (31 easing curves), and **Emitter Box / Emitter Sphere / Emitter Circle** nodes can be added from Quick Search (`Tab` or right-click **Add GPU node...**), and unconnected inputs fall back to built-in or inline default values.
+- **RenderBillboard / RenderRibbon**: Displays the bound Material summary on the Flow card; click **Edit draw settings** to configure Material bindings and fallback textures in the Inspector, or use **+ Add Renderer** to add Sprite or Ribbon consumers.
+- **Topology**: Displays the active Topology mode and **Edit Topology DAG** button (breadcrumbs `Document > GPU Particle > Topology DAG`). GPU Trail limits in the editor and `LibraGpuRuntime` delivery/shaders support up to **1,000,000** capacity and **1,024** points (`topologyGraphPlan` compute passes for `Spatial`, `ShortestPath`, and `NeighborPropagation` are emitted in the descriptor; UE5 RDG shader execution is in progress and unverified in cooked builds).
 
 General Trail and Chain output is not supported. The private Unreal CPU and GPU profiles are experimental and rendering is unverified.
 Private development-only CPU and GPU experiments use different execution policies and are not interchangeable. They do not enable normal Ribbon authoring, effect export, or playback.

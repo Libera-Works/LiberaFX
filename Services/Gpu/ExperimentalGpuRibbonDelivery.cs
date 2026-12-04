@@ -145,7 +145,7 @@ internal static class ExperimentalGpuRibbonDelivery
         if (systemId == Guid.Empty ||
             graph.Nodes.Count != 2 || graph.Connections.Count != 1 ||
             graph.ExposedItems is { Count: > 0 } || ResourceIdentityExport.HasEmbeddedMetadata(graph) ||
-            graph.Nodes.Any(node => node.ChildGraph is not null || node.GroupAsset is not null))
+            graph.Nodes.Any(node => node.ChildGraph is not null && !ParticleEmission.TryStaticDefaults(node.ChildGraph, out _, out _) || node.GroupAsset is not null))
             throw new InvalidDataException("Private GPU Ribbon requires one root system and one material source.");
         var system = graph.Nodes.SingleOrDefault(node => node.Id == systemId && GpuParticleEditorService.IsGpu(node.Kind))
             ?? throw new InvalidDataException("Private GPU Ribbon system identity is invalid.");

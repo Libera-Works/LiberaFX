@@ -55,10 +55,12 @@ public static class GraphLogicalSchema
     public static bool IsSignalToNumber(GraphNodeKind kind) => kind.Value == SignalToNumberTypeId.ToString("D");
     public static bool IsLoopClock(GraphNodeKind kind) => kind.Value == "LoopClock";
     public static bool IsQualityBranch(GraphNodeKind kind) => kind.Value == "QualityBranch";
+    public static bool IsEmissionBurst(GraphNodeDefinition definition) => definition.TypeName == "EmissionBurst";
+    public static bool IsEmissionBurst(GraphNodeKind kind) => kind.Value == "EmissionBurst";
     public static bool IsSignalCapture(GraphNodeKind kind) => kind.Value == "SignalCaptureVector4";
     public static bool IsLogical(GraphNodeKind kind) =>
         IsCompare(kind) || IsAnd(kind) || IsOr(kind) || IsSignalToNumber(kind) || IsLoopClock(kind) ||
-        IsQualityBranch(kind) || IsSignalCapture(kind);
+        IsQualityBranch(kind) || IsSignalCapture(kind) || IsEmissionBurst(kind) || TemporalValueSchema.IsRuntime(kind);
 
     public static bool IsCompare(GraphNodeDefinition definition) => definition.TypeId == CompareTypeId;
     public static bool IsAnd(GraphNodeDefinition definition) => definition.TypeId == SignalAndTypeId;
@@ -69,12 +71,29 @@ public static class GraphLogicalSchema
     public static bool IsSignalCapture(GraphNodeDefinition definition) => definition.TypeId == SignalCaptureTypeId;
     public static bool IsLogical(GraphNodeDefinition definition) =>
         IsCompare(definition) || IsAnd(definition) || IsOr(definition) || IsSignalToNumber(definition) ||
-        IsLoopClock(definition) || IsQualityBranch(definition) || IsSignalCapture(definition);
+        IsLoopClock(definition) || IsQualityBranch(definition) || IsSignalCapture(definition) || IsEmissionBurst(definition) || TemporalValueSchema.IsRuntime(definition.Kind);
 
     public static void ValidateNodeParameters(GraphNodeDefinition definition,
         IReadOnlyList<NodeParameterSnapshot>? nodeParameters)
     {
         if (!IsLogical(definition)) return;
+        if (TemporalValueSchema.IsRuntime(definition.Kind))
+        {
+            if (TemporalValueSchema.IsValid(definition.Kind))
+            {
+                if (nodeParameters?.Count > 0) throw new InvalidDataException("History validity has no parameters.");
+            }
+            else if (nodeParameters?.Any(p => p.Id != "mode" || p.Type != "int" || !p.Value.TryGetInt32(out var mode) || mode < 0 || mode > 1) == true)
+                throw new InvalidDataException("History mode must be zero or one.");
+            return;
+        }
+        if (IsEmissionBurst(definition))
+        {
+            var value = nodeParameters?.SingleOrDefault(p => p.Id == "value")?.Value ?? definition.Parameters.Single().DefaultValue;
+            if (nodeParameters?.Any(p => p.Id != "value" || p.Type != "float") == true || !value.TryGetDouble(out var count) || !double.IsFinite(count) || count < 0 || count > uint.MaxValue || Math.Truncate(count) != count)
+                throw new InvalidDataException("Burst Count must be an exact nonnegative UInt32.");
+            return;
+        }
         if (IsLoopClock(definition))
         {
             var ids = new[] { "length", "count", "bounded" };
@@ -135,6 +154,8 @@ public static class GraphLogicalSchema
         IReadOnlyList<NodeParameterSnapshot>? nodeParameters)
     {
         ValidateNodeParameters(definition, nodeParameters);
+        if (TemporalValueSchema.IsRuntime(definition.Kind) && !TemporalValueSchema.IsValid(definition.Kind))
+            return (uint)ParameterValue(definition, nodeParameters, "mode");
         if (IsQualityBranch(definition))
             return (uint)ParameterValue(definition, nodeParameters, "comparison") |
                 ((uint)ParameterValue(definition, nodeParameters, "tier") << 8);

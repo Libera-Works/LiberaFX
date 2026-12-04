@@ -1,0 +1,13 @@
+{
+  "Emission.Node.ParticleEmission": "Emission",
+  "Emission.Node.EmissionStart": "Emission Start",
+  "Emission.Node.EmissionBurst": "Burst",
+  "Emission.Detail": "Host graph: combine rate and event-driven bursts. Group inputs connect to the outer graph.",
+  "Emission.Help.Graph": "A host-side graph shared by CPU and GPU particles. Combine cumulative counts into Spawn requests. Group Input nodes expose inputs on the Particle node.",
+  "Emission.Help.Start": "Sends Then once when the emitter scope starts, including when the requested particle count is zero.",
+  "Emission.Help.Burst": "Each Emit samples Count and adds it to Requested total. Then is sent once for each incoming Emit. Add Requested total to the Emission graph output.",
+  "Emission.Node.PreviousValue": "Previous Value",
+  "Emission.Node.EmitterContext": "Emitter Context",
+  "Emission.Help.PreviousValue": "Snapshots Value once per simulation time. First update: Previous equals Current and Has previous is false. The next completed update supplies Previous. Reset samples the current input and clears history. State belongs to this graph instance. Feedback cycles are not supported. Host graphs only; this is not per-particle GPU storage.",
+  "Emission.Help.EmitterContext": "Available inside CPU or GPU Emission. Matrix is the exact snapshot sent to the particle backend. Previous matrix and previous time come from the preceding completed simulation update. First update has zero delta time. Reset clears both histories. Multiple Context nodes in one emitter share history."
+}

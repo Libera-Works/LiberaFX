@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "typeId": "6de117f0-f386-4cc6-a43d-920000000004",
+  "namespace": "LiberaFx",
+  "kind": "PreviousValue",
+  "name": "Previous Value",
+  "group": "Emission",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "value",
+      "name": "Value",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "reset",
+      "name": "Reset",
+      "portType": "Signal",
+      "category": "Signal"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Previous",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "current",
+      "name": "Current snapshot",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "hasPrevious",
+      "name": "Has previous",
+      "portType": "Bool",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "valueType",
+      "name": "Value type",
+      "type": "enum:6de117f0-f386-4cc6-a43d-920000000005",
+      "defaultValue": 0
+    }
+  ],
+  "descriptionKey": "Emission.Help.PreviousValue",
+  "displayNameKey": "Emission.Node.PreviousValue"
+}

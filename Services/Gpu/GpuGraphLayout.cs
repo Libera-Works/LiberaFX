@@ -7,10 +7,11 @@ public static class GpuGraphLayout
     public static double NodeHeight(GpuNode node) =>
         80 + 28 * GpuOperationRegistry.Operations[node.Op].MaxInputs;
 
-    private static bool IsStageInputNode(GpuNode node) =>
+    public static bool IsStageInputNode(GpuNode node) =>
         (node.Op == GpuOp.ReadAttribute && node.Attribute is not null) ||
-        (node.Op == GpuOp.ReadUniform && node.Uniform is "deltaTime" or "time" or "emitterPosition" or "particleId" or
-            "emitterRow0" or "emitterRow1" or "emitterRow2" or "emitterRow3");
+        (node.Op == GpuOp.ReadUniform && node.Uniform is "deltaTime" or "time" or "emitterPosition" or "emitterDeltaPosition" or "particleId" or
+            "emitterRow0" or "emitterRow1" or "emitterRow2" or "emitterRow3" or
+            "emitterDeltaRow0" or "emitterDeltaRow1" or "emitterDeltaRow2" or "emitterDeltaRow3");
 
     public static Dictionary<string, GpuPosition> CreatePositions(KernelGraph kernel)
     {

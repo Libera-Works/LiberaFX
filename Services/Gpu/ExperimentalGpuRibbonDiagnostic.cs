@@ -103,12 +103,12 @@ internal static class ExperimentalGpuRibbonDiagnostic
             graph.ExposedItems is { Count: > 0 } || graph.ResourceIdentities is { Uses.Count: > 0 } ||
             graph.ResourceIdentities is { ParameterUses.Count: > 0 } ||
             ResourceIdentityExport.HasEmbeddedMetadata(graph) ||
-            graph.Nodes[0].ChildGraph is not null || graph.Nodes[0].GroupAsset is not null ||
+            graph.Nodes[0].ChildGraph is not null && !ParticleEmission.TryStaticDefaults(graph.Nodes[0].ChildGraph, out _, out _) || graph.Nodes[0].GroupAsset is not null ||
             graph.Nodes[0].Id != systemId || !GpuParticleEditorService.IsGpu(graph.Nodes[0].Kind))
             throw new InvalidDataException("GPU diagnostic requires one root GPU Particle without external inputs.");
         var node = graph.Nodes[0];
         ParticleTopology.RejectUnsupported(node.Parameters);
-        var state = GpuParticleEditorService.ReadState(node);
+        var state = GpuParticleEditorService.WithEmissionDefaults(GpuParticleEditorService.ReadState(node), node.ChildGraph);
         if (state.Program.SharedTopology is not null || state.Program.Version == 3)
             throw new InvalidDataException("Shared GPU Ribbon and Sprite do not support PIE color diagnostics.");
         if (state.Fluid2D is not null || state.FluidRenderer is not null || state.FluidAutomaticPlane is not null ||

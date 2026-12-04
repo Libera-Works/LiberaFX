@@ -488,6 +488,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
         return Result::InvalidBinary;
       }
       invocation.configuration = read32(record + 24);
+      invocation.stepTime = evaluatedTimeContext_ ? effectTime_ : time_;
       status = debugResolvedInputs(
           event.nodeIndex, time_, inputs.data(), inputWidths.data(), nullptr,
           event.reserved == 0

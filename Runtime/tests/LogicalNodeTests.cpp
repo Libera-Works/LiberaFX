@@ -962,6 +962,161 @@ void verifyHostIntegrationFixture(const std::filesystem::path& directory)
     }
 }
 
+void verifyEmissionBurst()
+{
+    auto id = signalToNumberId;
+    id[15] = 8;
+    const auto& descriptor = findDescriptor(id);
+    auto state = StateBuffer{};
+    auto outputs = std::array<double, 4>{};
+    auto inputs = std::array<double, 4>{3, 0, 0, 0};
+    const auto widths = std::array<std::uint8_t, 1>{1};
+    auto call = invocationFor(descriptor, state.data(), state.size(), outputs.data(), 0, 1);
+    call.inputs = inputs.data(); call.inputCount = 1; call.inputWidths = widths.data();
+    assert(descriptor.onSignal(call) == Result::Ok && outputs[0] == 3);
+    inputs[0] = 8;
+    assert(descriptor.onSignal(call) == Result::Ok && outputs[0] == 11);
+    assert(descriptor.update(call) == Result::Ok && outputs[0] == 11);
+    inputs[0] = -1;
+    assert(descriptor.onSignal(call) == Result::InvalidArgument);
+    inputs[0] = 1.5;
+    assert(descriptor.onSignal(call) == Result::InvalidArgument);
+    assert(descriptor.update(call) == Result::Ok && outputs[0] == 11);
+    state = {};
+    assert(descriptor.update(call) == Result::Ok && outputs[0] == 0);
+}
+
+void verifyTemporalSnapshots()
+{
+    for (auto lane = 1u; lane <= 5; ++lane)
+    {
+        auto id = signalToNumberId; id[15] = static_cast<std::uint8_t>(8 + lane);
+        const auto& descriptor = findDescriptor(id);
+        alignas(16) auto state = std::array<std::byte, 256>{};
+        assert(descriptor.stateBytes <= state.size());
+        auto input = std::array<double, 4>{2, 3, 4, 5};
+        auto output = std::array<double, 4>{};
+        auto width = descriptor.outputWidth;
+        auto call = invocationFor(descriptor, state.data(), state.size(), output.data(), noSlot, 1);
+        call.inputs = input.data(); call.inputCount = descriptor.inputCount; call.inputWidths = &width;
+        assert(descriptor.update(call) == Result::Ok && output[0] == (lane == 5 ? 0 : 2));
+        descriptor.commit(call);
+        input[0] = 8;
+        // Re-evaluating the same simulation step freezes both history and the current snapshot.
+        assert(descriptor.update(call) == Result::Ok && output[0] == (lane == 5 ? 0 : 2));
+        descriptor.commit(call);
+        call.stepTime = 1;
+        assert(descriptor.update(call) == Result::Ok && output[0] == (lane == 5 ? 1 : 2));
+        // An abandoned numeric pass must not advance the history.
+        input[0] = 9;
+        assert(descriptor.update(call) == Result::Ok && output[0] == (lane == 5 ? 1 : 2));
+        descriptor.commit(call);
+        call.stepTime = 2;
+        assert(descriptor.update(call) == Result::Ok && output[0] == (lane == 5 ? 1 : 9));
+        descriptor.commit(call);
+        call.signalInputSlot = 0; input[0] = 12;
+        assert(descriptor.onSignal(call) == Result::Ok && output[0] == (lane == 5 ? 0 : 12));
+        assert(descriptor.update(call) == Result::Ok && output[0] == (lane == 5 ? 0 : 12));
+        if (lane != 5)
+        {
+            call.configuration = 1; call.stepTime = 3; input[0] = 24;
+            assert(descriptor.update(call) == Result::Ok && output[0] == 24);
+            descriptor.commit(call); input[0] = 48;
+            assert(descriptor.update(call) == Result::Ok && output[0] == 24);
+            call.stepTime = 2;
+            assert(descriptor.update(call) == Result::InvalidArgument);
+        }
+    }
+}
+
+void verifyEmitterContext(const std::filesystem::path& directory)
+{
+    for (const auto* name : {"CpuFountain", "GpuCurl100k"})
+    {
+        const auto bytes = loadFile(directory / (std::string(name) + "-context.lfxp"));
+        const auto ids = loadFile(directory / (std::string(name) + "-context.ids"));
+        assert(ids.size() == 80);
+        auto package = SpawnablePackage{};
+        assert(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
+        auto host = std::unique_ptr<SpawnableHost>{};
+        const auto created = SpawnableHost::create(std::move(package), {}, host);
+        if (created != Result::Ok) std::fprintf(stderr, "%s context create: %d\n", name, int(created));
+        assert(created == Result::Ok);
+        auto read = [&](int index) {
+            auto values = std::array<double, 4>{}; auto width = std::uint8_t{};
+            assert(host->rootValue(ids.data() + index * 16, values.data(), width) == Result::Ok);
+            assert(width == (index >= 3 ? 3 : 1)); return values[0];
+        };
+        auto advance = [&](double time, double delta, double position, double before, double dt, double frozen) {
+            auto matrix = std::array<double, 16>{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+            matrix[3] = position;
+            assert(host->setOwnerMatrix(matrix.data(), matrix.size()) == Result::Ok);
+            const auto result = host->advance(time, delta);
+            if (result != Result::Ok) std::fprintf(stderr, "%s context advance: %d\n", name, int(result));
+            assert(result == Result::Ok);
+            assert(read(0) == time && read(1) == time - dt && read(2) == dt);
+            if (read(3) != frozen || read(4) != before) std::fprintf(stderr, "%s context matrix: %g %g expected %g %g\n", name, read(3), read(4), frozen, before);
+            assert(read(3) == frozen && read(4) == before);
+        };
+        advance(0, 0, 10, 10, 0, 10);
+        advance(0.5, 0.5, 20, 10, 0.5, 20);
+        advance(0.5, 0, 30, 10, 0.5, 20);
+        advance(1, 0.5, 40, 20, 0.5, 40);
+        assert(host->fireGameSignal("Reset") == Result::Ok);
+        assert(read(1) == 1 && read(2) == 0 && read(3) == 40 && read(4) == 40);
+        advance(1.5, 0.5, 50, 40, 0.5, 50);
+    }
+    std::puts("Emitter context: CPU/GPU host matrices, previous time, same-step snapshots and reset passed.");
+}
+
+void verifyEmissionPackages(const std::filesystem::path& directory)
+{
+    for (const auto* name : {"CpuFountain", "GpuCurl100k"})
+    {
+        const auto bytes = loadFile(directory / (std::string(name) + ".lfxp"));
+        const auto ids = loadFile(directory / (std::string(name) + ".ids"));
+        assert(ids.size() == 32);
+        auto package = SpawnablePackage{};
+        assert(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
+        auto host = std::unique_ptr<SpawnableHost>{};
+        const auto created = SpawnableHost::create(std::move(package), {}, host);
+        if (created != Result::Ok) std::fprintf(stderr, "%s create: %d\n", name, int(created));
+        assert(created == Result::Ok);
+        auto previous = 0.0;
+        for (const auto time : {0.0, 0.5, 0.5, 1.0})
+        {
+            const auto result = host->advance(time, time - previous);
+            if (result != Result::Ok) std::fprintf(stderr, "%s advance(%g): %d\n", name, time, int(result));
+            assert(result == Result::Ok);
+            auto output = std::array<double, 4>{};
+            auto width = std::uint8_t{};
+            assert(host->rootValue(ids.data() + 16, output.data(), width) == Result::Ok);
+            if (output[0] != 2 + time * 4) std::fprintf(stderr, "%s at %g total %g\n", name, time, output[0]);
+            assert(width == 1 && output[0] == 2 + time * 4);
+            if (std::string(name) == "CpuFountain" && time == 0)
+            {
+                auto count = std::size_t{};
+                assert(host->cpuParticleCount(ids.data(), count) == Result::Ok && count == 2);
+            }
+            previous = time;
+        }
+    }
+    {
+        const auto bytes = loadFile(directory / "initial-only.lfxp");
+        const auto ids = loadFile(directory / "CpuFountain.ids");
+        auto package = SpawnablePackage{};
+        assert(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
+        auto host = std::unique_ptr<SpawnableHost>{};
+        assert(SpawnableHost::create(std::move(package), {}, host) == Result::Ok);
+        assert(host->advance(0, 0) == Result::Ok);
+        auto count = std::size_t{};
+        assert(host->cpuParticleCount(ids.data(), count) == Result::Ok && count == 2);
+        assert(host->advance(100, 100) == Result::Ok);
+        assert(host->rootFinished());
+    }
+    std::puts("Emission packages: CPU births and CPU/GPU host emission totals passed.");
+}
+
 void verifyLogicalPackage(const std::filesystem::path& path)
 {
     auto bytes = loadFile(path);
@@ -997,6 +1152,14 @@ int main(int argc, char** argv)
     verifyCompareModes();
     verifyAndAndOr();
     verifySignalToNumber();
+    verifyEmissionBurst();
+    verifyTemporalSnapshots();
+    if (argc == 3 && std::string(argv[1]) == "--emission")
+    {
+        verifyEmissionPackages(std::filesystem::path(argv[2]));
+        verifyEmitterContext(std::filesystem::path(argv[2]));
+        return 0;
+    }
     if (argc > 1)
     {
         auto directory = std::filesystem::path(argv[1]);

@@ -60,7 +60,7 @@ public sealed partial class VfxProgram
             SpawnableGroupSchema.IsSignalOutput(node.Kind) || node.Kind.Value is "LifeTime" or "OnStart" or
                 "InstanceRemaining" or "InstanceNormalizedAge" or "OwnerDestroy" or "OnDestroy" or "Delay"))
             throw new InvalidDataException("Lifecycle and Spawn boundary nodes require a Spawnable Group package.");
-        return CompileForPackage(graph, out renderConfiguration, resourceContext: resourceContext, options: options);
+        return CompileForPackage(graph, out renderConfiguration, resourceContext: resourceContext, options: options, lowerGpuEmission: false);
     }
 
     internal static VfxProgram CompileForPackage(GraphSnapshot graph,
@@ -70,7 +70,7 @@ public sealed partial class VfxProgram
     internal static VfxProgram CompileForPackage(GraphSnapshot graph, out byte[] renderConfiguration,
         IReadOnlyDictionary<Guid, Guid>? signalTypeOverrides = null,
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null,
-        IReadOnlySet<Guid>? privateGpuRibbonIds = null)
+        IReadOnlySet<Guid>? privateGpuRibbonIds = null, bool lowerGpuEmission = true)
     {
         ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
@@ -81,6 +81,8 @@ public sealed partial class VfxProgram
         graph = GroupExposedItems.Materialize(graph);
         ValidateForCompilation(graph);
         graph = SkeletalPoseSchema.Lower(graph);
+        if (lowerGpuEmission) graph = ParticleEmissionLowering.Lower(graph, gpu: true);
+        graph = TemporalValueSchema.Lower(graph);
         var lifeNodeId = graph.Nodes.SingleOrDefault(node => node.Kind.Value == "LifeTime")?.Id;
         var (loweredGameIo, gameIoPorts) = GameIoSchema.Lower(graph);
         graph = LowerLifecycle(loweredGameIo, lifeNodeId is not null);

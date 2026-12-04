@@ -41,6 +41,10 @@
     <Compile Include="..\..\Models\Graph\GraphTypeDiagnostics.cs" Link="Models\GraphTypeDiagnostics.cs" />
     <Compile Include="..\..\Models\Graph\GraphConversionRegistry.cs" Link="Models\GraphConversionRegistry.cs" />
     <Compile Include="..\..\Models\Graph\SpawnableGroupSchema.cs" Link="Models\SpawnableGroupSchema.cs" />
+    <Compile Include="..\..\Models\Graph\ParticleEmission.cs" Link="Models\ParticleEmission.cs" />
+    <Compile Include="..\..\Models\Graph\TemporalValueSchema.cs" Link="Models\TemporalValueSchema.cs" />
+    <Compile Include="..\..\Services\Compilation\EmitterContextLowering.cs" Link="Services\EmitterContextLowering.cs" />
+    <Compile Include="..\..\Services\Compilation\ParticleEmissionLowering.cs" Link="Services\ParticleEmissionLowering.cs" />
     <Compile Include="..\..\Models\Graph\CpuParticleSchema.cs" Link="Models\CpuParticleSchema.cs" />
     <Compile Include="..\..\Models\Graph\CpuParticleNodeCatalog.cs" Link="Models\CpuParticleNodeCatalog.cs" />
     <Compile Include="..\..\Services\Compilation\CpuParticleCompilation.cs" Link="Services\CpuParticleCompilation.cs" />

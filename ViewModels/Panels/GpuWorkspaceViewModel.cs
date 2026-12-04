@@ -198,7 +198,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             Curve = op == GpuOp.FCurve ? GpuCurveData.DefaultLinear() : null,
             Inputs = descriptors.Select(_ => "").ToList()
         };
-        position ??= new(350, k.Nodes.Select(node => GetPosition(node).Y + GpuGraphLayout.NodeHeight(node))
+        position ??= new(350, k.Nodes.Where(node => !GpuGraphLayout.IsStageInputNode(node)).Select(node => GetPosition(node).Y + GpuGraphLayout.NodeHeight(node))
             .DefaultIfEmpty(0).Max() + 60);
         Edit(
             new GpuEdit { Action = "add", KernelId = k.Id, Node = n },
@@ -216,7 +216,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
     {
         if (Kernel is not { } kernel) throw new InvalidOperationException("Open a kernel.");
         var positions = GpuGraphLayout.CreatePositions(kernel);
-        var edits = kernel.Nodes.Where(node => GetPosition(node) != positions[GpuParticleEditorService.Key(kernel.Id, node.Id)])
+        var edits = kernel.Nodes.Where(node => !GpuGraphLayout.IsStageInputNode(node) && GetPosition(node) != positions[GpuParticleEditorService.Key(kernel.Id, node.Id)])
             .Select(node => new GpuEdit { Action = "move", KernelId = kernel.Id, NodeId = node.Id,
                 Position = positions[GpuParticleEditorService.Key(kernel.Id, node.Id)] }).ToArray();
         if (edits.Length > 0) Edit(edits[0], edits.Skip(1).ToArray());
@@ -283,7 +283,8 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         try
         {
             _statusIsTopologyError = false;
-            compiled = GpuParticleEditorService.Compile(State);
+            var emission = Graph.Nodes.FirstOrDefault(n => n.Id == ContainerId)?.ChildGraph;
+            compiled = GpuParticleEditorService.Compile(GpuParticleEditorService.WithEmissionDefaults(State, emission));
             Status = $"SourceExport · {compiled.ContentHash} · RuntimeExecuted=false";
             StatusChanged?.Invoke(this, EventArgs.Empty);
             return true;

@@ -47,6 +47,14 @@ public static class RenderProgramBindings
         }
         foreach (var target in gpuNodes.Values)
         {
+            var emissionTotal = target.Parameters?.SingleOrDefault(p => p.Id == "liberafxEmissionTotal");
+            if (emissionTotal is not null)
+            {
+                var one = target.Parameters!.Single(p => p.Id == "liberafxEmissionOne");
+                edges.Add(new(Guid.Parse(emissionTotal.Value.GetString()!), target.Id, "burstCounterNode"));
+                edges.Add(new(Guid.Parse(one.Value.GetString()!), target.Id, "burstValueNode"));
+                continue;
+            }
             var burstEdges = byTarget[target.Id].Where(e => e.TargetPortId == "burstTrigger").ToArray();
             if (burstEdges.Length == 0) continue;
             var counterId = DerivedId("LiberaFx.gpu-burst-count.v1", target.Id);

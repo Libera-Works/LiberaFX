@@ -33,6 +33,30 @@ constexpr auto signalCaptureTypeId = std::array<std::uint8_t, 16>{
     0xe9, 0x77, 0x8c, 0x40, 0x20, 0x9b, 0x4c, 0xe8,
     0x91, 0x8d, 0x35, 0xc0, 0x00, 0x00, 0x00, 0x07};
 
+constexpr auto emissionBurstTypeId = std::array<std::uint8_t, 16>{
+    0xe9, 0x77, 0x8c, 0x40, 0x20, 0x9b, 0x4c, 0xe8,
+    0x91, 0x8d, 0x35, 0xc0, 0x00, 0x00, 0x00, 0x08};
+
+constexpr auto temporal1TypeId = std::array<std::uint8_t, 16>{
+    0xe9, 0x77, 0x8c, 0x40, 0x20, 0x9b, 0x4c, 0xe8,
+    0x91, 0x8d, 0x35, 0xc0, 0x00, 0x00, 0x00, 0x09};
+
+constexpr auto temporal2TypeId = std::array<std::uint8_t, 16>{
+    0xe9, 0x77, 0x8c, 0x40, 0x20, 0x9b, 0x4c, 0xe8,
+    0x91, 0x8d, 0x35, 0xc0, 0x00, 0x00, 0x00, 0x0a};
+
+constexpr auto temporal3TypeId = std::array<std::uint8_t, 16>{
+    0xe9, 0x77, 0x8c, 0x40, 0x20, 0x9b, 0x4c, 0xe8,
+    0x91, 0x8d, 0x35, 0xc0, 0x00, 0x00, 0x00, 0x0b};
+
+constexpr auto temporal4TypeId = std::array<std::uint8_t, 16>{
+    0xe9, 0x77, 0x8c, 0x40, 0x20, 0x9b, 0x4c, 0xe8,
+    0x91, 0x8d, 0x35, 0xc0, 0x00, 0x00, 0x00, 0x0c};
+
+constexpr auto temporal5TypeId = std::array<std::uint8_t, 16>{
+    0xe9, 0x77, 0x8c, 0x40, 0x20, 0x9b, 0x4c, 0xe8,
+    0x91, 0x8d, 0x35, 0xc0, 0x00, 0x00, 0x00, 0x0d};
+
 constexpr auto compareAbiVersion = std::uint32_t{1};
 constexpr auto gateAbiVersion = std::uint32_t{1};
 constexpr auto signalToNumberAbiVersion = std::uint32_t{1};
@@ -116,6 +140,23 @@ auto onCaptureSignal(LogicalNodeInvocation& invocation) noexcept -> Result
     invocation.emittedBranches = 1;
     return Result::Ok;
 }
+
+auto onEmissionBurst(LogicalNodeInvocation& invocation) noexcept -> Result
+{
+    if (invocation.inputs == nullptr || invocation.inputCount != 1 || invocation.inputWidths == nullptr || invocation.inputWidths[0] != 1 || invocation.signalInputSlot != 0 || invocation.outputWidth != 1 || invocation.configuration != 0) return Result::InvalidArgument;
+    const auto result = updateSignalValue(invocation);
+    if (result != Result::Ok) return result;
+    const auto count = invocation.inputs[0];
+    if (!std::isfinite(count) || count < 0 || count > 4294967295.0 || std::floor(count) != count) return Result::InvalidArgument;
+    auto state = static_cast<SignalValueState*>(invocation.state);
+    const auto total = state->value[0] + count;
+    if (total > 4294967295.0) return Result::InsufficientWork;
+    state->value[0] = invocation.outputs[0] = total;
+    invocation.emittedBranches = 1;
+    return Result::Ok;
+}
+
+#include "LbTemporalNodes.h"
 
 struct LoopValues final {
     LoopClock clock{};
@@ -426,7 +467,7 @@ auto makeDescriptor(const std::array<std::uint8_t, 16>& typeId, std::uint32_t ab
     return descriptor;
 }
 
-const auto descriptors = std::array<LogicalNodeDescriptor, 7>{
+const auto descriptors = std::array<LogicalNodeDescriptor, 13>{
     makeDescriptor(compareTypeId, compareAbiVersion, 2, {1, 1, 0, 0}, 2, 0, 1, 1,
         sizeof(CompareState), alignof(CompareState), updateCompare, nullptr, commitCompare),
     makeDescriptor(andTypeId, gateAbiVersion, 0, {}, 1, 3, 1, 1,
@@ -441,7 +482,19 @@ const auto descriptors = std::array<LogicalNodeDescriptor, 7>{
     makeDescriptor(qualityBranchTypeId, 1, 0, {}, 2, 1, 1, 2,
         sizeof(SignalValueState), alignof(SignalValueState), updateSignalValue, onQualitySignal),
     makeDescriptor(signalCaptureTypeId, 1, 1, {4, 0, 0, 0}, 0, 1, 4, 1,
-        sizeof(SignalValueState), alignof(SignalValueState), updateSignalValue, onCaptureSignal)
+        sizeof(SignalValueState), alignof(SignalValueState), updateSignalValue, onCaptureSignal),
+    makeDescriptor(emissionBurstTypeId, 1, 1, {1, 0, 0, 0}, 0, 1, 1, 1,
+        sizeof(SignalValueState), alignof(SignalValueState), updateSignalValue, onEmissionBurst),
+    makeDescriptor(temporal1TypeId, 1, 1, {1, 0, 0, 0}, 1, 1, 1, 0,
+        sizeof(TemporalState), alignof(TemporalState), updateTemporal, resetTemporal, commitTemporal),
+    makeDescriptor(temporal2TypeId, 1, 1, {2, 0, 0, 0}, 1, 1, 2, 0,
+        sizeof(TemporalState), alignof(TemporalState), updateTemporal, resetTemporal, commitTemporal),
+    makeDescriptor(temporal3TypeId, 1, 1, {3, 0, 0, 0}, 1, 1, 3, 0,
+        sizeof(TemporalState), alignof(TemporalState), updateTemporal, resetTemporal, commitTemporal),
+    makeDescriptor(temporal4TypeId, 1, 1, {4, 0, 0, 0}, 1, 1, 4, 0,
+        sizeof(TemporalState), alignof(TemporalState), updateTemporal, resetTemporal, commitTemporal),
+    makeDescriptor(temporal5TypeId, 1, 0, {0, 0, 0, 0}, 0, 1, 1, 0,
+        sizeof(TemporalState), alignof(TemporalState), updateTemporal, resetTemporal, commitTemporal)
 };
 
 }

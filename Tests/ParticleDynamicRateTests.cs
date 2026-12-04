@@ -82,6 +82,12 @@ internal static class ParticleDynamicRateTests
         var graph = new GraphWorkspaceViewModel(history);
         var source = graph.CreateNode(GraphNodeKind.Float);
         var target = graph.CreateNode(new GraphNodeKind(nodeKind));
+        graph.EnterGraph(target);
+        graph.EnterGraph(graph.Nodes.Single(n => ParticleEmission.IsStage(n.Definition.Kind)));
+        var emissionInput = graph.CreateNode(new GraphNodeKind("GroupInputFloat")).Id;
+        graph.NavigateToGraph(0);
+        target = graph.GetNode(target.Id);
+        source = graph.GetNode(source.Id);
         var provider = new ActiveGraphProvider(graph);
         using var ports = JsonDocument.Parse(Complete(LiberaFxMcpTools.DescribeNodePorts(provider, target.Id.ToString())));
         Require(!ports.RootElement.GetProperty("inputPorts").EnumerateArray().Any(port =>
@@ -93,7 +99,7 @@ internal static class ParticleDynamicRateTests
         catch (McpException) { mcpRejected = true; }
         Require(mcpRejected, "MCP must reject the unfinished rate pin.");
         Require(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "Rejected connection changed the graph.");
-        Complete(LiberaFxMcpTools.ConnectNodes(provider, source.Id.ToString(), target.Id.ToString(), "burstCount"));
+        Complete(LiberaFxMcpTools.ConnectNodes(provider, source.Id.ToString(), target.Id.ToString(), ParticleEmission.PortId(emissionInput)));
         var connected = graph.CreateSnapshot();
         var saved = JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(connected))!;
         Require(GraphSnapshot.ContentEquals(connected, saved), "Existing connection did not serialize.");

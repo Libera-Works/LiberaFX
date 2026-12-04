@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "typeId": "6de117f0-f386-4cc6-a43d-920000000002",
+  "namespace": "LiberaFx",
+  "kind": "EmissionStart",
+  "name": "Emission Start",
+  "displayNameKey": "Emission.Node.EmissionStart",
+  "descriptionKey": "Emission.Help.Start",
+  "group": "Emission",
+  "portType": "Signal",
+  "portCategory": "Signal",
+  "inputPorts": [],
+  "outputPorts": [
+    {
+      "id": "then",
+      "name": "Then",
+      "portType": "Signal",
+      "category": "Signal"
+    }
+  ]
+}

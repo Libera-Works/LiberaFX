@@ -32,6 +32,9 @@ public static class SpawnableGroupSchema
 
     public static string? RemapPort(GraphNodeSnapshot original, GraphSnapshot? clone, string? port)
     {
+        if (port?.StartsWith("emission:", StringComparison.Ordinal) == true)
+            return ParticleEmission.RemapPort(original, clone, port);
+        if (ParticleEmission.IsStage(original.Kind)) return GroupBoundarySchema.RemapPort(original, clone, port);
         if (CpuParticleSchema.IsContainer(original.Kind) && original.ChildGraph is { } originalChild && clone is not null)
         {
             var oldBoundaries = CpuParticleSchema.Boundaries(originalChild).ToArray();
@@ -76,6 +79,7 @@ public static class SpawnableGroupSchema
         {
             return CpuParticleSchema.Effective(definition, child);
         }
+        if (LiberaFx.Services.Gpu.GpuParticleEditorService.IsGpu(definition.Kind)) return ParticleEmission.Effective(definition, child);
         if (definition.Kind != GraphNodeKind.SpawnableGroup || child is null) return definition;
         var inputs = new List<GraphInputPortDefinition>(definition.InputPorts ?? []);
         foreach (var node in child.Nodes.Where(node => IsInput(node.Kind)))

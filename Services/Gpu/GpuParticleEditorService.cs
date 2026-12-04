@@ -146,6 +146,9 @@ public static class GpuParticleEditorService
 #endif
     public static GpuEditorState ReadState(GraphNodeSnapshot node) => IsGpu(node.Kind)
         ? ReadState(node.Parameters, node.Id) : throw new ArgumentException("Node is not a GPU Particle.");
+    internal static GpuEditorState WithEmissionDefaults(GpuEditorState state, GraphSnapshot? child) =>
+        ParticleEmission.TryStaticDefaults(child, out var rate, out var burst)
+            ? state with { Program = state.Program with { SpawnRate = rate, InitialBurst = burst == 0 ? null : burst } } : state;
 #if !LIBERAFX_CONVERTER
     public static IReadOnlyList<NodeParameterSnapshot> InitialParameters(Guid id)
     {
@@ -733,7 +736,28 @@ public static class GpuParticleEditorService
         var value = JsonSerializer.SerializeToElement(state, Json);
         if (!IsStateValue(value)) throw new ArgumentException("GPU state exceeds authoring limits.");
         if (requireValid && Diagnostics(state) is { Count: > 0 } errors) throw new GpuValidationException(errors);
-        graph.SetParameter(node, ParameterId, value);
+        if (ParticleEmission.Stage(node.ChildGraph) is { ChildGraph: { } emission } stage &&
+            edits.Any(e => e.Action is "spawn-rate" or "initial-burst"))
+        {
+            var defaultGraph = ParticleEmission.TryStaticDefaults(node.ChildGraph, out _, out _);
+            var rateId = defaultGraph ? emission.Nodes.Single(n => n.Kind.Value == "EmitterRate").Id : ParticleEmission.DerivedId(node.Id, "rate");
+            var burstId = defaultGraph ? emission.Nodes.Single(n => n.Kind.Value == "EmissionBurst").Id : ParticleEmission.DerivedId(node.Id, "initial");
+            if (edits.Any(e => e.Action == "spawn-rate") && !emission.Nodes.Any(n => n.Id == rateId) ||
+                edits.Any(e => e.Action == "initial-burst") && !emission.Nodes.Any(n => n.Id == burstId))
+                throw new InvalidOperationException("The default emission module was removed. Edit the Emission graph directly.");
+            var updated = stage with { ChildGraph = emission with { Nodes = emission.Nodes.Select(n =>
+            {
+                var parameter = n.Id == rateId && edits.Any(e => e.Action == "spawn-rate") ? "rate" :
+                    n.Id == burstId && edits.Any(e => e.Action == "initial-burst") ? "value" : null;
+                if (parameter is null) return n;
+                var number = parameter == "rate" ? state.Program.SpawnRate ?? 0 : state.Program.InitialBurst ?? 0;
+                return n with { Parameters = [.. n.Parameters?.Where(p => p.Id != parameter) ?? [],
+                    new(parameter, "float", JsonSerializer.SerializeToElement(number))] };
+            }).ToArray() } };
+            graph.SetGpuStateAndEmission(node, value, node.ChildGraph! with
+                { Nodes = node.ChildGraph.Nodes.Select(n => n.Id == stage.Id ? updated : n).ToArray() });
+        }
+        else graph.SetParameter(node, ParameterId, value);
         return state;
     }
 

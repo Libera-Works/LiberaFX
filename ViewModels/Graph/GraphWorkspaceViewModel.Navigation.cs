@@ -406,7 +406,7 @@ public sealed partial class GraphWorkspaceViewModel
         }
 
         if (additions.Any(kind => GroupBoundarySchema.IsInput(kind) || GroupBoundarySchema.IsOutput(kind)) &&
-            owner?.Kind != GraphNodeKind.GraphGroup)
+            owner?.Kind != GraphNodeKind.GraphGroup && (owner is null || !ParticleEmission.IsStage(owner.Kind)))
         {
             return "Group boundary nodes must be placed directly inside a Graph Group.";
         }

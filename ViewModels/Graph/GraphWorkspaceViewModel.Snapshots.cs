@@ -87,9 +87,9 @@ public sealed partial class GraphWorkspaceViewModel
 
         var changed = nodes.Single(node => node.Id == path[depth]);
         var connections = root.Connections;
-        if (CpuParticleSchema.IsContainer(changed.Kind))
+        if (ParticleEmission.IsContainer(changed.Kind))
         {
-            var definition = CpuParticleSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == changed.Kind), changed.ChildGraph);
+            var definition = SpawnableGroupSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == changed.Kind), changed.ChildGraph);
             var inputs = definition.InputPorts!.Select(port => port.Id).ToHashSet();
             var outputs = definition.OutputPorts!.Select(port => port.Id).ToHashSet();
             connections = connections.Where(edge =>
@@ -109,7 +109,7 @@ public sealed partial class GraphWorkspaceViewModel
             connections = connections.Where(edge => edge.SourceNodeId != changed.Id ||
                 edge.SourcePortId is not null && validOutputs.Contains(edge.SourcePortId)).ToArray();
         }
-        else if (changed.Kind == GraphNodeKind.GraphGroup)
+        else if (changed.Kind == GraphNodeKind.GraphGroup || ParticleEmission.IsStage(changed.Kind))
         {
             var validInputs = changed.ChildGraph!.Nodes.Where(node => GroupBoundarySchema.IsInput(node.Kind))
                 .Select(node => GroupBoundarySchema.InputPortId(node.Id)).ToHashSet(StringComparer.Ordinal);
@@ -273,6 +273,7 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("A graph can only be initialized once while empty.");
         }
 
+        snapshot = ParticleEmission.Migrate(snapshot);
         ValidateSnapshot(snapshot);
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;
@@ -307,6 +308,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     private void RestoreFromHistory(GraphSnapshot snapshot)
     {
+        snapshot = ParticleEmission.Migrate(snapshot);
         ValidateSnapshot(snapshot);
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;

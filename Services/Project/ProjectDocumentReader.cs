@@ -11,7 +11,7 @@ namespace LiberaFx.Services.Project;
 
 public static class ProjectDocumentReader
 {
-    public const int CurrentFormatVersion = 27;
+    public const int CurrentFormatVersion = 29;
     private static readonly JsonSerializerOptions Options = new()
     {
         Converters = { new JsonStringEnumConverter() }
@@ -50,6 +50,25 @@ public static class ProjectDocumentReader
         WarmupSettings.Validate(graph.WarmupTime, graph.WarmupFps);
         if (document.ResourceIdentities is { } resourceIdentities)
             ResourceIdentityStore.Validate(resourceIdentities);
+        if (document.FormatVersion < TemporalValueSchema.ProjectFormatVersion && (TemporalValueSchema.Contains(graph) ||
+            document.History?.Entries.Any(e => TemporalValueSchema.Contains(e.State)) == true))
+            throw new InvalidDataException("Emitter Context and Previous Value require project format 29 or later.");
+        if (document.FormatVersion < 28 && (ParticleEmission.Contains(graph) ||
+            document.History?.Entries.Any(e => ParticleEmission.Contains(e.State)) == true))
+            throw new InvalidDataException("Emission graphs require project format 28 or later.");
+        graph = ParticleEmission.Migrate(graph);
+        if (document.History is { } savedHistory)
+        {
+            var migratedEntries = savedHistory.Entries.Select(e =>
+            {
+                var state = e.State;
+                var migrated = ParticleEmission.Migrate(state);
+                return ReferenceEquals(state, migrated) ? e : e with { State = migrated };
+            }).ToArray();
+            var archiveIds = migratedEntries.Where(e => e.ArchiveId is not null).Select(e => e.ArchiveId!.Value).ToHashSet();
+            document = document with { History = savedHistory with { Entries = migratedEntries,
+                Archives = savedHistory.Archives.Where(a => archiveIds.Contains(a.Id)).ToArray() } };
+        }
         ValidateGraph(graph);
         if (document.FormatVersion >= 2 && document.History is null)
             throw new InvalidDataException("The project file is missing its history timeline.");

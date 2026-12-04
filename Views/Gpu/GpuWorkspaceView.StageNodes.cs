@@ -49,11 +49,7 @@ public partial class GpuWorkspaceView
         public readonly GpuConnectionCurve Curve = curve;
     }
 
-    private static bool IsStageInputNode(GpuNode node) =>
-        (node.Op == GpuOp.ReadAttribute && node.Attribute is not null) ||
-        (node.Op == GpuOp.ReadUniform && node.Uniform is "deltaTime" or "time" or "emitterPosition" or "emitterDeltaPosition" or "particleId" or
-            "emitterRow0" or "emitterRow1" or "emitterRow2" or "emitterRow3" or
-            "emitterDeltaRow0" or "emitterDeltaRow1" or "emitterDeltaRow2" or "emitterDeltaRow3");
+    private static bool IsStageInputNode(GpuNode node) => GpuGraphLayout.IsStageInputNode(node);
 
     private StageCardVisual? _stageOutput;
     private StageCardVisual? _stageInput;

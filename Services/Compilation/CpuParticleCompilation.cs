@@ -62,11 +62,11 @@ public static class CpuParticleCompilation
     {
         ParticleTopology.RejectUnsupported(original);
         CpuParticleSchema.ValidateContext(original);
-        var graph = GroupBoundaryLowering.Lower(original);
+        var graph = TemporalValueSchema.Lower(ParticleEmissionLowering.Lower(GroupBoundaryLowering.Lower(original), gpu: false));
         var systems = graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)).ToArray();
         if (systems.Length == 0)
         {
-            return (original, [], new Dictionary<Guid, Guid>());
+            return (graph, [], new Dictionary<Guid, Guid>());
         }
         var emitterRows = new Dictionary<Guid, Guid[]>();
         foreach (var system in systems)
@@ -103,7 +103,8 @@ public static class CpuParticleCompilation
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
         var dynamicRate = systems.Any(system => graph.Connections.Any(edge =>
             edge.TargetNodeId == system.Id && edge.TargetPortId == "rate"));
-        writer.Write(dynamicRate ? 3u : 2u);
+        var hostEmission = systems.Any(s => s.Parameters?.Any(p => p.Id == "liberafxEmissionCanContinue") == true);
+        writer.Write(hostEmission ? 4u : dynamicRate ? 3u : 2u);
         writer.Write(systems.Length);
         foreach (var system in systems)
         {
@@ -171,7 +172,7 @@ public static class CpuParticleCompilation
                 }
             }
             writer.Write((uint)customCount);
-            if (dynamicRate)
+            if (dynamicRate || hostEmission)
             {
                 var rateEdge = graph.Connections.SingleOrDefault(edge =>
                     edge.TargetNodeId == system.Id && edge.TargetPortId == "rate");
@@ -185,6 +186,8 @@ public static class CpuParticleCompilation
                 GuidId(writer, rateEdge?.SourceNodeId ?? Guid.Empty);
                 writer.Write(component);
             }
+            if (hostEmission)
+                writer.Write(system.Parameters?.SingleOrDefault(p => p.Id == "liberafxEmissionCanContinue")?.Value.GetBoolean() ?? true);
             foreach (var (stage, stageGraph, entry, loweredAttrs) in stageEntries)
             {
                 var io = new List<Io>();

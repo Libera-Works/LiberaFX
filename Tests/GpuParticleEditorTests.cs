@@ -91,13 +91,14 @@ internal static class GpuParticleEditorTests
         var state = GpuParticleEditorService.ReadState(container);
         foreach (var kernel in state.Program.Kernels)
         {
-            foreach (var node in kernel.Nodes)
+            var visible = kernel.Nodes.Where(n => !GpuGraphLayout.IsStageInputNode(n)).ToArray();
+            foreach (var node in visible)
             {
                 var position = state.Positions[GpuParticleEditorService.Key(kernel.Id, node.Id)];
-                foreach (var input in node.Inputs)
+                foreach (var input in node.Inputs.Where(id => visible.Any(n => n.Id == id)))
                     Check(state.Positions[GpuParticleEditorService.Key(kernel.Id, input)].X + 230 < position.X,
                         "Default GPU connections flow left to right with space for wires");
-                foreach (var other in kernel.Nodes.Where(other => other.Id != node.Id))
+                foreach (var other in visible.Where(other => other.Id != node.Id))
                 {
                     var otherPosition = state.Positions[GpuParticleEditorService.Key(kernel.Id, other.Id)];
                     Check(Math.Abs(position.X - otherPosition.X) >= 230 ||
@@ -130,13 +131,13 @@ internal static class GpuParticleEditorTests
         var program = GpuCompiler.Serialize(vm.State.Program);
         vm.ArrangeNodes();
         var arranged = GpuGraphLayout.CreatePositions(update);
-        Check(update.Nodes.All(n => vm.GetPosition(n) == arranged[GpuParticleEditorService.Key(update.Id, n.Id)]) &&
+        Check(update.Nodes.Where(n => !GpuGraphLayout.IsStageInputNode(n)).All(n => vm.GetPosition(n) == arranged[GpuParticleEditorService.Key(update.Id, n.Id)]) &&
             GpuCompiler.Serialize(vm.State.Program) == program, "Explicit arrangement changes layout only");
         history.Undo();
         Check(JsonSerializer.Serialize(vm.State.Positions, GpuParticleEditorService.Json) == before,
             "One undo restores the entire prior GPU arrangement");
         history.Redo();
-        Check(update.Nodes.All(n => vm.GetPosition(n) == arranged[GpuParticleEditorService.Key(update.Id, n.Id)]),
+        Check(update.Nodes.Where(n => !GpuGraphLayout.IsStageInputNode(n)).All(n => vm.GetPosition(n) == arranged[GpuParticleEditorService.Key(update.Id, n.Id)]),
             "Redo restores the arranged GPU graph");
         var draft = new KernelGraph { Id = "draft", Nodes =
         [
@@ -208,7 +209,7 @@ internal static class GpuParticleEditorTests
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         using var document = JsonDocument.Parse(stream.ToArray());
-        Check(document.RootElement.GetProperty("FormatVersion").GetInt32() == 16,
+        Check(document.RootElement.GetProperty("FormatVersion").GetInt32() >= 16,
             "Private source requires an explicit newer project format");
         var old = JsonNode.Parse(stream.ToArray())!;
         old["FormatVersion"] = 15;
@@ -224,7 +225,7 @@ internal static class GpuParticleEditorTests
         using var historyOnly = new MemoryStream();
         new ProjectFileService().SaveAsync(historyOnly, graph).GetAwaiter().GetResult();
         using var historyDocument = JsonDocument.Parse(historyOnly.ToArray());
-        Check(historyDocument.RootElement.GetProperty("FormatVersion").GetInt32() == 16,
+        Check(historyDocument.RootElement.GetProperty("FormatVersion").GetInt32() >= 16,
             "Private source in a redo history branch retains its format requirement");
         try
         {
@@ -273,7 +274,7 @@ internal static class GpuParticleEditorTests
         {
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             var saved = JsonNode.Parse(stream.ToArray())!;
-            Check(saved["FormatVersion"]!.GetValue<int>() == 26, "Shared GPU topology requires project format 26.");
+            Check(saved["FormatVersion"]!.GetValue<int>() >= 26, "Shared GPU topology requires project format 26.");
             saved["FormatVersion"] = 25;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(saved.ToJsonString()));
             try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted shared topology."); }
@@ -298,7 +299,7 @@ internal static class GpuParticleEditorTests
         {
             new ProjectFileService().SaveAsync(stream, draftGraph).GetAwaiter().GetResult();
             var saved = JsonNode.Parse(stream.ToArray())!;
-            Check(saved["FormatVersion"]!.GetValue<int>() == 26, "GPU topology drafts must use the identified topology format.");
+            Check(saved["FormatVersion"]!.GetValue<int>() >= 26, "GPU topology drafts must use the identified topology format.");
             stream.Position = 0;
             Check(GraphSnapshot.ContentEquals(draftSnapshot,
                 ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
@@ -318,6 +319,7 @@ internal static class GpuParticleEditorTests
             ParticleTopology.Read(draftNode.Parameters) is null, "Attaching GPU consumers must promote the same draft identity.");
         Check(draftHistory.Undo() && GraphSnapshot.ContentEquals(draftSnapshot, draftGraph.CreateSnapshot()) &&
             draftHistory.Redo(), "GPU topology promotion must be one undoable edit.");
+        draftNode = draftGraph.GetNode(draftNode.Id);
         GpuParticleEditorService.RemoveSharedRibbonSprite(draftGraph, draftNode.Id);
         Check(ParticleTopology.Read(draftNode.Parameters)?.TopologyId == draftId,
             "Removing a GPU consumer must retain the topology as an unexportable draft.");
@@ -410,7 +412,7 @@ internal static class GpuParticleEditorTests
             crossCompanion.RootElement.GetProperty("packageSha256").GetString() ==
                 Convert.ToHexString(SHA256.HashData(crossBytes)).ToLowerInvariant(),
             "GPU Cross PIE uses v10 without modifying the canonical Single source.");
-        Check(history.Undo() && GraphSnapshot.ContentEquals(enabled, graph.CreateSnapshot()) &&
+        Check(history.Undo() && GraphSnapshot.ContentEquals(named, graph.CreateSnapshot()) &&
             history.Redo() && GraphSnapshot.ContentEquals(cross, graph.CreateSnapshot()),
             "GPU Ribbon mode is one undoable edit.");
         using (var stream = new MemoryStream())
@@ -418,7 +420,7 @@ internal static class GpuParticleEditorTests
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             var document = JsonNode.Parse(stream)!;
-            Check(document["FormatVersion"]!.GetValue<int>() == 18, "GPU Cross requires project format 18.");
+            Check(document["FormatVersion"]!.GetValue<int>() >= 18, "GPU Cross requires project format 18.");
             document["FormatVersion"] = 17;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
             try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted GPU Cross."); }
@@ -454,7 +456,7 @@ internal static class GpuParticleEditorTests
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             var document = JsonNode.Parse(stream)!;
-            Check(document["FormatVersion"]!.GetValue<int>() == 20, "GPU width requires project format 20.");
+            Check(document["FormatVersion"]!.GetValue<int>() >= 20, "GPU width requires project format 20.");
             document["FormatVersion"] = 19;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
             try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted GPU profile."); }
@@ -505,7 +507,7 @@ internal static class GpuParticleEditorTests
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             var document = JsonNode.Parse(stream)!;
-            Check(document["FormatVersion"]!.GetValue<int>() == 20,
+            Check(document["FormatVersion"]!.GetValue<int>() >= 20,
                 "GPU width in history still requires project format 20.");
             document["FormatVersion"] = 19;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
@@ -519,8 +521,10 @@ internal static class GpuParticleEditorTests
         var oversizedGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var oversizedNode = GpuParticleEditorService.Create(oversizedGraph);
         GpuParticleEditorService.Apply(oversizedGraph, oversizedNode.Id,
-            [new() { Action = "capacity", Capacity = 1_000_001 }, new() { Action = "spawn-rate", SpawnRate = 10 }]);
+            [new() { Action = "capacity", Capacity = 128 }, new() { Action = "spawn-rate", SpawnRate = 10 }]);
         GpuParticleEditorService.EnableRibbonDiagnostic(oversizedGraph, oversizedNode.Id);
+        GpuParticleEditorService.Apply(oversizedGraph, oversizedNode.Id,
+            [new() { Action = "capacity", Capacity = 1_000_001 }]);
         oversizedGraph.SelectNode(oversizedNode);
         using (var oversizedPane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(oversizedGraph)))
             Check(oversizedPane.ShowGpuTrailCapacityWarning && !oversizedPane.CanChangeGpuRibbonTrail,
@@ -548,6 +552,7 @@ internal static class GpuParticleEditorTests
         Check(history.Undo() && GraphSnapshot.ContentEquals(chain, graph.CreateSnapshot()) &&
             history.Redo() && GraphSnapshot.ContentEquals(trail, graph.CreateSnapshot()),
             "GPU Trail enable is one undoable edit.");
+        node = graph.GetNode(node.Id);
         var state = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
         Check(state.RibbonTrail == new GpuRibbonTrailSettings(64, 8, 0.0001),
             "GPU Trail preserves exact minimum-distance double.");
@@ -607,7 +612,7 @@ internal static class GpuParticleEditorTests
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             var document = JsonNode.Parse(stream)!;
-            Check(document["FormatVersion"]!.GetValue<int>() == 23, "GPU Trail requires project format 23.");
+            Check(document["FormatVersion"]!.GetValue<int>() >= 23, "GPU Trail requires project format 23.");
             document["FormatVersion"] = 22;
             using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
             try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted GPU Trail."); }
@@ -625,7 +630,7 @@ internal static class GpuParticleEditorTests
         new ProjectFileService().SaveAsync(historyStream, graph).GetAwaiter().GetResult();
         historyStream.Position = 0;
         using var historyDocument = JsonDocument.Parse(historyStream);
-        Check(historyDocument.RootElement.GetProperty("FormatVersion").GetInt32() == 23,
+        Check(historyDocument.RootElement.GetProperty("FormatVersion").GetInt32() >= 23,
             "GPU Trail in history still requires project format 23.");
     }
 
@@ -806,30 +811,28 @@ internal static class GpuParticleEditorTests
         Check(view.Workspace!.Kernel is null && view.IsVisible, "Actual flow view opens");
         var flowLabels = view.FindControl<StackPanel>("FlowPanel")!.GetLogicalDescendants()
             .OfType<TextBlock>().Select(block => block.Text ?? "").ToArray();
-        var emitterShapePicker = view.FindControl<StackPanel>("FlowPanel")!.GetLogicalDescendants()
+        typeof(GpuWorkspaceView).GetMethod("InspectRenderFlow",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(view, [view.Workspace.State.Program.Flow.Single(flow => flow.Kind == FlowKind.Spawn).Id]);
+        var emitterShapePicker = view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants()
             .OfType<ComboBox>().Single(combo =>
                 Avalonia.Automation.AutomationProperties.GetName(combo) ==
                 LocalizationService.Shared.Get("Gpu.EmitterShape"));
-        Check(new[] { "spawnStep", "updateStep", "renderStep" }.All(id =>
-                flowLabels.Any(text => text.Contains(id, StringComparison.Ordinal))),
-            "The actual flow view identifies every authored step");
+        Check(new[] { "Spawn", "Update", "RenderBillboard" }.All(kind =>
+                flowLabels.Any(text => text.Contains(kind, StringComparison.Ordinal))),
+            "The actual flow view presents every authored stage");
         Check(emitterShapePicker.SelectedItem is ComboBoxItem { Content: "Point" } &&
             emitterShapePicker.Items.OfType<ComboBoxItem>().Count() == 4,
             "The Spawn card presents all initial-emission shapes, separately from RenderBillboard");
-        Check(flowLabels.Any(text => text.Contains("spawnStep", StringComparison.Ordinal) &&
-                text.Contains("updateStep", StringComparison.Ordinal) &&
-                text.Contains("Position", StringComparison.Ordinal) &&
-                text.Contains("not observed execution", StringComparison.Ordinal)) &&
-            flowLabels.Any(text => text.Contains("emitterPosition", StringComparison.Ordinal) &&
-                text.Contains("external host uniform", StringComparison.Ordinal)),
-            "The actual flow view distinguishes static cross-flow dependencies from external uniforms and runtime traces");
+        Check(flowLabels.Contains(GpuFlowVisualization.Create(view.Workspace.State).Summary),
+            "The flow view presents the source-validation summary without claiming runtime execution");
         view.Workspace.EnterKernel(view.Workspace.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update).Id);
         Check(view.FindControl<Avalonia.Controls.Canvas>("NodeCanvas")!.Children.Count > 0, "Actual visual graph nodes");
         var nodeLabels = view.FindControl<Avalonia.Controls.Canvas>("NodeCanvas")!.GetLogicalDescendants()
             .OfType<TextBlock>().Select(block => block.Text ?? "").ToArray();
         Check(nodeLabels.Any(text => text.Contains("Position", StringComparison.Ordinal)) &&
             nodeLabels.Any(text => text.Contains("Color", StringComparison.Ordinal)) &&
-            nodeLabels.Any(text => text.Contains("deltaTime", StringComparison.Ordinal)) &&
+            nodeLabels.Any(text => text.Contains("DeltaTime", StringComparison.Ordinal)) &&
             nodeLabels.All(text => !text.Contains("in0", StringComparison.Ordinal)),
             "GPU graph labels expose particle attributes, uniforms and semantic math inputs");
         Check(Enumerable.Range(0, 4).All(row => nodeLabels.Any(label =>
@@ -955,9 +958,9 @@ internal static class GpuParticleEditorTests
             new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "prev_id", Op = GpuOp.Sub, Type = GpuType.Float, Inputs = ["u_pid", "c_one"] } },
             new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "read_prev_pos", Op = GpuOp.ReadAttributeById, Type = GpuType.Float3, Attribute = "Position", Inputs = ["prev_id"] } },
             new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "read_prev_exists", Op = GpuOp.ReadParticleFound, Type = GpuType.Bool, Inputs = ["prev_id"] } },
-            new() { Action = "write", KernelId = updateKernel.Id, Write = new("w_pos", "Position", "read_prev_pos") },
-            new() { Action = "write", KernelId = updateKernel.Id, Write = new("w_alive", "Alive", "read_prev_exists") });
-        Check(extVm.TryCompile(out var idReadCompiled), "ParticleId and ReadAttributeById compile cleanly");
+            new() { Action = "write", KernelId = updateKernel.Id, Write = new(updateKernel.Writes.FirstOrDefault(w => w.Attribute == "Position")?.Id ?? "w_pos", "Position", "read_prev_pos") },
+            new() { Action = "write", KernelId = updateKernel.Id, Write = new(updateKernel.Writes.FirstOrDefault(w => w.Attribute == "Alive")?.Id ?? "w_alive", "Alive", "read_prev_exists") });
+        Check(extVm.TryCompile(out var idReadCompiled), "ParticleId and ReadAttributeById compile cleanly: " + extVm.Status);
         var idReadHlsl = idReadCompiled!.EmitHlslInclude(new ShaderBindings()).Text;
         Check(idReadHlsl.Contains("float(particleIndex)", StringComparison.Ordinal) &&
               idReadHlsl.Contains("LibraGpuReadById_Position(", StringComparison.Ordinal) &&

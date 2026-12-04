@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "typeId": "6de117f0-f386-4cc6-a43d-920000000003",
+  "namespace": "LiberaFx",
+  "kind": "EmitterContext",
+  "name": "Emitter Context",
+  "group": "Emission",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "reset",
+      "name": "Reset history",
+      "portType": "Signal",
+      "category": "Signal"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "matrix",
+      "name": "Matrix",
+      "portType": "Matrix",
+      "category": "Parameter"
+    },
+    {
+      "id": "previousMatrix",
+      "name": "Previous matrix",
+      "portType": "Matrix",
+      "category": "Parameter"
+    },
+    {
+      "id": "time",
+      "name": "Time",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "previousTime",
+      "name": "Previous time",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "deltaTime",
+      "name": "Delta time",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "hasPrevious",
+      "name": "Has previous",
+      "portType": "Bool",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": [],
+  "descriptionKey": "Emission.Help.EmitterContext",
+  "displayNameKey": "Emission.Node.EmitterContext"
+}

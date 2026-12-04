@@ -27,6 +27,16 @@ public partial class GpuWorkspaceView : UserControl
         var topologyDraft = ParticleTopology.Read(vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId)?.Parameters);
         var map = GpuFlowVisualization.Create(vm.State, allowSourceCompilation: topologyDraft is null);
         var resourceText = LocalizationService.Shared;
+        if (vm.State.Fluid2D is null)
+        {
+            var emission = new StackPanel { Spacing = 8, Margin = new Thickness(12) };
+            emission.Children.Add(new TextBlock { Text = resourceText.Get("Emission.Node.ParticleEmission"), FontWeight = FontWeight.SemiBold });
+            emission.Children.Add(new TextBlock { Text = resourceText.Get("Emission.Detail"), TextWrapping = TextWrapping.Wrap, MaxWidth = 640 });
+            emission.Children.Add(Button(resourceText.Get("Cpu.Flow.OpenStage"), () =>
+                this.FindAncestorOfType<GraphEditorView>()?.OpenEmissionWorkspace(vm.Graph, vm.ContainerId)));
+            FlowPanel.Children.Add(new Border { Child = emission, BorderThickness = new Thickness(1),
+                BorderBrush = ThemeSettingsService.EditorBrush("GraphParameter"), CornerRadius = new CornerRadius(6) });
+        }
         var resources = new StackPanel { Spacing = 6 };
         resources.Children.Add(new TextBlock { Text = resourceText.Get("Gpu.ResourcesTargets"), FontWeight = FontWeight.SemiBold });
         resources.Children.Add(new TextBlock { Text = resourceText.Get("Gpu.ParticleStorage", vm.State.Program.Capacity), TextWrapping = TextWrapping.Wrap });

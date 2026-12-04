@@ -41,6 +41,7 @@ public static class DynamicPinSchema
 
     public static string SchemaKey(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
+        if (TemporalValueSchema.IsPrevious(definition.Kind)) return TemporalValueSchema.Type(parameters);
         if (definition.DynamicPins is not { Count: > 0 } groups) return string.Empty;
         return string.Join(",", groups.Select(group => Count(group, parameters).ToString(CultureInfo.InvariantCulture)));
     }
@@ -48,6 +49,7 @@ public static class DynamicPinSchema
     public static GraphNodeDefinition Effective(GraphNodeDefinition definition,
         IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
+        definition = TemporalValueSchema.Effective(definition, parameters);
         if (definition.DynamicPins is not { Count: > 0 } groups) return definition;
         var inputs = definition.InputPorts?.ToList();
         var outputs = definition.OutputPorts?.ToList();

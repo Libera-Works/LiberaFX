@@ -17,7 +17,7 @@ public static class GroupBoundarySchema
 
     public static GraphNodeDefinition Effective(GraphNodeDefinition definition, GraphSnapshot? child)
     {
-        if (definition.Kind != GraphNodeKind.GraphGroup) return definition;
+        if (definition.Kind != GraphNodeKind.GraphGroup && !ParticleEmission.IsStage(definition.Kind)) return definition;
         var inputs = new List<GraphInputPortDefinition>();
         var outputs = new List<GraphOutputPortDefinition>();
         var defaultLabels = new Dictionary<(bool Input, string Type), int>();
@@ -49,7 +49,7 @@ public static class GroupBoundarySchema
 
     public static string? RemapPort(GraphNodeSnapshot original, GraphSnapshot? clone, string? port)
     {
-        if (original.Kind != GraphNodeKind.GraphGroup || original.ChildGraph is null || clone is null || port is null)
+        if (original.Kind != GraphNodeKind.GraphGroup && !ParticleEmission.IsStage(original.Kind) || original.ChildGraph is null || clone is null || port is null)
             return port;
         if (original.ChildGraph.Nodes.Count != clone.Nodes.Count)
             throw new InvalidDataException("A cloned group must preserve its boundary node order.");

@@ -730,9 +730,11 @@ public sealed class GraphNodeViewModel : ObservableObject
         _curve = definition.Kind == GraphNodeKind.FloatFCurve ? curve ?? FCurve.CreateDefault() : null;
         _signalKeys = signalKeys;
         ChildGraph = definition.Kind == GraphNodeKind.GraphGroup || definition.Kind == GraphNodeKind.SpawnableGroup ||
-            CpuParticleSchema.HasChild(definition.Kind)
+            (CpuParticleSchema.HasChild(definition.Kind) || GpuParticleEditorService.IsGpu(definition.Kind))
             ? childGraph ?? (CpuParticleSchema.HasChild(definition.Kind) ? CpuParticleSchema.CreateChild(definition.Kind) :
                 definition.Kind == GraphNodeKind.SpawnableGroup ? GraphDefaults.CreateEffect() : new GraphSnapshot([], [])) : null;
+        if (ParticleEmission.IsContainer(definition.Kind))
+            ChildGraph = ParticleEmission.Migrate(new GraphSnapshot([new GraphNodeSnapshot(Id, definition.Kind, name, x, y, definition.PortType, definition.PortCategory, ChildGraph: ChildGraph, Parameters: parameters)], [])).Nodes[0].ChildGraph;
         _definition = EffectiveDefinition(definition, parameters, ChildGraph);
         GroupAsset = ChildGraph is not null ? groupAsset : null;
         GroupOverrides = ChildGraph is not null ? groupOverrides : null;

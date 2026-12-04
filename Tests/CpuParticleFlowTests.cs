@@ -71,9 +71,9 @@ internal static class CpuParticleFlowTests
             Require(flow.IsEffectivelyVisible && !editor.FindControl<ScrollViewer>("GraphScrollViewer")!.IsVisible,
                 "The CPU overview must display Flow cards instead of structural graph nodes.");
             var originalIds = graph.Nodes.Select(node => node.Id).Order().ToArray();
-            Require(Buttons().Length == 4 && Buttons().Any(button =>
+            Require(Buttons().Length == 5 && Buttons().Any(button =>
                 button.Tag is CpuParticleFlowStage { IsTopology: true }),
-                "CPU Flow must show Spawn, Update, the clearly planned topology card and Draw.");
+                "CPU Flow must show Emission, Spawn, Update, topology and Draw.");
             var beforeNavigation = graph.CreateSnapshot();
             Invoke(Buttons().Single(button => button.Tag is CpuParticleFlowStage { IsTopology: true }));
             Pump();
@@ -84,6 +84,16 @@ internal static class CpuParticleFlowTests
             Pump();
             Require(graph.IsCpuParticleOverview && graph.CurrentGraphPath.SequenceEqual([cpu.Id]),
                 "Closing Topology DAG must return directly to the CPU Flow overview.");
+            Pump();
+            Open("ParticleEmission");
+            Require(!graph.IsCpuParticleOverview && graph.CurrentGraphPath.Count == 2,
+                "Emission must open the editable host graph.");
+            var rectangles = editor.GetVisualDescendants().OfType<GraphNodeView>()
+                .Where(v => v.DataContext is GraphNodeViewModel n && graph.Nodes.Contains(n))
+                .Select(v => { var n = (GraphNodeViewModel)v.DataContext!; return new Avalonia.Rect(n.X, n.Y, v.Bounds.Width, v.Bounds.Height); }).ToArray();
+            Require(rectangles.Length == graph.Nodes.Count && rectangles.SelectMany((r, i) => rectangles.Skip(i + 1).Select(other => r.Intersects(other))).All(intersects => !intersects),
+                "Default Emission nodes must not overlap at their measured UI sizes.");
+            graph.NavigateToGraph(1);
             Pump();
             Open("CpuParticleSpawn");
             Require(!graph.IsCpuParticleOverview && graph.CurrentGraphPath.Count == 2,
@@ -118,7 +128,7 @@ internal static class CpuParticleFlowTests
                 text.SelectedLanguage = text.Languages.Single(item => item.Id == id);
                 Pump();
                 var heading = ((CpuParticleFlowStage)Buttons()[0].Tag!).Title;
-                Require(heading == (id == "en" ? "1. Spawn" : "1. 生成"), "Flow labels must follow the UI language.");
+                Require(heading == "1. " + text.Get("Emission.Node.ParticleEmission"), "Flow labels must follow the UI language.");
                 var unavailable = flow.FindControl<TextBlock>("TrailChainUnavailable")!;
                 Require(unavailable.IsEffectivelyVisible && unavailable.Text == text.Get("Particle.TrailChainUnavailable"),
                     "CPU Flow must explain that Trail/Chain is unavailable in the selected language.");
@@ -191,7 +201,7 @@ internal static class CpuParticleFlowTests
             editor = new GraphEditorView { DataContext = inline };
             window.Content = editor;
             Pump();
-            Require(inline.IsCpuParticleOverview && Buttons().Length == 4,
+            Require(inline.IsCpuParticleOverview && Buttons().Length == 5,
                 "Inline CPU systems must expose the same Flow projection.");
             Open("CpuParticleSpawn");
             Require(inline.CurrentGraphPath.Count == 2 && !inline.IsCpuParticleOverview,
@@ -204,7 +214,7 @@ internal static class CpuParticleFlowTests
                 "A removed inline system must not retain actionable stale Flow cards.");
             Require(history.Undo(), "Removing an inline CPU system must remain undoable.");
             Pump();
-            Require(!inline.IsReadOnly && inline.IsCpuParticleOverview && Buttons().Length == 4,
+            Require(!inline.IsReadOnly && inline.IsCpuParticleOverview && Buttons().Length == 5,
                 "Undo must reconnect the inline Flow to the restored stage identities.");
         }
         finally
@@ -403,7 +413,7 @@ internal static class CpuParticleFlowTests
                 {
                     new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
                     var document = JsonNode.Parse(stream.ToArray())!;
-                    Require(document["FormatVersion"]!.GetValue<int>() == 27, "Suspended topology requires project format 27.");
+                    Require(document["FormatVersion"]!.GetValue<int>() == 28, "Emission with suspended topology requires project format 28.");
                     stream.Position = 0;
                     Require(GraphSnapshot.ContentEquals(removed, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
                         "A saved draft retains its full settings.");
@@ -453,8 +463,8 @@ internal static class CpuParticleFlowTests
                 {
                     new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
                     var document = JsonNode.Parse(stream.ToArray())!;
-                    Require(document["FormatVersion"]!.GetValue<int>() == 27,
-                        "A suspended topology in history requires project format 27 even after re-adding the Ribbon.");
+                    Require(document["FormatVersion"]!.GetValue<int>() == 28,
+                        "Emission graphs retain project format 28 after re-adding the Ribbon.");
                     document["FormatVersion"] = 26;
                     using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
                     try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted suspended history."); }

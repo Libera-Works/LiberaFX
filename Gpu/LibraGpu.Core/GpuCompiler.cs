@@ -374,7 +374,7 @@ public static class GpuCompiler
                 else input.Add(referenced.Type);
             }
             if (n.Op != GpuOp.Constant && n.Value.Count != 0 ||
-                n.Op != GpuOp.ReadAttribute && n.Attribute is not null ||
+                n.Op is not (GpuOp.ReadAttribute or GpuOp.ReadAttributeById) && n.Attribute is not null ||
                 n.Op != GpuOp.ReadUniform && n.Uniform is not null ||
                 n.Op != GpuOp.Component && n.ComponentIndex is not null ||
                 n.Op != GpuOp.SampleFlowMap && n.Resource is not null ||
