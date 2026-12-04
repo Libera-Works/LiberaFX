@@ -2277,7 +2277,7 @@ title: 標準ノード図鑑
 ### 描画
 
 <span id="node-cpuparticlespriteanimationdraw"></span>
-#### CPU パーティクル Sprite Animation Draw
+#### CPU Sprite Animation Renderer
 
 `CpuParticleSpriteAnimationDraw` — 全生存 CPU 粒子をバッチ描画します。Material を接続し、合成方式と正の描画倍率を設定します。アトラスアニメーションは Procedural Material 内の FlipbookUV で指定します。
 
@@ -2290,7 +2290,7 @@ title: 標準ノード図鑑
   - Draw scale `drawScale` (`float`): `1`
 
 <span id="node-cpuparticlespritedraw"></span>
-#### CPU パーティクル Sprite Draw
+#### CPU Sprite Renderer
 
 `CpuParticleSpriteDraw` — 全生存 CPU 粒子をバッチ描画します。Material を接続し、合成方式と正の描画倍率を設定します。アトラスアニメーションは Procedural Material 内の FlipbookUV で指定します。
 

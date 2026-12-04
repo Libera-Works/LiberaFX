@@ -254,7 +254,12 @@ public static class CpuParticleSchema
             }
             else
             {
-                var shortName = (defName ?? draw.Name).Replace("CPU Particle ", "", StringComparison.Ordinal);
+                var shortName = Name(draw.Kind) switch
+                {
+                    "CpuParticleSpriteDraw" => "CPU Sprite Renderer",
+                    "CpuParticleSpriteAnimationDraw" => "CPU Sprite Animation Renderer",
+                    _ => (defName ?? draw.Name).Replace("CPU Particle ", "", StringComparison.Ordinal)
+                };
                 label = draws.Length > 1 ? $"{shortName} #{i + 1}" : shortName;
             }
             result[draw.Id] = (draw.Kind, label);

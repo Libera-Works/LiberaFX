@@ -274,9 +274,9 @@ public partial class GpuWorkspaceView : UserControl
                     Margin = new Thickness(0, 8, 0, 0),
                     HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center
                 };
-                foreach (var kind in new[] { FlowKind.Spawn, FlowKind.Update, FlowKind.RenderBillboard })
+                foreach (var kind in new[] { FlowKind.Spawn, FlowKind.Update })
                 {
-                    var enabled = kind == FlowKind.RenderBillboard || !vm.State.Program.Flow.Any(f => f.Kind == kind);
+                    var enabled = !vm.State.Program.Flow.Any(f => f.Kind == kind);
                     if (!enabled) continue;
                     var button = Button("+ " + kind, () => vm.AddFlow(kind));
                     button.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;

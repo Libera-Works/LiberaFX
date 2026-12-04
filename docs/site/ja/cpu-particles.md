@@ -29,7 +29,7 @@ translation_url: /cpu-particles/
 これは別の **Unreal 専用の実験機能で、未検証**です。出力・インポート・PIE・cooked 再生・実際の画素はいずれも未テストです。ルート CPU Particle 1つの同じ粒子を、Ribbon（Chain または Trail、Single または Cross、任意の幅カーブと波）と Sprite で描画します。通常出力と Unity・Godot 再生は未対応です。
 
 1. ルートの **CPU Particle** を選び、インスペクターで **実験的 CPU 連続リボンを有効化** します。リボン単独と同様に Chain／Trail、Single／Cross、任意の幅プロファイルと波を選び、容量を1～256に設定します。外部エミッター入力・子システムは使えません。
-2. CPU Particle の Flow を開き、**+ 描画 (Renderer) を追加** から **CPU パーティクル Sprite Draw** を選び、Sprite Draw をちょうど2つにします。インスペクターの **名前** で区別できます。同名や後の改名で接続先は変わりません。
+2. CPU Particle の Flow を開き、**+ 描画 (Renderer) を追加** から **CPU Sprite Renderer** を選び、Sprite Renderer をちょうど2つにします。インスペクターの **名前** で区別できます。同名や後の改名で接続先は変わりません。
 3. ルートグラフへ戻り **実験的 CPU Ribbon と Sprite** を追加します。CPU Particle の **詳細** を開き、異なる2つの描画出力をそれぞれ **Ribbon 描画** と **Sprite 描画** に接続します。役割は名前や素材の接続有無ではなく、この明示接続で決まります。プロジェクトを保存してください。
 4. ルート CPU Particle で、Ribbon 描画名の付いた素材入力に **Engine Material** を接続します。Sprite 描画名の素材入力は未接続にして組み込み CPU Sprite の alpha/additive binding を使うか、専用の別の **Engine Material** を接続できます。どちらも Sprite テクスチャは `builtin:white` です。独立したテクスチャ入力とアニメーションは未対応です。使用する各 Engine Material の `material:0` を **View → Content → 資源ID** で実際の Unreal プロジェクトに対応付け、リソース識別対応の Unreal エディターを1つ接続します。
 5. ルート CPU Particle を選択し、**ファイル → 実験的 CPU Ribbon と Sprite を出力…** で新しいローカル `.lfxp` を指定します。同名の `.lfxribbon.json` を一緒に置いてください。役割の未選択・曖昧さ、未対応設定、binding 不足は役割推測や代替表示をせず失敗します。出力は成果物の承認ではなく、既存ファイルを上書きしません。
@@ -204,7 +204,7 @@ Flow は既存ステージの ID をそのまま表示する方式で、保存�
 Spawn は生成時の一度、Update は正のシミュレーションステップごとに一度
 （生成時にも delta=0 で一度）実行します。寿命に達した粒子は、その Update 前に消えます。
 
-同階層の **CPU Particle Sprite Draw** が全粒子をバッチ描画します。粒子ごとの
+同階層の **CPU Sprite Renderer** が全粒子をバッチ描画します。粒子ごとの
 actor/component は作りません。テクスチャ（`builtin:white` は明示的な組込リソース）、
 Alpha/Additive、正の描画倍率を指定します。位置・XY サイズは effect-local で、
 描画倍率は双方に適用します。更新版では、Unity は再利用する結合 Mesh の

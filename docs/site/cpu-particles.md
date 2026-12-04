@@ -28,7 +28,7 @@ Private development-only CPU and GPU experiments use different execution policie
 This separate **Unreal-only experiment is unverified**: export, import, PIE, cooked playback and rendered pixels have not been tested. It uses one root CPU Particle and the same particles for a Ribbon (Chain or Trail, Single or Cross, with an optional width curve and wave) and a Sprite. Normal export and Unity/Godot playback are not supported.
 
 1. Select the root **CPU Particle** and choose **Enable experimental CPU sequential Ribbon** in the Inspector. Choose Chain or Trail, Single or Cross, and optionally a width profile and wave, as for a Ribbon alone; set capacity to 1–256. External emitter inputs and child systems are unsupported.
-2. Open the CPU Particle Flow, choose **+ Add Renderer**, and select **CPU Particle Sprite Draw** to have exactly two Sprite Draw renderers. Their Inspector **Name** fields can distinguish them; duplicate names and later renaming do not change connections.
+2. Open the CPU Particle Flow, choose **+ Add Renderer**, and select **CPU Sprite Renderer** to have exactly two Sprite renderers. Their Inspector **Name** fields can distinguish them; duplicate names and later renaming do not change connections.
 3. Back in the root graph, add **Experimental CPU Ribbon and Sprite**. Expand **Advanced** on the CPU Particle and connect the two distinct renderer outputs to its **Ribbon renderer** and **Sprite renderer** inputs. These explicit connections, not names or material wiring, select the roles. Save the project.
 4. On the root CPU Particle, connect an **Engine Material** to the input named for the Ribbon renderer. Leave the Sprite renderer's material input unconnected to use the built-in CPU Sprite alpha/additive binding, or connect its own separate **Engine Material** there. In either case its texture is `builtin:white`; independent texture inputs and animation are unsupported. Register each used Engine Material's `material:0` under **View → Content → Resource identity**, with its actual Unreal project binding, and connect exactly one resource-identity capable Unreal editor.
 5. Select the root CPU Particle and choose **File → Experimental CPU Ribbon and Sprite export…**. Choose a new local `.lfxp`; keep its same-stem `.lfxribbon.json` beside it. Invalid or ambiguous roles, unsupported settings and missing bindings fail instead of choosing a role or falling back. Export does not approve the artifact and cannot overwrite existing files.
@@ -216,7 +216,7 @@ delta. Spawn executes once, and Update executes once per
 positive simulation step (also once with delta zero at birth). A particle whose
 age reaches its life is removed before that step's Update.
 
-The sibling **CPU Particle Sprite Draw** renders the pool as a batch, not one
+The sibling **CPU Sprite Renderer** renders the pool as a batch, not one
 engine actor/component per particle. Select a texture explicitly (`builtin:white`
 is an explicit built-in resource), Alpha/Additive and positive draw scale.
 Position and XY size are effect-local; draw scale affects both. Unity directly submits a reusable combined mesh per emitter, Unreal uses

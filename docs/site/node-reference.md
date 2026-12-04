@@ -2277,7 +2277,7 @@ This reference covers 303 built-in authoring definitions. Some typed variants ar
 ### Rendering
 
 <span id="node-cpuparticlespriteanimationdraw"></span>
-#### CPU Particle Sprite Animation Draw
+#### CPU Sprite Animation Renderer
 
 `CpuParticleSpriteAnimationDraw` — Draws all live CPU particles in a batch. Connect a Material and set blend mode and positive draw scale. Use FlipbookUV in Procedural Material for atlas animation.
 
@@ -2290,7 +2290,7 @@ This reference covers 303 built-in authoring definitions. Some typed variants ar
   - Draw scale `drawScale` (`float`): `1`
 
 <span id="node-cpuparticlespritedraw"></span>
-#### CPU Particle Sprite Draw
+#### CPU Sprite Renderer
 
 `CpuParticleSpriteDraw` — Draws all live CPU particles in a batch. Connect a Material and set blend mode and positive draw scale. Use FlipbookUV in Procedural Material for atlas animation.
 

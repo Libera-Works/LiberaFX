@@ -160,6 +160,8 @@ internal static class CpuParticleFlowTests
             var cpuNode = graph.Nodes.Single(n => n.Id == cpu.Id);
             Require(cpuNode.Definition.InputPorts?.Count(p => p.PortType is "Material" or "ProceduralMaterial") == 1,
                 "A default CpuParticle node must automatically expose 1 Material input port for its Sprite Draw.");
+            Require(cpuNode.Definition.InputPorts!.Any(p => p.Name == "CPU Sprite Renderer: Material"),
+                "The default renderer Material port must use the renderer display name.");
             graph.EnterGraph(cpuNode);
             Pump();
             var addRendererBtn = editor.GetVisualDescendants().OfType<Button>()
@@ -169,6 +171,8 @@ internal static class CpuParticleFlowTests
             var rendererMenu = (MenuFlyout)addRendererBtn.Flyout!;
             var animItem = rendererMenu.Items.OfType<MenuItem>()
                 .Single(m => m.Tag is GraphNodeDefinition { TypeName: "CpuParticleSpriteAnimationDraw" });
+            Require((string?)animItem.Header == "CPU Sprite Animation Renderer",
+                "The animation renderer menu must use the renderer display name.");
             animItem.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
             rendererMenu.Hide();
             Pump();
@@ -183,7 +187,7 @@ internal static class CpuParticleFlowTests
             var materialPorts = cpuNode.Definition.InputPorts?.Where(p => p.PortType is "Material" or "ProceduralMaterial").ToArray() ?? [];
             Require(materialPorts.Length == 2 && materialPorts[0].Name != materialPorts[1].Name &&
                 materialPorts.Any(p => p.Name.Contains("#1", StringComparison.Ordinal)) &&
-                materialPorts.Any(p => p.Name.Contains("#2", StringComparison.Ordinal)),
+                materialPorts.Any(p => p.Name.Contains("CPU Sprite Animation Renderer #2", StringComparison.Ordinal)),
                 "Adding a second Renderer must expose 2 distinctly named ProceduralMaterial input ports on the parent CpuParticle node.");
             graph.EnterGraph(cpuNode);
             Pump();
