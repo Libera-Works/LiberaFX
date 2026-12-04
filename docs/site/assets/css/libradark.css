@@ -145,3 +145,59 @@ body {
   .mobile-navigation { display: block; }
   .mobile-navigation summary { cursor: pointer; }
 }
+
+/* Blender Manual / Foundry Nuke style category cards and badges */
+.doc-hero {
+  background: var(--libra-surface);
+  border: 1px solid var(--libra-border);
+  border-radius: .75rem;
+  padding: 1.5rem;
+  margin-bottom: 2rem;
+}
+.doc-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 2rem;
+}
+.doc-card {
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+  background: var(--libra-surface);
+  border: 1px solid var(--libra-border);
+  border-radius: .65rem;
+  padding: 1rem 1.15rem;
+  text-decoration: none;
+  color: var(--libra-text);
+  transition: border-color .15s ease, transform .15s ease;
+}
+.doc-card:hover {
+  border-color: var(--libra-accent);
+  transform: translateY(-2px);
+}
+.doc-card-title {
+  font-weight: 700;
+  font-size: 1.02rem;
+  color: var(--libra-link);
+}
+.doc-card-desc {
+  font-size: .9rem;
+  color: var(--libra-muted);
+  line-height: 1.5;
+}
+.doc-badge {
+  display: inline-block;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  padding: .15rem .5rem;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+.doc-badge-dev {
+  background: rgba(245, 158, 86, .16);
+  color: var(--libra-signal);
+  border: 1px solid rgba(245, 158, 86, .45);
+}

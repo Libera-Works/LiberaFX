@@ -1,55 +1,122 @@
 ---
-title: LIBERA FX documentation
+title: LIBERA FX Documentation
 ---
 
-# Make an effect, then play it in your game
+# LIBERA FX Manual
 
-LIBERA FX is a graph editor for effects that run in **Unity, Unreal Engine and Godot**.
-Connect nodes to build motion and appearance, check the result in an engine preview,
-and export the effect for your game. Start with the visual editing guides below;
-SDK and programming details have their own section.
+<div class="doc-hero" markdown="1">
 
-## Your first three steps
+**What is LIBERA FX?**  
+LIBERA FX is an engine-agnostic, node-based VFX authoring tool for **Unity, Unreal Engine, and Godot**. Build particle systems, fluids, procedural meshes/materials, and multi-pass ribbon topologies in one visual graph editor, preview them live in your engine, and export deterministic runtime packages.
 
-| Step | Guide | What you will do |
-| --- | --- | --- |
-| 1 | [Install and start](getting-started.md) | Open the editor and choose how to preview effects. |
-| 2 | [Learn the workspace](workspace-tour.md) | Select nodes, edit values, connect pins and return from child graphs. |
-| 3 | [Make a fountain](first-fountain.md) | Change emission, speed, gravity, size and lifetime in a CPU particle effect. |
+[![LIBERA FX editor workspace showing node graph, Inspector, Outliner, and playback controls](images/editor/workspace.png)](images/editor/workspace.png)
 
-Graph editing works without an engine connection. Use a connected engine preview
-to judge the complete particle effect's appearance.
+[![Freshly captured SolarSystem sample graph in LIBERA FX](images/editor/workspace-graph.png)](images/editor/workspace-graph.png)
 
-[![The effect graph, editing panels and playback controls in LIBERA FX](images/editor/workspace.png)](images/editor/workspace.png)
+</div>
 
-## Choose what to make
+## Getting Started
 
-| I want to… | Read |
-| --- | --- |
-| Create sparks, fountains or animated sprite particles | [CPU particles](cpu-particles.md) |
-| Edit GPU simulation and billboard appearance | [GPU particles](gpu-particles.md) |
-| Animate particle textures or layer several image parts | [Particle animation](sprite-animation.md) |
-| Make smoke, water or fire | [Fluid2D](fluid-2d.md) |
-| Generate a mesh, texture or material in the graph | [Procedural resources](procedural-resources.md) |
-| Draw a ribbon or moving trail | [Ribbons and trails](flexible-plane-draw.md) |
-| Sequence several parts of an effect | [Graph fundamentals](authoring.md), then [Afterimage Gate](afterimage-gate.md) |
+<div class="doc-card-grid">
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[1. Install and Start](getting-started.md)</span>
+    <span class="doc-card-desc">Launch the editor, pick a theme, and connect a Live Preview or Live Game host.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[2. Learn the Workspace](workspace-tour.md)</span>
+    <span class="doc-card-desc">Navigate the graph canvas, edit node inputs, wire pins, and inspect subgraphs.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[3. Make a Fountain](first-fountain.md)</span>
+    <span class="doc-card-desc">Hands-on tutorial: tune emission, velocity, gravity, size, and lifetime in minutes.</span>
+  </div>
+</div>
 
-## Connect to your game
+## Create Effects (Artists & Designers)
 
-[Connect and deliver](production-workflow.md) follows the process from SDK installation
-through resource assignment, live preview, export and playback without the editor.
-Choose the instructions for your engine; their browsing and preview paths differ.
+<div class="doc-card-grid">
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[CPU Particles](cpu-particles.md)</span>
+    <span class="doc-card-desc">Author Emission, Spawn, Update, Topology, and Draw graphs with full signal control.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[GPU Particles](gpu-particles.md)</span>
+    <span class="doc-card-desc">Simulate up to 1,000,000+ particles on the GPU with Ease, Noise, Emitter shapes, and HLSL export.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[Fluid2D](fluid-2d.md)</span>
+    <span class="doc-card-desc">2D grid-based smoke, fire, free-surface water, and shallow-water simulations.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[Particle Topology & Ribbons](particle-topology.md)</span>
+    <span class="doc-card-desc">Build Chain, Trail, Spatial, Shortest Path, and Neighbor Propagation DAGs for ribbons.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[Fields](fields.md) <span class="doc-badge doc-badge-dev">Now in Development</span></span>
+    <span class="doc-card-desc">Reusable spatial force fields, attraction goals, and falloff masks across CPU, GPU, and Fluid2D.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[Procedural Resources](procedural-resources.md)</span>
+    <span class="doc-card-desc">Generate procedural meshes, textures, and materials directly inside the node graph.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[Sprite Animation](sprite-animation.md)</span>
+    <span class="doc-card-desc">Animate flipbooks, multi-part sprites, and F-Curve timelines for particles.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[Graph Fundamentals](authoring.md)</span>
+    <span class="doc-card-desc">Signals, Spawnables, Groups, and sequencing with the [Afterimage Gate](afterimage-gate.md) sample.</span>
+  </div>
+</div>
 
-For integration code, coordinate conversion, instance preparation and rendering limits,
-use the [SDK and runtime reference](engine-integration.md).
-Use [batch conversion](batch-conversion.md) when automating exports or game builds.
+## Reference & Look Up
 
-## Find an answer
+<div class="doc-card-grid">
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[Windows & Panels](editor-reference.md)</span>
+    <span class="doc-card-desc">Every editor panel, Inspector control, Outliner, Profiler, and shortcut.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[Node Reference](node-reference.md)</span>
+    <span class="doc-card-desc">Built-in math, vector, random, easing, and particle nodes with pin types.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[Scalar Math & Easing](scalar-math-nodes.md)</span>
+    <span class="doc-card-desc">Interpolation, remapping, and all 31 easing curves across CPU and GPU.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[Glossary](glossary.md)</span>
+    <span class="doc-card-desc">Definitions for LIBERA FX graph, topology, GPU, and runtime terms.</span>
+  </div>
+</div>
 
-- Looking for a setting? Open [Windows and panels](editor-reference.md).
-- Looking for a node or an unfamiliar word? Use the [node reference](node-reference.md) or [glossary](glossary.md).
-- Nothing appears, or a connection fails? Start with [troubleshooting](troubleshooting.md).
-- Updating an installation? Check [release notes](release-notes.md) and download the editor and SDKs from the same release.
+## For Programmers & Engine Integration
+
+Technical documentation for integrating the native C++ runtime, Unreal/Unity/Godot SDKs, automated CLI pipelines, and MCP tools:
+
+<div class="doc-card-grid">
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[Connect & Deliver](production-workflow.md)</span>
+    <span class="doc-card-desc">End-to-end pipeline from SDK setup and Live Preview to cooked runtime export.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[SDK & Runtime Reference](engine-integration.md)</span>
+    <span class="doc-card-desc">Native ABI, coordinate systems, resource bindings, and engine-specific limits.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[Batch Conversion](batch-conversion.md)</span>
+    <span class="doc-card-desc">Headless CLI packaging and CI integration for game builds.</span>
+  </div>
+  <div class="doc-card" markdown="1">
+    <span class="doc-card-title">[MCP Client Guide](mcp-guide.md)</span>
+    <span class="doc-card-desc">Automate graph authoring, validation, and diagnostics over MCP.</span>
+  </div>
+</div>
+
+## Help & Updates
+
+- Nothing appears, or a connection fails? Open [Troubleshooting](troubleshooting.md).
+- Looking for the latest downloads and changelogs? Check [Release Notes](release-notes.md).
 
 [Preview downloads](https://github.com/Libra-Works/LibraFX/releases) ·
 [Source repository](https://github.com/Libra-Works/LibraFX) ·

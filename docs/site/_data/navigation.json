@@ -75,6 +75,11 @@
           "path": "particle-topology.html",
           "en": "Particle topology & ribbons",
           "ja": "トポロジー・リボン"
+        },
+        {
+          "path": "fields.html",
+          "en": "Fields (In Development)",
+          "ja": "フィールド（開発中）"
         }
       ]
     },
