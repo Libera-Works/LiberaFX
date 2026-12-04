@@ -8,13 +8,15 @@ title: Built-in Node Reference
 
 See the [graph glossary](glossary.md#graphs) for pins, types, and defaults.
 
+**The signal node in a new project is [On Start](#node-onstart).** If deleted, add it again from the node list. It is listed under Spawnable Group but also works in the effect root. It is separate from the ordinary [Signal](#node-signal) node.
+
 See [scalar math recipes](scalar-math-nodes.md) for the ten new operations and examples. These require the updated runtime/SDK.
 
 See [CPU particles](cpu-particles.md) and [Flexible Plane Draw](flexible-plane-draw.md) for their dedicated workflows and support boundaries.
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 279 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 303 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -24,10 +26,11 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
     - [Spawnable inputs (7)](#family-16-inputs)
     - [Spawnable outputs (7)](#family-16-outputs)
   - [Logic (6)](#family-8)
+  - [Emission (5)](#family-group-emission)
 - [Values and math](#category-values)
   - [Parameter nodes (9)](#family-13)
-  - [Math (46)](#family-9)
-    - [Scalar operations (28)](#family-9-scalars)
+  - [Math (47)](#family-9)
+    - [Scalar operations (29)](#family-9-scalars)
     - [Angles and trigonometry (11)](#family-9-angles)
     - [Integers and conversions (6)](#family-9-integers)
     - [Time (1)](#family-9-time)
@@ -35,7 +38,7 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
     - [Vector arithmetic (24)](#family-18-arithmetic)
     - [Components and conversions (18)](#family-18-components)
     - [Geometry (10)](#family-18-geometry)
-  - [Matrices / Transforms (10)](#family-10)
+  - [Matrices / Transforms (11)](#family-10)
   - [Orientation (1)](#family-12)
   - [Quaternion (11)](#family-group-quaternion)
   - [Random (5)](#family-group-random)
@@ -47,10 +50,10 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
   - [Instance Game I/O (4)](#family-6)
   - [Host transforms (2)](#family-11)
 - [Rendering and particles](#category-visuals)
-  - [Rendering (6)](#family-14)
-  - [Flexible Plane (2)](#family-group-flexible-plane)
+  - [Rendering (8)](#family-14)
+  - [Ribbon (2)](#family-group-flexible-plane)
   - [Emitters (15)](#family-group-emitters)
-  - [CPU Particles (41)](#family-group-cpu-particles)
+  - [CPU Particles (56)](#family-group-cpu-particles)
   - [GPU (1)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
@@ -58,7 +61,7 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 - [Other definitions](#category-other)
   - [Flow (3)](#family-group-flow)
   - [Procedural (3)](#family-group-procedural)
-- [Standard Group Modules (16)](#standard-modules)
+- [Standard Group Modules (25)](#standard-modules)
 
 <span id="category-control"></span>
 ## Flow and lifecycle
@@ -232,7 +235,7 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 <span id="node-onstart"></span>
 ##### On Start
 
-`OnStart` — Emit the start signal for the current scope.
+`OnStart` — The On Start node placed in a new project sends Then once when the effect starts. Inside a Spawnable, it runs once when that instance starts. If deleted, undo or search for On Start in the node list and add it again, then reconnect Then. Its identity is not tied to the original node ID. Only one direct On Start is supported per scope.
 
 - **Inputs:** None
 - **Outputs:** Then `then`: `Signal`
@@ -454,6 +457,53 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Mode `mode` (`SignalToNumberMode`): Pulse (0) — Options: Pulse / Latch / Counter
 
+<span id="family-group-emission"></span>
+### Emission
+
+<span id="node-emissionburst"></span>
+#### Burst
+
+`EmissionBurst` — Each Emit samples Count and adds it to Requested total. Then is sent once for each incoming Emit. Add Requested total to the Emission graph output.
+
+- **Inputs:** Emit `signal`: `Signal`, Count `value`: `Float`
+- **Outputs:** Requested total `value`: `Float`, Then `signal`: `Signal`
+- **Settings and defaults:**
+  - Count `value` (`float`): `0`
+
+<span id="node-emissionstart"></span>
+#### Emission Start
+
+`EmissionStart` — Sends Then once when the emitter scope starts, including when the requested particle count is zero.
+
+- **Inputs:** None
+- **Outputs:** Then `then`: `Signal`
+
+<span id="node-emittercontext"></span>
+#### Emitter Context
+
+`EmitterContext` — Available inside CPU or GPU Emission. Matrix is the exact snapshot sent to the particle backend. Previous matrix and previous time come from the preceding completed simulation update. First update has zero delta time. Reset clears both histories. Multiple Context nodes in one emitter share history.
+
+- **Inputs:** Reset history `reset`: `Signal`
+- **Outputs:** Matrix `matrix`: `Matrix`, Previous matrix `previousMatrix`: `Matrix`, Time `time`: `Float`, Previous time `previousTime`: `Float`, Delta time `deltaTime`: `Float`, Has previous `hasPrevious`: `Bool`
+
+<span id="node-particleemission"></span>
+#### Emission
+
+`ParticleEmission` — A host-side graph shared by CPU and GPU particles. Combine cumulative counts into Spawn requests. Group Input nodes expose inputs on the Particle node.
+
+- **Inputs:** None
+- **Outputs:** Implicit definition port: `Float`
+
+<span id="node-previousvalue"></span>
+#### Previous Value
+
+`PreviousValue` — Snapshots Value once per simulation time. First update: Previous equals Current and Has previous is false. The next completed update supplies Previous. Reset samples the current input and clears history. State belongs to this graph instance. Feedback cycles are not supported. Host graphs only; this is not per-particle GPU storage.
+
+- **Inputs:** Value `value`: `Float`, Reset `reset`: `Signal`
+- **Outputs:** Previous `value`: `Float`, Current snapshot `current`: `Float`, Has previous `hasPrevious`: `Bool`
+- **Settings and defaults:**
+  - Value type `valueType` (`PreviousValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Matrix
+
 
 <span id="category-values"></span>
 ## Values and math
@@ -618,6 +668,17 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `1.0`
+
+<span id="node-ease"></span>
+##### Ease
+
+`Ease` — Apply an easings.net easing curve to a 0..1 progress value.
+
+- **Inputs:** Time (0..1) `t`: `Float`
+- **Outputs:** Value `value`: `Float`
+- **Settings and defaults:**
+  - Time (0..1) `t` (`float`): `0.0`
+  - Type `type` (`EasingType`): Linear (0) — Options: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce
 
 <span id="node-exp"></span>
 ##### Exponential
@@ -1591,6 +1652,14 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Matrix `matrix`: `Matrix`
 - **Outputs:** Position `position`: `FloatX3`, Rotation (degrees: X roll, Y pitch, Z yaw) `rotation`: `FloatX3`, Scale (reflection sign on X) `scale`: `FloatX3`, Valid (1=TRS, 0=failure; outputs zero) `valid`: `Float`
 
+<span id="node-extracttrmatrix"></span>
+#### Extract TR Matrix (No Scale)
+
+`ExtractTRMatrix` — Extract Translation + Rotation from a Matrix with Scale reset to (1, 1, 1).
+
+- **Inputs:** Matrix `matrix`: `Matrix`
+- **Outputs:** TR Matrix `value`: `Matrix`
+
 <span id="node-matrixbreak"></span>
 #### Break Matrix
 
@@ -2207,36 +2276,46 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 <span id="family-14"></span>
 ### Rendering
 
+<span id="node-cpuparticlespriteanimationdraw"></span>
+#### CPU Particle Sprite Animation Draw
+
+`CpuParticleSpriteAnimationDraw` — Draws all live CPU particles in a batch. Connect a Material and set blend mode and positive draw scale. Use FlipbookUV in Procedural Material for atlas animation.
+
+- **Inputs:** Material `material`: `Material`
+- **Outputs:** None
+- **Settings and defaults:**
+  - Sprite animation data `spriteData` (`spriteData`): `{}`
+  - Sprite composition data `compositionData` (`string`): `""`
+  - Blend mode `blendMode` (`string`): `"Alpha"`
+  - Draw scale `drawScale` (`float`): `1`
+
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Particle Sprite Draw
 
-`CpuParticleSpriteDraw` — Draws all live CPU particles as one batched billboard Sprite system. Set an explicit texture, Alpha/Additive blend and positive draw scale. Requires updated engine adapters; Unreal also requires its documented instanced RGBA material.
+`CpuParticleSpriteDraw` — Draws all live CPU particles in a batch. Connect a Material and set blend mode and positive draw scale. Use FlipbookUV in Procedural Material for atlas animation.
 
-- **Inputs:** None
+- **Inputs:** Material `material`: `Material`
 - **Outputs:** None
 - **Settings and defaults:**
-  - Use Sprite editor animation `spriteAnimationEnabled` (`bool`): `true`
-  - Sprite animation data `spriteData` (`spriteData`): `{}`
-  - Sprite composition data `compositionData` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
-  - Texture source `textureSource` (`ParticleTextureSource`): Assigned texture (0) — Options: Assigned texture / White square
-  - Texture `assetPath` (`string`): `""`
   - Blend mode `blendMode` (`string`): `"Alpha"`
   - Draw scale `drawScale` (`float`): `1`
-  - Flipbook `flipbookEnabled` (`bool`): `false`
-  - Columns `atlasColumns` (`int`): `1`
-  - Rows `atlasRows` (`int`): `1`
-  - Frames per second `atlasFps` (`float`): `0`
-  - Loop `atlasLoop` (`bool`): `true`
-  - First frame (zero-based) `atlasStartFrame` (`int`): `0`
-  - Fit animation to particle lifetime `atlasOverLife` (`bool`): `false`
+
+<span id="node-enginematerial"></span>
+#### Engine Material
+
+`EngineMaterial` — Bind an engine material asset and its dynamic parameters to a renderer Material input.
+
+- **Inputs:** None
+- **Outputs:** Material `value`: `Material`
+- **Settings and defaults:**
+  - Material schema `materialSchema` (`string`): `"[]"`
 
 <span id="node-flexibleplanedraw"></span>
-#### Flexible Plane Draw
+#### Ribbon Draw
 
-`FlexiblePlaneDraw` — Draws a textured ribbon from a connected point list or position history, with width, tint, facing and UV controls.
+`FlexiblePlaneDraw` — Draws a textured ribbon from a connected point list or position history, with width, tint, facing, single/cross and UV controls.
 
-- **Inputs:** Points `points`: `FlexiblePlanePoints`, Procedural Material `proceduralMaterial`: `ProceduralMaterial`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`
+- **Inputs:** Points `points`: `FlexiblePlanePoints`, Procedural Material `proceduralMaterial`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`
 - **Outputs:** Implicit definition port: `RenderInstance`
 - **Settings and defaults:**
   - Texture `assetPath` (`string`): `""`
@@ -2244,6 +2323,7 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
   - Width multiplier `width` (`float`): `1`
   - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
   - Camera facing `cameraFacing` (`bool`): `true`
+  - Cross ribbon (2 planes) `crossRibbon` (`bool`): `false`
   - Fixed up `up` (`vector3`): `[0, 1, 0]`
   - Repeat UV `repeat` (`bool`): `false`
   - Repeat length `repeatLength` (`float`): `1`
@@ -2253,7 +2333,7 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 
 `ModelDraw` — Submit a model draw using resources bound in the host engine.
 
-- **Inputs:** Procedural Model `proceduralModel`: `ProceduralModel`, Procedural Material `proceduralMaterial`: `ProceduralMaterial`, Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Tint `tint`: `FloatX4`
+- **Inputs:** Procedural Model `proceduralModel`: `ProceduralModel`, Material `proceduralMaterial`: `Material`, Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Tint `tint`: `FloatX4`
 - **Outputs:** Implicit definition port: `RenderInstance`
 - **Settings and defaults:**
   - Model `assetPath` (`string`): `""`
@@ -2321,12 +2401,12 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
   - Sprite animation data `spriteData` (`spriteData`): `{}`
 
 <span id="family-group-flexible-plane"></span>
-### Flexible Plane
+### Ribbon
 
 <span id="node-flexibleplanepointhistory"></span>
-#### Flexible Plane Point History
+#### Ribbon Point History
 
-`FlexiblePlanePointHistory` — Samples position, width and color over time to provide a capacity- and age-bounded trail to a Flexible Plane Draw.
+`FlexiblePlanePointHistory` — Samples position, width and color over time to provide a capacity- and age-bounded trail to a Ribbon Draw.
 
 - **Inputs:** Position `position`: `FloatX3`, Width `width`: `Float`, Color `color`: `FloatX4`
 - **Outputs:** Implicit definition port: `FlexiblePlanePoints`
@@ -2338,9 +2418,9 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
   - Maximum age (seconds) `maxAge` (`float`): `1`
 
 <span id="node-flexibleplanepointlist"></span>
-#### Flexible Plane Point List
+#### Ribbon Point List
 
-`FlexiblePlanePointList` — Provides an ordered list of positions for a Flexible Plane Draw; add or remove Position pins (2-64) on the node or inspector to connect them dynamically.
+`FlexiblePlanePointList` — Provides an ordered list of positions for a Ribbon Draw; add or remove Position pins (2-64) on the node or inspector to connect them dynamically.
 
 - **Inputs:** Position 0–63 `position0..63`: `FloatX3` (dynamic 2–64, default 2)
 - **Outputs:** Implicit definition port: `FlexiblePlanePoints`
@@ -2480,7 +2560,7 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 <span id="node-emitterburst"></span>
 #### Emitter Burst
 
-`EmitterBurst` — Each incoming Signal adds the configured fixed particle count to the cumulative output. The current CPU Particle has no Emitted total input; its Burst count is a separate per-trigger count. External emitters are unsupported by the private CPU Ribbon profile.
+`EmitterBurst` — Each incoming Signal adds a fixed particle count to this legacy node's cumulative output. Add the output to Spawn requests inside Emission. Use the Emission Burst node for a dynamically connected Count.
 
 - **Inputs:** Emit `trigger`: `Signal`
 - **Outputs:** Emitted total `value`: `Float`
@@ -2490,7 +2570,7 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 <span id="node-emitterrate"></span>
 #### Emitter Rate
 
-`EmitterRate` — Produces a cumulative emitted-particle count from a rate per second. Fractional counts accumulate; repeated evaluation at the same time does not emit twice. The current CPU Particle has no Emitted total input; its Burst count is not a continuous emission input. External Emitter Rate is unsupported by the private CPU Ribbon profile.
+`EmitterRate` — Integrates particles per second into a cumulative requested count. Fractional counts accumulate per emitter instance; repeated evaluation at the same time does not emit twice. Add the output to Spawn requests inside Emission. No update Signal is required.
 
 - **Inputs:** Particles / second `rate`: `Float`
 - **Outputs:** Emitted total `value`: `Float`
@@ -2505,15 +2585,11 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 
 `CpuParticle` — Simulates a bounded CPU particle pool. Open Spawn and Update child graphs; ordinary CPU values and Signals run separately for each particle. Requires the matching updated SDK.
 
-- **Inputs:** Burst `burstTrigger`: `Signal`, Burst count `burstCount`: `Float`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`
+- **Inputs:** Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** None
 - **Settings and defaults:**
   - Particle capacity (overflow is an error) `capacity` (`int`): `1024`
   - Seed (UInt32) `seed` (`float`): `1`
-  - Default particles / second `rate` (`float`): `30`
-  - Initial burst `burst` (`int`): `0`
-  - Burst count `burstCount` (`float`): `0`
-  - Warmup time (s) `warmupTime` (`float`): `0`
   - Bounded queue capacity `queueCapacity` (`int`): `4096`
   - Output reduction (None / LastById) `outputReduction` (`string`): `"None"`
 
@@ -2540,6 +2616,16 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
 - **Outputs:** Then `then`: `Signal`
+
+<span id="node-cpuparticleburst"></span>
+#### Burst
+
+`CpuParticleBurst` — Burst
+
+- **Inputs:** Burst `signal`: `Signal`, Burst count `burstCount`: `Float`
+- **Outputs:** Then `then`: `Signal`
+- **Settings and defaults:**
+  - Burst count `burstCount` (`float`): `0`
 
 <span id="node-cpuparticlecolor"></span>
 #### Particle Color
@@ -2570,13 +2656,61 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
   - Slot `slot` (`int`): `0`
   - Value `value` (`float`): `0`
 
+<span id="node-cpuparticledeltaposition"></span>
+#### Emitter Delta Position
+
+`CpuParticleDeltaPosition` — Reads the current particle's attribute in a CPU Spawn/Update graph. Values belong to this particle, not a system-global sequence.
+
+- **Inputs:** None
+- **Outputs:** Delta Position `value`: `FloatX3`
+
+<span id="node-cpuparticledeltarow0"></span>
+#### Emitter Delta Row 0 (Legacy)
+
+`CpuParticleDeltaRow0` — Legacy emitter delta row, retained for existing graphs. For new wiring, use Emitter Input → Delta Matrix. If individual rows are needed, connect it to Break Matrix and use the matching Row output. Existing connections are not changed automatically.
+
+- **Inputs:** None
+- **Outputs:** Row 0 `value`: `FloatX4`
+
+<span id="node-cpuparticledeltarow1"></span>
+#### Emitter Delta Row 1 (Legacy)
+
+`CpuParticleDeltaRow1` — Legacy emitter delta row, retained for existing graphs. For new wiring, use Emitter Input → Delta Matrix. If individual rows are needed, connect it to Break Matrix and use the matching Row output. Existing connections are not changed automatically.
+
+- **Inputs:** None
+- **Outputs:** Row 1 `value`: `FloatX4`
+
+<span id="node-cpuparticledeltarow2"></span>
+#### Emitter Delta Row 2 (Legacy)
+
+`CpuParticleDeltaRow2` — Legacy emitter delta row, retained for existing graphs. For new wiring, use Emitter Input → Delta Matrix. If individual rows are needed, connect it to Break Matrix and use the matching Row output. Existing connections are not changed automatically.
+
+- **Inputs:** None
+- **Outputs:** Row 2 `value`: `FloatX4`
+
+<span id="node-cpuparticledeltarow3"></span>
+#### Emitter Delta Row 3 (Legacy)
+
+`CpuParticleDeltaRow3` — Legacy emitter delta row, retained for existing graphs. For new wiring, use Emitter Input → Delta Matrix. If individual rows are needed, connect it to Break Matrix and use the matching Row output. Existing connections are not changed automatically.
+
+- **Inputs:** None
+- **Outputs:** Row 3 `value`: `FloatX4`
+
 <span id="node-cpuparticleemitterinput"></span>
 #### Emitter Input
 
-`CpuParticleEmitterInput` — Reads emitter-level attributes in a CPU Spawn/Update stage: Emitter Position, Emitter Matrix, Effect Time, Seed, Rate, and Capacity.
+`CpuParticleEmitterInput` — Reads emitter-level attributes in a CPU Spawn/Update stage. Delta Matrix is the emitter's transform change since the preceding simulation step; connect it directly to a Matrix input.
 
 - **Inputs:** None
-- **Outputs:** Emitter Position `position`: `FloatX3`, Emitter Matrix `matrix`: `Matrix`, Effect Time `time`: `Float`, Seed `seed`: `Float`, Rate `rate`: `Float`, Capacity `capacity`: `Float`, Vertex Count `vertexCount`: `Float`, Triangle Count `triangleCount`: `Float`
+- **Outputs:** Emitter Matrix `matrix`: `Matrix`, Delta Matrix `deltaMatrix`: `Matrix`, Effect Time `time`: `Float`, Seed `seed`: `Float`, Rate `rate`: `Float`, Capacity `capacity`: `Float`
+
+<span id="node-cpuparticlegetmeshinfo"></span>
+#### Get Mesh Info
+
+`CpuParticleGetMeshInfo` — Reads the current particle's attribute in a CPU Spawn/Update graph. Values belong to this particle, not a system-global sequence.
+
+- **Inputs:** Mesh `mesh`: `ProceduralModel`
+- **Outputs:** Vertex Count `vertexCount`: `Float`, Triangle Count `triangleCount`: `Float`, Surface Position `surfacePosition`: `FloatX3`, Surface Normal `surfaceNormal`: `FloatX3`, Surface UV `surfaceUv`: `FloatX2`, Vertex Position `vertexPosition`: `FloatX3`, Vertex Normal `vertexNormal`: `FloatX3`
 
 <span id="node-cpuparticleid"></span>
 #### Particle ID
@@ -2605,6 +2739,22 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Implicit definition port: `Float`
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
+
+<span id="node-cpuparticleinputmaterial"></span>
+#### Particle Input Material
+
+`CpuParticleInputMaterial` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; outer Properties require explicit LastById reduction.
+
+- **Inputs:** None
+- **Outputs:** Material `value`: `Material`
+
+<span id="node-cpuparticleinputmesh"></span>
+#### Particle Input Mesh
+
+`CpuParticleInputMesh` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; outer Properties require explicit LastById reduction.
+
+- **Inputs:** None
+- **Outputs:** Mesh `value`: `ProceduralModel`
 
 <span id="node-cpuparticleinputsignal"></span>
 #### Particle Input Signal
@@ -2828,6 +2978,50 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Life `value` (`float`): `2`
 
+<span id="node-cpuparticlesetmaterialscalar"></span>
+#### Set Material Param (Scalar)
+
+`CpuParticleSetMaterialScalar` — Write a per-particle scalar value to a named material parameter.
+
+- **Inputs:** Set `signal`: `Signal`, Value `value`: `Float`
+- **Outputs:** Then `then`: `Signal`
+- **Settings and defaults:**
+  - Parameter name `parameterName` (`string`): `"Parameter"`
+  - Value `value` (`float`): `0`
+
+<span id="node-cpuparticlesetmaterialvector2"></span>
+#### Set Material Param (Vector2)
+
+`CpuParticleSetMaterialVector2` — Write a per-particle Vector2 value to a named material parameter.
+
+- **Inputs:** Set `signal`: `Signal`, Value `value`: `FloatX2`
+- **Outputs:** Then `then`: `Signal`
+- **Settings and defaults:**
+  - Parameter name `parameterName` (`string`): `"Parameter"`
+  - Value `value` (`vector2`): `[0, 0]`
+
+<span id="node-cpuparticlesetmaterialvector3"></span>
+#### Set Material Param (Vector3)
+
+`CpuParticleSetMaterialVector3` — Write a per-particle Vector3 value to a named material parameter.
+
+- **Inputs:** Set `signal`: `Signal`, Value `value`: `FloatX3`
+- **Outputs:** Then `then`: `Signal`
+- **Settings and defaults:**
+  - Parameter name `parameterName` (`string`): `"Parameter"`
+  - Value `value` (`vector3`): `[0, 0, 0]`
+
+<span id="node-cpuparticlesetmaterialvector4"></span>
+#### Set Material Param (Vector4)
+
+`CpuParticleSetMaterialVector4` — Write a per-particle Vector4 value to a named material parameter.
+
+- **Inputs:** Set `signal`: `Signal`, Value `value`: `FloatX4`
+- **Outputs:** Then `then`: `Signal`
+- **Settings and defaults:**
+  - Parameter name `parameterName` (`string`): `"Parameter"`
+  - Value `value` (`vector4`): `[0, 0, 0, 0]`
+
 <span id="node-cpuparticlesetposition"></span>
 #### Set Particle Position
 
@@ -2906,6 +3100,14 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Velocity `value`: `FloatX3`
 
+<span id="node-cpuribbonspriteroles"></span>
+#### Experimental CPU Ribbon and Sprite
+
+`CpuRibbonSpriteRoles` — Unverified Unreal experiment. In root CPU Particle Flow, add a Ribbon sharing the Sprite particles; this creates Chain Single and the renderer role connections. Set capacity to 1–256, connect a separate Ribbon Engine Material and select the root CPU Particle when exporting. One Unreal resource-identity peer is required. Sprite texture is builtin:white; an optional Sprite Engine Material needs its own mapping. PIE requires explicit authored-material preview; cooked Game requires separate artifact approval. Unity and Godot are unsupported. Same-epoch staging does not guarantee GPU visual atomicity.
+
+- **Inputs:** Ribbon renderer `ribbon`: `CpuParticleRendererRef`, Sprite renderer `sprite`: `CpuParticleRendererRef`
+- **Outputs:** None
+
 <span id="family-2"></span>
 ### GPU
 
@@ -2914,11 +3116,10 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 
 `GpuParticle` — Author GPU particle work for a supported backend; consult the engine compatibility guide.
 
-- **Inputs:** Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`, Procedural Material `proceduralMaterial`: `ProceduralMaterial`
+- **Inputs:** Emitter Position (default) `emitterPosition`: `FloatX3`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`
 - **Outputs:** None
 - **Settings and defaults:**
   - GPU workspace `gpuState` (`gpuState`): `{}`
-  - Material schema `materialSchema` (`string`): `"[]"`
 
 
 <span id="category-tools"></span>
@@ -3014,7 +3215,7 @@ This reference covers 279 built-in authoring definitions. Some typed variants ar
 `ProceduralMaterial` — Combine procedural textures, color and opacity. Connect to Model Draw together with a Procedural Model.
 
 - **Inputs:** Texture 0 `texture0`: `ProceduralTexture`, Texture 1 `texture1`: `ProceduralTexture`, Texture 2 `texture2`: `ProceduralTexture`, Texture 3 `texture3`: `ProceduralTexture`
-- **Outputs:** Output `value`: `ProceduralMaterial`
+- **Outputs:** Output `value`: `Material`
 
 <span id="node-proceduralmodel"></span>
 #### Procedural Model
@@ -3229,5 +3430,104 @@ Computes outward velocity from Center to Position scaled by Speed: Normalize(Pos
 - **Outputs:** Velocity (Vector3).
 - **Phase:** Initialization / caller-selected phase
 - **Units:** Direction is dimensionless; speed and output velocity use caller-defined position-units/second.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Transform Spawn
+
+Transforms local spawn Position and Velocity into world space using Emitter Input (with Apply Scale 0..1).
+
+- **Inputs:** Local Position (Vector3), Local Velocity (Vector3), Apply Scale (Float 0..1).
+- **Outputs:** Position (Vector3), Velocity (Vector3).
+- **Phase:** Initialization / caller-selected phase
+- **Units:** Direction is dimensionless; speed and output velocity use caller-defined position-units/second.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Follow Emitter
+
+Moves world-space particles along with the emitter's per-frame Delta Matrix (Follow Weight 0..1).
+
+- **Inputs:** Position (Vector3), Follow Weight (Float 0..1).
+- **Outputs:** Next Position (Vector3).
+- **Phase:** Update step (caller invoked)
+- **Units:** Position units are caller-defined; velocity is position-units/second; delta time is seconds.
+- **State:** Stateless math only. Caller owns previous values, invocation cadence, and integration order.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Sphere Location
+
+Generates a local-space sphere volume or shell position (Inner Radius Ratio 0..1) and outward Normal.
+
+- **Inputs:** Radius (Float), Inner Radius Ratio (Float 0..1).
+- **Outputs:** Position (Vector3), Normal (Vector3).
+- **Phase:** Initialization / caller-selected phase
+- **Units:** Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Box Location
+
+Generates a local-space box volume position and outward Normal.
+
+- **Inputs:** Size (Vector3).
+- **Outputs:** Position (Vector3), Normal (Vector3).
+- **Phase:** Initialization / caller-selected phase
+- **Units:** Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Torus Location
+
+Generates a local-space torus (donut) volume or shell position and outward Normal.
+
+- **Inputs:** Major Radius (Float), Minor Radius (Float), Inner Ratio (Float 0..1).
+- **Outputs:** Position (Vector3), Normal (Vector3).
+- **Phase:** Initialization / caller-selected phase
+- **Units:** Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Cone Location
+
+Generates a local-space cone volume or shell position and outward Direction.
+
+- **Inputs:** Angle deg (Float), Length (Float), Inner Ratio (Float 0..1).
+- **Outputs:** Position (Vector3), Direction (Vector3).
+- **Phase:** Initialization / caller-selected phase
+- **Units:** Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Mesh Shell
+
+Offsets a mesh surface position along its normal between Thickness Min and Thickness Max.
+
+- **Inputs:** Surface Position (Vector3), Surface Normal (Vector3), Thickness Min (Float), Thickness Max (Float).
+- **Outputs:** Position (Vector3).
+- **Phase:** Initialization / caller-selected phase
+- **Units:** Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### World CPU Particle
+
+Editable Graph Group pre-wired with an Emitter Matrix input and Identity -> Draw Matrix so CPU particles spawn at the emitter and stay in world space.
+
+- **Inputs:** Emitter Matrix (Matrix4x4, e.g. Owner Matrix).
+- **Outputs:** None (renders particles directly in world space).
+- **Phase:** Initialization / caller-selected phase
+- **Units:** Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### World GPU Particle
+
+Editable Graph Group pre-wired with an Emitter Matrix input and Identity -> Draw Matrix so GPU particles spawn at the emitter and stay in world space.
+
+- **Inputs:** Emitter Matrix (Matrix4x4, e.g. Owner Matrix).
+- **Outputs:** None (renders particles directly in world space).
+- **Phase:** Initialization / caller-selected phase
+- **Units:** Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
 - **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.

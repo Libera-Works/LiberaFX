@@ -8,13 +8,15 @@ title: 標準ノード図鑑
 
 ピン・型・既定値の意味は[グラフの用語](glossary.md#graphs)を参照してください。
 
+**新規作成時に置かれるシグナルは [開始時（On Start）](#node-onstart) です。** 削除してもノード一覧から再作成できます。Spawnable Group の分類にありますが、エフェクトのルートでも使います。通常の [シグナル（Signal）](#node-signal) とは別のノードです。
+
 追加された10種類の演算と使用例は[スカラー演算の使い方](scalar-math-nodes.md)を参照してください。更新後のランタイム・SDK が必要です。
 
 [CPU パーティクル](cpu-particles.md)と[Flexible Plane Draw](flexible-plane-draw.md)には、専用の制作手順と対応範囲の説明があります。
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 279 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 303 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [シグナルノード (2)](#family-15)
@@ -24,10 +26,11 @@ title: 標準ノード図鑑
     - [Spawnable の入力 (7)](#family-16-inputs)
     - [Spawnable の出力 (7)](#family-16-outputs)
   - [ロジック (6)](#family-8)
+  - [Emission (5)](#family-group-emission)
 - [値と演算](#category-values)
   - [パラメーターノード (9)](#family-13)
-  - [算術 (46)](#family-9)
-    - [スカラー演算 (28)](#family-9-scalars)
+  - [算術 (47)](#family-9)
+    - [スカラー演算 (29)](#family-9-scalars)
     - [角度と三角関数 (11)](#family-9-angles)
     - [整数と型変換 (6)](#family-9-integers)
     - [時間 (1)](#family-9-time)
@@ -35,7 +38,7 @@ title: 標準ノード図鑑
     - [ベクトル演算 (24)](#family-18-arithmetic)
     - [成分と型変換 (18)](#family-18-components)
     - [幾何演算 (10)](#family-18-geometry)
-  - [行列 / Transform (10)](#family-10)
+  - [行列 / Transform (11)](#family-10)
   - [向き (1)](#family-12)
   - [クォータニオン (11)](#family-group-quaternion)
   - [乱数 (5)](#family-group-random)
@@ -47,10 +50,10 @@ title: 標準ノード図鑑
   - [インスタンス別ゲームI/O (4)](#family-6)
   - [ホストから受け取る変換 (2)](#family-11)
 - [描画とパーティクル](#category-visuals)
-  - [描画 (6)](#family-14)
-  - [フレキシブルプレーン (2)](#family-group-flexible-plane)
+  - [描画 (8)](#family-14)
+  - [リボン (2)](#family-group-flexible-plane)
   - [エミッター (15)](#family-group-emitters)
-  - [CPU パーティクル (41)](#family-group-cpu-particles)
+  - [CPU パーティクル (56)](#family-group-cpu-particles)
   - [GPU (1)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
@@ -58,7 +61,7 @@ title: 標準ノード図鑑
 - [その他の定義](#category-other)
   - [Flow (3)](#family-group-flow)
   - [プロシージャル (3)](#family-group-procedural)
-- [標準 Group モジュール (16)](#standard-modules)
+- [標準 Group モジュール (25)](#standard-modules)
 
 <span id="category-control"></span>
 ## 実行フローと寿命
@@ -232,7 +235,7 @@ title: 標準ノード図鑑
 <span id="node-onstart"></span>
 ##### 開始時
 
-`OnStart` — 現在のスコープの開始シグナルを出します。
+`OnStart` — 新規プロジェクトに最初から置かれる「開始時（On Start）」ノードです。エフェクト開始時に Then を一度送ります。Spawnable 内では、そのインスタンスの開始時に一度実行します。削除した場合は Undo で戻すか、ノード一覧で「開始時」または「On Start」を検索して追加し、Then を接続し直してください。最初のノード固有の ID は不要です。同じスコープの直下に置ける On Start は1個です。
 
 - **入力:** なし
 - **出力:** Then `then`: `Signal`
@@ -454,6 +457,53 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - モード `mode` (`SignalToNumberMode`): Pulse (0) — 選択肢: Pulse / Latch / Counter
 
+<span id="family-group-emission"></span>
+### Emission
+
+<span id="node-emissionburst"></span>
+#### Burst
+
+`EmissionBurst` — Emit を受け取るたびに Count を読み、Requested total に加算します。Then は各 Emit に対して一度送られます。Requested total を Emission グラフの出力に加算してください。
+
+- **入力:** Emit `signal`: `Signal`, Count `value`: `Float`
+- **出力:** Requested total `value`: `Float`, Then `signal`: `Signal`
+- **設定と既定値:**
+  - Count `value` (`float`): `0`
+
+<span id="node-emissionstart"></span>
+#### Emission Start
+
+`EmissionStart` — Emitter のスコープが開始したときに Then を一度送ります。生成個数が 0 の場合も送られます。
+
+- **入力:** なし
+- **出力:** Then `then`: `Signal`
+
+<span id="node-emittercontext"></span>
+#### Emitter Context
+
+`EmitterContext` — CPU／GPUのEmission内で使います。Matrixは粒子側へ渡す行列のスナップショットです。前回行列と前回時刻は、直前に完了したシミュレーション更新の値です。初回の時間差は0です。Resetで両方の履歴を初期化します。同じEmitter内のContextノードは履歴を共有します。
+
+- **入力:** Reset history `reset`: `Signal`
+- **出力:** Matrix `matrix`: `Matrix`, Previous matrix `previousMatrix`: `Matrix`, Time `time`: `Float`, Previous time `previousTime`: `Float`, Delta time `deltaTime`: `Float`, Has previous `hasPrevious`: `Bool`
+
+<span id="node-particleemission"></span>
+#### Emission
+
+`ParticleEmission` — CPU／GPU Particle 共通のホスト側グラフです。累積生成数を合流して Spawn requests に渡します。Group Input ノードを置くと Particle 本体に入力ピンが現れます。
+
+- **入力:** なし
+- **出力:** 定義上の既定ピン: `Float`
+
+<span id="node-previousvalue"></span>
+#### Previous Value
+
+`PreviousValue` — シミュレーション時刻ごとに値を記録します。初回は前回値＝現在値、Has previousはfalseです。次の更新から、前回完了した更新の値を返します。Resetで現在の入力値を記録し直します。状態はグラフのインスタンスごとに独立します。循環接続には対応しません。ホストグラフ用で、GPUの粒子ごとの履歴ではありません。
+
+- **入力:** Value `value`: `Float`, Reset `reset`: `Signal`
+- **出力:** Previous `value`: `Float`, Current snapshot `current`: `Float`, Has previous `hasPrevious`: `Bool`
+- **設定と既定値:**
+  - Value type `valueType` (`PreviousValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Matrix
+
 
 <span id="category-values"></span>
 ## 値と演算
@@ -618,6 +668,17 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `1.0`
+
+<span id="node-ease"></span>
+##### イージング (Ease)
+
+`Ease` — 0〜1の進行度に対して easings.net 準拠のイージング補間を適用します。
+
+- **入力:** Time (0..1) `t`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - 進行度 (0〜1) `t` (`float`): `0.0`
+  - イージング種別 `type` (`EasingType`): Linear (0) — 選択肢: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce
 
 <span id="node-exp"></span>
 ##### 指数関数
@@ -1591,6 +1652,14 @@ title: 標準ノード図鑑
 - **入力:** Matrix `matrix`: `Matrix`
 - **出力:** Position `position`: `FloatX3`, Rotation (degrees: X roll, Y pitch, Z yaw) `rotation`: `FloatX3`, Scale (reflection sign on X) `scale`: `FloatX3`, Valid (1=TRS, 0=failure; outputs zero) `valid`: `Float`
 
+<span id="node-extracttrmatrix"></span>
+#### TR 行列を抽出 (Scale なし)
+
+`ExtractTRMatrix` — 行列から平行移動と回転のみを抽出し、Scale を (1, 1, 1) にリセットします。
+
+- **入力:** Matrix `matrix`: `Matrix`
+- **出力:** TR Matrix `value`: `Matrix`
+
 <span id="node-matrixbreak"></span>
 #### 行列を行に分解
 
@@ -2207,36 +2276,46 @@ title: 標準ノード図鑑
 <span id="family-14"></span>
 ### 描画
 
+<span id="node-cpuparticlespriteanimationdraw"></span>
+#### CPU パーティクル Sprite Animation Draw
+
+`CpuParticleSpriteAnimationDraw` — 全生存 CPU 粒子をバッチ描画します。Material を接続し、合成方式と正の描画倍率を設定します。アトラスアニメーションは Procedural Material 内の FlipbookUV で指定します。
+
+- **入力:** Material `material`: `Material`
+- **出力:** なし
+- **設定と既定値:**
+  - Sprite animation data `spriteData` (`spriteData`): `{}`
+  - Sprite composition data `compositionData` (`string`): `""`
+  - 合成方式 `blendMode` (`string`): `"Alpha"`
+  - Draw scale `drawScale` (`float`): `1`
+
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU パーティクル Sprite Draw
 
-`CpuParticleSpriteDraw` — 全生存 CPU 粒子をバッチ化したビルボード Sprite として描画します。テクスチャ、Alpha・Additive、正の描画倍率を指定します。更新版アダプターが必要で、Unreal はガイド記載のインスタンス RGBA 対応マテリアルも必要です。
+`CpuParticleSpriteDraw` — 全生存 CPU 粒子をバッチ描画します。Material を接続し、合成方式と正の描画倍率を設定します。アトラスアニメーションは Procedural Material 内の FlipbookUV で指定します。
 
-- **入力:** なし
+- **入力:** Material `material`: `Material`
 - **出力:** なし
 - **設定と既定値:**
-  - Spriteエディターのアニメーションを使う `spriteAnimationEnabled` (`bool`): `true`
-  - Sprite animation data `spriteData` (`spriteData`): `{}`
-  - Sprite composition data `compositionData` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
-  - テクスチャーの種類 `textureSource` (`ParticleTextureSource`): 割り当てたテクスチャー (0) — 選択肢: 割り当てたテクスチャー / 白い四角
-  - Texture `assetPath` (`string`): `""`
   - 合成方式 `blendMode` (`string`): `"Alpha"`
   - Draw scale `drawScale` (`float`): `1`
-  - Flipbookを使う `flipbookEnabled` (`bool`): `false`
-  - 列数 `atlasColumns` (`int`): `1`
-  - 行数 `atlasRows` (`int`): `1`
-  - 毎秒のコマ数 `atlasFps` (`float`): `0`
-  - ループ `atlasLoop` (`bool`): `true`
-  - 開始コマ（0から） `atlasStartFrame` (`int`): `0`
-  - 寿命全体に合わせる `atlasOverLife` (`bool`): `false`
+
+<span id="node-enginematerial"></span>
+#### エンジンマテリアル (Engine Material)
+
+`EngineMaterial` — エンジン側のマテリアルアセットと動的パラメーターを、Renderer の Material ピンへ接続します。
+
+- **入力:** なし
+- **出力:** Material `value`: `Material`
+- **設定と既定値:**
+  - Material schema `materialSchema` (`string`): `"[]"`
 
 <span id="node-flexibleplanedraw"></span>
-#### フレキシブルプレーン描画
+#### リボン描画
 
-`FlexiblePlaneDraw` — 接続された点リストまたは位置履歴から、幅・色・向き・UV を調整できるテクスチャ付きの帯を描画します。
+`FlexiblePlaneDraw` — 接続された点リストまたは位置履歴から、幅・色・向き・シングル/クロス・UV を調整できるテクスチャ付きの帯を描画します。
 
-- **入力:** 点 `points`: `FlexiblePlanePoints`, プロシージャルマテリアル `proceduralMaterial`: `ProceduralMaterial`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`
+- **入力:** 点 `points`: `FlexiblePlanePoints`, プロシージャルマテリアル `proceduralMaterial`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`
 - **出力:** 定義上の既定ピン: `RenderInstance`
 - **設定と既定値:**
   - テクスチャ `assetPath` (`string`): `""`
@@ -2244,6 +2323,7 @@ title: 標準ノード図鑑
   - 幅の倍率 `width` (`float`): `1`
   - 乗算色 `tint` (`vector4`): `[1, 1, 1, 1]`
   - カメラ向き `cameraFacing` (`bool`): `true`
+  - クロスリボン（2面） `crossRibbon` (`bool`): `false`
   - 固定上方向 `up` (`vector3`): `[0, 1, 0]`
   - UV を繰り返す `repeat` (`bool`): `false`
   - 繰り返し長 `repeatLength` (`float`): `1`
@@ -2253,7 +2333,7 @@ title: 標準ノード図鑑
 
 `ModelDraw` — ホストエンジンで割り当てたリソースを使ってモデル描画を要求します。
 
-- **入力:** Procedural Model `proceduralModel`: `ProceduralModel`, Procedural Material `proceduralMaterial`: `ProceduralMaterial`, Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Tint `tint`: `FloatX4`
+- **入力:** Procedural Model `proceduralModel`: `ProceduralModel`, Material `proceduralMaterial`: `Material`, Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Tint `tint`: `FloatX4`
 - **出力:** 定義上の既定ピン: `RenderInstance`
 - **設定と既定値:**
   - Model `assetPath` (`string`): `""`
@@ -2321,12 +2401,12 @@ title: 標準ノード図鑑
   - Sprite animation data `spriteData` (`spriteData`): `{}`
 
 <span id="family-group-flexible-plane"></span>
-### フレキシブルプレーン
+### リボン
 
 <span id="node-flexibleplanepointhistory"></span>
-#### フレキシブルプレーン点履歴
+#### リボン点履歴
 
-`FlexiblePlanePointHistory` — 位置・幅・色を時間ごとに記録し、点数と保持時間を制限した軌跡をフレキシブルプレーン描画に渡します。
+`FlexiblePlanePointHistory` — 位置・幅・色を時間ごとに記録し、点数と保持時間を制限した軌跡をリボン描画に渡します。
 
 - **入力:** 位置 `position`: `FloatX3`, 幅 `width`: `Float`, 色 `color`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FlexiblePlanePoints`
@@ -2338,9 +2418,9 @@ title: 標準ノード図鑑
   - 最大保持時間（秒） `maxAge` (`float`): `1`
 
 <span id="node-flexibleplanepointlist"></span>
-#### フレキシブルプレーン点リスト
+#### リボン点リスト
 
-`FlexiblePlanePointList` — 位置の順序付きリストをフレキシブルプレーン描画に渡します。ノード上またはインスペクターで Position ピン（2〜64）を増減して動的に接続できます。
+`FlexiblePlanePointList` — 位置の順序付きリストをリボン描画に渡します。ノード上またはインスペクターで Position ピン（2〜64）を増減して動的に接続できます。
 
 - **入力:** Position 0–63 `position0..63`: `FloatX3`（動的 2〜64、既定 2）
 - **出力:** 定義上の既定ピン: `FlexiblePlanePoints`
@@ -2480,7 +2560,7 @@ title: 標準ノード図鑑
 <span id="node-emitterburst"></span>
 #### バーストエミッター
 
-`EmitterBurst` — Signal が届くたびに設定した固定数を累積出力へ加算します。現在の CPU Particle に Emitted total 入力はなく、バースト数は発火ごとの個数です。非公開 CPU Ribbon では外部エミッターは未対応です。
+`EmitterBurst` — Signal が届くたびに固定の生成数を累積出力へ加算する旧ノードです。Emission 内の Spawn requests に出力を加算します。個数を外部接続したい場合は Emission の Burst ノードを使ってください。
 
 - **入力:** Emit `trigger`: `Signal`
 - **出力:** Emitted total `value`: `Float`
@@ -2490,7 +2570,7 @@ title: 標準ノード図鑑
 <span id="node-emitterrate"></span>
 #### 連続放出エミッター
 
-`EmitterRate` — 毎秒の放出率から累積放出数を作ります。端数は繰り越し、同じ時刻の再評価では重複放出しません。現在の CPU Particle に Emitted total 入力はなく、バースト数は連続放出入力ではありません。非公開 CPU Ribbon では外部 Emitter Rate は未対応です。
+`EmitterRate` — 毎秒の生成率から累積生成数を作ります。端数は Emitter インスタンスごとに繰り越し、同じ時刻の再評価では重複生成しません。Emission 内の Spawn requests に出力を加算します。更新用 Signal は不要です。
 
 - **入力:** Particles / second `rate`: `Float`
 - **出力:** Emitted total `value`: `Float`
@@ -2505,15 +2585,11 @@ title: 標準ノード図鑑
 
 `CpuParticle` — 有界プールで CPU 粒子を実行します。Spawn・Update の子グラフを開いて編集し、通常の CPU 値と Signal を粒子ごとのスコープで実行します。対応する更新版 SDK が必要です。
 
-- **入力:** バースト発火 `burstTrigger`: `Signal`, バースト数 `burstCount`: `Float`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`
+- **入力:** Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`
 - **出力:** なし
 - **設定と既定値:**
   - 粒子上限（超過はエラー） `capacity` (`int`): `1024`
   - Seed（UInt32） `seed` (`float`): `1`
-  - 既定の毎秒放出数 `rate` (`float`): `30`
-  - 開始時の放出数 `burst` (`int`): `0`
-  - バースト数 `burstCount` (`float`): `0`
-  - ウォームアップ時間 (秒) `warmupTime` (`float`): `0`
   - 有界キューの容量 `queueCapacity` (`int`): `4096`
   - 出力の集約方法（None / LastById） `outputReduction` (`string`): `"None"`
 
@@ -2540,6 +2616,16 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 - **出力:** Then `then`: `Signal`
+
+<span id="node-cpuparticleburst"></span>
+#### バースト発火
+
+`CpuParticleBurst` — バースト発火
+
+- **入力:** Burst `signal`: `Signal`, Burst count `burstCount`: `Float`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Burst count `burstCount` (`float`): `0`
 
 <span id="node-cpuparticlecolor"></span>
 #### 粒子の色
@@ -2570,13 +2656,61 @@ title: 標準ノード図鑑
   - Slot `slot` (`int`): `0`
   - Value `value` (`float`): `0`
 
+<span id="node-cpuparticledeltaposition"></span>
+#### Emitter Delta Position
+
+`CpuParticleDeltaPosition` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+
+- **入力:** なし
+- **出力:** Delta Position `value`: `FloatX3`
+
+<span id="node-cpuparticledeltarow0"></span>
+#### エミッター差分行 0（旧）
+
+`CpuParticleDeltaRow0` — 既存グラフのために残された旧エミッター差分行です。新しい接続には「エミッター入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
+
+- **入力:** なし
+- **出力:** Row 0 `value`: `FloatX4`
+
+<span id="node-cpuparticledeltarow1"></span>
+#### エミッター差分行 1（旧）
+
+`CpuParticleDeltaRow1` — 既存グラフのために残された旧エミッター差分行です。新しい接続には「エミッター入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
+
+- **入力:** なし
+- **出力:** Row 1 `value`: `FloatX4`
+
+<span id="node-cpuparticledeltarow2"></span>
+#### エミッター差分行 2（旧）
+
+`CpuParticleDeltaRow2` — 既存グラフのために残された旧エミッター差分行です。新しい接続には「エミッター入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
+
+- **入力:** なし
+- **出力:** Row 2 `value`: `FloatX4`
+
+<span id="node-cpuparticledeltarow3"></span>
+#### エミッター差分行 3（旧）
+
+`CpuParticleDeltaRow3` — 既存グラフのために残された旧エミッター差分行です。新しい接続には「エミッター入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
+
+- **入力:** なし
+- **出力:** Row 3 `value`: `FloatX4`
+
 <span id="node-cpuparticleemitterinput"></span>
 #### エミッター入力
 
-`CpuParticleEmitterInput` — CPU Spawn・Update 内でエミッター側の属性（Emitter Position、Emitter Matrix、Effect Time、Seed、Rate、Capacity）を読み取ります。
+`CpuParticleEmitterInput` — CPU Spawn・Update 内でエミッターの属性を読み取ります。差分行列は前のシミュレーションステップからの変化で、Matrix 入力へ直接接続できます。
 
 - **入力:** なし
-- **出力:** Emitter Position `position`: `FloatX3`, Emitter Matrix `matrix`: `Matrix`, Effect Time `time`: `Float`, Seed `seed`: `Float`, Rate `rate`: `Float`, Capacity `capacity`: `Float`, Vertex Count `vertexCount`: `Float`, Triangle Count `triangleCount`: `Float`
+- **出力:** エミッター行列 `matrix`: `Matrix`, 差分行列 `deltaMatrix`: `Matrix`, エフェクト時間 `time`: `Float`, シード `seed`: `Float`, 放出率 `rate`: `Float`, 最大数 `capacity`: `Float`
+
+<span id="node-cpuparticlegetmeshinfo"></span>
+#### メッシュ情報取得
+
+`CpuParticleGetMeshInfo` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+
+- **入力:** Mesh `mesh`: `ProceduralModel`
+- **出力:** Vertex Count `vertexCount`: `Float`, Triangle Count `triangleCount`: `Float`, Surface Position `surfacePosition`: `FloatX3`, Surface Normal `surfaceNormal`: `FloatX3`, Surface UV `surfaceUv`: `FloatX2`, Vertex Position `vertexPosition`: `FloatX3`, Vertex Normal `vertexNormal`: `FloatX3`
 
 <span id="node-cpuparticleid"></span>
 #### 粒子 ID
@@ -2605,6 +2739,22 @@ title: 標準ノード図鑑
 - **出力:** 定義上の既定ピン: `Float`
 - **設定と既定値:**
   - Default `value` (`float`): `0`
+
+<span id="node-cpuparticleinputmaterial"></span>
+#### パーティクル入力マテリアル
+
+`CpuParticleInputMaterial` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+
+- **入力:** なし
+- **出力:** Material `value`: `Material`
+
+<span id="node-cpuparticleinputmesh"></span>
+#### パーティクル入力メッシュ
+
+`CpuParticleInputMesh` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+
+- **入力:** なし
+- **出力:** Mesh `value`: `ProceduralModel`
 
 <span id="node-cpuparticleinputsignal"></span>
 #### 粒子 Signal 入力
@@ -2828,6 +2978,50 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Life `value` (`float`): `2`
 
+<span id="node-cpuparticlesetmaterialscalar"></span>
+#### マテリアル値を設定 (Scalar)
+
+`CpuParticleSetMaterialScalar` — 名前付きマテリアルパラメータにパーティクル単位のスカラー値を書き込みます。
+
+- **入力:** Set `signal`: `Signal`, Value `value`: `Float`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Parameter name `parameterName` (`string`): `"Parameter"`
+  - Value `value` (`float`): `0`
+
+<span id="node-cpuparticlesetmaterialvector2"></span>
+#### マテリアル値を設定 (Vector2)
+
+`CpuParticleSetMaterialVector2` — 名前付きマテリアルパラメータにパーティクル単位の Vector2 値を書き込みます。
+
+- **入力:** Set `signal`: `Signal`, Value `value`: `FloatX2`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Parameter name `parameterName` (`string`): `"Parameter"`
+  - Value `value` (`vector2`): `[0, 0]`
+
+<span id="node-cpuparticlesetmaterialvector3"></span>
+#### マテリアル値を設定 (Vector3)
+
+`CpuParticleSetMaterialVector3` — 名前付きマテリアルパラメータにパーティクル単位の Vector3 値を書き込みます。
+
+- **入力:** Set `signal`: `Signal`, Value `value`: `FloatX3`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Parameter name `parameterName` (`string`): `"Parameter"`
+  - Value `value` (`vector3`): `[0, 0, 0]`
+
+<span id="node-cpuparticlesetmaterialvector4"></span>
+#### マテリアル値を設定 (Vector4)
+
+`CpuParticleSetMaterialVector4` — 名前付きマテリアルパラメータにパーティクル単位の Vector4 値を書き込みます。
+
+- **入力:** Set `signal`: `Signal`, Value `value`: `FloatX4`
+- **出力:** Then `then`: `Signal`
+- **設定と既定値:**
+  - Parameter name `parameterName` (`string`): `"Parameter"`
+  - Value `value` (`vector4`): `[0, 0, 0, 0]`
+
 <span id="node-cpuparticlesetposition"></span>
 #### 粒子の位置を設定
 
@@ -2906,6 +3100,14 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** Velocity `value`: `FloatX3`
 
+<span id="node-cpuribbonspriteroles"></span>
+#### 実験的 CPU Ribbon と Sprite
+
+`CpuRibbonSpriteRoles` — 未検証の Unreal 実験機能です。ルート CPU Particle の Flow で Sprite と粒子を共有するリボンを追加すると、Chain Single と描画の役割接続が作られます。容量を1～256に設定し、リボン専用の Engine Material を接続して、出力時はルート CPU Particle を選択します。Unreal のリソース識別対応接続が1つ必要です。Sprite テクスチャは builtin:white で、任意の Sprite Engine Material には専用の対応付けが必要です。PIE には明示的な実素材プレビュー、cooked Game には別の成果物承認が必要です。Unity・Godot は未対応です。同一エポックのステージングは GPU 描画の原子性を保証しません。
+
+- **入力:** Ribbon 描画 `ribbon`: `CpuParticleRendererRef`, Sprite 描画 `sprite`: `CpuParticleRendererRef`
+- **出力:** なし
+
 <span id="family-2"></span>
 ### GPU
 
@@ -2914,11 +3116,10 @@ title: 標準ノード図鑑
 
 `GpuParticle` — 対応バックエンド向けの GPU パーティクルを構成します。エンジンの対応範囲を確認してください。
 
-- **入力:** 発生源の行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, Procedural Material `proceduralMaterial`: `ProceduralMaterial`
+- **入力:** 発生位置（既定値） `emitterPosition`: `FloatX3`, 発生源の行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`
 - **出力:** なし
 - **設定と既定値:**
   - GPU workspace `gpuState` (`gpuState`): `{}`
-  - Material schema `materialSchema` (`string`): `"[]"`
 
 
 <span id="category-tools"></span>
@@ -3014,7 +3215,7 @@ title: 標準ノード図鑑
 `ProceduralMaterial` — プロシージャルテクスチャー・色・透明度を組み合わせます。プロシージャルモデルと一緒に Model Draw に接続してください。
 
 - **入力:** Texture 0 `texture0`: `ProceduralTexture`, Texture 1 `texture1`: `ProceduralTexture`, Texture 2 `texture2`: `ProceduralTexture`, Texture 3 `texture3`: `ProceduralTexture`
-- **出力:** Output `value`: `ProceduralMaterial`
+- **出力:** Output `value`: `Material`
 
 <span id="node-proceduralmodel"></span>
 #### プロシージャルモデル
@@ -3229,5 +3430,104 @@ Center から Position への外向きベクトルを正規化して Speed を�
 - **出力:** 速度（Vector3）。
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 方向は無次元。速さと出力速度は呼び出し側定義の位置単位/秒です。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### スポーン座標変換 (Transform Spawn)
+
+Emitter Input を使ってローカルの初期位置・初速度をワールド空間へ変換します（Apply Scale 0..1 でスケール影響を調整可能）。
+
+- **入力:** Local Position (Vector3), Local Velocity (Vector3), Apply Scale (Float 0..1)
+- **出力:** Position (Vector3), Velocity (Vector3)
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** 方向は無次元。速さと出力速度は呼び出し側定義の位置単位/秒です。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### エミッター追従 (Follow Emitter)
+
+エミッター入力の差分行列を使ってワールド空間の粒子をエミッターの動きへ追従させます（Follow Weight 0..1）。
+
+- **入力:** Position (Vector3), Follow Weight (Float 0..1)
+- **出力:** 次の位置（Vector3）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 位置単位は呼び出し側定義。速度は位置単位/秒、delta time は秒です。
+- **状態:** ステートレスな算術のみ。前回値、呼び出し頻度、積分順序は呼び出し側が管理します。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 球ロケーション (Sphere Location)
+
+ローカル空間の球ボリューム／殻の位置（Inner Radius Ratio 0..1）と法線を生成します。
+
+- **入力:** Radius (Float), Inner Radius Ratio (Float 0..1)
+- **出力:** Position (Vector3), Normal (Vector3)
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### ボックスロケーション (Box Location)
+
+ローカル空間のボックス内部の位置と外向き法線を生成します。
+
+- **入力:** Size (Vector3)
+- **出力:** Position (Vector3), Normal (Vector3)
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### トーラスロケーション (Torus Location)
+
+ローカル空間のドーナツ（トーラス）内部／殻の位置と外向き法線を生成します。
+
+- **入力:** Major Radius (Float), Minor Radius (Float), Inner Ratio (Float 0..1)
+- **出力:** Position (Vector3), Normal (Vector3)
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### コーンロケーション (Cone Location)
+
+ローカル空間のコーン内部／殻の位置と外向き方向を生成します。
+
+- **入力:** Angle deg (Float), Length (Float), Inner Ratio (Float 0..1)
+- **出力:** Position (Vector3), Direction (Vector3)
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### メッシュ厚み (Mesh Shell)
+
+メッシュ表面位置を法線方向に Thickness Min〜Max の範囲でオフセットし、厚みを持たせます。
+
+- **入力:** Surface Position (Vector3), Surface Normal (Vector3), Thickness Min (Float), Thickness Max (Float)
+- **出力:** Position (Vector3)
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### ワールド CPU パーティクル (World CPU Particle)
+
+Emitter Matrix 入力と Identity → Draw Matrix を接続済みの編集可能なグラフグループです。発生点がエミッターに追従しつつ、発生済みパーティクルはワールド空間に留まります。
+
+- **入力:** Emitter Matrix (Matrix4x4、例: Owner Matrix)
+- **出力:** なし（ワールド空間に直接パーティクルを描画します）
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
+- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### ワールド GPU パーティクル (World GPU Particle)
+
+Emitter Matrix 入力と Identity → Draw Matrix を接続済みの編集可能なグラフグループです。発生点がエミッターに追従しつつ、発生済みパーティクルはワールド空間に留まります。
+
+- **入力:** Emitter Matrix (Matrix4x4、例: Owner Matrix)
+- **出力:** なし（ワールド空間に直接パーティクルを描画します）
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
 - **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。

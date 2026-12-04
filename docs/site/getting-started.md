@@ -34,6 +34,14 @@ x64; Unreal's source plugin needs an Editor build. See [SDK installation](engine
 Keep the `.lfxproj`: it is the editable project. An exported `.lfxp` is the package
 loaded by the game, not the file to use for further graph editing.
 
+### The first node in a new project
+
+Choose **File → New** to create a project with one **On Start** node.
+It sends a Signal from `Then` once when the effect starts.
+If you delete it, use **Ctrl+Z** immediately or search for **On Start** in the node list and add it again.
+Reconnect `Then` after recreating it. Only one direct On Start is supported per scope.
+See [On Start](node-reference.md#node-onstart) for its role inside a Spawnable too.
+
 ## 3. Choose a preview route
 
 Follow [Connect and deliver](production-workflow.md) for your engine:

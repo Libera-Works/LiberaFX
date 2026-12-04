@@ -17,7 +17,7 @@ The **Emission** card opens a host-side graph shared by both **CPU Particle** an
 - **Emission Start**: Sends `Then` once when the emitter scope starts (even if the initial requested count is `0`).
 - **Burst**: Samples `Count` each time it receives `Emit` and adds it to `Requested total`, forwarding `Then` per event.
 - **Emitter Context**: Reads the exact transform `Matrix` snapshot sent to the particle backend, along with `Previous matrix`, `Previous time`, and delta time from the previous completed simulation update (`Reset` clears both histories).
-- **Previous Value**: Snapshots a host-side `Float` or `Vector2`/`Vector3`/`Vector4` value once per simulation time (`Previous`, `Has previous`, and `Reset`; host graphs only, not per-particle GPU storage).
+- **Previous Value**: Snapshots a host-side `Float`, `Vector2`/`Vector3`/`Vector4`, or `Matrix` value once per simulation time. Returns `Previous`, `Current snapshot`, and `Has previous`; `Reset` samples the current input again. This is host-side state, not per-particle GPU storage.
 - **Group Input**: Any Group Input nodes placed inside **Emission** appear as input pins on the outer **CPU Particle** or **GPU Particle** node.
 
 General Trail and Chain output is not supported. The private Unreal CPU profiles below are experimental and their rendering is unverified.

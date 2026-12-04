@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Assets"
-INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "GameIoRuntime")
+INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "GameIoRuntime", "TemporalPrevious")
 INTERNAL_KINDS = {"RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",
                   "CpuParticleNeighborScalar", "CpuParticleNeighborVec3", "CpuParticleNeighborBool",
                   "CpuParticleReadByIdBool", "CpuParticlePathScalar", "CpuParticlePathBool",
@@ -85,7 +85,8 @@ NOTES = {
     "InstanceRemaining": ("Read the current instance's remaining lifetime.", "現在のインスタンスの残り寿命時間を読み取ります。"),
     "InstanceNormalizedAge": ("Read the current instance's age relative to its lifetime.", "現在のインスタンスの寿命に対する経過割合を読み取ります。"),
     "LifeTime": ("Set the current scope's lifetime deadline.", "現在のスコープの寿命の期限を設定します。"),
-    "OnStart": ("Emit the start signal for the current scope.", "現在のスコープの開始シグナルを出します。"),
+    "OnStart": ("The On Start node placed in a new project sends Then once when the effect starts. Inside a Spawnable, it runs once when that instance starts. If deleted, undo or search for On Start in the node list and add it again, then reconnect Then. Its identity is not tied to the original node ID. Only one direct On Start is supported per scope.",
+                "新規プロジェクトに最初から置かれる「開始時（On Start）」ノードです。エフェクト開始時に Then を一度送ります。Spawnable 内では、そのインスタンスの開始時に一度実行します。削除した場合は Undo で戻すか、ノード一覧で「開始時」または「On Start」を検索して追加し、Then を接続し直してください。最初のノード固有の ID は不要です。同じスコープの直下に置ける On Start は1個です。"),
     "Signal": ("Author a signal entry used by the graph and its timeline.", "グラフとタイムラインで使うシグナルの入口を作ります。"),
     "OwnerMatrix": ("Read the owner transform supplied by the host.", "ホストから渡されたオーナーの変換を読み取ります。"),
     "CurrentCamera": ("Read the host camera inputs and check their validity.", "ホストのカメラ入力を読み取り、有効かどうかを確認します。"),
@@ -234,7 +235,7 @@ LEGACY_FAMILIES = (
 
 CATEGORIES = [
     ("control", "Flow and lifecycle", "実行フローと寿命",
-     ("Signal nodes", "Lifecycle", "Spawnable Group", "Logic")),
+     ("Signal nodes", "Lifecycle", "Spawnable Group", "Logic", "Emission")),
     ("values", "Values and math", "値と演算",
      ("Parameter nodes", "Math", "Vectors", "Matrices", "Orientation", "Quaternion", "Random", "Curve nodes")),
     ("composition", "Groups and host I/O", "Group とホスト入出力",
@@ -285,6 +286,9 @@ def render(nodes, enums, modules, language):
         "ピン・型・既定値の意味は[グラフの用語](glossary.md#graphs)を参照してください。"
         if japanese else
         "See the [graph glossary](glossary.md#graphs) for pins, types, and defaults.", "",
+        "**新規作成時に置かれるシグナルは [開始時（On Start）](#node-onstart) です。** 削除してもノード一覧から再作成できます。Spawnable Group の分類にありますが、エフェクトのルートでも使います。通常の [シグナル（Signal）](#node-signal) とは別のノードです。"
+        if japanese else
+        "**The signal node in a new project is [On Start](#node-onstart).** If deleted, add it again from the node list. It is listed under Spawnable Group but also works in the effect root. It is separate from the ordinary [Signal](#node-signal) node.", "",
         "追加された10種類の演算と使用例は[スカラー演算の使い方](scalar-math-nodes.md)を参照してください。更新後のランタイム・SDK が必要です。"
         if japanese else
         "See [scalar math recipes](scalar-math-nodes.md) for the ten new operations and examples. These require the updated runtime/SDK.", "",
