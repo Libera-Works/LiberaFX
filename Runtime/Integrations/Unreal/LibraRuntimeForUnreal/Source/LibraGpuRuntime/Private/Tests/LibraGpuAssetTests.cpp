@@ -44,9 +44,9 @@ FString Bundle(bool invalid)
     SetWord(packet, 152, 5);
     SetWord(packet, 156, MAX_uint32);
     return FString::Printf(TEXT("{\"version\":1,\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,")
-        TEXT("\"canonicalJson\":\"{}\",\"usf\":\"source only\",\"metadata\":{\"version\":1,")
+        TEXT("\"canonicalJson\":\"{\\\"version\\\":1}\",\"usf\":\"source only\",\"metadata\":{\"version\":1,")
         TEXT("\"capacity\":4,\"particleStride\":80,\"uniformBufferBytes\":48,")
-        TEXT("\"contentHash\":\"44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",")
+        TEXT("\"contentHash\":\"2430f1a2ad2982d0067885488a4c89e21ad1d7c83b115ba8f1b20acc88dfaea8\",")
         TEXT("\"sourceHash\":\"cc8bac8c92ab27cddfc0cbf92f17d23b43f2cae747744de80f25fe546a24ff5e\",")
         TEXT("\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,")
         TEXT("\"format\":\"Usf\",\"resources\":[],\"flow\":[{\"kind\":\"Spawn\",\"kernelId\":\"spawn\"}]},")
@@ -139,7 +139,8 @@ bool FLibraGpuBuiltinBindingTest::RunTest(const FString& parameters)
     auto reject = [this, asset, &error](const FString& bundle, const TCHAR* diagnostic)
     {
         TestFalse(TEXT("Invalid binding is rejected atomically"), asset->ImportBundle(bundle, error));
-        TestTrue(TEXT("Actionable binding diagnostic"), error.Contains(diagnostic));
+        if (!TestTrue(TEXT("Actionable binding diagnostic"), error.Contains(diagnostic)))
+            AddError(FString::Printf(TEXT("Expected diagnostic '%s', got '%s'."), diagnostic, *error));
         TestTrue(TEXT("Working builtin asset survives rejection"), asset->ValidateProgram(error));
         TestEqual(TEXT("Working draw configuration survives rejection"), asset->GetFlow().Last().SizeScale, 100.f);
     };
