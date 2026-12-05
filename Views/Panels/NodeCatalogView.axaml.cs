@@ -69,7 +69,8 @@ public partial class NodeCatalogView : UserControl
 
     private static bool IsDraggableIdentifier(string identifier)
     {
-        if (identifier.StartsWith(NodeCatalogEntryViewModel.GroupPrefix, StringComparison.Ordinal))
+        if (identifier.StartsWith(NodeCatalogEntryViewModel.GroupPrefix, StringComparison.Ordinal) ||
+            identifier.StartsWith(NodeCatalogEntryViewModel.WorldFieldPrefix, StringComparison.Ordinal))
             return true;
         var kindName = identifier.StartsWith(NodeCatalogEntryViewModel.PolymorphicPrefix, StringComparison.Ordinal)
             ? identifier[NodeCatalogEntryViewModel.PolymorphicPrefix.Length..]

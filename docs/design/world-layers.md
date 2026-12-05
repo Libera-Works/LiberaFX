@@ -461,4 +461,5 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - CPU パッケージ v5: システムごとのタグ（エフェクトのタグ ∪ ノードのタグ）と Field 表。Field もタグも無いエフェクトは従来の形式のまま（使わなければコストゼロ）。
   - Field グラフのノード: Collect Libra Particles / Publish Attractor / Collect Libra Fields（`layers: ["field"]`）。Effect グラフの CPU ノード World Field（名前で Field を参照）は、非表示の読み取り（op 0x70 スカラー、0x72 Vector3）に下ろす。
   - テスト: `--world-fields`（元気玉: クリスタルが Ki の粒子を集め、オーラがクリスタルに引かれる）。
-  - 残り: Add Node ▸ Field ▸ ◇名前 の自動項目、近接セットの標準出力、エンジン（Unreal）でのワールド行列の設定（許可が必要）、エディターのプレビューでの複数エフェクト。
+  - Add Node ▸ Field ▸ ◇名前: Field グラフにある名前ごとに項目を出し、置くと World Field の Field 名が入った状態になる（CPU ステージの中でだけ置ける）。
+  - 残り: 近接セットの標準出力（Along / Tangent、Ribbon Field の吸収）、エンジン（Unreal）でのワールド行列の設定（許可が必要）、エディターのプレビューでの複数エフェクト。

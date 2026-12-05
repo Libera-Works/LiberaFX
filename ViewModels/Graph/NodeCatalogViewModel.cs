@@ -111,6 +111,8 @@ public sealed class NodeCatalogViewModel : Tool
 
     private bool CreatabilityChanged(GraphWorkspaceViewModel graph)
     {
+        if (!graph.WorldFieldNames().SequenceEqual(_entries.Where(entry => entry.WorldFieldName is not null).Select(entry => entry.WorldFieldName!)))
+            return true;
         foreach (var entry in _entries)
         {
             var kind = entry.GroupAssetId is not null
@@ -150,6 +152,11 @@ public sealed class NodeCatalogViewModel : Tool
             {
                 var canCreate = graph.CanCreateNode(GraphNodeKind.GraphGroup, out var reason);
                 return new NodeCatalogEntryViewModel(asset, groups, canCreate, reason);
+            }))
+            .Concat(graph.WorldFieldNames().Select(name =>
+            {
+                var canCreate = graph.CanCreateNode(GraphWorkspaceViewModel.WorldFieldReadKind, out var reason);
+                return new NodeCatalogEntryViewModel(name, canCreate, reason);
             }))
             .ToArray();
     }
@@ -215,6 +222,8 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
     });
     public const string GroupPrefix = "liberafx-group:";
     public const string PolymorphicPrefix = "liberafx-polymorphic:";
+    public const string WorldFieldPrefix = "liberafx-world-field:";
+    public string? WorldFieldName { get; }
     public string Name { get; }
     public string OriginalName { get; }
 
@@ -268,6 +277,23 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
             SearchTerms = $"{SearchTerms} {text.GetNodeSearchTerms(typeKey, fallback)} {enumeration.Name} {enumeration.QualifiedName}";
         }
         DragIdentifier = (IsPolymorphic ? PolymorphicPrefix : "") + definition.Kind;
+    }
+
+    // Add Node ▸ Field ▸ ◇ name: a World Field read preset to one Field of this document.
+    public NodeCatalogEntryViewModel(string worldField, bool canCreate = true, string? unavailableReason = null)
+    {
+        var text = LocalizationService.Shared;
+        CanCreate = canCreate;
+        ToolTipText = canCreate || string.IsNullOrWhiteSpace(unavailableReason) ? text.Get("Editor.DragNode") : unavailableReason;
+        Name = "◇ " + worldField;
+        OriginalName = worldField;
+        KindName = GraphWorkspaceViewModel.WorldFieldReadKind.Value;
+        Namespace = "Field";
+        QualifiedName = "Field." + worldField;
+        Group = text.GetOrDefault("Field.Group", "Field");
+        SearchTerms = $"{worldField} field world {text.GetOrDefault("Editor.Node.CpuParticleWorldField", "World Field")}";
+        WorldFieldName = worldField;
+        DragIdentifier = WorldFieldPrefix + worldField;
     }
 
     public NodeCatalogEntryViewModel(GroupAsset asset, GroupAssetCatalog? catalog = null,

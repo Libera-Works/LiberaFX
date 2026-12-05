@@ -110,7 +110,22 @@ internal static class WorldFieldTests
             }
         }
         finally { NativeLibrary.Free(library); }
+        VerifyCatalog(crystal);
         Console.WriteLine("World Field: Field table, lowering, v5 payload, zero-cost fallback and the cross-effect Genki-dama exchange passed.");
+    }
+
+    // Add Node ▸ Field ▸ ◇ name lists exactly the Fields of the document's Field graph.
+    private static void VerifyCatalog(GraphSnapshot document)
+    {
+        var graph = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
+        graph.InitializeFromSnapshot(document);
+        Require(graph.WorldFieldNames().SequenceEqual(["Ki", "Pull"]), "The workspace lists the Field graph's names: " + string.Join(", ", graph.WorldFieldNames()));
+        var entries = LiberaFx.ViewModels.Graph.NodeCatalogViewModel.BuildEntries(graph, null, null)
+            .Where(entry => entry.WorldFieldName is not null).ToArray();
+        Require(entries.Select(entry => entry.Name).SequenceEqual(["◇ Ki", "◇ Pull"]) && entries.All(entry => !entry.CanCreate),
+            "Add Node shows ◇ entries per Field, unavailable outside a CPU stage.");
+        try { graph.CreateWorldFieldNode("Missing"); throw new InvalidOperationException("An unknown Field was placed."); }
+        catch (InvalidOperationException error) when (error.Message.Contains("not in this effect's Field graph", StringComparison.Ordinal)) { }
     }
 
     private static bool Near(double value, double expected) => Math.Abs(value - expected) < 1e-9;
