@@ -9,7 +9,7 @@ Procedural Material の Flow には `ParticleNormalizedAge`、`ParticleAge`、`P
 Draw を選択し、インスペクターの「粒子の値 → マテリアル」で、Material に渡す属性と成分を選びます。
 
 1. Material の Flow に `ParticleParam` を追加し、名前と型を設定します。
-2. CPU の描画カードで「インスペクター」を開くか、GPU の RenderBillboard カードを選択します。
+2. CPU の描画カードで「インスペクター」を開くか、GPU の RenderSprite カードを選択します。
 3. 一覧の各パラメータの横で、経過時間・寿命・カラー・Custom 属性などを選びます。ベクトルでは出力の各成分へ X／Y／Z／W を割り当てられます。
 4. 同じ Material を複数の CPU Render で使う場合も、各カードの割り当ては独立します。パラメータ名の変更で割り当ては切れません。型や使用する Material を変更した後は、行の状態を確認してください。削除されたパラメータへの割り当てはカードから解除できます。
 
@@ -34,7 +34,7 @@ Procedural Material supports `ParticleNormalizedAge`, `ParticleAge`, `ParticleLi
 Select Draw and use **Particle values → Material** in the inspector:
 
 1. Add `ParticleParam` in the Material flow and choose its name and type.
-2. Inspect the CPU draw card, or select the GPU RenderBillboard card.
+2. Inspect the CPU draw card, or select the GPU RenderSprite card.
 3. Choose each parameter's particle attribute and source components directly beside its name in the list.
 4. Different CPU renderers can map the same Material independently. Links survive parameter renames. After changing the parameter type or Material, review the row status and clear unused links from the card.
 

@@ -55,8 +55,6 @@ public partial class GraphEditorView
     {
         if (!PrepareSpecializedWorkspace(sender, nodeId)) return;
         _gpuWorkspace ??= new GpuWorkspaceView();
-        _gpuWorkspace.RenderGraphNavigationChanged -= RefreshSpecializedBreadcrumbs;
-        _gpuWorkspace.RenderGraphNavigationChanged += RefreshSpecializedBreadcrumbs;
         _gpuWorkspace.UseDocumentNavigation();
         _gpuWorkspace.PropertyChanged -= OnSpecializedVisibilityChanged;
         _gpuWorkspace.PropertyChanged += OnSpecializedVisibilityChanged;
@@ -89,6 +87,22 @@ public partial class GraphEditorView
         if (document.Nodes.FirstOrDefault(n => n.Id == nodeId) is not { } owner || !document.EnterGraph(owner)) return;
         var stage = document.Nodes.SingleOrDefault(n => LiberaFx.Models.Graph.ParticleEmission.IsStage(n.Definition.Kind));
         if (stage is not null) document.EnterGraph(stage);
+        document.ActivateEditingWorkspace();
+    }
+
+    /// <summary>Enters a GPU renderer node's Render Graph: GPU Particle child graph, then the renderer.</summary>
+    internal void OpenGpuRenderGraph(GraphWorkspaceViewModel source, Guid nodeId, string flowId)
+    {
+        if (_specializedDocument is not { } document || !ReferenceEquals(source.Document, document)) return;
+        var path = source.GraphPath.ToArray();
+        CloseSpecializedWorkspace();
+        document.NavigateToNode(path, nodeId, frameSelection: false);
+        if (document.Nodes.FirstOrDefault(n => n.Id == nodeId) is not { } owner || !document.EnterGraph(owner)) return;
+        var renderer = document.Nodes.SingleOrDefault(n =>
+            LiberaFx.Services.Gpu.GpuRenderGraph.IsRenderer(n.Definition.Kind) &&
+            n.Parameters?.FirstOrDefault(p => p.Id == LiberaFx.Services.Gpu.GpuRenderGraph.FlowIdParameter)?.Value is
+                { ValueKind: System.Text.Json.JsonValueKind.String } id && id.GetString() == flowId);
+        if (renderer is not null) document.EnterGraph(renderer);
         document.ActivateEditingWorkspace();
     }
 
@@ -167,9 +181,7 @@ public partial class GraphEditorView
         if (node.IsGpuParticle)
         {
             OpenGpuWorkspace(graph, id);
-            if (entry.Kernel is { } render && render.StartsWith("render:", StringComparison.Ordinal))
-                _gpuWorkspace?.OpenRenderGraph(render[7..]);
-            else if (entry.Kernel is { } kernel && _gpuWorkspace?.Workspace is { } workspace &&
+            if (entry.Kernel is { } kernel && _gpuWorkspace?.Workspace is { } workspace &&
                 workspace.State.Program.Kernels.Any(item => item.Id == kernel))
             {
                 workspace.EnterKernel(kernel);
@@ -213,7 +225,7 @@ public partial class GraphEditorView
         }
         _specializedDocument.RecordSpecializedNavigation(id,
             ReferenceEquals(SpecializedWorkspace.Content, _gpuWorkspace)
-                ? _gpuWorkspace?.RenderGraphFlow is { } flow ? "render:" + flow : _gpuWorkspace?.Workspace?.KernelId
+                ? _gpuWorkspace?.Workspace?.KernelId
                 : null,
             isTopologyDag: ReferenceEquals(SpecializedWorkspace.Content, _topologyWorkspace));
     }

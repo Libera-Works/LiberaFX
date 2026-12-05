@@ -327,6 +327,7 @@ public sealed partial class GraphWorkspaceViewModel
         values.Add(new(Services.Gpu.GpuParticleEditorService.ParameterId, "gpuState", state.Clone()));
         if (topology is not null)
             values.Add(new(ParticleTopology.ParameterId, ParticleTopology.ParameterType, ParticleTopology.Encode(topology)));
+        if (TrySetGpuParametersWithRenderers(node, values.AsReadOnly())) return;
         ExecuteEdit(new SetNodeParametersCommand(node, node.Parameters, values.AsReadOnly(),
             LocalizationService.Shared.Get("Particle.TopologyTitle")));
     }
@@ -603,6 +604,10 @@ public sealed partial class GraphWorkspaceViewModel
             parameters[index] = updated;
         }
 
+        if (id == Services.Gpu.GpuParticleEditorService.ParameterId && TrySetGpuParametersWithRenderers(node, parameters.AsReadOnly()))
+        {
+            return;
+        }
         var commands = new List<IUndoableCommand>();
         if (node.IsSequence)
         {

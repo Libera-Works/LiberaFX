@@ -940,7 +940,7 @@
                 },
                 {
                   "id": "renderStep",
-                  "kind": "RenderBillboard",
+                  "kind": "RenderSprite",
                   "kernel": null,
                   "resource": "billboardTexture"
                 }
@@ -1955,7 +1955,7 @@
                         },
                         {
                           "id": "renderStep",
-                          "kind": "RenderBillboard",
+                          "kind": "RenderSprite",
                           "kernel": null,
                           "resource": "billboardTexture"
                         }

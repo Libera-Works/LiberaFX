@@ -141,7 +141,7 @@ public static class GpuSamples
             [
                 new() { Id="spawnStep",Kind=FlowKind.Spawn,Kernel="spawn",SpawnShape=new() },
                 new() { Id="updateStep",Kind=FlowKind.Update,Kernel="update" },
-                new() { Id="renderStep",Kind=FlowKind.RenderBillboard,Resource="billboardTexture" }
+                new() { Id="renderStep",Kind=FlowKind.RenderSprite,Resource="billboardTexture" }
             ]
         };
     }

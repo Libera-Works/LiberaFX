@@ -34,8 +34,30 @@ public static class RenderGraphCompilation
     public sealed record Result(byte[] Binary, IReadOnlyList<RenderGraphInputBinding> Inputs,
         IReadOnlyList<RenderGraphOutputBinding> Outputs, int Stride);
 
+    /// <summary>
+    /// Backend-neutral front end: context nodes become plain value nodes (listed in Inputs),
+    /// Render Output becomes one value node per contract slot (listed in Outputs) and matrices
+    /// are lowered to rows. The CPU VM and the GPU register compiler both consume this graph.
+    /// </summary>
+    public sealed record LoweredGraph(GraphSnapshot Graph, IReadOnlyList<RenderGraphInputBinding> Inputs,
+        IReadOnlyList<RenderGraphOutputBinding> Outputs, int Stride);
+
     public static Result Compile(GraphNodeSnapshot renderer, IRenderResourceBindingContext? resources = null,
         VfxCompileOptions? options = null)
+    {
+        var lowered = Lower(renderer);
+        var inputs = lowered.Inputs;
+        var outputs = lowered.Outputs;
+        var offset = lowered.Stride;
+        var program = VfxProgram.CompileForPackage(lowered.Graph, out var render, resourceContext: resources, options: options);
+        if (render.Length != 0 && lowered.Graph.Nodes.Any(node => RenderProgramBindings.IsRenderNode(node.Kind)))
+        {
+            throw new InvalidDataException("A Render Graph cannot contain Draw nodes.");
+        }
+        return Write(renderer, program, inputs, outputs, offset);
+    }
+
+    public static LoweredGraph Lower(GraphNodeSnapshot renderer)
     {
         RenderGraphSchema.Validate(renderer);
         var contract = RenderGraphSchema.Contract(renderer.Kind);
@@ -163,11 +185,12 @@ public static class RenderGraphCompilation
             }
         }
 
-        var program = VfxProgram.CompileForPackage(lowered.Graph, out var render, resourceContext: resources, options: options);
-        if (render.Length != 0 && lowered.Graph.Nodes.Any(node => RenderProgramBindings.IsRenderNode(node.Kind)))
-        {
-            throw new InvalidDataException("A Render Graph cannot contain Draw nodes.");
-        }
+        return new LoweredGraph(lowered.Graph, inputs.AsReadOnly(), outputs.AsReadOnly(), offset);
+    }
+
+    private static Result Write(GraphNodeSnapshot renderer, VfxProgram program, IReadOnlyList<RenderGraphInputBinding> inputs,
+        IReadOnlyList<RenderGraphOutputBinding> outputs, int offset)
+    {
         var bytes = program.ToPackageBinary();
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
@@ -205,7 +228,7 @@ public static class RenderGraphCompilation
         {
             throw new InvalidDataException($"The Render Graph of '{renderer.Name}' exceeds {MaximumBinaryBytes} bytes.");
         }
-        return new Result(binary, inputs.AsReadOnly(), outputs.AsReadOnly(), offset);
+        return new Result(binary, inputs, outputs, offset);
     }
 
     private static Guid Id(string seed)

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
 #include <memory>
+#include "liberafx/LbCoordinateBasis.h"
 #include "LibraGpuEffectRuntime.generated.h"
 
 class AActor;
@@ -94,6 +95,9 @@ public:
     // Updates billboard placement only. Compute dispatches and particle storage
     // continue to use their original simulation-space positions.
     bool SetDrawTransform(const FMatrix44f& drawTransform, bool connected);
+    // Effect coordinate basis used by Render Graphs: the view is converted into effect space and
+    // the outputs back to Unreal space. Without it, effect space is Unreal world space.
+    bool SetRenderBasis(const liberafx::CoordinateBasis& basis);
     bool SetEmitterTransform(const FMatrix44f& matrix);
     void QueueBurst(uint32 count);
     void ClearPendingBursts();
@@ -164,5 +168,8 @@ private:
     FMatrix44f AuthoredDrawTransform = FMatrix44f::Identity;
     bool bHasDrawTransform = false;
     bool bCanonicalSimulation = false;
+    bool bHasRenderBasis = false;
+    liberafx::CoordinateBasis RenderBasis{};
+    FMatrix44f RenderEffectToHost = FMatrix44f::Identity;
     TMap<FString, TWeakPtr<FLibraGpuState, ESPMode::ThreadSafe>> GeneratedTextureSources;
 };

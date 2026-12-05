@@ -136,7 +136,7 @@ public static class GpuCompiler
             program.Flow.Any(f => f.SpawnShape is not null) ||
             program.Flow[0].Kind != FlowKind.Spawn || program.Flow[1].Kind != FlowKind.Update ||
             program.Flow[2].Kind != FlowKind.RenderRibbon ||
-            shared && program.Flow[3].Kind != FlowKind.RenderBillboard ||
+            shared && program.Flow[3].Kind != FlowKind.RenderSprite ||
             program.Kernels[0].Stage != KernelStage.Spawn || program.Kernels[1].Stage != KernelStage.Update ||
             program.Flow[0].Kernel != program.Kernels[0].Id || program.Flow[1].Kernel != program.Kernels[1].Id ||
             program.Kernels.Any(k => k.Nodes.Any(n =>
@@ -241,7 +241,7 @@ public static class GpuCompiler
             if (k is null) { Add("Kernel", "Null kernel."); continue; }
             GlobalId(k.Id);
             if (ValidId(k.Id)) kernels.TryAdd(k.Id, k);
-            if (!Enum.IsDefined(k.Stage)) Add("Stage", "Unsupported kernel stage.", k.Id);
+            if (!Enum.IsDefined(k.Stage) || k.Stage == KernelStage.Render) Add("Stage", k.Stage == KernelStage.Render ? "Render kernels are compiled from a renderer's Render Graph and are not stored in the program." : "Unsupported kernel stage.", k.Id);
             ValidateKernel(k, attributes, resources, limits, d);
         }
         bool rendered = false;
@@ -254,10 +254,10 @@ public static class GpuCompiler
             GlobalId(f.Id);
             if (!Enum.IsDefined(f.Kind)) { Add("FlowKind", "Unknown execution flow kind."); continue; }
             if (f.RendererId is not null && (!privateRibbon ||
-                f.Kind != FlowKind.RenderRibbon && !(shared && f.Kind == FlowKind.RenderBillboard)))
+                f.Kind != FlowKind.RenderRibbon && !(shared && f.Kind == FlowKind.RenderSprite)))
                 Add("RendererId", "Renderer identity is reserved for private Ribbon rendering.");
-            if (f.TopologyId is not null && (!shared || f.Kind is not (FlowKind.RenderRibbon or FlowKind.RenderBillboard)) ||
-                shared && f.Kind is (FlowKind.RenderRibbon or FlowKind.RenderBillboard) &&
+            if (f.TopologyId is not null && (!shared || f.Kind is not (FlowKind.RenderRibbon or FlowKind.RenderSprite)) ||
+                shared && f.Kind is (FlowKind.RenderRibbon or FlowKind.RenderSprite) &&
                 (f.TopologyId == Guid.Empty || f.TopologyId != p.SharedTopology?.Id))
                 Add("SharedTopology", "Both shared renderers must reference the saved topology.");
             if (f.Kind == FlowKind.RenderRibbon)
@@ -305,7 +305,7 @@ public static class GpuCompiler
             {
                 rendered = true;
                 if (f.Kernel is not null) Add("FlowBinding", "Billboard rendering does not reference a compute kernel.");
-                if (shared && f.Kind == FlowKind.RenderBillboard)
+                if (shared && f.Kind == FlowKind.RenderSprite)
                 {
                     if (f.RendererId is null || f.RendererId == Guid.Empty || f.Resource is not null)
                         Add("FlowBinding", "The private shared Sprite needs a renderer UUID and no asset resource.");
@@ -316,7 +316,7 @@ public static class GpuCompiler
         }
         if (shared)
         {
-            var rendererIds = p.Flow.Where(f => f is not null && f.Kind is FlowKind.RenderRibbon or FlowKind.RenderBillboard)
+            var rendererIds = p.Flow.Where(f => f is not null && f.Kind is FlowKind.RenderRibbon or FlowKind.RenderSprite)
                 .Select(f => f.RendererId).ToArray();
             if (rendererIds.Length != 2 || rendererIds.Any(id => id is null || id == Guid.Empty || id == p.SharedTopology?.Id) ||
                 rendererIds.Distinct().Count() != 2)

@@ -109,7 +109,7 @@ public sealed record GpuFlowVisualization(
                         unsupported.Add(Text("Gpu.Unsupported.StageMismatch", "Kernel stage {0} does not match flow kind {1}", kernel.Stage, flow.Kind));
                 }
             }
-            else if (flow.Kind == FlowKind.RenderBillboard)
+            else if (flow.Kind == FlowKind.RenderSprite)
             {
                 if (flow.Kernel is not null)
                 {

@@ -224,7 +224,7 @@ internal static class ParticleSpriteAnimationTests
                 }
                 if (gpu)
                 {
-                    var flow = GpuParticleEditorService.ReadState(graph.GetNode(id)).Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderBillboard);
+                    var flow = GpuParticleEditorService.ReadState(graph.GetNode(id)).Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderSprite);
                     GpuParticleEditorService.Apply(graph, id, [new() { Action = "renderer", NodeId = flow.Id, SizeScale = 2, SpriteAnimationEnabled = false }]);
                     var disabled = GpuParticleEditorService.ReadState(graph.GetNode(id)).RendererSettings[flow.Id];
                     Require(!disabled.SpriteAnimationEnabled && (layered ? disabled.SpriteComposition is not null : disabled.SpriteAnimation is not null),

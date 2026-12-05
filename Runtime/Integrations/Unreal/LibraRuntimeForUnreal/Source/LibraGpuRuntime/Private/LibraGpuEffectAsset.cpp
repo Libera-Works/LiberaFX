@@ -264,6 +264,90 @@ bool ValidatePacket(const FLibraGpuKernelPacket& packet, int32 capacity,
 
 bool NameValid(const FString& value) { return !value.IsEmpty() && value.Len() <= 128; }
 
+// A Render-stage packet (stage 2) compiled from a GPU renderer's Render Graph. It may only
+// read particles, time, the size scale and the view/draw rows, and only write its output row.
+bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLibraGpuFlowStep& step, FString& error)
+{
+    const TSharedPtr<FJsonObject>* graph = nullptr;
+    FString encoded;
+    double stride = 0;
+    const TArray<TSharedPtr<FJsonValue>>* outputs = nullptr;
+    if (!binding->TryGetObjectField(TEXT("renderGraph"), graph) || !(*graph)->TryGetStringField(TEXT("base64"), encoded) ||
+        encoded.Len() > 1024 * 1024 || !(*graph)->TryGetNumberField(TEXT("stride"), stride) || stride < 1 || stride > 64 ||
+        stride != FMath::FloorToDouble(stride) || !(*graph)->TryGetArrayField(TEXT("outputs"), outputs) ||
+        !FBase64::Decode(encoded, step.RenderPacket))
+    {
+        error = TEXT("A GPU sprite renderer requires its compiled Render Graph.");
+        return false;
+    }
+    step.RenderStride = int32(stride);
+    const auto& bytes = step.RenderPacket;
+    const auto count = bytes.Num() >= 64 ? Word(bytes, 12) : 0u;
+    const auto registers = bytes.Num() >= 64 ? Word(bytes, 16) : 0u;
+    if (bytes.Num() < 64 || bytes[0] != 'L' || bytes[1] != 'G' || bytes[2] != 'P' || bytes[3] != 'K' ||
+        Word(bytes, 8) != 64 || Word(bytes, 20) != 2 || count == 0 || count > 8192 || registers == 0 || registers > 8192 ||
+        uint64(bytes.Num()) != 64ull + uint64(count) * 64ull)
+    {
+        error = TEXT("Invalid GPU Render Graph packet.");
+        return false;
+    }
+    auto writes = 0u;
+    for (auto n = 0u; n < count; ++n)
+    {
+        const auto o = 64 + n * 64;
+        const auto op = Word(bytes, o), dst = Word(bytes, o + 4), type = Word(bytes, o + 20), aux = Word(bytes, o + 24);
+        const bool knownOp = op <= 17 || op == 18 || (op >= 19 && op <= 36) || op == 42 || op == 43;
+        auto refs = true;
+        for (const auto offset : {8u, 12u, 16u, 28u})
+        {
+            const auto r = Word(bytes, o + offset);
+            refs &= r == Missing || r < registers;
+        }
+        const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
+        if (!knownOp || !refs || type > 6 || (op != 18 && dst >= registers) ||
+            (op == 1 && aux > 11) || (op == 2 && aux != 1 && (aux < 13 || aux > 21)) ||
+            (op == 18 && (aux + width > uint32(step.RenderStride))))
+        {
+            error = TEXT("GPU Render Graph packet contains an unsupported instruction.");
+            return false;
+        }
+        writes += op == 18;
+    }
+    TMap<FString, int32> slots;
+    for (const auto& value : *outputs)
+    {
+        const auto object = value.IsValid() ? value->AsObject() : nullptr;
+        FString id;
+        double offset = -1, width = 0;
+        if (!object || !object->TryGetStringField(TEXT("id"), id) || !object->TryGetNumberField(TEXT("offset"), offset) ||
+            !object->TryGetNumberField(TEXT("width"), width) || offset < 0 || width < 1 || offset + width > stride ||
+            slots.Contains(id))
+        {
+            error = TEXT("Invalid GPU Render Graph output layout.");
+            return false;
+        }
+        const auto expected = id == TEXT("size") ? 2.0 : id == TEXT("color") ? 4.0 : 3.0;
+        if (width != expected) { error = TEXT("GPU Render Graph output does not match the Sprite contract."); return false; }
+        slots.Add(id, int32(offset));
+    }
+    const auto* position = slots.Find(TEXT("position"));
+    const auto* right = slots.Find(TEXT("right"));
+    const auto* up = slots.Find(TEXT("up"));
+    const auto* size = slots.Find(TEXT("size"));
+    const auto* color = slots.Find(TEXT("color"));
+    if (!position || !right || !up || !size || !color || writes == 0)
+    {
+        error = TEXT("A GPU sprite Render Graph must declare position, right, up, size and color.");
+        return false;
+    }
+    step.RenderPositionSlot = *position;
+    step.RenderRightSlot = *right;
+    step.RenderUpSlot = *up;
+    step.RenderSizeSlot = *size;
+    step.RenderColorSlot = *color;
+    return true;
+}
+
 bool LibraGpuBufferBudget(const TArray<FLibraGpuKernelPacket>& kernels, int32 capacity, FString& error)
 {
     uint32 registers = 0;
@@ -393,7 +477,7 @@ bool ULibraGpuEffectAsset::ValidateProgram(FString& error) const
             }
             if (update) seenUpdate = true; else seenSpawn = true;
         }
-        else if (step.Kind == TEXT("RenderBillboard"))
+        else if (step.Kind == TEXT("RenderSprite"))
         {
             if (!Textures.IsValidIndex(step.Index) ||
                 (!Textures[step.Index].bBuiltinWhite && !Textures[step.Index].Texture && !Textures[step.Index].IsGenerated()) ||
@@ -1002,16 +1086,17 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
     TMap<FString, ELibraGpuBillboardBlend> rendererBindings;
     TMap<FString, float> rendererSizeScales;
     TMap<FString, liberafx::ParticleSpriteAnimation> rendererSprites;
+    TMap<FString, FLibraGpuFlowStep> rendererGraphs;
     auto explicitRenderers = root->HasField(TEXT("rendererBindingsVersion")) || root->HasField(TEXT("rendererBindings"));
     if (explicitRenderers && !ribbon)
     {
         const TArray<TSharedPtr<FJsonValue>>* renderers = nullptr;
         double rendererVersion = 0;
         if (!root->TryGetNumberField(TEXT("rendererBindingsVersion"), rendererVersion) ||
-            (rendererVersion != 1 && rendererVersion != 2 && rendererVersion != 3) ||
+            rendererVersion != 5 ||
             !root->TryGetArrayField(TEXT("rendererBindings"), renderers) || renderers->Num() > 128)
         {
-            error = TEXT("Invalid GPU renderer bindings: rendererBindingsVersion must be 1, 2, or 3.");
+            error = TEXT("Invalid GPU renderer bindings: rendererBindingsVersion 5 (builtin:sprite with a Render Graph) is required.");
             return false;
         }
         for (const auto& value : *renderers)
@@ -1029,11 +1114,18 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
                 error = TEXT("Invalid or duplicate GPU renderer binding.");
                 return false;
             }
-            if (renderer != TEXT("builtin:billboard"))
+            if (renderer != TEXT("builtin:sprite"))
             {
-                error = TEXT("Unsupported GPU renderer. This backend supports only builtin:billboard.");
+                error = TEXT("Unsupported GPU renderer. This backend supports only builtin:sprite.");
                 return false;
             }
+            // Every sprite renderer draws through its compiled Render Graph; there is no fallback.
+            FLibraGpuFlowStep graphStep;
+            if (!ReadGpuRenderGraph(object, graphStep, error))
+            {
+                return false;
+            }
+            rendererGraphs.Add(flowId, MoveTemp(graphStep));
             if (material != TEXT("builtin:unlit-alpha") && material != TEXT("builtin:unlit-additive") &&
                 material != TEXT("builtin:procedural-material") && material != TEXT("builtin:procedural-texture") &&
                 !object->HasField(TEXT("materials")))
@@ -1052,7 +1144,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
             rendererSizeScales.Add(flowId, float(sizeScale));
             auto sprite = liberafx::ParticleSpriteAnimation{};
             auto present = false;
-            if (!LibraParticleSpriteData::Read(object, present, sprite) || (present && rendererVersion < 2))
+            if (!LibraParticleSpriteData::Read(object, present, sprite))
             {
                 error = TEXT("Invalid GPU Sprite editor animation; renderer bindings version 2 is required.");
                 return false;
@@ -1266,24 +1358,31 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
             step.RendererId = ribbon->RendererId;
             seenRender = true;
         }
-        else if (ribbon && ribbon->TopologyId.IsValid() && kind == TEXT("RenderBillboard"))
+        else if (ribbon && ribbon->TopologyId.IsValid() && kind == TEXT("RenderSprite"))
         {
             step.RendererId = ribbon->SpriteRendererId;
             seenRender = true; // Dedicated shared white consumer, not legacy texture rendering.
         }
-        else if (!ribbon && kind == TEXT("RenderBillboard"))
+        else if (!ribbon && kind == TEXT("RenderSprite"))
         {
             if (!object->TryGetStringField(TEXT("resourceId"), id) || !textureIndices.Contains(id))
-            { error = TEXT("Missing billboard texture."); return false; }
+            { error = TEXT("Missing sprite texture."); return false; }
             step.Index = textureIndices[id];
-            if (explicitRenderers)
             {
                 auto blend = rendererBindings.Find(step.Id);
                 if (!blend || usedRenderers.Contains(step.Id))
                 {
-                    error = TEXT("Every RenderBillboard flow requires exactly one matching rendererBindings entry.");
+                    error = TEXT("Every RenderSprite flow requires exactly one matching rendererBindings entry with a Render Graph.");
                     return false;
                 }
+                const auto& graphStep = rendererGraphs[step.Id];
+                step.RenderPacket = graphStep.RenderPacket;
+                step.RenderStride = graphStep.RenderStride;
+                step.RenderPositionSlot = graphStep.RenderPositionSlot;
+                step.RenderRightSlot = graphStep.RenderRightSlot;
+                step.RenderUpSlot = graphStep.RenderUpSlot;
+                step.RenderSizeSlot = graphStep.RenderSizeSlot;
+                step.RenderColorSlot = graphStep.RenderColorSlot;
                 step.BillboardBlend = *blend;
                 step.SizeScale = rendererSizeScales[step.Id];
                 if (const auto *sprite = rendererSprites.Find(step.Id))
@@ -1305,7 +1404,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
     }
     if (usedRenderers.Num() != rendererBindings.Num())
     {
-        error = TEXT("GPU renderer binding targets an unknown or non-billboard flow.");
+        error = TEXT("GPU renderer binding targets an unknown or non-sprite flow.");
         return false;
     }
     if (ribbon && (newKernels.Num() != 2 || newFlow.Num() != (ribbon->TopologyId.IsValid() ? 4 : 3) ||

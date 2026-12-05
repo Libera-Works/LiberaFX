@@ -6,11 +6,11 @@ title: GPU Particle Authoring
 
 # GPU Particle Authoring
 
-Use **GPU Particle** for large particle fields. Double-click the container to open its Flow workspace (**Emission → Spawn → Update → Topology → RenderBillboard / RenderRibbon**), matching the CPU Particle Flow layout:
+Use **GPU Particle** for large particle fields. Double-click the container to open its Flow workspace (**Emission → Spawn → Update → Topology → RenderSprite / RenderRibbon**), matching the CPU Particle Flow layout:
 
 - **Emission**: Host-side graph shared with CPU Particle (`Emission Start`, `Burst`, `Emitter Context`, `Previous Value`, and Group Inputs). See [CPU particles and emitters](cpu-particles.md#emission-host-graph) for details.
 - **Spawn / Update kernels**: Inside a kernel, **Particle Stage Input** provides per-particle attributes and `Particle ID`, while **Emitter State Input** provides `DeltaTime`, `Time`, `Emitter Position`, `Emitter Delta Position`, and collapsible `Emitter Matrix (Rows)`. Standard math, **Ease** (31 easing curves), and **Emitter Box / Emitter Sphere / Emitter Circle** nodes can be added from Quick Search (`Tab` or right-click **Add GPU node...**), and unconnected inputs fall back to built-in or inline default values.
-- **RenderBillboard / RenderRibbon**: Displays the bound Material summary on the Flow card; click **Edit draw settings** to configure Material bindings and fallback textures in the Inspector, or use **+ Add Renderer** to add Sprite or Ribbon consumers.
+- **RenderSprite / RenderRibbon**: Displays the bound Material summary on the Flow card; click **Edit draw settings** to configure Material bindings and fallback textures in the Inspector, or use **+ Add Renderer** to add Sprite or Ribbon consumers.
 - **Topology**: Displays the active Topology mode and **Edit Topology DAG** button (breadcrumbs `Document > GPU Particle > Topology DAG`). GPU Trail limits in the editor and `LibraGpuRuntime` delivery/shaders support up to **1,000,000** capacity and **1,024** points (`topologyGraphPlan` compute passes for `Spatial`, `ShortestPath`, and `NeighborPropagation` are emitted in the descriptor; UE5 RDG shader execution is in progress and unverified in cooked builds).
 
 General Trail and Chain output is not supported. The private Unreal CPU and GPU profiles are experimental and rendering is unverified.
@@ -111,10 +111,10 @@ time. It does not use a fluid simulation.
 
 1. Use **File → Open** to open `Assets/Samples/GpuCurlTurbulence.lfxproj`,
    then **Save As** to save a working copy. Double-click `GpuCurlTurbulence`.
-2. The flow has **Spawn**, **Update** and **RenderBillboard** for the initial
+2. The flow has **Spawn**, **Update** and **RenderSprite** for the initial
    settings, motion while alive, and appearance. **Particle capacity** is `4096`
    and **Particles per second** is `240`. Blue particles start inside a sphere
-   of radius `1.5`. RenderBillboard uses the built-in white image `builtin:white`.
+   of radius `1.5`. RenderSprite uses the built-in white image `builtin:white`.
 3. Connect the preview, set FPS to `60` and the range to `0–1200`, then play.
    The intended result is a gradually filling, drifting blue cloud. Capacity is
    a limit, not the number of immediately visible particles; allow time for
@@ -203,7 +203,7 @@ effect. Read the cards in this order:
 | --- | --- |
 | **Spawn** | Initial particle attributes, such as Position, Velocity, Lifetime, Size, and Color. In the starter program, `emitterPosition` is the emission position supplied by the effect. |
 | **Update** | Motion while particles are alive. Read the current position or velocity, calculate the next values, and write them back to the attributes. Multiply a rate per second by the elapsed time, `deltaTime`. |
-| **RenderBillboard** | Drawing of the simulated state. Set the texture, material preset, and draw-size multiplier in the renderer properties. A draw-size multiplier changes the rendered size, not the simulated Size attribute. |
+| **RenderSprite** | Drawing of the simulated state. Set the texture, material preset, and draw-size multiplier in the renderer properties. A draw-size multiplier changes the rendered size, not the simulated Size attribute. |
 
 ### Choose the initial Spawn shape
 

@@ -735,6 +735,8 @@ public sealed class GraphNodeViewModel : ObservableObject
                 definition.Kind == GraphNodeKind.SpawnableGroup ? GraphDefaults.CreateEffect() : new GraphSnapshot([], [])) : null;
         if (ParticleEmission.IsContainer(definition.Kind))
             ChildGraph = ParticleEmission.Migrate(new GraphSnapshot([new GraphNodeSnapshot(Id, definition.Kind, name, x, y, definition.PortType, definition.PortCategory, ChildGraph: ChildGraph, Parameters: parameters)], [])).Nodes[0].ChildGraph;
+        if (GpuParticleEditorService.IsGpu(definition.Kind))
+            ChildGraph = GpuRenderGraph.Synchronize(ChildGraph, GpuParticleEditorService.ReadState(parameters, Id), Id);
         _definition = EffectiveDefinition(definition, parameters, ChildGraph);
         GroupAsset = ChildGraph is not null ? groupAsset : null;
         GroupOverrides = ChildGraph is not null ? groupOverrides : null;

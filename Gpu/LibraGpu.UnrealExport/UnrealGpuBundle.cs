@@ -18,15 +18,21 @@ public sealed record UnrealGpuBundle
     public required GpuExportMetadata Metadata { get; init; }
     public required IReadOnlyList<UnrealGpuKernelPacket> Kernels { get; init; }
     public required IReadOnlyList<UnrealGpuTextureBinding> Textures { get; init; }
-    public int RendererBindingsVersion { get; init; } = 1;
+    public int RendererBindingsVersion { get; init; } = 5;
     public IReadOnlyList<UnrealGpuRendererBinding> RendererBindings { get; init; } = [];
 }
 
 public sealed record UnrealGpuKernelPacket(string Id, KernelStage Stage, byte[] Packet);
 public sealed record UnrealGpuTextureBinding(string Id, string ObjectPath);
 public sealed record UnrealGpuRendererBinding(
-    string FlowId, string Renderer = "builtin:billboard",
-    string Material = "builtin:unlit-alpha", float SizeScale = 1);
+    string FlowId, string Renderer = "builtin:sprite",
+    string Material = "builtin:unlit-alpha", float SizeScale = 1)
+{
+    /// <summary>The compiled Render Graph (Render-stage packet). Source exports use the default Sprite graph.</summary>
+    public UnrealGpuRenderGraph? RenderGraph { get; init; }
+}
+public sealed record UnrealGpuRenderOutput(string Id, int Offset, int Width, string Space);
+public sealed record UnrealGpuRenderGraph(string Base64, int Stride, IReadOnlyList<UnrealGpuRenderOutput> Outputs);
 
 public static class UnrealGpuExporter
 {
@@ -66,24 +72,29 @@ public static class UnrealGpuExporter
         var kernels = compiled.RegisterKernels
             .Select(kernel => new UnrealGpuKernelPacket(kernel.KernelId, kernel.Stage, kernel.SerializeLittleEndian()))
             .ToArray();
-        var renderFlowIds = compiled.Flow.Where(flow => flow.Kind == FlowKind.RenderBillboard)
+        var renderFlowIds = compiled.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite)
             .Select(flow => flow.Id).ToHashSet(StringComparer.Ordinal);
         var renderers = rendererBindings?.ToArray() ??
-            compiled.Flow.Where(flow => flow.Kind == FlowKind.RenderBillboard)
+            compiled.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite)
                 .Select(flow => new UnrealGpuRendererBinding(flow.Id)).ToArray();
+        var defaultGraph = new UnrealGpuRenderGraph(
+            Convert.ToBase64String(GpuRenderKernel.Compile(GpuRenderKernel.DefaultSprite(), program.Attributes).SerializeLittleEndian()),
+            GpuRenderKernel.SpriteStride,
+            GpuRenderKernel.SpriteOutputs.Select(output => new UnrealGpuRenderOutput(output.Id, output.Offset, output.Width, output.Space)).ToArray());
+        renderers = renderers.Select(binding => binding is null || binding.RenderGraph is not null ? binding : binding with { RenderGraph = defaultGraph }).ToArray()!;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var binding in renderers)
         {
             if (binding is null || !renderFlowIds.Contains(binding.FlowId) || !seen.Add(binding.FlowId) ||
-                binding.Renderer != "builtin:billboard" ||
+                binding.Renderer != "builtin:sprite" ||
                 binding.Material is not ("builtin:unlit-alpha" or "builtin:unlit-additive") ||
                 !float.IsFinite(binding.SizeScale) || binding.SizeScale <= 0 || binding.SizeScale > 10000)
-                throw new ArgumentException("Exactly one renderer binding per RenderBillboard flow is required: " +
-                    "builtin:billboard, builtin:unlit-alpha/additive, finite 0<sizeScale<=10000. Native UE materials are not evaluated.",
+                throw new ArgumentException("Exactly one renderer binding per RenderSprite flow is required: " +
+                    "builtin:sprite, builtin:unlit-alpha/additive, finite 0<sizeScale<=10000. Native UE materials are not evaluated.",
                     nameof(rendererBindings));
         }
         if (seen.Count != renderFlowIds.Count)
-            throw new ArgumentException("Missing RenderBillboard renderer binding.", nameof(rendererBindings));
+            throw new ArgumentException("Missing RenderSprite renderer binding.", nameof(rendererBindings));
         return new()
         {
             CanonicalJson = compiled.CanonicalJson,

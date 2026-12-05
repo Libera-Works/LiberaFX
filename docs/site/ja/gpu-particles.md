@@ -6,11 +6,11 @@ title: GPU パーティクル制作
 
 # GPU パーティクル制作
 
-大量の粒子を動かすには **GPU Particle** を使います。コンテナーをダブルクリックすると、CPU パーティクルと共通の流れ（**Emission → Spawn → Update → Topology → RenderBillboard / RenderRibbon**）で編集できる Flow 画面が開きます。
+大量の粒子を動かすには **GPU Particle** を使います。コンテナーをダブルクリックすると、CPU パーティクルと共通の流れ（**Emission → Spawn → Update → Topology → RenderSprite / RenderRibbon**）で編集できる Flow 画面が開きます。
 
 - **Emission**: CPU パーティクルと共通のホスト側グラフです（`Emission Start`、`Burst`、`Emitter Context`、`Previous Value`、Group Input に対応。詳細は [CPU パーティクルとエミッター](cpu-particles.md#emission-host-graph) を参照してください）。
 - **Spawn / Update カーネル**: 左側に粒子属性用の **Particle Stage Input** と、エミッター／時間情報用の **Emitter State Input**（`DeltaTime`, `Time`, `Emitter Position`, `Emitter Delta Position`, 折りたたみ可能な `Emitter Matrix (Rows)`）が並びます。ノード検索（`Tab` / 右クリック **Add GPU node...**）から **Ease**（31 種類のイージング）や **Emitter Box / Sphere / Circle** などのノードを追加でき、未接続入力はデフォルト値にフォールバックします。
-- **RenderBillboard / RenderRibbon**: カード上に接続中の Material サマリーを表示し、**Edit draw settings** からインスペクターでマテリアルバインディングやフォールバックテクスチャーを設定できます。追加はカード下の **+ Add Renderer** から行います。
+- **RenderSprite / RenderRibbon**: カード上に接続中の Material サマリーを表示し、**Edit draw settings** からインスペクターでマテリアルバインディングやフォールバックテクスチャーを設定できます。追加はカード下の **+ Add Renderer** から行います。
 - **Topology**: 現在のトポロジーモード表示と **Edit Topology DAG** ボタンを備えています（パンくずは `ドキュメント > GPU Particle > Topology DAG`）。GPU Trail の上限はエディターおよび UE5 側リーダー／シェーダーで **最大 1,000,000 粒子・1,024 ポイント** まで引き上げられており、マルチパス DAG（`Spatial` / `ShortestPath` / `NeighborPropagation`）の `topologyGraphPlan` 出力にも対応しています（UE5 RDG での実機描画検証は今後の対象です）。
 
 一般の Trail・Chain 出力は未対応です。Unreal CPU / GPU 専用 private 構成は実験的で描画未検証です。
@@ -109,7 +109,7 @@ LIBERA FX と、GPU パーティクル・Fluid2D に対応した同じ版のエ�
 
 1. **File → Open** で `Assets/Samples/GpuCurlTurbulence.lfxproj` を開き、
    **Save As** で作業用のコピーを保存します。`GpuCurlTurbulence` をダブルクリックします。
-2. Flow の **Spawn**、**Update**、**RenderBillboard** は、それぞれ生成時の設定、
+2. Flow の **Spawn**、**Update**、**RenderSprite** は、それぞれ生成時の設定、
    生きている間の動き、見た目を担当します。**最大粒子数**は `4096`、
    **1秒あたりの発生数**は `240`。半径 `1.5` の球の中に、青い粒子が生まれます。
    描画には組み込みの白い画像 `builtin:white` を使っています。
@@ -194,7 +194,7 @@ LIBERA FX と、GPU パーティクル・Fluid2D に対応した同じ版のエ�
 | --- | --- |
 | **Spawn** | Position、Velocity、Lifetime、Size、Color など粒子の初期値を決めます。初期プログラムの `emitterPosition` はエフェクト側から受け取る発生位置です。 |
 | **Update** | 粒子が生きている間の動きを決めます。現在の位置や速度から次の値を計算し、属性へ書き戻します。毎秒の変化量には経過時間 `deltaTime` を掛けます。 |
-| **RenderBillboard** | シミュレーション結果を描画します。テクスチャ、マテリアルプリセット、描画サイズ倍率を設定します。倍率が変えるのは描画サイズで、シミュレーションの Size 属性ではありません。 |
+| **RenderSprite** | シミュレーション結果を描画します。テクスチャ、マテリアルプリセット、描画サイズ倍率を設定します。倍率が変えるのは描画サイズで、シミュレーションの Size 属性ではありません。 |
 
 ### 初期 Spawn 形状を選ぶ
 

@@ -244,7 +244,7 @@ bool ULibraGpuEffectRuntime::BeginSelectedVerification(bool lifecycleEvents, boo
                 error = TEXT("Private selection does not freeze sprite timelines.");
                 return;
             }
-            if (step.Kind == TEXT("RenderBillboard"))
+            if (step.Kind == TEXT("RenderSprite"))
             {
                 if (stage != 2) { error = TEXT("Topology draw precedes complete Spawn/Update."); return; }
                 ++renderers;

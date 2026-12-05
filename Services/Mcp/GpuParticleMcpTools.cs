@@ -28,7 +28,7 @@ public sealed class GpuParticleMcpTools
         domain = "GpuParticle", purpose = "SourceExport", runtimeExecuted = false,
         operations = GpuOperationRegistry.Operations.Values,
         attributes = ParticleAbi.Attributes, uniforms = ParticleAbi.Uniforms, limits = new GpuLimits(),
-        flowKinds = new[] { "Spawn", "Update", "RenderBillboard" },
+        flowKinds = new[] { "Spawn", "Update", "RenderSprite" },
         trailChain = ParticleAuthoringCapabilities.TrailChain,
         sequentialRibbonDiagnostic = new
         {

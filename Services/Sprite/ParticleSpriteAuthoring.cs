@@ -19,7 +19,7 @@ public static class ParticleSpriteAuthoring
         if (GpuParticleEditorService.IsGpu(node.Definition.Kind))
         {
             var state=GpuParticleEditorService.ReadState(node);
-            var render=state.Program.Flow.FirstOrDefault(flow => flow.Kind==FlowKind.RenderBillboard);
+            var render=state.Program.Flow.FirstOrDefault(flow => flow.Kind==FlowKind.RenderSprite);
             var settings=render is null ? null : state.RendererSettings.GetValueOrDefault(render.Id);
             return (settings?.SpriteAnimation,settings?.SpriteComposition,
                 render?.Resource is { } resource ? state.ResourceAssetPaths.GetValueOrDefault(resource) ?? "" : "");
@@ -47,7 +47,7 @@ public static class ParticleSpriteAuthoring
             var renderers=new Dictionary<string,GpuRendererSettings>(state.RendererSettings);
             var paths=new Dictionary<string,string>(state.ResourceAssetPaths);
             var generated=state.GeneratedResources is null ? null : new Dictionary<string,GeneratedGpuResourceReference>(state.GeneratedResources);
-            var flows=state.Program.Flow.Where(f => f.Kind==FlowKind.RenderBillboard).ToArray();
+            var flows=state.Program.Flow.Where(f => f.Kind==FlowKind.RenderSprite).ToArray();
             if (flows.Length==0) throw new InvalidDataException("The GPU program has no billboard renderer.");
             foreach (var flow in flows)
             {

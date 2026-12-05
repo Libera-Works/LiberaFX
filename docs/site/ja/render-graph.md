@@ -59,6 +59,24 @@ Signal を持つノード、Game I/O、ライフサイクルノード、パー�
 * **速度方向に伸びる筋** — 正規化した Velocity を Up に、Up とビューの Forward 軸の外積を Right につなぎます。
 * **粒子ごとの色のフェード** — Color に Normalized Age のカーブを掛けます。
 
+## GPU パーティクル
+
+GPU の **RenderSprite** ステップは、それぞれ **GPU Sprite** レンダラーノードを持ちます。
+Sprite の契約と既定グラフは CPU と同じです。ノードはフローのステップと一緒に作られ、削除されます。
+手動では配置できません。Flow のカードの **Open Render Graph** から開きます。
+グラフは小さな Render ステージの GPU プログラムにコンパイルされ、エンジンが GPU 上でビューごとに評価してから、
+その出力から Sprite の四角形を作ります。シミュレーションが二重に走ることはありません。
+
+CPU の Render Graph との違い:
+
+* **Render Particle** は Position、Local Position、Velocity、Color、Size、Age、Life、
+  Normalized Age、Seed を出力します。**ID** は GPU では使えません。
+* **Render Particle Custom** は GPU のカスタムスロット 0〜2 を読みます。
+* 使えるノード: 四則演算、Min/Max/Clamp、Lerp、Mad、三角関数、Abs、
+  Floor/Ceil/Round/Fraction/Sign/Modulo、Pow/Sqrt/Exp/Log、Saturate、ベクトルの合成・分解・変換、
+  Normalize、Length、Dot、Cross、Matrix Axes、Time、定数。それ以外はコンパイルエラーになります。
+* GPU Ribbon レンダラーにはまだ Render Graph がありません。
+
 ## シミュレーショングラフでのカメラ行列
 
 **Current Camera** は **Camera Matrix** と **Valid** を出力します。位置や軸は
@@ -70,7 +88,7 @@ Render Graph 内の **Render View** を使ってください。
 
 | エンジン | 状態 |
 |---|---|
-| Unreal Engine 5.7 以降 | 実装済み。シーンプロキシでビューごとに評価するため、各カメラ・シーンキャプチャ・エディタビューポートで正しい向きになります。 |
+| Unreal Engine 5.7 以降 | CPU Sprite（シーンプロキシでビューごとに評価）と GPU Sprite（描画前のコンピュートパスでビューごとに評価）に対応。各カメラ・シーンキャプチャ・エディタビューポートで正しい向きになります。 |
 | Unity, Godot | 未実装です。Render Graph を使うレンダラーを含むパッケージは、これらのランタイムでは読み込みを拒否します。 |
 
 Unreal では、Render Graph の Sprite はビューごとに作るダイナミックメッシュです。

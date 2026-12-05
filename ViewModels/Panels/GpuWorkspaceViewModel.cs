@@ -269,7 +269,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         {
             Action = "flow-add",
             Flow = new() { Id = "pass_" + Guid.NewGuid().ToString("N"), Kind = kind, Kernel = kernel?.Id,
-                Resource = kind == FlowKind.RenderBillboard ? State.Program.Resources.FirstOrDefault(r => r.Kind == ResourceKind.Texture2D)?.Id : null }
+                Resource = kind == FlowKind.RenderSprite ? State.Program.Resources.FirstOrDefault(r => r.Kind == ResourceKind.Texture2D)?.Id : null }
         });
     }
     public bool TryCompile(out CompiledGpuProgram? compiled)

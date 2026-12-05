@@ -103,7 +103,7 @@ See [Engine integration](engine-integration.md) for a first playback example.
 | Free surface / shallow water | Free surface tracks water and air in a side-view grid. Shallow water tracks one depth and horizontal momentum per cell on a flat bed. Their state and surface renderers differ. |
 | Generated output / borrowed texture | A producer exposes display color or raw fields directly to drawing and particle consumers in the same scope. A borrowed texture aliases that GPU storage; stopping the producer invalidates it. |
 | Cell force / field mask / CFL | Cell forces evaluate noise and math on each grid cell. A field mask weights the force using density, depth or temperature. A CFL bound limits a water step according to cell size and propagation speed. |
-| Spawn / Update / billboard | GPU **Spawn** sets initial particle values; **Update** changes them over time. **RenderBillboard** draws the resulting particles as flat shapes facing the camera. GPU Spawn initializes particles; a CPU Spawnable Group creates child graph instances. |
+| Spawn / Update / billboard | GPU **Spawn** sets initial particle values; **Update** changes them over time. **RenderSprite** draws the resulting particles as flat shapes; its Render Graph decides how they face each view. GPU Spawn initializes particles; a CPU Spawnable Group creates child graph instances. |
 | Typed DSL / IR / shader | The typed DSL is the small language used to author a GPU kernel. IR is the intermediate representation shared by the graph and text workflows. A shader is code intended to run on the GPU; exported source alone is not a playable effect. |
 
 See [GPU Particle Authoring](gpu-particles.md) for screenshots of both kernel editors.

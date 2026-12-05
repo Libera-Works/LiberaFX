@@ -619,6 +619,8 @@ namespace LiberaFx.Unity
                      reference.outputId == "DensityOutput" && resource.kind == "FlowMap2D" && resource.flowMap?.encoding == "FloatDensity")))
                     throw new InvalidOperationException("Generated output does not match the declared texture/sampling encoding: " + reference.resourceId);
             var renderBindings = program.unreal.rendererBindings ?? Array.Empty<LiberaFxGpuRendererBinding>();
+            if (program.unreal.rendererBindingsVersion == 5)
+                throw new NotSupportedException("GPU sprite Render Graphs (renderer bindings v5) are not supported by the Unity GPU backend yet.");
             if (program.unreal.rendererBindingsVersion != 1 && program.unreal.rendererBindingsVersion != 2 &&
                 program.unreal.rendererBindingsVersion != 3)
                 throw new NotSupportedException("Unsupported GPU renderer bindings version.");

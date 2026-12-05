@@ -24,10 +24,12 @@ bounds, hashes and references before upload. This exporter neither installs
 shaders in UE nor implements an interpreter, GPU execution, rendering or cooking.
 
 Compile accepts an optional IReadOnlyList<UnrealGpuRendererBinding>. If omitted,
-every RenderBillboard flow gets builtin:billboard / builtin:unlit-alpha / sizeScale1.
-Explicit bindings must cover each RenderBillboard flow ID exactly once.
+every RenderSprite flow gets builtin:sprite / builtin:unlit-alpha / sizeScale1
+and the compiled default Sprite Render Graph (GpuRenderKernel.DefaultSprite).
+Explicit bindings must cover each RenderSprite flow ID exactly once; a binding
+without RenderGraph also receives the default graph (rendererBindingsVersion 5).
 Only builtin:unlit-alpha and builtin:unlit-additive are valid materials.
-Native UE /Game material graphs are not evaluated by this fixed billboard shader.
+Native UE /Game material graphs are not evaluated by this fixed sprite shader.
 sizeScale is a finite 0<float<=10000 quad half-extent multiplier, not simulation,
 position, velocity, or physics-unit conversion. Example for an explicit UE
 starter (canonical Size0.1 becomes 10cm quad half-extents):

@@ -25,6 +25,46 @@ namespace LiberaFx.Tests;
 
 internal static class GpuParticleEditorTests
 {
+    private static void GpuRenderGraphChecks(GraphWorkspaceViewModel graph, Guid container, string flow)
+    {
+        var gpu = graph.CreateSnapshot().Nodes.Single(n => n.Id == container);
+        var renderer = GpuRenderGraph.Renderer(gpu.ChildGraph, flow);
+        Check(renderer is { ChildGraph: not null } && GpuRenderGraph.IsRenderer(renderer.Kind) &&
+            renderer.ChildGraph!.Nodes.Any(n => n.Kind.Value == RenderGraphSchema.OutputKind),
+            "Every GPU sprite step owns a GPU Sprite Renderer node with a default Render Graph");
+        GpuRenderGraph.Validate(gpu);
+        var state = GpuParticleEditorService.ReadState(gpu);
+        var program = GpuRenderGraph.Compile(renderer!, state);
+        var packet = Convert.FromBase64String(program.Base64);
+        Check(packet[0] == (byte)'L' && BitConverter.ToUInt32(packet, 20) == (uint)KernelStage.Render &&
+            program.Outputs.Select(o => (o.Id, o.Offset, o.Width)).SequenceEqual(
+                GpuRenderKernel.SpriteOutputs.Select(o => (o.Id, o.Offset, o.Width))),
+            "The default GPU Render Graph compiles to a Render-stage packet with the Sprite output row");
+        // An authored graph with math and ID: math lowers, ID is rejected on GPU.
+        var child = renderer!.ChildGraph!;
+        var particle = child.Nodes.Single(n => n.Kind.Value == RenderGraphSchema.ParticleKind);
+        var output = child.Nodes.Single(n => n.Kind.Value == RenderGraphSchema.OutputKind);
+        var multiplyDefinition = GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == "MultiplyVector2");
+        var multiply = new GraphNodeSnapshot(Guid.NewGuid(), multiplyDefinition.Kind, "Scale", 300, 300, multiplyDefinition.PortType,
+            multiplyDefinition.PortCategory, Parameters: [new("b", "vector2", System.Text.Json.JsonSerializer.SerializeToElement(new[] { 3.0, 3.0 }))]);
+        var edges = child.Connections.Where(e => !(e.TargetNodeId == output.Id && e.TargetPortId == "size")).ToList();
+        edges.Add(new(particle.Id, multiply.Id, "a", "size"));
+        edges.Add(new(multiply.Id, output.Id, "size"));
+        var scaled = renderer with { ChildGraph = child with { Nodes = [.. child.Nodes, multiply], Connections = edges } };
+        Check(GpuRenderGraph.Compile(scaled, state).Outputs.Count == 5, "Math nodes in a GPU Render Graph compile to GPU bytecode");
+        var withId = renderer with { ChildGraph = child with { Connections = [.. child.Connections.Where(e =>
+            !(e.TargetNodeId == output.Id && e.TargetPortId == "size")), new(particle.Id, output.Id, "size", "id")] } };
+        try
+        {
+            GpuRenderGraph.Compile(withId, state);
+            Check(false, "Render Particle ID must be rejected on GPU");
+        }
+        catch (InvalidDataException) { }
+        Check(GraphNodeDefinition.Find(renderer.Kind) is { } definition &&
+            RenderGraphSchema.PlacementError(definition.Kind, false) is not null && !RenderNodeSchema.IsRenderNode(definition),
+            "GPU renderers are owned by the GPU flow, not placed by hand or compiled as engine draw nodes");
+    }
+
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
     private static void VerifyFlowVisualization()
     {
@@ -278,8 +318,8 @@ internal static class GpuParticleEditorTests
             "Adding Ribbon from the menu must remain one undoable edit.");
         GpuParticleEditorService.SetSharedSpriteRendererName(graph, node.Id, "Sparks");
         var material = graph.GetNode(node.Id).Definition.InputPorts!.Single(port => port.Id == "proceduralMaterial");
-        Check(material.Name == "RenderBillboard · Sparks: Material", "Material pins must follow their renderer name.");
-        var sprite = GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program.Flow.Single(flow => flow.Kind == FlowKind.RenderBillboard);
+        Check(material.Name == "RenderSprite · Sparks: Material", "Material pins must follow their renderer name.");
+        var sprite = GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program.Flow.Single(flow => flow.Kind == FlowKind.RenderSprite);
         typeof(GpuWorkspaceView).GetMethod("InspectRenderFlow", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
             .Invoke(view, [sprite.Id]);
         Check(!view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<ComboBox>()
@@ -721,7 +761,7 @@ internal static class GpuParticleEditorTests
         var otherBefore = JsonSerializer.Serialize(GpuParticleEditorService.ReadState(other), GpuParticleEditorService.Json);
         using var vm = new GpuWorkspaceViewModel(graph, container.Id);
         Check(vm.Kernel is null && vm.State.Program.Flow.Count == 3, "GPU flow starter");
-        var render = vm.State.Program.Flow.Single(f => f.Kind == FlowKind.RenderBillboard);
+        var render = vm.State.Program.Flow.Single(f => f.Kind == FlowKind.RenderSprite);
         Check(vm.State.ResourceAssetPaths[render.Resource!] == "builtin:white" &&
             vm.State.RendererSettings[render.Id].SizeScale == 1, "New GPU starter uses canonical metres and binds a builtin billboard");
         var spawn = vm.State.Program.Flow.Single(flow => flow.Kind == FlowKind.Spawn);
@@ -765,9 +805,11 @@ internal static class GpuParticleEditorTests
         history.Undo();
         vm.Edit(new() { Action = "renderer", NodeId = render.Id, Material = "builtin:unlit-additive", SizeScale = 120 });
         var rendererDelivery = GpuProgramDeliveryService.Create(new([graph.CreateSnapshot().Nodes.Single(n => n.Id == container.Id)], []), 76).Single();
-        Check(rendererDelivery.RendererBindingsVersion == 1 &&
-            rendererDelivery.RendererBindings.Single() is { Renderer: "builtin:billboard", Material: "builtin:unlit-additive", SizeScale: 120 },
-            "Authored GPU material and draw size reach live/export renderer bindings");
+        Check(rendererDelivery.RendererBindingsVersion == 5 &&
+            rendererDelivery.RendererBindings.Single() is { Renderer: "builtin:sprite", Material: "builtin:unlit-additive", SizeScale: 120,
+                RenderGraph: { Stride: 15, Outputs.Count: 5 } },
+            "Authored GPU material and draw size reach live/export renderer bindings with the compiled Render Graph");
+        GpuRenderGraphChecks(graph, container.Id, render.Id);
         history.Undo();
         Check(vm.State.RendererSettings[render.Id] == new GpuRendererSettings(SizeScale: 1),
             "GPU renderer configuration is undoable");
@@ -778,7 +820,7 @@ internal static class GpuParticleEditorTests
         history.Undo();
         Check(vm.State.ResourceAssetPaths[render.Resource!] == "builtin:white", "Undo restores the prior GPU texture");
         vm.Edit(new() { Action = "flow-remove", NodeId = render.Id });
-        vm.AddFlow(FlowKind.RenderBillboard);
+        vm.AddFlow(FlowKind.RenderSprite);
         Check(vm.TryCompile(out _), "Removed billboard can be re-added with valid texture binding");
         var kernel = vm.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update);
         vm.EnterKernel(kernel.Id);
@@ -871,12 +913,12 @@ internal static class GpuParticleEditorTests
             .OfType<ComboBox>().Single(combo =>
                 Avalonia.Automation.AutomationProperties.GetName(combo) ==
                 LocalizationService.Shared.Get("Gpu.EmitterShape"));
-        Check(new[] { "Spawn", "Update", "RenderBillboard" }.All(kind =>
+        Check(new[] { "Spawn", "Update", "RenderSprite" }.All(kind =>
                 flowLabels.Any(text => text.Contains(kind, StringComparison.Ordinal))),
             "The actual flow view presents every authored stage");
         Check(emitterShapePicker.SelectedItem is ComboBoxItem { Content: "Point" } &&
             emitterShapePicker.Items.OfType<ComboBoxItem>().Count() == 4,
-            "The Spawn card presents all initial-emission shapes, separately from RenderBillboard");
+            "The Spawn card presents all initial-emission shapes, separately from RenderSprite");
         Check(flowLabels.Contains(GpuFlowVisualization.Create(view.Workspace.State).Summary),
             "The flow view presents the source-validation summary without claiming runtime execution");
         view.Workspace.EnterKernel(view.Workspace.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update).Id);

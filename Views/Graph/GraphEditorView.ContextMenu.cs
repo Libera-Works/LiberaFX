@@ -141,11 +141,6 @@ public partial class GraphEditorView : UserControl
         }
         if (breadcrumb.IsSpecialized)
         {
-            if (ReferenceEquals(SpecializedWorkspace.Content, _gpuWorkspace) && _gpuWorkspace?.RenderGraphFlow is not null)
-            {
-                _gpuWorkspace.CloseRenderGraph();
-                return;
-            }
             if (ReferenceEquals(SpecializedWorkspace.Content, _topologyWorkspace) &&
                 _specializedNodeId is { } specializedId &&
                 breadcrumb.Depth == graph.CurrentGraphPath.Count + 1 &&

@@ -236,7 +236,7 @@ Raw and PIE diagnostic shared delivery are explicitly rejected.
 
 Canonical source3 has sharedTopology: {id:nonzero UUID,name:nonempty <=128}.
 Name is display-only, never native scope/nonce/epoch/instance identity.
-Flow order is exactly Spawn, Update, RenderRibbon, RenderBillboard. Both render
+Flow order is exactly Spawn, Update, RenderRibbon, RenderSprite. Both render
 flows have topologyId matching sharedTopology.id and stable rendererId UUIDs.
 Metadata7 has the same flow.topologyId fields, NO top-level sharedTopology.
 Spawn/Update do not acquire topologyId. System/topology/both-renderer UUIDs must

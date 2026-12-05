@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 309 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 310 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [シグナルノード (2)](#family-15)
@@ -54,7 +54,7 @@ title: 標準ノード図鑑
   - [リボン (2)](#family-group-flexible-plane)
   - [エミッター (15)](#family-group-emitters)
   - [CPU パーティクル (56)](#family-group-cpu-particles)
-  - [GPU (1)](#family-2)
+  - [GPU (2)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
   - [デバッグ（プレビュー専用） (2)](#family-1)
@@ -3129,6 +3129,14 @@ title: 標準ノード図鑑
 - **出力:** なし
 - **設定と既定値:**
   - GPU workspace `gpuState` (`gpuState`): `{}`
+
+<span id="node-gpuparticlespriterenderer"></span>
+#### GPU Sprite Renderer
+
+`GpuParticleSpriteRenderer` — GPU Particle のスプライト描画ステップです。Render Graph は GPU バイトコードに変換され、ビューごとにすべての生存粒子で評価されます。既定のグラフはカメラに正対します。
+
+- **入力:** なし
+- **出力:** なし
 
 
 <span id="category-tools"></span>

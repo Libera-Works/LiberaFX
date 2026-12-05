@@ -108,7 +108,7 @@ public static class GpuParticleEditorService
             {
                 SharedTopology = cloneShared ? state.Program.SharedTopology! with { Id = topologyId!.Value } : state.Program.SharedTopology,
                 Flow = state.Program.Flow.Select(flow => flow.RendererId is not null &&
-                    (flow.Kind == FlowKind.RenderRibbon || cloneShared && flow.Kind == FlowKind.RenderBillboard)
+                    (flow.Kind == FlowKind.RenderRibbon || cloneShared && flow.Kind == FlowKind.RenderSprite)
                     ? flow with { RendererId = Guid.NewGuid(), TopologyId = cloneShared ? topologyId : flow.TopologyId }
                     : flow).ToList()
             } : state.Program,
@@ -129,7 +129,7 @@ public static class GpuParticleEditorService
         if (!IsGpu(definition.Kind)) return definition;
         var state = ReadState(parameters, Guid.Empty);
         if (state.Fluid2D is not null) return definition;
-        var renderers = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderBillboard).ToArray();
+        var renderers = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite).ToArray();
         if (renderers.Length == 0)
             renderers = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderRibbon).ToArray();
         if (renderers.Length == 0) return definition;
@@ -184,7 +184,7 @@ public static class GpuParticleEditorService
         ResourceAssetPaths = new() { ["billboardTexture"] = "builtin:white" },
         RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
     };
-    private static GpuEditorState ReadState(IReadOnlyList<NodeParameterSnapshot>? parameters, Guid id)
+    internal static GpuEditorState ReadState(IReadOnlyList<NodeParameterSnapshot>? parameters, Guid id)
     {
         var value = parameters?.FirstOrDefault(p => p.Id == ParameterId)?.Value;
         if (value is null || value.Value.GetRawText() == "{}")
@@ -288,13 +288,13 @@ public static class GpuParticleEditorService
                 ribbonIds.Any(id => id is null || id == Guid.Empty) ||
                 ribbonIds.Distinct().Count() != ribbonIds.Length ||
                 p.Flow.Any(f => f is not null && f.Kind != FlowKind.RenderRibbon &&
-                    !(shared && f.Kind == FlowKind.RenderBillboard) && f.RendererId is not null) ||
+                    !(shared && f.Kind == FlowKind.RenderSprite) && f.RendererId is not null) ||
                 (ribbonIds.Length > 0 && p.Version is not (2 or 3)) ||
                 (shared ? p.SharedTopology is not { Id: var topologyId, Name: var topologyName } ||
                     topologyId == Guid.Empty || topologyName is not { Length: > 0 and <= 128 } ||
                     string.IsNullOrWhiteSpace(topologyName) || topologyName.Any(char.IsControl) ||
                     p.Flow.Count != 4 || p.Flow.Any(flow => flow is null) || p.Flow[2].Kind != FlowKind.RenderRibbon ||
-                    p.Flow[3].Kind != FlowKind.RenderBillboard || p.Flow[3].RendererId is null || p.Flow[3].RendererId == Guid.Empty ||
+                    p.Flow[3].Kind != FlowKind.RenderSprite || p.Flow[3].RendererId is null || p.Flow[3].RendererId == Guid.Empty ||
                     p.Flow[2].RendererId == p.Flow[3].RendererId || p.Flow[2].RendererId == topologyId ||
                     p.Flow[3].RendererId == topologyId || p.Flow[2].TopologyId != topologyId ||
                     p.Flow[3].TopologyId != topologyId || p.Flow.Take(2).Any(flow => flow.TopologyId is not null)
@@ -355,7 +355,7 @@ public static class GpuParticleEditorService
         {
             return [];
         }
-        var ids = state.Program.Flow.Where(f => f.Kind == FlowKind.RenderBillboard)
+        var ids = state.Program.Flow.Where(f => f.Kind == FlowKind.RenderSprite)
             .Select(f => f.Resource).ToHashSet();
         return state.Program.Resources.Where(r => r.Kind == ResourceKind.Texture2D && ids.Contains(r.Id)).ToArray();
     }
@@ -460,10 +460,10 @@ public static class GpuParticleEditorService
         var p = state.Program;
         if (p.Version != 1 || p.SpawnRate is null ||
             p.Flow.Count != 3 || p.Flow[0].Kind != FlowKind.Spawn || p.Flow[1].Kind != FlowKind.Update ||
-            p.Flow[2] is not { Kind: FlowKind.RenderBillboard, Resource: "billboardTexture", Kernel: null } ||
+            p.Flow[2] is not { Kind: FlowKind.RenderSprite, Resource: "billboardTexture", Kernel: null } ||
             p.Resources.Count != 1 || p.Resources[0] is not { Id: "billboardTexture", Kind: ResourceKind.Texture2D } ||
             JsonSerializer.Serialize(p.Flow[2], Json) != JsonSerializer.Serialize(
-                new FlowStep { Id = p.Flow[2].Id, Kind = FlowKind.RenderBillboard, Resource = "billboardTexture" }, Json) ||
+                new FlowStep { Id = p.Flow[2].Id, Kind = FlowKind.RenderSprite, Resource = "billboardTexture" }, Json) ||
             JsonSerializer.Serialize(p.Resources[0], Json) != JsonSerializer.Serialize(
                 new ResourceDeclaration { Id = "billboardTexture", Kind = ResourceKind.Texture2D }, Json) ||
             state.ResourceAssetPaths.Count != 1 ||
@@ -559,7 +559,7 @@ public static class GpuParticleEditorService
                 Version = 3,
                 SharedTopology = topology,
                 Flow = [program.Flow[0], program.Flow[1], program.Flow[2] with { TopologyId = topologyId },
-                    new FlowStep { Id = flowId, Kind = FlowKind.RenderBillboard, RendererId = spriteId, TopologyId = topologyId }]
+                    new FlowStep { Id = flowId, Kind = FlowKind.RenderSprite, RendererId = spriteId, TopologyId = topologyId }]
             }
         };
         _ = GpuCompiler.CompilePrivateRibbon(next.Program);
@@ -607,7 +607,7 @@ public static class GpuParticleEditorService
                 Version = 3,
                 SharedTopology = new(topologyId, draft?.TopologyName ?? "Topology"),
                 Flow = [converted.Program.Flow[0], converted.Program.Flow[1], ribbon with { TopologyId = topologyId },
-                    new FlowStep { Id = original.Program.Flow[2].Id, Kind = FlowKind.RenderBillboard,
+                    new FlowStep { Id = original.Program.Flow[2].Id, Kind = FlowKind.RenderSprite,
                         RendererId = spriteId, TopologyId = topologyId }]
             }
         };
@@ -627,7 +627,7 @@ public static class GpuParticleEditorService
         var state = ReadState(node);
         var program = state.Program;
         if (program.Version != 3 || program.SharedTopology is null || program.Flow.Count != 4 ||
-            program.Flow[2].Kind != FlowKind.RenderRibbon || program.Flow[3].Kind != FlowKind.RenderBillboard)
+            program.Flow[2].Kind != FlowKind.RenderRibbon || program.Flow[3].Kind != FlowKind.RenderSprite)
             throw new InvalidOperationException("The shared GPU Ribbon and Sprite are not configured.");
         if (ParticleTopology.Read(node.Parameters) is not null)
             throw new InvalidOperationException("Remove the existing topology draft before removing the Sprite.");
@@ -869,7 +869,7 @@ public static class GpuParticleEditorService
         var p = state.Program;
         if (edit.Action == "renderer")
         {
-            var flow = p.Flow.SingleOrDefault(f => f.Id == edit.NodeId && f.Kind == FlowKind.RenderBillboard)
+            var flow = p.Flow.SingleOrDefault(f => f.Id == edit.NodeId && f.Kind == FlowKind.RenderSprite)
                 ?? throw new ArgumentException("Select a billboard render step.");
             if (p.SharedTopology is not null)
                 throw new InvalidOperationException("The shared Sprite uses builtin white and does not support renderer overrides.");

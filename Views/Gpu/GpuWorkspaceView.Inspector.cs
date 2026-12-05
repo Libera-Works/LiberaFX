@@ -114,9 +114,9 @@ public partial class GpuWorkspaceView : UserControl
             return;
         }
         if (_selectedRenderFlow is { } flow &&
-            vm.State.Program.Flow.FirstOrDefault(f => f.Id == flow && f.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon) is { } flowStep)
+            vm.State.Program.Flow.FirstOrDefault(f => f.Id == flow && f.Kind is FlowKind.RenderSprite or FlowKind.RenderRibbon) is { } flowStep)
         {
-            SelectionLabel.Text = (flowStep.Kind == FlowKind.RenderRibbon ? "RenderRibbon · " : "RenderBillboard · ") + flow;
+            SelectionLabel.Text = (flowStep.Kind == FlowKind.RenderRibbon ? "RenderRibbon · " : "RenderSprite · ") + flow;
             WritesSeparator.IsVisible = WritesHeading.IsVisible = WritesPanel.IsVisible = BindingsPanel.IsVisible = false;
             var ownerNode = vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId);
             var draft = ownerNode is null ? null : LiberaFx.Models.Graph.ParticleTopology.Read(ownerNode.Parameters);
@@ -140,7 +140,7 @@ public partial class GpuWorkspaceView : UserControl
             topologyCombo.SelectionChanged += (_, _) =>
             {
                 if (topologyCombo.SelectedIndex == currentIndex) return;
-                if (topologyCombo.SelectedIndex == 1 && flowStep.Kind == FlowKind.RenderBillboard &&
+                if (topologyCombo.SelectedIndex == 1 && flowStep.Kind == FlowKind.RenderSprite &&
                     vm.State.Program.SharedTopology is null)
                 {
                     Run(() => GpuParticleEditorService.AddSharedRibbonToBillboard(vm.Graph, vm.ContainerId));
@@ -172,7 +172,7 @@ public partial class GpuWorkspaceView : UserControl
                 };
                 NodeInspector.Children.Add(modeCombo);
             }
-            if (flowStep.Kind == FlowKind.RenderBillboard)
+            if (flowStep.Kind == FlowKind.RenderSprite)
             {
                 NodeInspector.Children.Add(new LiberaFx.Views.Graph.ParticleMaterialBindingsView(vm.Graph, vm.ContainerId, flow));
             }
@@ -636,7 +636,7 @@ public partial class GpuWorkspaceView : UserControl
             };
             vm.Edit(new() { Action = "resource", Resource = resource });
         }));
-        foreach (var flow in vm.State.Program.Flow.Where(f => f.Kind == FlowKind.RenderBillboard))
+        foreach (var flow in vm.State.Program.Flow.Where(f => f.Kind == FlowKind.RenderSprite))
         {
             var settings = vm.State.RendererSettings.GetValueOrDefault(flow.Id) ?? new GpuRendererSettings();
             BindingsPanel.Children.Add(new TextBlock

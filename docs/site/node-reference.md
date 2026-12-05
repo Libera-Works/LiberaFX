@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Flexible Plane Draw](flexible-plane-d
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 309 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 310 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -54,7 +54,7 @@ This reference covers 309 built-in authoring definitions. Some typed variants ar
   - [Ribbon (2)](#family-group-flexible-plane)
   - [Emitters (15)](#family-group-emitters)
   - [CPU Particles (56)](#family-group-cpu-particles)
-  - [GPU (1)](#family-2)
+  - [GPU (2)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
   - [Debug (Preview Only) (2)](#family-1)
@@ -3129,6 +3129,14 @@ This reference covers 309 built-in authoring definitions. Some typed variants ar
 - **Outputs:** None
 - **Settings and defaults:**
   - GPU workspace `gpuState` (`gpuState`): `{}`
+
+<span id="node-gpuparticlespriterenderer"></span>
+#### GPU Sprite Renderer
+
+`GpuParticleSpriteRenderer` — Draws the GPU Particle's sprite flow step. Its Render Graph is compiled to GPU bytecode and evaluated for every live particle in each view; the default graph faces the camera.
+
+- **Inputs:** None
+- **Outputs:** None
 
 
 <span id="category-tools"></span>

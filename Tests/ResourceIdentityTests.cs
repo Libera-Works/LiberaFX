@@ -570,7 +570,7 @@ internal static class ResourceIdentityTests
             {
                 Version = 3, Capacity = 64, SharedTopology = new(sharedTopologyId, "Topology"),
                 Flow = [state.Program.Flow[0], state.Program.Flow[1], renderer with { TopologyId = sharedTopologyId },
-                    new FlowStep { Id = "sprite", Kind = FlowKind.RenderBillboard, RendererId = Guid.NewGuid(), TopologyId = sharedTopologyId }]
+                    new FlowStep { Id = "sprite", Kind = FlowKind.RenderSprite, RendererId = Guid.NewGuid(), TopologyId = sharedTopologyId }]
             }
         };
         foreach (var trail in new GpuRibbonTrailSettings?[] { null, gpuTrail })

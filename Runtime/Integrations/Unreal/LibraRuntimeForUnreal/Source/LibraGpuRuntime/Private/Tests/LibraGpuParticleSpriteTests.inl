@@ -82,16 +82,13 @@ bool FLibraGpuParticleSpriteTest::RunTest(const FString &parameters)
                     draw->VS.ParticleData = graph.CreateSRV(particles);
                     draw->VS.ViewProjection = FMatrix44f::Identity;
                     draw->VS.PreViewTranslation = FVector3f::ZeroVector;
-                    draw->VS.CameraRight = FVector3f(1, 0, 0);
-                    draw->VS.CameraUp = FVector3f(0, 1, 0);
-                    draw->VS.SizeScale = 1;
                     draw->PS.BillboardTexture = atlas;
                     draw->PS.TextureFlags = 0;
                     draw->PS.BillboardSampler = TStaticSamplerState<SF_Point>::GetRHI();
                     draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
                     AddLibraGpuBillboardRasterPass(graph, draw, FIntRect(0, 0, 64, 64), 1, GMaxRHIFeatureLevel,
                                                    TEXT("LibraGpu.SpriteProof"), ELibraGpuBillboardBlend::Alpha,
-                                                   nullptr, timeline, sample == 3 ? 0 : parts, true);
+                                                   LibraGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 1, 0), 1), timeline, sample == 3 ? 0 : parts, true);
                     FRHIGPUTextureReadback readback(TEXT("LibraGpu.SpriteProofReadback"));
                     AddEnqueueCopyPass(graph, &readback, target);
                     graph.Execute();

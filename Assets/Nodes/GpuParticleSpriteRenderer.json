@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4bd4dd75-24f0-42cd-8159-e09c364dd6b6",
+  "namespace": "LiberaFx",
+  "kind": "GpuParticleSpriteRenderer",
+  "name": "GPU Sprite Renderer",
+  "displayNameKey": "RenderGraph.Node.GpuSprite",
+  "descriptionKey": "RenderGraph.Help.GpuSprite",
+  "group": "GPU",
+  "groupNameKey": "Gpu.Group",
+  "rendererTarget": "Gpu",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [],
+  "parameters": [
+    {
+      "id": "flowId",
+      "name": "Flow step",
+      "type": "string",
+      "defaultValue": "",
+      "hidden": true
+    }
+  ],
+  "renderGraph": {
+    "outputs": [
+      {
+        "id": "position",
+        "name": "Position",
+        "displayNameKey": "RenderGraph.Output.Position",
+        "portType": "FloatX3",
+        "space": "Position",
+        "default": {
+          "particle": "position"
+        }
+      },
+      {
+        "id": "right",
+        "name": "Right",
+        "displayNameKey": "RenderGraph.Output.Right",
+        "portType": "FloatX3",
+        "space": "Direction",
+        "default": {
+          "value": [
+            1,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "id": "up",
+        "name": "Up",
+        "displayNameKey": "RenderGraph.Output.Up",
+        "portType": "FloatX3",
+        "space": "Direction",
+        "default": {
+          "value": [
+            0,
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "id": "size",
+        "name": "Size",
+        "displayNameKey": "RenderGraph.Output.Size",
+        "portType": "FloatX2",
+        "space": "Length",
+        "default": {
+          "particle": "size"
+        }
+      },
+      {
+        "id": "color",
+        "name": "Color",
+        "displayNameKey": "RenderGraph.Output.Color",
+        "portType": "Color",
+        "space": "None",
+        "default": {
+          "particle": "color"
+        }
+      }
+    ]
+  }
+}

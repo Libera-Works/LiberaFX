@@ -547,7 +547,7 @@ namespace LibraGpuPrivate
             }
             seenIds.Add(sourceId);
             const auto kind = index == 0 ? TEXT("Spawn") : index == 1 ? TEXT("Update") :
-                index == 2 ? TEXT("RenderRibbon") : TEXT("RenderBillboard");
+                index == 2 ? TEXT("RenderRibbon") : TEXT("RenderSprite");
             if (!stringIs(source, TEXT("kind"), kind) || !stringIs(compiled, TEXT("kind"), kind))
             {
                 return fail();

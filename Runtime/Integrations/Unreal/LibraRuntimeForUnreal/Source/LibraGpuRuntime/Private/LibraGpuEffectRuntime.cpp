@@ -1,4 +1,6 @@
 #include "LibraGpuEffectRuntime.h"
+#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/LbRenderGraph.h"
 #include "LibraGpuDeferredRetirement.h"
 #include "LibraGpuRibbonApprovalRegistry.h"
 #include "Gpu/LibraGpuRibbonPreviewApproval.h"
@@ -408,12 +410,14 @@ class FLibraGpuBillboardVS : public FGlobalShader
         SHADER_PARAMETER(uint32, SpriteEnabled)
         SHADER_PARAMETER(FMatrix44f, ViewProjection)
         SHADER_PARAMETER(FVector3f, PreViewTranslation)
-        SHADER_PARAMETER(FVector3f, CameraRight)
-        SHADER_PARAMETER(FVector3f, CameraUp)
-        SHADER_PARAMETER(float, SizeScale)
-        SHADER_PARAMETER(FVector4f, DrawRow0)
-        SHADER_PARAMETER(FVector4f, DrawRow1)
-        SHADER_PARAMETER(FVector4f, DrawRow2)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, RenderOutputs)
+        SHADER_PARAMETER(uint32, RenderStride)
+        SHADER_PARAMETER(FUintVector4, RenderSlots)
+        SHADER_PARAMETER(uint32, RenderColorSlot)
+        SHADER_PARAMETER(FVector4f, EffectToHost0)
+        SHADER_PARAMETER(FVector4f, EffectToHost1)
+        SHADER_PARAMETER(FVector4f, EffectToHost2)
+        SHADER_PARAMETER(float, UnitsPerMetre)
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
@@ -448,6 +452,140 @@ class FLibraGpuBillboardPS : public FGlobalShader
     }
 };
 
+// Evaluates a GPU renderer's Render Graph (Render-stage register packet) for one view.
+class FLibraGpuRenderGraphCS : public FGlobalShader
+{
+    DECLARE_GLOBAL_SHADER(FLibraGpuRenderGraphCS);
+    SHADER_USE_PARAMETER_STRUCT(FLibraGpuRenderGraphCS, FGlobalShader);
+    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LibraParticle>, Particles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, Instructions)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, Registers)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, RenderOutputs)
+        SHADER_PARAMETER(uint32, Capacity)
+        SHADER_PARAMETER(uint32, RegisterCount)
+        SHADER_PARAMETER(uint32, InstructionCount)
+        SHADER_PARAMETER(uint32, OutputStride)
+        SHADER_PARAMETER(float, Time)
+        SHADER_PARAMETER(float, SizeScale)
+        SHADER_PARAMETER_ARRAY(FVector4f, RenderRows, [8])
+    END_SHADER_PARAMETER_STRUCT()
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
+    {
+        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
+    }
+};
+IMPLEMENT_GLOBAL_SHADER(FLibraGpuRenderGraphCS, "/LibraGpu/Private/LibraGpuRenderGraph.usf", "MainCS", SF_Compute);
+
+/// Per-view inputs of a GPU renderer's Render Graph. View and Draw are row-major
+/// column-vector matrices in effect world space; EffectToHost converts the outputs.
+struct FLibraGpuRenderView
+{
+    const FLibraGpuFlowStep* Step = nullptr;
+    FMatrix44f View = FMatrix44f::Identity;
+    FMatrix44f Draw = FMatrix44f::Identity;
+    FMatrix44f EffectToHost = FMatrix44f::Identity;
+    float UnitsPerMetre = 1;
+    float SizeScale = 1;
+    float Time = 0;
+};
+
+/// Host camera (Unreal view) to the Render View matrix in effect space: columns Right, Up, Forward, Position.
+static FMatrix44f LibraGpuRenderViewMatrix(const FMatrix& inverseView, const FVector& origin,
+    const liberafx::CoordinateBasis* basis)
+{
+    const auto right = inverseView.GetUnitAxis(EAxis::X);
+    const auto up = inverseView.GetUnitAxis(EAxis::Y);
+    const auto forward = inverseView.GetUnitAxis(EAxis::Z);
+    double camera[16]{right.X, up.X, forward.X, origin.X, right.Y, up.Y, forward.Y, origin.Y,
+        right.Z, up.Z, forward.Z, origin.Z, 0, 0, 0, 1};
+    if (basis)
+    {
+        // Same conversion as the CPU Render Graph: host camera with Unreal axes (X forward, Y right, Z up).
+        const double host[16]{forward.X, right.X, up.X, origin.X, forward.Y, right.Y, up.Y, origin.Y,
+            forward.Z, right.Z, up.Z, origin.Z, 0, 0, 0, 1};
+        double converted[16]{};
+        if (liberafx::renderViewFromHost(*basis, host, converted) == liberafx::Result::Ok)
+            FMemory::Memcpy(camera, converted, sizeof(camera));
+    }
+    auto matrix = FMatrix44f::Identity;
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) matrix.M[row][column] = float(camera[row * 4 + column]);
+    return matrix;
+}
+
+/// Default Sprite Render Graph (GpuRenderKernel.DefaultSprite) for the built-in diagnostic draws.
+static const FLibraGpuFlowStep& LibraGpuDiagnosticSpriteStep()
+{
+    static const FLibraGpuFlowStep step = []
+    {
+        FLibraGpuFlowStep value;
+        value.Kind = TEXT("RenderSprite");
+        FBase64::Decode(FString(
+        TEXT("TEdQSwEAAABAAAAAJgAAACEAAAACAAAAUAAAADAAAAAYgzueqtF0GbMJJcfr9xzRAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAA////")
+        TEXT("////////////BQAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAP///////////////wAA")
+        TEXT("AAAAAAAA/////wAAgD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQAAAAIAAAAAAAAA//////////8AAAAAAAAAAP////8A")
+        TEXT("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEAAAADAAAAAAAAAP//////////AAAAAAEAAAD/////AAAAAAAAAAAAAAAA")
+        TEXT("AAAAAAAAAAAAAAAAAAAAAAAAAAARAAAABAAAAAAAAAD//////////wAAAAACAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+        TEXT("AAAAAAAAAAAADgAAAAUAAAACAAAAAwAAAAQAAAAGAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA")
+        TEXT("AAAGAAAA////////////////BgAAABEAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhAAAABwAAAAYAAAAF")
+        TEXT("AAAA/////wAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAgAAAD///////////////8GAAAA")
+        TEXT("EgAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACEAAAAJAAAACAAAAAUAAAD/////AAAAAAAAAAD/////AAAA")
+        TEXT("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAACgAAAP///////////////wYAAAATAAAA/////wAAAAAAAAAAAAAAAAAA")
+        TEXT("AAAAAAAAAAAAAAAAAAAAAAAAIQAAAAsAAAAKAAAABQAAAP////8AAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+        TEXT("AAAAAAAAAA4AAAAMAAAABwAAAAkAAAALAAAABQAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAA")
+        TEXT("DQAAAP///////////////wYAAAANAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQAAAA4AAAANAAAA////")
+        TEXT("//////8AAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAPAAAA////////////////BgAAAA4A")
+        TEXT("AAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARAAAAEAAAAA8AAAD//////////wAAAAAAAAAA/////wAAAAAA")
+        TEXT("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAABEAAAD///////////////8GAAAADwAAAP////8AAAAAAAAAAAAAAAAAAAAA")
+        TEXT("AAAAAAAAAAAAAAAAAAAAABEAAAASAAAAEQAAAP//////////AAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+        TEXT("AAAAAAAOAAAAEwAAAA4AAAAQAAAAEgAAAAUAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAABQA")
+        TEXT("AAD///////////////8GAAAADQAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEAAAAVAAAAFAAAAP//////")
+        TEXT("////AAAAAAEAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAFgAAAP///////////////wYAAAAOAAAA")
+        TEXT("/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQAAABcAAAAWAAAA//////////8AAAAAAQAAAP////8AAAAAAAAA")
+        TEXT("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAYAAAA////////////////BgAAAA8AAAD/////AAAAAAAAAAAAAAAAAAAAAAAA")
+        TEXT("AAAAAAAAAAAAAAAAAAARAAAAGQAAABgAAAD//////////wAAAAABAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+        TEXT("AAAADgAAABoAAAAVAAAAFwAAABkAAAAFAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAbAAAA")
+        TEXT("////////////////BAAAAAMAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAHAAAAP//////////////")
+        TEXT("/wAAAAAVAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB0AAAD///////////////8AAAAAAAAAAP//")
+        TEXT("//8AAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUAAAAeAAAAHAAAAB0AAAD/////AAAAAAAAAAD/////AAAAAAAAAAAA")
+        TEXT("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAHwAAABsAAAAeAAAA/////wQAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAA")
+        TEXT("AAAAAAAAAAAAAAAAAQAAACAAAAD///////////////8GAAAAAgAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+        TEXT("ABIAAAD/////DAAAAP//////////BQAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASAAAA/////xMA")
+        TEXT("AAD//////////wUAAAADAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEgAAAP////8aAAAA//////////8F")
+        TEXT("AAAABgAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIAAAD/////HwAAAP//////////BAAAAAkAAAD/////")
+        TEXT("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASAAAA/////yAAAAD//////////wYAAAALAAAA/////wAAAAAAAAAAAAAA")
+        TEXT("AAAAAAAAAAAAAAAAAAAAAAAAAAAA")), value.RenderPacket);
+        value.RenderStride = 15;
+        value.RenderPositionSlot = 0;
+        value.RenderRightSlot = 3;
+        value.RenderUpSlot = 6;
+        value.RenderSizeSlot = 9;
+        value.RenderColorSlot = 11;
+        return value;
+    }();
+    return step;
+}
+
+/// Diagnostic view whose camera right/up are the given Unreal axes, in Unreal world space.
+static FLibraGpuRenderView LibraGpuDiagnosticView(const FVector3f& right, const FVector3f& up, float sizeScale,
+    const FMatrix44f& draw = FMatrix44f::Identity, const FLibraGpuFlowStep* step = nullptr)
+{
+    FLibraGpuRenderView render;
+    render.Step = step && !step->RenderPacket.IsEmpty() ? step : &LibraGpuDiagnosticSpriteStep();
+    const auto forward = FVector3f::CrossProduct(right, up);
+    for (auto row = 0; row < 3; ++row)
+    {
+        render.View.M[row][0] = right[row];
+        render.View.M[row][1] = up[row];
+        render.View.M[row][2] = forward[row];
+        render.View.M[row][3] = 0;
+    }
+    render.Draw = draw;
+    render.SizeScale = sizeScale;
+    return render;
+}
+
 IMPLEMENT_GLOBAL_SHADER(FLibraGpuBillboardVS, "/LibraGpu/Private/LibraGpuBillboard.usf", "MainVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLibraGpuBillboardPS, "/LibraGpu/Private/LibraGpuBillboard.usf", "MainPS", SF_Pixel);
 
@@ -468,8 +606,8 @@ static auto RegisterLibraGpuSelectedConsumer(
 static void AddLibraGpuBillboardRasterPass(FRDGBuilder &graph, FLibraGpuBillboardPassParameters *parameters,
                                            FIntRect rect, int32 count, ERHIFeatureLevel::Type featureLevel,
                                            const TCHAR *profileName,
-                                           ELibraGpuBillboardBlend blend = ELibraGpuBillboardBlend::Alpha,
-                                           const FMatrix44f *drawTransform = nullptr,
+                                           ELibraGpuBillboardBlend blend,
+                                           const FLibraGpuRenderView &render,
                                            FRDGBufferRef spriteBuffer = nullptr, uint32 spriteParts = 1,
                                            bool spriteEnabled = false,
                                            TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe> consumer = nullptr)
@@ -498,11 +636,62 @@ static void AddLibraGpuBillboardRasterPass(FRDGBuilder &graph, FLibraGpuBillboar
     }
     parameters->VS.SpriteData = graph.CreateSRV(spriteBuffer);
     parameters->VS.SpriteEnabled = spriteEnabled ? 1u : 0u;
-    auto matrix = drawTransform ? *drawTransform : FMatrix44f::Identity;
-    parameters->VS.DrawRow0 = FVector4f(matrix.M[0][0], matrix.M[0][1], matrix.M[0][2], matrix.M[0][3]);
-    parameters->VS.DrawRow1 = FVector4f(matrix.M[1][0], matrix.M[1][1], matrix.M[1][2], matrix.M[1][3]);
-    parameters->VS.DrawRow2 = FVector4f(matrix.M[2][0], matrix.M[2][1], matrix.M[2][2], matrix.M[2][3]);
     auto shaderMap = GetGlobalShaderMap(featureLevel);
+    // The Render Graph decides position, axes, size and colour per view; without it nothing is drawn.
+    const auto* step = render.Step;
+    if (!step || step->RenderPacket.Num() < 64 || step->RenderStride <= 0 || count <= 0 || !parameters->VS.ParticleData)
+    {
+        return;
+    }
+    const auto word = [&](int32 offset)
+    {
+        return uint32(step->RenderPacket[offset]) | uint32(step->RenderPacket[offset + 1]) << 8 |
+            uint32(step->RenderPacket[offset + 2]) << 16 | uint32(step->RenderPacket[offset + 3]) << 24;
+    };
+    const auto registerCount = word(16);
+    const auto instructionCount = word(12);
+    if (registerCount == 0 || uint64(count) * registerCount * 16ull > 1024ull * 1024 * 1024)
+    {
+        return;
+    }
+    {
+        RDG_EVENT_SCOPE(graph, "LibraGpu.RenderGraph");
+        auto program = CreateStructuredBuffer(graph, TEXT("LibraGpu.RenderGraphProgram"), 16,
+            step->RenderPacket.Num() / 16, step->RenderPacket.GetData(), step->RenderPacket.Num());
+        auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(count) * registerCount),
+            TEXT("LibraGpu.RenderGraphRegisters"));
+        auto outputs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(count) * uint32(step->RenderStride)),
+            TEXT("LibraGpu.RenderGraphOutputs"));
+        AddClearUAVFloatPass(graph, graph.CreateUAV(outputs), 0.0f);
+        auto evaluate = graph.AllocParameters<FLibraGpuRenderGraphCS::FParameters>();
+        evaluate->Particles = parameters->VS.ParticleData;
+        evaluate->Instructions = graph.CreateSRV(program);
+        evaluate->Registers = graph.CreateUAV(registers);
+        evaluate->RenderOutputs = graph.CreateUAV(outputs);
+        evaluate->Capacity = uint32(count);
+        evaluate->RegisterCount = registerCount;
+        evaluate->InstructionCount = instructionCount;
+        evaluate->OutputStride = uint32(step->RenderStride);
+        evaluate->Time = render.Time;
+        evaluate->SizeScale = render.SizeScale;
+        for (auto row = 0; row < 4; ++row)
+        {
+            evaluate->RenderRows[row] = FVector4f(render.View.M[row][0], render.View.M[row][1], render.View.M[row][2], render.View.M[row][3]);
+            evaluate->RenderRows[row + 4] = FVector4f(render.Draw.M[row][0], render.Draw.M[row][1], render.Draw.M[row][2], render.Draw.M[row][3]);
+        }
+        TShaderMapRef<FLibraGpuRenderGraphCS> evaluator(shaderMap);
+        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.RenderGraph", profileName), evaluator, evaluate,
+            FIntVector(FMath::DivideAndRoundUp(count, 64), 1, 1));
+        parameters->VS.RenderOutputs = graph.CreateSRV(outputs);
+    }
+    parameters->VS.RenderStride = uint32(step->RenderStride);
+    parameters->VS.RenderSlots = FUintVector4(step->RenderPositionSlot, step->RenderRightSlot, step->RenderUpSlot, step->RenderSizeSlot);
+    parameters->VS.RenderColorSlot = uint32(step->RenderColorSlot);
+    const auto& host = render.EffectToHost;
+    parameters->VS.EffectToHost0 = FVector4f(host.M[0][0], host.M[0][1], host.M[0][2], host.M[0][3]);
+    parameters->VS.EffectToHost1 = FVector4f(host.M[1][0], host.M[1][1], host.M[1][2], host.M[1][3]);
+    parameters->VS.EffectToHost2 = FVector4f(host.M[2][0], host.M[2][1], host.M[2][2], host.M[2][3]);
+    parameters->VS.UnitsPerMetre = render.UnitsPerMetre;
     parameters->VS.ExpectedSelector = LibraGpuSelectedSelector(consumer);
     if (parameters->VS.ExpectedSelector == 0)
     {
@@ -1124,6 +1313,24 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
     TArray<FLibraGpuRenderTexture> Textures;
     bool bCanonicalSimulation = false;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
+    // Effect world space for Render Graphs. Without a basis (standalone use) effect space is Unreal world space.
+    bool bHasRenderBasis = false;
+    liberafx::CoordinateBasis RenderBasis{};
+    FMatrix44f EffectToHost = FMatrix44f::Identity;
+    float UnitsPerMetre = 1;
+    FLibraGpuRenderView RenderView(const FSceneView& view, const FLibraGpuFlowStep& step) const
+    {
+        FLibraGpuRenderView render;
+        render.Step = &step;
+        render.View = LibraGpuRenderViewMatrix(view.ViewMatrices.GetInvViewMatrix(), view.ViewMatrices.GetViewOrigin(),
+            bHasRenderBasis ? &RenderBasis : nullptr);
+        render.Draw = EffectToHost.Inverse() * DrawTransform;
+        render.EffectToHost = EffectToHost;
+        render.UnitsPerMetre = UnitsPerMetre;
+        render.SizeScale = step.SizeScale;
+        render.Time = view.Family ? float(view.Family->Time.GetWorldTimeSeconds()) : 0.0f;
+        return render;
+    }
     TMap<FString, TRefCountPtr<FRDGPooledBuffer>> SpriteBuffers;
     FRDGBufferRef SpriteBuffer(FRDGBuilder &graph, const FLibraGpuFlowStep &step)
     {
@@ -2309,7 +2516,7 @@ public:
         auto particles = resourceOwner->Particles ? graph.RegisterExternalBuffer(resourceOwner->Particles) : nullptr;
         for (const auto& step : State->Flow)
         {
-            if (!particles || step.Kind != TEXT("RenderBillboard") || !State->Textures.IsValidIndex(step.Index) ||
+            if (!particles || step.Kind != TEXT("RenderSprite") || !State->Textures.IsValidIndex(step.Index) ||
                 !State->Textures[step.Index].GetTexture()) continue;
             auto parameters = graph.AllocParameters<FLibraGpuBillboardPassParameters>();
             parameters->VS.ParticleData = graph.CreateSRV(particles);
@@ -2320,9 +2527,6 @@ public:
             }
             parameters->VS.ViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix());
             parameters->VS.PreViewTranslation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
-            parameters->VS.CameraRight = FVector3f(view.ViewMatrices.GetInvViewMatrix().GetUnitAxis(EAxis::X));
-            parameters->VS.CameraUp = FVector3f(view.ViewMatrices.GetInvViewMatrix().GetUnitAxis(EAxis::Y));
-            parameters->VS.SizeScale = step.SizeScale;
             parameters->PS.BillboardTexture = State->Textures[step.Index].GetTexture();
             parameters->PS.TextureFlags = State->Textures[step.Index].bGenerated ? (State->Textures[step.Index].bGeneratedStraight ? 0u : State->Textures[step.Index].bGeneratedFields ? 2u : 3u) : 0u;
             const auto* material = State->RendererMaterials.Find(step.Id);
@@ -2342,7 +2546,7 @@ public:
             parameters->PS.BillboardSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
             parameters->PS.RenderTargets[0] = FRenderTargetBinding(output.Texture, ERenderTargetLoadAction::ELoad);
             AddLibraGpuBillboardRasterPass(graph, parameters, output.ViewRect, State->Capacity, view.GetFeatureLevel(),
-                                           *State->ProfileName, step.BillboardBlend, &State->DrawTransform,
+                                           *State->ProfileName, step.BillboardBlend, State->RenderView(view, step),
                                            State->SpriteBuffer(graph, step),
                                            step.bSpriteAnimation ? step.SpritePartCount : 1, step.bSpriteAnimation, consumer);
         }
@@ -2579,6 +2783,41 @@ void ULibraGpuEffectRuntime::InvalidateParticleScope()
     if (State) State->ScopeEpoch->invalidate();
 }
 
+bool ULibraGpuEffectRuntime::SetRenderBasis(const liberafx::CoordinateBasis& basis)
+{
+    check(IsInGameThread());
+    if (!liberafx::validCoordinateBasis(basis))
+    {
+        LastError = TEXT("The Render Graph coordinate basis is invalid.");
+        return false;
+    }
+    double lanes[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    if (liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::CanonicalDrawTransform, true, lanes, 16, lanes) !=
+        liberafx::Result::Ok)
+    {
+        LastError = TEXT("The Render Graph coordinate basis cannot convert effect space.");
+        return false;
+    }
+    auto effectToHost = FMatrix44f::Identity;
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) effectToHost.M[row][column] = float(lanes[row * 4 + column]);
+    RenderBasis = basis;
+    bHasRenderBasis = true;
+    RenderEffectToHost = effectToHost;
+    if (State)
+    {
+        auto state = State;
+        ENQUEUE_RENDER_COMMAND(LibraGpuSetRenderBasis)([state, basis, effectToHost](FRHICommandListImmediate&)
+        {
+            state->bHasRenderBasis = true;
+            state->RenderBasis = basis;
+            state->EffectToHost = effectToHost;
+            state->UnitsPerMetre = float(basis.unitsPerMetre);
+        });
+    }
+    return true;
+}
+
 bool ULibraGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, bool connected)
 {
     if ((!State || !State->PrivateGpuRibbonPlayback.load() || !State->bCanonicalSimulation) && RejectSelectedMutation()) return false;
@@ -2716,6 +2955,13 @@ bool ULibraGpuEffectRuntime::ResetEffect()
         state->Kernels = Effect->GetKernels();
         state->Flow = Effect->GetFlow();
         state->DrawTransform = DrawTransform;
+        if (bHasRenderBasis)
+        {
+            state->bHasRenderBasis = true;
+            state->RenderBasis = RenderBasis;
+            state->EffectToHost = RenderEffectToHost;
+            state->UnitsPerMetre = float(RenderBasis.unitsPerMetre);
+        }
         for (const auto& texture : Effect->GetTextures())
         {
             FLibraGpuRenderTexture binding;
@@ -3117,15 +3363,14 @@ bool ULibraGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
         draw->VS.ViewProjection = FMatrix44f(FPlane4f(.008f, 0, 0, 0), FPlane4f(0, .008f, 0, 0),
             FPlane4f(0, 0, 0, 0), FPlane4f(0, 0, .5f, 1));
         draw->VS.PreViewTranslation = FVector3f::ZeroVector;
-        draw->VS.CameraRight = FVector3f(1, 0, 0);
-        draw->VS.CameraUp = FVector3f(0, 1, 0);
-        draw->VS.SizeScale = state->Flow.Last().SizeScale;
         draw->PS.BillboardTexture = state->Textures[0].GetTexture();
         draw->PS.TextureFlags = 3;
         draw->PS.BillboardSampler = TStaticSamplerState<SF_Bilinear>::GetRHI();
         draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
         AddLibraGpuBillboardRasterPass(graph, draw, FIntRect(0, 0, 128, 128), state->Capacity, GMaxRHIFeatureLevel,
-                                       TEXT("LibraGpu.GeneratedConsumer"), state->Flow.Last().BillboardBlend, nullptr,
+                                       TEXT("LibraGpu.GeneratedConsumer"), state->Flow.Last().BillboardBlend,
+                                       LibraGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 1, 0), state->Flow.Last().SizeScale,
+                                           FMatrix44f::Identity, &state->Flow.Last()),
                                        state->SpriteBuffer(graph, state->Flow.Last()),
                                        state->Flow.Last().bSpriteAnimation ? state->Flow.Last().SpritePartCount : 1,
                                        state->Flow.Last().bSpriteAnimation, consumer);
@@ -3842,16 +4087,13 @@ bool FLibraGpuBillboardReadbackTest::RunTest(const FString& parameters)
             draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->Particles));
             draw->VS.ViewProjection = FMatrix44f::Identity;
             draw->VS.PreViewTranslation = FVector3f::ZeroVector;
-            draw->VS.CameraRight = FVector3f(1, 0, 0);
-            draw->VS.CameraUp = FVector3f(0, 1, 0);
-            draw->VS.SizeScale = 1;
             draw->PS.BillboardTexture = GWhiteTexture->TextureRHI;
             draw->PS.TextureFlags = 0;
             draw->PS.BillboardSampler = TStaticSamplerState<SF_Bilinear>::GetRHI();
             draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
             AddLibraGpuBillboardRasterPass(graph, draw, FIntRect(0, 0, 32, 32), 1,
                 GMaxRHIFeatureLevel, TEXT("LibraGpu.TestBillboards"),
-                ELibraGpuBillboardBlend::Alpha, &drawTransform);
+                ELibraGpuBillboardBlend::Alpha, LibraGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 1, 0), 1, drawTransform));
             AddEnqueueCopyPass(graph, &readback, target);
             graph.Execute();
             if (!WaitForLibraGpuReadback(commandList, readback))
@@ -4126,15 +4368,13 @@ bool FLibraGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
                 FPlane4f(1, 0, 0, 0), FPlane4f(0, 0, 0, 1),
                 FPlane4f(0, 1, 0, 0), FPlane4f(0, 0, 100, 200));
             draw->VS.PreViewTranslation = FVector3f::ZeroVector;
-            draw->VS.CameraRight = FVector3f(1, 0, 0);
-            draw->VS.CameraUp = FVector3f(0, 0, 1);
-            draw->VS.SizeScale = sizeScale;
             draw->PS.BillboardTexture = state->Textures[0].GetTexture();
             draw->PS.TextureFlags = 0;
             draw->PS.BillboardSampler = TStaticSamplerState<SF_Bilinear>::GetRHI();
             draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
             AddLibraGpuBillboardRasterPass(graph, draw, FIntRect(0, 0, 128, 128), state->Capacity,
-                GMaxRHIFeatureLevel, TEXT("LibraGpu.TestStarter"), blend);
+                GMaxRHIFeatureLevel, TEXT("LibraGpu.TestStarter"), blend,
+                LibraGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 0, 1), sizeScale));
             AddEnqueueCopyPass(graph, &readback, target);
             graph.Execute();
             if (!WaitForLibraGpuReadback(commandList, readback))
@@ -4253,15 +4493,13 @@ bool FLibraGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
                 draw->VS.SelectedSelector = graph.CreateSRV(graph.RegisterExternalBuffer(committed->Owner->FrameSelector));
                 draw->VS.ViewProjection = FMatrix44f::Identity;
                 draw->VS.PreViewTranslation = FVector3f::ZeroVector;
-                draw->VS.CameraRight = FVector3f(1, 0, 0); draw->VS.CameraUp = FVector3f(0, 1, 0);
-                draw->VS.SizeScale = 1;
                 draw->PS.PixelCount = 0; draw->PS.TextureFlags = 0;
                 draw->PS.BillboardTexture = GWhiteTexture->TextureRHI;
                 draw->PS.BillboardSampler = TStaticSamplerState<SF_Point>::GetRHI();
                 draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
                 AddLibraGpuBillboardRasterPass(graph, draw, FIntRect(0, 0, 4, 4), selectedState->Capacity,
                     GMaxRHIFeatureLevel, TEXT("LibraGpu.SelectedConsumer"), ELibraGpuBillboardBlend::Alpha,
-                    nullptr, nullptr, 1, false, lease);
+                    LibraGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 1, 0), 1), nullptr, 1, false, lease);
                 TRefCountPtr<IPooledRenderTarget> retainedTarget;
                 graph.QueueTextureExtraction(target, &retainedTarget);
                 graph.Execute();

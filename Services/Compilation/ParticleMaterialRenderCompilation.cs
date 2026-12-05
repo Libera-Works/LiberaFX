@@ -115,7 +115,7 @@ internal static class ParticleMaterialRenderCompilation
         foreach (var node in nodes.Values.Where(n => GpuParticleEditorService.IsGpu(n.Kind)))
         {
             var state = GpuParticleEditorService.ReadState(node);
-            foreach (var flow in state.Program.Flow.Where(f => f.Kind == LibraGpu.Core.FlowKind.RenderBillboard))
+            foreach (var flow in state.Program.Flow.Where(f => f.Kind == LibraGpu.Core.FlowKind.RenderSprite))
             {
                 var bindings = ParticleMaterialBindings.Read(node.Parameters, flow.Id);
                 if (bindings.Count == 0) continue;

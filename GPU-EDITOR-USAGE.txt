@@ -2,7 +2,7 @@ GPU Particle authoring workspace
 ===============================
 Add GPU Particle from the CPU graph palette. Double-click its header/body to
 open the dedicated mode without replacing dock layouts, documents or history.
-The top-down ordered flow has Spawn, Update and RenderBillboard steps. Open a
+The top-down ordered flow has Spawn, Update and RenderSprite steps. Open a
 kernel by double-clicking its flow card or clicking Open kernel.
 
 Visual editing: choose an operation and result type in the GPU-only palette.

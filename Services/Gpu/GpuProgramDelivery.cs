@@ -15,7 +15,8 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProceduralMaterial = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<object>? Materials = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<object>? Textures = null,
-    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<object>? Inputs = null);
+    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<object>? Inputs = null,
+    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GpuRenderProgram? RenderGraph = null);
 public sealed record GpuProgramDelivery(
     long ProgramSequence, Guid NodeId, string CanonicalJson, GpuExportMetadata Metadata,
     string ShaderSource, IReadOnlyList<GpuKernelPacket> RegisterKernels,
@@ -217,7 +218,7 @@ public static class GpuProgramDeliveryService
             {
                 RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unity);
             }
-            return CreateDelivery(node.Id, state, compiled, programSequence, format);
+            return CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence, format);
         }).ToArray();
     }
 
@@ -291,7 +292,7 @@ public static class GpuProgramDeliveryService
         var generatedBindings = states.Any(item => item.State.Fluid2D is null && item.State.GeneratedResources is { Count: > 0 });
         var consumers = states.Where(item => item.State.Fluid2D is null)
             .SelectMany(item => (item.State.GeneratedResources ?? []).Where(pair => (pair.Value.OutputId is "DyeOutput" or "ColorOutput") &&
-                item.State.Program.Flow.Any(flow => flow.Kind == FlowKind.RenderBillboard && flow.Resource == pair.Key)).Select(pair => pair.Value))
+                item.State.Program.Flow.Any(flow => flow.Kind == FlowKind.RenderSprite && flow.Resource == pair.Key)).Select(pair => pair.Value))
             .Select(reference => reference.ProducerNodeId).ToHashSet();
         foreach (var binding in drawBindings)
             consumers.Add(binding.ProducerNodeId);
@@ -326,7 +327,7 @@ public static class GpuProgramDeliveryService
             var materialSource = materialEdge is not null ? flatNodes[materialEdge.SourceNodeId] : null;
             var drawMaterials = materialSource is not null && GraphNodeDefinition.Find(materialSource.Kind)?.TypeName == "EngineMaterial"
                 ? ReadMaterialBindings(materialSource, resources, flatNodes, flatIncoming) : null;
-            var unreal = CreateDelivery(node.Id, state, compiled, programSequence, ShaderFormat.Usf,
+            var unreal = CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence, ShaderFormat.Usf,
                 proceduralTexture, proceduralMaterial, drawMaterials, node.Parameters);
             var unityShader = compiled.EmitUnityCompute();
             var dynamicRate = flatIncoming[node.Id].Any(edge => edge.TargetPortId == "spawnRate");
@@ -437,7 +438,7 @@ public static class GpuProgramDeliveryService
             : new GpuDrawMaterialData(materials, textures, inputs);
     }
 
-    private static GpuProgramDelivery CreateDelivery(Guid nodeId, GpuEditorState state,
+    private static GpuProgramDelivery CreateDelivery(Guid nodeId, GraphSnapshot? child, GpuEditorState state,
         CompiledGpuProgram compiled, long programSequence, ShaderFormat format,
         Guid? proceduralTexture = null, Guid? proceduralMaterial = null,
         GpuDrawMaterialData? drawMaterials = null, IReadOnlyList<NodeParameterSnapshot>? nodeParameters = null)
@@ -449,30 +450,37 @@ public static class GpuProgramDeliveryService
             ShaderFormat.UnityCompute => compiled.EmitUnityCompute(),
             _ => throw new ArgumentException("Unsupported shader format.")
         };
-        var rendererBindings = state.Program.Flow.Where(f => f.Kind == FlowKind.RenderBillboard).Select(f =>
+        // A GPU Particle built in code (samples, tools) gets the default Render Graph for any sprite
+        // step without a renderer node, exactly as the editor creates it.
+        child = GpuRenderGraph.Synchronize(child, state, nodeId);
+        var rendererBindings = state.Program.Flow.Where(f => f.Kind == FlowKind.RenderSprite).Select(f =>
         {
             var settings = state.RendererSettings.GetValueOrDefault(f.Id) ?? new GpuRendererSettings();
             var sprite=settings.SpriteAnimationEnabled ? ParticleSpriteAnimation.Compile(settings.SpriteAnimation,settings.SpriteComposition) : null;
             sprite?.ValidateGpuPrecision();
             var hasMaterials = drawMaterials?.Materials.Length > 0;
-            return new GpuRendererBinding(f.Id, "builtin:billboard", settings.Material, settings.SizeScale,
+            // Every sprite renderer draws through its Render Graph; there is no camera-facing fallback.
+            var renderer = GpuRenderGraph.Renderer(child, f.Id) ?? throw new InvalidDataException(
+                $"GPU sprite step '{f.Id}' of node '{nodeId:D}' has no GPU Sprite Renderer with a Render Graph.");
+            var renderGraph = GpuRenderGraph.Compile(renderer, state);
+            return new GpuRendererBinding(f.Id, "builtin:sprite", settings.Material, settings.SizeScale,
                 sprite,
                 proceduralTexture,
                 proceduralMaterial is { } material && ParticleMaterialBindings.Read(nodeParameters, f.Id).Count > 0
                     ? ParticleMaterialRenderCompilation.MaterialId(nodeId, f.Id, material) : proceduralMaterial,
                 hasMaterials ? drawMaterials!.Materials : null,
                 drawMaterials?.Textures.Length > 0 ? drawMaterials.Textures : null,
-                drawMaterials?.Inputs.Length > 0 ? drawMaterials.Inputs : null);
+                drawMaterials?.Inputs.Length > 0 ? drawMaterials.Inputs : null,
+                renderGraph);
         }).ToArray();
-        if (rendererBindings.Length != state.Program.Flow.Count(f => f.Kind == FlowKind.RenderBillboard) ||
+        if (rendererBindings.Length != state.Program.Flow.Count(f => f.Kind == FlowKind.RenderSprite) ||
             rendererBindings.Any(binding => !double.IsFinite(binding.SizeScale) || binding.SizeScale <= 0 ||
                 binding.SizeScale > 10000 ||
                 (binding.Materials is null &&
                  binding.Material is not ("builtin:unlit-alpha" or "builtin:unlit-additive" or "builtin:procedural-material" or "builtin:procedural-texture"))))
             throw new InvalidDataException($"GPU renderer bindings for node '{nodeId:D}' are invalid.");
-        var bindingsVersion = rendererBindings.Any(r => r.ProceduralTexture is not null || r.ProceduralMaterial is not null || r.Materials is not null)
-            ? 3
-            : rendererBindings.Any(r => r.SpriteAnimation is not null) ? 2 : 1;
+        // Version 5: every binding is "builtin:sprite" and carries its compiled Render Graph (4 is the private Ribbon carrier).
+        const int bindingsVersion = 5;
         return new GpuProgramDelivery(programSequence, nodeId, compiled.CanonicalJson,
             compiled.GetExportMetadata(format), shader.Text,
             compiled.RegisterKernels.Select(k => new GpuKernelPacket(k.KernelId, k.Stage,

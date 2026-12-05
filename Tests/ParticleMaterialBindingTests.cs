@@ -140,7 +140,7 @@ internal static class ParticleMaterialBindingTests
         CheckPackage(SpawnableGroupPackage.Compile(snapshot));
         var state = new GpuEditorState();
         state = state with { ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
-        var flow = state.Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderBillboard);
+        var flow = state.Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderSprite);
         var gpu = Node("GpuParticle", new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
             new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, links, flow.Id)));
         CheckPackage(SpawnableGroupPackage.Compile(new([material, gpu], [new(material.Id, gpu.Id, "proceduralMaterial", "value")])));
@@ -180,7 +180,7 @@ internal static class ParticleMaterialBindingTests
     {
         var state = new GpuEditorState();
         state = state with { ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
-        var flow = state.Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderBillboard);
+        var flow = state.Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderSprite);
         var gpu = Node("GpuParticle", new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
             new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(parameter, "Custom", 0, "XZ")], flow.Id)));
         var package = SpawnableGroupPackage.Compile(new([material, gpu], [new(material.Id, gpu.Id, "proceduralMaterial", "value")]));
@@ -266,7 +266,7 @@ internal static class ParticleMaterialBindingTests
             var field = fields.Single(f => f.Label == (typed ? op.ParameterName : $"Data{i:D2}"));
             return new ParticleMaterialBinding(op.Id, field.Attribute, field.Slot, field.Width == 4 ? "W" : "X");
         }).ToArray();
-        var flow = state.Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderBillboard);
+        var flow = state.Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderSprite);
         var material = Node("ProceduralMaterial", Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)));
         var gpu = Node("GpuParticle", Param("burstCount", "float", 2d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
             new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, links, flow.Id)));
@@ -313,16 +313,9 @@ internal static class ParticleMaterialBindingTests
             workspace.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "OpenRenderGraph" && Equals(b.Tag, flow))
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
-            Require(workspace.FindControl<Grid>("RenderGraphMock")!.IsVisible &&
-                !workspace.FindControl<ScrollViewer>("FlowScroll")!.IsVisible &&
+            Require(
                 GraphSnapshot.ContentEquals(beforePreview, graph.CreateSnapshot()),
-                "GPU Render Graph preview must not modify the graph.");
-            workspace.CloseRenderGraph();
-            window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
-            Require(!workspace.FindControl<Grid>("RenderGraphMock")!.IsVisible &&
-                workspace.FindControl<ScrollViewer>("FlowScroll")!.IsVisible &&
-                GraphSnapshot.ContentEquals(beforePreview, graph.CreateSnapshot()),
-                "Returning from GPU Render Graph must restore the unchanged Flow.");
+                "Every GPU sprite step offers its renderer's Render Graph without modifying the graph.");
             var source = Panel().GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ParticleMaterialSource" && Equals(c.Tag, parameter));
             Require(source.SelectedItem?.ToString() == "Data19", "GPU cards must show the authored custom name.");
             source.SelectedItem = source.Items.Cast<object>().Single(item => item.ToString() == "Data00");

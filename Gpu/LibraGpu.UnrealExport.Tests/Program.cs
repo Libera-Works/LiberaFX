@@ -32,7 +32,7 @@ Reject(() => UnrealGpuExporter.Compile(program, new Dictionary<string, string> {
 Reject(() => UnrealGpuExporter.Compile(program, new Dictionary<string, string> { ["billboardTexture"] = "not-a-path" }));
 Reject(() => UnrealGpuExporter.Compile(program, new Dictionary<string, string> { ["billboardTexture"] = "/Game/FX/T.T:Subobject" }));
 var whitePaths = new Dictionary<string, string> { ["billboardTexture"] = "builtin:white" };
-var renderId = compiled.Flow.Single(flow => flow.Kind == FlowKind.RenderBillboard).Id;
+var renderId = compiled.Flow.Single(flow => flow.Kind == FlowKind.RenderSprite).Id;
 var whiteBundle = UnrealGpuExporter.Compile(program, whitePaths,
     [new(renderId, Material: "builtin:unlit-additive", SizeScale: 100)]);
 var whiteJson = JsonNode.Parse(UnrealGpuExporter.Serialize(whiteBundle))!;

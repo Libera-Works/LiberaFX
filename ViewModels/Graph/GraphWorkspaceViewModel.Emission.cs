@@ -13,13 +13,27 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("Select an unlocked GPU Particle.");
         IReadOnlyList<NodeParameterSnapshot> parameters = [.. node.Parameters?.Where(p => p.Id != GpuParticleEditorService.ParameterId) ?? [],
             new(GpuParticleEditorService.ParameterId, "gpuState", state.Clone())];
+        child = GpuRenderGraph.Synchronize(child, GpuParticleEditorService.ReadState(parameters, node.Id), node.Id);
         ExecuteEdit(new SetEmissionStateCommand(node, node.ChildGraph!, child, node.Parameters, parameters));
+    }
+
+    /// <summary>
+    /// GPU renderers follow the sprite flow steps of the GPU state. When a state edit adds or
+    /// removes a sprite step, its renderer node changes in the same undoable edit.
+    /// </summary>
+    private bool TrySetGpuParametersWithRenderers(GraphNodeViewModel node, IReadOnlyList<NodeParameterSnapshot> parameters)
+    {
+        if (!GpuParticleEditorService.IsGpu(node.Definition.Kind) || node.ChildGraph is not { } child) return false;
+        var synchronized = GpuRenderGraph.Synchronize(child, GpuParticleEditorService.ReadState(parameters, node.Id), node.Id);
+        if (ReferenceEquals(synchronized, child)) return false;
+        ExecuteEdit(new SetEmissionStateCommand(node, child, synchronized, node.Parameters, parameters));
+        return true;
     }
 
     private sealed class SetEmissionStateCommand(GraphNodeViewModel node, GraphSnapshot before, GraphSnapshot after,
         IReadOnlyList<NodeParameterSnapshot>? oldParameters, IReadOnlyList<NodeParameterSnapshot> newParameters) : IUndoableCommand
     {
-        public string Description => "Edit emission";
+        public string Description => "Edit GPU Particle";
         public void Execute() { node.SetChildGraphValue(after); node.SetParametersValue(newParameters); }
         public void Undo() { node.SetChildGraphValue(before); node.SetParametersValue(oldParameters); }
     }

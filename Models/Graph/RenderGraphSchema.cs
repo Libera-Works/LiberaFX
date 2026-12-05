@@ -166,11 +166,15 @@ public static class RenderGraphSchema
     /// <summary>Why a node kind cannot be placed here, or null. Shared by the editor and validation.</summary>
     public static string? PlacementError(GraphNodeKind kind, bool insideRenderGraph)
     {
+        var definition = GraphNodeDefinition.Find(kind);
+        if (definition?.RendererTarget == "Gpu")
+        {
+            return "GPU renderers are added from the GPU Particle flow.";
+        }
         if (!insideRenderGraph)
         {
             return IsContextNode(kind) ? "Render Graph nodes can only be placed in a renderer's Render Graph." : null;
         }
-        var definition = GraphNodeDefinition.Find(kind);
         if (definition is null || definition.PortCategory == GraphPortCategory.Signal ||
             definition.InputPorts?.Any(port => port.Category == GraphPortCategory.Signal) == true ||
             definition.OutputPorts?.Any(port => port.Category == GraphPortCategory.Signal) == true)

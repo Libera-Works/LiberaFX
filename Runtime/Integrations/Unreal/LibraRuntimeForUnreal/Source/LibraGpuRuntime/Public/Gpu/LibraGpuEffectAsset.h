@@ -94,6 +94,29 @@ struct FLibraGpuFlowStep
 
     UPROPERTY()
     float SizeScale = 1;
+
+    // Compiled Render Graph of a RenderSprite step: Render-stage register packet and the
+    // float offsets of its Sprite contract outputs in the per-particle output row.
+    UPROPERTY()
+    TArray<uint8> RenderPacket;
+
+    UPROPERTY()
+    int32 RenderStride = 0;
+
+    UPROPERTY()
+    int32 RenderPositionSlot = 0;
+
+    UPROPERTY()
+    int32 RenderRightSlot = 0;
+
+    UPROPERTY()
+    int32 RenderUpSlot = 0;
+
+    UPROPERTY()
+    int32 RenderSizeSlot = 0;
+
+    UPROPERTY()
+    int32 RenderColorSlot = 0;
 };
 
 UCLASS(BlueprintType)

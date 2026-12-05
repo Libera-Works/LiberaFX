@@ -62,14 +62,21 @@ FString BillboardBundle()
         TEXT("\"textures\":[{\"id\":\"billboardTexture\",\"objectPath\":\"builtin:white\"}]"));
     return bundle.Replace(TEXT("\"flow\":[{\"kind\":\"Spawn\",\"kernelId\":\"spawn\"}]"),
         TEXT("\"flow\":[{\"kind\":\"Spawn\",\"kernelId\":\"spawn\"},")
-        TEXT("{\"id\":\"draw\",\"kind\":\"RenderBillboard\",\"resourceId\":\"billboardTexture\"}]"));
+        TEXT("{\"id\":\"draw\",\"kind\":\"RenderSprite\",\"resourceId\":\"billboardTexture\"}]"));
 }
 
 FString RendererBundle()
 {
+    // Default Sprite Render Graph (GpuRenderKernel.DefaultSprite) compiled by the frontend.
     return BillboardBundle().LeftChop(1) +
-        TEXT(",\"rendererBindingsVersion\":1,\"rendererBindings\":[{\"flowId\":\"draw\",")
-        TEXT("\"renderer\":\"builtin:billboard\",\"material\":\"builtin:unlit-additive\",\"sizeScale\":100}]}");
+        TEXT(",\"rendererBindingsVersion\":5,\"rendererBindings\":[{\"flowId\":\"draw\",")
+        TEXT("\"renderer\":\"builtin:sprite\",\"material\":\"builtin:unlit-additive\",\"sizeScale\":100,")
+        TEXT("\"renderGraph\":{\"base64\":\"TEdQSwEAAABAAAAAJgAAACEAAAACAAAAUAAAADAAAAAYgzueqtF0GbMJJcfr9xzRAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAA////////////////BQAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAP///////////////wAAAAAAAAAA/////wAAgD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQAAAAIAAAAAAAAA//////////8AAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEAAAADAAAAAAAAAP//////////AAAAAAEAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARAAAABAAAAAAAAAD//////////wAAAAACAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAAAUAAAACAAAAAwAAAAQAAAAGAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAGAAAA////////////////BgAAABEAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhAAAABwAAAAYAAAAFAAAA/////wAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAgAAAD///////////////8GAAAAEgAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACEAAAAJAAAACAAAAAUAAAD/////AAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAACgAAAP///////////////wYAAAATAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIQAAAAsAAAAKAAAABQAAAP////8AAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AAAAMAAAABwAAAAkAAAALAAAABQAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAADQAAAP///////////////wYAAAANAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQAAAA4AAAANAAAA//////////8AAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAPAAAA////////////////BgAAAA4AAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARAAAAEAAAAA8AAAD//////////wAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAABEAAAD///////////////8GAAAADwAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEAAAASAAAAEQAAAP//////////AAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAAEwAAAA4AAAAQAAAAEgAAAAUAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAABQAAAD///////////////8GAAAADQAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEAAAAVAAAAFAAAAP//////////AAAAAAEAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAFgAAAP///////////////wYAAAAOAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQAAABcAAAAWAAAA//////////8AAAAAAQAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAYAAAA////////////////BgAAAA8AAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARAAAAGQAAABgAAAD//////////wAAAAABAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAABoAAAAVAAAAFwAAABkAAAAFAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAbAAAA////////////////BAAAAAMAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAHAAAAP///////////////wAAAAAVAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB0AAAD///////////////8AAAAAAAAAAP////8AAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUAAAAeAAAAHAAAAB0AAAD/////AAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAHwAAABsAAAAeAAAA/////wQAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAACAAAAD///////////////8GAAAAAgAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIAAAD/////DAAAAP//////////BQAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASAAAA/////xMAAAD//////////wUAAAADAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEgAAAP////8aAAAA//////////8FAAAABgAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIAAAD/////HwAAAP//////////BAAAAAkAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASAAAA/////yAAAAD//////////wYAAAALAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"stride\":15,\"outputs\":[")
+        TEXT("{\"id\":\"position\",\"offset\":0,\"width\":3,\"space\":\"Position\"},")
+        TEXT("{\"id\":\"right\",\"offset\":3,\"width\":3,\"space\":\"Direction\"},")
+        TEXT("{\"id\":\"up\",\"offset\":6,\"width\":3,\"space\":\"Direction\"},")
+        TEXT("{\"id\":\"size\",\"offset\":9,\"width\":2,\"space\":\"Length\"},")
+        TEXT("{\"id\":\"color\",\"offset\":11,\"width\":4,\"space\":\"None\"}]}}]}");
 }
 }
 
@@ -138,18 +145,19 @@ bool FLibraGpuBuiltinBindingTest::RunTest(const FString& parameters)
     };
     reject(RendererBundle().Replace(TEXT("builtin:white"), TEXT("builtin:unknown")), TEXT("Unknown builtin GPU texture"));
     reject(RendererBundle().Replace(TEXT("builtin:unlit-additive"), TEXT("/Game/FX/M_Test.M_Test")), TEXT("native UE materials are not evaluated"));
-    reject(RendererBundle().Replace(TEXT("builtin:billboard"), TEXT("builtin:mesh")), TEXT("Unsupported GPU renderer"));
+    reject(RendererBundle().Replace(TEXT("builtin:sprite"), TEXT("builtin:billboard")), TEXT("Unsupported GPU renderer"));
+    reject(RendererBundle().Replace(TEXT("\"renderGraph\""), TEXT("\"graph\"")), TEXT("compiled Render Graph"));
+    reject(RendererBundle().Replace(TEXT("\"stride\":15"), TEXT("\"stride\":8")), TEXT("Render Graph"));
+    reject(RendererBundle().Replace(TEXT("\"id\":\"up\""), TEXT("\"id\":\"forward\"")), TEXT("position, right, up, size and color"));
     reject(RendererBundle().Replace(TEXT("\"flowId\":\"draw\""), TEXT("\"flowId\":\"missing\"")), TEXT("matching rendererBindings"));
     reject(RendererBundle().Replace(TEXT("\"sizeScale\":100"), TEXT("\"sizeScale\":0")), TEXT("sizeScale"));
     reject(RendererBundle().Replace(TEXT("\"sizeScale\":100"), TEXT("\"sizeScale\":1e-100")), TEXT("sizeScale"));
     reject(RendererBundle().Replace(TEXT("\"sizeScale\":100"), TEXT("\"sizeScale\":10001")), TEXT("sizeScale"));
-    reject(RendererBundle().Replace(TEXT("\"rendererBindingsVersion\":1"), TEXT("\"rendererBindingsVersion\":2")), TEXT("rendererBindingsVersion"));
-    auto legacy = ULibraGpuEffectAsset::CreateInMemory(GetTransientPackage(), BillboardBundle(), error);
-    if (TestNotNull(TEXT("Legacy bundle remains compatible with explicit white texture"), legacy))
-    {
-        TestEqual(TEXT("Absent renderer extension retains legacy alpha"), legacy->GetFlow().Last().BillboardBlend, ELibraGpuBillboardBlend::Alpha);
-        TestEqual(TEXT("Legacy world draw size is unchanged"), legacy->GetFlow().Last().SizeScale, 1.f);
-    }
+    reject(RendererBundle().Replace(TEXT("\"rendererBindingsVersion\":5"), TEXT("\"rendererBindingsVersion\":3")), TEXT("rendererBindingsVersion"));
+    // Prerelease: a sprite step without a Render Graph binding is no longer drawable.
+    TestNull(TEXT("A sprite step without a renderer binding is rejected"),
+        ULibraGpuEffectAsset::CreateInMemory(GetTransientPackage(), BillboardBundle(), error));
+    TestTrue(TEXT("Missing binding diagnostic"), error.Contains(TEXT("Render Graph")));
     return true;
 }
 

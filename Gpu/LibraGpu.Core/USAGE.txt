@@ -56,8 +56,8 @@ implicitly integrate Position; the user kernel owns motion. Invalid/nonpositive
 Lifetime, nonfinite attributes, or Age >= Lifetime force Alive=0 after evaluation.
 Stores preserve other attributes and spare slots during Update.
 
-Flow v1: at most one Spawn, at most one Update, then RenderBillboard step(s).
-RenderBillboard binds a declared Texture2D; an engine backend consumes the GPU
+Flow v1: at most one Spawn, at most one Update, then RenderSprite step(s).
+RenderSprite binds a declared Texture2D; an engine backend consumes the GPU
 buffer directly. FlowMap2D is a declared Texture2D interpreted as a vector
 field by SampleFlowMap. Unity's generated ComputeShader and Unreal's
 interpreter use bilinear clamp sampling at mip 0 regardless of asset-side

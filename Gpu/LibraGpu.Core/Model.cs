@@ -19,8 +19,8 @@ public enum GpuOp
     ReadAttributeById = 46, ReadParticleFound = 47, Ease = 48,
     EmitterBox = 49, EmitterSphere = 50, EmitterCircle = 51
 }
-public enum KernelStage { Spawn, Update }
-public enum FlowKind { Spawn, Update, RenderBillboard, RenderStartTexture, ComputePass, RenderRibbon }
+public enum KernelStage { Spawn, Update, Render }
+public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass, RenderRibbon }
 public enum ResourceKind { Texture2D, StorageTexture2D, Buffer, FlowMap2D }
 public enum GpuAxis { X, Y, Z }
 public enum FlowMapEncoding { SignedNormalized, FloatVelocity, FloatDensity }

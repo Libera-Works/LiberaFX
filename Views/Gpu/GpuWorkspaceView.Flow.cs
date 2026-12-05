@@ -89,7 +89,7 @@ public partial class GpuWorkspaceView : UserControl
             var step = map.Steps[i];
             var index = step.Index;
             var flow = step.Flow;
-            if (!topologyShown && flow.Kind is (FlowKind.RenderBillboard or FlowKind.RenderRibbon))
+            if (!topologyShown && flow.Kind is (FlowKind.RenderSprite or FlowKind.RenderRibbon))
             {
                 topologyShown = true;
                 var topology = new StackPanel { Spacing = 6 };
@@ -218,7 +218,7 @@ public partial class GpuWorkspaceView : UserControl
                     Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
                 });
             var panel = new StackPanel { Spacing = 6 };
-            var sharedSprite = vm.State.Program.SharedTopology is not null && flow.Kind == FlowKind.RenderBillboard;
+            var sharedSprite = vm.State.Program.SharedTopology is not null && flow.Kind == FlowKind.RenderSprite;
             panel.Children.Add(new TextBlock
             {
                 Text = flow.Kind == FlowKind.RenderRibbon
@@ -301,7 +301,7 @@ public partial class GpuWorkspaceView : UserControl
                 openKernel.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
                 panel.Children.Add(openKernel);
             }
-            else if (flow.Kind == FlowKind.RenderBillboard && !sharedSprite)
+            else if (flow.Kind == FlowKind.RenderSprite && !sharedSprite)
             {
                 var boundMaterialName = vm.Graph.CreateCurrentSnapshot().Connections
                     .Where(e => e.TargetNodeId == vm.ContainerId && e.TargetPortId == "proceduralMaterial")
@@ -354,9 +354,9 @@ public partial class GpuWorkspaceView : UserControl
                     }));
             }
 
-            if (flow.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon)
+            if (GpuRenderGraph.SpriteFlows(vm.State).Any(sprite => sprite.Id == flow.Id))
             {
-                var openRenderGraph = Button(resourceText.Get("Cpu.RenderGraph.Open"), () =>
+                var openRenderGraph = Button(resourceText.Get("RenderGraph.Open"), () =>
                 {
                     OpenRenderGraph(flow.Id);
                 });
@@ -374,8 +374,8 @@ public partial class GpuWorkspaceView : UserControl
                     Foreground = ThemeSettingsService.EditorBrush("GraphSignal")
                 });
 
-            var rendererCount = vm.State.Program.Flow.Count(f => f.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon);
-            if (flow.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon &&
+            var rendererCount = vm.State.Program.Flow.Count(f => f.Kind is FlowKind.RenderSprite or FlowKind.RenderRibbon);
+            if (flow.Kind is FlowKind.RenderSprite or FlowKind.RenderRibbon &&
                 !sharedSprite && rendererCount > 1)
             {
                 var remove = Button(LocalizationService.Shared.Get("Gpu.Remove"), () => vm.Edit(new() { Action = "flow-remove", NodeId = flow.Id }));
@@ -391,7 +391,7 @@ public partial class GpuWorkspaceView : UserControl
             };
             border.PointerPressed += (_, e) =>
             {
-                if (flow.Kind is FlowKind.Spawn or FlowKind.RenderBillboard or FlowKind.RenderRibbon)
+                if (flow.Kind is FlowKind.Spawn or FlowKind.RenderSprite or FlowKind.RenderRibbon)
                 {
                     InspectRenderFlow(flow.Id);
                     e.Handled = true;
@@ -411,14 +411,14 @@ public partial class GpuWorkspaceView : UserControl
         {
             var addRendererFlyout = new MenuFlyout();
             var spriteItem = new MenuItem { Header = resourceText.Get("Gpu.SharedSpriteAdd") };
-            spriteItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderBillboard));
+            spriteItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite));
             addRendererFlyout.Items.Add(spriteItem);
             if (vm.State.Program.SharedTopology is null)
             {
                 var ribbonItem = new MenuItem { Header = resourceText.Get("Gpu.SharedRibbonAdd") };
                 ribbonItem.Click += (_, _) => Run(() =>
                 {
-                    if (vm.State.Program.Flow.Any(f => f.Kind == FlowKind.RenderBillboard))
+                    if (vm.State.Program.Flow.Any(f => f.Kind == FlowKind.RenderSprite))
                         GpuParticleEditorService.AddSharedRibbonToBillboard(vm.Graph, vm.ContainerId);
                     else
                         GpuParticleEditorService.AddRibbonRenderer(vm.Graph, vm.ContainerId);

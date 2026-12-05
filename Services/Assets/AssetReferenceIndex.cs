@@ -115,7 +115,7 @@ public sealed class AssetReferenceIndex
                                     ReferenceResourceKind.Unassigned, resource.Id, "texture"), "GPU/" + resource.Id);
                         }
                         foreach (var renderer in state.Program.Flow.Where(flow =>
-                                     state.Fluid2D is null && flow.Kind == FlowKind.RenderBillboard))
+                                     state.Fluid2D is null && flow.Kind == FlowKind.RenderSprite))
                             Binding(state.RendererSettings.GetValueOrDefault(renderer.Id)?.Material ?? "builtin:unlit-alpha",
                                 "material", "GPU/" + renderer.Id + "/material");
                         handled.Add(GpuParticleEditorService.ParameterId);

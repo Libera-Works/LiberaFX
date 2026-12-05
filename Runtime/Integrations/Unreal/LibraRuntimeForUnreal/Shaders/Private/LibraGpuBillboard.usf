@@ -26,12 +26,16 @@ float4 LibraSpriteRead(uint index) { return SpriteData[index]; }
 #include "/LibraGpu/Private/LibraParticleSprite.ush"
 float4x4 ViewProjection;
 float3 PreViewTranslation;
-float3 CameraRight;
-float3 CameraUp;
-float SizeScale;
-float4 DrawRow0;
-float4 DrawRow1;
-float4 DrawRow2;
+// Render Graph outputs for this view (Sprite contract), written by LibraGpuRenderGraph.usf.
+StructuredBuffer<float> RenderOutputs;
+uint RenderStride;
+uint4 RenderSlots; // position, right, up, size
+uint RenderColorSlot;
+// Effect world space to host world space (positions transformed, directions rotated, lengths scaled).
+float4 EffectToHost0;
+float4 EffectToHost1;
+float4 EffectToHost2;
+float UnitsPerMetre;
 Texture2D BillboardTexture;
 uint TextureFlags;
 SamplerState BillboardSampler;
@@ -76,25 +80,34 @@ VertexOutput MainVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID
     float2 corner = corners[vertexId%6];
     float4 spriteUv=float4(0,0,1,1);float2 spriteOffset=0,spriteScale=1;float spriteAngle=0;
     if (SpriteEnabled!=0) LibraSpriteSample(vertexId/6,particle.positionAge.w,spriteUv,spriteOffset,spriteScale,spriteAngle);
-    float2 shape=SpriteEnabled!=0 ? corner*spriteScale*particle.sizeRotation.xy : corner;
+    uint row = instanceId * RenderStride;
+    float3 center = float3(RenderOutputs[row + RenderSlots.x], RenderOutputs[row + RenderSlots.x + 1], RenderOutputs[row + RenderSlots.x + 2]);
+    float3 right = float3(RenderOutputs[row + RenderSlots.y], RenderOutputs[row + RenderSlots.y + 1], RenderOutputs[row + RenderSlots.y + 2]);
+    float3 up = float3(RenderOutputs[row + RenderSlots.z], RenderOutputs[row + RenderSlots.z + 1], RenderOutputs[row + RenderSlots.z + 2]);
+    float2 halfSize = 0.5 * UnitsPerMetre * float2(RenderOutputs[row + RenderSlots.w], RenderOutputs[row + RenderSlots.w + 1]);
+    float4 color = float4(RenderOutputs[row + RenderColorSlot], RenderOutputs[row + RenderColorSlot + 1],
+        RenderOutputs[row + RenderColorSlot + 2], RenderOutputs[row + RenderColorSlot + 3]);
+    // Declared spaces: position transformed, directions rotated and normalized, size scaled.
+    float3 hostCenter = float3(dot(EffectToHost0, float4(center, 1)), dot(EffectToHost1, float4(center, 1)), dot(EffectToHost2, float4(center, 1)));
+    float3 hostRight = float3(dot(EffectToHost0.xyz, right), dot(EffectToHost1.xyz, right), dot(EffectToHost2.xyz, right));
+    float3 hostUp = float3(dot(EffectToHost0.xyz, up), dot(EffectToHost1.xyz, up), dot(EffectToHost2.xyz, up));
+    hostRight *= rsqrt(max(dot(hostRight, hostRight), 1e-20));
+    hostUp *= rsqrt(max(dot(hostUp, hostUp), 1e-20));
+    // Sprite cell and particle rotation are applied around the Render Graph axes.
+    float2 shape = SpriteEnabled!=0 ? corner*spriteScale : corner;
     float cs=cos(spriteAngle),ss=sin(spriteAngle);
-    shape=float2(cs*shape.x-ss*shape.y,ss*shape.x+cs*shape.y)+2.0*spriteOffset*particle.sizeRotation.xy;
+    shape=float2(cs*shape.x-ss*shape.y,ss*shape.x+cs*shape.y)+2.0*spriteOffset;
+    shape *= halfSize;
     float angle = particle.sizeRotation.z;
     float s = sin(angle), c = cos(angle);
     float2 rotated = float2(c * shape.x - s * shape.y, s * shape.x + c * shape.y);
-    if (SpriteEnabled==0) rotated*=particle.sizeRotation.xy;
-    float sx = length(float3(DrawRow0.x, DrawRow1.x, DrawRow2.x));
-    float sy = length(float3(DrawRow0.y, DrawRow1.y, DrawRow2.y));
-    float3 offset = CameraRight * rotated.x * SizeScale * sx +
-        CameraUp * rotated.y * SizeScale * sy;
-    float4 position = float4(particle.positionAge.xyz, 1);
-    float3 world = float3(dot(DrawRow0, position), dot(DrawRow1, position), dot(DrawRow2, position));
-    world += offset;
+    float3 world = hostCenter + hostRight * rotated.x + hostUp * rotated.y;
+    bool valid = particle.seedAlive.y != 0 && all(isfinite(world)) && all(isfinite(color));
     world += PreViewTranslation;
     VertexOutput output;
-    output.position = particle.seedAlive.y != 0 ? mul(float4(world, 1), ViewProjection) : float4(0, 0, 0, 0);
+    output.position = valid ? mul(float4(world, 1), ViewProjection) : float4(0, 0, 0, 0);
     output.uv = spriteUv.xy+float2(corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5)*spriteUv.zw;
-    output.color = particle.color;
+    output.color = color;
     output.custom0 = float4(particle.sizeRotation.w, asfloat(particle.seedAlive.z), asfloat(particle.seedAlive.w), 0);
     output.particleIndex = instanceId;
     output.standard = ParticleMaterialStandard(particle.positionAge.w, particle.velocityLifetime.w, float(particle.seedAlive.x >> 8) / 16777215.0);

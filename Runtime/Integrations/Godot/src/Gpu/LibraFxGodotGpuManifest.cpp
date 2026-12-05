@@ -686,6 +686,12 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     }
     const auto runtimeExecuted = metadata.get("runtimeExecuted", Variant{});
     const auto metadataVersion = number(metadata, "version");
+    if (number(delivery, "rendererBindingsVersion") == 5)
+    {
+        // Render Graph GPU sprites are delivered to Unreal first; Godot has no evaluator yet.
+        return fail(error, "GPU sprite Render Graphs (renderer bindings v5) are not supported by the Godot GPU backend yet",
+            Result::UnsupportedBinary);
+    }
     if ((metadataVersion != 1 && metadataVersion != 2 && metadataVersion != 3 && metadataVersion != 4 && metadataVersion != 5) ||
         text(metadata, "purpose") != "SourceExport" || runtimeExecuted.get_type() != Variant::BOOL ||
         static_cast<bool>(runtimeExecuted) || text(metadata, "format") != "Usf" ||

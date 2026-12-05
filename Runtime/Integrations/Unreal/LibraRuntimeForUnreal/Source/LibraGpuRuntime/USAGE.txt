@@ -77,17 +77,31 @@ transparency, participate in shadows, or evaluate native UE material graphs.
 Texture2D bindings and actual alpha/additive fixed-shader presets are supported.
 It must not be presented as a production renderer.
 
-Additive renderer contract (root of either bundle/delivery JSON, ABI/version1 unchanged):
-  "rendererBindingsVersion": 1,
+Renderer contract (root of either bundle/delivery JSON). Required; there is no
+fallback for a sprite step without a Render Graph:
+  "rendererBindingsVersion": 5,
   "rendererBindings": [
-    {"flowId":"renderStep","renderer":"builtin:billboard",
-     "material":"builtin:unlit-alpha","sizeScale":100}
+    {"flowId":"renderStep","renderer":"builtin:sprite",
+     "material":"builtin:unlit-alpha","sizeScale":100,
+     "renderGraph":{"base64":"<LGPK stage 2>","stride":15,"outputs":[
+       {"id":"position","offset":0,"width":3,"space":"Position"},
+       {"id":"right","offset":3,"width":3,"space":"Direction"},
+       {"id":"up","offset":6,"width":3,"space":"Direction"},
+       {"id":"size","offset":9,"width":2,"space":"Length"},
+       {"id":"color","offset":11,"width":4,"space":"None"}]}}
   ]
-When present, supply exactly one entry for each metadata.flow RenderBillboard
-id, and no unknown/duplicate flow entries. Only builtin:unlit-alpha and
-builtin:unlit-additive are supported; the latter actually changes GPU blend
-state. /Game material paths and unknown renderer/material tokens reject
-atomically. Legacy absent renderer fields retain alpha and sizeScale1.
+Supply exactly one entry for each metadata.flow RenderSprite id, and no
+unknown/duplicate flow entries. renderGraph is the renderer's compiled Render
+Graph: a Render-stage register packet (stage 2) that reads particles, time,
+sizeScale and the view/draw rows and writes only its output row. Per view, the
+runtime dispatches LibraGpuRenderGraph.usf over live particles, then the sprite
+vertex shader builds quads from position/right/up/size/color. Effect space is
+converted with SetRenderBasis (spawnables pass the effect coordinate basis):
+position is transformed, right/up rotated and normalized, size multiplied by
+unitsPerMetre. Without a basis, effect space is Unreal world space. Only
+builtin:unlit-alpha and builtin:unlit-additive are supported; the latter
+actually changes GPU blend state. /Game material paths and unknown
+renderer/material tokens reject atomically.
 sizeScale is an optional finite float, 0<sizeScale<=10000, multiplying quad
 half-extents only. It is NOT simulation/position/velocity/physics-unit conversion.
 Rendering uses UE world centimeters and the runtime supplies native world XYZ

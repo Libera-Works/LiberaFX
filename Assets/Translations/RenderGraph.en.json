@@ -39,5 +39,7 @@
   "Matrix.Port.ZAxis": "Z Axis",
   "Matrix.Port.Translation": "Translation",
   "Modules.CurrentCamera.Matrix": "Camera Matrix",
-  "Modules.CurrentCamera.Help": "The effect camera supplied by the game for simulation, as a world Matrix in effect space (columns: Right, Up, Forward, Position) and Valid. Use Matrix Axes or Decompose Transform to read position and axes. Per-view drawing uses Render View in a Render Graph."
+  "Modules.CurrentCamera.Help": "The effect camera supplied by the game for simulation, as a world Matrix in effect space (columns: Right, Up, Forward, Position) and Valid. Use Matrix Axes or Decompose Transform to read position and axes. Per-view drawing uses Render View in a Render Graph.",
+  "RenderGraph.Node.GpuSprite": "GPU Sprite Renderer",
+  "RenderGraph.Help.GpuSprite": "Draws the GPU Particle's sprite flow step. Its Render Graph is compiled to GPU bytecode and evaluated for every live particle in each view; the default graph faces the camera."
 }

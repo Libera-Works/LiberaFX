@@ -15,7 +15,8 @@ edits, not renderer options.
 
 ## Opening and editing
 
-Click a renderer card in the CPU particle Flow. The card opens the renderer's
+Click a renderer card in the CPU particle Flow, or **Open Render Graph** on a
+GPU **RenderSprite** card. The card opens the renderer's
 Render Graph in the normal node editor, with breadcrumbs, Undo and copy/paste.
 A new renderer starts with a default graph that reproduces a camera-facing
 Sprite billboard:
@@ -63,6 +64,25 @@ units: positions are transformed, directions only rotated, lengths scaled.
   cross product of Up and the view's Forward axis to Right.
 * **Per-particle colour fade** — multiply Color by a curve of Normalized Age.
 
+## GPU particles
+
+Each GPU **RenderSprite** step owns a **GPU Sprite** renderer node with the same
+Sprite contract and the same default graph. It is created and removed with the
+flow step; it cannot be placed by hand. The graph is compiled to a small
+Render-stage GPU program that the engine evaluates on the GPU once per view,
+then the sprite quads are built from its outputs. Simulation never runs twice.
+
+Differences from the CPU Render Graph:
+
+* **Render Particle** offers Position, Local Position, Velocity, Color, Size,
+  Age, Life, Normalized Age and Seed. **ID** is not available on GPU.
+* **Render Particle Custom** reads GPU custom slots 0–2.
+* Supported nodes: arithmetic, Min/Max/Clamp, Lerp, Mad, trigonometry, Abs,
+  Floor/Ceil/Round/Fraction/Sign/Modulo, Pow/Sqrt/Exp/Log, Saturate, vector
+  compose/break/convert, Normalize, Length, Dot, Cross, Matrix Axes, Time and
+  constants. Other nodes are reported as compile errors.
+* GPU Ribbon renderers do not have a Render Graph yet.
+
 ## Camera Matrix in simulation graphs
 
 **Current Camera** outputs **Camera Matrix** and **Valid**. Use **Matrix Axes**
@@ -74,7 +94,7 @@ one game-supplied camera for simulation logic; per-view drawing should use
 
 | Engine | Status |
 |---|---|
-| Unreal Engine 5.7+ | Implemented. Evaluated per view in the scene proxy, so each camera, scene capture and editor viewport gets its own orientation. |
+| Unreal Engine 5.7+ | Implemented for CPU sprites (evaluated per view in the scene proxy) and GPU sprites (evaluated per view by a compute pass before drawing), so each camera, scene capture and editor viewport gets its own orientation. |
 | Unity, Godot | Not implemented yet. Packages that use Render Graph renderers are rejected by these runtimes. |
 
 In Unreal, Render Graph sprites are a dynamic mesh built per view. A custom

@@ -58,7 +58,7 @@ bool FLibraGpuSharedTopologyDeliveryTest::RunTest(const FString&)
         for (const auto& flow : {authored, compiled})
         {
             flow->SetStringField(TEXT("id"), TEXT("spriteStep"));
-            flow->SetStringField(TEXT("kind"), TEXT("RenderBillboard"));
+            flow->SetStringField(TEXT("kind"), TEXT("RenderSprite"));
             flow->SetStringField(TEXT("rendererId"), uuid(sprite));
             flow->SetStringField(TEXT("topologyId"), uuid(topology));
         }

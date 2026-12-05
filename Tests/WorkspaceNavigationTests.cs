@@ -52,21 +52,6 @@ internal static class WorkspaceNavigationTests
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Require(gpuView.Workspace!.Kernel is null, "The GPU breadcrumb must return to its Flow.");
             window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
-            var renderButton = gpuView.GetVisualDescendants().OfType<Button>().First(b => b.Name == "OpenRenderGraph");
-            renderButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
-            Require(graph.Breadcrumbs.Last().Name == "Render Graph" && gpuView.FindControl<Grid>("RenderGraphMock")!.IsVisible,
-                "GPU Render Graph must extend the common breadcrumb.");
-            host.GetVisualDescendants().OfType<Button>().Single(b => b.Tag is GraphBreadcrumb { IsSpecialized: true })
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Require(!gpuView.FindControl<Grid>("RenderGraphMock")!.IsVisible, "GPU breadcrumb must return to Flow.");
-            graph.NavigateBack();
-            Require(((GpuWorkspaceView)workspace.Content!).FindControl<Grid>("RenderGraphMock")!.IsVisible,
-                "Back must restore the GPU Render Graph.");
-            graph.NavigateForward();
-            Require(!((GpuWorkspaceView)workspace.Content!).FindControl<Grid>("RenderGraphMock")!.IsVisible,
-                "Forward must return to GPU Flow.");
-            window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
             host.GetVisualDescendants().OfType<Button>().Single(b => b.Tag is GraphBreadcrumb { Depth: 1, IsSpecialized: false, IsKernel: false })
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Require(!workspace.IsVisible && graph.GraphPath.Count == 1 && graph.History.CurrentNodeId == history,
@@ -95,6 +80,17 @@ internal static class WorkspaceNavigationTests
             Require(inline.MaximizeInlineGraph(inline.GetNode(gpuId)), "Inline GPU must maximize into the document area.");
             Require(graph.GraphPath.Count == 1 && workspace.IsVisible && workspace.Content is GpuWorkspaceView,
                 "Inline GPU maximization must retain its absolute parent path.");
+            window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+            var renderButton = ((GpuWorkspaceView)workspace.Content!).GetVisualDescendants().OfType<Button>().First(b => b.Name == "OpenRenderGraph");
+            renderButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+            Require(!workspace.IsVisible && graph.GraphPath.Count == 3 &&
+                graph.Nodes.Any(node => node.Definition.TypeName == "RenderOutput") &&
+                graph.Nodes.Any(node => node.Definition.TypeName == "RenderView"),
+                "GPU Open Render Graph must enter the sprite renderer's real Render Graph.");
+            graph.NavigateBack();
+            Require(graph.GraphPath.Count < 3, "Back must leave the GPU Render Graph.");
+            window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
             Require(graph.History.CurrentNodeId == history, "Workspace navigation must not edit the effect.");
         }
         finally { window.Close(); }

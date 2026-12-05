@@ -39,5 +39,7 @@
   "Matrix.Port.ZAxis": "Z 軸",
   "Matrix.Port.Translation": "平行移動",
   "Modules.CurrentCamera.Matrix": "カメラ行列",
-  "Modules.CurrentCamera.Help": "ゲームがシミュレーション用に渡すエフェクトカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）と Valid です。位置や軸は Matrix Axes または Decompose Transform で取り出します。ビューごとの描画には Render Graph の描画ビューを使います。"
+  "Modules.CurrentCamera.Help": "ゲームがシミュレーション用に渡すエフェクトカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）と Valid です。位置や軸は Matrix Axes または Decompose Transform で取り出します。ビューごとの描画には Render Graph の描画ビューを使います。",
+  "RenderGraph.Node.GpuSprite": "GPU Sprite Renderer",
+  "RenderGraph.Help.GpuSprite": "GPU Particle のスプライト描画ステップです。Render Graph は GPU バイトコードに変換され、ビューごとにすべての生存粒子で評価されます。既定のグラフはカメラに正対します。"
 }

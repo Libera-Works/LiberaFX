@@ -1,0 +1,204 @@
+#include "/Engine/Public/Platform.ush"
+#define LIBRA_GPU_INTERPRETER
+#include "/LibraGpu/Private/LibraGpuSupport.ush"
+#undef LIBRA_GPU_INTERPRETER
+
+// Render Graph evaluation for GPU renderers. One dispatch per renderer x view evaluates the
+// renderer's Render-stage register packet (same 64-byte instruction ABI as the simulation
+// interpreter) for every live particle and writes its output row. It never writes particles.
+struct LibraParticle
+{
+    float4 positionAge;
+    float4 velocityLifetime;
+    float4 color;
+    float4 sizeRotation;
+    uint4 seedAlive;
+};
+
+StructuredBuffer<LibraParticle> Particles;
+StructuredBuffer<uint4> Instructions;
+RWStructuredBuffer<uint4> Registers;
+RWStructuredBuffer<float> RenderOutputs;
+uint Capacity;
+uint RegisterCount;
+uint InstructionCount;
+uint OutputStride;
+float Time;
+float SizeScale;
+// 0-3: view (camera) rows in effect world space; 4-7: draw rows, simulation to effect world space.
+float4 RenderRows[8];
+
+uint Hash(uint x)
+{
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16);
+}
+
+bool Finite(float4 v)
+{
+    return all((asuint(v) & 0x7f800000u) != 0x7f800000u);
+}
+
+uint4 Attribute(LibraParticle p, uint slot)
+{
+    if (slot == 0) return asuint(float4(p.positionAge.xyz, 0));
+    if (slot == 1) return asuint(float4(p.velocityLifetime.xyz, 0));
+    if (slot == 2) return asuint(p.color);
+    if (slot == 3) return asuint(float4(p.sizeRotation.xy, 0, 0));
+    if (slot == 4) return asuint(float4(p.sizeRotation.z, 0, 0, 0));
+    if (slot == 5) return asuint(float4(p.positionAge.w, 0, 0, 0));
+    if (slot == 6) return asuint(float4(p.velocityLifetime.w, 0, 0, 0));
+    if (slot == 7) return uint4(p.seedAlive.y != 0, 0, 0, 0);
+    if (slot == 9) return asuint(float4(p.sizeRotation.w, 0, 0, 0));
+    if (slot == 10) return uint4(p.seedAlive.z, 0, 0, 0);
+    if (slot == 11) return uint4(p.seedAlive.w, 0, 0, 0);
+    return uint4(p.seedAlive.x, 0, 0, 0);
+}
+
+uint4 LoadRegister(uint particle, uint index)
+{
+    if (index == 0xffffffffu) return 0;
+    return Registers[particle * RegisterCount + index];
+}
+
+float4 FloatInput(uint4 bits, uint index, uint resultType)
+{
+    float4 v = asfloat(bits);
+    uint inputType = Instructions[4 + index * 4 + 1].y;
+    return inputType == 0 && resultType >= 4 ? v.xxxx : v;
+}
+
+float SafeDiv(float a, float b) { return b == 0.0f ? 0.0f : a / b; }
+
+float ExtendedScalar(uint op, float a, float b, float c)
+{
+    if (op == 19) return LibraGpuAbs(a);
+    if (op == 20) return LibraGpuFloor(a);
+    if (op == 21) return LibraGpuCeil(a);
+    if (op == 22) return LibraGpuRound(a);
+    if (op == 23) return LibraGpuFrac(a);
+    if (op == 24) return LibraGpuMod(a, b);
+    if (op == 25) return LibraGpuSign(a);
+    if (op == 26) return LibraGpuPow(a, b);
+    if (op == 27) return LibraGpuSqrt(a);
+    if (op == 28) return LibraGpuExp(a);
+    if (op == 29) return LibraGpuLog(a);
+    if (op == 30) return LibraGpuLerp(a, b, c);
+    if (op == 31) return LibraGpuSmoothstep(a, b, c);
+    return LibraGpuSaturate(a);
+}
+
+[numthreads(64, 1, 1)]
+void MainCS(uint3 threadId : SV_DispatchThreadID)
+{
+    const uint i = threadId.x;
+    if (i >= Capacity) return;
+    const LibraParticle p = Particles[i];
+    if (p.seedAlive.y == 0) return;
+    [loop] for (uint n = 0; n < InstructionCount; ++n)
+    {
+        uint4 first = Instructions[4 + n * 4];
+        uint4 second = Instructions[5 + n * 4];
+        uint4 immediate = Instructions[6 + n * 4];
+        uint4 integer = Instructions[7 + n * 4];
+        uint op = first.x, dst = first.y, type = second.y, aux = second.z;
+        uint4 a = LoadRegister(i, first.z);
+        uint4 b = LoadRegister(i, first.w);
+        uint4 c = LoadRegister(i, second.x);
+        uint4 d = LoadRegister(i, second.w);
+        uint4 result = 0;
+        if (op == 0) result = (type == 1 || type == 2 || type == 3) ? integer : immediate;
+        else if (op == 1) result = Attribute(p, aux);
+        else if (op == 2)
+        {
+            if (aux == 1) result = asuint(float4(Time, 0, 0, 0));
+            else if (aux >= 13 && aux <= 20) result = asuint(RenderRows[aux - 13]);
+            else if (aux == 21) result = asuint(float4(SizeScale, 0, 0, 0));
+        }
+        else if ((op >= 3 && op <= 6) || (op >= 9 && op <= 11))
+        {
+            float4 x = FloatInput(a, first.z, type), y = FloatInput(b, first.w, type), z = 0;
+            if (op == 9) z = FloatInput(c, second.x, type);
+            float4 r = 0;
+            if (op == 3) r = x + y;
+            else if (op == 4) r = x - y;
+            else if (op == 5) r = x * y;
+            else if (op == 6) r = float4(SafeDiv(x.x, y.x), SafeDiv(x.y, y.y), SafeDiv(x.z, y.z), SafeDiv(x.w, y.w));
+            else if (op == 9) r = min(max(x, y), z);
+            else if (op == 10) r = min(x, y);
+            else r = max(x, y);
+            result = asuint(r);
+        }
+        else if (op == 7) result = asuint(sin(asfloat(a)));
+        else if (op == 8) result = asuint(cos(asfloat(a)));
+        else if (op == 12 || op == 13)
+        {
+            float4 v = asfloat(a);
+            uint components = Instructions[4 + first.z * 4 + 1].y - 2;
+            if (components < 4) v.w = 0;
+            if (components < 3) v.z = 0;
+            if (op == 13) result = asuint(float4(length(v), 0, 0, 0));
+            else if (Finite(v))
+            {
+                float m = max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)));
+                if (m > 0) { float4 scaled = v / m; result = asuint(scaled * rsqrt(dot(scaled, scaled))); }
+            }
+        }
+        else if (op == 14) result = uint4(a.x, b.x, c.x, d.x);
+        else if (op == 15) result = a.x != 0 ? b : c;
+        else if (op == 16) result.x = asuint(float(Hash(a.x) >> 8) * (1.0f / 16777216.0f));
+        else if (op == 17) result.x = a[aux];
+        else if (op == 18)
+        {
+            float4 v = asfloat(a);
+            uint width = type >= 4u ? type - 2u : 1u;
+            uint base = i * OutputStride + aux;
+            RenderOutputs[base] = v.x;
+            if (width > 1) RenderOutputs[base + 1] = v.y;
+            if (width > 2) RenderOutputs[base + 2] = v.z;
+            if (width > 3) RenderOutputs[base + 3] = v.w;
+        }
+        else if ((op >= 19 && op <= 32) || op == 36)
+        {
+            float4 x = asfloat(a), y = asfloat(b), z = asfloat(c);
+            if (op == 24 || op == 26 || op == 30 || op == 31)
+            {
+                x = FloatInput(a, first.z, type);
+                y = FloatInput(b, first.w, type);
+                if (op == 30 || op == 31) z = FloatInput(c, second.x, type);
+            }
+            result = asuint(float4(ExtendedScalar(op, x.x, y.x, z.x), ExtendedScalar(op, x.y, y.y, z.y),
+                ExtendedScalar(op, x.z, y.z, z.z), ExtendedScalar(op, x.w, y.w, z.w)));
+        }
+        else if (op == 33 || op == 35)
+        {
+            float4 x = asfloat(a), y = asfloat(b);
+            uint sourceType = Instructions[5 + first.z * 4].y;
+            float value = 0;
+            if (op == 33)
+            {
+                if (sourceType == 4) value = LibraGpuDot(x.xy, y.xy);
+                else if (sourceType == 5) value = LibraGpuDot(x.xyz, y.xyz);
+                else value = LibraGpuDot(x, y);
+            }
+            else
+            {
+                if (sourceType == 0) value = LibraGpuDistance(x.x, y.x);
+                else if (sourceType == 4) value = LibraGpuDistance(x.xy, y.xy);
+                else if (sourceType == 5) value = LibraGpuDistance(x.xyz, y.xyz);
+                else value = LibraGpuDistance(x, y);
+            }
+            result.x = asuint(value);
+        }
+        else if (op == 34) result = asuint(float4(LibraGpuCross(asfloat(a.xyz), asfloat(b.xyz)), 0));
+        else if (op == 42) result.x = asfloat(a.x) > asfloat(b.x) ? 1u : 0u;
+        else if (op == 43) result.x = asfloat(a.x) < asfloat(b.x) ? 1u : 0u;
+        if (op != 18)
+        {
+            Registers[i * RegisterCount + dst] = result;
+        }
+    }
+}

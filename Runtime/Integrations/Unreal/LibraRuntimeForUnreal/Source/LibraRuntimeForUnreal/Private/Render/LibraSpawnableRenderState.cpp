@@ -2132,7 +2132,9 @@ struct FLibraSpawnableRenderState::FImpl
             {
                 return Fail(TEXT("GPU draw Matrix binding is invalid."));
             }
-            if (!gpu->SetDrawTransform(connected ? drawTransform : ownerMatrix, true))
+            // Render Graphs evaluate in effect space; the basis converts view and outputs.
+            if (!gpu->SetRenderBasis(Owner.EffectCoordinateBasis()) ||
+                !gpu->SetDrawTransform(connected ? drawTransform : ownerMatrix, true))
             {
                 return Fail(gpu->LastError.IsEmpty()
                     ? TEXT("GPU draw Matrix binding is invalid.") : gpu->LastError);
@@ -3011,7 +3013,8 @@ struct FLibraSpawnableRenderState::FImpl
                         return Fail(gpu->LastError.IsEmpty()
                             ? TEXT("GPU fluid presentation transform is invalid.") : gpu->LastError);
                 }
-                else if (!gpu->SetDrawTransform(connected ? drawTransform : ownerMatrix, true))
+                else if (!gpu->SetRenderBasis(Owner.EffectCoordinateBasis()) ||
+                    !gpu->SetDrawTransform(connected ? drawTransform : ownerMatrix, true))
                 {
                     return Fail(gpu->LastError.IsEmpty()
                         ? TEXT("GPU draw Matrix binding is invalid.") : gpu->LastError);

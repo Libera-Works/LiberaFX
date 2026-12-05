@@ -109,7 +109,7 @@ bool FLibraGpuNativeAssetLifecycleTest::RunTest(const FString& parameters)
         float expectedSizeScale = 1;
         FParse::Value(FCommandLine::Get(), TEXT("LibraGpuExpectedSizeScale="), expectedSizeScale);
         for (const auto& step : asset->GetFlow())
-            if (step.Kind == TEXT("RenderBillboard"))
+            if (step.Kind == TEXT("RenderSprite"))
             {
                 TestEqual(TEXT("Serialized renderer material survives fresh package reload"), step.BillboardBlend, expectedBlend);
                 TestEqual(TEXT("Serialized draw-size scale survives fresh package reload"), step.SizeScale, expectedSizeScale);

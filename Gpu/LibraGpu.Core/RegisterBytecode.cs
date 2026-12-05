@@ -23,7 +23,11 @@ public enum GpuUniformSlot : uint
     DeltaTime = 0, Time = 1, EmitterPosition = 2,
     EmitterRow0 = 3, EmitterRow1 = 4, EmitterRow2 = 5, EmitterRow3 = 6,
     EmitterDeltaRow0 = 7, EmitterDeltaRow1 = 8, EmitterDeltaRow2 = 9, EmitterDeltaRow3 = 10,
-    EmitterDeltaPosition = 11
+    EmitterDeltaPosition = 11, ParticleIndex = 12,
+    // Render stage only: per-view camera rows (effect world space) and the draw rows
+    // (simulation space to effect world space), both row-major 4x4.
+    ViewRow0 = 13, ViewRow1 = 14, ViewRow2 = 15, ViewRow3 = 16,
+    DrawRow0 = 17, DrawRow1 = 18, DrawRow2 = 19, DrawRow3 = 20, SizeScale = 21
 }
 
 /// <summary>
@@ -136,7 +140,11 @@ public sealed class CompiledRegisterKernel
                 GpuOp.ReadUniform => n.Uniform switch { "deltaTime" => (uint)GpuUniformSlot.DeltaTime, "time" => (uint)GpuUniformSlot.Time, "emitterPosition" => (uint)GpuUniformSlot.EmitterPosition,
                     "emitterRow0" => 3, "emitterRow1" => 4, "emitterRow2" => 5, "emitterRow3" => 6,
                     "emitterDeltaRow0" => 7, "emitterDeltaRow1" => 8, "emitterDeltaRow2" => 9, "emitterDeltaRow3" => 10,
-                    "emitterDeltaPosition" => 11, "particleId" => 12, _ => throw new InvalidOperationException() },
+                    "emitterDeltaPosition" => 11, "particleId" => 12,
+                    "viewRow0" or "viewRow1" or "viewRow2" or "viewRow3" when k.Stage == KernelStage.Render => 13u + (uint)(n.Uniform[^1] - '0'),
+                    "drawRow0" or "drawRow1" or "drawRow2" or "drawRow3" when k.Stage == KernelStage.Render => 17u + (uint)(n.Uniform[^1] - '0'),
+                    "sizeScale" when k.Stage == KernelStage.Render => 21u,
+                    _ => throw new InvalidOperationException() },
                 GpuOp.Component => (uint)n.ComponentIndex!.Value,
                 GpuOp.SampleFlowMap => resourceIndices[n.Resource!],
                 _ => 0
@@ -167,7 +175,9 @@ public sealed class CompiledRegisterKernel
         foreach (var w in k.Writes)
         {
             mappings.Add(new(instructions.Count, w.Id, "value", w.SourceSpan));
-            var slot = Enum.TryParse<GpuAttributeSlot>(w.Attribute, out var builtinSlot)
+            // Render kernels never write particles: "output:N" is the float offset in the per-particle render output row.
+            var slot = k.Stage == KernelStage.Render ? GpuRenderKernel.OutputOffset(w.Attribute)
+                : Enum.TryParse<GpuAttributeSlot>(w.Attribute, out var builtinSlot)
                 ? (uint)builtinSlot
                 : 12u + (uint)customLayout.Offsets[w.Attribute].FloatOffset;
             instructions.Add(new(GpuInstructionOpcode.WriteAttribute, MissingRegister, registers[w.Value], MissingRegister, MissingRegister, MissingRegister,
