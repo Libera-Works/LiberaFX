@@ -15,6 +15,7 @@ add_library(liberafx_runtime STATIC
     Core/LbBuiltinTimeNodes.cpp
     Core/LbMatrixMath.cpp
     Core/LbCoordinateBasis.cpp
+    Core/LbField.cpp
     Core/LbMeshEmission.cpp
     Core/LbDelayNode.cpp
     Core/LbGeneratorPool.cpp
@@ -150,6 +151,9 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_fluid2d_contract_tests tests/Fluid2DContractTests.cpp)
     target_link_libraries(liberafx_fluid2d_contract_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_fluid2d_contract_tests COMMAND liberafx_fluid2d_contract_tests)
+    add_executable(liberafx_field_tests tests/FieldTests.cpp)
+    target_link_libraries(liberafx_field_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_field_tests COMMAND liberafx_field_tests)
     add_executable(liberafx_cpu_particle_tests tests/CpuParticleTests.cpp)
     add_executable(liberafx_cpu_particle_batch_tests tests/CpuParticleBatchTests.cpp)
     target_link_libraries(liberafx_cpu_particle_batch_tests PRIVATE liberafx_runtime)
