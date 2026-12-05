@@ -59,8 +59,13 @@ Field の値は意味論で定義し、保持形式（2D テクスチャー、�
 
 ## 6. マイルストーン
 
-- [ ] **M1 Core 契約:** Field 記述子・検証（C#）、ネイティブ CPU Field Core（2D 格子と解析的 Field のサンプル、範囲外、診断）とテスト。
+- [x] **M1 Core 契約:** Field 記述子・検証（C#）、ネイティブ CPU Field Core（2D 格子と解析的 Field のサンプル、範囲外、診断）とテスト。
 - [ ] **M2 Fluid と Texture の統合:** Fluid 2D Field ノード（Fluid モードからの移動）、Texture Field、GPU `Sample Field`、Flow Map の Fluid 経路の廃止、Undo / 保存 / MCP、パッケージの Field 表、Unreal ランタイム。
 - [ ] **M3 Ribbon Field（CPU）:** Ribbon の空間表現と CPU Spatial Query（加速構造・予算）、Ribbon Field 提供元、CPU Particle の `Sample Field`、「Ribbon の近くの粒子が発光する」サンプル。
 - [ ] **M4 Ribbon Field（GPU）:** Ribbon セグメントを GPU に渡し、GPU Particle が読み戻しなしで近接を読む。
 - [ ] **M5 仕上げ:** 日英ドキュメント、デバッグ表示（領域・影響範囲）、Unity / Godot 対応。
+
+## 7. 進捗メモ
+
+- M1（2026-12-05）: ネイティブ `Runtime/include/liberafx/LbField.h` / `Runtime/Core/LbField.cpp`（記述子検証、2D 格子サンプル、Polyline 近接インデックスと予算）と `Runtime/tests/FieldTests.cpp`。C# 契約 `Gpu/LibraGpu.Core/Fields/FieldContract.cs`（列挙値はネイティブと一致、Fluid 2D / Ribbon 近接の提供元出力表）と `Gpu/LibraGpu.Core.Tests/FieldContractTests.cs`。エンジン側の変更はまだない。
+- 次は M2: Fluid 2D Field ノードと GPU `Sample Field`。
