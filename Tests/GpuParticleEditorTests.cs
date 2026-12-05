@@ -65,6 +65,40 @@ internal static class GpuParticleEditorTests
             "GPU renderers are owned by the GPU flow, not placed by hand or compiled as engine draw nodes");
     }
 
+    /// <summary>GPU offers the same Sprite / Sprite Animation renderer pair as CPU.</summary>
+    private static void GpuSpriteAnimationRendererChecks(GraphWorkspaceViewModel graph, GpuWorkspaceViewModel vm, Guid container)
+    {
+        var before = vm.State.Program.Flow.Count;
+        vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.SpriteAnimation);
+        var flow = vm.State.Program.Flow.Last();
+        var gpu = graph.CreateSnapshot().Nodes.Single(n => n.Id == container);
+        var renderer = GpuRenderGraph.Renderer(gpu.ChildGraph, flow.Id);
+        Check(vm.State.Program.Flow.Count == before + 1 &&
+            vm.State.RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.SpriteAnimation &&
+            renderer?.Kind == GpuRenderGraph.SpriteAnimationRendererKind &&
+            GpuParticleEditorService.RendererTypeName(vm.State, flow) == "GPU Sprite Animation Renderer",
+            "Adding a GPU Sprite Animation renderer creates its own renderer node type");
+        GpuRenderGraph.Validate(gpu);
+        Check(GpuRenderGraph.Compile(renderer!, vm.State).Outputs.Count == 5,
+            "The GPU Sprite Animation renderer uses the same Sprite Render Graph contract");
+        // Edit the graph, switch to Sprite: the node is retargeted and keeps the authored graph.
+        var edited = renderer! with { ChildGraph = renderer.ChildGraph! with { Connections = renderer.ChildGraph.Connections
+            .Where(e => e.TargetPortId != "right").ToArray() } };
+        var owner = graph.GetNode(container);
+        owner.SetChildGraphValue(owner.ChildGraph! with { Nodes = owner.ChildGraph.Nodes.Select(n => n.Id == edited.Id ? edited : n).ToArray() });
+        vm.Edit(new() { Action = "renderer", NodeId = flow.Id, SpriteRenderer = GpuSpriteRenderer.Sprite });
+        var switched = GpuRenderGraph.Renderer(graph.CreateSnapshot().Nodes.Single(n => n.Id == container).ChildGraph, flow.Id)!;
+        Check(switched.Id == renderer.Id && switched.Kind == GpuRenderGraph.SpriteRendererKind &&
+            switched.ChildGraph!.Connections.Count == edited.ChildGraph!.Connections.Count,
+            "Switching the GPU renderer type keeps its node and Render Graph");
+        graph.History.Undo();
+        Check(GpuRenderGraph.Renderer(graph.CreateSnapshot().Nodes.Single(n => n.Id == container).ChildGraph, flow.Id)?.Kind ==
+            GpuRenderGraph.SpriteAnimationRendererKind, "Renderer type switch is undoable");
+        vm.Edit(new() { Action = "flow-remove", NodeId = flow.Id });
+        Check(GpuRenderGraph.Renderer(graph.CreateSnapshot().Nodes.Single(n => n.Id == container).ChildGraph, flow.Id) is null,
+            "Removing the step removes its GPU Sprite Animation renderer");
+    }
+
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
     private static void VerifyFlowVisualization()
     {
@@ -862,6 +896,7 @@ internal static class GpuParticleEditorTests
         vm.Edit(new() { Action = "flow-remove", NodeId = render.Id });
         vm.AddFlow(FlowKind.RenderSprite);
         Check(vm.TryCompile(out _), "Removed billboard can be re-added with valid texture binding");
+        GpuSpriteAnimationRendererChecks(graph, vm, container.Id);
         var kernel = vm.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update);
         vm.EnterKernel(kernel.Id);
         var value = vm.Add(GpuOp.Constant, GpuType.Float);

@@ -261,7 +261,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         Edit(edits[0], edits.Skip(1).ToArray());
         return ids.Values.ToArray();
     }
-    public void AddFlow(FlowKind kind)
+    public void AddFlow(FlowKind kind, GpuSpriteRenderer? spriteRenderer = null)
     {
         var kernel = kind is FlowKind.Spawn or FlowKind.Update
             ? State.Program.Kernels.FirstOrDefault(k => k.Stage.ToString() == kind.ToString()) : null;
@@ -269,7 +269,8 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         {
             Action = "flow-add",
             Flow = new() { Id = "pass_" + Guid.NewGuid().ToString("N"), Kind = kind, Kernel = kernel?.Id,
-                Resource = kind == FlowKind.RenderSprite ? State.Program.Resources.FirstOrDefault(r => r.Kind == ResourceKind.Texture2D)?.Id : null }
+                Resource = kind == FlowKind.RenderSprite ? State.Program.Resources.FirstOrDefault(r => r.Kind == ResourceKind.Texture2D)?.Id : null },
+            SpriteRenderer = spriteRenderer
         });
     }
     public bool TryCompile(out CompiledGpuProgram? compiled)

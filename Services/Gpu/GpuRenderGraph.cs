@@ -22,10 +22,19 @@ public sealed record GpuRenderProgram(string Base64, int Stride, IReadOnlyList<G
 public static class GpuRenderGraph
 {
     public const string SpriteRendererName = "GpuParticleSpriteRenderer";
+    public const string SpriteAnimationRendererName = "GpuParticleSpriteAnimationRenderer";
     public const string FlowIdParameter = "flowId";
 
     public static GraphNodeKind SpriteRendererKind => GraphNodeDefinition.All.Single(item =>
         item.Namespace == "LiberaFx" && item.TypeName == SpriteRendererName).Kind;
+
+    public static GraphNodeKind SpriteAnimationRendererKind => GraphNodeDefinition.All.Single(item =>
+        item.Namespace == "LiberaFx" && item.TypeName == SpriteAnimationRendererName).Kind;
+
+    /// <summary>Renderer node kind for a sprite step, from its renderer type (Sprite or Sprite Animation).</summary>
+    public static GraphNodeKind RendererKind(GpuEditorState state, string flowId) =>
+        state.RendererSettings.GetValueOrDefault(flowId)?.Renderer == GpuSpriteRenderer.SpriteAnimation
+            ? SpriteAnimationRendererKind : SpriteRendererKind;
 
     public static bool IsRenderer(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.RendererTarget == "Gpu";
 
@@ -45,6 +54,7 @@ public static class GpuRenderGraph
     /// <summary>
     /// Keeps one renderer node per sprite flow step: missing renderers get the default Render
     /// Graph, renderers of removed steps are deleted, and existing Render Graphs are preserved.
+    /// A renderer whose type changed (Sprite / Sprite Animation) is retargeted with its graph.
     /// </summary>
     public static GraphSnapshot Synchronize(GraphSnapshot? child, GpuEditorState state, Guid owner)
     {
@@ -55,6 +65,7 @@ public static class GpuRenderGraph
         var kept = new HashSet<string>(StringComparer.Ordinal);
         var nodes = new List<GraphNodeSnapshot>();
         var removed = new HashSet<Guid>();
+        var retargeted = false;
         foreach (var node in child.Nodes)
         {
             if (IsRenderer(node.Kind) && (FlowId(node) is not { } flow || !wanted.Contains(flow) || !kept.Add(flow)))
@@ -62,21 +73,34 @@ public static class GpuRenderGraph
                 removed.Add(node.Id);
                 continue;
             }
+            if (IsRenderer(node.Kind) && RendererKind(state, FlowId(node)!) is var kind && kind != node.Kind)
+            {
+                var target = GraphNodeDefinition.Find(kind)!;
+                var previous = GraphNodeDefinition.Find(node.Kind)!;
+                nodes.Add(node with
+                {
+                    Kind = kind,
+                    Name = node.Name.StartsWith(previous.Name, StringComparison.Ordinal) ? target.Name + node.Name[previous.Name.Length..] : node.Name,
+                    ChildGraph = RenderGraphSchema.Retarget(node.ChildGraph, kind)
+                });
+                retargeted = true;
+                continue;
+            }
             nodes.Add(node);
         }
-        var definition = GraphNodeDefinition.Find(SpriteRendererKind)!;
         var stage = ParticleEmission.Stage(child);
         for (var index = 0; index < flows.Length; index++)
         {
             var flow = flows[index];
             if (kept.Contains(flow.Id)) continue;
+            var definition = GraphNodeDefinition.Find(RendererKind(state, flow.Id))!;
             nodes.Add(new GraphNodeSnapshot(Id(owner, flow.Id), definition.Kind,
                 flows.Length == 1 ? definition.Name : $"{definition.Name} · {flow.Id}",
                 (stage?.X ?? 80) + 360, (stage?.Y ?? 80) + index * 160, definition.PortType, definition.PortCategory,
                 Parameters: [new NodeParameterSnapshot(FlowIdParameter, "string", JsonSerializer.SerializeToElement(flow.Id))],
                 ChildGraph: RenderGraphSchema.CreateDefault(definition.Kind)));
         }
-        if (removed.Count == 0 && nodes.Count == child.Nodes.Count) return child;
+        if (removed.Count == 0 && !retargeted && nodes.Count == child.Nodes.Count) return child;
         return child with
         {
             Nodes = nodes,
@@ -93,6 +117,8 @@ public static class GpuRenderGraph
             var renderers = gpu.ChildGraph?.Nodes.Where(node => IsRenderer(node.Kind) && FlowId(node) == flow.Id).ToArray() ?? [];
             if (renderers.Length != 1)
                 throw new InvalidDataException($"GPU sprite step '{flow.Id}' of '{gpu.Name}' requires exactly one GPU Sprite Renderer with a Render Graph.");
+            if (renderers[0].Kind != RendererKind(state, flow.Id))
+                throw new InvalidDataException($"GPU sprite step '{flow.Id}' of '{gpu.Name}' has a renderer node of the wrong type.");
             RenderGraphSchema.Validate(renderers[0]);
         }
     }

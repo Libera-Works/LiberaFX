@@ -404,6 +404,13 @@ public partial class GpuWorkspaceView : UserControl
             addRendererFlyout.Items.Add(spriteItem);
             if (vm.State.Program.SharedTopology is null)
             {
+                // Same renderer set as CPU: Sprite, Sprite Animation, then Ribbon.
+                var animationItem = new MenuItem { Header = resourceText.Get("Gpu.SpriteAnimationAdd") };
+                animationItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.SpriteAnimation));
+                addRendererFlyout.Items.Add(animationItem);
+            }
+            if (vm.State.Program.SharedTopology is null)
+            {
                 var ribbonItem = new MenuItem { Header = resourceText.Get("Gpu.SharedRibbonAdd") };
                 ribbonItem.Click += (_, _) => Run(() =>
                 {

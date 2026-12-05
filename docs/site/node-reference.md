@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Flexible Plane Draw](flexible-plane-d
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 310 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 311 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -54,7 +54,7 @@ This reference covers 310 built-in authoring definitions. Some typed variants ar
   - [Ribbon (2)](#family-group-flexible-plane)
   - [Emitters (15)](#family-group-emitters)
   - [CPU Particles (56)](#family-group-cpu-particles)
-  - [GPU (2)](#family-2)
+  - [GPU (3)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
   - [Debug (Preview Only) (2)](#family-1)
@@ -3129,6 +3129,14 @@ This reference covers 310 built-in authoring definitions. Some typed variants ar
 - **Outputs:** None
 - **Settings and defaults:**
   - GPU workspace `gpuState` (`gpuState`): `{}`
+
+<span id="node-gpuparticlespriteanimationrenderer"></span>
+#### GPU Sprite Animation Renderer
+
+`GpuParticleSpriteAnimationRenderer` — Draws the GPU Particle's sprite flow step with the sprite animation created in the Sprite editor. Its Render Graph places each quad in each view, like the GPU Sprite Renderer; the animation frame and layers are applied within that quad.
+
+- **Inputs:** None
+- **Outputs:** None
 
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer

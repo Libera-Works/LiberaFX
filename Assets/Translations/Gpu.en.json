@@ -99,6 +99,7 @@
   "Gpu.SharedSpriteDefault": "Sprite",
   "Gpu.SharedSpriteId": "Renderer ID: {0}",
   "Gpu.SharedSpriteAdd": "GPU Sprite Renderer",
+  "Gpu.SpriteAnimationAdd": "GPU Sprite Animation Renderer",
   "Gpu.SharedRibbonAdd": "GPU Ribbon Renderer",
   "Gpu.SharedSpriteRemove": "Remove shared Sprite",
   "Gpu.SharedSpritePending": "Unverified Unreal cooked-only experiment: Chain or Trail shares one simulation. Sprite uses builtin white, particle color, size and rotation; custom Sprite materials and overrides are unsupported. PIE and Local space are unavailable; World float/LWC precision is not guaranteed.",

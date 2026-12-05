@@ -66,8 +66,9 @@ units: positions are transformed, directions only rotated, lengths scaled.
 
 ## GPU particles
 
-Each GPU **RenderSprite** step owns a **GPU Sprite** renderer node with the same
-Sprite contract and the same default graph. It is created and removed with the
+Each GPU **RenderSprite** step owns a **GPU Sprite** or **GPU Sprite Animation**
+renderer node (matching the CPU Sprite and Sprite Animation renderers) with the same
+Sprite contract and the same default graph. Switching between the two keeps the graph. It is created and removed with the
 flow step; it cannot be placed by hand. The graph is compiled to a small
 Render-stage GPU program that the engine evaluates on the GPU once per view,
 then the sprite quads are built from its outputs. Simulation never runs twice.

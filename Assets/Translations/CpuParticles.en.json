@@ -110,7 +110,6 @@
   "Cpu.Diagnostic.Locked": "Select an unlocked root CPU Particle. Remove any older Trail/Chain draft before enabling the test.",
   "Cpu.Diagnostic.ExportBlockedRoot": "Normal export is blocked by the experimental CPU Ribbon diagnostic on “{0}”. Remove it, or use the separate PIE vertex-color diagnostic command.",
   "Cpu.Diagnostic.ExportBlockedNested": "Normal export is blocked by the experimental CPU Ribbon diagnostic on “{0}” in “{1}”. Remove it; the diagnostic export accepts only a root CPU system.",
-  "Cpu.SpriteAnimationEnabled": "Use Sprite editor animation",
   "Cpu.Port.BurstTrigger": "Burst",
   "Cpu.Port.BurstCount": "Burst count",
   "Cpu.Texture.Source": "Texture source",

@@ -110,7 +110,6 @@
   "Cpu.Diagnostic.Locked": "ロックを解除したルート CPU Particle を選択してください。有効化前に旧 Trail / Chain 下書きがあれば削除します。",
   "Cpu.Diagnostic.ExportBlockedRoot": "「{0}」の実験的 CPU リボン診断により通常出力できません。診断を削除するか、専用の PIE 頂点色診断コマンドを使用してください。",
   "Cpu.Diagnostic.ExportBlockedNested": "「{1}」内の「{0}」にある実験的 CPU リボン診断により通常出力できません。診断を削除してください。診断出力はルート CPU システムのみ対応します。",
-  "Cpu.SpriteAnimationEnabled": "Spriteエディターのアニメーションを使う",
   "Cpu.Port.BurstTrigger": "バースト発火",
   "Cpu.Port.BurstCount": "バースト数",
   "Cpu.Texture.Source": "テクスチャーの種類",

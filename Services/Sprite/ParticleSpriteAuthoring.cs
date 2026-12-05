@@ -19,7 +19,7 @@ public static class ParticleSpriteAuthoring
         if (GpuParticleEditorService.IsGpu(node.Definition.Kind))
         {
             var state=GpuParticleEditorService.ReadState(node);
-            var render=state.Program.Flow.FirstOrDefault(flow => flow.Kind==FlowKind.RenderSprite);
+            var render=SpriteTarget(state);
             var settings=render is null ? null : state.RendererSettings.GetValueOrDefault(render.Id);
             return (settings?.SpriteAnimation,settings?.SpriteComposition,
                 render?.Resource is { } resource ? state.ResourceAssetPaths.GetValueOrDefault(resource) ?? "" : "");
@@ -31,6 +31,14 @@ public static class ParticleSpriteAuthoring
         JsonElement Value(string id) => parameters?.FirstOrDefault(p => p.Id==id)?.Value ?? default;
         return (SpriteAnimationData.Deserialize(Value("spriteData")),SpriteCompositionData.Deserialize(Value("compositionData")),
             Value("assetPath").ValueKind==JsonValueKind.String ? Value("assetPath").GetString()! : "builtin:white");
+    }
+
+    /// <summary>The GPU sprite step the Sprite editor edits: the first Sprite Animation renderer, else the first Sprite renderer.</summary>
+    private static FlowStep? SpriteTarget(GpuEditorState state)
+    {
+        var sprites=state.Program.Flow.Where(flow => flow.Kind==FlowKind.RenderSprite).ToArray();
+        return sprites.FirstOrDefault(flow => state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer==GpuSpriteRenderer.SpriteAnimation)
+            ?? sprites.FirstOrDefault();
     }
 
     public static GraphNodeViewModel Apply(GraphWorkspaceViewModel graph,GraphNodeViewModel target,EngineAsset asset,
@@ -47,20 +55,16 @@ public static class ParticleSpriteAuthoring
             var renderers=new Dictionary<string,GpuRendererSettings>(state.RendererSettings);
             var paths=new Dictionary<string,string>(state.ResourceAssetPaths);
             var generated=state.GeneratedResources is null ? null : new Dictionary<string,GeneratedGpuResourceReference>(state.GeneratedResources);
-            var flows=state.Program.Flow.Where(f => f.Kind==FlowKind.RenderSprite).ToArray();
-            if (flows.Length==0) throw new InvalidDataException("The GPU program has no billboard renderer.");
-            foreach (var flow in flows)
-            {
-                renderers[flow.Id]=(renderers.GetValueOrDefault(flow.Id) ?? new GpuRendererSettings()) with
-                { SpriteAnimation=animation,SpriteComposition=composition,SpriteAnimationEnabled=true };
-                paths[flow.Resource!]=asset.Path;
-                generated?.Remove(flow.Resource!);
-            }
+            // Like CPU: the first Sprite Animation renderer receives the animation, otherwise the
+            // first Sprite renderer becomes a Sprite Animation renderer (its Render Graph is kept).
+            var flow=SpriteTarget(state) ?? throw new InvalidDataException("The GPU program has no sprite renderer.");
+            renderers[flow.Id]=(renderers.GetValueOrDefault(flow.Id) ?? new GpuRendererSettings()) with
+            { SpriteAnimation=animation,SpriteComposition=composition,Renderer=GpuSpriteRenderer.SpriteAnimation };
+            paths[flow.Resource!]=asset.Path;
+            generated?.Remove(flow.Resource!);
             var value=JsonSerializer.SerializeToElement(state with { RendererSettings=renderers,ResourceAssetPaths=paths,GeneratedResources=generated },GpuParticleEditorService.Json);
-            var updated=(target.Parameters ?? []).Where(p => p.Id!=GpuParticleEditorService.ParameterId)
-                .Append(new NodeParameterSnapshot(GpuParticleEditorService.ParameterId,"gpuState",value)).ToArray();
-            graph.History.Execute(new SetNodeParametersCommand(target,target.Parameters,updated,"particle sprite"));
-            return target;
+            graph.SetParameter(target,GpuParticleEditorService.ParameterId,value);
+            return graph.GetNode(target.Id);
         }
         IReadOnlyList<NodeParameterSnapshot> Update(IReadOnlyList<NodeParameterSnapshot>? old) =>
             (old ?? []).Where(p => p.Id is not ("assetPath" or "spriteData" or "compositionData"))

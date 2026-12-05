@@ -225,10 +225,16 @@ internal static class ParticleSpriteAnimationTests
                 if (gpu)
                 {
                     var flow = GpuParticleEditorService.ReadState(graph.GetNode(id)).Program.Flow.Single(f => f.Kind == LibraGpu.Core.FlowKind.RenderSprite);
-                    GpuParticleEditorService.Apply(graph, id, [new() { Action = "renderer", NodeId = flow.Id, SizeScale = 2, SpriteAnimationEnabled = false }]);
+                    // Applying a sprite animation turns the GPU Sprite renderer into a Sprite Animation renderer, as on CPU.
+                    Require(GpuParticleEditorService.ReadState(graph.GetNode(id)).RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.SpriteAnimation &&
+                        GpuRenderGraph.Renderer(graph.GetNode(id).ChildGraph, flow.Id)?.Kind == GpuRenderGraph.SpriteAnimationRendererKind,
+                        "Applying a sprite animation must select the GPU Sprite Animation renderer.");
+                    GpuParticleEditorService.Apply(graph, id, [new() { Action = "renderer", NodeId = flow.Id, SizeScale = 2, SpriteRenderer = GpuSpriteRenderer.Sprite }]);
                     var disabled = GpuParticleEditorService.ReadState(graph.GetNode(id)).RendererSettings[flow.Id];
-                    Require(!disabled.SpriteAnimationEnabled && (layered ? disabled.SpriteComposition is not null : disabled.SpriteAnimation is not null),
+                    Require(disabled.Renderer == GpuSpriteRenderer.Sprite && (layered ? disabled.SpriteComposition is not null : disabled.SpriteAnimation is not null),
                         "Changing GPU renderer settings discarded the authored animation.");
+                    Require(GpuRenderGraph.Renderer(graph.GetNode(id).ChildGraph, flow.Id)?.Kind == GpuRenderGraph.SpriteRendererKind,
+                        "Switching to the GPU Sprite renderer must retarget its renderer node.");
                     var legacyPackage = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
                     using (var legacy = JsonDocument.Parse(legacyPackage.RootGpuPrograms))
                     {
@@ -236,7 +242,7 @@ internal static class ParticleSpriteAnimationTests
                         var renderer = manifest.GetProperty("programs")[0].GetProperty("unreal").GetProperty("rendererBindings")[0];
                         Require(manifest.GetProperty("version").GetInt32() == 4 &&
                             !renderer.TryGetProperty("spriteAnimation", out _),
-                            "Disabling Sprite animation must omit it from the current GPU manifest.");
+                            "A plain GPU Sprite renderer must omit sprite animation from the GPU manifest.");
                     }
                     if (directory is not null && !layered)
                     {

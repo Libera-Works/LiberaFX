@@ -330,6 +330,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("4e7d6a10-5c1f-4b7e-9a10-000000000004")] = "RenderContext",
         [Guid.Parse("4e7d6a10-5c1f-4b7e-9a10-000000000005")] = "RenderOutput",
         [Guid.Parse("4bd4dd75-24f0-42cd-8159-e09c364dd6b6")] = "GpuParticleSpriteRenderer",
+        [Guid.Parse("fef7fc22-cc70-4f2f-a754-844c37f79059")] = "GpuParticleSpriteAnimationRenderer",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-00000000010c")] = "Source",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000001")] = "MatrixRuntimeTransformRow0",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000002")] = "MatrixRuntimeTransformRow1",

@@ -456,7 +456,9 @@ public static class GpuProgramDeliveryService
         var rendererBindings = state.Program.Flow.Where(f => f.Kind == FlowKind.RenderSprite).Select(f =>
         {
             var settings = state.RendererSettings.GetValueOrDefault(f.Id) ?? new GpuRendererSettings();
-            var sprite=settings.SpriteAnimationEnabled ? ParticleSpriteAnimation.Compile(settings.SpriteAnimation,settings.SpriteComposition) : null;
+            // Only the Sprite Animation renderer animates; a plain Sprite renderer draws the whole texture.
+            var sprite=settings.Renderer==GpuSpriteRenderer.SpriteAnimation
+                ? ParticleSpriteAnimation.Compile(settings.SpriteAnimation,settings.SpriteComposition) : null;
             sprite?.ValidateGpuPrecision();
             var hasMaterials = drawMaterials?.Materials.Length > 0;
             // Every sprite renderer draws through its Render Graph; there is no camera-facing fallback.

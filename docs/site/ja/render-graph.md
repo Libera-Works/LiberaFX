@@ -61,7 +61,7 @@ Signal を持つノード、Game I/O、ライフサイクルノード、パー�
 
 ## GPU パーティクル
 
-GPU の **RenderSprite** ステップは、それぞれ **GPU Sprite** レンダラーノードを持ちます。
+GPU の **RenderSprite** ステップは、それぞれ **GPU Sprite** または **GPU Sprite Animation** レンダラーノードを持ちます（CPU の Sprite / Sprite Animation レンダラーに対応）。2 つを切り替えてもグラフは保たれます。
 Sprite の契約と既定グラフは CPU と同じです。ノードはフローのステップと一緒に作られ、削除されます。
 手動では配置できません。Flow のカードの **Open Render Graph** から開きます。
 グラフは小さな Render ステージの GPU プログラムにコンパイルされ、エンジンが GPU 上でビューごとに評価してから、

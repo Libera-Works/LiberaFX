@@ -68,6 +68,7 @@ public sealed class GpuParticleMcpTools
             flow = "{id,kind,kernel?,resource?}", capacity = "uint",
             resource = "{id,kind,width,height,flowMap?}", assetPath = "Engine asset reference or builtin:white for billboards. For FlowMap2D select a Texture2D; linear RG data is recommended.",
             material = "Billboard preset for renderer, or builtin:fluid-alpha for fluid-renderer", sizeScale = "Finite draw-size multiplier in (0,10000]",
+            spriteRenderer = "Sprite or SpriteAnimation, for flow-add of a RenderSprite step or renderer; SpriteAnimation draws the Sprite editor animation (same renderer types as CPU)",
             fluid2D = "Optional Fluid2DSettings on fluid-enable; required replacement settings on fluid-settings. Particle graph is retained but inactive until fluid-disable.",
             generatedResource = "{producerNodeId,outputId}; replaces assetPath for a same-scope generated source",
             automaticPlane = "null=automatic, true=on, false=off",

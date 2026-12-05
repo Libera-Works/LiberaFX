@@ -23,7 +23,7 @@ public partial class GpuWorkspaceView : UserControl
         var name = new TextBox
         {
             Name = "GpuRendererNameEditor", Text = original ?? "", MaxLength = 128,
-            PlaceholderText = GpuParticleEditorService.RendererTypeName(flow.Kind),
+            PlaceholderText = GpuParticleEditorService.RendererTypeName(vm.State, flow),
             IsEnabled = !vm.Graph.IsReadOnly && vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId) is
                 { IsLocked: false } owner && !owner.IsParameterLocked(GpuParticleEditorService.ParameterId)
         };
@@ -686,14 +686,11 @@ public partial class GpuWorkspaceView : UserControl
             BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.DrawSizeMultiplier") });
             var scale = new TextBox { Text = settings.SizeScale.ToString("G", CultureInfo.InvariantCulture) };
             BindingsPanel.Children.Add(scale);
-            var spriteAnimation=new CheckBox {Content=LocalizationService.Shared.Get("Cpu.SpriteAnimationEnabled"),
-                IsChecked=settings.SpriteAnimationEnabled,IsEnabled=settings.SpriteAnimation is not null || settings.SpriteComposition is not null};
-            BindingsPanel.Children.Add(spriteAnimation);
             BindingsPanel.Children.Add(Button(LocalizationService.Shared.Get("Gpu.ApplyRenderer"), () =>
                 vm.Edit(new()
                 {
                     Action = "renderer", NodeId = flow.Id, Material = presets[material.SelectedIndex],
-                    SizeScale = double.Parse(scale.Text!, CultureInfo.InvariantCulture),SpriteAnimationEnabled=spriteAnimation.IsChecked==true
+                    SizeScale = double.Parse(scale.Text!, CultureInfo.InvariantCulture)
                 })));
         }
         foreach (var resource in vm.State.Program.Resources)

@@ -10,7 +10,7 @@ title: GPU パーティクル制作
 
 - **Emission**: CPU パーティクルと共通のホスト側グラフです（`Emission Start`、`Burst`、`Emitter Context`、`Previous Value`、Group Input に対応。詳細は [CPU パーティクルとエミッター](cpu-particles.md#emission-host-graph) を参照してください）。
 - **Spawn / Update カーネル**: 左側に粒子属性用の **Particle Stage Input** と、エミッター／時間情報用の **Emitter State Input**（`DeltaTime`, `Time`, `Emitter Position`, `Emitter Delta Position`, 折りたたみ可能な `Emitter Matrix (Rows)`）が並びます。ノード検索（`Tab` / 右クリック **Add GPU node...**）から **Ease**（31 種類のイージング）や **Emitter Box / Sphere / Circle** などのノードを追加でき、未接続入力はデフォルト値にフォールバックします。
-- **RenderSprite / RenderRibbon**: カード上に接続中の Material サマリーを表示し、**Edit draw settings** からインスペクターでマテリアルバインディングやフォールバックテクスチャーを設定できます。追加はカード下の **+ Add Renderer** から行います。
+- **RenderSprite / RenderRibbon**: カード上に接続中の Material サマリーを表示し、**Edit draw settings** からインスペクターでマテリアルバインディングやフォールバックテクスチャーを設定できます。追加はカード下の **+ Add Renderer** から行い、CPU Particle と同じ **GPU Sprite Renderer**、**GPU Sprite Animation Renderer**、**GPU Ribbon Renderer** を選べます。Sprite はテクスチャー全体を描き、Sprite Animation は Sprite エディターで作ったアニメーションを再生します。Sprite エディターからアニメーションを適用すると、最初の Sprite レンダラーが Render Graph を保ったまま Sprite Animation レンダラーに切り替わります。
 - **Topology**: 現在のトポロジーモード表示と **Edit Topology DAG** ボタンを備えています（パンくずは `ドキュメント > GPU Particle > Topology DAG`）。GPU Trail の上限はエディターおよび UE5 側リーダー／シェーダーで **最大 1,000,000 粒子・1,024 ポイント** まで引き上げられており、マルチパス DAG（`Spatial` / `ShortestPath` / `NeighborPropagation`）の `topologyGraphPlan` 出力にも対応しています（UE5 RDG での実機描画検証は今後の対象です）。
 
 一般の Trail・Chain 出力は未対応です。Unreal CPU / GPU 専用 private 構成は実験的で描画未検証です。

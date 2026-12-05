@@ -99,6 +99,7 @@
   "Gpu.SharedSpriteDefault": "Sprite",
   "Gpu.SharedSpriteId": "Renderer ID: {0}",
   "Gpu.SharedSpriteAdd": "GPU Sprite Renderer",
+  "Gpu.SpriteAnimationAdd": "GPU Sprite Animation Renderer",
   "Gpu.SharedRibbonAdd": "GPU Ribbon Renderer",
   "Gpu.SharedSpriteRemove": "共有 Sprite を削除",
   "Gpu.SharedSpritePending": "未検証の Unreal cooked 専用実験です。Chain／Trail が1つのシミュレーションを共有します。Sprite は既定の白と粒子の色・サイズ・回転を使用し、独自素材と上書きは未対応です。PIE と Local 空間は使用できず、World の float／LWC 精度は保証されません。",

@@ -670,8 +670,7 @@
                 "material": "builtin:unlit-alpha",
                 "sizeScale": 1,
                 "spriteAnimation": null,
-                "spriteComposition": null,
-                "spriteAnimationEnabled": true
+                "spriteComposition": null
               }
             },
             "fluid2D": {
@@ -708,8 +707,7 @@
               "material": "builtin:fluid-fire",
               "sizeScale": 1,
               "spriteAnimation": null,
-              "spriteComposition": null,
-              "spriteAnimationEnabled": true
+              "spriteComposition": null
             }
           }
         }
@@ -1436,8 +1434,7 @@
                         "material": "builtin:unlit-alpha",
                         "sizeScale": 1,
                         "spriteAnimation": null,
-                        "spriteComposition": null,
-                        "spriteAnimationEnabled": true
+                        "spriteComposition": null
                       }
                     },
                     "fluid2D": {
@@ -1474,8 +1471,7 @@
                       "material": "builtin:fluid-fire",
                       "sizeScale": 1,
                       "spriteAnimation": null,
-                      "spriteComposition": null,
-                      "spriteAnimationEnabled": true
+                      "spriteComposition": null
                     }
                   }
                 }

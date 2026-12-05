@@ -1115,8 +1115,7 @@
                 "material": "builtin:unlit-alpha",
                 "sizeScale": 1,
                 "spriteAnimation": null,
-                "spriteComposition": null,
-                "spriteAnimationEnabled": true
+                "spriteComposition": null
               }
             }
           }
@@ -2330,8 +2329,7 @@
                         "material": "builtin:unlit-alpha",
                         "sizeScale": 1,
                         "spriteAnimation": null,
-                        "spriteComposition": null,
-                        "spriteAnimationEnabled": true
+                        "spriteComposition": null
                       }
                     }
                   }

@@ -15,8 +15,12 @@ namespace LiberaFx.Services.Gpu;
 
 public sealed record GpuPosition(double X, double Y);
 public sealed record GpuTextDraft(string Text, List<GpuDiagnostic> Diagnostics);
+/// <summary>GPU sprite renderer types, matching the CPU Sprite and Sprite Animation renderers.</summary>
+public enum GpuSpriteRenderer { Sprite, SpriteAnimation }
+/// <summary>Per sprite step settings. Sprite animation data is used only by the Sprite Animation renderer.</summary>
 public sealed record GpuRendererSettings(string Material = "builtin:unlit-alpha", double SizeScale = 1,
-    SpriteAnimationData? SpriteAnimation = null, SpriteCompositionData? SpriteComposition = null,bool SpriteAnimationEnabled=true)
+    SpriteAnimationData? SpriteAnimation = null, SpriteCompositionData? SpriteComposition = null,
+    GpuSpriteRenderer Renderer = GpuSpriteRenderer.Sprite)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; init; }
@@ -76,7 +80,7 @@ public sealed record GpuEdit
     public string? AssetPath { get; init; }
     public string? Material { get; init; }
     public double? SizeScale { get; init; }
-    public bool? SpriteAnimationEnabled { get; init; }
+    public GpuSpriteRenderer? SpriteRenderer { get; init; }
     public Fluid2DSettings? Fluid2D { get; init; }
     public GeneratedGpuResourceReference? GeneratedResource { get; init; }
     public bool? AutomaticPlane { get; init; }
@@ -127,6 +131,10 @@ public static class GpuParticleEditorService
     }
 
     public static bool IsGpu(GraphNodeKind kind) => kind == Kind;
+    public static string RendererTypeName(GpuEditorState state, FlowStep flow) =>
+        flow.Kind == FlowKind.RenderSprite && state.Program.SharedTopology is null &&
+        state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer == GpuSpriteRenderer.SpriteAnimation
+            ? "GPU Sprite Animation Renderer" : RendererTypeName(flow.Kind);
     public static string RendererTypeName(FlowKind kind) => kind switch
     {
         FlowKind.RenderSprite => "GPU Sprite Renderer",
@@ -142,7 +150,7 @@ public static class GpuParticleEditorService
     };
     public static string RendererDisplayName(GpuEditorState state, FlowStep flow) =>
         RendererName(state, flow) is { } name && name != flow.Id
-            ? $"{RendererTypeName(flow.Kind)} · {name}" : RendererTypeName(flow.Kind);
+            ? $"{RendererTypeName(state, flow)} · {name}" : RendererTypeName(state, flow);
     public static GraphNodeDefinition WithRendererMaterialLabels(GraphNodeDefinition definition,
         IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
@@ -350,7 +358,8 @@ public static class GpuParticleEditorService
                 state.RendererSettings.Count > 128 || state.RendererSettings.Any(r =>
                     r.Value is null || r.Key.Length > 128 ||
                     r.Value.Material is not ("builtin:unlit-alpha" or "builtin:unlit-additive") ||
-                    !double.IsFinite(r.Value.SizeScale) || r.Value.SizeScale is <= 0 or > 10000))
+                    !double.IsFinite(r.Value.SizeScale) || r.Value.SizeScale is <= 0 or > 10000 ||
+                    !Enum.IsDefined(r.Value.Renderer)))
                 return false;
             return true;
         }
@@ -912,7 +921,7 @@ public static class GpuParticleEditorService
                 throw new InvalidOperationException("The shared Sprite uses builtin white and does not support renderer overrides.");
             var current = state.RendererSettings.GetValueOrDefault(flow.Id) ?? new GpuRendererSettings();
             state.RendererSettings[flow.Id] = current with {Material=edit.Material ?? current.Material,SizeScale=edit.SizeScale ?? current.SizeScale,
-                SpriteAnimationEnabled=edit.SpriteAnimationEnabled ?? current.SpriteAnimationEnabled};
+                Renderer=edit.SpriteRenderer ?? current.Renderer};
             return state;
         }
         if (edit.Action == "capacity")
@@ -924,6 +933,12 @@ public static class GpuParticleEditorService
                 throw new ArgumentException("Private Ribbon renderer creation is unavailable.");
             if (p.Flow.Any(f => f.Id == flow.Id)) throw new ArgumentException("Duplicate flow ID.");
             p.Flow.Add(flow);
+            if (edit.SpriteRenderer is { } spriteRenderer)
+            {
+                if (flow.Kind != FlowKind.RenderSprite || p.SharedTopology is not null)
+                    throw new ArgumentException("A sprite renderer type applies only to a GPU sprite step.");
+                state.RendererSettings[flow.Id] = new GpuRendererSettings(Renderer: spriteRenderer);
+            }
             if (edit.Kernel is { } kernel) p.Kernels.Add(kernel);
             return state;
         }
