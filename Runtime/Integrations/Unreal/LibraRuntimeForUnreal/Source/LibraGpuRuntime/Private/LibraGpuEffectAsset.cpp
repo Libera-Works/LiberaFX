@@ -1130,7 +1130,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
                 material != TEXT("builtin:procedural-material") && material != TEXT("builtin:procedural-texture") &&
                 !object->HasField(TEXT("materials")))
             {
-                error = FString::Printf(TEXT("Unsupported GPU material '%s'."), *material);
+                error = FString::Printf(TEXT("Unsupported GPU material '%s'. Use a builtin unlit or procedural material; native UE materials are not evaluated."), *material);
                 return false;
             }
             double sizeScale = 1;

@@ -3614,9 +3614,9 @@ FString FlowMapTestBundle(const FString& texturePath)
     auto packet = FlowMapTestPacket();
     return FString::Printf(
         TEXT("{\"version\":1,\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,")
-        TEXT("\"canonicalJson\":\"{}\",\"usf\":\"source only\",\"metadata\":{\"version\":1,")
+        TEXT("\"canonicalJson\":\"{\\\"version\\\":1}\",\"usf\":\"source only\",\"metadata\":{\"version\":1,")
         TEXT("\"capacity\":1,\"particleStride\":80,\"uniformBufferBytes\":48,")
-        TEXT("\"contentHash\":\"44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",")
+        TEXT("\"contentHash\":\"2430f1a2ad2982d0067885488a4c89e21ad1d7c83b115ba8f1b20acc88dfaea8\",")
         TEXT("\"sourceHash\":\"cc8bac8c92ab27cddfc0cbf92f17d23b43f2cae747744de80f25fe546a24ff5e\",")
         TEXT("\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,\"format\":\"Usf\",")
         TEXT("\"resources\":[{\"id\":\"wind\",\"kind\":\"FlowMap2D\",\"register\":0,")
@@ -5430,9 +5430,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuFluid2DFieldConsumersTest,
 bool FLibraGpuFluid2DFieldConsumersTest::RunTest(const FString& parameters)
 {
     auto fixtureDirectory = FString{};
-    if (GUsingNullRHI || !FParse::Value(FCommandLine::Get(), TEXT("LibraFluidFixtures="), fixtureDirectory))
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LibraFluidFixtures="), fixtureDirectory) || fixtureDirectory.IsEmpty())
     {
-        AddError(TEXT("Real GPU and compiler fixtures required."));
+        // Opt-in like Libra.Runtime.Spawnable.Fluid2DCompilerFixtures: needs compiler-produced fixtures.
+        AddInfo(TEXT("Fluid2D field consumers require -LibraFluidFixtures=<compiler fixture directory>."));
+        return true;
+    }
+    if (GUsingNullRHI)
+    {
+        AddError(TEXT("Fluid2D field consumers require a real GPU RHI."));
         return false;
     }
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
