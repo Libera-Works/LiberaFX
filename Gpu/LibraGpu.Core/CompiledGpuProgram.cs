@@ -17,7 +17,12 @@ public enum CompilationPurpose { SourceExport }
 public sealed record SourceLineMapping(int Line, string KernelId, string NodeId, string? PinId, TextSpan? Span = null);
 public sealed record UniformMetadata(string Name, GpuType Type, int ByteOffset, string ShaderName);
 public sealed record ResourceMetadata(string Id, ResourceKind Kind, string ShaderName, int Register, uint Width, uint Height,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FlowMapSettings? FlowMap = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FlowMapSettings? FlowMap = null)
+{
+    /// <summary>Field2D slots carry the field contract the runtime samples with.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Fields.FieldDescriptor? Field { get; init; }
+}
 public sealed record KernelMetadata(string Id, KernelStage Stage, string EntryPoint, uint ThreadsX, uint DispatchGroupsX)
 {
     public IReadOnlyList<string> FlowMapResourceIds { get; init; } = [];
@@ -109,7 +114,7 @@ public sealed class CompiledGpuProgram
         Kernels = Array.AsReadOnly(p.Kernels.Select((k, i) => new KernelMetadata(
             k.Id, k.Stage, $"LibraGpuKernel_{i:D4}", 64, (p.Capacity + 63) / 64)
         {
-            FlowMapResourceIds = Array.AsReadOnly(k.Nodes.Where(node => node.Op == GpuOp.SampleFlowMap)
+            FlowMapResourceIds = Array.AsReadOnly(k.Nodes.Where(node => node.Op is GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside)
                 .Select(node => node.Resource!).Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.Ordinal).ToArray())
         }).ToArray());
         Uniforms = Array.AsReadOnly(new[]
@@ -120,11 +125,12 @@ public sealed class CompiledGpuProgram
             new("emitterSeed",GpuType.UInt,24,"LibraGpuEmitterSeed"),new("frameIndex",GpuType.UInt,28,"LibraGpuFrameIndex"),
             new("emitterPosition",GpuType.Float3,32,"LibraGpuEmitterPosition"),new("padding",GpuType.UInt,44,"LibraGpuPadding")
         });
-        Resources = Array.AsReadOnly(p.Resources.Select((r, i) =>
-            new ResourceMetadata(r.Id, r.Kind, $"LibraGpuTexture_{i:D4}", i, r.Width, r.Height, r.FlowMap)).ToArray());
+        var slots = GpuFieldSlots.Resources(p);
+        Resources = Array.AsReadOnly(slots.Select((r, i) =>
+            new ResourceMetadata(r.Id, r.Kind, $"LibraGpuTexture_{i:D4}", i, r.Width, r.Height, r.FlowMap) { Field = r.Field }).ToArray());
         Flow = Array.AsReadOnly(p.Flow.Select(f => new FlowMetadata(f.Id, f.Kind, f.Kernel, f.Resource)
             { RendererId = f.RendererId, TopologyId = f.TopologyId }).ToArray());
-        RegisterKernels = Array.AsReadOnly(p.Kernels.Select(k => new CompiledRegisterKernel(k, p.Resources, p.Attributes)).ToArray());
+        RegisterKernels = Array.AsReadOnly(p.Kernels.Select(k => new CompiledRegisterKernel(k, slots, p.Attributes)).ToArray());
     }
     public ShaderSource EmitUsf(ShaderBindings? bindings = null) => ShaderEmitter.Emit(snapshot, Kernels, ShaderFormat.Usf, bindings ?? new());
     public ShaderSource EmitUnityCompute(ShaderBindings? bindings = null) => ShaderEmitter.Emit(snapshot, Kernels, ShaderFormat.UnityCompute, bindings ?? new());
@@ -161,8 +167,8 @@ public sealed class CompiledGpuProgram
             Flow = Flow,
             Resources = source.Resources,
             Uniforms = Uniforms,
-            GeneratedFieldMappings = format == ShaderFormat.UnityCompute && snapshot.Resources.Any(resource => resource.FlowMap?.Coordinates == FlowMapCoordinates.GeneratedPlane)
-                ? new("LibraGpuFieldMappings", source.Bindings.TextureRegisterBase + snapshot.Resources.Count, 256, 16) : null
+            GeneratedFieldMappings = format == ShaderFormat.UnityCompute && snapshot.Fields is { Count: > 0 }
+                ? new("LibraGpuFieldMappings", source.Bindings.TextureRegisterBase + source.Resources.Count, 256, 16) : null
         };
     }
     public string ExportMetadataJson(ShaderFormat format = ShaderFormat.UnityCompute, ShaderBindings? bindings = null)

@@ -15,7 +15,9 @@ public enum GpuInstructionOpcode : uint
     Pow = 26, Sqrt = 27, Exp = 28, Log = 29, Lerp = 30, Smoothstep = 31, Remap = 32,
     Dot = 33, Cross = 34, Distance = 35, Saturate = 36,
     GradientNoise3D = 37, Fbm = 38, Turbulence = 39, CurlNoise = 40, SampleFlowMap = 41,
-    GreaterThan = 42, LessThan = 43, Ease = 48
+    GreaterThan = 42, LessThan = 43, Ease = 48,
+    // Aux = field texture slot; Integer0 = channel | outOfBounds << 4 | nearest << 8; immediate = default value.
+    SampleField = 52, FieldInside = 53
 }
 public enum GpuAttributeSlot : uint { Position = 0, Velocity = 1, Color = 2, Size = 3, Rotation = 4, Age = 5, Lifetime = 6, Alive = 7, Seed = 8, Custom0 = 9, Custom1 = 10, Custom2 = 11 }
 public enum GpuUniformSlot : uint
@@ -146,7 +148,7 @@ public sealed class CompiledRegisterKernel
                     "sizeScale" when k.Stage == KernelStage.Render => 21u,
                     _ => throw new InvalidOperationException() },
                 GpuOp.Component => (uint)n.ComponentIndex!.Value,
-                GpuOp.SampleFlowMap => resourceIndices[n.Resource!],
+                GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside => resourceIndices[n.Resource!],
                 _ => 0
             };
             var floats = new float[4]; uint integer = 0;
@@ -165,10 +167,16 @@ public sealed class CompiledRegisterKernel
                 floats[2] = (float)(settings.WorldMaximumU - settings.WorldMinimumU);
                 floats[3] = (float)(settings.WorldMaximumV - settings.WorldMinimumV);
                 d = (uint)settings.AxisU | (uint)settings.AxisV << 2;
-                if (settings.Coordinates == FlowMapCoordinates.GeneratedPlane) d |= 0x100;
             }
             if (n.Op == GpuOp.SampleFlowMap)
                 integer = (uint)resources[(int)aux].FlowMap!.Encoding;
+            if (n.Op is GpuOp.SampleField or GpuOp.FieldInside)
+            {
+                var field = resources[(int)aux].Field!;
+                integer = FieldEncoding(field);
+                var fallback = field.DefaultValue ?? [];
+                for (int i = 0; i < fallback.Length && i < 4; i++) floats[i] = (float)fallback[i];
+            }
             mappings.Add(new(instructions.Count, n.Id, "out", n.SourceSpan));
             instructions.Add(new((GpuInstructionOpcode)(uint)n.Op, registers[n.Id], Ref(0), Ref(1), Ref(2), d, n.Type, aux, new(floats[0], floats[1], floats[2], floats[3]), integer));
         }
@@ -186,6 +194,9 @@ public sealed class CompiledRegisterKernel
         RegisterCount = nextReg;
         Instructions = Array.AsReadOnly(instructions.ToArray()); Mappings = Array.AsReadOnly(mappings.ToArray());
     }
+
+    internal static uint FieldEncoding(Fields.FieldDescriptor field) =>
+        (uint)GpuFieldSlots.Channel(field) | (uint)field.OutOfBounds << 4 | (field.Sampling == Fields.FieldSampling.Nearest ? 1u : 0u) << 8;
 
     /// <summary>
     /// LE packet header: magic 'LGPK'@0, version1@4, stride64@8, instruction count@12,

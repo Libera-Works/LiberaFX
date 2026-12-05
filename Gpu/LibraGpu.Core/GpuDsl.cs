@@ -191,9 +191,9 @@ public static class GpuDsl
                         if (!Current.String) throw Error("param requires a fixed uniform-name string.", Current.Span);
                         parameter = Current.Text; index++; Require(")");
                     }
-                    else if (name == "sampleFlowMap")
+                    else if (name is "sampleFlowMap" or "sampleField" or "fieldInside")
                     {
-                        if (!Current.String) throw Error("sampleFlowMap requires a fixed FlowMap2D resource ID string.", Current.Span);
+                        if (!Current.String) throw Error($"{name} requires a fixed resource or field name string.", Current.Span);
                         parameter = Current.Text; index++; Require(",");
                         args.Add(Expression()); Require(")");
                     }
@@ -365,6 +365,18 @@ public static class GpuDsl
                     throw Error("sampleFlowMap coordinates must be Float2 UVs or Float3 world positions.", c.Span, id, coordinate.Id);
                 return New(new() { Op = GpuOp.SampleFlowMap, Type = coordinate.Type, Inputs = [coordinate.Id], Resource = c.Parameter }, c.Span);
             }
+            if (c.Name is "sampleField" or "fieldInside")
+            {
+                if (c.Arguments.Count != 1 || c.Parameter is null ||
+                    !resources.TryGetValue(c.Parameter, out var slot) || slot.Field is not { } field)
+                    throw Error($"{c.Name} requires one position input and a declared field.", c.Span, id);
+                var position = Expression(c.Arguments[0]);
+                if (position.Type != GpuType.Float3)
+                    throw Error($"{c.Name} positions must be Float3 simulation-space positions.", c.Span, id, position.Id);
+                return c.Name == "sampleField"
+                    ? New(new() { Op = GpuOp.SampleField, Type = GpuFieldSlots.ValueType(field), Inputs = [position.Id], Resource = c.Parameter }, c.Span)
+                    : New(new() { Op = GpuOp.FieldInside, Type = GpuType.Bool, Inputs = [position.Id], Resource = c.Parameter }, c.Span);
+            }
             if (c.Parameter is not null) throw Error("Unexpected function parameter payload.", c.Span, id);
             GpuOp op;
             if (c.Name is "float2" or "float3" or "float4") op = GpuOp.Compose;
@@ -435,7 +447,9 @@ public static class GpuDsl
                 else throw Error("Unsupported AST statement.", statement?.Span ?? new(0, 0), id);
             }
             var k = new KernelGraph { Id = id, Stage = stage, Nodes = nodes, Writes = writes.Values.OrderBy(w => w.Attribute, StringComparer.Ordinal).ToList() };
-            var p = new GpuProgram { Id = "__dsl_program", Resources = resourceDeclarations.ToList(), Attributes = attributeDeclarations.ToList(),
+            var fieldDeclarations = resourceDeclarations.Where(resource => resource.Field is not null).Select(resource => resource.Field!).ToList();
+            var p = new GpuProgram { Id = "__dsl_program", Resources = resourceDeclarations.Where(resource => resource.Field is null).ToList(),
+                Fields = fieldDeclarations.Count > 0 ? fieldDeclarations : null, Attributes = attributeDeclarations.ToList(),
                 Kernels = [k], Flow = [new() { Id = "__dsl_flow", Kind = stage == KernelStage.Spawn ? FlowKind.Spawn : FlowKind.Update, Kernel = id }] };
             var diagnostics = GpuCompiler.Validate(p, limits);
             if (diagnostics.Count != 0) throw new GpuValidationException(diagnostics);
@@ -449,7 +463,9 @@ public static class GpuDsl
     {
         resources ??= [];
         kernel = GpuCompiler.MaterializeUnconnectedDefaults(kernel);
-        var p = new GpuProgram { Id = "__dsl_program", Resources = resources.ToList(),
+        var fields = resources.Where(resource => resource.Field is not null).Select(resource => resource.Field!).ToList();
+        var p = new GpuProgram { Id = "__dsl_program", Resources = resources.Where(resource => resource.Field is null).ToList(),
+            Fields = fields.Count > 0 ? fields : null,
             Kernels = [kernel], Flow = [new() { Id = "__dsl_flow", Kind = kernel.Stage == KernelStage.Spawn ? FlowKind.Spawn : FlowKind.Update, Kernel = kernel.Id }] };
         var errors = GpuCompiler.Validate(p, limits);
         if (errors.Count > 0) throw new GpuValidationException(errors);
@@ -467,6 +483,8 @@ public static class GpuDsl
                 GpuOp.ReadAttribute => $"@{n.Attribute}",
                 GpuOp.ReadUniform => $"param(\"{n.Uniform}\")",
                 GpuOp.SampleFlowMap => $"sampleFlowMap(\"{EscapeString(n.Resource!)}\", {args[0]})",
+                GpuOp.SampleField => $"sampleField(\"{EscapeString(n.Resource!)}\", {args[0]})",
+                GpuOp.FieldInside => $"fieldInside(\"{EscapeString(n.Resource!)}\", {args[0]})",
                 GpuOp.Add => $"{args[0]} + {args[1]}",
                 GpuOp.Sub => $"{args[0]} - {args[1]}",
                 GpuOp.Mul => $"{args[0]} * {args[1]}",

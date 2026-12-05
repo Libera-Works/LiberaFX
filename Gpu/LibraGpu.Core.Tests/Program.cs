@@ -387,6 +387,7 @@ internal static partial class Program
             RunFluid2DTests();
             RunResourcePlanTests();
             RunFieldContractTests();
+            RunFieldSamplingTests();
             if (args.Length == 3 && args[0] == "--export-topology-unreal")
             {
                 var source = File.ReadAllText(args[1]);

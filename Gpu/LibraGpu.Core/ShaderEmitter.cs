@@ -14,7 +14,10 @@ internal static partial class ShaderEmitter
     internal static ShaderSource Emit(GpuProgram p, IReadOnlyList<KernelMetadata> kernels, ShaderFormat format, ShaderBindings b)
     {
         p = GpuCompiler.MaterializeUnconnectedDefaults(p);
-        var generatedFieldBuffer = format == ShaderFormat.UnityCompute && p.Resources.Any(resource => resource.FlowMap?.Coordinates == FlowMapCoordinates.GeneratedPlane);
+        // Fields sample through texture slots after the authored resources.
+        p = p with { Resources = GpuFieldSlots.Resources(p).ToList(), Fields = null };
+        var anyField = p.Resources.Any(resource => resource.Field is not null);
+        var generatedFieldBuffer = format == ShaderFormat.UnityCompute && anyField;
         // Custom names are deliberately namespaced to prevent keyword/local/function collisions.
         if (!Identifier().IsMatch(b.ParticleBuffer ?? "") || !Identifier().IsMatch(b.UniformBuffer ?? "") ||
             b.ParticleBuffer == b.UniformBuffer ||
@@ -66,13 +69,13 @@ internal static partial class ShaderEmitter
         if (p.Resources.Count > 0 && format != ShaderFormat.UnityCompute)
             Write($"SamplerState LibraGpuSampler : register(s{b.SamplerRegisterBase});");
         const string unityFlowMapSampler = "LibraGpu_linear_clamp_sampler";
-        if (format == ShaderFormat.UnityCompute && p.Resources.Any(resource => resource.Kind == ResourceKind.FlowMap2D))
+        if (format == ShaderFormat.UnityCompute && p.Resources.Any(resource => resource.Kind is ResourceKind.FlowMap2D or ResourceKind.Field2D))
         {
             Write($"SamplerState {unityFlowMapSampler};");
         }
         var resourceIndices = p.Resources.Select((resource, index) => (resource.Id, Index: index))
             .ToDictionary(x => x.Id, x => x.Index, StringComparer.Ordinal);
-        if (p.Resources.Any(resource => resource.FlowMap?.Coordinates == FlowMapCoordinates.GeneratedPlane))
+        if (anyField)
             Write(generatedFieldBuffer
                 ? $"StructuredBuffer<float4> LibraGpuFieldMappings : register(t{b.TextureRegisterBase + p.Resources.Count}); // Four vectors per resource; instance-owned mapping data."
                 : "float4 LibraGpuFieldMappings[256]; // Four rows/basis vectors per resource; supplied by the live producer scope.");
@@ -88,29 +91,50 @@ internal static partial class ShaderEmitter
             var minimumV = ((float)settings.WorldMinimumV).ToString("R", CultureInfo.InvariantCulture);
             var rangeU = ((float)(settings.WorldMaximumU - settings.WorldMinimumU)).ToString("R", CultureInfo.InvariantCulture);
             var rangeV = ((float)(settings.WorldMaximumV - settings.WorldMinimumV)).ToString("R", CultureInfo.InvariantCulture);
-            var decode = settings.Encoding switch
-            {
-                FlowMapEncoding.FloatVelocity => "sampled.rg",
-                FlowMapEncoding.FloatDensity => "sampled.ba",
-                _ => "sampled.rg * 2.0f - 1.0f"
-            };
-            Write($"float2 LibraGpuSampleFlowMapUv_{i:D4}(float2 uv) {{ float4 sampled = LibraGpuTexture_{i:D4}.SampleLevel({samplerName}, saturate(uv), 0); return {decode}; }}");
+            Write($"float2 LibraGpuSampleFlowMapUv_{i:D4}(float2 uv) {{ float4 sampled = LibraGpuTexture_{i:D4}.SampleLevel({samplerName}, saturate(uv), 0); return sampled.rg * 2.0f - 1.0f; }}");
             Write($"float3 LibraGpuSampleFlowMapWorld_{i:D4}(float3 position) {{");
-            if (settings.Coordinates == FlowMapCoordinates.GeneratedPlane)
-                Write($"    float2 uv = saturate(float2(dot(LibraGpuFieldMappings[{i * 4}], float4(position,1)), dot(LibraGpuFieldMappings[{i * 4 + 1}], float4(position,1))));");
-            else
-                Write($"    float2 uv = saturate((float2(position.{u}, position.{v}) - float2({minimumU}, {minimumV})) / float2({rangeU}, {rangeV}));");
+            Write($"    float2 uv = saturate((float2(position.{u}, position.{v}) - float2({minimumU}, {minimumV})) / float2({rangeU}, {rangeV}));");
             Write($"    float2 flow = LibraGpuSampleFlowMapUv_{i:D4}(uv);");
-            if (settings.Encoding == FlowMapEncoding.FloatDensity)
-                Write("    return float3(flow, 0);");
-            else if (settings.Coordinates == FlowMapCoordinates.GeneratedPlane)
-                Write($"    return LibraGpuFieldMappings[{i * 4 + 2}].xyz * flow.x + LibraGpuFieldMappings[{i * 4 + 3}].xyz * flow.y;");
-            else
+            Write("    float3 result = 0.0f;");
+            Write($"    result.{u} = flow.x; result.{v} = flow.y;");
+            Write("    return result;");
+            Write("}");
+        }
+        for (int i = 0; i < p.Resources.Count; i++)
+        {
+            if (p.Resources[i].Field is not { } field) continue;
+            var samplerName = format == ShaderFormat.UnityCompute ? unityFlowMapSampler : "LibraGpuSampler";
+            // Rows 0/1 map a simulation-space position to producer UV; rows 2/3 are the plane's U/V axes in simulation space.
+            Write($"float2 LibraGpuFieldUv_{i:D4}(float3 position) {{ return float2(dot(LibraGpuFieldMappings[{i * 4}], float4(position, 1)), dot(LibraGpuFieldMappings[{i * 4 + 1}], float4(position, 1))); }}");
+            Write($"bool LibraGpuFieldInside_{i:D4}(float3 position) {{ float2 uv = LibraGpuFieldUv_{i:D4}(position); return all(uv >= 0.0f) && all(uv <= 1.0f); }}");
+            var type = HlslType(GpuFieldSlots.ValueType(field));
+            Write($"{type} LibraGpuSampleField_{i:D4}(float3 position)");
+            Write("{");
+            Write($"    float2 uv = saturate(LibraGpuFieldUv_{i:D4}(position));");
+            if (field.Sampling == Fields.FieldSampling.Nearest)
             {
-                Write("    float3 result = 0.0f;");
-                Write($"    result.{u} = flow.x; result.{v} = flow.y;");
-                Write("    return result;");
+                Write($"    float2 size; LibraGpuTexture_{i:D4}.GetDimensions(size.x, size.y);");
+                Write("    uv = (min(floor(uv * size), size - 1.0f) + 0.5f) / size;");
             }
+            Write($"    float4 sampled = LibraGpuTexture_{i:D4}.SampleLevel({samplerName}, uv, 0);");
+            var channel = GpuFieldSlots.Channel(field);
+            var value = channel switch
+            {
+                0 when field.ValueType == Fields.FieldValueType.Vector3 =>
+                    $"LibraGpuFieldMappings[{i * 4 + 2}].xyz * sampled.r + LibraGpuFieldMappings[{i * 4 + 3}].xyz * sampled.g",
+                0 => "sampled.rg",
+                2 => "sampled.b",
+                _ => "sampled.a"
+            };
+            Write($"    {type} value = {value};");
+            if (field.OutOfBounds != Fields.FieldOutOfBounds.Clamp)
+            {
+                var fallback = field.OutOfBounds == Fields.FieldOutOfBounds.Zero || field.DefaultValue is null
+                    ? Enumerable.Repeat(0.0, Fields.FieldContract.Components(field.ValueType)).ToArray() : field.DefaultValue;
+                var literal = string.Join(", ", fallback.Select(x => ((float)x).ToString("R", CultureInfo.InvariantCulture) + "f"));
+                Write($"    if (!LibraGpuFieldInside_{i:D4}(position)) value = {type}({literal});");
+            }
+            Write("    return value;");
             Write("}");
         }
         foreach (var supportLine in GpuShaderSupport.EmitHlslInclude().Split('\n')) Write(supportLine);
@@ -315,7 +339,7 @@ internal static partial class ShaderEmitter
         }
         if (format == ShaderFormat.HlslInclude) Write("#endif");
         return new(format, s.ToString(), mappings, b, p.Resources.Select((r, i) =>
-            new ResourceMetadata(r.Id, r.Kind, $"LibraGpuTexture_{i:D4}", b.TextureRegisterBase + i, r.Width, r.Height, r.FlowMap)));
+            new ResourceMetadata(r.Id, r.Kind, $"LibraGpuTexture_{i:D4}", b.TextureRegisterBase + i, r.Width, r.Height, r.FlowMap) { Field = r.Field }));
     }
     internal static string HlslType(GpuType t) => t switch
     { GpuType.Float => "float", GpuType.Int => "int", GpuType.UInt => "uint", GpuType.Bool => "bool", GpuType.Float2 => "float2", GpuType.Float3 => "float3", GpuType.Float4 => "float4", _ => throw new InvalidOperationException() };
@@ -428,6 +452,8 @@ internal static partial class ShaderEmitter
             GpuOp.Turbulence => RawCall("LibraGpuTurbulence"),
             GpuOp.CurlNoise => RawCall("LibraGpuCurlNoise"),
             GpuOp.SampleFlowMap => $"LibraGpuSampleFlowMap{(n.Type == GpuType.Float2 ? "Uv" : "World")}_{resourceIndices[n.Resource!]:D4}({a[0]})",
+            GpuOp.SampleField => $"LibraGpuSampleField_{resourceIndices[n.Resource!]:D4}({a[0]})",
+            GpuOp.FieldInside => $"LibraGpuFieldInside_{resourceIndices[n.Resource!]:D4}({a[0]})",
             GpuOp.GreaterThan => $"({a[0]} > {a[1]})",
             GpuOp.LessThan => $"({a[0]} < {a[1]})",
             _ => throw new InvalidOperationException()

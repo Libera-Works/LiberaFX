@@ -23,13 +23,16 @@ internal static partial class Program
             Check(LibraGpu.Core.GpuCompiler.Validate(p).Count == 0, "Math fixture validates");
             var c = LibraGpu.Core.GpuCompiler.Compile(p);
             Check(c.Kernels.Count == 18, "All common math extension operations");
-            foreach (var op in LibraGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o != LibraGpu.Core.GpuOp.ReadAttributeById))
+            foreach (var op in LibraGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o is not (LibraGpu.Core.GpuOp.ReadAttributeById or LibraGpu.Core.GpuOp.SampleField)))
             {
                 var defaults = LibraGpu.Core.GpuOperationRegistry.GetDefaultInputs(op);
                 Check(LibraGpu.Core.GpuOperationRegistry.TryInferType(op, defaults.Select(i => i.DefaultType).ToArray(), out _), $"Valid registry defaults {op}");
             }
             Check(LibraGpu.Core.GpuOperationRegistry.TypesMatch(LibraGpu.Core.GpuOp.ReadAttributeById, LibraGpu.Core.GpuType.Float4, [LibraGpu.Core.GpuType.Float]),
                 "Read By ID gets its result type from the selected attribute.");
+            Check(LibraGpu.Core.GpuOperationRegistry.TypesMatch(LibraGpu.Core.GpuOp.SampleField, LibraGpu.Core.GpuType.Float3, [LibraGpu.Core.GpuType.Float3]) &&
+                !LibraGpu.Core.GpuOperationRegistry.TryInferType(LibraGpu.Core.GpuOp.SampleField, [LibraGpu.Core.GpuType.Float3], out _),
+                "Sample Field gets its result type from the selected field.");
             Check(!LibraGpu.Core.GpuOperationRegistry.TryInferType(LibraGpu.Core.GpuOp.Lerp,
                 [LibraGpu.Core.GpuType.Float2, LibraGpu.Core.GpuType.Float3, LibraGpu.Core.GpuType.Float], out _), "Mixed dimensions rejected");
             Check(LibraGpu.Core.GpuOperationRegistry.TryInferType(LibraGpu.Core.GpuOp.Lerp,

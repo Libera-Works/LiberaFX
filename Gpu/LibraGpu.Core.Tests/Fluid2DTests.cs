@@ -103,27 +103,18 @@ internal static partial class Program
                 Fluid2DCompiler.Uniforms(settings, settings.MaximumStep)[3] == 12.5f,
                 "Vorticity must persist and retain the grid.w lane in the expanded solver uniforms.");
         });
-        Run("generated field mapping buffer preserves the particle uniform ABI", () =>
+        Run("field mapping buffer preserves the particle uniform ABI", () =>
         {
-            var program = GpuSamples.CreateEmitter();
-            var resources = program.Resources.Append(new ResourceDeclaration
-            {
-                Id = "generatedField", Kind = ResourceKind.FlowMap2D,
-                FlowMap = new() { Encoding = FlowMapEncoding.FloatVelocity, Coordinates = FlowMapCoordinates.GeneratedPlane }
-            }).ToList();
-            var update = program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
-            var replacement = GpuDsl.Compile("@Velocity = sampleFlowMap(\"generatedField\", @Position);", update.Id, update.Stage, resources: resources);
-            var compiled = GpuCompiler.Compile(program with
-            {
-                Resources = resources, Kernels = program.Kernels.Select(kernel => kernel.Id == update.Id ? replacement : kernel).ToList()
-            });
+            var program = GpuSamples.CreateFluidVelocityParticles(Guid.NewGuid());
+            var compiled = GpuCompiler.Compile(program);
+            var slots = program.Resources.Count + program.Fields!.Count;
             var metadata = compiled.GetExportMetadata(ShaderFormat.UnityCompute);
             Check(metadata.UniformBufferBytes == 48 && metadata.GeneratedFieldMappings is { Elements: 256, Stride: 16 } mapping &&
-                mapping.Register == resources.Count && compiled.EmitUnityCompute().Text.Contains("StructuredBuffer<float4> LibraGpuFieldMappings", StringComparison.Ordinal),
-                "Generated-plane coordinates must use an explicit instance-owned buffer without overlapping particle constants.");
+                mapping.Register == slots && compiled.EmitUnityCompute().Text.Contains("StructuredBuffer<float4> LibraGpuFieldMappings", StringComparison.Ordinal),
+                "Field slots must use an explicit instance-owned mapping buffer without overlapping particle constants.");
             try
             {
-                compiled.EmitUnityCompute(new ShaderBindings { TextureRegisterBase = 128 - resources.Count });
+                compiled.EmitUnityCompute(new ShaderBindings { TextureRegisterBase = 128 - slots });
                 throw new InvalidOperationException("Mapping buffer overflowed the shader resource register range.");
             }
             catch (ArgumentException) { }

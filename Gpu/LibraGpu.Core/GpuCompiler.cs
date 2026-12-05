@@ -232,8 +232,27 @@ public static class GpuCompiler
             }
             else if (r.FlowMap is not null)
                 Add("FlowMapSettings", "Only FlowMap2D resources may define flow-map sampling settings.");
+            if (r.Field is not null) Add("Payload", "Field slots are produced from program fields, not authored resources.");
             if ((r.Width == 0) != (r.Height == 0) || (ulong)r.Width * r.Height > limits.MaxResourceTexels)
                 Add("ResourceSize", "Texture dimensions must both be zero (external) or bounded positive values.");
+        }
+        if (p.Fields is { } fields)
+        {
+            if (p.Resources.Count + fields.Count > limits.MaxResources || fields.Count > 64)
+                Add("Limit", "Program field limit exceeded.");
+            foreach (var diagnostic in Fields.FieldContract.ValidateAll(fields.Where(field => field is not null)))
+                d.Add(diagnostic);
+            foreach (var field in fields)
+            {
+                if (field is null) { Add("Field", "Null field."); continue; }
+                GlobalId(field.Name);
+                if (ValidId(field.Name)) resources.TryAdd(field.Name, GpuFieldSlots.Slot(field));
+                if (field.Backend != Fields.FieldBackend.Gpu || GpuFieldSlots.Channel(field) < 0)
+                    Add("FieldProvider", $"Field '{field.Name}' is not provided on the GPU; GPU particles cannot read it.");
+                else if (GpuFieldSlots.Channel(field) == 0 ? field.ValueType is not (Fields.FieldValueType.Vector2 or Fields.FieldValueType.Vector3)
+                    : field.ValueType != Fields.FieldValueType.Scalar)
+                    Add("FieldProvider", $"Field '{field.Name}' value type does not match its provider output.");
+            }
         }
         var kernels = new Dictionary<string, KernelGraph>(StringComparer.Ordinal);
         foreach (var k in p.Kernels)
@@ -377,7 +396,7 @@ public static class GpuCompiler
                 n.Op is not (GpuOp.ReadAttribute or GpuOp.ReadAttributeById) && n.Attribute is not null ||
                 n.Op != GpuOp.ReadUniform && n.Uniform is not null ||
                 n.Op != GpuOp.Component && n.ComponentIndex is not null ||
-                n.Op != GpuOp.SampleFlowMap && n.Resource is not null ||
+                n.Op is not (GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside) && n.Resource is not null ||
                 n.Op != GpuOp.FCurve && n.Curve is not null)
                 Add("Payload", "Unexpected operation payload.", n.Id);
             if (n.Op == GpuOp.FCurve)
@@ -419,6 +438,13 @@ public static class GpuCompiler
             if (n.Op == GpuOp.SampleFlowMap &&
                 (n.Resource is null || !resources.TryGetValue(n.Resource, out var resource) || resource.Kind != ResourceKind.FlowMap2D))
                 Add("FlowMapResource", "Flow-map sampling requires a declared FlowMap2D resource.", n.Id, "resource");
+            if (n.Op is GpuOp.SampleField or GpuOp.FieldInside)
+            {
+                if (n.Resource is null || !resources.TryGetValue(n.Resource, out var slot) || slot.Field is not { } field)
+                    Add("FieldReference", "Field sampling requires a declared program field.", n.Id, "resource");
+                else if (n.Op == GpuOp.SampleField && n.Type != GpuFieldSlots.ValueType(field))
+                    Add("TypeMismatch", $"Field '{field.Name}' samples as {GpuFieldSlots.ValueType(field)}.", n.Id, "out");
+            }
             if (op.Policy == TypePolicy.FractalNoise)
                 for (int i = 2; i < 4; i++)
                     if (nodes.TryGetValue(n.Inputs[i], out var parameter) && parameter.Op == GpuOp.Constant && parameter.Value?.Count == 1 &&

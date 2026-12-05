@@ -51,3 +51,57 @@ internal static partial class Program
         });
     }
 }
+
+internal static partial class Program
+{
+    private static void RunFieldSamplingTests()
+    {
+        var producer = Guid.NewGuid();
+        Run("sampleField compiles to field slots, packets and shaders", () =>
+        {
+            var program = GpuSamples.CreateFluidVelocityParticles(producer);
+            var compiled = GpuCompiler.Compile(program);
+            var velocitySlot = program.Resources.Count;
+            Check(compiled.Resources.Count == program.Resources.Count + 2 &&
+                compiled.Resources[velocitySlot] is { Kind: ResourceKind.Field2D, Field.Name: "velocity" } &&
+                compiled.Resources[velocitySlot + 1].Field?.Semantic == FieldSemantic.Density, "Fields occupy slots after authored resources.");
+            var update = compiled.RegisterKernels.Single(kernel => kernel.Stage == KernelStage.Update);
+            var samples = update.Instructions.Where(instruction => instruction.Opcode == GpuInstructionOpcode.SampleField).ToArray();
+            // Velocity: RG channel (0), Zero out of bounds (1 << 4); density: B channel (2).
+            Check(samples.Length == 2 && samples[0].Aux == velocitySlot && samples[0].Type == GpuType.Float3 &&
+                samples[0].Integer0 == (0u | 1u << 4) && samples[1].Aux == velocitySlot + 1 && samples[1].Type == GpuType.Float &&
+                samples[1].Integer0 == (2u | 1u << 4), "Packets encode slot, channel and out-of-bounds policy.");
+            var usf = compiled.EmitUsf().Text;
+            Check(usf.Contains($"LibraGpuSampleField_{velocitySlot:D4}(float3 position)", StringComparison.Ordinal) &&
+                usf.Contains($"LibraGpuFieldMappings[{velocitySlot * 4 + 2}].xyz * sampled.r", StringComparison.Ordinal) &&
+                usf.Contains("if (!LibraGpuFieldInside_", StringComparison.Ordinal), "Shaders sample fields on the producer plane.");
+            var json = GpuCompiler.Serialize(program);
+            Check(GpuCompiler.Parse(json) is { Fields.Count: 2 }, "Programs with fields round-trip.");
+        });
+        Run("field sampling rejects undeclared fields, CPU fields and wrong types", () =>
+        {
+            Check(GpuBackendCapabilities.Unreal.Validate(GpuCompiler.Compile(GpuSamples.CreateFluidVelocityParticles(producer))).Count == 0 &&
+                GpuBackendCapabilities.Unity.Validate(GpuCompiler.Compile(GpuSamples.CreateFluidVelocityParticles(producer))).Count > 0,
+                "Fields run on Unreal first and are reported unsupported elsewhere.");
+            var program = GpuSamples.CreateFluidVelocityParticles(producer);
+            var cpu = FieldProviders.Describe(FieldProviders.RibbonProximity[0], producer, "influence");
+            Reject(program with { Fields = [.. program.Fields!, cpu] }, "FieldProvider");
+            var update = program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
+            Reject(program with { Fields = [program.Fields![1]] }, "FieldReference");
+            var wrong = update with { Nodes = update.Nodes.Select(node => node.Op == GpuOp.SampleField && node.Resource == "density"
+                ? node with { Type = GpuType.Float3 } : node).ToList() };
+            Reject(program with { Kernels = program.Kernels.Select(kernel => kernel.Id == update.Id ? wrong : kernel).ToList() }, "TypeMismatch");
+            Reject(program with { Resources = [.. program.Resources, new() { Id = "velocity", Kind = ResourceKind.Texture2D }] }, "DuplicateId");
+            DslReject("@Velocity = sampleField(\"missing\", @Position);");
+        });
+        Run("fieldInside returns a Bool inside flag", () =>
+        {
+            var program = GpuSamples.CreateFluidVelocityParticles(producer);
+            var slots = GpuFieldSlots.Resources(program);
+            var kernel = GpuDsl.Compile("@Alive = fieldInside(\"density\", @Position);", "update", KernelStage.Update, resources: slots);
+            Check(kernel.Nodes.Single(node => node.Op == GpuOp.FieldInside).Type == GpuType.Bool, "Inside flag type.");
+            var emitted = GpuDsl.Emit(kernel, resources: slots).Text;
+            Check(emitted.Contains("fieldInside(\"density\"", StringComparison.Ordinal), emitted);
+        });
+    }
+}

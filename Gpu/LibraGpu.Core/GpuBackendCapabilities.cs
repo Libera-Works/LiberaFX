@@ -10,8 +10,10 @@ public sealed class GpuBackendCapabilities
     private static readonly GpuInstructionOpcode[] V1Operations =
         Enum.GetValues<GpuInstructionOpcode>().Where(opcode => (uint)opcode <= 43).ToArray();
 
+    // Fields (#82) are implemented on Unreal first; Unity and Godot report them as unsupported.
     public static GpuBackendCapabilities Unreal { get; } = new("unreal-lgpk", GpuBackendInput.RegisterPackets, 1,
-        V1Operations, [ResourceKind.Texture2D, ResourceKind.FlowMap2D], 256, Budget);
+        [.. V1Operations, GpuInstructionOpcode.SampleField, GpuInstructionOpcode.FieldInside],
+        [ResourceKind.Texture2D, ResourceKind.FlowMap2D, ResourceKind.Field2D], 256, Budget);
     public static GpuBackendCapabilities Unity { get; } = new("unity-compute", GpuBackendInput.GeneratedShader, 1,
         V1Operations, [ResourceKind.Texture2D, ResourceKind.FlowMap2D], null, Budget);
     public static GpuBackendCapabilities Godot { get; } = new("godot-lgpk", GpuBackendInput.RegisterPackets, 1,

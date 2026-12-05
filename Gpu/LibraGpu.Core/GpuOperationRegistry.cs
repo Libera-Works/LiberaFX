@@ -6,7 +6,7 @@ public enum TypePolicy
 {
     Literal, Attribute, Uniform, ArithmeticBroadcast, FloatUnary, VectorUnary, Length, Compose, Select, Random, Component,
     NumericUnary, FloatBroadcast, Dot, Cross, Distance, Remap, GradientNoise, FractalNoise, FlowMapSample, ScalarComparison, Identity,
-    ReadById, ReadByIdFound, EmitterShape
+    ReadById, ReadByIdFound, EmitterShape, FieldSample
 }
 public sealed record GpuInputDescriptor(string Id, GpuType DefaultType, IReadOnlyList<double> DefaultValue,
     bool OptionalInDsl = false, double? Minimum = null, double? Maximum = null);
@@ -28,6 +28,7 @@ public static class GpuOperationRegistry
             TypePolicy.FractalNoise => new[] { Input("position",GpuType.Float3),Input("seed",GpuType.UInt,optional:true),
                 Input("octaves",GpuType.Int,4,true,1,8),Input("gain",GpuType.Float,0.5,true,0,1) },
             TypePolicy.FlowMapSample => new[] { Input("coordinates", GpuType.Float2) },
+            TypePolicy.FieldSample => new[] { Input("position", GpuType.Float3) },
             TypePolicy.ArithmeticBroadcast or TypePolicy.ScalarComparison => new[] { Input("a", GpuType.Float), Input("b", GpuType.Float, 1) },
             TypePolicy.Remap => new[] { Input("value",GpuType.Float),new GpuInputDescriptor("sourceRange",GpuType.Float2,Array.AsReadOnly(new double[] {0,1})),
                 new GpuInputDescriptor("targetRange",GpuType.Float2,Array.AsReadOnly(new double[] {0,1})) },
@@ -52,8 +53,8 @@ public static class GpuOperationRegistry
         if (d.Op is GpuOp.Div or GpuOp.Mod or GpuOp.Pow) inputs = [Input("a", GpuType.Float), Input("b", GpuType.Float, 1)];
         return d with
         {
-            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", GpuOp.EmitterBox => "Emitter Box", GpuOp.EmitterSphere => "Emitter Sphere", GpuOp.EmitterCircle => "Emitter Circle", _ => d.Op.ToString() },
-            DslName = d.Op == GpuOp.SampleFlowMap ? "sampleFlowMap" : d.Op.ToString().ToLowerInvariant(),
+            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", GpuOp.EmitterBox => "Emitter Box", GpuOp.EmitterSphere => "Emitter Sphere", GpuOp.EmitterCircle => "Emitter Circle", GpuOp.SampleField => "Sample Field", GpuOp.FieldInside => "Field Inside", _ => d.Op.ToString() },
+            DslName = d.Op switch { GpuOp.SampleFlowMap => "sampleFlowMap", GpuOp.SampleField => "sampleField", GpuOp.FieldInside => "fieldInside", _ => d.Op.ToString().ToLowerInvariant() },
             Inputs = Array.AsReadOnly(inputs)
         };
     }
@@ -90,7 +91,9 @@ public static class GpuOperationRegistry
             new(GpuOp.Ease,2,2,TypePolicy.FloatBroadcast),
             new(GpuOp.EmitterBox,1,1,TypePolicy.EmitterShape),
             new(GpuOp.EmitterSphere,1,1,TypePolicy.EmitterShape),
-            new(GpuOp.EmitterCircle,1,1,TypePolicy.EmitterShape)
+            new(GpuOp.EmitterCircle,1,1,TypePolicy.EmitterShape),
+            new(GpuOp.SampleField,1,1,TypePolicy.FieldSample),
+            new(GpuOp.FieldInside,1,1,TypePolicy.FieldSample)
         }.Select(Describe).ToDictionary(x => x.Op));
 
     public static bool TryInferType(GpuOp op, IReadOnlyList<GpuType> inputs, out GpuType result)
@@ -99,6 +102,12 @@ public static class GpuOperationRegistry
         if (!Operations.TryGetValue(op, out var d) || inputs is null || inputs.Count < d.MinInputs || inputs.Count > d.MaxInputs ||
             inputs.Any(t => !Enum.IsDefined(t) || t == GpuType.Quaternion)) return false;
         if (d.Policy is TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.ReadById) return false;
+        if (d.Policy == TypePolicy.FieldSample)
+        {
+            // A sampled value's type comes from the field declaration; only the inside flag is fixed.
+            result = GpuType.Bool;
+            return op == GpuOp.FieldInside && TypesMatch(op, result, inputs);
+        }
         result = d.Policy switch
         {
             TypePolicy.Length or TypePolicy.Random or TypePolicy.Component or TypePolicy.Dot or TypePolicy.Distance or TypePolicy.GradientNoise => GpuType.Float,
@@ -142,6 +151,7 @@ public static class GpuOperationRegistry
             TypePolicy.ScalarComparison => result == GpuType.Bool && inputs.All(type => type == GpuType.Float),
             TypePolicy.ReadById => inputs.Count == 1 && IsIdInput(inputs[0]),
             TypePolicy.ReadByIdFound => result == GpuType.Bool && inputs.Count == 1 && IsIdInput(inputs[0]),
+            TypePolicy.FieldSample => inputs[0] == GpuType.Float3 && (op == GpuOp.FieldInside ? result == GpuType.Bool : Float(result)),
             TypePolicy.EmitterShape => result == GpuType.Float3 && inputs.Count == 1 &&
                 inputs[0] == (op == GpuOp.EmitterBox ? GpuType.Float3 : GpuType.Float),
             _ => false
@@ -171,7 +181,7 @@ public static class GpuOperationRegistry
     public static bool TryGetDslOperation(string name, out GpuOp op)
     {
         foreach (var d in Operations.Values)
-            if (d.DslName == name && d.Policy is not (TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.Component))
+            if (d.DslName == name && d.Policy is not (TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.Component or TypePolicy.FieldSample))
             { op = d.Op; return true; }
         op = default; return false;
     }

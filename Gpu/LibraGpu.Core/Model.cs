@@ -17,14 +17,16 @@ public enum GpuOp
     GradientNoise3D = 37, Fbm = 38, Turbulence = 39, CurlNoise = 40, SampleFlowMap = 41,
     GreaterThan = 42, LessThan = 43, FCurve = 44, Reroute = 45,
     ReadAttributeById = 46, ReadParticleFound = 47, Ease = 48,
-    EmitterBox = 49, EmitterSphere = 50, EmitterCircle = 51
+    EmitterBox = 49, EmitterSphere = 50, EmitterCircle = 51,
+    // Field Core (#82): value of a declared field at a simulation-space position, and whether it was inside the domain.
+    SampleField = 52, FieldInside = 53
 }
 public enum KernelStage { Spawn, Update, Render }
 public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass, RenderRibbon }
-public enum ResourceKind { Texture2D, StorageTexture2D, Buffer, FlowMap2D }
+public enum ResourceKind { Texture2D, StorageTexture2D, Buffer, FlowMap2D, Field2D }
 public enum GpuAxis { X, Y, Z }
-public enum FlowMapEncoding { SignedNormalized, FloatVelocity, FloatDensity }
-public enum FlowMapCoordinates { WorldBounds, GeneratedPlane }
+public enum FlowMapEncoding { SignedNormalized }
+public enum FlowMapCoordinates { WorldBounds }
 public enum GpuSpawnShapeKind { Point, Box, Sphere, Circle }
 
 public sealed record GpuProgram
@@ -42,6 +44,9 @@ public sealed record GpuProgram
     public uint Capacity { get; init; } = 4096;
     public List<AttributeDeclaration> Attributes { get; init; } = ParticleAbi.Attributes.ToList();
     public List<ResourceDeclaration> Resources { get; init; } = [];
+    /// <summary>Fields this program samples (#82). Each occupies a texture slot after <see cref="Resources"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<Fields.FieldDescriptor>? Fields { get; init; }
     public List<KernelGraph> Kernels { get; init; } = [];
     public List<FlowStep> Flow { get; init; } = [];
 }
@@ -58,6 +63,9 @@ public sealed record ResourceDeclaration
     public uint Width { get; init; }
     public uint Height { get; init; }
     public FlowMapSettings? FlowMap { get; init; }
+    /// <summary>Only on compiler-produced Field2D slots; never authored directly.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Fields.FieldDescriptor? Field { get; init; }
 }
 public sealed record FlowMapSettings
 {
