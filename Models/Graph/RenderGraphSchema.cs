@@ -183,7 +183,7 @@ public static class RenderGraphSchema
         }
         if (GameIoSchema.IsNode(kind) || CpuParticleSchema.Name(kind).StartsWith(CpuParticleSchema.Prefix, StringComparison.Ordinal) ||
             definition.IsParticleRenderer || kind == GraphNodeKind.SpawnableGroup || CpuParticleSchema.IsContainer(kind) ||
-            kind.Value is "GpuParticle" or "LifeTime" or "OnStart" or "OnDestroy" or "OwnerDestroy" or "Delay")
+            kind.Value is "GpuParticle" or "Fluid2D" or "LifeTime" or "OnStart" or "OnDestroy" or "OwnerDestroy" or "Delay")
         {
             return "This node reads or changes simulation state and is not available in a Render Graph.";
         }

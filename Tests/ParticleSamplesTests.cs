@@ -28,6 +28,10 @@ internal static class ParticleSamplesTests
             if (name == "Fireworks" && (package.Templates.Count != 2 || package.DestroyRoutes.Count != 1 ||
                 package.Templates.Any(template => template.CpuPrograms.Length == 0)))
                 throw new InvalidOperationException("Fireworks must execute a launch-to-burst CPU particle lifecycle.");
+            // Fluid 2D is its own node kind (#82): never a GPU Particle carrying a fluid.
+            foreach (var gpu in graph.Nodes.Where(node => GpuParticleEditorService.IsGpu(node.Kind)))
+                if ((gpu.Kind == GpuParticleEditorService.FluidKind) != (GpuParticleEditorService.ReadState(gpu).Fluid2D is not null))
+                    throw new InvalidOperationException(name + " must keep fluids on Fluid 2D nodes and particles on GPU Particle nodes.");
             if (name == "GpuCurlTurbulence")
             {
                 var node = graph.Nodes.Single(item => item.Kind.Value == "GpuParticle");
@@ -42,17 +46,19 @@ internal static class ParticleSamplesTests
             }
             if (name == "GpuFluidVelocity")
             {
-                var producer = graph.Nodes.Single(node => node.Name == "Fluid2D velocity source");
+                var producer = graph.Nodes.Single(node => node.Kind == GpuParticleEditorService.FluidKind);
                 var consumer = graph.Nodes.Single(node => node.Name == "Particles following fluid");
                 var state = GpuParticleEditorService.ReadState(consumer);
-                var binding = state.GeneratedResources!["fluidVelocity"];
+                var fields = state.Program.Fields ?? [];
                 var update = state.Program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
-                if (GpuParticleEditorService.ReadState(producer).Fluid2D is null ||
-                    binding.ProducerNodeId != producer.Id || binding.OutputId != "VelocityOutput" ||
-                    !update.Nodes.Any(node => node.Op == GpuOp.SampleFlowMap && node.Resource == "fluidVelocity") ||
+                if (GpuParticleEditorService.ReadState(producer).Fluid2D is null || fields.Count != 2 ||
+                    fields.Any(field => field.Provider?.ProducerNodeId != producer.Id) ||
+                    state.GeneratedResources is { Count: > 0 } ||
+                    !update.Nodes.Any(node => node.Op == GpuOp.SampleField && node.Resource == "velocity") ||
+                    !update.Nodes.Any(node => node.Op == GpuOp.SampleField && node.Resource == "density") ||
                     !update.Writes.Any(write => write.Attribute == "Position"))
                 {
-                    throw new InvalidOperationException("GpuFluidVelocity must move particles using the fluid velocity output.");
+                    throw new InvalidOperationException("GpuFluidVelocity must move particles with the Fluid 2D velocity field and glow by density.");
                 }
             }
             var path = Environment.GetEnvironmentVariable("LIBERAFX_AUTHORING_SAMPLE_FIXTURES");

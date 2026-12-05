@@ -36,10 +36,6 @@
   "Fluid.Force.Octaves": "Octaves (1–8)",
   "Fluid.Force.Roughness": "Octave amplitude ratio",
   "Fluid.Force.AnimationSpeed": "Noise animation speed",
-  "Fluid.FieldEncoding": "Sampling format",
-  "Fluid.FieldCoordinates": "Field coordinates",
-  "Fluid.FieldCoordinates.WorldBounds": "Explicit world bounds",
-  "Fluid.FieldCoordinates.GeneratedPlane": "Follow the producer's complete transform",
   "Fluid.Operation.GreaterThan": "Greater than",
   "Fluid.Operation.LessThan": "Less than",
   "Fluid.DrawConsumers": "Draw / material texture consumers",
@@ -51,13 +47,8 @@
   "Fluid.Pass.ShallowWater": "Advance water depth and horizontal momentum",
   "Fluid.Pass.RenderFields": "Publish raw velocity, density / depth and temperature",
   "Fluid.Pass.RenderColor": "Publish straight-alpha color for ordinary renderers",
-  "Fluid.FieldEncoding.SignedNormalized": "Encoded flow map (RG × 2 − 1)",
-  "Fluid.FieldEncoding.FloatVelocity": "Generated velocity (raw RG)",
-  "Fluid.FieldEncoding.FloatDensity": "Generated density / temperature (raw BA)",
   "Fluid.Title": "Fluid2D",
   "Fluid.Summary": "Fixed grid-based GPU solver. Resources are declared first, then ordered compute passes with explicit reads and writes. These arrows are dependencies, not Signal wires or a live trace.",
-  "Fluid.UseSmoke": "Use Fluid2D",
-  "Fluid.UseParticles": "Use particles (keep graph)",
   "Fluid.Resources": "Resources / Targets",
   "Fluid.ResourceOwnership": "The effect owns all fields and output textures. Scratch storage is reused between passes; pressure for free-surface water persists for warm starting. Main engine framebuffers and extra user-defined runtime passes require additional adapter support.",
   "Fluid.Reads": "Reads:",
@@ -171,5 +162,6 @@
   "Fluid.ResourcePlanReset": "Use built-in plan",
   "Fluid.ResourcePlanSummary": "{0} resources · {1} passes · {2} owned bytes · {3} transitions",
   "Fluid.ResourcePlanPreviewLimit": "Preview shows the first 32 resources and passes. The JSON and export contain the complete plan.",
-  "Fluid.ResourcePlanRuntimeUnsupported": "This resource plan is a source contract. Its allocations or operations are not supported by the current engine adapters. Restore the built-in plan before effect playback."
+  "Fluid.ResourcePlanRuntimeUnsupported": "This resource plan is a source contract. Its allocations or operations are not supported by the current engine adapters. Restore the built-in plan before effect playback.",
+  "Fluid.Node": "Fluid 2D"
 }

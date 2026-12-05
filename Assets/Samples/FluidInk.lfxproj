@@ -1,11 +1,13 @@
 {
   "FormatVersion": 14,
   "AutoDestroyWhenIdle": true,
+  "WarmupTime": 0,
+  "WarmupFps": 60,
   "Nodes": [
     {
-      "Id": "af6eb6ed-ecd2-4e93-a43c-946dfc539261",
+      "Id": "b77be81a-3905-47d7-84c6-41278c7db82e",
       "Name": "FluidInk",
-      "Kind": "GpuParticle",
+      "Kind": "Fluid2D",
       "X": 0,
       "Y": 0,
       "Curve": null,
@@ -670,7 +672,8 @@
                 "material": "builtin:unlit-alpha",
                 "sizeScale": 1,
                 "spriteAnimation": null,
-                "spriteComposition": null
+                "spriteComposition": null,
+                "renderer": "Sprite"
               }
             },
             "fluid2D": {
@@ -702,7 +705,8 @@
               "material": "builtin:fluid-alpha",
               "sizeScale": 1,
               "spriteAnimation": null,
-              "spriteComposition": null
+              "spriteComposition": null,
+              "renderer": "Sprite"
             }
           }
         }
@@ -713,7 +717,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "559248ca-aeee-4aca-9138-a240372d4bf6",
+      "Id": "527c5e0c-680d-4147-bca9-0360c2f0f5cd",
       "Name": "Sample guide",
       "Kind": "Comment",
       "X": 320,
@@ -745,13 +749,13 @@
   ],
   "Connections": [],
   "History": {
-    "RootId": "c2370b6b-be9b-4fae-ac78-1434c0cf1961",
-    "CurrentNodeId": "c2370b6b-be9b-4fae-ac78-1434c0cf1961",
-    "TimelineRevisionId": "17e7a82d-f83b-42db-82ac-7cf8fa2b7c5a",
+    "RootId": "d69d172b-ce33-4414-ba00-e6d9f0990674",
+    "CurrentNodeId": "d69d172b-ce33-4414-ba00-e6d9f0990674",
+    "TimelineRevisionId": "2a40a464-732f-4ca4-b931-2b67fdd864bb",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "c2370b6b-be9b-4fae-ac78-1434c0cf1961",
+        "Id": "d69d172b-ce33-4414-ba00-e6d9f0990674",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "FluidInk",
@@ -760,8 +764,8 @@
         "State": {
           "Nodes": [
             {
-              "Id": "af6eb6ed-ecd2-4e93-a43c-946dfc539261",
-              "Kind": "GpuParticle",
+              "Id": "b77be81a-3905-47d7-84c6-41278c7db82e",
+              "Kind": "Fluid2D",
               "Name": "FluidInk",
               "X": 0,
               "Y": 0,
@@ -1429,7 +1433,8 @@
                         "material": "builtin:unlit-alpha",
                         "sizeScale": 1,
                         "spriteAnimation": null,
-                        "spriteComposition": null
+                        "spriteComposition": null,
+                        "renderer": "Sprite"
                       }
                     },
                     "fluid2D": {
@@ -1461,7 +1466,8 @@
                       "material": "builtin:fluid-alpha",
                       "sizeScale": 1,
                       "spriteAnimation": null,
-                      "spriteComposition": null
+                      "spriteComposition": null,
+                      "renderer": "Sprite"
                     }
                   }
                 }
@@ -1473,7 +1479,7 @@
               "KindDomain": "GpuParticle"
             },
             {
-              "Id": "559248ca-aeee-4aca-9138-a240372d4bf6",
+              "Id": "527c5e0c-680d-4147-bca9-0360c2f0f5cd",
               "Kind": "Comment",
               "Name": "Sample guide",
               "X": 320,
@@ -1509,6 +1515,8 @@
           "Connections": [],
           "ExposedItems": null,
           "AutoDestroyWhenIdle": true,
+          "WarmupTime": 0,
+          "WarmupFps": 60,
           "ResourceIdentities": null
         },
         "ArchiveIndex": 0

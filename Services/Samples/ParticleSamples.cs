@@ -63,7 +63,7 @@ public static class ParticleSamples
                 state = state with { Fluid2D = fluid,
                     FluidRenderer = new(Fluid2DPresets.RendererMaterial(model), 1) };
             }
-            var gpuNode = root.Add("GpuParticle", name, (GpuParticleEditorService.ParameterId, "gpuState",
+            var gpuNode = root.Add(state.Fluid2D is null ? "GpuParticle" : GpuParticleEditorService.FluidKind.Value, name, (GpuParticleEditorService.ParameterId, "gpuState",
                 JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
             if (name == "GpuCurlTurbulence")
             {
@@ -95,14 +95,13 @@ public static class ParticleSamples
             FluidRenderer = new(Fluid2DPresets.RendererMaterial(Fluid2DModel.Smoke), 1),
             FluidAutomaticPlane = false
         };
-        var producer = root.Add("GpuParticle", "Fluid2D velocity source", (GpuParticleEditorService.ParameterId, "gpuState",
+        var producer = root.Add("Fluid2D", "Fluid 2D smoke", (GpuParticleEditorService.ParameterId, "gpuState",
             JsonSerializer.SerializeToElement(fluid, GpuParticleEditorService.Json)));
         var particles = new GpuEditorState
         {
-            Program = GpuSamples.CreateFluidVelocityParticles(),
+            Program = GpuSamples.CreateFluidVelocityParticles(producer),
             ResourceAssetPaths = new() { ["billboardTexture"] = "builtin:white" },
-            RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) },
-            GeneratedResources = new() { ["fluidVelocity"] = new(producer, "VelocityOutput") }
+            RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
         };
         var gpuParticles = root.Add("GpuParticle", "Particles following fluid", (GpuParticleEditorService.ParameterId, "gpuState",
             JsonSerializer.SerializeToElement(particles, GpuParticleEditorService.Json)));
@@ -110,10 +109,10 @@ public static class ParticleSamples
         var gpuMat = root.Add("ProceduralMaterial", "Glow material");
         root.Wire(gpuTex, gpuMat, "texture0", "value");
         root.Wire(gpuMat, gpuParticles, "proceduralMaterial", "value");
-        root.Comment("GpuFluidVelocity · Fluid2D VelocityOutput → GPU particles\n" +
-            "The smoke solver runs first. Its velocity moves the particles; its plane is hidden.\n" +
-            "64 × 64 cells; 100 particles per second. Preview: 60 FPS, frames 0–600.\n" +
-            "フルイドの速度を粒子が読み取ります。対応する GPU 接続先で確認してください。");
+        root.Comment("GpuFluidVelocity · Fluid 2D fields → GPU particles\n" +
+            "The smoke runs first. Particles sample its velocity and density fields: velocity moves them, density makes them glow.\n" +
+            "64 × 64 cells; 100 particles per second. Preview: 60 FPS, frames 0–600. Fields play on Unreal first.\n" +
+            "粒子が Fluid 2D の速度と密度の Field を読み、流れに乗って煙の濃い所で明るくなります。");
         return root.Graph;
     }
 

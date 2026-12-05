@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "typeId": "3c1f9a4e-82d7-4b6a-9f15-6e2d0a7b5c01",
+  "namespace": "LiberaFx.Gpu",
+  "kind": "Fluid2D",
+  "name": "Fluid 2D",
+  "displayNameKey": "Fluid.Node",
+  "groupNameKey": "Gpu.Group",
+  "group": "GPU",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "drawMatrix",
+      "name": "Draw Matrix",
+      "displayNameKey": "Gpu.DrawMatrix",
+      "portType": "Matrix"
+    }
+  ],
+  "outputPorts": [],
+  "parameters": [
+    {
+      "id": "gpuState",
+      "name": "Fluid workspace",
+      "type": "gpuState",
+      "defaultValue": {}
+    }
+  ]
+}

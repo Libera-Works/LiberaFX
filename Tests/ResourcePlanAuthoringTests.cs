@@ -21,8 +21,7 @@ internal static class ResourcePlanAuthoringTests
     {
         Console.WriteLine("Resource plan: opening form checks.");
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var node = GpuParticleEditorService.Create(graph);
-        GpuParticleEditorService.Apply(graph, node.Id, [new() { Action = "fluid-enable" }], requireValid: true);
+        var node = GpuParticleEditorService.CreateFluid(graph);
         var original = graph.CreateSnapshot();
         var view = new GpuWorkspaceView();
         view.Open(graph, node.Id);

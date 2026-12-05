@@ -12,31 +12,17 @@ namespace LiberaFx.Views.Gpu;
 
 public partial class GpuWorkspaceView
 {
+    // A Fluid 2D node is its own node (#82); it publishes fields instead of switching modes.
     private void AddSimulationModeControl(GpuWorkspaceViewModel vm)
     {
-        var fluid = vm.State.Fluid2D is not null;
-        var button = Button(LocalizationService.Shared.Get(fluid ? "Fluid.UseParticles" : "Fluid.UseSmoke"), () =>
+        if (vm.State.Fluid2D is null) return;
+        Palette.Children.Add(new TextBlock
         {
-            vm.Back();
-            vm.Edit(new() { Action = fluid ? "fluid-disable" : "fluid-enable" });
-        });
-        button.Content = new TextBlock
-        {
-            Text = LocalizationService.Shared.Get(fluid ? "Fluid.UseParticles" : "Fluid.UseSmoke"),
+            Name = "FluidFieldsSummary",
+            Text = LocalizationService.Shared.Get("Field.Published") + "\n" + string.Join("\n",
+                LibraGpu.Core.Fields.FieldProviders.Fluid2D.Select(output => "· " + LocalizationService.Shared.Get("Field.Output." + output.OutputId))),
             TextWrapping = TextWrapping.Wrap
-        };
-        button.Name = "FluidModeButton";
-        button.IsEnabled = !vm.Graph.IsReadOnly;
-        if (fluid)
-        {
-            Palette.Children.Add(button);
-        }
-        else if (vm.Kernel is null)
-        {
-            button.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
-            button.Margin = new Thickness(0, 0, 0, 6);
-            FlowPanel.Children.Add(button);
-        }
+        });
     }
 
     private void BuildFluidFlow()

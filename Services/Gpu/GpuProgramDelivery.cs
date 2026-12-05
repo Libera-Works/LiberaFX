@@ -169,19 +169,24 @@ public static class GpuProgramDeliveryService
         var errors = new List<GpuContainerDiagnostic>();
         foreach (var (id, state) in states.Where(pair => pair.Value.Fluid2D is null))
         {
-        foreach (var resource in state.Program.Resources.Where(resource => resource.FlowMap?.Coordinates == FlowMapCoordinates.GeneratedPlane))
-            if (state.GeneratedResources?.ContainsKey(resource.Id) != true)
-                errors.Add(new(id, new("GeneratedResourceCoordinates", "Generated-plane sampling requires an explicit generated resource producer.")));
+        foreach (var field in state.Program.Fields ?? [])
+        {
+            if (field.Provider is not { } provider) continue;
+            if (!states.TryGetValue(provider.ProducerNodeId, out var producer) || producer.Fluid2D is null)
+                errors.Add(new(id, new("FieldProvider", $"Field '{field.Name}' needs a Fluid 2D provider in the same scope.")));
+            else if (!LibraGpu.Core.Fields.FieldProviders.Fluid2D.Any(output => output.OutputId == provider.OutputId))
+                errors.Add(new(id, new("FieldProvider", $"Fluid 2D does not publish field output '{provider.OutputId}'.")));
+            else if (provider.ProducerNodeId == id)
+                errors.Add(new(id, new("FieldProvider", $"Field '{field.Name}' cannot be provided by its own node.")));
+        }
         foreach (var (resourceId, reference) in state.GeneratedResources ?? [])
         {
             var resource = state.Program.Resources.SingleOrDefault(item => item.Id == resourceId);
-            if (resource is null || resource.Kind is not (ResourceKind.Texture2D or ResourceKind.FlowMap2D) || state.ResourceAssetPaths.ContainsKey(resourceId))
+            if (resource is null || resource.Kind != ResourceKind.Texture2D || state.ResourceAssetPaths.ContainsKey(resourceId))
                 errors.Add(new(id, new("GeneratedResourceBinding", $"'{resourceId}' requires one generated Texture2D binding, separate from engine assets.")));
             else if (!states.TryGetValue(reference.ProducerNodeId, out var producer) || producer.Fluid2D is not { } settings)
                 errors.Add(new(id, new("GeneratedResourceProducer", $"Producer '{reference.ProducerNodeId}' is not an active fluid in the same scope.")));
-            else if (!((reference.OutputId is "DyeOutput" or "FieldOutput" or "ColorOutput") && resource.Kind == ResourceKind.Texture2D ||
-                reference.OutputId == "VelocityOutput" && resource.Kind == ResourceKind.FlowMap2D && resource.FlowMap?.Encoding == FlowMapEncoding.FloatVelocity ||
-                reference.OutputId == "DensityOutput" && resource.Kind == ResourceKind.FlowMap2D && resource.FlowMap?.Encoding == FlowMapEncoding.FloatDensity))
+            else if (!((reference.OutputId is "DyeOutput" or "FieldOutput" or "ColorOutput") && resource.Kind == ResourceKind.Texture2D))
                 errors.Add(new(id, new("GeneratedResourceOutput", $"Unsupported generated output '{reference.OutputId}'.")));
             else if (resource.Width != 0 && (resource.Width != settings.Width || resource.Height != settings.Height))
                 errors.Add(new(id, new("GeneratedResourceDimensions", $"'{resourceId}' dimensions do not match the generated output.")));
@@ -207,8 +212,8 @@ public static class GpuProgramDeliveryService
             {
                 throw new InvalidDataException("2D fluid requires the executable effect-package transport, not particle source delivery.");
             }
-            if (state.GeneratedResources is { Count: > 0 })
-                throw new InvalidDataException("Generated resources require whole-effect package delivery.");
+            if (state.GeneratedResources is { Count: > 0 } || state.Program.Fields is { Count: > 0 })
+                throw new InvalidDataException("Generated resources and fields require whole-effect package delivery.");
             var compiled = GpuParticleEditorService.Compile(state);
             if (format == ShaderFormat.Usf)
             {
@@ -313,9 +318,11 @@ public static class GpuProgramDeliveryService
             var node = item.Node;
             var state = item.State;
             var compiled = GpuParticleEditorService.Compile(state);
-            RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal, GpuBackendCapabilities.Unity);
+            // Fields run on Unreal first; Unity and Godot reject Field2D slots when they load the package.
+            if (state.Program.Fields is { Count: > 0 }) RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
+            else RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal, GpuBackendCapabilities.Unity);
             foreach (var resource in compiled.Resources)
-                if (state.GeneratedResources?.ContainsKey(resource.Id) != true &&
+                if (resource.Kind != ResourceKind.Field2D && state.GeneratedResources?.ContainsKey(resource.Id) != true &&
                     (!state.ResourceAssetPaths.TryGetValue(resource.Id, out var assetPath) || string.IsNullOrWhiteSpace(assetPath)))
                     throw new InvalidDataException(
                         $"GPU resource '{resource.Id}' on node '{node.Id:D}' has no engine asset reference.");
@@ -438,6 +445,16 @@ public static class GpuProgramDeliveryService
             : new GpuDrawMaterialData(materials, textures, inputs);
     }
 
+    // Each field samples its provider's FieldOutput texture through its own slot.
+    private static Dictionary<string, GeneratedGpuResourceReference>? GeneratedBindings(GpuEditorState state)
+    {
+        var bindings = new Dictionary<string, GeneratedGpuResourceReference>(state.GeneratedResources ?? []);
+        foreach (var field in state.Program.Fields ?? [])
+            if (field.Provider is { } provider)
+                bindings[field.Name] = new(provider.ProducerNodeId, "FieldOutput");
+        return bindings.Count > 0 ? bindings : null;
+    }
+
     private static GpuProgramDelivery CreateDelivery(Guid nodeId, GraphSnapshot? child, GpuEditorState state,
         CompiledGpuProgram compiled, long programSequence, ShaderFormat format,
         Guid? proceduralTexture = null, Guid? proceduralMaterial = null,
@@ -489,8 +506,7 @@ public static class GpuProgramDeliveryService
                 Convert.ToBase64String(k.SerializeLittleEndian()))).ToArray(),
             new Dictionary<string, string>(state.ResourceAssetPaths), bindingsVersion, rendererBindings)
         {
-            GeneratedResources = state.GeneratedResources is { Count: > 0 }
-                ? new Dictionary<string, GeneratedGpuResourceReference>(state.GeneratedResources) : null
+            GeneratedResources = GeneratedBindings(state)
         };
     }
 }

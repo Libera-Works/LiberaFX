@@ -9,8 +9,10 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LibraGpu.Core;
+using LibraGpu.Core.Fields;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Panels;
 
 namespace LiberaFx.Views.Gpu;
 
@@ -325,6 +327,20 @@ public partial class GpuWorkspaceView : UserControl
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.FlowMapResource") });
             NodeInspector.Children.Add(flowMap);
         }
+        var fields = vm.State.Program.Fields ?? [];
+        var fieldBox = new ComboBox
+        {
+            ItemsSource = fields.Select(field => field.Name).ToArray(),
+            SelectedItem = n.Resource,
+            IsEnabled = !vm.Graph.IsReadOnly
+        };
+        if (n.Op is GpuOp.SampleField or GpuOp.FieldInside)
+        {
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.Sampled") });
+            NodeInspector.Children.Add(fieldBox);
+            if (fields.FirstOrDefault(field => field.Name == n.Resource) is { } sampled)
+                NodeInspector.Children.Add(new TextBlock { Text = FieldSummary(sampled), TextWrapping = TextWrapping.Wrap });
+        }
         var component = new ComboBox
         {
             ItemsSource = new[] { "0 (X)", "1 (Y)", "2 (Z)", "3 (W)" },
@@ -402,8 +418,12 @@ public partial class GpuWorkspaceView : UserControl
         void CommitInspector() => Run(() =>
         {
             var nextAttr = n.Op is GpuOp.ReadAttribute or GpuOp.ReadAttributeById ? attr.SelectedItem as string : n.Attribute;
+            var nextField = n.Op is GpuOp.SampleField or GpuOp.FieldInside ? fieldBox.SelectedItem as string : null;
             var nextType = n.Op == GpuOp.SampleFlowMap
                 ? n.Type
+                : n.Op == GpuOp.FieldInside ? GpuType.Bool
+                : n.Op == GpuOp.SampleField
+                    ? fields.FirstOrDefault(field => field.Name == nextField) is { } chosen ? GpuFieldSlots.ValueType(chosen) : n.Type
                 : n.Op == GpuOp.ReadAttributeById && nextAttr is not null
                     ? vm.State.Program.Attributes.FirstOrDefault(a => a.Id == nextAttr)?.Type ?? n.Type
                     : (GpuType)type.SelectedItem!;
@@ -414,7 +434,7 @@ public partial class GpuWorkspaceView : UserControl
                 Attribute = nextAttr,
                 Uniform = n.Op == GpuOp.ReadUniform ? uniform.SelectedItem as string : n.Uniform,
                 ComponentIndex = n.Op == GpuOp.Component ? Math.Clamp(component.SelectedIndex, 0, 3) : n.ComponentIndex,
-                Resource = n.Op == GpuOp.SampleFlowMap ? flowMap.SelectedItem as string : n.Resource,
+                Resource = n.Op == GpuOp.SampleFlowMap ? flowMap.SelectedItem as string : nextField ?? n.Resource,
                 SourceSpan = null
             };
             if (updated != n)
@@ -433,6 +453,7 @@ public partial class GpuWorkspaceView : UserControl
         attr.SelectionChanged += (_, _) => CommitInspector();
         uniform.SelectionChanged += (_, _) => CommitInspector();
         flowMap.SelectionChanged += (_, _) => CommitInspector();
+        fieldBox.SelectionChanged += (_, _) => CommitInspector();
         component.SelectionChanged += (_, _) => CommitInspector();
 
         for (var i = 0; i < n.Inputs.Count; i++)
@@ -705,14 +726,6 @@ public partial class GpuWorkspaceView : UserControl
                     TextWrapping = TextWrapping.Wrap
                 });
                 var axes = Enum.GetValues<GpuAxis>();
-                var encoding = new ComboBox { ItemsSource = Enum.GetValues<FlowMapEncoding>().Select(value => LocalizationService.Shared.Get("Fluid.FieldEncoding." + value)).ToArray(),
-                    SelectedIndex = (int)settings.Encoding };
-                var coordinates = new ComboBox { ItemsSource = Enum.GetValues<FlowMapCoordinates>().Select(value => LocalizationService.Shared.Get("Fluid.FieldCoordinates." + value)).ToArray(),
-                    SelectedIndex = (int)settings.Coordinates };
-                BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Fluid.FieldEncoding") });
-                BindingsPanel.Children.Add(encoding);
-                BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Fluid.FieldCoordinates") });
-                BindingsPanel.Children.Add(coordinates);
                 var axisU = new ComboBox { ItemsSource = axes, SelectedItem = settings.AxisU };
                 var axisV = new ComboBox { ItemsSource = axes, SelectedItem = settings.AxisV };
                 BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.FlowMapAxisU") });
@@ -744,8 +757,6 @@ public partial class GpuWorkspaceView : UserControl
                             {
                                 AxisU = (GpuAxis)axisU.SelectedItem!,
                                 AxisV = (GpuAxis)axisV.SelectedItem!,
-                                Encoding = (FlowMapEncoding)encoding.SelectedIndex,
-                                Coordinates = (FlowMapCoordinates)coordinates.SelectedIndex,
                                 WorldMinimumU = double.Parse(minimumU.Text!, CultureInfo.InvariantCulture),
                                 WorldMaximumU = double.Parse(maximumU.Text!, CultureInfo.InvariantCulture),
                                 WorldMinimumV = double.Parse(minimumV.Text!, CultureInfo.InvariantCulture),
@@ -755,7 +766,7 @@ public partial class GpuWorkspaceView : UserControl
                         AssetPath = vm.State.ResourceAssetPaths.GetValueOrDefault(resource.Id)
                     })));
             }
-            if (resource.Kind is ResourceKind.Texture2D or ResourceKind.FlowMap2D)
+            if (resource.Kind == ResourceKind.Texture2D)
             {
                 var producers = GpuProgramDeliveryService.Containers(vm.Graph.CreateCurrentSnapshot())
                     .Where(node => node.Id != vm.ContainerId && GpuParticleEditorService.ReadState(node).Fluid2D is not null).ToArray();
@@ -770,17 +781,13 @@ public partial class GpuWorkspaceView : UserControl
                         IsEnabled = !vm.Graph.IsReadOnly
                     };
                     BindingsPanel.Children.Add(selection);
-                    var outputs = resource.Kind == ResourceKind.Texture2D ? new[] { "DyeOutput", "ColorOutput", "FieldOutput" } : new[] { "VelocityOutput", "DensityOutput" };
+                    var outputs = new[] { "DyeOutput", "ColorOutput", "FieldOutput" };
                     var output = new ComboBox { ItemsSource = outputs, SelectedIndex = Math.Max(0, Array.IndexOf(outputs, current?.OutputId)), IsEnabled = !vm.Graph.IsReadOnly };
                     BindingsPanel.Children.Add(output);
                     BindingsPanel.Children.Add(Button(LocalizationService.Shared.Get("Fluid.BindGeneratedSource"), () =>
                         vm.Edit(new()
                         {
-                            Action = "resource", Resource = resource.Kind == ResourceKind.FlowMap2D ? resource with
-                            {
-                                FlowMap = (resource.FlowMap ?? new()) with { Encoding = output.SelectedIndex == 0 ? FlowMapEncoding.FloatVelocity : FlowMapEncoding.FloatDensity,
-                                    Coordinates = FlowMapCoordinates.GeneratedPlane }
-                            } : resource,
+                            Action = "resource", Resource = resource,
                             GeneratedResource = new(producers[selection.SelectedIndex].Id, outputs[output.SelectedIndex])
                         })));
                 }
@@ -793,7 +800,80 @@ public partial class GpuWorkspaceView : UserControl
                 Action = "resource", Resource = resource, AssetPath = path.Text ?? ""
             })));
         }
+        if (vm.State.Fluid2D is null) BuildFieldBindings(vm);
     }
+
+    private static string FieldSummary(FieldDescriptor field) =>
+        $"{LocalizationService.Shared.Get("Field.Semantic." + field.Semantic)} · {field.ValueType} · " +
+        $"{LocalizationService.Shared.Get("Field.Unit." + field.Unit)} · {LocalizationService.Shared.Get("Field.OutOfBounds." + field.OutOfBounds)}";
+
+    // Fields this GPU Particle reads (#82): pick a Fluid 2D in the same scope and one of its field outputs.
+    private void BuildFieldBindings(GpuWorkspaceViewModel vm)
+    {
+        BindingsPanel.Children.Add(new TextBlock
+        {
+            Text = LocalizationService.Shared.Get("Field.Title"), FontWeight = FontWeight.SemiBold, Margin = new(0, 12, 0, 0)
+        });
+        BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.Hint"), TextWrapping = TextWrapping.Wrap });
+        var snapshot = vm.Graph.CreateCurrentSnapshot();
+        var providers = GpuProgramDeliveryService.Containers(snapshot)
+            .Where(node => node.Id != vm.ContainerId && GpuParticleEditorService.ReadState(node).Fluid2D is not null).ToArray();
+        var policies = Enum.GetValues<FieldOutOfBounds>().Where(policy => policy != FieldOutOfBounds.Default).ToArray();
+        foreach (var field in vm.State.Program.Fields ?? [])
+        {
+            var provider = providers.FirstOrDefault(node => node.Id == field.Provider?.ProducerNodeId);
+            BindingsPanel.Children.Add(new TextBlock
+            {
+                Text = $"{field.Name} ← {(provider?.Name ?? LocalizationService.Shared.Get("Field.ProviderMissing"))} · " +
+                    LocalizationService.Shared.Get("Field.Output." + field.Provider?.OutputId),
+                TextWrapping = TextWrapping.Wrap, Margin = new(0, 6, 0, 0)
+            });
+            BindingsPanel.Children.Add(new TextBlock { Text = FieldSummary(field), TextWrapping = TextWrapping.Wrap, Opacity = .75 });
+            var policy = new ComboBox
+            {
+                ItemsSource = policies.Select(value => LocalizationService.Shared.Get("Field.OutOfBounds." + value)).ToArray(),
+                SelectedIndex = Math.Max(0, Array.IndexOf(policies, field.OutOfBounds)), IsEnabled = !vm.Graph.IsReadOnly
+            };
+            policy.SelectionChanged += (_, _) =>
+            {
+                if (policy.SelectedIndex >= 0 && policies[policy.SelectedIndex] != field.OutOfBounds)
+                    Run(() => vm.Edit(new() { Action = "field-update", Field = field with { OutOfBounds = policies[policy.SelectedIndex] } }));
+            };
+            BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.OutOfBoundsLabel") });
+            BindingsPanel.Children.Add(policy);
+            BindingsPanel.Children.Add(Button(LocalizationService.Shared.Get("Field.Remove"), () =>
+                vm.Edit(new() { Action = "field-remove", Field = field })));
+        }
+        if (vm.Graph.IsReadOnly) return;
+        if (providers.Length == 0)
+        {
+            BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.NoProvider"), TextWrapping = TextWrapping.Wrap });
+            return;
+        }
+        var outputs = FieldProviders.Fluid2D;
+        var source = new ComboBox { ItemsSource = providers.Select(node => node.Name).ToArray(), SelectedIndex = 0 };
+        var output = new ComboBox
+        {
+            ItemsSource = outputs.Select(item => LocalizationService.Shared.Get("Field.Output." + item.OutputId)).ToArray(), SelectedIndex = 0
+        };
+        var name = new TextBox { Text = "velocity", PlaceholderText = LocalizationService.Shared.Get("Field.NameHint") };
+        output.SelectionChanged += (_, _) =>
+        {
+            if (output.SelectedIndex >= 0) name.Text = outputs[output.SelectedIndex].OutputId.ToLowerInvariant();
+        };
+        BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.Provider"), Margin = new(0, 8, 0, 0) });
+        BindingsPanel.Children.Add(source);
+        BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.OutputLabel") });
+        BindingsPanel.Children.Add(output);
+        BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.Name") });
+        BindingsPanel.Children.Add(name);
+        BindingsPanel.Children.Add(Button(LocalizationService.Shared.Get("Field.Add"), () => vm.Edit(new()
+        {
+            Action = "field-add",
+            Field = FieldProviders.Describe(outputs[output.SelectedIndex], providers[source.SelectedIndex].Id, (name.Text ?? "").Trim())
+        })));
+    }
+
     private void OnTextChanged(object? sender, TextChangedEventArgs e)
     {
         if (_refreshing || Workspace is not { Kernel: { } k } vm) return;

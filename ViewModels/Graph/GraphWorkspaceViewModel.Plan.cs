@@ -227,7 +227,7 @@ public sealed partial class GraphWorkspaceViewModel
             id: plannedId,
             parameters: GpuParticleEditorService.IsGpu(specification.Kind) &&
                 specification.Parameters?.Any(p => p.Id == GpuParticleEditorService.ParameterId) != true
-                ? [.. specification.Parameters ?? [], .. GpuParticleEditorService.InitialParameters(plannedId)]
+                ? [.. specification.Parameters ?? [], .. GpuParticleEditorService.InitialParameters(plannedId, specification.Kind)]
                 : specification.Parameters,
             isPolymorphic: specification.IsPolymorphic);
     }

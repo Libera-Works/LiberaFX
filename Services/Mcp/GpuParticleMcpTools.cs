@@ -54,7 +54,7 @@ public sealed class GpuParticleMcpTools
         textGrammar = "Restricted original typed DSL: let, @Attribute assignment, param(\"deltaTime\"), float2/3/4 constructors, registered math. Not VEX/HLSL.",
         editActions = new[] { "add", "remove", "update", "move", "connect", "disconnect", "write", "write-remove",
             "text", "draft", "discard-draft", "capacity", "flow-add", "flow-remove", "flow-move", "flow-update", "resource", "renderer",
-            "fluid-enable", "fluid-disable", "fluid-settings", "fluid-renderer", "fluid-output",
+            "fluid-settings", "fluid-renderer", "fluid-output", "field-add", "field-update", "field-remove",
             "fluid-force-add", "fluid-force-update", "fluid-force-remove", "fluid-consumer-bind", "fluid-consumer-remove",
             "resource-plan", "resource-plan-reset" },
         billboardMaterials = new[] { "builtin:unlit-alpha", "builtin:unlit-additive" },
@@ -69,15 +69,25 @@ public sealed class GpuParticleMcpTools
             resource = "{id,kind,width,height,flowMap?}", assetPath = "Engine asset reference or builtin:white for billboards. For FlowMap2D select a Texture2D; linear RG data is recommended.",
             material = "Billboard preset for renderer, or builtin:fluid-alpha for fluid-renderer", sizeScale = "Finite draw-size multiplier in (0,10000]",
             spriteRenderer = "Sprite or SpriteAnimation, for flow-add of a RenderSprite step or renderer; SpriteAnimation draws the Sprite editor animation (same renderer types as CPU)",
-            fluid2D = "Optional Fluid2DSettings on fluid-enable; required replacement settings on fluid-settings. Particle graph is retained but inactive until fluid-disable.",
+            fluid2D = "Replacement Fluid2DSettings for fluid-settings on a Fluid2D node.",
+            field = "FieldDescriptor {id,name,semantic,valueType,unit,sampling?,outOfBounds?,defaultValue?,backend,provider:{producerNodeId,outputId}} for field-add/field-update; field-remove needs only id. Build one from fields.fluid2DOutputs.",
             generatedResource = "{producerNodeId,outputId}; replaces assetPath for a same-scope generated source",
             automaticPlane = "null=automatic, true=on, false=off",
             generatedConsumer = "{targetNodeId,parameterId,outputId} for fluid-consumer-bind/remove",
             fluidForce = "{id,kind,x,y,strength,frequency,seed,octaves,roughness,animationSpeed,inputA?,inputB?}; inputs refer to earlier node IDs"
         },
+        fields = new
+        {
+            summary = "Fields (#82) are spatial data with a semantic, unit and out-of-bounds policy. A GPU Particle declares the fields it reads (field-add) and samples them with sampleField(\"name\", position) or fieldInside(\"name\", position); no Flow Map is involved.",
+            fluid2DOutputs = LibraGpu.Core.Fields.FieldProviders.Fluid2D,
+            semantics = Enum.GetNames<LibraGpu.Core.Fields.FieldSemantic>(), units = Enum.GetNames<LibraGpu.Core.Fields.FieldUnit>(),
+            outOfBounds = Enum.GetNames<LibraGpu.Core.Fields.FieldOutOfBounds>(),
+            engines = "Unreal first. Unity and Godot reject packages with fields until they gain support.",
+            cpuReadback = false
+        },
         fluid2D = new
         {
-            kind = "Fluid2D", settings = new Fluid2DSettings(),
+            kind = "Fluid2D", node = "Create a Fluid2D graph node; it always simulates a fluid and provides fields.", settings = new Fluid2DSettings(),
             models = Enum.GetNames<Fluid2DModel>(), forceKinds = Enum.GetNames<Fluid2DForceKind>(),
             presets = Enum.GetValues<Fluid2DModel>().Select(model => new
             {

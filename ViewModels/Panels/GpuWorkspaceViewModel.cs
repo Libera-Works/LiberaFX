@@ -166,7 +166,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             if (_text is not null) return _text;
             if (Kernel is not { } k) return "";
             if (State.Drafts.TryGetValue(k.Id, out var draft)) return _text = draft.Text;
-            try { return _text = GpuDsl.Emit(k, resources: State.Program.Resources).Text; }
+            try { return _text = GpuDsl.Emit(k, resources: GpuFieldSlots.Resources(State.Program)).Text; }
             catch (GpuValidationException) { return ""; }
         }
     }
@@ -178,6 +178,13 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         if (op == GpuOp.Compose) descriptors = descriptors.Take(Math.Max(2, components)).ToArray();
         if (GpuOperationRegistry.TryInferType(op, descriptors.Select(d => d.DefaultType).ToArray(), out var inferred))
             type = inferred;
+        if (op is GpuOp.SampleField or GpuOp.FieldInside)
+        {
+            // A sampled field's type follows its declaration; the inside flag is always Bool.
+            var field = State.Program.Fields?.FirstOrDefault()
+                ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Field.AddFirst"));
+            type = op == GpuOp.FieldInside ? GpuType.Bool : GpuFieldSlots.ValueType(field);
+        }
         if (op == GpuOp.ReadAttributeById)
         {
             var targetAttr = State.Program.Attributes.FirstOrDefault(a => a.Type == type)
@@ -194,7 +201,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             ComponentIndex = op == GpuOp.Component ? 0 : null,
             Resource = op == GpuOp.SampleFlowMap
                 ? State.Program.Resources.FirstOrDefault(resource => resource.Kind == ResourceKind.FlowMap2D)?.Id
-                : null,
+                : op is GpuOp.SampleField or GpuOp.FieldInside ? State.Program.Fields![0].Name : null,
             Curve = op == GpuOp.FCurve ? GpuCurveData.DefaultLinear() : null,
             Inputs = descriptors.Select(_ => "").ToList()
         };

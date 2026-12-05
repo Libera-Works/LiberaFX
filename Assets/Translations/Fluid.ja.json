@@ -36,10 +36,6 @@
   "Fluid.Force.Octaves": "オクターブ数（1〜8）",
   "Fluid.Force.Roughness": "オクターブの振幅比",
   "Fluid.Force.AnimationSpeed": "ノイズの移動速度",
-  "Fluid.FieldEncoding": "サンプリング形式",
-  "Fluid.FieldCoordinates": "フィールドの座標",
-  "Fluid.FieldCoordinates.WorldBounds": "ワールド範囲を明示する",
-  "Fluid.FieldCoordinates.GeneratedPlane": "生成元の変換全体に追従する",
   "Fluid.Operation.GreaterThan": "より大きい",
   "Fluid.Operation.LessThan": "より小さい",
   "Fluid.DrawConsumers": "描画・マテリアルへのテクスチャ割り当て",
@@ -51,13 +47,8 @@
   "Fluid.Pass.ShallowWater": "水深と水平運動量を進める",
   "Fluid.Pass.RenderFields": "速度・密度／水深・温度を生データとして出力",
   "Fluid.Pass.RenderColor": "通常の描画に使う乗算前の色を出力",
-  "Fluid.FieldEncoding.SignedNormalized": "符号化フローマップ（RG × 2 − 1）",
-  "Fluid.FieldEncoding.FloatVelocity": "生成された速度（RG をそのまま参照）",
-  "Fluid.FieldEncoding.FloatDensity": "生成された密度・温度（BA をそのまま参照）",
   "Fluid.Title": "Fluid2D",
   "Fluid.Summary": "格子ベースの固定 GPU ソルバーです。先頭でリソースを宣言し、各計算パスの読み書きを表示します。矢印は依存順で、Signal の配線や実行トレースではありません。",
-  "Fluid.UseSmoke": "Fluid2D を使う",
-  "Fluid.UseParticles": "粒子に戻る（グラフは保持）",
   "Fluid.Resources": "リソース／ターゲット",
   "Fluid.ResourceOwnership": "全フィールドと出力テクスチャはエフェクトが所有します。作業領域をパス間で再利用し、自由表面の圧力は次の解の初期値として保持します。エンジンの主画面や任意の追加実行パスには別途アダプター対応が必要です。",
   "Fluid.Reads": "読み取り：",
@@ -171,5 +162,6 @@
   "Fluid.ResourcePlanReset": "組み込み計画に戻す",
   "Fluid.ResourcePlanSummary": "リソース {0} 個・パス {1} 個・所有メモリ {2} バイト・遷移 {3} 個",
   "Fluid.ResourcePlanPreviewLimit": "先頭 32 個のリソースとパスを表示しています。JSON と書き出しには計画全体を含みます。",
-  "Fluid.ResourcePlanRuntimeUnsupported": "このリソース計画はソース契約です。現在のエンジンアダプターは、この配置または演算を実行できません。エフェクトを再生する前に組み込み計画へ戻してください。"
+  "Fluid.ResourcePlanRuntimeUnsupported": "このリソース計画はソース契約です。現在のエンジンアダプターは、この配置または演算を実行できません。エフェクトを再生する前に組み込み計画へ戻してください。",
+  "Fluid.Node": "Fluid 2D"
 }

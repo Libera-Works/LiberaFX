@@ -881,7 +881,7 @@ public sealed partial class GraphWorkspaceViewModel
             x ?? defaultX,
             y ?? 80,
             id: nodeId,
-            parameters: GpuParticleEditorService.IsGpu(kind) ? GpuParticleEditorService.InitialParameters(nodeId) : parameters,
+            parameters: GpuParticleEditorService.IsGpu(kind) ? GpuParticleEditorService.InitialParameters(nodeId, kind) : parameters,
             isPolymorphic: isPolymorphic);
         ExecuteEdit(new AddGraphNodeCommand(this, node, Nodes.Count));
         return node;
