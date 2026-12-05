@@ -378,6 +378,59 @@ auto PathIndex::capture(const ParticleStorage& storage, std::size_t capacity) no
     return Result::Ok;
 }
 
+namespace
+{
+// A ribbon field reads another system of the same world, never itself.
+bool worldSystemsValid(const System& system, double source) noexcept
+{
+    return system.worldSystems && source < static_cast<double>(system.worldSystems->size()) &&
+        (*system.worldSystems)[static_cast<std::size_t>(source)].get() != &system;
+}
+}
+
+auto System::captureRibbon() noexcept -> Result
+{
+    ribbonIndexReady = false;
+    ribbonOrder.clear();
+    ribbonStrips.clear();
+    ribbonPoints.clear();
+    const auto slots = std::min<std::size_t>(capacity, particleData.active.size());
+    for (auto slot = std::size_t{}; slot < slots; ++slot)
+    {
+        if (particleData.active[slot]) ribbonOrder.push_back(static_cast<std::uint32_t>(slot));
+    }
+    // Birth order is the ribbon order; a gap in spawn IDs (a death inside the
+    // chain) breaks the polyline instead of reconnecting across it.
+    std::sort(ribbonOrder.begin(), ribbonOrder.end(), [this](std::uint32_t left, std::uint32_t right)
+    {
+        return particleData.id[left] < particleData.id[right];
+    });
+    std::array<double, 3> minimum{}, maximum{};
+    for (auto index = std::size_t{}; index < ribbonOrder.size(); ++index)
+    {
+        const auto slot = ribbonOrder[index];
+        for (auto axis = 0u; axis < 3; ++axis)
+        {
+            const auto value = particleData.position[axis][slot];
+            if (!std::isfinite(value)) return Result::NonFinite;
+            ribbonPoints.push_back(value);
+            minimum[axis] = index == 0 ? value : std::min(minimum[axis], value);
+            maximum[axis] = index == 0 ? value : std::max(maximum[axis], value);
+        }
+        if (index > 0 && particleData.id[slot] == particleData.id[ribbonOrder[index - 1]] + 1) ++ribbonStrips.back();
+        else ribbonStrips.push_back(1);
+    }
+    auto extent = 0.0;
+    for (auto axis = 0u; axis < 3; ++axis) extent = std::max(extent, maximum[axis] - minimum[axis]);
+    // At most 33 cells per axis keeps the grid small whatever the ribbon size.
+    const auto cellSize = std::max(extent / 32.0, 1.e-6);
+    const auto built = ribbonIndex.build(ribbonPoints.data(), ribbonOrder.size(), ribbonStrips.data(),
+        ribbonStrips.size(), cellSize);
+    if (built != Result::Ok) return built;
+    ribbonIndexReady = true;
+    return Result::Ok;
+}
+
 auto PathIndex::query(std::size_t slot, std::uint64_t id) const noexcept -> PathResult
 {
     auto result = PathResult{};
@@ -461,6 +514,37 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         const double values[9] = {path.found ? 1.0 : 0.0, path.index, path.count, path.normalized,
             path.distance, path.length, path.previousId, path.nextId, path.segmentId};
         call.outputs[0] = values[selector];
+        return Result::Ok;
+    }
+    if (operation == 0x6E)
+    {
+        // Ribbon Field (#82): selector 0 inside (0/1), 1 influence (0-1),
+        // 2 distance, 3 position along the ribbon (0-1); source system index; radius.
+        call.outputs[0] = 0.0;
+        const auto selector = call.inputs[0];
+        // Inputs are four lanes apart.
+        const auto source = call.inputs[4];
+        const auto radius = call.inputs[8];
+        if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 3 ||
+            !std::isfinite(source) || std::floor(source) != source || source < 0 || !worldSystemsValid(system, source) ||
+            !std::isfinite(radius) || radius <= 0)
+        {
+            return Result::InvalidArgument;
+        }
+        const auto& ribbon = *(*system.worldSystems)[static_cast<std::size_t>(source)];
+        if (!ribbon.ribbonIndexReady) return Result::NotReady;
+        const double position[3] = {particleData.position[0][particle], particleData.position[1][particle],
+            particleData.position[2][particle]};
+        auto settings = liberafx::field::ProximitySettings{};
+        settings.radius = radius;
+        auto proximity = liberafx::field::ProximityResult{};
+        // Bounded work per particle: a dense ribbon fails loudly instead of stalling the frame.
+        constexpr std::size_t kSegmentBudget = 4096;
+        const auto queried = ribbon.ribbonIndex.query(position, settings, kSegmentBudget, proximity);
+        if (queried != Result::Ok) return queried;
+        const double values[4] = {proximity.inside ? 1.0 : 0.0, proximity.influence,
+            proximity.inside ? proximity.distance : radius, proximity.parameter};
+        call.outputs[0] = values[static_cast<int>(selector)];
         return Result::Ok;
     }
     if (operation >= 0x67 && operation <= 0x69)

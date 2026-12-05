@@ -1,6 +1,7 @@
 #pragma once
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbCustomNodePolicy.h"
+#include "liberafx/LbField.h"
 #include "liberafx/LbMeshEmission.h"
 #include "liberafx/host/LbProceduralAdapter.h"
 #include <algorithm>
@@ -371,6 +372,16 @@ struct System final {
     NeighborIndex neighborIndex;
     bool usesPath = false;
     PathIndex pathIndex;
+    // Ribbon Field (#82): another system's particles, joined in birth order,
+    // form a polyline this system samples. Every system's polyline is rebuilt
+    // at frame start (before any system ticks) when any system samples one.
+    bool usesRibbonField = false;
+    liberafx::field::PolylineIndex ribbonIndex;
+    bool ribbonIndexReady = false;
+    std::vector<std::uint32_t> ribbonOrder, ribbonStrips;
+    std::vector<double> ribbonPoints;
+    const std::vector<std::unique_ptr<System>>* worldSystems = nullptr;
+    auto captureRibbon() noexcept -> Result;
     std::uint64_t nextId = 1;
     std::size_t live = 0;
     Stage stages[2];
@@ -420,5 +431,6 @@ struct CpuParticleWorld::Impl final {
     std::vector<CustomNodeDescriptor> signals;
     bool lifecycleConfigurationOpen = true;
     bool lifecycleJournalsEnabled = false;
+    bool usesRibbonFields = false;
 };
 }

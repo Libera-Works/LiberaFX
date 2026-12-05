@@ -54,6 +54,20 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
                 impl->signals.push_back(descriptor);
             }
         }
+        for (auto& system : impl->systems)
+        {
+            system->worldSystems = &impl->systems;
+            impl->usesRibbonFields |= system->usesRibbonField;
+        }
+        if (impl->usesRibbonFields)
+        {
+            for (auto& system : impl->systems)
+            {
+                system->ribbonOrder.reserve(system->capacity);
+                system->ribbonStrips.reserve(system->capacity);
+                system->ribbonPoints.reserve(std::size_t{system->capacity} * 3);
+            }
+        }
         out.reset(new CpuParticleWorld(std::move(impl)));
         return Result::Ok;
     }
@@ -209,6 +223,20 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
         }
     }
     impl_->lifecycleConfigurationOpen = false;
+    if (impl_->usesRibbonFields)
+    {
+        // Every ribbon field reads the start-of-frame polyline, whatever the
+        // order of the source and sampling systems.
+        for (auto& system : impl_->systems)
+        {
+            const auto captured = system->captureRibbon();
+            if (captured != Result::Ok)
+            {
+                system->failure = captured;
+                return captured;
+            }
+        }
+    }
     const auto invalidateJournals = [&](Result reason) noexcept
     {
         if (impl_->lifecycleJournalsEnabled)

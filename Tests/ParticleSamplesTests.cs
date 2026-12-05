@@ -44,6 +44,15 @@ internal static class ParticleSamplesTests
                     throw new InvalidOperationException("GpuCurlTurbulence must use both noise operations to update particle motion.");
                 }
             }
+            if (name == "CpuRibbonGlow")
+            {
+                var sparks = graph.Nodes.Single(node => node.Name == "Sparks");
+                var stream = graph.Nodes.Single(node => node.Name == "Ribbon stream");
+                var update = sparks.ChildGraph!.Nodes.Single(node => node.Kind.Value == "CpuParticleUpdate").ChildGraph!;
+                if (!CpuParticleSchema.IsContainer(stream.Kind) || !update.Nodes.Any(node => node.Kind.Value == "CpuParticleRibbonField" &&
+                        node.Parameters?.Any(parameter => parameter.Id == "source" && parameter.Value.GetString() == "Ribbon stream") == true))
+                    throw new InvalidOperationException("CpuRibbonGlow sparks must read the Ribbon stream through a Ribbon Field.");
+            }
             if (name == "GpuFluidVelocity")
             {
                 var producer = graph.Nodes.Single(node => node.Kind == GpuParticleEditorService.FluidKind);

@@ -11,13 +11,14 @@ namespace LiberaFx.Services.Samples;
 public static class ParticleSamples
 {
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "Fireworks"];
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "Fireworks"];
 
     public static GraphSnapshot Create(string name)
     {
         if (!Names.Contains(name, StringComparer.Ordinal)) throw new ArgumentException("Unknown particle/fluid sample.", nameof(name));
         if (name == "Fireworks") return Fireworks();
         if (name == "GpuFluidVelocity") return FluidVelocity();
+        if (name == "CpuRibbonGlow") return RibbonGlow();
         var root = new Builder();
         if (name is "CpuRadial" or "CpuFountain" or "CpuMeshSurface")
         {
@@ -83,6 +84,19 @@ public static class ParticleSamples
             "GPU Curl: capacity 100,000; particles fill gradually. Fluid2D: edit typed Flow controls.\n" +
             "Suggested preview: 60 FPS, frames 0–1200.\n" +
             "Yアップ・メートル単位。CPUは生成グロー画像を使用。GPU/フルイドは実GPUの接続先で確認してください。");
+        return root.Graph;
+    }
+
+    // Ribbon Field (#82): sparks glow while they drift near a particle stream.
+    private static GraphSnapshot RibbonGlow()
+    {
+        var root = new Builder();
+        root.System(true, 0, 90, 1.6, [.35, .7, 1, 1], launch: true, name: "Ribbon stream", size: .06);
+        root.System(false, 0, 60, 3, [1, .75, .3, 1], name: "Sparks", ribbonFieldSource: "Ribbon stream");
+        root.Comment("CpuRibbonGlow · Ribbon Field → CPU particles\n" +
+            "The blue stream's particles, joined in birth order, form a ribbon. Each spark reads a Ribbon Field (radius 0.8) and glows while it is near the stream.\n" +
+            "Open Sparks → Update to see the Ribbon Field node. Preview: 60 FPS, frames 0–600.\n" +
+            "火花は Ribbon Field で青い流れ（粒子を誕生順につないだリボン）までの近さを読み、近くにいる間だけ明るく光ります。");
         return root.Graph;
     }
 
@@ -252,7 +266,8 @@ public static class ParticleSamples
             ("text", "string", text), ("width", "float", 680d), ("height", "float", 220d));
 
         public (Guid Node, Guid? PositionInput, Guid? MeshInput) System(bool fountain, int burst, double rate, double life,
-            double[] color, bool launch = false, bool externalPosition = false, bool mesh = false)
+            double[] color, bool launch = false, bool externalPosition = false, bool mesh = false,
+            string? name = null, string? ribbonFieldSource = null, double size = .14)
         {
             var spawn = new Builder();
             var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
@@ -292,8 +307,8 @@ public static class ParticleSamples
             spawn.Wire(direction, spawnOut, "velocity");
             var lifetime = spawn.Add("Float", "Particle lifetime", ("value", "float", life));
             spawn.Wire(lifetime, spawnOut, "life");
-            var size = spawn.Add("FloatX2", "Glow diameter", ("value", "vector2", new double[] { .14, .14 }));
-            spawn.Wire(size, spawnOut, "size");
+            var diameter = spawn.Add("FloatX2", "Glow diameter", ("value", "vector2", new double[] { size, size }));
+            spawn.Wire(diameter, spawnOut, "size");
             var tint = spawn.Add("Color", "Initial tint", ("value", "color", color));
             spawn.Wire(tint, spawnOut, "color");
 
@@ -324,7 +339,19 @@ public static class ParticleSamples
             update.Wire(normAgeId, fadeCurveId, "time", normOutPort);
             var rgba = update.Add("ComposeVector4", "Tint and opacity", ("r", "float", color[0]),
                 ("g", "float", color[1]), ("b", "float", color[2]));
-            update.Wire(fadeCurveId, rgba, "a");
+            if (ribbonFieldSource is { } ribbonSource)
+            {
+                // Ribbon Field (#82): brighter while near the other system's particle chain.
+                var field = update.Add("CpuParticleRibbonField", "Near the ribbon", ("source", "string", ribbonSource),
+                    ("radius", "float", .8d));
+                var glow = update.Add("Add", "Base glow + ribbon influence", ("b", "float", .12d));
+                update.Wire(field, glow, "a", "influence");
+                var opacity = update.Add("Multiply", "Fade × glow");
+                update.Wire(fadeCurveId, opacity, "a");
+                update.Wire(glow, opacity, "b");
+                update.Wire(opacity, rgba, "a");
+            }
+            else update.Wire(fadeCurveId, rgba, "a");
             var asColor = update.Add("Vector4ToColor", "Particle color"); update.Wire(rgba, asColor, "a", "value");
             var attrsOut = update.Add("CpuParticleAttributesOutput", "Update output");
             update.Wire(tick, attrsOut, "signal", "then");
@@ -340,7 +367,7 @@ public static class ParticleSamples
                 ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 0),
                 ("blendMode", "string", "Additive"));
             particle.Wire(inputMat, drawId, "material", "value");
-            var cpuNode = AddChild("CpuParticle", fountain ? "Fountain" : "Radial burst", particle.Graph,
+            var cpuNode = AddChild("CpuParticle", name ?? (fountain ? "Fountain" : "Radial burst"), particle.Graph,
                 ("capacity", "int", 4096), ("burst", "int", burst), ("rate", "float", rate));
             var procTex = Add("ProceduralTexture", "Glow texture");
             var procMat = Add("ProceduralMaterial", "Glow material");

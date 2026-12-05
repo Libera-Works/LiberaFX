@@ -43,7 +43,8 @@ public static class CpuParticleNodeCatalog
             ("062", "CpuParticleGetMeshInfo"),
             ("063", "CpuParticleInputMaterial"),
             ("066", "CpuParticleNeighbors"), ("067", "CpuParticleNeighborScalar"), ("068", "CpuParticleNeighborVec3"), ("069", "CpuParticleNeighborBool"), ("06a", "CpuParticleReadByIdBool"),
-            ("06b", "CpuParticlePathScalar"), ("06c", "CpuParticlePathBool"), ("06d", "CpuParticlePathPosition")
+            ("06b", "CpuParticlePathScalar"), ("06c", "CpuParticlePathBool"), ("06d", "CpuParticlePathPosition"),
+            ("06e", "CpuParticleRibbonFieldScalar"), ("06f", "CpuParticleRibbonField")
         };
         foreach (var (suffix, name) in entries)
         {

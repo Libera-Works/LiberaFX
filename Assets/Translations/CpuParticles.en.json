@@ -276,5 +276,8 @@
   "Particle.MaterialLinks.Invalid": "This link no longer matches the parameter type or available components. Select its source and components again.",
   "Particle.MaterialLinks.Stale": "A linked parameter was removed or is no longer used by this Material.",
   "Particle.MaterialLinks.ClearStale": "Clear unused links",
-  "Particle.MaterialLinks.Hint": "Combine values in the Material flow. For UV scroll, use Compose Vector2 to combine Age and Time."
+  "Particle.MaterialLinks.Hint": "Combine values in the Material flow. For UV scroll, use Compose Vector2 to combine Age and Time.",
+  "Editor.Node.CpuParticleRibbonField": "Ribbon Field",
+  "Editor.Node.CpuParticleRibbonFieldScalar": "Ribbon Field (Scalar)",
+  "Cpu.Help.RibbonField": "Reads how close this particle is to a ribbon. Enter the name of another CPU Particle system in the same scope: its particles, joined in birth order, form the ribbon. Influence is 1 on the ribbon and falls to 0 at Radius; Inside is 1 within Radius; Distance is the distance to the ribbon; Position Along Ribbon runs 0–1 from the oldest particle. The ribbon is read as it was at the start of the frame. Example: multiply Influence into Color to make particles near a ribbon glow."
 }

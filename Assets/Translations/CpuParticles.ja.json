@@ -276,5 +276,8 @@
   "Particle.MaterialLinks.Invalid": "型または成分が一致していません。粒子属性と成分を選び直してください。",
   "Particle.MaterialLinks.Stale": "割り当て先のパラメータが削除されたか、この Material では使われていません。",
   "Particle.MaterialLinks.ClearStale": "使われていない割り当てを解除",
-  "Particle.MaterialLinks.Hint": "値の組み合わせは Material のフローで編集します。UV スクロールには Compose Vector2 で Age と Time を組み合わせられます。"
+  "Particle.MaterialLinks.Hint": "値の組み合わせは Material のフローで編集します。UV スクロールには Compose Vector2 で Age と Time を組み合わせられます。",
+  "Editor.Node.CpuParticleRibbonField": "Ribbon Field",
+  "Editor.Node.CpuParticleRibbonFieldScalar": "Ribbon Field（スカラー）",
+  "Cpu.Help.RibbonField": "この粒子がリボンにどれだけ近いかを読みます。同じスコープにある別の CPU Particle システムの名前を入力します。その粒子を誕生順につないだものがリボンです。Influence はリボン上で 1、Radius で 0 になります。Inside は Radius 内で 1、Distance はリボンまでの距離、Position Along Ribbon は最も古い粒子から 0–1 で進みます。リボンはフレーム開始時の形で読みます。例: Influence を Color に掛けると、リボンの近くの粒子が光ります。"
 }

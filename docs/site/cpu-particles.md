@@ -370,6 +370,20 @@ Particles form segments in birth order. A new particle links to the one born jus
 
 Systems that do not use the node pay nothing. It runs in the shared C++ runtime and is not available in GPU Particle stages.
 
+## React to a ribbon (Ribbon Field)
+
+**Ribbon Field** lets a particle read how close it is to a ribbon formed by **another** CPU Particle system in the same scope, for example to make sparks glow while they drift near a stream. Try the `CpuRibbonGlow` sample.
+
+1. In the node's inspector, enter the name of the source CPU Particle system in **Ribbon particle system**. Its live particles, joined in birth order, form the ribbon. A gap in birth order (a particle that died inside the chain) splits the ribbon instead of reconnecting across it.
+2. Set **Radius** or connect a Float.
+3. Use the outputs:
+   * **Influence**: 1 on the ribbon, falling to 0 at Radius. Multiply it into Color or opacity for a glow.
+   * **Inside**: 1 within Radius, otherwise 0.
+   * **Distance**: distance to the nearest point on the ribbon; Radius when outside.
+   * **Position Along Ribbon**: 0 at the oldest particle to 1 at the newest.
+
+Every system reads the ribbon as it was at the start of the frame, whatever the order of the systems, so the result does not depend on which system updates first. A system cannot read its own ribbon; a missing or ambiguous name is a compile error. Work per particle is bounded: a query that would examine more than 4,096 ribbon segments stops the effect with an error instead of stalling the frame. Effects that do not use the node pay nothing. It runs in the shared C++ runtime for Unity, Unreal and Godot and has not yet been observed in an engine. GPU Particle stages do not support it yet.
+
 ## Spawnable ownership
 
 CPU systems may live inside Spawnable Groups, including nested Spawnables.

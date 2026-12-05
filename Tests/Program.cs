@@ -175,6 +175,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.CpuParticleCompilationTests.Run();
+            LiberaFx.Tests.RibbonFieldTests.Run();
             return;
         }
         if (args is ["--cpu-particle-fixture", var directory])

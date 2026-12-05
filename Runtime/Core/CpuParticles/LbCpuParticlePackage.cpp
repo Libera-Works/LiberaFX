@@ -241,6 +241,8 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     add(0x6A, 1, false, {1, 1, 1}, false);
     add(0x6B, 1, false, {1}, false);
     add(0x6C, 1, false, {1}, false);
+    // Ribbon Field: selector, source system index, radius.
+    add(0x6E, 1, false, {1, 1, 1}, false);
     callbacks.push_back({this, burstSignalTypeId(), 0x37, 0});
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
@@ -263,6 +265,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     usesReadById = false;
     usesNeighbors = false;
     usesPath = false;
+    usesRibbonField = false;
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
         auto& stage = stages[stageIndex];
@@ -315,6 +318,10 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
                             return Result::UnsupportedBinary;
                         }
                         usesPath = true;
+                    }
+                    if (callback->operation == 0x6E)
+                    {
+                        usesRibbonField = true;
                     }
                 }
             }
