@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "tags": [
+    { "tag": "Libra.Wind", "description": "Air movement: a velocity or force field." },
+    { "tag": "Libra.Heat", "description": "Temperature or heat influence." },
+    { "tag": "Libra.Danger", "description": "Areas that hurt or repel." },
+    { "tag": "Libra.Attractor", "description": "Pulls nearby things toward a point or shape." }
+  ]
+}

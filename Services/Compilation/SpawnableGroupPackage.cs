@@ -138,6 +138,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options,
         IReadOnlyDictionary<Guid, GpuRibbonProgramReference>? privateRibbonPrograms)
     {
+        // Field and Topology graphs are not part of the Effect runtime yet (world-layers.md W2/W3).
+        graph = GraphLayers.StripLayers(graph);
         // Older programmatic callers may still pass the retired Burst pins.
         if (HasLegacyBurst(graph)) graph = ParticleEmission.Migrate(graph);
         VfxProgram.ValidateForCompilation(graph);

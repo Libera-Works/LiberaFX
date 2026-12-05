@@ -111,6 +111,8 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("65db6000-5d15-4f11-83da-650000000002")] = "DebugModel",
         [Guid.Parse("57980d8e-701f-443c-91f6-8db56a09d2fc")] = "GpuParticle",
         [Guid.Parse("3c1f9a4e-82d7-4b6a-9f15-6e2d0a7b5c01")] = "Fluid2D",
+        [GraphLayers.FieldLayerTypeId] = GraphLayers.FieldLayerKind,
+        [GraphLayers.TopologyLayerTypeId] = GraphLayers.TopologyLayerKind,
         [Guid.Parse("5bf459b5-77aa-4ec5-a704-cc59df700001")] = "ModelDraw",
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000001")] = "ProceduralModel",
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000002")] = "ProceduralTexture",
@@ -378,11 +380,14 @@ public sealed record GraphNodeDefinition(
          TypeName is "CpuParticleDeltaRow0" or "CpuParticleDeltaRow1" or "CpuParticleDeltaRow2" or "CpuParticleDeltaRow3" ||
          TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
          TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" or "CpuParticleRibbonFieldScalar" ||
+         TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
     public string? DisplayNameKey { get; init; }
     public string? DescriptionKey { get; init; }
     public string? GroupNameKey { get; init; }
     public string? RendererTarget { get; init; }
+    /// <summary>Graphs this node may be placed in (world-layers.md §6.2): effect, field, topology. Default: effect.</summary>
+    public IReadOnlyList<string> Layers { get; init; } = GraphLayers.EffectOnly;
     public bool IsCpuRenderer => RendererTarget is "Cpu" or "Both";
     public bool IsGpuRenderer => RendererTarget is "Gpu" or "Both";
     public bool IsParticleRenderer => IsCpuRenderer || IsGpuRenderer;
@@ -624,7 +629,7 @@ public sealed record GraphNodeDefinition(
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
-                       "CpuRibbonSpriteRoles" or "RenderOutput" or "Fluid2D")))
+                       "CpuRibbonSpriteRoles" or "RenderOutput" or "Fluid2D" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind)))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }
         var parameterIds = new HashSet<string>(StringComparer.Ordinal);
@@ -760,6 +765,7 @@ public sealed record GraphNodeDefinition(
             DescriptionKey = node.DescriptionKey,
             GroupNameKey = node.GroupNameKey,
             RendererTarget = node.RendererTarget,
+            Layers = GraphLayers.ParseDefinitionLayers(node.Layers),
             RenderGraph = renderGraph,
             Parameters = parameters.AsReadOnly(),
             InputPorts = inputs?.AsReadOnly(),
@@ -799,6 +805,7 @@ public sealed record GraphNodeDefinition(
         public string? GroupNameKey { get; set; }
         public string? Group { get; set; }
         public string? RendererTarget { get; set; }
+        public List<string>? Layers { get; set; }
         public string? PortType { get; set; }
         public string? PortCategory { get; set; }
         public List<NodeParameterFile>? Parameters { get; set; }

@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vmGraph="using:LiberaFx.ViewModels.Graph"
+             x:Class="LiberaFx.Views.Graph.TagPickerView"
+             x:DataType="vmGraph:TagPickerViewModel"
+             Width="320">
+    <StackPanel Spacing="8" Margin="8">
+        <TextBox Text="{Binding Search}" Watermark="{DynamicResource Text.Layers.SearchTags}"
+                 AutomationProperties.Name="{DynamicResource Text.Layers.SearchTags}" />
+        <!-- Tree of checkboxes; checking a parent adds the parent tag itself. -->
+        <TreeView ItemsSource="{Binding Roots}" MaxHeight="320" IsVisible="{Binding !IsSearching}">
+            <TreeView.ItemTemplate>
+                <TreeDataTemplate DataType="vmGraph:TagTreeItem" ItemsSource="{Binding Children}">
+                    <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" Content="{Binding Label}"
+                              ToolTip.Tip="{Binding Tag}" AutomationProperties.Name="{Binding Tag}" />
+                </TreeDataTemplate>
+            </TreeView.ItemTemplate>
+        </TreeView>
+        <ItemsControl ItemsSource="{Binding Matches}" MaxHeight="320" IsVisible="{Binding IsSearching}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vmGraph:TagTreeItem">
+                    <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" Content="{Binding Label}"
+                              ToolTip.Tip="{Binding Description}" AutomationProperties.Name="{Binding Tag}" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Spacing="4" IsVisible="{Binding HasUnknown}">
+            <TextBlock Text="{DynamicResource Text.Layers.UnknownTag}" Foreground="#E05050" />
+            <ItemsControl ItemsSource="{Binding Unknown}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vmGraph:UnknownTagItem">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                            <TextBlock Text="{Binding Tag}" Foreground="#E05050" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="{DynamicResource Text.Layers.AddTag}" Command="{Binding AddToProjectCommand}" />
+                            <Button Grid.Column="2" Content="×" Command="{Binding RemoveCommand}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+            <TextBox Text="{Binding NewTag}" Watermark="Ki.Goku" AutomationProperties.Name="{DynamicResource Text.Layers.AddTag}" />
+            <Button Grid.Column="1" Content="{DynamicResource Text.Layers.AddTag}" Command="{Binding AddTagCommand}" IsEnabled="{Binding !HasError}" />
+        </Grid>
+        <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" Foreground="#E05050" TextWrapping="Wrap" />
+    </StackPanel>
+</UserControl>

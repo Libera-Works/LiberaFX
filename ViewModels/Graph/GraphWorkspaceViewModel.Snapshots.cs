@@ -21,7 +21,10 @@ public sealed partial class GraphWorkspaceViewModel
         {
             AutoDestroyWhenIdle = GetCurrentGraph().AutoDestroyWhenIdle
         };
-        _rootSnapshot = ReplaceGraph(_rootSnapshot, _graphPath, 0, current) with
+        var replaced = ReplaceGraph(_rootSnapshot, _graphPath, 0, current);
+        // The root canvas never shows the Field / Topology containers; keep them.
+        if (_graphPath.Count == 0) replaced = GraphLayers.KeepLayers(replaced, _rootSnapshot);
+        _rootSnapshot = replaced with
         {
             ResourceIdentities = _rootSnapshot.ResourceIdentities
         };
@@ -169,6 +172,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     private void RefreshBreadcrumbs()
     {
+        RaiseLayerChanged();
         OnPropertyChanged(nameof(IsRootGraph));
         OnPropertyChanged(nameof(IsDirectSpawnableGraph));
         OnPropertyChanged(nameof(IsSpawnableOnlyGraph));
@@ -373,6 +377,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     private void RestoreHierarchy(GraphSnapshot snapshot)
     {
+        if (_graphPath.Count == 0) snapshot = GraphLayers.StripLayers(snapshot);
         if (_hierarchyCache.TryGetValue(CurrentHierarchyKey, out var cached) &&
             cached.Nodes.Length == snapshot.Nodes.Count &&
             cached.Connections.Length == snapshot.Connections.Count)
@@ -419,6 +424,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     private void RestoreCurrentGraph(GraphSnapshot snapshot)
     {
+        if (_graphPath.Count == 0) snapshot = GraphLayers.StripLayers(snapshot);
         var selectedIds = SelectedNodes.Select(node => node.Id).ToArray();
         var expandedNodes = Nodes.Where(node => node.IsDetailsExpanded).Select(node => node.Id).ToHashSet();
         var nodesById = new Dictionary<Guid, GraphNodeViewModel>(snapshot.Nodes.Count);

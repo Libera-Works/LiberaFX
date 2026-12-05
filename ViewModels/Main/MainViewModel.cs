@@ -91,6 +91,7 @@ public partial class MainViewModel : ViewModelBase
     public TeamProfilesService TeamProfiles { get; } = new();
     public GroupAssetCatalog GroupAssets { get; }
     public NodeDefinitionCatalog NodeDefinitions { get; }
+    public TagCatalog Tags { get; }
     public LocalizationService Localization => LocalizationService.Shared;
     public InspectorPluginService InspectorPlugins => InspectorPluginService.Shared;
     public EditorExtensionHost Extensions { get; }
@@ -246,6 +247,7 @@ public partial class MainViewModel : ViewModelBase
         PreviewAssets = new PreviewAssetStore(PreviewTelemetry);
         GroupAssets = new GroupAssetCatalog(TeamProfiles);
         NodeDefinitions = new NodeDefinitionCatalog(TeamProfiles);
+        Tags = new TagCatalog(TeamProfiles);
         Log.Add("Application", LocalizationService.Shared.Get("Messages.EditorStarted"));
         McpAccessToken = mcpAccessToken;
         PreviewAccessToken = previewAccessToken;
@@ -407,6 +409,7 @@ public partial class MainViewModel : ViewModelBase
         Playback.Dispose();
         GroupAssets.Dispose();
         NodeDefinitions.Dispose();
+        Tags.Dispose();
         var disposed = new HashSet<IStorageFile>(ReferenceEqualityComparer.Instance);
         foreach (var file in _storageFiles.Values)
         {

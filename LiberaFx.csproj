@@ -47,6 +47,7 @@
     <None Update="Assets\Nodes\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Polymorphism\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Enums\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\Tags\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Modules\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Modules\*.lfxgroup" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\ColorSchemes\*.json" CopyToOutputDirectory="PreserveNewest" />

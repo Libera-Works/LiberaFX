@@ -38,6 +38,7 @@ public static class NodeParameter
             try { _ = ParticleTopologyGraph.Parse(value); return true; }
             catch (InvalidDataException) { return false; }
         }
+        if (type == GraphLayers.TagsParameterType) return GraphLayers.IsValidTagsValue(value);
         if (type == "gpuState") return Services.Gpu.GpuParticleEditorService.IsStateValue(value);
         if (type == "proceduralState") return value.ValueKind == JsonValueKind.String &&
             value.GetString()!.Length <= ProceduralResourceSchema.MaximumRecipeCharacters;

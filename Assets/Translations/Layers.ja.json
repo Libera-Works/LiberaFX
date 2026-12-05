@@ -1,0 +1,17 @@
+{
+  "Layers.Field": "Field",
+  "Layers.Topology": "Topology",
+  "Layers.Effect": "Effect",
+  "Layers.FieldDescription": "まわりの世界：Field を集める・公開する",
+  "Layers.TopologyDescription": "点とそのつながり（出どころは何でも）",
+  "Layers.EffectDescription": "どう見せるか",
+  "Layers.Edit": "編集",
+  "Layers.StartTitle": "どこから作り始めますか？",
+  "Layers.StartHint": "どのファイルにも 3 つのグラフがあります。グラフの上のタブで、いつでも切り替えられます。",
+  "Layers.Tabs": "グラフ",
+  "Layers.Tags": "タグ",
+  "Layers.EffectTags": "エフェクトのタグ",
+  "Layers.AddTag": "タグを追加",
+  "Layers.UnknownTag": "タグ一覧にありません",
+  "Layers.SearchTags": "タグを検索"
+}

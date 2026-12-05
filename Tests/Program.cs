@@ -171,6 +171,18 @@ internal static class Program
             LiberaFx.Tests.RenderGraphTests.Run(args.Length == 2 ? args[1] : null);
             return;
         }
+        if (args is ["--graph-layers"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GraphLayerTests.Run();
+            return;
+        }
+        if (args is ["--tags"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.LibraTagTests.Run();
+            return;
+        }
         if (args is ["--cpu-particles"])
         {
             InitializeIsolatedUi();

@@ -1,0 +1,17 @@
+{
+  "Layers.Field": "Field",
+  "Layers.Topology": "Topology",
+  "Layers.Effect": "Effect",
+  "Layers.FieldDescription": "The world around the effect: collect and publish fields.",
+  "Layers.TopologyDescription": "Points and how they connect, from any source.",
+  "Layers.EffectDescription": "How the effect looks.",
+  "Layers.Edit": "Edit",
+  "Layers.StartTitle": "Where do you want to start?",
+  "Layers.StartHint": "Every file has all three graphs. Switch between them at any time with the tabs above the graph.",
+  "Layers.Tabs": "Graphs",
+  "Layers.Tags": "Tags",
+  "Layers.EffectTags": "Effect tags",
+  "Layers.AddTag": "Add tag",
+  "Layers.UnknownTag": "Not in the tag lists",
+  "Layers.SearchTags": "Search tags"
+}

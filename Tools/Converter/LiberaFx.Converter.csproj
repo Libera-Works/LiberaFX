@@ -35,6 +35,8 @@
     <Compile Include="..\..\Models\Graph\DynamicPinSchema.cs" Link="Models\DynamicPinSchema.cs" />
     <Compile Include="..\..\Models\Graph\GroupExposedItem.cs" Link="Models\GroupExposedItem.cs" />
     <Compile Include="..\..\Models\Graph\GraphNodeDefinition.cs" Link="Models\GraphNodeDefinition.cs" />
+    <Compile Include="..\..\Models\Graph\GraphLayers.cs" Link="Models\GraphLayers.cs" />
+    <Compile Include="..\..\Models\Graph\LibraTags.cs" Link="Models\LibraTags.cs" />
     <Compile Include="..\..\Models\Graph\RenderGraphContract.cs" Link="Models\RenderGraphContract.cs" />
     <Compile Include="..\..\Models\Graph\RenderGraphSchema.cs" Link="Models\RenderGraphSchema.cs" />
     <Compile Include="..\..\Services\Compilation\RenderGraphCompilation.cs" Link="Services\RenderGraphCompilation.cs" />

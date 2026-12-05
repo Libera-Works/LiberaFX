@@ -129,6 +129,45 @@ public partial class GraphEditorView : UserControl
             graph.RunAuthoringAction(() => graph.CreateNode(new(kind), _pastePosition.X, _pastePosition.Y));
     }
 
+    private void OnLayerTabClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { Tag: string tag } control || DataContext is not GraphWorkspaceViewModel graph) return;
+        if (Enum.TryParse<Models.Graph.GraphLayer>(tag, out var layer)) graph.RunAuthoringAction(() => graph.EnterLayer(layer));
+        // Keep the toggle showing the actual layer even when switching was refused.
+        if (control is ToggleButton toggle) toggle.IsChecked = graph.CurrentLayer.ToString() == tag;
+    }
+
+    private void OnEffectTagsClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control control || DataContext is not GraphWorkspaceViewModel graph) return;
+        ShowTagPicker(control, graph.EffectTags, tags => graph.RunAuthoringAction(() => graph.SetEffectTags(tags)));
+    }
+
+    private void OnNodeTagsClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control control || DataContext is not GraphWorkspaceViewModel graph) return;
+        if (graph.SelectedNodes.Count != 1)
+        {
+            graph.ReportStatus("Select one node to edit its tags.");
+            return;
+        }
+        var id = graph.SelectedNodes[0].Id;
+        ShowTagPicker(control, graph.NodeTags(id), tags => graph.RunAuthoringAction(() => graph.SetNodeTags(id, tags)));
+    }
+
+    private static void ShowTagPicker(Control anchor, IReadOnlyList<string> tags, Action<IReadOnlyList<string>> apply)
+    {
+        var picker = new TagPickerView { DataContext = new TagPickerViewModel(LiberaFx.Services.Assets.TagCatalog.Current, tags, apply) };
+        new Flyout { Content = picker, Placement = PlacementMode.BottomEdgeAlignedRight }.ShowAt(anchor);
+    }
+
+    private void OnLayerCardClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { Tag: string tag } || DataContext is not GraphWorkspaceViewModel graph) return;
+        graph.ShowStartCards = false;
+        if (Enum.TryParse<Models.Graph.GraphLayer>(tag, out var layer)) graph.RunAuthoringAction(() => graph.EnterLayer(layer));
+    }
+
     private void OnBreadcrumbClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: GraphBreadcrumb breadcrumb } || DataContext is not GraphWorkspaceViewModel graph)

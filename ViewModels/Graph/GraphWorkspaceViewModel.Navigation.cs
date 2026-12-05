@@ -350,6 +350,11 @@ public sealed partial class GraphWorkspaceViewModel
                 insideRenderGraph && owner.Kind == GraphNodeKind.GraphGroup;
             parent = owner.ChildGraph!;
         }
+        var layer = GraphLayers.LayerOf(_rootSnapshot, _graphPath);
+        if (additions.Select(kind => GraphLayers.PlacementError(kind, layer)).FirstOrDefault(error => error is not null) is { } layerError)
+        {
+            return layerError;
+        }
         // Render Output is owned by its renderer: exactly one, never placed by hand.
         if (additions.Any(kind => kind.Value == RenderGraphSchema.OutputKind))
         {

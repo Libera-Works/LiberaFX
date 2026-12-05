@@ -1,0 +1,170 @@
+using System.Text.Json;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using LiberaFx.Views.Graph;
+using LiberaFx.Models.Commands;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Project;
+using LiberaFx.ViewModels.Graph;
+
+namespace LiberaFx.Tests;
+
+// Three graphs per document (world-layers.md W1): hidden Field / Topology
+// containers, per-layer placement, tags, undo, save / load and compilation.
+internal static class GraphLayerTests
+{
+    public static void Run()
+    {
+        VerifyModel();
+        VerifyWorkspace();
+        VerifyView();
+        Console.WriteLine("Graph layers: containers, placement, tags, undo, save/load and compilation passed.");
+    }
+
+    private static void VerifyModel()
+    {
+        var comment = Definition("Comment");
+        var multiply = Definition("Multiply");
+        Require(GraphLayers.Allows(comment, GraphLayer.Field) && GraphLayers.Allows(Definition("GraphGroup"), GraphLayer.Topology) &&
+            !GraphLayers.Allows(multiply, GraphLayer.Field) && GraphLayers.Allows(multiply, GraphLayer.Effect), "Definitions declare their layers.");
+        Require(!GraphNodeDefinition.AuthoringCore.Any(item => GraphLayers.IsLayer(item.Kind)), "Layer containers never appear in Add Node.");
+        Require(GraphLayers.PlacementError(multiply.Kind, GraphLayer.Field) is { } message && message.Contains("Effect graph", StringComparison.Ordinal),
+            "Placing an Effect node in the Field graph explains where it belongs.");
+
+        var root = new GraphSnapshot([Node(multiply)], []);
+        var layered = GraphLayers.Ensure(GraphLayers.Ensure(root, GraphLayer.Field, out var field), GraphLayer.Topology, out _);
+        Require(ReferenceEquals(GraphLayers.Ensure(layered, GraphLayer.Field, out var again), layered) && again.Id == field.Id, "Ensure is idempotent.");
+        GraphValidator.ValidateDocument(layered);
+        Require(GraphLayers.StripLayers(layered).Nodes.Count == 1, "Stripping removes only the containers.");
+        Require(GraphLayers.LayerOf(layered, [field.Id]) == GraphLayer.Field && GraphLayers.LayerOf(layered, []) == GraphLayer.Effect, "Paths map to layers.");
+
+        Reject(layered with { Nodes = [.. layered.Nodes, field with { Id = Guid.NewGuid() }] }, "at most one");
+        Reject(WithChild(layered, GraphLayer.Field, Node(multiply)), "cannot be placed in the field graph");
+        var group = Node(Definition("GraphGroup")) with { ChildGraph = new GraphSnapshot([Node(multiply)], []) };
+        Reject(WithChild(layered, GraphLayer.Field, group), "cannot be placed in the field graph");
+        Reject(WithChild(layered, GraphLayer.Field, field with { Id = Guid.NewGuid() }), "directly in the document root");
+        GraphValidator.ValidateDocument(WithChild(layered, GraphLayer.Field, Node(comment)));
+
+        // Tags are format-checked parameters; unknown-but-well-formed tags are kept.
+        var tagged = GraphLayers.WithTags(null, ["Ki.Goku", "Ki.Goku", "Team.Ally"])!;
+        Require(GraphLayers.ReadTags(Node(multiply) with { Parameters = tagged }).SequenceEqual(["Ki.Goku", "Team.Ally"]), "Tags are sorted and deduplicated.");
+        Require(GraphLayers.WithTags(tagged, []) is null, "Clearing tags removes the parameter.");
+        try { GraphLayers.WithTags(null, ["Ki Goku"]); throw new InvalidOperationException("A tag with a space was stored."); }
+        catch (ArgumentException) { }
+        GraphValidator.ValidateDocument(new GraphSnapshot([Node(multiply) with { Parameters = tagged }], []));
+        var badTags = new NodeParameterSnapshot(GraphLayers.TagsParameterId, GraphLayers.TagsParameterType, JsonSerializer.SerializeToElement(new[] { "Ki..Goku" }));
+        Reject(new GraphSnapshot([Node(multiply) with { Parameters = [badTags] }], []), "invalid node parameters");
+
+        // The Effect runtime ignores the Field and Topology graphs.
+        var sample = Services.Samples.ParticleSamples.Create("CpuRibbonGlow");
+        var withLayers = GraphLayers.Ensure(GraphLayers.Ensure(sample, GraphLayer.Field, out _), GraphLayer.Topology, out _);
+        Require(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(withLayers))
+            .SequenceEqual(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(sample))), "Layer containers do not change the compiled package.");
+    }
+
+    private static void VerifyWorkspace()
+    {
+        var history = new UndoRedoManager();
+        var graph = new GraphWorkspaceViewModel(history);
+        var effectNode = graph.CreateNode(Definition("Multiply").Kind);
+        Require(graph.IsEffectLayer && !graph.HasLayer(GraphLayer.Field), "A new document starts in the Effect graph without layers.");
+
+        Require(graph.EnterLayer(GraphLayer.Field) && graph.IsFieldLayer && graph.HasLayer(GraphLayer.Field), "Entering the Field graph creates it.");
+        Require(graph.Nodes.Count == 0, "The Field graph starts empty.");
+        Require(!graph.CanCreateNode(Definition("Multiply").Kind, out var reason) && reason!.Contains("Effect graph", StringComparison.Ordinal),
+            "Add Node refuses Effect nodes in the Field graph.");
+        Require(graph.CanCreateNode(Definition("Comment").Kind, out _), "Comments are allowed in every graph.");
+        graph.CreateNode(Definition("Comment").Kind);
+        graph.SetEffectTags(["Ki.Goku", "Team.Ally"]);
+        Require(graph.EffectTags.SequenceEqual(["Ki.Goku", "Team.Ally"]), "Effect tags are stored on the Field graph.");
+
+        Require(graph.EnterLayer(GraphLayer.Effect) && graph.IsEffectLayer, "Back to the Effect graph.");
+        Require(graph.Nodes.Count == 1 && graph.Nodes[0].Id == effectNode.Id, "The Effect canvas never shows the layer containers.");
+        graph.SetNodeTags(effectNode.Id, ["Ki"]);
+        var snapshot = graph.CreateSnapshot();
+        var field = GraphLayers.Find(snapshot, GraphLayer.Field)!;
+        Require(field.ChildGraph!.Nodes.Count == 1 && GraphLayers.ReadTags(snapshot.Nodes.Single(node => node.Id == effectNode.Id)).SequenceEqual(["Ki"]),
+            "The document keeps the Field graph and node tags.");
+
+        // Save / load round-trips the layers.
+        using var stream = new MemoryStream();
+        new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
+        stream.Position = 0;
+        var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
+        Require(GraphSnapshot.ContentEquals(loaded.Graph, snapshot), "Save and load keep the Field graph, effect tags and node tags.");
+        var reopened = new GraphWorkspaceViewModel(new UndoRedoManager());
+        reopened.InitializeFromSnapshot(loaded.Graph);
+        Require(reopened.Nodes.Count == 1 && reopened.EnterLayer(GraphLayer.Field) && reopened.Nodes.Count == 1, "A reopened document shows each graph's nodes.");
+
+        // Undo walks back node tags, effect tags, the comment and the layer itself.
+        history.Undo();
+        Require(GraphLayers.ReadTags(graph.CreateSnapshot().Nodes.Single(node => node.Id == effectNode.Id)).Count == 0, "Undo removes node tags.");
+        history.Undo();
+        Require(graph.EffectTags.Count == 0, "Undo removes effect tags.");
+        history.Undo();
+        history.Undo();
+        Require(!graph.HasLayer(GraphLayer.Field) && graph.IsEffectLayer, "Undo removes the Field graph and returns to the Effect graph.");
+        history.Redo();
+        Require(graph.HasLayer(GraphLayer.Field), "Redo restores the Field graph.");
+    }
+
+    // The start cards and the tabs drive the same layer navigation.
+    private static void VerifyView()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager()) { ShowStartCards = true };
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Width = 1280, Height = 800, Content = view };
+        window.Show();
+        try
+        {
+            Pump(window);
+            var cards = view.GetVisualDescendants().OfType<Border>().Single(item => item.Name == "LayerStartCards");
+            Require(cards.IsVisible, "A new file shows the three start cards.");
+            var buttons = cards.GetVisualDescendants().OfType<Button>().ToArray();
+            Require(buttons.Select(item => item.Tag).SequenceEqual(new object[] { "Field", "Topology", "Effect" }), "The cards are Field, Topology and Effect, side by side.");
+            new ButtonAutomationPeer(buttons[1]).GetProvider<IInvokeProvider>()!.Invoke();
+            Pump(window);
+            Require(!cards.IsVisible && graph.IsTopologyLayer, "Choosing a card opens that graph and hides the cards.");
+            var tabs = view.GetVisualDescendants().OfType<StackPanel>().Single(item => item.Name == "LayerTabs")
+                .GetVisualDescendants().OfType<ToggleButton>().ToArray();
+            Require(tabs[1].IsChecked == true && tabs[0].IsChecked != true, "The Topology tab is checked.");
+            new ToggleButtonAutomationPeer(tabs[2]).GetProvider<IToggleProvider>()!.Toggle();
+            Pump(window);
+            Require(graph.IsEffectLayer && tabs[2].IsChecked == true && tabs[1].IsChecked != true, "The Effect tab switches back.");
+        }
+        finally { window.Close(); }
+    }
+
+    private static void Pump(Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static GraphSnapshot WithChild(GraphSnapshot root, GraphLayer layer, GraphNodeSnapshot child) => root with
+    {
+        Nodes = root.Nodes.Select(node => node.Kind == GraphLayers.KindOf(layer)
+            ? node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, child] } } : node).ToArray()
+    };
+
+    private static void Reject(GraphSnapshot snapshot, string expected)
+    {
+        try { GraphValidator.ValidateDocument(snapshot); }
+        catch (InvalidDataException error) when (error.Message.Contains(expected, StringComparison.OrdinalIgnoreCase)) { return; }
+        throw new InvalidOperationException("Expected a validation error containing: " + expected);
+    }
+
+    private static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);
+
+    private static GraphNodeSnapshot Node(GraphNodeDefinition definition) =>
+        new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+            ChildGraph: definition.Kind == GraphNodeKind.GraphGroup ? new GraphSnapshot([], []) : null);
+
+    private static void Require(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
+}

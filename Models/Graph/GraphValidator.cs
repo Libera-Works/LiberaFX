@@ -10,6 +10,7 @@ public static class GraphValidator
         var nodeIds = new HashSet<Guid>();
         Validate(snapshot, nodeIds, 0);
         ValidateTopologyIdentities(snapshot, nodeIds);
+        GraphLayers.Validate(snapshot);
     }
 
     public static void ValidateDocument(GraphSnapshot snapshot)
@@ -17,6 +18,7 @@ public static class GraphValidator
         var nodeIds = new HashSet<Guid>();
         Validate(snapshot, nodeIds, 0, false, null, true);
         ValidateTopologyIdentities(snapshot, nodeIds);
+        GraphLayers.Validate(snapshot);
         CpuParticleSchema.ValidateContext(snapshot);
         RenderGraphSchema.ValidateLocations(snapshot);
         ParticleEmission.Validate(snapshot);
@@ -78,7 +80,7 @@ public static class GraphValidator
                 node.PortType != definition.PortType || node.PortCategory != definition.PortCategory ||
                 (node.Kind == GraphNodeKind.FloatFCurve) != (node.Curve is not null) ||
                 ((node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup ||
-                 CpuParticleSchema.HasChild(node.Kind)) != (node.ChildGraph is not null) &&
+                 CpuParticleSchema.HasChild(node.Kind) || GraphLayers.IsLayer(node.Kind)) != (node.ChildGraph is not null) &&
                     !(GpuParticleEditorService.IsGpu(node.Kind) && node.ChildGraph is not null)) ||
                 (node.GroupAsset is not null &&
                  (node.Kind != GraphNodeKind.GraphGroup && node.Kind != GraphNodeKind.SpawnableGroup || node.GroupAsset.Id == Guid.Empty || node.GroupAsset.Revision < 1)) ||
