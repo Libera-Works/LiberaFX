@@ -453,7 +453,9 @@ age and lifetime have a separate scoped native query.
 * Root, ordinary Graph Group and Spawnable Group CPU systems are supported.
   Nested CPU/GPU containers inside particle stages, stage Draw nodes and deferred
   lifecycle nodes (`Delay`, `LifeTime`, etc.) fail compilation explicitly.
-* Sprite billboard is the renderer implemented here. Mesh Draw, Cone shape,
+* Sprite is the renderer implemented here. Its orientation, position, size and
+  colour come from its mandatory [Render Graph](render-graph.md), evaluated per
+  view (Unreal Engine; not yet in Unity or Godot). Mesh Draw, Cone shape,
   collision, trails and particle-specific external targeted Signal delivery are
   not implemented. Incoming graph Signals are broadcast, not targeted by ID.
 * A direct outer Signal connection preserves the input you wired, including

@@ -1,0 +1,177 @@
+#include "liberafx/LbRenderGraph.h"
+#include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+// Render Graph (#94) Core tests against compiler-produced LFRG fixtures
+// (dotnet run --project Tests -- --render-graph <folder>).
+namespace {
+using namespace liberafx;
+
+void require(bool condition, const std::string& message)
+{
+    if (!condition) throw std::runtime_error(message);
+}
+auto near(double a, double b) -> bool { return std::abs(a - b) < 1e-9; }
+auto read(const std::filesystem::path& path) -> std::vector<std::uint8_t>
+{
+    auto file = std::ifstream(path, std::ios::binary);
+    require(file.good(), "Missing compiler-produced Render Graph fixture: " + path.string());
+    return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+}
+auto load(const std::vector<std::uint8_t>& bytes) -> std::shared_ptr<const RenderGraphProgram>
+{
+    auto program = std::shared_ptr<const RenderGraphProgram>{};
+    const auto status = RenderGraphProgram::load(bytes.data(), bytes.size(), program);
+    require(status == Result::Ok && program, "LFRG load failed: " + std::to_string(static_cast<int>(status)));
+    return program;
+}
+void requireSlot(const RenderGraphProgram& program, const char* id, std::uint8_t width, RenderGraphSpace space)
+{
+    const auto index = program.find(id);
+    require(index >= 0, std::string("Missing output slot ") + id);
+    const auto* output = program.output(static_cast<std::size_t>(index));
+    require(output->width == width && output->space == space, std::string("Wrong output slot shape ") + id);
+}
+void requireVector(const double* actual, std::initializer_list<double> expected, const std::string& message)
+{
+    auto index = 0u;
+    for (const auto value : expected) {
+        require(near(actual[index], value), message + " lane " + std::to_string(index) + " = " +
+            std::to_string(actual[index]) + ", expected " + std::to_string(value));
+        ++index;
+    }
+}
+
+// Camera: Right (0,0,-1), Up (0,1,0), Forward (1,0,0), Position (5,6,7).
+constexpr double view[16]{0, 0, 1, 5, 0, 1, 0, 6, -1, 0, 0, 7, 0, 0, 0, 1};
+constexpr double draw[16]{1, 0, 0, 10, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
+auto particle() -> RenderParticle
+{
+    auto value = RenderParticle{};
+    value.position[0] = 1; value.position[1] = 2; value.position[2] = 3;
+    value.velocity[0] = 4;
+    value.color[0] = 0.1; value.color[1] = 0.2; value.color[2] = 0.3; value.color[3] = 0.4;
+    value.size[0] = 0.5; value.size[1] = 0.25;
+    value.age = 1; value.life = 4; value.id = 42;
+    return value;
+}
+
+void verifyBillboard(const std::filesystem::path& folder)
+{
+    auto program = load(read(folder / "SpriteBillboard.lfrg"));
+    require(program->outputCount() == 5 && program->stride() == 15, "Sprite contract has five packed slots.");
+    requireSlot(*program, "position", 3, RenderGraphSpace::Position);
+    requireSlot(*program, "right", 3, RenderGraphSpace::Direction);
+    requireSlot(*program, "up", 3, RenderGraphSpace::Direction);
+    requireSlot(*program, "size", 2, RenderGraphSpace::Length);
+    requireSlot(*program, "color", 4, RenderGraphSpace::None);
+    require(program->readsView() && program->readsParticleAttribute(RenderParticleAttribute::Position) &&
+        !program->readsParticleAttribute(RenderParticleAttribute::Velocity), "Input usage is reported.");
+    auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+    require(RenderGraphEvaluator::create(program, evaluator) == Result::Ok, "Evaluator creation failed.");
+    require(evaluator->setView(view) == Result::Ok && evaluator->setContext(draw, 2) == Result::Ok, "Context failed.");
+    const auto particles = std::vector<RenderParticle>{particle(), particle()};
+    auto out = std::vector<double>(program->stride() * particles.size());
+    require(evaluator->evaluate(particles.data(), particles.size(), nullptr, 0, out.data()) == Result::Ok, "Evaluate failed.");
+    for (auto index = 0u; index < particles.size(); ++index) {
+        const auto* item = out.data() + index * program->stride();
+        requireVector(item + 0, {11, 2, 3}, "World position uses the draw matrix");
+        requireVector(item + 3, {0, 0, -1}, "Billboard right is the view X axis");
+        requireVector(item + 6, {0, 1, 0}, "Billboard up is the view Y axis");
+        requireVector(item + 9, {1, 0.5}, "Size includes the draw scale");
+        requireVector(item + 11, {0.1, 0.2, 0.3, 0.4}, "Colour passes through");
+    }
+
+    // A second view re-evaluates without touching simulation state.
+    constexpr double other[16]{1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1};
+    require(evaluator->setView(other) == Result::Ok, "Second view failed.");
+    require(evaluator->evaluate(particles.data(), 1, nullptr, 0, out.data()) == Result::Ok, "Second evaluate failed.");
+    requireVector(out.data() + 3, {1, 0, 0}, "Second view right");
+    requireVector(out.data() + 6, {0, 0, -1}, "Second view up");
+
+    // Unreal host conversion: effect X->host Y, Y->Z, Z->X, centimetres.
+    require(evaluator->setView(view) == Result::Ok &&
+        evaluator->evaluate(particles.data(), 1, nullptr, 0, out.data()) == Result::Ok, "Re-evaluate failed.");
+    require(convertRenderOutputsToHost(*program, CoordinateBasis::unreal(), out.data(), 1) == Result::Ok, "Host conversion failed.");
+    requireVector(out.data() + 0, {300, 1100, 200}, "Host position");
+    requireVector(out.data() + 3, {-1, 0, 0}, "Host right direction has no units");
+    requireVector(out.data() + 9, {100, 50}, "Host size is in host units");
+    requireVector(out.data() + 11, {0.1, 0.2, 0.3, 0.4}, "Colour is never converted");
+}
+
+void verifyRotated(const std::filesystem::path& folder)
+{
+    auto program = load(read(folder / "SpriteRotated90.lfrg"));
+    auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+    require(RenderGraphEvaluator::create(program, evaluator) == Result::Ok, "Evaluator creation failed.");
+    require(evaluator->setView(view) == Result::Ok && evaluator->setContext(draw, 1) == Result::Ok, "Context failed.");
+    const auto value = particle();
+    auto out = std::vector<double>(program->stride());
+    require(evaluator->evaluate(&value, 1, nullptr, 0, out.data()) == Result::Ok, "Evaluate failed.");
+    requireVector(out.data() + 3, {0, 1, 0}, "Authored right = view up");
+    requireVector(out.data() + 6, {0, 0, 1}, "Authored up = -view right");
+}
+
+void verifyHostView()
+{
+    // Unreal camera at (100,200,300) cm looking down +X: local X forward, Y right, Z up.
+    constexpr double host[16]{1, 0, 0, 100, 0, 1, 0, 200, 0, 0, 1, 300, 0, 0, 0, 1};
+    double effect[16]{};
+    require(renderViewFromHost(CoordinateBasis::unreal(), host, effect) == Result::Ok, "View conversion failed.");
+    requireVector(effect + 0, {1, 0, 0, 2}, "Row 0: Right.x Up.x Forward.x Position.x");
+    requireVector(effect + 4, {0, 1, 0, 3}, "Row 1");
+    requireVector(effect + 8, {0, 0, 1, 1}, "Row 2");
+}
+
+void verifyRejects(const std::filesystem::path& folder)
+{
+    const auto bytes = read(folder / "SpriteBillboard.lfrg");
+    auto program = std::shared_ptr<const RenderGraphProgram>{};
+    auto truncated = bytes;
+    truncated.pop_back();
+    require(RenderGraphProgram::load(truncated.data(), truncated.size(), program) != Result::Ok && !program, "Truncated LFRG rejected.");
+    auto magic = bytes;
+    magic[0] ^= 0xff;
+    require(RenderGraphProgram::load(magic.data(), magic.size(), program) == Result::InvalidBinary, "Bad magic rejected.");
+    auto version = bytes;
+    version[4] = 99;
+    require(RenderGraphProgram::load(version.data(), version.size(), program) == Result::UnsupportedBinary, "Future version rejected.");
+    auto trailing = bytes;
+    trailing.push_back(0);
+    require(RenderGraphProgram::load(trailing.data(), trailing.size(), program) != Result::Ok, "Trailing bytes rejected.");
+    auto loaded = load(bytes);
+    auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+    require(RenderGraphEvaluator::create(loaded, evaluator) == Result::Ok, "Evaluator creation failed.");
+    constexpr double nan[16]{NAN};
+    require(evaluator->setView(nan) == Result::NonFinite, "Non-finite view rejected.");
+}
+}
+
+auto main(int argc, char** argv) -> int
+{
+    const char* folder = argc > 1 ? argv[1] : std::getenv("LIBERAFX_RENDER_GRAPH_FIXTURES");
+    try {
+        verifyHostView();
+        if (!folder || !*folder) {
+            std::cout << "Render Graph fixtures not provided; skipping fixture checks.\n";
+            return 77;
+        }
+        verifyBillboard(folder);
+        verifyRotated(folder);
+        verifyRejects(folder);
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+    std::cout << "Render Graph Core checks passed.\n";
+    return 0;
+}

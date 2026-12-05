@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "typeId": "b0af61d2-29f6-4cc9-a71e-00000000010d",
+  "namespace": "LiberaFx", "kind": "MatrixAxes", "name": "Matrix Axes",
+  "displayNameKey": "Matrix.Node.Axes", "descriptionKey": "Matrix.Help.Axes",
+  "group": "Matrices", "groupNameKey": "Matrix.Group",
+  "portType": "FloatX3", "portCategory": "Parameter",
+  "inputPorts": [{ "id": "matrix", "name": "Matrix", "portType": "Matrix" }],
+  "outputPorts": [
+    { "id": "xAxis", "name": "X Axis", "displayNameKey": "Matrix.Port.XAxis", "portType": "FloatX3" },
+    { "id": "yAxis", "name": "Y Axis", "displayNameKey": "Matrix.Port.YAxis", "portType": "FloatX3" },
+    { "id": "zAxis", "name": "Z Axis", "displayNameKey": "Matrix.Port.ZAxis", "portType": "FloatX3" },
+    { "id": "translation", "name": "Translation", "displayNameKey": "Matrix.Port.Translation", "portType": "FloatX3" }
+  ]
+}

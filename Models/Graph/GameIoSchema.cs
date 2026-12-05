@@ -18,7 +18,10 @@ public sealed record GameIoPort(Guid NodeId, string Name, GameIoPortKind Kind, i
 
 public static class GameIoSchema
 {
-    public const string CurrentCameraProperty = "__LFX_CAMERA_V1";
+    /// <summary>Host camera world transform (Matrix, effect space; columns Right, Up, Forward, Position).</summary>
+    public const string CurrentCameraProperty = "__LFX_CAMERA_V2";
+    /// <summary>1 when the host supplied a camera for this frame, otherwise 0.</summary>
+    public const string CurrentCameraValidProperty = "__LFX_CAMERA_VALID_V2";
     private static readonly GraphNodeKind CurrentCameraKind = new("CurrentCamera");
     private const string TypeParameterId = "valueType";
     private const string NameParameterId = "name";
@@ -95,15 +98,7 @@ public static class GameIoSchema
 
         var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
         var camera = graph.Nodes.SingleOrDefault(node => node.Kind == CurrentCameraKind);
-        var position = camera is null ? null : CameraOutput(camera, "position", "Vector4ToVector3");
-        var valid = camera is null ? null : CameraOutput(camera, "valid", "BreakVector4");
-        GraphNodeSnapshot CameraOutput(GraphNodeSnapshot source, string name, string kind)
-        {
-            var definition = definitions[new GraphNodeKind(kind)];
-            var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.camera.v1:{source.Id:D}:{name}"));
-            return new(new Guid(hash.AsSpan(0, 16)), definition.Kind, $"{source.Name}: {name}",
-                source.X, source.Y, definition.PortType, definition.PortCategory);
-        }
+        var valid = camera is null ? null : CameraValidNode(camera);
 
         var loweredNodes = graph.Nodes.Select(node =>
         {
@@ -111,8 +106,20 @@ public static class GameIoSchema
             if (node.Kind.Value == "OwnerMatrix") return node;
             if (node.Kind == CurrentCameraKind)
             {
-                var input = definitions[new GraphNodeKind("FloatX4")];
-                return node with { Kind = input.Kind, PortType = input.PortType, PortCategory = input.PortCategory };
+                // The camera Matrix is an ordinary host-sampled Matrix input (four rows after
+                // Matrix lowering); Valid is a separate host-sampled Float.
+                var input = definitions[GraphNodeKind.InputProperty];
+                return node with
+                {
+                    Kind = input.Kind,
+                    PortType = "Matrix",
+                    PortCategory = GraphPortCategory.Parameter,
+                    Parameters =
+                    [
+                        new(NameParameterId, "string", JsonSerializer.SerializeToElement(CurrentCameraProperty)),
+                        new(TypeParameterId, PropertyTypeEnum, JsonSerializer.SerializeToElement(5))
+                    ]
+                };
             }
             var sharedKind = SharedKind(node.Kind);
             if (sharedKind == GraphNodeKind.InputSignal)
@@ -163,26 +170,31 @@ public static class GameIoSchema
                 targetKind == GraphNodeKind.OutputSignal ? "signal" : edge.TargetPortId;
             if (sourceKind == CurrentCameraKind)
             {
-                return sourcePort switch
+                return edge.SourcePortId switch
                 {
-                    "position" => edge with { SourceNodeId = position!.Id, SourcePortId = null, TargetPortId = targetPort },
-                    "valid" => edge with { SourceNodeId = valid!.Id, SourcePortId = "w", TargetPortId = targetPort },
+                    "matrix" => edge with { SourcePortId = "value", TargetPortId = targetPort },
+                    "valid" => edge with { SourceNodeId = valid!.Id, SourcePortId = null, TargetPortId = targetPort },
                     _ => throw new InvalidDataException("Unknown Current Camera output.")
                 };
             }
             return edge with { SourcePortId = sourcePort, TargetPortId = targetPort };
         }).ToList();
-        if (camera is not null)
+        if (valid is not null)
         {
-            loweredNodes.Add(position!);
-            loweredNodes.Add(valid!);
-            connections.Add(new(camera.Id, position!.Id, "a"));
-            connections.Add(new(camera.Id, valid!.Id, "a"));
+            loweredNodes.Add(valid);
         }
         return (new GraphSnapshot(loweredNodes, connections)
         {
             AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle
         }, ports);
+    }
+
+    private static GraphNodeSnapshot CameraValidNode(GraphNodeSnapshot camera)
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.Float);
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.camera.v2:{camera.Id:D}:valid"));
+        return new(new Guid(hash.AsSpan(0, 16)), definition.Kind, $"{camera.Name}: valid",
+            camera.X, camera.Y, definition.PortType, definition.PortCategory);
     }
 
     private static IReadOnlyList<GameIoPort> CreatePorts(GraphSnapshot graph)
@@ -206,7 +218,8 @@ public static class GameIoSchema
             }
             if (node.Kind == CurrentCameraKind)
             {
-                ports.Add(new(node.Id, CurrentCameraProperty, GameIoPortKind.InputProperty, 4, false));
+                ports.Add(new(node.Id, CurrentCameraProperty, GameIoPortKind.InputProperty, 16, false));
+                ports.Add(new(CameraValidNode(node).Id, CurrentCameraValidProperty, GameIoPortKind.InputProperty, 1, false));
                 continue;
             }
             var definition = GraphNodeDefinition.All.Single(item => item.Kind == node.Kind);
@@ -282,7 +295,7 @@ public static class GameIoSchema
         {
             throw new InvalidDataException("A Game I/O port name is not valid UTF-8.", ex);
         }
-        if (name == CurrentCameraProperty)
+        if (name is CurrentCameraProperty or CurrentCameraValidProperty)
         {
             throw new InvalidDataException("The Game I/O name is reserved for Current Camera.");
         }

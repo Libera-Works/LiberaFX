@@ -334,6 +334,10 @@ public:
     Result cpuParticleReadMaterialCustom(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first,
         const std::uint32_t* slots, std::size_t slotCount, float* values,
         std::size_t capacity, std::size_t& written) const noexcept;
+    // Render Graph inputs of a scope's CPU particles (CpuParticleWorld::readRender).
+    Result cpuParticleReadRender(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first,
+        RenderParticle* particles, std::size_t capacity, std::size_t& written,
+        double* custom = nullptr, std::size_t customStride = 0) const noexcept;
     bool popCpuParticleEvent(CpuParticleEvent& out) noexcept;
     Result cpuParticleCount(const SpawnableScope& scope,
                             const std::uint8_t systemId[16],

@@ -1,0 +1,113 @@
+#pragma once
+
+#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/LbVfxRuntime.h"
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+
+// Render Graph (#94). A renderer's Render Graph is an ordinary VFX VM program
+// with a host-sampled input table and a declared output table ("LFRG" binary).
+// It is evaluated per Renderer x View x Particle, never writes simulation state
+// and is independent of any engine: an engine only supplies the view, the draw
+// context and particle attributes, then reads the renderer's declared output
+// slots (for example Sprite: position, right, up, size, color). New renderer
+// types need no Core change: their outputs are discovered from the binary.
+namespace liberafx {
+
+// Host conversion declared per output slot. Matches the C# RenderGraphSpace.
+enum class RenderGraphSpace : std::uint8_t { None = 0, Position = 1, Direction = 2, Vector = 3, Length = 4 };
+
+// Where a Render Graph input is sampled from. Matches the C# RenderGraphInputSource.
+enum class RenderGraphInputSource : std::uint8_t { Particle = 0, ParticleCustom = 1, ViewRow = 2, DrawRow = 3 };
+
+// Particle attribute indices of RenderGraphInputSource::Particle (C# RenderGraphContract.ParticleAttributes).
+enum class RenderParticleAttribute : std::uint8_t {
+    Position = 0, LocalPosition = 1, Velocity = 2, Color = 3, Size = 4,
+    Age = 5, Life = 6, NormalizedAge = 7, Id = 8, Seed = 9
+};
+
+// One particle as simulated (simulation space). The evaluator derives world
+// position/velocity with the draw matrix and applies the draw scale to size.
+struct RenderParticle final {
+    double position[3]{};
+    double velocity[3]{};
+    double color[4]{1, 1, 1, 1};
+    double size[2]{1, 1};
+    double age = 0;
+    double life = 0;
+    std::uint64_t id = 0;
+};
+static_assert(sizeof(RenderParticle) == 120, "RenderParticle ABI size must remain stable.");
+
+struct RenderGraphOutput final {
+    char id[64]{};
+    std::uint8_t width = 0;
+    RenderGraphSpace space = RenderGraphSpace::None;
+    std::uint32_t offset = 0;
+};
+
+// Immutable, validated LFRG program. Shareable across threads and evaluators.
+class LIBRA_RUNTIME_CORE_API RenderGraphProgram final {
+public:
+    static Result load(const void* bytes, std::size_t size, std::shared_ptr<const RenderGraphProgram>& out) noexcept;
+    ~RenderGraphProgram();
+    std::size_t outputCount() const noexcept;
+    const RenderGraphOutput* output(std::size_t index) const noexcept;
+    // Index of the slot with this id, or -1.
+    std::ptrdiff_t find(const char* id) const noexcept;
+    // Doubles per evaluated particle; outputs are packed at their offsets.
+    std::uint32_t stride() const noexcept;
+    // Highest custom attribute slot read plus one (0 when none is read).
+    std::uint32_t customSlotCount() const noexcept;
+    bool readsParticleAttribute(RenderParticleAttribute attribute) const noexcept;
+    bool readsView() const noexcept;
+
+    struct Impl;
+    const Impl& impl() const noexcept { return *impl_; }
+
+private:
+    explicit RenderGraphProgram(std::unique_ptr<Impl> impl) noexcept;
+    std::unique_ptr<Impl> impl_;
+};
+
+// Single-thread evaluator owning one VM instance. Create one per thread that
+// evaluates (for example the render thread proxy). Not reentrant.
+class LIBRA_RUNTIME_CORE_API RenderGraphEvaluator final {
+public:
+    static Result create(std::shared_ptr<const RenderGraphProgram> program,
+                         std::unique_ptr<RenderGraphEvaluator>& out) noexcept;
+    ~RenderGraphEvaluator();
+    const RenderGraphProgram& program() const noexcept;
+    // The view's camera in effect world space: row-major, column-vector matrix
+    // whose columns are Right, Up, Forward and Position.
+    Result setView(const double cameraToWorld[16]) noexcept;
+    // Simulation space to effect world space, and the renderer's draw scale.
+    Result setContext(const double drawMatrix[16], double drawScale) noexcept;
+    // Evaluates count particles. custom holds customStride doubles per particle
+    // (customStride >= program().customSlotCount(); may be null when 0).
+    // out receives count * program().stride() doubles in effect space.
+    Result evaluate(const RenderParticle* particles, std::size_t count,
+                    const double* custom, std::size_t customStride, double* out) noexcept;
+
+    struct Impl;
+
+private:
+    explicit RenderGraphEvaluator(std::unique_ptr<Impl> impl) noexcept;
+    std::unique_ptr<Impl> impl_;
+};
+
+// Converts a host camera transform (host local to host world, row-major,
+// column-vector, host units) to the Render View matrix by basis conjugation.
+// Its local axes use host conventions, so for Unreal pass the view's
+// rotation/translation matrix (local X forward, Y right, Z up): the result's
+// columns are then Right, Up, Forward and Position in effect space.
+LIBRA_RUNTIME_CORE_API Result renderViewFromHost(const CoordinateBasis& basis,
+    const double hostCameraToWorld[16], double out[16]) noexcept;
+
+// Converts evaluated outputs of count particles from effect space to host space
+// in place, by each slot's declared RenderGraphSpace. Colours and None slots are unchanged.
+LIBRA_RUNTIME_CORE_API Result convertRenderOutputsToHost(const RenderGraphProgram& program,
+    const CoordinateBasis& basis, double* values, std::size_t count) noexcept;
+}

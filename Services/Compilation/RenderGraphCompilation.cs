@@ -1,0 +1,223 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
+
+namespace LiberaFx.Services.Compilation;
+
+/// <summary>Host-sampled Render Graph inputs. Values match the C++ RenderGraphInputSource.</summary>
+public enum RenderGraphInputSource : byte
+{
+    Particle = 0,
+    ParticleCustom = 1,
+    ViewRow = 2,
+    DrawRow = 3
+}
+
+public sealed record RenderGraphInputBinding(Guid NodeId, RenderGraphInputSource Source, int Width, int Index);
+public sealed record RenderGraphOutputBinding(Guid NodeId, string Id, int Width, RenderGraphSpace Space, int Offset);
+
+/// <summary>
+/// Compiles a renderer's Render Graph into the generic "LFRG" binary: one ordinary
+/// VFX VM program plus a table of host-sampled input value nodes and output value
+/// nodes. Context nodes are lowered to plain value nodes, so the VM is unchanged and
+/// every numeric/matrix node works inside a Render Graph. The Core runtime evaluates
+/// it per Renderer x View x Particle; engines only read the declared output slots.
+/// </summary>
+public static class RenderGraphCompilation
+{
+    public const uint Magic = 0x4752464c; // "LFRG" little-endian
+    public const ushort Version = 1;
+    public const int MaximumBinaryBytes = 1024 * 1024;
+
+    public sealed record Result(byte[] Binary, IReadOnlyList<RenderGraphInputBinding> Inputs,
+        IReadOnlyList<RenderGraphOutputBinding> Outputs, int Stride);
+
+    public static Result Compile(GraphNodeSnapshot renderer, IRenderResourceBindingContext? resources = null,
+        VfxCompileOptions? options = null)
+    {
+        RenderGraphSchema.Validate(renderer);
+        var contract = RenderGraphSchema.Contract(renderer.Kind);
+        var graph = GroupBoundaryLowering.Lower(RerouteLowering.Lower(renderer.ChildGraph!));
+        graph = graph with { Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray() };
+        var nodes = graph.Nodes.ToList();
+        var edges = graph.Connections.ToList();
+        var inputs = new List<RenderGraphInputBinding>();
+        var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
+
+        GraphNodeSnapshot Value(Guid id, string portType, string name, double x, double y, double[]? value = null)
+        {
+            var definition = definitions.Values.Single(item => item.Namespace == "LiberaFx" && item.TypeName == portType);
+            var parameterType = portType switch
+            {
+                "Float" => "float",
+                "FloatX2" => "vector2",
+                "FloatX3" => "vector3",
+                "FloatX4" => "vector4",
+                "Color" => "color",
+                _ => throw new InvalidDataException($"Render Graph value type '{portType}' is not numeric.")
+            };
+            var width = RenderGraphContract.Width(portType);
+            var values = value ?? (portType == "Color" ? [1, 1, 1, 1] : new double[width]);
+            object element = width == 1 ? values[0] : values;
+            return new GraphNodeSnapshot(id, definition.Kind, name, x, y, definition.PortType, definition.PortCategory,
+                Parameters: [new NodeParameterSnapshot("value", parameterType, JsonSerializer.SerializeToElement(element))]);
+        }
+
+        // Particle attribute reads: one host-sampled value node per used attribute.
+        var particleValues = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        Guid ParticleValue(string attribute, double x, double y)
+        {
+            if (particleValues.TryGetValue(attribute, out var existing))
+            {
+                return existing;
+            }
+            var type = RenderGraphContract.ParticleAttributeType(attribute)
+                ?? throw new InvalidDataException($"Unknown Render Particle attribute '{attribute}'.");
+            var index = RenderGraphContract.ParticleAttributes.ToList().FindIndex(item => item.Id == attribute);
+            var id = Id($"LiberaFx.render.particle:{renderer.Id:D}:{attribute}");
+            nodes.Add(Value(id, type, $"Render Particle: {attribute}", x, y));
+            inputs.Add(new(id, RenderGraphInputSource.Particle, RenderGraphContract.Width(type), index));
+            particleValues.Add(attribute, id);
+            return id;
+        }
+        foreach (var particle in graph.Nodes.Where(node => node.Kind.Value == RenderGraphSchema.ParticleKind))
+        {
+            nodes.Remove(particle);
+            for (var index = 0; index < edges.Count; index++)
+            {
+                var edge = edges[index];
+                if (edge.SourceNodeId != particle.Id)
+                {
+                    continue;
+                }
+                var attribute = edge.SourcePortId ?? throw new InvalidDataException("A Render Particle connection needs an attribute.");
+                edges[index] = edge with { SourceNodeId = ParticleValue(attribute, particle.X, particle.Y), SourcePortId = null };
+            }
+        }
+        foreach (var custom in graph.Nodes.Where(node => node.Kind.Value == RenderGraphSchema.ParticleCustomKind))
+        {
+            var slot = CpuParticleCompilation.Parameter(custom, "slot").GetInt32();
+            if (slot is < 0 or > 1_000_000)
+            {
+                throw new InvalidDataException("Render Particle Custom slot must be 0..1000000.");
+            }
+            nodes.Remove(custom);
+            var id = Id($"LiberaFx.render.custom:{custom.Id:D}");
+            nodes.Add(Value(id, "Float", custom.Name, custom.X, custom.Y));
+            inputs.Add(new(id, RenderGraphInputSource.ParticleCustom, 1, slot));
+            for (var index = 0; index < edges.Count; index++)
+            {
+                if (edges[index].SourceNodeId == custom.Id)
+                {
+                    edges[index] = edges[index] with { SourceNodeId = id, SourcePortId = null };
+                }
+            }
+        }
+
+        // Render Output: one value node per declared slot. Unconnected slots use the declared default.
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        nodes.Remove(output);
+        var outputs = new List<RenderGraphOutputBinding>();
+        var offset = 0;
+        foreach (var slot in contract.Outputs)
+        {
+            var id = Id($"LiberaFx.render.output:{renderer.Id:D}:{slot.Id}");
+            var incoming = edges.Where(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == slot.Id).ToArray();
+            if (incoming.Length > 1)
+            {
+                throw new InvalidDataException($"Render Output '{slot.Name}' has more than one source.");
+            }
+            nodes.Add(Value(id, slot.PortType, $"Render Output: {slot.Id}", output.X, output.Y, slot.Default.Value));
+            if (incoming.Length == 1)
+            {
+                edges.Remove(incoming[0]);
+                edges.Add(incoming[0] with { TargetNodeId = id, TargetPortId = null });
+            }
+            else if (slot.Default.Particle is { } attribute)
+            {
+                edges.Add(new(ParticleValue(attribute, output.X - 200, output.Y), id));
+            }
+            outputs.Add(new(id, slot.Id, slot.Width, slot.Space, offset));
+            offset += slot.Width;
+        }
+        if (edges.Any(edge => edge.TargetNodeId == output.Id))
+        {
+            throw new InvalidDataException("A Render Output connection targets an undeclared slot.");
+        }
+
+        // View and draw matrices become four host-sampled rows each after Matrix lowering.
+        var matrixNodes = nodes.Where(node => node.Kind.Value is RenderGraphSchema.ViewKind or RenderGraphSchema.ContextKind).ToArray();
+        var lowered = GraphPolymorphism.LowerWithOutputs(new GraphSnapshot(nodes, edges));
+        foreach (var matrix in matrixNodes)
+        {
+            var view = matrix.Kind.Value == RenderGraphSchema.ViewKind;
+            if (!lowered.Outputs.TryGetValue((matrix.Id, view ? "matrix" : "drawMatrix"), out var rows) || rows.Count != 4)
+            {
+                throw new InvalidDataException($"'{matrix.Name}' did not lower to four Matrix rows.");
+            }
+            for (var row = 0; row < 4; row++)
+            {
+                inputs.Add(new(rows[row].NodeId, view ? RenderGraphInputSource.ViewRow : RenderGraphInputSource.DrawRow, 4, row));
+            }
+        }
+
+        var program = VfxProgram.CompileForPackage(lowered.Graph, out var render, resourceContext: resources, options: options);
+        if (render.Length != 0 && lowered.Graph.Nodes.Any(node => RenderProgramBindings.IsRenderNode(node.Kind)))
+        {
+            throw new InvalidDataException("A Render Graph cannot contain Draw nodes.");
+        }
+        var bytes = program.ToPackageBinary();
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+        {
+            writer.Write(Magic);
+            writer.Write(Version);
+            writer.Write((ushort)0);
+            writer.Write(bytes.Length);
+            writer.Write(bytes);
+            writer.Write(inputs.Count);
+            foreach (var input in inputs)
+            {
+                WriteGuid(writer, input.NodeId);
+                writer.Write((byte)input.Source);
+                writer.Write((byte)input.Width);
+                writer.Write((ushort)0);
+                writer.Write(input.Index);
+            }
+            writer.Write(outputs.Count);
+            foreach (var slot in outputs)
+            {
+                WriteGuid(writer, slot.NodeId);
+                writer.Write((byte)slot.Width);
+                writer.Write((byte)slot.Space);
+                writer.Write((ushort)0);
+                writer.Write(slot.Offset);
+                var name = Encoding.UTF8.GetBytes(slot.Id);
+                writer.Write((byte)name.Length);
+                writer.Write(name);
+            }
+            writer.Write(offset);
+        }
+        var binary = stream.ToArray();
+        if (binary.Length > MaximumBinaryBytes)
+        {
+            throw new InvalidDataException($"The Render Graph of '{renderer.Name}' exceeds {MaximumBinaryBytes} bytes.");
+        }
+        return new Result(binary, inputs.AsReadOnly(), outputs.AsReadOnly(), offset);
+    }
+
+    private static Guid Id(string seed)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(seed));
+        return new Guid(hash.AsSpan(0, 16), true);
+    }
+
+    private static void WriteGuid(BinaryWriter writer, Guid id)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        id.TryWriteBytes(bytes, bigEndian: true, out _);
+        writer.Write(bytes);
+    }
+}

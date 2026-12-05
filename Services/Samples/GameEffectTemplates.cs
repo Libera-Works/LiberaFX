@@ -128,12 +128,13 @@ public static class GameEffectTemplates
             return new(Guid.NewGuid(), definition.Kind, name, -600, y, definition.PortType,
                 definition.PortCategory, Parameters: parameters);
         }
-        var camera = Node("CurrentCamera", "Weather camera position", 0);
+        var camera = Node("CurrentCamera", "Weather camera", 0);
+        var axes = Node("MatrixAxes", "Camera position", 100);
         var emitter = Node("Transform", "Camera-following emitter origin", 200);
         var world = Node("MatrixCompose", "World-space drawing (existing particles stay put)", 400);
         var system = nodes.Single(node => node.Kind.Value == "CpuParticle");
-        nodes.AddRange([camera, emitter, world]);
-        edges.AddRange([new(camera.Id, emitter.Id, "position", "position"),
+        nodes.AddRange([camera, axes, emitter, world]);
+        edges.AddRange([new(camera.Id, axes.Id, "matrix", "matrix"), new(axes.Id, emitter.Id, "position", "translation"),
             new(emitter.Id, system.Id, "emitterMatrix", "value"), new(world.Id, system.Id, "drawMatrix", "value")]);
         return graph with { Nodes = nodes, Connections = edges };
     }

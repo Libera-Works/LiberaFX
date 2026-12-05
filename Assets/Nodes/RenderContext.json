@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4e7d6a10-5c1f-4b7e-9a10-000000000004",
+  "namespace": "LiberaFx", "kind": "RenderContext", "name": "Render Context",
+  "displayNameKey": "RenderGraph.Node.Context", "descriptionKey": "RenderGraph.Help.Context",
+  "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
+  "portType": "Matrix", "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "drawMatrix", "name": "Draw Matrix", "displayNameKey": "RenderGraph.Port.DrawMatrix", "portType": "Matrix" }
+  ]
+}

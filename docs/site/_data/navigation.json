@@ -77,6 +77,11 @@
           "ja": "トポロジー・リボン"
         },
         {
+          "path": "render-graph.html",
+          "en": "Render Graph",
+          "ja": "Render Graph"
+        },
+        {
           "path": "fields.html",
           "en": "Fields (In Development)",
           "ja": "フィールド（開発中）"

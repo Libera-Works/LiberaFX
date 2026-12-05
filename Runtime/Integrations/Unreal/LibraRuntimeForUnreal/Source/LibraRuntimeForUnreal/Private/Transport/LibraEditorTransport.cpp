@@ -27,6 +27,12 @@
 #undef UI
 // OpenSSL's UI typedef conflicts with UE's UI namespace.
 #define UI LIBRA_OPENSSL_UI
+// libwebsockets includes windows.h: route it through UE so its macros do not
+// leak into later unity-build translation units.
+#if PLATFORM_WINDOWS
+#include "Windows/AllowWindowsPlatformTypes.h"
+#include "Windows/AllowWindowsPlatformAtomics.h"
+#endif
 THIRD_PARTY_INCLUDES_START
 #include <libwebsockets.h>
 #include <openssl/crypto.h>
@@ -36,6 +42,10 @@ THIRD_PARTY_INCLUDES_START
 #include <openssl/x509.h>
 #include <openssl/sha.h>
 THIRD_PARTY_INCLUDES_END
+#if PLATFORM_WINDOWS
+#include "Windows/HideWindowsPlatformAtomics.h"
+#include "Windows/HideWindowsPlatformTypes.h"
+#endif
 #pragma pop_macro("GetObject")
 #pragma pop_macro("max")
 #pragma pop_macro("min")

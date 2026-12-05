@@ -355,14 +355,18 @@ To exercise a real editor breakpoint on Windows, copy `Tests\breakpoint_smoke.gd
 The test uses the editor's execution-debug service and requires an authored root breakpoint to pause a real Godot worker; it checks that the scene stays visible before sending Resume.
 
 The Current Camera graph input is connected only when the package contains
-the reserved hidden input-property port "__LFX_CAMERA_V1" with width 4. Before
-each root advance (including the first), the player writes [x, y, z, 1] from
-the selected Camera3D global position in Godot world units, or [0, 0, 0, 0]
-when no camera is available. Set the player's camera_path NodePath to choose
-an explicit Camera3D; otherwise get_viewport().get_camera_3d() is used. A
-deleted, unresolved or non-Camera3D override falls back to the viewport
-camera. If neither source yields a Camera3D, the zero/invalid sample is used.
-Packages without that exact reserved port are not camera-probed or modified.
+the reserved hidden input-property ports "__LFX_CAMERA_V2" (width 16) and/or
+"__LFX_CAMERA_VALID_V2" (width 1). Before each root advance (including the
+first), the player writes the selected Camera3D global transform (scale
+removed) as a row-major column-vector Matrix converted to effect coordinates,
+and Valid = 1; without a camera it writes a zero matrix and Valid = 0. Set the
+player's camera_path NodePath to choose an explicit Camera3D; otherwise
+get_viewport().get_camera_3d() is used. A deleted, unresolved or non-Camera3D
+override falls back to the viewport camera. Packages without those reserved
+ports are not camera-probed or modified.
+
+Render Graph renderers (#94) are not implemented in Godot yet; packages whose
+CPU renderers carry a Render Graph are rejected.
 
 Headless .lfxp smoke test:
 

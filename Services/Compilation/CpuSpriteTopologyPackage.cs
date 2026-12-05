@@ -210,10 +210,10 @@ internal static class CpuSpriteTopologyPackage
             draws[0].GetProperty("rendererId").GetGuid() != contract.RendererId ||
             draws[0].EnumerateObject().Any(property => property.Name is not
                 ("nodeId" or "rendererId" or "assetPath" or "blendMode" or "drawScale" or
-                 "billboard" or "drawMatrixRowNodeIds" or "spriteAnimation")) ||
+                 "renderGraph" or "drawMatrixRowNodeIds" or "spriteAnimation")) ||
             draws[0].GetProperty("assetPath").GetString() != "builtin:white" ||
             draws[0].GetProperty("blendMode").GetString() is not ("Alpha" or "Additive") ||
-            !draws[0].GetProperty("billboard").GetBoolean() ||
+            draws[0].GetProperty("renderGraph").ValueKind != JsonValueKind.String ||
             !double.IsFinite(draws[0].GetProperty("drawScale").GetDouble()) ||
             draws[0].GetProperty("drawScale").GetDouble() <= 0 ||
             (float)draws[0].GetProperty("drawScale").GetDouble() <= 0 ||

@@ -202,7 +202,8 @@ public sealed partial class GraphWorkspaceViewModel
                     }
                     else if (_navigationKernel is { } kernel)
                     {
-                        Breadcrumbs.Add(new GraphBreadcrumb(kernel, _graphPath.Count + 2, Models.Appearance.EditorIcon.SignalRuntime, IsKernel: true));
+                        Breadcrumbs.Add(new GraphBreadcrumb(kernel.StartsWith("render:", StringComparison.Ordinal) ? "Render Graph" : kernel,
+                            _graphPath.Count + 2, Models.Appearance.EditorIcon.SignalRuntime, IsKernel: true));
                     }
                 }
                 else

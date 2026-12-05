@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 303 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 309 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [シグナルノード (2)](#family-15)
@@ -38,7 +38,7 @@ title: 標準ノード図鑑
     - [ベクトル演算 (24)](#family-18-arithmetic)
     - [成分と型変換 (18)](#family-18-components)
     - [幾何演算 (10)](#family-18-geometry)
-  - [行列 / Transform (11)](#family-10)
+  - [行列 / Transform (12)](#family-10)
   - [向き (1)](#family-12)
   - [クォータニオン (11)](#family-group-quaternion)
   - [乱数 (5)](#family-group-random)
@@ -61,6 +61,7 @@ title: 標準ノード図鑑
 - [その他の定義](#category-other)
   - [Flow (3)](#family-group-flow)
   - [プロシージャル (3)](#family-group-procedural)
+  - [Render Graph (5)](#family-group-render-graph)
 - [標準 Group モジュール (25)](#standard-modules)
 
 <span id="category-control"></span>
@@ -1660,6 +1661,14 @@ title: 標準ノード図鑑
 - **入力:** Matrix `matrix`: `Matrix`
 - **出力:** TR Matrix `value`: `Matrix`
 
+<span id="node-matrixaxes"></span>
+#### 行列の軸
+
+`MatrixAxes` — 変換行列を X・Y・Z 軸の列と平行移動に分解します。カメラでは X = Right、Y = Up、Z = Forward です。
+
+- **入力:** Matrix `matrix`: `Matrix`
+- **出力:** X 軸 `xAxis`: `FloatX3`, Y 軸 `yAxis`: `FloatX3`, Z 軸 `zAxis`: `FloatX3`, 平行移動 `translation`: `FloatX3`
+
 <span id="node-matrixbreak"></span>
 #### 行列を行に分解
 
@@ -1758,10 +1767,10 @@ title: 標準ノード図鑑
 <span id="node-currentcamera"></span>
 #### 現在のカメラ
 
-`CurrentCamera` — ホストのカメラ入力を読み取り、有効かどうかを確認します。
+`CurrentCamera` — ゲームがシミュレーション用に渡すエフェクトカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）と Valid です。位置や軸は Matrix Axes または Decompose Transform で取り出します。ビューごとの描画には Render Graph の描画ビューを使います。
 
 - **入力:** なし
-- **出力:** ワールド位置 `position`: `FloatX3`, 有効 `valid`: `Float`
+- **出力:** カメラ行列 `matrix`: `Matrix`, 有効 `valid`: `Float`
 
 <span id="family-group-quaternion"></span>
 ### クォータニオン
@@ -3233,6 +3242,51 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** Output `value`: `ProceduralTexture`
 
+<span id="family-group-render-graph"></span>
+### Render Graph
+
+<span id="node-rendercontext"></span>
+#### 描画コンテキスト
+
+`RenderContext` — Renderer の描画変換（シミュレーション空間 → ワールドのエフェクト空間）。
+
+- **入力:** なし
+- **出力:** 描画行列 `drawMatrix`: `Matrix`
+
+<span id="node-renderoutput"></span>
+#### 描画出力
+
+`RenderOutput` — この Renderer が描画する値。ピンは Renderer の Render Graph 契約から生成され、未接続のピンは記載の既定値を使います。
+
+- **入力:** なし
+- **出力:** なし
+
+<span id="node-renderparticle"></span>
+#### 描画パーティクル
+
+`RenderParticle` — 描画中のパーティクルの読み取り専用属性。Position と Velocity はワールドのエフェクト空間、Size は描画スケール込みです。描画でシミュレーション属性は変わりません。
+
+- **入力:** なし
+- **出力:** 位置 `position`: `FloatX3`, ローカル位置 `localPosition`: `FloatX3`, 速度 `velocity`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `FloatX2`, 経過時間 `age`: `Float`, 寿命 `life`: `Float`, 正規化経過時間 `normalizedAge`: `Float`, ID `id`: `Float`, シード `seed`: `Float`
+
+<span id="node-renderparticlecustom"></span>
+#### 描画パーティクルのカスタム属性
+
+`RenderParticleCustom` — CPU パーティクルのカスタム属性スロットを描画用に読み取ります。
+
+- **入力:** なし
+- **出力:** 値 `value`: `Float`
+- **設定と既定値:**
+  - スロット `slot` (`int`): `0`
+
+<span id="node-renderview"></span>
+#### 描画ビュー
+
+`RenderView` — 描画中のビューのカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）です。ビューごとに評価されます。軸と位置は Matrix Axes で取り出します。
+
+- **入力:** なし
+- **出力:** ビュー行列 `matrix`: `Matrix`
+
 
 <span id="standard-modules"></span>
 ## 標準 Group モジュール
@@ -3349,7 +3403,7 @@ title: 標準ノード図鑑
 
 ### ビルボード
 
-ワールド座標の向きを作ります。ターゲットに現在のカメラ位置または任意のワールド座標を接続します。軸固定ではワールド上方向を維持します。
+ワールド座標の向きを作ります。ターゲットには任意のワールド座標、または Current Camera を Matrix Axes で分解した Translation を接続します。軸固定ではワールド上方向を維持します。
 
 - **入力:** Position、Target、World Up、Local Forward、Local Up、Scale、Pivot、Tolerance。Target は明示入力です（カメラ向きにはカメラ位置を入力）。エンジンの暗黙カメラ参照はありません。
 - **出力:** World Matrix（Matrix）と Valid（有効な向きなら Float の 1、退化時は 0。無効行列はゼロ）。

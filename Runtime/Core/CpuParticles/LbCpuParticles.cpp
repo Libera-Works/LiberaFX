@@ -579,6 +579,38 @@ auto CpuParticleWorld::read(const std::uint8_t systemId[16], std::size_t first,
     return Result::InvalidHandle;
 }
 
+auto CpuParticleWorld::readRender(const std::uint8_t systemId[16], std::size_t first,
+    RenderParticle* particles, std::size_t capacity, std::size_t& written,
+    double* custom, std::size_t customStride) const noexcept -> Result
+{
+    written = 0;
+    if (!systemId || !particles || capacity == 0 || (customStride && !custom)) return Result::InvalidArgument;
+    for (const auto& system : impl_->systems) {
+        if (std::memcmp(systemId, system->id.data(), 16) != 0) continue;
+        if (first > system->live) return Result::InvalidArgument;
+        const auto& data = system->particleData;
+        const auto count = std::min(capacity, system->live - first);
+        for (auto index = std::size_t{}; index < count; ++index) {
+            const auto slot = system->activeIndices[first + index];
+            auto& particle = particles[index];
+            for (auto lane = 0u; lane < 3; ++lane) {
+                particle.position[lane] = data.position[lane][slot];
+                particle.velocity[lane] = data.velocity[lane][slot];
+            }
+            for (auto lane = 0u; lane < 4; ++lane) particle.color[lane] = data.color[lane][slot];
+            for (auto lane = 0u; lane < 2; ++lane) particle.size[lane] = data.size[lane][slot];
+            particle.age = data.age[slot];
+            particle.life = data.life[slot];
+            particle.id = data.id[slot];
+            for (auto lane = std::size_t{}; lane < customStride; ++lane)
+                custom[index * customStride + lane] = lane < data.custom.size() ? data.custom[lane][slot] : 0.0;
+        }
+        written = count;
+        return Result::Ok;
+    }
+    return Result::InvalidHandle;
+}
+
 auto CpuParticleWorld::topologySnapshot(const std::uint8_t systemId[16],
     const topology::NodeRef& identity, topology::Node* nodes, std::size_t capacity,
     std::size_t& written) const noexcept -> Result

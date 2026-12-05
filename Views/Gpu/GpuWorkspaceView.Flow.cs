@@ -354,6 +354,18 @@ public partial class GpuWorkspaceView : UserControl
                     }));
             }
 
+            if (flow.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon)
+            {
+                var openRenderGraph = Button(resourceText.Get("Cpu.RenderGraph.Open"), () =>
+                {
+                    OpenRenderGraph(flow.Id);
+                });
+                openRenderGraph.Name = "OpenRenderGraph";
+                openRenderGraph.Tag = flow.Id;
+                openRenderGraph.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+                panel.Children.Add(openRenderGraph);
+            }
+
             foreach (var reason in step.UnsupportedReasons)
                 panel.Children.Add(new TextBlock
                 {

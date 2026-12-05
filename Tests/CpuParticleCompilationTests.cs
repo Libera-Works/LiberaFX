@@ -570,13 +570,13 @@ public static class CpuParticleCompilationTests
                 Require(root.GetProperty("cpuParticleVersion").GetInt32() == 4 && draws.GetArrayLength() == 2,
                     "The two supported CPU renderer kinds must retain their existing render format.");
                 Require(draws[0].GetProperty("nodeId").GetGuid() == system.Id &&
-                    draws[0].GetProperty("billboard").GetBoolean() &&
+                    draws[0].GetProperty("renderGraph").GetString()!.Length > 0 &&
                     draws[0].GetProperty("drawScale").GetDouble() == 1 &&
                     draws[0].GetProperty("blendMode").GetString() == "Alpha" &&
                     draws[0].GetProperty("spriteAnimation").ValueKind == JsonValueKind.Null,
                     "CPU Sprite Draw metadata changed.");
                 Require(draws[1].GetProperty("nodeId").GetGuid() == system.Id &&
-                    draws[1].GetProperty("billboard").GetBoolean() &&
+                    draws[1].GetProperty("renderGraph").GetString()!.Length > 0 &&
                     draws[1].GetProperty("drawScale").GetDouble() == 2 &&
                     draws[1].GetProperty("blendMode").GetString() == "Additive" &&
                     draws[1].GetProperty("spriteAnimation").GetProperty("partCount").GetInt32() == 1,
@@ -596,7 +596,15 @@ public static class CpuParticleCompilationTests
                     schemaVersion = 1, typeId, @namespace = "LiberaFxTests", kind = typeName,
                     name = "Future CPU Renderer", group = "Rendering", rendererTarget = "Cpu",
                     portType = "Float", portCategory = "Parameter",
-                    inputPorts = Array.Empty<object>(), outputPorts = Array.Empty<object>()
+                    inputPorts = Array.Empty<object>(), outputPorts = Array.Empty<object>(),
+                    renderGraph = new
+                    {
+                        outputs = new object[]
+                        {
+                            new { id = "position", name = "Position", portType = "FloatX3", space = "Position", @default = new { particle = "position" } },
+                            new { id = "radius", name = "Radius", portType = "Float", space = "Length", @default = new { value = new[] { 1.0 } } }
+                        }
+                    }
                 }));
                 var definitions = GraphNodeDefinition.LoadDirectory(directory, out var warnings);
                 Require(warnings.Count == 0 && definitions.Count == 1, "The project renderer definition must register.");
@@ -605,7 +613,7 @@ public static class CpuParticleCompilationTests
                     "The fixture must exercise the actual CPU renderer path.");
                 var unsupportedDraw = baseDraw with
                 {
-                    Id = Guid.NewGuid(), Kind = definition.Kind, Name = definition.Name, Parameters = null
+                    Id = Guid.NewGuid(), Kind = definition.Kind, Name = definition.Name, Parameters = null, ChildGraph = RenderGraphSchema.CreateDefault(definition.Kind)
                 };
                 var unsupported = testGraph with
                 {
@@ -626,7 +634,7 @@ public static class CpuParticleCompilationTests
                             ex.Message.Contains(unsupportedDraw.Id.ToString("D"), StringComparison.Ordinal) &&
                             ex.Message.Contains("Replace", StringComparison.Ordinal) &&
                             ex.Message.Contains("CPU Particle Sprite Draw", StringComparison.Ordinal),
-                            "The unsupported renderer diagnostic must identify the type, node and replacement.");
+                            "The unsupported renderer diagnostic must identify the type, node and replacement: " + ex.Message);
                         return;
                     }
                     throw new InvalidOperationException("The unsupported CPU renderer must not compile as a Sprite.");
@@ -1073,8 +1081,8 @@ public static class CpuParticleCompilationTests
     private static GraphNodeSnapshot Node(string name, params NodeParameterSnapshot[] parameters)
     {
         var definition = Definition(name);
-        return new(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80, definition.PortType,
-            definition.PortCategory, Parameters: parameters.Length == 0 ? null : parameters);
+        return RenderGraphSchema.WithDefault(new(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80, definition.PortType,
+            definition.PortCategory, Parameters: parameters.Length == 0 ? null : parameters));
     }
     private static NodeParameterSnapshot Parameter<T>(string id, string type, T value) => new(id, type, JsonSerializer.SerializeToElement(value));
     private static bool ContainsInstructionId(byte[] bytes, ReadOnlySpan<byte> id)

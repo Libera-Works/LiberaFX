@@ -28,7 +28,7 @@ bool FLibraCpuSpriteExternalSceneTest::RunTest(const FString&)
         TEXT("{\"type\":\"render_config\",\"programSequence\":0,\"nodes\":[],")
         TEXT("\"cpuParticleVersion\":8,\"cpuParticles\":[{\"nodeId\":\"%s\",\"rendererId\":\"%s\",")
         TEXT("\"assetPath\":\"libera:resource:%s\",\"blendMode\":\"Alpha\",\"drawScale\":1,")
-        TEXT("\"billboard\":true,\"drawMatrixRowNodeIds\":null,\"spriteAnimation\":null,")
+        TEXT("\"renderGraph\":\"TEZSRw==\",\"drawMatrixRowNodeIds\":null,\"spriteAnimation\":null,")
         TEXT("\"materials\":[{\"slot\":0,\"path\":\"libera:resource:%s\"}]}]}"),
         *id(system), *id(renderer), *id(texture), *id(material));
     const auto inspect = [&](const FString& value) {
@@ -43,7 +43,7 @@ bool FLibraCpuSpriteExternalSceneTest::RunTest(const FString&)
     TestFalse(TEXT("Scene type is case sensitive"),
         inspect(scene.Replace(TEXT("\"render_config\""), TEXT("\"RENDER_CONFIG\""))));
     TestFalse(TEXT("Duplicate fields are rejected"),
-        inspect(scene.Replace(TEXT("\"billboard\":true"), TEXT("\"billboard\":true,\"billboard\":true"))));
+        inspect(scene.Replace(TEXT("\"renderGraph\":\"TEZSRw==\""), TEXT("\"renderGraph\":\"TEZSRw==\",\"renderGraph\":\"TEZSRw==\""))));
     TestFalse(TEXT("Slot zero is mandatory"), inspect(scene.Replace(TEXT("\"slot\":0"), TEXT("\"slot\":1"))));
     TestFalse(TEXT("Material identity must match descriptor"),
         inspect(scene.Replace(*id(material), *id(texture))));

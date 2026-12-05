@@ -13,7 +13,8 @@
             <Setter Property="BorderBrush" Value="{DynamicResource EffectSelectionBorderBrush}" />
         </Style>
     </UserControl.Styles>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+    <Grid>
+    <ScrollViewer x:Name="FlowContent" HorizontalScrollBarVisibility="Disabled"
                   Background="Transparent"
                   PointerPressed="OnBackgroundPointerPressed">
         <StackPanel Margin="32,20" Spacing="12" MaxWidth="680" HorizontalAlignment="Center">
@@ -118,4 +119,5 @@
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
         </StackPanel>
     </ScrollViewer>
+    </Grid>
 </UserControl>

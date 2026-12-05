@@ -72,7 +72,8 @@ public static class ParticleSpriteAuthoring
         var animationDraw = GraphNodeDefinition.All.Single(d => d.TypeName == "CpuParticleSpriteAnimationDraw");
         GraphNodeSnapshot UpdateDraw(GraphNodeSnapshot draw) => draw with
         {
-            Kind = animationDraw.Kind, Name = animationDraw.Name, Parameters = Update(draw.Parameters)
+            Kind = animationDraw.Kind, Name = animationDraw.Name, Parameters = Update(draw.Parameters),
+            ChildGraph = RenderGraphSchema.Retarget(draw.ChildGraph, animationDraw.Kind)
         };
         if (!CpuParticleSchema.IsContainer(target.Definition.Kind))
         {

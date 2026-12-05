@@ -64,21 +64,27 @@ auto PublishLibraQuality(liberafx::SpawnableHost& host) -> liberafx::Result
     return host.setHostQuality(snapshot);
 }
 
+// Current Camera (Game I/O V2): the effect camera as a Matrix in effect space
+// (columns Right, Up, Forward, Position) plus a separate Valid value.
 auto PublishLibraFrameInputs(liberafx::SpawnableHost& host, const ULibraSpawnableComponent& effect)
     -> liberafx::Result
 {
-    constexpr auto portName = "__LFX_CAMERA_V1";
+    constexpr auto matrixName = "__LFX_CAMERA_V2";
+    constexpr auto validName = "__LFX_CAMERA_VALID_V2";
+    auto usesMatrix = false, usesValid = false;
     for (const auto& port : host.package().gameIoPorts)
     {
-        if (port.name != portName || port.kind != static_cast<uint8>(liberafx::NamedIoKind::InputProperty))
-        {
-            continue;
-        }
-        auto position = FVector::ZeroVector;
+        if (port.kind != static_cast<uint8>(liberafx::NamedIoKind::InputProperty)) continue;
+        usesMatrix = usesMatrix || port.name == matrixName;
+        usesValid = usesValid || port.name == validName;
+    }
+    if (usesMatrix || usesValid)
+    {
+        auto camera = FTransform::Identity;
         auto valid = false;
-        if (auto* camera = effect.EffectCameraOverride.Get(); IsValid(camera))
+        if (auto* overrideCamera = effect.EffectCameraOverride.Get(); IsValid(overrideCamera))
         {
-            position = camera->GetComponentLocation();
+            camera = FTransform(overrideCamera->GetComponentQuat(), overrideCamera->GetComponentLocation());
             valid = true;
         }
         else if (auto* world = effect.GetWorld(); world && world->IsGameWorld())
@@ -103,20 +109,31 @@ auto PublishLibraFrameInputs(liberafx::SpawnableHost& host, const ULibraSpawnabl
             }
             if (player && player->PlayerCameraManager && player->GetViewTarget())
             {
-                position = player->PlayerCameraManager->GetCameraLocation();
+                camera = FTransform(player->PlayerCameraManager->GetCameraRotation(),
+                    player->PlayerCameraManager->GetCameraLocation());
                 valid = true;
             }
         }
-        auto values = std::array<double, 4>{position.X, position.Y, position.Z, valid ? 1.0 : 0.0};
-        const auto converted = liberafx::convertCoordinates(host.coordinateBasis(), liberafx::SpatialValueKind::Position,
-            false, values.data(), 3, values.data());
-        if (converted != liberafx::Result::Ok) return converted;
-        auto result = host.setGameProperty(portName, values.data(), values.size());
-        if (result != liberafx::Result::Ok)
+        if (usesMatrix)
         {
-            return result;
+            // FMatrix is row-vector (row = axis); effect matrices are row-major column-vector.
+            const auto matrix = camera.ToMatrixNoScale();
+            auto lanes = std::array<double, 16>{};
+            for (auto row = 0; row < 4; ++row)
+                for (auto column = 0; column < 4; ++column)
+                    lanes[row * 4 + column] = matrix.M[column][row];
+            const auto converted = liberafx::convertCoordinates(host.coordinateBasis(), liberafx::SpatialValueKind::Transform,
+                false, lanes.data(), lanes.size(), lanes.data());
+            if (converted != liberafx::Result::Ok) return converted;
+            const auto result = host.setGameProperty(matrixName, lanes.data(), lanes.size());
+            if (result != liberafx::Result::Ok) return result;
         }
-        break;
+        if (usesValid)
+        {
+            const auto value = valid ? 1.0 : 0.0;
+            const auto result = host.setGameProperty(validName, &value, 1);
+            if (result != liberafx::Result::Ok) return result;
+        }
     }
     return PublishLibraQuality(host);
 }
@@ -3194,6 +3211,12 @@ auto ULibraSpawnableComponent::SetGameProperty(const FString& name, const TArray
     return Report(ToLibraResult(NativeHost->setGameProperty(utf8Name.Get(), values.GetData(), values.Num())));
 }
 
+liberafx::CoordinateBasis ULibraSpawnableComponent::EffectCoordinateBasis() const
+{
+    return NativeHost ? NativeHost->coordinateBasis() :
+        liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre};
+}
+
 FMatrix ULibraSpawnableComponent::EffectToHostMatrix() const
 {
     const auto coordinates = NativeHost ? NativeHost->coordinateBasis() :
@@ -3529,6 +3552,23 @@ auto ULibraSpawnableComponent::ReadCpuParticleBatch(FGuid containerId, int64 ins
     auto scope=liberafx::SpawnableScope{};
     if (containerId.IsValid()) { scope.kind=liberafx::SpawnableScopeKind::Instance; LibraNodeIdBytes(containerId,scope.containerId); scope.instanceId=instanceId; }
     return ToLibraResult(NativeHost->cpuParticleRead(scope,bytes,first,snapshots,timings,capacity,written));
+}
+
+auto ULibraSpawnableComponent::ReadCpuParticleRender(FGuid containerId, int64 instanceId, FGuid systemId,
+    SIZE_T first, liberafx::RenderParticle* particles, SIZE_T capacity, SIZE_T& written,
+    double* custom, SIZE_T customStride) const -> ELibraRuntimeResult
+{
+    check(IsInGameThread()); written = 0;
+    if (DebugJobPending()) return ELibraRuntimeResult::Busy;
+    if (!NativeHost) return ELibraRuntimeResult::NotReady;
+    if (!systemId.IsValid() || instanceId < 0 || containerId.IsValid() != (instanceId > 0)) return ELibraRuntimeResult::InvalidArgument;
+    uint8 bytes[16]{}; LibraNodeIdBytes(systemId, bytes);
+    auto scope = liberafx::SpawnableScope{};
+    if (containerId.IsValid())
+    {
+        scope.kind = liberafx::SpawnableScopeKind::Instance; LibraNodeIdBytes(containerId, scope.containerId); scope.instanceId = instanceId;
+    }
+    return ToLibraResult(NativeHost->cpuParticleReadRender(scope, bytes, first, particles, capacity, written, custom, customStride));
 }
 
 auto ULibraSpawnableComponent::ReadCpuParticleMaterialBatch(FGuid containerId, int64 instanceId, FGuid systemId,

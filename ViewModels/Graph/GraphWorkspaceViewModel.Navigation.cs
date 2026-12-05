@@ -341,11 +341,24 @@ public sealed partial class GraphWorkspaceViewModel
         var parent = _rootSnapshot;
         GraphNodeSnapshot? owner = null;
         var insideCpuStage = false;
+        var insideRenderGraph = false;
         foreach (var id in _graphPath)
         {
             owner = parent.Nodes.First(node => node.Id == id);
             insideCpuStage |= CpuParticleSchema.IsStage(owner.Kind);
+            insideRenderGraph = RenderGraphSchema.IsRenderer(owner.Kind) ||
+                insideRenderGraph && owner.Kind == GraphNodeKind.GraphGroup;
             parent = owner.ChildGraph!;
+        }
+        // Render Output is owned by its renderer: exactly one, never placed by hand.
+        if (additions.Any(kind => kind.Value == RenderGraphSchema.OutputKind))
+        {
+            return "Render Output is created with its renderer and cannot be added.";
+        }
+        if (additions.Select(kind => RenderGraphSchema.PlacementError(kind, insideRenderGraph))
+                .FirstOrDefault(error => error is not null) is { } renderGraphError)
+        {
+            return renderGraphError;
         }
 
         if (additions.Any(CpuParticleSchema.IsStageOnly) &&

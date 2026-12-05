@@ -61,7 +61,7 @@
   "Modules.Billboard.Name": "Billboard",
   "Modules.CurrentCamera.Name": "Current Camera",
   "Modules.CurrentCamera.Valid": "Valid",
-  "Modules.Billboard.Description": "Builds a world-facing transform. Connect Current Camera Position or an explicit world point to Target. Axis Locked preserves World Up.",
+  "Modules.Billboard.Description": "Builds a world-facing transform. Connect an explicit world point, or the Translation of Current Camera via Matrix Axes, to Target. Axis Locked preserves World Up.",
   "Modules.Billboard.Parameter.Mode.Name": "Mode",
   "Modules.Billboard.Parameter.Mode.Description": "Select spherical camera facing, axis-locked facing, or explicit look-at.",
   "Modules.Billboard.Parameter.Position.Description": "World-space anchor for the mesh. Position and Target must use the same coordinate system.",

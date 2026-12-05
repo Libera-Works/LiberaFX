@@ -24,7 +24,7 @@ internal static class ParticleMaterialBindingTests
     private static GraphNodeSnapshot Node(string kind, params NodeParameterSnapshot[] parameters)
     {
         var d = GraphNodeDefinition.Find(new(kind))!;
-        return new(Guid.NewGuid(), d.Kind, d.Name, 0, 0, d.PortType, d.PortCategory, Parameters: parameters);
+        return RenderGraphSchema.WithDefault(new(Guid.NewGuid(), d.Kind, d.Name, 0, 0, d.PortType, d.PortCategory, Parameters: parameters));
     }
 
     internal static void Run()
@@ -35,7 +35,7 @@ internal static class ParticleMaterialBindingTests
         var system = Node("CpuParticle") with { ChildGraph = CpuParticleSchema.CreateChild(new("CpuParticle")) };
         var child = system.ChildGraph!;
         var first = child.Nodes.Single(n => CpuParticleSchema.IsRenderer(n.Kind));
-        var second = first with { Id = Guid.NewGuid() };
+        var second = first with { Id = Guid.NewGuid(), ChildGraph = RenderGraphSchema.CreateDefault(first.Kind) };
         var boundary = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMaterial");
         GraphNodeSnapshot Link(GraphNodeSnapshot draw, string channels) => draw with
         {
@@ -309,9 +309,20 @@ internal static class ParticleMaterialBindingTests
             window.Show(); Dispatcher.UIThread.RunJobs();
             Require(!workspace.GetVisualDescendants().OfType<ParticleMaterialBindingsView>().Any(),
                 "GPU flow cards must leave the parameter table in the inspector.");
-            workspace.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "InspectParticleMaterial" && Equals(b.Tag, flow))
+            var beforePreview = graph.CreateSnapshot();
+            workspace.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "OpenRenderGraph" && Equals(b.Tag, flow))
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+            Require(workspace.FindControl<Grid>("RenderGraphMock")!.IsVisible &&
+                !workspace.FindControl<ScrollViewer>("FlowScroll")!.IsVisible &&
+                GraphSnapshot.ContentEquals(beforePreview, graph.CreateSnapshot()),
+                "GPU Render Graph preview must not modify the graph.");
+            workspace.CloseRenderGraph();
+            window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+            Require(!workspace.FindControl<Grid>("RenderGraphMock")!.IsVisible &&
+                workspace.FindControl<ScrollViewer>("FlowScroll")!.IsVisible &&
+                GraphSnapshot.ContentEquals(beforePreview, graph.CreateSnapshot()),
+                "Returning from GPU Render Graph must restore the unchanged Flow.");
             var source = Panel().GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ParticleMaterialSource" && Equals(c.Tag, parameter));
             Require(source.SelectedItem?.ToString() == "Data19", "GPU cards must show the authored custom name.");
             source.SelectedItem = source.Items.Cast<object>().Single(item => item.ToString() == "Data00");

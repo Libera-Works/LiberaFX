@@ -26,7 +26,7 @@ bool FLibraCpuRibbonSharedSpriteSceneTest::RunTest(const FString&)
         TEXT("{\"type\":\"render_config\",\"programSequence\":0,\"nodes\":[],")
         TEXT("\"cpuParticleVersion\":7,\"cpuParticles\":[{\"nodeId\":\"%s\",\"rendererId\":\"%s\",")
         TEXT("\"assetPath\":\"builtin:white\",\"blendMode\":\"Alpha\",\"drawScale\":1,")
-        TEXT("\"billboard\":true,\"drawMatrixRowNodeIds\":null,\"spriteAnimation\":null}]}"),
+        TEXT("\"renderGraph\":\"TEZSRw==\",\"drawMatrixRowNodeIds\":null,\"spriteAnimation\":null}]}"),
         *id(system), *id(renderer));
     const auto withMaterials = [&](const TCHAR* materials) {
         return white.Replace(TEXT("\"spriteAnimation\":null}"),

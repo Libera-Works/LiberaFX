@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4e7d6a10-5c1f-4b7e-9a10-000000000002",
+  "namespace": "LiberaFx", "kind": "RenderParticle", "name": "Render Particle",
+  "displayNameKey": "RenderGraph.Node.Particle", "descriptionKey": "RenderGraph.Help.Particle",
+  "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
+  "portType": "FloatX3", "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Port.Position", "portType": "FloatX3" },
+    { "id": "localPosition", "name": "Local Position", "displayNameKey": "RenderGraph.Port.LocalPosition", "portType": "FloatX3", "advanced": true },
+    { "id": "velocity", "name": "Velocity", "displayNameKey": "RenderGraph.Port.Velocity", "portType": "FloatX3" },
+    { "id": "color", "name": "Color", "displayNameKey": "RenderGraph.Port.Color", "portType": "Color" },
+    { "id": "size", "name": "Size", "displayNameKey": "RenderGraph.Port.Size", "portType": "FloatX2" },
+    { "id": "age", "name": "Age", "displayNameKey": "RenderGraph.Port.Age", "portType": "Float" },
+    { "id": "life", "name": "Life", "displayNameKey": "RenderGraph.Port.Life", "portType": "Float" },
+    { "id": "normalizedAge", "name": "Normalized Age", "displayNameKey": "RenderGraph.Port.NormalizedAge", "portType": "Float" },
+    { "id": "id", "name": "ID", "displayNameKey": "RenderGraph.Port.Id", "portType": "Float", "advanced": true },
+    { "id": "seed", "name": "Seed", "displayNameKey": "RenderGraph.Port.Seed", "portType": "Float", "advanced": true }
+  ]
+}

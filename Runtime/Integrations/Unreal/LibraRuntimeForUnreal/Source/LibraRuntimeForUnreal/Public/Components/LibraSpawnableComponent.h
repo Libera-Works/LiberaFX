@@ -7,7 +7,7 @@
 #include <cstddef>
 #include "LibraSpawnableComponent.generated.h"
 
-namespace liberafx { class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; namespace host { struct ParameterDeltaUpdate; } }
+namespace liberafx { class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; } }
 class ULibraSpawnableAsset;
 class ULibraRibbonProjectAuthority;
 class UCameraComponent;
@@ -224,6 +224,7 @@ public:
     double HostUnitsPerMetre = 100;
 
     FMatrix EffectToHostMatrix() const;
+    liberafx::CoordinateBasis EffectCoordinateBasis() const;
     virtual ~ULibraSpawnableComponent() override;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libra Runtime")
@@ -405,6 +406,10 @@ public:
     ELibraRuntimeResult ReadCpuParticleBatch(FGuid containerId, int64 instanceId, FGuid systemId,
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, liberafx::CpuParticleTiming* timings,
         SIZE_T capacity, SIZE_T& written) const;
+    // Render Graph inputs (simulation space); custom receives customStride slots per particle.
+    ELibraRuntimeResult ReadCpuParticleRender(FGuid containerId, int64 instanceId, FGuid systemId,
+        SIZE_T first, liberafx::RenderParticle* particles, SIZE_T capacity, SIZE_T& written,
+        double* custom = nullptr, SIZE_T customStride = 0) const;
     ELibraRuntimeResult ReadCpuParticleMaterialBatch(FGuid containerId, int64 instanceId, FGuid systemId,
         SIZE_T first, LibraParticleMaterialValues* values, SIZE_T capacity, SIZE_T& written, const uint32* customSlots = nullptr) const;
     ELibraRuntimeResult ReadCpuParticleMaterialCustom(FGuid containerId, int64 instanceId, FGuid systemId,

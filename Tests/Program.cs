@@ -165,6 +165,12 @@ internal static class Program
             LiberaFx.Tests.ParticleTopologyGraphTests.WriteUeUnifiedRibbonFixture(ueUnifiedOutputPath);
             return;
         }
+        if (args is ["--render-graph", ..])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.RenderGraphTests.Run(args.Length == 2 ? args[1] : null);
+            return;
+        }
         if (args is ["--cpu-particles"])
         {
             InitializeIsolatedUi();
@@ -990,6 +996,7 @@ internal static class Program
         Console.WriteLine("Project-native parameter/signal node compilation and mixed port categories passed.");
         LiberaFx.Tests.GameIoCompilationTests.Run();
         Console.WriteLine("Root Game I/O compilation and metadata regressions passed.");
+        LiberaFx.Tests.RenderGraphTests.Run();
     }
 
     private static byte[] CreateLargeImage(BitmapEncoderOptions options)

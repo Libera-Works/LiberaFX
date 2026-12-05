@@ -487,8 +487,8 @@ public static class CpuParticleModuleLibrary
         {
             var def = GraphNodeDefinition.Find(new(kind))!;
             var id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.CpuModule.{scope}.{kind}.{name}")).AsSpan(0, 16), true);
-            _nodes.Add(new GraphNodeSnapshot(id, def.Kind, name, _x, 120, def.PortType, def.PortCategory,
-                Parameters: values.Select(v => new NodeParameterSnapshot(v.Id, v.Type, JsonSerializer.SerializeToElement(v.Value))).ToArray()));
+            _nodes.Add(RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, def.Kind, name, _x, 120, def.PortType, def.PortCategory,
+                Parameters: values.Select(v => new NodeParameterSnapshot(v.Id, v.Type, JsonSerializer.SerializeToElement(v.Value))).ToArray())));
             _x += 220;
             return id;
         }

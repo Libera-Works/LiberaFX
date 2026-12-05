@@ -121,24 +121,30 @@ public static class GameIoCompilationTests
     private static void VerifyCurrentCamera()
     {
         var camera = Node(new GraphNodeKind("CurrentCamera"));
+        var axes = Node(new GraphNodeKind("MatrixAxes"));
         var position = Node(GraphNodeKind.OutputProperty, ("name", "cameraPosition"), ("valueType", 2));
+        var forward = Node(GraphNodeKind.OutputProperty, ("name", "cameraForward"), ("valueType", 2));
         var valid = Node(GraphNodeKind.OutputProperty, ("name", "cameraValid"), ("valueType", 0));
-        var graph = new GraphSnapshot([camera, position, valid],
+        var graph = new GraphSnapshot([camera, axes, position, forward, valid],
         [
-            new(camera.Id, position.Id, "value", "position"),
+            new(camera.Id, axes.Id, "matrix", "matrix"),
+            new(axes.Id, position.Id, "value", "translation"),
+            new(axes.Id, forward.Id, "value", "zAxis"),
             new(camera.Id, valid.Id, "value", "valid")
         ]) { AutoDestroyWhenIdle = false };
         var package = SpawnableGroupPackage.Compile(graph);
         var input = package.GameIoPorts.Single(port => port.Name == GameIoSchema.CurrentCameraProperty);
-        Require(input.NodeId == camera.Id && input.Kind == GameIoPortKind.InputProperty && input.Width == 4 &&
-                input.RuntimeNodeIds?.Single() == camera.Id,
-            "Current Camera must bind a single host sample for Position and Valid.");
+        Require(input.NodeId == camera.Id && input.Kind == GameIoPortKind.InputProperty && input.Width == 16 &&
+                input.RuntimeNodeIds?.Count == 4 && input.RuntimeNodeIds.Distinct().Count() == 4,
+            "Current Camera must bind a host-sampled Matrix lowered to four rows.");
+        var validPort = package.GameIoPorts.Single(port => port.Name == GameIoSchema.CurrentCameraValidProperty);
+        Require(validPort.Kind == GameIoPortKind.InputProperty && validPort.Width == 1 &&
+                validPort.RuntimeNodeIds?.Single() == validPort.NodeId && validPort.NodeId != camera.Id,
+            "Current Camera Valid must be a separate host-sampled Float.");
         var lowered = GameIoSchema.Lower(graph).Graph;
-        var positionEdge = lowered.Connections.Single(edge => edge.TargetNodeId == position.Id);
-        var validEdge = lowered.Connections.Single(edge => edge.TargetNodeId == valid.Id);
-        Require(lowered.Nodes.Single(node => node.Id == positionEdge.SourceNodeId).Kind.Value == "Vector4ToVector3" &&
-                lowered.Nodes.Single(node => node.Id == validEdge.SourceNodeId).Kind.Value == "BreakVector4" &&
-                validEdge.SourcePortId == "w", "Position must not consume the validity lane.");
+        Require(lowered.Nodes.Single(node => node.Id == camera.Id).Kind == GraphNodeKind.InputProperty &&
+                lowered.Connections.Single(edge => edge.TargetNodeId == valid.Id).SourceNodeId == validPort.NodeId,
+            "Current Camera lowers to an ordinary Matrix input and a Valid value.");
         RequireInvalid(() => SpawnableGroupPackage.Compile(graph with { Nodes = [.. graph.Nodes, Node(camera.Kind)] }),
             "Current Camera cannot register two samplers.");
         var fixtureDirectory = Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_GAMEIO_FIXTURES");

@@ -11,6 +11,8 @@
 #include "LibraProceduralMaterial.h"
 #include "LibraProceduralGpu.h"
 #include "LibraNativeRenderPrimitives.h"
+#include "LibraRenderGraphSpritePrimitive.h"
+#include "Misc/Base64.h"
 #include "Render/LibraCpuRibbonSceneRenderer.h"
 #include "Materials/Material.h"
 
@@ -56,6 +58,7 @@
 #include <algorithm>
 #include "liberafx/LbRenderMath.h"
 #include "liberafx/LbCpuParticles.h"
+#include "liberafx/LbRenderGraph.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
 
 namespace LibraCpuParticleRendering
@@ -65,6 +68,8 @@ struct FBatch
     TMap<uint32,TUniquePtr<FBatch>> Frames;
     TStrongObjectPtr<UMaterialInstanceDynamic> Material;
     TUniquePtr<FLibraNativeInstancedMeshPrimitive> Primitive;
+    // Render Graph (#94) per-view sprite primitive of the main CPU path.
+    TUniquePtr<FLibraRenderGraphSpritePrimitive> GraphPrimitive;
     TArray<FTransform> Transforms;
     TArray<FLinearColor> Colors;
     TArray<LibraParticleMaterialValues> ParticleValues;
@@ -356,6 +361,8 @@ struct FCpuParticleDraw
     // Scene identity of the slot-0 custom material; empty otherwise.
     FString MaterialIdentity;
     TArray<liberafx::SpawnablePackageRibbonEntry> RibbonEntries;
+    // Compiled Render Graph (mandatory for every CPU renderer).
+    std::shared_ptr<const liberafx::RenderGraphProgram> RenderGraph;
 };
 
 struct FFlexiblePlaneDraw
@@ -1256,7 +1263,7 @@ struct FLibraSpawnableRenderState::FImpl
                 auto draw = FCpuParticleDraw{};
                 auto id = FString{}, asset = FString{}, blendMode = FString{};
                 auto drawScale = double{};
-                auto billboard = false;
+                auto renderGraph = FString{};
                 if (!object || !object->TryGetStringField(TEXT("nodeId"), id) ||
                     !FGuid::Parse(id, draw.Id) || !draw.Id.IsValid() ||
                     !object->TryGetStringField(TEXT("assetPath"), asset) || asset.IsEmpty() ||
@@ -1264,9 +1271,17 @@ struct FLibraSpawnableRenderState::FImpl
                     (blendMode != TEXT("Alpha") && blendMode != TEXT("Additive")) ||
                     !object->TryGetNumberField(TEXT("drawScale"), drawScale) ||
                     !FMath::IsFinite(drawScale) || drawScale <= 0 || drawScale > MAX_flt ||
-                    !object->TryGetBoolField(TEXT("billboard"), billboard) || !billboard)
+                    !object->TryGetStringField(TEXT("renderGraph"), renderGraph) || renderGraph.IsEmpty())
                 {
-                    return Fail(TEXT("CPU particle Sprite descriptor is invalid or unsupported."));
+                    return Fail(TEXT("CPU particle Sprite descriptor is invalid or has no Render Graph."));
+                }
+                {
+                    auto graphBytes = TArray<uint8>{};
+                    if (!FBase64::Decode(renderGraph, graphBytes) ||
+                        liberafx::RenderGraphProgram::load(graphBytes.GetData(), graphBytes.Num(), draw.RenderGraph) != liberafx::Result::Ok)
+                    {
+                        return Fail(TEXT("CPU particle Render Graph is invalid or unsupported by this runtime."));
+                    }
                 }
                 // nodeId identifies the particle system; each renderer owns its batch.
                 draw.TextureIdentity = asset;
@@ -1366,7 +1381,7 @@ struct FLibraSpawnableRenderState::FImpl
                 else if (!draw.ProceduralMaterial.IsEmpty())
                 {
                     auto error = FString{};
-                    auto* material = LibraProceduralMaterial::Resolve(draw.bAdditive, true, error, true);
+                    auto* material = LibraProceduralMaterial::Resolve(draw.bAdditive, true, error, false, true);
                     if (!material) return Fail(error);
                     draw.Material.Reset(material);
                 }
@@ -1982,7 +1997,7 @@ struct FLibraSpawnableRenderState::FImpl
             if (!system.ProceduralMaterial.IsEmpty())
             {
                 auto error = FString{};
-                master = LibraProceduralMaterial::Resolve(system.bAdditive, true, error, true);
+                master = LibraProceduralMaterial::Resolve(system.bAdditive, true, error, false, true);
                 if (!master) return Fail(error);
             }
             auto* material = UMaterialInstanceDynamic::Create(master, &Owner);
@@ -2682,18 +2697,9 @@ struct FLibraSpawnableRenderState::FImpl
                     editorViewQuat = GCurrentLevelEditingViewportClient->GetViewRotation().Quaternion();
                 }
 #endif
-                if (particleCount != 0 && !IsValid(overrideCamera) && !IsValid(camera) && !hasEditorViewport)
-                {
-                    return Fail(TEXT("CPU particle billboard rendering requires a player camera."));
-                }
-                auto rotation = FQuat::Identity;
-                if (IsValid(overrideCamera) || IsValid(camera) || hasEditorViewport)
-                {
-                    const auto view = IsValid(overrideCamera) ? overrideCamera->GetComponentQuat()
-                        : IsValid(camera) ? camera->GetCameraRotation().Quaternion()
-                        : editorViewQuat;
-                    rotation = FRotationMatrix::MakeFromXY(view.GetRightVector(), view.GetUpVector()).ToQuat();
-                }
+                // Orientation is no longer baked here: the Render Graph is evaluated per view
+                // by the scene proxy, so every camera (and non-camera targets) is correct.
+                static_cast<void>(editorViewQuat);
                 const auto ownerTransform = root->GetComponentTransform();
                 auto drawWorld = Owner.EffectToHostMatrix() * ownerTransform.ToMatrixWithScale();
                 if (!system.DrawRows.IsEmpty())
@@ -2783,157 +2789,157 @@ struct FLibraSpawnableRenderState::FImpl
 #endif
                     continue;
                 }
-                batch.Transforms.Reset();
-                batch.Colors.Reset();
+                if (!system.RenderGraph)
+                {
+                    return Fail(TEXT("CPU renderer has no compiled Render Graph."));
+                }
+                const auto& program = *system.RenderGraph;
+                const auto basis = Owner.EffectCoordinateBasis();
+                const auto procedural = !system.ProceduralMaterial.IsEmpty();
+                const auto customStride = static_cast<int32>(program.customSlotCount());
+                const auto extraCount = system.MaterialCustomSlots.Num() > 16 ? system.MaterialCustomSlots.Num() - 16 : 0;
+                auto particles = TArray<liberafx::RenderParticle>{};
+                auto custom = TArray<double>{};
+                auto materials = TArray<LibraParticleMaterialValues>{};
+                auto extras = TArray<float>{};
+                particles.SetNumUninitialized(count);
+                custom.SetNumZeroed(count * customStride);
+                if (procedural)
+                {
+                    materials.SetNumUninitialized(count);
+                    extras.SetNumZeroed(count * extraCount);
+                }
+                for (auto offset = 0; offset < count; offset += 256)
+                {
+                    const auto chunk = FMath::Min(256, count - offset);
+                    SIZE_T written = 0;
+                    if (PrivateSpriteTopology)
+                    {
+                        for (auto index = 0; index < chunk; ++index)
+                        {
+                            const auto& source = SpriteTopologyFrame->particles[offset + index];
+                            auto& target = particles[offset + index];
+                            target = liberafx::RenderParticle{};
+                            std::copy_n(source.position, 3, target.position);
+                            std::copy_n(source.color, 4, target.color);
+                            std::copy_n(source.size, 2, target.size);
+                            target.id = source.id;
+                        }
+                        written = static_cast<SIZE_T>(chunk);
+                    }
+                    else
+                    {
+                        result = Owner.ReadCpuParticleRender(instance->Container, instance->Id, system.Id, offset,
+                            particles.GetData() + offset, chunk, written,
+                            customStride ? custom.GetData() + offset * customStride : nullptr, customStride);
+                    }
+                    if (result != ELibraRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
+                    {
+                        return Fail(TEXT("CPU particle Render Graph input read failed."));
+                    }
+                    if (procedural)
+                    {
+                        result = Owner.ReadCpuParticleMaterialBatch(instance->Container, instance->Id, system.Id,
+                            offset, materials.GetData() + offset, chunk, written, system.MaterialCustomSlots.GetData());
+                        if (result != ELibraRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
+                        {
+                            return Fail(TEXT("CPU particle material attribute read failed."));
+                        }
+                        if (extraCount)
+                        {
+                            result = Owner.ReadCpuParticleMaterialCustom(instance->Container, instance->Id, system.Id,
+                                offset, system.MaterialCustomSlots.GetData() + 16, extraCount,
+                                extras.GetData() + offset * extraCount, chunk, written);
+                            if (result != ELibraRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
+                                return Fail(TEXT("CPU particle custom data read failed."));
+                        }
+                    }
+                }
+                const auto parts = system.HasSpriteAnimation ? static_cast<int32>(system.SpriteAnimation.partCount()) : 1;
+                auto frame = FLibraRenderGraphSpriteFrame{};
+                frame.CustomStride = customStride;
+                frame.Particles.Reserve(count * parts);
+                frame.Custom.Reserve(count * parts * customStride);
+                if (system.HasSpriteAnimation) frame.Cells.Reserve(count * parts);
                 batch.ParticleValues.Reset();
                 batch.ExtraValues.Reset();
-                for (auto& entry : batch.Frames) { entry.Value->Transforms.Reset(); entry.Value->Colors.Reset(); entry.Value->ParticleValues.Reset(); entry.Value->ExtraValues.Reset(); }
-                const auto extraCount = system.MaterialCustomSlots.Num() > 16 ? system.MaterialCustomSlots.Num() - 16 : 0;
-                auto& extraBatch = batch.ExtraReadBatch; extraBatch.SetNumUninitialized(256 * extraCount, EAllowShrinking::No);
-                std::array<liberafx::CpuParticleSnapshot,256> particleBatch;
-                std::array<liberafx::CpuParticleTiming,256> timingBatch;
-                std::array<LibraParticleMaterialValues,256> materialBatch;
-                for (auto part = std::size_t{};
-                     part < (system.HasSpriteAnimation ? system.SpriteAnimation.partCount() : 1); ++part)
+                batch.ExtraCount = extraCount;
+                auto bounds = FBox(ForceInit);
+                const auto hostScale = static_cast<double>(system.DrawScale) * ownerScale.GetMax();
+                for (auto part = 0; part < parts; ++part)
                 {
-                    for (auto particleIndex = 0; particleIndex < count; ++particleIndex)
+                    for (auto index = 0; index < count; ++index)
                     {
-                        if (particleIndex % 256 == 0)
-                        {
-                            SIZE_T written = 0;
-                            if (PrivateSpriteTopology)
-                            {
-                                written = FMath::Min<std::size_t>(particleBatch.size(),
-                                    SpriteTopologyFrame->count - static_cast<std::size_t>(particleIndex));
-                                std::copy_n(SpriteTopologyFrame->particles.begin() + particleIndex,
-                                    written, particleBatch.begin());
-                            }
-                            else
-                            {
-                                result = Owner.ReadCpuParticleBatch(
-                                    instance->Container, instance->Id, system.Id, particleIndex, particleBatch.data(),
-                                    system.HasSpriteAnimation ? timingBatch.data() : nullptr,
-                                    particleBatch.size(), written);
-                            }
-                            if (result != ELibraRuntimeResult::Ok ||
-                                written != static_cast<SIZE_T>(FMath::Min(256, count - particleIndex)))
-                            {
-                                return Fail(TEXT("CPU particle batch read failed."));
-                            }
-                            if (!system.ProceduralMaterial.IsEmpty())
-                            {
-                                result = Owner.ReadCpuParticleMaterialBatch(instance->Container, instance->Id, system.Id,
-                                    particleIndex, materialBatch.data(), materialBatch.size(), written, system.MaterialCustomSlots.GetData());
-                                if (result != ELibraRuntimeResult::Ok || written != static_cast<SIZE_T>(FMath::Min(256, count - particleIndex)))
-                                {
-                                    return Fail(TEXT("CPU particle material attribute read failed."));
-                                }
-                                if (extraCount)
-                                {
-                                    result = Owner.ReadCpuParticleMaterialCustom(instance->Container, instance->Id, system.Id,
-                                        particleIndex, system.MaterialCustomSlots.GetData() + 16, extraCount, extraBatch.GetData(), 256, written);
-                                    if (result != ELibraRuntimeResult::Ok || written != static_cast<SIZE_T>(FMath::Min(256, count - particleIndex)))
-                                        return Fail(TEXT("CPU particle custom data read failed."));
-                                }
-                            }
-                        }
-                        const auto &particle = particleBatch[particleIndex % 256];
+                        const auto& particle = particles[index];
                         if (particle.id == 0)
                         {
                             return Fail(TEXT("CPU particle snapshot read failed."));
                         }
-                        const auto positionX = particle.position[0], positionY = particle.position[1],
-                                   positionZ = particle.position[2];
-                        const auto colorR = particle.color[0], colorG = particle.color[1], colorB = particle.color[2],
-                                   colorA = particle.color[3];
-                        const auto sizeX = particle.size[0], sizeY = particle.size[1];
-                        auto worldPosition = drawWorld.TransformPosition(FVector(
-                            positionX * system.DrawScale, positionY * system.DrawScale, positionZ * system.DrawScale));
-                        auto scaledX = sizeX * system.DrawScale * ownerScale.X;
-                        auto scaledY = sizeY * system.DrawScale * ownerScale.Y;
-                        auto particleRotation = rotation;
-                        auto sprite = liberafx::ParticleSpriteSample{};
+                        auto cell = FLibraRenderGraphSpriteCell{};
                         if (system.HasSpriteAnimation)
                         {
-                            if (system.SpriteAnimation.sample(part, timingBatch[particleIndex % 256].age, sprite) !=
-                                liberafx::Result::Ok)
+                            auto sprite = liberafx::ParticleSpriteSample{};
+                            if (system.SpriteAnimation.sample(static_cast<std::size_t>(part), particle.age, sprite) != liberafx::Result::Ok)
                             {
                                 return Fail(TEXT("Invalid CPU sprite animation time."));
                             }
-                            worldPosition +=
-                                rotation.GetAxisX() * (scaledX * sprite.x) + rotation.GetAxisY() * (scaledY * sprite.y);
-                            scaledX *= sprite.scaleX;
-                            scaledY *= sprite.scaleY;
-                            particleRotation = rotation * FQuat(FVector::UpVector, sprite.rotation);
+                            cell = FLibraRenderGraphSpriteCell{static_cast<float>(sprite.x), static_cast<float>(sprite.y),
+                                static_cast<float>(sprite.scaleX), static_cast<float>(sprite.scaleY), static_cast<float>(sprite.rotation),
+                                static_cast<float>(sprite.uv[0]), static_cast<float>(sprite.uv[1]),
+                                static_cast<float>(sprite.uv[0] + sprite.uv[2]), static_cast<float>(sprite.uv[1] + sprite.uv[3])};
+                            frame.Cells.Add(cell);
                         }
-                        if (!Finite(FVector4(worldPosition.X, worldPosition.Y, worldPosition.Z, scaledX)) ||
-                            !Finite(FVector4(scaledY, 0, 0, 0)) || !Finite(FVector4(colorR, colorG, colorB, colorA)))
+                        frame.Particles.Add(particle);
+                        if (customStride) frame.Custom.Append(custom.GetData() + index * customStride, customStride);
+                        if (procedural)
+                        {
+                            auto values = materials[index];
+                            // The Render Graph colour is authoritative (vertex colour).
+                            values.color[0] = values.color[1] = values.color[2] = values.color[3] = 1;
+                            batch.ParticleValues.Add(values);
+                            if (extraCount) batch.ExtraValues.Append(extras.GetData() + index * extraCount, extraCount);
+                        }
+                        // Conservative bounds: authored graphs may move a sprite away from its particle.
+                        const auto center = drawWorld.TransformPosition(FVector(particle.position[0], particle.position[1],
+                            particle.position[2]) * system.DrawScale);
+                        const auto extent = FMath::Max(particle.size[0], particle.size[1]) * hostScale *
+                            FMath::Max(1.0, FMath::Max(FMath::Abs(cell.ScaleX), FMath::Abs(cell.ScaleY)) +
+                                FMath::Abs(cell.OffsetX) + FMath::Abs(cell.OffsetY)) * 2;
+                        if (!FMath::IsFinite(center.X) || !FMath::IsFinite(center.Y) || !FMath::IsFinite(center.Z) ||
+                            !FMath::IsFinite(extent))
                         {
                             return Fail(TEXT("CPU particle snapshot exceeds Unreal's finite float range."));
                         }
-                        auto *target = &batch;
-                        if (system.HasSpriteAnimation)
-                        {
-                            const auto frame = static_cast<uint32>(part * 512) + sprite.cell;
-                            auto &entry = batch.Frames.FindOrAdd(frame);
-                            if (!entry)
-                            {
-                                entry = MakeUnique<LibraCpuParticleRendering::FBatch>();
-                                auto *atlasMaterial = UMaterialInstanceDynamic::Create(system.Material.Get(), &Owner);
-                                atlasMaterial->SetTextureParameterValue(TEXT("Texture"), system.Texture.Get());
-                                if (system.HasSpriteAnimation)
-                                {
-                                    atlasMaterial->SetVectorParameterValue(
-                                        TEXT("AtlasRect"),
-                                        FLinearColor(sprite.uv[0], sprite.uv[1], sprite.uv[2], sprite.uv[3]));
-                                }
-                                entry->Material.Reset(atlasMaterial);
-                            }
-                            target = entry.Get();
-                        }
-                        target->Transforms.Emplace(particleRotation, worldPosition,
-                                                   FVector(scaledX / 100, scaledY / 100, 1));
-                        target->Colors.Emplace(static_cast<float>(colorR), static_cast<float>(colorG),
-                                               static_cast<float>(colorB), static_cast<float>(colorA));
-                        if (!system.ProceduralMaterial.IsEmpty())
-                        {
-                            target->ParticleValues.Add(materialBatch[particleIndex % 256]);
-                            target->ExtraCount = extraCount;
-                            if (extraCount) target->ExtraValues.Append(extraBatch.GetData() + (particleIndex % 256) * extraCount, extraCount);
-                            instance->Procedural->BindMaterial(system.ProceduralMaterial, target->Material.Get());
-                        }
+                        bounds += FBox::BuildAABB(center, FVector(extent));
                     }
                 }
-                auto submitted = true;
-                if (system.HasSpriteAnimation)
+                // Simulation space -> effect world: draw scale, host draw transform, back to effect basis.
+                const auto effectDraw = FScaleMatrix(FVector(system.DrawScale)) * drawWorld * Owner.EffectToHostMatrix().Inverse();
+                for (auto row = 0; row < 4; ++row)
+                    for (auto column = 0; column < 4; ++column)
+                        frame.Draw[row * 4 + column] = effectDraw.M[column][row];
+                frame.DrawScale = static_cast<double>(system.DrawScale) * ownerScale.X / basis.unitsPerMetre;
+                if (procedural && !batch.ParticleValues.IsEmpty() && !LibraCpuParticleRendering::UploadMaterialValues(batch))
                 {
-                    batch.Frames.KeySort([](uint32 a, uint32 b) { return a < b; });
+                    return Fail(TEXT("Could not upload CPU particle material values."));
                 }
-                LibraCpuParticleRendering::ForEach(batch,[&](auto& frameBatch) {
-                if (!frameBatch.ParticleValues.IsEmpty() && !LibraCpuParticleRendering::UploadMaterialValues(frameBatch))
+                if (!batch.GraphPrimitive.IsValid())
                 {
-                    submitted = false;
-                    return;
-                }
-                if (!frameBatch.Primitive.IsValid() && !frameBatch.Transforms.IsEmpty())
-                {
-                    frameBatch.Primitive = MakeUnique<FLibraNativeInstancedMeshPrimitive>();
-                    auto materialOverrides = TArray<TObjectPtr<UMaterialInterface>>{
-                        frameBatch.Material.Get()};
-                    if (!frameBatch.Primitive->CreateWithInstances(Owner, system.Mesh.Get(),
-                        MakeArrayView(materialOverrides), MakeArrayView(frameBatch.Transforms),
-                        MakeArrayView(frameBatch.Colors), ownerTransform, MakeArrayView(frameBatch.ParticleValues)))
+                    if (system.HasSpriteAnimation)
                     {
-                        submitted = false;
+                        // Atlas UVs are emitted per vertex; the material's AtlasRect is identity.
+                        batch.Material->SetVectorParameterValue(TEXT("AtlasRect"), FLinearColor(0, 0, 1, 1));
                     }
+                    auto created = MakeUnique<FLibraRenderGraphSpritePrimitive>();
+                    auto error = FString{};
+                    if (!created->Create(Owner, batch.Material.Get(), system.RenderGraph, basis, error))
+                    {
+                        return Fail(error);
+                    }
+                    batch.GraphPrimitive = MoveTemp(created);
                 }
-                else if (frameBatch.Primitive.IsValid() &&
-                    !frameBatch.Primitive->Update(frameBatch.Transforms, frameBatch.Colors, ownerTransform, frameBatch.ParticleValues))
-                {
-                    submitted = false;
-                }
-                });
-                if (!submitted) return Fail(TEXT("Could not submit CPU particle atlas batches."));
+                batch.GraphPrimitive->SetVisible(root->IsVisible() && (!actor || !actor->IsHidden()));
+                batch.GraphPrimitive->Submit(MoveTemp(frame), bounds);
             }
             if (PrivateSpriteTopology)
             {
@@ -3950,6 +3956,7 @@ void FLibraSpawnableRenderState::UpdateOwnerPresentation()
                     updated = frameBatch.Primitive->Update(frameBatch.Transforms, frameBatch.Colors, rootTransform) && updated;
                     frameBatch.Primitive->SetVisible(visible);
                 });
+                if (batch.GraphPrimitive.IsValid()) batch.GraphPrimitive->SetVisible(visible);
                 if (!updated) {
                     Impl->Fail(TEXT("Could not update cached CPU particle presentation after owner transform change."));
                     return;
@@ -3969,6 +3976,7 @@ void FLibraSpawnableRenderState::UpdateOwnerPresentation()
                 LibraCpuParticleRendering::ForEach(batch, [&](auto& frameBatch) {
                     if (frameBatch.Primitive.IsValid()) frameBatch.Primitive->SetVisible(visible);
                 });
+                if (batch.GraphPrimitive.IsValid()) batch.GraphPrimitive->SetVisible(visible);
             }
             for (auto& plane : instance->FlexiblePlanes)
             {
@@ -4056,6 +4064,13 @@ void FLibraSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalRe
                 allocatedInstanceCapacity += frameBatch.Primitive->GetAllocatedInstanceCapacity();
                 submittedBytes += frameBatch.Primitive->SubmittedBytes;
             });
+            if (batch.GraphPrimitive.IsValid())
+            {
+                ++cpuParticleBatches;
+                ++nativePrimitives;
+                liveCpuParticles += batch.GraphPrimitive->LiveCount;
+                submittedBytes += batch.GraphPrimitive->SubmittedBytes;
+            }
         }
         nativePrimitives += instance->FlexiblePlanes.Num();
         for (const auto& plane : instance->FlexiblePlanes)

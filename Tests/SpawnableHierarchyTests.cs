@@ -614,9 +614,9 @@ internal static class SpawnableHierarchyTests
         GraphSnapshot? child = null, params NodeParameterSnapshot[] parameters)
     {
         var definition = GraphNodeDefinition.All.Single(item => item.TypeName == name);
-        return new(id ?? Guid.NewGuid(), definition.Kind, nodeName ?? definition.Name, 80, 80,
+        return RenderGraphSchema.WithDefault(new(id ?? Guid.NewGuid(), definition.Kind, nodeName ?? definition.Name, 80, 80,
             definition.PortType, definition.PortCategory, ChildGraph: child,
-            Parameters: parameters.Length == 0 ? null : parameters);
+            Parameters: parameters.Length == 0 ? null : parameters));
     }
 
     private static NodeParameterSnapshot Parameter<T>(string id, string type, T value) =>

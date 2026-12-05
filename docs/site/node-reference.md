@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Flexible Plane Draw](flexible-plane-d
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 303 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 309 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -38,7 +38,7 @@ This reference covers 303 built-in authoring definitions. Some typed variants ar
     - [Vector arithmetic (24)](#family-18-arithmetic)
     - [Components and conversions (18)](#family-18-components)
     - [Geometry (10)](#family-18-geometry)
-  - [Matrices / Transforms (11)](#family-10)
+  - [Matrices / Transforms (12)](#family-10)
   - [Orientation (1)](#family-12)
   - [Quaternion (11)](#family-group-quaternion)
   - [Random (5)](#family-group-random)
@@ -61,6 +61,7 @@ This reference covers 303 built-in authoring definitions. Some typed variants ar
 - [Other definitions](#category-other)
   - [Flow (3)](#family-group-flow)
   - [Procedural (3)](#family-group-procedural)
+  - [Render Graph (5)](#family-group-render-graph)
 - [Standard Group Modules (25)](#standard-modules)
 
 <span id="category-control"></span>
@@ -1660,6 +1661,14 @@ This reference covers 303 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Matrix `matrix`: `Matrix`
 - **Outputs:** TR Matrix `value`: `Matrix`
 
+<span id="node-matrixaxes"></span>
+#### Matrix Axes
+
+`MatrixAxes` — Splits a transform Matrix into its X, Y and Z axis columns and its translation. For a camera: X = Right, Y = Up, Z = Forward.
+
+- **Inputs:** Matrix `matrix`: `Matrix`
+- **Outputs:** X Axis `xAxis`: `FloatX3`, Y Axis `yAxis`: `FloatX3`, Z Axis `zAxis`: `FloatX3`, Translation `translation`: `FloatX3`
+
 <span id="node-matrixbreak"></span>
 #### Break Matrix
 
@@ -1758,10 +1767,10 @@ This reference covers 303 built-in authoring definitions. Some typed variants ar
 <span id="node-currentcamera"></span>
 #### Current Camera
 
-`CurrentCamera` — Read the host camera inputs and check their validity.
+`CurrentCamera` — The effect camera supplied by the game for simulation, as a world Matrix in effect space (columns: Right, Up, Forward, Position) and Valid. Use Matrix Axes or Decompose Transform to read position and axes. Per-view drawing uses Render View in a Render Graph.
 
 - **Inputs:** None
-- **Outputs:** World Position `position`: `FloatX3`, Valid `valid`: `Float`
+- **Outputs:** Camera Matrix `matrix`: `Matrix`, Valid `valid`: `Float`
 
 <span id="family-group-quaternion"></span>
 ### Quaternion
@@ -3233,6 +3242,51 @@ This reference covers 303 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Output `value`: `ProceduralTexture`
 
+<span id="family-group-render-graph"></span>
+### Render Graph
+
+<span id="node-rendercontext"></span>
+#### Render Context
+
+`RenderContext` — The renderer's draw transform from simulation space to world effect space.
+
+- **Inputs:** None
+- **Outputs:** Draw Matrix `drawMatrix`: `Matrix`
+
+<span id="node-renderoutput"></span>
+#### Render Output
+
+`RenderOutput` — The values this renderer draws. Its pins come from the renderer's Render Graph contract; unconnected pins use the stated default.
+
+- **Inputs:** None
+- **Outputs:** None
+
+<span id="node-renderparticle"></span>
+#### Render Particle
+
+`RenderParticle` — Read-only attributes of the particle being drawn. Position and Velocity are in world effect space; Size includes the draw scale. Drawing never changes simulation attributes.
+
+- **Inputs:** None
+- **Outputs:** Position `position`: `FloatX3`, Local Position `localPosition`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Age `age`: `Float`, Life `life`: `Float`, Normalized Age `normalizedAge`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`
+
+<span id="node-renderparticlecustom"></span>
+#### Render Particle Custom
+
+`RenderParticleCustom` — Reads one CPU particle custom attribute slot for drawing.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `Float`
+- **Settings and defaults:**
+  - Slot `slot` (`int`): `0`
+
+<span id="node-renderview"></span>
+#### Render View
+
+`RenderView` — The camera of the view being drawn, as a world Matrix in effect space (columns: Right, Up, Forward, Position). Evaluated once per view; use Matrix Axes to get its axes and position.
+
+- **Inputs:** None
+- **Outputs:** View Matrix `matrix`: `Matrix`
+
 
 <span id="standard-modules"></span>
 ## Standard Group Modules
@@ -3349,7 +3403,7 @@ Animate red, green, blue and alpha independently over effect time.
 
 ### Billboard
 
-Builds a world-facing transform. Connect Current Camera Position or an explicit world point to Target. Axis Locked preserves World Up.
+Builds a world-facing transform. Connect an explicit world point, or the Translation of Current Camera via Matrix Axes, to Target. Axis Locked preserves World Up.
 
 - **Inputs:** Position, Target, World Up, Local Forward, Local Up, Scale, Pivot, and Tolerance. Target is explicit (use camera position for a camera-facing effect); no engine camera singleton is read.
 - **Outputs:** World Matrix (Matrix) and Valid (Float: 1 for a valid orientation, 0 for a degenerate frame; invalid matrix is zero).

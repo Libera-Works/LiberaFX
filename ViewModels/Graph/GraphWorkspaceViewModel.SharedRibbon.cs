@@ -39,7 +39,8 @@ public sealed partial class GraphWorkspaceViewModel
         var added = new GraphNodeSnapshot(Guid.NewGuid(), drawDefinition.Kind,
             existingRibbon ? drawDefinition.Name :
                 LocalizationService.Shared.GetEnglishOrDefault("SharedRibbon.DefaultName", drawDefinition.Name),
-            baseDraw.X, baseDraw.Y + 180 * draws.Length, drawDefinition.PortType, drawDefinition.PortCategory);
+            baseDraw.X, baseDraw.Y + 180 * draws.Length, drawDefinition.PortType, drawDefinition.PortCategory,
+            ChildGraph: RenderGraphSchema.CreateDefault(drawDefinition.Kind));
         var ribbon = existingRibbon ? baseDraw : added;
         var sprite = existingRibbon ? added : baseDraw;
         var input = new GraphNodeSnapshot(Guid.NewGuid(), inputDefinition.Kind, inputDefinition.Name,

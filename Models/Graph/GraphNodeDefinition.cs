@@ -323,6 +323,12 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-00000000010a")] = "TranslatePoint",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-00000000010b")] = "OwnerMatrix",
         [Guid.Parse("b17b0000-0000-4000-8000-000000000102")] = "CurrentCamera",
+        [Guid.Parse("b0af61d2-29f6-4cc9-a71e-00000000010d")] = "MatrixAxes",
+        [Guid.Parse("4e7d6a10-5c1f-4b7e-9a10-000000000001")] = "RenderView",
+        [Guid.Parse("4e7d6a10-5c1f-4b7e-9a10-000000000002")] = "RenderParticle",
+        [Guid.Parse("4e7d6a10-5c1f-4b7e-9a10-000000000003")] = "RenderParticleCustom",
+        [Guid.Parse("4e7d6a10-5c1f-4b7e-9a10-000000000004")] = "RenderContext",
+        [Guid.Parse("4e7d6a10-5c1f-4b7e-9a10-000000000005")] = "RenderOutput",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-00000000010c")] = "Source",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000001")] = "MatrixRuntimeTransformRow0",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000002")] = "MatrixRuntimeTransformRow1",
@@ -377,6 +383,8 @@ public sealed record GraphNodeDefinition(
     public bool IsCpuRenderer => RendererTarget is "Cpu" or "Both";
     public bool IsGpuRenderer => RendererTarget is "Gpu" or "Both";
     public bool IsParticleRenderer => IsCpuRenderer || IsGpuRenderer;
+    /// <summary>Mandatory Render Graph contract of every particle renderer.</summary>
+    public RenderGraphContract? RenderGraph { get; init; }
     public IReadOnlyList<NodeParameterDefinition> Parameters { get; init; } = [];
     public IReadOnlyList<GraphInputPortDefinition>? InputPorts { get; init; }
     public IReadOnlyList<GraphOutputPortDefinition>? OutputPorts { get; init; }
@@ -613,7 +621,7 @@ public sealed record GraphNodeDefinition(
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
-                       "CpuRibbonSpriteRoles")))
+                       "CpuRibbonSpriteRoles" or "RenderOutput")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }
         var parameterIds = new HashSet<string>(StringComparer.Ordinal);
@@ -734,6 +742,13 @@ public sealed record GraphNodeDefinition(
                 throw new InvalidDataException("Custom runtime ports do not match the execution declaration.");
             runtime = new GraphRuntimeDefinition(runtimeFile.Kind, runtimeFile.AbiVersion, runtimeFile.Execution);
         }
+        RenderGraphContract? renderGraph = null;
+        if (node.RenderGraph is not null || node.RendererTarget is not null)
+        {
+            if (node.RendererTarget is null)
+                throw new InvalidDataException("Only renderer definitions declare a Render Graph contract.");
+            renderGraph = RenderGraphContract.Parse(node.RenderGraph?.Outputs);
+        }
         var kind = new GraphNodeKind(BuiltInIds.GetValueOrDefault(node.TypeId) ?? node.TypeId.ToString("D"));
         var definition = new GraphNodeDefinition(kind, node.TypeId, node.Namespace, node.Name, node.PortType, category, node.Group)
         {
@@ -742,6 +757,7 @@ public sealed record GraphNodeDefinition(
             DescriptionKey = node.DescriptionKey,
             GroupNameKey = node.GroupNameKey,
             RendererTarget = node.RendererTarget,
+            RenderGraph = renderGraph,
             Parameters = parameters.AsReadOnly(),
             InputPorts = inputs?.AsReadOnly(),
             OutputPorts = outputs?.AsReadOnly(),
@@ -788,6 +804,7 @@ public sealed record GraphNodeDefinition(
         public List<DynamicPinFile>? DynamicPins { get; set; }
         public RuntimeFile? Runtime { get; set; }
         public List<GraphConversionDefinition>? Conversions { get; set; }
+        public RenderGraphContract.RenderGraphFile? RenderGraph { get; set; }
     }
 
     private sealed class DynamicPinFile

@@ -60,6 +60,7 @@ public partial class CpuParticleFlowView : UserControl
             _graph.Connections.CollectionChanged -= OnConnectionsChanged;
             _graph.PropertyChanged -= OnGraphChanged;
             _graph.History.StateChanged -= OnHistoryChanged;
+            _graph.SpecializedNavigationRequested -= OnSpecializedNavigation;
         }
         if (subscribe)
         {
@@ -70,6 +71,7 @@ public partial class CpuParticleFlowView : UserControl
                 _graph.Connections.CollectionChanged += OnConnectionsChanged;
                 _graph.PropertyChanged += OnGraphChanged;
                 _graph.History.StateChanged += OnHistoryChanged;
+                _graph.SpecializedNavigationRequested += OnSpecializedNavigation;
             }
         }
     }
@@ -166,7 +168,7 @@ public partial class CpuParticleFlowView : UserControl
             if ((isSharedRibbon || shared && draw.Id == spriteId || ribbon && draws.Length == 1) &&
                 settings?.TopologyId is { } linkedTopology && linkedTopology != Guid.Empty)
                 detail += "\n" + text.Get("SharedRibbon.RendererTopology", linkedTopology);
-            items.Add(new(draw, title, detail, text.Get("Cpu.Flow.InspectDraw"), true,
+            items.Add(new(draw, title, detail, text.Get("Cpu.RenderGraph.Open"), true,
                 ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
                 CanRemove: !graph.IsReadOnly && (isSharedRibbon || draws.Length > 1 && (!shared || draw.Id != spriteId)),
                 IsSharedRibbon: isSharedRibbon,
@@ -316,10 +318,19 @@ public partial class CpuParticleFlowView : UserControl
             return;
         }
         graph.ActivateEditingWorkspace();
-        if (CpuParticleSchema.IsStage(node.Definition.Kind) || ParticleEmission.IsStage(node.Definition.Kind))
+        // Every renderer owns a mandatory Render Graph child graph: open it like a stage.
+        if (CpuParticleSchema.IsStage(node.Definition.Kind) || ParticleEmission.IsStage(node.Definition.Kind) ||
+            RenderGraphSchema.IsRenderer(node.Definition.Kind))
             graph.EnterInlineStage(node);
         else
             graph.SelectNode(node);
+    }
+
+    private void OnSpecializedNavigation(object? sender, (Guid? Node, string? Kernel) entry)
+    {
+        if (_graph?.Nodes.FirstOrDefault(node => node.Id == entry.Node &&
+                RenderGraphSchema.IsRenderer(node.Definition.Kind)) is { } renderer)
+            _graph.EnterInlineStage(renderer);
     }
 
     private void OnAddRendererClick(object? sender, RoutedEventArgs e)

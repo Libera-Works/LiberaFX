@@ -23,6 +23,7 @@
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
+#include "Materials/MaterialExpressionVertexColor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "EditorViewportClient.h"
@@ -283,13 +284,21 @@ namespace
         auto* instanceColor = addExpr.operator()<UMaterialExpressionPerInstanceCustomData3Vector>();
         instanceColor->DataIndex = 0;
         instanceColor->ConstDefaultValue = FLinearColor::White;
+        // Render Graph sprites (#94) are a per-view dynamic mesh: colour arrives as
+        // vertex colour and instance data falls back to white. ISM quads keep
+        // white vertex colour, so both paths multiply correctly.
+        auto* vertexColor = addExpr.operator()<UMaterialExpressionVertexColor>();
+        auto* tinted = addExpr.operator()<UMaterialExpressionMultiply>();
+        tinted->A.Connect(0, texture); tinted->B.Connect(0, instanceColor);
         auto* rgb = addExpr.operator()<UMaterialExpressionMultiply>();
-        rgb->A.Connect(0, texture); rgb->B.Connect(0, instanceColor);
+        rgb->A.Connect(0, tinted); rgb->B.Connect(0, vertexColor);
         auto* instanceAlpha = addExpr.operator()<UMaterialExpressionPerInstanceCustomData>();
         instanceAlpha->DataIndex = 3;
         instanceAlpha->ConstDefaultValue = 1.0f;
+        auto* instanceTinted = addExpr.operator()<UMaterialExpressionMultiply>();
+        instanceTinted->A.Connect(4, texture); instanceTinted->B.Connect(0, instanceAlpha);
         auto* alpha = addExpr.operator()<UMaterialExpressionMultiply>();
-        alpha->A.Connect(4, texture); alpha->B.Connect(0, instanceAlpha);
+        alpha->A.Connect(0, instanceTinted); alpha->B.Connect(4, vertexColor);
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, rgb);
         material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
         auto needsRecompile = false;

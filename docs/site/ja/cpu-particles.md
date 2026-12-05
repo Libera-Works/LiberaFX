@@ -423,7 +423,8 @@ Flipbook使用時の描画メタデータは`cpuParticleVersion:3`、Draw Matrix
 * root・通常 Graph Group・Spawnable Group 内の CPU システムに対応します。
   CPU/GPU コンテナの粒子ステージ内入れ子、ステージ内 Draw、
   `Delay`・`LifeTime` 等の遅延 lifecycle は明示的にコンパイルを拒否します。
-* Sprite billboard が対象です。Mesh Draw・Cone・衝突・trail・粒子 ID 指定の
+* Sprite が対象です。向き・位置・サイズ・色は必須の [Render Graph](render-graph.md) が
+  ビューごとに決めます（Unreal Engine のみ。Unity・Godot は未対応）。Mesh Draw・Cone・衝突・trail・粒子 ID 指定の
   外部 Signal 配送は未実装です。グラフ入力 Signal は broadcast です。
 * 外向き Signal は、Reset などの名前付き入力も含め、配線した入力に届きます。
   コンパイラが出力プログラムに中継を追加するため、グラフに中継ノードを置く必要はありません。

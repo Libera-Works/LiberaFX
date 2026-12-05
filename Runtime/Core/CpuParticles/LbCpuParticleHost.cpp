@@ -843,6 +843,23 @@ auto SpawnableHost::cpuParticleReadMaterialCustom(const SpawnableScope& scope, c
     return instance && instance->cpuParticles ? instance->cpuParticles->readMaterialCustom(id, first, slots, slotCount, values, capacity, written) : Result::InvalidHandle;
 }
 
+auto SpawnableHost::cpuParticleReadRender(const SpawnableScope& scope, const std::uint8_t id[16], std::size_t first,
+    RenderParticle* particles, std::size_t capacity, std::size_t& written,
+    double* custom, std::size_t customStride) const noexcept -> Result
+{
+    written = 0;
+    if (!spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    const auto outputStatus = impl_->cpuRibbonOutputStatus();
+    if (outputStatus != Result::Ok) return outputStatus;
+    if (impl_->failure != Result::Ok) return impl_->failure;
+    if (scope.kind == SpawnableScopeKind::Effect)
+        return impl_->cpuParticles ? impl_->cpuParticles->readRender(id, first, particles, capacity, written, custom, customStride) : Result::InvalidHandle;
+    const auto state = impl_->findTemplate(scope.containerId);
+    const auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
+    return instance && instance->cpuParticles ? instance->cpuParticles->readRender(id, first, particles, capacity, written, custom, customStride) : Result::InvalidHandle;
+}
+
 auto SpawnableHost::popCpuParticleEvent(CpuParticleEvent& out) noexcept -> bool
 {
     return popCpuParticleEvent(SpawnableScope{}, out);

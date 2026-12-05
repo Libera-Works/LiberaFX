@@ -48,20 +48,23 @@ default), `Scale`, `Pivot`, and `Tolerance`; outputs are `World Matrix` and
 Existing projects keep their original group IDs and revisions. The three
 legacy variants are no longer offered in node search.
 
-For camera-facing effects, add **Current Camera** at the graph root,
-connect `Position` to Billboard's `Target`, and check `Valid` before using the
-result. The package host samples before the initial advance and each frame
+For camera-facing effects, add **Current Camera** at the graph root. It
+outputs `Camera Matrix` (columns Right, Up, Forward, Position) and `Valid`;
+use **Matrix Axes** and connect its `Translation` to Billboard's `Target`, and
+check `Valid` before using the result. For per-view sprite orientation (several
+cameras, scene captures), edit the renderer's
+[Render Graph](site/render-graph.md) instead. The package host samples before the initial advance and each frame
 advance. Unity and Unreal use the per-effect override when assigned and otherwise select the
 running Game View/player camera. Unity's default screen-view selection picks
 the highest-depth eligible camera on the primary display when outside a render
 callback. Unreal prefers the effect owner's local player, then the world's
 first local player. For split-screen, render textures, or other multi-view
 cases, assign an override for each effect instance. Without a camera the node
-yields zero position and `Valid = 0`. The Billboard group itself neither
+yields a zero matrix and `Valid = 0`. The Billboard group itself neither
 queries cameras nor draws geometry. Raw bytecode and hosts without a camera
 adapter retain the invalid default unless the host publishes the camera input.
-When the Billboard lives in a Spawnable template, pass the root Position
-through a Live Vector3 input so it follows the camera after spawning.
+When the Billboard lives in a Spawnable template, pass the root camera
+Translation through a Live Vector3 input so it follows the camera after spawning.
 Camera positions use the playing engine's world coordinates; choose `World Up`
 to match those coordinates.
 

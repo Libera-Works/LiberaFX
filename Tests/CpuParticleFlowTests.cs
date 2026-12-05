@@ -80,7 +80,8 @@ internal static class CpuParticleFlowTests
             Require(editor.GetVisualDescendants().OfType<TopologyDagWorkspaceView>().Any(v => v.IsEffectivelyVisible) &&
                 GraphSnapshot.ContentEquals(beforeNavigation, graph.CreateSnapshot()),
                 "The topology card must open the Topology DAG workspace without changing the graph.");
-            graph.NavigateToGraph(graph.CurrentGraphPath.Count);
+            Invoke(editor.GetVisualDescendants().OfType<Button>().Single(button =>
+                button.Tag is GraphBreadcrumb crumb && crumb.Depth == graph.CurrentGraphPath.Count && !crumb.IsSpecialized));
             Pump();
             Require(graph.IsCpuParticleOverview && graph.CurrentGraphPath.SequenceEqual([cpu.Id]),
                 "Closing Topology DAG must return directly to the CPU Flow overview.");
@@ -117,10 +118,30 @@ internal static class CpuParticleFlowTests
             Pump();
             var beforeDraw = graph.CreateSnapshot();
             Open("CpuParticleSpriteDraw");
-            Require(graph.IsCpuParticleOverview &&
-                graph.InspectorNode is { } draw && CpuParticleSchema.Name(draw.Definition.Kind) == "CpuParticleSpriteDraw" &&
+            Require(!graph.IsCpuParticleOverview && graph.CurrentGraphPath.Count == 2 &&
+                graph.Nodes.Any(node => node.Definition.Kind.Value == RenderGraphSchema.OutputKind) &&
+                graph.Nodes.Any(node => node.Definition.Kind.Value == RenderGraphSchema.ViewKind),
+                "The renderer card must open its real, editable Render Graph child graph.");
+            Require(!graph.CanCreateNode(GraphNodeDefinition.All.Single(d => d.TypeName == "CpuParticleSpawn").Kind, out _) &&
+                !graph.CanCreateNode(GraphNodeDefinition.All.Single(d => d.TypeName == RenderGraphSchema.OutputKind).Kind, out _) &&
+                graph.CanCreateNode(GraphNodeDefinition.All.Single(d => d.TypeName == "MatrixAxes").Kind, out _) &&
+                graph.CanCreateNode(GraphNodeDefinition.All.Single(d => d.TypeName == RenderGraphSchema.ParticleKind).Kind, out _),
+                "A Render Graph accepts pure value nodes and context reads only.");
+            graph.NavigateToGraph(1);
+            Pump();
+            Require(graph.IsCpuParticleOverview && flow.FindControl<ScrollViewer>("FlowContent")!.IsEffectivelyVisible &&
                 GraphSnapshot.ContentEquals(beforeDraw, graph.CreateSnapshot()),
-                "Draw must select the existing Inspector target without creating a graph edit.");
+                "Returning from the Render Graph must restore Flow without changing the graph.");
+            Require(!graph.CanCreateNode(GraphNodeDefinition.All.Single(d => d.TypeName == RenderGraphSchema.ViewKind).Kind, out _),
+                "Render View is only available inside a Render Graph.");
+            graph.NavigateBack();
+            Pump();
+            Require(!graph.IsCpuParticleOverview && graph.CurrentGraphPath.Count == 2,
+                "Navigation history must restore the Render Graph.");
+            graph.NavigateForward();
+            Pump();
+            Require(flow.FindControl<ScrollViewer>("FlowContent")!.IsEffectivelyVisible,
+                "Forward navigation must restore Flow.");
 
             var beforeLanguage = graph.CreateSnapshot();
             foreach (var id in new[] { "en", "ja" })
@@ -490,7 +511,7 @@ internal static class CpuParticleFlowTests
             var original = source.CreateSnapshot().Nodes.Single();
             var child = original.ChildGraph!;
             var first = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
-            var second = first with { Id = Guid.NewGuid(), Name = first.Name, X = first.X + 100 };
+            var second = first with { Id = Guid.NewGuid(), Name = first.Name, X = first.X + 100, ChildGraph = RenderGraphSchema.CreateDefault(first.Kind) };
             var cpu = original with { ChildGraph = child with { Nodes = [.. child.Nodes, second] } };
             var definition = GraphNodeDefinition.Core.Single(node => node.TypeName == CpuParticleSchema.SharedRendererRolesKind);
             Require(CpuParticleSchema.SharedRendererRolesAvailable ==
@@ -599,7 +620,7 @@ internal static class CpuParticleFlowTests
                 new(cpu.Id, Guid.NewGuid(), "value", CpuParticleSchema.RendererPortId(first.Id))] };
             Require(!CpuParticleSchema.TryResolveSharedRendererRoles(extra, system.Id, out _, out _, out _),
                 "Extra renderer reference edges must not be discarded by the writer adapter.");
-            var cloneDraw = first with { Id = Guid.NewGuid() };
+            var cloneDraw = first with { Id = Guid.NewGuid(), ChildGraph = RenderGraphSchema.CreateDefault(first.Kind) };
             var clonedChild = child with { Nodes = child.Nodes.Select(node => node.Id == first.Id ? cloneDraw : node).ToArray() };
             Require(SpawnableGroupSchema.RemapPort(original, clonedChild, CpuParticleSchema.RendererPortId(first.Id)) ==
                 CpuParticleSchema.RendererPortId(cloneDraw.Id), "Cloning must remap the renderer output identity.");

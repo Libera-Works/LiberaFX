@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4e7d6a10-5c1f-4b7e-9a10-000000000005",
+  "namespace": "LiberaFx", "kind": "RenderOutput", "name": "Render Output",
+  "displayNameKey": "RenderGraph.Node.Output", "descriptionKey": "RenderGraph.Help.Output",
+  "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
+  "portType": "FloatX3", "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [],
+  "parameters": [
+    { "id": "rendererType", "name": "Renderer type", "type": "string", "defaultValue": "", "hidden": true }
+  ]
+}

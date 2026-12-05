@@ -15,7 +15,7 @@ internal static class ParticleMaterialTests
     private static GraphNodeSnapshot Node(string kind, params NodeParameterSnapshot[] parameters)
     {
         var d = GraphNodeDefinition.Find(new(kind))!;
-        return new(Guid.NewGuid(), d.Kind, d.Name, 0, 0, d.PortType, d.PortCategory, Parameters: parameters);
+        return RenderGraphSchema.WithDefault(new(Guid.NewGuid(), d.Kind, d.Name, 0, 0, d.PortType, d.PortCategory, Parameters: parameters));
     }
     internal static void Run()
     {

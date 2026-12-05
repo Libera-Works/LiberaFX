@@ -5,13 +5,14 @@
   "kind": "CurrentCamera",
   "name": "Current Camera",
   "displayNameKey": "Modules.CurrentCamera.Name",
+  "descriptionKey": "Modules.CurrentCamera.Help",
   "group": "Orientation",
   "groupNameKey": "Modules.Category.Orientation",
-  "portType": "FloatX3",
+  "portType": "Matrix",
   "portCategory": "Parameter",
   "inputPorts": [],
   "outputPorts": [
-    { "id": "position", "name": "Position", "displayNameKey": "Modules.Billboard.Parameter.Position.Name", "portType": "FloatX3" },
+    { "id": "matrix", "name": "Camera Matrix", "displayNameKey": "Modules.CurrentCamera.Matrix", "portType": "Matrix" },
     { "id": "valid", "name": "Valid", "displayNameKey": "Modules.CurrentCamera.Valid", "portType": "Float" }
   ]
 }

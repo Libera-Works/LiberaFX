@@ -18,6 +18,7 @@ public static class GraphValidator
         Validate(snapshot, nodeIds, 0, false, null, true);
         ValidateTopologyIdentities(snapshot, nodeIds);
         CpuParticleSchema.ValidateContext(snapshot);
+        RenderGraphSchema.ValidateLocations(snapshot);
         ParticleEmission.Validate(snapshot);
         TemporalValueSchema.ValidateContext(snapshot);
     }

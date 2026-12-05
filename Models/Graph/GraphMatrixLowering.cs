@@ -13,7 +13,8 @@ public static class GraphMatrixLowering
     private static readonly HashSet<string> Kinds =
         ["MatrixCompose", "MatrixBreak", "Transform", "MatrixMultiply", "TransformPoint",
             "TransformDirection", "MatrixInverse", "DecomposeTransform", "MatrixRuntimeBoundary",
-            "RotatePoint", "TranslatePoint", "OwnerMatrix", "ExtractTRMatrix"];
+            "RotatePoint", "TranslatePoint", "OwnerMatrix", "ExtractTRMatrix", "MatrixAxes",
+            "RenderView", "RenderContext"];
 
     public static bool IsMatrixNode(GraphNodeKind kind) => Kinds.Contains(kind.Value);
     private static bool IsMatrixNode(GraphNodeSnapshot node) => IsMatrixNode(node.Kind) ||
@@ -162,6 +163,33 @@ public static class GraphMatrixLowering
                                     [("value", "vector4", Enumerable.Range(0, 4)
                                         .Select(column => row == column ? 1d : 0d).ToArray())])).ToArray());
                             break;
+                        case "RenderView":
+                        case "RenderContext":
+                            {
+                                // Host-sampled Render Graph matrices: four identity rows whose IDs
+                                // the Render Graph compiler derives with RenderGraphIds.MatrixRow.
+                                var port = node.Kind.Value == "RenderView" ? "matrix" : "drawMatrix";
+                                Output(port, Enumerable.Range(0, 4).Select(row =>
+                                    Emit("FloatX4", $"render-{port}-row{row}",
+                                        [("value", "vector4", Enumerable.Range(0, 4)
+                                            .Select(column => row == column ? 1d : 0d).ToArray())])).ToArray());
+                                break;
+                            }
+                        case "MatrixAxes":
+                            {
+                                var matrix = Matrix("matrix");
+                                var ports = new[] { "xAxis", "yAxis", "zAxis", "translation" };
+                                for (var column = 0; column < 4; column++)
+                                {
+                                    var lanes = Enumerable.Range(0, 3)
+                                        .Select(row => Lane(matrix[row], column, $"axes-{column}-{row}"))
+                                        .Append(Emit("Float", $"axes-{column}-w", [("value", "float", 0d)]))
+                                        .ToArray();
+                                    Output(ports[column], Emit("Vector4ToVector3", $"axes-{column}",
+                                        inputs: [("a", Compose(lanes, $"axes-{column}-packed"))]));
+                                }
+                                break;
+                            }
                         case "OutputProperty":
                             Output("value", Matrix("value"));
                             break;

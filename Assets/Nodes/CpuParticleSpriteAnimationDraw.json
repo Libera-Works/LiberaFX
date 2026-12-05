@@ -48,5 +48,14 @@
     },
     { "id": "particleMaterialBindings", "name": "Particle material links", "type": "string", "defaultValue": "[]", "hidden": true },
     { "id": "topologyId", "name": "Topology ID", "type": "string", "defaultValue": "", "hidden": true }
-  ]
+  ],
+  "renderGraph": {
+    "outputs": [
+      { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Output.Position", "portType": "FloatX3", "space": "Position", "default": { "particle": "position" } },
+      { "id": "right", "name": "Right", "displayNameKey": "RenderGraph.Output.Right", "portType": "FloatX3", "space": "Direction", "default": { "value": [1, 0, 0] } },
+      { "id": "up", "name": "Up", "displayNameKey": "RenderGraph.Output.Up", "portType": "FloatX3", "space": "Direction", "default": { "value": [0, 1, 0] } },
+      { "id": "size", "name": "Size", "displayNameKey": "RenderGraph.Output.Size", "portType": "FloatX2", "space": "Length", "default": { "particle": "size" } },
+      { "id": "color", "name": "Color", "displayNameKey": "RenderGraph.Output.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } }
+    ]
+  }
 }

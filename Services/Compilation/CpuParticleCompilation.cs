@@ -937,8 +937,9 @@ public static class CpuParticleCompilation
             }
             var rows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
                 ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
+            var renderGraph = RenderGraphCompilation.Compile(draw, resources, options);
             return (object)new CpuParticleDrawDescriptor(
-                system.Id, path, blend, scale, true, rows,
+                system.Id, path, blend, scale, Convert.ToBase64String(renderGraph.Binary), rows,
                 spriteAnimation,
                 proceduralTexture,
                 proceduralMaterial,
@@ -957,7 +958,7 @@ public static class CpuParticleCompilation
         [property: JsonPropertyName("assetPath")] string AssetPath,
         [property: JsonPropertyName("blendMode")] string BlendMode,
         [property: JsonPropertyName("drawScale")] double DrawScale,
-        [property: JsonPropertyName("billboard")] bool Billboard,
+        [property: JsonPropertyName("renderGraph")] string RenderGraph,
         [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
         [property: JsonPropertyName("spriteAnimation")] ParticleSpriteAnimation? SpriteAnimation,
         [property: JsonPropertyName("proceduralTexture"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProceduralTexture,

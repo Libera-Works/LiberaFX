@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LibraGpu.Core;
 using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
@@ -21,12 +22,30 @@ public partial class GpuWorkspaceView : UserControl
 {
     public GpuWorkspaceViewModel? Workspace { get; private set; }
     public event EventHandler? CloseRequested;
+    public event EventHandler? RenderGraphNavigationChanged;
+    public string? RenderGraphFlow => _renderGraphFlow;
+    public void OpenRenderGraph(string flowId)
+    {
+        if (Workspace is not { } vm || !vm.State.Program.Flow.Any(f => f.Id == flowId &&
+                f.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon)) return;
+        InspectRenderFlow(flowId);
+        _renderGraphFlow = flowId;
+        Refresh();
+        RenderGraphNavigationChanged?.Invoke(this, EventArgs.Empty);
+    }
+    public void CloseRenderGraph()
+    {
+        _renderGraphFlow = null;
+        Refresh();
+        RenderGraphNavigationChanged?.Invoke(this, EventArgs.Empty);
+    }
     public void UseDocumentNavigation()
     {
         BackButton.IsVisible = Breadcrumb.IsVisible = false;
     }
     private string? _selection;
     private string? _selectedRenderFlow;
+    private string? _renderGraphFlow;
     private string? _wireSource;
     private bool _refreshing;
     private bool _drafting;
@@ -197,6 +216,7 @@ public partial class GpuWorkspaceView : UserControl
     }
     private void DisposeWorkspace()
     {
+        _renderGraphFlow = null;
         SyncExternalInspector(false);
         if (Workspace is not { } vm) return;
         FinishDrag(commit: false);
@@ -235,6 +255,7 @@ public partial class GpuWorkspaceView : UserControl
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or GpuValidationException or IOException or InvalidDataException or FormatException or OverflowException)
         { Status.Text = e is GpuValidationException gpu ? string.Join("\n", gpu.Diagnostics.Select(d => d.Message)) : e.Message; }
     }
+
     private void Refresh()
     {
         if (Workspace is not { } vm) return;
@@ -254,7 +275,14 @@ public partial class GpuWorkspaceView : UserControl
             TypeChoiceLabel.IsVisible = TypeChoice.IsVisible = false;
             FutureTextureButton.IsVisible = false;
             BackButton.Content = LocalizationService.Shared.Get(vm.Kernel is null ? "Gpu.Close" : "Gpu.FlowBack");
-            FlowScroll.IsVisible = fluid || vm.Kernel is null;
+            var renderFlow = !fluid && vm.Kernel is null
+                ? vm.State.Program.Flow.FirstOrDefault(f => f.Id == _renderGraphFlow && f.Kind is FlowKind.RenderBillboard or FlowKind.RenderRibbon)
+                : null;
+            if (renderFlow is null) _renderGraphFlow = null;
+            RenderGraphMock.IsVisible = renderFlow is not null;
+            if (renderFlow is not null)
+                RenderGraphTitle.Text = $"{(renderFlow.Kind == FlowKind.RenderRibbon ? "GPU Ribbon Renderer" : "GPU Sprite Renderer")} — Render Graph";
+            FlowScroll.IsVisible = (fluid || vm.Kernel is null) && renderFlow is null;
             KernelTabs.IsVisible = !fluid && vm.Kernel is not null;
             Palette.Children.Clear();
             if (fluid)

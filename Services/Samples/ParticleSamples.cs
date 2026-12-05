@@ -210,10 +210,10 @@ public static class ParticleSamples
             var definition = GraphNodeDefinition.All.Single(item =>
                 item.Kind.Value == kind || (item.TypeName == kind && item.Namespace == "LiberaFx"));
             var id = Guid.NewGuid(); var index = _nodes.Count;
-            _nodes.Add(new(id, definition.Kind, name, index % 4 * 300, index / 4 * 210,
+            _nodes.Add(RenderGraphSchema.WithDefault(new(id, definition.Kind, name, index % 4 * 300, index / 4 * 210,
                 definition.PortType, definition.PortCategory, Parameters: values.Select(value =>
                     new NodeParameterSnapshot(value.Id, value.Type, value.Value is JsonElement element
-                        ? element.Clone() : JsonSerializer.SerializeToElement(value.Value))).ToArray()));
+                        ? element.Clone() : JsonSerializer.SerializeToElement(value.Value))).ToArray())));
             return id;
         }
         public Guid AddChild(string kind, string name, GraphSnapshot child,

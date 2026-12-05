@@ -1,5 +1,6 @@
 #pragma once
 
+#include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbRuntimeResult.h"
 #include "LibraFxGodotSpawnableDebug.h"
 #include "LibraFxGodotRender.h"
@@ -32,6 +33,46 @@ using godot::Node;
 using godot::PackedByteArray;
 using godot::PackedFloat64Array;
 using godot::String;
+
+// Current Camera V2: the camera global transform (16 lanes, row-major,
+// column vectors) and a separate Valid flag. Shared with debug playback.
+inline Result publishLibraCurrentCamera(SpawnableHost& host, godot::Camera3D* camera)
+{
+    for (const auto& port : host.package().gameIoPorts) {
+        const auto isMatrix = port.name == "__LFX_CAMERA_V2";
+        const auto isValid = port.name == "__LFX_CAMERA_VALID_V2";
+        if (!isMatrix && !isValid) {
+            continue;
+        }
+        if (port.kind != static_cast<std::uint8_t>(NamedIoKind::InputProperty) ||
+            port.width != (isMatrix ? 16u : 1u)) {
+            return Result::InvalidBinary;
+        }
+        if (isValid) {
+            const auto valid = camera ? 1.0 : 0.0;
+            const auto result = host.setGameProperty(port.name.c_str(), &valid, 1);
+            if (result != Result::Ok) return result;
+            continue;
+        }
+        auto lanes = std::array<double, 16>{};
+        if (camera) {
+            const auto transform = camera->get_global_transform().orthonormalized();
+            for (auto row = 0; row < 3; ++row) {
+                for (auto column = 0; column < 3; ++column) {
+                    lanes[row * 4 + column] = transform.basis.rows[row][column];
+                }
+                lanes[row * 4 + 3] = transform.origin[row];
+            }
+            lanes[15] = 1;
+            const auto converted = convertCoordinates(host.coordinateBasis(), SpatialValueKind::Transform, false,
+                lanes.data(), lanes.size(), lanes.data());
+            if (converted != Result::Ok) return converted;
+        }
+        const auto result = host.setGameProperty(port.name.c_str(), lanes.data(), lanes.size());
+        if (result != Result::Ok) return result;
+    }
+    return Result::Ok;
+}
 
 // Package-only debug player. Loading is separate from debugger attach:
 // first obtain the generation and (for a child) its Spawn event, then attach
@@ -690,24 +731,8 @@ private:
 
     auto updateCurrentCamera() -> Result
     {
-        auto& owner = playback_->package->runtime();
-        for (const auto& port : owner.package().gameIoPorts) {
-            if (port.name != "__LFX_CAMERA_V1") {
-                continue;
-            }
-            if (port.kind != static_cast<std::uint8_t>(NamedIoKind::InputProperty) || port.width != 4) {
-                return Result::InvalidBinary;
-            }
-            auto position = std::array<double, 4>{};
-            auto* viewport = get_viewport();
-            auto* camera = viewport ? viewport->get_camera_3d() : nullptr;
-            if (camera) {
-                auto world = camera->get_global_position();
-                position = {world.x, world.y, world.z, 1};
-            }
-            return owner.setGameProperty(port.name.c_str(), position.data(), position.size());
-        }
-        return Result::Ok;
+        auto* viewport = get_viewport();
+        return publishLibraCurrentCamera(playback_->package->runtime(), viewport ? viewport->get_camera_3d() : nullptr);
     }
 
     auto packageBoundary(bool allowFailed = false) const noexcept -> Result

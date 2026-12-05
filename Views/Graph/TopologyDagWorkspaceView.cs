@@ -49,19 +49,12 @@ public sealed class TopologyDagWorkspaceView : UserControl
         _disconnectButton.Click += (_, _) => OnDeleteSelected();
         _autoLayoutButton.Click += (_, _) => OnAutoLayout();
 
-        var backButton = new Button
-        {
-            Content = "← Back",
-            Padding = new Thickness(10, 4)
-        };
-        backButton.Click += (_, _) => IsVisible = false;
-
         var toolbar = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
             Margin = new Thickness(10, 8),
-            Children = { backButton, _addKindCombo, addButton, _disconnectButton, _autoLayoutButton }
+            Children = { _addKindCombo, addButton, _disconnectButton, _autoLayoutButton }
         };
 
         var scroller = new ScrollViewer

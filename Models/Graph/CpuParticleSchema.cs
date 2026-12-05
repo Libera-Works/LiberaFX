@@ -8,7 +8,8 @@ public static class CpuParticleSchema
     public const string Prefix = "CpuParticle";
     public static bool IsContainer(GraphNodeKind kind) => Name(kind) == "CpuParticle";
     public static bool IsStage(GraphNodeKind kind) => Name(kind) is "CpuParticleSpawn" or "CpuParticleUpdate";
-    public static bool HasChild(GraphNodeKind kind) => IsContainer(kind) || IsStage(kind) || ParticleEmission.IsStage(kind);
+    public static bool HasChild(GraphNodeKind kind) => IsContainer(kind) || IsStage(kind) || ParticleEmission.IsStage(kind) ||
+        RenderGraphSchema.IsRenderer(kind);
     public static string Name(GraphNodeKind kind) =>
         GraphNodeDefinition.Find(kind)?.TypeName ?? kind.Value;
     public static bool IsBoundary(GraphNodeKind kind) => Name(kind).StartsWith("CpuParticleInput", StringComparison.Ordinal) ||
@@ -278,9 +279,11 @@ public static class CpuParticleSchema
                 Parameters: values.Length == 0 ? null : values.Select(v =>
                     new NodeParameterSnapshot(v.Id, v.Type, JsonSerializer.SerializeToElement(v.Value))).ToArray());
         }
+        if (RenderGraphSchema.IsRenderer(kind)) return RenderGraphSchema.CreateDefault(kind);
         if (IsContainer(kind))
         {
-            var draw = Node("CpuParticleSpriteDraw", 720, 80, null,
+            var draw = Node("CpuParticleSpriteDraw", 720, 80,
+                RenderGraphSchema.CreateDefault(GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw").Kind),
                 ("blendMode", "string", "Alpha"));
             var inputMat = Node("CpuParticleInputMaterial", 480, 220);
             return new([Node("CpuParticleSpawn", 80, 80, CreateChild(new("CpuParticleSpawn"))),

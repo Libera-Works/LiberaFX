@@ -2,6 +2,7 @@
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/LbProceduralPixel.h"
 #include "liberafx/LbTopology.h"
+#include "liberafx/LbRenderGraph.h"
 #include <memory>
 
 namespace liberafx {
@@ -138,6 +139,12 @@ public:
     Result readMaterial(const std::uint8_t systemId[16], std::size_t first,
         LibraParticleMaterialValues* values, std::size_t capacity, std::size_t& written,
         const std::uint32_t* customSlots = nullptr) const noexcept;
+    // Render Graph input boundary: copies a bounded range (same order as read())
+    // in simulation space. When customStride > 0, custom receives slots
+    // 0..customStride-1 per particle (missing slots read 0).
+    Result readRender(const std::uint8_t systemId[16], std::size_t first,
+        RenderParticle* particles, std::size_t capacity, std::size_t& written,
+        double* custom = nullptr, std::size_t customStride = 0) const noexcept;
     bool popEvent(CpuParticleEvent& out) noexcept;
     // Caller owns capacity * slotCount floats, in active-particle-major order.
     Result readMaterialCustom(const std::uint8_t systemId[16], std::size_t first,

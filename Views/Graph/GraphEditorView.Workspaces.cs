@@ -55,6 +55,8 @@ public partial class GraphEditorView
     {
         if (!PrepareSpecializedWorkspace(sender, nodeId)) return;
         _gpuWorkspace ??= new GpuWorkspaceView();
+        _gpuWorkspace.RenderGraphNavigationChanged -= RefreshSpecializedBreadcrumbs;
+        _gpuWorkspace.RenderGraphNavigationChanged += RefreshSpecializedBreadcrumbs;
         _gpuWorkspace.UseDocumentNavigation();
         _gpuWorkspace.PropertyChanged -= OnSpecializedVisibilityChanged;
         _gpuWorkspace.PropertyChanged += OnSpecializedVisibilityChanged;
@@ -165,7 +167,9 @@ public partial class GraphEditorView
         if (node.IsGpuParticle)
         {
             OpenGpuWorkspace(graph, id);
-            if (entry.Kernel is { } kernel && _gpuWorkspace?.Workspace is { } workspace &&
+            if (entry.Kernel is { } render && render.StartsWith("render:", StringComparison.Ordinal))
+                _gpuWorkspace?.OpenRenderGraph(render[7..]);
+            else if (entry.Kernel is { } kernel && _gpuWorkspace?.Workspace is { } workspace &&
                 workspace.State.Program.Kernels.Any(item => item.Id == kernel))
             {
                 workspace.EnterKernel(kernel);
@@ -208,7 +212,9 @@ public partial class GraphEditorView
             return;
         }
         _specializedDocument.RecordSpecializedNavigation(id,
-            ReferenceEquals(SpecializedWorkspace.Content, _gpuWorkspace) ? _gpuWorkspace?.Workspace?.KernelId : null,
+            ReferenceEquals(SpecializedWorkspace.Content, _gpuWorkspace)
+                ? _gpuWorkspace?.RenderGraphFlow is { } flow ? "render:" + flow : _gpuWorkspace?.Workspace?.KernelId
+                : null,
             isTopologyDag: ReferenceEquals(SpecializedWorkspace.Content, _topologyWorkspace));
     }
 }

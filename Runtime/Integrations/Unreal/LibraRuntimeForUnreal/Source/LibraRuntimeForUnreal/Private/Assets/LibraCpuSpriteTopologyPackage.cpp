@@ -190,9 +190,9 @@ bool LibraInspectCpuSpriteExternalScene(TConstArrayView<uint8> bytes,
     const TArray<TSharedPtr<FJsonValue>>* materials = nullptr;
     auto texture = FString{}, blend = FString{};
     auto scale = double{};
-    auto billboard = false;
+    auto renderGraph = FString{};
     if (!Fields(draw, {TEXT("nodeId"), TEXT("rendererId"), TEXT("assetPath"), TEXT("blendMode"),
-            TEXT("drawScale"), TEXT("billboard"), TEXT("drawMatrixRowNodeIds"),
+            TEXT("drawScale"), TEXT("renderGraph"), TEXT("drawMatrixRowNodeIds"),
             TEXT("spriteAnimation"), TEXT("materials")}) ||
         !MatchesCanonicalGuid(draw, TEXT("nodeId"), descriptor.systemId) ||
         !MatchesCanonicalGuid(draw, TEXT("rendererId"), descriptor.rendererId) ||
@@ -200,7 +200,7 @@ bool LibraInspectCpuSpriteExternalScene(TConstArrayView<uint8> bytes,
         !MatchesResource(texture, descriptor.textureResourceId) ||
         !draw->TryGetStringField(TEXT("blendMode"), blend) ||
         !blend.Equals(TEXT("Alpha"), ESearchCase::CaseSensitive) ||
-        !draw->TryGetBoolField(TEXT("billboard"), billboard) || !billboard ||
+        !draw->TryGetStringField(TEXT("renderGraph"), renderGraph) || renderGraph.IsEmpty() ||
         !draw->TryGetNumberField(TEXT("drawScale"), scale) || !FMath::IsFinite(scale) ||
         scale <= 0 || scale > static_cast<double>(MAX_flt) || static_cast<float>(scale) <= 0 ||
         !IsNull(draw, TEXT("drawMatrixRowNodeIds")) || !IsNull(draw, TEXT("spriteAnimation")) ||
@@ -269,14 +269,14 @@ static bool ValidateCpuSpriteWhiteSceneCore(const std::string& scene,
     const auto draw = (*draws)[0]->AsObject();
     auto asset = FString{}, blend = FString{};
     auto scale = double{};
-    auto billboard = false;
+    auto renderGraph = FString{};
     const auto hasMaterial = allowMaterial && draw->Values.Contains(TEXT("materials"));
     const auto drawFields = hasMaterial
         ? Fields(draw, {TEXT("nodeId"), TEXT("rendererId"), TEXT("assetPath"), TEXT("blendMode"),
-            TEXT("drawScale"), TEXT("billboard"), TEXT("drawMatrixRowNodeIds"), TEXT("spriteAnimation"),
+            TEXT("drawScale"), TEXT("renderGraph"), TEXT("drawMatrixRowNodeIds"), TEXT("spriteAnimation"),
             TEXT("materials")})
         : Fields(draw, {TEXT("nodeId"), TEXT("rendererId"), TEXT("assetPath"), TEXT("blendMode"),
-            TEXT("drawScale"), TEXT("billboard"), TEXT("drawMatrixRowNodeIds"), TEXT("spriteAnimation")});
+            TEXT("drawScale"), TEXT("renderGraph"), TEXT("drawMatrixRowNodeIds"), TEXT("spriteAnimation")});
     if (!drawFields ||
         !MatchesGuid(draw, TEXT("nodeId"), systemId) ||
         !MatchesGuid(draw, TEXT("rendererId"), rendererId) ||
@@ -285,7 +285,7 @@ static bool ValidateCpuSpriteWhiteSceneCore(const std::string& scene,
         !draw->TryGetStringField(TEXT("blendMode"), blend) ||
         (!blend.Equals(TEXT("Alpha"), ESearchCase::CaseSensitive) &&
          !blend.Equals(TEXT("Additive"), ESearchCase::CaseSensitive)) ||
-        !draw->TryGetBoolField(TEXT("billboard"), billboard) || !billboard ||
+        !draw->TryGetStringField(TEXT("renderGraph"), renderGraph) || renderGraph.IsEmpty() ||
         !draw->TryGetNumberField(TEXT("drawScale"), scale) || !FMath::IsFinite(scale) ||
         scale <= 0 || scale > static_cast<double>(MAX_flt) || static_cast<float>(scale) <= 0 ||
         !IsNull(draw, TEXT("drawMatrixRowNodeIds")) || !IsNull(draw, TEXT("spriteAnimation")))

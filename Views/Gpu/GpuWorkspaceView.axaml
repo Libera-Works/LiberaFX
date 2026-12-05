@@ -55,6 +55,16 @@
         <ScrollViewer x:Name="FlowScroll" Background="Transparent" HorizontalScrollBarVisibility="Disabled">
           <StackPanel x:Name="FlowPanel" Margin="32,20" Spacing="12" MaxWidth="680" HorizontalAlignment="Stretch" />
         </ScrollViewer>
+        <Grid x:Name="RenderGraphMock" IsVisible="False" Margin="32,20" RowDefinitions="Auto,Auto,*">
+          <TextBlock x:Name="RenderGraphTitle" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock Grid.Row="1" Margin="0,12,0,0" Text="{DynamicResource Text.Cpu.RenderGraph.MockNotice}"
+                     TextWrapping="Wrap" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+          <Border Grid.Row="2" Margin="0,16,0,0" CornerRadius="6" BorderThickness="1"
+                  BorderBrush="{DynamicResource EffectBorderBrush}" Background="{DynamicResource EffectSurfaceBrush}">
+            <TextBlock Text="{DynamicResource Text.Cpu.RenderGraph.Empty}" HorizontalAlignment="Center"
+                       VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+          </Border>
+        </Grid>
         <TabControl x:Name="KernelTabs" IsVisible="False">
           <TabItem Header="{DynamicResource Text.Gpu.Visual}">
             <Grid RowDefinitions="*,Auto">

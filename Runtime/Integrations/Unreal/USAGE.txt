@@ -539,10 +539,13 @@ CPU particle Sprite billboards
   Procedural Material uses the bundled v4 Particle master materials directly.
   Connect EngineMaterial to select an external CPU material explicitly.
   Use Unlit, Two Sided and Used with Instanced Static Meshes. Use a texture
-  parameter named `Texture` at TexCoord 0. Read PerInstanceCustomData indices
-  0–3 as R/G/B/A, pass them to the pixel shader via VertexInterpolator, then
-  multiply texture RGB by instance RGB into Emissive and texture alpha by
-  instance alpha into Opacity. Ordinary sprite Tint is not per-instance color.
+  parameter named `Texture` at TexCoord 0. Multiply texture RGB by Vertex Color
+  RGB into Emissive and texture alpha by Vertex Color alpha into Opacity.
+  Render Graph sprites are a per-view dynamic mesh: UV0 is the sprite UV (atlas
+  applied), Vertex Color is the LDR particle colour, UV1.x is the particle index
+  and UV2/UV3 carry linear HDR colour (RG, BA). A material that also multiplies
+  PerInstanceCustomData 0–3 must give those nodes a white/1 default value, which
+  the dynamic mesh then uses. Ordinary sprite Tint is not per-instance color.
 
   Legacy CPU Flipbook has been removed. Procedural Material's FlipbookUV
   evaluates per particle in the same batch. Sprite editor sequence/composition
@@ -550,11 +553,14 @@ CPU particle Sprite billboards
   Shared material attributes use an additive 96-byte ABI; the 80-byte particle
   snapshot is unchanged. See source SDK docs/particle-material.md.
 
-  Native snapshots update the instanced planes on the game thread.
-  `drawScale` multiplies effect-local position and XY size. The effect camera
-  override or first player camera supplies billboard orientation; split-screen
-  does not get separate orientations. Transparent sorting is by emitter, not
-  by particle.
+  Every CPU Sprite draw carries a mandatory compiled Render Graph
+  (`renderGraph`, LFRG). Native snapshots are captured on the game thread; the
+  scene proxy evaluates the Render Graph once per view, so every player camera,
+  split-screen view, scene capture and editor viewport gets its own
+  orientation, position, size and colour. No player camera is required.
+  `drawScale` multiplies effect-local position and XY size. Transparent sorting
+  is by emitter, not by particle. The private Ribbon-shared Sprite scene still
+  uses the effect camera override or first player camera.
 
   Blueprint/C++ callers use `ULibraEffectComponent`'s `PopCpuParticleEvent` on the game
   thread until `hasEvent` is false. Kind 1 is Property and kind 2 is Signal;

@@ -5,10 +5,15 @@ namespace LiberaFx.Unity
 {
     public sealed partial class LiberaFxSpawnableComponent
     {
-        private const string CurrentCameraProperty = "__LFX_CAMERA_V1";
-        private readonly double[] currentCameraLanes = new double[4];
+        // Current Camera V2: the camera world transform (16 lanes, row-major,
+        // column vectors: Right, Up, Forward, Position) and a separate Valid flag.
+        private const string CurrentCameraProperty = "__LFX_CAMERA_V2";
+        private const string CurrentCameraValidProperty = "__LFX_CAMERA_VALID_V2";
+        private readonly double[] currentCameraLanes = new double[16];
+        private readonly double[] currentCameraValid = new double[1];
         private Camera[] viewCameras = Array.Empty<Camera>();
         private bool usesCurrentCamera;
+        private bool usesCurrentCameraValid;
 
         [field: SerializeField]
         public Camera EffectCameraOverride { get; set; }
@@ -16,6 +21,7 @@ namespace LiberaFx.Unity
         private void BindCurrentCamera(NativeSpawnableHost current)
         {
             usesCurrentCamera = false;
+            usesCurrentCameraValid = false;
             for (var index = 0u; ; ++index)
             {
                 var result = current.GetGameIoPortName(index, out var name);
@@ -24,11 +30,8 @@ namespace LiberaFx.Unity
                     return;
                 }
                 NativeInstance.Check(result);
-                if (name == CurrentCameraProperty)
-                {
-                    usesCurrentCamera = true;
-                    return;
-                }
+                usesCurrentCamera |= name == CurrentCameraProperty;
+                usesCurrentCameraValid |= name == CurrentCameraValidProperty;
             }
         }
 
@@ -74,19 +77,35 @@ namespace LiberaFx.Unity
 
         private NativeResult PublishCurrentCamera(NativeSpawnableHost current)
         {
-            if (!usesCurrentCamera)
+            if (!usesCurrentCamera && !usesCurrentCameraValid)
             {
                 return NativeResult.Ok;
             }
             var camera = ResolveEffectCamera();
-            var position = camera ? camera.transform.position : Vector3.zero;
-            var canonical = current.CoordinateBasis.Convert(SpatialValueKind.Position, false,
-                new double[] { position.x, position.y, position.z });
-            currentCameraLanes[0] = canonical[0];
-            currentCameraLanes[1] = canonical[1];
-            currentCameraLanes[2] = canonical[2];
-            currentCameraLanes[3] = camera ? 1 : 0;
-            return current.SetGameProperty(CurrentCameraProperty, currentCameraLanes);
+            if (usesCurrentCamera)
+            {
+                // Unscaled camera transform; without a camera the matrix is all zero.
+                var matrix = camera
+                    ? Matrix4x4.TRS(camera.transform.position, camera.transform.rotation, Vector3.one)
+                    : Matrix4x4.zero;
+                var host = new double[16];
+                for (var row = 0; row < 4; ++row)
+                for (var column = 0; column < 4; ++column)
+                    host[row * 4 + column] = matrix[row, column];
+                var canonical = camera ? current.CoordinateBasis.Convert(SpatialValueKind.Transform, false, host) : host;
+                Array.Copy(canonical, currentCameraLanes, 16);
+                var result = current.SetGameProperty(CurrentCameraProperty, currentCameraLanes);
+                if (result != NativeResult.Ok)
+                {
+                    return result;
+                }
+            }
+            if (!usesCurrentCameraValid)
+            {
+                return NativeResult.Ok;
+            }
+            currentCameraValid[0] = camera ? 1 : 0;
+            return current.SetGameProperty(CurrentCameraValidProperty, currentCameraValid);
         }
     }
 }

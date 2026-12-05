@@ -49,7 +49,7 @@ public static class DynamicPinSchema
     public static GraphNodeDefinition Effective(GraphNodeDefinition definition,
         IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
-        definition = TemporalValueSchema.Effective(definition, parameters);
+        definition = RenderGraphSchema.Effective(TemporalValueSchema.Effective(definition, parameters), parameters);
         if (definition.DynamicPins is not { Count: > 0 } groups) return definition;
         var inputs = definition.InputPorts?.ToList();
         var outputs = definition.OutputPorts?.ToList();

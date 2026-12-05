@@ -1149,27 +1149,9 @@ private:
 
     Result updateCurrentCamera(SpawnableHost& host) const
     {
-        const auto& ports = host.package().gameIoPorts;
-        auto cameraPort = ports.end();
-        for (auto item = ports.begin(); item != ports.end(); ++item) {
-            if (item->name == "__LFX_CAMERA_V1") {
-                cameraPort = item;
-                break;
-            }
-        }
-        if (cameraPort == ports.end()) {
-            return Result::Ok;
-        }
-        if (cameraPort->kind != static_cast<std::uint8_t>(NamedIoKind::InputProperty) ||
-            cameraPort->width != 4) {
-            return Result::InvalidBinary;
-        }
-
-        auto position = std::array<double, 4>{0, 0, 0, 0};
-        auto camera = static_cast<Camera3D*>(nullptr);
+        auto* camera = static_cast<Camera3D*>(nullptr);
         if (!cameraPath_.is_empty()) {
-            auto* target = get_node_or_null(cameraPath_);
-            camera = godot::Object::cast_to<Camera3D>(target);
+            camera = godot::Object::cast_to<Camera3D>(get_node_or_null(cameraPath_));
         }
         if (!camera) {
             auto* viewport = get_viewport();
@@ -1177,15 +1159,9 @@ private:
                 camera = viewport->get_camera_3d();
             }
         }
-        if (camera) {
-            auto worldPosition = camera->get_global_position();
-            position = {worldPosition.x, worldPosition.y, worldPosition.z, 1};
-        }
-        const auto converted = convertCoordinates(host.coordinateBasis(), SpatialValueKind::Position, false,
-            position.data(), 3, position.data());
-        if (converted != Result::Ok) return converted;
-        return host.setGameProperty("__LFX_CAMERA_V1", position.data(), position.size());
+        return publishLibraCurrentCamera(host, camera);
     }
+
 
     static auto hasCpuPrograms(const SpawnablePackage& package) -> bool
     {

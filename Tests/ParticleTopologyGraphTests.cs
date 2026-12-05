@@ -212,9 +212,9 @@ internal static class ParticleTopologyGraphTests
             inputMatDef.PortType, inputMatDef.PortCategory);
         var extraDraw1 = new GraphNodeSnapshot(Guid.NewGuid(), spriteKind, "SpriteDraw2", 720, 200,
             spriteDef.PortType, spriteDef.PortCategory, Parameters:
-            [new NodeParameterSnapshot(ParticleTopology.RendererTopologyParameterId, "string", JsonSerializer.SerializeToElement(topo2.ToString("D")))]);
+            [new NodeParameterSnapshot(ParticleTopology.RendererTopologyParameterId, "string", JsonSerializer.SerializeToElement(topo2.ToString("D")))], ChildGraph: RenderGraphSchema.CreateDefault(spriteKind));
         var extraDraw2 = new GraphNodeSnapshot(Guid.NewGuid(), spriteKind, "UnboundSprite", 720, 320,
-            spriteDef.PortType, spriteDef.PortCategory);
+            spriteDef.PortType, spriteDef.PortCategory, ChildGraph: RenderGraphSchema.CreateDefault(spriteKind));
         var boundDraw1 = existingDraw with
         {
             Parameters = [new NodeParameterSnapshot(ParticleTopology.RendererTopologyParameterId, "string", JsonSerializer.SerializeToElement(topo1.ToString("D")))]

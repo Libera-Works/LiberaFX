@@ -1029,12 +1029,12 @@ internal static partial class CpuRibbonPackage
         var draw = root.GetProperty("cpuParticles")[0];
         if (draw.ValueKind != JsonValueKind.Object ||
             draw.EnumerateObject().Any(property => property.Name is not
-                ("nodeId" or "assetPath" or "blendMode" or "drawScale" or "billboard" or
+                ("nodeId" or "assetPath" or "blendMode" or "drawScale" or "renderGraph" or
                  "drawMatrixRowNodeIds" or "spriteAnimation" or "materials")) ||
             draw.GetProperty("nodeId").GetGuid() != systemId ||
             draw.GetProperty("assetPath").GetString() != "builtin:white" ||
             draw.GetProperty("blendMode").GetString() != "Alpha" ||
-            draw.GetProperty("drawScale").GetDouble() != 1 || !draw.GetProperty("billboard").GetBoolean() ||
+            draw.GetProperty("drawScale").GetDouble() != 1 || draw.GetProperty("renderGraph").ValueKind != JsonValueKind.String ||
             !IsAbsentOrNull(draw, "drawMatrixRowNodeIds") || !IsAbsentOrNull(draw, "spriteAnimation") ||
             !draw.TryGetProperty("materials", out var materials) || materials.GetArrayLength() != 1 ||
             materials[0].EnumerateObject().Any(property => property.Name is not ("slot" or "path")) ||
