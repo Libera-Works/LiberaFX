@@ -16,7 +16,11 @@ namespace LiberaFx.Services.Gpu;
 public sealed record GpuPosition(double X, double Y);
 public sealed record GpuTextDraft(string Text, List<GpuDiagnostic> Diagnostics);
 public sealed record GpuRendererSettings(string Material = "builtin:unlit-alpha", double SizeScale = 1,
-    SpriteAnimationData? SpriteAnimation = null, SpriteCompositionData? SpriteComposition = null,bool SpriteAnimationEnabled=true);
+    SpriteAnimationData? SpriteAnimation = null, SpriteCompositionData? SpriteComposition = null,bool SpriteAnimationEnabled=true)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; init; }
+}
 public sealed record GpuGeneratedTextureConsumer(Guid TargetNodeId, string ParameterId, string OutputId = "ColorOutput");
 public sealed record GpuEditorState
 {
@@ -123,6 +127,22 @@ public static class GpuParticleEditorService
     }
 
     public static bool IsGpu(GraphNodeKind kind) => kind == Kind;
+    public static string RendererTypeName(FlowKind kind) => kind switch
+    {
+        FlowKind.RenderSprite => "GPU Sprite Renderer",
+        FlowKind.RenderRibbon => "GPU Ribbon Renderer",
+        _ => kind.ToString()
+    };
+    public static string? RendererName(GpuEditorState state, FlowStep flow) => flow.Kind switch
+    {
+        FlowKind.RenderRibbon => state.RibbonRendererName,
+        FlowKind.RenderSprite => state.Program.SharedTopology is not null ? state.SharedSpriteRendererName :
+            state.RendererSettings.GetValueOrDefault(flow.Id)?.Name,
+        _ => null
+    };
+    public static string RendererDisplayName(GpuEditorState state, FlowStep flow) =>
+        RendererName(state, flow) is { } name && name != flow.Id
+            ? $"{RendererTypeName(flow.Kind)} · {name}" : RendererTypeName(flow.Kind);
     public static GraphNodeDefinition WithRendererMaterialLabels(GraphNodeDefinition definition,
         IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
@@ -133,13 +153,7 @@ public static class GpuParticleEditorService
         if (renderers.Length == 0)
             renderers = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderRibbon).ToArray();
         if (renderers.Length == 0) return definition;
-        string RendererName(FlowStep flow)
-        {
-            var name = flow.Kind == FlowKind.RenderRibbon ? state.RibbonRendererName :
-                state.Program.SharedTopology is not null ? state.SharedSpriteRendererName : null;
-            return $"{flow.Kind} · {name ?? flow.Id}";
-        }
-        var label = string.Join(" / ", renderers.Select(RendererName)) + ": Material";
+        var label = string.Join(" / ", renderers.Select(flow => RendererDisplayName(state, flow))) + ": Material";
         return definition with { InputPorts = definition.InputPorts?.Select(port => port.Id == "proceduralMaterial"
             ? port with { Name = label, DisplayNameKey = null, ToolTip = label } : port).ToArray() };
     }
@@ -242,6 +256,8 @@ public static class GpuParticleEditorService
                 state.Positions is null || state.Drafts is null || state.ResourceAssetPaths is null ||
                 state.RendererSettings is null)
                 return false;
+            if (state.RendererSettings.Values.Any(renderer => renderer is null || renderer.Name is { } name &&
+                (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name.Any(char.IsControl)))) return false;
             if (state.Fluid2D is { } fluid)
             {
                 Fluid2DCompiler.Validate(fluid);
@@ -469,7 +485,7 @@ public static class GpuParticleEditorService
             state.ResourceAssetPaths.Count != 1 ||
             !state.ResourceAssetPaths.TryGetValue("billboardTexture", out var texture) || texture != "builtin:white" ||
             state.RendererSettings.Count != 1 || !state.RendererSettings.TryGetValue(p.Flow[2].Id, out var settings) ||
-            settings != new GpuRendererSettings() || state.Drafts.Count != 0 ||
+            (settings with { Name = null }) != new GpuRendererSettings() || state.Drafts.Count != 0 ||
             state.Fluid2D is not null || state.FluidRenderer is not null || state.FluidAutomaticPlane is not null ||
             state.GeneratedResources is { Count: > 0 } || state.GeneratedConsumers is { Count: > 0 } ||
             state.ResourcePlanDraft is not null ||
@@ -601,7 +617,7 @@ public static class GpuParticleEditorService
             spriteId = Guid.NewGuid();
         var next = converted with
         {
-            SharedSpriteRendererName = original.Program.Flow[2].Id,
+            SharedSpriteRendererName = RendererName(original, original.Program.Flow[2]),
             Program = converted.Program with
             {
                 Version = 3,
@@ -699,6 +715,27 @@ public static class GpuParticleEditorService
             throw new InvalidOperationException("Add a shared GPU Sprite first.");
         var value = JsonSerializer.SerializeToElement(state with { SharedSpriteRendererName = name }, Json);
         if (!IsStateValue(value)) throw new InvalidDataException("Invalid GPU Sprite renderer name.");
+        graph.SetParameter(node, ParameterId, value);
+    }
+
+    public static void SetRendererName(GraphWorkspaceViewModel graph, Guid container, string flowId, string? name)
+    {
+        var node = graph.GetNode(container);
+        if (!IsGpu(node.Definition.Kind) || graph.IsReadOnly || node.IsLocked || node.IsParameterLocked(ParameterId))
+            throw new InvalidOperationException("Select an unlocked GPU Particle.");
+        if (name is not null && (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name.Any(char.IsControl)))
+            throw new ArgumentException("Renderer name must contain 1..128 non-control characters.");
+        var state = ReadState(node);
+        var flow = state.Program.Flow.SingleOrDefault(flow => flow.Id == flowId &&
+            flow.Kind is FlowKind.RenderSprite or FlowKind.RenderRibbon)
+            ?? throw new ArgumentException("Select a Sprite or Ribbon renderer.");
+        if (RendererName(state, flow) == name) return;
+        if (flow.Kind == FlowKind.RenderRibbon) { SetRibbonRendererName(graph, container, name); return; }
+        if (state.Program.SharedTopology is not null) { SetSharedSpriteRendererName(graph, container, name); return; }
+        var settings = new Dictionary<string, GpuRendererSettings>(state.RendererSettings);
+        settings[flowId] = (settings.GetValueOrDefault(flowId) ?? new GpuRendererSettings()) with { Name = name };
+        var value = JsonSerializer.SerializeToElement(state with { RendererSettings = settings }, Json);
+        if (!IsStateValue(value)) throw new InvalidDataException("Invalid GPU renderer name.");
         graph.SetParameter(node, ParameterId, value);
     }
 

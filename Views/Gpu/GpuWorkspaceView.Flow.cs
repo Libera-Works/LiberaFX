@@ -221,14 +221,7 @@ public partial class GpuWorkspaceView : UserControl
             var sharedSprite = vm.State.Program.SharedTopology is not null && flow.Kind == FlowKind.RenderSprite;
             panel.Children.Add(new TextBlock
             {
-                Text = flow.Kind == FlowKind.RenderRibbon
-                    ? LocalizationService.Shared.Get("SpawnableRibbon.RendererFlow", index + 1,
-                        vm.State.RibbonRendererName ??
-                        vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId)?.DisplayName ?? "")
-                    : sharedSprite
-                    ? resourceText.Get("SpawnableRibbon.RendererFlow", index + 1,
-                        vm.State.SharedSpriteRendererName ?? resourceText.Get("Gpu.SharedSpriteDefault"))
-                    : $"{index + 1}. {flow.Kind}",
+                Text = $"{index + 1}. {GpuParticleEditorService.RendererDisplayName(vm.State, flow)}",
                 TextWrapping = TextWrapping.Wrap,
                 FontWeight = FontWeight.SemiBold
             });
@@ -319,10 +312,6 @@ public partial class GpuWorkspaceView : UserControl
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
                 });
-                var inspect = Button(LocalizationService.Shared.Get("Cpu.Flow.InspectDraw"), () => InspectRenderFlow(flow.Id));
-                inspect.Name = "InspectParticleMaterial"; inspect.Tag = flow.Id;
-                inspect.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
-                panel.Children.Add(inspect);
                 if (flow.Kernel is not null)
                 {
                     panel.Children.Add(new TextBlock

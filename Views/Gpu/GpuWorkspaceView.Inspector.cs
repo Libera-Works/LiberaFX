@@ -16,6 +16,36 @@ namespace LiberaFx.Views.Gpu;
 
 public partial class GpuWorkspaceView : UserControl
 {
+    private Control RendererNameEditor(LiberaFx.ViewModels.Panels.GpuWorkspaceViewModel vm, FlowStep flow)
+    {
+        var label = LocalizationService.Shared.Get("Gpu.RendererName");
+        var original = GpuParticleEditorService.RendererName(vm.State, flow);
+        var name = new TextBox
+        {
+            Name = "GpuRendererNameEditor", Text = original ?? "", MaxLength = 128,
+            PlaceholderText = GpuParticleEditorService.RendererTypeName(flow.Kind),
+            IsEnabled = !vm.Graph.IsReadOnly && vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId) is
+                { IsLocked: false } owner && !owner.IsParameterLocked(GpuParticleEditorService.ParameterId)
+        };
+        Avalonia.Automation.AutomationProperties.SetName(name, label);
+        void Commit()
+        {
+            var node = vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId);
+            if (node is null) return;
+            var current = GpuParticleEditorService.ReadState(node);
+            var target = current.Program.Flow.FirstOrDefault(item => item.Id == flow.Id);
+            if (target is null || GpuParticleEditorService.RendererName(current, target) != original) return;
+            var next = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim();
+            GpuParticleEditorService.SetRendererName(vm.Graph, vm.ContainerId, flow.Id, next);
+        }
+        name.LostFocus += (_, _) => Run(Commit);
+        name.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Run(Commit); e.Handled = true; } };
+        var panel = new StackPanel { Spacing = 4 };
+        panel.Children.Add(new TextBlock { Text = label });
+        panel.Children.Add(name);
+        return panel;
+    }
+
     private void InspectRenderFlow(string flow)
     {
         _selectedRenderFlow = flow; _selection = null; BuildInspector();
@@ -116,7 +146,8 @@ public partial class GpuWorkspaceView : UserControl
         if (_selectedRenderFlow is { } flow &&
             vm.State.Program.Flow.FirstOrDefault(f => f.Id == flow && f.Kind is FlowKind.RenderSprite or FlowKind.RenderRibbon) is { } flowStep)
         {
-            SelectionLabel.Text = (flowStep.Kind == FlowKind.RenderRibbon ? "RenderRibbon · " : "RenderSprite · ") + flow;
+            SelectionLabel.Text = GpuParticleEditorService.RendererDisplayName(vm.State, flowStep);
+            NodeInspector.Children.Add(RendererNameEditor(vm, flowStep));
             WritesSeparator.IsVisible = WritesHeading.IsVisible = WritesPanel.IsVisible = BindingsPanel.IsVisible = false;
             var ownerNode = vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId);
             var draft = ownerNode is null ? null : LiberaFx.Models.Graph.ParticleTopology.Read(ownerNode.Parameters);
@@ -641,7 +672,7 @@ public partial class GpuWorkspaceView : UserControl
             var settings = vm.State.RendererSettings.GetValueOrDefault(flow.Id) ?? new GpuRendererSettings();
             BindingsPanel.Children.Add(new TextBlock
             {
-                Text = LocalizationService.Shared.Get("Gpu.BillboardRenderer") + " : " + flow.Id,
+                Text = GpuParticleEditorService.RendererDisplayName(vm.State, flow),
                 TextWrapping = TextWrapping.Wrap
             });
             var presets = new[] { "builtin:unlit-alpha", "builtin:unlit-additive" };

@@ -318,13 +318,52 @@ internal static class GpuParticleEditorTests
             "Adding Ribbon from the menu must remain one undoable edit.");
         GpuParticleEditorService.SetSharedSpriteRendererName(graph, node.Id, "Sparks");
         var material = graph.GetNode(node.Id).Definition.InputPorts!.Single(port => port.Id == "proceduralMaterial");
-        Check(material.Name == "RenderSprite · Sparks: Material", "Material pins must follow their renderer name.");
+        Check(material.Name == "GPU Sprite Renderer · Sparks: Material", "Material pins must follow their renderer name.");
         var sprite = GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program.Flow.Single(flow => flow.Kind == FlowKind.RenderSprite);
         typeof(GpuWorkspaceView).GetMethod("InspectRenderFlow", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
             .Invoke(view, [sprite.Id]);
         Check(!view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<ComboBox>()
             .Any(combo => Avalonia.Automation.AutomationProperties.GetName(combo) == LocalizationService.Shared.Get("Gpu.BillboardTextureResource")),
             "Material-based renderer controls must not show the old billboard texture resource picker.");
+        view.CloseWorkspace();
+    }
+
+    private static void VerifySpriteRendererNames()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var node = GpuParticleEditorService.Create(graph);
+        var original = GpuParticleEditorService.ReadState(node);
+        var flow = original.Program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
+        var before = graph.CreateSnapshot();
+        var view = new GpuWorkspaceView();
+        view.Open(graph, node.Id);
+        typeof(GpuWorkspaceView).GetMethod("InspectRenderFlow", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(view, [flow.Id]);
+        var editor = view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<TextBox>()
+            .Single(box => box.Name == "GpuRendererNameEditor");
+        editor.Text = "Flame Sprite";
+        editor.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter });
+        var renamed = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
+        Check(renamed.RendererSettings[flow.Id].Name == "Flame Sprite" &&
+            GpuCompiler.Serialize(renamed.Program) == GpuCompiler.Serialize(original.Program),
+            "Renaming through the inspector must preserve flow IDs, compute kernels and renderer bindings.");
+        Check(graph.GetNode(node.Id).Definition.InputPorts!.Single(port => port.Id == "proceduralMaterial").Name.Contains("Flame Sprite", StringComparison.Ordinal),
+            "The outer Material pin must show the authored renderer name.");
+        var after = graph.CreateSnapshot();
+        Check(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
+            graph.History.Redo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()), "Renderer rename must undo and redo atomically.");
+        using (var stream = new MemoryStream())
+        {
+            new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult(); stream.Position = 0;
+            var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
+            Check(GraphSnapshot.ContentEquals(after, loaded), "Renderer names must survive save/load.");
+        }
+        try { GpuParticleEditorService.SetRendererName(graph, node.Id, flow.Id, "bad\nname"); throw new Exception("Control characters accepted."); }
+        catch (ArgumentException) { }
+        Check(GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()), "An invalid rename must leave the graph intact.");
+        GpuParticleEditorService.AddSharedRibbonToBillboard(graph, node.Id);
+        var shared = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
+        Check(shared.SharedSpriteRendererName == "Flame Sprite", "Adding a shared Ribbon must preserve the Sprite renderer name.");
         view.CloseWorkspace();
     }
 
@@ -733,6 +772,7 @@ internal static class GpuParticleEditorTests
         VerifyPrivateRibbonIdentity();
         VerifySharedGpuTopology();
         VerifyRibbonAddFromDefaultEmitter();
+        VerifySpriteRendererNames();
         VerifyGpuRibbonDiagnostic();
         VerifyGpuRibbonTrail();
         using (var cpuCapabilities = JsonDocument.Parse(LiberaFxMcpTools.ParticleCapabilities()))
@@ -913,7 +953,7 @@ internal static class GpuParticleEditorTests
             .OfType<ComboBox>().Single(combo =>
                 Avalonia.Automation.AutomationProperties.GetName(combo) ==
                 LocalizationService.Shared.Get("Gpu.EmitterShape"));
-        Check(new[] { "Spawn", "Update", "RenderSprite" }.All(kind =>
+        Check(new[] { "Spawn", "Update", "GPU Sprite Renderer" }.All(kind =>
                 flowLabels.Any(text => text.Contains(kind, StringComparison.Ordinal))),
             "The actual flow view presents every authored stage");
         Check(emitterShapePicker.SelectedItem is ComboBoxItem { Content: "Point" } &&
