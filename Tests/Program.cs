@@ -177,6 +177,12 @@ internal static class Program
             LiberaFx.Tests.GraphLayerTests.Run();
             return;
         }
+        if (args is ["--world-fields"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.WorldFieldTests.Run();
+            return;
+        }
         if (args is ["--tags"])
         {
             InitializeIsolatedUi();

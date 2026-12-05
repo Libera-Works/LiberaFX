@@ -72,13 +72,31 @@ private:
     std::size_t left_;
 };
 
+// Tags: u32 count (<= 64), then UTF-8 blobs (1..256 bytes) in [A-Za-z0-9_.].
+static auto readTags(Reader& reader, std::vector<std::string>& tags) -> bool
+{
+    auto count = std::uint32_t{};
+    if (!reader.u32(count) || count > 64) return false;
+    tags.clear();
+    for (auto index = 0u; index < count; ++index)
+    {
+        auto bytes = std::vector<std::uint8_t>{};
+        if (!reader.blob(bytes) || bytes.empty() || bytes.size() > 256) return false;
+        for (auto c : bytes)
+            if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.')) return false;
+        tags.emplace_back(bytes.begin(), bytes.end());
+    }
+    return true;
+}
+
 auto parse(const std::uint8_t* bytes, std::size_t count,
-    std::vector<std::unique_ptr<System>>& systems) -> Result
+    std::vector<std::unique_ptr<System>>& systems,
+    std::vector<world_field::Definition>* worldFields) -> Result
 {
     auto reader = Reader(bytes, count);
     auto version = std::uint32_t{};
     auto systemCount = std::uint32_t{};
-    if (!reader.u32(version) || (version != 2 && version != 3 && version != 4) || !reader.u32(systemCount) || systemCount > 1024)
+    if (!reader.u32(version) || (version < 2 || version > 5) || !reader.u32(systemCount) || systemCount > 1024)
     {
         return Result::InvalidBinary;
     }
@@ -104,7 +122,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         {
             return Result::InvalidBinary;
         }
-        if (version == 4)
+        if (version >= 4)
         {
             auto active = std::uint8_t{};
             if (!reader.u8(active) || active > 1) return Result::InvalidBinary;
@@ -142,7 +160,36 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         {
             return Result::InvalidBinary;
         }
+        if (version >= 5 && !readTags(reader, system->tags))
+        {
+            return Result::InvalidBinary;
+        }
         systems.push_back(std::move(system));
+    }
+    if (version >= 5)
+    {
+        auto fieldCount = std::uint32_t{};
+        if (!reader.u32(fieldCount) || fieldCount > 256) return Result::InvalidBinary;
+        auto fields = std::vector<world_field::Definition>(fieldCount);
+        for (auto& field : fields)
+        {
+            auto kind = std::uint8_t{}, mode = std::uint8_t{}, excludeSelf = std::uint8_t{};
+            if (!reader.u8(kind) || kind < 1 || kind > 3 || !reader.u8(mode) || mode > 2 ||
+                !readTags(reader, field.publishTags) || !readTags(reader, field.queryTags) ||
+                !reader.number(field.radius) || !std::isfinite(field.radius) || field.radius <= 0 ||
+                !reader.number(field.strength) || !std::isfinite(field.strength) ||
+                !reader.u8(excludeSelf) || excludeSelf > 1 ||
+                !reader.u32(field.maxSources) || field.maxSources < 1 || field.maxSources > 1000000 ||
+                !reader.number(field.offset[0]) || !reader.number(field.offset[1]) || !reader.number(field.offset[2]) ||
+                !std::isfinite(field.offset[0]) || !std::isfinite(field.offset[1]) || !std::isfinite(field.offset[2]))
+            {
+                return Result::InvalidBinary;
+            }
+            field.kind = static_cast<world_field::Kind>(kind);
+            field.mode = static_cast<world_field::QueryMode>(mode);
+            field.excludeSelf = excludeSelf != 0;
+        }
+        if (worldFields) *worldFields = std::move(fields);
     }
     return reader.remaining() == 0 ? Result::Ok : Result::InvalidBinary;
 }
@@ -243,6 +290,8 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     add(0x6C, 1, false, {1}, false);
     // Ribbon Field: selector, source system index, radius.
     add(0x6E, 1, false, {1, 1, 1}, false);
+    add(0x70, 1, false, {1, 1}, false);
+    add(0x72, 3, false, {1, 1}, false);
     callbacks.push_back({this, burstSignalTypeId(), 0x37, 0});
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
@@ -322,6 +371,10 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
                     if (callback->operation == 0x6E)
                     {
                         usesRibbonField = true;
+                    }
+                    if (callback->operation == 0x70 || callback->operation == 0x72)
+                    {
+                        usesWorldField = true;
                     }
                 }
             }

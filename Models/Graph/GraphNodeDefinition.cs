@@ -113,6 +113,9 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("3c1f9a4e-82d7-4b6a-9f15-6e2d0a7b5c01")] = "Fluid2D",
         [GraphLayers.FieldLayerTypeId] = GraphLayers.FieldLayerKind,
         [GraphLayers.TopologyLayerTypeId] = GraphLayers.TopologyLayerKind,
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c10")] = "WorldFieldCollectParticles",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c11")] = "WorldFieldPublishAttractor",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c12")] = "WorldFieldCollectFields",
         [Guid.Parse("5bf459b5-77aa-4ec5-a704-cc59df700001")] = "ModelDraw",
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000001")] = "ProceduralModel",
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000002")] = "ProceduralTexture",
@@ -380,6 +383,7 @@ public sealed record GraphNodeDefinition(
          TypeName is "CpuParticleDeltaRow0" or "CpuParticleDeltaRow1" or "CpuParticleDeltaRow2" or "CpuParticleDeltaRow3" ||
          TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
          TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" or "CpuParticleRibbonFieldScalar" ||
+         TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" ||
          TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
     public string? DisplayNameKey { get; init; }
@@ -629,7 +633,8 @@ public sealed record GraphNodeDefinition(
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
-                       "CpuRibbonSpriteRoles" or "RenderOutput" or "Fluid2D" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind)))
+                       "CpuRibbonSpriteRoles" or "RenderOutput" or "Fluid2D" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or
+                       "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }
         var parameterIds = new HashSet<string>(StringComparer.Ordinal);

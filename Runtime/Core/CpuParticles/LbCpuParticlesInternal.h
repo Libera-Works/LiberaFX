@@ -1,4 +1,5 @@
 #pragma once
+#include "../LbWorldField.h"
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbCustomNodePolicy.h"
 #include "liberafx/LbField.h"
@@ -382,6 +383,11 @@ struct System final {
     std::vector<double> ribbonPoints;
     const std::vector<std::unique_ptr<System>>* worldSystems = nullptr;
     auto captureRibbon() noexcept -> Result;
+    // World Field (#82 W2): effective tags (effect + system) and this frame's view.
+    std::vector<std::string> tags;
+    bool usesWorldField = false;
+    const liberafx::world_field::View* worldView = nullptr;
+    const std::vector<liberafx::world_field::Definition>* worldFields = nullptr;
     std::uint64_t nextId = 1;
     std::size_t live = 0;
     Stage stages[2];
@@ -422,7 +428,8 @@ struct System final {
     static Result observe(void* context, const std::uint8_t nodeId[16]) noexcept;
 };
 Result parse(const std::uint8_t* bytes, std::size_t count,
-    std::vector<std::unique_ptr<System>>& systems);
+    std::vector<std::unique_ptr<System>>& systems,
+    std::vector<liberafx::world_field::Definition>* worldFields = nullptr);
 }
 
 namespace liberafx {
@@ -432,5 +439,7 @@ struct CpuParticleWorld::Impl final {
     bool lifecycleConfigurationOpen = true;
     bool lifecycleJournalsEnabled = false;
     bool usesRibbonFields = false;
+    std::vector<world_field::Definition> worldFields;
+    bool usesWorldFields = false;
 };
 }

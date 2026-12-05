@@ -138,7 +138,10 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options,
         IReadOnlyDictionary<Guid, GpuRibbonProgramReference>? privateRibbonPrograms)
     {
-        // Field and Topology graphs are not part of the Effect runtime yet (world-layers.md W2/W3).
+        // The Field graph becomes a table every CPU particle world carries (world-layers.md W2);
+        // the layers themselves are not part of the Effect runtime.
+        if (options?.WorldFields is null && GraphLayers.Find(graph, GraphLayer.Field) is not null)
+            options = (options ?? VfxCompileOptions.Distribution) with { WorldFields = WorldFieldTable.Extract(graph) };
         graph = GraphLayers.StripLayers(graph);
         // Older programmatic callers may still pass the retired Burst pins.
         if (HasLegacyBurst(graph)) graph = ParticleEmission.Migrate(graph);

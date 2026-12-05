@@ -419,7 +419,7 @@ VFX で一番重いのはたいていピクセルの重ね塗りなので、少�
 
 - [ ] **S1 中間シェーダーの検証:** 互換層とバインディング・マニフェストを決める。1 つのシェーダーを Unreal / Unity / Godot（DXC → SPIR-V）へ変換し、手書き版と一致させる。変換器のモジュール境界を決める。
 - [x] **W1 3 つのグラフの土台:** ファイル形式（Field / Topology / Effect）、新規作成の 3 枚のカードとタブ、グラフの種類ごとに置けるノード、性質の照合、検証・ペースト・MCP での制限。
-- [ ] **W2 世界の Field（CPU）:** ネイティブの Libra System の登録簿、タグと問い合わせ、公開と収集、自分の除外、フレーム開始時の状態、上限、ライフタイム。Field Graph のカテゴリノードと Add Node ▸ Field、近接セット。**元気玉サンプル（CPU パーティクル同士）。**
+- [x] **W2 世界の Field（CPU）:** ネイティブの Libra System の登録簿、タグと問い合わせ、公開と収集、自分の除外、フレーム開始時の状態、上限、ライフタイム。Field Graph のカテゴリノードと Add Node ▸ Field、近接セット。**元気玉サンプル（CPU パーティクル同士）。**
 - [ ] **W3 ルートのトポロジーと描画の統合:** ソースノード（パーティクルシステム、手で置いた点、位置の履歴）、規則の共通化、Flexible Plane と Ribbon を「トポロジーを描くもの」に移す。
 - [ ] **W4 Field の記憶と Field のトポロジー:** 入った時刻と順、Field が集めたものをソースにする。**AKIRA サンプル（CPU）。**
 - [ ] **W5 共有の過去点バッファとルートの Trail:** 点ごとの時間情報と Presence、既定の見た目。今のパーティクルの Trail を寄せる。
@@ -455,4 +455,10 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - タグの保存: ノードのパラメーター `liberafxTags`（型 `libraTags`）。エフェクトのタグは Field コンテナに付ける。
   - 画面: グラフ上部の Field / Topology / Effect タブ、新規作成時の 3 枚のカード（矢印なし）、タグのチェックボックスの木（検索、タグを追加、一覧にないタグを赤で表示）。
   - テスト: `--tags`、`--graph-layers`。`--emission-graphs` は変更前から失敗している（Undo の比較）。
-
+- W2（2026-12-06）:
+  - ネイティブ: `Runtime/Core/LbWorldField.h/.cpp`。EffectWorld の各フレームの最初に、全インスタンスのタグ付き CPU パーティクル（ワールド座標）と公開された Attractor を集めたスナップショットを作り、各 CPU パーティクルワールドに束ねる（定義ごとに一様グリッド）。実行順やワーカーに結果が左右されない。フレームの終わりに外す。
+  - ホスト: `SpawnableHost::setWorldMatrix`（C ABI `libra_spawnable_host_set_world_matrix`、既定は単位行列）。ルートとテンプレートインスタンスの CPU ワールドの両方が対象。単独で advance したホストは何も集めない（出力は 0）。
+  - CPU パッケージ v5: システムごとのタグ（エフェクトのタグ ∪ ノードのタグ）と Field 表。Field もタグも無いエフェクトは従来の形式のまま（使わなければコストゼロ）。
+  - Field グラフのノード: Collect Libra Particles / Publish Attractor / Collect Libra Fields（`layers: ["field"]`）。Effect グラフの CPU ノード World Field（名前で Field を参照）は、非表示の読み取り（op 0x70 スカラー、0x72 Vector3）に下ろす。
+  - テスト: `--world-fields`（元気玉: クリスタルが Ki の粒子を集め、オーラがクリスタルに引かれる）。
+  - 残り: Add Node ▸ Field ▸ ◇名前 の自動項目、近接セットの標準出力、エンジン（Unreal）でのワールド行列の設定（許可が必要）、エディターのプレビューでの複数エフェクト。

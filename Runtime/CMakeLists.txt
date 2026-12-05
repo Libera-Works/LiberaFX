@@ -16,6 +16,7 @@ add_library(liberafx_runtime STATIC
     Core/LbMatrixMath.cpp
     Core/LbCoordinateBasis.cpp
     Core/LbField.cpp
+    Core/LbWorldField.cpp
     Core/LbMeshEmission.cpp
     Core/LbDelayNode.cpp
     Core/LbGeneratorPool.cpp

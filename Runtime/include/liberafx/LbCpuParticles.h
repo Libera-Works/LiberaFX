@@ -3,11 +3,14 @@
 #include "liberafx/LbProceduralPixel.h"
 #include "liberafx/LbTopology.h"
 #include "liberafx/LbRenderGraph.h"
+#include <array>
+#include <cstdint>
 #include <memory>
 
 namespace liberafx {
 
 class CpuParticleWorld;
+namespace world_field { class Frame; }
 namespace topology::internal {
 // Internal validation hook for the deliberately restricted CPU Ribbon profile.
 LIBRA_RUNTIME_CORE_API Result validateCpuRibbonParticleProfile(const CpuParticleWorld& world) noexcept;
@@ -62,6 +65,11 @@ public:
     // ordering is stable for the lifetime of this world.
     std::size_t systemCount() const noexcept;
     Result systemIdAt(std::size_t index, std::uint8_t out[16]) const noexcept;
+    // World Field (#82 W2). Owner thread, between steps. Matrices are row-major
+    // effect-to-world transforms with translation at [3], [7], [11].
+    bool usesWorldFields() const noexcept;
+    void captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, const std::array<double, 16>& world) const;
+    void bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, const std::array<double, 16>& world);
     // At a new effect step, deliver previous step's explicit LastById reductions
     // before root evaluation, and signals after it. Inputs are then sampled once.
     Result prepare(Instance& root) noexcept;

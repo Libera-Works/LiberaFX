@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c10",
+  "namespace": "LiberaFx",
+  "kind": "WorldFieldCollectParticles",
+  "name": "Collect Libra Particles",
+  "displayNameKey": "Editor.Node.WorldFieldCollectParticles",
+  "descriptionKey": "Field.Help.CollectParticles",
+  "group": "Field",
+  "groupNameKey": "Field.Group",
+  "layers": ["field"],
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "parameters": [
+    { "id": "fieldName", "name": "Field name", "type": "string", "defaultValue": "Nearby" },
+    { "id": "queryMode", "name": "Match (0 any tag, 1 all tags, 2 none of the tags)", "type": "int", "defaultValue": 0 },
+    { "id": "radius", "name": "Radius", "type": "float", "defaultValue": 1 },
+    { "id": "excludeSelf", "name": "Exclude this effect", "type": "bool", "defaultValue": true },
+    { "id": "maxSources", "name": "Max particles", "type": "int", "defaultValue": 4096 }
+  ]
+}

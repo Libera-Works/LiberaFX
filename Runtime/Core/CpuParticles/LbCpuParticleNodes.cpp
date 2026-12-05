@@ -547,6 +547,38 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         call.outputs[0] = values[static_cast<int>(selector)];
         return Result::Ok;
     }
+    if (operation == 0x70 || operation == 0x72)
+    {
+        // World Field (#82 W2): selector, Field index (inputs four lanes apart).
+        // 0 influence, 1 inside, 2 distance, 3 count, 4-6 direction xyz,
+        // 7-9 nearest point xyz, 10-12 force xyz, all in effect space.
+        // 0x72 (Vector3) takes the first of three: 4, 7 or 10.
+        const auto width = operation == 0x72 ? 3 : 1;
+        for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = 0.0;
+        const auto selector = call.inputs[0];
+        const auto field = call.inputs[4];
+        if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 12 ||
+            !std::isfinite(field) || std::floor(field) != field || field < 0 || !system.worldFields ||
+            field >= static_cast<double>(system.worldFields->size()) ||
+            (width == 3 && selector != 4 && selector != 7 && selector != 10))
+        {
+            return Result::InvalidArgument;
+        }
+        const double position[3] = {particleData.position[0][particle], particleData.position[1][particle],
+            particleData.position[2][particle]};
+        const auto index = static_cast<std::size_t>(field);
+        // Unbound (a host advanced outside an EffectWorld): nothing collected.
+        const auto sample = system.worldView ? liberafx::world_field::sample(*system.worldView, index, position)
+            : liberafx::world_field::Sample{};
+        const double values[13] = {sample.influence, sample.inside,
+            system.worldView ? sample.distance : (*system.worldFields)[index].radius, sample.count,
+            sample.direction[0], sample.direction[1], sample.direction[2],
+            system.worldView ? sample.nearest[0] : position[0], system.worldView ? sample.nearest[1] : position[1],
+            system.worldView ? sample.nearest[2] : position[2],
+            sample.force[0], sample.force[1], sample.force[2]};
+        for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = values[static_cast<int>(selector) + lane];
+        return Result::Ok;
+    }
     if (operation >= 0x67 && operation <= 0x69)
     {
         const auto selectorValue = call.inputs[8];

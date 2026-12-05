@@ -747,6 +747,10 @@ LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_copy_insta
     uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_set_owner_matrix(
     LibraSpawnableHostHandle host, const double values[16]);
+// World Field (#82): row-major effect-to-world transform (translation at 3, 7, 11)
+// in host coordinates. Read by libra_effect_world_advance at the start of each frame.
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_set_world_matrix(
+    LibraSpawnableHostHandle host, const double values[16]);
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_set_coordinate_basis(
     LibraSpawnableHostHandle host, const LibraCoordinateBasis* basis);
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_set_game_spatial_property(

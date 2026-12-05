@@ -11,6 +11,8 @@ public sealed record VfxCompileOptions
     public bool IncludePreviewDebugDraw { get; init; }
     public bool OptimizeCpuParticleKernels { get; init; } = true;
     public IReadOnlySet<Guid>? HiddenPreviewNodeIds { get; init; }
+    // World Field (#82 W2): the document's Field graph, read before layers are stripped.
+    public WorldFieldTable? WorldFields { get; init; }
     public static VfxCompileOptions Distribution { get; } = new();
     public static VfxCompileOptions LiveTransfer { get; } = new() { IncludePreviewDebugDraw = true };
 }

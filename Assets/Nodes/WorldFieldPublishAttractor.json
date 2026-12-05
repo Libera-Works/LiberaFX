@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c11",
+  "namespace": "LiberaFx",
+  "kind": "WorldFieldPublishAttractor",
+  "name": "Publish Attractor",
+  "displayNameKey": "Editor.Node.WorldFieldPublishAttractor",
+  "descriptionKey": "Field.Help.PublishAttractor",
+  "group": "Field",
+  "groupNameKey": "Field.Group",
+  "layers": ["field"],
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "parameters": [
+    { "id": "fieldName", "name": "Field name", "type": "string", "defaultValue": "Pull" },
+    { "id": "radius", "name": "Radius", "type": "float", "defaultValue": 10 },
+    { "id": "strength", "name": "Strength", "type": "float", "defaultValue": 1 },
+    { "id": "offset", "name": "Offset", "type": "vector3", "defaultValue": [0, 0, 0] }
+  ]
+}

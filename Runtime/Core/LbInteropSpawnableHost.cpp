@@ -431,6 +431,17 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_set_owner_matrix(
   });
 }
 
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_set_world_matrix(
+    LibraSpawnableHostHandle host, const double values[16]) {
+  if (!values)
+    return LIBRA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LibraResult {
+    auto native = findSpawnableHost(host);
+    return native ? toLibraResult(native->setWorldMatrix(values, 16))
+                  : LIBRA_INVALID_HANDLE;
+  });
+}
+
 LibraResult LIBRA_INTEROP_CALL
 libra_spawnable_host_request_natural_end(LibraSpawnableHostHandle host) {
   return guardedSpawnable(

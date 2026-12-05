@@ -104,7 +104,11 @@ public static class CpuParticleCompilation
         var dynamicRate = systems.Any(system => graph.Connections.Any(edge =>
             edge.TargetNodeId == system.Id && edge.TargetPortId == "rate"));
         var hostEmission = systems.Any(s => s.Parameters?.Any(p => p.Id == "liberafxEmissionCanContinue") == true);
-        writer.Write(hostEmission ? 4u : dynamicRate ? 3u : 2u);
+        var world = options?.WorldFields ?? WorldFieldTable.Empty;
+        var worldFields = !world.IsEmpty || systems.Any(system => GraphLayers.ReadTags(system).Count > 0);
+        // v5 carries tags and the Field table; it implies the v3 and v4 fields.
+        if (worldFields) hostEmission = true;
+        writer.Write(worldFields ? 5u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
         writer.Write(systems.Length);
         foreach (var system in systems)
         {
@@ -154,7 +158,7 @@ public static class CpuParticleCompilation
                     // A spawning particle is not on the start-of-step path yet.
                     throw new InvalidDataException("Particle Path Position is available only in the CPU Update stage; a particle joins the path in the step after its birth.");
                 }
-                var loweredAttrs = LowerAttributeStageNodes(LowerRibbonFields(flattened, systems, system));
+                var loweredAttrs = LowerAttributeStageNodes(LowerWorldFields(LowerRibbonFields(flattened, systems, system), world));
                 return (Stage: stage, StageGraph: stageGraph, Entry: entry, LoweredAttrs: loweredAttrs);
             }).ToArray();
             var customCount = 0;
@@ -319,7 +323,9 @@ public static class CpuParticleCompilation
             }
             writer.Write(definition.Length);
             writer.Write(definition);
+            if (worldFields) WorldFieldTable.WriteTags(writer, world.SystemTags(system));
         }
+        if (worldFields) world.WriteFields(writer);
         writer.Flush();
         return (graph with { Nodes = nodes, Connections = edges }, stream.ToArray(), types);
     }
@@ -372,6 +378,52 @@ public static class CpuParticleCompilation
                             new("radius", "float", JsonSerializer.SerializeToElement(radius))
                         ]));
                     connections.AddRange(radiusEdges.Select(input => input with { TargetNodeId = reader }));
+                }
+                connections[connections.IndexOf(edge)] = edge with { SourceNodeId = reader, SourcePortId = "value" };
+            }
+            connections.RemoveAll(edge => edge.SourceNodeId == field.Id || edge.TargetNodeId == field.Id);
+        }
+        return graph with { Nodes = nodes, Connections = connections };
+    }
+
+    // World Field (#82 W2): reads a Field of this effect's Field graph by name.
+    // Each connected output becomes one hidden runtime read carrying the Field's
+    // table index and which value it wants (vectors use the Vector3 read).
+    private static GraphSnapshot LowerWorldFields(GraphSnapshot graph, WorldFieldTable world)
+    {
+        var fields = graph.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleWorldField").ToArray();
+        if (fields.Length == 0) return graph;
+        var nodes = graph.Nodes.Where(node => !fields.Contains(node)).ToList();
+        var connections = graph.Connections.ToList();
+        var scalar = GraphNodeDefinition.Find(new("CpuParticleWorldFieldScalar"))!;
+        var vector = GraphNodeDefinition.Find(new("CpuParticleWorldFieldVec3"))!;
+        foreach (var field in fields)
+        {
+            var name = field.Parameters?.FirstOrDefault(parameter => parameter.Id == "field")?.Value is { ValueKind: JsonValueKind.String } value
+                ? value.GetString()?.Trim() ?? "" : "";
+            if (name.Length == 0) throw new InvalidDataException($"World Field '{field.Name}' needs the name of a Field from this effect's Field graph.");
+            var index = world.IndexOf(name, field.Name);
+            var readers = new Dictionary<string, Guid>(StringComparer.Ordinal);
+            foreach (var edge in connections.Where(edge => edge.SourceNodeId == field.Id).ToArray())
+            {
+                var port = edge.SourcePortId ?? "influence";
+                if (!readers.TryGetValue(port, out var reader))
+                {
+                    var (kind, isVector) = port switch
+                    {
+                        "influence" => (0, false), "inside" => (1, false), "distance" => (2, false), "count" => (3, false),
+                        "direction" => (4, true), "nearest" => (7, true), "force" => (10, true),
+                        _ => throw new InvalidDataException($"Unknown World Field output '{port}'.")
+                    };
+                    var definition = isVector ? vector : scalar;
+                    reader = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.WorldField.v1:{field.Id:D}:{port}")).AsSpan(0, 16), true);
+                    readers[port] = reader;
+                    nodes.Add(new GraphNodeSnapshot(reader, definition.Kind, definition.Name, field.X, field.Y,
+                        definition.PortType, definition.PortCategory, Parameters:
+                        [
+                            new("kind", "int", JsonSerializer.SerializeToElement(kind)),
+                            new("field", "int", JsonSerializer.SerializeToElement(index))
+                        ]));
                 }
                 connections[connections.IndexOf(edge)] = edge with { SourceNodeId = reader, SourcePortId = "value" };
             }

@@ -1,10 +1,12 @@
 #include "liberafx/LbEffectWorld.h"
+#include "LbWorldField.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <condition_variable>
 #include <functional>
 #include <mutex>
+#include <new>
 #include <thread>
 #include <vector>
 
@@ -28,6 +30,8 @@ struct EffectWorld::Impl final
     std::vector<Scheduled> order;
     std::vector<SpawnableHost *> unique;
     std::vector<std::size_t> ownerIndices;
+    // World Field (#82 W2): start-of-frame snapshot of every instance.
+    world_field::Frame fieldFrame;
     ~Impl()
     {
         {
@@ -186,6 +190,29 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
     {
         return Result::Ok;
     }
+    // Capture every instance before any of them runs, then bind consumers.
+    // Hosts only read the frame while they execute, so worker order is irrelevant.
+    struct FieldBinding final
+    {
+        EffectFrame *frames;
+        std::size_t count;
+        ~FieldBinding()
+        {
+            for (auto index = std::size_t{}; index < count; ++index) frames[index].host->bindWorldFields(nullptr);
+        }
+    };
+    try
+    {
+        impl.fieldFrame.clear();
+        for (auto i = std::size_t{}; i < count; ++i) frames[i].host->captureWorldFields(impl.fieldFrame);
+        for (auto i = std::size_t{}; i < count; ++i) frames[i].host->bindWorldFields(&impl.fieldFrame);
+    }
+    catch (const std::bad_alloc &)
+    {
+        for (auto i = std::size_t{}; i < count; ++i) frames[i].host->bindWorldFields(nullptr);
+        return Result::InsufficientWork;
+    }
+    auto fieldBinding = FieldBinding{frames, count};
     impl.active = true;
     impl.frames = frames;
     impl.count = count;

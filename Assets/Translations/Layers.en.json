@@ -13,5 +13,16 @@
   "Layers.EffectTags": "Effect tags",
   "Layers.AddTag": "Add tag",
   "Layers.UnknownTag": "Not in the tag lists",
-  "Layers.SearchTags": "Search tags"
+  "Layers.SearchTags": "Search tags",
+  "Field.Group": "Field",
+  "Editor.Node.WorldFieldCollectParticles": "Collect Libra Particles",
+  "Editor.Node.WorldFieldPublishAttractor": "Publish Attractor",
+  "Editor.Node.WorldFieldCollectFields": "Collect Libra Fields",
+  "Editor.Node.CpuParticleWorldField": "World Field",
+  "Editor.Node.CpuParticleWorldFieldScalar": "World Field (Scalar)",
+  "Editor.Node.CpuParticleWorldFieldVec3": "World Field (Vector3)",
+  "Field.Help.CollectParticles": "Collects the particles of every Libra effect in the world whose tags match, each frame. Choose tags with the Tags button; Match picks any tag, all tags or none of them. Use the Field name in a World Field node of the Effect graph. Example: a crystal collects particles tagged Ki within Radius 5 and glows by Count.",
+  "Field.Help.PublishAttractor": "Publishes a point that pulls nearby things, tagged with the tags you choose. Other effects read it with Collect Libra Fields. Force falls from Strength at the point to 0 at Radius. Offset moves the point from the effect's origin.",
+  "Field.Help.CollectFields": "Collects the fields other Libra effects publish whose tags match, each frame. In a World Field node, Force is the sum of their pulls and Influence the strongest one.",
+  "Cpu.Help.WorldField": "Reads a Field from this effect's Field graph by its name. Fields see every Libra effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the sum of collected attractors' pulls. Outside an Effect World (a single effect) nothing is collected and every output is 0. Example: add Force to Velocity to pull particles toward another effect."
 }

@@ -5,6 +5,42 @@ namespace liberafx {
 using namespace cpu_particle_detail;
 
 CpuParticleWorld::CpuParticleWorld(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl)) {}
+
+bool CpuParticleWorld::usesWorldFields() const noexcept { return impl_->usesWorldFields; }
+
+// Owner thread, between steps: publish this world's tagged particles (world
+// space) and attractor fields into the frame snapshot.
+void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, const world_field::Matrix& world) const
+{
+    for (const auto& system : impl_->systems)
+    {
+        if (system->tags.empty()) continue;
+        auto points = std::vector<double>{};
+        const auto slots = std::min<std::size_t>(system->capacity, system->particleData.active.size());
+        for (auto slot = std::size_t{}; slot < slots; ++slot)
+        {
+            if (!system->particleData.active[slot]) continue;
+            const double local[3] = {system->particleData.position[0][slot], system->particleData.position[1][slot],
+                system->particleData.position[2][slot]};
+            if (!std::isfinite(local[0]) || !std::isfinite(local[1]) || !std::isfinite(local[2])) continue;
+            double out[3];
+            world_field::transformPoint(world, local, out);
+            points.insert(points.end(), out, out + 3);
+        }
+        frame.addSource(instance, system->tags, std::move(points));
+    }
+    for (const auto& field : impl_->worldFields)
+        if (field.kind == world_field::Kind::PublishAttractor) frame.addAttractor(instance, field, world);
+}
+
+// Owner thread: resolve this world's Field definitions against the frame and
+// let every system sample them during the next advance. A null frame unbinds.
+void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, const world_field::Matrix& world)
+{
+    const world_field::View* view = nullptr;
+    if (frame && !impl_->worldFields.empty()) view = frame->bind(this, instance, impl_->worldFields, world);
+    for (auto& system : impl_->systems) system->worldView = view;
+}
 CpuParticleWorld::~CpuParticleWorld() = default;
 
 auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
@@ -20,7 +56,7 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
         auto impl = std::make_unique<Impl>();
         if (bytes != 0)
         {
-            auto result = parse(payload, bytes, impl->systems);
+            auto result = parse(payload, bytes, impl->systems, &impl->worldFields);
             if (result != Result::Ok)
             {
                 return result;
@@ -57,8 +93,11 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
         for (auto& system : impl->systems)
         {
             system->worldSystems = &impl->systems;
+            system->worldFields = &impl->worldFields;
             impl->usesRibbonFields |= system->usesRibbonField;
+            impl->usesWorldFields |= system->usesWorldField || !system->tags.empty();
         }
+        impl->usesWorldFields |= !impl->worldFields.empty();
         if (impl->usesRibbonFields)
         {
             for (auto& system : impl->systems)

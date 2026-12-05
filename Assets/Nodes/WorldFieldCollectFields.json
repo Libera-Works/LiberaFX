@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c12",
+  "namespace": "LiberaFx",
+  "kind": "WorldFieldCollectFields",
+  "name": "Collect Libra Fields",
+  "displayNameKey": "Editor.Node.WorldFieldCollectFields",
+  "descriptionKey": "Field.Help.CollectFields",
+  "group": "Field",
+  "groupNameKey": "Field.Group",
+  "layers": ["field"],
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "parameters": [
+    { "id": "fieldName", "name": "Field name", "type": "string", "defaultValue": "World" },
+    { "id": "queryMode", "name": "Match (0 any tag, 1 all tags, 2 none of the tags)", "type": "int", "defaultValue": 0 },
+    { "id": "excludeSelf", "name": "Exclude this effect", "type": "bool", "defaultValue": true },
+    { "id": "maxSources", "name": "Max fields", "type": "int", "defaultValue": 64 }
+  ]
+}

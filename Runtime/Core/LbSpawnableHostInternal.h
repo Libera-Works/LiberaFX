@@ -303,6 +303,7 @@ struct SpawnableHost::Impl final {
   double time = -1;
   double rootAge = 0;
   CoordinateBasis coordinateBasis{};
+  std::array<double, 16> worldMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
   double frameDelta = 0;
   double realElapsed = 0, effectElapsed = 0, realFrameDelta = 0, timeScale = 1;
   auto realTimeAt(double effectAt) const noexcept -> double {

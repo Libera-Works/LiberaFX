@@ -12,6 +12,7 @@
 #include <vector>
 
 namespace liberafx {
+namespace world_field { class Frame; }
 
 namespace host { struct ParameterDeltaUpdate; }
 namespace topology { class CpuRibbonPlayback; class SpawnableCpuRibbonSource; }
@@ -136,6 +137,13 @@ public:
     Result instancePortName(const std::uint8_t containerId[16], std::size_t index,
                             const char*& name) const noexcept;
     Result setOwnerMatrix(const double* values, std::size_t width);
+    // World Field (#82 W2): where this effect sits in the shared world, as a
+    // row-major 4x4 effect-to-world transform in host coordinates. Identity by
+    // default. An EffectWorld reads it at the start of each advance.
+    Result setWorldMatrix(const double* values, std::size_t width);
+    // EffectWorld use only: owner thread, before any host of the frame runs.
+    void captureWorldFields(world_field::Frame& frame) const;
+    void bindWorldFields(world_field::Frame* frame);
     Result setCoordinateBasis(const CoordinateBasis& basis);
     CoordinateBasis coordinateBasis() const noexcept;
     Result setGameSpatialProperty(const char* name, SpatialValueKind kind, const double* values, std::size_t width);

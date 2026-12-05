@@ -1109,6 +1109,44 @@ auto SpawnableHost::setOwnerMatrix(const double *values, std::size_t width)
   return impl_->gameIo ? impl_->gameIo->setOwnerMatrix(converted.data(), width) : Result::NotReady;
 }
 
+auto SpawnableHost::setWorldMatrix(const double *values, std::size_t width) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (!values || width != 16) return Result::InvalidArgument;
+  auto converted = std::array<double, 16>{};
+  const auto result = convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Transform, false, values, width, converted.data());
+  if (result != Result::Ok) return result;
+  for (const auto value : converted) {
+    if (!std::isfinite(value)) return Result::InvalidArgument;
+  }
+  impl_->worldMatrix = converted;
+  return Result::Ok;
+}
+
+void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
+  const auto &host = *impl_;
+  const auto instance = reinterpret_cast<std::uintptr_t>(this);
+  if (host.cpuParticles && !host.rootFinished && host.cpuParticles->usesWorldFields())
+    host.cpuParticles->captureWorldFields(frame, instance, host.worldMatrix);
+  for (const auto &state : host.templates)
+    for (const auto &child : state->instances)
+      if (child.cpuParticles && child.cpuParticles->usesWorldFields())
+        child.cpuParticles->captureWorldFields(frame, instance, host.worldMatrix);
+}
+
+void SpawnableHost::bindWorldFields(world_field::Frame *frame) {
+  auto &host = *impl_;
+  const auto instance = reinterpret_cast<std::uintptr_t>(this);
+  if (host.cpuParticles && host.cpuParticles->usesWorldFields())
+    host.cpuParticles->bindWorldFields(frame, instance, host.worldMatrix);
+  for (auto &state : host.templates)
+    for (auto &child : state->instances)
+      if (child.cpuParticles && child.cpuParticles->usesWorldFields())
+        child.cpuParticles->bindWorldFields(frame, instance, host.worldMatrix);
+}
+
 auto SpawnableHost::setCoordinateBasis(const CoordinateBasis& basis) -> Result {
   auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
   if (!reservation.acquired) {
