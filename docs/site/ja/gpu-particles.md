@@ -140,20 +140,19 @@ LIBERA FX と、GPU パーティクル・Fluid2D に対応した同じ版のエ�
 ### Fluid2D の速度で粒子を運ぶ
 
 1. `Assets/Samples/GpuFluidVelocity.lfxproj` を開き、別名で保存します。
-   親グラフに `Fluid2D velocity source` と `Particles following fluid` があります。
-   両方は同じスコープにあり、生成リソースの接続は粒子側に保存されるため、グラフの線は不要です。
-2. `Particles following fluid` を開きます。Flow の `fluidVelocity` は
-   フルイドの `VelocityOutput` に接続された FlowMap で、生速度と生成面の座標を使います。
-   フルイドの計算が粒子より先に実行されます。接続し直す場合は
-   **同じスコープ内の生成出力** でフルイドと `VelocityOutput` を選び、
-   **生成出力を使う** を押します。
+   親グラフに `Fluid 2D smoke` ノードと `Particles following fluid` があります。
+   両方は同じスコープにあり、粒子側がフルイドの Field を宣言するため、グラフの線は不要です。
+2. `Particles following fluid` を開きます。インスペクターの **Field** 欄で、`velocity` と
+   `density` が `Fluid 2D smoke` の速度と密度の Field を読みます。流体の範囲外では 0 を読みます。
+   フルイドの計算は同じフレームで粒子より先に実行されます。
 3. **Update → カーネルを開く** で **カーネルグラフ**を確認します。
-   `属性を読む · 位置 (Position)` から `Flow Map · fluidVelocity` へ線がつながり、
+   `属性を読む · 位置 (Position)` から `Sample Field · velocity` へ線がつながり、
    その位置のフルイドの速度を読みます。速度は `速度 (Velocity)` に出力され、
    `Uniformを読む · デルタ時間 (deltaTime)` と掛け合わせて位置を進める計算にも使われます。
+   `Sample Field · density` は煙の濃い所で粒子の不透明度を上げます。
    Spawn は煙の発生源近くに粒子を置きます。上限 `2048`、毎秒 `100` 粒子、寿命 `4` 秒です。
 4. 対応エンジンに接続し、`60` FPS・`0–600` フレームで再生します。
-   黄色い粒子が煙の速度に運ばれる想定です。64 × 64 セルのフルイドは
+   黄色い粒子が煙の速度に運ばれ、煙の濃い所で明るくなる想定です。Field は現在 Unreal で再生できます。64 × 64 セルのフルイドは
    粒子を見やすくするため出力面をオフにしていますが、計算は続きます。
    煙と比べたいときはフルイド画面の **出力面：自動／オン／オフ** をオンにします。
 
@@ -162,7 +161,7 @@ LIBERA FX と、GPU パーティクル・Fluid2D に対応した同じ版のエ�
 
 1. カーネルグラフ上で `Space` キーを押すか右クリックし、`Mul`（`Vector3`）を追加します。
    新しい `Mul` の B につながる `Constant : Vector3` を選び、**Inspector** パネルで `X / Y / Z` を `0.5, 0.5, 0.5` に編集します。
-2. `Flow Map · fluidVelocity` の出力を、新しい `Mul : Vector3` の A につなぎます。
+2. `Sample Field · velocity` の出力を、新しい `Mul : Vector3` の A につなぎます。
    もともと A につながっていた線は置き換わります。
 3. 新しい `Mul` の出力を、元からある時間を掛ける `Mul : Vector3` の A につなぎます。
    その Mul の B には **Stage Input** の `DeltaTime` がつながっています。
@@ -171,9 +170,10 @@ LIBERA FX と、GPU パーティクル・Fluid2D に対応した同じ版のエ�
 5. **コンパイル**で診断を確認し、先頭から再生して比べます。
    黄色い粒子がフルイドの流れに沿いながら、変更前よりゆっくり進む想定です。
 
-生成面の領域外では端の値を使います。双方の変換行列は可逆である必要があり、
+流体の範囲外ではこの Field は 0 を読みます。端の値を使うには、インスペクターの **Field** 欄で
+**範囲外**を変更します。双方の変換行列は可逆である必要があり、
 生成元と粒子を離すと参照位置が変わります。親子をまたぐリソース共有や同一フレームの循環は未対応です。
-密度や他の出力については [Fluid2D の説明](fluid-2d.md)を参照してください。
+Field の詳細は [Fluid2D の説明](fluid-2d.md#drive-another-gpu-particle-system)を参照してください。
 
 ## パーティクルプログラムを開く
 

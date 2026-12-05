@@ -420,7 +420,7 @@ namespace LiberaFx.Unity
                     source = fluid;
                     if (output == "DyeOutput") texture = fluid.Output;
                     else if (output == "ColorOutput") texture = fluid.ColorOutput;
-                    else if (output == "FieldOutput" || output == "VelocityOutput" || output == "DensityOutput") texture = fluid.FieldOutput;
+                    else if (output == "FieldOutput") texture = fluid.FieldOutput;
                     return texture;
                 }
             return false;

@@ -1895,10 +1895,12 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                             for (auto axis = 0; axis < 2; ++axis)
                             {
                                 const auto basis = FVector4f(producer->FluidLocalToWorld.M[0][axis], producer->FluidLocalToWorld.M[1][axis], producer->FluidLocalToWorld.M[2][axis], 0) * producer->FluidSizeScale;
+                                // W carries the grid resolution so Field2D Nearest sampling can snap to cell centres.
                                 parameters->FieldMappings[textureIndex * 4 + 2 + axis] = FVector4f(
                                     worldToConsumer.M[0][0] * basis.X + worldToConsumer.M[0][1] * basis.Y + worldToConsumer.M[0][2] * basis.Z,
                                     worldToConsumer.M[1][0] * basis.X + worldToConsumer.M[1][1] * basis.Y + worldToConsumer.M[1][2] * basis.Z,
-                                    worldToConsumer.M[2][0] * basis.X + worldToConsumer.M[2][1] * basis.Y + worldToConsumer.M[2][2] * basis.Z, 0);
+                                    worldToConsumer.M[2][0] * basis.X + worldToConsumer.M[2][1] * basis.Y + worldToConsumer.M[2][2] * basis.Z,
+                                    float(axis == 0 ? producer->FluidSettings.width : producer->FluidSettings.height));
                             }
                         }
                     }
@@ -2967,7 +2969,7 @@ bool ULibraGpuEffectRuntime::ResetEffect()
             FLibraGpuRenderTexture binding;
             binding.bBuiltinWhite = texture.bBuiltinWhite;
             binding.bGenerated = texture.IsGenerated();
-            binding.bGeneratedFields = texture.GeneratedOutputId == TEXT("FieldOutput") || texture.GeneratedOutputId == TEXT("VelocityOutput") || texture.GeneratedOutputId == TEXT("DensityOutput");
+            binding.bGeneratedFields = texture.GeneratedOutputId == TEXT("FieldOutput");
             binding.bGeneratedStraight = texture.GeneratedOutputId == TEXT("ColorOutput");
             if (binding.bGenerated)
             {
@@ -5493,8 +5495,7 @@ bool FLibraGpuFluid2DFieldConsumersTest::RunTest(const FString& parameters)
         TestTrue(TEXT("Producer plays"), producer->Play());
         FlushRenderingCommands();
         TestTrue(TEXT("Consumer program"), consumer->SetEffect(asset));
-        TestTrue(TEXT("Generated field binding"), consumer->BindGeneratedTexture(TEXT("generatedField"), producer,
-            mask ? TEXT("DensityOutput") : TEXT("VelocityOutput")));
+        TestTrue(TEXT("Field binding"), consumer->BindGeneratedTexture(TEXT("generatedField"), producer, TEXT("FieldOutput")));
         consumer->SpawnPerSecond = 1;
         TestTrue(TEXT("Consumer plays"), consumer->Play());
         const auto started = FPlatformTime::Seconds();

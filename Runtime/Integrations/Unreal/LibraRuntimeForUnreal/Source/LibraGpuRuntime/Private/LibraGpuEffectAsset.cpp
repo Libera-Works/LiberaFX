@@ -3,6 +3,7 @@
 #include "LibraGpuRibbonDeliveryReader.h"
 #include "Gpu/LibraGpuRibbonMaterialApproval.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
+#include "liberafx/LbField.h"
 
 #include "Dom/JsonObject.h"
 #include "Engine/Texture2D.h"
@@ -79,8 +80,94 @@ FString LibraGpuSha256(const FString& text)
     return BytesToHex(digest, UE_ARRAY_COUNT(digest)).ToLower();
 }
 
+// Field sampling instructions must agree with the slot's contract.
+bool ValidateFieldPackets(const TArray<FLibraGpuKernelPacket>& packets, const TArray<FLibraGpuTextureBinding>& textures, FString& error)
+{
+    for (const auto& packet : packets)
+        for (auto offset = 64; offset + 64 <= packet.Bytes.Num(); offset += 64)
+        {
+            const auto op = Word(packet.Bytes, offset);
+            if (op != 52 && op != 53) continue;
+            const auto aux = Word(packet.Bytes, offset + 24);
+            if (aux >= uint32(textures.Num()) || !textures[aux].bField || Word(packet.Bytes, offset + 48) != textures[aux].FieldEncoding ||
+                (op == 52 && uint32(Components(Word(packet.Bytes, offset + 20))) != textures[aux].FieldComponents))
+            {
+                error = TEXT("Field sampling packet disagrees with its field contract.");
+                return false;
+            }
+        }
+    return true;
+}
+
+// Reads a Field2D slot's contract (#82) and checks it with the shared Core rules.
+bool ReadFieldSlot(const TSharedPtr<FJsonObject>& object, FLibraGpuTextureBinding& binding, FString& error)
+{
+    const TSharedPtr<FJsonObject>* field = nullptr;
+    const TSharedPtr<FJsonObject>* provider = nullptr;
+    FString semantic, valueType, unit, sampling, outOfBounds, time, backend, outputId;
+    if (!object->TryGetObjectField(TEXT("field"), field) || !field->IsValid() ||
+        !(*field)->TryGetStringField(TEXT("semantic"), semantic) || !(*field)->TryGetStringField(TEXT("valueType"), valueType) ||
+        !(*field)->TryGetStringField(TEXT("unit"), unit) || !(*field)->TryGetStringField(TEXT("backend"), backend) ||
+        !(*field)->TryGetObjectField(TEXT("provider"), provider) || !provider->IsValid() ||
+        !(*provider)->TryGetStringField(TEXT("outputId"), outputId))
+    {
+        error = TEXT("Field2D resources require a field contract with a provider.");
+        return false;
+    }
+    (*field)->TryGetStringField(TEXT("sampling"), sampling);
+    (*field)->TryGetStringField(TEXT("outOfBounds"), outOfBounds);
+    (*field)->TryGetStringField(TEXT("time"), time);
+    auto index = [](const FString& value, std::initializer_list<const TCHAR*> names)
+    {
+        auto position = 0;
+        for (const auto* name : names)
+        {
+            if (value == name) return position;
+            ++position;
+        }
+        return -1;
+    };
+    const auto semanticIndex = index(semantic, {TEXT("Custom"), TEXT("Velocity"), TEXT("Density"), TEXT("Temperature"),
+        TEXT("Distance"), TEXT("Direction"), TEXT("Tangent"), TEXT("Influence")});
+    const auto typeIndex = index(valueType, {TEXT("Scalar"), TEXT("Vector2"), TEXT("Vector3"), TEXT("Vector4")});
+    const auto unitIndex = index(unit, {TEXT("None"), TEXT("Normalized"), TEXT("Metres"), TEXT("MetresPerSecond"), TEXT("Kelvin")});
+    const auto samplingIndex = sampling.IsEmpty() ? 0 : index(sampling, {TEXT("Linear"), TEXT("Nearest")});
+    const auto policyIndex = outOfBounds.IsEmpty() ? 0 : index(outOfBounds, {TEXT("Clamp"), TEXT("Zero"), TEXT("Default")});
+    const auto channel = outputId == TEXT("Velocity") ? 0 : outputId == TEXT("Density") ? 2 : outputId == TEXT("Temperature") ? 3 : -1;
+    if (semanticIndex < 0 || typeIndex < 0 || unitIndex < 0 || samplingIndex < 0 || policyIndex < 0 || channel < 0)
+    {
+        error = TEXT("Unknown field semantic, type, unit, policy or provider output.");
+        return false;
+    }
+    if (backend != TEXT("Gpu") || (!time.IsEmpty() && time != TEXT("CurrentFrame")))
+    {
+        error = TEXT("GPU particles read current-frame GPU fields only; previous-frame and CPU fields are not supported here.");
+        return false;
+    }
+    liberafx::field::Descriptor descriptor;
+    descriptor.semantic = static_cast<liberafx::field::Semantic>(semanticIndex);
+    descriptor.valueType = static_cast<liberafx::field::ValueType>(typeIndex + 1);
+    descriptor.unit = static_cast<liberafx::field::Unit>(unitIndex);
+    descriptor.sampling = static_cast<liberafx::field::Sampling>(samplingIndex);
+    descriptor.outOfBounds = static_cast<liberafx::field::OutOfBounds>(policyIndex);
+    const auto components = uint32(liberafx::field::components(descriptor.valueType));
+    if (!liberafx::field::validDescriptor(descriptor) || (channel == 0 ? components != 2 && components != 3 : components != 1))
+    {
+        error = TEXT("Field contract and provider output disagree.");
+        return false;
+    }
+    binding.bField = true;
+    binding.bGeneratedPlaneCoordinates = true;
+    binding.FieldEncoding = uint32(channel) | uint32(policyIndex) << 4 | uint32(samplingIndex) << 8;
+    binding.FieldComponents = components;
+    return true;
+}
+
+// Texture slot kinds a packet may sample: 1 = static Flow Map, 2 = Field2D (#82).
+enum : uint8 { LibraGpuTextureSlot = 0, LibraGpuFlowMapSlot = 1, LibraGpuFieldSlot = 2 };
+
 bool ValidatePacket(const FLibraGpuKernelPacket& packet, int32 capacity,
-    const TArray<bool>& flowMapResources, FString& error)
+    const TArray<uint8>& resourceKinds, FString& error)
 {
     auto fail = [&error](const TCHAR* message) { error = message; return false; };
     const auto& bytes = packet.Bytes;
@@ -113,7 +200,7 @@ bool ValidatePacket(const FLibraGpuKernelPacket& packet, int32 capacity,
         auto d = Word(bytes, base + 28);
         auto type = Word(bytes, base + 20);
         auto aux = Word(bytes, base + 24);
-        if (op > 43 || type > 6) return fail(TEXT("Unknown GPU opcode or type."));
+        if ((op > 43 && op != 52 && op != 53) || type > 6) return fail(TEXT("Unknown GPU opcode or type."));
         auto arity = 0;
         if (op >= 3 && op <= 6) arity = 2;
         else if (op == 7 || op == 8 || op == 12 || op == 13 || op == 16 || op == 17 || op == 18) arity = 1;
@@ -125,7 +212,7 @@ bool ValidatePacket(const FLibraGpuKernelPacket& packet, int32 capacity,
         else if (op == 24 || op == 26 || (op >= 33 && op <= 35) || op == 37) arity = 2;
         else if (op >= 30 && op <= 32) arity = 3;
         else if (op >= 38 && op <= 40) arity = 4;
-        else if (op == 41) arity = 1;
+        else if (op == 41 || op == 52 || op == 53) arity = 1;
         else if (op == 42 || op == 43) arity = 2;
         for (auto j = 0; j < 4; ++j)
             if ((j < arity && args[j] >= uint32(types.Num())) ||
@@ -196,8 +283,8 @@ bool ValidatePacket(const FLibraGpuKernelPacket& packet, int32 capacity,
         else if (op == 41)
         {
             valid = (type == 4 || type == 5) && types[args[0]] == type;
-            valid &= aux < uint32(flowMapResources.Num());
-            if (valid) valid &= flowMapResources[int32(aux)];
+            valid &= aux < uint32(resourceKinds.Num());
+            if (valid) valid &= resourceKinds[int32(aux)] == LibraGpuFlowMapSlot;
             if (type == 4)
                 valid &= d == Missing;
             else
@@ -213,7 +300,7 @@ bool ValidatePacket(const FLibraGpuKernelPacket& packet, int32 capacity,
                 FMemory::Memcpy(&minimumV, &bitsV, sizeof(minimumV));
                 FMemory::Memcpy(&rangeU, &bitsRangeU, sizeof(rangeU));
                 FMemory::Memcpy(&rangeV, &bitsRangeV, sizeof(rangeV));
-                valid &= (d & ~0x10fu) == 0 && axisU <= 2 && axisV <= 2 && axisU != axisV &&
+                valid &= (d & ~0xfu) == 0 && axisU <= 2 && axisV <= 2 && axisU != axisV &&
                     FMath::IsFinite(minimumU) && FMath::IsFinite(minimumV) &&
                     FMath::IsFinite(rangeU) && FMath::IsFinite(rangeV) && rangeU > 0 && rangeV > 0;
             }
@@ -221,6 +308,18 @@ bool ValidatePacket(const FLibraGpuKernelPacket& packet, int32 capacity,
         else if (op == 42 || op == 43)
         {
             valid = aux == 0 && type == 3 && types[args[0]] == 0 && types[args[1]] == 0;
+        }
+        else if (op == 52 || op == 53)
+        {
+            // Sample Field / Field Inside: a Float3 simulation-space position into a Field2D slot.
+            valid = aux < uint32(resourceKinds.Num()) && resourceKinds[int32(aux)] == LibraGpuFieldSlot &&
+                types[args[0]] == 5 && (op == 53 ? type == 3 : IsFloat(type)) && (Word(bytes, base + 48) & ~0x1ffu) == 0 &&
+                (Word(bytes, base + 48) & 15u) != 1u && (Word(bytes, base + 48) & 15u) <= 3u && ((Word(bytes, base + 48) >> 4) & 15u) <= 2u;
+            for (auto j = 0; j < 4 && valid; ++j)
+            {
+                auto bits = Word(bytes, base + 32 + j * 4);
+                valid &= (bits & 0x7f800000u) != 0x7f800000u;
+            }
         }
         else if (op >= 38 && op <= 40)
         {
@@ -442,24 +541,25 @@ bool ULibraGpuEffectAsset::ValidateProgram(FString& error) const
         error = TEXT("GPU program source or IR hash mismatch.");
         return false;
     }
-    TArray<bool> flowMapResources;
+    TArray<uint8> resourceKinds;
     for (const auto& texture : Textures)
     {
         FGuid producer;
-        const auto generatedOutputValid = texture.bFlowMap
-            ? ((texture.GeneratedOutputId == TEXT("VelocityOutput") && texture.FlowEncoding == 1) || (texture.GeneratedOutputId == TEXT("DensityOutput") && texture.FlowEncoding == 2))
-            : (texture.GeneratedOutputId == TEXT("DyeOutput") || texture.GeneratedOutputId == TEXT("ColorOutput") || texture.GeneratedOutputId == TEXT("FieldOutput"));
+        const auto generatedOutputValid = texture.bField
+            ? texture.GeneratedOutputId == TEXT("FieldOutput") && texture.bGeneratedPlaneCoordinates
+            : !texture.bFlowMap && (texture.GeneratedOutputId == TEXT("DyeOutput") || texture.GeneratedOutputId == TEXT("ColorOutput") || texture.GeneratedOutputId == TEXT("FieldOutput"));
         if ((texture.IsGenerated() && (texture.bBuiltinWhite || texture.Texture ||
                 !FGuid::Parse(texture.GeneratedProducerNodeId, producer) || !producer.IsValid() || !generatedOutputValid)) ||
-            (!texture.IsGenerated() && ((texture.bBuiltinWhite && texture.Texture) || (!texture.bBuiltinWhite && !texture.Texture))))
+            (!texture.IsGenerated() && (texture.bField || (texture.bBuiltinWhite && texture.Texture) || (!texture.bBuiltinWhite && !texture.Texture))))
         {
             error = TEXT("Missing GPU texture dependency.");
             return false;
         }
-        flowMapResources.Add(texture.bFlowMap);
+        resourceKinds.Add(texture.bField ? LibraGpuFieldSlot : texture.bFlowMap ? LibraGpuFlowMapSlot : LibraGpuTextureSlot);
     }
     for (const auto& packet : Kernels)
-        if (!ValidatePacket(packet, Capacity, flowMapResources, error)) return false;
+        if (!ValidatePacket(packet, Capacity, resourceKinds, error)) return false;
+    if (!ValidateFieldPackets(Kernels, Textures, error)) return false;
     if (!LibraGpuBufferBudget(Kernels, Capacity, error)) return false;
     auto seenSpawn = false;
     auto seenUpdate = false;
@@ -984,7 +1084,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
                 if (!reference || reference->Values.Num() != 2 || (*paths)->HasField(pair.Key) ||
                     !reference->TryGetStringField(TEXT("producerNodeId"), producer) || !FGuid::Parse(producer, id) || !id.IsValid() ||
                     !reference->TryGetStringField(TEXT("outputId"), output) ||
-                    (output != TEXT("DyeOutput") && output != TEXT("ColorOutput") && output != TEXT("FieldOutput") && output != TEXT("VelocityOutput") && output != TEXT("DensityOutput")))
+                    (output != TEXT("DyeOutput") && output != TEXT("ColorOutput") && output != TEXT("FieldOutput")))
                 {
                     error = TEXT("Invalid or conflicting generated GPU resource reference.");
                     return false;
@@ -1199,8 +1299,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
                 !object->TryGetStringField(TEXT("producerNodeId"), binding.GeneratedProducerNodeId) ||
                 !FGuid::Parse(binding.GeneratedProducerNodeId, producer) || !producer.IsValid() ||
                 !object->TryGetStringField(TEXT("outputId"), binding.GeneratedOutputId) ||
-                (binding.GeneratedOutputId != TEXT("DyeOutput") && binding.GeneratedOutputId != TEXT("ColorOutput") && binding.GeneratedOutputId != TEXT("FieldOutput") &&
-                 binding.GeneratedOutputId != TEXT("VelocityOutput") && binding.GeneratedOutputId != TEXT("DensityOutput")))
+                (binding.GeneratedOutputId != TEXT("DyeOutput") && binding.GeneratedOutputId != TEXT("ColorOutput") && binding.GeneratedOutputId != TEXT("FieldOutput")))
             {
                 error = TEXT("Invalid generated texture binding.");
                 return false;
@@ -1225,7 +1324,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
     TSet<FString> resourceIds;
     TArray<FLibraGpuTextureBinding> orderedTextures;
     TMap<FString, int32> orderedTextureIndices;
-    TArray<bool> flowMapResources;
+    TArray<uint8> resourceKinds;
     for (int32 resourceIndex = 0; resourceIndex < resourcesJson->Num(); ++resourceIndex)
     {
         auto object = (*resourcesJson)[resourceIndex]->AsObject();
@@ -1233,7 +1332,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
         double declaredRegister = -1;
         if (!object || !object->TryGetStringField(TEXT("id"), id) || resourceIds.Contains(id) ||
             !textureIndices.Contains(id) || !object->TryGetStringField(TEXT("kind"), kind) ||
-            (kind != TEXT("Texture2D") && kind != TEXT("FlowMap2D")) ||
+            (kind != TEXT("Texture2D") && kind != TEXT("FlowMap2D") && kind != TEXT("Field2D")) ||
             !object->TryGetNumberField(TEXT("register"), declaredRegister) || declaredRegister != resourceIndex)
         {
             error = TEXT("Unsupported or mismatched GPU resource.");
@@ -1265,6 +1364,11 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
             error = TEXT("Texture2D resources cannot contain FlowMap2D metadata.");
             return false;
         }
+        if ((kind == TEXT("Field2D")) != object->HasField(TEXT("field")))
+        {
+            error = TEXT("Only Field2D resources carry a field contract.");
+            return false;
+        }
         resourceIds.Add(id);
         auto binding = MoveTemp(newTextures[textureIndices[id]]);
         binding.bFlowMap = kind == TEXT("FlowMap2D");
@@ -1277,35 +1381,34 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
             {
                 error = TEXT("Invalid field sampling encoding."); return false;
             }
-            if (encoding == TEXT("FloatVelocity")) binding.FlowEncoding = 1;
-            else if (encoding == TEXT("FloatDensity")) binding.FlowEncoding = 2;
-            else if (!encoding.IsEmpty() && encoding != TEXT("SignedNormalized")) { error = TEXT("Unknown field sampling encoding."); return false; }
+            // Generated fluid data is read through Field2D slots; Flow Maps are static signed-normalized textures.
+            if (!encoding.IsEmpty() && encoding != TEXT("SignedNormalized")) { error = TEXT("Unknown flow map encoding."); return false; }
             if ((*sampling)->HasField(TEXT("coordinates")) && !(*sampling)->TryGetStringField(TEXT("coordinates"), coordinates))
             {
                 error = TEXT("Invalid field coordinate mode."); return false;
             }
-            binding.bGeneratedPlaneCoordinates = coordinates == TEXT("GeneratedPlane");
-            if (!coordinates.IsEmpty() && coordinates != TEXT("WorldBounds") && !binding.bGeneratedPlaneCoordinates)
+            if (!coordinates.IsEmpty() && coordinates != TEXT("WorldBounds"))
             {
-                error = TEXT("Unknown field coordinate mode."); return false;
+                error = TEXT("Unknown flow map coordinate mode."); return false;
             }
         }
-        if (binding.IsGenerated() && (binding.bFlowMap
-            ? !((binding.GeneratedOutputId == TEXT("VelocityOutput") && binding.FlowEncoding == 1) || (binding.GeneratedOutputId == TEXT("DensityOutput") && binding.FlowEncoding == 2))
-            : (binding.GeneratedOutputId != TEXT("DyeOutput") && binding.GeneratedOutputId != TEXT("ColorOutput") && binding.GeneratedOutputId != TEXT("FieldOutput"))))
+        if (kind == TEXT("Field2D") && !ReadFieldSlot(object, binding, error)) return false;
+        if (binding.bField ? !binding.IsGenerated() || binding.GeneratedOutputId != TEXT("FieldOutput") :
+            binding.IsGenerated() && (binding.bFlowMap ||
+                (binding.GeneratedOutputId != TEXT("DyeOutput") && binding.GeneratedOutputId != TEXT("ColorOutput") && binding.GeneratedOutputId != TEXT("FieldOutput"))))
         {
             error = TEXT("Generated output and declared sampling format disagree."); return false;
         }
         if (binding.bGeneratedPlaneCoordinates && !binding.IsGenerated()) { error = TEXT("Generated-plane coordinates need a producer."); return false; }
         orderedTextureIndices.Add(id, orderedTextures.Num());
         orderedTextures.Add(MoveTemp(binding));
-        flowMapResources.Add(kind == TEXT("FlowMap2D"));
+        resourceKinds.Add(kind == TEXT("Field2D") ? LibraGpuFieldSlot : kind == TEXT("FlowMap2D") ? LibraGpuFlowMapSlot : LibraGpuTextureSlot);
     }
     newTextures = MoveTemp(orderedTextures);
     textureIndices = MoveTemp(orderedTextureIndices);
     for (const auto& packet : newKernels)
     {
-        if (!ValidatePacket(packet, newCapacity, flowMapResources, error)) return false;
+        if (!ValidatePacket(packet, newCapacity, resourceKinds, error)) return false;
         auto customStride = double{};
         if (version >= 4 && (!(*metadata)->TryGetNumberField(TEXT("customFloatStride"), customStride) ||
             !FMath::IsFinite(customStride) || customStride < 0 || customStride > MAX_uint32 || customStride != FMath::FloorToDouble(customStride) ||
@@ -1316,12 +1419,13 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
             if (Word(packet.Bytes, offset) != 41) continue;
             const auto& texture = newTextures[Word(packet.Bytes, offset + 24)];
             if (Word(packet.Bytes, offset + 48) != texture.FlowEncoding ||
-                (Word(packet.Bytes, offset + 20) == 5 && ((Word(packet.Bytes, offset + 28) & 0x100u) != 0) != texture.bGeneratedPlaneCoordinates))
+                (Word(packet.Bytes, offset + 20) == 5 && (Word(packet.Bytes, offset + 28) & 0x100u) != 0))
             {
                 error = TEXT("Field sampling packet disagrees with resource metadata."); return false;
             }
         }
     }
+    if (!ValidateFieldPackets(newKernels, newTextures, error)) return false;
     if (!LibraGpuBufferBudget(newKernels, newCapacity, error)) return false;
     auto seenSpawn = false;
     auto seenUpdate = false;

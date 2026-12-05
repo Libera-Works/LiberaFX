@@ -838,6 +838,8 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         }
         auto id = text(resource, "id");
         auto kind = text(resource, "kind");
+        if (kind == "Field2D")
+            return fail(error, "Fields (Sample Field / Field Inside) run on the Unreal GPU backend first; Godot does not support them yet");
         auto billboard = id == textureId;
         if (!token(id) || !resourceIds.insert(textKey(id)).second ||
             (billboard ? kind != "Texture2D" || sampled : kind != "FlowMap2D")) {
@@ -851,16 +853,13 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             auto mapping = Dictionary{};
             if (!object(resource.get("flowMap", Variant{}), mapping)) return fail(error, "Missing field sampling settings");
             const auto encoded = text(mapping, "encoding");
-            if (encoded == "FloatVelocity") encoding = 1;
-            else if (encoded == "FloatDensity") encoding = 2;
-            else if (!encoded.is_empty() && encoded != "SignedNormalized") return fail(error, "Unknown field encoding");
+            // Fluid data reaches particles through Field2D slots; Flow Maps are static signed-normalized textures.
+            if (!encoded.is_empty() && encoded != "SignedNormalized") return fail(error, "Unknown flow map encoding");
             emitter.flowEncodings[i] = encoding;
             const auto coordinates = text(mapping, "coordinates");
-            if (!coordinates.is_empty() && coordinates != "WorldBounds" && coordinates != "GeneratedPlane")
-                return fail(error, "Unknown field coordinate mode");
-            emitter.generatedPlaneCoordinates[i] = coordinates == "GeneratedPlane";
-            if (emitter.generatedPlaneCoordinates[i] && !generated.has(id))
-                return fail(error, "Generated-plane sampling requires a producer");
+            if (!coordinates.is_empty() && coordinates != "WorldBounds")
+                return fail(error, "Unknown flow map coordinate mode");
+            emitter.generatedPlaneCoordinates[i] = false;
         }
         if (generated.has(id))
         {
@@ -879,8 +878,8 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             }
             else
             {
-                if (!((output == "VelocityOutput" && encoding == 1) || (output == "DensityOutput" && encoding == 2)))
-                    return fail(error, "Generated field output does not match its sampling encoding");
+                if (encoding == 0)
+                    return fail(error, "Flow Maps are static textures; sample a generated fluid through a Field instead");
                 auto slot = 0u;
                 while (slot < emitter.generatedFieldCount && emitter.generatedFieldProducers[slot] != producer) ++slot;
                 if (slot >= 16) return fail(error, "Too many generated field producers");

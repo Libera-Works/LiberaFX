@@ -292,7 +292,7 @@ bool LibraValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
             if (!reference || reference->Values.Num() != 2 ||
                 !reference->TryGetStringField(TEXT("producerNodeId"), producerId) || !FGuid::Parse(producerId, producer) ||
                 !manifestFluidIds.Contains(producer) || !reference->TryGetStringField(TEXT("outputId"), output) ||
-                (output != TEXT("DyeOutput") && output != TEXT("ColorOutput") && output != TEXT("FieldOutput") && output != TEXT("VelocityOutput") && output != TEXT("DensityOutput")))
+                (output != TEXT("DyeOutput") && output != TEXT("ColorOutput") && output != TEXT("FieldOutput")))
                 return reject(TEXT("Generated texture producer/output does not match this execution scope"));
         }
     }

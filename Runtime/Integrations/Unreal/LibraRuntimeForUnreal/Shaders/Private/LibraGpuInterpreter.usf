@@ -318,7 +318,7 @@ void LibraGpuRunParticle(uint i)
         uint4 a = LoadRegister(i, first.z);
         uint4 b = LoadRegister(i, first.w);
         uint4 c = LoadRegister(i, second.x);
-        uint4 d = op == 41 && type == 5 ? 0 : LoadRegister(i, dIndex);
+        uint4 d = op == 41 || op == 52 || op == 53 ? 0 : LoadRegister(i, dIndex);
         uint4 result = 0;
         if (op == 0) result = (type == 1 || type == 2 || type == 3) ? integer : immediate;
         else if (op == 1) result = Attribute(p, aux, i, type);
@@ -446,9 +446,7 @@ void LibraGpuRunParticle(uint i)
         {
             if (type == 4)
             {
-                float4 sampled = SampleFlowMap(aux, saturate(asfloat(a.xy)));
-                float2 flow = integer.x == 2u ? sampled.ba : sampled.rg;
-                if (integer.x == 0u) flow = flow * 2.0f - 1.0f;
+                float2 flow = SampleFlowMap(aux, saturate(asfloat(a.xy))).rg * 2.0f - 1.0f;
                 result = asuint(float4(flow, 0, 0));
             }
             else
@@ -456,22 +454,39 @@ void LibraGpuRunParticle(uint i)
                 uint axisU = dIndex & 3u;
                 uint axisV = (dIndex >> 2) & 3u;
                 float4 bounds = asfloat(immediate);
-                float2 uv;
-                if ((dIndex & 0x100u) != 0u)
-                    uv = saturate(float2(dot(FieldMappings[aux * 4], float4(asfloat(a.xyz), 1)), dot(FieldMappings[aux * 4 + 1], float4(asfloat(a.xyz), 1))));
-                else
-                    uv = saturate((float2(asfloat(a)[axisU], asfloat(a)[axisV]) - bounds.xy) / bounds.zw);
-                float4 sampled = SampleFlowMap(aux, uv);
-                float2 flow = integer.x == 2u ? sampled.ba : sampled.rg;
-                if (integer.x == 0u) flow = flow * 2.0f - 1.0f;
+                float2 uv = saturate((float2(asfloat(a)[axisU], asfloat(a)[axisV]) - bounds.xy) / bounds.zw);
+                float2 flow = SampleFlowMap(aux, uv).rg * 2.0f - 1.0f;
                 // SM5 cannot dynamically write a temporary's lanes in the instruction loop.
                 float3 vector = float3(
                     axisV == 0 ? flow.y : (axisU == 0 ? flow.x : 0),
                     axisV == 1 ? flow.y : (axisU == 1 ? flow.x : 0),
                     axisV == 2 ? flow.y : (axisU == 2 ? flow.x : 0));
-                if (integer.x == 2u) vector = float3(flow, 0);
-                else if ((dIndex & 0x100u) != 0u) vector = FieldMappings[aux * 4 + 2].xyz * flow.x + FieldMappings[aux * 4 + 3].xyz * flow.y;
                 result = asuint(float4(vector, 0));
+            }
+        }
+        else if (op == 52 || op == 53)
+        {
+            // Field2D (#82): integer.x = channel | outOfBounds << 4 | nearest << 8; immediate = default value.
+            float4 position = float4(asfloat(a.xyz), 1);
+            float2 raw = float2(dot(FieldMappings[aux * 4], position), dot(FieldMappings[aux * 4 + 1], position));
+            bool inside = all(raw >= 0.0f) && all(raw <= 1.0f);
+            uint channel = integer.x & 15u, policy = (integer.x >> 4) & 15u;
+            if (op == 53) result.x = inside ? 1u : 0u;
+            else if (!inside && policy == 1u) result = 0;
+            else if (!inside && policy == 2u) result = immediate;
+            else
+            {
+                float2 uv = saturate(raw);
+                if ((integer.x & 0x100u) != 0u)
+                {
+                    float2 size = max(float2(FieldMappings[aux * 4 + 2].w, FieldMappings[aux * 4 + 3].w), 1.0f);
+                    uv = (min(floor(uv * size), size - 1.0f) + 0.5f) / size;
+                }
+                float4 sampled = SampleFlowMap(aux, uv);
+                if (channel == 2u) result = asuint(float4(sampled.b, 0, 0, 0));
+                else if (channel == 3u) result = asuint(float4(sampled.a, 0, 0, 0));
+                else if (type == 5) result = asuint(float4(FieldMappings[aux * 4 + 2].xyz * sampled.r + FieldMappings[aux * 4 + 3].xyz * sampled.g, 0));
+                else result = asuint(float4(sampled.rg, 0, 0));
             }
         }
         else if (op == 42) result.x = asfloat(a.x) > asfloat(b.x) ? 1u : 0u;

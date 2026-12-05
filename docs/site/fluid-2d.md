@@ -18,7 +18,7 @@ Fluid2D shares the GPU Particle workspace but simulates grid cells rather than i
 
 ## Make a water or fire effect
 
-1. Add **GPU Particle**, open its workspace and click **Use Fluid2D**.
+1. Add a **Fluid 2D** node and open its workspace. A Fluid 2D node always simulates a fluid; GPU particles are a separate **GPU Particle** node.
 2. Select **Simulation model / preset**. Changing model loads that preset's settings and clears its previous force nodes; Undo restores them.
 3. Adjust the grid, domain, source and model settings. Start with a small grid. Source coordinates are normalized; radius and depth use simulation-domain distance units.
 4. Leave **Output plane: Auto / On / Off** at Auto to use the dedicated renderer. For a continuous root effect, disable **End automatically when idle**. A Spawnable template needs a Spawn Signal and an appropriate **Life Time**.
@@ -63,8 +63,8 @@ Resources appear before the passes. Seven Float4 buffers hold velocity, scratch 
 | `DyeOutput` | RGBA16Float | Premultiplied display RGB and opacity |
 | `ColorOutput` | RGBA16Float | Straight display RGB and opacity, for ordinary Sprite / Flexible Plane inputs |
 | `FieldOutput` | RGBA32Float | RG = cell-centered local velocity; B = smoke density, water fraction or shallow-water depth; A = combustion temperature, otherwise zero |
-| `VelocityOutput` | View of `FieldOutput` | Raw RG velocity; no extra allocation |
-| `DensityOutput` | View of `FieldOutput` | B density/depth and A temperature; no extra allocation |
+
+`FieldOutput` also publishes the node's **fields**: Velocity (RG, m/s along the fluid plane), Density (B) and Temperature (A). GPU particles read them by name; see [Drive another GPU particle system](#drive-another-gpu-particle-system).
 
 Owned storage is **144 bytes per cell**, before meshes, particle consumers and driver overhead: 2.25 MiB at 128×128 or 144 MiB at 1024×1024. Independent effect/scope instances own independent storage. Stopping a producer invalidates borrowed output textures; queued GPU work retains its required resources until retirement.
 
@@ -102,16 +102,23 @@ A draw consuming display color suppresses the automatic producer plane unless ex
 
 Try the ready-to-edit [Fluid2D velocity and GPU particle sample](gpu-particles.md#gpu-fluid-velocity).
 
-Add a Flow Map resource to a GPU particle container in the same scope. Select its generated producer and `VelocityOutput` or `DensityOutput`. The editor selects matching **raw velocity / density** encoding and **generated-plane** coordinates. Static flow maps keep their previous signed-normalized decoding and world bounds.
+A **field** is spatial data with a meaning and a unit, such as fluid velocity or density. A Fluid 2D node provides three fields; a GPU Particle node reads them directly. No Flow Map or texture binding is involved.
 
-`sampleFlowMap("field", @Position)` maps the particle position into the producer plane and clamps outside the domain. Raw velocity is transformed into the particle simulation space; density sampling returns density/depth and temperature. For example:
+1. Put a Fluid 2D node and a GPU Particle node in the same scope. No graph wire is needed.
+2. Open the GPU Particle workspace. In the inspector's **Fields** section, select the Fluid 2D node as **Provider**, select **Velocity (m/s, along the fluid plane)**, **Density / water depth** or **Temperature**, enter a name and click **Add field**.
+3. Choose **Outside the area**: **Use the nearest edge value**, **Zero** or **Default value**. This decides what particles outside the fluid domain read.
+4. In a kernel, add **Sample Field** and select the field, or write `sampleField("name", @Position)`. **Field Inside** returns whether the position lies inside the provider's area.
 
 ```text
-@Velocity = sampleFlowMap("velocity", @Position);
-@Alive = greaterthan(sampleFlowMap("density", @Position).x, .01);
+@Velocity = sampleField("velocity", @Position);
+@Alive = greaterthan(sampleField("density", @Position), .01);
 ```
 
-Use the density result with random candidate positions, comparisons and existing math to author spawn masks or probabilities. This is explicit GPU sampling, not automatic density-weighted emission. Producers execute before consumers. Parent/child resource sharing and implicit same-frame cycles are unsupported. A connected Draw Matrix is a world-space override; generated-plane sampling requires invertible producer and consumer transforms.
+Velocity is a Vector3 in the particle simulation space: the solver's in-plane velocity is mapped along the producer plane. Density and temperature are scalars. The editor checks that each field agrees with its provider output (meaning, unit and value type), renames Sample Field nodes when a field is renamed, and refuses to remove a field that a kernel still reads. Fields support Undo/Redo, project save/load and copy/paste with their provider.
+
+Fields currently run on Unreal. Unity and Godot reject programs that sample fields with an explicit message instead of falling back. Flow Map resources remain for static signed-normalized textures with world bounds.
+
+Use the density result with random candidate positions, comparisons and existing math to author spawn masks or probabilities. This is explicit GPU sampling, not automatic density-weighted emission. Providers execute before consumers in the same frame; nothing is read back to the CPU. Parent/child sharing and same-frame cycles are unsupported. A connected Draw Matrix is a world-space override; field sampling requires invertible producer and consumer transforms.
 
 ## Build cell forces
 

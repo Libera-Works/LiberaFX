@@ -57,6 +57,16 @@ struct FLibraGpuTextureBinding
     UPROPERTY()
     bool bGeneratedPlaneCoordinates = false;
 
+    // Field2D slot (#82): samples its provider's FieldOutput on the producer plane.
+    UPROPERTY()
+    bool bField = false;
+    // Channel | outOfBounds << 4 | nearest << 8, identical to the packet's Integer0.
+    UPROPERTY()
+    uint32 FieldEncoding = 0;
+    // Components of the sampled value (1 scalar, 2 in-plane vector, 3 vector on the plane).
+    UPROPERTY()
+    uint32 FieldComponents = 0;
+
     UPROPERTY()
     FString GeneratedProducerNodeId;
 

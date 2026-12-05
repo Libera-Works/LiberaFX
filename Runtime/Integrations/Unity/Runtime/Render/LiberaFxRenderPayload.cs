@@ -614,9 +614,7 @@ namespace LiberaFx.Unity
             ValidateGpuTextures(packageMetadata, configured.textures, nodeId, generatedIds);
             foreach (var reference in generated)
                 if (!packageMetadata.resources.Any(resource => resource.id == reference.resourceId &&
-                    ((reference.outputId == "DyeOutput" || reference.outputId == "ColorOutput" || reference.outputId == "FieldOutput") && resource.kind == "Texture2D" ||
-                     reference.outputId == "VelocityOutput" && resource.kind == "FlowMap2D" && resource.flowMap?.encoding == "FloatVelocity" ||
-                     reference.outputId == "DensityOutput" && resource.kind == "FlowMap2D" && resource.flowMap?.encoding == "FloatDensity")))
+                    (reference.outputId == "DyeOutput" || reference.outputId == "ColorOutput" || reference.outputId == "FieldOutput") && resource.kind == "Texture2D"))
                     throw new InvalidOperationException("Generated output does not match the declared texture/sampling encoding: " + reference.resourceId);
             var renderBindings = program.unreal.rendererBindings ?? Array.Empty<LiberaFxGpuRendererBinding>();
             if (program.unreal.rendererBindingsVersion == 5)

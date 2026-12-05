@@ -148,22 +148,23 @@ share the same name, so use the connections and types above to identify them.
 ### Fluid2D velocity: carry particles with the solver
 
 1. Open `Assets/Samples/GpuFluidVelocity.lfxproj` and save a separate copy.
-   The main graph contains `Fluid2D velocity source` and `Particles following
-   fluid` in the same scope. No graph wire is needed: the generated resource
-   binding is stored on the particle container.
-2. Open `Particles following fluid`. In its flow settings, `fluidVelocity` is a
-   FlowMap bound to the fluid node's `VelocityOutput`, using raw velocity and
-   generated-plane coordinates. The fluid solver runs before the consumer.
-   To rebind it, use **Generated output in this scope**, select the fluid node
-   and `VelocityOutput`, then **Use generated output**.
+   The main graph contains the `Fluid 2D smoke` node and `Particles following
+   fluid` in the same scope. No graph wire is needed: the particles declare
+   the fluid's fields.
+2. Open `Particles following fluid`. In the inspector's **Fields** section, `velocity` and
+   `density` read the `Fluid 2D smoke` node's Velocity and Density fields,
+   reading zero outside the fluid area. The fluid solver runs before the
+   particles in the same frame.
 3. Open **Update → Open kernel** and inspect the **Kernel Graph**.
-   `Read Attribute · Position` connects to `Flow Map · fluidVelocity`, which
+   `Read Attribute · Position` connects to `Sample Field · velocity`, which
    reads the fluid velocity at the particle's position. Its output is written
    to `Velocity` and also multiplied by `Read Uniform · Delta Time (deltaTime)`
-   to advance Position. Spawn places particles near the smoke source, with
-   capacity `2048`, `100` per second and a `4`-second lifetime.
+   to advance Position. `Sample Field · density` raises the particle's opacity
+   where the smoke is dense. Spawn places particles near the smoke source,
+   with capacity `2048`, `100` per second and a `4`-second lifetime.
 4. Connect a compatible engine, set preview to `60` FPS and `0–600`, and play.
-   The intended result is yellow particles carried by the smoke velocity.
+   The intended result is yellow particles carried by the smoke velocity and
+   glowing brighter in dense smoke. Fields currently play on Unreal.
    The 64 × 64 fluid's output plane is off so the particles are easier to
    see; simulation still runs. Turn **Output plane: Auto / On / Off** on in
    the fluid workspace to compare with the smoke.
@@ -172,15 +173,16 @@ To make the particles follow the flow more slowly, change the Update graph.
 Drag from an output pin to an input pin to connect nodes.
 
 1. Press `Space` or right-click inside the kernel canvas to add a `Mul` node (`Vector3`). Select the `Constant : Vector3` connected to the new Mul's B and edit its `X / Y / Z` components in the **Inspector** panel (`0.5, 0.5, 0.5`).
-2. Connect the output of `Flow Map · fluidVelocity` to input A of the new `Mul : Vector3`. This replaces the existing connection to A.
+2. Connect the output of `Sample Field · velocity` to input A of the new `Mul : Vector3`. This replaces the existing connection to A.
 3. Connect the new Mul's output to input A of the existing `Mul : Vector3` that multiplies by time (its B is wired from **Stage Input** → `DeltaTime`).
 4. Wire the new Mul's output directly to **Stage Output** → `Velocity`. The same multiplier now applies to both the velocity output and the calculation that advances Position.
 5. Use **Compile** to check diagnostics, restart preview and compare. The yellow particles should follow the fluid more slowly than before.
 
-Outside the producer domain, sampling clamps to its edge. Both transforms
+Outside the fluid area these fields read zero; change **Outside the area**
+in the inspector's **Fields** section to clamp to the edge instead. Both transforms
 must be invertible; moving the producer and consumer apart changes the sampled
 region. Parent/child resource sharing and same-frame cycles are unsupported.
-For density sampling and other output details, see
+For field details, see
 [Fluid2D: Drive another GPU particle system](fluid-2d.md#drive-another-gpu-particle-system).
 
 ## Open the particle program

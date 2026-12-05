@@ -94,15 +94,16 @@ namespace LiberaFx.Unity
             var resourceShaderNames = new HashSet<string>(StringComparer.Ordinal);
             foreach (var r in m.resources)
             {
+                if (r != null && r.kind == "Field2D")
+                    throw new NotSupportedException("Fields (Sample Field / Field Inside) run on the Unreal GPU backend first; Unity does not support them yet.");
                 if (r == null || string.IsNullOrEmpty(r.id) ||
                     (r.kind != "Texture2D" && r.kind != "FlowMap2D") ||
                     string.IsNullOrEmpty(r.shaderName) || !resourceShaderNames.Add(r.shaderName) || resources.ContainsKey(r.id))
                     throw new ArgumentException("GPU resources must be uniquely identified Texture2D or FlowMap2D declarations.");
                 if (r.kind == "FlowMap2D")
                 {
-                    if (r.flowMap == null || r.flowMap.coordinates != null && r.flowMap.coordinates != "" && r.flowMap.coordinates != "WorldBounds" && r.flowMap.coordinates != "GeneratedPlane" ||
-                        r.flowMap.encoding != null && r.flowMap.encoding != "" && r.flowMap.encoding != "SignedNormalized" &&
-                        r.flowMap.encoding != "FloatVelocity" && r.flowMap.encoding != "FloatDensity" ||
+                    if (r.flowMap == null || r.flowMap.coordinates != null && r.flowMap.coordinates != "" && r.flowMap.coordinates != "WorldBounds" ||
+                        r.flowMap.encoding != null && r.flowMap.encoding != "" && r.flowMap.encoding != "SignedNormalized" ||
                         !ValidAxis(r.flowMap.axisU) || !ValidAxis(r.flowMap.axisV) ||
                         r.flowMap.axisU == r.flowMap.axisV ||
                         !Finite(r.flowMap.worldMinimumU) || !Finite(r.flowMap.worldMaximumU) ||

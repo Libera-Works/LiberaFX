@@ -111,7 +111,7 @@ namespace LiberaFx.Unity
                                 !LiberaFxUnityBindingLookup.TryCanonicalGuid(producer, out var producerId) ||
                                 !Guid.TryParse(producerId, out var guid) || guid == Guid.Empty ||
                                 !(Required(reference, "outputId") is string output) ||
-                                output != "DyeOutput" && output != "ColorOutput" && output != "FieldOutput" && output != "VelocityOutput" && output != "DensityOutput")
+                                output != "DyeOutput" && output != "ColorOutput" && output != "FieldOutput")
                                 throw new InvalidOperationException("Invalid generated texture reference.");
                             bindings.Add(new LiberaFxGeneratedGpuResource { resourceId = pair.Key, producerNodeId = producerId, outputId = output });
                         }
