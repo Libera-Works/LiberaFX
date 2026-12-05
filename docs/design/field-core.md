@@ -4,6 +4,8 @@
 
 この文書は別の PC から再開するための設計記録であり、実装の完了を意味しない。各項目は実装・検証の証拠を確認してから完了にする。
 
+> **2026-12-06:** M1–M3 を土台に、Field をエフェクトをまたぐ世界の層へ広げる設計を [world-layers.md](world-layers.md) にまとめた。M4 以降はそちらのマイルストーン（W6 など）に引き継ぐ。
+
 ## 1. 決定事項（2026-12-05 合意）
 
 1. **Field をコア機能として新設する。** Field は意味（semantic）・値の型・単位・座標空間・領域・サンプリング・範囲外の扱い・時間・提供元を持つ空間データであり、Texture / Flow Map / Buffer の別名ではない。安定 ID で参照する。
@@ -62,7 +64,7 @@ Field の値は意味論で定義し、保持形式（2D テクスチャー、�
 - [x] **M1 Core 契約:** Field 記述子・検証（C#）、ネイティブ CPU Field Core（2D 格子と解析的 Field のサンプル、範囲外、診断）とテスト。
 - [x] **M2 Fluid の統合:** Fluid 2D ノード（Fluid モードからの移動）、GPU `Sample Field` / `Field Inside`、Flow Map の Fluid 経路の廃止、Undo / 保存 / MCP、パッケージの Field 表、Unreal ランタイム（Unreal でのビルドと実機確認は未実施）。Texture Field（静的 Flow Map の置き換え）は後回し。
 - [x] **M3 Ribbon Field（CPU）:** Ribbon の空間表現と CPU Spatial Query（加速構造・予算）、Ribbon Field 提供元、CPU Particle の `Sample Field`、「Ribbon の近くの粒子が発光する」サンプル。
-- [ ] **M4 Ribbon Field（GPU）:** Ribbon セグメントを GPU に渡し、GPU Particle が読み戻しなしで近接を読む。
+- [ ] **M4 Ribbon Field（GPU）:**（world-layers.md の W6 に吸収） Ribbon セグメントを GPU に渡し、GPU Particle が読み戻しなしで近接を読む。
 - [ ] **M5 仕上げ:** 日英ドキュメント、デバッグ表示（領域・影響範囲）、Unity / Godot 対応。
 
 ## 7. 進捗メモ
@@ -70,4 +72,4 @@ Field の値は意味論で定義し、保持形式（2D テクスチャー、�
 - M1（2026-12-05）: ネイティブ `Runtime/include/liberafx/LbField.h` / `Runtime/Core/LbField.cpp`（記述子検証、2D 格子サンプル、Polyline 近接インデックスと予算）と `Runtime/tests/FieldTests.cpp`。C# 契約 `Gpu/LibraGpu.Core/Fields/FieldContract.cs`（列挙値はネイティブと一致、Fluid 2D / Ribbon 近接の提供元出力表）と `Gpu/LibraGpu.Core.Tests/FieldContractTests.cs`。エンジン側の変更はまだない。
 - M2（2026-12-05）: GPU プログラムの `Fields`（`FieldDescriptor` の一覧）は作成済みリソースの後ろのテクスチャースロットを `Field2D` として使う（`Gpu/LibraGpu.Core/Fields/GpuFieldSlots.cs`）。命令 `SampleField`（52）/ `FieldInside`（53）: `Aux` = スロット、`Integer0` = チャンネル | 範囲外 << 4 | Nearest << 8、即値 = 既定値。配信では各 Field を `FieldOutput` の生成バインドにし、既存の FieldMappings（行 0/1 = UV、行 2/3 = 平面の軸、W = 格子解像度）で平面へ写す。エディターは `Fluid2D` ノード種別と `field-add` / `field-update` / `field-remove` 編集。Unity / Godot は Field2D を明示的に拒否する。旧 `VelocityOutput` / `DensityOutput` と `FloatVelocity` / `GeneratedPlane` は削除。
 - M3（2026-12-05）: CPU ノード `CpuParticleRibbonField`（作成用、名前で別の CPU Particle システムを指定）を、隠しノード `CpuParticleRibbonFieldScalar`（命令 0x6E、入力 = 結果の種類・元システムのペイロード順・半径、各入力は 4 レーン間隔）へ変換する。ネイティブは Field を使うワールドでだけ、各フレームの開始時（どのシステムも tick する前）に全システムの粒子を誕生順の Polyline（ID の欠けで分割）にして `field::PolylineIndex` を作る。問い合わせはセグメント 4,096 個までで、超えると失敗する。サンプル `CpuRibbonGlow` とネイティブ実行テスト `Tests/RibbonFieldTests.cs`。CPU Ribbon の通常描画出力は実験的なため、サンプルのリボン側は粒子の流れで描く。
-- 次は M4: GPU の Ribbon Field（読み戻しなし）。
+- 次は [world-layers.md](world-layers.md) のマイルストーン（S1 / W1 から）。
