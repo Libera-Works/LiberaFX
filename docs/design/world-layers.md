@@ -437,6 +437,31 @@ VFX で一番重いのはたいていピクセルの重ね塗りなので、少�
 
 LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えないときの間引き、C3 の領域ごとの距離による間引き）と、作る人が決める部分（品質の段階、距離ごとの発生量、遠くでは止めるシステム、簡易なマテリアル）。後者は別の設計メモで扱う。品質の段階は、エンジンから渡される `HostQualityTier`（Low〜Cinematic）とその比較がすでにある。距離による LOD は今のコードにまだない（2026-12-06 確認）。
 
+## 14.1 W6 の設計（GPU、2026-12-06 決定）
+
+順番は W6-1 → W6-2 → W6-3。新しく書く GPU のシェーダーはシェーダー SDK（shader-sdk.md）のポータブルなソースで書き、Unreal 用を生成する。Unity / Godot は W8 で生成するだけにする。
+
+**W6-1 GPU パーティクルが世界の Field を読む（field-core.md の M4 を含む）**
+
+- 集めるのは今と同じ CPU 側。フレームの最初に `world_field::Frame` が全エフェクトのソース（CPU パーティクル、Attractor）を集め、読む側ごとにバインドする。GPU パーティクルを持つエフェクトも読む側になる。
+- Field 表はエフェクトごとに 1 つ（今は CPU パッケージ v6 の中）。GPU パーティクルだけのエフェクトでも Field 表が届くように、システム 0 個の CPU パッケージを出す。
+- バインドの結果（点と一様グリッド、リボンの折れ線、Attractor、記憶）を GPU 向けの平らな配列に詰める（`world_field::pack`）。ホストは `SpawnableHost::worldFieldGpuData` で、フレームごとに読む側の配列を返す。位置はすべてワールド空間で、エフェクトとワールドの行列も入れる。
+- Unreal はホストの advance の後に配列を `ByteAddressBuffer` で上げ、GPU パーティクルのインタープリターに渡す。
+- インタープリターの新しい命令 54 World Field（aux = Field 表の番号、integer = 出力の種類）。出力は CPU の World Field と同じ（Influence、Inside、Distance、Count、Direction、Nearest Point、Force、Along、Tangent、Captured …）。粒子の位置はシミュレーション空間なので、エンジンがシミュレーション空間 → ワールドの行列を渡す。
+- サンプリングは SDK のモジュール `WorldField`（`WorldField.lsl`）に 1 回だけ書き、インタープリターがそれを含める。CPU の `world_field::sample` と同じ計算にし、同じ点で CPU と GPU の値が一致することをテストで確かめる（§10 の適合テストの最初の例）。
+- 作る側: GPU パーティクルの DSL `worldField("Pull", position)` と GPU のノード World Field。Field 名は Field 表の番号に下ろす。
+- 上限: Field ごとのソース数（`maxSources`）はそのまま。リボンの近接は GPU でもグリッドで探し、1 回の問い合わせで見るセグメント数に上限を設ける。
+
+**W6-2 GPU パーティクルをトポロジーのソースにする**
+
+- Topology の Source に GPU パーティクルシステムの Source 名を入れられるようにし、Ribbon Draw が描く。Trail / Chain / Radial の規則を GPU の計算パスで作り（SDK のモジュール）、頂点と添字を GPU 上に書いて、インダイレクト描画で 1 回で描く。CPU は読まない。
+- 今の実験的な GPU リボン（`LibraGpuTrailRibbon` / `OrderedRibbon` / `TopologyGraph` などの手書き usf、GPU リボンの下書きと書き出し、プロパティの GPU リボン欄）は、置き換えたあとで消す。
+
+**W6-3 GPU パーティクルを Field に集める（条件付きの読み戻し、§11）**
+
+- Collect Libra Particles が GPU パーティクルのシステムも集める。GPU 上で粗いグリッドの個数・代表点に縮めてから、非同期で読み戻す（2〜3 フレーム遅れ）。
+- エディターでは、収集ノードに「GPU 読み戻し」のバッジ（遅れのフレーム数と転送量の目安）を出す。
+
 ## 15. 未決事項
 
 - 同じタグの Field が複数あるときの既定の合成方法（加算 / 最大 / 最寄り）。
