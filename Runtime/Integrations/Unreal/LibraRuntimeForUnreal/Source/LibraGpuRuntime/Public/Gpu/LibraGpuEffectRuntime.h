@@ -99,6 +99,9 @@ public:
     // the outputs back to Unreal space. Without it, effect space is Unreal world space.
     bool SetRenderBasis(const liberafx::CoordinateBasis& basis);
     bool SetEmitterTransform(const FMatrix44f& matrix);
+    // W6-1: the effect's World Field bindings packed for the GPU (world_field::pack layout),
+    // as of the native advance that precedes this tick. Null or empty clears them.
+    void SetWorldFieldData(const uint32* words, int32 count);
     void QueueBurst(uint32 count);
     void ClearPendingBursts();
     bool SetProceduralMaterial(const FLibraProceduralMaterialBinding& binding, const FString& flowId = FString());
@@ -116,6 +119,9 @@ public:
 #if !UE_BUILD_SHIPPING
     // Explicit development-only diagnostic; never used by gameplay rendering.
     bool VerifyGpuSmoke(FString& report);
+    // Tests: copies the first `count` 80-byte particles (position/age, velocity/lifetime,
+    // color, size/rotation, seed/alive) of the live buffer to the CPU.
+    bool ReadParticlesForTest(int32 count, TArray<uint8>& bytes, FString& report);
     bool VerifyGeneratedTextureFramebuffer(FString& report);
     bool VerifyFluid2DReadback(TArray<FLinearColor>& pixels, FString& report);
     bool VerifyFluid2DSettings(uint32 width, uint32 height, uint32 pressureIterations);
@@ -165,6 +171,7 @@ private:
     uint32 PendingBurst = 0;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
+    TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFieldData;
     FMatrix44f AuthoredDrawTransform = FMatrix44f::Identity;
     bool bHasDrawTransform = false;
     bool bCanonicalSimulation = false;

@@ -6,7 +6,7 @@ public enum TypePolicy
 {
     Literal, Attribute, Uniform, ArithmeticBroadcast, FloatUnary, VectorUnary, Length, Compose, Select, Random, Component,
     NumericUnary, FloatBroadcast, Dot, Cross, Distance, Remap, GradientNoise, FractalNoise, FlowMapSample, ScalarComparison, Identity,
-    ReadById, ReadByIdFound, EmitterShape, FieldSample
+    ReadById, ReadByIdFound, EmitterShape, FieldSample, WorldField
 }
 public sealed record GpuInputDescriptor(string Id, GpuType DefaultType, IReadOnlyList<double> DefaultValue,
     bool OptionalInDsl = false, double? Minimum = null, double? Maximum = null);
@@ -53,8 +53,8 @@ public static class GpuOperationRegistry
         if (d.Op is GpuOp.Div or GpuOp.Mod or GpuOp.Pow) inputs = [Input("a", GpuType.Float), Input("b", GpuType.Float, 1)];
         return d with
         {
-            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", GpuOp.EmitterBox => "Emitter Box", GpuOp.EmitterSphere => "Emitter Sphere", GpuOp.EmitterCircle => "Emitter Circle", GpuOp.SampleField => "Sample Field", GpuOp.FieldInside => "Field Inside", _ => d.Op.ToString() },
-            DslName = d.Op switch { GpuOp.SampleFlowMap => "sampleFlowMap", GpuOp.SampleField => "sampleField", GpuOp.FieldInside => "fieldInside", _ => d.Op.ToString().ToLowerInvariant() },
+            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", GpuOp.EmitterBox => "Emitter Box", GpuOp.EmitterSphere => "Emitter Sphere", GpuOp.EmitterCircle => "Emitter Circle", GpuOp.SampleField => "Sample Field", GpuOp.FieldInside => "Field Inside", GpuOp.WorldField => "World Field", _ => d.Op.ToString() },
+            DslName = d.Op switch { GpuOp.SampleFlowMap => "sampleFlowMap", GpuOp.SampleField => "sampleField", GpuOp.FieldInside => "fieldInside", GpuOp.WorldField => "worldField", _ => d.Op.ToString().ToLowerInvariant() },
             Inputs = Array.AsReadOnly(inputs)
         };
     }
@@ -93,7 +93,8 @@ public static class GpuOperationRegistry
             new(GpuOp.EmitterSphere,1,1,TypePolicy.EmitterShape),
             new(GpuOp.EmitterCircle,1,1,TypePolicy.EmitterShape),
             new(GpuOp.SampleField,1,1,TypePolicy.FieldSample),
-            new(GpuOp.FieldInside,1,1,TypePolicy.FieldSample)
+            new(GpuOp.FieldInside,1,1,TypePolicy.FieldSample),
+            new(GpuOp.WorldField,1,1,TypePolicy.WorldField)
         }.Select(Describe).ToDictionary(x => x.Op));
 
     public static bool TryInferType(GpuOp op, IReadOnlyList<GpuType> inputs, out GpuType result)
@@ -102,6 +103,7 @@ public static class GpuOperationRegistry
         if (!Operations.TryGetValue(op, out var d) || inputs is null || inputs.Count < d.MinInputs || inputs.Count > d.MaxInputs ||
             inputs.Any(t => !Enum.IsDefined(t) || t == GpuType.Quaternion)) return false;
         if (d.Policy is TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.ReadById) return false;
+        if (d.Policy == TypePolicy.WorldField) return false; // the type comes from the selected output
         if (d.Policy == TypePolicy.FieldSample)
         {
             // A sampled value's type comes from the field declaration; only the inside flag is fixed.
@@ -152,6 +154,7 @@ public static class GpuOperationRegistry
             TypePolicy.ReadById => inputs.Count == 1 && IsIdInput(inputs[0]),
             TypePolicy.ReadByIdFound => result == GpuType.Bool && inputs.Count == 1 && IsIdInput(inputs[0]),
             TypePolicy.FieldSample => inputs[0] == GpuType.Float3 && (op == GpuOp.FieldInside ? result == GpuType.Bool : Float(result)),
+            TypePolicy.WorldField => inputs[0] == GpuType.Float3 && result is GpuType.Float or GpuType.Float3,
             TypePolicy.EmitterShape => result == GpuType.Float3 && inputs.Count == 1 &&
                 inputs[0] == (op == GpuOp.EmitterBox ? GpuType.Float3 : GpuType.Float),
             _ => false

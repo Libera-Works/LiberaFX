@@ -452,6 +452,15 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 - 作る側: GPU パーティクルの DSL `worldField("Pull", position)` と GPU のノード World Field。Field 名は Field 表の番号に下ろす。
 - 上限: Field ごとのソース数（`maxSources`）はそのまま。リボンの近接は GPU でもグリッドで探し、1 回の問い合わせで見るセグメント数に上限を設ける。
 
+**W6-1 の進み具合（2026-12-06、Unreal で完了）**
+
+- ネイティブ: `world_field::pack`（配列の並びは `LbWorldField.h` に書いた）、`PolylineIndex::exportGrid`、CPU パッケージ v7（Field ごとのフラグ。bit 0 = GPU パーティクルが読む）。フラグの立った Field を持つ CPU の世界は、バインドのたびに詰める。`SpawnableHost::worldFieldGpuData` と C ABI `libra_spawnable_host_world_field_gpu_data`（W8 の Unity / Godot 用）。システム 0 個の CPU パッケージでも集めて詰める。
+- C#: GPU の命令 `WorldField`（54）、DSL `worldField("Field:output", position)`（出力を省くと Influence）、`GpuProgram.WorldFields`（エフェクトの Field 表。コンパイル時に `GpuWorldFieldBinding` が入れ、読む Field に GPU フラグを立てる）。Field 表に無い名前はエラー。World Field を読む GPU プログラムは Unreal だけで動く（Unity / Godot は読み込み時に断る）。GPU ワークスペースでノードを追加し、インスペクターで Field と出力を選べる。
+- シェーダー: SDK のモジュール `Runtime/Shared/Shaders/WorldField/`（`material` プロファイルの関数ライブラリ）から `LibraWorldField.ush` を生成し、インタープリターが含める。インタープリターはテクスチャの SRV が SM5 の上限の 64 に達しているので、データは読むだけの UAV で渡し、語数は定数で渡す（`GetDimensions` は使わない）。
+- 粒子の位置はエフェクト空間として読む（Draw Matrix をつながない GPU パーティクルはエフェクト空間でシミュレーションする）。Draw Matrix をつないだ GPU パーティクルの空間の変換は、W6-2 で決める。
+- 確認: Unreal の実 RHI で `Libra.Runtime.WorldField` に GPU パーティクルを足し、原点の GPU 粒子と CPU 粒子が同じ Ki の値（Influence 0.111、Inside 1、Distance 4、Count 1、Nearest x 4）になることを確かめた。`Libra.GPU` の失敗 7 件は変更前の HEAD でも同じだった。
+- ついでに直したもの: ルートで GPU ワークスペースを編集すると Field / Topology のレイヤーが落ちていた（インライン編集の経路に `KeepLayers` が無かった）。
+
 **W6-2 GPU パーティクルをトポロジーのソースにする**
 
 - Topology の Source に GPU パーティクルシステムの Source 名を入れられるようにし、Ribbon Draw が描く。Trail / Chain / Radial の規則を GPU の計算パスで作り（SDK のモジュール）、頂点と添字を GPU 上に書いて、インダイレクト描画で 1 回で描く。CPU は読まない。

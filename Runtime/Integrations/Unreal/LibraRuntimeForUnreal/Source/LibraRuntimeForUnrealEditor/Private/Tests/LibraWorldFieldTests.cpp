@@ -4,6 +4,9 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "LibraGpuEffectRuntime.h"
+#include "RHIGlobals.h"
+#include "UObject/UObjectHash.h"
 #include "LibraSpawnableAsset.h"
 #include "LibraSpawnableComponent.h"
 #include "Materials/Material.h"
@@ -55,6 +58,8 @@ bool FLibraWorldFieldTest::RunTest(const FString &)
         {
             return false;
         }
+        // Root GPU particles (the Crystal's, W6-1) need a manually ended root, as in the GPU fixture test.
+        bytes[24] = 0;
         fixtures[i].Package = NewObject<ULibraSpawnableAsset>();
         if (!TestEqual(TEXT("Accept package"), fixtures[i].Package->SetPackageBytes(bytes), ELibraRuntimeResult::Ok))
         {
@@ -174,6 +179,53 @@ bool FLibraWorldFieldTest::RunTest(const FString &)
     TestTrue(TEXT("Near Aura particle is pulled with weight 0.6"),
              closeTo(closer.X, -1.2) && closeTo(closer.Y, 0) && closeTo(closer.W, .6));
     TestTrue(TEXT("Far Aura particle is pulled with weight 0.5"), closeTo(farther.X, -1) && closeTo(farther.W, .5));
+
+    // W6-1: the Crystal's GPU particle (effect origin) reads Ki on the GPU through the packed
+    // bindings and writes the same influence, inside, distance and count; Size.x = nearest x.
+    if (!GUsingNullRHI)
+    {
+        TArray<UObject *> objects;
+        GetObjectsWithOuter(fixtures[0].Effect->GetOwner(), objects, false);
+        ULibraGpuEffectRuntime *gpu = nullptr;
+        for (auto *object : objects)
+        {
+            if (auto *runtime = Cast<ULibraGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState())
+            {
+                gpu = runtime;
+            }
+        }
+        TArray<uint8> bytes;
+        FString report;
+        if (TestNotNull(TEXT("The Crystal runs its GPU particles"), gpu) &&
+            TestTrue(TEXT("GPU particle readback"), gpu->ReadParticlesForTest(4, bytes, report)))
+        {
+            auto found = false;
+            for (auto index = 0; index < 4; ++index)
+            {
+                const auto *particle = reinterpret_cast<const float *>(bytes.GetData() + index * 80);
+                uint32 alive = 0;
+                FMemory::Memcpy(&alive, bytes.GetData() + index * 80 + 68, sizeof(alive));
+                if (alive == 0)
+                {
+                    continue;
+                }
+                found = true;
+                const FVector4 gpuColor(particle[8], particle[9], particle[10], particle[11]);
+                AddInfo(FString::Printf(TEXT("GPU Ki %s, nearest x %f; CPU Ki %s"), *gpuColor.ToString(), particle[12],
+                                        *ki.ToString()));
+                const auto gpuClose = [](double value, double expected) { return FMath::Abs(value - expected) < 1e-4; };
+                TestTrue(TEXT("GPU and CPU read the same Ki"), gpuClose(gpuColor.X, ki.X) && gpuClose(gpuColor.Y, ki.Y) &&
+                                                                  gpuClose(gpuColor.Z, ki.Z) && gpuClose(gpuColor.W, ki.W));
+                TestTrue(TEXT("GPU Ki nearest point is the Aura particle at x = 4"), gpuClose(particle[12], 4));
+                break;
+            }
+            TestTrue(TEXT("A GPU particle is alive"), found);
+        }
+        else
+        {
+            AddInfo(report);
+        }
+    }
     for (auto &fixture : fixtures)
     {
         fixture.Effect->Stop();

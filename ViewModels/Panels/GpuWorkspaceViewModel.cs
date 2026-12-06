@@ -185,6 +185,11 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
                 ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Field.AddFirst"));
             type = op == GpuOp.FieldInside ? GpuType.Bool : GpuFieldSlots.ValueType(field);
         }
+        // W6-1: a Field of the effect's Field graph; it starts on the first Field's influence.
+        var worldField = op == GpuOp.WorldField
+            ? Graph.WorldFieldNames().FirstOrDefault() ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Field.WorldAddFirst"))
+            : null;
+        if (worldField is not null) type = GpuType.Float;
         if (op == GpuOp.ReadAttributeById)
         {
             var targetAttr = State.Program.Attributes.FirstOrDefault(a => a.Type == type)
@@ -198,10 +203,10 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             Attribute = op == GpuOp.ReadAttribute ? ParticleAbi.Attributes.First(a => a.Type == type).Id :
                 op == GpuOp.ReadAttributeById ? (State.Program.Attributes.FirstOrDefault(a => a.Type == type)?.Id ?? "Position") : null,
             Uniform = op == GpuOp.ReadUniform ? ParticleAbi.Uniforms.First(u => u.Value == type).Key : null,
-            ComponentIndex = op == GpuOp.Component ? 0 : null,
+            ComponentIndex = op is GpuOp.Component or GpuOp.WorldField ? 0 : null,
             Resource = op == GpuOp.SampleFlowMap
                 ? State.Program.Resources.FirstOrDefault(resource => resource.Kind == ResourceKind.FlowMap2D)?.Id
-                : op is GpuOp.SampleField or GpuOp.FieldInside ? State.Program.Fields![0].Name : null,
+                : op is GpuOp.SampleField or GpuOp.FieldInside ? State.Program.Fields![0].Name : worldField,
             Curve = op == GpuOp.FCurve ? GpuCurveData.DefaultLinear() : null,
             Inputs = descriptors.Select(_ => "").ToList()
         };

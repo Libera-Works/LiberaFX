@@ -347,6 +347,22 @@ public partial class GpuWorkspaceView : UserControl
             SelectedIndex = Math.Clamp(n.ComponentIndex ?? 0, 0, 3)
         };
         if (n.Op == GpuOp.Component) { NodeInspector.Children.Add(new TextBlock { Text = "Component" }); NodeInspector.Children.Add(component); }
+        // W6-1: World Field reads a Field of the effect's Field graph; the output decides the type.
+        var worldOutputs = GpuWorldFields.Outputs.OrderBy(pair => pair.Value).Select(pair => pair.Key).ToArray();
+        var worldFieldBox = new ComboBox { ItemsSource = vm.Graph.WorldFieldNames(), SelectedItem = n.Resource, IsEnabled = !vm.Graph.IsReadOnly };
+        var worldOutputBox = new ComboBox
+        {
+            ItemsSource = worldOutputs,
+            SelectedItem = GpuWorldFields.Outputs.FirstOrDefault(pair => pair.Value == (n.ComponentIndex ?? 0)).Key,
+            IsEnabled = !vm.Graph.IsReadOnly
+        };
+        if (n.Op == GpuOp.WorldField)
+        {
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldField") });
+            NodeInspector.Children.Add(worldFieldBox);
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldOutput") });
+            NodeInspector.Children.Add(worldOutputBox);
+        }
 
         if (n.Op == GpuOp.FCurve)
         {
@@ -419,8 +435,11 @@ public partial class GpuWorkspaceView : UserControl
         {
             var nextAttr = n.Op is GpuOp.ReadAttribute or GpuOp.ReadAttributeById ? attr.SelectedItem as string : n.Attribute;
             var nextField = n.Op is GpuOp.SampleField or GpuOp.FieldInside ? fieldBox.SelectedItem as string : null;
+            var nextSelector = n.Op == GpuOp.WorldField && worldOutputBox.SelectedItem is string output
+                ? GpuWorldFields.Outputs[output] : n.ComponentIndex;
             var nextType = n.Op == GpuOp.SampleFlowMap
                 ? n.Type
+                : n.Op == GpuOp.WorldField ? GpuWorldFields.Type(nextSelector ?? 0)
                 : n.Op == GpuOp.FieldInside ? GpuType.Bool
                 : n.Op == GpuOp.SampleField
                     ? fields.FirstOrDefault(field => field.Name == nextField) is { } chosen ? GpuFieldSlots.ValueType(chosen) : n.Type
@@ -433,8 +452,9 @@ public partial class GpuWorkspaceView : UserControl
                 Value = n.Op == GpuOp.Constant ? ReadConstantValues(nextType) : n.Value,
                 Attribute = nextAttr,
                 Uniform = n.Op == GpuOp.ReadUniform ? uniform.SelectedItem as string : n.Uniform,
-                ComponentIndex = n.Op == GpuOp.Component ? Math.Clamp(component.SelectedIndex, 0, 3) : n.ComponentIndex,
-                Resource = n.Op == GpuOp.SampleFlowMap ? flowMap.SelectedItem as string : nextField ?? n.Resource,
+                ComponentIndex = n.Op == GpuOp.Component ? Math.Clamp(component.SelectedIndex, 0, 3) : nextSelector,
+                Resource = n.Op == GpuOp.SampleFlowMap ? flowMap.SelectedItem as string
+                    : n.Op == GpuOp.WorldField ? worldFieldBox.SelectedItem as string ?? n.Resource : nextField ?? n.Resource,
                 SourceSpan = null
             };
             if (updated != n)
@@ -455,6 +475,8 @@ public partial class GpuWorkspaceView : UserControl
         flowMap.SelectionChanged += (_, _) => CommitInspector();
         fieldBox.SelectionChanged += (_, _) => CommitInspector();
         component.SelectionChanged += (_, _) => CommitInspector();
+        worldFieldBox.SelectionChanged += (_, _) => CommitInspector();
+        worldOutputBox.SelectionChanged += (_, _) => CommitInspector();
 
         for (var i = 0; i < n.Inputs.Count; i++)
         {

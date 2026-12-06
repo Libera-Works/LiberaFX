@@ -2,6 +2,7 @@
 #define LIBRA_GPU_INTERPRETER
 #include "/LibraGpu/Private/LibraGpuSupport.ush"
 #undef LIBRA_GPU_INTERPRETER
+#include "/LibraGpu/Private/LibraWorldField.ush"
 
 struct LibraParticle
 {
@@ -318,7 +319,7 @@ void LibraGpuRunParticle(uint i)
         uint4 a = LoadRegister(i, first.z);
         uint4 b = LoadRegister(i, first.w);
         uint4 c = LoadRegister(i, second.x);
-        uint4 d = op == 41 || op == 52 || op == 53 ? 0 : LoadRegister(i, dIndex);
+        uint4 d = op == 41 || op == 52 || op == 53 || op == 54 ? 0 : LoadRegister(i, dIndex);
         uint4 result = 0;
         if (op == 0) result = (type == 1 || type == 2 || type == 3) ? integer : immediate;
         else if (op == 1) result = Attribute(p, aux, i, type);
@@ -457,11 +458,11 @@ void LibraGpuRunParticle(uint i)
                 float2 uv = saturate((float2(asfloat(a)[axisU], asfloat(a)[axisV]) - bounds.xy) / bounds.zw);
                 float2 flow = SampleFlowMap(aux, uv).rg * 2.0f - 1.0f;
                 // SM5 cannot dynamically write a temporary's lanes in the instruction loop.
-                float3 vector = float3(
+                float3 flowVector = float3(
                     axisV == 0 ? flow.y : (axisU == 0 ? flow.x : 0),
                     axisV == 1 ? flow.y : (axisU == 1 ? flow.x : 0),
                     axisV == 2 ? flow.y : (axisU == 2 ? flow.x : 0));
-                result = asuint(float4(vector, 0));
+                result = asuint(float4(flowVector, 0));
             }
         }
         else if (op == 52 || op == 53)
@@ -488,6 +489,11 @@ void LibraGpuRunParticle(uint i)
                 else if (type == 5) result = asuint(float4(FieldMappings[aux * 4 + 2].xyz * sampled.r + FieldMappings[aux * 4 + 3].xyz * sampled.g, 0));
                 else result = asuint(float4(sampled.rg, 0, 0));
             }
+        }
+        else if (op == 54)
+        {
+            // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
+            result = asuint(LibraWorldFieldRead(aux, integer.x, asfloat(a.xyz)));
         }
         else if (op == 42) result.x = asfloat(a.x) > asfloat(b.x) ? 1u : 0u;
         else if (op == 43) result.x = asfloat(a.x) < asfloat(b.x) ? 1u : 0u;

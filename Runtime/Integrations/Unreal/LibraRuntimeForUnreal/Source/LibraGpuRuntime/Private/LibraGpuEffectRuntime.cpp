@@ -83,6 +83,10 @@ class FLibraGpuInterpreterCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint2>, LibraGpuExecutionTrace)
         SHADER_PARAMETER(uint32, LibraGpuTracePass)
         SHADER_PARAMETER(uint32, LibraGpuTraceCount)
+        // W6-1: the effect's World Field bindings (world_field::pack), read by op 54.
+        // A UAV: the interpreter's 64 texture SRVs are the SM5 limit.
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LibraWorldFieldData)
+        SHADER_PARAMETER(uint32, LibraWorldFieldWordCount)
         LIBRA_GPU_FLOWMAP_PARAMETER(0)
         LIBRA_GPU_FLOWMAP_PARAMETER(1)
         LIBRA_GPU_FLOWMAP_PARAMETER(2)
@@ -824,6 +828,7 @@ struct FLibraGpuFrame
     float Time = 0;
     FVector3f Position = FVector3f::ZeroVector;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
+    TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFields;
 };
 
 static bool IsFiniteAffineDrawTransform(const FMatrix44f& matrix)
@@ -1856,6 +1861,11 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
         {
             shader = TShaderMapRef<FLibraGpuInterpreterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel), permutation);
         }
+        // W6-1: one upload of the World Field bindings for every kernel this frame (a zero word when none).
+        static const uint32 noWorldFields = 0;
+        const auto worldFieldWords = frame.WorldFields ? frame.WorldFields->Num() : 0;
+        auto worldFields = CreateStructuredBuffer(graph, TEXT("LibraGpu.WorldFields"), 4, FMath::Max(worldFieldWords, 1),
+            worldFieldWords ? frame.WorldFields->GetData() : &noWorldFields, worldFieldWords ? worldFieldWords * 4 : 4);
         for (const auto& step : Flow)
         {
             if (step.Kind != TEXT("Spawn") && step.Kind != TEXT("Update")) continue;
@@ -1873,6 +1883,8 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 parameters->LibraGpuExecutionTrace = executionTrace ? graph.CreateUAV(executionTrace) : nullptr;
                 parameters->LibraGpuTracePass = executionTrace ? ++resourceOwner->ExecutionPasses : 0;
                 parameters->LibraGpuTraceCount = executionTrace && executionTrace->Desc.BytesPerElement == 8 ? executionTrace->Desc.NumElements : 0;
+                parameters->LibraWorldFieldData = graph.CreateUAV(worldFields);
+                parameters->LibraWorldFieldWordCount = uint32(worldFieldWords);
                 for (auto textureIndex = 0; textureIndex < LibraGpuFlowMapTextureCount; ++textureIndex)
                 {
                     auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;
@@ -2745,6 +2757,14 @@ bool ULibraGpuEffectRuntime::SetDynamicSpawnRate(double rate)
     return true;
 }
 
+void ULibraGpuEffectRuntime::SetWorldFieldData(const uint32* words, int32 count)
+{
+    check(IsInGameThread());
+    if (!words || count <= 0) { WorldFieldData.Reset(); return; }
+    // A fresh array per frame: the render thread keeps reading the previous one until its tick runs.
+    WorldFieldData = MakeShared<const TArray<uint32>, ESPMode::ThreadSafe>(words, count);
+}
+
 bool ULibraGpuEffectRuntime::SetEmitterTransform(const FMatrix44f& matrix)
 {
     if ((!State || !State->PrivateGpuRibbonPlayback.load()) && RejectSelectedMutation()) return false;
@@ -3220,6 +3240,7 @@ void ULibraGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     frame.Time = float(FMath::Min(Elapsed, double(MAX_flt)));
     frame.Position = position;
     frame.EmitterTransform = EmitterTransform;
+    frame.WorldFields = WorldFieldData;
     SpawnCursor = (SpawnCursor + count) % uint32(State->Capacity);
     auto state = State;
     ENQUEUE_RENDER_COMMAND(LibraGpuTick)([state, frame](FRHICommandListImmediate& commandList)
@@ -3265,6 +3286,39 @@ static bool WaitForLibraGpuReadback(FRHICommandListImmediate& commandList, FRHIG
 #include "LibraGpuRibbonPresentation.inc"
 
 #if !UE_BUILD_SHIPPING
+bool ULibraGpuEffectRuntime::ReadParticlesForTest(int32 count, TArray<uint8>& bytes, FString& report)
+{
+    bytes.Reset();
+    if (!State || GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5 || State->PrivateSelection.load())
+    {
+        report = TEXT("No playing SM5 GPU instance with a legacy particle buffer.");
+        return false;
+    }
+    auto state = State;
+    count = FMath::Clamp(count, 1, int32(state->Capacity));
+    bytes.SetNumZeroed(count * 80);
+    auto copied = false;
+    ENQUEUE_RENDER_COMMAND(LibraGpuTestParticleReadback)([state, &bytes, &copied](FRHICommandListImmediate& commandList)
+    {
+        const auto consumer = FLibraGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
+        if (!consumer || !consumer->CanSubmit() || !consumer->Owner->Particles) return;
+        FRHIGPUBufferReadback readback(TEXT("LibraGpu.TestParticles"));
+        FRDGBuilder graph(commandList);
+        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(consumer->Owner->Particles), bytes.Num());
+        graph.Execute();
+        if (!WaitForLibraGpuReadback(commandList, readback) || !consumer->IsCurrent()) return;
+        if (const auto* data = readback.Lock(bytes.Num()))
+        {
+            FMemory::Memcpy(bytes.GetData(), data, bytes.Num());
+            copied = true;
+        }
+        readback.Unlock();
+    });
+    FlushRenderingCommands();
+    if (!copied) { bytes.Reset(); report = TEXT("GPU particle readback was not available."); }
+    return copied;
+}
+
 bool ULibraGpuEffectRuntime::VerifyGpuSmoke(FString& report)
 {
     if (!State || GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)

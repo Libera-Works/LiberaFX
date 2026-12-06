@@ -454,6 +454,8 @@ internal static partial class ShaderEmitter
             GpuOp.SampleFlowMap => $"LibraGpuSampleFlowMap{(n.Type == GpuType.Float2 ? "Uv" : "World")}_{resourceIndices[n.Resource!]:D4}({a[0]})",
             GpuOp.SampleField => $"LibraGpuSampleField_{resourceIndices[n.Resource!]:D4}({a[0]})",
             GpuOp.FieldInside => $"LibraGpuFieldInside_{resourceIndices[n.Resource!]:D4}({a[0]})",
+            // W6-1: only the Unreal interpreter reads World Fields (capabilities reject generated shaders).
+            GpuOp.WorldField => $"LibraGpuWorldField({a[0]}, {n.ComponentIndex!.Value}u)",
             GpuOp.GreaterThan => $"({a[0]} > {a[1]})",
             GpuOp.LessThan => $"({a[0]} < {a[1]})",
             _ => throw new InvalidOperationException()

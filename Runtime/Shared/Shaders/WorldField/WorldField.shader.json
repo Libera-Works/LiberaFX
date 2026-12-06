@@ -1,0 +1,29 @@
+{
+  // World Fields read by GPU particles (#82 W6-1). docs/design/world-layers.md §14.1
+  "schemaVersion": 1,
+  "id": "world-field",
+  "version": 1,
+  "prefix": "LibraWorldField",
+  "source": "WorldField.lsl",
+  // The packed bindings (world_field::pack in Runtime/Core/LbWorldField.h), one uint per word.
+  "resources": [ { "name": "Data", "kind": "buffer", "type": "uint" } ],
+  // Words in Data (GetDimensions is avoided: it breaks in the SM5 path through SPIR-V).
+  "constants": [ { "name": "WordCount", "type": "uint" } ],
+  "kernels": [],
+  "profiles": {
+    // A function library included by the GPU particle interpreter (op 54).
+    "material": {
+      "backends": {
+        "unreal": {
+          "declareResources": false,
+          "before": "snippets/unreal-interpreter-before.ush",
+          "loads": { "Data": "LibraWorldFieldData[{0}]" },
+          "constants": { "WordCount": "LibraWorldFieldWordCount" }
+        }
+      },
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LibraWorldField.ush", "guard": "LIBRA_WORLD_FIELD_INCLUDED" }
+      }
+    }
+  }
+}

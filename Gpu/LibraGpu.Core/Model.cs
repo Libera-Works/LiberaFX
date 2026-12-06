@@ -19,7 +19,10 @@ public enum GpuOp
     ReadAttributeById = 46, ReadParticleFound = 47, Ease = 48,
     EmitterBox = 49, EmitterSphere = 50, EmitterCircle = 51,
     // Field Core (#82): value of a declared field at a simulation-space position, and whether it was inside the domain.
-    SampleField = 52, FieldInside = 53
+    SampleField = 52, FieldInside = 53,
+    // World Field (#82 W6-1): a Field of the effect's Field graph (Resource = Field name,
+    // ComponentIndex = output selector, as the CPU World Field) at a simulation-space position.
+    WorldField = 54
 }
 public enum KernelStage { Spawn, Update, Render }
 public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass, RenderRibbon }
@@ -47,6 +50,12 @@ public sealed record GpuProgram
     /// <summary>Fields this program samples (#82). Each occupies a texture slot after <see cref="Resources"/>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<Fields.FieldDescriptor>? Fields { get; init; }
+    /// <summary>
+    /// The effect's Field table (#82 W6-1), set when the effect is compiled: World Field reads lower
+    /// to an index in it. Null while authoring (reads then index the Fields they use, in order).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? WorldFields { get; init; }
     public List<KernelGraph> Kernels { get; init; } = [];
     public List<FlowStep> Flow { get; init; } = [];
 }

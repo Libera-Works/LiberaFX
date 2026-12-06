@@ -251,6 +251,12 @@ LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_partic
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_field_read(
     LibraSpawnableHostHandle host, uint32_t field, uint32_t first, LibraCpuParticleSnapshot* out,
     uint32_t capacity, uint32_t* written);
+/* W6-1: the root effect's World Field bindings packed for GPU particles
+   (world_field::pack layout) as of the last advance. Copies min(capacity, words)
+   words to out (out may be null when capacity is 0); *words is the full size,
+   0 when no Field is read by GPU particles. */
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_world_field_gpu_data(
+    LibraSpawnableHostHandle host, uint32_t* out, uint32_t capacity, uint32_t* words);
 /* Optional animation timing. The existing 80-byte particle snapshot is unchanged.
    A zero container UUID and instanceId=0 select the root effect. */
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_timing(

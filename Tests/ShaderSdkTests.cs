@@ -19,7 +19,13 @@ internal static class ShaderSdkTests
         var root = RepositoryRoot();
         var modules = ShaderModule.LoadAll(Path.Combine(root, "Runtime/Shared/Shaders"));
         var shaders = ShaderGenerator.Generate(modules, BuiltInShaderBackends.CreateRegistry());
-        Require(shaders.Count == 6, $"The procedural module has 6 outputs (got {shaders.Count}).");
+        Require(shaders.Count(item => item.Module.Id == "procedural") == 6, "The procedural module has 6 outputs.");
+        // W6-1: the World Field library, Unreal first (Unity and Godot come with W8).
+        var worldField = shaders.Where(item => item.Module.Id == "world-field").ToArray();
+        Require(worldField.Length == 1 && worldField[0].Backend.Id == "unreal" && worldField[0].Profile == ShaderProfiles.Material &&
+            worldField[0].Output.Content.Contains("float4 LibraWorldFieldRead(uint field, uint selector, float3 effectPosition)", StringComparison.Ordinal) &&
+            !worldField[0].Output.Content.Contains("GetDimensions", StringComparison.Ordinal),
+            "The World Field module is one Unreal function library, with no GetDimensions.");
         foreach (var shader in shaders)
         {
             var name = $"{shader.Backend.Id}/{shader.Profile}";
@@ -28,12 +34,12 @@ internal static class ShaderSdkTests
             if (shader.Backend.Id == "godot")
                 Require(!Regex.IsMatch(shader.Output.Content, @"\b(float[234]|int[234]|uint[234]|lerp|frac)\b|\[unroll\]|\[loop\]"), $"{name} is GLSL, not HLSL.");
         }
-        var godotCompute = shaders.Single(item => item.Backend.Id == "godot" && item.Profile == ShaderProfiles.Compute);
+        var godotCompute = shaders.Single(item => item.Backend.Id == "godot" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");
         Require(godotCompute.Output.Bindings.Where(item => item.Slot >= 0).Select(item => (item.Name, item.Slot)).SequenceEqual(
             [("Operations", 0), ("Output", 1), ("Texture0", 2), ("Texture1", 3), ("Texture2", 4), ("Texture3", 5)]),
             "Godot binds the procedural resources by number in declaration order.");
         Require(godotCompute.Output.Content.Contains("writeonly image2D _Output", StringComparison.Ordinal), "A store-only image is writeonly.");
-        var unreal = shaders.Single(item => item.Backend.Id == "unreal" && item.Profile == ShaderProfiles.Compute);
+        var unreal = shaders.Single(item => item.Backend.Id == "unreal" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");
         Require(unreal.Output.Bindings.Any(item => item.EngineName == "LibraProceduralOperationCount"), "Unreal names take the module prefix.");
         var manifests = ShaderGenerator.Manifests(shaders);
         Require(manifests.Count == 3 && manifests.Values.All(text => text.Contains($"\"shaderAbi\": {ShaderSdk.ShaderAbi}", StringComparison.Ordinal)),
@@ -269,6 +275,13 @@ ParticleMaterialValues MakeParticle()
                         variants.Add(($"raster-{pass.Name}-vs", body, pass.Name + "VS", "vs_6_0"));
                         variants.Add(($"raster-{pass.Name}-ps", body, pass.Name + "PS", "ps_6_0"));
                     }
+                }
+                else if (shader.Module.Id == "world-field")
+                {
+                    // W6-1: the interpreter's World Field library, called from a compute entry like op 54.
+                    const string entry = "RWStructuredBuffer<float4> Out;\n[numthreads(64,1,1)] void Main(uint3 id : SV_DispatchThreadID)" +
+                        " { Out[id.x] = LibraWorldFieldRead(id.x & 3u, id.x >> 2u, float3(id)); }\n";
+                    variants.Add(("world-field", text + entry, "Main", "cs_6_0"));
                 }
                 else if (shader.Profile == ShaderProfiles.Compute)
                 {

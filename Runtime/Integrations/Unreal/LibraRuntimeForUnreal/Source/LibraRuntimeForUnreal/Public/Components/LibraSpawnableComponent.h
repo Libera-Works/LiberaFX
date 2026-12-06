@@ -272,6 +272,9 @@ public:
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, liberafx::CpuParticleTiming* timings,
         SIZE_T capacity, SIZE_T& written) const;
     // Field topology (W4): what Field `field` (index in the effect's Field table) captured, in capture order.
+    // W6-1: the scope's World Field bindings packed for GPU particles; empty when none read a Field.
+    // Valid until the next native advance.
+    ELibraRuntimeResult ReadWorldFieldGpuData(FGuid containerId, int64 instanceId, const uint32*& words, int32& count) const;
     ELibraRuntimeResult ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const;
     // Render Graph inputs (simulation space); custom receives customStride slots per particle.

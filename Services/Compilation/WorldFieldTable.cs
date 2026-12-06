@@ -13,7 +13,7 @@ public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, 
 public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, LibraTagQueryMode Mode,
     IReadOnlyList<string> PublishTags, IReadOnlyList<string> QueryTags, double Radius, double Strength,
     bool ExcludeSelf, uint MaxSources, (double X, double Y, double Z) Offset, WorldFieldShape Shape = WorldFieldShape.Points,
-    bool Memory = false, double Forget = 0.5);
+    bool Memory = false, double Forget = 0.5, bool Gpu = false);
 
 // How collected particles are read: separate points, or ribbons joining
 // consecutive particle ids of each system (proximity, Along and Tangent).
@@ -23,6 +23,8 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
 {
     public static WorldFieldTable Empty { get; } = new([], []);
     public bool IsEmpty => EffectTags.Count == 0 && Fields.Count == 0;
+    // Package v7 carries per-Field flags; written only when GPU particles read a Field.
+    public bool UsesGpu => Fields.Any(definition => definition.Gpu);
 
     public int Find(string name)
     {
@@ -122,6 +124,8 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             writer.Write(field.Offset.Z);
             writer.Write(field.Memory ? (byte)1 : (byte)0);
             writer.Write(field.Forget);
+            // v7: flags (bit 0: GPU particles read this Field).
+            if (UsesGpu) writer.Write(field.Gpu ? (byte)1 : (byte)0);
         }
     }
 

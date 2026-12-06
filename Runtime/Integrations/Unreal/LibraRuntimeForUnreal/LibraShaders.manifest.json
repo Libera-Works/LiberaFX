@@ -73,6 +73,13 @@
       "profile": "material",
       "path": "Shaders/Private/LibraPixelMaterial.ush",
       "bindings": []
+    },
+    {
+      "module": "world-field",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Shaders/Private/LibraWorldField.ush",
+      "bindings": []
     }
   ]
 }

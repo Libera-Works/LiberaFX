@@ -1056,6 +1056,24 @@ auto ULibraSpawnableComponent::ReadCpuParticleBatch(FGuid containerId, int64 ins
     return ToLibraResult(NativeHost->cpuParticleRead(scope,bytes,first,snapshots,timings,capacity,written));
 }
 
+auto ULibraSpawnableComponent::ReadWorldFieldGpuData(FGuid containerId, int64 instanceId, const uint32*& words, int32& count) const -> ELibraRuntimeResult
+{
+    check(IsInGameThread()); words=nullptr; count=0;
+    if (DebugJobPending()) return ELibraRuntimeResult::Busy;
+    if (!NativeHost) return ELibraRuntimeResult::NotReady;
+    if (instanceId<0 || containerId.IsValid()!=(instanceId>0)) return ELibraRuntimeResult::InvalidArgument;
+    auto scope=liberafx::SpawnableScope{};
+    if (containerId.IsValid()) { scope.kind=liberafx::SpawnableScopeKind::Instance; LibraNodeIdBytes(containerId,scope.containerId); scope.instanceId=instanceId; }
+    const std::uint32_t* data=nullptr; std::size_t size=0;
+    const auto result=NativeHost->worldFieldGpuData(scope,data,size);
+    // No CPU world in this scope (no CPU package): nothing to upload.
+    if (result==liberafx::Result::InvalidHandle) return ELibraRuntimeResult::Ok;
+    if (result!=liberafx::Result::Ok) return ToLibraResult(result);
+    if (size>static_cast<std::size_t>(MAX_int32)) return ELibraRuntimeResult::InvalidArgument;
+    words=reinterpret_cast<const uint32*>(data); count=static_cast<int32>(size);
+    return ELibraRuntimeResult::Ok;
+}
+
 auto ULibraSpawnableComponent::ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
     SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const -> ELibraRuntimeResult
 {

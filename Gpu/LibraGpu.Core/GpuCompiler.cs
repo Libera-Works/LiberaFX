@@ -261,7 +261,7 @@ public static class GpuCompiler
             GlobalId(k.Id);
             if (ValidId(k.Id)) kernels.TryAdd(k.Id, k);
             if (!Enum.IsDefined(k.Stage) || k.Stage == KernelStage.Render) Add("Stage", k.Stage == KernelStage.Render ? "Render kernels are compiled from a renderer's Render Graph and are not stored in the program." : "Unsupported kernel stage.", k.Id);
-            ValidateKernel(k, attributes, resources, limits, d);
+            ValidateKernel(k, attributes, resources, limits, d, p.WorldFields);
         }
         bool rendered = false;
         bool updated = false;
@@ -347,7 +347,7 @@ public static class GpuCompiler
 
     private static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= 128 && !id.Any(char.IsControl);
     private static void ValidateKernel(KernelGraph k, Dictionary<string, GpuType> attrs,
-        Dictionary<string, ResourceDeclaration> resources, GpuLimits limits, List<GpuDiagnostic> d)
+        Dictionary<string, ResourceDeclaration> resources, GpuLimits limits, List<GpuDiagnostic> d, IReadOnlyList<string>? worldFields = null)
     {
         void Add(string c, string m, string? n = null, string? pin = null) => d.Add(new(c, m, k.Id, n, pin,
             k.Nodes?.FirstOrDefault(x => x is not null && x.Id == n)?.SourceSpan ??
@@ -395,10 +395,23 @@ public static class GpuCompiler
             if (n.Op != GpuOp.Constant && n.Value.Count != 0 ||
                 n.Op is not (GpuOp.ReadAttribute or GpuOp.ReadAttributeById) && n.Attribute is not null ||
                 n.Op != GpuOp.ReadUniform && n.Uniform is not null ||
-                n.Op != GpuOp.Component && n.ComponentIndex is not null ||
-                n.Op is not (GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside) && n.Resource is not null ||
+                n.Op is not (GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside or GpuOp.WorldField) && n.Resource is not null ||
+                n.Op != GpuOp.Component && n.Op != GpuOp.WorldField && n.ComponentIndex is not null ||
                 n.Op != GpuOp.FCurve && n.Curve is not null)
                 Add("Payload", "Unexpected operation payload.", n.Id);
+            if (n.Op == GpuOp.WorldField)
+            {
+                // W6-1: a Field of the effect's Field graph, by name; ComponentIndex selects the output.
+                var selector = n.ComponentIndex ?? -1;
+                if (string.IsNullOrWhiteSpace(n.Resource) || !GpuWorldFields.Outputs.Values.Contains(selector))
+                    Add("WorldFieldReference", "World Field needs a Field name and one of its outputs.", n.Id, "resource");
+                else if (n.Type != GpuWorldFields.Type(selector))
+                    Add("TypeMismatch", $"World Field output {GpuWorldFields.Format(n.Resource!, selector)} is {GpuWorldFields.Type(selector)}.", n.Id, "out");
+                else if (worldFields is { } table && !table.Contains(n.Resource!, StringComparer.Ordinal))
+                    Add("WorldFieldReference", $"World Field reads Field '{n.Resource}', which is not in this effect's Field graph.", n.Id, "resource");
+                if (k.Stage == KernelStage.Render)
+                    Add("WorldFieldStage", "World Field is read in Spawn and Update kernels, not in render kernels.", n.Id);
+            }
             if (n.Op == GpuOp.FCurve)
             {
                 if (n.Curve is null || n.Curve.Keys is not { Count: >= 1 and <= 64 } ||

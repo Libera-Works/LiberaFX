@@ -14,6 +14,7 @@
     <Compile Include="..\..\Models\Commands\UndoRedoManager.Archives.cs" Link="Models\Commands\UndoRedoManager.Archives.cs" />
     <Compile Include="..\..\Services\Gpu\GpuParticleEditorService.cs" Link="Services\GpuParticleEditorService.cs" />
     <Compile Include="..\..\Services\Gpu\GpuProgramDelivery.cs" Link="Services\GpuProgramDelivery.cs" />
+    <Compile Include="..\..\Services\Gpu\GpuWorldFieldBinding.cs" Link="Services\GpuWorldFieldBinding.cs" />
     <Compile Include="..\..\Services\Gpu\GpuRenderGraph.cs" Link="Services\GpuRenderGraph.cs" />
     <Compile Include="..\..\Services\Gpu\ExperimentalGpuSpawnableRibbonPackage.cs" Link="Services\ExperimentalGpuSpawnableRibbonPackage.cs" />
     <Compile Include="..\..\Services\Gpu\ExperimentalGpuRibbonDelivery.cs" Link="Services\ExperimentalGpuRibbonDelivery.cs" />

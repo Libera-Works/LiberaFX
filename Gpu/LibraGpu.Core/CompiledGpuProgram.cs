@@ -106,6 +106,8 @@ public sealed class CompiledGpuProgram
     public IReadOnlyList<ResourceMetadata> Resources { get; }
     public IReadOnlyList<FlowMetadata> Flow { get; }
     public IReadOnlyList<CompiledRegisterKernel> RegisterKernels { get; }
+    /// <summary>The Field table World Field reads index (#82 W6-1).</summary>
+    public IReadOnlyList<string> WorldFields { get; }
     public IReadOnlyList<GpuDiagnostic> Diagnostics { get; } = Array.AsReadOnly(Array.Empty<GpuDiagnostic>());
     private readonly GpuProgram snapshot;
     internal CompiledGpuProgram(GpuProgram p, string json)
@@ -130,7 +132,9 @@ public sealed class CompiledGpuProgram
             new ResourceMetadata(r.Id, r.Kind, $"LibraGpuTexture_{i:D4}", i, r.Width, r.Height, r.FlowMap) { Field = r.Field }).ToArray());
         Flow = Array.AsReadOnly(p.Flow.Select(f => new FlowMetadata(f.Id, f.Kind, f.Kernel, f.Resource)
             { RendererId = f.RendererId, TopologyId = f.TopologyId }).ToArray());
-        RegisterKernels = Array.AsReadOnly(p.Kernels.Select(k => new CompiledRegisterKernel(k, slots, p.Attributes)).ToArray());
+        var worldFields = p.WorldFields ?? GpuWorldFields.Used(p);
+        WorldFields = Array.AsReadOnly(worldFields.ToArray());
+        RegisterKernels = Array.AsReadOnly(p.Kernels.Select(k => new CompiledRegisterKernel(k, slots, p.Attributes, worldFields)).ToArray());
     }
     public ShaderSource EmitUsf(ShaderBindings? bindings = null) => ShaderEmitter.Emit(snapshot, Kernels, ShaderFormat.Usf, bindings ?? new());
     public ShaderSource EmitUnityCompute(ShaderBindings? bindings = null) => ShaderEmitter.Emit(snapshot, Kernels, ShaderFormat.UnityCompute, bindings ?? new());

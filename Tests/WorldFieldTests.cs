@@ -1,7 +1,9 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
+using LibraGpu.Core;
 using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 
 namespace LiberaFx.Tests;
@@ -39,6 +41,7 @@ internal static class WorldFieldTests
         Expect(() => SpawnableGroupPackage.Compile(ReplaceFieldRead(GraphLayers.StripLayers(crystal), "Ki")), "Field graph is empty");
         Expect(() => WorldFieldTable.Extract(WithField(crystal, Field("WorldFieldCollectParticles", "Untagged", []))), "choose at least one tag");
         Expect(() => WorldFieldTable.Extract(WithField(crystal, Field("WorldFieldCollectParticles", "Ki", ["Ki"]))), "unique");
+        GpuReads();
 
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
@@ -100,6 +103,36 @@ internal static class WorldFieldTests
                 Check(Export<Advance>("libra_spawnable_host_advance")(auraHost, .3, .1));
                 var alone = Color(auraHost, aura, "Aura", 1);
                 Require(alone[0] == 0 && alone[3] == 0, $"Outside an EffectWorld nothing is collected: {string.Join(", ", alone)}");
+
+                // W6-1: a GPU-only Crystal (no CPU systems) still collects Ki and packs it for its GPU particles.
+                var gpuGraph = WithGpuReader(crystal);
+                gpuGraph = gpuGraph with { Nodes = gpuGraph.Nodes.Where(node => !CpuParticleSchema.IsContainer(node.Kind)).ToArray() };
+                var gpuBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(gpuGraph));
+                Check(create(gpuBytes, (ulong)gpuBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var gpuHost));
+                try
+                {
+                    var gpuData = Export<GpuData>("libra_spawnable_host_world_field_gpu_data");
+                    for (var step = 0; step < 3; ++step)
+                    {
+                        frames[0] = new EffectFrame { Host = gpuHost, Time = 1 + step * .1, Delta = step == 0 ? 0 : .1 };
+                        frames[1] = new EffectFrame { Host = auraHost, Time = 1 + step * .1, Delta = step == 0 ? 0 : .1 };
+                        Check(advanceWorld(world, frames, 2));
+                        Check(frames[0].Result);
+                    }
+                    Check(gpuData(gpuHost, null, 0, out var size));
+                    var words = new uint[size];
+                    Check(gpuData(gpuHost, words, size, out _));
+                    float F(uint word) => BitConverter.Int32BitsToSingle((int)word);
+                    Require(size > 32 && words[0] == 0x3146574Cu && words[1] == 2, $"The GPU-only effect packs its two Fields ({size} words).");
+                    var kiBase = 32 + 24 * 1; // Ki is the second Field (Pull, Ki)
+                    Require(words[kiBase] == 1 && words[kiBase + 4] == 2 && F(words[kiBase + 3]) == 4.5f, "Ki holds both Aura particles, radius 4.5.");
+                    var xs = new[] { F(words[words[kiBase + 5]]), F(words[words[kiBase + 5] + 4]) }.Order().ToArray();
+                    Require(xs.SequenceEqual([4f, 5f]), $"Ki's points are in world space: {string.Join(", ", xs)}");
+                    uint none = 0;
+                    Check(gpuData(auraHost, null, 0, out none));
+                    Require(none == 0, "An effect whose GPU particles read no Field packs nothing.");
+                }
+                finally { Check(release(gpuHost)); }
             }
             finally
             {
@@ -222,7 +255,8 @@ internal static class WorldFieldTests
             throw new ArgumentException("Supply an absolute NEW isolated fixture directory.");
         Directory.CreateDirectory(directory);
         var lines = new List<string>();
-        foreach (var (name, graph, system) in new[] { ("crystal", Crystal(), "Crystal"), ("aura", Aura(), "Aura") })
+        // The Crystal also carries GPU particles reading Ki (W6-1): Unreal compares them with the CPU read.
+        foreach (var (name, graph, system) in new[] { ("crystal", WithGpuReader(Crystal()), "Crystal"), ("aura", Aura(), "Aura") })
         {
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
@@ -245,6 +279,84 @@ internal static class WorldFieldTests
     }
 
     private static bool Near(double value, double expected) => Math.Abs(value - expected) < 1e-9;
+
+    // W6-1: GPU particles read Fields of the effect's Field graph like the CPU World Field node.
+    private static void GpuReads()
+    {
+        var kernel = GpuDsl.Compile("@Velocity = worldField(\"Pull:force\", @Position);", "update", KernelStage.Update);
+        var read = kernel.Nodes.Single(node => node.Op == GpuOp.WorldField);
+        Require(read.Resource == "Pull" && read.ComponentIndex == 10 && read.Type == GpuType.Float3, "worldField parses a Field and an output.");
+        Require(GpuDsl.Emit(kernel).Text.Contains("worldField(\"Pull:force\", ", StringComparison.Ordinal), "worldField prints back.");
+        var influence = GpuDsl.Compile("@Custom0 = worldField(\"Ki\", @Position);", "update", KernelStage.Update)
+            .Nodes.Single(node => node.Op == GpuOp.WorldField);
+        Require(influence.ComponentIndex == 0 && influence.Type == GpuType.Float, "A bare Field name reads its influence.");
+        try { GpuDsl.Compile("@Custom0 = worldField(\"Ki:speed\", @Position);", "update", KernelStage.Update); throw new InvalidOperationException("An unknown output parsed."); }
+        catch (GpuValidationException error) when (error.Diagnostics.Any(d => d.Message.Contains("worldField needs", StringComparison.Ordinal))) { }
+
+        var graph = WithGpuReader(Crystal());
+        var package = SpawnableGroupPackage.Compile(graph);
+        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 7, "GPU Field reads carry CPU package v7 (Field flags).");
+        var gpu = GpuParticleEditorService.ReadState(graph.Nodes.Single(node => node.KindDomain == "GpuParticle")).Program;
+        var compiled = GpuCompiler.Compile(gpu with { WorldFields = ["Pull", "Ki"] });
+        var instruction = compiled.RegisterKernels.SelectMany(k => k.Instructions).First(i => i.Opcode == GpuInstructionOpcode.WorldField);
+        Require(instruction.Aux == 1 && compiled.WorldFields.SequenceEqual(["Pull", "Ki"]), "A World Field read lowers to its index in the Field table.");
+        Require(GpuBackendCapabilities.Unreal.Opcodes.Contains(GpuInstructionOpcode.WorldField) &&
+            !GpuBackendCapabilities.Unity.Opcodes.Contains(GpuInstructionOpcode.WorldField), "World Field runs on Unreal first.");
+        Require(GpuCompiler.Validate(gpu with { WorldFields = ["Pull"] }).Any(d => d.Code == "WorldFieldReference"),
+            "A read of a Field outside the table is rejected.");
+        Expect(() => SpawnableGroupPackage.Compile(WithGpuReader(GraphLayers.StripLayers(Crystal()))), "Field graph is empty");
+
+        // The GPU workspace adds a World Field node on the first Field of the Field graph.
+        var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
+        workspace.InitializeFromSnapshot(graph);
+        var gpuNode = graph.Nodes.Single(node => node.KindDomain == "GpuParticle");
+        using (var vm = new LiberaFx.ViewModels.Panels.GpuWorkspaceViewModel(workspace, gpuNode.Id))
+        {
+            vm.EnterKernel(vm.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update).Id);
+            var names = workspace.WorldFieldNames();
+            var added = vm.Add(GpuOp.WorldField, GpuType.Float);
+            Require(added.Resource == names[0] && added.ComponentIndex == 0 && added.Type == GpuType.Float,
+                "The GPU workspace adds World Field on the first Field's influence.");
+            Require(workspace.WorldFieldNames().SequenceEqual(names) && vm.Add(GpuOp.WorldField, GpuType.Float).Resource == names[0],
+                $"The Field list survives GPU edits (after: {string.Join(", ", workspace.WorldFieldNames())}).");
+        }
+
+        // A GPU-only effect still gets a CPU world (no systems) that collects and packs the Field.
+        var gpuOnly = graph with { Nodes = graph.Nodes.Where(node => !CpuParticleSchema.IsContainer(node.Kind)).ToArray() };
+        var gpuOnlyPackage = SpawnableGroupPackage.Compile(gpuOnly);
+        Require(BitConverter.ToUInt32(gpuOnlyPackage.CpuPrograms.AsSpan(0, 4)) == 7 && BitConverter.ToInt32(gpuOnlyPackage.CpuPrograms.AsSpan(4, 4)) == 0,
+            "A GPU-only effect carries a CPU package with no systems.");
+    }
+
+    // GPU particles at the effect origin write Ki's influence, inside, distance and count to Color,
+    // as the Crystal's CPU particle does, and Ki's nearest point x to Size.x.
+    private static GraphSnapshot WithGpuReader(GraphSnapshot graph)
+    {
+        var spawn = GpuDsl.Compile("""
+            @Position = float3(0, 0, 0);
+            @Velocity = float3(0, 0, 0);
+            @Lifetime = 100;
+            @Size = float2(1, 1);
+            @Color = float4(0, 0, 0, 0);
+            """, "spawn", KernelStage.Spawn);
+        var update = GpuDsl.Compile("""
+            @Color = float4(worldField("Ki", @Position), worldField("Ki:inside", @Position), worldField("Ki:distance", @Position), worldField("Ki:count", @Position));
+            @Size = float2(worldField("Ki:nearest", @Position).x, 1);
+            """, "update", KernelStage.Update);
+        var state = new GpuEditorState();
+        state = state with
+        {
+            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
+            Program = state.Program with { Capacity = 4, InitialBurst = 1, SpawnRate = 0, Kernels = [spawn, update] }
+        };
+        var definition = Definition("GpuParticle");
+        var id = Guid.NewGuid();
+        // One particle from the emission graph (the host emits for Unreal's root GPU particles).
+        var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "GpuKi", 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
+            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 1)], [])));
+        return graph with { Nodes = [.. graph.Nodes, gpu] };
+    }
 
     // Crystal: publishes "Pull" (tag Libra.Attractor, radius 10, strength 2) and
     // collects "Ki" particles within 4.5. Its one particle records the Ki field.
@@ -397,5 +509,6 @@ internal static class WorldFieldTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, uint workers, out ulong world);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] EffectFrame[] frames, uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseWorld(ulong world);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, uint[]? output, uint capacity, out uint words);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FieldRead(ulong host, uint field, uint first, nint output, uint capacity, out uint written);
 }

@@ -318,8 +318,8 @@ public static class GpuProgramDeliveryService
             var node = item.Node;
             var state = item.State;
             var compiled = GpuParticleEditorService.Compile(state);
-            // Fields run on Unreal first; Unity and Godot reject Field2D slots when they load the package.
-            if (state.Program.Fields is { Count: > 0 }) RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
+            // Fields and World Field reads (W6-1) run on Unreal first; Unity and Godot reject them when they load the package.
+            if (state.Program.Fields is { Count: > 0 } || compiled.WorldFields.Count > 0) RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
             else RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal, GpuBackendCapabilities.Unity);
             foreach (var resource in compiled.Resources)
                 if (resource.Kind != ResourceKind.Field2D && state.GeneratedResources?.ContainsKey(resource.Id) != true &&

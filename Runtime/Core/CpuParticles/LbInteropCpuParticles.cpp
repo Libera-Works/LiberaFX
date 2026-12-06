@@ -571,6 +571,24 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_field_read(
         return toLibraResult(result);
     });
 }
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_world_field_gpu_data(
+    LibraSpawnableHostHandle host, uint32_t* out, uint32_t capacity, uint32_t* words)
+{
+    if (!words || (capacity != 0 && !out)) return LIBRA_INVALID_ARGUMENT;
+    *words = 0;
+    return guardedSpawnable(host, [&]() -> LibraResult
+    {
+        const std::uint32_t* data = nullptr;
+        auto size = std::size_t{};
+        const auto result = findSpawnableHost(host)->worldFieldGpuData(liberafx::SpawnableScope{}, data, size);
+        if (result == liberafx::Result::InvalidHandle) return LIBRA_OK; // no CPU world: nothing to upload
+        if (result != liberafx::Result::Ok) return toLibraResult(result);
+        if (size > UINT32_MAX) return LIBRA_INVALID_ARGUMENT;
+        *words = static_cast<uint32_t>(size);
+        if (size != 0 && capacity != 0) std::memcpy(out, data, sizeof(std::uint32_t) * (capacity < size ? capacity : size));
+        return LIBRA_OK;
+    });
+}
 LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_particle_pop_event(
     LibraSpawnableHostHandle host, LibraCpuParticleEvent* out, uint32_t* hasEvent)
 {

@@ -17,7 +17,9 @@ public enum GpuInstructionOpcode : uint
     GradientNoise3D = 37, Fbm = 38, Turbulence = 39, CurlNoise = 40, SampleFlowMap = 41,
     GreaterThan = 42, LessThan = 43, Ease = 48,
     // Aux = field texture slot; Integer0 = channel | outOfBounds << 4 | nearest << 8; immediate = default value.
-    SampleField = 52, FieldInside = 53
+    SampleField = 52, FieldInside = 53,
+    // Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order).
+    WorldField = 54
 }
 public enum GpuAttributeSlot : uint { Position = 0, Velocity = 1, Color = 2, Size = 3, Rotation = 4, Age = 5, Lifetime = 6, Alive = 7, Seed = 8, Custom0 = 9, Custom1 = 10, Custom2 = 11 }
 public enum GpuUniformSlot : uint
@@ -74,8 +76,10 @@ public sealed class CompiledRegisterKernel
     public uint RegisterCount { get; }
     public IReadOnlyList<GpuInstruction> Instructions { get; }
     public IReadOnlyList<InstructionMapping> Mappings { get; }
-    internal CompiledRegisterKernel(KernelGraph k, IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<AttributeDeclaration> attributes)
+    internal CompiledRegisterKernel(KernelGraph k, IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<AttributeDeclaration> attributes,
+        IReadOnlyList<string>? worldFields = null)
     {
+        worldFields ??= [];
         k = GpuCompiler.MaterializeUnconnectedDefaults(k);
         var customLayout = ParticleAbi.ComputeExtendedLayout(attributes);
         CustomFloatStride = (uint)customLayout.FloatStride;
@@ -149,6 +153,7 @@ public sealed class CompiledRegisterKernel
                     _ => throw new InvalidOperationException() },
                 GpuOp.Component => (uint)n.ComponentIndex!.Value,
                 GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside => resourceIndices[n.Resource!],
+                GpuOp.WorldField => (uint)GpuWorldFields.Index(worldFields, n.Resource!),
                 _ => 0
             };
             var floats = new float[4]; uint integer = 0;
@@ -170,6 +175,7 @@ public sealed class CompiledRegisterKernel
             }
             if (n.Op == GpuOp.SampleFlowMap)
                 integer = (uint)resources[(int)aux].FlowMap!.Encoding;
+            if (n.Op == GpuOp.WorldField) integer = (uint)n.ComponentIndex!.Value;
             if (n.Op is GpuOp.SampleField or GpuOp.FieldInside)
             {
                 var field = resources[(int)aux].Field!;

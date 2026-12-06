@@ -64,7 +64,8 @@ public static class CpuParticleCompilation
         CpuParticleSchema.ValidateContext(original);
         var graph = TemporalValueSchema.Lower(ParticleEmissionLowering.Lower(GroupBoundaryLowering.Lower(original), gpu: false));
         var systems = graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)).ToArray();
-        if (systems.Length == 0)
+        // A GPU-only effect still needs the CPU world, which collects and packs the Fields its GPU particles read.
+        if (systems.Length == 0 && options?.WorldFields?.UsesGpu != true)
         {
             return (graph, [], new Dictionary<Guid, Guid>());
         }
@@ -108,7 +109,7 @@ public static class CpuParticleCompilation
         var worldFields = !world.IsEmpty || systems.Any(system => GraphLayers.ReadTags(system).Count > 0);
         // v5 carries tags and the Field table; it implies the v3 and v4 fields.
         if (worldFields) hostEmission = true;
-        writer.Write(worldFields ? 6u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
+        writer.Write(world.UsesGpu ? 7u : worldFields ? 6u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
         writer.Write(systems.Length);
         foreach (var system in systems)
         {

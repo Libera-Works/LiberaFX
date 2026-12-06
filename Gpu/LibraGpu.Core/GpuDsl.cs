@@ -191,7 +191,7 @@ public static class GpuDsl
                         if (!Current.String) throw Error("param requires a fixed uniform-name string.", Current.Span);
                         parameter = Current.Text; index++; Require(")");
                     }
-                    else if (name is "sampleFlowMap" or "sampleField" or "fieldInside")
+                    else if (name is "sampleFlowMap" or "sampleField" or "fieldInside" or "worldField")
                     {
                         if (!Current.String) throw Error($"{name} requires a fixed resource or field name string.", Current.Span);
                         parameter = Current.Text; index++; Require(",");
@@ -377,6 +377,16 @@ public static class GpuDsl
                     ? New(new() { Op = GpuOp.SampleField, Type = GpuFieldSlots.ValueType(field), Inputs = [position.Id], Resource = c.Parameter }, c.Span)
                     : New(new() { Op = GpuOp.FieldInside, Type = GpuType.Bool, Inputs = [position.Id], Resource = c.Parameter }, c.Span);
             }
+            if (c.Name == "worldField")
+            {
+                // W6-1: worldField("Field:output", position) reads a Field of the effect's Field graph.
+                if (c.Arguments.Count != 1 || c.Parameter is null || !GpuWorldFields.TryParse(c.Parameter, out var fieldName, out var selector))
+                    throw Error("worldField needs \"Field:output\" (influence, inside, distance, count, direction, nearest, force, along, tangent, captured, sinceCaptured or captureOrder) and one position.", c.Span, id);
+                var position = Expression(c.Arguments[0]);
+                if (position.Type != GpuType.Float3)
+                    throw Error("worldField positions must be Float3 simulation-space positions.", c.Span, id, position.Id);
+                return New(new() { Op = GpuOp.WorldField, Type = GpuWorldFields.Type(selector), Inputs = [position.Id], Resource = fieldName, ComponentIndex = selector }, c.Span);
+            }
             if (c.Parameter is not null) throw Error("Unexpected function parameter payload.", c.Span, id);
             GpuOp op;
             if (c.Name is "float2" or "float3" or "float4") op = GpuOp.Compose;
@@ -485,6 +495,7 @@ public static class GpuDsl
                 GpuOp.SampleFlowMap => $"sampleFlowMap(\"{EscapeString(n.Resource!)}\", {args[0]})",
                 GpuOp.SampleField => $"sampleField(\"{EscapeString(n.Resource!)}\", {args[0]})",
                 GpuOp.FieldInside => $"fieldInside(\"{EscapeString(n.Resource!)}\", {args[0]})",
+                GpuOp.WorldField => $"worldField(\"{EscapeString(GpuWorldFields.Format(n.Resource!, n.ComponentIndex!.Value))}\", {args[0]})",
                 GpuOp.Add => $"{args[0]} + {args[1]}",
                 GpuOp.Sub => $"{args[0]} - {args[1]}",
                 GpuOp.Mul => $"{args[0]} * {args[1]}",

@@ -2900,6 +2900,15 @@ struct FLibraSpawnableRenderState::FImpl
                         instance->Container, instance->Id, emitterMatrix, emitterConnected, true) ||
                     !gpu->SetEmitterTransform(emitterMatrix))
                     return Fail(TEXT("Emitter Matrix binding is invalid."));
+                {
+                    // W6-1: World Fields the GPU particles read, as of this frame's native advance.
+                    const uint32* words = nullptr;
+                    auto wordCount = int32{};
+                    if (Owner.ReadWorldFieldGpuData(instance->Container, instance->Container.IsValid() ? instance->Id : 0,
+                            words, wordCount) != ELibraRuntimeResult::Ok)
+                        return Fail(TEXT("Cannot read the World Fields of GPU particles."));
+                    gpu->SetWorldFieldData(words, wordCount);
+                }
                 if (!ReadGpuDrawTransform(*instance->Definition, instance->GpuRuntimeNodeIds[gpuIndex],
                         instance->Container, instance->Id, drawTransform, connected))
                     return Fail(TEXT("GPU draw Matrix binding is invalid."));
