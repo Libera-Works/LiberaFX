@@ -62,7 +62,7 @@ bool FLibraScopedGpuKeyTest::RunTest(const FString&)
         LibraSpawnableGpuRibbon::Read(root,5,decoded,error));
     TestTrue(TEXT("Both systems retain their own reference rows"),
         decoded.Num()==2 && decoded[0].SystemId==systemA && decoded[1].SystemId==systemB);
-    references.Add(references[0]);
+    { const auto first = references[0]; references.Add(first); }
     root->SetArrayField(TEXT("ribbonPrograms"), references);
     TestFalse(TEXT("Duplicated system reference is not another instance"),
         LibraSpawnableGpuRibbon::Read(root,5,decoded,error));
