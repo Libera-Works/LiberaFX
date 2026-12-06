@@ -53,10 +53,21 @@ void Frame::clear() noexcept
     consumers_.clear();
 }
 
-void Frame::addSource(std::uintptr_t instance, const std::vector<std::string> &tags, std::vector<double> &&worldPoints,
-                      std::vector<std::uint64_t> &&ids)
+void Frame::addSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
+                      std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids)
 {
-    sources_.push_back({instance, &tags, std::move(worldPoints), std::move(ids)});
+    sources_.push_back({instance, system, &tags, std::move(worldPoints), std::move(ids)});
+}
+
+void Memory::clear() noexcept
+{
+    entries.clear();
+    nextOrder = 1;
+    time = 0;
+    started = false;
+    capturedPoints.clear();
+    capturedAt.clear();
+    capturedOrder.clear();
 }
 
 void Frame::addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world)
@@ -151,11 +162,77 @@ void buildRibbon(Binding &binding, const std::vector<const SourceSet *> &sources
                                               strips.size(), binding.radius);
     if (built != Result::Ok) binding.polyline = {};
 }
+
+struct Present final
+{
+    std::uint64_t order = 0;
+    double capturedAt = 0;
+    const double *point = nullptr;
+    MemoryKey key;
+};
+
+// Updates one Field's memory from the frame's sources and returns, per key of
+// the particles inside it, the capture rank and time.
+std::unordered_map<MemoryKey, std::pair<std::uint32_t, double>, MemoryKeyHash>
+remember(Memory &memory, const Definition &definition, const std::vector<const SourceSet *> &sources, const Matrix &world,
+         const Matrix &inverse, double time, bool &truncated)
+{
+    // Going back in time (seek, restart) forgets everything.
+    if (memory.started && time < memory.time) memory.clear();
+    memory.started = true;
+    memory.time = time;
+    double center[3];
+    transformPoint(world, definition.offset.data(), center);
+    memory.center = definition.offset;
+    auto present = std::vector<Present>{};
+    const auto radius2 = definition.radius * definition.radius;
+    for (const auto *source : sources)
+        for (std::size_t i = 0; i < source->ids.size(); ++i)
+        {
+            const auto *p = &source->points[i * 3];
+            const double d[3] = {p[0] - center[0], p[1] - center[1], p[2] - center[2]};
+            if (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] > radius2) continue;
+            if (present.size() >= definition.maxSources)
+            {
+                truncated = true;
+                break;
+            }
+            const auto key = MemoryKey{source->instance, source->system, source->ids[i]};
+            auto [it, inserted] = memory.entries.try_emplace(key);
+            auto &entry = it->second;
+            if (inserted || time - entry.lastSeen > definition.forget)
+            {
+                entry.capturedAt = time;
+                entry.order = memory.nextOrder++;
+            }
+            entry.lastSeen = time;
+            present.push_back({entry.order, entry.capturedAt, p, key});
+        }
+    for (auto it = memory.entries.begin(); it != memory.entries.end();)
+        it = time - it->second.lastSeen > definition.forget ? memory.entries.erase(it) : std::next(it);
+    std::sort(present.begin(), present.end(), [](const Present &a, const Present &b) { return a.order < b.order; });
+    memory.capturedPoints.resize(present.size() * 3);
+    memory.capturedAt.resize(present.size());
+    memory.capturedOrder.resize(present.size());
+    auto ranks = std::unordered_map<MemoryKey, std::pair<std::uint32_t, double>, MemoryKeyHash>{};
+    ranks.reserve(present.size());
+    for (std::size_t rank = 0; rank < present.size(); ++rank)
+    {
+        transformPoint(inverse, present[rank].point, &memory.capturedPoints[rank * 3]);
+        memory.capturedAt[rank] = present[rank].capturedAt;
+        memory.capturedOrder[rank] = present[rank].order;
+        ranks.emplace(present[rank].key, std::pair{static_cast<std::uint32_t>(rank), present[rank].capturedAt});
+    }
+    return ranks;
+}
 } // namespace
 
-const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std::vector<Definition> &definitions, const Matrix &world)
+const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std::vector<Definition> &definitions, const Matrix &world,
+                        double time, std::vector<Memory> *memory)
 {
     auto &state = consumers_[consumer];
+    auto inverse = kIdentity;
+    if (!invert(world, inverse)) inverse = kIdentity;
     state.bindings.assign(definitions.size(), Binding{});
     for (std::size_t index = 0; index < definitions.size(); ++index)
     {
@@ -164,6 +241,18 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
         binding.kind = definition.kind;
         binding.radius = definition.radius;
         binding.shape = definition.shape;
+        binding.time = time;
+        auto ranks = std::unordered_map<MemoryKey, std::pair<std::uint32_t, double>, MemoryKeyHash>{};
+        const auto remembers = definition.kind == Kind::CollectParticles && definition.memory && memory && index < memory->size();
+        if (remembers)
+        {
+            auto matched = std::vector<const SourceSet *>{};
+            for (const auto &source : sources_)
+                if (!(definition.excludeSelf && source.instance == instance) &&
+                    queryMatches(definition.mode, definition.queryTags, *source.tags))
+                    matched.push_back(&source);
+            ranks = remember((*memory)[index], definition, matched, world, inverse, time, binding.truncated);
+        }
         if (definition.kind == Kind::CollectParticles && definition.shape == Shape::Ribbon)
         {
             auto matched = std::vector<const SourceSet *>{};
@@ -182,6 +271,13 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
                 const auto room = static_cast<std::size_t>(definition.maxSources) * 3 - binding.points.size();
                 const auto take = std::min(room, source.points.size());
                 binding.points.insert(binding.points.end(), source.points.begin(), source.points.begin() + static_cast<std::ptrdiff_t>(take));
+                if (remembers)
+                    for (std::size_t i = 0; i < take / 3; ++i)
+                    {
+                        const auto found = ranks.find(MemoryKey{source.instance, source.system, source.ids[i]});
+                        binding.captureRank.push_back(found == ranks.end() ? kNotCaptured : found->second.first);
+                        binding.capturedAt.push_back(found == ranks.end() ? 0.0 : found->second.second);
+                    }
                 if (take < source.points.size())
                 {
                     binding.truncated = true;
@@ -207,7 +303,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
     }
     state.view.bindings = &state.bindings;
     state.view.world = world;
-    if (!invert(world, state.view.inverse)) state.view.inverse = kIdentity;
+    state.view.inverse = inverse;
     return &state.view;
 }
 
@@ -250,6 +346,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
     {
         auto best = binding.radius * binding.radius;
         auto found = false;
+        auto nearestIndex = std::uint32_t{};
         std::int64_t from[3]{}, to[3]{};
         auto overlaps = true;
         for (auto axis = 0; axis < 3; ++axis)
@@ -282,6 +379,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
                         {
                             best = squared;
                             found = true;
+                            nearestIndex = binding.cellItems[i];
                             worldNearest[0] = q[0];
                             worldNearest[1] = q[1];
                             worldNearest[2] = q[2];
@@ -294,6 +392,12 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
             result.inside = 1;
             result.distance = distance;
             result.influence = std::clamp(1.0 - distance / binding.radius, 0.0, 1.0);
+            if (nearestIndex < binding.captureRank.size() && binding.captureRank[nearestIndex] != kNotCaptured)
+            {
+                result.captured = 1;
+                result.captureOrder = binding.captureRank[nearestIndex];
+                result.sinceCaptured = binding.time - binding.capturedAt[nearestIndex];
+            }
             if (distance > 0)
                 for (auto axis = 0; axis < 3; ++axis) worldDirection[axis] = (worldNearest[axis] - p[axis]) / distance;
         }

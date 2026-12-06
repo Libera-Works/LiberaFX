@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -51,6 +52,12 @@ struct Definition final
     Shape shape = Shape::Points;
     std::uint32_t maxSources = 4096;
     std::array<double, 3> offset{};
+    // Memory (W4, world-layers.md §4.5), Collect Libra Particles only: the
+    // Field remembers each collected particle that came within radius of its
+    // center (offset): when it came in and in which order. A particle that has
+    // been outside (or gone) for longer than forget seconds is forgotten.
+    bool memory = false;
+    double forget = 0.5;
 };
 
 bool tagMatches(const std::string &tag, const std::string &query) noexcept;
@@ -63,6 +70,7 @@ bool invert(const Matrix &matrix, Matrix &inverse) noexcept;
 struct SourceSet final
 {
     std::uintptr_t instance = 0;
+    std::uintptr_t system = 0; // identifies the particle system within the instance
     const std::vector<std::string> *tags = nullptr;
     std::vector<double> points;
     std::vector<std::uint64_t> ids; // one per point
@@ -88,11 +96,60 @@ struct Binding final
     double cell = 1;
     std::array<std::int64_t, 3> dims{};
     std::vector<std::uint32_t> cellStart, cellItems;
+    // Memory, Points shape: per point, its capture order among the captured
+    // (kNotCaptured when outside) and the time it was captured.
+    std::vector<std::uint32_t> captureRank;
+    std::vector<double> capturedAt;
+    double time = 0;
     // CollectParticles, Ribbon shape: polylines of consecutive ids.
     Shape shape = Shape::Points;
     field::PolylineIndex polyline;
     // CollectFields.
     std::vector<Attractor> attractors;
+};
+
+inline constexpr std::uint32_t kNotCaptured = 0xffffffffu;
+
+struct MemoryKey final
+{
+    std::uintptr_t instance = 0, system = 0;
+    std::uint64_t id = 0;
+    bool operator==(const MemoryKey &other) const noexcept
+    {
+        return instance == other.instance && system == other.system && id == other.id;
+    }
+};
+
+struct MemoryKeyHash final
+{
+    std::size_t operator()(const MemoryKey &key) const noexcept
+    {
+        auto h = std::hash<std::uint64_t>{}(key.id);
+        h ^= std::hash<std::uintptr_t>{}(key.instance) + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2);
+        h ^= std::hash<std::uintptr_t>{}(key.system) + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2);
+        return h;
+    }
+};
+
+// What one Field with memory remembers, kept by its consumer across frames.
+// captured* describe the particles inside the Field this frame, in capture
+// order (the Field topology reads them).
+struct Memory final
+{
+    struct Entry final
+    {
+        double capturedAt = 0, lastSeen = 0;
+        std::uint64_t order = 0;
+    };
+    std::unordered_map<MemoryKey, Entry, MemoryKeyHash> entries;
+    std::uint64_t nextOrder = 1;
+    double time = 0;
+    bool started = false;
+    std::vector<double> capturedPoints; // effect space, xyz
+    std::vector<double> capturedAt;
+    std::vector<std::uint64_t> capturedOrder; // stable, increasing with capture order
+    std::array<double, 3> center{};          // effect space
+    void clear() noexcept;
 };
 
 // A consumer's view: its bindings (one per definition, same order) and the
@@ -111,6 +168,8 @@ struct Sample final
     double along = 0, tangent[3]{};
     // Ribbon shape: a query that would visit too many segments fails loudly.
     bool overBudget = false;
+    // Memory, Points shape: the nearest particle's capture state.
+    double captured = 0, sinceCaptured = 0, captureOrder = 0;
 };
 
 // Samples at a position in the consumer's effect space. Directions, points and
@@ -121,11 +180,14 @@ class Frame final
 {
   public:
     void clear() noexcept;
-    void addSource(std::uintptr_t instance, const std::vector<std::string> &tags, std::vector<double> &&worldPoints,
-                   std::vector<std::uint64_t> &&ids);
+    void addSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
+                   std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids);
     void addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world);
-    // Resolves every definition of one consumer (one CPU particle world).
-    const View *bind(const void *consumer, std::uintptr_t instance, const std::vector<Definition> &definitions, const Matrix &world);
+    // Resolves every definition of one consumer (one CPU particle world) at
+    // effect time `time`. memory (one per definition) is updated for the
+    // definitions that remember.
+    const View *bind(const void *consumer, std::uintptr_t instance, const std::vector<Definition> &definitions, const Matrix &world,
+                     double time = 0, std::vector<Memory> *memory = nullptr);
     std::size_t sourceCount() const noexcept { return sources_.size(); }
 
   private:

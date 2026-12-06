@@ -2485,8 +2485,12 @@ struct FLibraSpawnableRenderState::FImpl
                         // W3-2: the live particles of the draw's CPU particle system, in the draw's scope.
                         static_assert(sizeof(LibraCpuParticleSnapshot) == sizeof(liberafx::CpuParticleSnapshot));
                         auto count = SIZE_T{};
-                        const auto result = Owner.ReadCpuParticleBatch(instance->Container, instance->Container.IsValid() ? instance->Id : 0,
-                            plane->ParticleSystem(), first, reinterpret_cast<liberafx::CpuParticleSnapshot*>(output), nullptr, capacity, count);
+                        const auto scopeId = instance->Container.IsValid() ? instance->Id : 0;
+                        auto* snapshots = reinterpret_cast<liberafx::CpuParticleSnapshot*>(output);
+                        // W4: a Field topology reads what the Field captured instead of a system.
+                        const auto result = plane->Field() >= 0
+                            ? Owner.ReadCpuFieldBatch(instance->Container, scopeId, plane->Field(), first, snapshots, capacity, count)
+                            : Owner.ReadCpuParticleBatch(instance->Container, scopeId, plane->ParticleSystem(), first, snapshots, nullptr, capacity, count);
                         written = static_cast<uint32>(count);
                         return static_cast<LibraResult>(result);
                     }))

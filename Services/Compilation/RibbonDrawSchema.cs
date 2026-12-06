@@ -138,7 +138,8 @@ public static class RibbonDrawSchema
         {
             // CPU particle systems compile into their own programs (not this render scope); Lower checked
             // that the system is in the draw's graph. The engine reads it by this id in the draw's scope.
-            if (sources.Length != 0 || particles.System == Guid.Empty)
+            // W4: a Field topology reads the captured particles of Field `particles.Field` instead.
+            if (sources.Length != 0 || (particles.System == Guid.Empty) == (particles.Field < 0))
                 throw new InvalidDataException("Ribbon Draw of particles requires a CPU particle system in the same graph.");
         }
         else if (sources.Length != 1 || sources[0].SourcePortId is not null ||
@@ -300,14 +301,17 @@ public static class RibbonDrawSchema
             }
             : new
             {
-                version = 1, sourceKind = "particles", sourceNodeId = particles.System,
+                version = 1, sourceKind = particles.Field >= 0 ? "field" : "particles",
+                // A Field topology has no system: the draw's own id keeps sourceNodeId nonzero.
+                sourceNodeId = particles.Field >= 0 ? node.Id : particles.System, field = particles.Field,
                 points, capacity, maxAge, ribbonMode, facing, up, uvMode, repeatLength,
                 topology = new
                 {
                     rule = particles.Rule, trailPoints = particles.TrailPoints, maxAge = particles.MaxAge,
                     maxSegment = particles.MaxSegment, maxParticles = particles.MaxParticles,
                     tailWidth = particles.TailWidth, tailAlpha = particles.TailAlpha,
-                    minDistance = particles.MinDistance, subdivisions = particles.Subdivisions
+                    minDistance = particles.MinDistance, subdivisions = particles.Subdivisions,
+                    center = new[] { particles.CenterX, particles.CenterY, particles.CenterZ }
                 }
             };
         return new { nodeId = node.Id, kind = "ribbon", assetPath = path,

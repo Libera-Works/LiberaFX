@@ -93,7 +93,11 @@ LIBRA_RIBBON_API LibraResult LIBRA_INTEROP_CALL libra_ribbon_history_copy(
    position, tail 1) width and alpha are multiplied by lerp(1, tailWidth, along)
    and lerp(1, tailAlpha, along). Trail adds a point only after the particle
    moved minDistance (the head follows it in between). subdivisions > 1 inserts
-   Catmull-Rom points between neighbours. A handle is used from one thread at a time. */
+   Catmull-Rom points between neighbours.
+     rule 2 Radial (W4): one strip per particle from center (tail) to the
+       particle (head), for example lines from a Field's center to what it
+       captured. Like chain, trailPoints, maxAge, maxSegment and minDistance are 0.
+   A handle is used from one thread at a time. */
 typedef struct LibraRibbonTopology* LibraRibbonTopologyHandle;
 #pragma pack(push, 8)
 typedef struct LibraRibbonTopologyDesc {
@@ -106,9 +110,10 @@ typedef struct LibraRibbonTopologyDesc {
     float tailAlpha;        /* 0..1 alpha multiplier at the tail (1: constant) */
     float minDistance;      /* trail: 0..1e6; chain: 0 */
     uint32_t subdivisions;  /* 1..16 (1: straight segments) */
+    float centerX, centerY, centerZ; /* radial: finite; others: 0 */
 } LibraRibbonTopologyDesc;
 #pragma pack(pop)
-enum { LIBRA_RIBBON_TOPOLOGY_CHAIN = 0, LIBRA_RIBBON_TOPOLOGY_TRAIL = 1, LIBRA_RIBBON_TOPOLOGY_MAX_PARTICLES = 65536 };
+enum { LIBRA_RIBBON_TOPOLOGY_CHAIN = 0, LIBRA_RIBBON_TOPOLOGY_TRAIL = 1, LIBRA_RIBBON_TOPOLOGY_RADIAL = 2, LIBRA_RIBBON_TOPOLOGY_MAX_PARTICLES = 65536 };
 LIBRA_RIBBON_API LibraResult LIBRA_INTEROP_CALL libra_ribbon_topology_create(
     const LibraRibbonTopologyDesc* desc, LibraRibbonTopologyHandle* output);
 LIBRA_RIBBON_API void LIBRA_INTEROP_CALL libra_ribbon_topology_destroy(LibraRibbonTopologyHandle topology);

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c24",
+  "namespace": "LiberaFx",
+  "kind": "TopologyRadial",
+  "name": "Radial",
+  "displayNameKey": "Editor.Node.TopologyRadial",
+  "descriptionKey": "Topology.Help.Radial",
+  "group": "Topology",
+  "groupNameKey": "Topology.Group",
+  "layers": [
+    "topology"
+  ],
+  "portType": "Topology",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "displayNameKey": "Topology.Points",
+      "portType": "Topology"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "center",
+      "name": "Center",
+      "displayNameKey": "Topology.Center",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tailWidth",
+      "name": "Width at the center",
+      "displayNameKey": "Topology.CenterWidth",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "tailAlpha",
+      "name": "Opacity at the center",
+      "displayNameKey": "Topology.CenterAlpha",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "smoothing",
+      "name": "Smoothing (1 off)",
+      "displayNameKey": "Topology.Smoothing",
+      "type": "int",
+      "defaultValue": 1,
+      "advanced": true
+    }
+  ]
+}

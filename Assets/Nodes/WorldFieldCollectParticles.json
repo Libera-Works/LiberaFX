@@ -17,6 +17,9 @@
     { "id": "radius", "name": "Radius", "type": "float", "defaultValue": 1 },
     { "id": "excludeSelf", "name": "Exclude this effect", "type": "bool", "defaultValue": true },
     { "id": "shape", "name": "Shape (0 points, 1 ribbon: consecutive particles joined)", "type": "int", "defaultValue": 0 },
-    { "id": "maxSources", "name": "Max particles", "type": "int", "defaultValue": 4096 }
+    { "id": "maxSources", "name": "Max particles", "type": "int", "defaultValue": 4096 },
+    { "id": "memory", "name": "Remember what comes in", "displayNameKey": "Field.Memory", "type": "bool", "defaultValue": false },
+    { "id": "offset", "name": "Center (offset)", "displayNameKey": "Field.Center", "type": "vector3", "defaultValue": [0, 0, 0] },
+    { "id": "forget", "name": "Forget after (seconds outside)", "displayNameKey": "Field.Forget", "type": "float", "defaultValue": 0.5 }
   ]
 }

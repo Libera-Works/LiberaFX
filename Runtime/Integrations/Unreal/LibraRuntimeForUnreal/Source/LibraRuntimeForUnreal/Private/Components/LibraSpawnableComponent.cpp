@@ -1056,6 +1056,18 @@ auto ULibraSpawnableComponent::ReadCpuParticleBatch(FGuid containerId, int64 ins
     return ToLibraResult(NativeHost->cpuParticleRead(scope,bytes,first,snapshots,timings,capacity,written));
 }
 
+auto ULibraSpawnableComponent::ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
+    SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const -> ELibraRuntimeResult
+{
+    check(IsInGameThread()); written=0;
+    if (DebugJobPending()) return ELibraRuntimeResult::Busy;
+    if (!NativeHost) return ELibraRuntimeResult::NotReady;
+    if (field<0 || instanceId<0 || containerId.IsValid()!=(instanceId>0)) return ELibraRuntimeResult::InvalidArgument;
+    auto scope=liberafx::SpawnableScope{};
+    if (containerId.IsValid()) { scope.kind=liberafx::SpawnableScopeKind::Instance; LibraNodeIdBytes(containerId,scope.containerId); scope.instanceId=instanceId; }
+    return ToLibraResult(NativeHost->cpuFieldRead(scope,static_cast<std::size_t>(field),first,snapshots,nullptr,capacity,written));
+}
+
 auto ULibraSpawnableComponent::ReadCpuParticleRender(FGuid containerId, int64 instanceId, FGuid systemId,
     SIZE_T first, liberafx::RenderParticle* particles, SIZE_T capacity, SIZE_T& written,
     double* custom, SIZE_T customStride) const -> ELibraRuntimeResult

@@ -61,7 +61,12 @@ public:
     // effect-to-world transforms with translation at [3], [7], [11].
     bool usesWorldFields() const noexcept;
     void captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, const std::array<double, 16>& world) const;
-    void bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, const std::array<double, 16>& world);
+    void bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, const std::array<double, 16>& world,
+        double time = 0);
+    // Field topology (W4): what Field `field` (index in the effect's Field
+    // table; must remember) holds now, in capture order. Effect space.
+    Result readField(std::size_t field, std::size_t first, CpuParticleSnapshot* snapshots,
+        CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
     // At a new effect step, deliver previous step's explicit LastById reductions
     // before root evaluation, and signals after it. Inputs are then sampled once.
     Result prepare(Instance& root) noexcept;

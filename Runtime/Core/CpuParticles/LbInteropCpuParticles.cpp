@@ -555,6 +555,22 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_particle_at(
         return toLibraResult(result);
     });
 }
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_field_read(
+    LibraSpawnableHostHandle host, uint32_t field, uint32_t first, LibraCpuParticleSnapshot* out,
+    uint32_t capacity, uint32_t* written)
+{
+    if (!out || !written || capacity == 0) return LIBRA_INVALID_ARGUMENT;
+    *written = 0;
+    return guardedSpawnable(host, [&]() -> LibraResult
+    {
+        static_assert(sizeof(liberafx::CpuParticleSnapshot) == sizeof(*out));
+        auto count = std::size_t{};
+        const auto result = findSpawnableHost(host)->cpuFieldRead(liberafx::SpawnableScope{}, field, first,
+            reinterpret_cast<liberafx::CpuParticleSnapshot*>(out), nullptr, capacity, count);
+        *written = static_cast<uint32_t>(count);
+        return toLibraResult(result);
+    });
+}
 LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_particle_pop_event(
     LibraSpawnableHostHandle host, LibraCpuParticleEvent* out, uint32_t* hasEvent)
 {

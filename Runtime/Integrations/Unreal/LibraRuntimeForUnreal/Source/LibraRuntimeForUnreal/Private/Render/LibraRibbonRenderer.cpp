@@ -146,7 +146,8 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLibraRibbonDefinition& output) 
         !(*plane)->HasTypedField(TEXT("maxAge"), EJson::Number) ||
         !(*plane)->HasTypedField(TEXT("repeatLength"), EJson::Number) ||
         !(*plane)->TryGetStringField(TEXT("sourceKind"), sourceKind) ||
-        (sourceKind != TEXT("list") && sourceKind != TEXT("history") && sourceKind != TEXT("particles")) ||
+        (sourceKind != TEXT("list") && sourceKind != TEXT("history") && sourceKind != TEXT("particles") &&
+            sourceKind != TEXT("field")) ||
         !(*plane)->TryGetStringField(TEXT("sourceNodeId"), source) || !guid(source, definition.source) ||
         !(*plane)->TryGetStringField(TEXT("facing"), facing) ||
         (facing != TEXT("camera") && facing != TEXT("fixedUp")) ||
@@ -159,7 +160,14 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLibraRibbonDefinition& output) 
         return false;
     }
     definition.history = sourceKind == TEXT("history");
-    definition.particles = sourceKind == TEXT("particles");
+    definition.particles = sourceKind == TEXT("particles") || sourceKind == TEXT("field");
+    if (sourceKind == TEXT("field"))
+    {
+        // W4: what a remembering Field captured (index in the effect's Field table).
+        auto field = -1;
+        if (!integer(*plane, TEXT("field"), field) || field < 0 || field > 255) return false;
+        definition.field = field;
+    }
     if (definition.particles)
     {
         // W3-2: the source is a CPU particle system; the topology rule builds the strips natively.
@@ -168,7 +176,8 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLibraRibbonDefinition& output) 
         auto trailAge = 0.0, maxSegment = 0.0;
         const TSharedPtr<FJsonObject>* topology = nullptr;
         if (!(*plane)->TryGetObjectField(TEXT("topology"), topology) || !topology->IsValid() ||
-            !(*topology)->TryGetStringField(TEXT("rule"), rule) || (rule != TEXT("chain") && rule != TEXT("trail")) ||
+            !(*topology)->TryGetStringField(TEXT("rule"), rule) ||
+            (rule != TEXT("chain") && rule != TEXT("trail") && rule != TEXT("radial")) ||
             !integer(*topology, TEXT("trailPoints"), trailPoints) ||
             !(*topology)->TryGetNumberField(TEXT("maxAge"), trailAge) || !finiteFloat(trailAge) ||
             !(*topology)->TryGetNumberField(TEXT("maxSegment"), maxSegment) || !finiteFloat(maxSegment) ||
@@ -192,9 +201,14 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLibraRibbonDefinition& output) 
         {
             return false;
         }
-        definition.topology = {static_cast<uint32_t>(rule == TEXT("trail") ? LIBRA_RIBBON_TOPOLOGY_TRAIL : LIBRA_RIBBON_TOPOLOGY_CHAIN),
+        auto center = std::array<double, 3>{};
+        if ((*topology)->HasField(TEXT("center")) && !vector(*topology, TEXT("center"), 3, center.data())) return false;
+        const auto ruleId = rule == TEXT("trail") ? LIBRA_RIBBON_TOPOLOGY_TRAIL
+            : rule == TEXT("radial") ? LIBRA_RIBBON_TOPOLOGY_RADIAL : LIBRA_RIBBON_TOPOLOGY_CHAIN;
+        definition.topology = {static_cast<uint32_t>(ruleId),
             static_cast<uint32>(trailPoints), trailAge, static_cast<float>(maxSegment), static_cast<uint32>(maxParticles),
-            static_cast<float>(tailWidth), static_cast<float>(tailAlpha), static_cast<float>(minDistance), static_cast<uint32>(subdivisions)};
+            static_cast<float>(tailWidth), static_cast<float>(tailAlpha), static_cast<float>(minDistance), static_cast<uint32>(subdivisions),
+            static_cast<float>(center[0]), static_cast<float>(center[1]), static_cast<float>(center[2])};
     }
     definition.capacity = static_cast<uint32>(capacity);
     definition.maxAge = age;

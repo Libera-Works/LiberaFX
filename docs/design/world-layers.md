@@ -422,7 +422,7 @@ VFX で一番重いのはたいていピクセルの重ね塗りなので、少�
 - [x] **W1 3 つのグラフの土台:** ファイル形式（Field / Topology / Effect）、新規作成の 3 枚のカードとタブ、グラフの種類ごとに置けるノード、性質の照合、検証・ペースト・MCP での制限。
 - [x] **W2 世界の Field（CPU）:** ネイティブの Libra System の登録簿、タグと問い合わせ、公開と収集、自分の除外、フレーム開始時の状態、上限、ライフタイム。Field Graph のカテゴリノードと Add Node ▸ Field、近接セット。**元気玉サンプル（CPU パーティクル同士）。**
 - [x] **W3 ルートのトポロジーと描画の統合（Unreal。Unity / Godot は W8）:** ソースノード（パーティクルシステム、手で置いた点、位置の履歴）、規則の共通化、Ribbon（旧 Flexible Plane）とパーティクルのリボンを 1 つの「トポロジーを描くもの」に移す。
-- [ ] **W4 Field の記憶と Field のトポロジー:** 入った時刻と順、Field が集めたものをソースにする。**AKIRA サンプル（CPU）。**
+- [x] **W4 Field の記憶と Field のトポロジー（Unreal。Unity / Godot は W8）:** 入った時刻と順、Field が集めたものをソースにする。**AKIRA サンプル（CPU）。**
 - [ ] **W5 共有の過去点バッファとルートの Trail:** 点ごとの時間情報と Presence、既定の見た目。今のパーティクルの Trail を寄せる。
 - [ ] **W6 GPU:** 世界の GPU Field、GPU のトポロジー、条件付き読み戻し（GPU 上での集計、バッジ）。field-core.md の M4 を含む。
 - [ ] **W7 物理とエンジン（Unreal 先行）:** W7a Field Source コンポーネント、W7b 問い合わせ・Receiver・物理イベント、W7c 深度バッファ（§8 の表）。Field への書き込み（時間の形、共有グリッド、送り先）。**プラズマボールと爆発のサンプル。**
@@ -482,3 +482,10 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - 下書きの移行（155fc29）: 開くときに CPU パーティクルの Trail / Chain の下書きを、Source 名 → Topology グラフの規則 → Topology Output と、システムの横の Ribbon Draw（◆名前）に置き換える。幅、Cross、UV のタイル、Trail の点の数と間隔、幅カーブの尾の比、分割数を引き継ぐ。それ以外の下書きは捨てる。テスト: `--topology` の `VerifyDraftMigration`。
   - 前の仕組みの削除: エディター（058af36。CPU リボンの書き出し、MCP のツール 14 個と書き出し 6 個、プロパティの CPU 欄）、ネイティブ（`LbCpuRibbon*`、`LbCpuTrailHistory`、`LbCpuTopologyAttributes`、LFXP v7 / v8 / v9 の ribbon と LFXP16 のスプライトのトポロジーの読み込み、ホストの CPU リボン実行モード）、Unreal（`LbUnrealCpuRibbon*`、`LibraCpuRibbonSceneRenderer`、`LibraPrivateCpuRibbonScene`、エディターの CPU リボンの取り込み / 承認 / 詳細、スプライトのトポロジーのイベントバッチ）、Godot / Unity の CPU リボンのオフスクリーン診断。CPU のトポロジーのジャーナル（claim / validate / inspect / capture / commit / abort）と `ParticleTopology` のモデル（移行と GPU の下書きで使う）は残す。
   - 残り: Unity / Godot で particles の ribbon を描く（今はコンパイルだけ通る）、GPU パーティクルのリボン（W6 の GPU のトポロジー。今の GPU リボンの下書きと実験的な書き出しはそれまで残す）。
+- W4（2026-12-06、CPU。Unreal 先行）:
+  - Field の記憶（§4.5）: Collect Libra Particles に「入ったものを覚える」（`memory`）、中心（`offset`）、「忘れるまで」（`forget` 秒）。中心から Radius 以内に入ったパーティクルを「インスタンス + システム + パーティクル ID」ごとに覚え、入った時刻と順を持つ。外に出て（または死んで）`forget` 秒たつと忘れる。時間が戻ると全部忘れる。記憶は読む側の CPU パーティクルワールドが持ち（`world_field::Memory`）、毎フレームのバインドでエフェクトの時刻（`rootAge`）を使って更新する。CPU パッケージ v6（Field の行に memory と forget）。
+  - World Field に Captured / Time Since Captured / Capture Order（詳細表示。Points 形のとき、最も近い粒子について）。op 0x70 のセレクター 17〜19。
+  - Field のトポロジー（§6.4）: Topology グラフの Source に覚える Field の名前を入れると、Field が今つかまえているものが点になる（id = 入った順で、覚えている間は変わらない。位置はエフェクトの空間）。規則は Trail / Chain / 新しい Radial（中心から 1 点ずつへの線。Field では中心 = Field の中心 + Radial の Center）。`SpawnableHost::cpuFieldRead`（C ABI `libra_spawnable_host_cpu_field_read`）、ネイティブのトポロジーの規則 2（`LIBRA_RIBBON_TOPOLOGY_RADIAL`、`LibraRibbonTopologyDesc` に center）。Ribbon Draw の render config は `sourceKind: "field"` と `field`（Field 表の番号）。Unreal は描画の範囲ごとに `ReadCpuFieldBatch` で読む。Field のトポロジーは、Ribbon Draw の横に CPU パーティクルシステムが要る（Field 表を持つのが CPU パーティクルワールドのため）。
+  - サンプル AkiraField: 半径 5 の球に出る破片（Libra.Debris）を Core（Publish Attractor）が引き寄せ、Swallowed（覚える Collect、半径 2.5）が入った順に覚え、Swallowed → Radial → Tethers で中心から捕まえたものすべてへ接続線を引く。捕まった破片は Captured で明るくなる。Exclude this effect をオフにしているので、プレビュー単独でも動く。
+  - テスト: ネイティブ `liberafx_world_field_memory_tests`（入る・出る・戻る・忘れる・時間の巻き戻し・上限・自分の除外）と `liberafx_ribbon_topology_tests` の radial、`--world-fields`（AkiraField: v6、render config、捕まえたものが半径内で入った順に並ぶ、エラー）、Unreal `Libra.Runtime.AkiraField`（実 RHI。120 フレームで Swallowed が 58 個を保持し、接続線の分だけ送る量が増える）。
+  - 残り: Field 自身の年齢と強さのカーブ（§4.5 の 1 つ目）、Ribbon 形の Field での Captured、他のエフェクトから記憶を読むこと（今は持ち主のエフェクトだけが読める）、Unity / Godot での描画（W8）。

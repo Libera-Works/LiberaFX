@@ -12,7 +12,8 @@ public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, 
 
 public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, LibraTagQueryMode Mode,
     IReadOnlyList<string> PublishTags, IReadOnlyList<string> QueryTags, double Radius, double Strength,
-    bool ExcludeSelf, uint MaxSources, (double X, double Y, double Z) Offset, WorldFieldShape Shape = WorldFieldShape.Points);
+    bool ExcludeSelf, uint MaxSources, (double X, double Y, double Z) Offset, WorldFieldShape Shape = WorldFieldShape.Points,
+    bool Memory = false, double Forget = 0.5);
 
 // How collected particles are read: separate points, or ribbons joining
 // consecutive particle ids of each system (proximity, Along and Tangent).
@@ -22,6 +23,13 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
 {
     public static WorldFieldTable Empty { get; } = new([], []);
     public bool IsEmpty => EffectTags.Count == 0 && Fields.Count == 0;
+
+    public int Find(string name)
+    {
+        for (var index = 0; index < Fields.Count; ++index)
+            if (string.Equals(Fields[index].Name, name, StringComparison.Ordinal)) return index;
+        return -1;
+    }
 
     public int IndexOf(string name, string node)
     {
@@ -66,9 +74,14 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             var shape = (int)Number(node, "shape", 0);
             if (shape is < 0 or > 1 || (shape == 1 && kind != WorldFieldKind.CollectParticles))
                 throw new InvalidDataException($"Field '{name}' Shape must be 0 (points) or 1 (ribbon, Collect Libra Particles only).");
+            var memory = kind == WorldFieldKind.CollectParticles && Bool(node, "memory", false);
+            var forget = Number(node, "forget", 0.5);
+            if (memory && (!double.IsFinite(forget) || forget is < 0 or > 1e6))
+                throw new InvalidDataException($"Field '{name}' Forget after must be 0 to 1000000 seconds.");
             fields.Add(new WorldFieldDefinition(name, kind, (LibraTagQueryMode)mode,
                 kind == WorldFieldKind.PublishAttractor ? tags : [], kind == WorldFieldKind.PublishAttractor ? [] : tags,
-                radius, strength, Bool(node, "excludeSelf", true), (uint)max, offset, (WorldFieldShape)shape));
+                radius, strength, Bool(node, "excludeSelf", true), (uint)max, offset, (WorldFieldShape)shape,
+                memory, memory ? forget : 0.5));
         }
         if (fields.Count > 256) throw new InvalidDataException("An effect has at most 256 Fields.");
         return new WorldFieldTable(effectTags, fields);
@@ -107,6 +120,8 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             writer.Write(field.Offset.X);
             writer.Write(field.Offset.Y);
             writer.Write(field.Offset.Z);
+            writer.Write(field.Memory ? (byte)1 : (byte)0);
+            writer.Write(field.Forget);
         }
     }
 

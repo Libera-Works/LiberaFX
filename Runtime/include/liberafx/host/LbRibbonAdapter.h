@@ -38,6 +38,10 @@ struct Definition {
     // rule turns its live particles into strips (libra_ribbon_topology_*).
     bool particles = false;
     LibraRibbonTopologyDesc topology{};
+    // Field topology (W4): >= 0 reads what this Field (index in the effect's
+    // Field table) captured instead of a particle system (engines call
+    // SpawnableHost::cpuFieldRead); source is then only an identity.
+    std::int32_t field = -1;
 };
 
 // The supplied read callback executes on the owning engine thread.
@@ -100,7 +104,7 @@ inline auto validate(const Definition& definition) -> bool
     {
         const auto& topology = definition.topology;
         return !definition.history && definition.points.empty() && definition.capacity == 0 &&
-            definition.maxAge == 0 && topology.rule <= LIBRA_RIBBON_TOPOLOGY_TRAIL &&
+            definition.maxAge == 0 && topology.rule <= LIBRA_RIBBON_TOPOLOGY_RADIAL &&
             topology.maxParticles >= 1 && topology.maxParticles <= LIBRA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
             input(definition, "width")->defaults[0] >= 0;
     }

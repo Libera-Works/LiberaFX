@@ -468,13 +468,14 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         // World Field (#82 W2): selector, Field index (inputs four lanes apart).
         // 0 influence, 1 inside, 2 distance, 3 count, 4-6 direction xyz,
         // 7-9 nearest point xyz, 10-12 force xyz, 13 along (Ribbon shape),
-        // 14-16 tangent xyz (Ribbon shape), all in effect space.
+        // 14-16 tangent xyz (Ribbon shape), all in effect space; with memory
+        // (W4, Points shape) 17 captured, 18 time since captured, 19 capture order.
         // 0x72 (Vector3) takes the first of three: 4, 7, 10 or 14.
         const auto width = operation == 0x72 ? 3 : 1;
         for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = 0.0;
         const auto selector = call.inputs[0];
         const auto field = call.inputs[4];
-        if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 16 ||
+        if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 19 ||
             !std::isfinite(field) || std::floor(field) != field || field < 0 || !system.worldFields ||
             field >= static_cast<double>(system.worldFields->size()) ||
             (width == 3 && selector != 4 && selector != 7 && selector != 10 && selector != 14))
@@ -488,13 +489,14 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         const auto sample = system.worldView ? liberafx::world_field::sample(*system.worldView, index, position)
             : liberafx::world_field::Sample{};
         if (sample.overBudget) return Result::InstructionBudgetExceeded;
-        const double values[17] = {sample.influence, sample.inside,
+        const double values[20] = {sample.influence, sample.inside,
             system.worldView ? sample.distance : (*system.worldFields)[index].radius, sample.count,
             sample.direction[0], sample.direction[1], sample.direction[2],
             system.worldView ? sample.nearest[0] : position[0], system.worldView ? sample.nearest[1] : position[1],
             system.worldView ? sample.nearest[2] : position[2],
             sample.force[0], sample.force[1], sample.force[2], sample.along,
-            sample.tangent[0], sample.tangent[1], sample.tangent[2]};
+            sample.tangent[0], sample.tangent[1], sample.tangent[2], sample.captured, sample.sinceCaptured,
+            sample.captureOrder};
         for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = values[static_cast<int>(selector) + lane];
         return Result::Ok;
     }

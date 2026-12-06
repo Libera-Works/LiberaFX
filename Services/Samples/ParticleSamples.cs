@@ -11,7 +11,7 @@ namespace LiberaFx.Services.Samples;
 public static class ParticleSamples
 {
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "Fireworks"];
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "AkiraField", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "Fireworks"];
 
     public static GraphSnapshot Create(string name)
     {
@@ -19,6 +19,7 @@ public static class ParticleSamples
         if (name == "Fireworks") return Fireworks();
         if (name == "GpuFluidVelocity") return FluidVelocity();
         if (name == "CpuRibbonGlow") return RibbonGlow();
+        if (name == "AkiraField") return AkiraField();
         var root = new Builder();
         if (name is "CpuRadial" or "CpuFountain" or "CpuMeshSurface")
         {
@@ -116,6 +117,121 @@ public static class ParticleSamples
     }
 
     private const string RibbonGlowField = "Stream";
+
+    // W4 (world-layers.md §0, AKIRA): a force field swallows the debris around it. Its Field
+    // remembers what came in (order and time), and the Topology graph draws a tether from the
+    // center to everything it holds. Exclude this effect is off so it works in the preview too.
+    public const string AkiraCapturedField = "Swallowed";
+    public const string AkiraTopology = "Tethers";
+
+    private static GraphSnapshot AkiraField()
+    {
+        var root = new Builder();
+        var debris = root.AddChild("CpuParticle", "Debris", AkiraDebris(), ("capacity", "int", 512), ("burst", "int", 48),
+            ("rate", "float", 40d));
+        var procTex = root.Add("ProceduralTexture", "Glow texture");
+        var procMat = root.Add("ProceduralMaterial", "Glow material");
+        root.Wire(procTex, procMat, "texture0", "value");
+        var debrisNode = root.Graph.Nodes.Single(node => node.Id == debris);
+        var material = debrisNode.ChildGraph!.Nodes.Single(node => node.Kind.Value == "CpuParticleInputMaterial");
+        root.Wire(procMat, debris, CpuParticleSchema.PortId(material.Id), "value");
+        root.Add("RibbonDraw", "Tethers", (TopologyLayer.DrawParameter, "string", AkiraTopology), ("assetPath", "string", TopologyLayer.MigratedRibbonTexture),
+            ("width", "float", .04d), ("tint", "vector4", new double[] { .6, .8, 1, .8 }));
+        root.Comment("AkiraField · World Field memory + Field topology (W4)\n" +
+            "Debris (tagged Libra.Debris) appears around the core. The Field graph's Core pulls it in; Swallowed remembers each piece that comes within 2.5 of the center — when, and in which order. " +
+            "The Topology graph draws a tether from the center to everything Swallowed holds (Source Swallowed → Radial → Tethers), and captured debris glows brighter.\n" +
+            "Preview: 60 FPS, frames 0–600.\n" +
+            "力場が周りの破片を吸い込みます。Swallowed は中心から 2.5 以内に入った破片を順番と時刻つきで覚え、Topology グラフが中心から捕まえたものすべてへ接続線を引きます。");
+        var graph = root.Graph;
+        graph = graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Id == debris
+                ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libra.Debris"]) } : node).ToArray()
+        };
+        graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var fieldLayer);
+        var fields = new Builder();
+        fields.Add("WorldFieldPublishAttractor", "Core", ("fieldName", "string", "Core"), ("radius", "float", 8d), ("strength", "float", 6d));
+        fields.Add("WorldFieldCollectFields", "Pull", ("fieldName", "string", "Pull"), ("excludeSelf", "bool", false));
+        fields.Add("WorldFieldCollectParticles", AkiraCapturedField, ("fieldName", "string", AkiraCapturedField), ("radius", "float", 2.5d),
+            ("excludeSelf", "bool", false), ("memory", "bool", true), ("forget", "float", .3d), ("maxSources", "int", 512));
+        var fieldGraph = fields.Graph;
+        fieldGraph = fieldGraph with
+        {
+            Nodes = fieldGraph.Nodes.Select(node => node with
+            {
+                Parameters = GraphLayers.WithTags(node.Parameters, node.Name == "Core" ? ["Libra.Attractor"]
+                    : node.Name == "Pull" ? ["Libra.Attractor"] : ["Libra.Debris"])
+            }).ToArray()
+        };
+        graph = graph with { Nodes = graph.Nodes.Select(node => node.Id == fieldLayer.Id ? node with { ChildGraph = fieldGraph } : node).ToArray() };
+        graph = GraphLayers.Ensure(graph, GraphLayer.Topology, out var topologyLayer);
+        var topology = new Builder();
+        var source = topology.Add("TopologySource", "Swallowed", (TopologyLayer.SourceParameter, "string", AkiraCapturedField));
+        var radial = topology.Add("TopologyRadial", "Radial", ("tailWidth", "float", .3d), ("tailAlpha", "float", .2d));
+        var output = topology.Add("TopologyOutput", AkiraTopology, (TopologyLayer.OutputParameter, "string", AkiraTopology));
+        topology.Wire(source, radial, TopologyLayer.DrawPort);
+        topology.Wire(radial, output, TopologyLayer.DrawPort);
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == topologyLayer.Id ? node with { ChildGraph = topology.Graph } : node).ToArray() };
+    }
+
+    // Debris: still pieces on a sphere of radius 5. Each step adds the Pull force to the velocity
+    // (with a little drag), and pieces the Field has captured glow brighter.
+    private static GraphSnapshot AkiraDebris()
+    {
+        var spawn = new Builder();
+        var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
+        var spawnOut = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
+        spawn.Wire(entry, spawnOut, "signal", "then");
+        var shape = spawn.Add("CpuParticleEmitterSphere", "Random direction", ("radius", "float", 1d));
+        var normalized = spawn.Add("NormalizeVector3", "On the sphere");
+        spawn.Wire(shape, normalized, "a", "value");
+        var place = spawn.Add("MultiplyVector3", "Radius 5", ("b", "vector3", new double[] { 5, 5, 5 }));
+        spawn.Wire(normalized, place, "a", "value");
+        spawn.Wire(place, spawnOut, "position");
+        spawn.Wire(spawn.Add("Float", "Lifetime", ("value", "float", 4d)), spawnOut, "life");
+        spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new double[] { .12, .12 })), spawnOut, "size");
+        spawn.Wire(spawn.Add("Color", "Tint", ("value", "color", new double[] { .9, .5, .2, 1 })), spawnOut, "color");
+
+        var update = new Builder();
+        var tick = update.Add("CpuParticleStageEvent", "Update");
+        var attributes = update.Add("CpuParticleAttributesInput", "Particle attributes");
+        var pull = update.Add("CpuParticleWorldField", "Pull", ("field", "string", "Pull"));
+        var swallowed = update.Add("CpuParticleWorldField", "Swallowed", ("field", "string", AkiraCapturedField));
+        var delta = update.Add("ScalarToVector3", "Step");
+        update.Wire(attributes, delta, "a", "stepDelta");
+        var impulse = update.Add("MultiplyVector3", "Force × step");
+        update.Wire(pull, impulse, "a", "force");
+        update.Wire(delta, impulse, "b");
+        var pulled = update.Add("AddVector3", "Velocity + pull");
+        update.Wire(attributes, pulled, "a", "velocity");
+        update.Wire(impulse, pulled, "b");
+        var drag = update.Add("MultiplyVector3", "Drag", ("b", "vector3", new double[] { .985, .985, .985 }));
+        update.Wire(pulled, drag, "a");
+        var motion = update.Add("CpuParticleIntegrateMotion", "Move", ("acceleration", "vector3", new double[] { 0, 0, 0 }));
+        update.Wire(attributes, motion, "position", "position");
+        update.Wire(drag, motion, "velocity");
+        update.Wire(attributes, motion, "delta", "stepDelta");
+        var glow = update.Add("Add", "Glow when captured", ("b", "float", .35d));
+        update.Wire(swallowed, glow, "a", "captured");
+        var rgba = update.Add("ComposeVector4", "Tint", ("r", "float", 1d), ("g", "float", .55d), ("b", "float", .25d));
+        update.Wire(glow, rgba, "a");
+        var color = update.Add("Vector4ToColor", "Particle color");
+        update.Wire(rgba, color, "a", "value");
+        var updateOut = update.Add("CpuParticleAttributesOutput", "Update output");
+        update.Wire(tick, updateOut, "signal", "then");
+        update.Wire(motion, updateOut, "position", "position");
+        update.Wire(motion, updateOut, "velocity", "velocity");
+        update.Wire(color, updateOut, "color");
+
+        var particle = new Builder();
+        particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);
+        particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
+        var material = particle.Add("CpuParticleInputMaterial", "Material");
+        var draw = particle.Add("CpuParticleSpriteDraw", "Glow", ("assetPath", "string", ""),
+            ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 0), ("blendMode", "string", "Additive"));
+        particle.Wire(material, draw, "material", "value");
+        return particle.Graph;
+    }
 
     private static GraphSnapshot FluidVelocity()
     {

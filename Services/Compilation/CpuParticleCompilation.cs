@@ -108,7 +108,7 @@ public static class CpuParticleCompilation
         var worldFields = !world.IsEmpty || systems.Any(system => GraphLayers.ReadTags(system).Count > 0);
         // v5 carries tags and the Field table; it implies the v3 and v4 fields.
         if (worldFields) hostEmission = true;
-        writer.Write(worldFields ? 5u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
+        writer.Write(worldFields ? 6u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
         writer.Write(systems.Length);
         foreach (var system in systems)
         {
@@ -358,6 +358,7 @@ public static class CpuParticleCompilation
                         "influence" => (0, false), "inside" => (1, false), "distance" => (2, false), "count" => (3, false),
                         "direction" => (4, true), "nearest" => (7, true), "force" => (10, true),
                         "along" => (13, false), "tangent" => (14, true),
+                        "captured" => (17, false), "sinceCaptured" => (18, false), "captureOrder" => (19, false),
                         _ => throw new InvalidDataException($"Unknown World Field output '{port}'.")
                     };
                     var definition = isVector ? vector : scalar;

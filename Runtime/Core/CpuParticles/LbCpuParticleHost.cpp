@@ -120,6 +120,20 @@ auto SpawnableHost::cpuParticleRead(const SpawnableScope& scope, const std::uint
     return instance && instance->cpuParticles ? instance->cpuParticles->read(id,first,snapshots,timings,capacity,written) : Result::InvalidHandle;
 }
 
+auto SpawnableHost::cpuFieldRead(const SpawnableScope& scope, std::size_t field, std::size_t first,
+    CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept -> Result
+{
+    written=0;
+    if (!snapshots || capacity==0 || !spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    if (impl_->failure!=Result::Ok) return impl_->failure;
+    if (scope.kind==SpawnableScopeKind::Effect)
+        return impl_->cpuParticles ? impl_->cpuParticles->readField(field,first,snapshots,timings,capacity,written) : Result::InvalidHandle;
+    const auto state=impl_->findTemplate(scope.containerId);
+    const auto instance=state ? impl_->findInstance(*state,scope.instanceId) : nullptr;
+    return instance && instance->cpuParticles ? instance->cpuParticles->readField(field,first,snapshots,timings,capacity,written) : Result::InvalidHandle;
+}
+
 auto SpawnableHost::cpuTopologySnapshot(const SpawnableDebugTarget& target, const std::uint8_t id[16],
     topology::Node* nodes, std::size_t capacity, std::size_t& written) const noexcept -> Result
 {

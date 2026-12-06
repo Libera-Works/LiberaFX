@@ -135,6 +135,21 @@ void rebuildChain(LibraRibbonTopology& topology, std::vector<LibraCpuParticleSna
     addStyledStrip(topology, strip);
 }
 
+void rebuildRadial(LibraRibbonTopology& topology, std::vector<LibraCpuParticleSnapshot> ordered)
+{
+    std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
+    auto strip = std::vector<LibraRibbonPoint>(2);
+    for (const auto& particle : ordered)
+    {
+        strip[1] = point(particle);
+        strip[0] = strip[1];
+        strip[0].x = topology.desc.centerX;
+        strip[0].y = topology.desc.centerY;
+        strip[0].z = topology.desc.centerZ;
+        addStyledStrip(topology, strip);
+    }
+}
+
 void rebuildTrails(LibraRibbonTopology& topology)
 {
     auto strip = std::vector<LibraRibbonPoint>{};
@@ -191,6 +206,10 @@ auto validDesc(const LibraRibbonTopologyDesc& desc) -> bool
         !std::isfinite(desc.minDistance) || desc.minDistance < 0 || desc.minDistance > 1e6 ||
         desc.subdivisions < 1 || desc.subdivisions > 16)
         return false;
+    if (desc.rule == LIBRA_RIBBON_TOPOLOGY_RADIAL)
+        return desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 && desc.maxSegment == 0 &&
+            finite(desc.centerX) && finite(desc.centerY) && finite(desc.centerZ);
+    if (desc.centerX != 0 || desc.centerY != 0 || desc.centerZ != 0) return false;
     if (desc.rule == LIBRA_RIBBON_TOPOLOGY_CHAIN)
         return desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 &&
             std::isfinite(desc.maxSegment) && desc.maxSegment >= 0;
@@ -245,6 +264,8 @@ LibraResult LIBRA_INTEROP_CALL libra_ribbon_topology_update(
         topology->starts.clear();
         if (topology->desc.rule == LIBRA_RIBBON_TOPOLOGY_CHAIN)
             rebuildChain(*topology, std::vector<LibraCpuParticleSnapshot>(particles, particles + count));
+        else if (topology->desc.rule == LIBRA_RIBBON_TOPOLOGY_RADIAL)
+            rebuildRadial(*topology, std::vector<LibraCpuParticleSnapshot>(particles, particles + count));
         else
         {
             updateTrails(*topology, time, particles, count);

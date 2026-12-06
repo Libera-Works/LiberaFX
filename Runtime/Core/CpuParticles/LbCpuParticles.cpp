@@ -29,7 +29,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
             points.insert(points.end(), out, out + 3);
             ids.push_back(system->particleData.id[slot]);
         }
-        frame.addSource(instance, system->tags, std::move(points), std::move(ids));
+        frame.addSource(instance, reinterpret_cast<std::uintptr_t>(system.get()), system->tags, std::move(points), std::move(ids));
     }
     for (const auto& field : impl_->worldFields)
         if (field.kind == world_field::Kind::PublishAttractor) frame.addAttractor(instance, field, world);
@@ -37,12 +37,40 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
 
 // Owner thread: resolve this world's Field definitions against the frame and
 // let every system sample them during the next advance. A null frame unbinds.
-void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, const world_field::Matrix& world)
+void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, const world_field::Matrix& world, double time)
 {
     const world_field::View* view = nullptr;
-    if (frame && !impl_->worldFields.empty()) view = frame->bind(this, instance, impl_->worldFields, world);
+    if (frame && !impl_->worldFields.empty())
+    {
+        impl_->fieldMemory.resize(impl_->worldFields.size());
+        view = frame->bind(this, instance, impl_->worldFields, world, time, &impl_->fieldMemory);
+    }
     for (auto& system : impl_->systems) system->worldView = view;
 }
+// Field topology (W4): the particles a Field with memory holds this frame, in
+// capture order. id = capture order (stable while remembered), position in
+// effect space, color white, size 1; timing.age = time since captured.
+Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuParticleSnapshot* snapshots,
+    CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept
+{
+    written = 0;
+    if (field >= impl_->worldFields.size() || !impl_->worldFields[field].memory) return Result::InvalidArgument;
+    if (field >= impl_->fieldMemory.size()) return Result::Ok;
+    const auto& memory = impl_->fieldMemory[field];
+    const auto count = memory.capturedOrder.size();
+    for (auto index = first; index < count && written < capacity; ++index, ++written)
+    {
+        auto& out = snapshots[written];
+        out = {};
+        out.id = memory.capturedOrder[index];
+        for (auto axis = 0; axis < 3; ++axis) out.position[axis] = memory.capturedPoints[index * 3 + axis];
+        for (auto& channel : out.color) channel = 1;
+        out.size[0] = out.size[1] = 1;
+        if (timings) timings[written] = {memory.time - memory.capturedAt[index], 0};
+    }
+    return Result::Ok;
+}
+
 CpuParticleWorld::~CpuParticleWorld() = default;
 
 auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,

@@ -19,6 +19,7 @@ public static class TopologyLayer
     public static readonly GraphNodeKind DrawKind = new("RibbonDraw");
     public static readonly GraphNodeKind TrailKind = new("TopologyTrail");
     public static readonly GraphNodeKind ChainKind = new("TopologyChain");
+    public static readonly GraphNodeKind RadialKind = new("TopologyRadial");
     public const string ParticleParameter = "particleTopology";
     public const string DrawParameter = "topology";
     public const string SourceParameter = "source";
@@ -29,14 +30,19 @@ public static class TopologyLayer
 
     public static bool IsProducer(GraphNodeKind kind) => kind.Value is "RibbonPointList" or "RibbonPointHistory";
     public static bool IsParticleProducer(GraphNodeKind kind) => kind.Value == "CpuParticle";
-    public static bool IsRule(GraphNodeKind kind) => kind == TrailKind || kind == ChainKind;
+    public static bool IsRule(GraphNodeKind kind) => kind == TrailKind || kind == ChainKind || kind == RadialKind;
 
     /// <summary>One named topology: its Source name and the optional rule between them.</summary>
     public sealed record Route(string SourceName, GraphNodeSnapshot? Rule);
 
-    /// <summary>What a Ribbon Draw of a particle source sends to the engine (render config ribbon.topology).</summary>
+    /// <summary>
+    /// What a Ribbon Draw of a particle source sends to the engine (render config ribbon.topology).
+    /// Field (W4): the index of a remembering Field in the effect's Field table, whose captured
+    /// particles are the points (System is empty then). Center: the Radial rule's center in effect space.
+    /// </summary>
     public sealed record ParticleRoute(Guid System, string Rule, int TrailPoints, double MaxAge, double MaxSegment, int MaxParticles,
-        double TailWidth = 1, double TailAlpha = 1, double MinDistance = 0, int Subdivisions = 1)
+        double TailWidth = 1, double TailAlpha = 1, double MinDistance = 0, int Subdivisions = 1,
+        int Field = -1, double CenterX = 0, double CenterY = 0, double CenterZ = 0)
     {
         private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
         public string Encode() => JsonSerializer.Serialize(this, Options);
@@ -102,13 +108,15 @@ public static class TopologyLayer
     public static GraphSnapshot Lower(GraphSnapshot root)
     {
         var topologies = Resolve(root);
-        return LowerScope(root, topologies);
+        if (topologies.Count == 0) return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Empty);
+        return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Extract(root));
     }
 
-    private static GraphSnapshot LowerScope(GraphSnapshot scope, IReadOnlyDictionary<string, Route> topologies)
+    private static GraphSnapshot LowerScope(GraphSnapshot scope, IReadOnlyDictionary<string, Route> topologies,
+        LiberaFx.Services.Compilation.WorldFieldTable fields)
     {
         var nodes = scope.Nodes.Select(node => node.ChildGraph is { } child && !GraphLayers.IsLayer(node.Kind)
-            ? node with { ChildGraph = LowerScope(child, topologies) } : node).ToArray();
+            ? node with { ChildGraph = LowerScope(child, topologies, fields) } : node).ToArray();
         var added = new List<GraphConnectionSnapshot>();
         foreach (var draw in nodes.Where(node => node.Kind == DrawKind).ToArray())
         {
@@ -121,6 +129,33 @@ public static class TopologyLayer
             var sourceName = route.SourceName;
             var producers = nodes.Where(node => (IsProducer(node.Kind) || IsParticleProducer(node.Kind)) &&
                 Text(node, ProducerParameter) == sourceName).ToArray();
+            var fieldIndex = fields.Find(sourceName);
+            if (producers.Length == 0 && fieldIndex >= 0)
+            {
+                // W4: the Field topology — what a remembering Field captured.
+                var field = fields.Fields[fieldIndex];
+                if (!field.Memory)
+                    throw new InvalidDataException($"Topology '{name}' uses Field '{sourceName}', which does not remember: turn on Remember what comes in.");
+                if (route.Rule is not { } fieldRule)
+                    throw new InvalidDataException($"Topology '{name}' uses Field '{sourceName}': put a Trail, Chain or Radial between its Source and Output.");
+                // The Field runs with the CPU particles of the draw's scope (it has the Field table).
+                if (!nodes.Any(node => IsParticleProducer(node.Kind)))
+                    throw new InvalidDataException($"Topology '{name}' uses Field '{sourceName}': Ribbon Draw '{draw.Name}' needs a CPU particle system next to it (Fields run with the CPU particles).");
+                if (field.MaxSources > LIBRA_TOPOLOGY_MAX)
+                    throw new InvalidDataException($"Topology '{name}': Field '{sourceName}' may hold up to {field.MaxSources} particles; a topology supports up to {LIBRA_TOPOLOGY_MAX}.");
+                var drawIndex = Array.IndexOf(nodes, draw);
+                var kept = draw.Parameters!.Where(parameter => parameter.Id is not (DrawParameter or ParticleParameter)).ToList();
+                var fieldRoute = Rule(fieldRule, name, (int)field.MaxSources) with { Field = fieldIndex };
+                if (fieldRoute.Rule == "radial")
+                    fieldRoute = fieldRoute with
+                    {
+                        CenterX = fieldRoute.CenterX + field.Offset.X, CenterY = fieldRoute.CenterY + field.Offset.Y,
+                        CenterZ = fieldRoute.CenterZ + field.Offset.Z
+                    };
+                kept.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(fieldRoute.Encode())));
+                nodes[drawIndex] = draw with { Parameters = kept };
+                continue;
+            }
             if (producers.Length != 1)
                 throw new InvalidDataException(producers.Length == 0
                     ? $"Topology '{name}' uses Source '{sourceName}', but no Ribbon Point List, Point History or CPU particle system next to Ribbon Draw '{draw.Name}' has that Source name."
@@ -132,7 +167,7 @@ public static class TopologyLayer
             {
                 // W3-2: particles are not wired; the draw carries the system and the rule for the engine.
                 if (route.Rule is not { } rule)
-                    throw new InvalidDataException($"Topology '{name}' uses the particles of '{sourceName}': put a Trail or Chain between its Source and Output.");
+                    throw new InvalidDataException($"Topology '{name}' uses the particles of '{sourceName}': put a Trail, Chain or Radial between its Source and Output.");
                 rest.Add(new NodeParameterSnapshot(ParticleParameter, "string",
                     JsonSerializer.SerializeToElement(Particle(producer, rule, name).Encode())));
             }
@@ -149,11 +184,19 @@ public static class TopologyLayer
             : scope with { Nodes = nodes, Connections = [.. scope.Connections, .. added] };
     }
 
+    private const int LIBRA_TOPOLOGY_MAX = 65536;
+
     private static ParticleRoute Particle(GraphNodeSnapshot system, GraphNodeSnapshot rule, string name)
     {
         var capacity = Number(system, "capacity", 1024);
-        if (capacity is < 1 or > 65536 || capacity != Math.Floor(capacity))
+        if (capacity is < 1 or > LIBRA_TOPOLOGY_MAX || capacity != Math.Floor(capacity))
             throw new InvalidDataException($"Topology '{name}': a ribbon of particles supports systems with a capacity of 1 to 65536.");
+        return Rule(rule, name, (int)capacity) with { System = system.Id };
+    }
+
+    // The rule's settings for up to `capacity` points (System and Field are set by the caller).
+    private static ParticleRoute Rule(GraphNodeSnapshot rule, string name, int capacity)
+    {
         var trailRule = rule.Kind == TrailKind;
         var tailWidth = Number(rule, "tailWidth", trailRule ? 0 : 1);
         var tailAlpha = Number(rule, "tailAlpha", trailRule ? 0 : 1);
@@ -169,13 +212,27 @@ public static class TopologyLayer
             if (points is < 2 or > 4096 || points != Math.Floor(points) || !double.IsFinite(age) || age <= 0 || age > 1e6 ||
                 !double.IsFinite(spacing) || spacing is < 0 or > 1e6)
                 throw new InvalidDataException($"The Trail of topology '{name}' needs 2 to 4096 points, a positive length and a point spacing of 0 or more.");
-            return new ParticleRoute(system.Id, "trail", (int)points, age, 0, (int)capacity, tailWidth, tailAlpha, spacing, (int)smoothing);
+            return new ParticleRoute(Guid.Empty, "trail", (int)points, age, 0, capacity, tailWidth, tailAlpha, spacing, (int)smoothing);
+        }
+        if (rule.Kind == RadialKind)
+        {
+            var center = Vector(rule, "center");
+            if (center.Any(value => !double.IsFinite(value) || Math.Abs(value) > float.MaxValue))
+                throw new InvalidDataException($"The Radial of topology '{name}' needs a finite center.");
+            return new ParticleRoute(Guid.Empty, "radial", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing,
+                CenterX: center[0], CenterY: center[1], CenterZ: center[2]);
         }
         var segment = Number(rule, "maxSegment", 0);
         if (!double.IsFinite(segment) || segment < 0 || segment > 1e15)
             throw new InvalidDataException($"The Chain of topology '{name}' needs a nonnegative break distance.");
-        return new ParticleRoute(system.Id, "chain", 0, 0, segment, (int)capacity, tailWidth, tailAlpha, 0, (int)smoothing);
+        return new ParticleRoute(Guid.Empty, "chain", 0, 0, segment, capacity, tailWidth, tailAlpha, 0, (int)smoothing);
     }
+
+    private static double[] Vector(GraphNodeSnapshot node, string id) =>
+        node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: JsonValueKind.Array } value
+            ? value.EnumerateArray().Select(item => item.ValueKind == JsonValueKind.Number ? item.GetDouble() : double.NaN).ToArray() is { Length: 3 } items
+                ? items : [double.NaN, double.NaN, double.NaN]
+            : [0, 0, 0];
 
     private static double Number(GraphNodeSnapshot node, string id, double fallback) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: JsonValueKind.Number } value

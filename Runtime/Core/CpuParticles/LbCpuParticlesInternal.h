@@ -431,6 +431,7 @@ struct CpuParticleWorld::Impl final {
     bool lifecycleConfigurationOpen = true;
     bool lifecycleJournalsEnabled = false;
     std::vector<world_field::Definition> worldFields;
+    std::vector<world_field::Memory> fieldMemory; // one per definition once bound
     bool usesWorldFields = false;
 };
 }

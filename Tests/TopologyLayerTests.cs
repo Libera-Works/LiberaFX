@@ -166,7 +166,7 @@ public static class TopologyLayerTests
         topology = RibbonNode(Particles(chain)).GetProperty("ribbon").GetProperty("topology");
         Require(topology.GetProperty("rule").GetString() == "chain" && topology.GetProperty("maxSegment").GetDouble() == 2.5,
             "The Chain settings reach the engine.");
-        Reject(() => EffectBinary.Compile(Particles(trail, withRule: false)), "put a Trail or Chain");
+        Reject(() => EffectBinary.Compile(Particles(trail, withRule: false)), "put a Trail, Chain or Radial");
         Reject(() => EffectBinary.Compile(Particles(trail, sourceName: "Other")), "has that Source name");
         // Point lists are already lines: a rule there is an error.
         var original = Legacy();
@@ -237,6 +237,14 @@ public static class TopologyLayerTests
         foreach (var (name, graph) in new[] { ("plain", LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain")),
                      ("trail", Particles(trail)), ("chain", Particles(chain)) })
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        // W4 (Libra.Runtime.AkiraField): the AkiraField sample, and the same effect without its Ribbon Draw.
+        var akira = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");
+        var tethers = akira.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
+        var plain = akira with { Nodes = akira.Nodes.Where(node => node.Id != tethers.Id).ToArray() };
+        File.WriteAllBytes(Path.Combine(directory, "akira.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(akira)));
+        File.WriteAllBytes(Path.Combine(directory, "akira-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(plain)));
+        File.WriteAllText(Path.Combine(directory, "akira.txt"),
+            WorldFieldTable.Extract(akira).Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField).ToString());
     }
 
     private static int Format(MemoryStream stream)

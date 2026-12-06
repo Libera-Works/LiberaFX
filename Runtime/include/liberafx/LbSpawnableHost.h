@@ -210,6 +210,12 @@ public:
         std::size_t index, CpuParticleTiming& out) const noexcept;
     Result cpuParticleRead(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first,
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
+    // Field topology (W4): what Field `field` of the scope's CPU particle world
+    // holds now (the Field must remember), in capture order. id = capture
+    // order, effect-space position, white, size 1; timings.age = time since
+    // captured. Same paging as cpuParticleRead (written < capacity ends).
+    Result cpuFieldRead(const SpawnableScope& scope, std::size_t field, std::size_t first,
+        CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
     // Owner-thread/job-boundary only. The target must still identify this
     // current host generation and an existing CPU scope/system. Like
     // cpuParticleRead, this can read a retained world before start, after root

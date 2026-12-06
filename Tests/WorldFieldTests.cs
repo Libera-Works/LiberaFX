@@ -26,8 +26,8 @@ internal static class WorldFieldTests
         var crystalPackage = SpawnableGroupPackage.Compile(crystal);
         var auraPackage = SpawnableGroupPackage.Compile(aura);
         Require(SpawnableGroupPackage.Compile(crystal).CpuPrograms.SequenceEqual(crystalPackage.CpuPrograms), "World Field lowering is deterministic.");
-        Require(BitConverter.ToUInt32(crystalPackage.CpuPrograms.AsSpan(0, 4)) == 5 && BitConverter.ToUInt32(auraPackage.CpuPrograms.AsSpan(0, 4)) == 5,
-            "Effects with Fields or tags carry CPU package v5.");
+        Require(BitConverter.ToUInt32(crystalPackage.CpuPrograms.AsSpan(0, 4)) == 6 && BitConverter.ToUInt32(auraPackage.CpuPrograms.AsSpan(0, 4)) == 6,
+            "Effects with Fields or tags carry CPU package v6.");
 
         // Zero cost when unused: no Field graph and no tags keep the old payload.
         var plain = GraphLayers.StripLayers(crystal);
@@ -111,7 +111,106 @@ internal static class WorldFieldTests
         }
         finally { NativeLibrary.Free(library); }
         VerifyCatalog(crystal);
-        Console.WriteLine("World Field: Field table, lowering, v5 payload, zero-cost fallback and the cross-effect Genki-dama exchange passed.");
+        Akira();
+        Console.WriteLine("World Field: Field table, lowering, v6 payload, zero-cost fallback, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology passed.");
+    }
+
+    // W4: the AkiraField sample. Its Field "Swallowed" remembers the debris that came within 2.5 of
+    // the center; the Topology graph draws Radial tethers from the center to what it holds.
+    private static void Akira()
+    {
+        var graph = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");
+        GraphValidator.ValidateDocument(graph);
+        var table = WorldFieldTable.Extract(graph);
+        var index = table.Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField);
+        Require(index >= 0 && table.Fields[index].Memory && table.Fields[index].Forget == .3, "Swallowed remembers what comes in.");
+        var package = SpawnableGroupPackage.Compile(graph);
+        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 6, "Field memory travels in CPU package v6.");
+        using (var scene = JsonDocument.Parse(package.RootRenderConfiguration))
+        {
+            var ribbon = scene.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("kind").GetString() == "ribbon")
+                .GetProperty("ribbon");
+            var topology = ribbon.GetProperty("topology");
+            Require(ribbon.GetProperty("sourceKind").GetString() == "field" && ribbon.GetProperty("field").GetInt32() == index &&
+                topology.GetProperty("rule").GetString() == "radial" && topology.GetProperty("maxParticles").GetInt32() == 512 &&
+                topology.GetProperty("center").EnumerateArray().All(value => value.GetDouble() == 0) &&
+                topology.GetProperty("tailWidth").GetDouble() == .3,
+                "Ribbon Draw ◆Tethers draws the Field's captured particles with the Radial rule: " + ribbon);
+        }
+        // A Field that does not remember, or no rule, cannot be a Source.
+        GraphSnapshot Edit(Func<GraphNodeSnapshot, GraphNodeSnapshot> field, bool dropRule = false)
+        {
+            GraphSnapshot Visit(GraphSnapshot current) => current with
+            {
+                Nodes = current.Nodes.Where(node => !(dropRule && node.Kind == TopologyLayer.RadialKind)).Select(node =>
+                    node.Kind.Value == "WorldFieldCollectParticles" ? field(node)
+                    : node.ChildGraph is { } child ? node with { ChildGraph = Visit(child) } : node).ToArray(),
+                Connections = dropRule ? Rewire(current) : current.Connections
+            };
+            IReadOnlyList<GraphConnectionSnapshot> Rewire(GraphSnapshot current)
+            {
+                var radial = current.Nodes.FirstOrDefault(node => node.Kind == TopologyLayer.RadialKind);
+                if (radial is null) return current.Connections;
+                var source = current.Connections.Single(edge => edge.TargetNodeId == radial.Id).SourceNodeId;
+                return current.Connections.Where(edge => edge.TargetNodeId != radial.Id)
+                    .Select(edge => edge.SourceNodeId == radial.Id ? edge with { SourceNodeId = source } : edge).ToArray();
+            }
+            return Visit(graph);
+        }
+        Expect(() => SpawnableGroupPackage.Compile(Edit(node => node with { Parameters = [.. node.Parameters!.Where(p => p.Id != "memory")] })),
+            "does not remember");
+        Expect(() => SpawnableGroupPackage.Compile(Edit(node => node, dropRule: true)), "put a Trail, Chain or Radial");
+
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        try
+        {
+            T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+            var create = Export<CreateHost>("libra_spawnable_host_create");
+            var release = Export<Release>("libra_spawnable_host_release");
+            var advance = Export<Advance>("libra_spawnable_host_advance");
+            var read = Export<FieldRead>("libra_spawnable_host_cpu_field_read");
+            var bytes = SpawnableGroupPackageBinary.Serialize(package);
+            Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+            var snapshots = Marshal.AllocHGlobal(80 * 512);
+            try
+            {
+                (ulong Id, double X, double Y, double Z)[] Captured()
+                {
+                    Check(read(host, (uint)index, 0, snapshots, 512, out var written));
+                    return Enumerable.Range(0, (int)written).Select(i => ((ulong)Marshal.ReadInt64(snapshots, i * 80),
+                        BitConverter.Int64BitsToDouble(Marshal.ReadInt64(snapshots, i * 80 + 8)),
+                        BitConverter.Int64BitsToDouble(Marshal.ReadInt64(snapshots, i * 80 + 16)),
+                        BitConverter.Int64BitsToDouble(Marshal.ReadInt64(snapshots, i * 80 + 24)))).ToArray();
+                }
+                Check(advance(host, 0, 0));
+                Require(Captured().Length == 0, "Nothing is captured at the start: the debris spawns 5 away.");
+                var peak = 0;
+                for (var step = 1; step <= 150; ++step)
+                {
+                    Check(advance(host, step / 60.0, 1 / 60.0));
+                    var captured = Captured();
+                    peak = Math.Max(peak, captured.Length);
+                    for (var i = 0; i < captured.Length; ++i)
+                    {
+                        var (id, x, y, z) = captured[i];
+                        // Captured at the start of this step, then the debris moved at most one step.
+                        Require(Math.Sqrt(x * x + y * y + z * z) <= 2.5 + 1e-9, $"Captured debris is within the Field: {x}, {y}, {z}");
+                        Require(i == 0 || captured[i - 1].Id < id, "Captured debris comes in capture order.");
+                    }
+                }
+                Require(peak > 4, $"The core swallows the debris over time (peak {peak}).");
+                // Read past the end and the error cases.
+                Check(read(host, (uint)index, 100000, snapshots, 4, out var none));
+                Require(none == 0, "Reading past the end returns nothing.");
+                Require(read(host, 0, 0, snapshots, 4, out _) != 0, "A Field without memory cannot be read as a topology.");
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(snapshots);
+                Check(release(host));
+            }
+        }
+        finally { NativeLibrary.Free(library); }
     }
 
     // Add Node ▸ Field ▸ ◇ name lists exactly the Fields of the document's Field graph.
@@ -298,4 +397,5 @@ internal static class WorldFieldTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, uint workers, out ulong world);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] EffectFrame[] frames, uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseWorld(ulong world);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FieldRead(ulong host, uint field, uint first, nint output, uint capacity, out uint written);
 }

@@ -245,6 +245,12 @@ LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_partic
     LibraSpawnableHostHandle host, const uint8_t systemId[16], uint32_t* outCount);
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_particle_at(
     LibraSpawnableHostHandle host, const uint8_t systemId[16], uint32_t index, LibraCpuParticleSnapshot* out);
+/* Field topology (W4): what Field `field` (index in the root effect's Field
+   table; it must remember) holds now, in capture order: id = capture order,
+   effect-space position, white, size 1. written < capacity ends the read. */
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_field_read(
+    LibraSpawnableHostHandle host, uint32_t field, uint32_t first, LibraCpuParticleSnapshot* out,
+    uint32_t capacity, uint32_t* written);
 /* Optional animation timing. The existing 80-byte particle snapshot is unchanged.
    A zero container UUID and instanceId=0 select the root effect. */
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_timing(

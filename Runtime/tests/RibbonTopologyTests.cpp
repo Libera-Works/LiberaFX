@@ -166,7 +166,13 @@ void validation()
     assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
     desc = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, -1, 8, 1, 1, 0, 1};
     assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
-    desc = {2, 0, 0, 0, 8, 1, 1, 0, 1};
+    desc = {3, 0, 0, 0, 8, 1, 1, 0, 1};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
+    desc = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 8, 1, 1, 0, 1, 1, 0, 0}; // a center only for radial
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
+    desc = {LIBRA_RIBBON_TOPOLOGY_RADIAL, 0, 0, 0.5f, 8, 1, 1, 0, 1};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
+    desc = {LIBRA_RIBBON_TOPOLOGY_RADIAL, 0, 0, 0, 8, 1, 1, 0, 1, std::numeric_limits<float>::infinity(), 0, 0};
     assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
     desc = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 0, 1, 1, 0, 1};
     assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
@@ -180,6 +186,24 @@ void validation()
     libra_ribbon_topology_destroy(nullptr);
 }
 
+// W4: one strip per particle from the center to the particle, in id order.
+void radial()
+{
+    auto desc = LibraRibbonTopologyDesc{LIBRA_RIBBON_TOPOLOGY_RADIAL, 0, 0, 0, 8, 0, 1, 0, 1, 0, 5, 0};
+    auto topology = LibraRibbonTopologyHandle{};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_OK);
+    const LibraCpuParticleSnapshot particles[] = {particle(7, 4, 1), particle(2, -4, 1)};
+    assert(libra_ribbon_topology_update(topology, 0, particles, 2) == LIBRA_OK);
+    const auto mesh = generate(topology);
+    assert(mesh.vertices.size() == 8 && mesh.indices.size() == 12);
+    // First strip: id 2. Tail (center, width 0) first, then the particle.
+    assert(mesh.vertices[0].x == 0 && mesh.vertices[0].y == 5 && mesh.vertices[1].y == 5);
+    assert(std::abs((mesh.vertices[2].x + mesh.vertices[3].x) / 2 + 4) < 1e-5f && std::abs((mesh.vertices[6].x + mesh.vertices[7].x) / 2 - 4) < 1e-5f);
+    assert(mesh.indices[6] == 4);
+    assert(libra_ribbon_topology_update(topology, 0, particles, 0) == LIBRA_OK && generate(topology).vertices.empty());
+    libra_ribbon_topology_destroy(topology);
+}
+
 } // namespace
 
 int main()
@@ -188,5 +212,6 @@ int main()
     trail();
     style();
     validation();
+    radial();
     return 0;
 }

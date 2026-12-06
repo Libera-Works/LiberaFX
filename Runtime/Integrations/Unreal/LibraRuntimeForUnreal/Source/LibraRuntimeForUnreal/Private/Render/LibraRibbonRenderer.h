@@ -58,6 +58,8 @@ public:
         FLibraRibbonHistoryScope& history, FString& error,
         const FLibraRibbonParticleRead& readParticles = FLibraRibbonParticleRead());
     bool UsesParticles() const { return definition_.native.particles; }
+    // W4: >= 0 when the draw reads what a Field captured (index in the effect's Field table).
+    int32 Field() const { return definition_.native.field; }
     FGuid ParticleSystem() const;
     void ResetTopology() { geometry_.reset(); }
     void SetOwnerPresentation(const FTransform& worldTransform, bool visible);

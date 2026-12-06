@@ -271,6 +271,9 @@ public:
     ELibraRuntimeResult ReadCpuParticleBatch(FGuid containerId, int64 instanceId, FGuid systemId,
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, liberafx::CpuParticleTiming* timings,
         SIZE_T capacity, SIZE_T& written) const;
+    // Field topology (W4): what Field `field` (index in the effect's Field table) captured, in capture order.
+    ELibraRuntimeResult ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
+        SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const;
     // Render Graph inputs (simulation space); custom receives customStride slots per particle.
     ELibraRuntimeResult ReadCpuParticleRender(FGuid containerId, int64 instanceId, FGuid systemId,
         SIZE_T first, liberafx::RenderParticle* particles, SIZE_T capacity, SIZE_T& written,

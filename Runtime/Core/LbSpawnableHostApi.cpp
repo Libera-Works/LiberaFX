@@ -1154,12 +1154,13 @@ auto SpawnableHost::usesWorldFields() const noexcept -> bool {
 void SpawnableHost::bindWorldFields(world_field::Frame *frame) {
   auto &host = *impl_;
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
+  // Field memory (W4) is kept in effect time.
   if (host.cpuParticles && host.cpuParticles->usesWorldFields())
-    host.cpuParticles->bindWorldFields(frame, instance, host.worldMatrix);
+    host.cpuParticles->bindWorldFields(frame, instance, host.worldMatrix, host.rootAge);
   for (auto &state : host.templates)
     for (auto &child : state->instances)
       if (child.cpuParticles && child.cpuParticles->usesWorldFields())
-        child.cpuParticles->bindWorldFields(frame, instance, host.worldMatrix);
+        child.cpuParticles->bindWorldFields(frame, instance, host.worldMatrix, host.rootAge);
 }
 
 auto SpawnableHost::setCoordinateBasis(const CoordinateBasis& basis) -> Result {
