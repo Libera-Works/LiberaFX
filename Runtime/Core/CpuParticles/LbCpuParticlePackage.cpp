@@ -173,12 +173,12 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         auto fields = std::vector<world_field::Definition>(fieldCount);
         for (auto& field : fields)
         {
-            auto kind = std::uint8_t{}, mode = std::uint8_t{}, excludeSelf = std::uint8_t{};
+            auto kind = std::uint8_t{}, mode = std::uint8_t{}, excludeSelf = std::uint8_t{}, shape = std::uint8_t{};
             if (!reader.u8(kind) || kind < 1 || kind > 3 || !reader.u8(mode) || mode > 2 ||
                 !readTags(reader, field.publishTags) || !readTags(reader, field.queryTags) ||
                 !reader.number(field.radius) || !std::isfinite(field.radius) || field.radius <= 0 ||
                 !reader.number(field.strength) || !std::isfinite(field.strength) ||
-                !reader.u8(excludeSelf) || excludeSelf > 1 ||
+                !reader.u8(excludeSelf) || excludeSelf > 1 || !reader.u8(shape) || shape > 1 ||
                 !reader.u32(field.maxSources) || field.maxSources < 1 || field.maxSources > 1000000 ||
                 !reader.number(field.offset[0]) || !reader.number(field.offset[1]) || !reader.number(field.offset[2]) ||
                 !std::isfinite(field.offset[0]) || !std::isfinite(field.offset[1]) || !std::isfinite(field.offset[2]))
@@ -188,6 +188,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
             field.kind = static_cast<world_field::Kind>(kind);
             field.mode = static_cast<world_field::QueryMode>(mode);
             field.excludeSelf = excludeSelf != 0;
+            field.shape = static_cast<world_field::Shape>(shape);
         }
         if (worldFields) *worldFields = std::move(fields);
     }
@@ -289,7 +290,6 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     add(0x6B, 1, false, {1}, false);
     add(0x6C, 1, false, {1}, false);
     // Ribbon Field: selector, source system index, radius.
-    add(0x6E, 1, false, {1, 1, 1}, false);
     add(0x70, 1, false, {1, 1}, false);
     add(0x72, 3, false, {1, 1}, false);
     callbacks.push_back({this, burstSignalTypeId(), 0x37, 0});
@@ -314,7 +314,6 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     usesReadById = false;
     usesNeighbors = false;
     usesPath = false;
-    usesRibbonField = false;
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
         auto& stage = stages[stageIndex];
@@ -367,10 +366,6 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
                             return Result::UnsupportedBinary;
                         }
                         usesPath = true;
-                    }
-                    if (callback->operation == 0x6E)
-                    {
-                        usesRibbonField = true;
                     }
                     if (callback->operation == 0x70 || callback->operation == 0x72)
                     {

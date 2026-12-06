@@ -6,24 +6,22 @@ using LiberaFx.Services.Preview;
 
 namespace LiberaFx.Tests;
 
-// Ribbon Field (#82 M3): a CPU particle reads how close it is to another CPU
-// system's birth-ordered particle chain, compiled and executed natively.
+// World Field, ribbon shape (#82): a CPU particle reads how close it is to a
+// tagged system's particles joined in birth order (consecutive ids), compiled
+// and executed natively. It replaced the M3 Ribbon Field node.
 internal static class RibbonFieldTests
 {
     public static void Run()
     {
-        var author = Definition("CpuParticleRibbonField");
-        Require(!author.IsInternalRuntime && Definition("CpuParticleRibbonFieldScalar").IsInternalRuntime &&
-            GraphNodeDefinition.AuthoringCore.Contains(author), "Ribbon Field is an author node lowered to a hidden runtime read.");
-        var graph = Create("Ribbon");
+        Require(!GraphNodeDefinition.All.Any(item => item.TypeName.StartsWith("CpuParticleRibbonField", StringComparison.Ordinal)),
+            "The Ribbon Field node is replaced by the ribbon-shaped World Field.");
+        var graph = Create(tangent: false);
         GraphValidator.ValidateDocument(graph);
         var package = SpawnableGroupPackage.Compile(graph);
-        Require(SpawnableGroupPackage.Compile(graph).CpuPrograms.SequenceEqual(package.CpuPrograms), "Ribbon Field lowering is deterministic.");
-        foreach (var (source, expected) in new[] { ("Missing", "matches 0"), ("Sparks", "not its own") })
-        {
-            try { SpawnableGroupPackage.Compile(Create(source)); throw new InvalidOperationException("Invalid ribbon source accepted: " + source); }
-            catch (InvalidDataException error) when (error.Message.Contains(expected, StringComparison.Ordinal)) { }
-        }
+        Require(SpawnableGroupPackage.Compile(graph).CpuPrograms.SequenceEqual(package.CpuPrograms), "Ribbon World Field lowering is deterministic.");
+        Require(WorldFieldTable.Extract(graph).Fields.Single() is { Shape: WorldFieldShape.Ribbon, ExcludeSelf: false }, "The Field reads a ribbon of this effect.");
+        try { WorldFieldTable.Extract(WithShape(graph, "WorldFieldCollectParticles", 2)); throw new InvalidOperationException("Shape 2 accepted."); }
+        catch (InvalidDataException error) when (error.Message.Contains("Shape", StringComparison.Ordinal)) { }
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
         {
@@ -67,11 +65,36 @@ internal static class RibbonFieldTests
                 Require(seen == 3, "Both sparks were inspected.");
             }
             finally { Marshal.FreeHGlobal(memory); Check(release(host)); }
+            // Tangent follows the ribbon (1,1,1)→(4,4,4): (1,1,1)/√3.
+            var tangentGraph = Create(tangent: true);
+            var tangentBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(tangentGraph));
+            Check(create(tangentBytes, (ulong)tangentBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var tangentHost));
+            var tangentMemory = Marshal.AllocHGlobal(80);
+            try
+            {
+                Check(advance(tangentHost, 0, 0));
+                Check(advance(tangentHost, .1, .1));
+                var key = tangentGraph.Nodes.Single(node => node.Name == "Sparks").Id.ToByteArray(true);
+                Check(count(tangentHost, key, out var alive));
+                var found = false;
+                for (uint index = 0; index < alive; ++index)
+                {
+                    Check(particle(tangentHost, key, index, tangentMemory));
+                    if (Marshal.ReadInt64(tangentMemory) != 1) continue;
+                    double Lane(int lane) => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(tangentMemory, 32 + lane * 8));
+                    var unit = 1 / Math.Sqrt(3);
+                    Require(Math.Abs(Lane(0) - unit) < 1e-9 && Math.Abs(Lane(1) - unit) < 1e-9 && Math.Abs(Lane(2) - unit) < 1e-9,
+                        $"Tangent follows the ribbon: {Lane(0)} {Lane(1)} {Lane(2)}");
+                    found = true;
+                }
+                Require(found, "The spark on the ribbon was inspected.");
+            }
+            finally { Marshal.FreeHGlobal(tangentMemory); Check(release(tangentHost)); }
             T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
         }
         finally { NativeLibrary.Free(library); }
         VerifySample();
-        Console.WriteLine("Ribbon Field: lowering, source validation, native start-of-frame proximity and the CpuRibbonGlow sample passed.");
+        Console.WriteLine("Ribbon World Field: lowering, shape validation, native proximity, Along, Tangent and the CpuRibbonGlow sample passed.");
     }
 
     // CpuRibbonGlow: sparks near the stream are brighter than sparks far from it.
@@ -110,10 +133,12 @@ internal static class RibbonFieldTests
         finally { NativeLibrary.Free(library); }
     }
 
-    // "Ribbon": four particles at (k, k, k), k = 1..4, joined in birth order.
-    // "Sparks": two particles at (2.5k, 2.5k, 2.5k) whose Color records the
-    // Ribbon Field outputs (influence, inside, distance, position along).
-    private static GraphSnapshot Create(string source)
+    // "Ribbon" (tagged Libra.Trail): four particles at (k, k, k), k = 1..4.
+    // The Field graph's "Stream" collects Libra.Trail particles as a ribbon
+    // (radius 1, this effect included). "Sparks": two particles at
+    // (2.5k, 2.5k, 2.5k) whose Color records (influence, inside, distance,
+    // along), or (tangent xyz, along) when tangent is set.
+    private static GraphSnapshot Create(bool tangent)
     {
         var ribbon = System("Ribbon", 4, (spawn, output, nodes, edges) =>
         {
@@ -122,6 +147,7 @@ internal static class RibbonFieldTests
             nodes.AddRange([id, position]);
             edges.AddRange([new(id.Id, position.Id, "a", "value"), new(position.Id, output.Id, "position")]);
         }, null);
+        ribbon = ribbon with { Parameters = GraphLayers.WithTags(ribbon.Parameters, ["Libra.Trail"]) };
         var sparks = System("Sparks", 2, (spawn, output, nodes, edges) =>
         {
             var id = Node("CpuParticleId");
@@ -131,15 +157,44 @@ internal static class RibbonFieldTests
             edges.AddRange([new(id.Id, scale.Id, "a", "value"), new(scale.Id, position.Id, "a"), new(position.Id, output.Id, "position")]);
         }, (update, output, nodes, edges) =>
         {
-            var field = Node("CpuParticleRibbonField", Parameter("source", "string", source), Parameter("radius", "float", 1d));
+            var field = Node("CpuParticleWorldField", Parameter("field", "string", "Stream"));
             var rgba = Node("ComposeVector4");
             var color = Node("Vector4ToColor");
             nodes.AddRange([field, rgba, color]);
-            edges.AddRange([new(field.Id, rgba.Id, "r", "influence"), new(field.Id, rgba.Id, "g", "inside"),
-                new(field.Id, rgba.Id, "b", "distance"), new(field.Id, rgba.Id, "a", "along"),
-                new(rgba.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color")]);
+            if (tangent)
+            {
+                var split = Node("BreakVector3");
+                nodes.Add(split);
+                edges.AddRange([new(field.Id, split.Id, "a", "tangent"), new(split.Id, rgba.Id, "r", "x"), new(split.Id, rgba.Id, "g", "y"),
+                    new(split.Id, rgba.Id, "b", "z")]);
+            }
+            else
+                edges.AddRange([new(field.Id, rgba.Id, "r", "influence"), new(field.Id, rgba.Id, "g", "inside"),
+                    new(field.Id, rgba.Id, "b", "distance")]);
+            edges.AddRange([new(field.Id, rgba.Id, "a", "along"), new(rgba.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color")]);
         });
-        return new GraphSnapshot([ribbon, sparks], []);
+        var graph = GraphLayers.Ensure(new GraphSnapshot([ribbon, sparks], []), GraphLayer.Field, out var container);
+        var stream = Node("WorldFieldCollectParticles", Parameter("fieldName", "string", "Stream"), Parameter("radius", "float", 1d),
+            Parameter("excludeSelf", "bool", false), Parameter("shape", "int", 1));
+        stream = stream with { Parameters = GraphLayers.WithTags(stream.Parameters, ["Libra.Trail"]) };
+        return graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Id == container.Id ? node with { ChildGraph = new GraphSnapshot([stream], []) } : node).ToArray()
+        };
+    }
+
+    private static GraphSnapshot WithShape(GraphSnapshot graph, string kind, int shape)
+    {
+        var container = GraphLayers.Find(graph, GraphLayer.Field)!;
+        var child = container.ChildGraph!;
+        child = child with
+        {
+            Nodes = child.Nodes.Select(node => node.Kind.Value != kind ? node : node with
+            {
+                Parameters = node.Parameters!.Where(parameter => parameter.Id != "shape").Append(Parameter("shape", "int", shape)).ToArray()
+            }).ToArray()
+        };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == container.Id ? node with { ChildGraph = child } : node).ToArray() };
     }
 
     private delegate void StageEdit(GraphNodeSnapshot stage, GraphNodeSnapshot output, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges);

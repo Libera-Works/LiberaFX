@@ -12,7 +12,11 @@ public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, 
 
 public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, LibraTagQueryMode Mode,
     IReadOnlyList<string> PublishTags, IReadOnlyList<string> QueryTags, double Radius, double Strength,
-    bool ExcludeSelf, uint MaxSources, (double X, double Y, double Z) Offset);
+    bool ExcludeSelf, uint MaxSources, (double X, double Y, double Z) Offset, WorldFieldShape Shape = WorldFieldShape.Points);
+
+// How collected particles are read: separate points, or ribbons joining
+// consecutive particle ids of each system (proximity, Along and Tangent).
+public enum WorldFieldShape : byte { Points = 0, Ribbon = 1 }
 
 public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnlyList<WorldFieldDefinition> Fields)
 {
@@ -59,9 +63,12 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             if (max is < 1 or > 1_000_000 || Math.Truncate(max) != max)
                 throw new InvalidDataException($"Field '{name}' maximum must be a whole number from 1 to 1000000.");
             var offset = Vector(node, "offset");
+            var shape = (int)Number(node, "shape", 0);
+            if (shape is < 0 or > 1 || (shape == 1 && kind != WorldFieldKind.CollectParticles))
+                throw new InvalidDataException($"Field '{name}' Shape must be 0 (points) or 1 (ribbon, Collect Libra Particles only).");
             fields.Add(new WorldFieldDefinition(name, kind, (LibraTagQueryMode)mode,
                 kind == WorldFieldKind.PublishAttractor ? tags : [], kind == WorldFieldKind.PublishAttractor ? [] : tags,
-                radius, strength, Bool(node, "excludeSelf", true), (uint)max, offset));
+                radius, strength, Bool(node, "excludeSelf", true), (uint)max, offset, (WorldFieldShape)shape));
         }
         if (fields.Count > 256) throw new InvalidDataException("An effect has at most 256 Fields.");
         return new WorldFieldTable(effectTags, fields);
@@ -95,6 +102,7 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             writer.Write(field.Radius);
             writer.Write(field.Strength);
             writer.Write(field.ExcludeSelf ? (byte)1 : (byte)0);
+            writer.Write((byte)field.Shape);
             writer.Write(field.MaxSources);
             writer.Write(field.Offset.X);
             writer.Write(field.Offset.Y);

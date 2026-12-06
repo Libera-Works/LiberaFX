@@ -1,4 +1,6 @@
 #pragma once
+#include "liberafx/LbField.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +22,14 @@ enum class Kind : std::uint8_t
     CollectFields = 3,
 };
 
+// How collected particles are read: as separate points, or as ribbons that
+// connect consecutive particle ids of each system (birth order, like a trail).
+enum class Shape : std::uint8_t
+{
+    Points = 0,
+    Ribbon = 1,
+};
+
 enum class QueryMode : std::uint8_t
 {
     Any = 0,
@@ -38,6 +48,7 @@ struct Definition final
     std::vector<std::string> publishTags, queryTags;
     double radius = 1, strength = 1;
     bool excludeSelf = true;
+    Shape shape = Shape::Points;
     std::uint32_t maxSources = 4096;
     std::array<double, 3> offset{};
 };
@@ -54,6 +65,7 @@ struct SourceSet final
     std::uintptr_t instance = 0;
     const std::vector<std::string> *tags = nullptr;
     std::vector<double> points;
+    std::vector<std::uint64_t> ids; // one per point
 };
 
 struct Attractor final
@@ -76,6 +88,9 @@ struct Binding final
     double cell = 1;
     std::array<std::int64_t, 3> dims{};
     std::vector<std::uint32_t> cellStart, cellItems;
+    // CollectParticles, Ribbon shape: polylines of consecutive ids.
+    Shape shape = Shape::Points;
+    field::PolylineIndex polyline;
     // CollectFields.
     std::vector<Attractor> attractors;
 };
@@ -92,6 +107,10 @@ struct Sample final
 {
     double influence = 0, inside = 0, distance = 0, count = 0;
     double direction[3]{}, nearest[3]{}, force[3]{};
+    // Ribbon shape: 0..1 along all collected ribbons, and their direction there.
+    double along = 0, tangent[3]{};
+    // Ribbon shape: a query that would visit too many segments fails loudly.
+    bool overBudget = false;
 };
 
 // Samples at a position in the consumer's effect space. Directions, points and
@@ -102,7 +121,8 @@ class Frame final
 {
   public:
     void clear() noexcept;
-    void addSource(std::uintptr_t instance, const std::vector<std::string> &tags, std::vector<double> &&worldPoints);
+    void addSource(std::uintptr_t instance, const std::vector<std::string> &tags, std::vector<double> &&worldPoints,
+                   std::vector<std::uint64_t> &&ids);
     void addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world);
     // Resolves every definition of one consumer (one CPU particle world).
     const View *bind(const void *consumer, std::uintptr_t instance, const std::vector<Definition> &definitions, const Matrix &world);

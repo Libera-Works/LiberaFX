@@ -411,7 +411,7 @@ VFX で一番重いのはたいていピクセルの重ね塗りなので、少�
 | Field 契約（C# / ネイティブ）、`field::PolylineIndex`、2D 格子サンプル | そのまま土台にする |
 | GPU の `SampleField` / `FieldInside`（命令 52 / 53） | Effect Graph の Field ノードの GPU 実装として使う |
 | Fluid 2D ノード | Field Graph 専用のノードに移す |
-| `CpuParticleRibbonField`（名前で別システムを指定） | 近接セットを出す Field ノードに置き換える（破壊的変更） |
+| `CpuParticleRibbonField`（名前で別システムを指定） | 済: Collect Libra Particles の Shape = Ribbon と World Field の Along / Tangent に置き換えた（ノードと op 0x6E は削除） |
 | field-core.md の M4（GPU Ribbon Field） | W6 に吸収する |
 
 ## 14. マイルストーン
@@ -456,9 +456,11 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - テスト: `--tags`、`--graph-layers`。`--emission-graphs` は変更前から失敗している（Undo の比較）。
 - W2（2026-12-06）:
   - ネイティブ: `Runtime/Core/LbWorldField.h/.cpp`。EffectWorld の各フレームの最初に、全インスタンスのタグ付き CPU パーティクル（ワールド座標）と公開された Attractor を集めたスナップショットを作り、各 CPU パーティクルワールドに束ねる（定義ごとに一様グリッド）。実行順やワーカーに結果が左右されない。フレームの終わりに外す。
-  - ホスト: `SpawnableHost::setWorldMatrix`（C ABI `libra_spawnable_host_set_world_matrix`、既定は単位行列）。ルートとテンプレートインスタンスの CPU ワールドの両方が対象。単独で advance したホストは何も集めない（出力は 0）。
+  - ホスト: `SpawnableHost::setWorldMatrix`（C ABI `libra_spawnable_host_set_world_matrix`、既定は単位行列）。ルートとテンプレートインスタンスの CPU ワールドの両方が対象。単独で advance したホストは自分だけのワールドになる（Exclude this effect をオフにした Field だけが値を持つ。プレビューもこれで動く）。
   - CPU パッケージ v5: システムごとのタグ（エフェクトのタグ ∪ ノードのタグ）と Field 表。Field もタグも無いエフェクトは従来の形式のまま（使わなければコストゼロ）。
   - Field グラフのノード: Collect Libra Particles / Publish Attractor / Collect Libra Fields（`layers: ["field"]`）。Effect グラフの CPU ノード World Field（名前で Field を参照）は、非表示の読み取り（op 0x70 スカラー、0x72 Vector3）に下ろす。
   - テスト: `--world-fields`（元気玉: クリスタルが Ki の粒子を集め、オーラがクリスタルに引かれる）。
   - Add Node ▸ Field ▸ ◇名前: Field グラフにある名前ごとに項目を出し、置くと World Field の Field 名が入った状態になる（CPU ステージの中でだけ置ける）。
-  - 残り: 近接セットの標準出力（Along / Tangent、Ribbon Field の吸収）、エンジン（Unreal）でのワールド行列の設定（許可が必要）、エディターのプレビューでの複数エフェクト。
+  - 近接セット: Collect Libra Particles に Shape（0 点、1 リボン = 各システムの連続する ID をつなぐ）。World Field に Along / Tangent（詳細表示）。Ribbon Field ノードはこれに置き換えて削除。サンプル CpuRibbonGlow はタグ Libra.Trail（Core に追加）とリボン形の Field を使う。テスト: `--cpu-particles`。
+  - Unreal: アクターのルートのトランスフォームを毎フレーム渡す。分離した UE 5.7 プロジェクトで `Libra.Runtime.WorldField`（`--world-field-fixtures` で作るクリスタル / オーラ）が .NET と同じ値で通った。ついでに Render Graph のスプライトの CustomPrimitiveData 未設定（Play で assert）を修正。
+  - 残り: エディターのプレビューで複数エフェクト（他のエフェクトを代役として置く）、Unity / Godot のワールド行列。

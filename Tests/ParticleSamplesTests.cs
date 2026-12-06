@@ -49,9 +49,12 @@ internal static class ParticleSamplesTests
                 var sparks = graph.Nodes.Single(node => node.Name == "Sparks");
                 var stream = graph.Nodes.Single(node => node.Name == "Ribbon stream");
                 var update = sparks.ChildGraph!.Nodes.Single(node => node.Kind.Value == "CpuParticleUpdate").ChildGraph!;
-                if (!CpuParticleSchema.IsContainer(stream.Kind) || !update.Nodes.Any(node => node.Kind.Value == "CpuParticleRibbonField" &&
-                        node.Parameters?.Any(parameter => parameter.Id == "source" && parameter.Value.GetString() == "Ribbon stream") == true))
-                    throw new InvalidOperationException("CpuRibbonGlow sparks must read the Ribbon stream through a Ribbon Field.");
+                var table = WorldFieldTable.Extract(graph);
+                if (!CpuParticleSchema.IsContainer(stream.Kind) || !table.SystemTags(stream).Contains("Libra.Trail") ||
+                    table.Fields.SingleOrDefault() is not { Shape: WorldFieldShape.Ribbon, ExcludeSelf: false } ||
+                    !update.Nodes.Any(node => node.Kind.Value == "CpuParticleWorldField" &&
+                        node.Parameters?.Any(parameter => parameter.Id == "field" && parameter.Value.GetString() == table.Fields[0].Name) == true))
+                    throw new InvalidOperationException("CpuRibbonGlow sparks must read the tagged stream through a ribbon-shaped World Field.");
             }
             if (name == "GpuFluidVelocity")
             {

@@ -16,6 +16,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
     {
         if (system->tags.empty()) continue;
         auto points = std::vector<double>{};
+        auto ids = std::vector<std::uint64_t>{};
         const auto slots = std::min<std::size_t>(system->capacity, system->particleData.active.size());
         for (auto slot = std::size_t{}; slot < slots; ++slot)
         {
@@ -26,8 +27,9 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
             double out[3];
             world_field::transformPoint(world, local, out);
             points.insert(points.end(), out, out + 3);
+            ids.push_back(system->particleData.id[slot]);
         }
-        frame.addSource(instance, system->tags, std::move(points));
+        frame.addSource(instance, system->tags, std::move(points), std::move(ids));
     }
     for (const auto& field : impl_->worldFields)
         if (field.kind == world_field::Kind::PublishAttractor) frame.addAttractor(instance, field, world);
@@ -92,21 +94,10 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
         }
         for (auto& system : impl->systems)
         {
-            system->worldSystems = &impl->systems;
             system->worldFields = &impl->worldFields;
-            impl->usesRibbonFields |= system->usesRibbonField;
             impl->usesWorldFields |= system->usesWorldField || !system->tags.empty();
         }
         impl->usesWorldFields |= !impl->worldFields.empty();
-        if (impl->usesRibbonFields)
-        {
-            for (auto& system : impl->systems)
-            {
-                system->ribbonOrder.reserve(system->capacity);
-                system->ribbonStrips.reserve(system->capacity);
-                system->ribbonPoints.reserve(std::size_t{system->capacity} * 3);
-            }
-        }
         out.reset(new CpuParticleWorld(std::move(impl)));
         return Result::Ok;
     }
@@ -262,20 +253,6 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
         }
     }
     impl_->lifecycleConfigurationOpen = false;
-    if (impl_->usesRibbonFields)
-    {
-        // Every ribbon field reads the start-of-frame polyline, whatever the
-        // order of the source and sampling systems.
-        for (auto& system : impl_->systems)
-        {
-            const auto captured = system->captureRibbon();
-            if (captured != Result::Ok)
-            {
-                system->failure = captured;
-                return captured;
-            }
-        }
-    }
     const auto invalidateJournals = [&](Result reason) noexcept
     {
         if (impl_->lifecycleJournalsEnabled)

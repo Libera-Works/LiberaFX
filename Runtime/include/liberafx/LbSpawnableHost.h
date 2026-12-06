@@ -144,6 +144,7 @@ public:
     // EffectWorld use only: owner thread, before any host of the frame runs.
     void captureWorldFields(world_field::Frame& frame) const;
     void bindWorldFields(world_field::Frame* frame);
+    [[nodiscard]] auto usesWorldFields() const noexcept -> bool;
     Result setCoordinateBasis(const CoordinateBasis& basis);
     CoordinateBasis coordinateBasis() const noexcept;
     Result setGameSpatialProperty(const char* name, SpatialValueKind kind, const double* values, std::size_t width);

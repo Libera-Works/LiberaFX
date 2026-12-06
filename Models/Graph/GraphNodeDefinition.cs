@@ -382,7 +382,7 @@ public sealed record GraphNodeDefinition(
          TypeName is "RuntimeEffectAge" or "RealEffectAge" or "RealInstanceAge" or "RealDeltaTime" ||
          TypeName is "CpuParticleDeltaRow0" or "CpuParticleDeltaRow1" or "CpuParticleDeltaRow2" or "CpuParticleDeltaRow3" ||
          TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
-         TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" or "CpuParticleRibbonFieldScalar" ||
+         TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" ||
          TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" ||
          TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));

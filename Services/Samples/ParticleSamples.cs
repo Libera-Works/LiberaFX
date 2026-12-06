@@ -87,18 +87,35 @@ public static class ParticleSamples
         return root.Graph;
     }
 
-    // Ribbon Field (#82): sparks glow while they drift near a particle stream.
+    // World Field, ribbon shape (#82): sparks glow while they drift near a particle stream.
     private static GraphSnapshot RibbonGlow()
     {
         var root = new Builder();
         root.System(true, 0, 90, 1.6, [.35, .7, 1, 1], launch: true, name: "Ribbon stream", size: .06);
-        root.System(false, 0, 60, 3, [1, .75, .3, 1], name: "Sparks", ribbonFieldSource: "Ribbon stream");
-        root.Comment("CpuRibbonGlow · Ribbon Field → CPU particles\n" +
-            "The blue stream's particles, joined in birth order, form a ribbon. Each spark reads a Ribbon Field (radius 0.8) and glows while it is near the stream.\n" +
-            "Open Sparks → Update to see the Ribbon Field node. Preview: 60 FPS, frames 0–600.\n" +
-            "火花は Ribbon Field で青い流れ（粒子を誕生順につないだリボン）までの近さを読み、近くにいる間だけ明るく光ります。");
-        return root.Graph;
+        root.System(false, 0, 60, 3, [1, .75, .3, 1], name: "Sparks", worldFieldRead: RibbonGlowField);
+        root.Comment("CpuRibbonGlow · World Field (ribbon) → CPU particles\n" +
+            "The blue stream is tagged Libra.Trail. The Field graph's Stream collects Libra.Trail particles as a ribbon (consecutive particles joined) within 0.8, including this effect. Each spark reads it and glows while it is near the stream.\n" +
+            "Open the Field graph and Sparks → Update. Preview: 60 FPS, frames 0–600.\n" +
+            "青い流れには Libra.Trail タグ。Field グラフの Stream がそれを粒子をつないだリボンとして集め、火花は近くにいる間だけ明るく光ります。");
+        var graph = root.Graph;
+        graph = graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Name == "Ribbon stream"
+                ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libra.Trail"]) } : node).ToArray()
+        };
+        graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var container);
+        var fields = new Builder();
+        fields.Add("WorldFieldCollectParticles", "Stream", ("fieldName", "string", RibbonGlowField), ("radius", "float", .8d),
+            ("excludeSelf", "bool", false), ("shape", "int", 1), ("maxSources", "int", 4096));
+        var child = fields.Graph;
+        child = child with
+        {
+            Nodes = child.Nodes.Select(node => node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libra.Trail"]) }).ToArray()
+        };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == container.Id ? node with { ChildGraph = child } : node).ToArray() };
     }
+
+    private const string RibbonGlowField = "Stream";
 
     private static GraphSnapshot FluidVelocity()
     {
@@ -267,7 +284,7 @@ public static class ParticleSamples
 
         public (Guid Node, Guid? PositionInput, Guid? MeshInput) System(bool fountain, int burst, double rate, double life,
             double[] color, bool launch = false, bool externalPosition = false, bool mesh = false,
-            string? name = null, string? ribbonFieldSource = null, double size = .14)
+            string? name = null, string? worldFieldRead = null, double size = .14)
         {
             var spawn = new Builder();
             var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
@@ -339,11 +356,10 @@ public static class ParticleSamples
             update.Wire(normAgeId, fadeCurveId, "time", normOutPort);
             var rgba = update.Add("ComposeVector4", "Tint and opacity", ("r", "float", color[0]),
                 ("g", "float", color[1]), ("b", "float", color[2]));
-            if (ribbonFieldSource is { } ribbonSource)
+            if (worldFieldRead is { } fieldName)
             {
-                // Ribbon Field (#82): brighter while near the other system's particle chain.
-                var field = update.Add("CpuParticleRibbonField", "Near the ribbon", ("source", "string", ribbonSource),
-                    ("radius", "float", .8d));
+                // World Field (#82): brighter while near the stream's particle ribbon.
+                var field = update.Add("CpuParticleWorldField", "Near the stream", ("field", "string", fieldName));
                 var glow = update.Add("Add", "Base glow + ribbon influence", ("b", "float", .12d));
                 update.Wire(field, glow, "a", "influence");
                 var opacity = update.Add("Multiply", "Fade × glow");

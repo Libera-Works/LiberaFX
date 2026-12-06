@@ -376,13 +376,6 @@ struct System final {
     // Ribbon Field (#82): another system's particles, joined in birth order,
     // form a polyline this system samples. Every system's polyline is rebuilt
     // at frame start (before any system ticks) when any system samples one.
-    bool usesRibbonField = false;
-    liberafx::field::PolylineIndex ribbonIndex;
-    bool ribbonIndexReady = false;
-    std::vector<std::uint32_t> ribbonOrder, ribbonStrips;
-    std::vector<double> ribbonPoints;
-    const std::vector<std::unique_ptr<System>>* worldSystems = nullptr;
-    auto captureRibbon() noexcept -> Result;
     // World Field (#82 W2): effective tags (effect + system) and this frame's view.
     std::vector<std::string> tags;
     bool usesWorldField = false;
@@ -438,7 +431,6 @@ struct CpuParticleWorld::Impl final {
     std::vector<CustomNodeDescriptor> signals;
     bool lifecycleConfigurationOpen = true;
     bool lifecycleJournalsEnabled = false;
-    bool usesRibbonFields = false;
     std::vector<world_field::Definition> worldFields;
     bool usesWorldFields = false;
 };

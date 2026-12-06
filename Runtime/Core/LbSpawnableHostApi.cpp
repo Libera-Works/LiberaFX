@@ -303,6 +303,24 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool cpuRibbon, bool ef
     return Result::Busy;
   }
   auto operation = OwnerOperation(host.operationActive);
+  // World Field (#82): advanced on its own, a host is a world of one, so
+  // Fields that include this effect (Exclude this effect off) still work,
+  // e.g. in the editor preview. EffectWorld binds the shared frame instead.
+  struct SelfFields final {
+    SpawnableHost *owner = nullptr;
+    ~SelfFields() { if (owner) owner->bindWorldFields(nullptr); }
+  } selfFields;
+  if (!effectWorld && usesWorldFields()) {
+    try {
+      if (!host.selfFieldFrame) host.selfFieldFrame = std::make_unique<world_field::Frame>();
+      host.selfFieldFrame->clear();
+      captureWorldFields(*host.selfFieldFrame);
+      selfFields.owner = this;
+      bindWorldFields(host.selfFieldFrame.get());
+    } catch (const std::bad_alloc &) {
+      return Result::InsufficientWork;
+    }
+  }
   host.invalidateTopologyEpoch();
   auto localClock = topology::detail::CpuTopologyContinuation::SchedulerClock{};
   auto &clock = host.topologyContinuation ? host.topologyContinuation->scheduler().clock : localClock;
@@ -1134,6 +1152,15 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
     for (const auto &child : state->instances)
       if (child.cpuParticles && child.cpuParticles->usesWorldFields())
         child.cpuParticles->captureWorldFields(frame, instance, host.worldMatrix);
+}
+
+auto SpawnableHost::usesWorldFields() const noexcept -> bool {
+  const auto &host = *impl_;
+  if (host.cpuParticles && host.cpuParticles->usesWorldFields()) return true;
+  for (const auto &state : host.templates)
+    for (const auto &child : state->instances)
+      if (child.cpuParticles && child.cpuParticles->usesWorldFields()) return true;
+  return false;
 }
 
 void SpawnableHost::bindWorldFields(world_field::Frame *frame) {

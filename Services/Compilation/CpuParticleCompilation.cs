@@ -158,7 +158,7 @@ public static class CpuParticleCompilation
                     // A spawning particle is not on the start-of-step path yet.
                     throw new InvalidDataException("Particle Path Position is available only in the CPU Update stage; a particle joins the path in the step after its birth.");
                 }
-                var loweredAttrs = LowerAttributeStageNodes(LowerWorldFields(LowerRibbonFields(flattened, systems, system), world));
+                var loweredAttrs = LowerAttributeStageNodes(LowerWorldFields(flattened, world));
                 return (Stage: stage, StageGraph: stageGraph, Entry: entry, LoweredAttrs: loweredAttrs);
             }).ToArray();
             var customCount = 0;
@@ -330,62 +330,6 @@ public static class CpuParticleCompilation
         return (graph with { Nodes = nodes, Connections = edges }, stream.ToArray(), types);
     }
 
-    // Ribbon Field (#82): another CPU Particle system in this scope, its
-    // particles joined in birth order, is a polyline this particle samples.
-    // Each connected output becomes one hidden runtime read that carries the
-    // source system's payload index; the runtime reads the start-of-frame ribbon.
-    private static GraphSnapshot LowerRibbonFields(GraphSnapshot graph, IReadOnlyList<GraphNodeSnapshot> systems, GraphNodeSnapshot self)
-    {
-        var fields = graph.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleRibbonField").ToArray();
-        if (fields.Length == 0) return graph;
-        var nodes = graph.Nodes.Where(node => !fields.Contains(node)).ToList();
-        var connections = graph.Connections.ToList();
-        var definition = GraphNodeDefinition.Find(new("CpuParticleRibbonFieldScalar"))!;
-        foreach (var field in fields)
-        {
-            var name = field.Parameters?.FirstOrDefault(parameter => parameter.Id == "source")?.Value is { ValueKind: JsonValueKind.String } value
-                ? value.GetString() ?? "" : "";
-            var matches = systems.Select((system, index) => (system, index))
-                .Where(item => string.Equals(item.system.Name, name, StringComparison.Ordinal)).ToArray();
-            if (string.IsNullOrWhiteSpace(name) || matches.Length != 1)
-                throw new InvalidDataException($"Ribbon Field '{field.Name}' needs the name of exactly one CPU Particle system in the same scope; '{name}' matches {matches.Length}.");
-            if (matches[0].system.Id == self.Id)
-                throw new InvalidDataException($"Ribbon Field '{field.Name}' must read another CPU Particle system, not its own.");
-            var radius = field.Parameters?.FirstOrDefault(parameter => parameter.Id == "radius")?.Value is { ValueKind: JsonValueKind.Number } r
-                ? r.GetDouble() : 1d;
-            if (!(radius > 0) || !double.IsFinite(radius))
-                throw new InvalidDataException($"Ribbon Field '{field.Name}' Radius must be positive.");
-            var radiusEdges = connections.Where(edge => edge.TargetNodeId == field.Id && edge.TargetPortId == "radius").ToArray();
-            foreach (var edge in radiusEdges) connections.Remove(edge);
-            var readers = new Dictionary<string, Guid>(StringComparer.Ordinal);
-            foreach (var edge in connections.Where(edge => edge.SourceNodeId == field.Id).ToArray())
-            {
-                var port = edge.SourcePortId ?? "influence";
-                if (!readers.TryGetValue(port, out var reader))
-                {
-                    var kind = port switch
-                    {
-                        "inside" => 0, "influence" => 1, "distance" => 2, "along" => 3,
-                        _ => throw new InvalidDataException($"Unknown Ribbon Field output '{port}'.")
-                    };
-                    reader = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.RibbonField.v1:{field.Id:D}:{port}")).AsSpan(0, 16), true);
-                    readers[port] = reader;
-                    nodes.Add(new GraphNodeSnapshot(reader, definition.Kind, definition.Name, field.X, field.Y,
-                        definition.PortType, definition.PortCategory, Parameters:
-                        [
-                            new("kind", "int", JsonSerializer.SerializeToElement(kind)),
-                            new("source", "int", JsonSerializer.SerializeToElement(matches[0].index)),
-                            new("radius", "float", JsonSerializer.SerializeToElement(radius))
-                        ]));
-                    connections.AddRange(radiusEdges.Select(input => input with { TargetNodeId = reader }));
-                }
-                connections[connections.IndexOf(edge)] = edge with { SourceNodeId = reader, SourcePortId = "value" };
-            }
-            connections.RemoveAll(edge => edge.SourceNodeId == field.Id || edge.TargetNodeId == field.Id);
-        }
-        return graph with { Nodes = nodes, Connections = connections };
-    }
-
     // World Field (#82 W2): reads a Field of this effect's Field graph by name.
     // Each connected output becomes one hidden runtime read carrying the Field's
     // table index and which value it wants (vectors use the Vector3 read).
@@ -413,6 +357,7 @@ public static class CpuParticleCompilation
                     {
                         "influence" => (0, false), "inside" => (1, false), "distance" => (2, false), "count" => (3, false),
                         "direction" => (4, true), "nearest" => (7, true), "force" => (10, true),
+                        "along" => (13, false), "tangent" => (14, true),
                         _ => throw new InvalidDataException($"Unknown World Field output '{port}'.")
                     };
                     var definition = isVector ? vector : scalar;

@@ -53,9 +53,10 @@ void Frame::clear() noexcept
     consumers_.clear();
 }
 
-void Frame::addSource(std::uintptr_t instance, const std::vector<std::string> &tags, std::vector<double> &&worldPoints)
+void Frame::addSource(std::uintptr_t instance, const std::vector<std::string> &tags, std::vector<double> &&worldPoints,
+                      std::vector<std::uint64_t> &&ids)
 {
-    sources_.push_back({instance, &tags, std::move(worldPoints)});
+    sources_.push_back({instance, &tags, std::move(worldPoints), std::move(ids)});
 }
 
 void Frame::addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world)
@@ -67,6 +68,13 @@ void Frame::addAttractor(std::uintptr_t instance, const Definition &definition, 
 
 namespace
 {
+void normalize(double v[3]) noexcept
+{
+    const auto length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (length > 0)
+        for (auto axis = 0; axis < 3; ++axis) v[axis] /= length;
+}
+
 std::int64_t cellOf(double value, double origin, double cell, std::int64_t limit) noexcept
 {
     const auto index = static_cast<std::int64_t>(std::floor((value - origin) / cell));
@@ -112,6 +120,37 @@ void buildGrid(Binding &binding)
     auto cursor = binding.cellStart;
     for (std::size_t i = 0; i < count; ++i) binding.cellItems[cursor[cellOfPoint[i]]++] = static_cast<std::uint32_t>(i);
 }
+// Ribbon shape: each source's points in id order; consecutive ids form one
+// strip, so separate trails (and separate systems) never join.
+void buildRibbon(Binding &binding, const std::vector<const SourceSet *> &sources, std::uint32_t maxPoints)
+{
+    auto strips = std::vector<std::uint32_t>{};
+    auto order = std::vector<std::uint32_t>{};
+    for (const auto *source : sources)
+    {
+        const auto count = source->ids.size();
+        order.resize(count);
+        for (std::size_t i = 0; i < count; ++i) order[i] = static_cast<std::uint32_t>(i);
+        std::sort(order.begin(), order.end(), [&](auto a, auto b) { return source->ids[a] < source->ids[b]; });
+        for (std::size_t k = 0; k < count; ++k)
+        {
+            if (binding.points.size() / 3 >= maxPoints)
+            {
+                binding.truncated = true;
+                break;
+            }
+            const auto i = order[k];
+            const auto joined = k > 0 && source->ids[i] == source->ids[order[k - 1]] + 1;
+            if (joined) ++strips.back();
+            else strips.push_back(1);
+            binding.points.insert(binding.points.end(), source->points.begin() + i * 3, source->points.begin() + i * 3 + 3);
+        }
+        if (binding.truncated) break;
+    }
+    const auto built = binding.polyline.build(binding.points.data(), binding.points.size() / 3, strips.data(),
+                                              strips.size(), binding.radius);
+    if (built != Result::Ok) binding.polyline = {};
+}
 } // namespace
 
 const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std::vector<Definition> &definitions, const Matrix &world)
@@ -124,7 +163,17 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
         auto &binding = state.bindings[index];
         binding.kind = definition.kind;
         binding.radius = definition.radius;
-        if (definition.kind == Kind::CollectParticles)
+        binding.shape = definition.shape;
+        if (definition.kind == Kind::CollectParticles && definition.shape == Shape::Ribbon)
+        {
+            auto matched = std::vector<const SourceSet *>{};
+            for (const auto &source : sources_)
+                if (!(definition.excludeSelf && source.instance == instance) &&
+                    queryMatches(definition.mode, definition.queryTags, *source.tags))
+                    matched.push_back(&source);
+            buildRibbon(binding, matched, definition.maxSources);
+        }
+        else if (definition.kind == Kind::CollectParticles)
         {
             for (const auto &source : sources_)
             {
@@ -171,7 +220,33 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
     transformPoint(view.world, effectPosition, p);
     double worldDirection[3]{}, worldForce[3]{}, worldNearest[3]{p[0], p[1], p[2]};
     result.distance = binding.radius;
-    if (binding.kind == Kind::CollectParticles && !binding.cellItems.empty())
+    if (binding.kind == Kind::CollectParticles && binding.shape == Shape::Ribbon)
+    {
+        auto settings = field::ProximitySettings{};
+        settings.radius = binding.radius;
+        auto proximity = field::ProximityResult{};
+        // Bounded work per particle: a dense ribbon fails loudly instead of stalling the frame.
+        constexpr std::size_t kSegmentBudget = 4096;
+        const auto queried = binding.polyline.query(p, settings, kSegmentBudget, proximity);
+        if (queried != Result::Ok) result.overBudget = true;
+        else if (proximity.inside)
+        {
+            result.inside = 1;
+            result.count = 1;
+            result.influence = proximity.influence;
+            result.distance = proximity.distance;
+            result.along = proximity.parameter;
+            for (auto axis = 0; axis < 3; ++axis)
+            {
+                worldDirection[axis] = proximity.direction[axis];
+                worldNearest[axis] = p[axis] + proximity.direction[axis] * proximity.distance;
+            }
+            double tangent[3] = {proximity.tangent[0], proximity.tangent[1], proximity.tangent[2]};
+            transformVector(view.inverse, tangent, result.tangent);
+            normalize(result.tangent);
+        }
+    }
+    else if (binding.kind == Kind::CollectParticles && !binding.cellItems.empty())
     {
         auto best = binding.radius * binding.radius;
         auto found = false;
@@ -246,6 +321,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
             for (auto axis = 0; axis < 3; ++axis) worldDirection[axis] = (worldNearest[axis] - p[axis]) / result.distance;
     }
     transformVector(view.inverse, worldDirection, result.direction);
+    normalize(result.direction);
     transformVector(view.inverse, worldForce, result.force);
     transformPoint(view.inverse, worldNearest, result.nearest);
     return result;
