@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c22",
+  "namespace": "LiberaFx",
+  "kind": "TopologyTrail",
+  "name": "Trail",
+  "displayNameKey": "Editor.Node.TopologyTrail",
+  "descriptionKey": "Topology.Help.Trail",
+  "group": "Topology",
+  "groupNameKey": "Topology.Group",
+  "layers": ["topology"],
+  "portType": "Topology",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    { "id": "points", "name": "Points", "displayNameKey": "Topology.Points", "portType": "Topology" }
+  ],
+  "parameters": [
+    { "id": "points", "name": "Points per trail", "displayNameKey": "Topology.TrailPoints", "type": "int", "defaultValue": 32 },
+    { "id": "maxAge", "name": "Length (seconds)", "displayNameKey": "Topology.TrailAge", "type": "float", "defaultValue": 0.5 }
+  ]
+}

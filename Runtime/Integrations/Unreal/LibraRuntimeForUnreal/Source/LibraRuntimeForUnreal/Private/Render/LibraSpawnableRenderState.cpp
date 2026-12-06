@@ -2493,7 +2493,17 @@ struct FLibraSpawnableRenderState::FImpl
                             output[lane] = value[lane];
                         }
                         return LIBRA_OK;
-                    }, instance->RibbonHistory, error))
+                    }, instance->RibbonHistory, error,
+                    [this, &instance, &plane](uint32 first, LibraCpuParticleSnapshot* output, uint32 capacity, uint32& written) -> LibraResult
+                    {
+                        // W3-2: the live particles of the draw's CPU particle system, in the draw's scope.
+                        static_assert(sizeof(LibraCpuParticleSnapshot) == sizeof(liberafx::CpuParticleSnapshot));
+                        auto count = SIZE_T{};
+                        const auto result = Owner.ReadCpuParticleBatch(instance->Container, instance->Container.IsValid() ? instance->Id : 0,
+                            plane->ParticleSystem(), first, reinterpret_cast<liberafx::CpuParticleSnapshot*>(output), nullptr, capacity, count);
+                        written = static_cast<uint32>(count);
+                        return static_cast<LibraResult>(result);
+                    }))
                 {
                     return Fail(error);
                 }

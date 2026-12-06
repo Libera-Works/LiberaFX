@@ -79,6 +79,43 @@ LIBRA_RIBBON_API LibraResult LIBRA_INTEROP_CALL libra_ribbon_history_copy(
     uint32_t capacity, LibraRibbonPoint* points, uint32_t pointCapacity,
     uint32_t* count);
 
+/* Ribbons of a particle topology (world-layers.md W3-2). The caller reads the
+   live particles of one system each frame (for example with
+   libra_spawnable_host_scoped_cpu_particle_read) and passes them in any order;
+   ids are unique within a system and increase with spawn order.
+     rule 0 Chain: one strip through the live particles in spawn order, split
+       where consecutive particles are farther apart than maxSegment (0: never).
+     rule 1 Trail: one strip per particle through its recent positions
+       (trailPoints per particle, maxAge seconds). A particle that dies stops
+       adding points and its trail shrinks until it is gone.
+   Width is the particle size x, color the particle color; generate multiplies
+   them by widthScale and tint. A handle is used from one thread at a time. */
+typedef struct LibraRibbonTopology* LibraRibbonTopologyHandle;
+#pragma pack(push, 8)
+typedef struct LibraRibbonTopologyDesc {
+    uint32_t rule;          /* 0 chain, 1 trail */
+    uint32_t trailPoints;   /* trail: 2..LIBRA_RIBBON_MAX_POINTS; chain: 0 */
+    double maxAge;          /* trail: finite > 0 seconds; chain: 0 */
+    float maxSegment;       /* chain: finite >= 0; trail: 0 */
+    uint32_t maxParticles;  /* 1..65536: more live particles is an error */
+} LibraRibbonTopologyDesc;
+#pragma pack(pop)
+enum { LIBRA_RIBBON_TOPOLOGY_CHAIN = 0, LIBRA_RIBBON_TOPOLOGY_TRAIL = 1, LIBRA_RIBBON_TOPOLOGY_MAX_PARTICLES = 65536 };
+LIBRA_RIBBON_API LibraResult LIBRA_INTEROP_CALL libra_ribbon_topology_create(
+    const LibraRibbonTopologyDesc* desc, LibraRibbonTopologyHandle* output);
+LIBRA_RIBBON_API void LIBRA_INTEROP_CALL libra_ribbon_topology_destroy(LibraRibbonTopologyHandle topology);
+/* Forget every trail (seek, reuse or a restarted system). */
+LIBRA_RIBBON_API void LIBRA_INTEROP_CALL libra_ribbon_topology_reset(LibraRibbonTopologyHandle topology);
+/* time is finite seconds; going back in time resets. On failure the state is unchanged. */
+LIBRA_RIBBON_API LibraResult LIBRA_INTEROP_CALL libra_ribbon_topology_update(
+    LibraRibbonTopologyHandle topology, double time,
+    const LibraCpuParticleSnapshot* particles, uint32_t count);
+/* All strips of the last update in one buffer (indices refer to it). Counts are
+   returned on insufficient work; storage is never changed on any failure. */
+LIBRA_RIBBON_API LibraResult LIBRA_INTEROP_CALL libra_ribbon_topology_generate(
+    LibraRibbonTopologyHandle topology, const LibraRibbonOptions* options, uint32_t ribbonMode,
+    float widthScale, const float tint[4], LibraSpriteVertex* vertices, uint32_t vertexCapacity,
+    uint32_t* indices, uint32_t indexCapacity, LibraRibbonCounts* counts);
 #ifdef __cplusplus
 }
 #endif

@@ -1,0 +1,149 @@
+#include "liberafx/LbRibbonDraw.h"
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <cassert>
+#include <cmath>
+#include <limits>
+#include <vector>
+
+namespace {
+
+auto particle(std::uint64_t id, double x, double y = 0, double size = 1) -> LibraCpuParticleSnapshot
+{
+    auto p = LibraCpuParticleSnapshot{};
+    p.id = id;
+    p.position[0] = x;
+    p.position[1] = y;
+    p.color[0] = p.color[1] = p.color[2] = p.color[3] = 1;
+    p.size[0] = p.size[1] = size;
+    return p;
+}
+
+struct Mesh {
+    std::vector<LibraSpriteVertex> vertices;
+    std::vector<uint32_t> indices;
+};
+
+auto generate(LibraRibbonTopologyHandle topology, float widthScale = 1, uint32_t mode = 0) -> Mesh
+{
+    auto options = LibraRibbonOptions{0, 0, 0, 0, 1, 0, 0, 0, 1};
+    const float tint[4] = {1, 0.5f, 1, 1};
+    auto counts = LibraRibbonCounts{};
+    const auto sized = libra_ribbon_topology_generate(topology, &options, mode, widthScale, tint, nullptr, 0, nullptr, 0, &counts);
+    assert(sized == LIBRA_OK || sized == LIBRA_INSUFFICIENT_WORK);
+    auto mesh = Mesh{std::vector<LibraSpriteVertex>(counts.vertices), std::vector<uint32_t>(counts.indices)};
+    if (counts.vertices == 0) return mesh;
+    // Storage is untouched when it is too small.
+    mesh.vertices[0].x = 123;
+    assert(libra_ribbon_topology_generate(topology, &options, mode, widthScale, tint, mesh.vertices.data(),
+        counts.vertices - 1, mesh.indices.data(), counts.indices, &counts) == LIBRA_INSUFFICIENT_WORK);
+    assert(mesh.vertices[0].x == 123);
+    assert(libra_ribbon_topology_generate(topology, &options, mode, widthScale, tint, mesh.vertices.data(),
+        counts.vertices, mesh.indices.data(), counts.indices, &counts) == LIBRA_OK);
+    for (const auto index : mesh.indices) assert(index < mesh.vertices.size());
+    return mesh;
+}
+
+void chain()
+{
+    auto desc = LibraRibbonTopologyDesc{LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 16};
+    auto topology = LibraRibbonTopologyHandle{};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_OK && topology);
+    // Out of order input is joined in spawn (id) order.
+    const LibraCpuParticleSnapshot particles[] = {particle(3, 2), particle(1, 0), particle(2, 1)};
+    assert(libra_ribbon_topology_update(topology, 0, particles, 3) == LIBRA_OK);
+    auto mesh = generate(topology, 2);
+    assert(mesh.vertices.size() == 6 && mesh.indices.size() == 12);
+    assert(mesh.vertices[0].x == 0 && mesh.vertices[4].x == 2);
+    assert(std::abs(mesh.vertices[0].y) == 1 && mesh.vertices[0].g == 0.5f); // width 1 x 2 = 2 (half 1), tint applied
+    // maxSegment splits the chain: two strips with their own vertices.
+    libra_ribbon_topology_destroy(topology);
+    desc.maxSegment = 1.5f;
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_OK);
+    const LibraCpuParticleSnapshot gap[] = {particle(1, 0), particle(2, 1), particle(3, 5), particle(4, 6)};
+    assert(libra_ribbon_topology_update(topology, 0, gap, 4) == LIBRA_OK);
+    mesh = generate(topology);
+    assert(mesh.vertices.size() == 8 && mesh.indices.size() == 12);
+    assert(mesh.indices[6] == 4); // the second strip's indices refer to its own vertices
+    // One particle draws nothing.
+    assert(libra_ribbon_topology_update(topology, 0, gap, 1) == LIBRA_OK && generate(topology).vertices.empty());
+    // Errors leave the state alone.
+    const LibraCpuParticleSnapshot duplicate[] = {particle(1, 0), particle(1, 1)};
+    assert(libra_ribbon_topology_update(topology, 0, duplicate, 2) == LIBRA_INVALID_ARGUMENT);
+    auto bad = particle(2, std::numeric_limits<double>::quiet_NaN());
+    assert(libra_ribbon_topology_update(topology, 0, &bad, 1) == LIBRA_INVALID_ARGUMENT);
+    std::vector<LibraCpuParticleSnapshot> many;
+    for (auto id = 1u; id <= 17; ++id) many.push_back(particle(id, id));
+    assert(libra_ribbon_topology_update(topology, 0, many.data(), 17) == LIBRA_INSUFFICIENT_WORK);
+    libra_ribbon_topology_destroy(topology);
+}
+
+void trail()
+{
+    auto desc = LibraRibbonTopologyDesc{LIBRA_RIBBON_TOPOLOGY_TRAIL, 3, 1.0, 0, 8};
+    auto topology = LibraRibbonTopologyHandle{};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_OK);
+    auto a = particle(1, 0), b = particle(2, 0, 5);
+    LibraCpuParticleSnapshot both[] = {a, b};
+    assert(libra_ribbon_topology_update(topology, 0, both, 2) == LIBRA_OK);
+    assert(generate(topology).vertices.empty()); // one point per particle so far
+    both[0].position[0] = 1;
+    both[1].position[0] = 1;
+    assert(libra_ribbon_topology_update(topology, 0.1, both, 2) == LIBRA_OK);
+    auto mesh = generate(topology);
+    assert(mesh.vertices.size() == 8); // two trails of two points
+    both[0].position[0] = 2;
+    both[1].position[0] = 2;
+    assert(libra_ribbon_topology_update(topology, 0.2, both, 2) == LIBRA_OK);
+    both[0].position[0] = 3;
+    both[1].position[0] = 3;
+    assert(libra_ribbon_topology_update(topology, 0.3, both, 2) == LIBRA_OK);
+    mesh = generate(topology, 1, 1);
+    assert(mesh.vertices.size() == 2 * 3 * 2 * 2); // capacity 3 points, cross mode, two trails
+    // Particle 2 dies: its trail stays until its points are older than maxAge.
+    both[0].position[0] = 4;
+    assert(libra_ribbon_topology_update(topology, 0.4, both, 1) == LIBRA_OK);
+    assert(generate(topology).vertices.size() == 12);
+    both[0].position[0] = 5;
+    assert(libra_ribbon_topology_update(topology, 1.25, both, 1) == LIBRA_OK);
+    mesh = generate(topology);
+    // Particle 1 keeps 0.3, 0.4 and 1.25; particle 2 has one point left (0.3) and draws nothing.
+    assert(mesh.vertices.size() == 6);
+    assert(libra_ribbon_topology_update(topology, 1.35, both, 1) == LIBRA_OK);
+    both[0].position[0] = 6;
+    assert(libra_ribbon_topology_update(topology, 1.4, both, 1) == LIBRA_OK);
+    assert(generate(topology).vertices.size() == 4); // particle 1: 1.25 and 1.35 share a position; particle 2 is gone
+    // Going back in time resets every trail.
+    assert(libra_ribbon_topology_update(topology, 0, both, 1) == LIBRA_OK && generate(topology).vertices.empty());
+    libra_ribbon_topology_reset(topology);
+    assert(generate(topology).vertices.empty());
+    libra_ribbon_topology_destroy(topology);
+}
+
+void validation()
+{
+    auto topology = LibraRibbonTopologyHandle{};
+    auto desc = LibraRibbonTopologyDesc{LIBRA_RIBBON_TOPOLOGY_TRAIL, 1, 1.0, 0, 8};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT && !topology);
+    desc = {LIBRA_RIBBON_TOPOLOGY_TRAIL, 4, 0, 0, 8};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
+    desc = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, -1, 8};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
+    desc = {2, 0, 0, 0, 8};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
+    desc = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 0};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
+    assert(libra_ribbon_topology_update(nullptr, 0, nullptr, 0) == LIBRA_INVALID_HANDLE);
+    libra_ribbon_topology_destroy(nullptr);
+}
+
+} // namespace
+
+int main()
+{
+    chain();
+    trail();
+    validation();
+    return 0;
+}

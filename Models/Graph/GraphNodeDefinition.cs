@@ -118,6 +118,8 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c12")] = "WorldFieldCollectFields",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c20")] = "TopologySource",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c21")] = "TopologyOutput",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c22")] = "TopologyTrail",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c23")] = "TopologyChain",
         [Guid.Parse("5bf459b5-77aa-4ec5-a704-cc59df700001")] = "ModelDraw",
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000001")] = "ProceduralModel",
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000002")] = "ProceduralTexture",

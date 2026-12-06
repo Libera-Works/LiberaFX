@@ -472,4 +472,10 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - 移行（プロジェクト形式 31）: 前の版で配線した producer → Ribbon Draw は、開くときに Source 名（ノード名から）、Topology グラフの Source → Topology Output、Ribbon Draw の ◆名前に置き換える。ID は名前から決まるので、履歴の状態とも一致する。グループアセットの中身は配線のまま（そのままコンパイルできる）。
   - Add Node ▸ Topology ▸ ◆名前（Field の ◇名前と共通の `NamedNodePreset`）。
   - テスト: `--topology`。
-  - 次: W3-2 でパーティクルシステムを Source にし、規則（Chain / Trail など）と Ribbon Draw でのパーティクルのリボンの描画をまとめる（ネイティブ）。
+- W3-2（2026-12-06、ネイティブで一本化。Unreal 先行）:
+  - 方針: パーティクルのリボンも Ribbon Draw が描く。点を帯にするのは Point List / History と同じ `libra_ribbon_generate_ribbon`。前からある CPU リボンの仕組み（`LbCpuRibbonOwner` / `Playback` / `CpuConsumer` など）は、移し終えたら外す。
+  - ネイティブ: `Runtime/Core/LbRibbonTopology.cpp`（C ABI は `LbRibbonDraw.h` の `libra_ribbon_topology_*`）。毎フレーム、システムの生きているパーティクル（`LibraCpuParticleSnapshot`）を受け取り、Chain（生まれた順、`maxSegment` より離れたら切る）か Trail（パーティクルごとの過去の位置。死んだら尾が縮んで消える）で帯の列を作る。幅は粒の size.x、色は粒の色に、Ribbon Draw の Width / Tint を掛ける。テスト: `liberafx_ribbon_topology_tests`。
+  - 共通のアダプター（`LbRibbonAdapter.h`）に particles モードと、パーティクルを読む関数を足した。Unreal はアダプターに、描画と同じ範囲（ルート / 子インスタンス）の `ReadCpuParticleBatch` を渡すだけ。HDR の粒の色は頂点色のために 0..1 に丸める。
+  - エディター: Topology グラフに Trail（点の数、長さ秒）と Chain（これより離れたら切る）。CPU パーティクルシステムに Source 名。`TopologyLayer.Lower` は、ソースがパーティクルなら配線せず、Ribbon Draw の非表示パラメーター `particleTopology` にシステムと規則を入れる。レンダー設定の ribbon は `sourceKind: "particles"`、`sourceNodeId` = システムの ID（CPU パッケージのシステム ID と同じ）、`topology { rule, trailPoints, maxAge, maxSegment, maxParticles }`。パーティクルに規則が無い、Point List / History に規則がある、容量が 65536 を超える、はエラー。
+  - テスト: `--topology`、Unreal `Libra.Runtime.TopologyRibbon`（`--topology-fixtures` の噴水だけ / Trail / Chain を実 RHI で再生し、リボンの分だけ送る量が増えることを確かめた）。
+  - 残り: Unity / Godot のグルー（今は ribbon の記述が不正として止まる）、前の CPU リボンの仕組みとパーティクルのトポロジーの下書きの移行と削除、Trail の既定の見た目（Along で細く、Age で薄く）、GPU パーティクル（W3-3）。

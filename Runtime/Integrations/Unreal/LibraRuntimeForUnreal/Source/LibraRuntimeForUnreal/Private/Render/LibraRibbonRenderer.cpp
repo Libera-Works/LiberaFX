@@ -146,7 +146,7 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLibraRibbonDefinition& output) 
         !(*plane)->HasTypedField(TEXT("maxAge"), EJson::Number) ||
         !(*plane)->HasTypedField(TEXT("repeatLength"), EJson::Number) ||
         !(*plane)->TryGetStringField(TEXT("sourceKind"), sourceKind) ||
-        (sourceKind != TEXT("list") && sourceKind != TEXT("history")) ||
+        (sourceKind != TEXT("list") && sourceKind != TEXT("history") && sourceKind != TEXT("particles")) ||
         !(*plane)->TryGetStringField(TEXT("sourceNodeId"), source) || !guid(source, definition.source) ||
         !(*plane)->TryGetStringField(TEXT("facing"), facing) ||
         (facing != TEXT("camera") && facing != TEXT("fixedUp")) ||
@@ -159,6 +159,33 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLibraRibbonDefinition& output) 
         return false;
     }
     definition.history = sourceKind == TEXT("history");
+    definition.particles = sourceKind == TEXT("particles");
+    if (definition.particles)
+    {
+        // W3-2: the source is a CPU particle system; the topology rule builds the strips natively.
+        auto rule = FString{};
+        auto trailPoints = 0, maxParticles = 0;
+        auto trailAge = 0.0, maxSegment = 0.0;
+        const TSharedPtr<FJsonObject>* topology = nullptr;
+        if (!(*plane)->TryGetObjectField(TEXT("topology"), topology) || !topology->IsValid() ||
+            !(*topology)->TryGetStringField(TEXT("rule"), rule) || (rule != TEXT("chain") && rule != TEXT("trail")) ||
+            !integer(*topology, TEXT("trailPoints"), trailPoints) ||
+            !(*topology)->TryGetNumberField(TEXT("maxAge"), trailAge) || !finiteFloat(trailAge) ||
+            !(*topology)->TryGetNumberField(TEXT("maxSegment"), maxSegment) || !finiteFloat(maxSegment) ||
+            !(*topology)->HasTypedField(TEXT("maxParticles"), EJson::Number))
+        {
+            return false;
+        }
+        auto particleLimit = 0.0;
+        (*topology)->TryGetNumberField(TEXT("maxParticles"), particleLimit);
+        if (particleLimit < 1 || particleLimit > LIBRA_RIBBON_TOPOLOGY_MAX_PARTICLES || FMath::FloorToDouble(particleLimit) != particleLimit)
+        {
+            return false;
+        }
+        maxParticles = static_cast<int32>(particleLimit);
+        definition.topology = {static_cast<uint32_t>(rule == TEXT("trail") ? LIBRA_RIBBON_TOPOLOGY_TRAIL : LIBRA_RIBBON_TOPOLOGY_CHAIN),
+            static_cast<uint32>(trailPoints), trailAge, static_cast<float>(maxSegment), static_cast<uint32>(maxParticles)};
+    }
     definition.capacity = static_cast<uint32>(capacity);
     definition.maxAge = age;
     auto ribbonMode = FString{};
@@ -350,7 +377,7 @@ uint64 FLibraRibbonRenderer::GetSubmittedBytes() const
 
 bool FLibraRibbonRenderer::Update(double time, const FTransform& worldTransform,
     const FVector& cameraWorld, const FLibraRibbonRead& read,
-    FLibraRibbonHistoryScope& history, FString& error)
+    FLibraRibbonHistoryScope& history, FString& error, const FLibraRibbonParticleRead& readParticles)
 {
     check(IsInGameThread());
     if (!primitive_.IsValid() || !materialInstance_.IsValid() || !read || cameraWorld.ContainsNaN())
@@ -369,8 +396,12 @@ bool FLibraRibbonRenderer::Update(double time, const FTransform& worldTransform,
     const auto camera = worldTransform.InverseTransformPosition(cameraWorld);
     const auto reader = [&read](const liberafx::ribbon_adapter::Id& id, double* values,
         std::uint8_t& width) -> LibraResult { return read(id.data(), values, width); };
+    const auto particleReader = definition_.native.particles && readParticles
+        ? liberafx::ribbon_adapter::ReadParticles([&readParticles](std::uint32_t first, LibraCpuParticleSnapshot* output,
+            std::uint32_t capacity, std::uint32_t& written) -> LibraResult { return readParticles(first, output, capacity, written); })
+        : liberafx::ribbon_adapter::ReadParticles{};
     const auto result = geometry_.update(definition_.native, history, reader, time,
-        static_cast<float>(camera.X), static_cast<float>(camera.Y), static_cast<float>(camera.Z));
+        static_cast<float>(camera.X), static_cast<float>(camera.Y), static_cast<float>(camera.Z), particleReader);
     if (result != LIBRA_OK)
     {
         error = FString::Printf(TEXT("Ribbon native evaluation failed: %d."), result);
@@ -420,7 +451,15 @@ bool FLibraRibbonRenderer::Update(double time, const FTransform& worldTransform,
     upload.Indices.Reserve(static_cast<int32>(counts.indices));
     for (auto index = 0u; index < counts.vertices; ++index)
     {
-        const auto& vertex = geometry_.vertices()[index];
+        auto vertex = geometry_.vertices()[index];
+        if (definition_.native.particles)
+        {
+            // Particle colors may be HDR; the dynamic mesh stores 8-bit vertex colors.
+            vertex.r = FMath::Clamp(vertex.r, 0.f, 1.f);
+            vertex.g = FMath::Clamp(vertex.g, 0.f, 1.f);
+            vertex.b = FMath::Clamp(vertex.b, 0.f, 1.f);
+            vertex.a = FMath::Clamp(vertex.a, 0.f, 1.f);
+        }
         if (vertex.r < 0 || vertex.r > 1 || vertex.g < 0 || vertex.g > 1 ||
             vertex.b < 0 || vertex.b > 1 || vertex.a < 0 || vertex.a > 1)
         {
@@ -463,4 +502,14 @@ bool FLibraRibbonRenderer::Update(double time, const FTransform& worldTransform,
     nextGeometryUploadBuffer_ = (nextGeometryUploadBuffer_ + 1) %
         UE_ARRAY_COUNT(geometryUploadBuffers_);
     return true;
+}
+
+FGuid FLibraRibbonRenderer::ParticleSystem() const
+{
+    const auto& id = definition_.native.source;
+    auto word = [&id](int first) {
+        return (static_cast<uint32>(id[first]) << 24) | (static_cast<uint32>(id[first + 1]) << 16) |
+            (static_cast<uint32>(id[first + 2]) << 8) | static_cast<uint32>(id[first + 3]);
+    };
+    return FGuid(word(0), word(4), word(8), word(12));
 }

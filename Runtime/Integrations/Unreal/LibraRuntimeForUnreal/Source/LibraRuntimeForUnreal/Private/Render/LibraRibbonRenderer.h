@@ -16,6 +16,8 @@ class FJsonObject;
 
 using FLibraRibbonHistoryScope = liberafx::ribbon_adapter::HistoryScope;
 using FLibraRibbonRead = TFunction<LibraResult(const uint8*, double*, uint8&)>;
+// Reads live particles of the draw's CPU particle system in its own scope (W3-2 particle source).
+using FLibraRibbonParticleRead = TFunction<LibraResult(uint32 first, LibraCpuParticleSnapshot* output, uint32 capacity, uint32& written)>;
 
 struct FLibraRibbonMaterialInput
 {
@@ -53,7 +55,11 @@ public:
     // within that same root/child instance scope and reset on reuse/seek.
     bool Update(double time, const FTransform& worldTransform, const FVector& cameraWorld,
         const FLibraRibbonRead& read,
-        FLibraRibbonHistoryScope& history, FString& error);
+        FLibraRibbonHistoryScope& history, FString& error,
+        const FLibraRibbonParticleRead& readParticles = FLibraRibbonParticleRead());
+    bool UsesParticles() const { return definition_.native.particles; }
+    FGuid ParticleSystem() const;
+    void ResetTopology() { geometry_.reset(); }
     void SetOwnerPresentation(const FTransform& worldTransform, bool visible);
     void SetTexture(UTexture* texture, FName textureParameter = FName(TEXT("Texture")));
     uint64 GetSubmittedBytes() const;

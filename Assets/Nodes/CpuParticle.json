@@ -26,6 +26,7 @@
   ],
   "outputPorts": [],
   "parameters": [
+    { "id": "sourceName", "name": "Source name", "displayNameKey": "Ribbon.SourceName", "type": "string", "defaultValue": "" },
     {
       "id": "liberafxParticleTopologyDraft",
       "name": "Particle topology",

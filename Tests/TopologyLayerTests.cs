@@ -16,7 +16,8 @@ public static class TopologyLayerTests
         VerifyLowering();
         VerifyMigration();
         VerifyWorkspace();
-        Console.WriteLine("Topology: ◆ names, lowering, errors, migration of wired files, save/load and Add Node passed.");
+        VerifyParticles();
+        Console.WriteLine("Topology: ◆ names, lowering, errors, migration of wired files, save/load, Add Node and particle Trail/Chain passed.");
     }
 
     private static (GraphSnapshot Graph, GraphNodeSnapshot Draw, GraphNodeSnapshot List) Legacy()
@@ -78,7 +79,7 @@ public static class TopologyLayerTests
         Require(TopologyLayer.Text(migrated.Nodes.Single(node => node.Id == draw.Id), TopologyLayer.DrawParameter) == "Sword" &&
                 TopologyLayer.Text(migrated.Nodes.Single(node => node.Id == list.Id), TopologyLayer.ProducerParameter) == "Sword",
             "The draw names the topology and the producer gets a Source name from its node name.");
-        Require(TopologyLayer.Resolve(migrated).Single() is { Key: "Sword", Value: "Sword" }, "The Topology graph gets Source → Topology Output.");
+        Require(TopologyLayer.Resolve(migrated).Single() is { Key: "Sword", Value.SourceName: "Sword", Value.Rule: null }, "The Topology graph gets Source → Topology Output.");
         Require(GraphSnapshot.ContentEquals(TopologyLayer.Migrate(legacy), migrated), "Migration is deterministic (history states agree).");
         Require(ReferenceEquals(TopologyLayer.Migrate(migrated), migrated), "Migrated documents are left alone.");
         Require(EffectBinary.Compile(migrated).AsSpan().SequenceEqual(EffectBinary.Compile(legacy)), "Migrated files compile to the same package.");
@@ -116,6 +117,79 @@ public static class TopologyLayerTests
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
         Require(GraphSnapshot.ContentEquals(loaded.Graph, workspace.CreateSnapshot()), "Save and load keep the topology names.");
+    }
+
+    // W3-2: a CPU particle system as the Source, Trail / Chain in the Topology graph.
+    private static GraphSnapshot Particles(GraphNodeSnapshot rule, string sourceName = "Sparks", bool withRule = true)
+    {
+        var sample = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");
+        var system = sample.Nodes.First(node => TopologyLayer.IsParticleProducer(node.Kind));
+        var nodes = sample.Nodes.Select(node => node.Id == system.Id
+            ? node with { Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != TopologyLayer.ProducerParameter), Text(TopologyLayer.ProducerParameter, sourceName)] }
+            : node).ToList();
+        nodes.Add(Node(RibbonDrawSchema.DrawId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake")));
+        var source = Node(TopologyLayer.SourceKind, Text(TopologyLayer.SourceParameter, "Sparks"));
+        var output = Node(TopologyLayer.OutputKind, Text(TopologyLayer.OutputParameter, "Wake"));
+        var layer = GraphNodeDefinition.Find(GraphLayers.TopologyKind)!;
+        GraphConnectionSnapshot[] wires = withRule
+            ? [new(source.Id, rule.Id, TopologyLayer.DrawPort), new(rule.Id, output.Id, TopologyLayer.DrawPort)]
+            : [new(source.Id, output.Id, TopologyLayer.DrawPort)];
+        nodes.Add(new GraphNodeSnapshot(Guid.NewGuid(), layer.Kind, layer.Name, 0, 0, layer.PortType, layer.PortCategory,
+            ChildGraph: new GraphSnapshot(withRule ? [source, rule, output] : [source, output], wires)));
+        return sample with { Nodes = nodes };
+    }
+
+    private static JsonElement RibbonNode(GraphSnapshot graph)
+    {
+        var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(graph));
+        using var scene = JsonDocument.Parse(package.RootRenderConfiguration);
+        return scene.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("kind").GetString() == "ribbon").Clone();
+    }
+
+    private static void VerifyParticles()
+    {
+        var trail = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(24)),
+            new NodeParameterSnapshot("maxAge", "float", JsonSerializer.SerializeToElement(0.75)));
+        var graph = Particles(trail);
+        var system = graph.Nodes.First(node => TopologyLayer.IsParticleProducer(node.Kind));
+        var ribbon = RibbonNode(graph).GetProperty("ribbon");
+        var topology = ribbon.GetProperty("topology");
+        Require(ribbon.GetProperty("sourceKind").GetString() == "particles" && ribbon.GetProperty("sourceNodeId").GetGuid() == system.Id,
+            "A particle Source draws the system's particles.");
+        Require(topology.GetProperty("rule").GetString() == "trail" && topology.GetProperty("trailPoints").GetInt32() == 24 &&
+                topology.GetProperty("maxAge").GetDouble() == 0.75 && topology.GetProperty("maxParticles").GetInt32() > 0,
+            "The Trail settings reach the engine.");
+        var chain = Node(TopologyLayer.ChainKind, new NodeParameterSnapshot("maxSegment", "float", JsonSerializer.SerializeToElement(2.5)));
+        topology = RibbonNode(Particles(chain)).GetProperty("ribbon").GetProperty("topology");
+        Require(topology.GetProperty("rule").GetString() == "chain" && topology.GetProperty("maxSegment").GetDouble() == 2.5,
+            "The Chain settings reach the engine.");
+        Reject(() => EffectBinary.Compile(Particles(trail, withRule: false)), "put a Trail or Chain");
+        Reject(() => EffectBinary.Compile(Particles(trail, sourceName: "Other")), "has that Source name");
+        // Point lists are already lines: a rule there is an error.
+        var original = Legacy();
+        var named = Named(from: original);
+        var container = GraphLayers.Find(named, GraphLayer.Topology)!;
+        var graphNodes = container.ChildGraph!;
+        var output = graphNodes.Nodes.Single(node => node.Kind == TopologyLayer.OutputKind);
+        var source = graphNodes.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
+        var ruled = container with { ChildGraph = new GraphSnapshot([source, chain, output],
+            [new(source.Id, chain.Id, TopologyLayer.DrawPort), new(chain.Id, output.Id, TopologyLayer.DrawPort)]) };
+        Reject(() => EffectBinary.Compile(named with { Nodes = named.Nodes.Select(node => node.Id == container.Id ? ruled : node).ToArray() }),
+            "already lines");
+    }
+
+    /// <summary>Unreal fixtures (Libra.Runtime.TopologyRibbon): the fountain alone, with a particle Trail and with a Chain.</summary>
+    public static void WriteFixtures(string directory)
+    {
+        if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
+            throw new ArgumentException("Supply an absolute NEW isolated fixture directory.");
+        Directory.CreateDirectory(directory);
+        var trail = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(16)),
+            new NodeParameterSnapshot("maxAge", "float", JsonSerializer.SerializeToElement(0.5)));
+        var chain = Node(TopologyLayer.ChainKind);
+        foreach (var (name, graph) in new[] { ("plain", LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain")),
+                     ("trail", Particles(trail)), ("chain", Particles(chain)) })
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
     }
 
     private static int Format(MemoryStream stream)

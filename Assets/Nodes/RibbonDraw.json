@@ -18,6 +18,7 @@
   ],
   "parameters": [
     { "id": "topology", "name": "Topology", "displayNameKey": "Ribbon.Topology", "type": "string", "defaultValue": "" },
+    { "id": "particleTopology", "name": "Particle topology (compiled)", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "assetPath", "name": "Texture", "displayNameKey": "Ribbon.Texture", "type": "string", "defaultValue": "" },
     { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" },
     { "id": "width", "name": "Width multiplier", "displayNameKey": "Ribbon.WidthMultiplier", "type": "float", "defaultValue": 1 },

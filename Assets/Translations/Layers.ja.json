@@ -31,6 +31,13 @@
   "Topology.SourceName": "ソース名",
   "Topology.Points": "点",
   "Topology.Name": "トポロジー名",
-  "Topology.Help.Source": "Effect グラフの点を使います。Ribbon Point List / Ribbon Point History に付けたソース名を入れて、トポロジーの出力につなぎます。",
-  "Topology.Help.Output": "トポロジーに名前を付けます。Effect グラフの Ribbon Draw でこの名前を選ぶと描かれます（ノード追加 ▸ トポロジー ▸ ◆ 名前）。例: ソース「Sword」→ トポロジーの出力「Trail」。"
+  "Topology.Help.Source": "Effect グラフの点を使います。Ribbon Point List / Ribbon Point History / CPU パーティクルシステムに付けたソース名を入れて、トポロジーの出力につなぎます。パーティクルでは、間にトレイルかチェーンを入れます。",
+  "Topology.Help.Output": "トポロジーに名前を付けます。Effect グラフの Ribbon Draw でこの名前を選ぶと描かれます（ノード追加 ▸ トポロジー ▸ ◆ 名前）。例: ソース「Sword」→ トポロジーの出力「Trail」。",
+  "Editor.Node.TopologyTrail": "トレイル",
+  "Editor.Node.TopologyChain": "チェーン",
+  "Topology.TrailPoints": "トレイルの点の数",
+  "Topology.TrailAge": "長さ（秒）",
+  "Topology.MaxSegment": "これより離れたら切る",
+  "Topology.Help.Trail": "パーティクルごとに、最近通った位置で尾を作ります。パーティクルが消えると、尾は縮んでから消えます。ソースには CPU パーティクルシステムを使います。",
+  "Topology.Help.Chain": "生きているパーティクルを生まれた順につなぎます（数珠のように）。「これより離れたら切る」より隣が遠いところで線を分けます（0 なら分けない）。ソースには CPU パーティクルシステムを使います。"
 }

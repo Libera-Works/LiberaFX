@@ -31,6 +31,13 @@
   "Topology.SourceName": "Source name",
   "Topology.Points": "Points",
   "Topology.Name": "Topology name",
-  "Topology.Help.Source": "Points from the Effect graph: enter the Source name of a Ribbon Point List or Ribbon Point History there. Connect it to a Topology Output.",
-  "Topology.Help.Output": "Names a topology. In the Effect graph, a Ribbon Draw draws it when you pick this name (Add Node ▸ Topology ▸ ◆ name). Example: Source \"Sword\" → Topology Output \"Trail\"."
+  "Topology.Help.Source": "Points from the Effect graph: enter the Source name of a Ribbon Point List, Ribbon Point History or CPU particle system there. Connect it to a Topology Output; particles need a Trail or Chain in between.",
+  "Topology.Help.Output": "Names a topology. In the Effect graph, a Ribbon Draw draws it when you pick this name (Add Node ▸ Topology ▸ ◆ name). Example: Source \"Sword\" → Topology Output \"Trail\".",
+  "Editor.Node.TopologyTrail": "Trail",
+  "Editor.Node.TopologyChain": "Chain",
+  "Topology.TrailPoints": "Points per trail",
+  "Topology.TrailAge": "Length (seconds)",
+  "Topology.MaxSegment": "Break longer than",
+  "Topology.Help.Trail": "Each particle leaves a trail of its recent positions. When a particle dies its trail shrinks until it is gone. Use with a CPU particle system as the Source.",
+  "Topology.Help.Chain": "Joins the live particles in the order they were born, like a string of beads. Break longer than splits the line where neighbours are farther apart (0 never splits). Use with a CPU particle system as the Source."
 }

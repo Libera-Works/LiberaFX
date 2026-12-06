@@ -8,6 +8,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -33,10 +34,17 @@ struct Definition {
     LibraRibbonOptions options{};
     bool history = false;
     bool crossRibbon = false;
+    // Particle source (W3-2): source is the CPU particle system; the topology
+    // rule turns its live particles into strips (libra_ribbon_topology_*).
+    bool particles = false;
+    LibraRibbonTopologyDesc topology{};
 };
 
 // The supplied read callback executes on the owning engine thread.
 using Read = std::function<LibraResult(const Id&, double*, std::uint8_t&)>;
+// Reads live particles of the definition's system from first (any order); written < capacity ends the read.
+using ReadParticles = std::function<LibraResult(std::uint32_t first, LibraCpuParticleSnapshot* output,
+    std::uint32_t capacity, std::uint32_t& written)>;
 
 inline auto finiteFloat(double value) -> bool
 {
@@ -87,6 +95,14 @@ inline auto validate(const Definition& definition) -> bool
     if (definition.inputs.size() > 256)
     {
         return false;
+    }
+    if (definition.particles)
+    {
+        const auto& topology = definition.topology;
+        return !definition.history && definition.points.empty() && definition.capacity == 0 &&
+            definition.maxAge == 0 && topology.rule <= LIBRA_RIBBON_TOPOLOGY_TRAIL &&
+            topology.maxParticles >= 1 && topology.maxParticles <= LIBRA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
+            input(definition, "width")->defaults[0] >= 0;
     }
     if (definition.history)
     {
@@ -248,28 +264,97 @@ public:
 };
 
 class Geometry final {
+    struct TopologyDeleter {
+        void operator()(LibraRibbonTopology* topology) const { libra_ribbon_topology_destroy(topology); }
+    };
     std::vector<LibraRibbonPoint> points_;
     std::vector<LibraSpriteVertex> vertices_;
     std::vector<std::uint32_t> indices_;
     LibraRibbonCounts counts_{};
+    std::unique_ptr<LibraRibbonTopology, TopologyDeleter> topology_;
+    std::vector<LibraCpuParticleSnapshot> particles_;
+    LibraResult created_ = LIBRA_OK;
+
+    auto updateParticles(const Definition& definition, const Read& read, const ReadParticles& readParticles,
+                         double time, const LibraRibbonOptions& options) -> LibraResult
+    {
+        if (created_ != LIBRA_OK) return created_;
+        if (!readParticles) return LIBRA_INVALID_ARGUMENT;
+        // Read one past the limit so too many particles is an error, not a silent cut.
+        constexpr auto page = 256u;
+        const auto limit = definition.topology.maxParticles + 1u;
+        auto count = 0u;
+        while (count < limit)
+        {
+            const auto want = std::min(page, limit - count);
+            if (particles_.size() < count + want) particles_.resize(count + want);
+            auto written = 0u;
+            const auto result = readParticles(count, particles_.data() + count, want, written);
+            if (result != LIBRA_OK) return result;
+            if (written > want) return LIBRA_INVALID_BINARY;
+            count += written;
+            if (written < want) break;
+        }
+        auto result = libra_ribbon_topology_update(topology_.get(), time, particles_.data(), count);
+        auto width = std::array<double, 4>{}, tint = std::array<double, 4>{};
+        if (result == LIBRA_OK) result = readInput(definition, "width", read, width);
+        if (result == LIBRA_OK) result = readInput(definition, "tint", read, tint);
+        if (result != LIBRA_OK) return result;
+        if (width[0] < 0) return LIBRA_INVALID_ARGUMENT;
+        const float color[4] = {static_cast<float>(tint[0]), static_cast<float>(tint[1]),
+            static_cast<float>(tint[2]), static_cast<float>(tint[3])};
+        const auto mode = definition.crossRibbon ? 1u : 0u;
+        result = libra_ribbon_topology_generate(topology_.get(), &options, mode, static_cast<float>(width[0]), color,
+            nullptr, 0, nullptr, 0, &counts_);
+        if (result == LIBRA_INSUFFICIENT_WORK)
+        {
+            if (vertices_.size() < counts_.vertices) vertices_.resize(counts_.vertices);
+            if (indices_.size() < counts_.indices) indices_.resize(counts_.indices);
+            result = libra_ribbon_topology_generate(topology_.get(), &options, mode, static_cast<float>(width[0]), color,
+                vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
+                static_cast<std::uint32_t>(indices_.size()), &counts_);
+        }
+        if (result != LIBRA_OK) counts_ = {};
+        return result;
+    }
 public:
     explicit Geometry(const Definition& definition)
     {
+        if (definition.particles)
+        {
+            auto* topology = static_cast<LibraRibbonTopology*>(nullptr);
+            created_ = libra_ribbon_topology_create(&definition.topology, &topology);
+            topology_.reset(topology);
+            return;
+        }
         const auto capacity = definition.history ? definition.capacity : definition.points.size();
         points_.resize(capacity);
         vertices_.resize(capacity * 2);
         indices_.resize((capacity - 1) * 6);
+    }
+    // Seek, reuse or a restarted system.
+    void reset()
+    {
+        if (topology_) libra_ribbon_topology_reset(topology_.get());
     }
     auto vertices() const -> const std::vector<LibraSpriteVertex>& { return vertices_; }
     auto indices() const -> const std::vector<std::uint32_t>& { return indices_; }
     auto counts() const -> LibraRibbonCounts { return counts_; }
 
     auto update(const Definition& definition, HistoryScope& history, const Read& read, double time,
-                float cameraX, float cameraY, float cameraZ) -> LibraResult
+                float cameraX, float cameraY, float cameraZ, const ReadParticles& readParticles = {}) -> LibraResult
     {
         if (!std::isfinite(time) || !finiteFloat(cameraX) || !finiteFloat(cameraY) || !finiteFloat(cameraZ))
         {
             return LIBRA_INVALID_ARGUMENT;
+        }
+        if (definition.particles)
+        {
+            auto options = definition.options;
+            options.cameraX = cameraX;
+            options.cameraY = cameraY;
+            options.cameraZ = cameraZ;
+            return updateParticles(definition, read, readParticles, time, options);
         }
         auto position = std::array<double, 4>{}, color = std::array<double, 4>{}, width = std::array<double, 4>{};
         auto count = std::uint32_t{};

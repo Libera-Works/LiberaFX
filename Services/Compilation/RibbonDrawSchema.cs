@@ -131,13 +131,23 @@ public static class RibbonDrawSchema
         var proceduralTexture = ProceduralProgramBindings.Source(node, "proceduralTexture", "ProceduralTexture", nodes, connections, scopes);
         var proceduralMaterial = ProceduralProgramBindings.Source(node, "proceduralMaterial", "ProceduralMaterial", nodes, connections, scopes);
         var sources = connections[node.Id].Where(edge => edge.TargetPortId == "points").ToArray();
-        if (sources.Length != 1 || sources[0].SourcePortId is not null ||
-            !nodes.TryGetValue(sources[0].SourceNodeId, out var source) || !IsHelper(source.Kind))
+        // W3-2: a particle topology (set by TopologyLayer.Lower) instead of a wired point source.
+        var particles = TopologyLayer.ParticleRoute.Decode(node);
+        GraphNodeSnapshot? source = null;
+        if (particles is not null)
+        {
+            // CPU particle systems compile into their own programs (not this render scope); Lower checked
+            // that the system is in the draw's graph. The engine reads it by this id in the draw's scope.
+            if (sources.Length != 0 || particles.System == Guid.Empty)
+                throw new InvalidDataException("Ribbon Draw of particles requires a CPU particle system in the same graph.");
+        }
+        else if (sources.Length != 1 || sources[0].SourcePortId is not null ||
+            !nodes.TryGetValue(sources[0].SourceNodeId, out source) || !IsHelper(source.Kind))
         {
             throw new InvalidDataException("Ribbon Draw requires one connected point source.");
         }
-        var isList = Is(source.Kind, ListId, "RibbonPointList");
-        var points = isList ? ResolveListPoints(source) : Array.Empty<Point>();
+        var isList = source is not null && Is(source.Kind, ListId, "RibbonPointList");
+        var points = isList ? ResolveListPoints(source!) : Array.Empty<Point>();
         var inputs = new List<object>();
         void Input(GraphNodeSnapshot target, string port, string id, double[] defaults, object? materialParameter = null)
         {
@@ -183,7 +193,11 @@ public static class RibbonDrawSchema
         Input(node, "tint", "tint", Vector(Parameter(node, "tint", definition), 4, "tint"));
         var capacity = 0;
         var maxAge = 0d;
-        if (isList)
+        if (source is null)
+        {
+            // Particles: width and color per point come from the particles.
+        }
+        else if (isList)
         {
             for (var index = 0; index < points.Length; index++)
                 Input(source, $"position{index}", $"position{index}", points[index].Position);
@@ -274,16 +288,26 @@ public static class RibbonDrawSchema
             }).ToArray();
         var crossRibbon = Parameter(node, "crossRibbon", definition).GetBoolean();
         var cameraFacing = Parameter(node, "cameraFacing", definition).GetBoolean();
-        var plane = new
-        {
-            version = 1, sourceKind = isList ? "list" : "history", sourceNodeId = source.Id,
-            points, capacity, maxAge,
-            ribbonMode = crossRibbon ? "cross" : "single",
-            facing = !crossRibbon && cameraFacing ? "camera" : "fixedUp",
-            up = Vector(Parameter(node, "up", definition), 3, "up"),
-            uvMode = Parameter(node, "repeat", definition).GetBoolean() ? "repeat" : "stretch",
-            repeatLength
-        };
+        var ribbonMode = crossRibbon ? "cross" : "single";
+        var facing = !crossRibbon && cameraFacing ? "camera" : "fixedUp";
+        var up = Vector(Parameter(node, "up", definition), 3, "up");
+        var uvMode = Parameter(node, "repeat", definition).GetBoolean() ? "repeat" : "stretch";
+        object plane = particles is null
+            ? new
+            {
+                version = 1, sourceKind = isList ? "list" : "history", sourceNodeId = source!.Id,
+                points, capacity, maxAge, ribbonMode, facing, up, uvMode, repeatLength
+            }
+            : new
+            {
+                version = 1, sourceKind = "particles", sourceNodeId = particles.System,
+                points, capacity, maxAge, ribbonMode, facing, up, uvMode, repeatLength,
+                topology = new
+                {
+                    rule = particles.Rule, trailPoints = particles.TrailPoints, maxAge = particles.MaxAge,
+                    maxSegment = particles.MaxSegment, maxParticles = particles.MaxParticles
+                }
+            };
         return new { nodeId = node.Id, kind = "ribbon", assetPath = path,
             proceduralTexture, proceduralMaterial,
             inputs, ribbon = plane, materials, textures,
