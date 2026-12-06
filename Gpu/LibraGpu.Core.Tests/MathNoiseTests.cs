@@ -23,7 +23,7 @@ internal static partial class Program
             Check(LibraGpu.Core.GpuCompiler.Validate(p).Count == 0, "Math fixture validates");
             var c = LibraGpu.Core.GpuCompiler.Compile(p);
             Check(c.Kernels.Count == 18, "All common math extension operations");
-            foreach (var op in LibraGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o is not (LibraGpu.Core.GpuOp.ReadAttributeById or LibraGpu.Core.GpuOp.SampleField)))
+            foreach (var op in LibraGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o is not (LibraGpu.Core.GpuOp.ReadAttributeById or LibraGpu.Core.GpuOp.SampleField or LibraGpu.Core.GpuOp.WorldField)))
             {
                 var defaults = LibraGpu.Core.GpuOperationRegistry.GetDefaultInputs(op);
                 Check(LibraGpu.Core.GpuOperationRegistry.TryInferType(op, defaults.Select(i => i.DefaultType).ToArray(), out _), $"Valid registry defaults {op}");

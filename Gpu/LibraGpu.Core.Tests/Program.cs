@@ -53,92 +53,6 @@ internal static partial class Program
                 Check(Marshal.SizeOf<LibraGpuUniforms>() == 48, "Uniform stride");
                 Check(Marshal.OffsetOf<LibraGpuUniforms>(nameof(LibraGpuUniforms.EmitterPosition)).ToInt32() == 32, "Emitter offset");
             });
-            Run("topology preparation shader export", () =>
-            {
-                const string source = "#pragma kernel LibraTopologyClear\n#pragma kernel LibraTopologyScan\n" +
-                    "#pragma kernel LibraTopologyReserve\n#pragma kernel LibraTopologyPlan\n" +
-                    "#pragma kernel LibraTopologySeal\nbody\n";
-                Check(GpuTopologyPrepareShaderExport.EmitUnreal(source) == "#include \"/Engine/Public/Platform.ush\"\nbody\n",
-                    "Unreal platform header and Unity pragma removal");
-                try
-                {
-                    GpuTopologyPrepareShaderExport.EmitUnreal(source + "#pragma kernel LibraTopologyScan\n");
-                    throw new InvalidOperationException("Duplicate topology kernel was accepted");
-                }
-                catch (ArgumentException) { }
-                try
-                {
-                    GpuTopologyPrepareShaderExport.EmitUnreal("#pragma kernel LibraTopologyScan\n");
-                    throw new InvalidOperationException("Missing topology kernels were accepted");
-                }
-                catch (ArgumentException) { }
-            });
-            Run("scalable GPU topology DAG plan (100k particles)", () =>
-            {
-                var chainId = Guid.NewGuid();
-                var spatialId = Guid.NewGuid();
-                var mergeId = Guid.NewGuid();
-                var filterId = Guid.NewGuid();
-                var plan = GpuTopologyGraphCompiler.Compile(100_000, [
-                    new(chainId, GpuTopologyPassKind.Chain, []),
-                    new(spatialId, GpuTopologyPassKind.Spatial, [], SearchRadius: 2.5, MaxNeighbors: 12),
-                    new(mergeId, GpuTopologyPassKind.Merge, [chainId, spatialId]),
-                    new(filterId, GpuTopologyPassKind.Filter, [mergeId])
-                ]);
-                Check(plan.ParticleCapacity == 100_000 && plan.DispatchGroupsX == 1563 &&
-                    plan.Passes.Count == 4 && plan.Passes[1].UsesSpatialHashGrid &&
-                    plan.Passes[2].ParentPassIndices.Count == 2 &&
-                    plan.TotalEstimatedSegments > 1_000_000,
-                    "Scalable GPU topology DAG compiles beyond legacy 64/256 cap.");
-            });
-            Run("private GPU Ribbon source and packet profile", () =>
-            {
-                var sample = GpuSamples.CreateEmitter(128);
-                var rendererId = Guid.NewGuid();
-                var program = sample with
-                {
-                    Version = 2,
-                    SpawnRate = 10,
-                    Resources = [],
-                    Kernels = [sample.Kernels[0] with { Id = "zSpawn" }, sample.Kernels[1] with { Id = "aUpdate" }],
-                    Flow =
-                    [
-                        sample.Flow[0] with { Kernel = "zSpawn", SpawnShape = null },
-                        sample.Flow[1] with { Kernel = "aUpdate" },
-                        new() { Id = "ribbon", Kind = FlowKind.RenderRibbon, RendererId = rendererId }
-                    ]
-                };
-                Reject(program, "Version");
-                Reject(program with { Version = 1 }, "UnsupportedPass");
-                var compiled = GpuCompiler.CompilePrivateRibbon(program);
-                var source = JsonNode.Parse(compiled.CanonicalJson)!;
-                var metadata = JsonNode.Parse(compiled.ExportMetadataJson(ShaderFormat.Usf))!;
-                Check(source["version"]!.GetValue<int>() == 2 &&
-                    source["kernels"]![0]!["id"]!.GetValue<string>() == "zSpawn" &&
-                    metadata["version"]!.GetValue<int>() == 6 &&
-                    metadata["customFloatStride"]!.GetValue<int>() == 0 &&
-                    metadata["flow"]![2]!["rendererId"]!.GetValue<string>() == rendererId.ToString("D") &&
-                    metadata["hasSpawnRate"]!.GetValue<bool>() == true &&
-                    metadata["spawnRate"]!.GetValue<double>() == 10 &&
-                    metadata["dynamicSpawnRate"]!.GetValue<bool>() == false &&
-                    compiled.RegisterKernels.Select(k => k.KernelId).SequenceEqual(new[] { "zSpawn", "aUpdate" }),
-                    "Private canonical source, metadata and packets retain authored identity and order");
-                JsonReject(compiled.CanonicalJson, "Version");
-                void PrivateReject(GpuProgram invalid)
-                {
-                    try { GpuCompiler.CompilePrivateRibbon(invalid); throw new InvalidOperationException("Invalid private profile accepted."); }
-                    catch (GpuValidationException) { }
-                }
-                foreach (var capacity in new uint[] { 257, 4096, 100000 })
-                    Check(GpuCompiler.CompilePrivateRibbon(program with { Capacity = capacity }).Capacity == capacity, "Ribbon keeps the authored capacity above 256.");
-                PrivateReject(program with { Capacity = uint.MaxValue });
-                PrivateReject(program with { SpawnRate = null });
-                PrivateReject(program with { Flow = [program.Flow[0], program.Flow[1],
-                    program.Flow[2] with { RendererId = Guid.Empty }] });
-                PrivateReject(program with { Kernels = [program.Kernels[1], program.Kernels[0]] });
-                PrivateReject(program with { Resources = sample.Resources });
-                PrivateReject(program with { Flow = [program.Flow[0] with { SpawnShape = new() }, program.Flow[1], program.Flow[2]] });
-            });
             Run("roundtrip deterministic exports and metadata isolation", () =>
             {
                 var p = GpuSamples.CreateEmitter();
@@ -388,11 +302,6 @@ internal static partial class Program
             RunResourcePlanTests();
             RunFieldContractTests();
             RunFieldSamplingTests();
-            if (args.Length == 3 && args[0] == "--export-topology-unreal")
-            {
-                var source = File.ReadAllText(args[1]);
-                File.WriteAllText(args[2], GpuTopologyPrepareShaderExport.EmitUnreal(source));
-            }
             if (args.Length == 2 && args[0] == "--export-fluid")
             {
                 ExportFluid2D(args[1]);

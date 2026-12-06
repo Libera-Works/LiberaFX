@@ -72,10 +72,6 @@ cooked Game 再生には従来のプロジェクト・素材・成果物・immut
 
 インポート前に Ribbon の異なる素材リソース ID ごとに空の `LibraRibbonMaterialAuthority` を作ります。Unreal で **Prepare unapproved mapping from CPU Ribbon effect...** を選び、`.lfxp` と一覧から該当する Topology・システム・Renderer を選択します。素材と依存関係を確認して CPU direct contract を明示的に選び、authority を保存してください。アシスタントは承認しません。同じ名前の `.lfxribbon.json`（バージョン2）とともに `.lfxp` をインポートすると、各エントリーと素材 authority が検証されます。プロジェクト所有者は別途、独立して検証した同一の成果物ダイジェストで各エントリーを承認し、immutable cooked host を承認します。インポートしたアセットの詳細でプロジェクト authority と別途信頼した `.lfxp` を選び、**Register owner-trusted CPU Ribbon artifact...** を選ぶと、エフェクトでは全 CPU エントリーをまとめて登録し、そのアセットの以前の承認を置き換えます。Libra Effect Component の **承認済みプロジェクトを設定** は全エントリーを承認したプロジェクトだけを受け付けます。再生は cooked Game に加えて明示的な **PIE実素材リボン（実験）** プレビュー（cooked 成果物の承認なしでインポート済み素材 authority を使用）に対応し、Unity と Godot の再生は未対応です。
 
-### CPU／GPU Ribbon 混在エフェクト（実験的）
-
-**ソース上で接続済み、未ビルド・未検証です。** エフェクトに GPU Ribbon システムも含む場合、同じ **実験的リボンエフェクトを出力…** がパッケージ schema 19、バージョン3の CPU 付属ファイル、GPU プロトタイプの一覧と全 GPU プロトタイプを出力します。Unreal の読込・インポート・Component 再生はソース上で接続済みです。1つのエフェクト時計と Stop で両方を動かし、Host のライフサイクルイベントはコールバック前に GPU システムへ適用し、CPU スコープが消えた GPU スコープは各境界で退役させ、CPU・GPU どちらかが失敗すると両方を撤去します。上記と同じ CPU エントリー・素材の設定に加え、各 GPU Ribbon の個別承認された carrier と付属ファイルを使用します。CPU 付属ファイルは完全なパッケージと一覧の両方をダイジェストで結び付けます。出力だけでは承認されません。対象は実験的な Unreal 5.8 DX12 cooked Game のルートと Spawnable です。Spawnable の CPU Ribbon、CPU のみの複数システムエフェクト、混在エフェクトで子インスタンス1つを Force（Force Terminate Scope）する処理は、時間を進めない境界フレームとしてソース上で接続済みで、一時停止中も動作します。そのインスタンスと子孫は CPU・GPU 両方から同時に消え、ルートと兄弟は再生を続け、そのフレームで GPU システムはシミュレーションも Burst 回数の消費も行わず、その後 ForceTerminated コールバックが届きます。**On Host Event** 内からの Force は Busy、すでに退役した対象は Invalid Handle を返し再生は続きます。1フレームに描画する Ribbon ストリームは最大128本で、ルートのエントリー数 + Spawnable のエントリー数 × 2 × **Max Active Per Template** で数え、これを超える設定は Play 時に拒否します。GPU 実素材の PIE、Local 空間、流体、空でない procedural リソースは未対応で、GPU システムの Large World Coordinates 精度は保証しません。ビルド・再生・画素は未検証です。
-
 ## 実験的 CPU Sprite アルファのトポロジー（Unreal）
 
 これは別の非公開パッケージで、ソース上の接続のみ、**ビルド・エンジン動作は未検証**です。ルート CPU Particle 1つに Sprite Draw、Input Material、Spawn、Update を各1つ用意します。容量は1～256、暖機は0、素材は `builtin:white`。各ステージには子グラフが必要で、境界 I/O、Game I/O、入れ子、プロジェクトノードは不可です。GPU・Mesh・複数システム／描画などは拒否されます。Sprite はビルボード、Alpha または Additive、アニメーションと行列なしで、描画倍率は float で表現できる正の値が必要です。
@@ -91,8 +87,6 @@ Unreal の通常 `.lfxp` インポーターで `LibraSpawnableAsset` を作り�
 作成した `.lfxp` と同名の `.lfxribbon.json` を一緒に置き、Unreal の **Window → Import experimental CPU Ribbon PIE color-only diagnostic...** で `.lfxp`（プロジェクトや付属ファイルではない）を選んでから新しい Unreal アセットの保存先を選択します。付属ファイルは自動で読み込まれます。保存失敗時は別の新しい名前を選び、同名の本体・付属ファイルや `.ribbon-*.partial` が残っていないか確認してください。他者のファイルは削除しないでください。未対応構成や容量超過では代替せず失敗します。インポートと描画は未検証です。
 
 Unreal ではインポートした診断アセットを Libra Effect Component に設定し、実験的 PIE プレビューを明示的に有効にします。PIE 開始後に Eject し、実際の PIE Actor と Component を選択して、Details の **Use registered project identity for this PIE instance**、続いて **Play / restart PIE vertex-color diagnostic** を押します。停止と再インポートは別操作です。再インポート時は再生が止まり、失敗しても元のバイト列とパスは保持されますが、自動再生されません。成功後はアセットを明示的に保存し、再度 Play してください。状態とバナーは実素材の再生ではなく診断であることを示します。
-
-別の File 操作 **実験的 CPU / GPU リボン素材出力（未検証）…** は実験的 CPU `.lfxp` と付属ファイルを作成し、PIE 頂点色診断や通常出力とは別です。描画1つと Engine Material 1つを持つルート CPU Particle を選び、実際の素材を対応付けた Unreal エディターを1つ接続してください。Single、Cross、Trail、幅プロファイルは明示した CPU ソースをそのまま使えます。下書きのない従来 Single も受け付けます。他のトポロジー下書きは削除してください。relation は1に固定し、未対応構成は拒否し、既存ファイルは上書きしません。CPU の PIE 実素材プレビューは別途有効化が必要です。cooked 再生にはアーティファクト・プロジェクト・素材・ホストの独立承認が必要で、GPU の素材再生は引き続き cooked 限定です。出力や付属ファイルは承認ではなく、再生はすべて未検証です。
 
 この CPU Ribbon では外部 Emitter Rate は未対応です。CPU Particle の既定放出率を使ってください。PIE 実素材プレビューでは、Libra Effect Component を Deactivate すると一時停止中でも再生が停止し、メッシュが取り除かれます。再開には Activate と Play が必要です。実装はソース上のみで未検証です。
 

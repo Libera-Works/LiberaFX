@@ -3,7 +3,6 @@
 #include "Modules/ModuleManager.h"
 #include "ShaderCore.h"
 #include "LibraGpuDeferredRetirement.h"
-#include "LibraGpuRibbonApprovalRegistry.h"
 #include "Misc/CoreDelegates.h"
 #include "RenderingThread.h"
 
@@ -20,12 +19,10 @@ public:
         if (plugin)
             AddShaderSourceDirectoryMapping(TEXT("/LibraGpu"), FPaths::Combine(plugin->GetBaseDir(), TEXT("Shaders")));
         retirementHook = FCoreDelegates::OnEndFrameRT.AddStatic(&LibraGpuPrivate::pollRetirements);
-        LibraGpuPrivate::startupRibbonApprovals();
     }
 
     void ShutdownModule() override
     {
-        LibraGpuPrivate::shutdownRibbonApprovals();
         const auto handle = retirementHook;
         ENQUEUE_RENDER_COMMAND(LibraGpuRetirementShutdown)(
             [handle](FRHICommandListImmediate&)

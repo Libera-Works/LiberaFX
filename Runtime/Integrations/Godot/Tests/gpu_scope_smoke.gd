@@ -50,9 +50,6 @@ func run() -> void:
 			child_fields.get("selected_image_header_contract", false) and
 			child_fields.get("selected_frozen_flow_contract", false) and
 			child_fields.get("selected_failed_image_empty_contract", false) and
-			child_fields.get("gpu_advanced_ribbon_producer", false) and
-			child_fields.get("gpu_ribbon_raster_validation_contract", false) and
-			not child_fields.get("gpu_ribbon_playback_supported", true) and
 			child_fields.get("inactive_update_observed", false) and
 			(not child_fields.get("inactive_birth_requested", false) or
 				child_fields.get("inactive_birth_observed", false)),

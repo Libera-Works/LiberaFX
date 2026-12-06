@@ -38,5 +38,4 @@ struct FLibraScopedGpuDispatch
     float EmissionDelta = 0;
     uint32 Burst = 0;
     bool bClearBursts = false;
-    bool bPrivateRibbon = false;
 };

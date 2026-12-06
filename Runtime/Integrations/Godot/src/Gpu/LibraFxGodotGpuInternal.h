@@ -1,7 +1,6 @@
 #pragma once
 
 #include "LibraFxGodotGpu.h"
-#include "LibraFxGodotGpuRibbonOptions.h"
 #include "LibraFxParticleSprite.h"
 #include "LibraFxGodotFluid2D.h"
 #include "liberafx/gpu/LbFluid2D.h"
@@ -171,17 +170,6 @@ struct EmitterResources {
         swap(recordedParentNonce, other.recordedParentNonce);
         swap(recordedSourceSelector, other.recordedSourceSelector);
         swap(frameSelector, other.frameSelector);
-        swap(ribbonLinks, other.ribbonLinks); swap(ribbonMetrics, other.ribbonMetrics);
-        swap(ribbonVertices, other.ribbonVertices); swap(ribbonState, other.ribbonState);
-        swap(ribbonUniforms, other.ribbonUniforms);
-        swap(ribbonEmptyLinks, other.ribbonEmptyLinks); swap(ribbonEmptyState, other.ribbonEmptyState);
-        swap(ribbonGuard,other.ribbonGuard); swap(ribbonGuardUniforms,other.ribbonGuardUniforms);
-        swap(ribbonEmptyGuard,other.ribbonEmptyGuard);
-        swap(ribbonOptions,other.ribbonOptions);
-        swap(ribbonWidthKeys,other.ribbonWidthKeys);
-        swap(ribbonTrailMeta,other.ribbonTrailMeta); swap(ribbonTrailSamples,other.ribbonTrailSamples);
-        swap(ribbonEmptyTrailSamples,other.ribbonEmptyTrailSamples);
-        swap(ribbonTime,other.ribbonTime);
         swap(recordedStart, other.recordedStart);
         swap(recordedCount, other.recordedCount);
         swap(privateSelectionFixture, other.privateSelectionFixture);
@@ -219,12 +207,6 @@ struct EmitterResources {
     std::uint64_t recordedScope = 0, recordedNonce = 0, recordedParentNonce = 0;
     std::uint32_t recordedSourceSelector = 2;
     godot::RID frameSelector; // Candidate-local uint[1], never a global active cell.
-    godot::RID ribbonLinks, ribbonMetrics, ribbonVertices, ribbonState, ribbonUniforms;
-    godot::RID ribbonEmptyLinks, ribbonEmptyState;
-    godot::RID ribbonGuard, ribbonGuardUniforms, ribbonEmptyGuard;
-    std::shared_ptr<const RibbonOptions> ribbonOptions;
-    godot::RID ribbonWidthKeys, ribbonTrailMeta, ribbonTrailSamples, ribbonEmptyTrailSamples;
-    float ribbonTime = 0;
     std::uint32_t recordedStart = 0, recordedCount = 0;
     bool privateSelectionFixture = false;
     bool selectedPresentation = false; // Private header row; ordinary image ABI unchanged.

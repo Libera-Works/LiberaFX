@@ -11,7 +11,6 @@
 #include "IPropertyUtilities.h"
 #include "LibraSourceProjectDetails.h"
 #include "LibraSpawnableAsset.h"
-#include "LibraRibbonProjectAuthority.h"
 #include "Misc/MessageDialog.h"
 #include "Misc/Paths.h"
 #include "PropertyCustomizationHelpers.h"

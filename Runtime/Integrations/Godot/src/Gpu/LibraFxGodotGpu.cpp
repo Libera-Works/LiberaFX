@@ -15,7 +15,6 @@
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 #include "liberafx/gpu/LbGpuVerificationHost.h"
 #include "liberafx/gpu/LbGpuVerificationTopology.h"
-#include "liberafx/gpu/LbGpuRibbonWire.h"
 #include <godot_cpp/godot.hpp>
 #include <godot_cpp/classes/rd_pipeline_color_blend_state.hpp>
 #include <godot_cpp/classes/rd_pipeline_color_blend_state_attachment.hpp>
@@ -67,24 +66,6 @@ namespace gpu_runtime_detail {
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 constexpr auto recordedReceiptSource =
 #include "Shaders/LgpkRecordedReceipt.glsl.inc"
-;
-constexpr auto orderedRibbonSource =
-#include "Shaders/LgpkOrderedRibbon.glsl.inc"
-;
-constexpr auto trailRibbonSource =
-#include "Shaders/LgpkTrailRibbon.glsl.inc"
-;
-constexpr auto ribbonWidthSource =
-#include "Shaders/LgpkRibbonWidth.glsl.inc"
-;
-constexpr auto ribbonGuardSource =
-#include "Shaders/LgpkRibbonGuard.glsl.inc"
-;
-constexpr auto ribbonDrawVertexSource =
-#include "Shaders/LgpkRibbonDrawVertex.glsl.inc"
-;
-constexpr auto ribbonDrawFragmentSource =
-#include "Shaders/LgpkRibbonDrawFragment.glsl.inc"
 ;
 #endif
 
@@ -668,9 +649,6 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     godot::RID traceShader;
     godot::RID tracePipeline;
     godot::RID receiptShader, receiptPipeline;
-    godot::RID ribbonShader, ribbonPipeline;
-    godot::RID trailRibbonShader, trailRibbonPipeline;
-    godot::RID ribbonGuardShader, ribbonGuardPipeline;
     godot::RID publishShader;
     godot::RID publishPipeline;
     godot::RID selectedPublishShader, selectedPublishPipeline;
@@ -681,9 +659,6 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     std::uint64_t strictRetirementsCompleted = 0;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     std::atomic<std::uint64_t> spatialConsumersCreated{0}, spatialConsumersCompleted{0}, spatialRetirementsUnproved{0};
-    godot::RID ribbonDrawShader, ribbonDrawPipeline;
-    std::int64_t ribbonDrawFormat = -1;
-    std::atomic<std::uint64_t> ribbonRastersCreated{0}, ribbonRastersCompleted{0}, ribbonRasterRetirementsUnproved{0};
 #endif
     std::vector<Emitter> emitters;
     std::vector<EmitterTemplate> templates;
@@ -919,7 +894,6 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
             fail(error, "Could not bind actual particle receipt", Result::NotReady);
     }
 
-    #include "LibraFxGodotGpuRibbon.inc"
 
     void recordReceipt(std::int64_t list, const Emitter& candidate, std::uint32_t start,
         std::uint32_t count, std::uint32_t phase)
@@ -1085,35 +1059,9 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     // No host sampling, visual attachment, active clock update or publication.
     auto recordInactiveFrame(const Emitter& source, const EmitterFrame& frameInputs, std::shared_ptr<Emitter>& pending,
         double elapsed, double delta, double spawnPerSecond, String& error, bool rejectSealForVerification = false,
-        std::shared_ptr<const void> preparedHost = {}, bool gpuRibbon = false,
-        std::shared_ptr<const RibbonOptions> ribbonOptions = {}) -> Result
+        std::shared_ptr<const void> preparedHost = {}) -> Result
     {
         error = String{};
-        if (gpuRibbon)
-        {
-            if (source.particleReceipt.is_valid())
-            {
-                if (ribbonOptions && ribbonOptions != source.ribbonOptions)
-                {
-                    return fail(error, "Frozen Ribbon settings/capacity require a new scope", Result::InvalidArgument);
-                }
-                ribbonOptions = source.ribbonOptions;
-            }
-            if (ribbonOptions && (!ribbonOptions->valid(source.capacity) ||
-                source.startTime != 0 || source.instanceId != 0 || frameInputs.instanceId != 0 ||
-                (source.particleReceipt.is_valid() && float(elapsed) < source.ribbonTime)))
-            {
-                return fail(error, "Unsupported root Ribbon settings or backward capture clock; seek is unavailable", Result::InvalidArgument);
-            }
-            if (ribbonOptions)
-            {
-                const auto identity = std::array<float,16>{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
-                if (frameInputs.emitterTransform != identity)
-                {
-                    return fail(error, "Advanced GPU Ribbon requires explicit identity/root coordinates", Result::InvalidArgument);
-                }
-            }
-        }
         if (!Thread::is_main_thread() || stopping || pending || !device || !source.epoch || !source.scopeEpoch ||
             !gpu::captureGeneration(source.epoch).isCurrent() ||
             !gpu::captureGeneration(source.scopeEpoch).isCurrent() ||
@@ -1121,9 +1069,6 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
             (source.writeSealed && !source.particleReceipt.is_valid()) ||
             (source.sourceTicket.origin && !source.sourceTicket.isCurrent()) ||
             source.capacity == 0 || source.capacity > 4096 || source.presentationColumns == 0 ||
-            (gpuRibbon && (source.capacity > gpu::OrderedRibbonWire::maxCapacity ||
-                !source.privateSelectionFixture || (source.particleReceipt.is_valid() &&
-                    (!source.ribbonState.is_valid() || !source.ribbonGuard.is_valid())))) ||
             frameInputs.cursor >= source.capacity || frameInputs.pendingBurst > source.capacity ||
             frameInputs.frame == std::numeric_limits<std::uint32_t>::max() ||
             (!frameInputs.emissionOpen && frameInputs.pendingBurst != 0) ||
@@ -1155,17 +1100,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
             source.kernelResources[0].packetBytes + source.kernelResources[1].packetBytes +
             (std::uint64_t{source.capacity} + 1) * 8 + std::uint64_t{source.capacity} * 12 + 84 +
             (source.privateSelectionFixture ? std::uint64_t{source.presentationColumns} * source.presentationStride * 16 : 0);
-        const auto ribbonBytes = !gpuRibbon ? std::uint64_t{} : ribbonOptions ?
-            std::uint64_t(ribbonOptions->vertexCount(source.capacity))*48 + 128 +
-                (ribbonOptions->trailPoints ? (std::uint64_t(source.capacity)+1)*16 +
-                    std::uint64_t(source.capacity)*ribbonOptions->trailPoints*32 :
-                    std::uint64_t(source.capacity)*16*(1+ribbonOptions->planes+ribbonOptions->profile())) +
-                ribbonOptions->keys.size()*4 :
-            std::uint64_t(source.capacity)*(288+32)+112;
-        const auto bootstrapRibbonBytes = !gpuRibbon || source.particleReceipt.is_valid() ? std::uint64_t{} :
-            128ull + (ribbonOptions && ribbonOptions->trailPoints ?
-                (std::uint64_t(source.capacity)+1)*16 + std::uint64_t(source.capacity)*ribbonOptions->trailPoints*32 : 16ull);
-        const auto pairBytes = 2*(bytes+ribbonBytes)+bootstrapRibbonBytes;
+        const auto pairBytes = 2*bytes;
         if (pairBytes > 128ull * 1024 * 1024)
         {
             return fail(error, "Active/inactive particle buffers and output exceed the per-pair budget", Result::InsufficientWork);
@@ -1185,8 +1120,6 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
         candidate->scopeEpoch = source.scopeEpoch;
         candidate->privateValidation = true;
         candidate->privateSelectionFixture = source.privateSelectionFixture;
-        candidate->ribbonOptions = std::move(ribbonOptions);
-        candidate->ribbonTime = float(elapsed);
         candidate->verificationHost = std::move(preparedHost);
         candidate->sourceTicket = source.sourceTicket.origin ? source.sourceTicket : gpu::captureGeneration(source.scopeEpoch);
         candidate->recordedNonce = gpu::allocateRecordedNonce();
@@ -1232,14 +1165,6 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
             {
                 return receiptSetup;
             }
-            if (gpuRibbon)
-            {
-                const auto ribbonSetup = setupOrderedRibbon(source, *candidate, error);
-                if (ribbonSetup != Result::Ok)
-                {
-                    return ribbonSetup;
-                }
-            }
             const auto imageSetup = bindSelectedPresentation(*candidate, error);
             if (imageSetup != Result::Ok)
             {
@@ -1259,17 +1184,6 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
                 return fail(error, "Could not allocate inactive particle uniforms", Result::InsufficientWork);
             }
             uniforms.fill(0);
-            auto ribbonPush = PackedByteArray{}, guardPush=PackedByteArray{};
-            const auto defaultRibbonOptions = RibbonOptions{};
-            const auto& options = candidate->ribbonOptions ? *candidate->ribbonOptions : defaultRibbonOptions;
-            if (gpuRibbon)
-            {
-                if (ribbonPush.resize(64) != OK || guardPush.resize(48)!=OK)
-                {
-                    return fail(error, "Could not stage Ribbon push constants", Result::InsufficientWork);
-                }
-                ribbonPush.fill(0);
-            }
             const auto list = device->compute_list_begin();
             if (list < 0)
             {
@@ -1303,46 +1217,6 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
             device->compute_list_add_barrier(list);
             candidate->recordedStart = start;
             candidate->recordedCount = prepare.count;
-            if (gpuRibbon)
-            {
-                putWord(ribbonPush.ptrw(), candidate->capacity);
-                putWord(ribbonPush.ptrw()+4, start);
-                putWord(ribbonPush.ptrw()+8, prepare.count);
-                putWord(ribbonPush.ptrw()+12, source.particleReceipt.is_valid() ? 0u : 1u);
-                putWord(ribbonPush.ptrw()+16,options.planes);
-                putWord(ribbonPush.ptrw()+20,options.profile());
-                putWord(ribbonPush.ptrw()+24,options.trailPoints);
-                putWord(ribbonPush.ptrw()+28,std::uint32_t(options.keys.size()/8));
-                putFloat(ribbonPush.ptrw()+32,options.widthScale);
-                putFloat(ribbonPush.ptrw()+36,candidate->ribbonTime);
-                putFloat(ribbonPush.ptrw()+40,float(options.minDistance));
-                putFloat(ribbonPush.ptrw()+44,options.waveEnabled?1.f:0.f);
-                for (auto index=0u;index<4;++index)
-                {
-                    putFloat(ribbonPush.ptrw()+48+index*4,options.wave[index]);
-                }
-                device->compute_list_bind_compute_pipeline(list, options.trailPoints ? trailRibbonPipeline : ribbonPipeline);
-                device->compute_list_bind_uniform_set(list, candidate->ribbonUniforms, 0);
-                device->compute_list_set_push_constant(list, ribbonPush, 64);
-                device->compute_list_dispatch(list, 1, 1, 1);
-                device->compute_list_add_barrier(list);
-                const auto guardWords=std::array<std::uint32_t,8>{
-                    std::uint32_t(candidate->recordedScope),std::uint32_t(candidate->recordedScope>>32),
-                    std::uint32_t(candidate->recordedNonce),std::uint32_t(candidate->recordedNonce>>32),
-                    candidate->capacity,(((candidate->recordedSourceSelector>>1)+1)<<1)|
-                        ((candidate->recordedSourceSelector&1)^1),source.particleReceipt.is_valid()?0u:1u,options.planes};
-                for (auto index=std::size_t{};index<guardWords.size();++index)
-                {
-                    putWord(guardPush.ptrw()+index*4,guardWords[index]);
-                }
-                putWord(guardPush.ptrw()+32,options.profile()); putWord(guardPush.ptrw()+36,options.trailPoints);
-                putWord(guardPush.ptrw()+40,0); putWord(guardPush.ptrw()+44,0);
-                device->compute_list_bind_compute_pipeline(list,ribbonGuardPipeline);
-                device->compute_list_bind_uniform_set(list,candidate->ribbonGuardUniforms,0);
-                device->compute_list_set_push_constant(list,guardPush,48);
-                device->compute_list_dispatch(list,1,1,1);
-                device->compute_list_add_barrier(list);
-            }
             device->compute_list_end();
             if (!recorded)
             {
@@ -1420,22 +1294,8 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
                 device->free_rid(emitter.receiptUniforms);
             }
             emitter.receiptUniforms = RID{};
-            if (emitter.ribbonGuardUniforms.is_valid() && device->uniform_set_is_valid(emitter.ribbonGuardUniforms))
-            {
-                device->free_rid(emitter.ribbonGuardUniforms);
-            }
-            emitter.ribbonGuardUniforms=RID{};
-            if (emitter.ribbonUniforms.is_valid() && device->uniform_set_is_valid(emitter.ribbonUniforms))
-            {
-                device->free_rid(emitter.ribbonUniforms);
-            }
-            emitter.ribbonUniforms = RID{};
             for (auto* resource : {&emitter.identityIds, &emitter.expectedBirths, &emitter.particleReceipt,
-                &emitter.emptyIdentity, &emitter.emptyReceipt, &emitter.frameSelector,
-                &emitter.ribbonLinks, &emitter.ribbonMetrics, &emitter.ribbonVertices, &emitter.ribbonState,
-                &emitter.ribbonEmptyLinks, &emitter.ribbonEmptyState,
-                &emitter.ribbonGuard, &emitter.ribbonEmptyGuard, &emitter.ribbonWidthKeys,
-                &emitter.ribbonTrailMeta, &emitter.ribbonTrailSamples, &emitter.ribbonEmptyTrailSamples})
+                &emitter.emptyIdentity, &emitter.emptyReceipt, &emitter.frameSelector})
             {
                 if (resource->is_valid())
                 {
@@ -1572,13 +1432,6 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
             release(traceShader);
             release(receiptPipeline);
             release(receiptShader);
-            release(ribbonPipeline);
-            release(ribbonShader);
-            release(trailRibbonPipeline); release(trailRibbonShader);
-#ifdef LIBERAFX_GODOT_TEST_HOOKS
-            release(ribbonDrawPipeline); release(ribbonDrawShader);
-#endif
-            release(ribbonGuardPipeline); release(ribbonGuardShader);
             return Result::Ok;
         }, error);
         // The RenderingServer owns the global device; never delete it.

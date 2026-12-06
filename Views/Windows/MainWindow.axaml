@@ -44,12 +44,6 @@
                           Command="{Binding ExportVfxCommand}">
                     <MenuItem.Icon><viewsControls:EditorIconView Icon="Export" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="{DynamicResource Text.SpawnableRibbon.GpuExport}"
-                          ToolTip.Tip="{DynamicResource Text.SpawnableRibbon.GpuHelp}"
-                          AutomationProperties.Name="{DynamicResource Text.SpawnableRibbon.GpuExport}"
-                          AutomationProperties.HelpText="{DynamicResource Text.SpawnableRibbon.GpuHelp}"
-                          IsVisible="False"
-                          Command="{Binding ExportGpuSpawnableRibbonCommand}" />
                 <Separator />
                 <MenuItem Header="{DynamicResource Text.Editor.CloseDocument}"
                           Click="OnCloseDocumentClick">

@@ -3,7 +3,6 @@
 #include "GameFramework/Actor.h"
 #include "LibraGpuEffectAsset.h"
 #include "LibraGpuEffectRuntime.h"
-#include "Assets/LibraGpuRibbonCookedAsset.h"
 
 auto ULibraEffectComponent::SetGpuEffect(ULibraGpuEffectAsset* newEffect) -> ELibraRuntimeResult
 {
@@ -12,17 +11,10 @@ auto ULibraEffectComponent::SetGpuEffect(ULibraGpuEffectAsset* newEffect) -> ELi
     {
         return LastResult = ELibraRuntimeResult::Busy;
     }
-    if (HasCookedGpuRibbonPlayback())
-    {
-        ReleaseGpuPlayback(); // Failed replacement must not leave the old material drawing.
-        bIsPlaying = false;
-        SetComponentTickEnabled(false);
-    }
     if (newEffect)
     {
         FString error;
-        const auto ribbon = Cast<ULibraGpuRibbonCookedAsset>(newEffect);
-        if (!(ribbon ? ribbon->ValidateCookedSource(error) : newEffect->ValidateProgram(error)))
+        if (!newEffect->ValidateProgram(error))
         {
             LastError = MoveTemp(error);
             return LastResult = ELibraRuntimeResult::InvalidArgument;
@@ -56,10 +48,6 @@ auto ULibraEffectComponent::EnsureGpuPlayback() -> ELibraRuntimeResult
     {
         return ELibraRuntimeResult::NotReady;
     }
-    if (HasCookedGpuRibbonPlayback())
-    {
-        ReleaseGpuPlayback();
-    }
     if (!GpuPlayback)
     {
         auto playback = NewObject<ULibraGpuEffectRuntime>(actor, NAME_None, RF_Transient);
@@ -85,11 +73,6 @@ void ULibraEffectComponent::ReleaseGpuPlayback()
 {
     auto playback = GpuPlayback;
     GpuPlayback = nullptr;
-    if (CookedGpuRibbonSource)
-    {
-        PrimaryComponentTick.bTickEvenWhenPaused = bCookedSavedTickWhenPaused;
-    }
-    CookedGpuRibbonSource = nullptr;
     if (playback)
     {
         playback->Stop();

@@ -1,7 +1,6 @@
 #include "LibraEffectComponent.h"
 
 #include "LibraGpuEffectRuntime.h"
-#include "Assets/LibraGpuRibbonCookedAsset.h"
 #include "GameFramework/Actor.h"
 
 ULibraEffectComponent::ULibraEffectComponent()
@@ -111,10 +110,6 @@ auto ULibraEffectComponent::Play(bool bRestart) -> ELibraRuntimeResult
             }
             PackagePlayback->Package = nullptr;
         }
-        if (Cast<ULibraGpuRibbonCookedAsset>(GpuEffect))
-        {
-            return PlayCookedGpuRibbon(bRestart);
-        }
         auto result = EnsureGpuPlayback();
         if (result != ELibraRuntimeResult::Ok)
         {
@@ -148,13 +143,6 @@ auto ULibraEffectComponent::Play(bool bRestart) -> ELibraRuntimeResult
 
 void ULibraEffectComponent::Pause()
 {
-    if (HasCookedGpuRibbonPlayback() && GpuPlayback)
-    {
-        GpuPlayback->Pause();
-        bIsPlaying = false;
-        SetComponentTickEnabled(true); // Validate paused scope; no simulation advancement.
-        return;
-    }
     if (GpuEffect && GpuPlayback)
     {
         GpuPlayback->Pause();
@@ -182,10 +170,6 @@ void ULibraEffectComponent::Stop()
         return;
     }
     TGuardValue<bool> stopping(bStopping, true);
-    if (HasCookedGpuRibbonPlayback())
-    {
-        ReleaseGpuPlayback(); // Withdraw GPU before a CPU stop callback can reenter.
-    }
     if (PackagePlayback)
     {
         auto result = PackagePlayback->Stop();
@@ -222,10 +206,6 @@ void ULibraEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
     FActorComponentTickFunction* tickFunction)
 {
     Super::TickComponent(deltaTime, tickType, tickFunction);
-    if (TickCookedGpuRibbon(deltaTime))
-    {
-        return;
-    }
     if (PackagePlayback && Package)
     {
         auto playback = PackagePlayback;
@@ -270,24 +250,12 @@ void ULibraEffectComponent::OnUnregister()
 
 void ULibraEffectComponent::Deactivate()
 {
-    if (HasCookedGpuRibbonPlayback())
-    {
-        ReleaseGpuPlayback();
-        bIsPlaying = false;
-        SetComponentTickEnabled(false);
-    }
     Super::Deactivate();
 }
 
 #if WITH_EDITOR
 void ULibraEffectComponent::PostEditChangeProperty(FPropertyChangedEvent& event)
 {
-    if (HasCookedGpuRibbonPlayback())
-    {
-        ReleaseGpuPlayback();
-        bIsPlaying = false;
-        SetComponentTickEnabled(false);
-    }
     Super::PostEditChangeProperty(event);
 }
 #endif

@@ -167,29 +167,21 @@ public sealed class GroupAssetLibrary
             throw new InvalidDataException("Signal timeline keys require group asset format 5 or later.");
         if (asset.FormatVersion < 6 && ParticleTopology.ContainsDraft(asset.Graph))
             throw new InvalidDataException("Particle topology drafts require group asset format 6 or later.");
-        if (asset.FormatVersion < 7 && GpuParticleEditorService.ContainsPrivateRibbonSource(asset.Graph))
-            throw new InvalidDataException("Private GPU Ribbon source requires group asset format 7 or later.");
         if (asset.FormatVersion < 18 && ParticleTopology.ContainsSuspendedRibbon(asset.Graph))
             throw new InvalidDataException("Suspended CPU Ribbon settings require group asset format 18 or later.");
-        if (asset.FormatVersion < 17 && (ParticleTopology.ContainsIdentifiedTopology(asset.Graph) ||
-            GpuParticleEditorService.ContainsSharedTopology(asset.Graph)))
+        if (asset.FormatVersion < 17 && ParticleTopology.ContainsIdentifiedTopology(asset.Graph))
             throw new InvalidDataException("Identified particle topology requires group asset format 17 or later.");
         if (asset.FormatVersion < 16 && CpuParticleSchema.ContainsSharedRendererRoles(asset.Graph))
             throw new InvalidDataException("Experimental CPU renderer roles require group asset format 16 or later.");
         if (asset.FormatVersion < 15 && CpuSpriteTopology.Contains(asset.Graph))
             throw new InvalidDataException("Experimental CPU Sprite topology requires group asset format 15 or later.");
-        if (asset.FormatVersion < 14 && GpuParticleEditorService.ContainsRibbonTrail(asset.Graph))
-            throw new InvalidDataException("GPU Ribbon Trail requires group asset format 14 or later.");
         if (asset.FormatVersion < 13 && ParticleTopology.ContainsCpuTrail(asset.Graph))
             throw new InvalidDataException("CPU Ribbon Trail requires group asset format 13 or later.");
         if (asset.FormatVersion < 12 && ParticleTopology.ContainsWidthWave(asset.Graph))
             throw new InvalidDataException("CPU Ribbon width waves require group asset format 12 or later.");
-        if (asset.FormatVersion < 11 && GpuParticleEditorService.ContainsRibbonWidthProfile(asset.Graph))
-            throw new InvalidDataException("GPU Ribbon width profiles require group asset format 11 or later.");
         if (asset.FormatVersion < 10 && ParticleTopology.ContainsWidthProfile(asset.Graph))
             throw new InvalidDataException("CPU Ribbon width profiles require group asset format 10 or later.");
-        if (asset.FormatVersion < 9 && (ParticleTopology.ContainsCrossDiagnostic(asset.Graph) ||
-            GpuParticleEditorService.ContainsCrossRibbonSource(asset.Graph)))
+        if (asset.FormatVersion < 9 && ParticleTopology.ContainsCrossDiagnostic(asset.Graph))
             throw new InvalidDataException("Cross Ribbon source requires group asset format 9 or later.");
         if (asset.FormatVersion < 8 && ParticleTopology.ContainsDiagnostic(asset.Graph))
             throw new InvalidDataException("CPU Ribbon diagnostics require group asset format 8 or later.");
@@ -197,18 +189,14 @@ public sealed class GroupAssetLibrary
 
     private static int FormatForGraph(GraphSnapshot graph) =>
         ParticleTopology.ContainsSuspendedRibbon(graph) ? CurrentFormatVersion :
-        ParticleTopology.ContainsIdentifiedTopology(graph) || ParticleTopology.ContainsIdentifiedGpuDraft(graph) ||
-        GpuParticleEditorService.ContainsSharedTopology(graph) ? 17 :
+        ParticleTopology.ContainsIdentifiedTopology(graph) || ParticleTopology.ContainsIdentifiedGpuDraft(graph) ? 17 :
         CpuParticleSchema.ContainsSharedRendererRoles(graph) ? 16 :
         CpuSpriteTopology.Contains(graph) ? 15 :
-        GpuParticleEditorService.ContainsRibbonTrail(graph) ? 14 :
         ParticleTopology.ContainsCpuTrail(graph) ? 13 :
         ParticleTopology.ContainsWidthWave(graph) ? 12 :
-        GpuParticleEditorService.ContainsRibbonWidthProfile(graph) ? 11 :
         ParticleTopology.ContainsWidthProfile(graph) ? 10 :
-        ParticleTopology.ContainsCrossDiagnostic(graph) || GpuParticleEditorService.ContainsCrossRibbonSource(graph) ? 9 :
+        ParticleTopology.ContainsCrossDiagnostic(graph) ? 9 :
         ParticleTopology.ContainsDiagnostic(graph) ? 8 :
-        GpuParticleEditorService.ContainsPrivateRibbonSource(graph) ? 7 :
         ParticleTopology.ContainsDraft(graph) ? 6 : 5;
 
     private void Write(GroupAsset asset, bool overwrite)

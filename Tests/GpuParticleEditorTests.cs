@@ -232,134 +232,51 @@ internal static class GpuParticleEditorTests
         Check(matrixLayout.Count == 1 && matrixLayout.ContainsKey(GpuParticleEditorService.Key("matrixInputs", "consumer")),
             "Emitter Matrix row uniforms belong to the stage input card, not standalone node layout.");
     }
-    private static void VerifyPrivateRibbonIdentity()
+    // The experimental GPU ribbon (program versions 2 and 3) was removed in #82 W6-2: saved
+    // states read back as the default billboard, so old projects keep opening.
+    private static void VerifyLegacyRibbonMigration()
     {
-        var history = new UndoRedoManager();
-        var graph = new GraphWorkspaceViewModel(history);
-        var node = GpuParticleEditorService.Create(graph);
         var sample = GpuSamples.CreateEmitter(128);
-        var renderer = GpuParticleEditorService.NewPrivateRibbonRenderer("privateRibbon");
-        var state = new GpuEditorState
+        var rendererId = Guid.NewGuid();
+        var topologyId = Guid.NewGuid();
+        var spriteId = Guid.NewGuid();
+        JsonElement Legacy(int version)
         {
-            Program = sample with
+            var program = JsonSerializer.SerializeToNode(sample with { Resources = [], SpawnRate = 10 }, GpuParticleEditorService.Json)!.AsObject();
+            program["version"] = version;
+            var flow = program["flow"]!.AsArray();
+            flow.RemoveAt(2);
+            flow.Add(new JsonObject { ["id"] = "privateRibbon", ["kind"] = "RenderRibbon", ["rendererId"] = rendererId.ToString("D"),
+                ["topologyId"] = version == 3 ? topologyId.ToString("D") : null });
+            if (version == 3)
             {
-                Version = 2, Resources = [],
-                Flow = [sample.Flow[0] with { SpawnShape = null }, sample.Flow[1], renderer]
+                program["sharedTopology"] = new JsonObject { ["id"] = topologyId.ToString("D"), ["name"] = "Topology" };
+                flow.Add(new JsonObject { ["id"] = "sharedSprite", ["kind"] = "RenderSprite", ["rendererId"] = spriteId.ToString("D"),
+                    ["topologyId"] = topologyId.ToString("D") });
             }
-        };
-        graph.SetParameter(node, GpuParticleEditorService.ParameterId,
-            JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json));
-        var savedId = renderer.RendererId;
-        var before = graph.CreateSnapshot();
-        try
-        {
-            GpuParticleEditorService.Apply(graph, node.Id,
-                [new GpuEdit { Action = "flow-add", Flow = GpuParticleEditorService.NewPrivateRibbonRenderer("another") }]);
-            throw new Exception("General GPU edit accepted private renderer creation.");
+            var state = new JsonObject
+            {
+                ["program"] = program, ["positions"] = new JsonObject(), ["drafts"] = new JsonObject(),
+                ["resourceAssetPaths"] = new JsonObject(), ["rendererSettings"] = new JsonObject(),
+                ["ribbonMode"] = "Cross", ["ribbonRendererName"] = "Trail Ribbon",
+                ["ribbonTrail"] = new JsonObject { ["maxParticles"] = 128, ["maxPoints"] = 8, ["minDistance"] = 0.1 }
+            };
+            if (version == 3) state["sharedSpriteRendererName"] = "Sparks";
+            return JsonSerializer.SerializeToElement(state);
         }
-        catch (ArgumentException) { }
-        Check(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()),
-            "General UI/MCP edit cannot create private renderers");
-        history.Undo();
-        Check(GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program.Version == 1,
-            "Undo restores pre-private GPU source without silently upgrading it");
-        history.Redo();
-        Check(GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program.Flow[2].RendererId == savedId,
-            "Redo restores the saved renderer UUID");
-        var snapshot = graph.CreateSnapshot();
-        var reopened = new GraphWorkspaceViewModel(new UndoRedoManager());
-        reopened.InitializeFromSnapshot(JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(snapshot))!);
-        Check(GpuParticleEditorService.ReadState(reopened.GetNode(node.Id)).Program.Flow[2].RendererId == savedId,
-            "Source serialization retains renderer UUID");
-        graph.PasteSnapshot(snapshot, 400, 0);
-        var copy = graph.CreateSnapshot().Nodes.Single(n => n.Id != node.Id);
-        var copiedId = GpuParticleEditorService.ReadState(copy).Program.Flow[2].RendererId;
-        Check(copiedId is not null && copiedId != savedId && copiedId != Guid.Empty,
-            "Copy receives a new renderer UUID instead of aliasing the original");
-        history.Undo();
-        history.Redo();
-        Check(GpuParticleEditorService.ReadState(graph.CreateSnapshot().Nodes.Single(n => n.Id == copy.Id))
-            .Program.Flow[2].RendererId == copiedId, "Paste redo retains the copy UUID");
-        using var stream = new MemoryStream();
-        new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
-        using var document = JsonDocument.Parse(stream.ToArray());
-        Check(document.RootElement.GetProperty("FormatVersion").GetInt32() >= 16,
-            "Private source requires an explicit newer project format");
-        var old = JsonNode.Parse(stream.ToArray())!;
-        old["FormatVersion"] = 15;
-        using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(old.ToJsonString()));
-        try
+        foreach (var version in new[] { 2, 3 })
         {
-            new ProjectFileService().LoadAsync(downgraded).GetAwaiter().GetResult();
-            throw new Exception("Old project format accepted private source.");
+            var legacy = Legacy(version);
+            Check(GpuParticleEditorService.IsStateValue(legacy), $"A saved version {version} GPU ribbon state must still load.");
+            var state = GpuParticleEditorService.ReadState([new(GpuParticleEditorService.ParameterId, "gpuState", legacy)], Guid.NewGuid());
+            var sprite = state.Program.Flow.Single(flow => flow.Kind == FlowKind.RenderSprite);
+            Check(state.Program.Version == 1 && state.Program.Flow.Count == 3 && sprite.Resource == "billboardTexture" &&
+                state.Program.Resources.Single().Id == "billboardTexture" && state.ResourceAssetPaths["billboardTexture"] == "builtin:white" &&
+                (version == 2 ? sprite.Id == "privateRibbon" : sprite.Id == "sharedSprite" && state.RendererSettings[sprite.Id].Name == "Sparks"),
+                $"A version {version} GPU ribbon reads back as the default billboard.");
+            Check(GpuParticleEditorService.Diagnostics(state).Count == 0 && GpuParticleEditorService.Compile(state).Capacity == 128,
+                "The migrated billboard compiles.");
         }
-        catch (InvalidDataException) { }
-        history.Undo();
-        history.Undo();
-        using var historyOnly = new MemoryStream();
-        new ProjectFileService().SaveAsync(historyOnly, graph).GetAwaiter().GetResult();
-        using var historyDocument = JsonDocument.Parse(historyOnly.ToArray());
-        Check(historyDocument.RootElement.GetProperty("FormatVersion").GetInt32() >= 16,
-            "Private source in a redo history branch retains its format requirement");
-        try
-        {
-            GroupAssetLibrary.SerializeAsset(new(6, Guid.NewGuid(), "private", 1, false, snapshot));
-            throw new Exception("Old group format accepted private source.");
-        }
-        catch (InvalidDataException) { }
-        _ = GroupAssetLibrary.SerializeAsset(new(7, Guid.NewGuid(), "private", 1, false, snapshot));
-    }
-
-    private static void VerifyRibbonAddFromDefaultEmitter()
-    {
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var node = GpuParticleEditorService.Create(graph);
-        var view = new GpuWorkspaceView();
-        void AddRibbonFromMenu()
-        {
-            var add = view.FindControl<StackPanel>("FlowPanel")!.GetLogicalDescendants().OfType<Button>()
-                .Single(button => button.Content as string == LocalizationService.Shared.Get("Cpu.Flow.AddRenderer"));
-            var item = ((MenuFlyout)add.Flyout!).Items.OfType<MenuItem>()
-                .Single(menu => menu.Header as string == LocalizationService.Shared.Get("Gpu.SharedRibbonAdd"));
-            item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
-        }
-        var initial = GpuParticleEditorService.ReadState(node);
-        GpuParticleEditorService.Apply(graph, node.Id, [new() { Action = "flow-update", Flow = initial.Program.Flow[0] with
-            { SpawnShape = new() { Kind = GpuSpawnShapeKind.Box, HalfExtents = [1, 1, 1] } } }]);
-        view.Open(graph, node.Id);
-        var before = graph.CreateSnapshot();
-        AddRibbonFromMenu();
-        Check(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
-            view.FindControl<TextBlock>("Status")!.Text!.Contains("unmodified", StringComparison.Ordinal),
-            "Unsupported Ribbon inputs must show a reason without crashing or changing the graph.");
-        view.CloseWorkspace();
-        Check(graph.History.Undo(), "Restore the original emitter shape.");
-        node = graph.GetNode(node.Id);
-        Check(GpuParticleEditorService.ReadState(node).Program.SpawnRate is null,
-            "The regression fixture must use the new Emission graph instead of a legacy explicit rate.");
-        before = graph.CreateSnapshot();
-        var emission = ParticleEmission.Stage(node.ChildGraph)!.ChildGraph!;
-        view.Open(graph, node.Id);
-        AddRibbonFromMenu();
-        var state = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
-        Check(state.Program.Version == 3 && state.Program.SharedTopology is not null && state.Program.Capacity == initial.Program.Capacity &&
-            state.Program.Capacity > 256 &&
-            GraphSnapshot.ContentEquals(emission, ParticleEmission.Stage(graph.GetNode(node.Id).ChildGraph)!.ChildGraph!),
-            "Ribbon creation must resolve the default Emission rate while preserving the editable host graph.");
-        var after = graph.CreateSnapshot();
-        Check(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
-            graph.History.Redo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()),
-            "Adding Ribbon from the menu must remain one undoable edit.");
-        GpuParticleEditorService.SetSharedSpriteRendererName(graph, node.Id, "Sparks");
-        var material = graph.GetNode(node.Id).Definition.InputPorts!.Single(port => port.Id == "proceduralMaterial");
-        Check(material.Name == "GPU Sprite Renderer · Sparks: Material", "Material pins must follow their renderer name.");
-        var sprite = GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program.Flow.Single(flow => flow.Kind == FlowKind.RenderSprite);
-        typeof(GpuWorkspaceView).GetMethod("InspectRenderFlow", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .Invoke(view, [sprite.Id]);
-        Check(!view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<ComboBox>()
-            .Any(combo => Avalonia.Automation.AutomationProperties.GetName(combo) == LocalizationService.Shared.Get("Gpu.BillboardTextureResource")),
-            "Material-based renderer controls must not show the old billboard texture resource picker.");
-        view.CloseWorkspace();
     }
 
     private static void VerifySpriteRendererNames()
@@ -395,420 +312,15 @@ internal static class GpuParticleEditorTests
         try { GpuParticleEditorService.SetRendererName(graph, node.Id, flow.Id, "bad\nname"); throw new Exception("Control characters accepted."); }
         catch (ArgumentException) { }
         Check(GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()), "An invalid rename must leave the graph intact.");
-        GpuParticleEditorService.AddSharedRibbonToBillboard(graph, node.Id);
-        var shared = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
-        Check(shared.SharedSpriteRendererName == "Flame Sprite", "Adding a shared Ribbon must preserve the Sprite renderer name.");
         view.CloseWorkspace();
-    }
-
-    private static void VerifySharedGpuTopology()
-    {
-        var history = new UndoRedoManager();
-        var graph = new GraphWorkspaceViewModel(history);
-        var node = GpuParticleEditorService.Create(graph);
-        GpuParticleEditorService.Apply(graph, node.Id,
-            [new() { Action = "capacity", Capacity = 128 }, new() { Action = "spawn-rate", SpawnRate = 10 }]);
-        var before = graph.CreateSnapshot();
-        var originalFlowId = GpuParticleEditorService.ReadState(node).Program.Flow[2].Id;
-        GpuParticleEditorService.AddSharedRibbonToBillboard(graph, node.Id);
-        var after = graph.CreateSnapshot();
-        var state = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
-        var p = state.Program;
-        var topology = p.SharedTopology?.Id ?? Guid.Empty;
-        Check(p.Version == 3 && topology != Guid.Empty &&
-            p.Flow[3].Id == originalFlowId && p.Flow[2].TopologyId == topology &&
-            p.Flow[3].TopologyId == topology && p.Flow[2].RendererId != p.Flow[3].RendererId,
-            "Shared GPU authoring retains the Sprite flow and distinct topology and renderer identities.");
-        using var canonical = JsonDocument.Parse(GpuCompiler.CompilePrivateRibbon(p).CanonicalJson);
-        using var metadata = JsonDocument.Parse(GpuCompiler.CompilePrivateRibbon(p).ExportMetadataJson(ShaderFormat.Usf));
-        Check(canonical.RootElement.GetProperty("sharedTopology").GetProperty("id").GetGuid() == topology &&
-            metadata.RootElement.GetProperty("version").GetInt32() == 7 &&
-            !metadata.RootElement.TryGetProperty("sharedTopology", out _) &&
-            metadata.RootElement.GetProperty("flow")[2].GetProperty("topologyId").GetGuid() == topology &&
-            metadata.RootElement.GetProperty("flow")[3].GetProperty("topologyId").GetGuid() == topology,
-            "Version 3 canonical and version 7 metadata preserve the shared topology contract.");
-        var partial = p with { Flow = [p.Flow[0], p.Flow[1], p.Flow[2], p.Flow[3] with { TopologyId = null }] };
-        try { GpuCompiler.CompilePrivateRibbon(partial); throw new Exception("Partial shared topology accepted."); }
-        catch (GpuValidationException) { }
-        Check(!GpuParticleEditorService.IsStateValue(JsonSerializer.SerializeToElement(state with { Program = partial },
-            GpuParticleEditorService.Json)), "An incomplete shared GPU topology cannot be persisted.");
-        Check(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
-            history.Redo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()),
-            "Shared GPU authoring is one undoable edit.");
-        using (var stream = new MemoryStream())
-        {
-            new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
-            var saved = JsonNode.Parse(stream.ToArray())!;
-            Check(saved["FormatVersion"]!.GetValue<int>() >= 26, "Shared GPU topology requires project format 26.");
-            saved["FormatVersion"] = 25;
-            using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(saved.ToJsonString()));
-            try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted shared topology."); }
-            catch (InvalidDataException) { }
-        }
-        graph.PasteSnapshot(after, 400, 0);
-        var copy = GpuParticleEditorService.ReadState(graph.CreateSnapshot().Nodes.Single(n => n.Id != node.Id)).Program;
-        Check(copy.SharedTopology!.Id != topology && copy.Flow[2].RendererId != p.Flow[2].RendererId &&
-            copy.Flow[3].RendererId != p.Flow[3].RendererId && copy.Flow[2].TopologyId == copy.SharedTopology.Id &&
-            copy.Flow[3].TopologyId == copy.SharedTopology.Id, "A copied shared GPU topology remaps all identities.");
-
-        var draftHistory = new UndoRedoManager();
-        var draftGraph = new GraphWorkspaceViewModel(draftHistory);
-        var draftNode = GpuParticleEditorService.Create(draftGraph);
-        GpuParticleEditorService.Apply(draftGraph, draftNode.Id,
-            [new() { Action = "capacity", Capacity = 128 }, new() { Action = "spawn-rate", SpawnRate = 10 }]);
-        draftGraph.CreateParticleTopologyDraft(draftNode);
-        draftGraph.SetParticleTopologyDraftName(draftNode, "Path");
-        var draftSnapshot = draftGraph.CreateSnapshot();
-        var draftId = ParticleTopology.Read(draftNode.Parameters)!.TopologyId;
-        using (var stream = new MemoryStream())
-        {
-            new ProjectFileService().SaveAsync(stream, draftGraph).GetAwaiter().GetResult();
-            var saved = JsonNode.Parse(stream.ToArray())!;
-            Check(saved["FormatVersion"]!.GetValue<int>() >= 26, "GPU topology drafts must use the identified topology format.");
-            stream.Position = 0;
-            Check(GraphSnapshot.ContentEquals(draftSnapshot,
-                ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
-                "GPU topology draft identity survives save and load.");
-        }
-        try { ParticleTopology.RejectUnsupported(draftSnapshot); throw new Exception("Draft was exported."); }
-        catch (InvalidDataException) { }
-        var cloneHistory = new UndoRedoManager();
-        var cloneGraph = new GraphWorkspaceViewModel(cloneHistory);
-        cloneGraph.PasteSnapshot(draftSnapshot, 0, 0);
-        var copiedDraft = ParticleTopology.Read(cloneGraph.CreateSnapshot().Nodes.Single().Parameters)!;
-        Check(copiedDraft.TopologyId != Guid.Empty && copiedDraft.TopologyId != draftId &&
-            copiedDraft.TopologyName == "Path", "Copying a GPU topology draft must create a new identity and retain its name.");
-        GpuParticleEditorService.AddSharedRibbonToBillboard(draftGraph, draftNode.Id);
-        var attached = GpuParticleEditorService.ReadState(draftNode).Program;
-        Check(attached.SharedTopology is { Name: "Path" } && attached.SharedTopology.Id == draftId &&
-            ParticleTopology.Read(draftNode.Parameters) is null, "Attaching GPU consumers must promote the same draft identity.");
-        Check(draftHistory.Undo() && GraphSnapshot.ContentEquals(draftSnapshot, draftGraph.CreateSnapshot()) &&
-            draftHistory.Redo(), "GPU topology promotion must be one undoable edit.");
-        draftNode = draftGraph.GetNode(draftNode.Id);
-        GpuParticleEditorService.RemoveSharedRibbonSprite(draftGraph, draftNode.Id);
-        Check(ParticleTopology.Read(draftNode.Parameters)?.TopologyId == draftId,
-            "Removing a GPU consumer must retain the topology as an unexportable draft.");
-        GpuParticleEditorService.AddSharedRibbonSprite(draftGraph, draftNode.Id);
-        Check(GpuParticleEditorService.ReadState(draftNode).Program.SharedTopology?.Id == draftId,
-            "Reattaching the GPU Sprite must retain the topology identity.");
-    }
-
-    private static void VerifyGpuRibbonDiagnostic()
-    {
-        var history = new UndoRedoManager();
-        var graph = new GraphWorkspaceViewModel(history);
-        var node = GpuParticleEditorService.Create(graph);
-        GpuParticleEditorService.Apply(graph, node.Id, [new() { Action = "capacity", Capacity = 128 }]);
-        var untouched = graph.CreateSnapshot();
-        try { GpuParticleEditorService.EnableRibbonDiagnostic(graph, node.Id); throw new Exception("Missing explicit rate accepted."); }
-        catch (InvalidDataException) { }
-        Check(GraphSnapshot.ContentEquals(untouched, graph.CreateSnapshot()),
-            "Rejected diagnostic creation does not change the graph.");
-        GpuParticleEditorService.Apply(graph, node.Id,
-            [new() { Action = "spawn-rate", SpawnRate = 10 }]);
-        var before = graph.CreateSnapshot();
-        GpuParticleEditorService.EnableRibbonDiagnostic(graph, node.Id);
-        var enabled = graph.CreateSnapshot();
-        var program = GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program;
-        var rendererId = program.Flow[2].RendererId;
-        Check(program.Version == 2 && rendererId is not null &&
-            program.Flow[2].Kind == FlowKind.RenderRibbon && program.Resources.Count == 0,
-            "The explicit GPU diagnostic retains a saved renderer identity without material resources.");
-        Check(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
-            history.Redo() && GraphSnapshot.ContentEquals(enabled, graph.CreateSnapshot()),
-            "GPU diagnostic creation is one undoable edit.");
-        GpuParticleEditorService.SetRibbonRendererName(graph, node.Id, "Ribbon A");
-        var named = graph.CreateSnapshot();
-        Check(GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).RibbonRendererName == "Ribbon A" &&
-            GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program.Flow[2].RendererId == rendererId &&
-            history.Undo() && GraphSnapshot.ContentEquals(enabled, graph.CreateSnapshot()) &&
-            history.Redo() && GraphSnapshot.ContentEquals(named, graph.CreateSnapshot()),
-            "Renderer display names persist and undo independently of the stable renderer identity.");
-        try { GpuCompiler.Compile(program); throw new Exception("Normal GPU compilation accepted diagnostic source."); }
-        catch (GpuValidationException) { }
-        var project = new EngineProjectIdentity("Unreal", Guid.NewGuid());
-        Check(ExperimentalGpuRibbonDiagnostic.ValidateGraphProfile(enabled, node.Id).Program.Version == 2,
-            "The GPU diagnostic preflight accepts the same root graph as its writer.");
-        try { ExperimentalGpuRibbonDiagnostic.ValidateGraphProfile(enabled with { Nodes = [] }, node.Id); throw new Exception("Invalid diagnostic graph passed preflight."); }
-        catch (InvalidDataException) { }
-        var (bytes, manifest) = ExperimentalGpuRibbonDiagnostic.Compile(enabled, project, node.Id);
-        Check(bytes.AsSpan(0, 4).SequenceEqual("LFXP"u8) &&
-            BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4, 2)) == 8 &&
-            BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(6, 2)) == 24 &&
-            BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(8, 8)) == bytes.Length &&
-            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(16, 4)) == 1 &&
-            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(20, 4)) == 0 &&
-            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(24, 4)) == bytes.Length - 28,
-            "GPU diagnostic uses the versioned LFXP envelope.");
-        using var payload = JsonDocument.Parse(bytes.AsMemory(28));
-        using var companion = JsonDocument.Parse(manifest);
-        var descriptor = payload.RootElement.GetProperty("descriptor");
-        var source = payload.RootElement.GetProperty("program");
-        Check(payload.RootElement.GetProperty("format").GetString() == "LFGD-PIE" &&
-            payload.RootElement.EnumerateObject().Count() == 4 &&
-            descriptor.EnumerateObject().Count() == 18 &&
-            source.EnumerateObject().Count() == 7 &&
-            companion.RootElement.EnumerateObject().Count() == 7 &&
-            descriptor.GetProperty("rendererId").GetGuid() == rendererId &&
-            descriptor.GetProperty("diagnosticContract").GetString() == ExperimentalGpuRibbonDiagnostic.Contract &&
-            !descriptor.TryGetProperty("materialResourceId", out _) &&
-            !source.TryGetProperty("rendererBindings", out _) &&
-            source.GetProperty("registerKernels").GetArrayLength() == 2 &&
-            companion.RootElement.GetProperty("packageSha256").GetString() == Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() &&
-            companion.RootElement.GetProperty("diagnosticContract").GetString() == ExperimentalGpuRibbonDiagnostic.Contract,
-            "GPU PIE source, renderer and exact package hash are separated from material delivery.");
-        try { ExperimentalGpuRibbonDiagnostic.Compile(enabled, new("Unity", project.ProjectId), node.Id); throw new Exception("Wrong engine accepted."); }
-        catch (InvalidDataException) { }
-        try { ExperimentalGpuRibbonDiagnostic.Compile(enabled with { Nodes = [] }, project, node.Id); throw new Exception("Wrong root accepted."); }
-        catch (InvalidDataException) { }
-        GpuParticleEditorService.SetRibbonMode(graph, node.Id, "Cross");
-        var cross = graph.CreateSnapshot();
-        var crossState = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
-        Check(crossState.RibbonMode == "Cross" && crossState.Program.Flow[2].RendererId == rendererId &&
-            GpuParticleEditorService.ContainsCrossRibbonSource(cross),
-            "GPU Cross preserves the renderer identity and records explicit mode.");
-        var (crossBytes, crossManifest) = ExperimentalGpuRibbonDiagnostic.Compile(cross, project, node.Id);
-        using var crossPayload = JsonDocument.Parse(crossBytes.AsMemory(28));
-        using var crossCompanion = JsonDocument.Parse(crossManifest);
-        Check(BinaryPrimitives.ReadUInt16LittleEndian(crossBytes.AsSpan(4, 2)) == 10 &&
-            crossPayload.RootElement.GetProperty("descriptor").GetProperty("mode").GetString() == "Cross" &&
-            crossPayload.RootElement.GetProperty("program").GetProperty("canonicalJson").GetString() ==
-                source.GetProperty("canonicalJson").GetString() &&
-            crossCompanion.RootElement.GetProperty("packageSha256").GetString() ==
-                Convert.ToHexString(SHA256.HashData(crossBytes)).ToLowerInvariant(),
-            "GPU Cross PIE uses v10 without modifying the canonical Single source.");
-        Check(history.Undo() && GraphSnapshot.ContentEquals(named, graph.CreateSnapshot()) &&
-            history.Redo() && GraphSnapshot.ContentEquals(cross, graph.CreateSnapshot()),
-            "GPU Ribbon mode is one undoable edit.");
-        using (var stream = new MemoryStream())
-        {
-            new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
-            stream.Position = 0;
-            var document = JsonNode.Parse(stream)!;
-            Check(document["FormatVersion"]!.GetValue<int>() >= 18, "GPU Cross requires project format 18.");
-            document["FormatVersion"] = 17;
-            using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
-            try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted GPU Cross."); }
-            catch (InvalidDataException) { }
-        }
-        GpuParticleEditorService.SetRibbonMode(graph, node.Id, "Single");
-        var profile = new GpuRibbonWidthProfile(0, [
-            new(0, 0, 0, 2, 1.0 / 3.0 + 5e-10, 0.4, 2),
-            new(1, 3, -1, 0, 0.6, 0.3, 1)
-        ]);
-        var wave = new GpuRibbonWidthWave(1, 2, -10, 1);
-        GpuParticleEditorService.SetRibbonWidthProfile(graph, node.Id, profile, wave);
-        var profiled = graph.CreateSnapshot();
-        var (profileBytes, profileManifest) = ExperimentalGpuRibbonDiagnostic.Compile(profiled, project, node.Id);
-        using (var data = JsonDocument.Parse(profileBytes.AsMemory(28)))
-        using (var companionData = JsonDocument.Parse(profileManifest))
-        {
-            var desc = data.RootElement.GetProperty("descriptor");
-            Check(BinaryPrimitives.ReadUInt16LittleEndian(profileBytes.AsSpan(4, 2)) == 12 &&
-                desc.EnumerateObject().Count() == 20 && desc.GetProperty("mode").GetString() == "Single" &&
-                desc.GetProperty("widthProfile").GetProperty("widthScale").GetDouble() == 0 &&
-                desc.GetProperty("widthProfile").GetProperty("keys")[0].GetProperty("inWeight").GetDouble() == profile.Keys[0].InWeight &&
-                desc.GetProperty("widthWave").GetProperty("cyclesPerSecond").GetDouble() == -10 &&
-                data.RootElement.GetProperty("program").GetProperty("canonicalJson").GetString() == source.GetProperty("canonicalJson").GetString() &&
-                companionData.RootElement.GetProperty("packageSha256").GetString() == Convert.ToHexString(SHA256.HashData(profileBytes)).ToLowerInvariant(),
-                "GPU v12 preserves exact profile/wave and canonical program.");
-        }
-        Check(history.Undo() && !GpuParticleEditorService.ContainsRibbonWidthProfile(graph.CreateSnapshot()) &&
-            history.Redo() && GraphSnapshot.ContentEquals(profiled, graph.CreateSnapshot()),
-            "GPU width and wave are one undoable edit.");
-        using (var stream = new MemoryStream())
-        {
-            new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
-            stream.Position = 0;
-            var document = JsonNode.Parse(stream)!;
-            Check(document["FormatVersion"]!.GetValue<int>() >= 20, "GPU width requires project format 20.");
-            document["FormatVersion"] = 19;
-            using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
-            try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted GPU profile."); }
-            catch (InvalidDataException) { }
-        }
-        try { GroupAssetLibrary.SerializeAsset(new(10, Guid.NewGuid(), "width", 1, false, profiled)); throw new Exception("Old group accepted GPU profile."); }
-        catch (InvalidDataException) { }
-        _ = GroupAssetLibrary.SerializeAsset(new(11, Guid.NewGuid(), "width", 1, false, profiled));
-        static void RejectWidth(Action action)
-        {
-            try { action(); throw new Exception("Invalid GPU profile accepted."); }
-            catch (InvalidDataException) { }
-        }
-        RejectWidth(() => GpuParticleEditorService.SetRibbonWidthProfile(graph, node.Id,
-            profile with { Keys = [] }, wave));
-        RejectWidth(() => GpuParticleEditorService.SetRibbonWidthProfile(graph, node.Id,
-            profile with { Keys = [profile.Keys[0], profile.Keys[1] with { Distance = 1e-50 }] }, wave));
-        RejectWidth(() => GpuParticleEditorService.SetRibbonWidthProfile(graph, node.Id,
-            profile with { Keys = [profile.Keys[0], profile.Keys[1] with { Distance = 1e-40 }] }, wave));
-        RejectWidth(() => GpuParticleEditorService.SetRibbonWidthProfile(graph, node.Id,
-            profile with { Keys = [profile.Keys[0] with { Distance = 0.5 }, profile.Keys[1] with { Distance = 0.5 + 1e-10 }] }, wave));
-        RejectWidth(() => GpuParticleEditorService.SetRibbonWidthProfile(graph, node.Id, profile, wave with { Amplitude = 1.1 }));
-        var provider = new ActiveGraphProvider(graph);
-        var mcpWave = JsonSerializer.SerializeToElement(new { amplitude = 0.25, distanceCycles = 1, cyclesPerSecond = -2, phaseCycles = 0 });
-        var mcpTask = GpuParticleMcpTools.SetRibbonWidthProfile(provider, node.Id.ToString("D"), null, mcpWave);
-        Wait(mcpTask);
-        _ = mcpTask.GetAwaiter().GetResult();
-        var mcpState = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
-        Check(mcpState.RibbonWidthProfile?.Keys.Count == 1 && mcpState.RibbonWidthProfile.Keys[0].Value == 1 &&
-            mcpState.RibbonWidthWave?.CyclesPerSecond == -2,
-            "GPU wave-only MCP edits explicitly create an identity curve.");
-        GpuParticleEditorService.SetRibbonWidthProfile(graph, node.Id, profile, null);
-        var (staticProfileBytes, _) = ExperimentalGpuRibbonDiagnostic.Compile(graph.CreateSnapshot(), project, node.Id);
-        using (var staticPayload = JsonDocument.Parse(staticProfileBytes.AsMemory(28)))
-            Check(staticPayload.RootElement.GetProperty("descriptor").GetProperty("widthWave").ValueKind == JsonValueKind.Null,
-                "GPU width-only descriptor explicitly carries a null wave.");
-        GpuParticleEditorService.SetRibbonWidthProfile(graph, node.Id, null, null);
-        var (legacyAfterWidth, _) = ExperimentalGpuRibbonDiagnostic.Compile(graph.CreateSnapshot(), project, node.Id);
-        Check(legacyAfterWidth.AsSpan().SequenceEqual(bytes), "Removing GPU width profile restores exact legacy v8 bytes.");
-        try { GroupAssetLibrary.SerializeAsset(new(8, Guid.NewGuid(), "cross", 1, false, cross)); throw new Exception("Old group accepted GPU Cross."); }
-        catch (InvalidDataException) { }
-        _ = GroupAssetLibrary.SerializeAsset(new(9, Guid.NewGuid(), "cross", 1, false, cross));
-        GpuParticleEditorService.SetRibbonMode(graph, node.Id, "Single");
-        var (singleAgain, _) = ExperimentalGpuRibbonDiagnostic.Compile(graph.CreateSnapshot(), project, node.Id);
-        Check(singleAgain.AsSpan().SequenceEqual(bytes), "Returning to Single preserves its exact v8 delivery.");
-        using (var stream = new MemoryStream())
-        {
-            new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
-            stream.Position = 0;
-            var document = JsonNode.Parse(stream)!;
-            Check(document["FormatVersion"]!.GetValue<int>() >= 20,
-                "GPU width in history still requires project format 20.");
-            document["FormatVersion"] = 19;
-            using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
-            try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted GPU width history."); }
-            catch (InvalidDataException) { }
-        }
-    }
-
-    private static void VerifyGpuRibbonTrail()
-    {
-        var oversizedGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var oversizedNode = GpuParticleEditorService.Create(oversizedGraph);
-        GpuParticleEditorService.Apply(oversizedGraph, oversizedNode.Id,
-            [new() { Action = "capacity", Capacity = 128 }, new() { Action = "spawn-rate", SpawnRate = 10 }]);
-        GpuParticleEditorService.EnableRibbonDiagnostic(oversizedGraph, oversizedNode.Id);
-        GpuParticleEditorService.Apply(oversizedGraph, oversizedNode.Id,
-            [new() { Action = "capacity", Capacity = 1_000_001 }]);
-        oversizedGraph.SelectNode(oversizedNode);
-        using (var oversizedPane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(oversizedGraph)))
-            Check(oversizedPane.ShowGpuTrailCapacityWarning && !oversizedPane.CanChangeGpuRibbonTrail,
-                "The inspector explains why a capacity above 1,000,000 cannot become a Trail.");
-
-        var history = new UndoRedoManager();
-        var graph = new GraphWorkspaceViewModel(history);
-        var node = GpuParticleEditorService.Create(graph);
-        GpuParticleEditorService.Apply(graph, node.Id,
-            [new() { Action = "capacity", Capacity = 64 }, new() { Action = "spawn-rate", SpawnRate = 10 }]);
-        GpuParticleEditorService.EnableRibbonDiagnostic(graph, node.Id);
-        var chain = graph.CreateSnapshot();
-        var project = new EngineProjectIdentity("Unreal", Guid.NewGuid());
-        var (oldBytes, _) = ExperimentalGpuRibbonDiagnostic.Compile(chain, project, node.Id);
-        var provider = new ActiveGraphProvider(graph);
-        graph.SelectNode(node);
-        using var pane = new NodePropertiesPaneViewModel(provider);
-        Check(pane.CanChangeGpuRibbonTrail && !pane.HasGpuRibbonTrail && pane.GpuTrailCapacity == "64" &&
-            !pane.ShowRibbonDiagnosticAction && !pane.ShowRibbonDiagnosticLocked,
-            "The GPU inspector offers Trail at the current capacity without a stale enable or lock action.");
-        Complete(GpuParticleMcpTools.SetRibbonTrail(provider, node.Id.ToString("D"), true, 64, 8, 0.0001));
-        var trail = graph.CreateSnapshot();
-        Check(pane.HasGpuRibbonTrail && pane.GpuTrailMaxPoints == "8",
-            "GPU Inspector follows Trail changes made through MCP.");
-        Check(history.Undo() && GraphSnapshot.ContentEquals(chain, graph.CreateSnapshot()) &&
-            history.Redo() && GraphSnapshot.ContentEquals(trail, graph.CreateSnapshot()),
-            "GPU Trail enable is one undoable edit.");
-        node = graph.GetNode(node.Id);
-        var state = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
-        Check(state.RibbonTrail == new GpuRibbonTrailSettings(64, 8, 0.0001),
-            "GPU Trail preserves exact minimum-distance double.");
-        var stateJson = JsonSerializer.SerializeToNode(state, GpuParticleEditorService.Json)!.AsObject();
-        stateJson["ribbonTrail"]!["extra"] = 1;
-        using (var malformed = JsonDocument.Parse(stateJson.ToJsonString()))
-            Check(!GpuParticleEditorService.IsStateValue(malformed.RootElement), "Unknown Trail settings are rejected.");
-        var (bytes, manifest) = ExperimentalGpuRibbonDiagnostic.Compile(trail, project, node.Id);
-        using (var payload = JsonDocument.Parse(bytes.AsMemory(28)))
-        using (var companion = JsonDocument.Parse(manifest))
-        {
-            var descriptor = payload.RootElement.GetProperty("descriptor");
-            Check(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4, 2)) == 14 &&
-                payload.RootElement.EnumerateObject().Count() == 4 && descriptor.EnumerateObject().Count() == 21 &&
-                descriptor.GetProperty("policy").GetString() == "gpu-particle-trail-root-spawn-update-v1" &&
-                descriptor.GetProperty("widthProfile").ValueKind == JsonValueKind.Null &&
-                descriptor.GetProperty("widthWave").ValueKind == JsonValueKind.Null &&
-                descriptor.GetProperty("trail").EnumerateObject().Count() == 3 &&
-                descriptor.GetProperty("trail").GetProperty("minDistance").GetDouble() == 0.0001 &&
-                payload.RootElement.GetProperty("program").EnumerateObject().Count() == 7 &&
-                companion.RootElement.EnumerateObject().Count() == 7 &&
-                companion.RootElement.GetProperty("packageSha256").GetString() == Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
-                "GPU Trail v14 uses exact purpose, settings and full-carrier hash without an implicit profile.");
-        }
-        try { GpuParticleEditorService.SetRibbonTrail(graph, node.Id, new(63, 8, 0.1)); throw new Exception("Mismatched Trail accepted."); }
-        catch (InvalidDataException) { }
-        try { GpuParticleEditorService.SetRibbonTrail(graph, node.Id, new(64, 1, 0.1)); throw new Exception("Invalid Trail point limit accepted."); }
-        catch (InvalidDataException) { }
-        try { GpuParticleEditorService.SetRibbonTrail(graph, node.Id, new(64, 8, 0.000099)); throw new Exception("Invalid Trail distance accepted."); }
-        catch (InvalidDataException) { }
-        try { GpuParticleEditorService.Apply(graph, node.Id, [new() { Action = "capacity", Capacity = 32 }]); throw new Exception("Capacity silently changed Trail."); }
-        catch (InvalidOperationException) { }
-        Check(GraphSnapshot.ContentEquals(trail, graph.CreateSnapshot()), "Invalid GPU Trail edits are atomic.");
-        try { GpuParticleEditorService.Export(state, "json"); throw new Exception("Ordinary export accepted GPU Trail."); }
-        catch (InvalidDataException) { }
-        try { ExperimentalGpuRibbonDiagnostic.Compile(trail, new("Unity", project.ProjectId), node.Id); throw new Exception("Unity accepted Unreal GPU Trail."); }
-        catch (InvalidDataException) { }
-        graph.SetNodeLocked(node, true);
-        try { GpuParticleEditorService.SetRibbonTrail(graph, node.Id, null); throw new Exception("Locked Trail changed."); }
-        catch (InvalidOperationException) { }
-        graph.SetNodeLocked(node, false);
-        GpuParticleEditorService.SetRibbonMode(graph, node.Id, "Cross");
-        GpuParticleEditorService.SetRibbonWidthProfile(graph, node.Id, GpuRibbonWidthProfile.Identity(), new(0.5, 1, 1, 0));
-        Check(GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).RibbonTrail == state.RibbonTrail,
-            "Mode and width edits preserve per-particle Trail.");
-        var (waveBytes, _) = ExperimentalGpuRibbonDiagnostic.Compile(graph.CreateSnapshot(), project, node.Id);
-        using (var wavePayload = JsonDocument.Parse(waveBytes.AsMemory(28)))
-        {
-            var desc = wavePayload.RootElement.GetProperty("descriptor");
-            Check(desc.GetProperty("mode").GetString() == "Cross" &&
-                desc.GetProperty("widthProfile").ValueKind == JsonValueKind.Object &&
-                desc.GetProperty("widthWave").ValueKind == JsonValueKind.Object,
-                "GPU Trail diagnostic preserves explicit profile, wave and Cross.");
-        }
-        using (var stream = new MemoryStream())
-        {
-            new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
-            stream.Position = 0;
-            var document = JsonNode.Parse(stream)!;
-            Check(document["FormatVersion"]!.GetValue<int>() >= 23, "GPU Trail requires project format 23.");
-            document["FormatVersion"] = 22;
-            using var downgraded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()));
-            try { ProjectDocumentReader.LoadAsync(downgraded).GetAwaiter().GetResult(); throw new Exception("Old project accepted GPU Trail."); }
-            catch (InvalidDataException) { }
-        }
-        try { GroupAssetLibrary.SerializeAsset(new(13, Guid.NewGuid(), "Trail", 1, false, trail)); throw new Exception("Old group accepted GPU Trail."); }
-        catch (InvalidDataException) { }
-        _ = GroupAssetLibrary.SerializeAsset(new(14, Guid.NewGuid(), "Trail", 1, false, trail));
-        GpuParticleEditorService.SetRibbonWidthProfile(graph, node.Id, null, null);
-        GpuParticleEditorService.SetRibbonMode(graph, node.Id, "Single");
-        GpuParticleEditorService.SetRibbonTrail(graph, node.Id, null);
-        var (chainAgain, _) = ExperimentalGpuRibbonDiagnostic.Compile(graph.CreateSnapshot(), project, node.Id);
-        Check(chainAgain.AsSpan().SequenceEqual(oldBytes), "Explicit Chain restores exact legacy bytes.");
-        using var historyStream = new MemoryStream();
-        new ProjectFileService().SaveAsync(historyStream, graph).GetAwaiter().GetResult();
-        historyStream.Position = 0;
-        using var historyDocument = JsonDocument.Parse(historyStream);
-        Check(historyDocument.RootElement.GetProperty("FormatVersion").GetInt32() >= 23,
-            "GPU Trail in history still requires project format 23.");
     }
 
     public static void Run()
     {
         Fluid2DAuthoringTests.Run();
         VerifyFlowVisualization();
-        VerifyPrivateRibbonIdentity();
-        VerifySharedGpuTopology();
-        VerifyRibbonAddFromDefaultEmitter();
+        VerifyLegacyRibbonMigration();
         VerifySpriteRendererNames();
-        VerifyGpuRibbonDiagnostic();
-        VerifyGpuRibbonTrail();
         using (var cpuCapabilities = JsonDocument.Parse(LiberaFxMcpTools.ParticleCapabilities()))
         using (var gpuCapabilities = JsonDocument.Parse(GpuParticleMcpTools.Describe()))
         {

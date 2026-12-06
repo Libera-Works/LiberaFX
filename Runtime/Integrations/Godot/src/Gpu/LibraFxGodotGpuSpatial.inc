@@ -197,7 +197,6 @@ auto prepareExclusiveSpatial(const std::shared_ptr<CommittedFrame>& frame, Strin
     const auto& version = godot::gdextension_interface::godot_version;
     if (kind != SceneAliasKind::ExclusiveNative || !Thread::is_main_thread() || stopping || !frame || !frame->owner ||
         !frame->host || !frame->host->isCurrent() || frame->host->terminal() || !frame->owner->privateSelectionFixture ||
-        frame->gpuRibbon || // No GPU Ribbon -> particle-image raster fallback.
         !gpu::captureGeneration(frame->admission).isCurrent() ||
         !gpu::captureGeneration(frame->owner->epoch).isCurrent() ||
         !frame->owner->sourceTicket.isCurrent() ||

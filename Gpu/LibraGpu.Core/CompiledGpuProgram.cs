@@ -27,13 +27,7 @@ public sealed record KernelMetadata(string Id, KernelStage Stage, string EntryPo
 {
     public IReadOnlyList<string> FlowMapResourceIds { get; init; } = [];
 }
-public sealed record FlowMetadata(string Id, FlowKind Kind, string? KernelId, string? ResourceId)
-{
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Guid? RendererId { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Guid? TopologyId { get; init; }
-}
+public sealed record FlowMetadata(string Id, FlowKind Kind, string? KernelId, string? ResourceId);
 public sealed record GpuGeneratedFieldMappingMetadata(string ShaderName, int Register, int Elements, int Stride);
 public sealed record GpuCustomAttributeMetadata(string Id, Guid Key, GpuType Type, int FloatOffset);
 public sealed record GpuExportMetadata
@@ -130,8 +124,7 @@ public sealed class CompiledGpuProgram
         var slots = GpuFieldSlots.Resources(p);
         Resources = Array.AsReadOnly(slots.Select((r, i) =>
             new ResourceMetadata(r.Id, r.Kind, $"LibraGpuTexture_{i:D4}", i, r.Width, r.Height, r.FlowMap) { Field = r.Field }).ToArray());
-        Flow = Array.AsReadOnly(p.Flow.Select(f => new FlowMetadata(f.Id, f.Kind, f.Kernel, f.Resource)
-            { RendererId = f.RendererId, TopologyId = f.TopologyId }).ToArray());
+        Flow = Array.AsReadOnly(p.Flow.Select(f => new FlowMetadata(f.Id, f.Kind, f.Kernel, f.Resource)).ToArray());
         var worldFields = p.WorldFields ?? GpuWorldFields.Used(p);
         WorldFields = Array.AsReadOnly(worldFields.ToArray());
         RegisterKernels = Array.AsReadOnly(p.Kernels.Select(k => new CompiledRegisterKernel(k, slots, p.Attributes, worldFields)).ToArray());

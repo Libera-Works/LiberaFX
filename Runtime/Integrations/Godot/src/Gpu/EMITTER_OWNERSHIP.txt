@@ -12,11 +12,8 @@ not a consumer lease across owner relocation or an asynchronous GPU submission.
 The common three-engine status is in ../../../GPU-PARTICLE-RESOURCES.txt.
 The private selected-frame extension is described at the end of this file;
 it does not change ordinary playback or add a public opt-in.
-The later private Chain/Trail/Cross/profile/wave producer checkpoint and its
-unconnected raster/Host/retirement boundaries are recorded separately in
-../../../GPU-RIBBON-CROSS-ENGINE-PRIVATE.txt. The explicit validation-only RD
-raster transaction is in ../../../GPU-GODOT-RIBBON-RASTER-PRIVATE.txt; ordinary
-advanced selected/spatial commit and playback still reject. No readback-based
+The experimental GPU Ribbon producers and raster were removed (#82 W6-2). No readback-based
+No readback-based
 diagnostic is promoted to normal playback.
 
 Copy boundary

@@ -60,7 +60,6 @@ internal static class ProjectFileMcpTests
             Require(second.Documents.Count == count && ReferenceEquals(second.ActiveDocument, active),
                 "Rejected project input must not replace the active document.");
             Reject(() => ProjectFileMcpTools.Save(first, "relative.lfxproj"));
-            Reject(() => ProjectFileMcpTools.ExportGpuRibbonMaterialExperiment(first, Guid.NewGuid().ToString("D"), "relative.lfxp"));
             Reject(() => ProjectFileMcpTools.Save(first, Path.Combine(directory, "wrong.json")));
             Reject(() => ProjectFileMcpTools.Open(first, @"\\server\share\project.lfxproj"));
             Reject(() => ProjectFileMcpTools.Open(first, "//server/share/project.lfxproj"));
@@ -75,8 +74,6 @@ internal static class ProjectFileMcpTests
             {
                 Reject(() => ProjectFileMcpTools.Save(first, denied));
                 Reject(() => ProjectFileMcpTools.Open(first, path));
-                Reject(() => ProjectFileMcpTools.ExportGpuRibbonMaterialExperiment(first, Guid.NewGuid().ToString("D"),
-                    Path.Combine(directory, "GpuChatDenied.lfxp")));
             }
             Require(!File.Exists(denied) && Directory.GetFiles(directory, ".liberafx-*.tmp").Length == 0,
                 "Graph-scoped chat must not perform project I/O or leave temporary files.");

@@ -28,7 +28,6 @@ namespace LiberaFx.Unity.Editor
         static IDisposable selectedLease, secondSelectedLease;
         static ComputeBuffer heldSelectedBuffer;
         static object selectedEventCursor;
-        static IDisposable gpuRibbonDraw;
 
         static object PrivateCall(string method, params object[] arguments) =>
             typeof(LibraGpuParticleRuntime).GetMethod(method, PrivateInstance).Invoke(runtime, arguments);
@@ -540,56 +539,6 @@ namespace LiberaFx.Unity.Editor
                         Require((NativeResult)PrivateCall("AcknowledgeSelectedVerificationEvent", resetClaim[0]) ==
                             NativeResult.NotReady, "Reset kept a normal in-flight batch live");
                         selectedProposal = selectedBefore = null;
-                        PrivateCall("BeginSelectedGpuRibbonVerification");
-                        PrivateCall("SetSelectedVerificationInputs", Vector3.zero, 0d, 39u);
-                        runtime.Burst(1);
-                        selectedProposal = PrivateCall("StageSelectedFrame", 0.125f, 0f);
-                        phase = 19; afterFrame = Time.frameCount + 1;
-                        break;
-                    case 19:
-                        int firstGpuRibbon = CommitSelected();
-                        if (firstGpuRibbon == 0) break;
-                        Require(firstGpuRibbon == 1, "First real GPU Ribbon generation failed");
-                        PrivateCall("SetSelectedVerificationInputs", new Vector3(0.25f,0,0), 0d, 40u);
-                        runtime.Burst(1);
-                        selectedProposal = PrivateCall("StageSelectedFrame", 0.125f, 0f);
-                        phase = 20; afterFrame = Time.frameCount + 1;
-                        break;
-                    case 20:
-                        int nonemptyGpuRibbon = CommitSelected();
-                        if (nonemptyGpuRibbon == 0) break;
-                        Require(nonemptyGpuRibbon == 1, "Nonempty real GPU Ribbon generation failed");
-                        VerifyGeneratedRibbonAgainstCore();
-                        var projection = Matrix4x4.Ortho(-2,2,-2,2,-10,10) *
-                            Matrix4x4.Rotate(Quaternion.Euler(0,90,0));
-                        gpuRibbonDraw = (IDisposable)PrivateCall("DrawSelectedGpuRibbonVerification",projection);
-                        // Submission precedes logical revocation; completion, NOT
-                        // scope currency, is required to release this old draw.
-                        runtime.StopSimulation();
-                        runtime.ResetSimulation();
-                        phase = 21; afterFrame = Time.frameCount + 1;
-                        break;
-                    case 21:
-                        if (!(bool)gpuRibbonDraw.GetType().GetMethod("Complete",PrivateInstance).
-                            Invoke(gpuRibbonDraw,null)) break;
-                        var ribbonTarget = (RenderTexture)gpuRibbonDraw.GetType().
-                            GetField("target",PrivateInstance).GetValue(gpuRibbonDraw);
-                        Require(ribbonTarget != null && ribbonTarget.IsCreated(),
-                            "Old GPU draw target retired before its actual fence");
-                        var savedTarget = RenderTexture.active;
-                        var pixels = new Texture2D(64,64,TextureFormat.RGBA32,false,true);
-                        try
-                        {
-                            // Verification-only pixels; never a geometry input.
-                            RenderTexture.active = ribbonTarget;
-                            pixels.ReadPixels(new Rect(0,0,64,64),0,0);
-                            pixels.Apply();
-                            bool anyPixel = false;
-                            foreach (var color in pixels.GetPixels32()) anyPixel |= color.a != 0;
-                            Require(anyPixel, "GPU vertex consumer produced no observed offscreen pixels");
-                        }
-                        finally { RenderTexture.active=savedTarget; UnityEngine.Object.Destroy(pixels); }
-                        gpuRibbonDraw.Dispose(); gpuRibbonDraw=null;
                         selectedProposal=null;
                         runtime.StartSimulation();
                         phase=11; afterFrame=Time.frameCount+7;
@@ -610,31 +559,6 @@ namespace LiberaFx.Unity.Editor
 
             }
             catch (Exception e) { Fail(e); }
-        }
-
-        static void VerifyGeneratedRibbonAgainstCore()
-        {
-            var frame=PrivateField("selectedFrame");
-            var owner=frame.GetType().GetField("owner",PrivateInstance).GetValue(frame);
-            var ribbon=owner.GetType().GetField("ribbon",PrivateInstance).GetValue(owner);
-            var stateBuffer=(ComputeBuffer)ribbon.GetType().GetField("state",PrivateInstance).GetValue(ribbon);
-            var vertexBuffer=(ComputeBuffer)ribbon.GetType().GetField("vertices",PrivateInstance).GetValue(ribbon);
-            var words=new uint[20];
-            stateBuffer.GetData(words); // Diagnostic oracle only.
-            Require(words[0]==1 && words[14]>0 && words[15]==words[14]*6,
-                "Actual GPU particle lifecycle produced no Ready nonempty mesh");
-            var gpu=new Vector4[vertexBuffer.count]; vertexBuffer.GetData(gpu);
-            var core=((SpriteVertex[] vertices,uint[] indices))PrivateCall("CopySelectedVerificationRibbon");
-            Require(core.indices.Length==words[15],"GPU/Core triangle count differs");
-            for (int i=0;i<core.indices.Length;++i)
-            {
-                var vertex=core.vertices[core.indices[i]];
-                var expected=new[] {new Vector4(vertex.X,vertex.Y,vertex.Z,vertex.U),
-                    new Vector4(vertex.R,vertex.G,vertex.B,vertex.A),new Vector4(vertex.V,0,0,0)};
-                for (int part=0;part<3;++part)
-                    Require((gpu[i*3+part]-expected[part]).magnitude<=1e-4f,
-                        "Generated GPU Ribbon differs from fixed-up Single/stretch Core oracle");
-            }
         }
 
         static void VerifyInactiveRecording()

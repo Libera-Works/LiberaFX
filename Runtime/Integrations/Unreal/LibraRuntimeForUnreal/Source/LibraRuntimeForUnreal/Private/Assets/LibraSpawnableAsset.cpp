@@ -1,8 +1,4 @@
 #include "LibraSpawnableAsset.h"
-#include "LibraSpawnableGpuRibbonManifest.h"
-#include "Assets/LibraGpuRibbonCookedAsset.h"
-#include "LibraRibbonMaterialAuthority.h"
-#include "LibraRibbonProjectAuthority.h"
 #include "Materials/Material.h"
 
 #include "LibraNativeState.h"
@@ -122,13 +118,10 @@ bool LibraValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
     if (!FJsonSerializer::Deserialize(manifestReader, manifest) || !manifest)
         return reject(TEXT("GPU executable manifest JSON is invalid"));
     auto version = double{};
-    if (!manifest->TryGetNumberField(TEXT("version"), version) || (version != 4 && version != 5))
-        return reject(TEXT("GPU executable manifest must use version 4 or scoped Ribbon version 5"));
-    auto ribbons = TArray<LibraSpawnableGpuRibbon::FReference>{};
-    if (!LibraSpawnableGpuRibbon::Read(manifest, static_cast<int32>(version), ribbons, failure))
-    {
-        return false;
-    }
+    if (!manifest->TryGetNumberField(TEXT("version"), version) || version != 4)
+        return reject(TEXT("GPU executable manifest must use version 4"));
+    if (manifest->HasField(TEXT("ribbonPrograms")))
+        return reject(TEXT("The experimental GPU Ribbon payload is no longer supported"));
     TArray<TSharedPtr<FJsonValue>> snapshots;
     if (!snapshotBytes.empty())
     {
@@ -168,13 +161,6 @@ bool LibraValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
         (isFluid ? expectedFluids : expectedParticles).Add(guid);
     }
     const auto markedFluids = expectedFluids;
-    for (const auto& ribbon : ribbons)
-    {
-        if (!expectedParticles.Remove(ribbon.SystemId))
-        {
-            return reject(TEXT("GPU Ribbon prototype must match a unique non-fluid snapshot in this scope"));
-        }
-    }
     const TArray<TSharedPtr<FJsonValue>>* programs = nullptr;
     const TArray<TSharedPtr<FJsonValue>>* fluids = nullptr;
     auto emptyFluids = TArray<TSharedPtr<FJsonValue>>{};
@@ -226,7 +212,7 @@ bool LibraValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
             programs->Num(), expectedParticles.Num(), fluids->Num(), expectedFluids.Num());
         return false;
     }
-    if (programs->Num() + fluids->Num() + ribbons.Num() > 16)
+    if (programs->Num() + fluids->Num() > 16)
         return reject(TEXT("GPU manifest exceeds the 16-program scope limit"));
     for (const auto& value : *programs)
     {
@@ -288,25 +274,6 @@ bool LibraValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
     return expectedParticles.IsEmpty() && expectedFluids.IsEmpty()
         ? true : reject(TEXT("GPU container snapshots contain programs missing from the manifest"));
 }
-}
-
-ULibraGpuRibbonCookedAsset* ULibraSpawnableAsset::FindGpuRibbonSource(FGuid containerId, FGuid systemId) const
-{
-    auto source = static_cast<ULibraGpuRibbonCookedAsset*>(nullptr);
-    auto found = false;
-    for (const auto& binding : GpuRibbonSources)
-    {
-        if (binding.ContainerId == containerId && binding.SystemId == systemId)
-        {
-            if (found)
-            {
-                return nullptr;
-            }
-            found = true;
-            source = binding.Source.Get();
-        }
-    }
-    return IsValid(source) ? source : nullptr;
 }
 
 auto ULibraSpawnableAsset::ValidatePackage() const -> ELibraRuntimeResult
@@ -531,15 +498,10 @@ bool ReadLibraPackageResourceGpuKeys(const std::vector<std::uint8_t>& bytes,
     const FLibraPackageResourceJsonArray* programs = nullptr;
     const FLibraPackageResourceJsonArray* fluids = nullptr;
     auto version = double{};
-    if (!root || !root->TryGetNumberField(TEXT("version"), version) || (version != 4 && version != 5) ||
+    if (!root || !root->TryGetNumberField(TEXT("version"), version) || version != 4 ||
+        root->HasField(TEXT("ribbonPrograms")) ||
         !root->TryGetArrayField(TEXT("programs"), programs) || programs->Num() > 16)
         return false;
-    auto ribbons = TArray<LibraSpawnableGpuRibbon::FReference>{};
-    auto error = FString{};
-    if (!LibraSpawnableGpuRibbon::Read(root, static_cast<int32>(version), ribbons, error))
-    {
-        return false;
-    }
     auto emptyFluids = FLibraPackageResourceJsonArray{};
     if (root->HasField(TEXT("fluidPrograms")))
     {
@@ -549,9 +511,7 @@ bool ReadLibraPackageResourceGpuKeys(const std::vector<std::uint8_t>& bytes,
     {
         fluids = &emptyFluids;
     }
-    if (programs->Num() + fluids->Num() + ribbons.Num() > 16) return false;
-    // Ribbon material dependencies are owned by the exact prototype and its
-    // existing authority, not mutable parent-package texture/material overrides.
+    if (programs->Num() + fluids->Num() > 16) return false;
     for (const auto& value : *programs)
     {
         auto program = value && value->Type == EJson::Object ? value->AsObject() : nullptr;

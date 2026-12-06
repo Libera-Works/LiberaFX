@@ -106,44 +106,6 @@ public static class GpuCompiler
     }
     public static CompiledGpuProgram Compile(string json, GpuLimits? limits = null) => Compile(Parse(json, limits), limits);
 
-    // Not an ordinary compiler entry point: LFGD has a distinct lifecycle and
-    // must not be interpreted by existing billboard consumers.
-    public static CompiledGpuProgram CompilePrivateRibbon(GpuProgram program, GpuLimits? limits = null)
-    {
-        limits ??= new();
-        ValidatePrivateRibbon(program, limits);
-        var text = JsonSerializer.Serialize(Canonical(program, preserveKernelOrder: true), Json);
-        if (Encoding.UTF8.GetByteCount(text) > limits.MaxJsonBytes)
-            throw Error("JsonLimit", "Serialized JSON exceeds the byte limit.");
-        using var document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = limits.MaxJsonDepth });
-        Inspect(document.RootElement, limits);
-        var snapshot = JsonSerializer.Deserialize<GpuProgram>(text, Json)
-            ?? throw Error("JsonNull", "A program object is required.");
-        ValidatePrivateRibbon(snapshot, limits);
-        var lowered = GpuEmitterShapeLowering.Lower(snapshot);
-        ValidatePrivateRibbon(lowered, limits);
-        return ShaderEmitter.Compile(lowered, text);
-    }
-
-    private static void ValidatePrivateRibbon(GpuProgram program, GpuLimits limits)
-    {
-        var diagnostics = ValidateInternal(program, limits, true);
-        if (diagnostics.Count != 0) throw new GpuValidationException(diagnostics);
-        var shared = program.Version == 3;
-        if (program.Capacity > ParticleAbi.MaximumRibbonCapacity || program.Resources.Count != 0 || program.Kernels.Count != 2 ||
-            program.Flow.Count != (shared ? 4 : 3) || program.TransformEmitterShape ||
-            program.SpawnRate is null || program.InitialBurst is not null ||
-            program.Flow.Any(f => f.SpawnShape is not null) ||
-            program.Flow[0].Kind != FlowKind.Spawn || program.Flow[1].Kind != FlowKind.Update ||
-            program.Flow[2].Kind != FlowKind.RenderRibbon ||
-            shared && program.Flow[3].Kind != FlowKind.RenderSprite ||
-            program.Kernels[0].Stage != KernelStage.Spawn || program.Kernels[1].Stage != KernelStage.Update ||
-            program.Flow[0].Kernel != program.Kernels[0].Id || program.Flow[1].Kernel != program.Kernels[1].Id ||
-            program.Kernels.Any(k => k.Nodes.Any(n =>
-                n.Op is GpuOp.ReadAttributeById or GpuOp.ReadParticleFound ||
-                n.Uniform?.StartsWith("emitterDelta", StringComparison.Ordinal) == true)))
-            throw Error("PrivateRibbonShape", "Private GPU Ribbon requires an explicit spawn rate and the supported root Spawn, Update and saved Ribbon renderer profile.");
-    }
     private static GpuValidationException Error(string code, string message) => new([new(code, message)]);
     private static void CheckLimits(GpuLimits l)
     {
@@ -154,10 +116,7 @@ public static class GpuCompiler
             throw new ArgumentOutOfRangeException(nameof(l), "Invalid or unsafe compiler limits.");
     }
 
-    public static IReadOnlyList<GpuDiagnostic> Validate(GpuProgram? program, GpuLimits? limits = null) =>
-        ValidateInternal(program, limits, false);
-
-    internal static IReadOnlyList<GpuDiagnostic> ValidateInternal(GpuProgram? program, GpuLimits? limits, bool privateRibbon)
+    public static IReadOnlyList<GpuDiagnostic> Validate(GpuProgram? program, GpuLimits? limits = null)
     {
         limits ??= new();
         CheckLimits(limits);
@@ -165,13 +124,7 @@ public static class GpuCompiler
         void Add(string c, string m, string? k = null, string? n = null, string? pin = null) => d.Add(new(c, m, k, n, pin));
         if (program is null) { Add("NullProgram", "Program is required."); return d.AsReadOnly(); }
         var p = program;
-        if (privateRibbon ? p.Version is not (2 or 3) : p.Version != 1)
-            Add("Version", privateRibbon ? "Private Ribbon requires IR version 2 or 3." : "Only IR version 1 is supported.");
-        var shared = privateRibbon && p.Version == 3;
-        if (shared ? p.SharedTopology is not { Id: var topologyId, Name: var topologyName } ||
-                topologyId == Guid.Empty || !ValidId(topologyName)
-            : p.SharedTopology is not null)
-            Add("SharedTopology", "A shared private Ribbon requires a valid topology UUID and name.");
+        if (p.Version != 1) Add("Version", "Only IR version 1 is supported.");
         if (p.SpawnRate is { } rate && (!double.IsFinite(rate) || rate < 0 || rate > 1_000_000))
             Add("SpawnRate", "Spawn rate must be finite and between 0 and 1000000 particles per second.");
         if (p.InitialBurst is { } burst && burst > p.Capacity)
@@ -272,21 +225,6 @@ public static class GpuCompiler
             if (f is null) { Add("Flow", "Null flow step."); continue; }
             GlobalId(f.Id);
             if (!Enum.IsDefined(f.Kind)) { Add("FlowKind", "Unknown execution flow kind."); continue; }
-            if (f.RendererId is not null && (!privateRibbon ||
-                f.Kind != FlowKind.RenderRibbon && !(shared && f.Kind == FlowKind.RenderSprite)))
-                Add("RendererId", "Renderer identity is reserved for private Ribbon rendering.");
-            if (f.TopologyId is not null && (!shared || f.Kind is not (FlowKind.RenderRibbon or FlowKind.RenderSprite)) ||
-                shared && f.Kind is (FlowKind.RenderRibbon or FlowKind.RenderSprite) &&
-                (f.TopologyId == Guid.Empty || f.TopologyId != p.SharedTopology?.Id))
-                Add("SharedTopology", "Both shared renderers must reference the saved topology.");
-            if (f.Kind == FlowKind.RenderRibbon)
-            {
-                if (!privateRibbon) Add("UnsupportedPass", "Ribbon rendering is not supported by the ordinary compiler.");
-                if (f.RendererId is null || f.RendererId == Guid.Empty || f.Kernel is not null || f.Resource is not null)
-                    Add("FlowBinding", "Private Ribbon requires a saved renderer UUID and no kernel or resource.");
-                rendered = true;
-                continue;
-            }
             if (f.SpawnShape is { } shape)
             {
                 if (f.Kind != FlowKind.Spawn)
@@ -324,22 +262,9 @@ public static class GpuCompiler
             {
                 rendered = true;
                 if (f.Kernel is not null) Add("FlowBinding", "Billboard rendering does not reference a compute kernel.");
-                if (shared && f.Kind == FlowKind.RenderSprite)
-                {
-                    if (f.RendererId is null || f.RendererId == Guid.Empty || f.Resource is not null)
-                        Add("FlowBinding", "The private shared Sprite needs a renderer UUID and no asset resource.");
-                }
-                else if (f.Resource is null || !resources.TryGetValue(f.Resource, out var r) || r.Kind != ResourceKind.Texture2D)
+                if (f.Resource is null || !resources.TryGetValue(f.Resource, out var r) || r.Kind != ResourceKind.Texture2D)
                     Add("UndefinedResource", "Billboard rendering requires a Texture2D resource.");
             }
-        }
-        if (shared)
-        {
-            var rendererIds = p.Flow.Where(f => f is not null && f.Kind is FlowKind.RenderRibbon or FlowKind.RenderSprite)
-                .Select(f => f.RendererId).ToArray();
-            if (rendererIds.Length != 2 || rendererIds.Any(id => id is null || id == Guid.Empty || id == p.SharedTopology?.Id) ||
-                rendererIds.Distinct().Count() != 2)
-                Add("SharedTopology", "Shared topology and renderer UUIDs must be nonempty and distinct.");
         }
         if (p.Flow.Count == 0) Add("EmptyFlow", "At least one execution step is required.");
         return d.AsReadOnly();

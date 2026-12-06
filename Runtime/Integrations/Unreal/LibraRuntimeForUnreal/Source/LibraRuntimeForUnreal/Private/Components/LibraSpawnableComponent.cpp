@@ -10,7 +10,6 @@
 #include "LibraNativeState.h"
 #include "LibraNativeNodesInternal.h"
 #include "LibraSpawnableAsset.h"
-#include "LibraRibbonProjectAuthority.h"
 #include "LibraSpawnableRenderState.h"
 #include "LibraProceduralMaterial.h"
 #include "LibraProceduralScope.h"

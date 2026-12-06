@@ -6,13 +6,11 @@ the current PRIVATE implementation; earlier milestones are historical limits.
 GPU/CPU coordination with CPU owner 541b473a-5e18-48ef-bebb-903d865f9510.
 No Runtime/Core/LbSpawnableHost* or LbCpu* implementation is changed here.
 
-CURRENT ADDENDUM: GPU-ORDERED-RIBBON-PRESENTATION.txt describes UE-first private
-GPU-only recorded presentation. GPU Guard selects visibility from actual GPU
-vertices; CPU root Host/events/accepted clock are NEVER advanced/adopted/ACKed.
-GPU completion fences release storage, not authorize Host publication.
-Older selected verification below remains a DIFFERENT readback-gated oracle.
-The addendum records physical budget, nonblocking retirement and costs; none
-of its focused checks have run. No general authored package/branch support.
+The experimental GPU Ribbon (ordered/Trail/Cross mesh producers, private
+LFGD/cooked carriers, presentation lanes and their specs) was removed in #82
+W6-2. GPU particles feed CPU Topology/Ribbon Draw through Field/Topology
+sources instead; GPU topology is planned for later W6 work.
+Selected verification below remains a readback-gated oracle.
 
 The CPU owner's private synchronous retirement barrier advances the existing
 Host IN PLACE, keeps operationActive, captures/commits scoped journals and
@@ -425,10 +423,3 @@ trailing-whitespace checks and git diff --check; 13 targeted files had balanced
 lexical delimiters. The source-anchor PowerShell script was parsed, NOT run.
 These checks do not establish C++/C#/shader compilation, linking or behavior.
 
-Subsequent private GPU mesh work is recorded in GPU-ORDERED-RIBBON-PRIVATE.txt.
-It supersedes the earlier "CPU geometry only" implementation description,
-NOT its unverified/unsupported acceptance boundaries. Unity source connects
-GPU vertices to a dedicated offscreen consumer; UE/Godot source connects the
-producer/selection only and explicitly refuses billboard/spatial fallback.
-Every selected controller still uses mandatory readback as a diagnostic
-oracle. No production readback-free or three-engine Ribbon draw claim.

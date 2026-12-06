@@ -17,8 +17,6 @@ struct FStreamableHandle;
 class FLibraGpuViewExtension;
 class ISceneViewExtension;
 struct FLibraProceduralMaterialBinding;
-struct FLibraGpuRibbonMaterialApproval;
-struct FLibraGpuRibbonPreviewApproval;
 namespace liberafx::gpu { struct Fluid2DSettings; }
 
 UCLASS(Transient)
@@ -61,25 +59,6 @@ public:
     double GetSimulationTime() const;
 
     bool SetEffect(ULibraGpuEffectAsset* newEffect);
-    // Native/private only. Success admits initialization recording, not GPU
-    // completion or a Host ACK. Missing/stale shader approval closes the scope.
-    bool BeginPrivateRibbon(ULibraGpuEffectAsset* effect,
-        const FLibraGpuRibbonMaterialApproval& approval);
-    // GT observation of asynchronous initialization/producer/material failure.
-    // Ready means initialization recorded on RT, never pixels or gameplay ACK.
-    bool GetPrivateRibbonFailure(FString& error) const;
-    bool IsPrivateRibbonMaterialReady() const;
-    // Complete GT snapshot for the next private World producer. Position is a
-    // spawn default / explicit uniform, never an offset on authored Position
-    // writes or committed particles/history. Rows are independent uniforms.
-    bool SetPrivateRibbonEmitterInputs(const FVector3f& position, const FMatrix44f& rows);
-    // Cooked material only. Validate scope/material and snapshot visibility. Each real
-    // view derives camera-facing geometry/bounds from the last immutable GPU
-    // cohort; no Tick, clock, birth, Trail append, counter or readback.
-    bool RefreshPrivateRibbonPresentation();
-    bool BeginPrivateRibbonPreview(ULibraGpuEffectAsset* effect,
-        const FLibraGpuRibbonPreviewApproval& approval);
-    bool IsPrivateRibbonPreviewReady() const;
 
     bool ConfigureEmitter(float emitterSpawnRate, int32 seed, bool canonicalSimulation = false);
     bool SetDynamicSpawnRate(double rate);
@@ -145,22 +124,13 @@ public:
 private:
     void InvalidateParticleScope();
     bool RejectSelectedMutation();
-    void TickGpuRibbonPlayback(float deltaTime,float emissionDelta);
 #if WITH_DEV_AUTOMATION_TESTS
-    bool BeginSelectedVerification(bool lifecycleEvents = false, bool gpuRibbon = false,
+    bool BeginSelectedVerification(bool lifecycleEvents = false,
         std::shared_ptr<void> physicalBudget = {});
-    // Private offscreen GPU-only presentation; CPU Host/events remain unadvanced.
-    bool VerifyGpuRibbonPresentation(bool validation = false, bool cross = false,
-        bool profile = false, bool wave = false, bool trail = false);
-    // PRIVATE explicit sequential-root policy; no authored branch/Host events.
-    // Ordinary Tick drives this adapter after opt-in. Not Blueprint/capability exposure.
-    bool BeginGpuRibbonPlaybackVerification();
     void TickSelectedVerification(float deltaTime, float emissionDelta, bool forceRoot = false,
         bool lifecyclePulse = false);
     bool RejectNextSelectedForVerification = false;
     friend class FLibraGpuScopeLifetimeTest;
-    friend class FLibraGpuRibbonPlaybackTest;
-    friend class FLibraGpuCrossPresentationTest;
     friend class FLibraGpuDefaultEmitterRendererTest;
     friend class FLibraGpuFluid2DExecutionTest;
     friend class FLibraGpuFluid2DVorticityTest;

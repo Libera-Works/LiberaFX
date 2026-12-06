@@ -54,15 +54,12 @@ public sealed record GpuFluidProgram(Guid NodeId, Fluid2DSettings Settings, GpuR
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AutomaticPlane { get; init; }
 }
-public sealed record GpuRibbonProgramReference(Guid NodeId, string CarrierSha256, string ManifestSha256);
 public sealed record GpuExecutablePayload(int Version, IReadOnlyList<GpuExecutableProgram> Programs)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuFluidProgram>? FluidPrograms { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuGeneratedRenderTexture>? GeneratedDrawBindings { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyList<GpuRibbonProgramReference>? RibbonPrograms { get; init; }
 }
 public sealed record GpuGeneratedRenderTexture(Guid NodeId, int Slot, string Name, int Association, int Index,
     Guid ProducerNodeId, string OutputId, bool MainTexture);
@@ -78,8 +75,6 @@ public static class GpuProgramDeliveryService
         if (!hostEmission) state = GpuParticleEditorService.WithEmissionDefaults(state, node.ChildGraph);
         if (hostEmission && (ParticleEmission.Stage(node.ChildGraph) is not null || node.Parameters?.Any(p => p.Id == "liberafxEmissionTotal") == true))
             state = state with { Program = state.Program with { SpawnRate = 0, InitialBurst = null } };
-        if (state.RibbonTrail is not null)
-            throw new InvalidDataException("GPU Trail requires a private Unreal Ribbon carrier.");
         bool Connected(GraphSnapshot scope) => scope.Connections.Any(e => e.TargetNodeId == node.Id && e.TargetPortId == "emitterMatrix") ||
             scope.Nodes.Any(n => n.Kind != GraphNodeKind.SpawnableGroup && n.ChildGraph is { } child && Connected(child));
         if (!Connected(graph)) return state;
@@ -111,8 +106,6 @@ public static class GpuProgramDeliveryService
         var state = GpuParticleEditorService.ReadState(node);
         foreach (var diagnostic in GpuParticleEditorService.Diagnostics(state))
             yield return new(node.Id, diagnostic);
-        if (state.RibbonTrail is not null)
-            yield return new(node.Id, new GpuDiagnostic("GpuTrailPrivateOnly", "GPU Trail requires a private Unreal Ribbon carrier."));
         if (ParticleTopology.Read(node.Parameters) is not null)
             yield return new(node.Id, new GpuDiagnostic("ParticleTopologyUnsupported", ParticleTopology.UnsupportedMessage));
     }
@@ -222,7 +215,7 @@ public static class GpuProgramDeliveryService
             throw new InvalidDataException("Emission graphs require whole-effect package delivery; shader-only export cannot execute the host emission graph.");
         if (GroupBoundaryLowering.Lower(graph).Connections.Any(edge =>
                 edge.TargetPortId == "emitterPosition" && Containers(graph).Any(node => node.Id == edge.TargetNodeId)))
-            throw new InvalidDataException("GPU Emitter Position requires experimental Unreal Spawnable Ribbon delivery.");
+            throw new InvalidDataException("GPU Emitter Position is not supported. Connect an Emitter Matrix instead.");
         if (GroupBoundaryLowering.Lower(graph).Connections.Any(edge =>
                 edge.TargetPortId == "spawnRate" && Containers(graph).Any(node => node.Id == edge.TargetNodeId)))
             throw new InvalidDataException("A connected GPU spawn rate requires whole-effect package delivery.");
@@ -250,15 +243,10 @@ public static class GpuProgramDeliveryService
 
     public static byte[] CreateExecutablePayload(GraphSnapshot graph, long programSequence = 0,
         IRenderResourceBindingContext? resources = null) =>
-        CreateExecutablePayloadCore(graph, programSequence, resources, null);
-
-    internal static byte[] CreateExperimentalExecutablePayload(GraphSnapshot graph,
-        IRenderResourceBindingContext? resources, IReadOnlyDictionary<Guid, GpuRibbonProgramReference> privateRibbons) =>
-        CreateExecutablePayloadCore(graph, 0, resources, privateRibbons);
+        CreateExecutablePayloadCore(graph, programSequence, resources);
 
     private static byte[] CreateExecutablePayloadCore(GraphSnapshot graph, long programSequence,
-        IRenderResourceBindingContext? resources,
-        IReadOnlyDictionary<Guid, GpuRibbonProgramReference>? privateRibbons)
+        IRenderResourceBindingContext? resources)
     {
         var containers = Containers(graph).ToArray();
         if (containers.Length > MaximumProgramsPerScope)
@@ -267,27 +255,14 @@ public static class GpuProgramDeliveryService
         var flat = GroupBoundaryLowering.Lower(graph);
         var flatNodes = flat.Nodes.ToDictionary(n => n.Id);
         var flatIncoming = flat.Connections.ToLookup(e => e.TargetNodeId);
-        foreach (var node in containers.Where(node => flatIncoming[node.Id].Any(edge => edge.TargetPortId == "emitterPosition")))
-            if (privateRibbons?.ContainsKey(node.Id) != true)
-                throw new InvalidDataException("GPU Emitter Position requires experimental Unreal Spawnable Ribbon delivery.");
+        if (containers.Any(node => flatIncoming[node.Id].Any(edge => edge.TargetPortId == "emitterPosition")))
+            throw new InvalidDataException("GPU Emitter Position is not supported. Connect an Emitter Matrix instead.");
         foreach (var node in containers.Where(node => flatIncoming[node.Id].Any(edge => edge.TargetPortId == "spawnRate")))
             if (GpuParticleEditorService.ReadState(node).Fluid2D is not null)
                 throw new InvalidDataException("GPU spawn rate cannot drive a Fluid2D simulation.");
         var emptyScopes = new Dictionary<Guid, IReadOnlyList<Guid>>();
 
-        var ribbonNodes = containers.Where(node => GpuParticleEditorService.ReadState(node).Program.Flow
-            .Any(flow => flow.Kind == FlowKind.RenderRibbon)).ToArray();
-        var ribbonIds = ribbonNodes.Select(node => node.Id).ToHashSet();
-        if (ribbonNodes.Length != 0 && (privateRibbons is null ||
-            ribbonNodes.Any(node => !privateRibbons.ContainsKey(node.Id))))
-            throw new InvalidDataException("Experimental GPU Ribbon requires explicit Unreal Spawnable delivery and a matching cooked prototype.");
-        if (privateRibbons is not null && privateRibbons.Keys.Any(id => !ribbonIds.Contains(id)))
-            throw new InvalidDataException("GPU Ribbon prototypes do not match this execution scope.");
-        var ribbons = ribbonNodes.Select(node => privateRibbons![node.Id]).ToArray();
-        if (ribbons.Any(item => item.NodeId == Guid.Empty || !ribbonIds.Contains(item.NodeId) ||
-            !IsSha256(item.CarrierSha256) || !IsSha256(item.ManifestSha256)))
-            throw new InvalidDataException("Invalid GPU Ribbon prototype identity or digest.");
-        var states = containers.Where(node => !ribbonIds.Contains(node.Id))
+        var states = containers
             .Select(node => (Node: node, State: StateForDelivery(graph, node))).ToArray();
         // W6-2: Ribbon Draws of GPU particles, by system. Lower put each next to its system.
         var topologyDraws = ScopeNodes(graph).Where(RibbonDrawSchema.IsGpuTopology)
@@ -296,13 +271,6 @@ public static class GpuProgramDeliveryService
             if (!states.Any(item => item.Node.Id == system && item.State.Fluid2D is null))
                 throw new InvalidDataException($"Ribbon Draw '{topologyDraws[system][0].Name}' draws GPU particles of a system that is not in this scope.");
         ulong ownedBytes = 0;
-        foreach (var node in ribbonNodes)
-        {
-            var compiled = GpuCompiler.CompilePrivateRibbon(GpuParticleEditorService.ReadState(node).Program);
-            var registers = compiled.RegisterKernels.Select(kernel => kernel.RegisterCount).DefaultIfEmpty().Max();
-            ownedBytes += compiled.ParticleBufferBytes + (ulong)compiled.Capacity * registers * 16 +
-                (ulong)compiled.RegisterKernels.Sum(kernel => 64L * (1 + kernel.Instructions.Count));
-        }
         foreach (var item in states)
         {
             if (item.State.Fluid2D is { } fluid)
@@ -399,12 +367,10 @@ public static class GpuProgramDeliveryService
                 dynamicRate ? JsonSerializer.Serialize(Metadata(ShaderFormat.UnityCompute), PayloadJson) :
                     compiled.ExportMetadataJson(ShaderFormat.UnityCompute), unityShader.Text);
         }).ToArray();
-        var version = ribbons.Length == 0 ? 4 : 5;
-        return JsonSerializer.SerializeToUtf8Bytes(new GpuExecutablePayload(version, programs)
+        return JsonSerializer.SerializeToUtf8Bytes(new GpuExecutablePayload(4, programs)
         {
             FluidPrograms = fluids.Length == 0 ? null : fluids,
-            GeneratedDrawBindings = drawBindings.Count == 0 ? null : drawBindings,
-            RibbonPrograms = ribbons.Length == 0 ? null : ribbons
+            GeneratedDrawBindings = drawBindings.Count == 0 ? null : drawBindings
         }, PayloadJson);
     }
 
@@ -415,9 +381,6 @@ public static class GpuProgramDeliveryService
         var history = route.Rule == "trail" ? (ulong)capacity * (ulong)route.TrailPoints * 48 + (ulong)capacity * 16 : 16;
         return history + points * 48 + points * 4 + 64;
     }
-
-    private static bool IsSha256(string? value) => value is { Length: 64 } &&
-        value.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     private static void RequireBackendSupport(Guid nodeId, CompiledGpuProgram program,
         params GpuBackendCapabilities[] targets)
@@ -553,7 +516,7 @@ public static class GpuProgramDeliveryService
                 (binding.Materials is null &&
                  binding.Material is not ("builtin:unlit-alpha" or "builtin:unlit-additive" or "builtin:procedural-material" or "builtin:procedural-texture"))))
             throw new InvalidDataException($"GPU renderer bindings for node '{nodeId:D}' are invalid.");
-        // Version 5: every binding is "builtin:sprite" and carries its compiled Render Graph (4 is the private Ribbon carrier).
+        // Version 5: every binding is "builtin:sprite" and carries its compiled Render Graph (4 was the removed private Ribbon carrier).
         const int bindingsVersion = 5;
         return new GpuProgramDelivery(programSequence, nodeId, compiled.CanonicalJson,
             compiled.GetExportMetadata(format), shader.Text,

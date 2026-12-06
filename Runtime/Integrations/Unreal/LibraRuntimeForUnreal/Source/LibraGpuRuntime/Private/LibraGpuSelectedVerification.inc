@@ -11,7 +11,6 @@ struct FLibraGpuSelectedReadback final
     FRHIGPUBufferReadback Particles{TEXT("LibraGpu.SelectedParticles")};
     FRHIGPUBufferReadback Ids{TEXT("LibraGpu.SelectedIds")};
     FRHIGPUBufferReadback Plan{TEXT("LibraGpu.SelectedBirthPlan")};
-    FRHIGPUBufferReadback Ribbon{TEXT("LibraGpu.SelectedGpuRibbon")};
     FGPUFenceRHIRef Fence;
     TArray<TRefCountPtr<FRDGPooledBuffer>> Programs;
     explicit FLibraGpuSelectedReadback(TSharedRef<FLibraGpuParticleResources, ESPMode::ThreadSafe> source)
@@ -70,7 +69,7 @@ static auto CompleteLibraGpuSelected(FRHICommandListImmediate& commands,
 {
     const auto work = MakeShared<FLibraGpuSelectedReadback, ESPMode::ThreadSafe>(source->Owner);
     work->Programs = state->Programs;
-    work->Candidate = state->RecordInactiveFrame(commands, frame, error, source->Owner, next->Host, source->bGpuRibbon);
+    work->Candidate = state->RecordInactiveFrame(commands, frame, error, source->Owner, next->Host);
     if (!work->Candidate) return false;
     FRDGBuilder graph(commands);
     AddEnqueueCopyPass(graph, &work->SourceData, graph.RegisterExternalBuffer(work->Source->Particles), state->Capacity * 80);
@@ -79,10 +78,6 @@ static auto CompleteLibraGpuSelected(FRHICommandListImmediate& commands,
     AddEnqueueCopyPass(graph, &work->Particles, graph.RegisterExternalBuffer(work->Candidate->Particles), state->Capacity * 80);
     AddEnqueueCopyPass(graph, &work->Ids, graph.RegisterExternalBuffer(work->Candidate->IdentityIds), state->Capacity * 8);
     AddEnqueueCopyPass(graph, &work->Plan, graph.RegisterExternalBuffer(work->Candidate->ExpectedBirths), state->Capacity * 4);
-    if (source->bGpuRibbon)
-    {
-        AddEnqueueCopyPass(graph, &work->Ribbon, graph.RegisterExternalBuffer(work->Candidate->RibbonState), 80);
-    }
     graph.Execute();
     work->Fence = RHICreateGPUFence(TEXT("LibraGpu.SelectedProducerAndReadbacks"));
     if (work->Fence) commands.WriteGPUFence(work->Fence);
@@ -93,7 +88,7 @@ static auto CompleteLibraGpuSelected(FRHICommandListImmediate& commands,
     {
         return work->Fence && work->Fence->Poll() && work->SourceData.IsReady() &&
             work->Receipt.IsReady() && work->Selector.IsReady() && work->Particles.IsReady() &&
-            work->Ids.IsReady() && work->Plan.IsReady() && (!source->bGpuRibbon || work->Ribbon.IsReady());
+            work->Ids.IsReady() && work->Plan.IsReady();
     };
     while (!complete() && FPlatformTime::Seconds() < deadline)
     {
@@ -177,30 +172,18 @@ static auto CompleteLibraGpuSelected(FRHICommandListImmediate& commands,
         return false;
     }
     next->Owner = work->Candidate.ToSharedRef();
-    if (source->bGpuRibbon)
-    {
-        auto ribbonState = liberafx::gpu::OrderedRibbonWire::State{};
-        if (!copy(work->Ribbon, ribbonState.data(), 80) ||
-            !liberafx::gpu::OrderedRibbonWire::matches(ribbonState, words, target, state->Capacity))
-        {
-            error = TEXT("GPU ordered topology/mesh failed; no Host/event/particle publication.");
-            return false;
-        }
-    }
-    next->bGpuRibbon = source->bGpuRibbon;
     next->Receipt = words;
     next->RequiredReceipt = expected;
     next->Selector = target;
     return true;
 }
 
-bool ULibraGpuEffectRuntime::BeginSelectedVerification(bool lifecycleEvents, bool gpuRibbon,
+bool ULibraGpuEffectRuntime::BeginSelectedVerification(bool lifecycleEvents,
     std::shared_ptr<void> physicalBudget)
 {
     check(IsInGameThread());
     if (!State || State->bFluid2D || State->PrivateSelection.load() || Elapsed != 0 || FrameIndex != 0 ||
-        PendingBurst != 0 || bHasDrawTransform || EmitterTransform != FMatrix44f::Identity ||
-        (gpuRibbon && State->Capacity > int32(liberafx::gpu::OrderedRibbonWire::maxCapacity)))
+        PendingBurst != 0 || bHasDrawTransform || EmitterTransform != FMatrix44f::Identity)
     {
         LastError = TEXT("Private selection requires a fresh particle scope with identity presentation.");
         return false;
@@ -218,7 +201,7 @@ bool ULibraGpuEffectRuntime::BeginSelectedVerification(bool lifecycleEvents, boo
     auto accepted = false;
     auto error = FString{};
     state->PrivateSelection.store(true); // RT must not publish the empty root via legacy rendering.
-    ENQUEUE_RENDER_COMMAND(LibraGpuBeginSelected)([state, host, gpuRibbon, physicalBudget, &accepted, &error](FRHICommandListImmediate& commands)
+    ENQUEUE_RENDER_COMMAND(LibraGpuBeginSelected)([state, host, physicalBudget, &accepted, &error](FRHICommandListImmediate& commands)
     {
         if (!liberafx::gpu::captureGeneration(state->ScopeEpoch).isCurrent() || state->Capacity <= 0 ||
             state->Capacity > 4096 || state->CustomFloatStride != 0 || state->PixelCount != 0 ||
@@ -236,7 +219,6 @@ bool ULibraGpuEffectRuntime::BeginSelectedVerification(bool lifecycleEvents, boo
             }
         }
         auto stage = 0;
-        auto renderers = 0;
         for (const auto& step : state->Flow)
         {
             if (step.bSpriteAnimation)
@@ -247,12 +229,6 @@ bool ULibraGpuEffectRuntime::BeginSelectedVerification(bool lifecycleEvents, boo
             if (step.Kind == TEXT("RenderSprite"))
             {
                 if (stage != 2) { error = TEXT("Topology draw precedes complete Spawn/Update."); return; }
-                ++renderers;
-                if (gpuRibbon && renderers!=1)
-                {
-                    error=TEXT("Private GPU Ribbon requires exactly one explicit renderer.");
-                    return;
-                }
             }
             else if (stage >= 2 || step.Kind != (stage == 0 ? TEXT("Spawn") : TEXT("Update")))
             {
@@ -261,9 +237,9 @@ bool ULibraGpuEffectRuntime::BeginSelectedVerification(bool lifecycleEvents, boo
             }
             else ++stage;
         }
-        if (stage != 2 || (gpuRibbon && renderers!=1))
+        if (stage != 2)
         {
-            error = TEXT("Topology simulation stages or the single GPU Ribbon renderer are missing.");
+            error = TEXT("Topology simulation stages are missing.");
             return;
         }
         state->ParticleResources->bStrictRetirement = true;
@@ -276,7 +252,6 @@ bool ULibraGpuEffectRuntime::BeginSelectedVerification(bool lifecycleEvents, boo
         if (!state->ParticleResources->Particles) return;
         auto initial = std::make_shared<FLibraGpuSelectedFrame>(state->ParticleResources);
         initial->Host = host;
-        initial->bGpuRibbon = gpuRibbon;
         state->ParticleResources->VerificationHost = host;
         std::shared_ptr<const FLibraGpuSelectedFrame> published = initial;
         std::atomic_store(&state->Selected, std::move(published));

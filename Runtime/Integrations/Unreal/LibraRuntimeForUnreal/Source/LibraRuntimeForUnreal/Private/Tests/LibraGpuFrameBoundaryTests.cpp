@@ -27,11 +27,9 @@ bool FLibraGpuFrameBoundaryTest::RunTest(const FString&)
         LibraGpuFrameBoundary::CanStage(std::numeric_limits<double>::max(), 0, false));
 
     auto dispatch = FLibraScopedGpuDispatch{};
-    for (const auto privateRibbon : {false, true})
     {
         dispatch = FLibraScopedGpuDispatch{};
-        dispatch.bPrivateRibbon = privateRibbon;
-        TestTrue(TEXT("Both producer kinds admit a pure presentation boundary"),
+        TestTrue(TEXT("The producer admits a pure presentation boundary"),
             LibraGpuFrameBoundary::CanIssue(dispatch, true));
         TestFalse(TEXT("A pure boundary never needs simulation"),
             LibraGpuFrameBoundary::NeedsSimulation(dispatch));

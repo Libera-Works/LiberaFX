@@ -20,19 +20,11 @@ public sealed partial class LiberaFxMcpTools
         JsonSerializer.Serialize(new
         {
             trailChain = ParticleAuthoringCapabilities.TrailChain,
-            experimentalSpawnableGpuRibbon = new
-            {
-                experimental = true, verified = false, normalExport = false, engine = "Unreal 5.8 DX12 cooked Game only",
-                export = "libera_graph_export_spawnable_gpu_ribbon",
-                limitations = "World/native axes, finite transforms and static emission. Unconnected Emitter Position defaults to Actor world translation; connected position is absolute. Rotation and scale are not automatically applied. World Origin changes fail closed; GPU float/LWC precision is not guaranteed. Local space and PIE material unavailable. One prototype per authored system serves all spawned instances; each has separate runtime ownership and resource budgets.",
-                topology = "Experimental shared GPU topology supports one Ribbon and builtin-white Sprite consumer; reusable topology across systems is not supported. Shared Chain/Trail cooked output is unverified."
-            },
             experimentalDraft = new
             {
                 editable = true, parameter = ParticleTopology.ParameterId, version = ParticleTopology.CurrentVersion,
                 create = "libera_graph_create_topology", rename = "libera_graph_rename_topology_draft",
                 remove = "libera_graph_delete_topology_draft",
-                attach = new[] { "gpu_add_shared_ribbon_sprite" },
                 topology = new[] { "Trail", "Chain" }, ribbon = new[] { "Single", "Cross" },
                 width = "finite particle-size width multiplier in [0, 10000]; null removes the draft",
                 warning = ParticleTopology.UnsupportedMessage
@@ -42,9 +34,8 @@ public sealed partial class LiberaFxMcpTools
                 verified = false, output = "PIE vertex color only; no material, texture or shipping playback",
                 topology = new[] { "Chain: living particles in birth order", "Trail: actual per-particle position history" },
                 ribbon = new[] { "Single", "Cross" },
-                gpu = "Set explicit spawn rate and capacity, enable GPU Ribbon, then use GPU mode, Trail and width tools as needed. Diagnostic root contains one GPU particle alone. Trail capacity equals maxParticles and is at most 64.",
-                next = "Export the matching CPU or GPU diagnostic as .lfxp and keep its same-stem .lfxribbon.json beside it. In Unreal select the .lfxp only using the matching CPU or GPU diagnostic import.",
-                restrictions = "Unreal only; GPU requires UE 5.8 DX12 single GPU and identity placement. No normal export, Unity, Godot or seeking; actual playback and performance unverified."
+                next = "Export the CPU diagnostic as .lfxp and keep its same-stem .lfxribbon.json beside it. In Unreal select the .lfxp only using the CPU diagnostic import.",
+                restrictions = "Unreal only. The experimental GPU Ribbon was removed; draw GPU particles with Ribbon Draw from a Topology. No normal export, Unity, Godot or seeking; actual playback and performance unverified."
             }
         }, JsonOptions);
 

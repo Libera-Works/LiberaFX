@@ -42,9 +42,9 @@ public static class GpuRenderGraph
         node.Parameters?.FirstOrDefault(p => p.Id == FlowIdParameter) is { Value.ValueKind: JsonValueKind.String } parameter
             ? parameter.Value.GetString() : null;
 
-    /// <summary>Sprite flow steps that are drawn through a Render Graph (the shared Ribbon sprite is not).</summary>
+    /// <summary>Sprite flow steps, each drawn through a Render Graph.</summary>
     public static IEnumerable<FlowStep> SpriteFlows(GpuEditorState state) =>
-        state.Fluid2D is not null || state.Program.SharedTopology is not null
+        state.Fluid2D is not null
             ? []
             : state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite);
 

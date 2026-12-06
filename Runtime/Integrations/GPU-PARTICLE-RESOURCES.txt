@@ -1,13 +1,11 @@
 Particle adapter resource ownership (internal implementation status)
 ==================================================================
 
-Current increment: GPU-ORDERED-RIBBON-PRESENTATION.txt supersedes the older
-UE/private-controller status below. UE-first GPU-only Tick/Scene Raster uses
-Guard8, producer/source-read and actual consumer fences, no display readback.
-Eight whole physical tokens include retiring/quarantined owners; nonblocking
-EndFrameRT polling is cadence, not completion. Only this budgeted lane bypasses
-the older blocking retirement drain. CPU Host/events/accepted clock remain at
-the root. Godot Raster, authored descriptor and general capability are missing.
+The experimental GPU Ribbon (ordered/Trail/Cross mesh producers, private
+LFGD/cooked carriers, presentation lanes and their specs) was removed in #82
+W6-2. GPU particles feed CPU Topology/Ribbon Draw through Field/Topology
+sources instead; GPU topology is planned for later W6 work.
+CPU Host/events/accepted clock remain at the root. Godot Raster, authored descriptor and general capability are missing.
 No package/metadata version was changed. No builds/execution occurred.
 
 Normal playback still uses the existing SINGLE mutable payload per effect/scope.
@@ -714,11 +712,4 @@ No ordinary Scene/Host, editor/MCP feature or production execution is enabled.
 Matching Unity native plugin deployment and compilation/runtime/pixel checks
 remain pending; no build/test/shader compiler/engine has been run.
 
-Private GPU policy-1 additions: see GPU-ORDERED-RIBBON-PRIVATE.txt for complete
-wire/layout/barrier/lifetime and verification limits. Candidate mesh buffers
-are owned with particle resources (Unity final Release, UE fenced retired
-bundle, Godot RID swap/cleanup). Selected source generations stay immutable.
-Unity's dedicated offscreen draw retains its own target/material/command
-buffer and SelectedLease until the draw's same-buffer GPU fence passes;
-ambiguous execution retains all of them. UE/Godot Ribbon raster is refused.
 CPU readback/oracle selection is still mandatory, not a production scheduler.

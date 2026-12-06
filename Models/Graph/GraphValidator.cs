@@ -33,10 +33,7 @@ public static class GraphValidator
             foreach (var node in scope.Nodes)
             {
                 var draftId = ParticleTopology.IsContainer(node.Kind) ? ParticleTopology.Read(node.Parameters)?.TopologyId : null;
-                var sharedId = GpuParticleEditorService.IsGpu(node.Kind)
-                    ? GpuParticleEditorService.ReadState(node).Program.SharedTopology?.Id : null;
-                foreach (var id in new[] { draftId, sharedId })
-                    if (id is { } topologyId && topologyId != Guid.Empty &&
+                if (draftId is { } topologyId && topologyId != Guid.Empty &&
                         (nodeIds.Contains(topologyId) || !topologyIds.Add(topologyId)))
                         throw new InvalidDataException("Particle topology identities must be unique within the document.");
                 if (node.ChildGraph is { } child) CheckTopologyIds(child);

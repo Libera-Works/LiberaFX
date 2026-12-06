@@ -12,8 +12,6 @@
 #include "EditorReimportHandler.h"
 #include "LibraSpawnableFactory.h"
 #include "LibraEditorResourceIdentityAdapter.h"
-#include "LibraGpuRibbonComponentDetails.h"
-#include "LibraGpuRibbonDiagnosticMenu.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "ContentBrowserModule.h"
 #include "IContentBrowserSingleton.h"
@@ -45,24 +43,18 @@ public:
         auto& propertyEditor = FModuleManager::LoadModuleChecked<FPropertyEditorModule>("PropertyEditor");
         propertyEditor.RegisterCustomClassLayout("LibraSpawnableAsset",
             FOnGetDetailCustomizationInstance::CreateStatic(&FLibraSpawnableAssetDetails::MakeInstance));
-        propertyEditor.RegisterCustomClassLayout("LibraGpuRibbonComponent",
-            FOnGetDetailCustomizationInstance::CreateStatic(&FLibraGpuRibbonComponentDetails::MakeInstance));
         propertyEditor.NotifyCustomizationModuleChanged();
         preDiagnosticReimport = FReimportManager::Instance()->OnPreReimport().AddRaw(
             this, &FLibraRuntimeForUnrealEditorModule::OnPreDiagnosticReimport);
         postDiagnosticReimport = FReimportManager::Instance()->OnPostReimport().AddRaw(
             this, &FLibraRuntimeForUnrealEditorModule::OnPostDiagnosticReimport);
         preview.Start();
-        diagnosticMenuStartup = UToolMenus::RegisterStartupCallback(
-            FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FLibraRuntimeForUnrealEditorModule::RegisterDiagnosticMenu));
     }
     void ShutdownModule() override
     {
         FCoreDelegates::OnPostEngineInit.Remove(proceduralInit);
         FReimportManager::Instance()->OnPreReimport().Remove(preDiagnosticReimport);
         FReimportManager::Instance()->OnPostReimport().Remove(postDiagnosticReimport);
-        UToolMenus::UnRegisterStartupCallback(diagnosticMenuStartup);
-        LibraGpuRibbonDiagnosticMenu::UnregisterMenus();
         UToolMenus::UnregisterOwner(this);
         preview.Stop();
         FLibraEditorAssetAdapter::Shutdown();
@@ -72,7 +64,6 @@ public:
         if (auto* propertyEditor = FModuleManager::GetModulePtr<FPropertyEditorModule>("PropertyEditor"))
         {
             propertyEditor->UnregisterCustomClassLayout("LibraSpawnableAsset");
-            propertyEditor->UnregisterCustomClassLayout("LibraGpuRibbonComponent");
             propertyEditor->NotifyCustomizationModuleChanged();
         }
     }
@@ -81,7 +72,6 @@ private:
     FDelegateHandle proceduralInit;
     FDelegateHandle preDiagnosticReimport;
     FDelegateHandle postDiagnosticReimport;
-    FDelegateHandle diagnosticMenuStartup;
     void OnPreDiagnosticReimport(UObject* object)
     {
         GetMutableDefault<ULibraSpawnableFactory>()->BeginManagedReimport(object);
@@ -89,10 +79,6 @@ private:
     void OnPostDiagnosticReimport(UObject* object, bool succeeded)
     {
         GetMutableDefault<ULibraSpawnableFactory>()->EndManagedReimport(object, succeeded);
-    }
-    void RegisterDiagnosticMenu()
-    {
-        LibraGpuRibbonDiagnosticMenu::RegisterMenus();
     }
     void InitializeProceduralMaterials()
     {

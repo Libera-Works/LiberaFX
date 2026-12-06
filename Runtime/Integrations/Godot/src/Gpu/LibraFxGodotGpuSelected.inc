@@ -4,11 +4,9 @@
 // snapshots (the emitter deleter retains Impl and would form a strong cycle).
 struct SelectedSpatialConsumer;
 struct SceneConsumerRegistry;
-struct SelectedRibbonRaster;
 struct CommittedFrame final {
     std::shared_ptr<SelectedSpatialConsumer> spatial;
     std::shared_ptr<SceneConsumerRegistry> scenes;
-    std::shared_ptr<SelectedRibbonRaster> ribbonRaster;
     gpu::VerificationHostFrame::Frame host;
     gpu::VerificationTopologyFrame::Frame topology;
     std::shared_ptr<const Emitter> owner;
@@ -16,7 +14,6 @@ struct CommittedFrame final {
     double elapsed = 0, delta = 0;
     RID output;
     std::uint32_t selector = 0;
-    bool gpuRibbon = false;
     std::array<std::uint32_t, 9> receipt{};
     std::shared_ptr<gpu::GenerationEpoch> admission = std::make_shared<gpu::GenerationEpoch>();
 };
@@ -45,7 +42,6 @@ struct SelectedLease final {
     }
 };
 
-#include "LibraFxGodotGpuRibbonRaster.inc"
 
 // Private image ABI: one header row, then the unchanged particle/custom rows.
 // Five RGBA32F texels carry all nine receipt uints plus the selector as u16 pairs.
@@ -123,8 +119,7 @@ auto acquireSelected(const SelectedFrame& selected) const -> SelectedLease
 
 auto stageFromExpectedSource(const SelectedFrame& expected, const EmitterFrame& inputs,
     FrameProposal& proposal, double elapsed, double delta, String& error, bool rejectSeal = false,
-    bool forceRoot = false, bool lifecyclePulse = false,
-    std::shared_ptr<const RibbonOptions> ribbonOptions = {}) -> Result
+    bool forceRoot = false, bool lifecyclePulse = false) -> Result
 {
     if (!Thread::is_main_thread() || stopping || !expected || !expected->owner ||
         !expected->host || !expected->host->emissionOpen() ||
@@ -158,7 +153,7 @@ auto stageFromExpectedSource(const SelectedFrame& expected, const EmitterFrame& 
         frozenInputs.emissionSeconds = 0;
     }
     const auto staged = recordInactiveFrame(source, frozenInputs, candidate, elapsed, delta, 0, error,
-        rejectSeal, host, expected->gpuRibbon,std::move(ribbonOptions));
+        rejectSeal, host);
     if (staged != Result::Ok)
     {
         return staged;
@@ -227,17 +222,8 @@ auto stageFromExpectedSource(const SelectedFrame& expected, const EmitterFrame& 
 #include "LibraFxGodotGpuSpatial.inc"
 
 auto commitSelected(SelectedFrame& selected, FrameProposal& proposal, String& error,
-    bool spatial = false, bool rejectPreparedSpatial = false, bool ribbonRaster = false) -> Result
+    bool spatial = false, bool rejectPreparedSpatial = false) -> Result
 {
-    if (proposal.candidate && proposal.candidate->ribbonOptions && !ribbonRaster)
-    {
-        return fail(error, "Advanced GPU Ribbon requires the explicit validation-only raster transaction", Result::NotReady);
-    }
-    if ((ribbonRaster && (!selected || !selected->gpuRibbon || spatial)) ||
-        (spatial && selected && selected->gpuRibbon))
-    {
-        return fail(error, "GPU Ribbon SceneTree/particle fallback or non-Ribbon raster is unsupported", Result::NotReady);
-    }
     const auto sourceStillSelected = [&]()
     {
         return !stopping && selected && selected == proposal.expected && selected->owner && proposal.sourceTicket.isCurrent() &&
@@ -266,27 +252,15 @@ auto commitSelected(SelectedFrame& selected, FrameProposal& proposal, String& er
     const auto& candidate = *proposal.candidate;
     const auto selector = (((candidate.recordedSourceSelector >> 1u) + 1u) << 1u) |
         ((candidate.recordedSourceSelector & 1u) ^ 1u);
-    auto preparedRaster=std::shared_ptr<SelectedRibbonRaster>{};
-    if (ribbonRaster)
-    {
-        const auto prepared=prepareRibbonRaster(proposal,preparedRaster,error,RibbonRasterPurpose::ValidationOnly);
-        if (prepared!=Result::Ok)
-        {
-            return prepared;
-        }
-    }
     auto observedReceipt = std::array<std::uint32_t, 9>{};
     auto sourceParticles = PackedByteArray{}, candidateParticles = PackedByteArray{};
     auto identityBytes = PackedByteArray{}, planBytes = PackedByteArray{};
-    const auto completed = ribbonRaster ?
-        validateRibbonRasterForVerification(preparedRaster,proposal.receipt,observedReceipt,error) :
-        runOnRenderThread([&]() -> Result
+    const auto completed = runOnRenderThread([&]() -> Result
     {
         // All recording, including presentation, precedes this all-frame GPU
         // fence wait in Godot 4.7-stable. force_sync alone is never the proof.
         const auto receipt = device->buffer_get_data(candidate.particleReceipt);
         const auto target = device->buffer_get_data(candidate.frameSelector);
-        if (!ribbonRaster)
         {
             const auto output = device->texture_get_data(candidate.output, 0);
             sourceParticles = device->buffer_get_data(selected->owner->particles);
@@ -312,33 +286,13 @@ auto commitSelected(SelectedFrame& selected, FrameProposal& proposal, String& er
                 return Result::NotReady;
             }
         }
-        if (selected->gpuRibbon)
-        {
-            const auto bytes = device->buffer_get_data(candidate.ribbonState);
-            auto state = gpu::OrderedRibbonWire::State{};
-            if (bytes.size() != 80)
-            {
-                return Result::NotReady;
-            }
-            for (auto index = std::size_t{}; index < state.size(); ++index)
-            {
-                state[index] = word(bytes.ptr()+index*4);
-            }
-            const auto defaults=RibbonOptions{};
-            const auto& options=candidate.ribbonOptions?*candidate.ribbonOptions:defaults;
-            if (!gpu::OrderedRibbonWire::matches(state, observedReceipt, selector, candidate.capacity,
-                options.planes,options.profile(),options.trailPoints))
-            {
-                return Result::NotReady;
-            }
-        }
         return Result::Ok;
     }, error);
     if (completed != Result::Ok || !sourceStillSelected() || !proposal.physicalTicket.isCurrent())
     {
         return fail(error, "Selected receipt/selector/presentation completion was rejected", Result::NotReady);
     }
-    const auto prepared = (proposal.host->terminal() || ribbonRaster) ? Result::Ok :
+    const auto prepared = proposal.host->terminal() ? Result::Ok :
         prepareSelectedMaterial(*proposal.candidate, proposal.receipt, selector, error);
     if (prepared != Result::Ok)
     {
@@ -350,8 +304,6 @@ auto commitSelected(SelectedFrame& selected, FrameProposal& proposal, String& er
     }
     auto next = std::make_shared<CommittedFrame>();
     next->host = proposal.host;
-    next->gpuRibbon = selected->gpuRibbon;
-    if (!ribbonRaster)
     {
         auto ids = std::vector<std::uint32_t>(candidate.capacity * 2);
         auto planned = std::vector<std::uint32_t>(candidate.capacity);
@@ -378,11 +330,6 @@ auto commitSelected(SelectedFrame& selected, FrameProposal& proposal, String& er
     next->selector = selector;
     next->receipt = proposal.receipt;
     next->owner = std::move(proposal.candidate); // No mutable producer alias remains.
-    next->ribbonRaster=std::move(preparedRaster);
-    if (ribbonRaster && rejectPreparedSpatial)
-    {
-        return fail(error,"Injected abort after GPU Ribbon raster preparation",Result::NotReady);
-    }
     if (spatial && !proposal.host->terminal())
     {
         const auto attached = prepareExclusiveSpatial(next, error);
@@ -399,7 +346,7 @@ auto commitSelected(SelectedFrame& selected, FrameProposal& proposal, String& er
     {
         return fail(error, "Selected scene preparation lost source admission", Result::NotReady);
     }
-    if ((!ribbonRaster && (!next->topology || next->topology->receipt() != observedReceipt)) ||
+    if (!next->topology || next->topology->receipt() != observedReceipt ||
         proposal.host->validatePublication(selected->host, proposal.admissionTicket.revision, selected->selector,
             observedReceipt, proposal.receipt, selector) != Result::Ok)
     {
@@ -446,7 +393,7 @@ auto commitSelected(SelectedFrame& selected, FrameProposal& proposal, String& er
 auto readSelected(const SelectedLease& lease, PackedByteArray& particles, PackedByteArray& output,
     RID& selectedOutput, String& error) -> Result
 {
-    if (!Thread::is_main_thread() || stopping || !lease.isCurrent() || lease.snapshot->ribbonRaster)
+    if (!Thread::is_main_thread() || stopping || !lease.isCurrent())
     {
         return fail(error, "Selected diagnostic lease is stale", Result::NotReady);
     }
@@ -484,8 +431,7 @@ auto readSelected(const SelectedLease& lease, PackedByteArray& particles, Packed
     return Result::Ok;
 }
 
-auto createSelectedFixture(SelectedFrame& output, String& error, bool lifecycleEvents = false,
-    bool gpuRibbon = false, bool trailMotion = false) -> Result
+auto createSelectedFixture(SelectedFrame& output, String& error, bool lifecycleEvents = false) -> Result
 {
     // Explicit built-in white fixture, not a fallback for authored/generated
     // assets. Zero-instruction LGPK uses the REAL interpreter's default spawn
@@ -509,40 +455,6 @@ auto createSelectedFixture(SelectedFrame& output, String& error, bool lifecycleE
         putWord(packet.ptrw() + 24, particleStride);
         putWord(packet.ptrw() + 28, 48);
         putWord(packet.ptrw() + 48, stage == 1 ? 1u : 0u);
-        if (gpuRibbon && (stage == 0 || trailMotion))
-        {
-            // Explicit diagnostic Spawn: Position=(slotIndex,0,0); optional
-            // Trail Update: Position=(rootTime,0,0), both REAL interpreter code.
-            // Slot is ONLY a position input, never a topology identity/order.
-            if (packet.resize(blockBytes*5) != OK)
-            {
-                return Result::InsufficientWork;
-            }
-            auto* data = packet.ptrw();
-            std::memset(data+blockBytes,0,blockBytes*4);
-            putWord(data+12,4); putWord(data+16,3);
-            for (auto instruction=0u;instruction<4;++instruction)
-            {
-                auto* item=data+blockBytes*(instruction+1);
-                for (auto offset : {4u,8u,12u,16u,28u})
-                {
-                    putWord(item+offset,0xffffffffu);
-                }
-                if (instruction<3)
-                {
-                    putWord(item+4,instruction);
-                }
-            }
-            auto* load=data+blockBytes;
-            putWord(load,2); putWord(load+24,stage==0?12u:1u); // Spawn slot, Update actual root time.
-            auto* zero=data+blockBytes*2;
-            putWord(zero,0); // Scalar constant zero, literal bytes already zero.
-            auto* vector=data+blockBytes*3;
-            putWord(vector,14); putWord(vector+8,0); putWord(vector+12,1);
-            putWord(vector+16,1); putWord(vector+20,5);
-            auto* store=data+blockBytes*4;
-            putWord(store,18); putWord(store+8,2); putWord(store+20,5);
-        }
     }
     auto root = std::shared_ptr<Emitter>(new Emitter(makeEmitter(std::move(config))),
         [context = shared_from_this()](Emitter* emitter) mutable { delete emitter; context.reset(); });
@@ -556,7 +468,6 @@ auto createSelectedFixture(SelectedFrame& output, String& error, bool lifecycleE
         return Result::NotReady;
     }
     auto initial = std::make_shared<CommittedFrame>();
-    initial->gpuRibbon = gpuRibbon;
     if (gpu::VerificationHostFrame::create(lifecycleEvents ? gpu::VerificationHostFrame::eventFixture() :
         gpu::VerificationHostFrame::clockFixture(), 0.875, 0.875,
         initial->host) != Result::Ok)
@@ -580,401 +491,8 @@ auto createSelectedFixture(SelectedFrame& output, String& error, bool lifecycleE
     return Result::Ok;
 }
 
-auto verifyOrderedRibbonProducer(String& error) -> bool
-{
-    auto selected = SelectedFrame{};
-    if (createSelectedFixture(selected,error,true,true)!=Result::Ok)
-    {
-        return false;
-    }
-    auto inputs=selected->cpuFrame;
-    inputs.pendingBurst=2;
-    auto first=FrameProposal{};
-    if (stageFromExpectedSource(selected,inputs,first,1.0,0.125,error)!=Result::Ok ||
-        commitSelected(selected,first,error)!=Result::Ok)
-    {
-        return false;
-    }
-    auto core=gpu::VerificationTopologyFrame::RibbonCopy{};
-    if (selected->topology->copyRibbon(core)!=Result::Ok || core.indices.size()!=6)
-    {
-        return false;
-    }
-    auto old=selected;
-    auto oldState=PackedByteArray{};
-    const auto checked=runOnRenderThread([&]() -> Result
-    {
-        oldState=device->buffer_get_data(old->owner->ribbonState);
-        const auto vertices=device->buffer_get_data(old->owner->ribbonVertices);
-        if (oldState.size()!=80 || word(oldState.ptr())!=1 || word(oldState.ptr()+60)!=6 ||
-            vertices.size()!=old->owner->capacity*18u*16u)
-        {
-            return Result::NotReady;
-        }
-        for (auto index=std::size_t{};index<core.indices.size();++index)
-        {
-            const auto& vertex=core.vertices[core.indices[index]];
-            const auto expected=std::array<float,12>{vertex.x,vertex.y,vertex.z,vertex.u,
-                vertex.r,vertex.g,vertex.b,vertex.a,vertex.v,0,0,0};
-            for (auto component=std::size_t{};component<expected.size();++component)
-            {
-                const auto bits=word(vertices.ptr()+index*48+component*4);
-                auto actual=float{}; std::memcpy(&actual,&bits,4);
-                if (!std::isfinite(actual) || std::abs(actual-expected[component])>1e-4f)
-                {
-                    return Result::NotReady;
-                }
-            }
-        }
-        return Result::Ok; // Readback is an oracle, NEVER a mesh upload.
-    },error);
-    auto next=FrameProposal{};
-    if (checked!=Result::Ok ||
-        stageFromExpectedSource(selected,selected->cpuFrame,next,1.125,0.125,error)!=Result::Ok ||
-        commitSelected(selected,next,error)!=Result::Ok || selected->selector==old->selector)
-    {
-        return false;
-    }
-    const auto unchanged=runOnRenderThread([&]() -> Result
-    {
-        return device->buffer_get_data(old->owner->ribbonState)==oldState ? Result::Ok : Result::NotReady;
-    },error);
-    // A native particle spatial fixture MUST NOT silently draw this mesh.
-    auto noRaster=FrameProposal{};
-    const auto rejected=unchanged==Result::Ok &&
-        stageFromExpectedSource(selected,selected->cpuFrame,noRaster,1.25,0.125,error)==Result::Ok &&
-        commitSelected(selected,noRaster,error,true)==Result::NotReady;
-    if (rejected)
-    {
-        error=String{}; // Expected rejection is not a successful-path error.
-    }
-    return rejected;
-}
-
-static auto verifyRibbonOptions() -> bool
-{
-    auto options=RibbonOptions{};
-    if (!options.valid(256) || options.valid(0) || options.valid(257))
-    {
-        return false;
-    }
-    options.widthScale=2;
-    if (options.valid(4))
-    {
-        return false; // Never silently ignore a profile-less scale.
-    }
-    options.widthScale=1; options.trailPoints=2;
-    if (!options.valid(64) || options.valid(65))
-    {
-        return false;
-    }
-    options.minDistance=double(.0001f);
-    if (options.valid(64))
-    {
-        return false; // Original double is below the author lower bound.
-    }
-    options.minDistance=.0001; options.trailPoints=9;
-    if (options.valid(4))
-    {
-        return false;
-    }
-    options.trailPoints=8; options.waveEnabled=true;
-    if (options.valid(4))
-    {
-        return false;
-    }
-    options.keys={0,1,0,0,1.f/3,1.f/3,1,3,1,0,0,0,1.f/3,1.f/3,1,3};
-    if (!options.valid(64))
-    {
-        return false;
-    }
-    options.keys[8]=0;
-    if (options.valid(64))
-    {
-        return false;
-    }
-    options.keys[8]=1; options.keys[7]=4;
-    return !options.valid(64);
-}
-
-auto verifyAdvancedRibbonProducer(String& error) -> bool
-{
-    // Explicit DEV oracle only. Real interpreter -> history/geometry -> Guard.
-    // No fabricated source particle buffer, no normal playback capability.
-    if (!verifyRibbonOptions())
-    {
-        return false;
-    }
-    for (auto trail : {false,true})
-    {
-        for (auto planes : {1u,2u})
-        {
-            for (auto feature=0u;feature<3;++feature)
-            {
-                auto options=RibbonOptions{};
-                options.planes=planes; options.trailPoints=trail?8u:0u;
-                options.minDistance=trail?1:.0001;
-                if (feature)
-                {
-                    options.keys={0,1,0,0,1.f/3,1.f/3,1,3,1,0,0,0,1.f/3,1.f/3,1,3};
-                    options.widthScale=2;
-                    options.waveEnabled=feature==2;
-                    if (options.waveEnabled)
-                    {
-                        options.wave[0]=.5f; options.wave[1]=1; options.wave[2]=1;
-                    }
-                }
-                if (!options.valid(4))
-                {
-                    return false;
-                }
-                const auto frozen=std::make_shared<const RibbonOptions>(options);
-                auto initial=SelectedFrame{};
-                if (createSelectedFixture(initial,error,false,true,trail)!=Result::Ok)
-                {
-                    return false;
-                }
-                auto inputs=initial->cpuFrame;
-                inputs.pendingBurst=trail?1u:2u;
-                auto first=std::shared_ptr<Emitter>{},second=std::shared_ptr<Emitter>{};
-                if (recordInactiveFrame(*initial->owner,inputs,first,1,.125,0,error,false,{},true,frozen)!=Result::Ok)
-                {
-                    return false;
-                }
-                auto displayed=first;
-                if (trail)
-                {
-                    inputs=static_cast<const EmitterFrame&>(*first); inputs.pendingBurst=0;
-                    if (recordInactiveFrame(*first,inputs,second,1.125,.125,0,error,false,{},true)!=Result::Ok)
-                    {
-                        return false;
-                    }
-                    displayed=second;
-                }
-                if (runOnRenderThread([&]() -> Result
-                    {
-                        const auto mesh=device->buffer_get_data(displayed->ribbonState);
-                        const auto guard=device->buffer_get_data(displayed->ribbonGuard);
-                        const auto particles=device->buffer_get_data(displayed->particles);
-                        const auto vertices=device->buffer_get_data(displayed->ribbonVertices);
-                        if (mesh.size()!=80 || guard.size()!=(options.indirect()?48:32) ||
-                            particles.size()!=4*80 || vertices.size()!=options.vertexCount(4)*48)
-                        {
-                            return Result::NotReady;
-                        }
-                        auto state=gpu::OrderedRibbonWire::State{};
-                        auto receipt=std::array<std::uint32_t,9>{};
-                        for (auto index=0u;index<20;++index)
-                        {
-                            state[index]=word(mesh.ptr()+index*4);
-                        }
-                        for (auto index=0u;index<9;++index)
-                        {
-                            receipt[index]=state[index+1];
-                        }
-                        if (!gpu::OrderedRibbonWire::matches(state,receipt,state[10],4,planes,options.profile(),options.trailPoints) ||
-                            state[14]!=1 || state[15]!=6*planes*(feature?16u:1u) || word(guard.ptr())!=1)
-                        {
-                            return Result::NotReady;
-                        }
-                        if (options.indirect() && (word(guard.ptr()+32)!=state[15] ||
-                            word(guard.ptr()+36)!=1 || word(guard.ptr()+40)!=0 || word(guard.ptr()+44)!=0))
-                        {
-                            return Result::NotReady;
-                        }
-                        for (auto index=0u;index<state[15];++index)
-                        {
-                            const auto* vertex=vertices.ptr()+index*48u;
-                            const auto u=double(floatWord(vertex+12)),v=double(floatWord(vertex+32));
-                            const auto plane=(index%(6*planes))/6;
-                            auto width=feature?2*(1-u):1;
-                            if (feature==2)
-                            {
-                                width*=1+.5*std::sin(6.283185307179586*(u-(trail?.125:0)));
-                            }
-                            const auto sign=v==0?-1:1;
-                            const auto x=trail?1+u*.125:u;
-                            const auto y=plane==0?0:-sign*width*.5;
-                            const auto z=plane==0?sign*width*.5:0;
-                            if (!std::isfinite(u) || u<0 || u>1 || (v!=0 && v!=1) ||
-                                !std::isfinite(floatWord(vertex)) || !std::isfinite(floatWord(vertex+4)) ||
-                                !std::isfinite(floatWord(vertex+8)) || std::abs(floatWord(vertex)-x)>1e-4 ||
-                                std::abs(floatWord(vertex+4)-y)>1e-4 || std::abs(floatWord(vertex+8)-z)>1e-4)
-                            {
-                                return Result::NotReady;
-                            }
-                            for (auto channel=0u;channel<4;++channel)
-                            {
-                                if (floatWord(vertex+16+channel*4)!=1)
-                                {
-                                    return Result::NotReady;
-                                }
-                            }
-                        }
-                        if (trail)
-                        {
-                            const auto meta=device->buffer_get_data(displayed->ribbonTrailMeta);
-                            const auto samples=device->buffer_get_data(displayed->ribbonTrailSamples);
-                            if (meta.size()!=5*16 || word(meta.ptr())!=1 || word(meta.ptr()+8)!=1 ||
-                                samples.size()!=4*8*32)
-                            {
-                                return Result::NotReady;
-                            }
-                            float anchor=0,head=0;
-                            std::memcpy(&anchor,samples.ptr(),4); std::memcpy(&head,particles.ptr(),4);
-                            if (anchor!=1 || head!=1.125f)
-                            {
-                                return Result::NotReady; // Historical actual sample != live current position.
-                            }
-                        }
-                        return Result::Ok;
-                    },error)!=Result::Ok)
-                {
-                    return false;
-                }
-                if (trail)
-                {
-                    auto rejected=std::shared_ptr<Emitter>{};
-                    if (recordInactiveFrame(*second,inputs,rejected,1,0,0,error,false,{},true)!=Result::InvalidArgument || rejected ||
-                        recordInactiveFrame(*second,inputs,rejected,1.25,.125,0,error,false,{},true,
-                            std::make_shared<const RibbonOptions>(options))!=Result::InvalidArgument || rejected)
-                    {
-                        return false;
-                    }
-                    error=String{};
-                    if (planes==2 && feature==2)
-                    {
-                        auto failed=std::shared_ptr<Emitter>{},descendant=std::shared_ptr<Emitter>{};
-                        const auto sourceInputs=static_cast<const EmitterFrame&>(*second);
-                        if (recordInactiveFrame(*second,sourceInputs,failed,1.25,.125,0,error,true,{},true)!=Result::Ok)
-                        {
-                            return false;
-                        }
-                        auto nextInputs=static_cast<const EmitterFrame&>(*failed);
-                        if (recordInactiveFrame(*failed,nextInputs,descendant,1.375,.125,0,error,false,{},true)!=Result::Ok ||
-                            runOnRenderThread([&]() -> Result
-                            {
-                                for (const auto* owner : {failed.get(),descendant.get()})
-                                {
-                                    const auto state=device->buffer_get_data(owner->ribbonState);
-                                    const auto guard=device->buffer_get_data(owner->ribbonGuard);
-                                    if (state.size()!=80 || guard.size()!=48 || word(state.ptr())==1 ||
-                                        word(guard.ptr())==1 || word(guard.ptr()+32)!=0)
-                                    {
-                                        return Result::NotReady;
-                                    }
-                                }
-                                return Result::Ok;
-                            },error)!=Result::Ok)
-                        {
-                            return false;
-                        }
-                        // Independent Guard ancestry fault: preserve a REAL Ready
-                        // receipt/mesh/history, then synthetically poison only
-                        // this unselected test candidate's Guard status.
-                        auto poisoned=std::shared_ptr<Emitter>{},guardDescendant=std::shared_ptr<Emitter>{};
-                        if (recordInactiveFrame(*second,sourceInputs,poisoned,1.25,.125,0,error,false,{},true)!=Result::Ok ||
-                            runOnRenderThread([&]() -> Result
-                            {
-                                const auto prior=device->buffer_get_data(poisoned->ribbonGuard);
-                                auto fault=PackedByteArray{};
-                                if (prior.size()!=48 || word(prior.ptr())!=1 || fault.resize(4)!=OK)
-                                {
-                                    return Result::NotReady;
-                                }
-                                putWord(fault.ptrw(),2);
-                                return device->buffer_update(poisoned->ribbonGuard,0,4,fault)==OK?Result::Ok:Result::NotReady;
-                            },error)!=Result::Ok)
-                        {
-                            return false;
-                        }
-                        nextInputs=static_cast<const EmitterFrame&>(*poisoned);
-                        if (recordInactiveFrame(*poisoned,nextInputs,guardDescendant,1.375,.125,0,error,false,{},true)!=Result::Ok ||
-                            runOnRenderThread([&]() -> Result
-                            {
-                                const auto state=device->buffer_get_data(guardDescendant->ribbonState);
-                                const auto guard=device->buffer_get_data(guardDescendant->ribbonGuard);
-                                return state.size()==80 && guard.size()==48 && word(state.ptr())==1 &&
-                                    word(guard.ptr())!=1 && word(guard.ptr()+32)==0?Result::Ok:Result::NotReady;
-                            },error)!=Result::Ok)
-                        {
-                            return false;
-                        }
-                    }
-                    auto dead=std::shared_ptr<Emitter>{},reused=std::shared_ptr<Emitter>{};
-                    inputs=static_cast<const EmitterFrame&>(*second); inputs.pendingBurst=0;
-                    if (recordInactiveFrame(*second,inputs,dead,2.25,1.125,0,error,false,{},true)!=Result::Ok)
-                    {
-                        return false;
-                    }
-                    inputs=static_cast<const EmitterFrame&>(*dead); inputs.cursor=0; inputs.pendingBurst=1;
-                    if (recordInactiveFrame(*dead,inputs,reused,2.375,0,0,error,false,{},true)!=Result::Ok ||
-                        runOnRenderThread([&]() -> Result
-                        {
-                            const auto removed=device->buffer_get_data(dead->ribbonTrailMeta);
-                            const auto samples=device->buffer_get_data(dead->ribbonTrailSamples);
-                            const auto fresh=device->buffer_get_data(reused->ribbonTrailMeta);
-                            const auto freshSamples=device->buffer_get_data(reused->ribbonTrailSamples);
-                            const auto mesh=device->buffer_get_data(reused->ribbonState);
-                            const auto deadGuard=device->buffer_get_data(dead->ribbonGuard);
-                            const auto freshGuard=device->buffer_get_data(reused->ribbonGuard);
-                            if (removed.size()!=80 || samples.size()!=4*8*32 || fresh.size()!=80 ||
-                                mesh.size()!=80 || word(removed.ptr())!=0 || word(removed.ptr()+8)!=0 ||
-                                word(fresh.ptr())!=2 || word(fresh.ptr()+4)!=0 || word(fresh.ptr()+8)!=1 ||
-                                freshSamples.size()!=4*8*32 || floatWord(freshSamples.ptr())!=2.375f ||
-                                word(mesh.ptr())!=1 || word(mesh.ptr()+56)!=0 || word(mesh.ptr()+60)!=0 ||
-                                deadGuard.size()!=48 || freshGuard.size()!=48 || word(deadGuard.ptr())!=1 ||
-                                word(freshGuard.ptr())!=1 || word(deadGuard.ptr()+32)!=0 || word(freshGuard.ptr()+32)!=0)
-                            {
-                                return Result::NotReady;
-                            }
-                            for (auto index=0;index<samples.size();++index)
-                            {
-                                if (samples[index]!=0)
-                                {
-                                    return Result::NotReady;
-                                }
-                            }
-                            return Result::Ok;
-                        },error)!=Result::Ok)
-                    {
-                        return false;
-                    }
-                }
-            }
-        }
-    }
-    return true;
-}
-
-#include "LibraFxGodotGpuRibbonRasterTests.inc"
-
 auto verifySelectedCommit(Dictionary& fields, String& error) -> bool
 {
-    if (!verifyOrderedRibbonProducer(error))
-    {
-        return false;
-    }
-    fields["gpu_ordered_ribbon_producer"]=true; // Not a draw/visible-pixels claim.
-    if (!verifyAdvancedRibbonProducer(error))
-    {
-        if (error.is_empty())
-        {
-            error="Advanced GPU Ribbon producer oracle rejected state/geometry/history";
-        }
-        return false;
-    }
-    fields["gpu_advanced_ribbon_producer"]=true; // DEV readbacks, NOT production/raster acceptance.
-    if (!verifyRibbonRasterSelection(error))
-    {
-        if (error.is_empty())
-        {
-            error="GPU Ribbon offscreen/Host transaction oracle rejected";
-        }
-        return false;
-    }
-    fields["gpu_ribbon_raster_validation_contract"]=true;
-    fields["gpu_ribbon_playback_supported"]=false;
     auto selected = SelectedFrame{};
     if (createSelectedFixture(selected, error) != Result::Ok)
     {

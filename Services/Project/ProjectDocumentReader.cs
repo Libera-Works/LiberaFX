@@ -84,9 +84,8 @@ public static class ProjectDocumentReader
              document.History?.Entries.Any(entry => ParticleTopology.ContainsSuspendedRibbon(entry.State)) == true))
             throw new InvalidDataException("Suspended CPU Ribbon settings require project format 27 or later.");
         if (document.FormatVersion < 26 &&
-            (ParticleTopology.ContainsIdentifiedTopology(graph) || GpuParticleEditorService.ContainsSharedTopology(graph) ||
-             document.History?.Entries.Any(entry => ParticleTopology.ContainsIdentifiedTopology(entry.State) ||
-                 GpuParticleEditorService.ContainsSharedTopology(entry.State)) == true))
+            (ParticleTopology.ContainsIdentifiedTopology(graph) ||
+             document.History?.Entries.Any(entry => ParticleTopology.ContainsIdentifiedTopology(entry.State)) == true))
             throw new InvalidDataException("Identified particle topology requires project format 26 or later.");
         if (document.FormatVersion < 25 &&
             (CpuParticleSchema.ContainsSharedRendererRoles(graph) ||
@@ -96,10 +95,6 @@ public static class ProjectDocumentReader
             (CpuSpriteTopology.Contains(graph) ||
              document.History?.Entries.Any(entry => CpuSpriteTopology.Contains(entry.State)) == true))
             throw new InvalidDataException("Experimental CPU Sprite topology requires project format 24 or later.");
-        if (document.FormatVersion < 23 &&
-            (GpuParticleEditorService.ContainsRibbonTrail(graph) ||
-             document.History?.Entries.Any(entry => GpuParticleEditorService.ContainsRibbonTrail(entry.State)) == true))
-            throw new InvalidDataException("GPU Ribbon Trail requires project format 23 or later.");
         if (document.FormatVersion < 22 &&
             (ParticleTopology.ContainsCpuTrail(graph) ||
              document.History?.Entries.Any(entry => ParticleTopology.ContainsCpuTrail(entry.State)) == true))
@@ -108,27 +103,18 @@ public static class ProjectDocumentReader
             (ParticleTopology.ContainsWidthWave(graph) ||
              document.History?.Entries.Any(entry => ParticleTopology.ContainsWidthWave(entry.State)) == true))
             throw new InvalidDataException("CPU Ribbon width waves require project format 21 or later.");
-        if (document.FormatVersion < 20 &&
-            (GpuParticleEditorService.ContainsRibbonWidthProfile(graph) ||
-             document.History?.Entries.Any(entry => GpuParticleEditorService.ContainsRibbonWidthProfile(entry.State)) == true))
-            throw new InvalidDataException("GPU Ribbon width profiles require project format 20 or later.");
         if (document.FormatVersion < 19 &&
             (ParticleTopology.ContainsWidthProfile(graph) ||
              document.History?.Entries.Any(entry => ParticleTopology.ContainsWidthProfile(entry.State)) == true))
             throw new InvalidDataException("CPU Ribbon width profiles require project format 19 or later.");
         if (document.FormatVersion < 18 &&
-            (ParticleTopology.ContainsCrossDiagnostic(graph) || GpuParticleEditorService.ContainsCrossRibbonSource(graph) ||
-             document.History?.Entries.Any(entry => ParticleTopology.ContainsCrossDiagnostic(entry.State) ||
-                 GpuParticleEditorService.ContainsCrossRibbonSource(entry.State)) == true))
+            (ParticleTopology.ContainsCrossDiagnostic(graph) ||
+             document.History?.Entries.Any(entry => ParticleTopology.ContainsCrossDiagnostic(entry.State)) == true))
             throw new InvalidDataException("Cross Ribbon source requires project format 18 or later.");
         if (document.FormatVersion < 17 &&
             (ParticleTopology.ContainsDiagnostic(graph) ||
              document.History?.Entries.Any(entry => ParticleTopology.ContainsDiagnostic(entry.State)) == true))
             throw new InvalidDataException("CPU Ribbon diagnostics require project format 17 or later.");
-        if (document.FormatVersion < 16 &&
-            (GpuParticleEditorService.ContainsPrivateRibbonSource(graph) ||
-             document.History?.Entries.Any(entry => GpuParticleEditorService.ContainsPrivateRibbonSource(entry.State)) == true))
-            throw new InvalidDataException("Private GPU Ribbon source requires project format 16 or later.");
         if (document.FormatVersion < 15 &&
             (ParticleTopology.ContainsDraft(graph) ||
              document.History?.Entries.Any(entry => ParticleTopology.ContainsDraft(entry.State)) == true))

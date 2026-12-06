@@ -524,23 +524,9 @@ namespace LiberaFx.Unity
         LibraGpuParticleResources RecordInactiveFrameFrom(LibraGpuParticleResources source, float deltaTime,
             uint spawnStart, uint spawnCount, Vector3 emitterPosition, float? preparedTime = null,
             LibraGpuVerificationHost preparedHost = null, uint? preparedSeed = null, Matrix4x4? preparedEmitter = null,
-            bool gpuRibbon = false, bool rejectSealForVerification=false, bool forceTerminal=false)
+            bool rejectSealForVerification=false)
         {
             ValidateSimulationFrame(deltaTime, spawnStart, spawnCount, emitterPosition, true);
-            ComputeShader terminator=null;
-            int terminationKernel=-1;
-            if (forceTerminal)
-            {
-                if (!gpuRibbon || !gpuPresentationOnly || deltaTime!=0 || spawnCount!=0)
-                    throw new NotSupportedException("GPU root termination requires private zero-time zero-birth Ribbon.");
-                terminator=Resources.Load<ComputeShader>("LibraGpuRootTermination");
-                if (terminator==null || !terminator.HasKernel("ClearRootCS"))
-                    throw new NotSupportedException("GPU root termination shader is unavailable.");
-                terminationKernel=terminator.FindKernel("ClearRootCS");
-                terminator.GetKernelThreadGroupSizes(terminationKernel,out uint x,out uint y,out uint z);
-                if (x!=64 || y!=1 || z!=1)
-                    throw new NotSupportedException("GPU root termination kernel must be 64x1x1.");
-            }
             if (source == null || !ReferenceEquals(source.scopeEpoch, resources.scopeEpoch))
                 throw new InvalidOperationException("Inactive recording cannot cross particle scopes.");
             if (!SystemInfo.supportsGraphicsFence || !SystemInfo.supportsAsyncCompute)
@@ -565,32 +551,16 @@ namespace LiberaFx.Unity
             if (program.capacity > 4096)
                 throw new NotSupportedException("Private identity sealing is bounded to 4096 particles.");
             using var sourceLease = source.AcquireConsumer(source.receipt != null);
-            var ribbonSettings = gpuRibbon ? (gpuPresentationOnly?gpuRibbonSettings:source.ribbon?.settings) : null;
-            var ribbonShader = gpuRibbon ? Resources.Load<ComputeShader>(
-                ribbonSettings!=null && ribbonSettings.trailPoints>0?"LibraGpuTrailRibbon":"LibraGpuOrderedRibbon") : null;
-            var guardShader = gpuRibbon ? Resources.Load<ComputeShader>("LibraGpuRibbonGuard") : null;
-            if (gpuRibbon && (program.capacity > LibraGpuOrderedRibbon.MaxCapacity ||
-                source.particles.count!=program.capacity || !LibraGpuOrderedRibbon.HasCapacity ||
-                ribbonShader == null || !ribbonShader.HasKernel("MainCS") ||
-                guardShader == null || !guardShader.HasKernel(ribbonSettings!=null && ribbonSettings.Indirect?"IndirectCS":"MainCS") ||
-                (source.receipt != null && source.ribbon == null)))
-                throw new NotSupportedException("Private GPU Ribbon requires bounded complete prior topology.");
-            if (ribbonSettings != null && (ribbonSettings.capacity != program.capacity ||
-                (source.receipt != null && !ReferenceEquals(source.ribbon.settings, ribbonSettings))))
-                throw new NotSupportedException("Private GPU Ribbon generation settings changed or are unsupported.");
             if (!sourceLease.IsCurrent)
                 throw new InvalidOperationException("The private particle source was revoked.");
             float candidateTime = preparedTime ?? ((source.receipt == null ? elapsed : source.recordedTime) + deltaTime);
-            if (float.IsNaN(candidateTime) || float.IsInfinity(candidateTime) || candidateTime<0 ||
-                (gpuRibbon && source.receipt!=null && candidateTime<source.recordedTime))
+            if (float.IsNaN(candidateTime) || float.IsInfinity(candidateTime) || candidateTime<0)
                 throw new ArgumentOutOfRangeException(nameof(deltaTime), "Private GPU time is invalid, overflowed or reversed.");
             var pending = source.RecordInactiveCopy(copier, true);
             pending.verificationHost = preparedHost;
             try
             {
                 pending.receipt = new LibraGpuRecordedReceipt(program.capacity, source.receipt);
-                if (gpuRibbon) pending.ribbon = new LibraGpuOrderedRibbon(program.capacity, source.receipt == null,
-                    ribbonSettings,source.ribbon);
                 var pendingFrame = source.receipt == null ? frame : source.recordedFrame;
                 BindSimulationFrame(pending, deltaTime, candidateTime, ref pendingFrame, emitterPosition,
                     (Vector4[])fieldMappings.Clone(), new Vector4[4], new Vector4[4],
@@ -600,21 +570,8 @@ namespace LiberaFx.Unity
                 pending.recordedEmitter = preparedEmitter ?? emitterTransform;
                 pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 0);
                 DispatchSimulation(pending, spawnStart, spawnCount, false, traceKernels);
-                if (forceTerminal)
-                {
-                    if (pending.executionPasses==0 || pending.executionPasses==uint.MaxValue)
-                        throw new InvalidOperationException("GPU root termination trace exhausted.");
-                    terminator.SetInt("Capacity",program.capacity);
-                    terminator.SetInt("PreviousPass",unchecked((int)pending.executionPasses));
-                    terminator.SetBuffer(terminationKernel,"Particles",pending.particles);
-                    terminator.SetBuffer(terminationKernel,"ExecutionTrace",pending.executionTrace);
-                    pending.executionPasses=checked(pending.executionPasses+1);
-                    pending.MarkSubmitted();
-                    terminator.Dispatch(terminationKernel,(program.capacity+63)/64,1,1);
-                }
                 pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 1,rejectSealForVerification);
                 pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 2);
-                pending.ribbon?.Record(ribbonShader, source, pending, spawnStart, spawnCount, guardShader);
                 if (!sourceLease.IsCurrent)
                     throw new InvalidOperationException("The private particle transaction was revoked while recording.");
                 pending.SealRecorded();

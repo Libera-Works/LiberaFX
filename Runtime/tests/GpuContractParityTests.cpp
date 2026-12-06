@@ -3,16 +3,10 @@
 #include "liberafx/gpu/LbGpuGenerationEpoch.h"
 #include "GpuVerificationHostTests.h"
 #include "GpuVerificationTopologyTests.h"
-#include "GpuRibbonWireTests.h"
 #include <iostream>
 
 int main() {
     using namespace liberafx::gpu;
-    if (!testGpuRibbonWire())
-    {
-        std::cerr << "Private GPU Ribbon wire validation failed\n";
-        return 1;
-    }
 
     if (kGpuParticleStrideBytes != 80u || kGpuUniformBufferBytes != 48u ||
         kGpuInstructionBlockBytes != 64u || kGpuKernelThreadsX != 64u ||

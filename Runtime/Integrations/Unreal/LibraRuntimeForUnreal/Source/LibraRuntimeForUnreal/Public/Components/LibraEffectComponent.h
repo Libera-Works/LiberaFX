@@ -27,14 +27,6 @@ public:
     TObjectPtr<ULibraSpawnableAsset> Package;
 
 
-#if WITH_EDITORONLY_DATA
-
-
-    UPROPERTY(EditAnywhere, Category = "Libra Runtime|Private Ribbon",
-        meta = (DisplayName = "Experimental PIE Authored Material GPU Ribbon / GPU実素材PIEリボン（実験）",
-            ToolTip = "PIE only. Enables authored-material preview for an approved GPU Ribbon asset on this component. Revokes automatically on material edit/recompilation. Performance and pixels unverified. / PIE専用。承認済みGPUリボンアセットの実素材プレビューを有効化します。素材編集・再コンパイル時に自動失効します。性能・描画は未検証。"))
-    bool bExperimentalGpuRibbonMaterialPreview = false;
-#endif
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libra Runtime", meta = (EditCondition = "Package == nullptr"))
     TObjectPtr<ULibraGpuEffectAsset> GpuEffect;
@@ -255,10 +247,6 @@ private:
     bool bSuppressPreviewDebugDraw = false;
     ELibraRuntimeResult PlayPackage(bool bRestart);
     ELibraRuntimeResult EnsureGpuPlayback();
-    ELibraRuntimeResult PlayCookedGpuRibbon(bool restart);
-    bool HasCookedGpuRibbonPlayback() const;
-    bool TickCookedGpuRibbon(float deltaTime);
-    bool ValidateCookedGpuRibbonConfiguration(FString& error) const;
     ELibraRuntimeResult ReportPackageError(ELibraRuntimeResult result, const FString& message);
     void SyncPackageState();
     void ReleasePackagePlayback();
@@ -273,10 +261,6 @@ private:
     TObjectPtr<ULibraSpawnableComponent> PackagePlayback;
     UPROPERTY(Transient)
     TObjectPtr<ULibraGpuEffectRuntime> GpuPlayback;
-    UPROPERTY(Transient)
-    TObjectPtr<ULibraGpuEffectAsset> CookedGpuRibbonSource;
-    bool bCookedSavedTickWhenPaused = false;
-    int32 CookedGpuEmitterSeed = 1;
     bool bStopping = false;
     bool ReadComponents(FGuid nodeId, double (&values)[4], uint8 width) const;
 };

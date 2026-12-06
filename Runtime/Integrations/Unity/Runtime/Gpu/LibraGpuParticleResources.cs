@@ -63,7 +63,6 @@ namespace LiberaFx.Unity
         internal readonly ComputeBuffer executionTrace;
         internal uint executionPasses;
         internal LibraGpuRecordedReceipt receipt;
-        internal LibraGpuOrderedRibbon ribbon;
         internal Material recordedMaterial;
         // CPU Host pin follows the same final GPU-retirement path as this owner.
         internal LibraGpuVerificationHost verificationHost;
@@ -317,7 +316,6 @@ namespace LiberaFx.Unity
             mappings?.Release();
             executionTrace?.Release();
             receipt?.Release();
-            ribbon?.Release(); // Same final GPU-consumer lifetime as particles.
             if (recordedMaterial != null)
             {
                 if (Application.isPlaying) UnityEngine.Object.Destroy(recordedMaterial);

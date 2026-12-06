@@ -1,7 +1,5 @@
 #include "LibraGpuEffectAsset.h"
 #include "LibraParticleSpriteData.h"
-#include "LibraGpuRibbonDeliveryReader.h"
-#include "Gpu/LibraGpuRibbonMaterialApproval.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 #include "liberafx/LbField.h"
 
@@ -43,13 +41,14 @@ bool KnownGpuFields(const TSharedPtr<FJsonObject>& object,const TCHAR* const (&a
     return true;
 }
 
-bool NoGpuTopologyDraft(const TSharedPtr<FJsonObject>& object,FString& error, bool allowShared = false)
+// Rejects legacy Topology/Ribbon draft fields. W6-2 Ribbon Draws arrive in `topologyDraws`.
+bool NoGpuTopologyDraft(const TSharedPtr<FJsonObject>& object,FString& error, bool allowTopologyDraws = false)
 {
     for (const auto& pair : object->Values)
     {
         const auto key=pair.Key.ToLower();
         if ((key.Contains(TEXT("topology")) || key.Contains(TEXT("ribbon"))) &&
-            !(allowShared && pair.Key == TEXT("sharedTopology")))
+            !(allowTopologyDraws && pair.Key == TEXT("topologyDraws")))
         {
             error=FString::Printf(TEXT("Unsupported GPU Topology/Ribbon draft field '%s'."),*pair.Key);
             return false;
@@ -533,14 +532,6 @@ uint32 ULibraGpuEffectAsset::GetCustomFloatStride() const
 
 bool ULibraGpuEffectAsset::ValidateProgram(FString& error) const
 {
-    if (bPrivateRibbonDelivery)
-    {
-        // A decoded descriptor must NEVER enter the legacy billboard path.
-        // Material authority, frozen material lifetime and private Begin are
-        // separate prerequisites, not implied by successful decoding.
-        error = TEXT("Private LFGD GPU Ribbon playback requires its material-authorized consumer; legacy playback is disabled.");
-        return false;
-    }
     if (Capacity <= 0 || uint64(Capacity) * 80 > MaximumGpuBytes || Kernels.Num() > 64 ||
         Flow.Num() > 128 || Textures.Num() > 64)
     {
@@ -642,17 +633,6 @@ bool ULibraGpuEffectAsset::ValidateProgram(FString& error) const
 EDataValidationResult ULibraGpuEffectAsset::IsDataValid(FDataValidationContext& context) const
 {
     FString error;
-    if (IsRibbonDiagnostic() || IsRibbonCookedPackage())
-    {
-        const auto snapshot = CreatePrivateRibbonSnapshot(GetTransientPackage(),
-            PrivateRibbonDelivery.ProjectId, PrivateRibbonDelivery.SystemId, error);
-        if (snapshot && snapshot->ValidatePrivateRibbonManifest(error))
-        {
-            return EDataValidationResult::Valid; // Saved structure, NOT permission/pixels.
-        }
-        context.AddError(FText::FromString(error));
-        return EDataValidationResult::Invalid;
-    }
     if (!ValidateProgram(error))
     {
         context.AddError(FText::FromString(error));
@@ -796,315 +776,11 @@ static bool ReadGpuTopologyDraws(const TSharedPtr<FJsonObject>& root, int32 capa
 
 bool ULibraGpuEffectAsset::ImportBundle(const FString& json, FString& error)
 {
-    return ImportBundleInternal(json, nullptr, error);
+    return ImportBundleInternal(json, error);
 }
 
-bool ULibraGpuEffectAsset::ImportPrivateRibbonDelivery(const FString& json,
-    const FGuid& expectedProject, const FGuid& expectedSystem, FString& error)
+bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json, FString& error)
 {
-    return ImportPrivateRibbonInternal(json, nullptr, expectedProject, expectedSystem, error);
-}
-
-#if WITH_EDITOR
-void ULibraGpuEffectAsset::PreEditChange(FProperty* propertyAboutToChange)
-{
-    RevokePrivateRibbonApprovalsFor(this);
-    Super::PreEditChange(propertyAboutToChange);
-}
-void ULibraGpuEffectAsset::PreEditUndo()
-{
-    RevokePrivateRibbonApprovalsFor(this);
-    Super::PreEditUndo();
-}
-#endif
-void ULibraGpuEffectAsset::BeginDestroy()
-{
-    RevokePrivateRibbonApprovalsFor(this);
-    Super::BeginDestroy();
-}
-
-bool ULibraGpuEffectAsset::ImportPrivateRibbonInternal(const FString& json, const FString* manifest,
-    const FGuid& expectedProject, const FGuid& expectedSystem, FString& error,
-    const TArray<uint8>* diagnosticPackage, const TArray<uint8>* cookedPackage, uint32 planes, bool widthProfile, bool trail)
-{
-    if (IsInGameThread())
-    {
-        RevokePrivateRibbonApprovalsFor(this);
-    }
-    if (!IsInGameThread() || json.Len() > MaximumBundleBytes || !BoundedJsonDepth(json))
-    {
-        error = TEXT("Private LFGD import requires bounded JSON on the game thread.");
-        return false;
-    }
-    TSharedPtr<FJsonObject> root;
-    const auto reader = TJsonReaderFactory<>::Create(json);
-    if (!FJsonSerializer::Deserialize(reader, root) || !root)
-    {
-        error = TEXT("Invalid private LFGD JSON.");
-        return false;
-    }
-    auto descriptor = FLibraGpuRibbonDelivery{};
-    auto program = TSharedPtr<FJsonObject>{};
-    if (!LibraGpuPrivate::readRibbonEnvelope(root, expectedProject, expectedSystem,
-        descriptor, program, error, diagnosticPackage != nullptr, planes, widthProfile, trail))
-    {
-        return false;
-    }
-    descriptor.bCookedCarrier = cookedPackage != nullptr;
-    if (descriptor.TopologyId.IsValid() && !descriptor.bCookedCarrier)
-    {
-        error = TEXT("Shared GPU topology requires the cooked carrier; raw and PIE diagnostic delivery are unsupported.");
-        return false;
-    }
-    if (manifest && !(diagnosticPackage ?
-        LibraGpuPrivate::validateRibbonDiagnosticManifest(*manifest, descriptor, LibraGpuPrivate::hashRibbonBytes(*diagnosticPackage), error) :
-        LibraGpuPrivate::validateRibbonManifest(*manifest, descriptor,
-            cookedPackage ? LibraGpuPrivate::hashRibbonBytes(*cookedPackage) : LibraGpuSha256(json), error)))
-    {
-        return false;
-    }
-    auto payload = FString{};
-    const auto writer = TJsonWriterFactory<>::Create(&payload);
-    if (!FJsonSerializer::Serialize(program.ToSharedRef(), writer))
-    {
-        error = TEXT("Invalid private LFGD program object.");
-        return false;
-    }
-    if (!ImportBundleInternal(payload, &descriptor, error))
-    {
-        return false;
-    }
-    PrivateRibbonJson = json;
-    if (diagnosticPackage)
-    {
-        RibbonDiagnosticPackage = *diagnosticPackage;
-    }
-    if (cookedPackage)
-    {
-        RibbonCookedPackage = *cookedPackage;
-    }
-    if (manifest)
-    {
-        PrivateRibbonManifest = *manifest;
-    }
-    ImportedRibbonDeliverySha256 = GetPrivateRibbonDeliverySha256();
-    ImportedRibbonCompanionSha256 = GetPrivateRibbonManifestSha256();
-    ImportedRibbonIdentities = FString::Printf(
-        TEXT("IMPORT ONLY, NOT APPROVAL. Project=%s System=%s Renderer=%s MaterialResource=%s. Preview ignores material/UV/assets; performance unmeasured."),
-        *descriptor.ProjectId.ToString(EGuidFormats::DigitsWithHyphensLower),
-        *descriptor.SystemId.ToString(EGuidFormats::DigitsWithHyphensLower),
-        *descriptor.RendererId.ToString(EGuidFormats::DigitsWithHyphensLower),
-        *descriptor.MaterialResourceId.ToString(EGuidFormats::DigitsWithHyphensLower));
-    if (descriptor.bDiagnosticOnly)
-    {
-        ImportedRibbonIdentities = descriptor.TrailPoints ?
-            TEXT("LFXP v14 per-particle position-history Trail diagnostic ONLY. Not Chain. Native source increment; writer/authoring handoff and real GPU output unverified.") :
-            descriptor.bWidthProfile ?
-            TEXT("LFXP v12 Single/Cross width-profile/wave PIE diagnostic ONLY. Captured float scope time, not GPU ACK. No artist material or performance/pixel acceptance.") :
-            descriptor.Planes == 2 ?
-            TEXT("LFXP v10 Cross PIE diagnostic ONLY. Artist material NOT displayed; no production approval. Performance unmeasured.") :
-            TEXT("LFXP v8 Single PIE diagnostic ONLY. Artist material NOT displayed; no material identity or production approval. Performance unmeasured.");
-    }
-    else if (descriptor.bCookedCarrier)
-    {
-        ImportedRibbonIdentities = descriptor.TrailPoints ?
-            TEXT("LFXP v15 per-particle position-history Trail COOKED candidate ONLY. Not Chain. Independent material/owner authority required; Editor/PIE actual materials denied; unverified.") :
-            descriptor.bWidthProfile ?
-            TEXT("LFXP v13 Single/Cross width-profile/wave COOKED material candidate ONLY. Owner approval required; actual-material Editor/PIE denied. Float CPU/GPU equivalence and pixels unverified.") :
-            descriptor.Planes == 2 ?
-            TEXT("LFXP v11 Cross COOKED actual-material candidate ONLY. No provenance/owner approval inferred. Editor/PIE actual materials denied; performance/pixels unverified.") :
-            TEXT("LFXP v9 Single COOKED actual-material candidate ONLY. Import/hash validation is not owner approval or compiler provenance. Editor/PIE actual materials denied; performance/pixels unverified.");
-    }
-    if (descriptor.TopologyId.IsValid())
-    {
-        ImportedRibbonIdentities += FString::Printf(
-            TEXT(" SHARED LFGD2/source3/metadata7: Topology=%s RibbonRenderer=%s SpriteRenderer=%s SpriteFlow=%s. One committed cohort; builtin-white Sprite only. Local/PIE unsupported, no LWC precision guarantee; unverified."),
-            *descriptor.TopologyId.ToString(EGuidFormats::DigitsWithHyphensLower),
-            *descriptor.RendererId.ToString(EGuidFormats::DigitsWithHyphensLower),
-            *descriptor.SpriteRendererId.ToString(EGuidFormats::DigitsWithHyphensLower),
-            *descriptor.SpriteFlowId);
-    }
-    return true;
-}
-
-bool ULibraGpuEffectAsset::ImportPrivateRibbonPair(const FString& json, const FString& manifest,
-    const FGuid& expectedProject, const FGuid& expectedSystem, FString& error)
-{
-    return ImportPrivateRibbonInternal(json, &manifest, expectedProject, expectedSystem, error);
-}
-
-bool ULibraGpuEffectAsset::ImportRibbonDiagnosticPackage(const TArray<uint8>& bytes, const FString& manifest,
-    const FGuid& expectedProject, const FGuid& expectedSystem, FString& error)
-{
-    if (!IsInGameThread())
-    {
-        error = TEXT("GPU diagnostic import requires the game thread.");
-        return false;
-    }
-    RevokePrivateRibbonApprovalsFor(this);
-    auto json = FString{};
-    return LibraGpuPrivate::decodeRibbonDiagnosticPackage(bytes, json, error) &&
-        ImportPrivateRibbonInternal(json, &manifest, expectedProject, expectedSystem, error, &bytes, nullptr,
-            bytes[4] == 12 || bytes[4] == 14 ? 0u : bytes[4] == 10 ? 2u : 1u,
-            bytes[4] == 12 || bytes[4] == 14, bytes[4] == 14);
-}
-
-bool ULibraGpuEffectAsset::ImportRibbonCookedPackage(const TArray<uint8>& bytes, const FString& manifest,
-    const FGuid& expectedProject, const FGuid& expectedSystem, FString& error)
-{
-    if (!IsInGameThread())
-    {
-        error = TEXT("GPU cooked-package import requires the game thread.");
-        return false;
-    }
-    RevokePrivateRibbonApprovalsFor(this);
-    if (manifest.Len() > 65536 || !BoundedJsonDepth(manifest))
-    {
-        error = TEXT("GPU cooked companion exceeds its byte/depth bound or contains raw NUL.");
-        return false;
-    }
-    const auto manifestUtf8 = FTCHARToUTF8(*manifest, manifest.Len());
-    if (manifestUtf8.Length() > 65536)
-    {
-        error = TEXT("GPU cooked companion exceeds 65536 UTF-8 bytes.");
-        return false;
-    }
-    auto json = FString{};
-    if (!LibraGpuPrivate::decodeRibbonCookedPackage(bytes, json, error))
-    {
-        return false;
-    }
-    // Outer purpose/header/whole-byte digest before parsing the inner program.
-    // Keep the original companion untouched; the full tuple/resource schema is
-    // checked against the decoded descriptor below. No synthetic raw manifest.
-    auto companion = TSharedPtr<FJsonObject>{};
-    auto digest = FString{};
-    if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(manifest), companion) ||
-        !companion || companion->Values.Num() != 9 ||
-        !companion->TryGetStringField(TEXT("packageSha256"), digest) ||
-        digest != LibraGpuPrivate::hashRibbonBytes(bytes))
-    {
-        error = TEXT("Cooked GPU original exact-nine-field companion must hash the whole v9/v11/v13/v15 container.");
-        return false;
-    }
-    static const TCHAR* const keys[] = {TEXT("version"), TEXT("project"), TEXT("evidence"),
-        TEXT("packageSha256"), TEXT("materialContract"), TEXT("systemId"), TEXT("rendererId"),
-        TEXT("resources"), TEXT("uses")};
-    for (const auto key : keys)
-    {
-        if (!companion->HasField(key))
-        {
-            error = TEXT("Cooked GPU companion has an unknown/missing field.");
-            return false;
-        }
-    }
-    return ImportPrivateRibbonInternal(json, &manifest, expectedProject, expectedSystem, error, nullptr, &bytes,
-        bytes[4] == 13 || bytes[4] == 15 ? 0u : bytes[4] == 11 ? 2u : 1u,
-        bytes[4] == 13 || bytes[4] == 15, bytes[4] == 15);
-}
-
-bool ULibraGpuEffectAsset::CopyPrivateRibbonPairFrom(const ULibraGpuEffectAsset& source,
-    const FGuid& expectedProject, const FGuid& expectedSystem, FString& error)
-{
-    if (!IsInGameThread())
-    {
-        error = TEXT("GPU pair staging copy requires the game thread.");
-        return false;
-    }
-    RevokePrivateRibbonApprovalsFor(this);
-    if (&source == this)
-    {
-        error = TEXT("GPU pair copy needs a distinct validated staging object.");
-        return false;
-    }
-    if (source.IsRibbonDiagnostic())
-    {
-        return ImportRibbonDiagnosticPackage(source.RibbonDiagnosticPackage, source.PrivateRibbonManifest,
-            expectedProject, expectedSystem, error);
-    }
-    if (source.IsRibbonCookedPackage())
-    {
-        return ImportRibbonCookedPackage(source.RibbonCookedPackage, source.PrivateRibbonManifest,
-            expectedProject, expectedSystem, error);
-    }
-    return ImportPrivateRibbonPair(source.PrivateRibbonJson, source.PrivateRibbonManifest,
-        expectedProject, expectedSystem, error);
-}
-
-bool ULibraGpuEffectAsset::ValidatePrivateRibbonManifest(FString& error) const
-{
-    check(IsInGameThread());
-    if (!bPrivateRibbonDelivery)
-    {
-        error = TEXT("No private GPU delivery/manifest pair.");
-        return false;
-    }
-    if (IsRibbonDiagnostic())
-    {
-        return LibraGpuPrivate::validateRibbonDiagnosticManifest(PrivateRibbonManifest, PrivateRibbonDelivery,
-            GetPrivateRibbonDeliverySha256(), error);
-    }
-    return LibraGpuPrivate::validateRibbonManifest(PrivateRibbonManifest, PrivateRibbonDelivery,
-        GetPrivateRibbonDeliverySha256(), error);
-}
-
-FString ULibraGpuEffectAsset::GetPrivateRibbonManifestSha256() const
-{
-    check(IsInGameThread());
-    return bPrivateRibbonDelivery && !PrivateRibbonManifest.IsEmpty() ?
-        LibraGpuSha256(PrivateRibbonManifest) : FString{};
-}
-
-ULibraGpuEffectAsset* ULibraGpuEffectAsset::CreatePrivateRibbonSnapshot(UObject* outer,
-    const FGuid& expectedProject, const FGuid& expectedSystem, FString& error) const
-{
-    if (!IsInGameThread() || (outer && !IsValid(outer)) ||
-        !bPrivateRibbonDelivery || PrivateRibbonJson.IsEmpty())
-    {
-        error = TEXT("No validated private LFGD source on the game thread.");
-        return nullptr;
-    }
-    // Not a registered source/authority. A runtime/component/world Outer would
-    // make this temporary's BeginDestroy walk to the world's cleanup key and
-    // revoke unrelated/live previews when GC collects the decoded scratch copy.
-    const auto snapshot = NewObject<ULibraGpuEffectAsset>(GetTransientPackage());
-    const auto imported = IsRibbonCookedPackage() ?
-        snapshot->ImportRibbonCookedPackage(RibbonCookedPackage, PrivateRibbonManifest, expectedProject, expectedSystem, error) :
-        IsRibbonDiagnostic() ?
-        snapshot->ImportRibbonDiagnosticPackage(RibbonDiagnosticPackage, PrivateRibbonManifest, expectedProject, expectedSystem, error) :
-        PrivateRibbonManifest.IsEmpty() ?
-        snapshot->ImportPrivateRibbonDelivery(PrivateRibbonJson, expectedProject, expectedSystem, error) :
-        snapshot->ImportPrivateRibbonPair(PrivateRibbonJson, PrivateRibbonManifest, expectedProject, expectedSystem, error);
-    if (!imported)
-    {
-        snapshot->MarkAsGarbage();
-        return nullptr;
-    }
-    return snapshot; // Revalidated source; caller copies immutable program data.
-}
-
-FString ULibraGpuEffectAsset::GetPrivateRibbonDeliverySha256() const
-{
-    check(IsInGameThread());
-    if (IsRibbonCookedPackage())
-    {
-        return LibraGpuPrivate::hashRibbonBytes(RibbonCookedPackage);
-    }
-    if (IsRibbonDiagnostic())
-    {
-        return LibraGpuPrivate::hashRibbonBytes(RibbonDiagnosticPackage);
-    }
-    return bPrivateRibbonDelivery && !PrivateRibbonJson.IsEmpty() ?
-        LibraGpuSha256(PrivateRibbonJson) : FString{};
-}
-
-bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
-    const FLibraGpuRibbonDelivery* ribbon, FString& error)
-{
-    if (IsInGameThread())
-    {
-        RevokePrivateRibbonApprovalsFor(this);
-    }
     if (!IsInGameThread() || json.Len() > MaximumBundleBytes || !BoundedJsonDepth(json))
     {
         error = TEXT("GPU bundle is too large or import is not on the game thread.");
@@ -1117,7 +793,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
         error = TEXT("Invalid GPU bundle JSON.");
         return false;
     }
-    if (!NoGpuTopologyDraft(root,error))
+    if (!NoGpuTopologyDraft(root, error, true))
     {
         return false;
     }
@@ -1154,7 +830,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
     TSharedPtr<FJsonObject> canonicalObject;
     auto canonicalReader=TJsonReaderFactory<>::Create(canonical);
     if (!BoundedJsonDepth(canonical) || !FJsonSerializer::Deserialize(canonicalReader,canonicalObject) ||
-        !canonicalObject || !NoGpuTopologyDraft(canonicalObject, error, ribbon && ribbon->TopologyId.IsValid()))
+        !canonicalObject || !NoGpuTopologyDraft(canonicalObject, error))
     {
         if (error.IsEmpty())
         {
@@ -1162,19 +838,11 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
         }
         return false;
     }
-    if (ribbon)
-    {
-        if (!LibraGpuPrivate::validateRibbonProgramShape(root, canonicalObject, *metadata, *ribbon, error))
-        {
-            return false;
-        }
-    }
-    else
     {
         auto sourceVersion = double{};
         if (!canonicalObject->TryGetNumberField(TEXT("version"), sourceVersion) || sourceVersion != 1)
         {
-            error = TEXT("GPU source version is unsupported by the legacy reader; private source v2 requires LFGD.");
+            error = TEXT("GPU source version is unsupported; re-export the source graph.");
             return false;
         }
     }
@@ -1229,8 +897,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
     FString hash, sourceHash, format, metadataPurpose;
     bool metadataExecuted = true;
     if (!(*metadata)->TryGetNumberField(TEXT("version"), version) ||
-        (ribbon ? version != (ribbon->TopologyId.IsValid() ? 7 : 6) :
-            (version != 1 && version != 2 && version != 3 && version != 4 && version != 5)) ||
+        (version != 1 && version != 2 && version != 3 && version != 4 && version != 5) ||
         !(*metadata)->TryGetNumberField(TEXT("capacity"), capacityNumber) ||
         capacityNumber < 1 || capacityNumber > double(MAX_int32) || FMath::FloorToDouble(capacityNumber) != capacityNumber ||
         !(*metadata)->TryGetNumberField(TEXT("particleStride"), stride) || stride != 80 ||
@@ -1287,18 +954,12 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
     bool hasSpawnRate = false;
     bool dynamicSpawnRate = false;
     (*metadata)->TryGetBoolField(TEXT("dynamicSpawnRate"), dynamicSpawnRate);
-    if ((version <= 5 && (version == 5) != dynamicSpawnRate) ||
-        (ribbon && !(*metadata)->TryGetBoolField(TEXT("dynamicSpawnRate"), dynamicSpawnRate)))
+    if (version <= 5 && (version == 5) != dynamicSpawnRate)
     {
         error = TEXT("Invalid dynamic GPU spawn rate metadata.");
         return false;
     }
     (*metadata)->TryGetBoolField(TEXT("hasSpawnRate"), hasSpawnRate);
-    if (ribbon && !(*metadata)->TryGetBoolField(TEXT("hasSpawnRate"), hasSpawnRate))
-    {
-        error = TEXT("Private metadata v6 requires explicit hasSpawnRate.");
-        return false;
-    }
     if ((version == 3 || version >= 4 && hasSpawnRate) && (!(*metadata)->TryGetNumberField(TEXT("spawnRate"), newSpawnRate) ||
         !FMath::IsFinite(newSpawnRate) || newSpawnRate < 0 || newSpawnRate > 1000000))
     {
@@ -1315,7 +976,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
     TMap<FString, liberafx::ParticleSpriteAnimation> rendererSprites;
     TMap<FString, FLibraGpuFlowStep> rendererGraphs;
     auto explicitRenderers = root->HasField(TEXT("rendererBindingsVersion")) || root->HasField(TEXT("rendererBindings"));
-    if (explicitRenderers && !ribbon)
+    if (explicitRenderers)
     {
         const TArray<TSharedPtr<FJsonValue>>* renderers = nullptr;
         double rendererVersion = 0;
@@ -1565,10 +1226,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
         FLibraGpuFlowStep step;
         if (!object || !object->TryGetStringField(TEXT("kind"), kind)) { error = TEXT("Invalid GPU flow."); return false; }
         static const TCHAR* const flowFields[]={TEXT("id"),TEXT("kind"),TEXT("kernelId"),TEXT("resourceId")};
-        static const TCHAR* const ribbonFlowFields[]={
-            TEXT("id"),TEXT("kind"),TEXT("kernelId"),TEXT("resourceId"),TEXT("rendererId"),TEXT("topologyId")};
-        if (ribbon ? !KnownGpuFields(object,ribbonFlowFields,TEXT("private flow"),error) :
-            !KnownGpuFields(object,flowFields,TEXT("flow"),error))
+        if (!KnownGpuFields(object,flowFields,TEXT("flow"),error))
         {
             return false;
         }
@@ -1584,17 +1242,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
             if (newKernels[step.Index].bUpdate != update) { error = TEXT("Kernel stage mismatch."); return false; }
             if (update) seenUpdate = true; else seenSpawn = true;
         }
-        else if (ribbon && kind == TEXT("RenderRibbon"))
-        {
-            step.RendererId = ribbon->RendererId;
-            seenRender = true;
-        }
-        else if (ribbon && ribbon->TopologyId.IsValid() && kind == TEXT("RenderSprite"))
-        {
-            step.RendererId = ribbon->SpriteRendererId;
-            seenRender = true; // Dedicated shared white consumer, not legacy texture rendering.
-        }
-        else if (!ribbon && kind == TEXT("RenderSprite"))
+        else if (kind == TEXT("RenderSprite"))
         {
             if (!object->TryGetStringField(TEXT("resourceId"), id) || !textureIndices.Contains(id))
             { error = TEXT("Missing sprite texture."); return false; }
@@ -1638,26 +1286,10 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
         error = TEXT("GPU renderer binding targets an unknown or non-sprite flow.");
         return false;
     }
-    if (ribbon && (newKernels.Num() != 2 || newFlow.Num() != (ribbon->TopologyId.IsValid() ? 4 : 3) ||
-        !seenSpawn || !seenUpdate || !seenRender || !newTextures.IsEmpty()))
-    {
-        error = TEXT("Private LFGD requires exactly two referenced kernels and one root Ribbon, without texture/field resources.");
-        return false;
-    }
     TArray<FLibraGpuTopologyDraw> newTopologyDraws;
     if (!ReadGpuTopologyDraws(root, newCapacity, newTopologyDraws, error)) return false;
-    if (ribbon && !newTopologyDraws.IsEmpty())
-    {
-        error = TEXT("Private Ribbon carriers cannot also carry GPU topology draws.");
-        return false;
-    }
     FLibraGpuFieldSource newFieldSource;
     if (!ReadGpuFieldSource(root, newFieldSource, error)) return false;
-    if (ribbon && newFieldSource.IsSource())
-    {
-        error = TEXT("Private Ribbon carriers cannot also be GPU Field sources.");
-        return false;
-    }
     Capacity = newCapacity;
     TopologyDraws = MoveTemp(newTopologyDraws);
     FieldSource = MoveTemp(newFieldSource);
@@ -1670,15 +1302,6 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
     Kernels = MoveTemp(newKernels);
     Textures = MoveTemp(newTextures);
     Flow = MoveTemp(newFlow);
-    bPrivateRibbonDelivery = ribbon != nullptr;
-    PrivateRibbonDelivery = ribbon ? *ribbon : FLibraGpuRibbonDelivery{};
-    PrivateRibbonJson.Reset();
-    PrivateRibbonManifest.Reset();
-    RibbonDiagnosticPackage.Reset();
-    RibbonCookedPackage.Reset();
-    ImportedRibbonIdentities.Reset();
-    ImportedRibbonDeliverySha256.Reset();
-    ImportedRibbonCompanionSha256.Reset();
     error.Reset();
     return true;
 }

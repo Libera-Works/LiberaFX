@@ -286,15 +286,10 @@ public sealed partial class GraphWorkspaceViewModel
     {
         if (!Nodes.Contains(node) || !IsRibbonAuthoringScope || !ParticleTopology.IsContainer(node.Definition.Kind) ||
             IsReadOnly || node.IsLocked || node.IsParameterLocked(ParticleTopology.ParameterId) ||
-            ParticleTopology.Read(node.Parameters) is not null ||
-            Services.Gpu.GpuParticleEditorService.IsGpu(node.Definition.Kind) &&
-                Services.Gpu.GpuParticleEditorService.ReadState(node).Program.SharedTopology is not null)
+            ParticleTopology.Read(node.Parameters) is not null)
             throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftCreateUnavailable"));
-        var gpu = Services.Gpu.GpuParticleEditorService.IsGpu(node.Definition.Kind)
-            ? Services.Gpu.GpuParticleEditorService.ReadState(node) : null;
         SetParticleTopology(node, ParticleTopology.Encode(new(ParticleTopology.CurrentVersion,
-            gpu?.RibbonTrail is null ? ParticleTopologyMode.Chain : ParticleTopologyMode.Trail,
-            gpu?.RibbonMode == "Cross" ? ParticleRibbonMode.Cross : ParticleRibbonMode.Single, 1)
+            ParticleTopologyMode.Chain, ParticleRibbonMode.Single, 1)
             { TopologyId = Guid.NewGuid() }));
     }
 
@@ -311,25 +306,6 @@ public sealed partial class GraphWorkspaceViewModel
             TopologyId = draft.TopologyId == Guid.Empty ? Guid.NewGuid() : draft.TopologyId,
             TopologyName = name
         }));
-    }
-
-    public void SetGpuStateAndTopology(GraphNodeViewModel node, JsonElement state, ParticleTopologySettings? topology)
-    {
-        if (!Nodes.Contains(node) || !IsRibbonAuthoringScope ||
-            !Services.Gpu.GpuParticleEditorService.IsGpu(node.Definition.Kind) || IsReadOnly || node.IsLocked ||
-            node.IsParameterLocked(ParticleTopology.ParameterId) ||
-            node.IsParameterLocked(Services.Gpu.GpuParticleEditorService.ParameterId))
-            throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.DraftCreateUnavailable"));
-        if (!Services.Gpu.GpuParticleEditorService.IsStateValue(state))
-            throw new InvalidDataException(LocalizationService.Shared.Get("SharedRibbon.DraftUnavailable"));
-        var values = node.Parameters?.Where(p => p.Id != ParticleTopology.ParameterId &&
-            p.Id != Services.Gpu.GpuParticleEditorService.ParameterId).ToList() ?? [];
-        values.Add(new(Services.Gpu.GpuParticleEditorService.ParameterId, "gpuState", state.Clone()));
-        if (topology is not null)
-            values.Add(new(ParticleTopology.ParameterId, ParticleTopology.ParameterType, ParticleTopology.Encode(topology)));
-        if (TrySetGpuParametersWithRenderers(node, values.AsReadOnly())) return;
-        ExecuteEdit(new SetNodeParametersCommand(node, node.Parameters, values.AsReadOnly(),
-            LocalizationService.Shared.Get("Particle.TopologyTitle")));
     }
 
     public void SetParameter(GraphNodeViewModel node, string id, JsonElement value)

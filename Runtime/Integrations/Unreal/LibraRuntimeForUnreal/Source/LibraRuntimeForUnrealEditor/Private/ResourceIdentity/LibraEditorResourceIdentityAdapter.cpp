@@ -1,5 +1,4 @@
 #include "LibraEditorResourceIdentityAdapter.h"
-#include "Assets/LibraGpuRibbonDiagnosticAsset.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/StaticMesh.h"
@@ -349,12 +348,6 @@ namespace
 
     bool ApplyIdentityPolicy(const FString& operation, FString& error)
     {
-        if (operation == TEXT("initialize") || operation == TEXT("keep") || operation == TEXT("fork"))
-        {
-            // Withdraw diagnostic admission BEFORE either config/marker write,
-            // including failed policy changes. Submitted work retires normally.
-            ULibraGpuRibbonDiagnosticAsset::RevokeAllDiagnostics();
-        }
         const auto current = ReadProjectIdentity();
         if (operation == TEXT("initialize"))
         {

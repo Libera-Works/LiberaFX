@@ -70,9 +70,7 @@ public sealed record GpuFlowVisualization(
         {
             try
             {
-                compiled = program.Version is 2 or 3 && state.Drafts.Count == 0
-                    ? GpuCompiler.CompilePrivateRibbon(program)
-                    : GpuParticleEditorService.Compile(state);
+                compiled = GpuParticleEditorService.Compile(state);
             }
             catch (GpuValidationException error) { diagnostics = error.Diagnostics; }
         }
@@ -116,14 +114,7 @@ public sealed record GpuFlowVisualization(
                     unsupported.Add(Text("Gpu.Unsupported.BillboardKernel", "Billboard render does not consume an authored compute kernel"));
                     if (kernel is not null) AddKernelPorts(kernel, attributes, inputs, outputs, false);
                 }
-                if (program.SharedTopology is not null && flow.TopologyId == program.SharedTopology.Id &&
-                    flow.RendererId is not null && flow.Resource is null)
-                {
-                    inputs.Add(new("builtin:white", "Texture2D", GpuFlowPortDirection.Input,
-                        Text("Gpu.SharedSpriteBinding", "Experimental builtin-white Sprite; shared topology"),
-                        null, null, [], true, false, true));
-                }
-                else if (flow.Resource is { } resourceId && resources.TryGetValue(resourceId, out var resource))
+                if (flow.Resource is { } resourceId && resources.TryGetValue(resourceId, out var resource))
                 {
                     var validResource = resource.Kind == ResourceKind.Texture2D;
                     inputs.Add(new(resource.Id, resource.Kind.ToString(), GpuFlowPortDirection.Input,
@@ -131,12 +122,6 @@ public sealed record GpuFlowVisualization(
                         null, null, [], validResource, false, validResource));
                     if (!validResource)
                         unsupported.Add(Text("Gpu.Unsupported.BillboardResourceType", "Billboard render requires Texture2D, not {0}", resource.Kind));
-                }
-                else if (flow.Kind == FlowKind.RenderRibbon && flow.RendererId is not null)
-                {
-                    inputs.Add(new("particles", "Particle", GpuFlowPortDirection.Input,
-                        Text("Gpu.SharedRibbonBinding", "Experimental Ribbon; particle topology"),
-                        null, null, [], true, false, true));
                 }
                 else
                     unsupported.Add(Text("Gpu.Unsupported.BillboardResourceMissing", "Billboard render resource is missing or unresolved"));

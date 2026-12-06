@@ -47,28 +47,13 @@ namespace LiberaFx.Unity
             internal readonly Bounds bounds;
             internal readonly int layer, draws;
             internal readonly float size;
-            internal readonly bool gpuRibbon;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            internal readonly GpuRibbonImage controlImage;
-            internal readonly GpuRibbonSubmission controlSource;
-            internal bool TerminalImageAllowed => controlImage!=null && host.RootControl && host.Terminal;
-            internal SelectedFrame(LibraGpuParticleResources owner,CpuFrame cpu,uint selector,
-                Bounds bounds,int layer,int draws,float size,LibraGpuVerificationHost host,uint[] receipt,
-                GpuRibbonImage image,GpuRibbonSubmission source)
-                : this(owner,cpu,selector,bounds,layer,draws,size,host,receipt,true)
-            {
-                controlImage=image; controlSource=source;
-            }
-#endif
             internal SelectedFrame(LibraGpuParticleResources owner, CpuFrame cpu, uint selector,
-                Bounds bounds, int layer, int draws, float size, LibraGpuVerificationHost host, uint[] receipt = null,
-                bool gpuRibbon = false)
+                Bounds bounds, int layer, int draws, float size, LibraGpuVerificationHost host, uint[] receipt = null)
             {
                 this.owner = owner; this.cpu = cpu; this.selector = selector;
                 this.bounds = bounds; this.layer = layer; this.draws = draws; this.size = size;
                 this.receipt = receipt;
                 this.host = host;
-                this.gpuRibbon = gpuRibbon;
                 scope = owner.scopeEpoch.Capture();
             }
         }
@@ -81,28 +66,17 @@ namespace LiberaFx.Unity
             LibraGpuParticleResources.ConsumerLease physical;
             internal bool IsCurrent => physical != null && physical.IsCurrent && admission.IsCurrent &&
                 ReferenceEquals(runtime.selectedFrame, snapshot) && snapshot.scope.IsCurrent &&
-                (!snapshot.host.Terminal
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    || snapshot.TerminalImageAllowed
-#endif
-                );
+                !snapshot.host.Terminal;
             internal SelectedLease(LibraGpuParticleRuntime runtime, SelectedFrame frame)
             {
                 this.runtime = runtime; snapshot = frame;
                 admission = frame.admission.Capture();
                 physical = frame.owner.AcquireConsumer(frame.selector != 0);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                try { frame.controlImage?.AcquireReader(); }
-                catch { physical.Dispose(); physical=null; throw; }
-#endif
             }
             public void Dispose()
             {
                 if (physical==null) return;
                 physical.Dispose(); physical=null;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                snapshot.controlImage?.DropReader();
-#endif
             }
         }
 
@@ -116,7 +90,6 @@ namespace LiberaFx.Unity
             internal GraphicsFence fence;
             internal uint[] receiptWords, selectorWords, sourceAlive;
             internal uint[] identityWords, birthWords;
-            internal uint[] ribbonWords;
             internal byte[] sourceParticles, candidateParticles;
             internal uint start, count;
             internal int capacity;
@@ -195,8 +168,7 @@ namespace LiberaFx.Unity
                         var copy = new uint[data.Length];
                         data.CopyTo(copy);
                         if (kind == 1) Volatile.Write(ref identityWords, copy);
-                        else if (kind == 2) Volatile.Write(ref birthWords, copy);
-                        else Volatile.Write(ref ribbonWords, copy);
+                        else Volatile.Write(ref birthWords, copy);
                     }
                 }
                 catch { Interlocked.Exchange(ref error, 1); }
@@ -263,11 +235,7 @@ namespace LiberaFx.Unity
         {
             CheckSelectionThread();
             var frame = selectedFrame ?? throw new InvalidOperationException("No selected particle frame.");
-            if (frame.host.Terminal
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                && !frame.TerminalImageAllowed
-#endif
-            )
+            if (frame.host.Terminal)
                 throw new InvalidOperationException("Terminal selected Host has no particle consumer admission.");
             var lease = new SelectedLease(this, frame);
             if (lease.IsCurrent) return lease;
@@ -284,12 +252,7 @@ namespace LiberaFx.Unity
         {
             BeginSelectedVerificationCore(true);
         }
-        void BeginSelectedGpuRibbonVerification()
-        {
-            BeginSelectedVerificationCore(true, true);
-        }
-        void BeginSelectedVerificationCore(bool lifecycleEvents, bool gpuRibbon = false, bool gpuOnly = false,
-            LibraGpuVerificationHost rootHost = null)
+        void BeginSelectedVerificationCore(bool lifecycleEvents)
         {
             if (!Application.isPlaying || !IsConfigured || running || selectedFrame != null || RuntimeExecuted || frame != 0 ||
                 program.capacity > 4096 ||
@@ -298,10 +261,8 @@ namespace LiberaFx.Unity
                 program.emitterDeltaMatrix || billboardMaterial.shader.name != "Libra/GPU Particle Billboard" ||
                 billboardMaterial.GetInteger("_UsePixelProgram") != 0 ||
                 !selectionInputs.Capture().IsCurrent ||
-                (!gpuOnly && !SystemInfo.supportsAsyncGPUReadback) || !SystemInfo.supportsGraphicsFence || !SystemInfo.supportsAsyncCompute)
+                !SystemInfo.supportsAsyncGPUReadback || !SystemInfo.supportsGraphicsFence || !SystemInfo.supportsAsyncCompute)
                 throw new NotSupportedException("Selected verification requires a fresh static-white builtin billboard and fences; CPU verification also requires async readback.");
-            if (gpuRibbon && program.capacity > LibraGpuOrderedRibbon.MaxCapacity)
-                throw new NotSupportedException("Private GPU sequential Ribbon capacity exceeds 256.");
             int draws = 0, simulationStage = 0;
             for (int i = 0; i < program.flow.Length; ++i)
             {
@@ -331,9 +292,9 @@ namespace LiberaFx.Unity
                 dynamicMode = dynamicSpawnRate >= 0, seed = emitterSeed};
             if (double.IsNaN(cpu.rate) || double.IsInfinity(cpu.rate) || cpu.rate < 0)
                 throw new NotSupportedException("Selected verification requires a finite nonnegative spawn rate.");
-            var host = rootHost ?? LibraGpuVerificationHost.Create(selectionInputs.Capture().Revision, lifecycleEvents);
+            var host = LibraGpuVerificationHost.Create(selectionInputs.Capture().Revision, lifecycleEvents);
             var baseline = new SelectedFrame(resources, cpu, 0, new Bounds(cpu.position, boundsSize),
-                gameObject.layer, draws, billboardSizeScale, host, null, gpuRibbon);
+                gameObject.layer, draws, billboardSizeScale, host, null);
             var inputs = new SelectedInputs(cpu.position, cpu.rate, cpu.seed);
             // All managed snapshot allocations precede material ownership.
             resources.recordedMaterial = new Material(billboardMaterial);
@@ -396,8 +357,6 @@ namespace LiberaFx.Unity
         // never admits particle drawing/readback. It does NOT fake dead data.
         FrameProposal StageSelectedFrameCore(float delta, float emitting, bool forceRoot, bool lifecyclePulse = false)
         {
-            if (gpuPresentationOnly)
-                throw new NotSupportedException("GPU presentation does not publish CPU Host/event cohorts.");
             CheckSelectionThread();
             if (!selectionInputs.Capture().IsCurrent)
                 throw new InvalidOperationException("Private input admission exhausted.");
@@ -428,7 +387,7 @@ namespace LiberaFx.Unity
                         old.host.Prepare(delta, proposal.input.Revision);
                 proposal.sourcePin = old.owner.AcquireConsumer(old.selector != 0);
                 var candidate = RecordInactiveFrameFrom(old.owner, delta, old.cpu.cursor, count, inputs.position,
-                    (float)proposal.host.snapshot.effectTime, proposal.host, inputs.seed, old.cpu.emitter, old.gpuRibbon);
+                    (float)proposal.host.snapshot.effectTime, proposal.host, inputs.seed, old.cpu.emitter);
                 proposal.candidate = candidate;
                 proposal.candidatePin = candidate.AcquireConsumer(true);
                 candidate.recordedMaterial = new Material(old.owner.recordedMaterial);
@@ -448,8 +407,6 @@ namespace LiberaFx.Unity
                 proposal.Request(candidate.particles, request => proposal.ReceivePayload(request, 0));
                 proposal.Request(candidate.receipt.ids, request => proposal.ReceivePayload(request, 1));
                 proposal.Request(candidate.receipt.planned, request => proposal.ReceivePayload(request, 2));
-                if (old.gpuRibbon)
-                    proposal.Request(candidate.ribbon.state, request => proposal.ReceivePayload(request, 3));
                 proposal.fence = Graphics.CreateGraphicsFence(GraphicsFenceType.AsyncQueueSynchronisation,
                     SynchronisationStageFlags.AllGPUOperations);
                 return proposal;
@@ -461,8 +418,6 @@ namespace LiberaFx.Unity
         int TryCommitSelectedFrame(FrameProposal proposal)
         {
             CheckSelectionThread();
-            if (gpuPresentationOnly)
-                throw new NotSupportedException("GPU image selection/fence completion cannot publish CPU Host clocks or events.");
             if (proposal == null || Volatile.Read(ref proposal.disposed) != 0) return 2;
             if (!ReferenceEquals(selectedFrame, proposal.expected) || !proposal.scope.IsCurrent ||
                 !proposal.input.IsCurrent || Volatile.Read(ref proposal.error) != 0 ||
@@ -511,12 +466,6 @@ namespace LiberaFx.Unity
                 return 2;
             }
             var previous = selectedFrame;
-            if (previous.gpuRibbon && !LibraGpuOrderedRibbon.Matches(
-                Volatile.Read(ref proposal.ribbonWords), words, target[0], proposal.capacity))
-            {
-                proposal.Dispose();
-                return 2; // GPU mesh failure publishes neither Host/events nor particle cohort.
-            }
             var required = new uint[] {1, (uint)receipt.scope, (uint)(receipt.scope >> 32),
                 (uint)last, (uint)(last >> 32), births, receipt.sourceSelector,
                 (uint)receipt.nonce, (uint)(receipt.nonce >> 32)};
@@ -542,7 +491,7 @@ namespace LiberaFx.Unity
                 return 2;
             }
             var next = new SelectedFrame(candidate, proposal.cpu, target[0], previous.bounds,
-                previous.layer, previous.draws, previous.size, proposal.host, words, previous.gpuRibbon);
+                previous.layer, previous.draws, previous.size, proposal.host, words);
             // Owning-main-thread critical section: no callbacks/engine calls or
             // allocations between scalar mirrors and the single reference swap.
             resources = candidate;
@@ -588,8 +537,6 @@ namespace LiberaFx.Unity
         (SpriteVertex[] vertices, uint[] indices) CopySelectedVerificationRibbon()
         {
             using var lease = AcquireSelectedFrame();
-            if (lease.snapshot.controlImage!=null)
-                throw new NotSupportedException("Small control receipts provide no CPU particle/topology mirror.");
             return lease.snapshot.host.CopyRibbon(lease.snapshot.owner.particles.count);
         }
 
@@ -604,9 +551,6 @@ namespace LiberaFx.Unity
 
         void DrawSelectedFrame(Camera camera)
         {
-            // GPU Ribbon is submitted ONLY by the isolated explicit command
-            // buffer consumer, never the deferred scene-camera submission path.
-            if (selectedFrame?.gpuRibbon == true) return;
             if (selectedFrame?.host.Terminal == true) return;
             using var lease = AcquireSelectedFrame();
             var snapshot = lease.snapshot;
@@ -642,12 +586,8 @@ namespace LiberaFx.Unity
             AbortSelectedProposals();
             var previous = selectedFrame;
             selectedFrame = null;
-            gpuPresentationOnly = false;
-            gpuRibbonSettings = null;
-            gpuPresentationRoot = null;
             previous?.admission.Close();
             previous?.host.Cancel();
-            RetireGpuControlFrame(previous);
             selectedInputs = null;
             privateQueuedBurst = 0;
         }
@@ -655,7 +595,6 @@ namespace LiberaFx.Unity
         void AbortSelectedProposals()
         {
             if (selectedFrame != null) CheckSelectionThread();
-            InvalidateGpuControlReceipts();
             selectionInputs.Invalidate();
             foreach (var proposal in selectedProposals) proposal.Dispose();
             selectedProposals.Clear();
@@ -709,12 +648,8 @@ namespace LiberaFx.Unity
             prevEmitterTransform = Matrix4x4.identity; hasPrevEmitterTransform = false;
             selectedInputs = null;
             selectedFrame = null; // Return to a fresh, empty legacy scope.
-            gpuPresentationOnly = false;
-            gpuRibbonSettings = null;
-            gpuPresentationRoot = null;
             previous.admission.Close();
             previous.host.Cancel();
-            RetireGpuControlFrame(previous);
             previous.owner.CloseScope();
             previous.owner.Retire();
         }

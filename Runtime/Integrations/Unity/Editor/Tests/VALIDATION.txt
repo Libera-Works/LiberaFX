@@ -55,32 +55,6 @@ binding identity, capture/commit/abort, child retirement and pool reuse; it
 does not build sequential topology or render. The new journal cases have not
 been compiled or run. Do not use a normal user project or replace its plugin.
 
-GPU topology preparation prototype (not runtime support)
---------------------------------------------------------
-In a dedicated Unity project containing Runtime and Editor, use a real GPU
-and invoke LiberaFx.Unity.Editor.LibraGpuTopologyPrepareVerification.Run
-with -executeMethod. The test shader is Editor-only and is not player
-Resources. This synchronous readback check is unverified on current changes;
-it checks prepare only, not topology playback or rendering.
-
-Identity commit-candidate prototype (not runtime support)
----------------------------------------------------------
-In the same dedicated project, invoke
-LiberaFx.Unity.Editor.LibraGpuTopologyCommitCandidateVerification.Run on a
-real GPU. It checks synthetic failure cases and a prepare-to-candidate chain.
-The current changes have not been compiled or run. A candidate is not a
-particle spawn, active snapshot publication or rendering test.
-
-Generation selector prototype (not runtime support)
----------------------------------------------------
-LibraGpuTopologyPublishPrototypeVerification.Run checks synthetic receipts,
-failure and stale selector cases, including recycled-descriptor invalid.
-The exhausted report case uses synthetic ready receipts: the real candidate
-rejects the terminal source generation. LibraGpuTopologyCommitCandidateVerification
-also submits the prepare/candidate/publish test chain, but its particle receipt
-is synthetic. These changes have not been compiled or run; they do not prove
-real particle staging, engine barrier correctness or generation-gated draws.
-
 Sprite editor particle animations and normal camera submission
 ------------------------------------------------------------
 Generate a new absolute fixture directory with the editor smoke runner's
@@ -376,19 +350,6 @@ Int32 native interop in Unity 7:
   Unity 7000.0.0a16 passed the compiler-produced Int32 arithmetic and explicit
   conversion contracts, error results, and signed Group-boundary output.
   This exercises the editor's native plugin, not player or IL2CPP deployment.
-
-GPU topology particle stage prototype (unrun):
-  LibraGpuTopologyParticleStageVerification.Run is a test-only GPU readback
-  check. In a dedicated project import the generated Emitter.compute and
-  Emitter.json from the existing GPU fixture into
-  Assets/LibraFXGPUValidation/Fixtures/ or Assets/Fixtures/. The spawn fixture
-  must have no resources, custom float buffer, or emitter matrix bindings.
-  Run the method only after the user builds and authorizes a dedicated Unity
-  Editor/GPU session. It dispatches the generated spawn shader against an
-  inactive particle buffer, then validates the stage receipt and selector;
-  identity, plans and descriptors are synthetic. It does not exercise runtime
-  playback, rendering, production barriers or retirement. No result or Unity
-  version has yet been established for this check.
 
 Single-payload resource owner refactor (unrun):
   Existing LibraGpuVerification and LibraGpuMathNoiseVerification diagnostic
