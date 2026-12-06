@@ -188,6 +188,7 @@ public static class TopologyLayer
     /// </summary>
     public static GraphSnapshot Migrate(GraphSnapshot root)
     {
+        root = MigrateParticleDrafts(root);
         if (!HasWiredDraw(root)) return root;
         var names = new Dictionary<Guid, string>(); // producer id → topology/source name
         var used = new HashSet<string>(Names(root), StringComparer.Ordinal);
@@ -218,6 +219,152 @@ public static class TopologyLayer
         }
         var updated = container with { ChildGraph = graph with { Nodes = nodes, Connections = connections } };
         return migrated with { Nodes = migrated.Nodes.Select(node => node.Id == container.Id ? updated : node).ToArray() };
+    }
+
+    // ---- W3-2: the experimental per-system CPU ribbon (topology draft + bound sprite renderer) ----
+
+    public const string MigratedRibbonTexture = "/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture";
+
+    private sealed record DraftRoute(string Name, GraphNodeSnapshot Rule);
+
+    /// <summary>
+    /// A CPU particle system's Trail / Chain draft becomes a Source name, Source → Trail/Chain →
+    /// Output in the Topology graph and a Ribbon Draw ◆ next to the system; its bound ribbon
+    /// renderer is removed. Other draft modes (Spatial, ShortestPath, diagnostics) are dropped.
+    /// </summary>
+    public static GraphSnapshot MigrateParticleDrafts(GraphSnapshot root)
+    {
+        if (!HasCpuDraft(root)) return root;
+        var used = new HashSet<string>(Names(root), StringComparer.Ordinal);
+        foreach (var name in AllProducerNames(root)) used.Add(name);
+        var routes = new List<DraftRoute>();
+        var topologyNames = new HashSet<string>(Names(root), StringComparer.Ordinal);
+        var migrated = MigrateDraftScope(root, routes, used, topologyNames);
+        if (routes.Count == 0) return migrated;
+        if (GraphLayers.Find(migrated, GraphLayer.Topology) is not { } container)
+        {
+            var layer = GraphNodeDefinition.Find(GraphLayers.TopologyKind)!;
+            container = new GraphNodeSnapshot(StableId("topology-layer"), layer.Kind, layer.Name, 0, 0, layer.PortType, layer.PortCategory,
+                ChildGraph: new GraphSnapshot([], []));
+            migrated = migrated with { Nodes = [.. migrated.Nodes, container] };
+        }
+        var graph = container.ChildGraph ?? new GraphSnapshot([], []);
+        var nodes = graph.Nodes.ToList();
+        var connections = graph.Connections.ToList();
+        var row = nodes.Count / 2;
+        foreach (var route in routes)
+        {
+            var source = Create(SourceKind, StableId("draft-source:" + route.Name), 0, row * 160, (SourceParameter, route.Name));
+            var rule = route.Rule with { X = 260, Y = row * 160 };
+            var output = Create(OutputKind, StableId("draft-output:" + route.Name), 520, row * 160, (OutputParameter, route.Name));
+            nodes.AddRange([source, rule, output]);
+            connections.Add(new GraphConnectionSnapshot(source.Id, rule.Id, DrawPort));
+            connections.Add(new GraphConnectionSnapshot(rule.Id, output.Id, DrawPort));
+            row++;
+        }
+        var updated = container with { ChildGraph = graph with { Nodes = nodes, Connections = connections } };
+        return migrated with { Nodes = migrated.Nodes.Select(node => node.Id == container.Id ? updated : node).ToArray() };
+    }
+
+    public static bool HasCpuDraft(GraphSnapshot scope) => scope.Nodes.Any(node =>
+        CpuParticleSchema.IsContainer(node.Kind) && node.Parameters?.Any(parameter =>
+            parameter.Id is ParticleTopology.ParameterId or ParticleTopologyGraph.ParameterId &&
+            parameter.Value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)) == true ||
+        DraftScope(node) && node.ChildGraph is { } child && HasCpuDraft(child));
+
+    // Drafts migrate in the document and its Spawnable Groups; group assets keep their own contents.
+    private static bool DraftScope(GraphNodeSnapshot node) =>
+        node.GroupAsset is null && !GraphLayers.IsLayer(node.Kind) && !CpuParticleSchema.IsContainer(node.Kind);
+
+    private static GraphSnapshot MigrateDraftScope(GraphSnapshot scope, List<DraftRoute> routes, HashSet<string> used,
+        HashSet<string> topologyNames)
+    {
+        var nodes = scope.Nodes.Select(node => DraftScope(node) && node.ChildGraph is { } child
+            ? node with { ChildGraph = MigrateDraftScope(child, routes, used, topologyNames) } : node).ToList();
+        var connections = scope.Connections.ToList();
+        foreach (var system in nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)).ToArray())
+        {
+            ParticleTopologySettings? draft;
+            try { draft = ParticleTopology.Read(system.Parameters); }
+            catch (InvalidDataException) { draft = null; }
+            var rest = (system.Parameters ?? []).Where(parameter => parameter.Id is not (ParticleTopology.ParameterId or ParticleTopologyGraph.ParameterId)).ToList();
+            var child = system.ChildGraph;
+            if (draft is { Topology: ParticleTopologyMode.Trail or ParticleTopologyMode.Chain } && child is not null)
+            {
+                var name = Text(system, ProducerParameter);
+                if (name.Length == 0)
+                {
+                    var stem = string.IsNullOrWhiteSpace(system.Name) ? "Particles" : system.Name.Trim();
+                    name = stem;
+                    for (var index = 2; used.Contains(name); index++) name = $"{stem} {index}";
+                    used.Add(name);
+                    rest = [.. rest.Where(parameter => parameter.Id != ProducerParameter),
+                        new NodeParameterSnapshot(ProducerParameter, "string", JsonSerializer.SerializeToElement(name))];
+                }
+                // The renderer bound to the draft drew the ribbon; Ribbon Draw replaces it.
+                var bound = child.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind) && draft.TopologyId != Guid.Empty &&
+                    ParticleTopology.ReadRendererTopologyId(node.Parameters) == draft.TopologyId).Select(node => node.Id).ToHashSet();
+                if (draft.RibbonRendererId is { } rendererId) bound.Add(rendererId);
+                child = child with
+                {
+                    Nodes = child.Nodes.Where(node => !bound.Contains(node.Id)).ToArray(),
+                    Connections = child.Connections.Where(edge => !bound.Contains(edge.SourceNodeId) && !bound.Contains(edge.TargetNodeId)).ToArray()
+                };
+                var topologyName = name;
+                for (var index = 2; !topologyNames.Add(topologyName); index++) topologyName = $"{name} {index}";
+                routes.Add(new DraftRoute(topologyName, DraftRule(draft, topologyName)));
+                nodes.Add(DraftDraw(draft, topologyName, system));
+            }
+            // Renderers keep no topology binding.
+            child = child is null ? null : child with { Nodes = child.Nodes.Select(node =>
+                node.Parameters?.Any(parameter => parameter.Id == ParticleTopology.RendererTopologyParameterId) == true
+                    ? node with { Parameters = node.Parameters.Where(parameter => parameter.Id != ParticleTopology.RendererTopologyParameterId).ToArray() }
+                    : node).ToArray() };
+            nodes[nodes.FindIndex(node => node.Id == system.Id)] = system with { Parameters = rest.Count == 0 ? null : rest, ChildGraph = child };
+        }
+        // The experimental shared ribbon/sprite role nodes go with the drafts.
+        var roles = nodes.Where(node => node.Kind.Value == "CpuRibbonSpriteRoles").Select(node => node.Id).ToHashSet();
+        if (roles.Count > 0)
+        {
+            nodes = nodes.Where(node => !roles.Contains(node.Id)).ToList();
+            connections = connections.Where(edge => !roles.Contains(edge.SourceNodeId) && !roles.Contains(edge.TargetNodeId)).ToList();
+        }
+        return scope with { Nodes = nodes, Connections = connections };
+    }
+
+    private static GraphNodeSnapshot DraftRule(ParticleTopologySettings draft, string name)
+    {
+        var subdivisions = draft.CurveSettings is { Enabled: true } curve ? Math.Clamp(curve.Subdivisions, 1, 16) : 1;
+        var (headWidth, tailWidth) = draft.WidthCurve is { Keys.Count: > 0 } widths
+            ? (FCurve.Evaluate(widths, 0), FCurve.Evaluate(widths, 1)) : (1d, 1d);
+        var taper = headWidth > 0 ? Math.Clamp(tailWidth / headWidth, 0, 1e6) : 1;
+        if (draft.Topology == ParticleTopologyMode.Trail)
+        {
+            var trail = draft.TrailSettings ?? CpuRibbonTrailSettings.Default;
+            return Create(TrailKind, StableId("draft-rule:" + name), 0, 0,
+                ("points", "int", Math.Clamp(trail.MaxPoints, 2, 4096)), ("maxAge", "float", 1.0),
+                ("tailWidth", "float", taper), ("tailAlpha", "float", 1.0), ("minDistance", "float", trail.MinDistance),
+                ("smoothing", "int", subdivisions));
+        }
+        return Create(ChainKind, StableId("draft-rule:" + name), 0, 0,
+            ("maxSegment", "float", 0.0), ("tailWidth", "float", taper), ("tailAlpha", "float", 1.0), ("smoothing", "int", subdivisions));
+    }
+
+    private static GraphNodeSnapshot DraftDraw(ParticleTopologySettings draft, string name, GraphNodeSnapshot system)
+    {
+        var tile = draft.UvSettings is { Mode: ParticleRibbonUvMode.Tile } uv ? uv.TileLength : 0;
+        return Create(DrawKind, StableId("draft-draw:" + name), system.X + 320, system.Y,
+            (DrawParameter, "string", name), ("assetPath", "string", MigratedRibbonTexture),
+            ("width", "float", Math.Max(0, draft.Width)), ("crossRibbon", "bool", draft.Ribbon == ParticleRibbonMode.Cross),
+            ("repeat", "bool", tile > 0), ("repeatLength", "float", tile > 0 ? tile : 1.0));
+    }
+
+    private static GraphNodeSnapshot Create(GraphNodeKind kind, Guid id, double x, double y, params (string Id, string Type, object Value)[] parameters)
+    {
+        var definition = GraphNodeDefinition.Find(kind) ?? throw new InvalidDataException($"Node definition '{kind.Value}' is missing.");
+        return new GraphNodeSnapshot(id, definition.Kind, definition.Name, x, y, definition.PortType, definition.PortCategory,
+            Parameters: parameters.Select(parameter => new NodeParameterSnapshot(parameter.Id, parameter.Type,
+                JsonSerializer.SerializeToElement(parameter.Value))).ToArray());
     }
 
     private static bool HasWiredDraw(GraphSnapshot scope) =>

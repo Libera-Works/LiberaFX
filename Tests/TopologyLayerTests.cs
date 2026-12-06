@@ -17,6 +17,7 @@ public static class TopologyLayerTests
         VerifyMigration();
         VerifyWorkspace();
         VerifyParticles();
+        VerifyDraftMigration();
         Console.WriteLine("Topology: ◆ names, lowering, errors, migration of wired files, save/load, Add Node and particle Trail/Chain passed.");
     }
 
@@ -178,6 +179,50 @@ public static class TopologyLayerTests
             [new(source.Id, chain.Id, TopologyLayer.DrawPort), new(chain.Id, output.Id, TopologyLayer.DrawPort)]) };
         Reject(() => EffectBinary.Compile(named with { Nodes = named.Nodes.Select(node => node.Id == container.Id ? ruled : node).ToArray() }),
             "already lines");
+    }
+
+    private static void VerifyDraftMigration()
+    {
+        // An experimental CPU ribbon: a Trail draft on the system and a sprite renderer bound to it.
+        var fountain = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");
+        var system = fountain.Nodes.First(node => TopologyLayer.IsParticleProducer(node.Kind));
+        var topologyId = Guid.Parse("8f0c1a52-2a8e-4b0e-9f5c-7d4f3a1b2c3d");
+        var draft = new ParticleTopologySettings(ParticleTopology.TrailVersion, ParticleTopologyMode.Trail, ParticleRibbonMode.Cross, 2)
+        {
+            TopologyId = topologyId,
+            TrailSettings = CpuRibbonTrailSettings.Default with { MaxPoints = 20, MinDistance = 0.25 },
+        };
+        var definition = GraphNodeDefinition.Find(new GraphNodeKind("CpuParticleSpriteDraw"))!;
+        var bound = new GraphNodeSnapshot(Guid.Parse("2b6d9c1e-5f3a-4d7b-8e2c-1a9f0b3c4d5e"), definition.Kind, definition.Name, 0, 0,
+            definition.PortType, definition.PortCategory, Parameters: [new(ParticleTopology.RendererTopologyParameterId, "string",
+                JsonSerializer.SerializeToElement(topologyId.ToString("D")))]);
+        var legacy = fountain with { Nodes = fountain.Nodes.Select(node => node.Id != system.Id ? node : node with
+        {
+            Parameters = [.. (node.Parameters ?? []).Where(parameter => parameter.Id != TopologyLayer.ProducerParameter),
+                new NodeParameterSnapshot(ParticleTopology.ParameterId, ParticleTopology.ParameterType, ParticleTopology.Encode(draft))],
+            ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, bound] }
+        }).ToArray() };
+        Require(TopologyLayer.HasCpuDraft(legacy), "The test graph carries a draft.");
+        var migrated = TopologyLayer.Migrate(legacy);
+        Require(!TopologyLayer.HasCpuDraft(migrated), "Migration removes CPU topology drafts.");
+        Require(TopologyLayer.Migrate(migrated) == migrated || !TopologyLayer.HasCpuDraft(TopologyLayer.Migrate(migrated)), "Migration is idempotent.");
+        var newSystem = migrated.Nodes.Single(node => node.Id == system.Id);
+        var name = TopologyLayer.Text(newSystem, TopologyLayer.ProducerParameter);
+        Require(name.Length > 0 && newSystem.ChildGraph!.Nodes.All(node => node.Id != bound.Id),
+            "The system gets a Source name and loses its bound ribbon renderer.");
+        var draw = migrated.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
+        Require(TopologyLayer.Text(draw, TopologyLayer.DrawParameter) == name, "Ribbon Draw names the migrated topology.");
+        var layer = GraphLayers.Find(migrated, GraphLayer.Topology)!.ChildGraph!;
+        var rule = layer.Nodes.Single(node => node.Kind == TopologyLayer.TrailKind);
+        Require(rule.Parameters!.Single(parameter => parameter.Id == "points").Value.GetInt32() == 20 &&
+                rule.Parameters!.Single(parameter => parameter.Id == "minDistance").Value.GetDouble() == 0.25 &&
+                rule.Parameters!.Single(parameter => parameter.Id == "smoothing").Value.GetInt32() == 1,
+            "The Trail keeps the draft's points and spacing (Trail drafts never saved curve settings).");
+        var ribbon = RibbonNode(migrated).GetProperty("ribbon");
+        Require(ribbon.GetProperty("sourceKind").GetString() == "particles" && ribbon.GetProperty("sourceNodeId").GetGuid() == system.Id &&
+                ribbon.GetProperty("topology").GetProperty("trailPoints").GetInt32() == 20,
+            "The migrated effect draws the system's Trail with Ribbon Draw.");
+        SpawnableGroupPackage.Compile(migrated);
     }
 
     /// <summary>Unreal fixtures (Libra.Runtime.TopologyRibbon): the fountain alone, with a particle Trail and with a Chain.</summary>
