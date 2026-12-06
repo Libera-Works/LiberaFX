@@ -183,8 +183,18 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLibraRibbonDefinition& output) 
             return false;
         }
         maxParticles = static_cast<int32>(particleLimit);
+        auto tailWidth = 1.0, tailAlpha = 1.0, minDistance = 0.0;
+        auto subdivisions = 1;
+        if (!(*topology)->TryGetNumberField(TEXT("tailWidth"), tailWidth) || !finiteFloat(tailWidth) ||
+            !(*topology)->TryGetNumberField(TEXT("tailAlpha"), tailAlpha) || !finiteFloat(tailAlpha) ||
+            !(*topology)->TryGetNumberField(TEXT("minDistance"), minDistance) || !finiteFloat(minDistance) ||
+            !integer(*topology, TEXT("subdivisions"), subdivisions))
+        {
+            return false;
+        }
         definition.topology = {static_cast<uint32_t>(rule == TEXT("trail") ? LIBRA_RIBBON_TOPOLOGY_TRAIL : LIBRA_RIBBON_TOPOLOGY_CHAIN),
-            static_cast<uint32>(trailPoints), trailAge, static_cast<float>(maxSegment), static_cast<uint32>(maxParticles)};
+            static_cast<uint32>(trailPoints), trailAge, static_cast<float>(maxSegment), static_cast<uint32>(maxParticles),
+            static_cast<float>(tailWidth), static_cast<float>(tailAlpha), static_cast<float>(minDistance), static_cast<uint32>(subdivisions)};
     }
     definition.capacity = static_cast<uint32>(capacity);
     definition.maxAge = age;

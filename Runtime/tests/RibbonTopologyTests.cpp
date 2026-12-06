@@ -47,7 +47,7 @@ auto generate(LibraRibbonTopologyHandle topology, float widthScale = 1, uint32_t
 
 void chain()
 {
-    auto desc = LibraRibbonTopologyDesc{LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 16};
+    auto desc = LibraRibbonTopologyDesc{LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 16, 1, 1, 0, 1};
     auto topology = LibraRibbonTopologyHandle{};
     assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_OK && topology);
     // Out of order input is joined in spawn (id) order.
@@ -81,7 +81,7 @@ void chain()
 
 void trail()
 {
-    auto desc = LibraRibbonTopologyDesc{LIBRA_RIBBON_TOPOLOGY_TRAIL, 3, 1.0, 0, 8};
+    auto desc = LibraRibbonTopologyDesc{LIBRA_RIBBON_TOPOLOGY_TRAIL, 3, 1.0, 0, 8, 1, 1, 0, 1};
     auto topology = LibraRibbonTopologyHandle{};
     assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_OK);
     auto a = particle(1, 0), b = particle(2, 0, 5);
@@ -121,18 +121,60 @@ void trail()
     libra_ribbon_topology_destroy(topology);
 }
 
+void style()
+{
+    // Taper: the tail (oldest particle) is thin and transparent, the head keeps full width.
+    auto desc = LibraRibbonTopologyDesc{LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 16, 0, 0, 0, 1};
+    auto topology = LibraRibbonTopologyHandle{};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_OK);
+    const LibraCpuParticleSnapshot line[] = {particle(1, 0), particle(2, 1), particle(3, 2)};
+    assert(libra_ribbon_topology_update(topology, 0, line, 3) == LIBRA_OK);
+    auto mesh = generate(topology);
+    assert(mesh.vertices[0].a == 0 && std::abs(mesh.vertices[0].y) < 1e-6f); // tail: zero width, zero alpha
+    assert(std::abs(mesh.vertices[2].a - 0.5f) < 1e-6f && std::abs(std::abs(mesh.vertices[2].y) - 0.25f) < 1e-6f);
+    assert(mesh.vertices[4].a == 1 && std::abs(std::abs(mesh.vertices[4].y) - 0.5f) < 1e-6f); // head
+    libra_ribbon_topology_destroy(topology);
+    // Subdivisions: 3 points with 4 subdivisions -> 9 points.
+    desc = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 16, 1, 1, 0, 4};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_OK);
+    const LibraCpuParticleSnapshot bend[] = {particle(1, 0), particle(2, 1, 1), particle(3, 2)};
+    assert(libra_ribbon_topology_update(topology, 0, bend, 3) == LIBRA_OK);
+    mesh = generate(topology);
+    assert(mesh.vertices.size() == 18 && mesh.vertices[8].x == 1); // passes through the middle particle
+    libra_ribbon_topology_destroy(topology);
+    // minDistance: small moves drag the head instead of adding points.
+    desc = {LIBRA_RIBBON_TOPOLOGY_TRAIL, 8, 10, 0, 4, 1, 1, 1, 1};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_OK);
+    auto p = particle(1, 0);
+    for (auto step = 0; step < 6; ++step)
+    {
+        p.position[0] = step * 0.4;
+        assert(libra_ribbon_topology_update(topology, step * 0.1, &p, 1) == LIBRA_OK);
+    }
+    // x: 0 kept; 0.4 head -> 0.8 head (< 1 from 0) -> 1.2 appended; 1.6 head (< 1 from 1.2) -> 2.0 head.
+    mesh = generate(topology);
+    assert(mesh.vertices.size() == 6 && mesh.vertices[4].x == 2.0f);
+    libra_ribbon_topology_destroy(topology);
+}
+
 void validation()
 {
     auto topology = LibraRibbonTopologyHandle{};
-    auto desc = LibraRibbonTopologyDesc{LIBRA_RIBBON_TOPOLOGY_TRAIL, 1, 1.0, 0, 8};
+    auto desc = LibraRibbonTopologyDesc{LIBRA_RIBBON_TOPOLOGY_TRAIL, 1, 1.0, 0, 8, 1, 1, 0, 1};
     assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT && !topology);
-    desc = {LIBRA_RIBBON_TOPOLOGY_TRAIL, 4, 0, 0, 8};
+    desc = {LIBRA_RIBBON_TOPOLOGY_TRAIL, 4, 0, 0, 8, 1, 1, 0, 1};
     assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
-    desc = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, -1, 8};
+    desc = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, -1, 8, 1, 1, 0, 1};
     assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
-    desc = {2, 0, 0, 0, 8};
+    desc = {2, 0, 0, 0, 8, 1, 1, 0, 1};
     assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
-    desc = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 0};
+    desc = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 0, 1, 1, 0, 1};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
+    desc = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 8, 1, 2, 0, 1};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
+    desc = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 8, 1, 1, 0, 0};
+    assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
+    desc = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 8, 1, 1, 0.5f, 1};
     assert(libra_ribbon_topology_create(&desc, &topology) == LIBRA_INVALID_ARGUMENT);
     assert(libra_ribbon_topology_update(nullptr, 0, nullptr, 0) == LIBRA_INVALID_HANDLE);
     libra_ribbon_topology_destroy(nullptr);
@@ -144,6 +186,7 @@ int main()
 {
     chain();
     trail();
+    style();
     validation();
     return 0;
 }

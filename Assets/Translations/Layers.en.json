@@ -38,6 +38,10 @@
   "Topology.TrailPoints": "Points per trail",
   "Topology.TrailAge": "Length (seconds)",
   "Topology.MaxSegment": "Break longer than",
-  "Topology.Help.Trail": "Each particle leaves a trail of its recent positions. When a particle dies its trail shrinks until it is gone. Use with a CPU particle system as the Source.",
-  "Topology.Help.Chain": "Joins the live particles in the order they were born, like a string of beads. Break longer than splits the line where neighbours are farther apart (0 never splits). Use with a CPU particle system as the Source."
+  "Topology.Help.Trail": "Each particle leaves a trail of its recent positions; it gets thinner and fainter toward the tail (Width / Opacity at the tail, 1 keeps it constant). When a particle dies its trail shrinks until it is gone. Point spacing adds a point only after the particle moved that far; Smoothing curves the trail. Use with a CPU particle system as the Source.",
+  "Topology.Help.Chain": "Joins the live particles in the order they were born, like a string of beads. Break longer than splits the line where neighbours are farther apart (0 never splits). Use with a CPU particle system as the Source.",
+  "Topology.TailWidth": "Width at the tail",
+  "Topology.TailAlpha": "Opacity at the tail",
+  "Topology.MinDistance": "Point spacing",
+  "Topology.Smoothing": "Smoothing"
 }

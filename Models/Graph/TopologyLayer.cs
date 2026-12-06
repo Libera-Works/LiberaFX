@@ -35,7 +35,8 @@ public static class TopologyLayer
     public sealed record Route(string SourceName, GraphNodeSnapshot? Rule);
 
     /// <summary>What a Ribbon Draw of a particle source sends to the engine (render config ribbon.topology).</summary>
-    public sealed record ParticleRoute(Guid System, string Rule, int TrailPoints, double MaxAge, double MaxSegment, int MaxParticles)
+    public sealed record ParticleRoute(Guid System, string Rule, int TrailPoints, double MaxAge, double MaxSegment, int MaxParticles,
+        double TailWidth = 1, double TailAlpha = 1, double MinDistance = 0, int Subdivisions = 1)
     {
         private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
         public string Encode() => JsonSerializer.Serialize(this, Options);
@@ -153,18 +154,27 @@ public static class TopologyLayer
         var capacity = Number(system, "capacity", 1024);
         if (capacity is < 1 or > 65536 || capacity != Math.Floor(capacity))
             throw new InvalidDataException($"Topology '{name}': a ribbon of particles supports systems with a capacity of 1 to 65536.");
-        if (rule.Kind == TrailKind)
+        var trailRule = rule.Kind == TrailKind;
+        var tailWidth = Number(rule, "tailWidth", trailRule ? 0 : 1);
+        var tailAlpha = Number(rule, "tailAlpha", trailRule ? 0 : 1);
+        var smoothing = Number(rule, "smoothing", 1);
+        if (!double.IsFinite(tailWidth) || tailWidth is < 0 or > 1e6 || !double.IsFinite(tailAlpha) || tailAlpha is < 0 or > 1 ||
+            smoothing is < 1 or > 16 || smoothing != Math.Floor(smoothing))
+            throw new InvalidDataException($"The {rule.Name} of topology '{name}' needs a tail width of 0 or more, a tail opacity of 0 to 1 and smoothing 1 to 16.");
+        if (trailRule)
         {
             var points = Number(rule, "points", 32);
             var age = Number(rule, "maxAge", 0.5);
-            if (points is < 2 or > 4096 || points != Math.Floor(points) || !double.IsFinite(age) || age <= 0 || age > 1e6)
-                throw new InvalidDataException($"The Trail of topology '{name}' needs 2 to 4096 points and a positive length.");
-            return new ParticleRoute(system.Id, "trail", (int)points, age, 0, (int)capacity);
+            var spacing = Number(rule, "minDistance", 0);
+            if (points is < 2 or > 4096 || points != Math.Floor(points) || !double.IsFinite(age) || age <= 0 || age > 1e6 ||
+                !double.IsFinite(spacing) || spacing is < 0 or > 1e6)
+                throw new InvalidDataException($"The Trail of topology '{name}' needs 2 to 4096 points, a positive length and a point spacing of 0 or more.");
+            return new ParticleRoute(system.Id, "trail", (int)points, age, 0, (int)capacity, tailWidth, tailAlpha, spacing, (int)smoothing);
         }
         var segment = Number(rule, "maxSegment", 0);
         if (!double.IsFinite(segment) || segment < 0 || segment > 1e15)
             throw new InvalidDataException($"The Chain of topology '{name}' needs a nonnegative break distance.");
-        return new ParticleRoute(system.Id, "chain", 0, 0, segment, (int)capacity);
+        return new ParticleRoute(system.Id, "chain", 0, 0, segment, (int)capacity, tailWidth, tailAlpha, 0, (int)smoothing);
     }
 
     private static double Number(GraphNodeSnapshot node, string id, double fallback) =>

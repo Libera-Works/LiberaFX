@@ -89,7 +89,11 @@ LIBRA_RIBBON_API LibraResult LIBRA_INTEROP_CALL libra_ribbon_history_copy(
        (trailPoints per particle, maxAge seconds). A particle that dies stops
        adding points and its trail shrinks until it is gone.
    Width is the particle size x, color the particle color; generate multiplies
-   them by widthScale and tint. A handle is used from one thread at a time. */
+   them by widthScale and tint. Along each strip (head 0 = newest particle or
+   position, tail 1) width and alpha are multiplied by lerp(1, tailWidth, along)
+   and lerp(1, tailAlpha, along). Trail adds a point only after the particle
+   moved minDistance (the head follows it in between). subdivisions > 1 inserts
+   Catmull-Rom points between neighbours. A handle is used from one thread at a time. */
 typedef struct LibraRibbonTopology* LibraRibbonTopologyHandle;
 #pragma pack(push, 8)
 typedef struct LibraRibbonTopologyDesc {
@@ -98,6 +102,10 @@ typedef struct LibraRibbonTopologyDesc {
     double maxAge;          /* trail: finite > 0 seconds; chain: 0 */
     float maxSegment;       /* chain: finite >= 0; trail: 0 */
     uint32_t maxParticles;  /* 1..65536: more live particles is an error */
+    float tailWidth;        /* 0..1e6 width multiplier at the tail (1: constant) */
+    float tailAlpha;        /* 0..1 alpha multiplier at the tail (1: constant) */
+    float minDistance;      /* trail: 0..1e6; chain: 0 */
+    uint32_t subdivisions;  /* 1..16 (1: straight segments) */
 } LibraRibbonTopologyDesc;
 #pragma pack(pop)
 enum { LIBRA_RIBBON_TOPOLOGY_CHAIN = 0, LIBRA_RIBBON_TOPOLOGY_TRAIL = 1, LIBRA_RIBBON_TOPOLOGY_MAX_PARTICLES = 65536 };

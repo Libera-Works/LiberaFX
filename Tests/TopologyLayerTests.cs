@@ -159,6 +159,8 @@ public static class TopologyLayerTests
         Require(topology.GetProperty("rule").GetString() == "trail" && topology.GetProperty("trailPoints").GetInt32() == 24 &&
                 topology.GetProperty("maxAge").GetDouble() == 0.75 && topology.GetProperty("maxParticles").GetInt32() > 0,
             "The Trail settings reach the engine.");
+        Require(topology.GetProperty("tailWidth").GetDouble() == 0 && topology.GetProperty("tailAlpha").GetDouble() == 0 &&
+                topology.GetProperty("subdivisions").GetInt32() == 1, "A Trail is thin and faint at its tail by default.");
         var chain = Node(TopologyLayer.ChainKind, new NodeParameterSnapshot("maxSegment", "float", JsonSerializer.SerializeToElement(2.5)));
         topology = RibbonNode(Particles(chain)).GetProperty("ribbon").GetProperty("topology");
         Require(topology.GetProperty("rule").GetString() == "chain" && topology.GetProperty("maxSegment").GetDouble() == 2.5,

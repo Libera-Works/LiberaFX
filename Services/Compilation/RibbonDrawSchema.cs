@@ -305,7 +305,9 @@ public static class RibbonDrawSchema
                 topology = new
                 {
                     rule = particles.Rule, trailPoints = particles.TrailPoints, maxAge = particles.MaxAge,
-                    maxSegment = particles.MaxSegment, maxParticles = particles.MaxParticles
+                    maxSegment = particles.MaxSegment, maxParticles = particles.MaxParticles,
+                    tailWidth = particles.TailWidth, tailAlpha = particles.TailAlpha,
+                    minDistance = particles.MinDistance, subdivisions = particles.Subdivisions
                 }
             };
         return new { nodeId = node.Id, kind = "ribbon", assetPath = path,

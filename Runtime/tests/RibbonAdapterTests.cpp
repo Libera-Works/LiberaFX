@@ -62,7 +62,7 @@ int main()
         auto particles = Definition{};
         particles.source[15] = 9;
         particles.particles = true;
-        particles.topology = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 300};
+        particles.topology = {LIBRA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 300, 1, 1, 0, 1};
         particles.options = {0, 0, 0, 1, 0, 0, 0, 0, 1};
         particles.inputs = {{"width", {}, {2, 0, 0, 0}, 1, 0, false}, {"tint", {}, {1, 1, 1, 0.5}, 4, 0, false}};
         assert(validate(particles));

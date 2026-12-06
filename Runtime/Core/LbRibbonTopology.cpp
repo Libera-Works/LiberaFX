@@ -14,7 +14,9 @@
 struct LibraRibbonTopology final {
     LibraRibbonTopologyDesc desc{};
     struct Trail final {
-        std::vector<LibraRibbonTimedPoint> points; // oldest first
+        std::vector<LibraRibbonTimedPoint> points; // committed, oldest first
+        LibraRibbonTimedPoint head{};              // the particle now, until it moves minDistance
+        bool hasHead = false;
         bool alive = false;
     };
     std::map<std::uint64_t, Trail> trails; // ordered: strips come out in a stable order
@@ -65,6 +67,56 @@ void addStrip(LibraRibbonTopology& topology, const LibraRibbonPoint* points, std
     }
 }
 
+auto lerp(double a, double b, double t) -> double { return a + (b - a) * t; }
+
+// Catmull-Rom points between neighbours, then the taper along the strip (head = last point).
+void addStyledStrip(LibraRibbonTopology& topology, const std::vector<LibraRibbonPoint>& input)
+{
+    if (input.size() < 2) return;
+    const auto& desc = topology.desc;
+    auto points = std::vector<LibraRibbonPoint>{};
+    if (desc.subdivisions > 1)
+    {
+        points.reserve((input.size() - 1) * desc.subdivisions + 1);
+        for (auto index = std::size_t{}; index + 1 < input.size(); ++index)
+        {
+            const auto& p0 = input[index ? index - 1 : 0];
+            const auto& p1 = input[index];
+            const auto& p2 = input[index + 1];
+            const auto& p3 = input[index + 2 < input.size() ? index + 2 : index + 1];
+            for (auto step = 0u; step < desc.subdivisions; ++step)
+            {
+                const auto t = static_cast<double>(step) / desc.subdivisions;
+                const auto t2 = t * t, t3 = t2 * t;
+                auto spline = [&](float a, float b, float c, float d) {
+                    return static_cast<float>(0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3));
+                };
+                auto mix = [&](float a, float b) { return static_cast<float>(lerp(a, b, t)); };
+                points.push_back({spline(p0.x, p1.x, p2.x, p3.x), spline(p0.y, p1.y, p2.y, p3.y), spline(p0.z, p1.z, p2.z, p3.z),
+                    mix(p1.width, p2.width), mix(p1.r, p2.r), mix(p1.g, p2.g), mix(p1.b, p2.b), mix(p1.a, p2.a)});
+            }
+        }
+        points.push_back(input.back());
+    }
+    else points = input;
+    if (desc.tailWidth != 1 || desc.tailAlpha != 1)
+    {
+        auto lengths = std::vector<double>(points.size());
+        for (auto index = points.size() - 1; index-- > 0;)
+            lengths[index] = lengths[index + 1] + distance(points[index], points[index + 1]);
+        const auto total = lengths.front();
+        for (auto index = std::size_t{}; index < points.size(); ++index)
+        {
+            // along: head (last point) 0 -> tail (first point) 1; without length, by index.
+            const auto along = total > 0 ? lengths[index] / total
+                : 1.0 - static_cast<double>(index) / static_cast<double>(points.size() - 1);
+            points[index].width = static_cast<float>(points[index].width * lerp(1, desc.tailWidth, along));
+            points[index].a = static_cast<float>(points[index].a * lerp(1, desc.tailAlpha, along));
+        }
+    }
+    addStrip(topology, points.data(), points.size());
+}
+
 void rebuildChain(LibraRibbonTopology& topology, std::vector<LibraCpuParticleSnapshot> ordered)
 {
     std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
@@ -75,12 +127,12 @@ void rebuildChain(LibraRibbonTopology& topology, std::vector<LibraCpuParticleSna
         const auto next = point(particle);
         if (!strip.empty() && topology.desc.maxSegment > 0 && distance(strip.back(), next) > topology.desc.maxSegment)
         {
-            addStrip(topology, strip.data(), strip.size());
+            addStyledStrip(topology, strip);
             strip.clear();
         }
         strip.push_back(next);
     }
-    addStrip(topology, strip.data(), strip.size());
+    addStyledStrip(topology, strip);
 }
 
 void rebuildTrails(LibraRibbonTopology& topology)
@@ -90,7 +142,8 @@ void rebuildTrails(LibraRibbonTopology& topology)
     {
         strip.clear();
         for (const auto& timed : pair.second.points) strip.push_back(timed.point);
-        addStrip(topology, strip.data(), strip.size());
+        if (pair.second.hasHead) strip.push_back(pair.second.head.point);
+        addStyledStrip(topology, strip);
     }
 }
 
@@ -104,7 +157,15 @@ void updateTrails(LibraRibbonTopology& topology, double time, const LibraCpuPart
         auto& trail = topology.trails[particles[index].id];
         trail.alive = true;
         const auto next = LibraRibbonTimedPoint{time, point(particles[index])};
+        // The head follows the particle until it is minDistance from the last committed point.
+        trail.hasHead = false;
         if (!trail.points.empty() && trail.points.back().time == time) trail.points.back() = next;
+        else if (!trail.points.empty() && topology.desc.minDistance > 0 &&
+                 distance(trail.points.back().point, next.point) < topology.desc.minDistance)
+        {
+            trail.head = next;
+            trail.hasHead = true;
+        }
         else
         {
             if (trail.points.size() == topology.desc.trailPoints) trail.points.erase(trail.points.begin());
@@ -116,6 +177,7 @@ void updateTrails(LibraRibbonTopology& topology, double time, const LibraCpuPart
         auto& points = it->second.points;
         points.erase(points.begin(), std::find_if(points.begin(), points.end(),
             [cutoff](const LibraRibbonTimedPoint& timed) { return timed.time >= cutoff; }));
+        if (!it->second.alive) it->second.hasHead = false;
         // A dead particle's trail shrinks from its tail until it is gone.
         it = points.empty() && !it->second.alive ? topology.trails.erase(it) : std::next(it);
     }
@@ -123,9 +185,15 @@ void updateTrails(LibraRibbonTopology& topology, double time, const LibraCpuPart
 
 auto validDesc(const LibraRibbonTopologyDesc& desc) -> bool
 {
-    if (desc.maxParticles < 1 || desc.maxParticles > LIBRA_RIBBON_TOPOLOGY_MAX_PARTICLES) return false;
+    if (desc.maxParticles < 1 || desc.maxParticles > LIBRA_RIBBON_TOPOLOGY_MAX_PARTICLES ||
+        !std::isfinite(desc.tailWidth) || desc.tailWidth < 0 || desc.tailWidth > 1e6 ||
+        !std::isfinite(desc.tailAlpha) || desc.tailAlpha < 0 || desc.tailAlpha > 1 ||
+        !std::isfinite(desc.minDistance) || desc.minDistance < 0 || desc.minDistance > 1e6 ||
+        desc.subdivisions < 1 || desc.subdivisions > 16)
+        return false;
     if (desc.rule == LIBRA_RIBBON_TOPOLOGY_CHAIN)
-        return desc.trailPoints == 0 && desc.maxAge == 0 && std::isfinite(desc.maxSegment) && desc.maxSegment >= 0;
+        return desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 &&
+            std::isfinite(desc.maxSegment) && desc.maxSegment >= 0;
     return desc.rule == LIBRA_RIBBON_TOPOLOGY_TRAIL && desc.trailPoints >= 2 &&
         desc.trailPoints <= LIBRA_RIBBON_MAX_POINTS && std::isfinite(desc.maxAge) && desc.maxAge > 0 &&
         desc.maxAge <= 1e6 && desc.maxSegment == 0;
