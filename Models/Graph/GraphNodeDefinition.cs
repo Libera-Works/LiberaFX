@@ -116,6 +116,8 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c10")] = "WorldFieldCollectParticles",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c11")] = "WorldFieldPublishAttractor",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c12")] = "WorldFieldCollectFields",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c20")] = "TopologySource",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c21")] = "TopologyOutput",
         [Guid.Parse("5bf459b5-77aa-4ec5-a704-cc59df700001")] = "ModelDraw",
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000001")] = "ProceduralModel",
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000002")] = "ProceduralTexture",
@@ -600,7 +602,7 @@ public sealed record GraphNodeDefinition(
                 if (node.Runtime is not null && portCategory == GraphPortCategory.Signal && portType != "Signal")
                     throw new InvalidDataException("Signal input ports must use the Signal type.");
                 inputs.Add(new GraphInputPortDefinition(port.Id!, port.Name, port.PortType, portCategory, defaultValue)
-                    { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced });
+                    { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced, Hidden = port.Hidden });
             }
         }
         List<GraphOutputPortDefinition>? outputs = null;
@@ -634,7 +636,7 @@ public sealed record GraphNodeDefinition(
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
                        "CpuRibbonSpriteRoles" or "RenderOutput" or "Fluid2D" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or
-                       "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields")))
+                       "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "TopologyOutput")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }
         var parameterIds = new HashSet<string>(StringComparer.Ordinal);
@@ -841,6 +843,7 @@ public sealed record GraphNodeDefinition(
         public string? Name { get; set; }
         public string? DisplayNameKey { get; set; }
         public bool Advanced { get; set; }
+        public bool Hidden { get; set; }
         public string? PortType { get; set; }
         public string? Category { get; set; }
         public JsonElement DefaultValue { get; set; }
@@ -900,6 +903,8 @@ public sealed record GraphInputPortDefinition(
     private readonly string? _toolTip;
     public string? DisplayNameKey { get; init; }
     public bool Advanced { get; init; }
+    // Internal wiring the compiler adds (shown only when something is connected, e.g. a legacy file).
+    public bool Hidden { get; init; }
     public string ToolTip { get => _toolTip ?? Name; init => _toolTip = value; }
     public bool HasGroupHeader => !string.IsNullOrEmpty(GroupHeader);
 }

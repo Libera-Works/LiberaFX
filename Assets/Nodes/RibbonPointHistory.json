@@ -16,6 +16,7 @@
     { "id": "color", "name": "Color", "displayNameKey": "Ribbon.Color", "portType": "FloatX4" }
   ],
   "parameters": [
+    { "id": "sourceName", "name": "Source name", "displayNameKey": "Ribbon.SourceName", "type": "string", "defaultValue": "" },
     { "id": "position", "name": "Position", "displayNameKey": "Ribbon.Position", "type": "vector3", "defaultValue": [0, 0, 0] },
     { "id": "width", "name": "Width", "displayNameKey": "Ribbon.Width", "type": "float", "defaultValue": 1 },
     { "id": "color", "name": "Color", "displayNameKey": "Ribbon.Color", "type": "vector4", "defaultValue": [1, 1, 1, 1] },

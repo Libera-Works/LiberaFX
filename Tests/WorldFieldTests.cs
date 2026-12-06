@@ -138,7 +138,7 @@ internal static class WorldFieldTests
         graph.InitializeFromSnapshot(document);
         Require(graph.WorldFieldNames().SequenceEqual(["Ki", "Pull"]), "The workspace lists the Field graph's names: " + string.Join(", ", graph.WorldFieldNames()));
         var entries = LiberaFx.ViewModels.Graph.NodeCatalogViewModel.BuildEntries(graph, null, null)
-            .Where(entry => entry.WorldFieldName is not null).ToArray();
+            .Where(entry => entry.Preset?.Kind == LiberaFx.ViewModels.Graph.NamedNodePreset.Field).ToArray();
         Require(entries.Select(entry => entry.Name).SequenceEqual(["◇ Ki", "◇ Pull"]) && entries.All(entry => !entry.CanCreate),
             "Add Node shows ◇ entries per Field, unavailable outside a CPU stage.");
         try { graph.CreateWorldFieldNode("Missing"); throw new InvalidOperationException("An unknown Field was placed."); }

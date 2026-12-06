@@ -29,5 +29,7 @@
   "Ribbon.Width": "Width",
   "Ribbon.Color": "Color",
   "Ribbon.Capacity": "Capacity",
-  "Ribbon.MaxAge": "Maximum age (seconds)"
+  "Ribbon.MaxAge": "Maximum age (seconds)",
+  "Ribbon.Topology": "Topology",
+  "Ribbon.SourceName": "Source name"
 }

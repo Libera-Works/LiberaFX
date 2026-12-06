@@ -11,7 +11,7 @@ namespace LiberaFx.Services.Project;
 
 public static class ProjectDocumentReader
 {
-    public const int CurrentFormatVersion = 30;
+    public const int CurrentFormatVersion = TopologyLayer.ProjectFormatVersion;
     private static readonly JsonSerializerOptions Options = new()
     {
         Converters = { new JsonStringEnumConverter() }
@@ -59,13 +59,16 @@ public static class ProjectDocumentReader
         if (document.FormatVersion < GraphLayers.ProjectFormatVersion && (GraphLayers.Contains(graph) ||
             document.History?.Entries.Any(e => GraphLayers.Contains(e.State)) == true))
             throw new InvalidDataException("Field and Topology graphs require project format 30 or later.");
-        graph = ParticleEmission.Migrate(graph);
+        if (document.FormatVersion < TopologyLayer.ProjectFormatVersion && (TopologyLayer.Contains(graph) ||
+            document.History?.Entries.Any(e => TopologyLayer.Contains(e.State)) == true))
+            throw new InvalidDataException("Named topologies require project format 31 or later.");
+        graph = TopologyLayer.Migrate(ParticleEmission.Migrate(graph));
         if (document.History is { } savedHistory)
         {
             var migratedEntries = savedHistory.Entries.Select(e =>
             {
                 var state = e.State;
-                var migrated = ParticleEmission.Migrate(state);
+                var migrated = TopologyLayer.Migrate(ParticleEmission.Migrate(state));
                 return ReferenceEquals(state, migrated) ? e : e with { State = migrated };
             }).ToArray();
             var archiveIds = migratedEntries.Where(e => e.ArchiveId is not null).Select(e => e.ArchiveId!.Value).ToHashSet();

@@ -24,6 +24,7 @@
     }
   ],
   "parameters": [
+    { "id": "sourceName", "name": "Source name", "displayNameKey": "Ribbon.SourceName", "type": "string", "defaultValue": "" },
     { "id": "pointData", "name": "Points", "displayNameKey": "Ribbon.PointData", "type": "string", "hidden": true, "defaultValue": "[{\"position\":[0,0,0],\"width\":1,\"color\":[1,1,1,1]},{\"position\":[1,0,0],\"width\":1,\"color\":[1,1,1,1]}]" }
   ]
 }

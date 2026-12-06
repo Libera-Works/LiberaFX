@@ -171,6 +171,12 @@ internal static class Program
             LiberaFx.Tests.RenderGraphTests.Run(args.Length == 2 ? args[1] : null);
             return;
         }
+        if (args is ["--topology"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.TopologyLayerTests.Run();
+            return;
+        }
         if (args is ["--graph-layers"])
         {
             InitializeIsolatedUi();

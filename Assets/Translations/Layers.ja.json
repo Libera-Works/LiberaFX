@@ -24,5 +24,13 @@
   "Field.Help.CollectParticles": "ワールド内のすべての Libra エフェクトから、タグが一致する粒子を毎フレーム集めます。タグは Tags ボタンで選びます。Match で「いずれか」「すべて」「どれも含まない」を選べます。Shape を 1 にすると、各システムの連続する粒子をリボン（軌跡のように）としてつなぎ、Along と Tangent を出します。Effect グラフの World Field ノードでは Field name で参照します。例: クリスタルが Radius 5 以内の Ki タグの粒子を集め、Count で光らせます。",
   "Field.Help.PublishAttractor": "近くのものを引き寄せる点を、選んだタグ付きで公開します。他のエフェクトは Collect Libra Fields で読みます。力は点で Strength、Radius で 0 になります。Offset はエフェクトの原点からの位置です。",
   "Field.Help.CollectFields": "他の Libra エフェクトが公開したフィールドのうち、タグが一致するものを毎フレーム集めます。World Field ノードの Force は引力の合計、Influence は最も強いものです。",
-  "Cpu.Help.WorldField": "このエフェクトの Field グラフにあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libra エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた引力の合計です。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分の粒子を読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、粒子が別のエフェクトへ引き寄せられます。"
+  "Cpu.Help.WorldField": "このエフェクトの Field グラフにあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libra エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた引力の合計です。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分の粒子を読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、粒子が別のエフェクトへ引き寄せられます。",
+  "Topology.Group": "トポロジー",
+  "Editor.Node.TopologySource": "ソース",
+  "Editor.Node.TopologyOutput": "トポロジーの出力",
+  "Topology.SourceName": "ソース名",
+  "Topology.Points": "点",
+  "Topology.Name": "トポロジー名",
+  "Topology.Help.Source": "Effect グラフの点を使います。Ribbon Point List / Ribbon Point History に付けたソース名を入れて、トポロジーの出力につなぎます。",
+  "Topology.Help.Output": "トポロジーに名前を付けます。Effect グラフの Ribbon Draw でこの名前を選ぶと描かれます（ノード追加 ▸ トポロジー ▸ ◆ 名前）。例: ソース「Sword」→ トポロジーの出力「Trail」。"
 }

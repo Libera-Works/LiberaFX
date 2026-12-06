@@ -41,8 +41,9 @@ public partial class GraphEditorView : UserControl
                 position = new Point(80, 80);
             }
             if (TryGetGroupId(e, out var assetId)) graph.CreateGroupAssetNode(assetId, position.X, position.Y);
-            else if (e.DataTransfer.TryGetText() is { } text && text.StartsWith(NodeCatalogEntryViewModel.WorldFieldPrefix, StringComparison.Ordinal))
-                graph.CreateWorldFieldNode(text[NodeCatalogEntryViewModel.WorldFieldPrefix.Length..], position.X, position.Y);
+            else if (e.DataTransfer.TryGetText() is { } text && text.StartsWith(NodeCatalogEntryViewModel.PresetPrefix, StringComparison.Ordinal) &&
+                     NamedNodePreset.Parse(text[NodeCatalogEntryViewModel.PresetPrefix.Length..]) is { } preset)
+                graph.CreatePresetNode(preset, position.X, position.Y);
             else if (TryGetNodeKind(e, out var kind)) graph.CreateNode(kind, position.X, position.Y,
                 e.DataTransfer.TryGetText()?.StartsWith(NodeCatalogEntryViewModel.PolymorphicPrefix, StringComparison.Ordinal) == true);
             else return;

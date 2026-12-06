@@ -232,6 +232,8 @@ Field / Topology の対応範囲は、使っているソースの対応範囲の
   出力: 点（位置・ID・属性・年齢）＋ 線 / 帯 / 面
 ```
 
+点を作るもの（Point List / Point History / パーティクルシステム）は Effect グラフに置いたまま、配線もそこで行う（2026-12-06 決定）。Topology グラフは、それらを **Source 名** で選び（Source ノード）、規則を足し、**Topology Output** で ◆名前を付ける。Effect グラフの Ribbon Draw は ◆名前を選んで描く（World Field が Field を名前で読むのと同じ形）。Topology グラフに値や計算のノードは置かない。
+
 ### 6.2 グラフの種類ごとの制限と、性質の照合
 
 今のトポロジーのグラフ（`Models/Graph/ParticleTopologyGraph.cs`）は持ち主のパーティクルシステムのパラメーターとして保存され、点の出どころは暗黙で「自分」である。ルートでは出どころが複数あるので、ソースのノードを明示する。画面は同じものを使い、置けるノードを制限する。
@@ -464,3 +466,10 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - 近接セット: Collect Libra Particles に Shape（0 点、1 リボン = 各システムの連続する ID をつなぐ）。World Field に Along / Tangent（詳細表示）。Ribbon Field ノードはこれに置き換えて削除。サンプル CpuRibbonGlow はタグ Libra.Trail（Core に追加）とリボン形の Field を使う。テスト: `--cpu-particles`。
   - Unreal: アクターのルートのトランスフォームを毎フレーム渡す。分離した UE 5.7 プロジェクトで `Libra.Runtime.WorldField`（`--world-field-fixtures` で作るクリスタル / オーラ）が .NET と同じ値で通った。ついでに Render Graph のスプライトの CustomPrimitiveData 未設定（Play で assert）を修正。
   - 残り: エディターのプレビューで複数エフェクト（他のエフェクトを代役として置く）、Unity / Godot のワールド行列。
+- W3-1（2026-12-06、エディターとコンパイラーのみ。エンジンに渡す形は変えない）:
+  - ノード: Topology グラフの Source（`source` = Source 名）と Topology Output（`name` = ◆名前、入力 `points`）。Ribbon Point List / Point History に `sourceName`、Ribbon Draw に `topology`。Ribbon Draw の `points` 入力は非表示（`inputPorts[].hidden`。つながっているときだけ出る）。
+  - `Models/Graph/TopologyLayer.cs`: `Lower` はコンパイルの前（`StripLayers` の直前）に、◆名前 → Topology Output → Source → 同じグラフにある Source 名の producer を解決し、producer → Ribbon Draw の内部の配線に戻して `topology` を外す。前と同じパッケージになり、二度かけても変わらない。名前の重複、Source の未接続、見つからない名前はエラー。
+  - 移行（プロジェクト形式 31）: 前の版で配線した producer → Ribbon Draw は、開くときに Source 名（ノード名から）、Topology グラフの Source → Topology Output、Ribbon Draw の ◆名前に置き換える。ID は名前から決まるので、履歴の状態とも一致する。グループアセットの中身は配線のまま（そのままコンパイルできる）。
+  - Add Node ▸ Topology ▸ ◆名前（Field の ◇名前と共通の `NamedNodePreset`）。
+  - テスト: `--topology`。
+  - 次: W3-2 でパーティクルシステムを Source にし、規則（Chain / Trail など）と Ribbon Draw でのパーティクルのリボンの描画をまとめる（ネイティブ）。

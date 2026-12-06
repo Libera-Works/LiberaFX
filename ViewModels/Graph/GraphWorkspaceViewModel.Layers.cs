@@ -90,6 +90,30 @@ public sealed partial class GraphWorkspaceViewModel
             [new NodeParameterSnapshot("field", "string", System.Text.Json.JsonSerializer.SerializeToElement(name))]);
     }
 
+    // Ribbon (#82 W3): Add Node ▸ Topology ▸ ◆ name lists the Topology Outputs of this document.
+    public IReadOnlyList<string> TopologyNames() =>
+        TopologyLayer.Names(IsTopologyLayer ? _document.CreateSnapshot() : _document._rootSnapshot);
+
+    public GraphNodeViewModel CreateTopologyDrawNode(string name, double? x = null, double? y = null)
+    {
+        if (!TopologyNames().Contains(name, StringComparer.Ordinal))
+            throw new InvalidOperationException($"Topology '{name}' is not in this effect's Topology graph.");
+        return CreateNodeCore(TopologyLayer.DrawKind, x, y, false,
+            [new NodeParameterSnapshot(TopologyLayer.DrawParameter, "string", System.Text.Json.JsonSerializer.SerializeToElement(name))]);
+    }
+
+    /// <summary>Named entries of Add Node: ◇ Fields and ◆ topologies of this document.</summary>
+    public IReadOnlyList<NamedNodePreset> NamedNodePresets() =>
+        [.. WorldFieldNames().Select(name => new NamedNodePreset(NamedNodePreset.Field, name)),
+         .. TopologyNames().Select(name => new NamedNodePreset(NamedNodePreset.Topology, name))];
+
+    public GraphNodeViewModel CreatePresetNode(NamedNodePreset preset, double? x = null, double? y = null) => preset.Kind switch
+    {
+        NamedNodePreset.Field => CreateWorldFieldNode(preset.Name, x, y),
+        NamedNodePreset.Topology => CreateTopologyDrawNode(preset.Name, x, y),
+        _ => throw new InvalidOperationException($"Unknown node preset '{preset.Kind}'.")
+    };
+
     public IReadOnlyList<string> EffectTags => GraphLayers.ReadTags(GraphLayers.Find(_document._rootSnapshot, GraphLayer.Field));
 
     public void SetEffectTags(IEnumerable<string> tags)
@@ -132,4 +156,17 @@ public sealed partial class GraphWorkspaceViewModel
         Nodes = scope.Nodes.Select(node => node.Id == id ? map(node)
             : node.ChildGraph is { } child ? node with { ChildGraph = MapNode(child, id, map) } : node).ToArray()
     };
+}
+
+/// <summary>An Add Node entry for one named thing of the document (a Field or a topology).</summary>
+public sealed record NamedNodePreset(string Kind, string Name)
+{
+    public const string Field = "field";
+    public const string Topology = "topology";
+    public GraphNodeKind NodeKind => Kind == Field ? GraphWorkspaceViewModel.WorldFieldReadKind : TopologyLayer.DrawKind;
+    public string Identifier => Kind + ":" + Name;
+
+    public static NamedNodePreset? Parse(string identifier) =>
+        identifier.IndexOf(':') is var colon and > 0 && identifier[..colon] is Field or Topology
+            ? new(identifier[..colon], identifier[(colon + 1)..]) : null;
 }

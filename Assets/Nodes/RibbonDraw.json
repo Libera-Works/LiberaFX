@@ -11,12 +11,13 @@
   "portType": "RenderInstance",
   "portCategory": "Parameter",
   "inputPorts": [
-    { "id": "points", "name": "Points", "displayNameKey": "Ribbon.Points", "portType": "RibbonPoints" },
+    { "id": "points", "name": "Points", "displayNameKey": "Ribbon.Points", "portType": "RibbonPoints", "hidden": true },
     { "id": "proceduralMaterial", "name": "Material", "displayNameKey": "Ribbon.ProceduralMaterial", "portType": "Material" },
     { "id": "width", "name": "Width multiplier", "displayNameKey": "Ribbon.WidthMultiplier", "portType": "Float" },
     { "id": "tint", "name": "Tint", "displayNameKey": "Ribbon.Tint", "portType": "FloatX4" }
   ],
   "parameters": [
+    { "id": "topology", "name": "Topology", "displayNameKey": "Ribbon.Topology", "type": "string", "defaultValue": "" },
     { "id": "assetPath", "name": "Texture", "displayNameKey": "Ribbon.Texture", "type": "string", "defaultValue": "" },
     { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" },
     { "id": "width", "name": "Width multiplier", "displayNameKey": "Ribbon.WidthMultiplier", "type": "float", "defaultValue": 1 },

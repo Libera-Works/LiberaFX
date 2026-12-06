@@ -142,7 +142,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // the layers themselves are not part of the Effect runtime.
         if (options?.WorldFields is null && GraphLayers.Find(graph, GraphLayer.Field) is not null)
             options = (options ?? VfxCompileOptions.Distribution) with { WorldFields = WorldFieldTable.Extract(graph) };
-        graph = GraphLayers.StripLayers(graph);
+        graph = GraphLayers.StripLayers(TopologyLayer.Lower(graph));
         // Older programmatic callers may still pass the retired Burst pins.
         if (HasLegacyBurst(graph)) graph = ParticleEmission.Migrate(graph);
         VfxProgram.ValidateForCompilation(graph);
