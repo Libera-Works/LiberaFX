@@ -7,6 +7,7 @@
 #include "LibraSpawnableAsset.h"
 #include "LibraSpawnableComponent.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -82,10 +83,25 @@ bool FLibraGpuFieldReadbackTest::RunTest(const FString &)
     {
         world->DestroyWorld(false);
     };
+    // The CPU particle material contract: two-sided, instanced static meshes, the blend mode
+    // and a Texture parameter (as in Libra.Runtime.WorldField).
     auto *material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
     material->BlendMode = BLEND_Additive;
+    material->TwoSided = true;
     material->SetShadingModel(MSM_Unlit);
+    auto *texture = NewObject<UMaterialExpressionTextureSampleParameter2D>(material);
+    texture->ParameterName = TEXT("Texture");
+    texture->Texture =
+        LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+    material->GetExpressionCollection().AddExpression(texture);
+    material->GetEditorOnlyData()->EmissiveColor.Connect(0, texture);
+    material->GetEditorOnlyData()->Opacity.Connect(4, texture);
+    auto needsRecompile = false;
+    material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
     material->PostEditChange();
+    auto *alphaMaterial = DuplicateObject<UMaterial>(material, GetTransientPackage());
+    alphaMaterial->BlendMode = BLEND_Translucent;
+    alphaMaterial->PostEditChange();
     ULibraSpawnableComponent *effects[2] = {};
     for (auto i = 0; i < 2; ++i)
     {
@@ -103,7 +119,7 @@ bool FLibraGpuFieldReadbackTest::RunTest(const FString &)
         camera->RegisterComponent();
         effect->EffectCameraOverride = camera;
         effect->AssetBindings.Add({TEXT("builtin:cpu-particle-additive"), material});
-        effect->AssetBindings.Add({TEXT("builtin:cpu-particle-alpha"), material});
+        effect->AssetBindings.Add({TEXT("builtin:cpu-particle-alpha"), alphaMaterial});
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
         const auto prepared = effect->PrewarmEffect();

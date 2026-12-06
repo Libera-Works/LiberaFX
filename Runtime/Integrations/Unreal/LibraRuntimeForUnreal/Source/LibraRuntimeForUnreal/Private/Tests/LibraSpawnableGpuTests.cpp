@@ -266,6 +266,10 @@ bool FLibraSpawnableFluidFixtureTest::RunTest(const FString&)
         auto component = NewObject<ULibraEffectComponent>(actor);
         component->bAutoPlay = false;
         component->Package = asset;
+        // Effect axes and units = host's: the expected presentation is the owner transform itself
+        // (otherwise every matrix below is EffectToHost x owner).
+        component->EffectAxes = FIntVector(1, 2, 3);
+        component->HostUnitsPerMetre = 1;
         actor->AddInstanceComponent(component);
         component->RegisterComponent();
         // One frame as in a running world: the shared effect world advances after the actor ticks,

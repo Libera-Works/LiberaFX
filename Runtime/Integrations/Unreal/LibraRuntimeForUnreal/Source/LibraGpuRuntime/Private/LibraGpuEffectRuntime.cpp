@@ -3012,8 +3012,10 @@ bool ULibraGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
     if (!State || State->bFluid2D || GUsingNullRHI) return false;
     auto state = State;
     int32 colored = 0;
+    int32 lit = 0;
+    FColor sample = FColor::Black;
     bool resolved = false;
-    ENQUEUE_RENDER_COMMAND(LibraGpuGeneratedFramebuffer)([state, &colored, &resolved](FRHICommandListImmediate& commandList)
+    ENQUEUE_RENDER_COMMAND(LibraGpuGeneratedFramebuffer)([state, &colored, &lit, &sample, &resolved](FRHICommandListImmediate& commandList)
     {
         const auto consumer = FLibraGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
         if (!consumer) return;
@@ -3030,7 +3032,10 @@ bool ULibraGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
         AddClearRenderTargetPass(graph, target);
         auto draw = graph.AllocParameters<FLibraGpuBillboardPassParameters>();
         draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->Particles));
-        draw->VS.ViewProjection = FMatrix44f(FPlane4f(.008f, 0, 0, 0), FPlane4f(0, .008f, 0, 0),
+        // Orthographic, sized to the billboard: a size-1 particle at the origin covers ~40% of the target
+        // whatever the host units (0.008 per unit only fitted centimetre-scaled sizes).
+        const auto zoom = .8f / FMath::Max(state->Flow.Last().SizeScale, 1.e-3f);
+        draw->VS.ViewProjection = FMatrix44f(FPlane4f(zoom, 0, 0, 0), FPlane4f(0, zoom, 0, 0),
             FPlane4f(0, 0, 0, 0), FPlane4f(0, 0, .5f, 1));
         draw->VS.PreViewTranslation = FVector3f::ZeroVector;
         draw->PS.BillboardTexture = state->Textures[0].GetTexture();
@@ -3055,11 +3060,17 @@ bool ULibraGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
                 {
                     const auto* pixel = pixels + (y * pitch + x) * 4;
                     if (pixel[0] > 2 && pixel[0] > pixel[1] * 1.4f && pixel[1] > pixel[2]) ++colored;
+                    if (pixel[0] > 2 || pixel[1] > 2 || pixel[2] > 2)
+                    {
+                        if (lit++ == 0) sample = FColor(pixel[0], pixel[1], pixel[2], pixel[3]);
+                    }
                 }
         readback.Unlock();
     });
     FlushRenderingCommands();
-    report = FString::Printf(TEXT("Generated DyeOutput GPU texture: native binding=%d, source plane hidden, consumer colored pixels=%d"), resolved, colored);
+    report = FString::Printf(TEXT("Generated DyeOutput GPU texture: native binding=%d, source plane hidden, consumer colored pixels=%d (lit %d, first %s, size scale %.4f, render packet %d bytes, blend %d)"),
+        resolved, colored, lit, *sample.ToString(), state->Flow.Last().SizeScale, state->Flow.Last().RenderPacket.Num(),
+        int32(state->Flow.Last().BillboardBlend));
     return resolved && colored > 0;
 }
 
