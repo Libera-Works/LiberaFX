@@ -58,6 +58,7 @@ public:
 private:
     FPrimitiveSceneDesc SceneDesc;
     FPrimitiveSceneInfoData SceneData;
+    FCustomPrimitiveData CustomPrimitiveData;
     FSceneInterface* Scene = nullptr;
     FRenderCommandFence RemovalFence;
     TStrongObjectPtr<UObject> OwnerObject;

@@ -219,6 +219,11 @@ internal static class Program
             LiberaFx.Tests.SpawnableHierarchyTests.WriteAdditionalFixtures(extraFixtureDirectory);
             return;
         }
+        if (args is ["--world-field-fixtures", var worldFieldDirectory])
+        {
+            LiberaFx.Tests.WorldFieldTests.WriteFixtures(worldFieldDirectory);
+            return;
+        }
         if (args is ["--ribbon"])
         {
             InitializeIsolatedUi();

@@ -257,6 +257,8 @@ bool FLibraRenderGraphSpritePrimitive::Create(ULibraSpawnableComponent& owner, U
     proxyDesc.World = world;
     proxyDesc.Owner = actor;
     proxyDesc.Component = &owner;
+    // FPrimitiveSceneProxy reads it unconditionally (UE 5.7 asserts on null).
+    proxyDesc.CustomPrimitiveData = &CustomPrimitiveData;
     proxyDesc.Material = material;
     proxyDesc.FeatureLevel = world->Scene->GetFeatureLevel();
     proxyDesc.Mobility = EComponentMobility::Movable;

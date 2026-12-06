@@ -115,6 +115,23 @@ internal static class WorldFieldTests
     }
 
     // Add Node ▸ Field ▸ ◇ name lists exactly the Fields of the document's Field graph.
+    // Unreal acceptance (Libra.Runtime.WorldField): the Crystal and Aura
+    // packages plus their CPU system ids, one "name lfxp-file system-guid" per line.
+    public static void WriteFixtures(string directory)
+    {
+        if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
+            throw new ArgumentException("Supply an absolute NEW isolated fixture directory.");
+        Directory.CreateDirectory(directory);
+        var lines = new List<string>();
+        foreach (var (name, graph, system) in new[] { ("crystal", Crystal(), "Crystal"), ("aura", Aura(), "Aura") })
+        {
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+            lines.Add($"{name} {name}.lfxp {graph.Nodes.Single(node => node.Name == system).Id:D}");
+        }
+        File.WriteAllLines(Path.Combine(directory, "world-field.txt"), lines);
+    }
+
     private static void VerifyCatalog(GraphSnapshot document)
     {
         var graph = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());

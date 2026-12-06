@@ -1,5 +1,7 @@
 #include "LibraSharedEffectWorld.h"
+#include "Components/SceneComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/Actor.h"
 #include "LibraSpawnableComponent.h"
 #include "Tasks/Task.h"
 #include "liberafx/LbEffectWorld.h"
@@ -89,13 +91,19 @@ class FWorlds
             auto *component = next.Component.Get();
             if (component && component->SharedFrameIsCurrent(next.Host, next.Generation))
             {
-                // World Field (#82 W2): where this effect sits in the shared world.
+                // World Field (#82 W2): where this effect sits in the shared world,
+                // the owning actor's root (host units/axes; the host converts).
                 // FMatrix uses row vectors; the host takes column vectors, row-major.
-                const auto world = component->GetComponentTransform().ToMatrixWithScale();
-                double lanes[16];
-                for (auto row = 0; row < 4; ++row)
-                    for (auto column = 0; column < 4; ++column) lanes[row * 4 + column] = world.M[column][row];
-                next.Host->setWorldMatrix(lanes, 16);
+                if (const auto *actor = component->GetOwner())
+                {
+                    const auto *root = actor->GetRootComponent();
+                    const auto world =
+                        (root ? root->GetComponentTransform() : actor->GetActorTransform()).ToMatrixWithScale();
+                    double lanes[16];
+                    for (auto row = 0; row < 4; ++row)
+                        for (auto column = 0; column < 4; ++column) lanes[row * 4 + column] = world.M[column][row];
+                    next.Host->setWorldMatrix(lanes, 16);
+                }
                 state->Indices[i] = count;
                 state->Frames[count++] = {next.Host, next.Time, next.Delta};
             }
