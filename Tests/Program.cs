@@ -177,6 +177,11 @@ internal static class Program
             LiberaFx.Tests.GraphLayerTests.Run();
             return;
         }
+        if (args is ["--shader-sdk"])
+        {
+            LiberaFx.Tests.ShaderSdkTests.Run();
+            return;
+        }
         if (args is ["--world-fields"])
         {
             InitializeIsolatedUi();

@@ -1,0 +1,138 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace LiberaFx.Shaders;
+
+public enum ShaderResourceKind { Buffer, RwBuffer, Texture2D, RwTexture2D, Sampler }
+
+public sealed record ShaderResource(string Name, ShaderResourceKind Kind, string? Type = null, string? Format = null,
+    string? Sampler = null, string? BindingName = null)
+{
+    public bool IsWritable => Kind is ShaderResourceKind.RwBuffer or ShaderResourceKind.RwTexture2D;
+}
+
+public sealed record ShaderConstant(string Name, string Type, int ArrayLength = 0);
+
+public sealed record ShaderKernel(string Name, int[] Threads);
+
+/// <summary>
+/// How one backend uses a profile. Templates use {0}, {1} for intrinsic arguments.
+/// Missing entries fall back to the backend's defaults (global resources).
+/// </summary>
+public sealed record ShaderProfileBackend
+{
+    public bool DeclareResources { get; init; } = true;
+    public string? ContextParams { get; init; }
+    public string? ContextArgs { get; init; }
+    public string? Before { get; init; }
+    public string? After { get; init; }
+    public Dictionary<string, string> Inserts { get; init; } = [];
+    public Dictionary<string, string> Loads { get; init; } = [];
+    public Dictionary<string, string> Samples { get; init; } = [];
+    public Dictionary<string, string> Constants { get; init; } = [];
+}
+
+/// <summary>Where a backend writes a profile, relative to its plugin root.</summary>
+public sealed record ShaderProfileOutput(string Path, string? Guard = null, string? CppNamespace = null, string? CppSymbol = null);
+
+public sealed record ShaderProfile
+{
+    // Inserts shared by every backend (LIBRA_INSERT(name) lines in the source).
+    public Dictionary<string, string> Inserts { get; init; } = [];
+    public Dictionary<string, ShaderProfileBackend> Backends { get; init; } = [];
+    public Dictionary<string, ShaderProfileOutput> Outputs { get; init; } = [];
+}
+
+/// <summary>A portable shader module: a declaration (.shader.json) and its source (.lsl).</summary>
+public sealed record ShaderModule
+{
+    public int SchemaVersion { get; init; } = 1;
+    public required string Id { get; init; }
+    public int Version { get; init; } = 1;
+    public required string Prefix { get; init; }
+    public required string Source { get; init; }
+    public List<ShaderResource> Resources { get; init; } = [];
+    public List<ShaderConstant> Constants { get; init; } = [];
+    public List<ShaderKernel> Kernels { get; init; } = [];
+    public Dictionary<string, ShaderProfile> Profiles { get; init; } = [];
+
+    // Filled by Load: the module folder and its texts (source, snippets).
+    [JsonIgnore] public string Directory { get; init; } = "";
+    [JsonIgnore] public string SourceText { get; init; } = "";
+    [JsonIgnore] public Dictionary<string, string> Snippets { get; init; } = [];
+
+    public static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
+
+    public static ShaderModule Load(string declarationPath)
+    {
+        var module = JsonSerializer.Deserialize<ShaderModule>(File.ReadAllText(declarationPath), Json)
+            ?? throw new InvalidDataException($"{declarationPath}: empty shader module.");
+        var directory = Path.GetDirectoryName(Path.GetFullPath(declarationPath))!;
+        string Read(string relative)
+        {
+            var path = Path.GetFullPath(Path.Combine(directory, relative));
+            if (!path.StartsWith(directory, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"{declarationPath}: '{relative}' leaves the module folder.");
+            return File.ReadAllText(path).Replace("\r\n", "\n");
+        }
+        var snippets = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var profile in module.Profiles.Values)
+        {
+            foreach (var file in profile.Inserts.Values) snippets[file] = Read(file);
+            foreach (var backend in profile.Backends.Values)
+            {
+                foreach (var file in backend.Inserts.Values) snippets[file] = Read(file);
+                if (backend.Before is { } before) snippets[before] = Read(before);
+                if (backend.After is { } after) snippets[after] = Read(after);
+            }
+        }
+        module = module with { Directory = directory, SourceText = Read(module.Source), Snippets = snippets };
+        module.Validate(declarationPath);
+        return module;
+    }
+
+    /// <summary>Every *.shader.json below a folder, in a stable order.</summary>
+    public static IReadOnlyList<ShaderModule> LoadAll(string root) =>
+        System.IO.Directory.EnumerateFiles(root, "*.shader.json", SearchOption.AllDirectories)
+            .OrderBy(path => path, StringComparer.Ordinal).Select(Load).ToArray();
+
+    public ShaderResource Resource(string name) => Resources.SingleOrDefault(item => item.Name == name)
+        ?? throw new InvalidDataException($"Shader module '{Id}' has no resource '{name}'.");
+
+    private void Validate(string path)
+    {
+        if (SchemaVersion != 1) throw new InvalidDataException($"{path}: schemaVersion must be 1.");
+        static bool Identifier(string value) => value.Length > 0 && (char.IsAsciiLetter(value[0]) || value[0] == '_') &&
+            value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
+        if (!Identifier(Id.Replace('-', '_')) || !Identifier(Prefix)) throw new InvalidDataException($"{path}: id and prefix must be identifiers.");
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var name in Resources.Select(item => item.Name).Concat(Constants.Select(item => item.Name)))
+            if (!Identifier(name) || !names.Add(name)) throw new InvalidDataException($"{path}: '{name}' is not a unique identifier.");
+        foreach (var resource in Resources)
+        {
+            if (resource.Kind is ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer && string.IsNullOrEmpty(resource.Type))
+                throw new InvalidDataException($"{path}: buffer '{resource.Name}' needs a type.");
+            if (resource.Kind == ShaderResourceKind.RwTexture2D && string.IsNullOrEmpty(resource.Format))
+                throw new InvalidDataException($"{path}: '{resource.Name}' needs a format (rgba16f, rgba32f).");
+            if (resource.Sampler is { } sampler && Resources.SingleOrDefault(item => item.Name == sampler)?.Kind != ShaderResourceKind.Sampler)
+                throw new InvalidDataException($"{path}: '{resource.Name}' samples with unknown sampler '{sampler}'.");
+        }
+        foreach (var kernel in Kernels)
+            if (!Identifier(kernel.Name) || kernel.Threads is not [> 0, > 0, > 0])
+                throw new InvalidDataException($"{path}: kernel '{kernel.Name}' needs a name and three positive thread counts.");
+        foreach (var profile in Profiles.Keys)
+            if (profile is not (ShaderProfiles.Compute or ShaderProfiles.Material))
+                throw new InvalidDataException($"{path}: unknown profile '{profile}'.");
+        // Backend snippets are engine code; the source and shared inserts must be portable.
+        var shared = Profiles.Values.SelectMany(profile => profile.Inserts.Values).Distinct();
+        var errors = PortableSource.Check(SourceText, Source).Concat(shared.SelectMany(file => PortableSource.Check(Snippets[file], file))).ToArray();
+        if (errors.Length != 0) throw new InvalidDataException($"{path}: portable source rules:\n" + string.Join("\n", errors));
+    }
+}

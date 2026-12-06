@@ -1,0 +1,5 @@
+float4 EvaluatePixel(float2 uv,ParticleMaterialValues particle,PixelProgramContext context,Texture2D program,Texture2D texture0,Texture2D texture1,Texture2D texture2,Texture2D texture3,SamplerState linearSampler)
+{
+    context.extraCount=0u; context.extraWidth=0u; particle.index=0.0;
+    return EvaluatePixel(uv,particle,context,program,texture0,texture1,texture2,texture3,texture0,linearSampler);
+}

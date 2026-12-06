@@ -9,10 +9,12 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Gpu\LibraGpu.Core\LibraGpu.Core.csproj" />
+    <ProjectReference Include="..\..\LiberaFx.Shaders.Backends\LiberaFx.Shaders.Backends.csproj" />
     <Compile Include="..\..\Models\Commands\UndoHistoryArchive.cs" Link="Models\Commands\UndoHistoryArchive.cs" />
     <Compile Include="..\..\Models\Commands\UndoRedoManager.Archives.cs" Link="Models\Commands\UndoRedoManager.Archives.cs" />
     <Compile Include="..\..\Services\Gpu\GpuParticleEditorService.cs" Link="Services\GpuParticleEditorService.cs" />
     <Compile Include="..\..\Services\Gpu\GpuProgramDelivery.cs" Link="Services\GpuProgramDelivery.cs" />
+    <Compile Include="..\..\Services\Gpu\GpuRenderGraph.cs" Link="Services\GpuRenderGraph.cs" />
     <Compile Include="..\..\Services\Gpu\ExperimentalGpuSpawnableRibbonPackage.cs" Link="Services\ExperimentalGpuSpawnableRibbonPackage.cs" />
     <Compile Include="..\..\Services\Gpu\ExperimentalGpuRibbonDelivery.cs" Link="Services\ExperimentalGpuRibbonDelivery.cs" />
     <Compile Include="..\..\Services\Assets\PrivateRibbonResourceDelivery.cs" Link="Services\PrivateRibbonResourceDelivery.cs" />

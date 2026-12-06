@@ -16,5 +16,7 @@
   </Folder>
   <Project Path="LiberaFx.Extensions.Abstractions/LiberaFx.Extensions.Abstractions.csproj" />
   <Project Path="LiberaFx.Inspector.Abstractions/LiberaFx.Inspector.Abstractions.csproj" />
+  <Project Path="LiberaFx.Shaders.Abstractions/LiberaFx.Shaders.Abstractions.csproj" />
+  <Project Path="LiberaFx.Shaders.Backends/LiberaFx.Shaders.Backends.csproj" />
   <Project Path="LiberaFx.csproj" />
 </Solution>

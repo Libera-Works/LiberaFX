@@ -1,0 +1,158 @@
+using System.Text;
+
+namespace LiberaFx.Shaders.Backends;
+
+/// <summary>HLSL as Unreal (.usf) and Unity (.compute) read it. Resources bind by name.</summary>
+internal sealed class HlslDialect(Func<ShaderModule, string, string> name) : ShaderDialect
+{
+    public override string ResourceName(ShaderModule module, ShaderResource resource) => resource.BindingName ?? name(module, resource.Name);
+    public override string ConstantName(ShaderModule module, ShaderConstant constant) => name(module, constant.Name);
+    public override string Load(ShaderModule module, ShaderResource resource, string index) => resource.Kind switch
+    {
+        ShaderResourceKind.Texture2D or ShaderResourceKind.RwTexture2D => $"{ResourceName(module, resource)}[{index}]",
+        _ => $"{ResourceName(module, resource)}[{index}]"
+    };
+    public override string Store(ShaderModule module, ShaderResource resource, string coord, string value) =>
+        $"{ResourceName(module, resource)}[{coord}]={value}";
+    public override string SampleLevel(ShaderModule module, ShaderResource resource, string uv, string lod) =>
+        $"{ResourceName(module, resource)}.SampleLevel({ResourceName(module, module.Resource(resource.Sampler ?? throw new InvalidDataException($"'{resource.Name}' has no sampler.")))},{uv},{lod})";
+    public override string Splat4(string value) => $"((float4)({value}))";
+    public override string Unroll => "[unroll]";
+    public override string Loop => "[loop]";
+
+    public override IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ISet<string> readWritable)
+    {
+        var bindings = new List<ShaderBinding>();
+        foreach (var resource in module.Resources)
+        {
+            if (resource.IsWritable && !includeWritable) continue;
+            var engine = ResourceName(module, resource);
+            output.Append(resource.Kind switch
+            {
+                ShaderResourceKind.Buffer => $"StructuredBuffer<{resource.Type}> {engine};",
+                ShaderResourceKind.RwBuffer => $"RWStructuredBuffer<{resource.Type}> {engine};",
+                ShaderResourceKind.Texture2D => $"Texture2D<float4> {engine};",
+                ShaderResourceKind.RwTexture2D => $"RWTexture2D<float4> {engine};",
+                _ => $"SamplerState {engine};"
+            }).Append('\n');
+            bindings.Add(new(resource.Name, engine, -1));
+        }
+        foreach (var constant in module.Constants)
+        {
+            var engine = ConstantName(module, constant);
+            output.Append($"{constant.Type} {engine}{(constant.ArrayLength > 0 ? $"[{constant.ArrayLength}]" : "")};\n");
+            bindings.Add(new(constant.Name, engine, -1));
+        }
+        return bindings;
+    }
+
+    public override string Entry(ShaderKernel kernel) =>
+        $"[numthreads({kernel.Threads[0]},{kernel.Threads[1]},{kernel.Threads[2]})]\nvoid {kernel.Name}(uint3 id : SV_DispatchThreadID)\n{{\n    {kernel.Name}Main(id);\n}}\n";
+}
+
+/// <summary>
+/// GLSL 4.50 for Godot's RenderingDevice (compute) and, with Material set, the
+/// Godot shading language (gdshader). Resources bind by number in declaration
+/// order (samplers are combined with their textures); constants are push constants.
+/// </summary>
+internal sealed class GlslDialect(bool material) : ShaderDialect
+{
+    private static readonly Dictionary<string, string> Language = new(StringComparer.Ordinal)
+    {
+        ["float2"] = "vec2", ["float3"] = "vec3", ["float4"] = "vec4",
+        ["int2"] = "ivec2", ["int3"] = "ivec3", ["int4"] = "ivec4",
+        ["uint2"] = "uvec2", ["uint3"] = "uvec3", ["uint4"] = "uvec4",
+        ["bool2"] = "bvec2", ["bool3"] = "bvec3", ["bool4"] = "bvec4",
+        ["lerp"] = "mix", ["frac"] = "fract", ["rsqrt"] = "inversesqrt", ["atan2"] = "atan",
+        ["ddx"] = "dFdx", ["ddy"] = "dFdy"
+    };
+
+    public override string ResourceName(ShaderModule module, ShaderResource resource) => resource.BindingName ?? "_" + resource.Name;
+    public override string ConstantName(ShaderModule module, ShaderConstant constant) => material ? "_" + constant.Name : "pc." + constant.Name;
+    public override string Load(ShaderModule module, ShaderResource resource, string index) => resource.Kind switch
+    {
+        ShaderResourceKind.Texture2D => $"texelFetch({ResourceName(module, resource)},ivec2({index}),0)",
+        ShaderResourceKind.RwTexture2D => $"imageLoad({ResourceName(module, resource)},ivec2({index}))",
+        _ => $"{ResourceName(module, resource)}[{index}]"
+    };
+    public override string Store(ShaderModule module, ShaderResource resource, string coord, string value) => resource.Kind == ShaderResourceKind.RwTexture2D
+        ? $"imageStore({ResourceName(module, resource)},ivec2({coord}),{value})"
+        : $"{ResourceName(module, resource)}[{coord}]={value}";
+    public override string SampleLevel(ShaderModule module, ShaderResource resource, string uv, string lod) =>
+        $"textureLod({ResourceName(module, resource)},{uv},float({lod}))";
+    public override string Splat4(string value) => $"vec4({value})";
+    public override string Unroll => "";
+    public override string Loop => "";
+    public override string MapLanguage(string code) => PortableSource.ReplaceIdentifiers(code, Language);
+
+    // HLSL intrinsics GLSL lacks, with HLSL's meaning (fmod truncates; as* reinterpret bits).
+    public override string Prelude => """
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+int asint(float x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+""";
+
+    public override IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ISet<string> readWritable)
+    {
+        var bindings = new List<ShaderBinding>();
+        var slot = 0;
+        foreach (var resource in module.Resources)
+        {
+            if (resource.Kind == ShaderResourceKind.Sampler || (resource.IsWritable && !includeWritable)) continue;
+            var engine = ResourceName(module, resource);
+            if (material)
+            {
+                // Godot materials: textures are uniforms; buffers are not available.
+                if (resource.Kind != ShaderResourceKind.Texture2D)
+                    throw new InvalidDataException($"Shader module '{module.Id}': Godot materials cannot declare '{resource.Name}'; supply it in the material snippet.");
+                output.Append($"uniform sampler2D {engine} : filter_linear, repeat_enable;\n");
+                bindings.Add(new(resource.Name, engine, -1));
+                continue;
+            }
+            var access = resource.IsWritable && !readWritable.Contains(resource.Name) ? "writeonly " : resource.IsWritable ? "" : "readonly ";
+            output.Append(resource.Kind switch
+            {
+                ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer =>
+                    $"layout(set=0,binding={slot},std430) {access}buffer {resource.Name}Block {{ {MapLanguage(resource.Type!)} {engine}[]; }};",
+                ShaderResourceKind.Texture2D => $"layout(set=0,binding={slot}) uniform sampler2D {engine};",
+                _ => $"layout(set=0,binding={slot},{resource.Format}) uniform {access}image2D {engine};"
+            }).Append('\n');
+            bindings.Add(new(resource.Name, engine, slot++));
+        }
+        if (module.Constants.Count != 0)
+        {
+            if (material)
+            {
+                foreach (var constant in module.Constants)
+                {
+                    output.Append($"uniform {MapLanguage(constant.Type)} _{constant.Name};\n");
+                    bindings.Add(new(constant.Name, "_" + constant.Name, -1));
+                }
+            }
+            else
+            {
+                output.Append("layout(push_constant,std430) uniform Parameters\n{\n");
+                foreach (var constant in module.Constants)
+                {
+                    output.Append($"    {MapLanguage(constant.Type)} {constant.Name}{(constant.ArrayLength > 0 ? $"[{constant.ArrayLength}]" : "")};\n");
+                    bindings.Add(new(constant.Name, "pc." + constant.Name, -1));
+                }
+                output.Append("} pc;\n");
+            }
+        }
+        return bindings;
+    }
+
+    public override string Entry(ShaderKernel kernel) => $"void main()\n{{\n    {kernel.Name}Main(gl_GlobalInvocationID);\n}}\n";
+}

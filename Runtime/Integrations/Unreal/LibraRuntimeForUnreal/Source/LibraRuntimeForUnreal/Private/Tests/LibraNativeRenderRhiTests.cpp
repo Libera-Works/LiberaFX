@@ -174,6 +174,8 @@ auto HasAnyBrightPixels(const TArray<FColor>& pixels) -> bool
 
 auto WaitForShaderCompilation(FAutomationTestBase& test, const TCHAR* label, double timeoutSeconds = 120.0) -> bool
 {
+    // A cold shader cache (fresh project, new engine) can take longer: -LibraShaderCompileTimeout=<seconds>.
+    FParse::Value(FCommandLine::Get(), TEXT("LibraShaderCompileTimeout="), timeoutSeconds);
     const auto deadline = FPlatformTime::Seconds() + timeoutSeconds;
     while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() &&
         FPlatformTime::Seconds() < deadline)

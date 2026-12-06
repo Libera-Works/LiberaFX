@@ -15,6 +15,15 @@ internal static class Converter
             Usage(Console.Out);
             return 0;
         }
+        if (args is ["shaders", .. var shaderOptions])
+        {
+            try { return ShaderCommand.Run(shaderOptions); }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                Console.Error.WriteLine(exception.Message);
+                return 1;
+            }
+        }
         if (args is ["batch", "--list", var listFile, var listOutput, .. var listOptions])
             args = ["batch-list", listFile, listOutput, .. listOptions];
         if (args.Length < 3 || args[0] is not ("convert" or "batch" or "batch-list" or "optimize"))
@@ -132,6 +141,8 @@ internal static class Converter
         writer.WriteLine("All effect exports use .lfxp packages, including simple graphs, lifecycle and runtime Signal timeline keys.");
         writer.WriteLine("Mapped .lfxrm: [--resource-map <file>] --binding-snapshot <file> --target-engine <engine> --target-project <guid>");
         writer.WriteLine("The project identity document is used unless an identical --resource-map is supplied. Snapshot assertions are not live verification.");
+        writer.WriteLine("       LiberaFxConverter shaders [--verify] [--root <repository>] [--plugins <directory>]");
+        writer.WriteLine("Shaders: generate engine shaders from Runtime/Shared/Shaders modules (Libra Shader SDK); --verify only reports stale files.");
     }
 
     private static async Task<int> OptimizeAsync(string input, string output, bool force)

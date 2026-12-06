@@ -52,7 +52,7 @@ For UV scroll, bind a scalar ParticleParam to Age and connect it to **Compose Ve
 
 ## Shared implementation
 
-The compatible 96-byte `LibraParticleMaterialValues` ABI, variable-length custom range reads, device-bounded custom texture layouts, stable seed and program texture packing live in Runtime Core and its public headers. The trusted pixel interpreter is maintained in `Runtime/Shared/Shaders/Procedural/LibraProcedural.compute`; the generator produces Unity, Unreal and Godot shader variants. Adapters handle native buffer/texture uploads and draw submission.
+The compatible 96-byte `LibraParticleMaterialValues` ABI, variable-length custom range reads, device-bounded custom texture layouts, stable seed and program texture packing live in Runtime Core and its public headers. The trusted pixel interpreter is maintained as the portable shader module `Runtime/Shared/Shaders/Procedural/` (`Procedural.lsl`); the Libra Shader SDK backends produce the Unity, Unreal and Godot shader variants. Adapters handle native buffer/texture uploads and draw submission.
 
 Renderer links are stored as hidden document parameters keyed by stable operation IDs. Compilation specializes each linked renderer's pixel program, including its native PFX1 definition and retained input defaults. Mapped reads use the same Core operation and generated interpreter in every adapter. The original material graph remains editable and reusable.
 

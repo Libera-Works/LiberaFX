@@ -42,6 +42,8 @@
     <Compile Remove="Samples\**\*.cs" />
     <Compile Remove="LiberaFx.Inspector.Abstractions\**\*.cs" />
     <Compile Remove="LiberaFx.Extensions.Abstractions\**\*.cs" />
+    <Compile Remove="LiberaFx.Shaders.Abstractions\**\*.cs" />
+    <Compile Remove="LiberaFx.Shaders.Backends\**\*.cs" />
     <Folder Include="Models\" />
     <AvaloniaResource Include="Assets\**" Exclude="Assets\Inspectors\**" />
     <None Update="Assets\Nodes\*.json" CopyToOutputDirectory="PreserveNewest" />

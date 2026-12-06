@@ -1,0 +1,178 @@
+# シェーダー SDK（Libra Shader SDK）
+
+状態: 設計（2026-12-06）。順番は「シェーダー SDK の土台 → W3（world-layers.md）→ Field 以外のシェーダーの移行」とユーザーが決めた。
+
+## 1. 目的
+
+今は同じシェーダーを UE / Unity / Godot 用に手で 3 回書いている（約 11,500 行）。作り方も場所ごとにばらばら。
+
+| 今のやり方 | 例 |
+|---|---|
+| 手書きで 3 エンジン分 | GPU リボン、トポロジー、ビルボード、レシート、インタープリター |
+| C# の文字列で HLSL と GLSL の両方を組み立てる | `Fluid2DShaders`（`#define float4 vec4` などで共通部分を共有） |
+| PowerShell の正規表現で HLSL を GLSL / gdshader に書き換える | `Runtime/tools/Generate-ProceduralShaders.ps1` |
+| `ShaderEmitter` の中で出力形式を決め打ちする | `ShaderFormat { HlslInclude, Usf, UnityCompute }` |
+| 同じファイルをコピーする | `LibraGpuSupport.hlsl`（3 か所） |
+
+これを 1 つの SDK にまとめる。
+
+- シェーダーは「ポータブルなソース」で 1 回だけ書く。
+- エンジンごとの違い（宣言、バインド、入口、命名、言語の差）は **バックエンド** が受け持つ。
+- UE / Unity / Godot のバックエンドも、外部のバックエンドと同じ SDK の契約で作り、LibraFX に最初から同梱する（Inspector SDK と同じ考え方）。
+- 生成したコードは各エンジンの `LibraRuntimeForXXX` に入れる。手で直さない。
+
+## 2. 構成
+
+| 部品 | 場所 | 役目 |
+|---|---|---|
+| 契約 | `LiberaFx.Shaders.Abstractions`（新規、UI 非依存） | `ShaderSdk`（版と ABI）、`ShaderModule`（モジュールの形）、`IShaderBackend`、`ShaderOutput` |
+| 共通処理 | 同上 | モジュールの読み込み、ポータブル規則の検査、生成ファイルのヘッダーと一覧 |
+| 標準バックエンド | `LiberaFx.Shaders.Backends`（新規） | `unreal`（.usf / .ush）、`unity`（.compute / .hlsl）、`godot`（RenderingDevice の GLSL、gdshader） |
+| モジュール | `Runtime/Shared/Shaders/<Module>/` | `<Module>.shader.json`（宣言）、`<Module>.lsl`（ポータブルなソース）、`snippets/`（エンジンの断片） |
+| 生成 | コンバーター `LiberaFxConverter shaders` | すべてのモジュールを、すべての標準バックエンドで生成する。`--verify` は差分があれば失敗 |
+| 外部バックエンド | プラグインフォルダー＋ `liberafx-shader-backend.json` | Inspector プラグインと同じ読み込み方（マニフェストを先に読み、契約の ApiVersion を確かめる） |
+
+## 3. モジュール
+
+### 3.1 宣言（`<Module>.shader.json`）
+
+実物は `Runtime/Shared/Shaders/Procedural/Procedural.shader.json`。要点だけ抜くと:
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "procedural",
+  "version": 1,
+  "prefix": "LibraProcedural",
+  "source": "Procedural.lsl",
+  "resources": [
+    { "name": "Operations", "kind": "buffer", "type": "PixelOperation" },
+    { "name": "Output", "kind": "rwTexture2D", "format": "rgba16f" },
+    { "name": "Texture0", "kind": "texture2D", "sampler": "LinearRepeat" },
+    { "name": "LinearRepeat", "kind": "sampler", "bindingName": "sampler_linear_repeat" }
+  ],
+  "constants": [ { "name": "OperationCount", "type": "uint" }, { "name": "LocalTime", "type": "float" } ],
+  "kernels": [ { "name": "Generate", "threads": [8, 8, 1] } ],
+  "profiles": {
+    "compute": {
+      "inserts": { "customRead": "snippets/custom-read.lsl" },
+      "outputs": { "unreal": { "path": "Shaders/Private/LibraProcedural.usf" } }
+    },
+    "material": {
+      "backends": {
+        "unreal": {
+          "declareResources": false,
+          "contextParams": ", PixelProgramContext context, Texture2D program, ...",
+          "contextArgs": ",context,program,...",
+          "before": "snippets/unreal-material-before.ush",
+          "loads": { "Operations": "ReadPixelOperation(program,{0})" },
+          "constants": { "LocalTime": "context.time" }
+        }
+      },
+      "outputs": { "unreal": { "path": "Shaders/Private/LibraPixelMaterial.ush", "guard": "LIBRA_PIXEL_MATERIAL_INCLUDED" } }
+    }
+  }
+}
+```
+
+- **resources**: `buffer` / `rwBuffer`（`type` が要素型）、`texture2D`（`sampler` で使うサンプラー）、`rwTexture2D`（`format`）、`sampler`。`bindingName` はエンジン側の名前を固定したいとき（Unity のインラインサンプラーなど）。
+- **constants**: 並び順が Godot の push constant の配置になる。
+- **kernels**: ソースの `void <Name>Main(uint3 id)` を呼ぶ入口（`[numthreads]` / `local_size` / `#pragma kernel`）をバックエンドが作る。
+- **profiles**: プロファイルごとに、出力先（`outputs`、バックエンドのプラグインルートからの相対パス）と、バックエンドごとの使い方（`backends`）を書く。
+  - `compute`: 計算カーネル。リソースは全部宣言する。
+  - `material`: 関数だけを、エンジンのマテリアル / シェーダーから使うライブラリとして出す。書き込みリソースは宣言しない。
+  - `backends.<id>`: `declareResources`（false ならリソース宣言をバックエンドの断片に任せる）、`contextParams` / `contextArgs`、`before` / `after`（エンジンのコードの断片。宣言の直後 / ファイルの最後）、`inserts`（`LIBRA_INSERT(name)` の差し替え）、`loads` / `samples` / `constants`（組み込みの展開を、`{0}`, `{1}` を引数にしたテンプレートで置き換える。`material` だけ）。
+  - 断片（snippets）はエンジンの言語で書く。ポータブル規則の検査は、ソースと全バックエンド共通の `inserts` にだけかける。
+- 描画パス（頂点 / ピクセル）は S2 で `passes` として足す。入口は「構造体を受けて構造体を返す関数」とし、エンジンの組み込み変数（Godot の `VERTEX`、`COLOR` など）への対応はバックエンドが書く。
+
+### 3.2 ポータブルなソース（`.lsl`）
+
+HLSL の書き方を基本に、GLSL / gdshader と共通に書ける範囲に限る。名前の付け替えはバックエンドの前置き（prelude）が行う。
+
+| 書き方 | HLSL | GLSL / gdshader |
+|---|---|---|
+| `float2..4`、`int2..4`、`uint2..4` | そのまま | `vec*`、`ivec*`、`uvec*` |
+| `lerp`、`frac`、`asuint`、`asfloat`、`saturate` | そのまま | `mix`、`fract`、`floatBitsToUint`、`uintBitsToFloat`、関数で定義 |
+| リソースの読み書き | `LIBRA_LOAD(Name, i)`、`LIBRA_STORE(Name, c, v)`、`LIBRA_SAMPLE_LEVEL(Name, uv, lod)` | プロファイルとバックエンドが展開する |
+| 定数 | `LIBRA_CONST(Name)` | Unreal は接頭辞付き、Unity は `_Name`、Godot は `pc.Name`（material では uniform） |
+| スカラーを 4 成分に | `LIBRA_SPLAT4(x)` | HLSL は暗黙に広げるが GLSL は広げないため |
+| リソースを使う関数 | 引数の最後に `LIBRA_CONTEXT_PARAMS`、呼び出しに `LIBRA_CONTEXT_ARGS` | `compute` では空、`material` では引数の並びになる |
+| ループの指示 | `LIBRA_UNROLL`、`LIBRA_LOOP` | GLSL では空 |
+| 置き場所 | `LIBRA_DECLARATIONS`（ここにリソース宣言）、`LIBRA_INSERT(name)`（断片の差し込み）、`LIBRA_KERNELS`（以降は compute だけ） | — |
+
+GLSL 系に無い HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`asfloat`）は、バックエンドの前置きが HLSL と同じ意味で定義する。
+
+検査（生成のたびに実行し、違反があれば生成しない）:
+
+- 禁止: `[unroll]` / `[loop]` の直書き、テクスチャのメソッド（`.SampleLevel(` / `.Load(` など）、`mul(`（行列の約束を決めるまで）、`static const` の配列、`SV_*`、`#pragma`、`any(` / `all(` の中のベクトル比較、構造体メンバーの複数宣言（`float4 p, q;`）、`u` の無い `case` ラベル。
+- 符号なしの値に対するシフトと `switch` の `case` には、`u` の付いたリテラルを使う。gdshader は int と uint を自動で変換しないため。
+
+### 3.3 名前とバインド
+
+モジュールでは名前を 1 回だけ決める。エンジンでの名前とバインド番号はバックエンドが決め、生成する一覧（`LibraShaders.manifest.json`）に書く。エンジン側のつなぎのコードは、この一覧の名前と番号を使う。
+
+| バックエンド | 例: `Operations` | 理由 |
+|---|---|---|
+| unreal | `LibraProceduralOperations` | UE の定数バッファの解析は、先頭が英字の名前を求める |
+| unity | `_Operations` | Unity の慣習 |
+| godot | `binding = 0`（GLSL の名前は `_Operations`） | RenderingDevice は番号でつなぐ |
+
+## 4. バックエンドの契約
+
+```csharp
+public interface IShaderBackend
+{
+    string Id { get; }                 // "unreal", "unity", "godot", 外部は "vendor.engine"
+    string Name { get; }
+    int ApiVersion { get; }            // ShaderSdk.ApiVersion と一致しなければ登録しない
+    IReadOnlySet<string> Profiles { get; }
+    string PluginRoot { get; }         // 出力先の基準（リポジトリからの相対）
+    string ManifestPath => ShaderSdk.ManifestFileName;
+    ShaderOutput Emit(ShaderModule module, string profile, ShaderEmitContext context);
+}
+// ShaderOutput: 生成ファイル（相対パスと中身）と、リソースごとのエンジン名・番号（ShaderBinding）。
+// ShaderEmitContext: SDK の版とシェーダー ABI。Banner() が生成ファイルの先頭行を作る。
+```
+
+- 標準の 3 つは `BuiltInShaderBackends.CreateRegistry()` に入る。外部のものは `ShaderBackendRegistry.LoadPlugins(folder)` が `liberafx-shader-backend.json`（`assembly` と `type`）から同じ契約で読み込む（契約のアセンブリはホストと共有）。
+- `ShaderGenerator.Generate` → `Write(root, shaders, verify)` で出力と `LibraShaders.manifest.json`（バックエンドごと。Unity は `.meta` を置ける `Runtime/Resources/`）を書く。
+- 生成ファイルの先頭には必ず次の 1 行を入れる: `AUTO-GENERATED by Libra Shader SDK <版> from <モジュール>@<モジュール版>, shader ABI <n>. DO NOT EDIT.`
+- 使い方: `LiberaFxConverter shaders [--verify] [--root <repo>] [--plugins <dir>]`。
+
+## 5. 版の約束
+
+- `SDK/compatibility.json` に `shaderAbi` を足す。上げるのは、エンジンとのつなぎ（リソースの並び、定数の配置、入口の名前）が変わったときだけ。
+- **固定のシェーダー**（スプライト、リボン、プロシージャル、インタープリターなど）: インストーラーとプラグインのビルドで生成し、プラグインに入れる。インストーラーは Core と一緒にこれも入れるので、エディターとプラグインの版は自然にそろう。
+- **エフェクトごとに生成するシェーダー**（`ShaderEmitter` の出力など）: プラグインではなくパッケージに入れ、生成に使った ABI を記録する。プラグインは、対応している範囲の ABI だけを受け入れる。合わなければ「LibraFX x.y で作り直してください」と出して止まる。
+- つまり、版の完全一致が必要になるのはシェーダー ABI が変わったときだけ。
+
+## 6. 検証
+
+- .NET テスト `--shader-sdk`:
+  - 規則の検査
+  - 生成が毎回同じになること
+  - 生成済みファイルが最新であること（`--verify`）
+  - HLSL の出力（unreal / unity）を DXC（Windows SDK の `dxc.exe`）でコンパイルすること（DXC が無ければ省略と表示）
+- GLSL / gdshader の出力: Godot の headless で実際にコンパイルして確かめる（エンジンの起動なので、事前に許可を取る）。
+- エンジンのテスト: 移したモジュールは、そのモジュールを使う既存の自動テストで確かめる（Unreal を先に）。
+
+## 7. 進め方
+
+- [ ] **S1 土台:**
+  - 契約、共通処理、標準 3 バックエンド（compute / material）、コンバーターの `shaders` コマンド、`--shader-sdk`、`shaderAbi`。
+  - 試しに移すモジュールはプロシージャル。今の `Generate-ProceduralShaders.ps1` の 6 つの出力を SDK で作り直し、正規表現の書き換えを無くす。
+- [ ] **S2 描画パス:** 頂点 / ピクセルの入口（W3 のリボンの描画で使う）。
+- [ ] **W3:** world-layers.md の W3 を、この SDK の上で行う。
+- [ ] **S3 移行:** Field 以外のシェーダーを SDK に移す。
+  - 対象: GPU リボン、トポロジー、ビルボード / スプライト、レシート、インタープリター、`LibraGpuSupport`、`ShaderEmitter`。
+  - パッケージに ABI を記録する。
+- [ ] **S4 外部バックエンド:** プラグインの読み込みとサンプル。
+
+## 8. 進み具合
+
+- **S1（実装済み）:**
+  - `LiberaFx.Shaders.Abstractions`（契約、モジュール読み込み、ポータブル規則、生成と一覧）と `LiberaFx.Shaders.Backends`（unreal / unity / godot、compute / material）を追加。
+  - プロシージャルを `Runtime/Shared/Shaders/Procedural/` のモジュールに移し、6 つの出力を SDK で生成。`Generate-ProceduralShaders.ps1` と元の `LibraProcedural.compute` は削除。CI は `LiberaFxConverter shaders --verify` と `--shader-sdk`。
+  - `--shader-sdk`: HLSL の全出力（Unity compute / material、Unreal compute / material の 2 種）を DXC でコンパイルして通る。
+  - GLSL / gdshader の出力は、Godot での確認がまだ（起動の許可待ち）。
+  - Unreal を実 RHI で起動したところ、`LibraGpuInterpreter.usf` の trace 版の `RWStructuredBuffer.GetDimensions` が SPIR-V 経由の SM5 変換で壊れることが分かった（今回の変更より前からある問題。NullRHI ではシェーダーをコンパイルしないので見えていなかった）。要素数を C++ から `LibraGpuTraceCount` で渡す形に直した。ポータブル規則でも `.GetDimensions(` を禁止しているので、S3 で移すときに残りも無くなる。

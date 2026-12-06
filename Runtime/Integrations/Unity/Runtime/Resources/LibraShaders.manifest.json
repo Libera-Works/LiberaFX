@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "sdkVersion": "0.1.0",
+  "shaderAbi": 1,
+  "backend": "unity",
+  "shaders": [
+    {
+      "module": "procedural",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LibraProcedural.compute",
+      "bindings": [
+        {
+          "name": "Operations",
+          "engineName": "_Operations",
+          "slot": -1
+        },
+        {
+          "name": "Output",
+          "engineName": "_Output",
+          "slot": -1
+        },
+        {
+          "name": "Texture0",
+          "engineName": "_Texture0",
+          "slot": -1
+        },
+        {
+          "name": "Texture1",
+          "engineName": "_Texture1",
+          "slot": -1
+        },
+        {
+          "name": "Texture2",
+          "engineName": "_Texture2",
+          "slot": -1
+        },
+        {
+          "name": "Texture3",
+          "engineName": "_Texture3",
+          "slot": -1
+        },
+        {
+          "name": "LinearRepeat",
+          "engineName": "sampler_linear_repeat",
+          "slot": -1
+        },
+        {
+          "name": "OperationCount",
+          "engineName": "_OperationCount",
+          "slot": -1
+        },
+        {
+          "name": "OutputRegister",
+          "engineName": "_OutputRegister",
+          "slot": -1
+        },
+        {
+          "name": "Resolution",
+          "engineName": "_Resolution",
+          "slot": -1
+        },
+        {
+          "name": "LocalTime",
+          "engineName": "_LocalTime",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "procedural",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Runtime/Resources/LibraPixelProgram.hlsl",
+      "bindings": [
+        {
+          "name": "Operations",
+          "engineName": "_Operations",
+          "slot": -1
+        },
+        {
+          "name": "Texture0",
+          "engineName": "_Texture0",
+          "slot": -1
+        },
+        {
+          "name": "Texture1",
+          "engineName": "_Texture1",
+          "slot": -1
+        },
+        {
+          "name": "Texture2",
+          "engineName": "_Texture2",
+          "slot": -1
+        },
+        {
+          "name": "Texture3",
+          "engineName": "_Texture3",
+          "slot": -1
+        },
+        {
+          "name": "LinearRepeat",
+          "engineName": "sampler_linear_repeat",
+          "slot": -1
+        },
+        {
+          "name": "OperationCount",
+          "engineName": "_OperationCount",
+          "slot": -1
+        },
+        {
+          "name": "OutputRegister",
+          "engineName": "_OutputRegister",
+          "slot": -1
+        },
+        {
+          "name": "Resolution",
+          "engineName": "_Resolution",
+          "slot": -1
+        },
+        {
+          "name": "LocalTime",
+          "engineName": "_LocalTime",
+          "slot": -1
+        }
+      ]
+    }
+  ]
+}

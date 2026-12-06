@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "sdkVersion": "0.1.0",
+  "shaderAbi": 1,
+  "backend": "unreal",
+  "shaders": [
+    {
+      "module": "procedural",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LibraProcedural.usf",
+      "bindings": [
+        {
+          "name": "Operations",
+          "engineName": "LibraProceduralOperations",
+          "slot": -1
+        },
+        {
+          "name": "Output",
+          "engineName": "LibraProceduralOutput",
+          "slot": -1
+        },
+        {
+          "name": "Texture0",
+          "engineName": "LibraProceduralTexture0",
+          "slot": -1
+        },
+        {
+          "name": "Texture1",
+          "engineName": "LibraProceduralTexture1",
+          "slot": -1
+        },
+        {
+          "name": "Texture2",
+          "engineName": "LibraProceduralTexture2",
+          "slot": -1
+        },
+        {
+          "name": "Texture3",
+          "engineName": "LibraProceduralTexture3",
+          "slot": -1
+        },
+        {
+          "name": "LinearRepeat",
+          "engineName": "sampler_linear_repeat",
+          "slot": -1
+        },
+        {
+          "name": "OperationCount",
+          "engineName": "LibraProceduralOperationCount",
+          "slot": -1
+        },
+        {
+          "name": "OutputRegister",
+          "engineName": "LibraProceduralOutputRegister",
+          "slot": -1
+        },
+        {
+          "name": "Resolution",
+          "engineName": "LibraProceduralResolution",
+          "slot": -1
+        },
+        {
+          "name": "LocalTime",
+          "engineName": "LibraProceduralLocalTime",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "procedural",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Shaders/Private/LibraPixelMaterial.ush",
+      "bindings": []
+    }
+  ]
+}

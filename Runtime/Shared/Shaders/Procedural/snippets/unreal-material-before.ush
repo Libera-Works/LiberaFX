@@ -1,0 +1,18 @@
+struct PixelProgramContext
+{
+    uint count, outputRegister;
+    float time;
+    uint extraCount, extraWidth;
+};
+#if LIBRA_GPU_PARTICLE_CUSTOM
+StructuredBuffer<uint> PixelCustomData;
+uint PixelCustomStride;
+#endif
+PixelOperation ReadPixelOperation(Texture2D program, uint index)
+{
+    float4 h=program.Load(int3(0,index,0)); uint packed=uint(h.x);
+    PixelOperation op;
+    op.kind=packed&63u; op.inputA=uint(h.y); op.inputB=uint(h.z); op.seed=(packed>>6)|(uint(h.w)<<16);
+    op.p=program.Load(int3(1,index,0)); op.q=program.Load(int3(2,index,0)); op.r=program.Load(int3(3,index,0));
+    return op;
+}

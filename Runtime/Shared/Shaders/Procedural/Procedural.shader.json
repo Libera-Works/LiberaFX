@@ -1,0 +1,69 @@
+{
+  // Procedural texture interpreter (pixel programs). docs/design/shader-sdk.md
+  "schemaVersion": 1,
+  "id": "procedural",
+  "version": 1,
+  "prefix": "LibraProcedural",
+  "source": "Procedural.lsl",
+  "resources": [
+    { "name": "Operations", "kind": "buffer", "type": "PixelOperation" },
+    { "name": "Output", "kind": "rwTexture2D", "format": "rgba16f" },
+    { "name": "Texture0", "kind": "texture2D", "sampler": "LinearRepeat" },
+    { "name": "Texture1", "kind": "texture2D", "sampler": "LinearRepeat" },
+    { "name": "Texture2", "kind": "texture2D", "sampler": "LinearRepeat" },
+    { "name": "Texture3", "kind": "texture2D", "sampler": "LinearRepeat" },
+    { "name": "LinearRepeat", "kind": "sampler", "bindingName": "sampler_linear_repeat" }
+  ],
+  // Order is the Godot push-constant layout.
+  "constants": [
+    { "name": "OperationCount", "type": "uint" },
+    { "name": "OutputRegister", "type": "uint" },
+    { "name": "Resolution", "type": "uint" },
+    { "name": "LocalTime", "type": "float" }
+  ],
+  "kernels": [ { "name": "Generate", "threads": [8, 8, 1] } ],
+  "profiles": {
+    "compute": {
+      "inserts": { "customRead": "snippets/custom-read.lsl" },
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LibraProcedural.usf" },
+        "unity": { "path": "Runtime/Resources/LibraProcedural.compute" },
+        "godot": { "path": "src/Procedural/LibraProceduralShaderSource.h", "cppNamespace": "liberafx::godot_adapter::procedural_shader", "cppSymbol": "source" }
+      }
+    },
+    // The interpreter as a function library for engine particle/sprite materials.
+    "material": {
+      "inserts": { "customRead": "snippets/custom-read.lsl" },
+      "backends": {
+        "unreal": {
+          "declareResources": false,
+          "contextParams": ", PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, Texture2D extraTexture, SamplerState linearSampler",
+          "contextArgs": ",context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler",
+          "before": "snippets/unreal-material-before.ush",
+          "after": "snippets/unreal-material-after.ush",
+          "inserts": { "customRead": "snippets/unreal-material-custom.ush" },
+          "loads": { "Operations": "ReadPixelOperation(program,{0})" },
+          "samples": {
+            "Texture0": "texture0.SampleLevel(linearSampler,{0},{1})",
+            "Texture1": "texture1.SampleLevel(linearSampler,{0},{1})",
+            "Texture2": "texture2.SampleLevel(linearSampler,{0},{1})",
+            "Texture3": "texture3.SampleLevel(linearSampler,{0},{1})"
+          },
+          "constants": { "OperationCount": "context.count", "OutputRegister": "context.outputRegister", "LocalTime": "context.time" }
+        },
+        "godot": {
+          "declareResources": false,
+          "before": "snippets/godot-material-before.gdshader",
+          "inserts": { "customRead": "snippets/godot-material-custom.gdshader" },
+          "loads": { "Operations": "ReadPixelOperation(int({0}))" },
+          "constants": { "OperationCount": "uint(pixel_count)", "OutputRegister": "uint(pixel_output)", "LocalTime": "pixel_time" }
+        }
+      },
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LibraPixelMaterial.ush", "guard": "LIBRA_PIXEL_MATERIAL_INCLUDED" },
+        "unity": { "path": "Runtime/Resources/LibraPixelProgram.hlsl", "guard": "LIBRA_PIXEL_PROGRAM_INCLUDED" },
+        "godot": { "path": "src/Procedural/LibraProceduralMaterialShader.h", "cppNamespace": "liberafx::godot_adapter::procedural_shader", "cppSymbol": "material" }
+      }
+    }
+  }
+}

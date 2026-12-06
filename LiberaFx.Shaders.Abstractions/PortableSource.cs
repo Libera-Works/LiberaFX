@@ -1,0 +1,149 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace LiberaFx.Shaders;
+
+/// <summary>
+/// The portable shader language (.lsl): HLSL spelling limited to what GLSL and
+/// the Godot shading language can express, plus LIBRA_* intrinsics that
+/// backends expand. Helpers here work on tokens, never inside comments.
+/// </summary>
+public static partial class PortableSource
+{
+    public const string Load = "LIBRA_LOAD";               // LIBRA_LOAD(Resource, index)
+    public const string Store = "LIBRA_STORE";             // LIBRA_STORE(Resource, coord, value)
+    public const string SampleLevel = "LIBRA_SAMPLE_LEVEL"; // LIBRA_SAMPLE_LEVEL(Resource, uv, lod)
+    public const string Const = "LIBRA_CONST";             // LIBRA_CONST(Constant)
+    public const string Splat4 = "LIBRA_SPLAT4";           // LIBRA_SPLAT4(scalar) -> float4
+    public const string Insert = "LIBRA_INSERT";           // LIBRA_INSERT(name) on its own line
+    public const string Declarations = "LIBRA_DECLARATIONS"; // resource declarations go here (default: top)
+    public const string Kernels = "LIBRA_KERNELS";         // the rest of the file is compute-only (kernel *Main functions)
+    public const string ContextParams = "LIBRA_CONTEXT_PARAMS";
+    public const string ContextArgs = "LIBRA_CONTEXT_ARGS";
+    public const string Unroll = "LIBRA_UNROLL";
+    public const string Loop = "LIBRA_LOOP";
+
+    private static readonly (Regex Pattern, string Message)[] Rules =
+    [
+        (new(@"\[\s*(unroll|loop)\s*\]"), "write LIBRA_UNROLL / LIBRA_LOOP instead of [unroll] / [loop]"),
+        (new(@"\.\s*(SampleLevel|Sample|Load|GetDimensions)\s*\("), "read textures with LIBRA_SAMPLE_LEVEL / LIBRA_LOAD"),
+        (new(@"\bmul\s*\("), "mul() is not portable yet (matrix conventions differ)"),
+        (new(@"\bstatic\s+const\b[^;=]*\["), "static const arrays are not portable"),
+        (new(@"\b(SV_\w+)\b"), "system values belong to the backend's entry point"),
+        (new(@"#\s*pragma\b"), "pragmas belong to the backend"),
+        (new(@"\b(any|all)\s*\([^()]*(<|>|==|!=)"), "vector comparisons differ between HLSL and GLSL; compare components"),
+        (new(@"\bcase\s+-?\d+\s*:"), "case labels need a u suffix (Godot does not convert int to uint)"),
+    ];
+
+    /// <summary>Portable-language violations, one message per line.</summary>
+    public static IReadOnlyList<string> Check(string source, string file = "source")
+    {
+        var errors = new List<string>();
+        var lines = StripComments(source).Split('\n');
+        var inStruct = false;
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var line = lines[index];
+            foreach (var (pattern, message) in Rules)
+                if (pattern.IsMatch(line)) errors.Add($"{file}:{index + 1}: {message}: {line.Trim()}");
+            if (StructStart().IsMatch(line)) inStruct = true;
+            // Godot's shading language allows one member per declaration.
+            if (inStruct && line.Split(';', '{').Any(segment => StructMembers().IsMatch(segment)))
+                errors.Add($"{file}:{index + 1}: declare one struct member per statement: {line.Trim()}");
+            if (line.Contains("};", StringComparison.Ordinal)) inStruct = false;
+        }
+        return errors;
+    }
+
+    [GeneratedRegex(@"\bstruct\s+\w+")] private static partial Regex StructStart();
+    [GeneratedRegex(@"^\s*\w+\s+\w+\s*,\s*\w+")] private static partial Regex StructMembers();
+
+    public static string StripComments(string source)
+    {
+        var builder = new StringBuilder(source.Length);
+        for (var i = 0; i < source.Length; i++)
+        {
+            if (source[i] == '/' && i + 1 < source.Length && source[i + 1] == '/')
+            {
+                while (i < source.Length && source[i] != '\n') i++;
+                if (i < source.Length) builder.Append('\n');
+            }
+            else if (source[i] == '/' && i + 1 < source.Length && source[i + 1] == '*')
+            {
+                i += 2;
+                while (i + 1 < source.Length && !(source[i] == '*' && source[i + 1] == '/')) { if (source[i] == '\n') builder.Append('\n'); i++; }
+                i++;
+            }
+            else builder.Append(source[i]);
+        }
+        return builder.ToString();
+    }
+
+    /// <summary>Replaces whole identifiers (outside comments) using the map.</summary>
+    public static string ReplaceIdentifiers(string source, IReadOnlyDictionary<string, string> map) =>
+        MapCode(source, code => Identifier().Replace(code, match => map.TryGetValue(match.Value, out var value) ? value : match.Value));
+
+    [GeneratedRegex(@"\b[A-Za-z_]\w*\b")] private static partial Regex Identifier();
+
+    /// <summary>
+    /// Expands every call NAME(args...) with balanced parentheses (nested calls
+    /// are expanded first). The expander receives the trimmed arguments.
+    /// </summary>
+    public static string ExpandCalls(string source, string name, Func<IReadOnlyList<string>, string> expand)
+    {
+        var pattern = new Regex(@"\b" + Regex.Escape(name) + @"\s*\(");
+        for (var guard = 0; guard < 100000; guard++)
+        {
+            var match = pattern.Match(source);
+            if (!match.Success) return source;
+            var open = match.Index + match.Length - 1;
+            var depth = 0;
+            var arguments = new List<string>();
+            var start = open + 1;
+            var close = -1;
+            for (var i = open; i < source.Length; i++)
+            {
+                if (source[i] == '(') depth++;
+                else if (source[i] == ')' && --depth == 0) { close = i; break; }
+                else if (source[i] == ',' && depth == 1) { arguments.Add(source[start..i].Trim()); start = i + 1; }
+            }
+            if (close < 0) throw new InvalidDataException($"Unbalanced {name}( call.");
+            var last = source[start..close].Trim();
+            if (last.Length != 0 || arguments.Count != 0) arguments.Add(last);
+            for (var a = 0; a < arguments.Count; a++)
+                if (pattern.IsMatch(arguments[a])) arguments[a] = ExpandCalls(arguments[a], name, expand);
+            source = source[..match.Index] + expand(arguments) + source[(close + 1)..];
+        }
+        throw new InvalidDataException($"Too many {name}( calls.");
+    }
+
+    /// <summary>Applies a transform to code while leaving comments untouched.</summary>
+    public static string MapCode(string source, Func<string, string> transform)
+    {
+        var builder = new StringBuilder(source.Length);
+        var code = new StringBuilder();
+        void Flush() { if (code.Length != 0) { builder.Append(transform(code.ToString())); code.Clear(); } }
+        for (var i = 0; i < source.Length; i++)
+        {
+            if (source[i] == '/' && i + 1 < source.Length && (source[i + 1] == '/' || source[i + 1] == '*'))
+            {
+                Flush();
+                var block = source[i + 1] == '*';
+                var end = block ? source.IndexOf("*/", i + 2, StringComparison.Ordinal) : source.IndexOf('\n', i);
+                end = end < 0 ? source.Length : block ? end + 2 : end;
+                builder.Append(source, i, end - i);
+                i = end - 1;
+            }
+            else code.Append(source[i]);
+        }
+        Flush();
+        return builder.ToString();
+    }
+
+    public static string Format(string template, IReadOnlyList<string> arguments)
+    {
+        var result = template;
+        for (var i = 0; i < arguments.Count; i++) result = result.Replace("{" + i + "}", arguments[i], StringComparison.Ordinal);
+        return result;
+    }
+}

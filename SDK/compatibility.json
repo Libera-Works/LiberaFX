@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "sdkVersion": "0.1.0",
   "nativeAbi": 1,
+  "shaderAbi": 1,
   "maximumBytecodeVersion": 11,
   "spawnablePackageVersion": 13,
   "maximumGpuExecutablePayloadVersion": 4,

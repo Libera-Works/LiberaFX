@@ -1,0 +1,19 @@
+float ParticleMaterialCustom(ParticleMaterialValues particle, uint channel, uint kind LIBRA_CONTEXT_PARAMS)
+{
+#if LIBRA_GPU_PARTICLE_CUSTOM
+    if(channel<3u) return particle.custom0[channel];
+    channel-=3u;
+    if(channel>=PixelCustomStride) return 0.0;
+    uint raw=PixelCustomData[uint(particle.index)*PixelCustomStride+channel];
+    return ParticleCustomDecodeBits(raw,kind);
+#else
+    if(channel<16u) return ParticleMaterialBuiltinCustom(particle,channel);
+    channel-=16u;
+    if(channel>=context.extraCount || context.extraWidth==0u) return 0.0;
+    uint scalar=uint(particle.index)*context.extraCount+channel;
+    uint texel=scalar/4u;
+    float raw=extraTexture.Load(int3(texel%context.extraWidth,texel/context.extraWidth,0))[scalar%4u];
+    return ParticleCustomDecode(raw,kind);
+#endif
+}
+#define LIBRA_PARTICLE_CUSTOM_READ(particle,channel,kind) ParticleMaterialCustom(particle,channel,kind LIBRA_CONTEXT_ARGS)

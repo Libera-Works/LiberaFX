@@ -82,6 +82,7 @@ class FLibraGpuInterpreterCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, Instructions)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint2>, LibraGpuExecutionTrace)
         SHADER_PARAMETER(uint32, LibraGpuTracePass)
+        SHADER_PARAMETER(uint32, LibraGpuTraceCount)
         LIBRA_GPU_FLOWMAP_PARAMETER(0)
         LIBRA_GPU_FLOWMAP_PARAMETER(1)
         LIBRA_GPU_FLOWMAP_PARAMETER(2)
@@ -1871,6 +1872,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 parameters->Instructions = graph.CreateUAV(program);
                 parameters->LibraGpuExecutionTrace = executionTrace ? graph.CreateUAV(executionTrace) : nullptr;
                 parameters->LibraGpuTracePass = executionTrace ? ++resourceOwner->ExecutionPasses : 0;
+                parameters->LibraGpuTraceCount = executionTrace && executionTrace->Desc.BytesPerElement == 8 ? executionTrace->Desc.NumElements : 0;
                 for (auto textureIndex = 0; textureIndex < LibraGpuFlowMapTextureCount; ++textureIndex)
                 {
                     auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;
