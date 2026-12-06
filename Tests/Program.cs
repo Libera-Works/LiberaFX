@@ -147,24 +147,6 @@ internal static class Program
             CpuParticleDocumentationCapture.Capture(cpuDocumentationDirectory);
             return;
         }
-        if (args is ["--particle-topology-graph"])
-        {
-            InitializeIsolatedUi();
-            LiberaFx.Tests.ParticleTopologyGraphTests.Run();
-            return;
-        }
-        if (args is ["--write-ue-ribbon-transfer-fixture", var ueRibbonOutputPath])
-        {
-            InitializeIsolatedUi();
-            LiberaFx.Tests.ParticleTopologyGraphTests.WriteUeRibbonTransferFixture(ueRibbonOutputPath);
-            return;
-        }
-        if (args is ["--write-ue-unified-ribbon-fixture", var ueUnifiedOutputPath])
-        {
-            InitializeIsolatedUi();
-            LiberaFx.Tests.ParticleTopologyGraphTests.WriteUeUnifiedRibbonFixture(ueUnifiedOutputPath);
-            return;
-        }
         if (args is ["--render-graph", ..])
         {
             InitializeIsolatedUi();

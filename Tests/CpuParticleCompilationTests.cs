@@ -691,7 +691,6 @@ public static class CpuParticleCompilationTests
             CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn").ChildGraph!.Nodes.Count == initialSpawnCount + 1,
             "Leaving a CPU stage must retain edits.");
         CpuParticleFlowTests.Run();
-        ParticleTopologyAuthoringTests.Run();
     }
 
     private static void VerifyOuterSignalTarget(GraphSnapshot graph)

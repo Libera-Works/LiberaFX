@@ -44,22 +44,6 @@
                           Command="{Binding ExportVfxCommand}">
                     <MenuItem.Icon><viewsControls:EditorIconView Icon="Export" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="{DynamicResource Text.Cpu.Diagnostic.Menu}"
-                          ToolTip.Tip="{DynamicResource Text.Cpu.Diagnostic.Help}"
-                          IsVisible="False"
-                          Command="{Binding ExportCpuRibbonDiagnosticCommand}" />
-                <MenuItem Header="{DynamicResource Text.Cpu.MaterialExperiment.Menu}"
-                          ToolTip.Tip="{DynamicResource Text.Cpu.MaterialExperiment.Help}"
-                          AutomationProperties.Name="{DynamicResource Text.Cpu.MaterialExperiment.Menu}"
-                          AutomationProperties.HelpText="{DynamicResource Text.Cpu.MaterialExperiment.Help}"
-                          IsVisible="False"
-                          Command="{Binding ExportCpuRibbonMaterialCommand}" />
-                <MenuItem Header="{DynamicResource Text.Cpu.SharedRoles.Export}"
-                          ToolTip.Tip="{DynamicResource Text.SharedRibbon.Help}"
-                          AutomationProperties.Name="{DynamicResource Text.Cpu.SharedRoles.Export}"
-                          AutomationProperties.HelpText="{DynamicResource Text.SharedRibbon.Help}"
-                          IsVisible="False"
-                          Command="{Binding ExportCpuRibbonSpriteCommand}" />
                 <MenuItem Header="{DynamicResource Text.SpawnableRibbon.GpuExport}"
                           ToolTip.Tip="{DynamicResource Text.SpawnableRibbon.GpuHelp}"
                           AutomationProperties.Name="{DynamicResource Text.SpawnableRibbon.GpuExport}"

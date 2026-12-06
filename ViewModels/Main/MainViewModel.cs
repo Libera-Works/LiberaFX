@@ -202,13 +202,9 @@ public partial class MainViewModel : ViewModelBase
     public IAsyncRelayCommand SaveProjectAsCommand { get; }
 
     public IAsyncRelayCommand ExportVfxCommand { get; }
-    public IAsyncRelayCommand ExportCpuRibbonDiagnosticCommand { get; }
-    public IAsyncRelayCommand ExportCpuSpriteTopologyCommand { get; }
-    public IAsyncRelayCommand ExportCpuRibbonMaterialCommand { get; }
-    public IAsyncRelayCommand ExportCpuRibbonSpriteCommand { get; }
-    public IAsyncRelayCommand ExportCpuRibbonEffectCommand { get; }
+    public IAsyncRelayCommand ExportGpuRibbonDiagnosticCommand { get; }
+    public IAsyncRelayCommand ExportGpuRibbonMaterialCommand { get; }
     public IAsyncRelayCommand ExportGpuSpawnableRibbonCommand { get; }
-    public bool CpuRibbonSpriteExportAvailable => CpuParticleSchema.SharedRendererRolesAvailable;
 
     public IReadOnlyList<string> ColorSchemes => _themeSettings.ColorSchemes;
     public string AppearanceWarnings => _themeSettings.LoadWarnings;
@@ -266,13 +262,8 @@ public partial class MainViewModel : ViewModelBase
             if (e.PropertyName == nameof(ActiveGraphProvider.Graph)) OnPropertyChanged(nameof(Graph));
         };
         Extensions = new EditorExtensionHost(ActiveGraphProvider);
-        ExportCpuRibbonDiagnosticCommand = new AsyncRelayCommand(ExportCpuRibbonDiagnosticAsync, () => ActiveDocument is not null);
-        ExportCpuSpriteTopologyCommand = new AsyncRelayCommand(ExportCpuSpriteTopologyAsync, () => ActiveDocument is not null);
-        ExportCpuRibbonMaterialCommand = new AsyncRelayCommand(ExportCpuRibbonMaterialAsync, () => ActiveDocument is not null);
-        ExportCpuRibbonSpriteCommand = new AsyncRelayCommand(ExportCpuRibbonSpriteAsync,
-            () => CpuRibbonSpriteExportAvailable && ActiveDocument is not null);
-        ExportCpuRibbonEffectCommand = new AsyncRelayCommand(ExportCpuRibbonEffectAsync,
-            () => CpuRibbonAuthoring.EffectExportAvailable && ActiveDocument is not null);
+        ExportGpuRibbonDiagnosticCommand = new AsyncRelayCommand(ExportGpuRibbonDiagnosticAsync, () => ActiveDocument is not null);
+        ExportGpuRibbonMaterialCommand = new AsyncRelayCommand(ExportGpuRibbonMaterialAsync, () => ActiveDocument is not null);
         ExportGpuSpawnableRibbonCommand = new AsyncRelayCommand(ExportGpuSpawnableRibbonAsync, () => ActiveDocument is not null);
         _dockFactory = new DockFactory(ActiveGraphProvider, initialDocument, this);
         Layout = _dockFactory.CreateLayout();
@@ -347,11 +338,8 @@ public partial class MainViewModel : ViewModelBase
         SaveProjectCommand?.NotifyCanExecuteChanged();
         SaveProjectAsCommand?.NotifyCanExecuteChanged();
         ExportVfxCommand?.NotifyCanExecuteChanged();
-        ExportCpuRibbonDiagnosticCommand?.NotifyCanExecuteChanged();
-        ExportCpuSpriteTopologyCommand?.NotifyCanExecuteChanged();
-        ExportCpuRibbonMaterialCommand?.NotifyCanExecuteChanged();
-        ExportCpuRibbonSpriteCommand?.NotifyCanExecuteChanged();
-        ExportCpuRibbonEffectCommand?.NotifyCanExecuteChanged();
+        ExportGpuRibbonDiagnosticCommand?.NotifyCanExecuteChanged();
+        ExportGpuRibbonMaterialCommand?.NotifyCanExecuteChanged();
         ExportGpuSpawnableRibbonCommand?.NotifyCanExecuteChanged();
         ForceRefreshPreviewCommand?.NotifyCanExecuteChanged();
     }

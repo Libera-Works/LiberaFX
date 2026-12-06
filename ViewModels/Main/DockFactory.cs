@@ -44,7 +44,7 @@ public sealed partial class DockFactory : Factory
             Id = "NodeList",
             Title = LocalizationService.Shared.Get("Messages.Tool.NodeList")
         };
-        var properties = new NodePropertiesPaneViewModel(_activeGraph, _main.Playback, _main.AssetBrowser, _main.ExecutionDebugger, _main.ExportCpuRibbonDiagnosticCommand, _main.ExportCpuSpriteTopologyCommand, _main.ExportCpuRibbonMaterialCommand, _main.ExportGpuSpawnableRibbonCommand, _main.ExportCpuRibbonEffectCommand)
+        var properties = new NodePropertiesPaneViewModel(_activeGraph, _main.Playback, _main.AssetBrowser, _main.ExecutionDebugger, _main.ExportGpuRibbonDiagnosticCommand, _main.ExportGpuRibbonMaterialCommand, _main.ExportGpuSpawnableRibbonCommand)
         {
             Id = "Properties",
             Title = LocalizationService.Shared.Get("Messages.Tool.Properties")
@@ -82,7 +82,7 @@ public sealed partial class DockFactory : Factory
         {
             var id = $"Properties{slot}";
             var key = $"Messages.Tool.{id}";
-            var inspector = new NodePropertiesPaneViewModel(_activeGraph, _main.Playback, _main.AssetBrowser, _main.ExecutionDebugger, _main.ExportCpuRibbonDiagnosticCommand, _main.ExportCpuSpriteTopologyCommand, _main.ExportCpuRibbonMaterialCommand, _main.ExportGpuSpawnableRibbonCommand, _main.ExportCpuRibbonEffectCommand)
+            var inspector = new NodePropertiesPaneViewModel(_activeGraph, _main.Playback, _main.AssetBrowser, _main.ExecutionDebugger, _main.ExportGpuRibbonDiagnosticCommand, _main.ExportGpuRibbonMaterialCommand, _main.ExportGpuSpawnableRibbonCommand)
             {
                 Id = id,
                 Title = LocalizationService.Shared.Get(key)
