@@ -421,7 +421,7 @@ VFX で一番重いのはたいていピクセルの重ね塗りなので、少�
 - [ ] **S1 中間シェーダーの検証:** 互換層とバインディング・マニフェストを決める。1 つのシェーダーを Unreal / Unity / Godot（DXC → SPIR-V）へ変換し、手書き版と一致させる。変換器のモジュール境界を決める。
 - [x] **W1 3 つのグラフの土台:** ファイル形式（Field / Topology / Effect）、新規作成の 3 枚のカードとタブ、グラフの種類ごとに置けるノード、性質の照合、検証・ペースト・MCP での制限。
 - [x] **W2 世界の Field（CPU）:** ネイティブの Libra System の登録簿、タグと問い合わせ、公開と収集、自分の除外、フレーム開始時の状態、上限、ライフタイム。Field Graph のカテゴリノードと Add Node ▸ Field、近接セット。**元気玉サンプル（CPU パーティクル同士）。**
-- [ ] **W3 ルートのトポロジーと描画の統合:** ソースノード（パーティクルシステム、手で置いた点、位置の履歴）、規則の共通化、Ribbon（旧 Flexible Plane）とパーティクルのリボンを 1 つの「トポロジーを描くもの」に移す。
+- [x] **W3 ルートのトポロジーと描画の統合（Unreal。Unity / Godot は W8）:** ソースノード（パーティクルシステム、手で置いた点、位置の履歴）、規則の共通化、Ribbon（旧 Flexible Plane）とパーティクルのリボンを 1 つの「トポロジーを描くもの」に移す。
 - [ ] **W4 Field の記憶と Field のトポロジー:** 入った時刻と順、Field が集めたものをソースにする。**AKIRA サンプル（CPU）。**
 - [ ] **W5 共有の過去点バッファとルートの Trail:** 点ごとの時間情報と Presence、既定の見た目。今のパーティクルの Trail を寄せる。
 - [ ] **W6 GPU:** 世界の GPU Field、GPU のトポロジー、条件付き読み戻し（GPU 上での集計、バッジ）。field-core.md の M4 を含む。
@@ -481,4 +481,4 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - 見た目（4833acb）: Trail / Chain に Tail Width / Tail Alpha（頭が 1、尾がこの値。Trail の既定は 0 で細く薄く消える）、Min Distance（Trail の点の間隔。頭は動き続け、離れたら点を確定）、Smoothing（Catmull-Rom の分割数 1..16）。レンダー設定の `topology` に `tailWidth`、`tailAlpha`、`minDistance`、`subdivisions`。
   - 下書きの移行（155fc29）: 開くときに CPU パーティクルの Trail / Chain の下書きを、Source 名 → Topology グラフの規則 → Topology Output と、システムの横の Ribbon Draw（◆名前）に置き換える。幅、Cross、UV のタイル、Trail の点の数と間隔、幅カーブの尾の比、分割数を引き継ぐ。それ以外の下書きは捨てる。テスト: `--topology` の `VerifyDraftMigration`。
   - 前の仕組みの削除: エディター（058af36。CPU リボンの書き出し、MCP のツール 14 個と書き出し 6 個、プロパティの CPU 欄）、ネイティブ（`LbCpuRibbon*`、`LbCpuTrailHistory`、`LbCpuTopologyAttributes`、LFXP v7 / v8 / v9 の ribbon と LFXP16 のスプライトのトポロジーの読み込み、ホストの CPU リボン実行モード）、Unreal（`LbUnrealCpuRibbon*`、`LibraCpuRibbonSceneRenderer`、`LibraPrivateCpuRibbonScene`、エディターの CPU リボンの取り込み / 承認 / 詳細、スプライトのトポロジーのイベントバッチ）、Godot / Unity の CPU リボンのオフスクリーン診断。CPU のトポロジーのジャーナル（claim / validate / inspect / capture / commit / abort）と `ParticleTopology` のモデル（移行と GPU の下書きで使う）は残す。
-  - 残り: Unity / Godot で particles の ribbon を描く（今はコンパイルだけ通る）、GPU パーティクル（W3-3）。
+  - 残り: Unity / Godot で particles の ribbon を描く（今はコンパイルだけ通る）、GPU パーティクルのリボン（W6 の GPU のトポロジー。今の GPU リボンの下書きと実験的な書き出しはそれまで残す）。
