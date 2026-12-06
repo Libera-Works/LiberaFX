@@ -1055,6 +1055,8 @@ bool FLibraPreviewEmptySceneTest::RunTest(const FString&)
     session.SavePreviewProfile();
     auto meshes = TArray<UStaticMeshComponent*>{};
     session.previewActor->GetComponents(meshes);
+    // The editor's camera icon (CameraProxyMeshComponent) is a visualization component, not a placeholder.
+    meshes.RemoveAll([](const UStaticMeshComponent* mesh) { return mesh->IsVisualizationComponent(); });
     TestEqual(TEXT("Empty preview contains no static mesh placeholder"), meshes.Num(), 0);
     auto camera = session.viewportClient->GetViewLocation();
     auto frameKey = FKeyEvent(EKeys::F, FModifierKeysState{}, uint32{0}, false, uint32{0}, uint32{0});

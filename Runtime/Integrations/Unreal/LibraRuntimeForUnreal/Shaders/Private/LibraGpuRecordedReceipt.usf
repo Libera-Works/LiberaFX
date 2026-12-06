@@ -31,32 +31,34 @@ void FailReceipt()
     uint ignored;
     InterlockedOr(Receipt[0], 2u, ignored);
 }
+// Element counts are lower bounds: the RDG buffer pool may round a buffer up (64 KiB pages),
+// and GetDimensions reports the pooled size, not the requested one.
 bool Shapes()
 {
     uint n, stride;
     SourceParticles.GetDimensions(n, stride);
-    if (n != Capacity || stride != 80u) return false;
+    if (n < Capacity || stride != 80u) return false;
     CandidateParticles.GetDimensions(n, stride);
-    if (n != Capacity || stride != 80u) return false;
+    if (n < Capacity || stride != 80u) return false;
     CandidateIds.GetDimensions(n, stride);
-    if (n != Capacity || stride != 8u) return false;
+    if (n < Capacity || stride != 8u) return false;
     ExpectedBirths.GetDimensions(n, stride);
-    if (n != Capacity || stride != 4u) return false;
+    if (n < Capacity || stride != 4u) return false;
     ExecutionTrace.GetDimensions(n, stride);
-    if (n != Capacity + 1u || stride != 8u) return false;
+    if (n < Capacity + 1u || stride != 8u) return false;
     SourceReceipt.GetDimensions(n, stride);
-    if (n != 9u || stride != 4u) return false;
+    if (n < 9u || stride != 4u) return false;
     SourceIds.GetDimensions(n, stride);
-    return stride == 8u && n == (Bootstrap != 0u ? 1u : Capacity);
+    return stride == 8u && n >= (Bootstrap != 0u ? 1u : Capacity);
 }
 [numthreads(1, 1, 1)]
 void MainCS(uint3 group : SV_GroupID)
 {
     uint n, stride;
     Receipt.GetDimensions(n, stride);
-    if (n != 9u || stride != 4u) return;
+    if (n < 9u || stride != 4u) return;
     FrameSelector.GetDimensions(n, stride);
-    if (n != 1u || stride != 4u) return;
+    if (n < 1u || stride != 4u) return;
     // Frozen candidates are immutable. Replays must not damage their receipt.
     if (FrameSelector[0] != 0u) return;
     if (any(group != 0u)) { if (Phase != 2u) FailReceipt(); return; }

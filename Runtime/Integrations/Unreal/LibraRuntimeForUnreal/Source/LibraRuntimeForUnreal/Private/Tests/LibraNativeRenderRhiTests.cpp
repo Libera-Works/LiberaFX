@@ -924,6 +924,10 @@ bool FLibraGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
     {
         return false;
     }
+    // The fixtures are authored in host units with Z up (a flat 100-unit sprite, a +-50 ribbon):
+    // effect axes and units = host's, so the top-down capture sees them face on.
+    component->EffectAxes = FIntVector(1, 2, 3);
+    component->HostUnitsPerMetre = 1;
     auto* texture = CreateTexture(*actor);
     if (!TestNotNull(TEXT("Explicit material fixture texture"), texture))
     {
@@ -1019,9 +1023,12 @@ bool FLibraGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
             AddError(component->LastError);
             return false;
         }
+        // Whole frames: the GPU frame is staged on tick and issued after the shared world tick.
         for (auto frame = 0; frame < 30; ++frame)
         {
             component->TickComponent(1.0f / 60, LEVELTICK_All, nullptr);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+            FlushRenderingCommands();
         }
         auto pixels = TArray<FColor>{};
         if (!TestTrue(TEXT("Generated ordinary draw scene capture succeeds"), CapturePixels(*world, capture, pixels)))
