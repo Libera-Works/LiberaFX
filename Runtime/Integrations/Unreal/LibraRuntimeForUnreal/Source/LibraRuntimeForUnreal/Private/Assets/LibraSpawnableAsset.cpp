@@ -141,11 +141,13 @@ bool LibraValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
         auto id = FString{}, kind = FString{};
         auto guid = FGuid{};
         if (!node || !node->TryGetStringField(TEXT("id"), id) ||
-            !node->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("GpuParticle") ||
+            !node->TryGetStringField(TEXT("kind"), kind) || !LibraIsGpuSnapshotKind(kind) ||
             !FGuid::Parse(id, guid) || !guid.IsValid() || allIds.Contains(guid))
             return reject(TEXT("GPU container snapshot has an invalid, duplicate, or non-GpuParticle node ID"));
         allIds.Add(guid);
-        auto isFluid = false;
+        // The node kind classifies (#82); a top-level gpuState marker is the older form.
+        auto isFluid = kind == TEXT("Fluid2D");
+        const auto isVolume = kind == TEXT("Fluid3D");
         const TSharedPtr<FJsonObject>* gpuState = nullptr;
         if (node->HasField(TEXT("gpuState")))
         {
@@ -158,17 +160,21 @@ bool LibraValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
                     !((*marker)->Type == EJson::Object ||
                         ((*marker)->Type == EJson::Boolean && (*marker)->AsBool())))
                     return reject(TEXT("GPU container snapshot has an invalid fluid2D marker"));
+                if (isVolume) return reject(TEXT("GPU container snapshot kind does not match its fluid marker"));
                 isFluid = true;
             }
             // Fluid 3D (docs/design/fluid-3d.md): always marked by its settings object.
             if ((*gpuState)->HasField(TEXT("fluid3D")))
             {
                 const TSharedPtr<FJsonObject>* marker = nullptr;
-                if (isFluid || !(*gpuState)->TryGetObjectField(TEXT("fluid3D"), marker) || !marker->IsValid())
+                if (!isVolume || !(*gpuState)->TryGetObjectField(TEXT("fluid3D"), marker) || !marker->IsValid())
                     return reject(TEXT("GPU container snapshot has an invalid fluid3D marker"));
-                expectedVolumes.Add(guid);
-                continue;
             }
+        }
+        if (isVolume)
+        {
+            expectedVolumes.Add(guid);
+            continue;
         }
         (isFluid ? expectedFluids : expectedParticles).Add(guid);
     }

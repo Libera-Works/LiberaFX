@@ -68,7 +68,11 @@ float4 LibraFluid3DVolumeSampleHeat(float3 position)
 // Ray against the box [0, Domain]: x entry, y exit (distances along the ray).
 float2 LibraFluid3DVolumeBox(float3 origin, float3 direction)
 {
-    float3 inverse = float3(1.0, 1.0, 1.0) / (abs(direction) > float3(0.0000001, 0.0000001, 0.0000001) ? direction : float3(0.0000001, 0.0000001, 0.0000001));
+    // Scalar conditions only: HLSL 2021 rejects a vector condition in ?:.
+    float3 safe = float3(abs(direction.x) > 0.0000001 ? direction.x : 0.0000001,
+        abs(direction.y) > 0.0000001 ? direction.y : 0.0000001,
+        abs(direction.z) > 0.0000001 ? direction.z : 0.0000001);
+    float3 inverse = float3(1.0, 1.0, 1.0) / safe;
     float3 a = (float3(0.0, 0.0, 0.0) - origin) * inverse;
     float3 b = (LibraFluid3DVolumeDomain.xyz - origin) * inverse;
     float3 near = min(a, b);

@@ -107,7 +107,8 @@ GPU Fluid2D smoke/ink
 
 GPU Fluid3D smoke/fire/water (docs/design/fluid-3d.md)
   Optional fluid3DPrograms carries {nodeId, settings, worldFieldIndices?,
-  fieldSource?}; snapshots stay GpuParticle with a gpuState.fluid3D object.
+  fieldSource?}. Snapshots are classified by node kind (GpuParticle, Fluid2D,
+  Fluid3D); a top-level gpuState marker is accepted only when it agrees.
   Unreal dispatches the shipped LibraFluid3D kernels (Shader SDK output, never
   package source) over eight pooled float4 grids (144 bytes per cell, counted
   in the 256 MiB scope budget) and draws the domain box by ray marching
@@ -115,8 +116,17 @@ GPU Fluid3D smoke/fire/water (docs/design/fluid-3d.md)
   the owner) places the box; World forces read the effect's packed World Field
   data; a fieldSource runs Collect into the W6-3 readback ring. GPU particles
   sample a Fluid3D through Field slots bound as (producer, "VolumeOutput"),
-  op 52/53 flag 0x200, one volume per program. Real SM5 GPU only. The code is
-  written but has not been built or run in UE yet; no automation exists yet.
+  op 52/53 flag 0x200, one volume per program. Real SM5 GPU only. A root
+  Fluid3D, like other root GPU systems, needs AutoDestroyWhenIdle off.
+  Automation: Libra.Runtime.Spawnable.Fluid3DSamples with
+    -LibraFluid3DSamples=<dir of the Fluid3D*.lfxp samples>
+  (CommentImageSmokeTests --particle-samples with
+  LIBERAFX_AUTHORING_SAMPLE_FIXTURES=<dir>). It plays each sample through the
+  public component and checks the Published buffer (rising smoke, heat,
+  water volume within 30% over 2 s), volume pixels in an offscreen target,
+  particles moving with the volume velocity, World Field points arriving by
+  readback and seekers steering to them, and Pause/Stop/restart.
+  Local UE 5.7 D3D12 (SM6) run on 2026-12-07: passed.
 
 Compiler verification
   For console portability, changes to this plugin and the embedded Core must

@@ -164,7 +164,7 @@ public interface IShaderBackend
   - 規則の検査
   - 生成が毎回同じになること
   - 生成済みファイルが最新であること（`--verify`）
-  - HLSL の出力（unreal / unity）を DXC（Windows SDK の `dxc.exe`）でコンパイルすること（DXC が無ければ省略と表示）
+  - HLSL の出力（unreal / unity）を DXC（Windows SDK の `dxc.exe`）でコンパイルすること（DXC が無ければ省略と表示）。HLSL 2018 と、Unreal の SM6 が使う HLSL 2021 の両方で通す（2021 を知らない古い DXC なら 2018 だけ）。2021 では `?:` の条件にベクトルを使えない
 - GLSL / gdshader の出力: `--shader-sdk-godot <Godot の実行ファイル>`。Godot（Vulkan）を起動し、GLSL は `RenderingDevice.shader_compile_spirv_from_source`、gdshader は `Shader.code` でコンパイルする。わざと壊した canary がエラーになることも確かめる（エンジンの起動なので、実行は許可を取ってから。CI では動かさない）。
   - Godot は、動的なベクトルの添字（`v[c]` など）を含むマテリアルで `OpVectorExtractDynamic is not supported yet.` を出す。SDK 以前の手書きの版でも同じ数だけ出るもので、エラーではない。
 - エンジンのテスト: 移したモジュールは、そのモジュールを使う既存の自動テストで確かめる（Unreal を先に）。

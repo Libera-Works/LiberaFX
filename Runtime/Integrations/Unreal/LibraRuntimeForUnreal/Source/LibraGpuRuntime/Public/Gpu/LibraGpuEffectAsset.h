@@ -149,6 +149,13 @@ class FJsonObject;
 // programs and Fluid 3D programs so both accept the same bounds.
 LIBRAGPURUNTIME_API bool LibraReadGpuFieldSource(const TSharedPtr<FJsonObject>& owner, FLibraGpuFieldSource& output, FString& error);
 
+// GPU container snapshot kinds: GPU Particle, and the Fluid 2D / Fluid 3D node kinds (#82). Older
+// packages carry Fluid 2D as a GpuParticle with a fluid2D marker.
+inline bool LibraIsGpuSnapshotKind(const FString& kind)
+{
+    return kind == TEXT("GpuParticle") || kind == TEXT("Fluid2D") || kind == TEXT("Fluid3D");
+}
+
 // W6-2: a Ribbon Draw of this program's particles. The runtime builds the Trail / Chain / Radial
 // strips from the particle buffer on the GPU (LibraGpuTopologyBuild.usf) and draws them with one
 // indirect draw (LibraGpuTopologyDraw.usf). Rule: 0 chain, 1 trail, 2 radial (LIBRA_RIBBON_TOPOLOGY_*).

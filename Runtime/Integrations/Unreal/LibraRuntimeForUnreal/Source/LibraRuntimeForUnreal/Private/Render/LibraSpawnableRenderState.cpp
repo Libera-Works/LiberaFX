@@ -554,7 +554,8 @@ struct FLibraSpawnableRenderState::FImpl
         }
         if (!instance.Definition || instance.Gpu.Num() != instance.GpuRuntimeNodeIds.Num() ||
             instance.Gpu.Num() != instance.GpuRuntimeIsFluid.Num() ||
-            instance.Gpu.Num() != instance.Definition->Gpu.Num() + instance.Definition->FluidPrograms.Num())
+            instance.Gpu.Num() != instance.Definition->Gpu.Num() + instance.Definition->FluidPrograms.Num() +
+                instance.Definition->Fluid3DPrograms.Num())
         {
             return Fail(TEXT("GPU scope does not match its complete prepared system table."));
         }
@@ -1430,11 +1431,13 @@ struct FLibraSpawnableRenderState::FImpl
                 auto kind = FString{};
                 auto guid = FGuid{};
                 if (!node || node->Type != EJson::Object || !node->AsObject()->TryGetStringField(TEXT("id"), id) ||
-                    !node->AsObject()->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("GpuParticle") ||
+                    !node->AsObject()->TryGetStringField(TEXT("kind"), kind) || !LibraIsGpuSnapshotKind(kind) ||
                     !FGuid::Parse(id, guid) || !guid.IsValid() || allExpected.Contains(guid))
                     return Fail(TEXT("Invalid GPU container identity."));
                 allExpected.Add(guid);
-                auto isFluid = false;
+                // The node kind classifies (#82); a top-level gpuState marker is the older form.
+                auto isFluid = kind == TEXT("Fluid2D");
+                const auto isVolume = kind == TEXT("Fluid3D");
                 const TSharedPtr<FJsonObject>* gpuState = nullptr;
                 if (node->AsObject()->HasField(TEXT("gpuState")))
                 {
@@ -1448,16 +1451,20 @@ struct FLibraSpawnableRenderState::FImpl
                             !((*marker)->Type == EJson::Object ||
                                 ((*marker)->Type == EJson::Boolean && (*marker)->AsBool())))
                             return Fail(TEXT("gpuState.fluid2D must be true or a fluid-state object."));
+                        if (isVolume) return Fail(TEXT("GPU container kind does not match its fluid marker."));
                         isFluid = true;
                     }
                     if ((*gpuState)->HasField(TEXT("fluid3D")))
                     {
                         const TSharedPtr<FJsonObject>* marker = nullptr;
-                        if (isFluid || !(*gpuState)->TryGetObjectField(TEXT("fluid3D"), marker) || !marker->IsValid())
-                            return Fail(TEXT("gpuState.fluid3D must be a fluid-state object."));
-                        expectedVolumes.Add(guid);
-                        continue;
+                        if (!isVolume || !(*gpuState)->TryGetObjectField(TEXT("fluid3D"), marker) || !marker->IsValid())
+                            return Fail(TEXT("gpuState.fluid3D must be a fluid-state object on a Fluid3D node."));
                     }
+                }
+                if (isVolume)
+                {
+                    expectedVolumes.Add(guid);
+                    continue;
                 }
                 (isFluid ? expectedFluids : expectedParticles).Add(guid);
             }
@@ -3022,7 +3029,7 @@ bool FLibraSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& packa
     auto root = MakeUnique<FDefinition>();
     if (!Impl->ReadDraws(package.rootRenderConfiguration, *root) ||
         !Impl->ReadGpu(package.rootGpuContainersJson, package.rootGpuProgramsJson, *root, FGuid{})) return false;
-    if ((!root->Gpu.IsEmpty() || !root->FluidPrograms.IsEmpty()) && package.autoDestroyWhenIdle &&
+    if ((!root->Gpu.IsEmpty() || !root->FluidPrograms.IsEmpty() || !root->Fluid3DPrograms.IsEmpty()) && package.autoDestroyWhenIdle &&
         !package.dynamicEmissionKeepAlive)
         return Impl->Fail(TEXT("Root GPU auto-idle draining is unsupported. Disable AutoDestroyWhenIdle and use RequestNaturalEnd or Stop."));
     Impl->Definitions.Add(FGuid{}, MoveTemp(root));
@@ -3081,9 +3088,9 @@ bool FLibraSpawnableRenderState::PrepareMixedGpu(const liberafx::SpawnablePackag
     for (const auto& entry : Impl->Definitions)
     {
         const auto& definition = *entry.Value;
-        if (!definition.FluidPrograms.IsEmpty())
+        if (!definition.FluidPrograms.IsEmpty() || !definition.Fluid3DPrograms.IsEmpty())
         {
-            return Impl->Fail(TEXT("Mixed CPU/GPU Ribbon does not support embedded GPU Fluid2D systems."),
+            return Impl->Fail(TEXT("Mixed CPU/GPU Ribbon does not support embedded GPU Fluid2D or Fluid3D systems."),
                 ELibraRuntimeResult::UnsupportedBinary);
         }
         if (!definition.CpuParticles.IsEmpty() || !definition.Draws.IsEmpty() ||

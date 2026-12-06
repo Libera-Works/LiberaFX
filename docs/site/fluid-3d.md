@@ -71,4 +71,5 @@ Give the Fluid 3D node tags. A **Collect Libra Particles** Field that takes thos
 
 - Unreal only for now (SM5). NullRHI cannot run it.
 - Up to 16 GPU programs per scope, Fluid 3D included, within the 256 MiB budget.
+- A fluid never goes idle. When the Fluid 3D is in the root graph, turn `AutoDestroyWhenIdle` off and end the effect yourself, with Natural End or Stop. The samples already do this.
 - No scene-depth occlusion, obstacles or droplets yet.

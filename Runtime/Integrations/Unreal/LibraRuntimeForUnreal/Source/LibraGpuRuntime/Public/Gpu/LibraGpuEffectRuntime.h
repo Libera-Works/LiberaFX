@@ -126,6 +126,15 @@ public:
     bool VerifyFluid2DReadback(TArray<FLinearColor>& pixels, FString& report);
     bool VerifyFluid2DSettings(uint32 width, uint32 height, uint32 pressureIterations);
     bool VerifyFluid2DPresentation(const FMatrix44f& localToWorld, bool visible);
+    // Tests (Fluid 3D): the Published buffer (cells x 2 float4: velocity + density, then
+    // temperature, smoke, water fraction), and the volume drawn into a 128x128 target by a camera
+    // that looks at the domain box (pixels with colour or alpha are counted).
+    bool ReadFluid3DForTest(TArray<FVector4f>& published, FIntVector& grid, FString& report);
+    bool VerifyFluid3DFramebuffer(int32& coveredPixels, FString& report);
+    // Tests (W6-3): how many World Field points the newest ConsumeFieldPoints returned, and how many reads returned some.
+    int32 GetLastFieldPointCount() const { return LastFieldPointCount; }
+    int32 GetFieldPointDeliveries() const { return FieldPointDeliveries; }
+    const TArray<double>& GetLastFieldPoints() const { return LastFieldPoints; }
 #endif
 
     virtual void BeginDestroy() override;
@@ -161,6 +170,9 @@ private:
     double SpawnRemainder = 0;
     double DynamicSpawnRate = -1;
     uint32 PendingBurst = 0;
+    int32 LastFieldPointCount = 0;
+    int32 FieldPointDeliveries = 0;
+    TArray<double> LastFieldPoints;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
     TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFieldData;

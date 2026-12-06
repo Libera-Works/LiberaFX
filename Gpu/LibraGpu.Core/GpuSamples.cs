@@ -106,6 +106,8 @@ public static class GpuSamples
         };
     }
     /// <summary>GPU particles pulled towards a World Field (here the cloud a tagged Fluid 3D publishes).</summary>
+    // A point Field (Collect Particles) has no force: Force is the attractors' output. Seekers steer
+    // along the direction to the nearest point, weighted by influence.
     public static GpuProgram CreateWorldFieldSeekers(string field)
     {
         var program = CreateEmitter(2048);
@@ -117,7 +119,7 @@ public static class GpuSamples
             @Color = float4(0.4, 0.8, 1, 0.9);
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile($$"""
-            @Velocity += worldField("{{field}}:force", @Position) * dt;
+            @Velocity += worldField("{{field}}:direction", @Position) * (worldField("{{field}}", @Position) * 3.0) * dt;
             @Velocity *= 0.98;
             @Position += @Velocity * dt;
             """, "update", KernelStage.Update);

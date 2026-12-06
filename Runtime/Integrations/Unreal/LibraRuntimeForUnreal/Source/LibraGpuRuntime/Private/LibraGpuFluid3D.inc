@@ -142,6 +142,16 @@ struct FLibraGpuFluid3D
         if (!makeFluid3DFrame(Settings, delta, frame) || !makeFluid3DPlan(Settings, plan)) return;
         DiscardedDelta += frame.discardedDelta;
         FRDGBuilder graph(commandList);
+        AddPasses(graph, frame, plan, worldFieldWords, readback);
+        graph.Execute();
+    }
+
+private:
+    // The event scope must close before Execute.
+    void AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid3DFrame& frame, const liberafx::gpu::Fluid3DPlan& plan,
+        const TArray<uint32>* worldFieldWords, FLibraGpuFieldReadback* readback)
+    {
+        using namespace liberafx::gpu;
         RDG_EVENT_SCOPE(graph, "LibraFluid3D");
         const auto cells = uint32(fluid3DCellCount(Settings));
         const auto first = !HasPublished() || !Fields[0];
@@ -258,23 +268,33 @@ struct FLibraGpuFluid3D
         }
         for (auto index = 0; index < fluid3DFieldCount; ++index)
             Fields[index] = graph.ConvertToExternalBuffer(fields[index]);
-        graph.Execute();
     }
+
+public:
 
     // The domain box, ray marched by its far side (premultiplied over the scene colour).
     void AddVolumePass(FRDGBuilder& graph, const FSceneView& view, FRDGTextureRef target, FIntRect rect,
+        const TCHAR* profileName) const
+    {
+        AddVolumePass(graph, FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix()),
+            view.ViewMatrices.GetPreViewTranslation(), view.ViewMatrices.GetViewOrigin(), view.GetFeatureLevel(),
+            target, rect, profileName);
+    }
+
+    // translatedViewProjection takes host positions plus preViewTranslation (UE row-vector form).
+    void AddVolumePass(FRDGBuilder& graph, const FMatrix44f& translatedViewProjection, const FVector& preViewTranslation,
+        const FVector& origin, ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
         const TCHAR* profileName) const
     {
         if (!bVisible || !HasPublished()) return;
         auto* parameters = graph.AllocParameters<FLibraFluid3DVolumeParameters>();
         parameters->LibraFluid3DVolumeFields = graph.CreateSRV(graph.RegisterExternalBuffer(Published()));
         parameters->LibraFluid3DVolumeDomainToHost = DomainToHost.GetTransposed();
-        parameters->LibraFluid3DVolumeViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix());
-        const auto translation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
+        parameters->LibraFluid3DVolumeViewProjection = translatedViewProjection;
+        const auto translation = FVector3f(preViewTranslation);
         parameters->LibraFluid3DVolumePreViewTranslation = FVector4f(translation.X, translation.Y, translation.Z, 0);
         // The camera in domain metres, in double precision (host positions can be far from the origin).
         const auto hostToDomain = FMatrix44d(DomainToHost).Inverse();
-        const auto origin = view.ViewMatrices.GetViewOrigin();
         double camera[3];
         for (auto row = 0; row < 3; ++row)
             camera[row] = hostToDomain.M[row][0] * origin.X + hostToDomain.M[row][1] * origin.Y +
@@ -287,7 +307,7 @@ struct FLibraGpuFluid3D
             Settings.emission, Settings.foam);
         parameters->LibraFluid3DVolumeLight = FVector4f(0.35f, 1.0f, 0.25f, 0);
         parameters->RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
-        auto shaderMap = GetGlobalShaderMap(view.GetFeatureLevel());
+        auto shaderMap = GetGlobalShaderMap(featureLevel);
         TShaderMapRef<FLibraFluid3DVolumeVS> vertexShader(shaderMap);
         TShaderMapRef<FLibraFluid3DVolumePS> pixelShader(shaderMap);
         graph.AddPass(RDG_EVENT_NAME("%s.Fluid3DVolume", profileName), parameters, ERDGPassFlags::Raster,

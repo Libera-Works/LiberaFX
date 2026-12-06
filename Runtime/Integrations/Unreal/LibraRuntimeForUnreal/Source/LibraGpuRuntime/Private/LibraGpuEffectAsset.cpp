@@ -314,9 +314,10 @@ bool ValidatePacket(const FLibraGpuKernelPacket& packet, int32 capacity,
         }
         else if (op == 52 || op == 53)
         {
-            // Sample Field / Field Inside: a Float3 simulation-space position into a Field2D slot.
+            // Sample Field / Field Inside: a Float3 simulation-space position into a Field2D slot, or a
+            // Fluid 3D volume slot (encoding bit 0x200).
             valid = aux < uint32(resourceKinds.Num()) && resourceKinds[int32(aux)] == LibraGpuFieldSlot &&
-                types[args[0]] == 5 && (op == 53 ? type == 3 : IsFloat(type)) && (Word(bytes, base + 48) & ~0x1ffu) == 0 &&
+                types[args[0]] == 5 && (op == 53 ? type == 3 : IsFloat(type)) && (Word(bytes, base + 48) & ~0x3ffu) == 0 &&
                 (Word(bytes, base + 48) & 15u) != 1u && (Word(bytes, base + 48) & 15u) <= 3u && ((Word(bytes, base + 48) >> 4) & 15u) <= 2u;
             for (auto j = 0; j < 4 && valid; ++j)
             {
@@ -896,7 +897,8 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json, FString& er
                 if (!reference || reference->Values.Num() != 2 || (*paths)->HasField(pair.Key) ||
                     !reference->TryGetStringField(TEXT("producerNodeId"), producer) || !FGuid::Parse(producer, id) || !id.IsValid() ||
                     !reference->TryGetStringField(TEXT("outputId"), output) ||
-                    (output != TEXT("DyeOutput") && output != TEXT("ColorOutput") && output != TEXT("FieldOutput")))
+                    (output != TEXT("DyeOutput") && output != TEXT("ColorOutput") && output != TEXT("FieldOutput") &&
+                        output != TEXT("VolumeOutput")))
                 {
                     error = TEXT("Invalid or conflicting generated GPU resource reference.");
                     return false;

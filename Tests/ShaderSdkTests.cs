@@ -244,12 +244,24 @@ func check() -> void:
     private static void CompileHlsl(IReadOnlyList<GeneratedShader> shaders)
     {
         var dxc = Environment.GetEnvironmentVariable("LIBERAFX_DXC");
+        // The newest Windows Kit DXC: it also takes -HV 2021, the HLSL version Unreal SM6 compiles.
         if (string.IsNullOrEmpty(dxc))
-            dxc = @"C:\Program Files (x86)\Windows Kits\10\bin\10.0.19041.0\x64\dxc.exe";
+            dxc = new[] { "10.0.26100.0", "10.0.22621.0", "10.0.19041.0" }
+                .Select(kit => $@"C:\Program Files (x86)\Windows Kits\10\bin\{kit}\x64\dxc.exe")
+                .FirstOrDefault(File.Exists) ?? "";
         if (!File.Exists(dxc))
         {
             Console.WriteLine("DXC not found (set LIBERAFX_DXC); HLSL compile checks skipped.");
             return;
+        }
+        var versions = new List<string> { "2018" };
+        {
+            var help = new ProcessStartInfo(dxc, "-help") { RedirectStandardOutput = true, RedirectStandardError = true };
+            using var process = Process.Start(help)!;
+            var text = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            if (text.Contains("2021", StringComparison.Ordinal)) versions.Add("2021");
+            else Console.WriteLine("DXC without HLSL 2021: the Unreal SM6 language version is not checked.");
         }
         var folder = Path.Combine(Path.GetTempPath(), "libra-shader-sdk-" + Environment.ProcessId);
         Directory.CreateDirectory(folder);
@@ -316,15 +328,16 @@ ParticleMaterialValues MakeParticle()
                     variants.Add(("material-gpu", "#define LIBRA_GPU_PARTICLE_CUSTOM 1\n" + text + materialEntry + globals + call, "Main", "ps_6_0"));
                 }
                 foreach (var (variant, source, entry, profile) in variants)
+                foreach (var version in versions)
                 {
                     var path = Path.Combine(folder, $"{shader.Backend.Id}-{variant}.hlsl");
                     File.WriteAllText(path, source);
                     var start = new ProcessStartInfo(dxc) { RedirectStandardError = true, RedirectStandardOutput = true };
-                    foreach (var argument in new[] { "-nologo", "-T", profile, "-E", entry, "-Fo", path + ".cso", path }) start.ArgumentList.Add(argument);
+                    foreach (var argument in new[] { "-nologo", "-HV", version, "-T", profile, "-E", entry, "-Fo", path + ".cso", path }) start.ArgumentList.Add(argument);
                     using var process = Process.Start(start)!;
                     var errors = process.StandardError.ReadToEnd() + process.StandardOutput.ReadToEnd();
                     process.WaitForExit();
-                    Require(process.ExitCode == 0, $"DXC compiles {shader.Backend.Id}/{variant}:\n{errors}");
+                    Require(process.ExitCode == 0, $"DXC (HLSL {version}) compiles {shader.Backend.Id}/{variant}:\n{errors}");
                 }
             }
             Console.WriteLine("DXC compiled every HLSL output.");

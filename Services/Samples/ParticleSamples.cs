@@ -314,7 +314,8 @@ public static class ParticleSamples
                 "Draw Matrix moves and scales the box. Preview: 60 FPS, frames 0–600. Plays on Unreal first.\n" +
                 "立ち上る 3D の煙です。"
         });
-        var graph = root.Graph;
+        // A fluid never idles: Unreal refuses auto-idle draining for root GPU systems.
+        var graph = root.Graph with { AutoDestroyWhenIdle = false };
         if (name != "Fluid3DWorldField") return graph;
         graph = graph with
         {

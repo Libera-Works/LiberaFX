@@ -268,6 +268,14 @@ bool FLibraSpawnableFluidFixtureTest::RunTest(const FString&)
         component->Package = asset;
         actor->AddInstanceComponent(component);
         component->RegisterComponent();
+        // One frame as in a running world: the shared effect world advances after the actor ticks,
+        // and the staged GPU frame is issued and finishes.
+        const auto step = [world, component](float delta)
+        {
+            component->TickComponent(delta, LEVELTICK_All, nullptr);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, delta);
+            FlushRenderingCommands();
+        };
         if (!TestEqual(FString::Printf(TEXT("%s starts through the public effect component"), name),
             component->Play(), ELibraRuntimeResult::Ok))
         {
@@ -282,7 +290,9 @@ bool FLibraSpawnableFluidFixtureTest::RunTest(const FString&)
             TestTrue(TEXT("Single nested fixture has an authored root OnStart entry"),
                 metadata.onStartNodeId.has_value());
         }
-        component->TickComponent(0.03333334f, LEVELTICK_All, nullptr);
+        // As over real frames: the shared effect world advances after the actor ticks, and the
+        // staged GPU frame is issued and finishes.
+        for (auto frame = 0; frame < 3; ++frame) step(0.03333334f);
         auto runtimes = FindGpuRuntimes(actor);
         auto fluidRuntimes = TArray<ULibraGpuEffectRuntime*>{};
         auto particleRuntimes = TArray<ULibraGpuEffectRuntime*>{};
@@ -308,6 +318,7 @@ bool FLibraSpawnableFluidFixtureTest::RunTest(const FString&)
                 AddError(report);
                 continue;
             }
+            AddInfo(FString::Printf(TEXT("%s: %s"), name, *report));
             if (FCString::Stricmp(name, TEXT("odd-grid")) == 0)
             {
                 TestEqual(TEXT("23x37 ceil-dispatch fixture returns exactly its non-square output cells"),
@@ -349,28 +360,28 @@ bool FLibraSpawnableFluidFixtureTest::RunTest(const FString&)
         {
             TestEqual(TEXT("Root OnStart automatically creates one child fluid instance"),
                 component->GetGpuInstanceCount(), 1);
-            component->TickComponent(1.9f, LEVELTICK_All, nullptr);
+            step(1.8f); // 0.1 s already stepped: 1.9 s, before the two-second lifetime
             TestEqual(TEXT("Child fluid remains alive before its authored two-second lifetime"),
                 component->GetGpuInstanceCount(), 1);
-            component->TickComponent(0.2f, LEVELTICK_All, nullptr);
+            step(0.2f);
             TestEqual(TEXT("Authored child lifetime retires only its nested fluid runtime"),
                 component->GetGpuInstanceCount(), 0);
             TestTrue(TEXT("AutoDestroyWhenIdle=false keeps the root alive after child expiry"),
                 component->bIsPlaying && !component->bRootFinished);
-            component->TickComponent(0.03333334f, LEVELTICK_All, nullptr);
+            step(0.03333334f);
             TestEqual(TEXT("Expired OnStart child is not respawned implicitly"),
                 component->GetGpuInstanceCount(), 0);
         }
         else if (!fluidRuntimes.IsEmpty() && FCString::Stricmp(name, TEXT("generated-output")) != 0)
         {
-            component->TickComponent(0.25f, LEVELTICK_All, nullptr);
+            step(0.25f);
             TestTrue(TEXT("AutoDestroyWhenIdle=false retains a live root fluid after idle time"),
                 component->GetGpuInstanceCount() == runtimes.Num() &&
                 component->bIsPlaying && !component->bRootFinished);
             const auto timeBeforePause = fluidRuntimes[0]->GetSimulationTime();
             component->Pause();
             actor->SetActorLocation(FVector(250, -125, 50));
-            component->TickComponent(0.25f, LEVELTICK_All, nullptr);
+            step(0.25f);
             FlushRenderingCommands();
             TestTrue(TEXT("Paused fluid holds simulation while public presentation tick remains active"),
                 FMath::IsNearlyEqual(fluidRuntimes[0]->GetSimulationTime(), timeBeforePause));
@@ -389,11 +400,11 @@ bool FLibraSpawnableFluidFixtureTest::RunTest(const FString&)
             TestTrue(FString::Printf(TEXT("%s paused presentation preserves authored values or follows the owner fallback"), name),
                 fluidRuntimes[0]->VerifyFluid2DPresentation(presentation, true));
             actor->SetActorHiddenInGame(true);
-            component->TickComponent(0, LEVELTICK_All, nullptr);
+            step(0);
             TestFalse(TEXT("Hidden owner suppresses the paused fluid presentation"),
                 fluidRuntimes[0]->VerifyFluid2DPresentation(presentation, true));
             actor->SetActorHiddenInGame(false);
-            component->TickComponent(0, LEVELTICK_All, nullptr);
+            step(0);
             TestTrue(TEXT("Restoring owner visibility restores the fluid presentation"),
                 fluidRuntimes[0]->VerifyFluid2DPresentation(presentation, true));
             TestEqual(TEXT("Root fluid resumes through public Play"), component->Play(false), ELibraRuntimeResult::Ok);
@@ -402,7 +413,7 @@ bool FLibraSpawnableFluidFixtureTest::RunTest(const FString&)
                 TestEqual(TEXT("Host can update the compiled OwnerMatrix input"),
                     component->SetOwnerMatrix({1, 0, 0, 250, 0, 1, 0, -125,
                         0, 0, 1, 50, 0, 0, 0, 1}), ELibraRuntimeResult::Ok);
-                component->TickComponent(0.001f, LEVELTICK_All, nullptr);
+                step(0.001f);
                 presentation = FMatrix44f(
                     sceneRoot->GetComponentTransform().ToMatrixWithScale().GetTransposed());
                 TestTrue(TEXT("Resumed OwnerMatrix applies the current owner transform exactly once"),
@@ -422,7 +433,7 @@ bool FLibraSpawnableFluidFixtureTest::RunTest(const FString&)
             AddError(FString::Printf(TEXT("%s restart returned %d: %s"), name,
                 static_cast<int32>(restartResult), *component->LastError));
         }
-        component->TickComponent(0.03333334f, LEVELTICK_All, nullptr);
+        step(0.03333334f);
         TestTrue(TEXT("Restart re-creates the authored active GPU/fluid scope"),
             component->GetGpuInstanceCount() > 0);
         component->Stop();

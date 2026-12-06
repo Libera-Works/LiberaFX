@@ -2878,7 +2878,11 @@ void ULibraGpuEffectRuntime::SetFieldReduceEnabled(bool enabled)
 
 bool ULibraGpuEffectRuntime::ConsumeFieldPoints(TArray<double>& points, TArray<uint64>& ids, int32& latencySteps)
 {
-    return State && State->FieldReadback && State->FieldReadback->Consume(points, ids, latencySteps);
+    if (!State || !State->FieldReadback || !State->FieldReadback->Consume(points, ids, latencySteps)) return false;
+    LastFieldPointCount = ids.Num();
+    if (!ids.IsEmpty()) LastFieldPoints = points;
+    if (!ids.IsEmpty()) ++FieldPointDeliveries;
+    return true;
 }
 
 #if !UE_BUILD_SHIPPING
@@ -3155,6 +3159,112 @@ bool ULibraGpuEffectRuntime::VerifyFluid2DPresentation(const FMatrix44f& localTo
         });
     FlushRenderingCommands();
     return matches;
+}
+
+bool ULibraGpuEffectRuntime::ReadFluid3DForTest(TArray<FVector4f>& published, FIntVector& grid, FString& report)
+{
+    published.Reset();
+    if (!State || !State->Volume || GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+    {
+        report = TEXT("No active Fluid 3D instance on a real SM5 GPU.");
+        return false;
+    }
+    auto state = State;
+    auto copied = false;
+    ENQUEUE_RENDER_COMMAND(LibraGpuFluid3DTestReadback)([state, &published, &grid, &copied](FRHICommandListImmediate& commandList)
+    {
+        if (!state->Volume || !state->Volume->HasPublished()) return;
+        const auto& settings = state->Volume->Settings;
+        grid = FIntVector(int32(settings.width), int32(settings.height), int32(settings.depth));
+        const auto count = int32(liberafx::gpu::fluid3DCellCount(settings)) * 2;
+        FRHIGPUBufferReadback readback(TEXT("LibraGpu.Fluid3DTestPublished"));
+        FRDGBuilder graph(commandList);
+        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(state->Volume->Published()), count * sizeof(FVector4f));
+        graph.Execute();
+        if (!WaitForLibraGpuReadback(commandList, readback)) return;
+        if (const auto* data = readback.Lock(count * sizeof(FVector4f)))
+        {
+            published.SetNumUninitialized(count);
+            FMemory::Memcpy(published.GetData(), data, count * sizeof(FVector4f));
+            copied = true;
+        }
+        readback.Unlock();
+    });
+    FlushRenderingCommands();
+    if (!copied)
+    {
+        report = TEXT("The Fluid 3D Published buffer readback was unavailable.");
+        return false;
+    }
+    for (const auto& value : published)
+        if (!FMath::IsFinite(value.X) || !FMath::IsFinite(value.Y) || !FMath::IsFinite(value.Z) || !FMath::IsFinite(value.W))
+        {
+            report = TEXT("The Fluid 3D Published buffer holds a nonfinite value.");
+            return false;
+        }
+    report = FString::Printf(TEXT("Fluid3D Published readback: %dx%dx%d"), grid.X, grid.Y, grid.Z);
+    return true;
+}
+
+bool ULibraGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, FString& report)
+{
+    coveredPixels = 0;
+    if (!State || !State->Volume || GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+    {
+        report = TEXT("No active Fluid 3D instance on a real SM5 GPU.");
+        return false;
+    }
+    auto state = State;
+    auto drawn = false;
+    auto visible = false;
+    ENQUEUE_RENDER_COMMAND(LibraGpuFluid3DTestFramebuffer)([state, &coveredPixels, &drawn, &visible](FRHICommandListImmediate& commandList)
+    {
+        const auto* volume = state->Volume.Get();
+        if (!volume || !volume->HasPublished()) return;
+        visible = volume->bVisible;
+        // A camera outside the box, looking at its centre (host units, Unreal Z up).
+        const auto& settings = volume->Settings;
+        const auto toHost = FMatrix44d(volume->DomainToHost);
+        const auto host = [&toHost](double x, double y, double z)
+        {
+            return FVector(toHost.M[0][0] * x + toHost.M[0][1] * y + toHost.M[0][2] * z + toHost.M[0][3],
+                toHost.M[1][0] * x + toHost.M[1][1] * y + toHost.M[1][2] * z + toHost.M[1][3],
+                toHost.M[2][0] * x + toHost.M[2][1] * y + toHost.M[2][2] * z + toHost.M[2][3]);
+        };
+        const auto low = host(0, 0, 0);
+        const auto high = host(settings.domainWidth, settings.domainHeight, settings.domainDepth);
+        const auto centre = (low + high) * 0.5;
+        const auto diagonal = FMath::Max((high - low).Size(), 1.e-3);
+        const auto eye = centre + FVector(-1, -0.4, 0.35).GetSafeNormal() * diagonal * 1.8;
+        const auto viewProjection = FMatrix(FLookAtMatrix(FVector::ZeroVector, centre - eye, FVector::UpVector)) *
+            FMatrix(FReversedZPerspectiveMatrix(FMath::DegreesToRadians(30.0), 128.0, 128.0, diagonal * 0.05));
+        FRHIGPUTextureReadback readback(TEXT("LibraGpu.Fluid3DTestFramebuffer"));
+        FRDGBuilder graph(commandList);
+        auto target = graph.CreateTexture(FRDGTextureDesc::Create2D(FIntPoint(128, 128), PF_R8G8B8A8,
+            FClearValueBinding::Transparent, TexCreate_RenderTargetable | TexCreate_ShaderResource), TEXT("LibraGpu.Fluid3DTestTarget"));
+        AddClearRenderTargetPass(graph, target, FLinearColor::Transparent);
+        volume->AddVolumePass(graph, FMatrix44f(viewProjection), -eye, eye, GMaxRHIFeatureLevel, target,
+            FIntRect(0, 0, 128, 128), TEXT("LibraGpu.Fluid3DTest"));
+        AddEnqueueCopyPass(graph, &readback, target);
+        graph.Execute();
+        if (!WaitForLibraGpuReadback(commandList, readback)) return;
+        auto pitch = int32{};
+        if (const auto* pixels = static_cast<const uint8*>(readback.Lock(pitch)))
+        {
+            drawn = true;
+            for (auto y = 0; y < 128; ++y)
+                for (auto x = 0; x < 128; ++x)
+                {
+                    const auto* pixel = pixels + (y * pitch + x) * 4;
+                    if (pixel[0] > 2 || pixel[1] > 2 || pixel[2] > 2 || pixel[3] > 2) ++coveredPixels;
+                }
+        }
+        readback.Unlock();
+    });
+    FlushRenderingCommands();
+    report = FString::Printf(TEXT("Fluid3D volume framebuffer: drawn=%d visible=%d covered pixels=%d of 16384"),
+        drawn, visible, coveredPixels);
+    return drawn && visible;
 }
 #endif
 
