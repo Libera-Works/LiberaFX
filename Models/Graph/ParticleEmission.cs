@@ -120,7 +120,7 @@ public static class ParticleEmission
         {
             var node = original;
             if (IsContainer(node.Kind) && Stage(node.ChildGraph) is null &&
-                (!GpuParticleEditorService.IsGpu(node.Kind) || GpuParticleEditorService.ReadState(node).Fluid2D is null))
+                (!GpuParticleEditorService.IsGpu(node.Kind) || !GpuParticleEditorService.ReadState(node).IsFluid))
             {
                 double Value(string id, double fallback) => node.Parameters?.FirstOrDefault(p => p.Id == id)?.Value.GetDouble() ?? fallback;
                 var gpu = GpuParticleEditorService.IsGpu(node.Kind) ? GpuParticleEditorService.ReadState(node).Program : null;

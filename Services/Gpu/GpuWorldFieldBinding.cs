@@ -10,6 +10,13 @@ namespace LiberaFx.Services.Gpu;
 // and those Fields are flagged so the CPU world packs their bindings for upload each frame.
 public static class GpuWorldFieldBinding
 {
+    /// <summary>Compile-time only: a Fluid 3D node's World force Field indices, as JSON text.</summary>
+    public const string WorldForceIndicesParameterId = "liberafxFluid3DWorldFields";
+
+    public static IReadOnlyList<int>? WorldForceIndices(GraphNodeSnapshot node) =>
+        node.Parameters?.FirstOrDefault(parameter => parameter.Id == WorldForceIndicesParameterId)?.Value is { ValueKind: JsonValueKind.String } text
+            ? JsonSerializer.Deserialize<int[]>(text.GetString() ?? "[]") : null;
+
     public static (GraphSnapshot Graph, WorldFieldTable Table) Bind(GraphSnapshot graph, WorldFieldTable table)
     {
         var used = new HashSet<string>(StringComparer.Ordinal);
@@ -24,6 +31,19 @@ public static class GpuWorldFieldBinding
         var changed = false;
         var nodes = graph.Nodes.Select(node =>
         {
+            if (node.KindDomain == "GpuParticle" && GpuParticleEditorService.ReadState(node).Fluid3D is { WorldForces.Count: > 0 } fluid)
+            {
+                // Fluid 3D World forces (fluid-3d.md §6.2): the names lower to Field table indices.
+                var indices = fluid.WorldForces!.Select(force => table.IndexOf(force.Field, node.Name)).ToArray();
+                foreach (var force in fluid.WorldForces!) used.Add(force.Field);
+                changed = true;
+                return node with
+                {
+                    Parameters = (node.Parameters ?? []).Where(p => p.Id != WorldForceIndicesParameterId)
+                        .Append(new NodeParameterSnapshot(WorldForceIndicesParameterId, "string",
+                            JsonSerializer.SerializeToElement(JsonSerializer.Serialize(indices)))).ToArray()
+                };
+            }
             if (node.KindDomain == "GpuParticle")
             {
                 var state = GpuParticleEditorService.ReadState(node);

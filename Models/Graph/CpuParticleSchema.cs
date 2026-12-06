@@ -374,7 +374,7 @@ public static class CpuParticleSchema
                 throw new InvalidDataException("CPU boundary nodes and Stage Event must be directly in Spawn/Update, not inside a nested Graph Group.");
             }
             if (parent is { } stage && IsStage(stage) &&
-                (IsContainer(node.Kind) || node.Kind == GraphNodeKind.SpawnableGroup || node.Kind.Value is "GpuParticle" or "Fluid2D"))
+                (IsContainer(node.Kind) || node.Kind == GraphNodeKind.SpawnableGroup || node.Kind.Value is "GpuParticle" or "Fluid2D" or "Fluid3D"))
             {
                 throw new InvalidDataException("Particle kernels cannot contain simulation containers.");
             }

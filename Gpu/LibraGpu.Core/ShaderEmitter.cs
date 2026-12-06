@@ -103,6 +103,18 @@ internal static partial class ShaderEmitter
         for (int i = 0; i < p.Resources.Count; i++)
         {
             if (p.Resources[i].Field is not { } field) continue;
+            if (GpuFieldSlots.Volume(field))
+            {
+                // Fluid 3D volume fields are sampled by the engine interpreter (op 52, flag 0x200) from the
+                // provider's Published buffer; exported source has no such binding and reads the fallback.
+                var volumeType = HlslType(GpuFieldSlots.ValueType(field));
+                var fallbackValue = field.OutOfBounds == Fields.FieldOutOfBounds.Default && field.DefaultValue is { } d
+                    ? d : Enumerable.Repeat(0.0, Fields.FieldContract.Components(field.ValueType)).ToArray();
+                var fallbackLiteral = string.Join(", ", fallbackValue.Select(x => ((float)x).ToString("R", CultureInfo.InvariantCulture) + "f"));
+                Write($"bool LibraGpuFieldInside_{i:D4}(float3 position) {{ return false; }} // Fluid 3D: interpreter only.");
+                Write($"{volumeType} LibraGpuSampleField_{i:D4}(float3 position) {{ return {volumeType}({fallbackLiteral}); }}");
+                continue;
+            }
             var samplerName = format == ShaderFormat.UnityCompute ? unityFlowMapSampler : "LibraGpuSampler";
             // Rows 0/1 map a simulation-space position to producer UV; rows 2/3 are the plane's U/V axes in simulation space.
             Write($"float2 LibraGpuFieldUv_{i:D4}(float3 position) {{ return float2(dot(LibraGpuFieldMappings[{i * 4}], float4(position, 1)), dot(LibraGpuFieldMappings[{i * 4 + 1}], float4(position, 1))); }}");

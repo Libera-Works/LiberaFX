@@ -1,0 +1,139 @@
+using LibraGpu.Core;
+
+namespace LiberaFx.Tests;
+
+// Fluid 3D (docs/design/fluid-3d.md): settings, pass plan, stepping, the constant / node
+// layouts, and the fixture the native contract test (Runtime/tests/Fluid3DContractTests.cpp)
+// compares against LbFluid3D.h.
+public static class Fluid3DTests
+{
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static void Throws(Action action, string message)
+    {
+        try { action(); }
+        catch (ArgumentException) { return; }
+        catch (System.Text.Json.JsonException) { return; }
+        throw new InvalidOperationException(message);
+    }
+
+    // The settings both sides of the contract fixture build (native: makeContractSettings).
+    public static Fluid3DSettings ContractSettings()
+    {
+        var noise = new Guid("00000000-0000-0000-0000-000000000001");
+        var position = new Guid("00000000-0000-0000-0000-000000000002");
+        var curl = new Guid("00000000-0000-0000-0000-000000000003");
+        return new Fluid3DSettings
+        {
+            Model = Fluid3DModel.Combustion, Width = 24, Height = 40, Depth = 16, PressureIterations = 39,
+            Vorticity = 2.5f,
+            Forces =
+            [
+                new Fluid3DForceNode { Id = position, Kind = Fluid2DForceKind.CellPosition },
+                new Fluid3DForceNode { Id = curl, InputA = position, Kind = Fluid2DForceKind.CurlNoise, Strength = 3, Frequency = 2, Seed = 7, Octaves = 2 },
+                new Fluid3DForceNode { Id = noise, Kind = Fluid2DForceKind.Acceleration, X = 1, Y = -2, Z = .5f }
+            ],
+            WorldForces = [new Fluid3DWorldForce { Field = "Wind", Output = Fluid3DWorldForceOutput.Pull, Strength = 4 }]
+        };
+    }
+
+    public static void Run()
+    {
+        // Presets are valid and round-trip.
+        foreach (var model in Enum.GetValues<Fluid3DModel>())
+        {
+            var preset = Fluid3DPresets.Create(model);
+            var json = Fluid3DCompiler.Serialize(preset);
+            Require(Fluid3DCompiler.Parse(json) with { Forces = null, WorldForces = null } == preset with { Forces = null, WorldForces = null },
+                $"{model} preset round-trips.");
+            Require(Fluid3DPresets.RendererMaterial(model).StartsWith("builtin:fluid3d-", StringComparison.Ordinal), "Preset material.");
+        }
+        var settings = ContractSettings();
+        Require(Fluid3DCompiler.Parse(Fluid3DCompiler.Serialize(settings)).Forces!.Count == 3, "Force graph round-trips.");
+
+        // Validation.
+        Throws(() => Fluid3DCompiler.Validate(settings with { Width = 7 }), "Too few cells.");
+        Throws(() => Fluid3DCompiler.Validate(settings with { Width = 256, Height = 256, Depth = 128 }), "Too many cells.");
+        Fluid3DCompiler.Validate(settings with { Width = 256, Height = 256, Depth = 64 });
+        Throws(() => Fluid3DCompiler.Validate(settings with { Vorticity = float.NaN }), "NaN vorticity.");
+        Throws(() => Fluid3DCompiler.Validate(settings with { SourceZ = 1.5f }), "Source outside the domain.");
+        Throws(() => Fluid3DCompiler.Validate(settings with { WorldForces = [new Fluid3DWorldForce { Field = " " }] }), "Unnamed World force.");
+        Throws(() => Fluid3DCompiler.Validate(settings with
+        {
+            WorldForces = Enumerable.Range(0, 5).Select(i => new Fluid3DWorldForce { Field = "F" + i }).ToList()
+        }), "Five World forces.");
+        Throws(() => Fluid3DCompiler.Validate(settings with
+        {
+            Forces = [new Fluid3DForceNode { Id = Guid.NewGuid(), InputA = Guid.NewGuid() }]
+        }), "Force input must be an earlier node.");
+        Throws(() => Fluid3DCompiler.Parse("{\"model\":\"Smoke\",\"MODEL\":\"Water\"}"), "Duplicate property.");
+        Throws(() => Fluid3DCompiler.Parse("{\"unknown\":1}"), "Unknown property.");
+
+        // Plan: no pass reads what it writes; odd Jacobi counts project from the scratch pressure.
+        var plan = Fluid3DCompiler.Step(settings);
+        foreach (var pass in plan)
+            Require(pass.Read0 is null || pass.Read0 != pass.Write0 && pass.Read0 != pass.Write1, $"{pass.Pass} aliases Read0.");
+        foreach (var pass in plan)
+            Require(pass.Read1 is null || pass.Read1 != pass.Write0 && pass.Read1 != pass.Write1, $"{pass.Pass} aliases Read1.");
+        Require(plan.Count(p => p.Pass == Fluid3DPass.Jacobi) == 39, "Smoke and fire run the authored Jacobi count.");
+        Require(plan.Single(p => p.Pass == Fluid3DPass.ProjectVelocity).Read1 == Fluid3DField.PressureScratch, "Odd projection ping-pong.");
+        Require(plan.Any(p => p.Pass == Fluid3DPass.Clear) && plan[^1].Pass == Fluid3DPass.Output, "Clear before Jacobi, Output last.");
+        var water = settings with { Model = Fluid3DModel.Water };
+        var waterPlan = Fluid3DCompiler.Step(water);
+        Require(waterPlan.Count(p => p.Pass == Fluid3DPass.Jacobi) == 40 && waterPlan.All(p => p.Pass != Fluid3DPass.Clear) &&
+            waterPlan.Single(p => p.Pass == Fluid3DPass.ProjectVelocity).Read1 == Fluid3DField.Pressure,
+            "Water warm-starts: an even Jacobi count ending in Pressure, no Clear.");
+
+        // Resources: nine float4 buffers of every cell.
+        var resources = Fluid3DCompiler.Resources(settings);
+        Require(resources.Count == 8 && resources.Sum(r => (long)r.Bytes) == 24L * 40 * 16 * 144 &&
+            resources.Single(r => r.Id == "Published").Bytes == 24ul * 40 * 16 * 32, "Seven float4 cell buffers and the two-vector Published buffer.");
+        Require(Fluid3DCompiler.OwnedBytes(Fluid3DPresets.Create(Fluid3DModel.Smoke)) == 64ul * 64 * 64 * 144, "144 bytes per cell.");
+
+        // Stepping.
+        Require(Fluid3DCompiler.Frame(settings, 0).Substeps == 0, "Zero delta does nothing.");
+        var frame = Fluid3DCompiler.Frame(settings, 2);
+        Require(frame.Substeps == settings.MaximumSubsteps && frame.StepDelta <= settings.MaximumStep &&
+            Math.Abs(frame.DiscardedDelta + frame.StepDelta * frame.Substeps - 2) < 1e-6, "Frame budget.");
+        var waterStep = Fluid3DCompiler.MaximumStableStep(Fluid3DPresets.Create(Fluid3DModel.Water));
+        Require(waterStep < 1.0 / 60 && waterStep * 4 * (64 + 64 + 64) <= .4 + 1e-9, "Water CFL bound.");
+
+        // Layouts.
+        var constants = Fluid3DCompiler.Constants(settings, .01f, 5);
+        Require(constants.Length == Fluid3DCompiler.ConstantFloats, "Constant count.");
+        Require(constants[0] == 24 && constants[2] == 16 && constants[3] == .01f && constants[7] == 2.5f && constants[20] == 1 &&
+            constants[32] == 5 && constants[33] == 3 && constants[34] == 1 && constants[36] == 1 && constants[41] == 1,
+            "Constant lanes.");
+        Throws(() => Fluid3DCompiler.Nodes(settings), "World forces need Field indices.");
+        var nodes = Fluid3DCompiler.Nodes(settings, [6]);
+        Require(nodes.Length == Fluid3DCompiler.NodeVectors * 4, "Node buffer size.");
+        Require(nodes[0] == 3 && nodes[11] == 0, "Cell position node feeds curl and is not an output.");
+        Require(nodes[16] == 2 && nodes[25] == 1 && nodes[27] == 1 && nodes[28] == 3, "Curl reads node 1 and is an output.");
+        Require(nodes[32] == 0 && nodes[33] == 1 && nodes[34] == -2 && nodes[35] == .5f && nodes[43] == 1, "Constant acceleration.");
+        Require(nodes[128] == 6 && nodes[129] == 1 && nodes[130] == 4, "World force lowered to its Field index.");
+        Console.WriteLine("Fluid 3D settings, plan, stepping and layouts passed.");
+    }
+
+    /// <summary>Writes fluid3d-contract.bin for liberafx_fluid3d_contract_tests.</summary>
+    public static void WriteFixtures(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var settings = ContractSettings();
+        using var stream = File.Create(Path.Combine(directory, "fluid3d-contract.bin"));
+        using var writer = new BinaryWriter(stream);
+        writer.Write(settings.Width); writer.Write(settings.Height); writer.Write(settings.Depth); writer.Write(settings.PressureIterations);
+        foreach (var value in Fluid3DCompiler.Constants(settings, settings.MaximumStep)) writer.Write(value);
+        foreach (var value in Fluid3DCompiler.Nodes(settings, [6])) writer.Write(value);
+        var plan = Fluid3DCompiler.Step(settings);
+        writer.Write((uint)plan.Count);
+        foreach (var pass in plan)
+        {
+            writer.Write((uint)pass.Pass);
+            foreach (var field in new[] { pass.Read0, pass.Read1, pass.Write0, pass.Write1 }) writer.Write(field is { } f ? (int)f : -1);
+        }
+        Console.WriteLine("Wrote the Fluid 3D contract fixture.");
+    }
+}

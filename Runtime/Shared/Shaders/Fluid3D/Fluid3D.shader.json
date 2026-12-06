@@ -1,0 +1,71 @@
+{
+  // Fluid 3D simulation (docs/design/fluid-3d.md): smoke, combustion and grid water on a
+  // collocated 3D grid of float4 cells (index x + Width * (y + Height * z)). The engine
+  // runs the passes of Fluid3DCompiler.Step / makeFluid3DPlan; each pass reads Read0/Read1
+  // and writes distinct Write0/Write1 buffers.
+  "schemaVersion": 1,
+  "id": "fluid-3d",
+  "version": 1,
+  "prefix": "LibraFluid3D",
+  "source": "Fluid3D.lsl",
+  "resources": [
+    { "name": "Read0", "kind": "buffer", "type": "float4" },
+    { "name": "Read1", "kind": "buffer", "type": "float4" },
+    { "name": "Write0", "kind": "rwBuffer", "type": "float4" },
+    // Publish writes Write1 too; Output writes Published (two float4 per cell) through Write0.
+    { "name": "Write1", "kind": "rwBuffer", "type": "float4" },
+    // Four float4 per cell-force node (8), then one float4 per World Field force (4).
+    { "name": "Nodes", "kind": "buffer", "type": "float4" },
+    // Collect: the GpuFieldReduce cell table (4 header words, then 5 words per slot).
+    { "name": "Cells", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    // xyz cells, w step (seconds).
+    { "name": "Grid", "type": "float4" },
+    // xyz domain size (metres), w vorticity confinement.
+    { "name": "Domain", "type": "float4" },
+    // x velocity dissipation, y density dissipation, z buoyancy, w source enabled.
+    { "name": "Motion", "type": "float4" },
+    // xyz normalized source centre, w radius (metres).
+    { "name": "Source", "type": "float4" },
+    // xyz source velocity (m/s), w source amount.
+    { "name": "SourceVelocity", "type": "float4" },
+    // x model (0 smoke, 1 combustion, 2 water), y gravity, z initial water level, w source temperature.
+    { "name": "Model", "type": "float4" },
+    // x fuel burn rate, y ignition temperature, z heat yield, w cooling rate.
+    { "name": "Reaction", "type": "float4" },
+    { "name": "Color", "type": "float4" },
+    // x simulation time, y force node count, z World force count, w maximum water speed.
+    { "name": "Time", "type": "float4" },
+    // Domain metres to effect space and back (column vectors).
+    { "name": "DomainToEffect", "type": "float4x4" },
+    { "name": "EffectToDomain", "type": "float4x4" },
+    { "name": "SlotCount", "type": "uint" },
+    { "name": "Cell", "type": "float" },
+    { "name": "Threshold", "type": "float" }
+  ],
+  "kernels": [
+    { "name": "Clear", "threads": [4, 4, 4] },
+    { "name": "InitializeWater", "threads": [4, 4, 4] },
+    { "name": "AdvectVelocity", "threads": [4, 4, 4] },
+    { "name": "ApplyForces", "threads": [4, 4, 4] },
+    { "name": "Divergence", "threads": [4, 4, 4] },
+    { "name": "Jacobi", "threads": [4, 4, 4] },
+    { "name": "ProjectVelocity", "threads": [4, 4, 4] },
+    { "name": "AdvectState", "threads": [4, 4, 4] },
+    { "name": "Publish", "threads": [4, 4, 4] },
+    { "name": "Output", "threads": [4, 4, 4] },
+    { "name": "Collect", "threads": [4, 4, 4] }
+  ],
+  "profiles": {
+    "compute": {
+      "backends": {
+        // World Field forces read the packed bindings of W6-1 (LibraWorldField.ush).
+        "unreal": { "inserts": { "worldField": "snippets/unreal-world-field.ush" } }
+      },
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LibraFluid3D.usf" }
+      }
+    }
+  }
+}

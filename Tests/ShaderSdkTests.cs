@@ -269,6 +269,14 @@ ParticleMaterialValues MakeParticle()
             {
                 // Unreal's Platform.ush only exists inside the engine.
                 var text = shader.Output.Content.Replace("#include \"/Engine/Public/Platform.ush\"\n", "", StringComparison.Ordinal);
+                // Fluid 3D reads World Fields through the generated World Field library: inline it.
+                const string worldFieldInclude = "#include \"/LibraGpu/Private/LibraWorldField.ush\"\n";
+                if (shader.Backend.Id == "unreal" && text.Contains(worldFieldInclude, StringComparison.Ordinal))
+                {
+                    var library = shaders.Single(item => item.Backend.Id == "unreal" && item.Module.Id == "world-field").Output.Content
+                        .Replace("#include \"/Engine/Public/Platform.ush\"\n", "", StringComparison.Ordinal);
+                    text = text.Replace(worldFieldInclude, library + "\n", StringComparison.Ordinal);
+                }
                 var variants = new List<(string Name, string Text, string Entry, string Profile)>();
                 if (shader.Profile == ShaderProfiles.Raster)
                 {

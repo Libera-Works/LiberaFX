@@ -22,9 +22,15 @@ public static class GpuFieldSlots
         FieldValueType.Vector4 => GpuType.Float4, _ => GpuType.Float
     };
 
-    /// <summary>Channel code in the provider texture: 0 = RG vector, 2 = B, 3 = A; -1 when not GPU-sampleable.</summary>
+    /// <summary>
+    /// Channel code: 0 = vector, 2 = density, 3 = temperature; -1 when not GPU-sampleable. Fluid 2D
+    /// reads its texture (RG, B, A); Fluid 3D its Published buffer (xyz, w, heat x).
+    /// </summary>
     public static int Channel(FieldDescriptor field) => field.Provider?.OutputId switch
     {
-        "Velocity" => 0, "Density" => 2, "Temperature" => 3, _ => -1
+        "Velocity" or "VolumeVelocity" => 0, "Density" or "VolumeDensity" => 2, "Temperature" or "VolumeTemperature" => 3, _ => -1
     };
+
+    /// <summary>A Fluid 3D volume field: the op samples the provider's 3D buffer (encoding bit 0x200).</summary>
+    public static bool Volume(FieldDescriptor field) => field.Provider?.OutputId is "VolumeVelocity" or "VolumeDensity" or "VolumeTemperature";
 }

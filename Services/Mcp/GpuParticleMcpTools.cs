@@ -41,7 +41,7 @@ public sealed class GpuParticleMcpTools
             "text", "draft", "discard-draft", "capacity", "flow-add", "flow-remove", "flow-move", "flow-update", "resource", "renderer",
             "fluid-settings", "fluid-renderer", "fluid-output", "field-add", "field-update", "field-remove",
             "fluid-force-add", "fluid-force-update", "fluid-force-remove", "fluid-consumer-bind", "fluid-consumer-remove",
-            "resource-plan", "resource-plan-reset" },
+            "fluid3d-settings", "resource-plan", "resource-plan-reset" },
         billboardMaterials = new[] { "builtin:unlit-alpha", "builtin:unlit-additive" },
         builtinTextures = new[] { "builtin:white" },
         editSchema = new
@@ -55,7 +55,8 @@ public sealed class GpuParticleMcpTools
             material = "Billboard preset for renderer, or builtin:fluid-alpha for fluid-renderer", sizeScale = "Finite draw-size multiplier in (0,10000]",
             spriteRenderer = "Sprite or SpriteAnimation, for flow-add of a RenderSprite step or renderer; SpriteAnimation draws the Sprite editor animation (same renderer types as CPU)",
             fluid2D = "Replacement Fluid2DSettings for fluid-settings on a Fluid2D node.",
-            field = "FieldDescriptor {id,name,semantic,valueType,unit,sampling?,outOfBounds?,defaultValue?,backend,provider:{producerNodeId,outputId}} for field-add/field-update; field-remove needs only id. Build one from fields.fluid2DOutputs.",
+            fluid3D = "Replacement Fluid3DSettings (forces and worldForces included) for fluid3d-settings on a Fluid3D node.",
+            field = "FieldDescriptor {id,name,semantic,valueType,unit,sampling?,outOfBounds?,defaultValue?,backend,provider:{producerNodeId,outputId}} for field-add/field-update; field-remove needs only id. Build one from fields.fluid2DOutputs or fields.fluid3DOutputs.",
             generatedResource = "{producerNodeId,outputId}; replaces assetPath for a same-scope generated source",
             automaticPlane = "null=automatic, true=on, false=off",
             generatedConsumer = "{targetNodeId,parameterId,outputId} for fluid-consumer-bind/remove",
@@ -65,6 +66,7 @@ public sealed class GpuParticleMcpTools
         {
             summary = "Fields (#82) are spatial data with a semantic, unit and out-of-bounds policy. A GPU Particle declares the fields it reads (field-add) and samples them with sampleField(\"name\", position) or fieldInside(\"name\", position); no Flow Map is involved.",
             fluid2DOutputs = LibraGpu.Core.Fields.FieldProviders.Fluid2D,
+            fluid3DOutputs = LibraGpu.Core.Fields.FieldProviders.Fluid3D,
             semantics = Enum.GetNames<LibraGpu.Core.Fields.FieldSemantic>(), units = Enum.GetNames<LibraGpu.Core.Fields.FieldUnit>(),
             outOfBounds = Enum.GetNames<LibraGpu.Core.Fields.FieldOutOfBounds>(),
             engines = "Unreal first. Unity and Godot reject packages with fields until they gain support.",
@@ -80,7 +82,20 @@ public sealed class GpuParticleMcpTools
             }),
             resources = Fluid2DCompiler.Resources(new()), passes = Fluid2DCompiler.Step(new()),
             packageVersion = 2, generatedPackageVersion = 3, material = "builtin:fluid-alpha",
-            limits = "Grid8-1024, pressure1-128, substeps1-64, force nodes0-8. Smoke, side-view free surface, flat-bed shallow water and fuel/temperature combustion. No 3D execution, arbitrary runtime passes or writable main-framebuffer binding."
+            limits = "Grid8-1024, pressure1-128, substeps1-64, force nodes0-8. Smoke, side-view free surface, flat-bed shallow water and fuel/temperature combustion. 3D fluids are the Fluid3D node; no arbitrary runtime passes or writable main-framebuffer binding."
+        },
+        fluid3D = new
+        {
+            kind = "Fluid3D",
+            node = "Create a Fluid3D graph node (Draw Matrix places the box [0, domain] in metres, Y up). It simulates smoke, fire or grid water, draws its own ray-marched volume and provides volume fields.",
+            settings = new Fluid3DSettings(), models = Enum.GetNames<Fluid3DModel>(), forceKinds = Enum.GetNames<Fluid2DForceKind>(),
+            worldForceOutputs = Enum.GetNames<Fluid3DWorldForceOutput>(),
+            presets = Enum.GetValues<Fluid3DModel>().Select(model => new { model, settings = Fluid3DPresets.Create(model) }),
+            resources = Fluid3DCompiler.Resources(new()), passes = Fluid3DCompiler.Step(new()).Select(pass => pass.Kernel).Distinct(),
+            shaderModules = new[] { "fluid-3d", "fluid-3d-volume" },
+            worldFields = "worldForces: up to 4 {field, output: Force|Pull, strength} name Fields of the effect's Field graph that push the fluid. Tags on the node publish dense cells to World Fields through GPU readback (fieldCell parameter, publishThreshold setting).",
+            engines = "Unreal first; Unity and Godot in W8.",
+            limits = "Cells per axis 8-256, at most 4194304 cells (144 bytes each), pressure 1-128 (water rounds up to even), substeps 1-64, force nodes 0-8, World forces 0-4, march steps 8-512."
         }
     });
 
@@ -141,6 +156,16 @@ public sealed class GpuParticleMcpTools
                 "usf" => ShaderFormat.Usf, "hlsl" => ShaderFormat.HlslInclude, "compute" => ShaderFormat.UnityCompute,
                 _ => throw new ArgumentException("Shader format must be usf, hlsl or compute.")
             };
+            if (state.Fluid3D is not null)
+            {
+                // The kernels are the fixed shader SDK modules fluid-3d / fluid-3d-volume; the settings drive them.
+                return Json(new
+                {
+                    nodeId, success = true, kind = "Fluid3D", purpose = "SourceExport", runtimeExecuted = false,
+                    metadata = GpuParticleEditorService.ExportMetadata(state, format),
+                    source = includeSource ? GpuParticleEditorService.Export(state, "json") : null
+                });
+            }
             if (state.Fluid2D is not null)
             {
                 return Json(new
@@ -183,7 +208,7 @@ public sealed class GpuParticleMcpTools
         {
             var node = activeGraph.Graph.CreateCurrentSnapshot().Nodes.Single(n => n.Id == Guid.Parse(nodeId));
             if (node.KindDomain != "GpuParticle") throw new ArgumentException("Node is not a GPU Particle.");
-            if (GpuParticleEditorService.ReadState(node).Fluid2D is not null)
+            if (GpuParticleEditorService.ReadState(node).IsFluid)
             {
                 return System.Text.Encoding.UTF8.GetString(GpuProgramDeliveryService.CreateExecutablePayload(
                     new Models.Graph.GraphSnapshot([node], []), programSequence));

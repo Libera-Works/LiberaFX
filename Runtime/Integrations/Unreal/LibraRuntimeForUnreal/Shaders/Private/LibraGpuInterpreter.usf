@@ -18,6 +18,35 @@ RWStructuredBuffer<uint> CustomData;
 RWStructuredBuffer<uint4> Registers;
 RWStructuredBuffer<uint4> Instructions;
 float4 FieldMappings[256];
+// Fluid 3D volume fields (docs/design/fluid-3d.md §6.1): the one Fluid3D producer's Published buffer,
+// two float4 per cell: [i] = effect-axis velocity xyz, density w; [cells + i] = temperature, smoke, water.
+RWStructuredBuffer<float4> VolumeFields; // a UAV: the 64 texture SRVs are the SM5 limit
+
+float4 LoadVolumeField(uint3 cell, uint3 size, uint cells, uint channel)
+{
+    uint index = cell.x + size.x * (cell.y + size.y * cell.z);
+    if (channel == 3u) return float4(VolumeFields[cells + index].x, 0, 0, 0);
+    float4 value = VolumeFields[index];
+    return channel == 2u ? float4(value.w, 0, 0, 0) : float4(value.xyz, 0);
+}
+
+// mapping = (W, H, D, cells); uvw in [0, 1] across the domain. Cell-centred trilinear or nearest.
+float4 SampleVolumeField(float4 mapping, float3 uvw, uint channel, bool nearest)
+{
+    uint3 size = uint3(max(mapping.xyz, 1.0f));
+    uint cells = uint(mapping.w);
+    float3 extent = float3(size);
+    if (nearest) return LoadVolumeField(uint3(min(floor(uvw * extent), extent - 1.0f)), size, cells, channel);
+    float3 g = clamp(uvw * extent - 0.5f, 0.0f, extent - 1.0f);
+    uint3 c0 = uint3(floor(g));
+    uint3 c1 = min(c0 + 1u, size - 1u);
+    float3 f = g - float3(c0);
+    float4 x00 = lerp(LoadVolumeField(uint3(c0.x, c0.y, c0.z), size, cells, channel), LoadVolumeField(uint3(c1.x, c0.y, c0.z), size, cells, channel), f.x);
+    float4 x10 = lerp(LoadVolumeField(uint3(c0.x, c1.y, c0.z), size, cells, channel), LoadVolumeField(uint3(c1.x, c1.y, c0.z), size, cells, channel), f.x);
+    float4 x01 = lerp(LoadVolumeField(uint3(c0.x, c0.y, c1.z), size, cells, channel), LoadVolumeField(uint3(c1.x, c0.y, c1.z), size, cells, channel), f.x);
+    float4 x11 = lerp(LoadVolumeField(uint3(c0.x, c1.y, c1.z), size, cells, channel), LoadVolumeField(uint3(c1.x, c1.y, c1.z), size, cells, channel), f.x);
+    return lerp(lerp(x00, x10, f.y), lerp(x01, x11, f.y), f.z);
+}
 #define LIBRA_GPU_FLOWMAP_TEXTURE(Index) Texture2D FlowMapTexture##Index;
 LIBRA_GPU_FLOWMAP_TEXTURE(0)
 LIBRA_GPU_FLOWMAP_TEXTURE(1)
@@ -467,14 +496,18 @@ void LibraGpuRunParticle(uint i)
         }
         else if (op == 52 || op == 53)
         {
-            // Field2D (#82): integer.x = channel | outOfBounds << 4 | nearest << 8; immediate = default value.
+            // Field2D (#82): integer.x = channel | outOfBounds << 4 | nearest << 8 | volume << 9; immediate = default value.
             float4 position = float4(asfloat(a.xyz), 1);
             float2 raw = float2(dot(FieldMappings[aux * 4], position), dot(FieldMappings[aux * 4 + 1], position));
-            bool inside = all(raw >= 0.0f) && all(raw <= 1.0f);
             uint channel = integer.x & 15u, policy = (integer.x >> 4) & 15u;
+            bool volume = (integer.x & 0x200u) != 0u;
+            // A Fluid 3D volume: rows 0-2 map effect space to the normalized domain, row 3 = (W, H, D, cells).
+            float3 rawVolume = float3(raw, dot(FieldMappings[aux * 4 + 2], position));
+            bool inside = volume ? all(rawVolume >= 0.0f) && all(rawVolume <= 1.0f) : all(raw >= 0.0f) && all(raw <= 1.0f);
             if (op == 53) result.x = inside ? 1u : 0u;
             else if (!inside && policy == 1u) result = 0;
             else if (!inside && policy == 2u) result = immediate;
+            else if (volume) result = asuint(SampleVolumeField(FieldMappings[aux * 4 + 3], saturate(rawVolume), channel, (integer.x & 0x100u) != 0u));
             else
             {
                 float2 uv = saturate(raw);

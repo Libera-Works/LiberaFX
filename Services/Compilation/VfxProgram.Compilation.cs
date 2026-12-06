@@ -31,7 +31,7 @@ public sealed partial class VfxProgram
         }
 #else
         if (GpuProgramDeliveryService.Containers(graph).Any(node =>
-                GpuParticleEditorService.ReadState(node).Fluid2D is not null))
+                GpuParticleEditorService.ReadState(node).IsFluid))
         {
             throw new InvalidDataException("2D fluid requires an effect package; export .lfxp with matching updated SDK adapters.");
         }

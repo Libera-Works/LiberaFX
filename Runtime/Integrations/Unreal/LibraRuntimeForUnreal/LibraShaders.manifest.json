@@ -5,6 +5,172 @@
   "backend": "unreal",
   "shaders": [
     {
+      "module": "fluid-3d-volume",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Shaders/Private/LibraFluid3DVolume.usf",
+      "bindings": [
+        {
+          "name": "Fields",
+          "engineName": "LibraFluid3DVolumeFields",
+          "slot": -1
+        },
+        {
+          "name": "DomainToHost",
+          "engineName": "LibraFluid3DVolumeDomainToHost",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "LibraFluid3DVolumeViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "LibraFluid3DVolumePreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "LibraFluid3DVolumeCamera",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LibraFluid3DVolumeGrid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "LibraFluid3DVolumeDomain",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "LibraFluid3DVolumeColor",
+          "slot": -1
+        },
+        {
+          "name": "Look",
+          "engineName": "LibraFluid3DVolumeLook",
+          "slot": -1
+        },
+        {
+          "name": "Light",
+          "engineName": "LibraFluid3DVolumeLight",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fluid-3d",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LibraFluid3D.usf",
+      "bindings": [
+        {
+          "name": "Read0",
+          "engineName": "LibraFluid3DRead0",
+          "slot": -1
+        },
+        {
+          "name": "Read1",
+          "engineName": "LibraFluid3DRead1",
+          "slot": -1
+        },
+        {
+          "name": "Write0",
+          "engineName": "LibraFluid3DWrite0",
+          "slot": -1
+        },
+        {
+          "name": "Write1",
+          "engineName": "LibraFluid3DWrite1",
+          "slot": -1
+        },
+        {
+          "name": "Nodes",
+          "engineName": "LibraFluid3DNodes",
+          "slot": -1
+        },
+        {
+          "name": "Cells",
+          "engineName": "LibraFluid3DCells",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LibraFluid3DGrid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "LibraFluid3DDomain",
+          "slot": -1
+        },
+        {
+          "name": "Motion",
+          "engineName": "LibraFluid3DMotion",
+          "slot": -1
+        },
+        {
+          "name": "Source",
+          "engineName": "LibraFluid3DSource",
+          "slot": -1
+        },
+        {
+          "name": "SourceVelocity",
+          "engineName": "LibraFluid3DSourceVelocity",
+          "slot": -1
+        },
+        {
+          "name": "Model",
+          "engineName": "LibraFluid3DModel",
+          "slot": -1
+        },
+        {
+          "name": "Reaction",
+          "engineName": "LibraFluid3DReaction",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "LibraFluid3DColor",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "LibraFluid3DTime",
+          "slot": -1
+        },
+        {
+          "name": "DomainToEffect",
+          "engineName": "LibraFluid3DDomainToEffect",
+          "slot": -1
+        },
+        {
+          "name": "EffectToDomain",
+          "engineName": "LibraFluid3DEffectToDomain",
+          "slot": -1
+        },
+        {
+          "name": "SlotCount",
+          "engineName": "LibraFluid3DSlotCount",
+          "slot": -1
+        },
+        {
+          "name": "Cell",
+          "engineName": "LibraFluid3DCell",
+          "slot": -1
+        },
+        {
+          "name": "Threshold",
+          "engineName": "LibraFluid3DThreshold",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-field-reduce",
       "moduleVersion": 1,
       "profile": "compute",

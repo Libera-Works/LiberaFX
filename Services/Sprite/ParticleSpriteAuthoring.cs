@@ -51,7 +51,7 @@ public static class ParticleSpriteAuthoring
         if (GpuParticleEditorService.IsGpu(target.Definition.Kind))
         {
             var state=GpuParticleEditorService.ReadState(target);
-            if (state.Fluid2D is not null) throw new InvalidOperationException("Select GPU Particle, not Fluid2D.");
+            if (state.IsFluid) throw new InvalidOperationException("Select GPU Particle, not a fluid.");
             var renderers=new Dictionary<string,GpuRendererSettings>(state.RendererSettings);
             var paths=new Dictionary<string,string>(state.ResourceAssetPaths);
             var generated=state.GeneratedResources is null ? null : new Dictionary<string,GeneratedGpuResourceReference>(state.GeneratedResources);

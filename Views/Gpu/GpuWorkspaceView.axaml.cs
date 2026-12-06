@@ -252,10 +252,14 @@ public partial class GpuWorkspaceView : UserControl
         {
             Breadcrumb.Text = vm.Breadcrumb;
             Capacity.Text = vm.State.Program.Capacity.ToString(CultureInfo.InvariantCulture);
-            var fluid = vm.State.Fluid2D is not null;
+            var fluid = vm.State.IsFluid;
             if (vm.State.Fluid2D is { } settings)
             {
                 Capacity.Text = ((ulong)settings.Width * settings.Height).ToString(CultureInfo.InvariantCulture);
+            }
+            if (vm.State.Fluid3D is { } volume)
+            {
+                Capacity.Text = Fluid3DCompiler.CellCount(volume).ToString(CultureInfo.InvariantCulture);
             }
             CapacityLabel.Text = LocalizationService.Shared.Get(fluid ? "Fluid.CellCount" : "Gpu.Capacity");
             Capacity.IsEnabled = ApplyCapacityButton.IsEnabled = !fluid;
@@ -269,7 +273,8 @@ public partial class GpuWorkspaceView : UserControl
             if (fluid)
             {
                 AddSimulationModeControl(vm);
-                BuildFluidFlow();
+                if (vm.State.Fluid3D is not null) BuildFluid3DFlow();
+                else BuildFluidFlow();
                 AddTopologyDraftNotice(vm);
             }
             else if (vm.Kernel is null)
@@ -299,7 +304,11 @@ public partial class GpuWorkspaceView : UserControl
                 _displayedText = vm.Text;
                 KernelText.Text = _displayedText;
             }
-            if (fluid)
+            if (vm.State.Fluid3D is not null)
+            {
+                BuildFluid3DInspector();
+            }
+            else if (fluid)
             {
                 BuildFluidInspector();
             }

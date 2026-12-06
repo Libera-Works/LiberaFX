@@ -16,7 +16,7 @@ public static class ParticleEmissionLowering
         {
             var node = original;
             if (ParticleEmission.IsContainer(node.Kind) && GpuParticleEditorService.IsGpu(node.Kind) == gpu &&
-                (!gpu || GpuParticleEditorService.ReadState(node).Fluid2D is null) &&
+                (!gpu || !GpuParticleEditorService.ReadState(node).IsFluid) &&
                 ParticleEmission.Stage(node.ChildGraph) is { ChildGraph: { } emission } stage)
             {
                 IEnumerable<Guid> Contexts(GraphSnapshot scope) => scope.Nodes.SelectMany(n =>

@@ -86,6 +86,9 @@ namespace LiberaFx.Unity
             var root = Object(new Reader(json).Read(), "GPU manifest");
             if (!root.TryGetValue("version", out var version) || !(version is double n) || n != 4)
                 throw new InvalidOperationException("GPU manifest must use the current schema.");
+            // Fluid 3D runs on Unreal first (docs/design/fluid-3d.md); Unity follows in W8.
+            if (root.ContainsKey("fluid3DPrograms"))
+                throw new NotSupportedException("Fluid 3D is not supported by the Unity SDK yet.");
             var programs = Array(root, "programs");
             var fluids = OptionalArray(root, "fluidPrograms");
             if (programs.Count + fluids.Count > 16)

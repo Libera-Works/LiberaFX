@@ -1,0 +1,6 @@
+#include "/LibraGpu/Private/LibraWorldField.ush"
+float4 LibraFluid3DWorldField(uint field, uint selector, float3 effectPosition)
+{
+    if (LibraWorldFieldWordCount == 0u) return float4(0.0, 0.0, 0.0, 0.0);
+    return LibraWorldFieldRead(field, selector, effectPosition);
+}

@@ -132,7 +132,9 @@ bool ReadFieldSlot(const TSharedPtr<FJsonObject>& object, FLibraGpuTextureBindin
     const auto unitIndex = index(unit, {TEXT("None"), TEXT("Normalized"), TEXT("Metres"), TEXT("MetresPerSecond"), TEXT("Kelvin")});
     const auto samplingIndex = sampling.IsEmpty() ? 0 : index(sampling, {TEXT("Linear"), TEXT("Nearest")});
     const auto policyIndex = outOfBounds.IsEmpty() ? 0 : index(outOfBounds, {TEXT("Clamp"), TEXT("Zero"), TEXT("Default")});
-    const auto channel = outputId == TEXT("Velocity") ? 0 : outputId == TEXT("Density") ? 2 : outputId == TEXT("Temperature") ? 3 : -1;
+    const auto volume = outputId.StartsWith(TEXT("Volume"));
+    const auto plane = volume ? outputId.RightChop(6) : outputId;
+    const auto channel = plane == TEXT("Velocity") ? 0 : plane == TEXT("Density") ? 2 : plane == TEXT("Temperature") ? 3 : -1;
     if (semanticIndex < 0 || typeIndex < 0 || unitIndex < 0 || samplingIndex < 0 || policyIndex < 0 || channel < 0)
     {
         error = TEXT("Unknown field semantic, type, unit, policy or provider output.");
@@ -150,14 +152,16 @@ bool ReadFieldSlot(const TSharedPtr<FJsonObject>& object, FLibraGpuTextureBindin
     descriptor.sampling = static_cast<liberafx::field::Sampling>(samplingIndex);
     descriptor.outOfBounds = static_cast<liberafx::field::OutOfBounds>(policyIndex);
     const auto components = uint32(liberafx::field::components(descriptor.valueType));
-    if (!liberafx::field::validDescriptor(descriptor) || (channel == 0 ? components != 2 && components != 3 : components != 1))
+    if (!liberafx::field::validDescriptor(descriptor) ||
+        (channel == 0 ? (volume ? components != 3 : components != 2 && components != 3) : components != 1))
     {
         error = TEXT("Field contract and provider output disagree.");
         return false;
     }
     binding.bField = true;
-    binding.bGeneratedPlaneCoordinates = true;
-    binding.FieldEncoding = uint32(channel) | uint32(policyIndex) << 4 | uint32(samplingIndex) << 8;
+    binding.bFieldVolume = volume;
+    binding.bGeneratedPlaneCoordinates = !volume;
+    binding.FieldEncoding = uint32(channel) | uint32(policyIndex) << 4 | uint32(samplingIndex) << 8 | (volume ? 1u << 9 : 0u);
     binding.FieldComponents = components;
     return true;
 }
@@ -548,7 +552,8 @@ bool ULibraGpuEffectAsset::ValidateProgram(FString& error) const
     {
         FGuid producer;
         const auto generatedOutputValid = texture.bField
-            ? texture.GeneratedOutputId == TEXT("FieldOutput") && texture.bGeneratedPlaneCoordinates
+            ? (texture.bFieldVolume ? texture.GeneratedOutputId == TEXT("VolumeOutput") && !texture.bGeneratedPlaneCoordinates
+                : texture.GeneratedOutputId == TEXT("FieldOutput") && texture.bGeneratedPlaneCoordinates)
             : !texture.bFlowMap && (texture.GeneratedOutputId == TEXT("DyeOutput") || texture.GeneratedOutputId == TEXT("ColorOutput") || texture.GeneratedOutputId == TEXT("FieldOutput"));
         if ((texture.IsGenerated() && (texture.bBuiltinWhite || texture.Texture ||
                 !FGuid::Parse(texture.GeneratedProducerNodeId, producer) || !producer.IsValid() || !generatedOutputValid)) ||
@@ -558,6 +563,18 @@ bool ULibraGpuEffectAsset::ValidateProgram(FString& error) const
             return false;
         }
         resourceKinds.Add(texture.bField ? LibraGpuFieldSlot : texture.bFlowMap ? LibraGpuFlowMapSlot : LibraGpuTextureSlot);
+    }
+    // The interpreter binds one Fluid 3D Published buffer per program.
+    FString volumeProducer;
+    for (const auto& texture : Textures)
+    {
+        if (!texture.bFieldVolume) continue;
+        if (!volumeProducer.IsEmpty() && volumeProducer != texture.GeneratedProducerNodeId)
+        {
+            error = TEXT("A GPU particle program can read the fields of one Fluid 3D only.");
+            return false;
+        }
+        volumeProducer = texture.GeneratedProducerNodeId;
     }
     for (const auto& packet : Kernels)
         if (!ValidatePacket(packet, Capacity, resourceKinds, error)) return false;
@@ -659,7 +676,7 @@ ULibraGpuEffectAsset* ULibraGpuEffectAsset::CreateInMemory(UObject* outer, const
 }
 
 // W6-3: World Field source through GPU readback (GpuProgramDelivery.FieldSource).
-static bool ReadGpuFieldSource(const TSharedPtr<FJsonObject>& root, FLibraGpuFieldSource& output, FString& error)
+bool LibraReadGpuFieldSource(const TSharedPtr<FJsonObject>& root, FLibraGpuFieldSource& output, FString& error)
 {
     output = FLibraGpuFieldSource{};
     if (!root->HasField(TEXT("fieldSource"))) return true;
@@ -1087,7 +1104,8 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json, FString& er
                 !object->TryGetStringField(TEXT("producerNodeId"), binding.GeneratedProducerNodeId) ||
                 !FGuid::Parse(binding.GeneratedProducerNodeId, producer) || !producer.IsValid() ||
                 !object->TryGetStringField(TEXT("outputId"), binding.GeneratedOutputId) ||
-                (binding.GeneratedOutputId != TEXT("DyeOutput") && binding.GeneratedOutputId != TEXT("ColorOutput") && binding.GeneratedOutputId != TEXT("FieldOutput")))
+                (binding.GeneratedOutputId != TEXT("DyeOutput") && binding.GeneratedOutputId != TEXT("ColorOutput") &&
+                    binding.GeneratedOutputId != TEXT("FieldOutput") && binding.GeneratedOutputId != TEXT("VolumeOutput")))
             {
                 error = TEXT("Invalid generated texture binding.");
                 return false;
@@ -1181,7 +1199,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json, FString& er
             }
         }
         if (kind == TEXT("Field2D") && !ReadFieldSlot(object, binding, error)) return false;
-        if (binding.bField ? !binding.IsGenerated() || binding.GeneratedOutputId != TEXT("FieldOutput") :
+        if (binding.bField ? !binding.IsGenerated() || binding.GeneratedOutputId != (binding.bFieldVolume ? TEXT("VolumeOutput") : TEXT("FieldOutput")) :
             binding.IsGenerated() && (binding.bFlowMap ||
                 (binding.GeneratedOutputId != TEXT("DyeOutput") && binding.GeneratedOutputId != TEXT("ColorOutput") && binding.GeneratedOutputId != TEXT("FieldOutput"))))
         {
@@ -1289,7 +1307,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json, FString& er
     TArray<FLibraGpuTopologyDraw> newTopologyDraws;
     if (!ReadGpuTopologyDraws(root, newCapacity, newTopologyDraws, error)) return false;
     FLibraGpuFieldSource newFieldSource;
-    if (!ReadGpuFieldSource(root, newFieldSource, error)) return false;
+    if (!LibraReadGpuFieldSource(root, newFieldSource, error)) return false;
     Capacity = newCapacity;
     TopologyDraws = MoveTemp(newTopologyDraws);
     FieldSource = MoveTemp(newFieldSource);

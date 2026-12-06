@@ -74,8 +74,9 @@ struct FLibraGpuFieldReadback
         bFresh = true;
     }
 
-    // Render thread, during a simulation step after the interpreter wrote `particles`.
-    void AddPasses(FRHICommandListImmediate& commandList, FRDGBuilder& graph, FRDGBufferRef particles, int32 capacity, const TCHAR* profileName)
+    // Render thread, once per simulation step: decodes finished readbacks and returns a free ring
+    // slot when a Field collects these tags, or -1 (nothing to do, or every readback in flight).
+    int32 BeginStep()
     {
         ++Step;
         for (int32 index = 0; index < Ring; ++index)
@@ -87,13 +88,18 @@ struct FLibraGpuFieldReadback
             Readbacks[index]->Unlock();
             bPending[index] = false;
         }
-        if (!bEnabled.load() || capacity <= 0 || !particles) return;
+        if (!bEnabled.load()) return -1;
         auto free = -1;
         for (int32 index = 0; index < Ring && free < 0; ++index)
             if (!bPending[index]) free = index;
-        if (free < 0) return; // every readback is still in flight: skip this step, never wait
+        if (free < 0) return -1; // never wait
         if (!Readbacks[free]) Readbacks[free] = MakeUnique<FRHIGPUBufferReadback>(TEXT("LibraGpu.FieldReadback"));
-        RDG_EVENT_SCOPE(graph, "LibraGpu.FieldReduce");
+        return free;
+    }
+
+    // The cleared cell table a reduce kernel fills this step.
+    FRDGBufferRef ClearedCells(FRDGBuilder& graph)
+    {
         FRDGBufferRef cells = Cells && Cells->Desc.NumElements == Words() ? graph.RegisterExternalBuffer(Cells) : nullptr;
         if (!cells)
         {
@@ -101,6 +107,24 @@ struct FLibraGpuFieldReadback
             Cells = graph.ConvertToExternalBuffer(cells);
         }
         AddClearUAVPass(graph, graph.CreateUAV(cells), 0u);
+        return cells;
+    }
+
+    // Queues the asynchronous copy of the filled table into ring slot `free`.
+    void Enqueue(FRDGBuilder& graph, int32 free, FRDGBufferRef cells)
+    {
+        AddEnqueueCopyPass(graph, Readbacks[free].Get(), cells, Words() * 4);
+        Enqueued[free] = Step;
+        bPending[free] = true;
+    }
+
+    // Render thread, during a simulation step after the interpreter wrote `particles`.
+    void AddPasses(FRHICommandListImmediate&, FRDGBuilder& graph, FRDGBufferRef particles, int32 capacity, const TCHAR* profileName)
+    {
+        const auto free = BeginStep();
+        if (free < 0 || capacity <= 0 || !particles) return;
+        RDG_EVENT_SCOPE(graph, "LibraGpu.FieldReduce");
+        auto cells = ClearedCells(graph);
         auto parameters = graph.AllocParameters<FLibraGpuFieldReduceCS::FParameters>();
         parameters->LibraGpuFieldReduceParticles = graph.CreateSRV(particles);
         parameters->LibraGpuFieldReduceCells = graph.CreateUAV(cells);
@@ -110,9 +134,7 @@ struct FLibraGpuFieldReadback
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.FieldReduce", profileName),
             TShaderMapRef<FLibraGpuFieldReduceCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), parameters,
             FIntVector(FMath::DivideAndRoundUp(capacity, 64), 1, 1));
-        AddEnqueueCopyPass(graph, Readbacks[free].Get(), cells, Words() * 4);
-        Enqueued[free] = Step;
-        bPending[free] = true;
+        Enqueue(graph, free, cells);
     }
 
     // Game thread: the newest decoded points, once.

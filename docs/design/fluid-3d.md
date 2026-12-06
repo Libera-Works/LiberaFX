@@ -1,0 +1,106 @@
+# Fluid 3D（3D の煙・炎・水）
+
+2026-12-07 決定。Fluid 2D とほぼ同じことを 3D の格子でできるようにし、Field とつなぐ。Unreal を先に作り、Unity / Godot は W8 で SDK の生成とつなぎのコードを足す。
+
+## 1. 決めたこと
+
+- ノードは Fluid 2D と同じく Effect Graph に置く（`Fluid3D`）。Field Graph への移動（world-layers.md §13）は Fluid 2D と一緒に後で行う。
+- モデルは 3 つ: 煙（Smoke / インク）、燃焼（Combustion: 燃料・温度・煙）、水（FreeSurface: 格子の水の割合）。上から見た浅い水は 2D の高さの格子で足りるので Fluid 2D に任せる。
+- 水は 3D の格子の水の割合で表す（飛沫は格子の中の割合として運ばれる。離れた水滴や FLIP パーティクルは作らない）。
+- Field とは 3 方向でつなぐ:
+  1. GPU パーティクルが Fluid 3D の Field（Velocity / Density / Temperature）を 3D でサンプルする。
+  2. 世界の Field（Attractor、集めた点、リボンなど）の力が流体を押す。
+  3. 流体が世界の Field のソースになる（W6-3 と同じ GPU 上の集計と非同期の読み戻し）。
+- シェーダーはすべてシェーダー SDK の `.lsl` で書く（モジュール `Fluid3D` と `Fluid3DVolume`）。
+
+## 2. 空間と単位
+
+- 正準の空間（メートル、X 右、Y 上、Z 前）。浮力は +Y、重力は −Y。
+- 領域は箱 `[0, DomainX] × [0, DomainY] × [0, DomainZ]`。Draw Matrix をつなぐとエフェクト空間に置ける（つながなければ原点に置く）。
+- 格子はセル中心の速度（コロケート）。Fluid 2D の自由表面の MAC 格子は 3D では使わない（水も同じ格子で、空気のセルの圧力を 0 にする）。
+- 上限: 各辺 8〜256 セル、合計 4,194,304 セル（256 × 128 × 128 相当）まで。既定は 64³。
+
+## 3. データ
+
+すべて `float4` の構造化バッファ（3D テクスチャは使わない。SDK とインタープリターの SRV の上限を避け、W8 も同じ形で済む）。
+
+| 名前 | 中身 |
+|---|---|
+| Velocity / VelocityScratch | xyz 速度、w 予備 |
+| State / StateScratch | 煙: x 密度。燃焼: x 燃料、y 温度、z 煙、w 反応の速さ。水: w 水の割合 |
+| Divergence | x 発散 |
+| Pressure / PressureScratch | x 圧力 |
+| Published（公開、セルあたり float4 × 2） | `[i]`: xyz 速度（m/s、**エフェクトの軸**。Output が DomainToEffect を掛ける）、w 密度（煙の密度、燃焼の煙、水の割合）。`[cells + i]`: x 温度（燃焼以外は 0）、y 煙、z 水の割合 |
+
+所有メモリはセルあたり 7 × 16 + 32 = 144 バイト（64³ で 36 MiB、128³ で 288 MiB）。Published は Output パスだけが書き、GPU パーティクル、描画、Collect が読む。
+
+## 4. 1 ステップ（Fluid 2D と同じ順）
+
+1. AdvectVelocity（セミラグランジュ、トリリニア）
+2. ApplyForces（浮力、ソース、渦の保持、セルの力のノード、世界の Field の力、水の重力）
+3. Divergence
+4. Clear（煙・燃焼）または前の圧力を使う（水）
+5. Jacobi × 反復数（水は空気のセルの圧力を 0 に固定）
+6. ProjectVelocity
+7. AdvectState（燃焼は反応も、水は割合の運搬と鋭くする補正）
+8. Publish（次の刻みの Velocity / State に戻す）
+9. Output（Published を書く。Play のときと最初の刻みの前にも 1 回）
+
+最大の刻み、刻みの数、CFL（水）は Fluid 2D と同じ規則で、使い切れない時間は捨てて報告する。
+
+## 5. 描画
+
+SDK の raster パス `Fluid3DVolume`。領域の箱の 36 頂点を描き、ピクセルごとにカメラから箱の中を一定の歩幅でたどる（最大 256 歩）。
+
+- 煙: 密度 × 色、ビア・ランベルトの吸収、前から順に重ねる（乗算済みアルファ）。
+- 燃焼: 温度を黒体に近い色の放射にし、煙の吸収と合わせる。
+- 水: 割合 0.5 の面を二分法で探し、法線は割合の勾配。水の色、フレネル、泡（速度と曲がり具合）、光沢。
+
+深度は見ない（ビルボードと同じ。不透明の物の手前に描かれる問題は C2 で深度を読むときに直す）。
+
+## 6. Field との接続
+
+### 6.1 GPU パーティクルが読む
+
+- `FieldProviders.Fluid3D`: Velocity（Vector3、m/s、エフェクト空間）、Density、Temperature。
+- 新しい資源の種類は作らない。スロットは `Field2D` のままで、Field の出力が `Volume*` のとき符号（`GpuFieldSlots.Volume`）に 0x200 を立てる。インタープリターの命令 52 / 53 がこの印で 3D に分かれる。Volume velocity は Vector3 に限る。
+- 配信: Field の生成バインディングは `(producer, "VolumeOutput")`（Fluid 2D は `"FieldOutput"`）。1 つのパーティクルのプログラムが読める Fluid 3D は 1 つ（C# の診断と Unreal のアセット検証の両方で断る）。
+- Unreal: 作り手の Published をコピーせずにそのまま読むだけの UAV `VolumeFields` に結ぶ（インタープリターの SRV は 64 枚のテクスチャで SM5 の上限なので、UAV は 8 本中 7 本目）。`FieldMappings` の行 0〜2 = 読む側のシミュレーション空間から正規化した箱への行列（DomainToHost⁻¹ × 読む側の DrawTransform ÷ 領域の大きさ）、行 3 = (W, H, D, セル数)。セル中心のトリリニア（Nearest も可）。
+- 空間: DomainToHost = つないだ Draw Matrix（ホストの単位に直したもの）またはオーナー。DomainToEffect = オーナーの EffectToHost⁻¹ × DomainToHost。つながなければ単位行列で、箱はパーティクルと同じエフェクト空間の原点に置かれる。
+
+### 6.2 世界の Field の力が流体を押す
+
+- 設定 `WorldForces`（最大 4）: Field 名、出力（Force または Direction × Influence）、強さ。
+- コンパイル時に Field 表の番号に下ろし、GPU の読み手として登録する（W6-1 と同じフラグ）。
+- ApplyForces が `LibraWorldField.ush` の `LibraWorldFieldRead` をセルの中心（エフェクト空間）で呼ぶ。
+
+### 6.3 流体を世界の Field に集める
+
+- Fluid 3D ノードのタグ（エフェクトのタグ ∪ ノードのタグ）があれば、Field のソースになる。
+- カーネル `Collect` が、密度（水は割合、燃焼は煙 + 温度）が閾値を超えるセルを粗いセル（Field readback cell）の表に足す。表の形は GpuFieldReduce と同じなので、読み戻しと CPU 側（`SpawnableHost::setGpuFieldSource`）はそのまま使う。
+- タグが無ければ何もしない（コスト 0）。
+
+## 7. 作る側
+
+- ノード `Fluid 3D`（GPU グループ）。ワークスペースは Fluid 2D と同じ構成（モデル / プリセット、格子と領域、ソース、モデルの値、セルの力、描画、Field、世界の力、タグ）。
+- セルの力のノードは Fluid 2D と同じ種類を 3D にする（位置、時間、ノイズ、カールノイズ、Density / Temperature、Add / Multiply / Sine / Smoothstep、加速度は xyz）。
+- 配信: `GpuProgramDelivery` に `Fluid3DPrograms`。GPU の実行マニフェストは版 4 のまま、`fluid3DPrograms` を足す（知らない SDK は版 4 の未知のキーを断る）。
+- MCP: Fluid 2D と同じく作成・設定・読み出し。
+- サンプル: Fluid3DSmoke、Fluid3DFire、Fluid3DWater、Fluid3D と GPU パーティクル、Fluid3D と世界の Field（Attractor が煙を吸い込み、煙を CPU のパーティクルが数える）。
+
+## 8. 確認
+
+- C#: 設定の検証、プリセット、配信、Field の結び付け、世界の力の下ろし方、タグ。
+- ネイティブ: 計画、刻み、定数の配置（`Fluid3DUniforms`）。
+- SDK: 全カーネルとパスを DXC でコンパイル。
+- Unreal（実 RHI）: 煙が上がる、水の量がほぼ保たれる、燃料が燃えて温度が上がる、GPU パーティクルが速度を読む、Attractor が煙を寄せる、読み戻しで点が集まる、描画の画素が出る。
+
+## 9. 進み具合
+
+- [x] F1 設定とネイティブ（`LbFluid3D.h`、`Fluid3DSettings`、プリセット、C# とネイティブの契約テスト）
+- [x] F2 SDK のシェーダー（`Fluid3D`、`Fluid3DVolume`、DXC で確認）
+- [x] F3 エディター（ノード、ワークスペース、翻訳、MCP、配信）
+- [~] F4 Unreal の実行と描画（`LibraGpuFluid3D.inc`、パッケージの事前検証、描画状態。コードは書いたがまだビルドも実機の確認もしていない）
+- [~] F5 Field（パーティクルが読む、世界の力、世界への公開。C# 側は確認済み、Unreal 側は F4 と同じ状態）
+- [~] F6 サンプル、C# テスト、ドキュメント（docs/site/fluid-3d.md）。Unreal の自動テストはまだ
+- Unity / Godot は `fluid3DPrograms` を明示的に断る（W8 で対応）。

@@ -44,7 +44,7 @@ public static class GpuRenderGraph
 
     /// <summary>Sprite flow steps, each drawn through a Render Graph.</summary>
     public static IEnumerable<FlowStep> SpriteFlows(GpuEditorState state) =>
-        state.Fluid2D is not null
+        state.IsFluid
             ? []
             : state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite);
 

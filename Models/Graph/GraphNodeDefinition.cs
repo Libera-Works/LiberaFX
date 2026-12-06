@@ -111,6 +111,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("65db6000-5d15-4f11-83da-650000000002")] = "DebugModel",
         [Guid.Parse("57980d8e-701f-443c-91f6-8db56a09d2fc")] = "GpuParticle",
         [Guid.Parse("3c1f9a4e-82d7-4b6a-9f15-6e2d0a7b5c01")] = "Fluid2D",
+        [Guid.Parse("3c1f9a4e-82d7-4b6a-9f15-6e2d0a7b5c03")] = "Fluid3D",
         [GraphLayers.FieldLayerTypeId] = GraphLayers.FieldLayerKind,
         [GraphLayers.TopologyLayerTypeId] = GraphLayers.TopologyLayerKind,
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c10")] = "WorldFieldCollectParticles",
@@ -638,7 +639,7 @@ public sealed record GraphNodeDefinition(
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
-                       "CpuRibbonSpriteRoles" or "RenderOutput" or "Fluid2D" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or
+                       "CpuRibbonSpriteRoles" or "RenderOutput" or "Fluid2D" or "Fluid3D" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or
                        "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "TopologyOutput")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }

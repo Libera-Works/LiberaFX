@@ -59,7 +59,10 @@ struct FLibraGpuTextureBinding
     // Field2D slot (#82): samples its provider's FieldOutput on the producer plane.
     UPROPERTY()
     bool bField = false;
-    // Channel | outOfBounds << 4 | nearest << 8, identical to the packet's Integer0.
+    // Fluid 3D volume slot (fluid-3d.md §6.1): samples its producer's Published buffer (VolumeOutput).
+    UPROPERTY()
+    bool bFieldVolume = false;
+    // Channel | outOfBounds << 4 | nearest << 8 | volume << 9, identical to the packet's Integer0.
     UPROPERTY()
     uint32 FieldEncoding = 0;
     // Components of the sampled value (1 scalar, 2 in-plane vector, 3 vector on the plane).
@@ -140,6 +143,11 @@ struct FLibraGpuFieldSource
     UPROPERTY() int32 Slots = 0; // 0: not a source
     bool IsSource() const { return Slots > 0 && !Tags.IsEmpty(); }
 };
+
+class FJsonObject;
+// Reads `owner.fieldSource` when present (GpuProgramDelivery.FieldSource); shared by GPU particle
+// programs and Fluid 3D programs so both accept the same bounds.
+LIBRAGPURUNTIME_API bool LibraReadGpuFieldSource(const TSharedPtr<FJsonObject>& owner, FLibraGpuFieldSource& output, FString& error);
 
 // W6-2: a Ribbon Draw of this program's particles. The runtime builds the Trail / Chain / Radial
 // strips from the particle buffer on the GPU (LibraGpuTopologyBuild.usf) and draws them with one

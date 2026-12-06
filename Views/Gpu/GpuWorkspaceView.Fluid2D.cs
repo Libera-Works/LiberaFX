@@ -15,12 +15,12 @@ public partial class GpuWorkspaceView
     // A Fluid 2D node is its own node (#82); it publishes fields instead of switching modes.
     private void AddSimulationModeControl(GpuWorkspaceViewModel vm)
     {
-        if (vm.State.Fluid2D is null) return;
+        if (!vm.State.IsFluid) return;
         Palette.Children.Add(new TextBlock
         {
             Name = "FluidFieldsSummary",
             Text = LocalizationService.Shared.Get("Field.Published") + "\n" + string.Join("\n",
-                LibraGpu.Core.Fields.FieldProviders.Fluid2D.Select(output => "· " + LocalizationService.Shared.Get("Field.Output." + output.OutputId))),
+                (vm.State.Fluid3D is not null ? LibraGpu.Core.Fields.FieldProviders.Fluid3D : LibraGpu.Core.Fields.FieldProviders.Fluid2D).Select(output => "· " + LocalizationService.Shared.Get("Field.Output." + output.OutputId))),
             TextWrapping = TextWrapping.Wrap
         });
     }

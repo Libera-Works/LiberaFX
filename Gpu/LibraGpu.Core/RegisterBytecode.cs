@@ -202,7 +202,8 @@ public sealed class CompiledRegisterKernel
     }
 
     internal static uint FieldEncoding(Fields.FieldDescriptor field) =>
-        (uint)GpuFieldSlots.Channel(field) | (uint)field.OutOfBounds << 4 | (field.Sampling == Fields.FieldSampling.Nearest ? 1u : 0u) << 8;
+        (uint)GpuFieldSlots.Channel(field) | (uint)field.OutOfBounds << 4 | (field.Sampling == Fields.FieldSampling.Nearest ? 1u : 0u) << 8 |
+        (GpuFieldSlots.Volume(field) ? 1u : 0u) << 9;
 
     /// <summary>
     /// LE packet header: magic 'LGPK'@0, version1@4, stride64@8, instruction count@12,

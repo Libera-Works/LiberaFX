@@ -1,0 +1,139 @@
+#include "liberafx/gpu/LbFluid3D.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
+
+// Fluid 3D (docs/design/fluid-3d.md): LbFluid3D.h on its own, and against the fixture the
+// C# compiler writes (Tests --fluid-3d-fixtures, LIBERAFX_FLUID3D_CONTRACT_FIXTURE).
+namespace liberafx::tests {
+
+auto requireFluid3D(bool condition, const char* message) -> void
+{
+    if (!condition) throw std::runtime_error(message);
+}
+
+// Mirrors Fluid3DTests.ContractSettings (World force "Wind" lowered to Field index 6).
+auto makeContractSettings() -> gpu::Fluid3DSettings
+{
+    auto s = gpu::Fluid3DSettings{};
+    s.model = 1;
+    s.width = 24;
+    s.height = 40;
+    s.depth = 16;
+    s.pressureIterations = 39;
+    s.vorticity = 2.5f;
+    s.forceCount = 3;
+    s.forces[0].kind = 3;
+    s.forces[1].kind = 2;
+    s.forces[1].inputA = 1;
+    s.forces[1].strength = 3;
+    s.forces[1].frequency = 2;
+    s.forces[1].seed = 7;
+    s.forces[1].octaves = 2;
+    s.forces[2].kind = 0;
+    s.forces[2].x = 1;
+    s.forces[2].y = -2;
+    s.forces[2].z = 0.5f;
+    s.worldForceCount = 1;
+    s.worldForces[0] = {6, 1, 4};
+    return s;
+}
+
+auto verifyFluid3DContract(const char* fixture) -> void
+{
+    using namespace gpu;
+    const auto settings = makeContractSettings();
+    requireFluid3D(validFluid3DSettings(settings), "Valid 3D fluid settings rejected.");
+    auto plan = Fluid3DPlan{};
+    requireFluid3D(makeFluid3DPlan(settings, plan), "Valid 3D fluid plan rejected.");
+    for (auto index = 0u; index < plan.count; ++index)
+    {
+        const auto& pass = plan.passes[index];
+        for (const auto input : {pass.read0, pass.read1})
+            requireFluid3D(input == Fluid3DField::None || (input != pass.write0 && input != pass.write1), "3D fluid read/write alias.");
+    }
+    auto water = settings;
+    water.model = 2;
+    auto waterPlan = Fluid3DPlan{};
+    requireFluid3D(makeFluid3DPlan(water, waterPlan), "Water plan rejected.");
+    const auto jacobi = std::count_if(waterPlan.passes.data(), waterPlan.passes.data() + waterPlan.count,
+        [](const auto& pass) { return pass.pass == Fluid3DPass::Jacobi; });
+    requireFluid3D(jacobi == 40, "Water must round its Jacobi count up to end in Pressure.");
+    auto largest = settings;
+    largest.pressureIterations = 128;
+    requireFluid3D(makeFluid3DPlan(largest, plan) && plan.count <= plan.passes.size(), "Largest plan fits.");
+    auto invalid = settings;
+    invalid.depth = 300;
+    requireFluid3D(!validFluid3DSettings(invalid), "Oversized depth accepted.");
+    invalid = settings;
+    invalid.width = invalid.height = 256;
+    invalid.depth = 128;
+    requireFluid3D(!validFluid3DSettings(invalid), "Too many cells accepted.");
+    invalid = settings;
+    invalid.forces[0].inputA = 1;
+    requireFluid3D(!validFluid3DSettings(invalid), "A force reading itself accepted.");
+    invalid = settings;
+    invalid.worldForces[0].fieldIndex = -1;
+    requireFluid3D(!validFluid3DSettings(invalid), "Unlowered World force accepted.");
+    invalid = settings;
+    invalid.vorticity = std::numeric_limits<float>::quiet_NaN();
+    requireFluid3D(!validFluid3DSettings(invalid), "NaN vorticity accepted.");
+    auto frame = Fluid3DFrame{};
+    requireFluid3D(makeFluid3DFrame(settings, 0, frame) && frame.substeps == 0, "Zero delta dispatches.");
+    requireFluid3D(makeFluid3DFrame(settings, 2, frame) && frame.substeps == settings.maximumSubsteps &&
+        std::abs(frame.discardedDelta + frame.stepDelta * frame.substeps - 2) < 0.000001, "3D fluid frame budget.");
+    requireFluid3D(!makeFluid3DFrame(settings, -1, frame), "Negative delta accepted.");
+    if (fixture == nullptr || *fixture == '\0') return;
+
+    auto stream = std::ifstream(fixture, std::ios::binary);
+    requireFluid3D(stream.good(), "Cannot read the 3D fluid contract fixture.");
+    const auto read = [&]() {
+        auto bytes = std::array<unsigned char, 4>{};
+        stream.read(reinterpret_cast<char*>(bytes.data()), bytes.size());
+        requireFluid3D(stream.good(), "Truncated 3D fluid contract fixture.");
+        return static_cast<std::uint32_t>(bytes[0]) | (static_cast<std::uint32_t>(bytes[1]) << 8u) |
+            (static_cast<std::uint32_t>(bytes[2]) << 16u) | (static_cast<std::uint32_t>(bytes[3]) << 24u);
+    };
+    requireFluid3D(read() == settings.width && read() == settings.height && read() == settings.depth &&
+        read() == settings.pressureIterations, "Compiler/native 3D fluid dimensions differ.");
+    const auto constants = makeFluid3DConstants(settings, settings.maximumStep);
+    auto constantBits = std::array<std::uint32_t, sizeof(Fluid3DConstants) / 4>{};
+    std::memcpy(constantBits.data(), &constants, sizeof(constants));
+    for (const auto value : constantBits) requireFluid3D(read() == value, "Compiler/native 3D fluid constant ABI mismatch.");
+    const auto nodes = makeFluid3DNodes(settings);
+    auto nodeBits = std::array<std::uint32_t, sizeof(Fluid3DNodes) / 4>{};
+    std::memcpy(nodeBits.data(), nodes.data(), sizeof(nodes));
+    for (const auto value : nodeBits) requireFluid3D(read() == value, "Compiler/native 3D fluid node layout mismatch.");
+    requireFluid3D(makeFluid3DPlan(settings, plan) && read() == plan.count, "Compiler/native 3D fluid pass counts differ.");
+    for (auto index = 0u; index < plan.count; ++index)
+    {
+        const auto& pass = plan.passes[index];
+        requireFluid3D(read() == static_cast<std::uint32_t>(pass.pass) &&
+            read() == static_cast<std::uint32_t>(pass.read0) && read() == static_cast<std::uint32_t>(pass.read1) &&
+            read() == static_cast<std::uint32_t>(pass.write0) && read() == static_cast<std::uint32_t>(pass.write1),
+            "Compiler/native 3D fluid pass plan mismatch.");
+    }
+    requireFluid3D(stream.peek() == std::char_traits<char>::eof(), "Unexpected 3D fluid fixture tail.");
+}
+
+}
+
+auto main() -> int
+{
+    try
+    {
+        liberafx::tests::verifyFluid3DContract(std::getenv("LIBERAFX_FLUID3D_CONTRACT_FIXTURE"));
+        std::cout << "Fluid 3D settings, pass plan and compiler/native ABI passed.\n";
+        return 0;
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

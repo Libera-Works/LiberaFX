@@ -733,14 +733,14 @@ public partial class GpuWorkspaceView : UserControl
                 Action = "resource", Resource = resource, AssetPath = path.Text ?? ""
             })));
         }
-        if (vm.State.Fluid2D is null) BuildFieldBindings(vm);
+        if (!vm.State.IsFluid) BuildFieldBindings(vm);
     }
 
     private static string FieldSummary(FieldDescriptor field) =>
         $"{LocalizationService.Shared.Get("Field.Semantic." + field.Semantic)} · {field.ValueType} · " +
         $"{LocalizationService.Shared.Get("Field.Unit." + field.Unit)} · {LocalizationService.Shared.Get("Field.OutOfBounds." + field.OutOfBounds)}";
 
-    // Fields this GPU Particle reads (#82): pick a Fluid 2D in the same scope and one of its field outputs.
+    // Fields this GPU Particle reads (#82): pick a Fluid 2D or Fluid 3D in the same scope and one of its field outputs.
     private void BuildFieldBindings(GpuWorkspaceViewModel vm)
     {
         BindingsPanel.Children.Add(new TextBlock
@@ -750,7 +750,7 @@ public partial class GpuWorkspaceView : UserControl
         BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.Hint"), TextWrapping = TextWrapping.Wrap });
         var snapshot = vm.Graph.CreateCurrentSnapshot();
         var providers = GpuProgramDeliveryService.Containers(snapshot)
-            .Where(node => node.Id != vm.ContainerId && GpuParticleEditorService.ReadState(node).Fluid2D is not null).ToArray();
+            .Where(node => node.Id != vm.ContainerId && GpuParticleEditorService.ReadState(node).IsFluid).ToArray();
         var policies = Enum.GetValues<FieldOutOfBounds>().Where(policy => policy != FieldOutOfBounds.Default).ToArray();
         foreach (var field in vm.State.Program.Fields ?? [])
         {
@@ -783,16 +783,25 @@ public partial class GpuWorkspaceView : UserControl
             BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.NoProvider"), TextWrapping = TextWrapping.Wrap });
             return;
         }
-        var outputs = FieldProviders.Fluid2D;
+        IReadOnlyList<FieldProviderOutput> Outputs(int provider) =>
+            GpuParticleEditorService.ReadState(providers[Math.Max(provider, 0)]).Fluid3D is not null ? FieldProviders.Fluid3D : FieldProviders.Fluid2D;
+        var outputs = Outputs(0);
         var source = new ComboBox { ItemsSource = providers.Select(node => node.Name).ToArray(), SelectedIndex = 0 };
         var output = new ComboBox
         {
             ItemsSource = outputs.Select(item => LocalizationService.Shared.Get("Field.Output." + item.OutputId)).ToArray(), SelectedIndex = 0
         };
-        var name = new TextBox { Text = "velocity", PlaceholderText = LocalizationService.Shared.Get("Field.NameHint") };
+        var name = new TextBox { Text = outputs[0].OutputId.ToLowerInvariant(), PlaceholderText = LocalizationService.Shared.Get("Field.NameHint") };
         output.SelectionChanged += (_, _) =>
         {
             if (output.SelectedIndex >= 0) name.Text = outputs[output.SelectedIndex].OutputId.ToLowerInvariant();
+        };
+        source.SelectionChanged += (_, _) =>
+        {
+            if (source.SelectedIndex < 0) return;
+            outputs = Outputs(source.SelectedIndex);
+            output.ItemsSource = outputs.Select(item => LocalizationService.Shared.Get("Field.Output." + item.OutputId)).ToArray();
+            output.SelectedIndex = 0;
         };
         BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.Provider"), Margin = new(0, 8, 0, 0) });
         BindingsPanel.Children.Add(source);
@@ -846,7 +855,7 @@ public partial class GpuWorkspaceView : UserControl
         else if (!IsEditingSource(e.Source as Visual))
         {
             var shortcuts = ShortcutService.Shared;
-            if (Workspace?.State.Fluid2D is not null &&
+            if (Workspace?.State.IsFluid == true &&
                 !shortcuts.Matches("undo", e) && !shortcuts.Matches("redo", e))
             {
                 return;

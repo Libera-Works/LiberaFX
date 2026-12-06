@@ -121,9 +121,9 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
     }
     public void EnterKernel(string id)
     {
-        if (State.Fluid2D is not null)
+        if (State.IsFluid)
         {
-            throw new InvalidOperationException("2D fluid uses fixed resource passes, not particle kernels.");
+            throw new InvalidOperationException("Fluids use fixed resource passes, not particle kernels.");
         }
         if (!State.Program.Kernels.Any(k => k.Id == id)) throw new ArgumentException("Kernel not found.");
         KernelId = id; _text = null; _defaultPositions = null; Refreshed?.Invoke(this, EventArgs.Empty);
@@ -342,7 +342,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             StatusChanged?.Invoke(this, EventArgs.Empty);
             return false;
         }
-        if (State.Fluid2D is null)
+        if (!State.IsFluid)
         {
             return TryCompile(out _);
         }

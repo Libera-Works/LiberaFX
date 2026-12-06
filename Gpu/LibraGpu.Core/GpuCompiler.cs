@@ -202,7 +202,8 @@ public static class GpuCompiler
                 if (ValidId(field.Name)) resources.TryAdd(field.Name, GpuFieldSlots.Slot(field));
                 if (field.Backend != Fields.FieldBackend.Gpu || GpuFieldSlots.Channel(field) < 0)
                     Add("FieldProvider", $"Field '{field.Name}' is not provided on the GPU; GPU particles cannot read it.");
-                else if (GpuFieldSlots.Channel(field) == 0 ? field.ValueType is not (Fields.FieldValueType.Vector2 or Fields.FieldValueType.Vector3)
+                else if (GpuFieldSlots.Channel(field) == 0 ? (GpuFieldSlots.Volume(field) ? field.ValueType != Fields.FieldValueType.Vector3
+                        : field.ValueType is not (Fields.FieldValueType.Vector2 or Fields.FieldValueType.Vector3))
                     : field.ValueType != Fields.FieldValueType.Scalar)
                     Add("FieldProvider", $"Field '{field.Name}' value type does not match its provider output.");
             }

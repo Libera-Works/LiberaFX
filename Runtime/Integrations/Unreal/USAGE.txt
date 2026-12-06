@@ -103,7 +103,20 @@ GPU Fluid2D smoke/ink
   Focused automation is Libra.GPU.Fluid2D.ExecutionAndPlaneFramebuffer and
   Libra.Runtime.Spawnable.Fluid2DCompilerFixtures. It requires a real SM5 GPU
   and fails on NullRHI. See the GPU module USAGE for isolated fixture and build
-  commands. Liquid and 3D fluid are unsupported.
+  commands. Liquid on this plane is the separate free-surface model.
+
+GPU Fluid3D smoke/fire/water (docs/design/fluid-3d.md)
+  Optional fluid3DPrograms carries {nodeId, settings, worldFieldIndices?,
+  fieldSource?}; snapshots stay GpuParticle with a gpuState.fluid3D object.
+  Unreal dispatches the shipped LibraFluid3D kernels (Shader SDK output, never
+  package source) over eight pooled float4 grids (144 bytes per cell, counted
+  in the 256 MiB scope budget) and draws the domain box by ray marching
+  (LibraFluid3DVolume, after tonemap, no depth test yet). The Draw Matrix (or
+  the owner) places the box; World forces read the effect's packed World Field
+  data; a fieldSource runs Collect into the W6-3 readback ring. GPU particles
+  sample a Fluid3D through Field slots bound as (producer, "VolumeOutput"),
+  op 52/53 flag 0x200, one volume per program. Real SM5 GPU only. The code is
+  written but has not been built or run in UE yet; no automation exists yet.
 
 Compiler verification
   For console portability, changes to this plugin and the embedded Core must

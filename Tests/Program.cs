@@ -129,6 +129,16 @@ internal static class Program
             LiberaFx.Tests.Fluid2DAuthoringTests.Run();
             return;
         }
+        if (args is ["--fluid-3d"])
+        {
+            LiberaFx.Tests.Fluid3DTests.Run();
+            return;
+        }
+        if (args is ["--fluid-3d-fixtures", var fluid3DDirectory])
+        {
+            LiberaFx.Tests.Fluid3DTests.WriteFixtures(fluid3DDirectory);
+            return;
+        }
         if (args is ["--fluid-2d-fixtures", var fluidDirectory])
         {
             InitializeIsolatedUi();

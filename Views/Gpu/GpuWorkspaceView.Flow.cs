@@ -27,7 +27,7 @@ public partial class GpuWorkspaceView : UserControl
         var topologyDraft = ParticleTopology.Read(vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId)?.Parameters);
         var map = GpuFlowVisualization.Create(vm.State, allowSourceCompilation: topologyDraft is null);
         var resourceText = LocalizationService.Shared;
-        if (vm.State.Fluid2D is null)
+        if (!vm.State.IsFluid)
         {
             var emission = new StackPanel { Spacing = 8, Margin = new Thickness(12) };
             emission.Children.Add(new TextBlock { Text = resourceText.Get("Emission.Node.ParticleEmission"), FontWeight = FontWeight.SemiBold });
@@ -63,7 +63,7 @@ public partial class GpuWorkspaceView : UserControl
         FlowPanel.Children.Add(new Expander
         {
             Header = resourceText.Get("Gpu.ResourcesTargets"),
-            IsExpanded = vm.State.Fluid2D is not null,
+            IsExpanded = vm.State.IsFluid,
             Content = resources,
             Margin = new Thickness(0, 0, 0, 4)
         });

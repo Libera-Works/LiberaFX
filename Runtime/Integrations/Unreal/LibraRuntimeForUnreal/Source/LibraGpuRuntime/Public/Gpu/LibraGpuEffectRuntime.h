@@ -13,11 +13,12 @@ class ULibraGpuEffectAsset;
 struct FLibraGpuState;
 struct FLibraGpuFieldSource;
 struct FLibraGpuFluid2DConfiguration;
+struct FLibraGpuFluid3DConfiguration;
 struct FStreamableHandle;
 class FLibraGpuViewExtension;
 class ISceneViewExtension;
 struct FLibraProceduralMaterialBinding;
-namespace liberafx::gpu { struct Fluid2DSettings; }
+namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; }
 
 UCLASS(Transient)
 class LIBRAGPURUNTIME_API ULibraGpuEffectRuntime : public UObject
@@ -71,6 +72,14 @@ public:
     bool SetFluidPresentation(const FMatrix44f& localToWorld, bool visible);
     bool IsFluid2D() const;
     UTexture* GetFluidOutputTexture(const FString& outputId);
+    // Fluid 3D (docs/design/fluid-3d.md): the shipped LibraFluid3D kernels and a ray-marched box.
+    // domainToHost places the domain box (metres) in Unreal world; effectToHost is the owner's effect
+    // space, where World forces are read and the volume publishes itself (fieldSource, optional).
+    // GPU particles sample it through a VolumeOutput binding (BindGeneratedTexture).
+    bool SetFluid3D(const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
+        const FMatrix44f& effectToHost, bool visible, const FLibraGpuFieldSource* fieldSource = nullptr);
+    bool SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible);
+    bool IsFluid3D() const;
 
     // Updates billboard placement only. Compute dispatches and particle storage
     // continue to use their original simulation-space positions.
@@ -141,6 +150,7 @@ private:
     TArray<TObjectPtr<ULibraFluidOutputTexture>> FluidOutputTextures;
     TSharedPtr<FLibraGpuState, ESPMode::ThreadSafe> State;
     TSharedPtr<FLibraGpuFluid2DConfiguration, ESPMode::ThreadSafe> FluidConfiguration;
+    TSharedPtr<FLibraGpuFluid3DConfiguration, ESPMode::ThreadSafe> Fluid3DConfiguration;
     TSharedPtr<FLibraGpuViewExtension, ESPMode::ThreadSafe> ViewExtension;
     TSharedPtr<FStreamableHandle> LoadHandle;
     TWeakObjectPtr<AActor> Owner;

@@ -1,0 +1,46 @@
+{
+  // Draws a Fluid 3D domain (docs/design/fluid-3d.md §5): the domain box is drawn once and
+  // each pixel of its far side marches the camera ray through the box. Smoke absorbs,
+  // combustion emits by temperature, water finds the fraction 0.5 surface.
+  "schemaVersion": 1,
+  "id": "fluid-3d-volume",
+  "version": 1,
+  "prefix": "LibraFluid3DVolume",
+  "source": "Fluid3DVolume.lsl",
+  "resources": [
+    // Fluid3D Published: per cell xyz velocity, w density; at cells + cell x temperature, y smoke, z water fraction.
+    { "name": "Fields", "kind": "buffer", "type": "float4" }
+  ],
+  "constants": [
+    // Domain metres to host world (column vectors), and host translated world to clip.
+    { "name": "DomainToHost", "type": "float4x4" },
+    { "name": "ViewProjection", "type": "float4x4" },
+    // xyz host world to translated world.
+    { "name": "PreViewTranslation", "type": "float4" },
+    // xyz camera position in domain metres.
+    { "name": "Camera", "type": "float4" },
+    // xyz cells, w maximum march steps.
+    { "name": "Grid", "type": "float4" },
+    // xyz domain size (metres), w density to absorption (per metre).
+    { "name": "Domain", "type": "float4" },
+    { "name": "Color", "type": "float4" },
+    // x model (0 smoke, 1 combustion, 2 water), y temperature for full emission, z emission strength, w foam.
+    { "name": "Look", "type": "float4" },
+    // xyz light direction in domain axes (towards the light).
+    { "name": "Light", "type": "float4" }
+  ],
+  "passes": [
+    {
+      "name": "Volume",
+      "varyings": [ { "name": "domain", "type": "float4" } ],
+      "state": { "blend": "premultiplied", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    }
+  ],
+  "profiles": {
+    "raster": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LibraFluid3DVolume.usf" }
+      }
+    }
+  }
+}

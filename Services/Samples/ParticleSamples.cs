@@ -11,7 +11,8 @@ namespace LiberaFx.Services.Samples;
 public static class ParticleSamples
 {
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "AkiraField", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "Fireworks"];
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "AkiraField", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "Fireworks",
+            "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField"];
 
     public static GraphSnapshot Create(string name)
     {
@@ -20,6 +21,7 @@ public static class ParticleSamples
         if (name == "GpuFluidVelocity") return FluidVelocity();
         if (name == "CpuRibbonGlow") return RibbonGlow();
         if (name == "AkiraField") return AkiraField();
+        if (name.StartsWith("Fluid3D", StringComparison.Ordinal)) return Fluid3D(name);
         var root = new Builder();
         if (name is "CpuRadial" or "CpuFountain" or "CpuMeshSurface")
         {
@@ -261,6 +263,80 @@ public static class ParticleSamples
             "64 × 64 cells; 100 particles per second. Preview: 60 FPS, frames 0–600. Fields play on Unreal first.\n" +
             "粒子が Fluid 2D の速度と密度の Field を読み、流れに乗って煙の濃い所で明るくなります。");
         return root.Graph;
+    }
+
+    // Fluid 3D (docs/design/fluid-3d.md §10): the three models, GPU particles reading the volume
+    // fields, and a fluid pushed by a World Field that also publishes itself to World Fields.
+    private static GraphSnapshot Fluid3D(string name)
+    {
+        var root = new Builder();
+        var model = name switch { "Fluid3DFire" => Fluid3DModel.Combustion, "Fluid3DWater" => Fluid3DModel.Water, _ => Fluid3DModel.Smoke };
+        var settings = Fluid3DPresets.Create(model);
+        if (name == "Fluid3DWorldField")
+            settings = settings with { WorldForces = [new Fluid3DWorldForce { Field = "Pull", Output = Fluid3DWorldForceOutput.Force, Strength = 1 }] };
+        var producer = root.Add("Fluid3D", name switch
+        {
+            "Fluid3DFire" => "Fluid 3D fire", "Fluid3DWater" => "Fluid 3D water", _ => "Fluid 3D smoke"
+        }, (GpuParticleEditorService.ParameterId, "gpuState",
+            JsonSerializer.SerializeToElement(new GpuEditorState { Fluid3D = settings }, GpuParticleEditorService.Json)),
+            ("fieldCell", "float", .1d));
+        if (name is "Fluid3DParticles" or "Fluid3DWorldField")
+        {
+            var program = name == "Fluid3DParticles" ? GpuSamples.CreateVolumeVelocityParticles(producer) : GpuSamples.CreateWorldFieldSeekers("Smoke");
+            var particles = root.Add("GpuParticle", name == "Fluid3DParticles" ? "Particles in the smoke" : "Particles seeking the smoke",
+                (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(new GpuEditorState
+                {
+                    Program = program,
+                    ResourceAssetPaths = new() { ["billboardTexture"] = "builtin:white" },
+                    RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
+                }, GpuParticleEditorService.Json)));
+            var texture = root.Add("ProceduralTexture", "Glow texture");
+            var material = root.Add("ProceduralMaterial", "Glow material");
+            root.Wire(texture, material, "texture0", "value");
+            root.Wire(material, particles, "proceduralMaterial", "value");
+        }
+        root.Comment(name switch
+        {
+            "Fluid3DFire" => "Fluid3DFire · fuel burns above the ignition temperature, heats the air and leaves smoke.\n" +
+                "64³ cells in a 1 m box. Preview: 60 FPS, frames 0–600. Plays on Unreal first.\n" +
+                "燃料が燃えて温度が上がり、煙を残す 3D の炎です。",
+            "Fluid3DWater" => "Fluid3DWater · grid water: the lower 30 % of the box starts full and a source pours in from above.\n" +
+                "The surface is drawn at fraction 0.5 with Fresnel and foam. Preview: 60 FPS, frames 0–600.\n" +
+                "下から 3 割が水で満たされ、上から水が注がれます。",
+            "Fluid3DParticles" => "Fluid3DParticles · Fluid 3D fields → GPU particles\n" +
+                "Particles read the smoke's volume velocity and density: the flow carries them and they glow where the smoke is dense.\n" +
+                "粒子が Fluid 3D の速度と密度を読み、煙に乗って濃い所で明るくなります。",
+            "Fluid3DWorldField" => "Fluid3DWorldField · World Fields push the fluid, and the fluid publishes itself\n" +
+                "The Field graph's Core attracts; the smoke reads Pull as a World force and bends towards it. The smoke is tagged Libra.Smoke, " +
+                "so the Smoke Field collects its dense cells (GPU readback, a few frames late) and the particles fly to the cloud.\n" +
+                "フィールドが煙を引き寄せ、タグの付いた煙はワールドフィールドに公開され、粒子が煙に集まります。",
+            _ => "Fluid3DSmoke · rising smoke in a 1 m box, 64³ cells, vorticity confinement.\n" +
+                "Draw Matrix moves and scales the box. Preview: 60 FPS, frames 0–600. Plays on Unreal first.\n" +
+                "立ち上る 3D の煙です。"
+        });
+        var graph = root.Graph;
+        if (name != "Fluid3DWorldField") return graph;
+        graph = graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Id == producer
+                ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libra.Smoke"]) } : node).ToArray()
+        };
+        graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var fieldLayer);
+        var fields = new Builder();
+        fields.Add("WorldFieldPublishAttractor", "Core", ("fieldName", "string", "Core"), ("radius", "float", 3d), ("strength", "float", 3d),
+            ("offset", "vector3", new double[] { 1.2, 0.8, 0.5 }));
+        fields.Add("WorldFieldCollectFields", "Pull", ("fieldName", "string", "Pull"), ("excludeSelf", "bool", false));
+        fields.Add("WorldFieldCollectParticles", "Smoke", ("fieldName", "string", "Smoke"), ("radius", "float", 1.5d),
+            ("strength", "float", 2d), ("excludeSelf", "bool", false), ("maxSources", "int", 1024));
+        var fieldGraph = fields.Graph;
+        fieldGraph = fieldGraph with
+        {
+            Nodes = fieldGraph.Nodes.Select(node => node with
+            {
+                Parameters = GraphLayers.WithTags(node.Parameters, node.Name == "Smoke" ? ["Libra.Smoke"] : ["Libra.Attractor"])
+            }).ToArray()
+        };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == fieldLayer.Id ? node with { ChildGraph = fieldGraph } : node).ToArray() };
     }
 
     public static Task SaveAsync(Stream stream, string name)

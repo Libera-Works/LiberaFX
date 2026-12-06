@@ -38,6 +38,12 @@ public sealed record GpuEditorState
     public Fluid2DSettings? Fluid2D { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuRendererSettings? FluidRenderer { get; init; }
+    /// <summary>Fluid 3D node (docs/design/fluid-3d.md): smoke, combustion or grid water in a box.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Fluid3DSettings? Fluid3D { get; init; }
+    /// <summary>A fluid simulation (2D or 3D), not a particle system.</summary>
+    [JsonIgnore]
+    public bool IsFluid => Fluid2D is not null || Fluid3D is not null;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, GeneratedGpuResourceReference>? GeneratedResources { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -71,6 +77,7 @@ public sealed record GpuEdit
     public double? SizeScale { get; init; }
     public GpuSpriteRenderer? SpriteRenderer { get; init; }
     public Fluid2DSettings? Fluid2D { get; init; }
+    public Fluid3DSettings? Fluid3D { get; init; }
     public GeneratedGpuResourceReference? GeneratedResource { get; init; }
     public bool? AutomaticPlane { get; init; }
     public Fluid2DForceNode? FluidForce { get; init; }
@@ -85,6 +92,8 @@ public static class GpuParticleEditorService
     public static readonly GraphNodeKind Kind = new("GpuParticle");
     /// <summary>Fluid 2D node (#82): a field provider sharing the GPU workspace storage.</summary>
     public static readonly GraphNodeKind FluidKind = new("Fluid2D");
+    /// <summary>Fluid 3D node: the same storage, a 3D grid placed by its Draw Matrix.</summary>
+    public static readonly GraphNodeKind Fluid3DKind = new("Fluid3D");
     public const string ParameterId = "gpuState";
     public const int MaxStateBytes = 8 * 1024 * 1024;
     public static readonly JsonSerializerOptions Json = new()
@@ -113,8 +122,9 @@ public static class GpuParticleEditorService
             .Append(new NodeParameterSnapshot(ParameterId, "gpuState", JsonSerializer.SerializeToElement(mapped, Json))).ToArray();
     }
 
-    public static bool IsGpu(GraphNodeKind kind) => kind == Kind || kind == FluidKind;
-    public static bool IsFluid(GraphNodeKind kind) => kind == FluidKind;
+    public static bool IsGpu(GraphNodeKind kind) => kind == Kind || kind == FluidKind || kind == Fluid3DKind;
+    public static bool IsFluid(GraphNodeKind kind) => kind == FluidKind || kind == Fluid3DKind;
+    public static bool IsFluid3D(GraphNodeKind kind) => kind == Fluid3DKind;
     // Field providers keep their references when copied or pasted with their consumers.
     private static GpuProgram MapFieldProviders(GpuProgram program, IReadOnlyDictionary<Guid, Guid> ids) =>
         program.Fields is not { Count: > 0 } fields ? program : program with
@@ -144,7 +154,7 @@ public static class GpuParticleEditorService
     {
         if (!IsGpu(definition.Kind)) return definition;
         var state = ReadState(parameters, Guid.Empty);
-        if (state.Fluid2D is not null) return definition;
+        if (state.IsFluid) return definition;
         var renderers = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite).ToArray();
         if (renderers.Length == 0) return definition;
         var label = string.Join(" / ", renderers.Select(flow => RendererDisplayName(state, flow))) + ": Material";
@@ -169,7 +179,8 @@ public static class GpuParticleEditorService
         return [new(ParameterId, "gpuState", JsonSerializer.SerializeToElement(state with { Positions = positions }, Json))];
     }
 #endif
-    private static GpuEditorState InitialState(Guid id, GraphNodeKind kind) => IsFluid(kind) ? new()
+    private static GpuEditorState InitialState(Guid id, GraphNodeKind kind) => IsFluid3D(kind)
+        ? new() { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke) } : IsFluid(kind) ? new()
     {
         Fluid2D = new(),
         FluidRenderer = new(Fluid2DPresets.RendererMaterial(Fluid2DModel.Smoke), 1)
@@ -278,6 +289,11 @@ public static class GpuParticleEditorService
             {
                 Fluid2DCompiler.Validate(fluid);
             }
+            if (state.Fluid3D is { } volume)
+            {
+                if (state.Fluid2D is not null || state.FluidRenderer is not null) return false;
+                Fluid3DCompiler.Validate(volume);
+            }
             if (state.ResourcePlanDraft is { } plan)
             {
                 _ = GpuResourcePlanCompiler.Serialize(plan);
@@ -358,11 +374,17 @@ public static class GpuParticleEditorService
         if (!double.IsFinite(x) || !double.IsFinite(y)) throw new ArgumentException("Fluid node coordinates must be finite.");
         return graph.CreateNode(FluidKind, x, y);
     }
+
+    public static GraphNodeViewModel CreateFluid3D(GraphWorkspaceViewModel graph, double x = 80, double y = 80)
+    {
+        if (!double.IsFinite(x) || !double.IsFinite(y)) throw new ArgumentException("Fluid node coordinates must be finite.");
+        return graph.CreateNode(Fluid3DKind, x, y);
+    }
 #endif
 
     public static IReadOnlyList<ResourceDeclaration> BillboardTextures(GpuEditorState state)
     {
-        if (state.Fluid2D is not null)
+        if (state.IsFluid)
         {
             return [];
         }
@@ -371,7 +393,7 @@ public static class GpuParticleEditorService
         return state.Program.Resources.Where(r => r.Kind == ResourceKind.Texture2D && ids.Contains(r.Id)).ToArray();
     }
     public static IEnumerable<ResourceDeclaration> TextureResources(GpuEditorState state) =>
-        state.Fluid2D is null ? state.Program.Resources.Where(resource =>
+        !state.IsFluid ? state.Program.Resources.Where(resource =>
             resource.Kind is ResourceKind.Texture2D or ResourceKind.FlowMap2D) : [];
 
 #if !LIBERAFX_CONVERTER
@@ -412,6 +434,20 @@ public static class GpuParticleEditorService
 #endif
             }
             catch (GpuValidationException error) { return error.Diagnostics; }
+        }
+        if (state.Fluid3D is { } volume)
+        {
+            try
+            {
+                Fluid3DCompiler.Validate(volume);
+                if (Fluid3DCompiler.OwnedBytes(volume) > 256UL * 1024 * 1024)
+                    return [new("FluidBudget", "A 3D fluid owns at most 256 MiB of GPU buffers (144 bytes per cell).")];
+                return [];
+            }
+            catch (ArgumentException e)
+            {
+                return [new("FluidSettings", e.Message)];
+            }
         }
         if (state.Fluid2D is { } fluid)
         {
@@ -470,9 +506,11 @@ public static class GpuParticleEditorService
         // Deep-copy before staging: failed plans never mutate the existing workspace.
         state = JsonSerializer.Deserialize<GpuEditorState>(JsonSerializer.Serialize(state, Json), Json)!;
         foreach (var edit in edits) state = Stage(state, edit);
-        if (IsFluid(node.Definition.Kind) != state.Fluid2D is not null)
-            throw new ArgumentException(IsFluid(node.Definition.Kind)
-                ? "A Fluid 2D node always simulates a fluid." : "Add a Fluid 2D node to simulate a fluid; GPU Particles read it as a field.");
+        if (IsFluid3D(node.Definition.Kind) != state.Fluid3D is not null ||
+            (IsFluid(node.Definition.Kind) && !IsFluid3D(node.Definition.Kind)) != state.Fluid2D is not null)
+            throw new ArgumentException(IsFluid3D(node.Definition.Kind) ? "A Fluid 3D node always simulates a 3D fluid."
+                : IsFluid(node.Definition.Kind) ? "A Fluid 2D node always simulates a fluid."
+                : "Add a Fluid 2D or Fluid 3D node to simulate a fluid; GPU Particles read it as a field.");
         var value = JsonSerializer.SerializeToElement(state, Json);
         if (!IsStateValue(value)) throw new ArgumentException("GPU state exceeds authoring limits.");
         if (requireValid && Diagnostics(state) is { Count: > 0 } errors) throw new GpuValidationException(errors);
@@ -527,6 +565,16 @@ public static class GpuParticleEditorService
             return state with { ResourcePlanDraft = GpuResourcePlanCompiler.Parse(edit.Text ?? throw new ArgumentException("Resource plan JSON required.")) };
         if (edit.Action == "resource-plan-reset")
             return state with { ResourcePlanDraft = null };
+        if (edit.Action == "fluid3d-settings" && state.Fluid3D is not null)
+        {
+            var volume = edit.Fluid3D ?? throw new ArgumentException("3D fluid settings are required.");
+            Fluid3DCompiler.Validate(volume);
+            return state with { Fluid3D = volume };
+        }
+        if (state.Fluid3D is not null && edit.Action is "fluid-consumer-bind" or "fluid-consumer-remove" or "fluid-output" or "fluid-renderer")
+            throw new ArgumentException("A Fluid 3D node draws its own volume; it has no texture outputs.");
+        if (state.Fluid3D is not null)
+            throw new ArgumentException("A Fluid 3D node is edited with fluid3d-settings.");
         if (edit.Action == "fluid-settings" && state.Fluid2D is not null)
         {
             var fluid = edit.Fluid2D ?? throw new ArgumentException("Fluid settings are required.");
@@ -857,14 +905,21 @@ public static class GpuParticleEditorService
     public static CompiledGpuProgram Compile(GpuEditorState state)
     {
         if (Diagnostics(state) is { Count: > 0 } errors) throw new GpuValidationException(errors);
-        if (state.Fluid2D is not null)
+        if (state.IsFluid)
         {
-            throw new GpuValidationException([new("FluidProgramType", "2D fluid uses resource passes, not particle register kernels.")]);
+            throw new GpuValidationException([new("FluidProgramType", "Fluids use resource passes, not particle register kernels.")]);
         }
         return GpuCompiler.Compile(state.Program);
     }
     public static string Export(GpuEditorState state, string format)
     {
+        if (state.Fluid3D is { } volume)
+        {
+            if (Diagnostics(state) is { Count: > 0 } errors) throw new GpuValidationException(errors);
+            // The kernels are the shader SDK module Runtime/Shared/Shaders/Fluid3D (fixed, not per effect).
+            return format == "json" ? Fluid3DCompiler.Serialize(volume)
+                : throw new ArgumentException("A 3D fluid exports its settings as json; its shaders come from the shader SDK module Fluid3D.");
+        }
         if (format == "resources") return GpuResourcePlanCompiler.Serialize(ResourcePlan(state));
         if (state.Fluid2D is { } fluid)
         {
@@ -895,6 +950,9 @@ public static class GpuParticleEditorService
         new string(id.Take(80).Select(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' ? c : '_').ToArray());
     public static object ExportMetadata(GpuEditorState state, string format)
     {
+        if (state.Fluid3D is { } volume)
+            return new { purpose = "Fluid3D", module = "fluid-3d", passes = Fluid3DCompiler.Step(volume).Count,
+                ownedBytes = Fluid3DCompiler.OwnedBytes(volume), resources = Fluid3DCompiler.Resources(volume) };
         if (format == "resources") return new
         {
             purpose = "ResourcePlanSource", runtimeExecuted = false,

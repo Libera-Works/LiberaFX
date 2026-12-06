@@ -54,10 +54,24 @@ public sealed record GpuFluidProgram(Guid NodeId, Fluid2DSettings Settings, GpuR
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AutomaticPlane { get; init; }
 }
+/// <summary>
+/// A Fluid 3D simulation (docs/design/fluid-3d.md): the fixed SDK kernels (module fluid-3d) run the
+/// settings; WorldFieldIndices lowers its World forces; FieldSource publishes it to World Fields.
+/// </summary>
+public sealed record GpuFluid3DProgram(Guid NodeId, Fluid3DSettings Settings)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? WorldFieldIndices { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuFieldSource? FieldSource { get; init; }
+}
 public sealed record GpuExecutablePayload(int Version, IReadOnlyList<GpuExecutableProgram> Programs)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuFluidProgram>? FluidPrograms { get; init; }
+    /// <summary>Fluid 3D (Unreal; Unity and Godot in W8).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<GpuFluid3DProgram>? Fluid3DPrograms { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuGeneratedRenderTexture>? GeneratedDrawBindings { get; init; }
 }
@@ -78,7 +92,7 @@ public static class GpuProgramDeliveryService
         bool Connected(GraphSnapshot scope) => scope.Connections.Any(e => e.TargetNodeId == node.Id && e.TargetPortId == "emitterMatrix") ||
             scope.Nodes.Any(n => n.Kind != GraphNodeKind.SpawnableGroup && n.ChildGraph is { } child && Connected(child));
         if (!Connected(graph)) return state;
-        if (state.Fluid2D is not null) throw new InvalidDataException("Emitter Matrix applies to particle emitter shapes. Use Draw Matrix to place a Fluid2D domain.");
+        if (state.IsFluid) throw new InvalidDataException("Emitter Matrix applies to particle emitter shapes. Use Draw Matrix to place a fluid domain.");
         return state with { Program = state.Program with { TransformEmitterShape = true } };
     }
     private const int MaximumProgramsPerScope = 16;
@@ -181,18 +195,24 @@ public static class GpuProgramDeliveryService
         var nodes = Containers(graph).ToArray();
         var states = nodes.ToDictionary(node => node.Id, GpuParticleEditorService.ReadState);
         var errors = new List<GpuContainerDiagnostic>();
-        foreach (var (id, state) in states.Where(pair => pair.Value.Fluid2D is null))
+        foreach (var (id, state) in states.Where(pair => !pair.Value.IsFluid))
         {
         foreach (var field in state.Program.Fields ?? [])
         {
             if (field.Provider is not { } provider) continue;
-            if (!states.TryGetValue(provider.ProducerNodeId, out var producer) || producer.Fluid2D is null)
-                errors.Add(new(id, new("FieldProvider", $"Field '{field.Name}' needs a Fluid 2D provider in the same scope.")));
-            else if (!LibraGpu.Core.Fields.FieldProviders.Fluid2D.Any(output => output.OutputId == provider.OutputId))
+            if (!states.TryGetValue(provider.ProducerNodeId, out var producer) || !producer.IsFluid)
+                errors.Add(new(id, new("FieldProvider", $"Field '{field.Name}' needs a Fluid 2D or Fluid 3D provider in the same scope.")));
+            else if (producer.Fluid2D is not null && !LibraGpu.Core.Fields.FieldProviders.Fluid2D.Any(output => output.OutputId == provider.OutputId))
                 errors.Add(new(id, new("FieldProvider", $"Fluid 2D does not publish field output '{provider.OutputId}'.")));
+            else if (producer.Fluid3D is not null && !LibraGpu.Core.Fields.FieldProviders.Fluid3D.Any(output => output.OutputId == provider.OutputId))
+                errors.Add(new(id, new("FieldProvider", $"Fluid 3D does not publish field output '{provider.OutputId}'.")));
             else if (provider.ProducerNodeId == id)
                 errors.Add(new(id, new("FieldProvider", $"Field '{field.Name}' cannot be provided by its own node.")));
         }
+        // The runtime binds one Fluid 3D volume per particle program (fluid-3d.md §6.1).
+        if ((state.Program.Fields ?? []).Where(field => field.Provider is { } provider && states.TryGetValue(provider.ProducerNodeId, out var producer) &&
+                producer.Fluid3D is not null).Select(field => field.Provider!.ProducerNodeId).Distinct().Count() > 1)
+            errors.Add(new(id, new("FieldProvider", "A GPU particle program can read the fields of one Fluid 3D only.")));
         foreach (var (resourceId, reference) in state.GeneratedResources ?? [])
         {
             var resource = state.Program.Resources.SingleOrDefault(item => item.Id == resourceId);
@@ -222,9 +242,9 @@ public static class GpuProgramDeliveryService
         return Containers(graph).Select(node =>
         {
             var state = StateForDelivery(graph, node, hostEmission: false);
-            if (state.Fluid2D is not null)
+            if (state.IsFluid)
             {
-                throw new InvalidDataException("2D fluid requires the executable effect-package transport, not particle source delivery.");
+                throw new InvalidDataException("Fluids require the executable effect-package transport, not particle source delivery.");
             }
             if (state.GeneratedResources is { Count: > 0 } || state.Program.Fields is { Count: > 0 })
                 throw new InvalidDataException("Generated resources and fields require whole-effect package delivery.");
@@ -258,8 +278,8 @@ public static class GpuProgramDeliveryService
         if (containers.Any(node => flatIncoming[node.Id].Any(edge => edge.TargetPortId == "emitterPosition")))
             throw new InvalidDataException("GPU Emitter Position is not supported. Connect an Emitter Matrix instead.");
         foreach (var node in containers.Where(node => flatIncoming[node.Id].Any(edge => edge.TargetPortId == "spawnRate")))
-            if (GpuParticleEditorService.ReadState(node).Fluid2D is not null)
-                throw new InvalidDataException("GPU spawn rate cannot drive a Fluid2D simulation.");
+            if (GpuParticleEditorService.ReadState(node).IsFluid)
+                throw new InvalidDataException("GPU spawn rate cannot drive a fluid simulation.");
         var emptyScopes = new Dictionary<Guid, IReadOnlyList<Guid>>();
 
         var states = containers
@@ -268,13 +288,16 @@ public static class GpuProgramDeliveryService
         var topologyDraws = ScopeNodes(graph).Where(RibbonDrawSchema.IsGpuTopology)
             .GroupBy(draw => TopologyLayer.ParticleRoute.Decode(draw)!.System).ToDictionary(group => group.Key, group => group.ToArray());
         foreach (var system in topologyDraws.Keys)
-            if (!states.Any(item => item.Node.Id == system && item.State.Fluid2D is null))
+            if (!states.Any(item => item.Node.Id == system && !item.State.IsFluid))
                 throw new InvalidDataException($"Ribbon Draw '{topologyDraws[system][0].Name}' draws GPU particles of a system that is not in this scope.");
         ulong ownedBytes = 0;
         foreach (var item in states)
         {
             if (item.State.Fluid2D is { } fluid)
                 ownedBytes += (ulong)fluid.Width * fluid.Height * 144;
+            else if (item.State.Fluid3D is { } volume)
+                ownedBytes += Fluid3DCompiler.OwnedBytes(volume) +
+                    (GpuFieldReadback.Tags(item.Node).Count != 0 ? GpuFieldReadback.OwnedBytes : 0);
             else
             {
                 var compiled = GpuParticleEditorService.Compile(item.State);
@@ -292,8 +315,8 @@ public static class GpuProgramDeliveryService
         if (generatedErrors.Count != 0)
             throw new GpuValidationException(generatedErrors.Select(error => error.Diagnostic));
         var drawBindings = GeneratedDrawBindings(graph);
-        var generatedBindings = states.Any(item => item.State.Fluid2D is null && item.State.GeneratedResources is { Count: > 0 });
-        var consumers = states.Where(item => item.State.Fluid2D is null)
+        var generatedBindings = states.Any(item => !item.State.IsFluid && item.State.GeneratedResources is { Count: > 0 });
+        var consumers = states.Where(item => !item.State.IsFluid)
             .SelectMany(item => (item.State.GeneratedResources ?? []).Where(pair => (pair.Value.OutputId is "DyeOutput" or "ColorOutput") &&
                 item.State.Program.Flow.Any(flow => flow.Kind == FlowKind.RenderSprite && flow.Resource == pair.Key)).Select(pair => pair.Value))
             .Select(reference => reference.ProducerNodeId).ToHashSet();
@@ -311,7 +334,21 @@ public static class GpuProgramDeliveryService
                 AutomaticPlane = item.State.FluidAutomaticPlane ?? (consumers.Contains(item.Node.Id) ? false : null)
             };
         }).ToArray();
-        var programs = states.Where(item => item.State.Fluid2D is null).Select(item =>
+        var volumes = states.Where(item => item.State.Fluid3D is not null).Select(item =>
+        {
+            if (GpuParticleEditorService.Diagnostics(item.State) is { Count: > 0 } errors) throw new GpuValidationException(errors);
+            var settings = item.State.Fluid3D!;
+            var indices = GpuWorldFieldBinding.WorldForceIndices(item.Node);
+            if (settings.WorldForces is { Count: > 0 } forces && (indices is null || indices.Count != forces.Count))
+                throw new InvalidDataException($"Fluid 3D '{item.Node.Name}' World forces need the effect's Field graph (whole-effect package delivery).");
+            var tags = GpuFieldReadback.Tags(item.Node);
+            return new GpuFluid3DProgram(item.Node.Id, settings)
+            {
+                WorldFieldIndices = settings.WorldForces is { Count: > 0 } ? indices : null,
+                FieldSource = tags.Count == 0 ? null : new GpuFieldSource(tags, GpuFieldReadback.Cell(item.Node), GpuFieldReadback.Slots)
+            };
+        }).ToArray();
+        var programs = states.Where(item => !item.State.IsFluid).Select(item =>
         {
             var node = item.Node;
             var state = item.State;
@@ -370,6 +407,7 @@ public static class GpuProgramDeliveryService
         return JsonSerializer.SerializeToUtf8Bytes(new GpuExecutablePayload(4, programs)
         {
             FluidPrograms = fluids.Length == 0 ? null : fluids,
+            Fluid3DPrograms = volumes.Length == 0 ? null : volumes,
             GeneratedDrawBindings = drawBindings.Count == 0 ? null : drawBindings
         }, PayloadJson);
     }
@@ -463,13 +501,14 @@ public static class GpuProgramDeliveryService
             : new GpuDrawMaterialData(materials, textures, inputs);
     }
 
-    // Each field samples its provider's FieldOutput texture through its own slot.
+    // Each field samples its provider's FieldOutput texture (Fluid 2D) or VolumeOutput buffer (Fluid 3D) through its own slot.
     private static Dictionary<string, GeneratedGpuResourceReference>? GeneratedBindings(GpuEditorState state)
     {
         var bindings = new Dictionary<string, GeneratedGpuResourceReference>(state.GeneratedResources ?? []);
         foreach (var field in state.Program.Fields ?? [])
             if (field.Provider is { } provider)
-                bindings[field.Name] = new(provider.ProducerNodeId, "FieldOutput");
+                bindings[field.Name] = new(provider.ProducerNodeId,
+                    LibraGpu.Core.Fields.FieldProviders.Fluid3D.Any(output => output.OutputId == provider.OutputId) ? "VolumeOutput" : "FieldOutput");
         return bindings.Count > 0 ? bindings : null;
     }
 

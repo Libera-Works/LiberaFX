@@ -73,6 +73,43 @@ internal static class ParticleSamplesTests
                     throw new InvalidOperationException("GpuFluidVelocity must move particles with the Fluid 2D velocity field and glow by density.");
                 }
             }
+            if (name.StartsWith("Fluid3D", StringComparison.Ordinal))
+            {
+                // Fluid 3D (fluid-3d.md §10): one fixed-kernel program per Fluid3D node in the GPU payload.
+                using var gpu = JsonDocument.Parse(package.RootGpuPrograms);
+                var volumes = gpu.RootElement.GetProperty("fluid3DPrograms");
+                var producer = graph.Nodes.Single(node => node.Kind == GpuParticleEditorService.Fluid3DKind);
+                if (volumes.GetArrayLength() != 1 || volumes[0].GetProperty("nodeId").GetGuid() != producer.Id ||
+                    GpuParticleEditorService.ReadState(producer).Fluid3D is null || GpuParticleEditorService.ReadState(producer).Fluid2D is not null)
+                    throw new InvalidOperationException(name + " must deliver its Fluid 3D node as one fluid3DPrograms entry.");
+                if (name == "Fluid3DParticles")
+                {
+                    var consumer = graph.Nodes.Single(node => node.Kind.Value == "GpuParticle");
+                    var fields = GpuParticleEditorService.ReadState(consumer).Program.Fields ?? [];
+                    var compiled = GpuParticleEditorService.Compile(GpuParticleEditorService.ReadState(consumer));
+                    if (fields.Count != 2 || fields.Any(field => field.Provider?.ProducerNodeId != producer.Id || !GpuFieldSlots.Volume(field)) ||
+                        gpu.RootElement.GetProperty("programs").GetArrayLength() != 1 ||
+                        !compiled.RegisterKernels.SelectMany(kernel => kernel.Instructions).Any(instruction =>
+                            instruction.Opcode == GpuInstructionOpcode.SampleField && (instruction.Integer0 & 0x200u) != 0))
+                        throw new InvalidOperationException("Fluid3DParticles must sample the Fluid 3D volume fields (op 52, flag 0x200).");
+                    // Unreal binds the producer's Published buffer, not a FieldOutput texture.
+                    var generated = gpu.RootElement.GetProperty("programs")[0].GetProperty("unreal").GetProperty("generatedResources");
+                    if (generated.EnumerateObject().Count() != 2 || generated.EnumerateObject().Any(binding =>
+                            binding.Value.GetProperty("outputId").GetString() != "VolumeOutput" ||
+                            binding.Value.GetProperty("producerNodeId").GetGuid() != producer.Id))
+                        throw new InvalidOperationException("Fluid3DParticles must bind its volume fields as VolumeOutput.");
+                }
+                if (name == "Fluid3DWorldField")
+                {
+                    var volume = volumes[0];
+                    var table = WorldFieldTable.Extract(graph);
+                    if (!volume.TryGetProperty("worldFieldIndices", out var indices) || indices.GetArrayLength() != 1 ||
+                        indices[0].GetInt32() != table.Find("Pull") ||
+                        !volume.TryGetProperty("fieldSource", out var source) ||
+                        source.GetProperty("tags")[0].GetString() != "Libra.Smoke" || source.GetProperty("cell").GetDouble() != .1)
+                        throw new InvalidOperationException("Fluid3DWorldField must lower its World force to Pull and publish Libra.Smoke through readback.");
+                }
+            }
             var path = Environment.GetEnvironmentVariable("LIBERAFX_AUTHORING_SAMPLE_FIXTURES");
             if (!string.IsNullOrWhiteSpace(path))
             {

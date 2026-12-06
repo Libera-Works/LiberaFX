@@ -388,6 +388,10 @@ auto readContainerManifest(const Bytes& containers, const Bytes& manifest,
             !array(outer, "programs", programs)) {
             return fail(error, "Invalid current GPU program manifest", Result::UnsupportedBinary);
         }
+        if (outer.has("fluid3DPrograms")) {
+            // Fluid 3D runs on Unreal first (docs/design/fluid-3d.md); Godot follows in W8.
+            return fail(error, "Fluid 3D is not supported by the Godot SDK yet", Result::UnsupportedBinary);
+        }
         if (outer.has("fluidPrograms") && !array(outer, "fluidPrograms", fluidPrograms)) {
             return fail(error, "GPU fluidPrograms must be an array");
         }

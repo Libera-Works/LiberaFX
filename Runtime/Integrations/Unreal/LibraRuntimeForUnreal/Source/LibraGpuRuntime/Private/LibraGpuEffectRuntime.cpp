@@ -49,6 +49,7 @@
 #include "ShaderParameterStruct.h"
 #include "ShaderCompilerCore.h"
 #include "liberafx/gpu/LbFluid2D.h"
+#include "liberafx/gpu/LbFluid3D.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 #include "liberafx/gpu/LbGpuGenerationEpoch.h"
 #include "liberafx/gpu/LbGpuVerificationHost.h"
@@ -82,6 +83,8 @@ class FLibraGpuInterpreterCS : public FGlobalShader
         // A UAV: the interpreter's 64 texture SRVs are the SM5 limit.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LibraWorldFieldData)
         SHADER_PARAMETER(uint32, LibraWorldFieldWordCount)
+        // Fluid 3D volume fields (op 52/53 flag 0x200): the one producer's Published buffer, a UAV for the same reason.
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, VolumeFields)
         LIBRA_GPU_FLOWMAP_PARAMETER(0)
         LIBRA_GPU_FLOWMAP_PARAMETER(1)
         LIBRA_GPU_FLOWMAP_PARAMETER(2)
@@ -800,6 +803,7 @@ static void AddLibraFluidPlaneRasterPass(FRDGBuilder& graph,
 
 #include "LibraGpuTopology.inc"
 #include "LibraGpuFieldReadback.inc"
+#include "LibraGpuFluid3D.inc"
 
 namespace
 {
@@ -871,6 +875,8 @@ struct FLibraGpuRenderTexture
     bool bGenerated = false;
     bool bGeneratedFields = false;
     bool bGeneratedStraight = false;
+    // Fluid 3D VolumeOutput: samples GeneratedOwner->Volume's Published buffer, not a texture.
+    bool bGeneratedVolume = false;
 
     FRHITexture* GetTexture() const;
 };
@@ -1208,6 +1214,8 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
     TArray<FLibraGpuTopology> Topologies;
     // W6-3: World Field source through GPU readback; null when the program is not one.
     TUniquePtr<FLibraGpuFieldReadback> FieldReadback;
+    // Fluid 3D (docs/design/fluid-3d.md); null for particles and Fluid 2D.
+    TUniquePtr<FLibraGpuFluid3D> Volume;
     bool bCanonicalSimulation = false;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
     // Effect world space for Render Graphs. Without a basis (standalone use) effect space is Unreal world space.
@@ -1426,6 +1434,11 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
             DispatchFluid(commandList, frame.Delta);
             return;
         }
+        if (Volume)
+        {
+            Volume->Dispatch(commandList, frame.Delta, frame.WorldFields.Get(), FieldReadback.Get(), *ProfileName);
+            return;
+        }
         DispatchParticles(commandList, frame, ParticleResources);
     }
 
@@ -1450,7 +1463,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
             (source->bWriteSealed && !source->ParticleReceipt) ||
             (source->SourceTicket.origin && source->SourceTicket.origin != ScopeEpoch) ||
             (source->SourceTicket.origin && !source->SourceTicket.isCurrent()) ||
-            bFluid2D || Capacity <= 0 || Capacity > 4096 || !source->Particles || !source->CustomData || !source->Registers ||
+            bFluid2D || Volume || Capacity <= 0 || Capacity > 4096 || !source->Particles || !source->CustomData || !source->Registers ||
             Programs.Num() != Kernels.Num() || Programs.IsEmpty() ||
             frame.SpawnStart > uint32(Capacity) || frame.SpawnCount > uint32(Capacity) ||
             (frame.SpawnStart == uint32(Capacity) && frame.SpawnCount != 0) ||
@@ -1691,6 +1704,17 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
         const auto worldFieldWords = frame.WorldFields ? frame.WorldFields->Num() : 0;
         auto worldFields = CreateStructuredBuffer(graph, TEXT("LibraGpu.WorldFields"), 4, FMath::Max(worldFieldWords, 1),
             worldFieldWords ? frame.WorldFields->GetData() : &noWorldFields, worldFieldWords ? worldFieldWords * 4 : 4);
+        // Fluid 3D: the one volume producer's Published buffer (validated per asset), else a cleared stand-in.
+        auto volumeFields = FRDGBufferRef{};
+        for (const auto& texture : Textures)
+            if (texture.bGeneratedVolume && texture.GeneratedOwner && texture.GeneratedOwner->Volume &&
+                texture.GeneratedOwner->Volume->HasPublished())
+                volumeFields = graph.RegisterExternalBuffer(texture.GeneratedOwner->Volume->Published());
+        if (!volumeFields)
+        {
+            volumeFields = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), 2), TEXT("LibraGpu.NoVolumeFields"));
+            AddClearUAVPass(graph, graph.CreateUAV(volumeFields), 0u);
+        }
         for (const auto& step : Flow)
         {
             if (step.Kind != TEXT("Spawn") && step.Kind != TEXT("Update")) continue;
@@ -1710,6 +1734,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                 parameters->LibraGpuTraceCount = executionTrace && executionTrace->Desc.BytesPerElement == 8 ? executionTrace->Desc.NumElements : 0;
                 parameters->LibraWorldFieldData = graph.CreateUAV(worldFields);
                 parameters->LibraWorldFieldWordCount = uint32(worldFieldWords);
+                parameters->VolumeFields = graph.CreateUAV(volumeFields);
                 for (auto textureIndex = 0; textureIndex < LibraGpuFlowMapTextureCount; ++textureIndex)
                 {
                     auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;
@@ -1718,6 +1743,10 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                         texture = GWhiteTexture ? GWhiteTexture->TextureRHI.GetReference() : nullptr;
                     }
                     BindFlowMapTexture(*parameters, textureIndex, texture);
+                    if (textureIndex < Textures.Num() && Textures[textureIndex].bGeneratedVolume &&
+                        Textures[textureIndex].GeneratedOwner && Textures[textureIndex].GeneratedOwner->Volume)
+                        LibraFluid3DFieldMapping(*Textures[textureIndex].GeneratedOwner->Volume, DrawTransform,
+                            &parameters->FieldMappings[textureIndex * 4]);
                     if (textureIndex < Textures.Num() && Textures[textureIndex].bGeneratedFields)
                     {
                         const auto& producer = Textures[textureIndex].GeneratedOwner;
@@ -1965,6 +1994,11 @@ public:
             output = FScreenPassRenderTarget::CreateFromInput(graph, sceneColor, ERenderTargetLoadAction::ENoAction, TEXT("LibraGpu.Billboards"));
         if (sceneColor.Texture != output.Texture)
             AddDrawTexturePass(graph, FScreenPassViewInfo(view), sceneColor, output);
+        if (State->Volume)
+        {
+            State->Volume->AddVolumePass(graph, view, output.Texture, output.ViewRect, *State->ProfileName);
+            return output;
+        }
         auto consumer = TSharedPtr<const FLibraGpuParticleConsumerLease, ESPMode::ThreadSafe>{};
         if (State->PrivateSelection.load())
         {
@@ -2093,6 +2127,7 @@ bool ULibraGpuEffectRuntime::SetEffect(ULibraGpuEffectAsset* newEffect)
     }
     Stop();
     FluidConfiguration.Reset();
+    Fluid3DConfiguration.Reset();
     Effect = newEffect;
     GeneratedTextureSources.Reset();
     LastError.Reset();
@@ -2111,6 +2146,7 @@ bool ULibraGpuEffectRuntime::SetFluid2D(const liberafx::gpu::Fluid2DSettings& se
     }
     Stop();
     Effect = nullptr;
+    Fluid3DConfiguration.Reset();
     FluidConfiguration = MakeShared<FLibraGpuFluid2DConfiguration, ESPMode::ThreadSafe>();
     FluidConfiguration->Settings = settings;
     FluidConfiguration->SizeScale = sizeScale;
@@ -2152,6 +2188,67 @@ bool ULibraGpuEffectRuntime::IsFluid2D() const
     return FluidConfiguration.IsValid();
 }
 
+static bool LibraFluid3DTransformsValid(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost)
+{
+    return IsFiniteAffineDrawTransform(domainToHost) && IsFiniteAffineDrawTransform(effectToHost) &&
+        FMath::Abs(domainToHost.Determinant()) >= 1.e-8f && FMath::Abs(effectToHost.Determinant()) >= 1.e-8f;
+}
+
+bool ULibraGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
+    const FMatrix44f& effectToHost, bool visible, const FLibraGpuFieldSource* fieldSource)
+{
+    check(IsInGameThread());
+    if (!liberafx::gpu::validFluid3DSettings(settings) || !LibraFluid3DTransformsValid(domainToHost, effectToHost))
+    {
+        LastError = TEXT("Invalid 3D fluid settings or a non-invertible affine domain transform.");
+        return false;
+    }
+    Stop();
+    Effect = nullptr;
+    FluidConfiguration.Reset();
+    Fluid3DConfiguration = MakeShared<FLibraGpuFluid3DConfiguration, ESPMode::ThreadSafe>();
+    Fluid3DConfiguration->Settings = settings;
+    Fluid3DConfiguration->DomainToHost = domainToHost;
+    Fluid3DConfiguration->EffectToHost = effectToHost;
+    Fluid3DConfiguration->bVisible = visible;
+    if (fieldSource) Fluid3DConfiguration->FieldSource = *fieldSource;
+    LastError.Reset();
+    return true;
+}
+
+bool ULibraGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible)
+{
+    check(IsInGameThread());
+    if (!Fluid3DConfiguration || !LibraFluid3DTransformsValid(domainToHost, effectToHost))
+    {
+        LastError = TEXT("Fluid 3D presentation requires a configured fluid and invertible affine transforms.");
+        return false;
+    }
+    Fluid3DConfiguration->DomainToHost = domainToHost;
+    Fluid3DConfiguration->EffectToHost = effectToHost;
+    Fluid3DConfiguration->bVisible = visible;
+    if (State && State->Volume)
+    {
+        auto state = State;
+        const auto domainToEffect = Fluid3DConfiguration->DomainToEffect();
+        ENQUEUE_RENDER_COMMAND(LibraGpuFluid3DPresentation)(
+            [state, domainToHost, domainToEffect, visible](FRHICommandListImmediate&)
+            {
+                if (!state->Volume) return;
+                state->Volume->DomainToHost = domainToHost;
+                state->Volume->DomainToEffect = domainToEffect;
+                state->Volume->bVisible = visible;
+            });
+    }
+    LastError.Reset();
+    return true;
+}
+
+bool ULibraGpuEffectRuntime::IsFluid3D() const
+{
+    return Fluid3DConfiguration.IsValid();
+}
+
 bool ULibraGpuEffectRuntime::BindGeneratedTexture(const FString& resourceId,
     ULibraGpuEffectRuntime* producer, const FString& outputId)
 {
@@ -2159,7 +2256,8 @@ bool ULibraGpuEffectRuntime::BindGeneratedTexture(const FString& resourceId,
     check(IsInGameThread());
     const auto* binding = Effect ? Effect->GetTextures().FindByPredicate(
         [&](const auto& texture) { return texture.Id == resourceId && texture.IsGenerated(); }) : nullptr;
-    if (!binding || !producer || !producer->State || !producer->State->bFluid2D ||
+    const auto volume = outputId == TEXT("VolumeOutput");
+    if (!binding || !producer || !producer->State || (volume ? !producer->State->Volume : !producer->State->bFluid2D) ||
         outputId != binding->GeneratedOutputId)
     {
         LastError = TEXT("Generated GPU texture binding is invalid or its producer is inactive.");
@@ -2324,7 +2422,7 @@ bool ULibraGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, b
         }
     }
     const auto hasMappedFields = Effect && Effect->GetTextures().ContainsByPredicate(
-        [](const auto& texture) { return texture.bGeneratedPlaneCoordinates; });
+        [](const auto& texture) { return texture.bGeneratedPlaneCoordinates || texture.bFieldVolume; });
     if (hasMappedFields && FMath::Abs(nextDrawTransform.Determinant()) < 1.e-8f)
     {
         LastError = TEXT("Generated field sampling requires an invertible consumer Matrix.");
@@ -2389,7 +2487,32 @@ bool ULibraGpuEffectRuntime::ResetEffect()
     }
     auto state = MakeShared<FLibraGpuState, ESPMode::ThreadSafe>();
     state->ProfileName = GetPathName();
-    if (FluidConfiguration)
+    if (Fluid3DConfiguration)
+    {
+        const auto& configuration = *Fluid3DConfiguration;
+        if (!validFluid3DSettings(configuration.Settings) ||
+            !LibraFluid3DTransformsValid(configuration.DomainToHost, configuration.EffectToHost))
+        {
+            LastError = TEXT("Configured 3D fluid settings or presentation state became invalid.");
+            return false;
+        }
+        state->Volume = MakeUnique<FLibraGpuFluid3D>();
+        state->Volume->Settings = configuration.Settings;
+        state->Volume->DomainToHost = configuration.DomainToHost;
+        state->Volume->DomainToEffect = configuration.DomainToEffect();
+        state->Volume->bVisible = configuration.bVisible;
+        if (configuration.FieldSource.IsSource())
+        {
+            state->FieldReadback = MakeUnique<FLibraGpuFieldReadback>();
+            state->FieldReadback->Source = configuration.FieldSource;
+        }
+        // Allocate, fill the initial water and publish before any consumer samples the volume.
+        ENQUEUE_RENDER_COMMAND(LibraGpuInitializeFluid3D)([state](FRHICommandListImmediate& commands)
+        {
+            state->Dispatch(commands, FLibraGpuFrame{});
+        });
+    }
+    else if (FluidConfiguration)
     {
         if (!validFluid2DSettings(FluidConfiguration->Settings) ||
             !FMath::IsFinite(FluidConfiguration->SizeScale) || FluidConfiguration->SizeScale <= 0 ||
@@ -2438,6 +2561,7 @@ bool ULibraGpuEffectRuntime::ResetEffect()
             binding.bGenerated = texture.IsGenerated();
             binding.bGeneratedFields = texture.GeneratedOutputId == TEXT("FieldOutput");
             binding.bGeneratedStraight = texture.GeneratedOutputId == TEXT("ColorOutput");
+            binding.bGeneratedVolume = texture.GeneratedOutputId == TEXT("VolumeOutput");
             if (binding.bGenerated)
             {
                 const auto* producer = GeneratedTextureSources.Find(texture.Id);
@@ -2569,6 +2693,17 @@ void ULibraGpuEffectRuntime::Stop()
             state->FluidFields.Reset();
         });
     }
+    if (State && State->Volume)
+    {
+        auto state = State;
+        ENQUEUE_RENDER_COMMAND(LibraGpuStopFluid3D)([state](FRHICommandListImmediate&)
+        {
+            if (!state->Volume) return;
+            state->Volume->bVisible = false;
+            state->Volume->Fields.Reset();
+            state->Volume->Nodes.SafeRelease();
+        });
+    }
     State.Reset();
     SpawnCursor = FrameIndex = 0;
     Elapsed = SpawnRemainder = 0;
@@ -2601,12 +2736,13 @@ void ULibraGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     {
         return;
     }
-    if (State->bFluid2D)
+    if (State->bFluid2D || State->Volume)
     {
         Elapsed += deltaTime;
         auto state = State;
         auto frame = FLibraGpuFrame{};
         frame.Delta = deltaTime;
+        frame.WorldFields = WorldFieldData; // Fluid 3D World forces
         ENQUEUE_RENDER_COMMAND(LibraGpuFluidTick)([state, frame](FRHICommandListImmediate& commandList)
         {
             state->Dispatch(commandList, frame);

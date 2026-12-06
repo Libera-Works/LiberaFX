@@ -153,8 +153,8 @@ public static class RenderProgramBindings
             if (spawnRate is not null)
             {
                 if (!allowSourceMetadata) throw new InvalidDataException("A connected GPU spawn rate requires effect-package playback.");
-                if (GpuParticleEditorService.ReadState(node).Fluid2D is not null)
-                    throw new InvalidDataException("GPU spawn rate cannot drive a Fluid2D simulation.");
+                if (GpuParticleEditorService.ReadState(node).IsFluid)
+                    throw new InvalidDataException("GPU spawn rate cannot drive a fluid simulation.");
                 var source = nodes[spawnRate.SourceNodeId];
                 var sourceDefinition = GraphNodeDefinition.Find(source.Kind)
                     ?? throw new InvalidDataException("GPU spawn rate source definition is missing.");

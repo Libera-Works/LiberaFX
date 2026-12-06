@@ -310,7 +310,7 @@ public static class GraphMatrixLowering
                         edges.Add(new(source[row].NodeId, edge.TargetNodeId, $"row{row}", source[row].PortId));
                     continue;
                 }
-                if (original[edge.TargetNodeId].Kind.Value is "GpuParticle" or "Fluid2D" && edge.TargetPortId is "drawMatrix" or "emitterMatrix")
+                if (original[edge.TargetNodeId].Kind.Value is "GpuParticle" or "Fluid2D" or "Fluid3D" && edge.TargetPortId is "drawMatrix" or "emitterMatrix")
                 {
                     var role = edge.TargetPortId == "emitterMatrix" ? "emitter" : "draw";
                     if (source.Count != 4)

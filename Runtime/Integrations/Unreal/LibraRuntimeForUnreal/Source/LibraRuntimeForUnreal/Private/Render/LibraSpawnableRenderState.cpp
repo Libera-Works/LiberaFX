@@ -19,6 +19,7 @@
 #include "LibraGpuEffectAsset.h"
 #include "LibraGpuEffectRuntime.h"
 #include "LibraFluid2DJson.h"
+#include "LibraFluid3DJson.h"
 #include "liberafx/gpu/LbFluid2D.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -242,6 +243,30 @@ struct FFluidProgram
     bool bAutomaticPlane = true;
 };
 
+// Fluid 3D (docs/design/fluid-3d.md): one fluid3DPrograms entry.
+struct FFluid3DProgram
+{
+    FGuid NodeId;
+    liberafx::gpu::Fluid3DSettings Settings;
+    FLibraGpuFieldSource FieldSource;
+};
+
+bool ReadFluid3DProgram(const TSharedPtr<FJsonObject>& object, FFluid3DProgram& program, FString& error)
+{
+    FString id;
+    const TSharedPtr<FJsonObject>* settings = nullptr;
+    TArray<int32> indices;
+    if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, program.NodeId) ||
+        !program.NodeId.IsValid() || !object->TryGetObjectField(TEXT("settings"), settings) ||
+        !LibraReadFluid3DWorldFieldIndices(object, indices) ||
+        !LibraReadFluid3DSettings(*settings, indices.IsEmpty() ? nullptr : &indices, program.Settings))
+    {
+        error = TEXT("Invalid Fluid3D program settings or World force lowering.");
+        return false;
+    }
+    return LibraReadGpuFieldSource(object, program.FieldSource, error);
+}
+
 bool ReadFluidProgram(const TSharedPtr<FJsonObject>& object, FFluidProgram& program)
 {
     if (!object.IsValid() || object->Values.Num() != 3 + (object->HasField(TEXT("automaticPlane")) ? 1 : 0)) return false;
@@ -394,6 +419,7 @@ struct FDefinition
     TArray<TStrongObjectPtr<ULibraGpuEffectAsset>> Gpu;
     TArray<FGuid> GpuNodeIds;
     TArray<FFluidProgram> FluidPrograms;
+    TArray<FFluid3DProgram> Fluid3DPrograms;
     TArray<FGeneratedDrawTexture> GeneratedDrawTextures;
     TMap<FGuid, TArray<FGuid>> GpuDrawTransforms;
     TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
@@ -540,11 +566,13 @@ struct FLibraSpawnableRenderState::FImpl
             const auto runtime = instance.Gpu[index].Get();
             const auto existing = GpuScopes.Find(key);
             const auto particle = instance.Definition->GpuNodeIds.IndexOfByKey(system);
-            const auto fluid = instance.Definition->FluidPrograms.ContainsByPredicate(
+            const auto volume = instance.Definition->Fluid3DPrograms.ContainsByPredicate(
+                [&](const auto& entry) { return entry.NodeId == system; });
+            const auto fluid = volume || instance.Definition->FluidPrograms.ContainsByPredicate(
                 [&](const auto& entry) { return entry.NodeId == system; });
             if (!key.IsValid() || !IsValid(runtime) || !runtime->bIsPlaying || seen.Contains(system) ||
                 fluid != instance.GpuRuntimeIsFluid[index] ||
-                runtime->IsFluid2D() != fluid ||
+                runtime->IsFluid2D() != (fluid && !volume) || runtime->IsFluid3D() != volume ||
                 (fluid ? particle != INDEX_NONE || runtime->Effect != nullptr :
                     !instance.Definition->Gpu.IsValidIndex(particle) ||
                         runtime->Effect.Get() != instance.Definition->Gpu[particle].Get()) ||
@@ -1388,6 +1416,7 @@ struct FLibraSpawnableRenderState::FImpl
     {
         auto expectedParticles = TSet<FGuid>{};
         auto expectedFluids = TSet<FGuid>{};
+        auto expectedVolumes = TSet<FGuid>{};
         auto allExpected = TSet<FGuid>{};
         if (!snapshots.empty())
         {
@@ -1420,6 +1449,14 @@ struct FLibraSpawnableRenderState::FImpl
                                 ((*marker)->Type == EJson::Boolean && (*marker)->AsBool())))
                             return Fail(TEXT("gpuState.fluid2D must be true or a fluid-state object."));
                         isFluid = true;
+                    }
+                    if ((*gpuState)->HasField(TEXT("fluid3D")))
+                    {
+                        const TSharedPtr<FJsonObject>* marker = nullptr;
+                        if (isFluid || !(*gpuState)->TryGetObjectField(TEXT("fluid3D"), marker) || !marker->IsValid())
+                            return Fail(TEXT("gpuState.fluid3D must be a fluid-state object."));
+                        expectedVolumes.Add(guid);
+                        continue;
                     }
                 }
                 (isFluid ? expectedFluids : expectedParticles).Add(guid);
@@ -1458,7 +1495,13 @@ struct FLibraSpawnableRenderState::FImpl
                 return Fail(TEXT("GPU snapshots contain Fluid2D nodes but the manifest has no fluidPrograms."));
             fluids = &emptyFluids;
         }
-        if (programs->Num() + fluids->Num() > 16)
+        auto emptyVolumes = TArray<TSharedPtr<FJsonValue>>{};
+        const TArray<TSharedPtr<FJsonValue>>* volumes = &emptyVolumes;
+        if (root->HasField(TEXT("fluid3DPrograms")) && !root->TryGetArrayField(TEXT("fluid3DPrograms"), volumes))
+            return Fail(TEXT("fluid3DPrograms must be an array when present."));
+        if (volumes->Num() != expectedVolumes.Num())
+            return Fail(TEXT("gpuState.fluid3D markers do not match Fluid3DPrograms entries."));
+        if (programs->Num() + fluids->Num() + volumes->Num() > 16)
             return Fail(TEXT("GPU manifest exceeds the 16-program scope limit."));
         {
             auto manifestFluidIds = TSet<FGuid>{};
@@ -1594,7 +1637,25 @@ struct FLibraSpawnableRenderState::FImpl
                 definition.FluidPrograms.Add(MoveTemp(program));
             }
         }
-        if (!expectedParticles.IsEmpty() || !expectedFluids.IsEmpty())
+        for (const auto& item : *volumes)
+        {
+            auto object = item.IsValid() && item->Type == EJson::Object ? item->AsObject() : nullptr;
+            auto program = FFluid3DProgram{};
+            auto error = FString{};
+            if (!ReadFluid3DProgram(object, program, error)) return Fail(error);
+            if (!expectedVolumes.Remove(program.NodeId))
+                return Fail(TEXT("Duplicate or unmatched Fluid3DPrograms entry."));
+            if (GUsingNullRHI) return Fail(TEXT("Fluid 3D requires a real SM5 graphics device, not NullRHI."));
+            // Fluid3DCompiler.OwnedBytes: seven float4 grids, the two-float4 Published buffer, the nodes,
+            // and the World Field cell table with its readback ring.
+            auto volumeBytes = liberafx::gpu::fluid3DCellCount(program.Settings) * 144 + liberafx::gpu::fluid3DNodeVectors * 16;
+            if (program.FieldSource.IsSource()) volumeBytes += (16 + uint64(program.FieldSource.Slots) * 20) * 4;
+            if (volumeBytes > ULibraGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
+                return Fail(TEXT("GPU Fluid 3D scope exceeds the 256 MiB buffer budget."));
+            definition.GpuBytes += volumeBytes;
+            definition.Fluid3DPrograms.Add(MoveTemp(program));
+        }
+        if (!expectedParticles.IsEmpty() || !expectedFluids.IsEmpty() || !expectedVolumes.IsEmpty())
             return Fail(TEXT("GPU manifest omits one or more validated container programs."));
         for (const auto& asset : definition.Gpu)
         {
@@ -1605,8 +1666,10 @@ struct FLibraSpawnableRenderState::FImpl
                     continue;
                 }
                 FGuid producer;
+                const auto volume = texture.GeneratedOutputId == TEXT("VolumeOutput");
                 if (!FGuid::Parse(texture.GeneratedProducerNodeId, producer) ||
-                    !definition.FluidPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == producer; }))
+                    (volume ? !definition.Fluid3DPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == producer; })
+                        : !definition.FluidPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == producer; })))
                 {
                     return Fail(TEXT("Generated texture producer must be in the same GPU execution scope."));
                 }
@@ -1816,6 +1879,24 @@ struct FLibraSpawnableRenderState::FImpl
             if (!gpu->SetFluid2D(fluid.Settings, fluid.SizeScale, localToWorld, visible, fluid.bAutomaticPlane) ||
                 !gpu->Play())
                 return Fail(TEXT("GPU fluid instance creation failed: ") + gpu->LastError);
+        }
+        for (const auto& volume : instance->Definition->Fluid3DPrograms)
+        {
+            auto runtime = TStrongObjectPtr<ULibraGpuEffectRuntime>(
+                NewObject<ULibraGpuEffectRuntime>(actor, NAME_None, RF_Transient));
+            runtime->Initialize(actor);
+            instance->Gpu.Add(MoveTemp(runtime));
+            instance->GpuRuntimeNodeIds.Add(volume.NodeId);
+            instance->GpuRuntimeIsFluid.Add(true);
+            auto gpu = instance->Gpu.Last().Get();
+            auto drawTransform = FMatrix44f::Identity;
+            auto connected = false;
+            if (container.IsValid() &&
+                !ReadGpuDrawTransform(*instance->Definition, volume.NodeId, container, id, drawTransform, connected))
+                return Fail(TEXT("GPU Fluid 3D Matrix binding is invalid."));
+            if (!gpu->SetFluid3D(volume.Settings, connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
+                    volume.FieldSource.IsSource() ? &volume.FieldSource : nullptr) || !gpu->Play())
+                return Fail(TEXT("GPU Fluid 3D instance creation failed: ") + gpu->LastError);
         }
         const auto resolveGenerated = [&](const FGeneratedDrawTexture& binding) -> UTexture*
         {
@@ -2761,7 +2842,13 @@ struct FLibraSpawnableRenderState::FImpl
                 if (!ReadGpuDrawTransform(*instance->Definition, instance->GpuRuntimeNodeIds[gpuIndex],
                         instance->Container, instance->Id, drawTransform, connected))
                     return Fail(TEXT("GPU draw Matrix binding is invalid."));
-                if (instance->GpuRuntimeIsFluid[gpuIndex])
+                if (instance->GpuRuntimeIsFluid[gpuIndex] && gpu->IsFluid3D())
+                {
+                    if (!gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible))
+                        return Fail(gpu->LastError.IsEmpty()
+                            ? TEXT("GPU Fluid 3D presentation transform is invalid.") : gpu->LastError);
+                }
+                else if (instance->GpuRuntimeIsFluid[gpuIndex])
                 {
                     const auto localToWorld = connected ? drawTransform : ownerMatrix;
                     if (!gpu->SetFluidPresentation(localToWorld, visible))
@@ -3132,7 +3219,9 @@ void FLibraSpawnableRenderState::UpdateOwnerPresentation()
                 return;
             const auto localToWorld = connected ? drawTransform : ownerMatrix;
             const auto updated = instance->GpuRuntimeIsFluid[gpuIndex]
-                ? instance->Gpu[gpuIndex]->SetFluidPresentation(localToWorld, visible)
+                ? (instance->Gpu[gpuIndex]->IsFluid3D()
+                    ? instance->Gpu[gpuIndex]->SetFluid3DPresentation(localToWorld, ownerMatrix, visible)
+                    : instance->Gpu[gpuIndex]->SetFluidPresentation(localToWorld, visible))
                 : instance->Gpu[gpuIndex]->SetDrawTransform(localToWorld, true);
             if (!updated)
             {

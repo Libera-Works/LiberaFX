@@ -110,6 +110,15 @@ public static class FieldProviders
         new("Temperature", FieldSemantic.Temperature, FieldValueType.Scalar, FieldUnit.Normalized, FieldBackend.Gpu),
     ];
 
+    // Fluid 3D publishes its Published buffer as three volume fields (docs/design/fluid-3d.md §6.1):
+    // velocity in effect axes, density, and temperature, sampled trilinearly inside the domain box.
+    public static readonly IReadOnlyList<FieldProviderOutput> Fluid3D =
+    [
+        new("VolumeVelocity", FieldSemantic.Velocity, FieldValueType.Vector3, FieldUnit.MetresPerSecond, FieldBackend.Gpu),
+        new("VolumeDensity", FieldSemantic.Density, FieldValueType.Scalar, FieldUnit.Normalized, FieldBackend.Gpu),
+        new("VolumeTemperature", FieldSemantic.Temperature, FieldValueType.Scalar, FieldUnit.Normalized, FieldBackend.Gpu),
+    ];
+
     // Ribbon proximity (Topology). Computed on the CPU from the ribbon centre line.
     public static readonly IReadOnlyList<FieldProviderOutput> RibbonProximity =
     [

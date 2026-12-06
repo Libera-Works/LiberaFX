@@ -3,6 +3,8 @@
 
 #include "LibraNativeState.h"
 #include "LibraFluid2DJson.h"
+#include "LibraFluid3DJson.h"
+#include "Gpu/LibraGpuEffectAsset.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -108,8 +110,8 @@ bool LibraValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
             auto node = value && value->Type == EJson::Object ? value->AsObject() : nullptr;
             const TSharedPtr<FJsonObject>* gpuState = nullptr;
             if (node && node->TryGetObjectField(TEXT("gpuState"), gpuState) && gpuState->IsValid() &&
-                (*gpuState)->HasField(TEXT("fluid2D")))
-                return reject(TEXT("GPU snapshots contain Fluid2D without an executable manifest"));
+                ((*gpuState)->HasField(TEXT("fluid2D")) || (*gpuState)->HasField(TEXT("fluid3D"))))
+                return reject(TEXT("GPU snapshots contain a fluid without an executable manifest"));
         }
         return true;
     }
@@ -131,6 +133,7 @@ bool LibraValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
     }
     auto expectedParticles = TSet<FGuid>{};
     auto expectedFluids = TSet<FGuid>{};
+    auto expectedVolumes = TSet<FGuid>{};
     auto allIds = TSet<FGuid>{};
     for (const auto& value : snapshots)
     {
@@ -156,6 +159,15 @@ bool LibraValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
                         ((*marker)->Type == EJson::Boolean && (*marker)->AsBool())))
                     return reject(TEXT("GPU container snapshot has an invalid fluid2D marker"));
                 isFluid = true;
+            }
+            // Fluid 3D (docs/design/fluid-3d.md): always marked by its settings object.
+            if ((*gpuState)->HasField(TEXT("fluid3D")))
+            {
+                const TSharedPtr<FJsonObject>* marker = nullptr;
+                if (isFluid || !(*gpuState)->TryGetObjectField(TEXT("fluid3D"), marker) || !marker->IsValid())
+                    return reject(TEXT("GPU container snapshot has an invalid fluid3D marker"));
+                expectedVolumes.Add(guid);
+                continue;
             }
         }
         (isFluid ? expectedFluids : expectedParticles).Add(guid);
@@ -212,8 +224,44 @@ bool LibraValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
             programs->Num(), expectedParticles.Num(), fluids->Num(), expectedFluids.Num());
         return false;
     }
-    if (programs->Num() + fluids->Num() > 16)
+    const TArray<TSharedPtr<FJsonValue>>* volumes = nullptr;
+    auto emptyVolumes = TArray<TSharedPtr<FJsonValue>>{};
+    if (manifest->HasField(TEXT("fluid3DPrograms")))
+    {
+        if (!manifest->TryGetArrayField(TEXT("fluid3DPrograms"), volumes))
+            return reject(TEXT("GPU executable manifest fluid3DPrograms must be an array when present"));
+    }
+    else
+        volumes = &emptyVolumes;
+    if (volumes->Num() != expectedVolumes.Num())
+        return reject(TEXT("snapshot gpuState.fluid3D markers do not match Fluid3D manifest entries"));
+    if (programs->Num() + fluids->Num() + volumes->Num() > 16)
         return reject(TEXT("GPU manifest exceeds the 16-program scope limit"));
+    const auto volumeIds = expectedVolumes;
+    for (const auto& value : *volumes)
+    {
+        auto volume = value && value->Type == EJson::Object ? value->AsObject() : nullptr;
+        auto id = FString{};
+        auto guid = FGuid{};
+        const TSharedPtr<FJsonObject>* settings = nullptr;
+        TArray<int32> indices;
+        liberafx::gpu::Fluid3DSettings parsed;
+        if (!volume || !volume->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, guid) ||
+            !expectedVolumes.Remove(guid) || !volume->TryGetObjectField(TEXT("settings"), settings) ||
+            !LibraReadFluid3DWorldFieldIndices(volume, indices) ||
+            !LibraReadFluid3DSettings(*settings, indices.IsEmpty() ? nullptr : &indices, parsed))
+            return reject(TEXT("Fluid3D program has an invalid ID, settings, or World force lowering"));
+        if (volume->Values.Num() != 2 + (volume->HasField(TEXT("worldFieldIndices")) ? 1 : 0) +
+            (volume->HasField(TEXT("fieldSource")) ? 1 : 0))
+            return reject(TEXT("Fluid3D program has an unknown field"));
+        auto source = FLibraGpuFieldSource{};
+        auto sourceError = FString{};
+        if (!LibraReadGpuFieldSource(volume, source, sourceError))
+        {
+            failure = TEXT("Fluid3D ") + sourceError;
+            return false;
+        }
+    }
     for (const auto& value : *programs)
     {
         auto program = value && value->Type == EJson::Object ? value->AsObject() : nullptr;
@@ -266,8 +314,9 @@ bool LibraValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
             FGuid producer;
             if (!reference || reference->Values.Num() != 2 ||
                 !reference->TryGetStringField(TEXT("producerNodeId"), producerId) || !FGuid::Parse(producerId, producer) ||
-                !manifestFluidIds.Contains(producer) || !reference->TryGetStringField(TEXT("outputId"), output) ||
-                (output != TEXT("DyeOutput") && output != TEXT("ColorOutput") && output != TEXT("FieldOutput")))
+                !reference->TryGetStringField(TEXT("outputId"), output) ||
+                (output == TEXT("VolumeOutput") ? !volumeIds.Contains(producer) : !manifestFluidIds.Contains(producer) ||
+                    (output != TEXT("DyeOutput") && output != TEXT("ColorOutput") && output != TEXT("FieldOutput"))))
                 return reject(TEXT("Generated texture producer/output does not match this execution scope"));
         }
     }
@@ -511,7 +560,9 @@ bool ReadLibraPackageResourceGpuKeys(const std::vector<std::uint8_t>& bytes,
     {
         fluids = &emptyFluids;
     }
-    if (programs->Num() + fluids->Num() > 16) return false;
+    const FLibraPackageResourceJsonArray* volumes = nullptr;
+    if (root->HasField(TEXT("fluid3DPrograms")) && !root->TryGetArrayField(TEXT("fluid3DPrograms"), volumes)) return false;
+    if (programs->Num() + fluids->Num() + (volumes ? volumes->Num() : 0) > 16) return false;
     for (const auto& value : *programs)
     {
         auto program = value && value->Type == EJson::Object ? value->AsObject() : nullptr;

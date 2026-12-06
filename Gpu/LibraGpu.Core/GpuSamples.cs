@@ -73,6 +73,61 @@ public static class GpuSamples
                 ? flow with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Circle, Radius = 0.06 } } : flow).ToList()
         };
     }
+    /// <summary>GPU particles carried by a Fluid 3D's volume velocity, glowing where it is dense (docs/design/fluid-3d.md §6.1).</summary>
+    public static GpuProgram CreateVolumeVelocityParticles(Guid producer)
+    {
+        var program = CreateEmitter(4096);
+        List<Fields.FieldDescriptor> fields =
+        [
+            Fields.FieldProviders.Describe(Fields.FieldProviders.Fluid3D[0], producer, "velocity",
+                new Guid("6b0f7f5e-6a0e-4f0e-9a51-0c2f3c1d7b01")) with { OutOfBounds = Fields.FieldOutOfBounds.Zero },
+            Fields.FieldProviders.Describe(Fields.FieldProviders.Fluid3D[1], producer, "density",
+                new Guid("6b0f7f5e-6a0e-4f0e-9a51-0c2f3c1d7b02")) with { OutOfBounds = Fields.FieldOutOfBounds.Zero }
+        ];
+        var slots = program.Resources.Concat(fields.Select(GpuFieldSlots.Slot)).ToList();
+        var spawn = GpuDsl.Compile("""
+            @Position = emitterPosition + float3(0.5, 0.1, 0.5);
+            @Velocity = float3(0, 0, 0);
+            @Lifetime = 5;
+            @Size = float2(0.015, 0.015);
+            @Color = float4(1, 0.75, 0.3, 0.8);
+            """, "spawn", KernelStage.Spawn);
+        var update = GpuDsl.Compile("""
+            @Velocity = sampleField("velocity", @Position);
+            @Position += @Velocity * dt;
+            let glow = clamp(sampleField("density", @Position) * 2, 0.2, 1);
+            @Color.a = 0.8 * glow * clamp(@Age, 0, 1) * clamp(@Lifetime - @Age, 0, 1);
+            """, "update", KernelStage.Update, resources: slots);
+        return program with
+        {
+            Id = "volumeVelocityParticles", SpawnRate = 300, Fields = fields, Kernels = [spawn, update],
+            Flow = program.Flow.Select(flow => flow.Kind == FlowKind.Spawn
+                ? flow with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Sphere, Radius = 0.08 } } : flow).ToList()
+        };
+    }
+    /// <summary>GPU particles pulled towards a World Field (here the cloud a tagged Fluid 3D publishes).</summary>
+    public static GpuProgram CreateWorldFieldSeekers(string field)
+    {
+        var program = CreateEmitter(2048);
+        var spawn = GpuDsl.Compile("""
+            @Position = emitterPosition + float3(0.5, 1.4, 0.5);
+            @Velocity = float3(0, 0, 0);
+            @Lifetime = 6;
+            @Size = float2(0.02, 0.02);
+            @Color = float4(0.4, 0.8, 1, 0.9);
+            """, "spawn", KernelStage.Spawn);
+        var update = GpuDsl.Compile($$"""
+            @Velocity += worldField("{{field}}:force", @Position) * dt;
+            @Velocity *= 0.98;
+            @Position += @Velocity * dt;
+            """, "update", KernelStage.Update);
+        return program with
+        {
+            Id = "worldFieldSeekers", SpawnRate = 120, Kernels = [spawn, update],
+            Flow = program.Flow.Select(flow => flow.Kind == FlowKind.Spawn
+                ? flow with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Sphere, Radius = 0.6 } } : flow).ToList()
+        };
+    }
     public static GpuProgram CreateNoiseProbe(uint capacity = 256)
     {
         var k = GpuDsl.Compile("""
