@@ -494,6 +494,8 @@ struct FLibraSpawnableRenderState::FImpl
     // this effect's existing Host; never another Host per system or renderer.
     TMap<FLibraScopedGpuKey, ULibraGpuEffectRuntime*> GpuScopes;
     TArray<FLibraScopedGpuDispatch> PendingGpuDispatches;
+    // W6-3: GPU Field sources registered on the native host, and those seen this frame.
+    TSet<uint32> GpuFieldSources, GpuFieldSourcesSeen, GpuFieldSourcesWithPoints;
     bool bGpuAdmissionClosed = false;
     bool bGpuFrameStaged = false;
     bool bGpuBoundaryOnlyStaged = false;
@@ -1632,6 +1634,22 @@ struct FLibraSpawnableRenderState::FImpl
                 if (!texture) return Fail(TEXT("Missing GPU Texture2D binding: ") + identity);
                 entry.Value = MakeShared<FJsonValueString>(texture->GetPathName());
             }
+            // W6-2: textures of the Ribbon Draws this program draws from its particles.
+            const TArray<TSharedPtr<FJsonValue>>* topologyDraws = nullptr;
+            if ((*delivery)->TryGetArrayField(TEXT("topologyDraws"), topologyDraws))
+            {
+                for (const auto& value : *topologyDraws)
+                {
+                    const auto draw = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+                    auto identity = FString{};
+                    if (!draw || !draw->TryGetStringField(TEXT("texture"), identity))
+                        return Fail(TEXT("Invalid GPU topology draw."));
+                    if (identity == TEXT("builtin:white")) continue;
+                    auto texture = Resolve<UTexture2D>(identity, ELibraPackageResourceKind::Texture);
+                    if (!texture) return Fail(TEXT("Missing GPU topology Texture2D binding: ") + identity);
+                    draw->SetStringField(TEXT("texture"), texture->GetPathName());
+                }
+            }
             auto text = FString{};
             auto writer = TJsonWriterFactory<>::Create(&text);
             FJsonSerializer::Serialize(delivery->ToSharedRef(), writer);
@@ -1650,7 +1668,15 @@ struct FLibraSpawnableRenderState::FImpl
                 registers = FMath::Max(registers, uint64(count));
                 packetBytes += kernel.Bytes.Num();
             }
-            const auto requiredBytes = uint64(asset->GetCapacity()) * (80 + registers * 16) + packetBytes;
+            auto topologyBytes = uint64{};
+            for (const auto& draw : asset->GetTopologyDraws())
+            {
+                const auto points = uint64(draw.PointCapacity(asset->GetCapacity()));
+                topologyBytes += points * 52 + 64 + (draw.Rule == 1 ? uint64(asset->GetCapacity()) * (draw.TrailPoints * 48ull + 16) : 16);
+            }
+            // W6-3: the cell table and its readback ring (GpuFieldReadback.OwnedBytes).
+            if (asset->GetFieldSource().IsSource()) topologyBytes += (16 + uint64(asset->GetFieldSource().Slots) * 20) * 4;
+            const auto requiredBytes = uint64(asset->GetCapacity()) * (80 + registers * 16) + packetBytes + topologyBytes;
             if (requiredBytes > ULibraGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
                 return Fail(TEXT("GPU scope exceeds the 256 MiB budget."));
             definition.GpuBytes += requiredBytes;
@@ -2909,6 +2935,35 @@ struct FLibraSpawnableRenderState::FImpl
                         return Fail(TEXT("Cannot read the World Fields of GPU particles."));
                     gpu->SetWorldFieldData(words, wordCount);
                 }
+                if (const auto* fieldSource = gpu->GetFieldSource())
+                {
+                    // W6-3: register the system (no points yet) so the next advance can tell whether a
+                    // Field collects its tags; reduce and read back only while one does.
+                    const auto& nodeId = instance->GpuRuntimeNodeIds[gpuIndex];
+                    uint32 key[6] = {instance->Container.A, instance->Container.B, instance->Container.C ^ uint32(instance->Id),
+                        instance->Container.D ^ uint32(uint64(instance->Id) >> 32), nodeId.A ^ nodeId.C, nodeId.B ^ nodeId.D};
+                    const auto source = FCrc::MemCrc32(key, sizeof(key));
+                    GpuFieldSourcesSeen.Add(source);
+                    TArray<double> points;
+                    TArray<uint64> ids;
+                    auto latency = int32{};
+                    const auto registered = GpuFieldSources.Contains(source);
+                    const auto collected = registered && Owner.IsGpuFieldSourceCollected(source);
+                    gpu->SetFieldReduceEnabled(collected);
+                    const auto fresh = gpu->ConsumeFieldPoints(points, ids, latency);
+                    // Points arrive a few frames late; nobody collecting clears them.
+                    const auto publish = !registered || (fresh && collected) ||
+                        (!collected && GpuFieldSourcesWithPoints.Contains(source));
+                    if (publish)
+                    {
+                        if (!collected) { points.Reset(); ids.Reset(); }
+                        if (Owner.SetGpuFieldSource(source, fieldSource->Tags, points, ids) != ELibraRuntimeResult::Ok)
+                            return Fail(TEXT("Cannot hand GPU particles to the World Field."));
+                        GpuFieldSources.Add(source);
+                        if (ids.IsEmpty()) GpuFieldSourcesWithPoints.Remove(source);
+                        else GpuFieldSourcesWithPoints.Add(source);
+                    }
+                }
                 if (!ReadGpuDrawTransform(*instance->Definition, instance->GpuRuntimeNodeIds[gpuIndex],
                         instance->Container, instance->Id, drawTransform, connected))
                     return Fail(TEXT("GPU draw Matrix binding is invalid."));
@@ -2972,6 +3027,12 @@ struct FLibraSpawnableRenderState::FImpl
         // All root/template instances and all system inputs/material/presentation
         // bindings have been resolved before the first simulation submission.
         // Renderer count never enters this scheduling table.
+        for (const auto source : GpuFieldSources)
+            if (!GpuFieldSourcesSeen.Contains(source))
+                Owner.SetGpuFieldSource(source, {}, {}, {}); // the system's instance is gone
+        GpuFieldSources = GpuFieldSources.Intersect(GpuFieldSourcesSeen);
+        GpuFieldSourcesWithPoints = GpuFieldSourcesWithPoints.Intersect(GpuFieldSourcesSeen);
+        GpuFieldSourcesSeen.Reset();
         bGpuBoundaryOnlyStaged = boundaryOnly;
         if (!ValidatePendingGpuDispatches())
         {

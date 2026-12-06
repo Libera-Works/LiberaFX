@@ -1,0 +1,46 @@
+{
+  // Draws what GpuTopology built (#82 W6-2): one quad per segment, plane and smoothing step.
+  "schemaVersion": 1,
+  "id": "gpu-topology-draw",
+  "version": 1,
+  "prefix": "LibraGpuTopologyDraw",
+  "source": "GpuTopologyDraw.lsl",
+  "resources": [
+    { "name": "Points", "kind": "buffer", "type": "float4" },
+    { "name": "Segments", "kind": "buffer", "type": "uint" },
+    { "name": "Counters", "kind": "buffer", "type": "uint" },
+    { "name": "Texture", "kind": "texture2D", "sampler": "Linear" },
+    { "name": "Linear", "kind": "sampler" }
+  ],
+  "constants": [
+    // Simulation space to host world (column vectors), and host translated world to clip.
+    { "name": "SimToHost", "type": "float4x4" },
+    { "name": "ViewProjection", "type": "float4x4" },
+    // xyz host world to translated world (added after SimToHost).
+    { "name": "PreViewTranslation", "type": "float4" },
+    // xyz camera in translated world.
+    { "name": "Camera", "type": "float4" },
+    // xyz fixed up in simulation space (Facing 0).
+    { "name": "Up", "type": "float4" },
+    { "name": "Facing", "type": "uint" },
+    { "name": "Planes", "type": "uint" },
+    { "name": "Subdivisions", "type": "uint" },
+    { "name": "SegmentCapacity", "type": "uint" },
+    // Point widths (simulation units) to host units.
+    { "name": "WidthToHost", "type": "float" }
+  ],
+  "passes": [
+    {
+      "name": "Topology",
+      "varyings": [ { "name": "color", "type": "float4" }, { "name": "uv", "type": "float2" }, { "name": "valid", "type": "uint" } ],
+      "state": { "blend": "alpha", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    }
+  ],
+  "profiles": {
+    "raster": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LibraGpuTopologyDraw.usf" }
+      }
+    }
+  }
+}

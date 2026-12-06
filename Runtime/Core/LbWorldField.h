@@ -77,6 +77,9 @@ struct SourceSet final
     const std::vector<std::string> *tags = nullptr;
     std::vector<double> points;
     std::vector<std::uint64_t> ids; // one per point
+    // W6-3: set when a Collect Libra Particles definition matched this source in a
+    // bind (GPU sources reduce and read back only while something collects them).
+    bool *collected = nullptr;
 };
 
 struct Attractor final
@@ -201,7 +204,7 @@ class Frame final
   public:
     void clear() noexcept;
     void addSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
-                   std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids);
+                   std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected = nullptr);
     void addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world);
     // Resolves every definition of one consumer (one CPU particle world) at
     // effect time `time`. memory (one per definition) is updated for the

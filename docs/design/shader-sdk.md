@@ -108,6 +108,7 @@ HLSL の書き方を基本に、GLSL / gdshader と共通に書ける範囲に�
 | ループの指示 | `LIBRA_UNROLL`、`LIBRA_LOOP` | GLSL では空 |
 | 行列 | `LIBRA_TRANSFORM(Matrix, v)`（`float4x4` の定数を列ベクトルに掛ける） | Unreal は `mul(v, M)`、Unity は `mul(M, v)`、GLSL は `M * v`（エンジンの行列の渡し方の違いを吸収する） |
 | バッファの要素数 | `LIBRA_COUNT(Buffer)` | HLSL は `GetDimensions` の補助関数、GLSL は `.length()` |
+| 不可分な操作（compute、`uint` の `rwBuffer`） | `LIBRA_ATOMIC_ADD(Name, i, v)`（足す前の値を返す）、`LIBRA_ATOMIC_COMPARE_EXCHANGE(Name, i, compare, v)`（元の値を返し、それが compare のときだけ v を書く） | HLSL は `InterlockedAdd` / `InterlockedCompareExchange` を式にする補助関数、GLSL は `atomicAdd` / `atomicCompSwap` |
 | 捨てる | `LIBRA_DISCARD;`（ピクセルのコード） | GLSL の頂点の段では空（使われないピクセル関数もコンパイルされるため） |
 | 置き場所 | `LIBRA_DECLARATIONS`（ここにリソース宣言）、`LIBRA_INSERT(name)`（断片の差し込み）、`LIBRA_KERNELS`（以降は compute だけ） | — |
 
@@ -115,7 +116,7 @@ GLSL 系に無い HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`a
 
 検査（生成のたびに実行し、違反があれば生成しない）:
 
-- 禁止: `[unroll]` / `[loop]` の直書き、テクスチャのメソッド（`.SampleLevel(` / `.Load(` など）、`mul(`（行列の約束を決めるまで）、`static const` の配列、`SV_*`、`#pragma`、`any(` / `all(` の中のベクトル比較、構造体メンバーの複数宣言（`float4 p, q;`）、`u` の無い `case` ラベル、`clip(` / `discard`（`LIBRA_DISCARD` を使う）、`gl_*`、GLSL / Godot の予約語（`input`、`output`、`sample`、`filter`、`buffer`、`uniform` など）。
+- 禁止: `[unroll]` / `[loop]` の直書き、テクスチャのメソッド（`.SampleLevel(` / `.Load(` など）、`mul(`（行列の約束を決めるまで）、`static const` の配列、`SV_*`、`#pragma`、`any(` / `all(` の中のベクトル比較、構造体メンバーの複数宣言（`float4 p, q;`）、`u` の無い `case` ラベル、`clip(` / `discard`（`LIBRA_DISCARD` を使う）、`gl_*`、GLSL / Godot の予約語（`input`、`output`、`sample`、`filter`、`buffer`、`uniform` など）、HLSL の予約語（`point`、`line`、`triangle`、`vector`、`matrix`、`linear` など）。
 - 符号なしの値に対するシフトと `switch` の `case` には、`u` の付いたリテラルを使う。gdshader は int と uint を自動で変換しないため。
 
 ### 3.3 名前とバインド
@@ -191,3 +192,7 @@ public interface IShaderBackend
 - **S2（実装済み）:**
   - `passes` と `raster` プロファイル、`LIBRA_TRANSFORM`、`LIBRA_COUNT`、`LIBRA_DISCARD`、GLSL の `isfinite`、予約語の検査。
   - 試験用モジュール `Tests/Fixtures/ShaderSdk/Raster/` を Unreal / Unity は DXC（vs_6_0 / ps_6_0）、Godot は実機でコンパイルして確かめた。Godot で、`input` が GLSL の予約語であることが見つかり、検査に足した。
+- **W6（world-layers.md §14.1）で足したもの:**
+  - `LIBRA_ATOMIC_ADD` と `LIBRA_ATOMIC_COMPARE_EXCHANGE`（compute だけ）。HLSL の予約語の検査（`point` を名前に使ったモジュールが DXC で通らなかったため）。
+  - Unreal の compute / raster の出力は `/Engine/Public/Platform.ush` を含める。`--shader-sdk` は compute の全カーネルを DXC でコンパイルする（以前は最初のエントリだけ）。
+  - モジュール: `GpuTopology`（Trail / Build / Args、W6-2）、`GpuTopologyDraw`（raster、インダイレクト描画、W6-2）、`GpuFieldReduce`（Reduce、W6-3）。いずれも Unreal の出力だけ（Unity / Godot は W8）。

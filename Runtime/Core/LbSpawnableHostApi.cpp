@@ -1140,11 +1140,64 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
     for (const auto &child : state->instances)
       if (child.cpuParticles && child.cpuParticles->usesWorldFields())
         child.cpuParticles->captureWorldFields(frame, instance, host.worldMatrix);
+  if (host.rootFinished) return;
+  for (const auto &gpu : host.gpuFieldSources) {
+    gpu->collected = false;
+    auto points = std::vector<double>(gpu->points.size());
+    for (std::size_t i = 0; i + 2 < gpu->points.size(); i += 3)
+      world_field::transformPoint(host.worldMatrix, &gpu->points[i], &points[i]);
+    auto ids = gpu->ids;
+    frame.addSource(instance, reinterpret_cast<std::uintptr_t>(gpu.get()), gpu->tags, std::move(points), std::move(ids),
+                    &gpu->collected);
+  }
+}
+
+auto SpawnableHost::setGpuFieldSource(std::uint32_t source, const char *const *tags, std::size_t tagCount,
+                                      const double *points, const std::uint64_t *ids, std::size_t count) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) return Result::Busy;
+  auto &host = *impl_;
+  if (host.operationActive) return Result::Busy;
+  if ((tagCount && !tags) || (count && (!points || !ids)) || tagCount > 64 || count > (1u << 20)) return Result::InvalidArgument;
+  for (std::size_t i = 0; i < count * 3; ++i)
+    if (!std::isfinite(points[i])) return Result::InvalidArgument;
+  auto found = std::find_if(host.gpuFieldSources.begin(), host.gpuFieldSources.end(),
+                            [&](const auto &item) { return item->source == source; });
+  if (tagCount == 0) {
+    if (found != host.gpuFieldSources.end()) host.gpuFieldSources.erase(found);
+    return Result::Ok;
+  }
+  try {
+    if (found == host.gpuFieldSources.end()) {
+      host.gpuFieldSources.push_back(std::make_unique<Impl::GpuFieldSource>());
+      found = std::prev(host.gpuFieldSources.end());
+      (*found)->source = source;
+    }
+    auto &entry = **found;
+    entry.tags.clear();
+    for (std::size_t i = 0; i < tagCount; ++i) {
+      if (!tags[i]) return Result::InvalidArgument;
+      entry.tags.emplace_back(tags[i]);
+    }
+    std::sort(entry.tags.begin(), entry.tags.end());
+    entry.points.assign(points, points + count * 3);
+    entry.ids.assign(ids, ids + count);
+  } catch (const std::bad_alloc &) {
+    return Result::InsufficientWork;
+  }
+  return Result::Ok;
+}
+
+bool SpawnableHost::gpuFieldSourceCollected(std::uint32_t source) const noexcept {
+  for (const auto &item : impl_->gpuFieldSources)
+    if (item->source == source) return item->collected;
+  return false;
 }
 
 auto SpawnableHost::usesWorldFields() const noexcept -> bool {
   const auto &host = *impl_;
   if (host.cpuParticles && host.cpuParticles->usesWorldFields()) return true;
+  if (!host.gpuFieldSources.empty()) return true;
   for (const auto &state : host.templates)
     for (const auto &child : state->instances)
       if (child.cpuParticles && child.cpuParticles->usesWorldFields()) return true;

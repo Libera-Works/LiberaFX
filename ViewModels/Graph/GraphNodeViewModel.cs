@@ -104,6 +104,8 @@ public sealed class GraphNodeViewModel : ObservableObject
     public string PreviewDebugDrawStatus => !IsPreviewDebugDraw ? string.Empty :
         LocalizationService.Shared.Get(Parameters?.FirstOrDefault(item => item.Id == "enabled")?.Value.GetBoolean() == false
             ? "DebugDraw.Disabled" : "DebugDraw.Active");
+    public bool IsFieldCollect => BaseDefinition.Kind.Value == "WorldFieldCollectParticles";
+    public string FieldReadbackSummary => IsFieldCollect ? _workspace.FieldReadbackSummary(this) : string.Empty;
     public bool IsPreviewSignal => SignalTimeline.Supports(BaseDefinition.Kind);
     public bool CanSendPreviewSignal => _workspace.CanSendPreviewSignal(this);
     public string PreviewSignalSendHelp => LocalizationService.Shared.Get(CanSendPreviewSignal
@@ -663,12 +665,14 @@ public sealed class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(PreviewSignalSendHelp));
         OnPropertyChanged(nameof(PreviewDebugDrawStatus));
         OnPropertyChanged(nameof(CpuSpriteDrawSummary));
+        OnPropertyChanged(nameof(FieldReadbackSummary));
         RefreshAdvancedPresentation();
     }
     internal void RefreshLifecyclePresentation()
     {
         OnPropertyChanged(nameof(PreviewDebugDrawStatus));
         OnPropertyChanged(nameof(CpuSpriteDrawSummary));
+        OnPropertyChanged(nameof(FieldReadbackSummary));
         OnPropertyChanged(nameof(LifecycleSummary));
         OnPropertyChanged(nameof(LifecycleSummaryHelp));
     }

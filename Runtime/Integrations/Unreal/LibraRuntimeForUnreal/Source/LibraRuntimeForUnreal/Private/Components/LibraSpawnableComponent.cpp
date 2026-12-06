@@ -1,4 +1,5 @@
 #include "LibraSpawnableComponent.h"
+#include <string>
 #include "LibraProceduralMaterial.h"
 #include "Materials/MaterialInterface.h"
 #include "LibraExecutionDebugAdapter.h"
@@ -1072,6 +1073,27 @@ auto ULibraSpawnableComponent::ReadWorldFieldGpuData(FGuid containerId, int64 in
     if (size>static_cast<std::size_t>(MAX_int32)) return ELibraRuntimeResult::InvalidArgument;
     words=reinterpret_cast<const uint32*>(data); count=static_cast<int32>(size);
     return ELibraRuntimeResult::Ok;
+}
+
+auto ULibraSpawnableComponent::SetGpuFieldSource(uint32 source, const TArray<FString>& tags, const TArray<double>& points,
+    const TArray<uint64>& ids) -> ELibraRuntimeResult
+{
+    check(IsInGameThread());
+    if (DebugJobPending()) return ELibraRuntimeResult::Busy;
+    if (!NativeHost) return ELibraRuntimeResult::NotReady;
+    if (points.Num() != ids.Num() * 3) return ELibraRuntimeResult::InvalidArgument;
+    TArray<std::string> utf8;
+    TArray<const char*> names;
+    for (const auto& tag : tags) utf8.Add(std::string(TCHAR_TO_UTF8(*tag)));
+    for (const auto& tag : utf8) names.Add(tag.c_str());
+    return ToLibraResult(NativeHost->setGpuFieldSource(source, names.GetData(), static_cast<std::size_t>(names.Num()),
+        points.GetData(), reinterpret_cast<const std::uint64_t*>(ids.GetData()), static_cast<std::size_t>(ids.Num())));
+}
+
+bool ULibraSpawnableComponent::IsGpuFieldSourceCollected(uint32 source) const
+{
+    check(IsInGameThread());
+    return NativeHost && NativeHost->gpuFieldSourceCollected(source);
 }
 
 auto ULibraSpawnableComponent::ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,

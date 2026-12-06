@@ -1,0 +1,56 @@
+{
+  // GPU particles as Topology sources (#82 W6-2). docs/design/world-layers.md §14.1
+  // Builds the points and segments of a Trail / Chain / Radial from the particle
+  // buffer; GpuTopologyDraw draws them with one indirect draw. The CPU reads nothing.
+  "schemaVersion": 1,
+  "id": "gpu-topology",
+  "version": 1,
+  "prefix": "LibraGpuTopology",
+  "source": "GpuTopology.lsl",
+  "resources": [
+    { "name": "Particles", "kind": "buffer", "type": "LibraTopologyParticle" },
+    // Trail history: per slot TrailPoints entries of 3 float4 (position + time, color, width).
+    { "name": "History", "kind": "rwBuffer", "type": "float4" },
+    // Per slot: x ring start, y committed count, z particle seed, w flags (1 head, 2 alive).
+    { "name": "Meta", "kind": "rwBuffer", "type": "uint4" },
+    // Per point 3 float4: position + width, color, (u, along, first, last of its strip as bits).
+    { "name": "Points", "kind": "rwBuffer", "type": "float4" },
+    // Per segment: the point it starts at (the next point ends it).
+    { "name": "Segments", "kind": "rwBuffer", "type": "uint" },
+    // 0 points, 1 segments; 4..7 the draw arguments (vertices, 1, 0, 0) written by Args.
+    { "name": "Counters", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    { "name": "Rule", "type": "uint" },
+    { "name": "TrailPoints", "type": "uint" },
+    { "name": "PointCapacity", "type": "uint" },
+    { "name": "SegmentCapacity", "type": "uint" },
+    { "name": "Subdivisions", "type": "uint" },
+    { "name": "Planes", "type": "uint" },
+    { "name": "UvRepeat", "type": "uint" },
+    { "name": "Reset", "type": "uint" },
+    { "name": "Time", "type": "float" },
+    { "name": "MaxAge", "type": "float" },
+    { "name": "MinDistance", "type": "float" },
+    { "name": "MaxSegment", "type": "float" },
+    { "name": "TailWidth", "type": "float" },
+    { "name": "TailAlpha", "type": "float" },
+    { "name": "WidthScale", "type": "float" },
+    { "name": "RepeatLength", "type": "float" },
+    { "name": "Tint", "type": "float4" },
+    { "name": "Center", "type": "float4" }
+  ],
+  "kernels": [
+    { "name": "Trail", "threads": [64, 1, 1] },
+    { "name": "Build", "threads": [64, 1, 1] },
+    { "name": "Args", "threads": [1, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LibraGpuTopologyBuild.usf" }
+      }
+    }
+  }
+}

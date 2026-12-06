@@ -182,6 +182,34 @@ void packed()
     assert(asFloat(words[a[5]]) == 1 && asFloat(words[a[5] + 1]) == 6 && asFloat(words[a[5] + 3]) == 3 && asFloat(words[a[5] + 4]) == 2);
 }
 
+// W6-3: a GPU source is marked collected only when a Collect Libra Particles
+// definition of another instance (or of itself with Exclude off) matches its tags.
+void collected()
+{
+    auto f = wf::Frame{};
+    bool gpu = true, other = true;
+    const std::vector<std::string> otherTags{"Libra.Other"};
+    f.addSource(2, 1, kTags, {1, 0, 0}, {7}, &gpu);
+    f.addSource(2, 2, otherTags, {}, {}, &other);
+    gpu = other = false;
+    auto definition = field();
+    definition.memory = false;
+    int consumer = 0;
+    const auto *view = f.bind(&consumer, 1, {definition}, wf::kIdentity);
+    assert(gpu && !other);
+    assert((*view->bindings)[0].points.size() == 3);
+    gpu = false;
+    f.bind(&consumer, 2, {definition}, wf::kIdentity); // the source's own instance excludes itself
+    assert(!gpu);
+    definition.excludeSelf = false;
+    f.bind(&consumer, 2, {definition}, wf::kIdentity);
+    assert(gpu);
+    gpu = false;
+    definition.kind = wf::Kind::CollectFields; // collecting Fields does not take particles
+    f.bind(&consumer, 1, {definition}, wf::kIdentity);
+    assert(!gpu);
+}
+
 } // namespace
 
 int main()
@@ -189,5 +217,6 @@ int main()
     capture();
     limits();
     packed();
+    collected();
     return 0;
 }

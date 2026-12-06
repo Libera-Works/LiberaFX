@@ -11,6 +11,7 @@ class UTexture;
 class ULibraFluidOutputTexture;
 class ULibraGpuEffectAsset;
 struct FLibraGpuState;
+struct FLibraGpuFieldSource;
 struct FLibraGpuFluid2DConfiguration;
 struct FStreamableHandle;
 class FLibraGpuViewExtension;
@@ -102,6 +103,13 @@ public:
     // W6-1: the effect's World Field bindings packed for the GPU (world_field::pack layout),
     // as of the native advance that precedes this tick. Null or empty clears them.
     void SetWorldFieldData(const uint32* words, int32 count);
+    // W6-3: the program's World Field source (tags, cell), or null. While enabled (a Field
+    // collected the tags in the last advance) each step reduces the particles on the GPU and
+    // queues an async readback; ConsumeFieldPoints returns the newest finished one once:
+    // xyz triples in effect space, a stable cell id per point and how many steps late it is.
+    const FLibraGpuFieldSource* GetFieldSource() const;
+    void SetFieldReduceEnabled(bool enabled);
+    bool ConsumeFieldPoints(TArray<double>& points, TArray<uint64>& ids, int32& latencySteps);
     void QueueBurst(uint32 count);
     void ClearPendingBursts();
     bool SetProceduralMaterial(const FLibraProceduralMaterialBinding& binding, const FString& flowId = FString());
@@ -122,6 +130,10 @@ public:
     // Tests: copies the first `count` 80-byte particles (position/age, velocity/lifetime,
     // color, size/rotation, seed/alive) of the live buffer to the CPU.
     bool ReadParticlesForTest(int32 count, TArray<uint8>& bytes, FString& report);
+    // Tests (W6-2): topology `index`'s counters (points, segments; 4..7 the draw arguments) and its
+    // first `pointCount` built points (3 float4 each: position + width, color, u / along / strip).
+    int32 GetTopologyCount() const;
+    bool ReadTopologyForTest(int32 index, int32 pointCount, TArray<uint32>& counters, TArray<FVector4f>& points, FString& report);
     bool VerifyGeneratedTextureFramebuffer(FString& report);
     bool VerifyFluid2DReadback(TArray<FLinearColor>& pixels, FString& report);
     bool VerifyFluid2DSettings(uint32 width, uint32 height, uint32 pressureIterations);

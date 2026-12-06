@@ -319,4 +319,43 @@ public static class RibbonDrawSchema
             inputs, ribbon = plane, materials, textures,
             billboard = false };
     }
+
+    /// <summary>W6-2: a Ribbon Draw of GPU particles. It is drawn by the GPU program, not the render configuration.</summary>
+    public static bool IsGpuTopology(GraphNodeSnapshot node) =>
+        IsNode(node.Kind) && TopologyLayer.ParticleRoute.Decode(node) is { Gpu: true };
+
+    /// <summary>
+    /// The GPU program's copy of a Ribbon Draw of its particles (W6-2). The GPU builds and draws the
+    /// strips with its fixed shader: a texture and Alpha / Additive blending. Width and Tint are
+    /// constants; engine materials, procedural materials and wired inputs are not supported there yet.
+    /// </summary>
+    public static Gpu.GpuTopologyDraw CreateGpuTopologyDraw(GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> connections,
+        IRenderResourceBindingContext? resources, double sizeScale)
+    {
+        var route = TopologyLayer.ParticleRoute.Decode(node) is { Gpu: true } decoded ? decoded
+            : throw new InvalidDataException("Expected a Ribbon Draw of GPU particles.");
+        var definition = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind), node.Parameters);
+        var wired = connections[node.Id].Select(edge => edge.TargetPortId).Where(port => port is "width" or "tint" or "proceduralMaterial" or "proceduralTexture").ToArray();
+        if (wired.Length != 0)
+            throw new InvalidDataException($"Ribbon Draw '{node.Name}' draws GPU particles: '{wired[0]}' must not be connected (the GPU topology uses the Width and Tint values and a texture).");
+        if (RenderNodeSchema.ReadMaterials(definition, node.Parameters).Any(slot => !string.IsNullOrEmpty(slot.Path)) ||
+            RenderNodeSchema.Read(definition, node.Parameters).Count != 0)
+            throw new InvalidDataException($"Ribbon Draw '{node.Name}' draws GPU particles, which use the GPU's fixed shader (texture, Alpha / Additive); remove the engine material.");
+        var rawPath = Parameter(node, "assetPath", definition).GetString() ?? "";
+        var texture = resources?.ResolvePath(node.Id, "assetPath", "texture", rawPath, []) ?? rawPath;
+        if (string.IsNullOrWhiteSpace(texture)) texture = "builtin:white";
+        if (texture != "builtin:white" && resources?.HasResourceUse(node.Id, "assetPath", []) != true) EngineAssetPath.Validate(texture);
+        var width = Number(Parameter(node, "width", definition), "width");
+        var tint = Vector(Parameter(node, "tint", definition), 4, "tint");
+        var repeatLength = Number(Parameter(node, "repeatLength", definition), "repeatLength");
+        var repeat = Parameter(node, "repeat", definition).GetBoolean();
+        if (width < 0 || (repeat && repeatLength <= 0) || !double.IsFinite(sizeScale) || sizeScale <= 0)
+            throw new InvalidDataException($"Ribbon Draw '{node.Name}' needs a width of 0 or more and a positive repeat length.");
+        var crossRibbon = Parameter(node, "crossRibbon", definition).GetBoolean();
+        return new(node.Id, route.Rule, route.TrailPoints, route.MaxAge, route.MaxSegment, route.TailWidth, route.TailAlpha,
+            route.MinDistance, route.Subdivisions, [route.CenterX, route.CenterY, route.CenterZ],
+            width, tint, !crossRibbon && Parameter(node, "cameraFacing", definition).GetBoolean(), crossRibbon,
+            Vector(Parameter(node, "up", definition), 3, "up"), repeat, repeatLength,
+            Parameter(node, "additive", definition).GetBoolean(), texture, sizeScale);
+    }
 }

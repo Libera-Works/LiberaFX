@@ -109,6 +109,9 @@
             <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsPreviewDebugDraw}"
                        Text="{Binding PreviewDebugDrawStatus}" TextWrapping="Wrap" FontSize="11"
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+            <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsFieldCollect}"
+                       Text="{Binding FieldReadbackSummary}" TextWrapping="Wrap" FontSize="11"
+                       Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             <TextBlock Grid.Row="1" Margin="8,4" IsVisible="{Binding IsCpuSpriteDraw}"
                        Text="{Binding CpuSpriteDrawSummary}" TextWrapping="Wrap" FontSize="11"
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />

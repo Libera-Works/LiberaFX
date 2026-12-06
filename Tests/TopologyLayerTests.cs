@@ -18,7 +18,8 @@ public static class TopologyLayerTests
         VerifyWorkspace();
         VerifyParticles();
         VerifyDraftMigration();
-        Console.WriteLine("Topology: ◆ names, lowering, errors, migration of wired files, save/load, Add Node and particle Trail/Chain passed.");
+        VerifyGpuParticles();
+        Console.WriteLine("Topology: ◆ names, lowering, errors, migration of wired files, save/load, Add Node, particle Trail/Chain and GPU particle topologies passed.");
     }
 
     private static (GraphSnapshot Graph, GraphNodeSnapshot Draw, GraphNodeSnapshot List) Legacy()
@@ -181,6 +182,69 @@ public static class TopologyLayerTests
             "already lines");
     }
 
+    // W6-2: a GPU particle system as the Source; its program builds and draws the strips.
+    private static GraphSnapshot GpuParticles(GraphNodeSnapshot rule, uint capacity = 2048)
+    {
+        var sample = LiberaFx.Services.Samples.ParticleSamples.Create("GpuCurlTurbulence");
+        var system = sample.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
+        var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system);
+        state = state with { Program = state.Program with { Capacity = capacity } };
+        var nodes = sample.Nodes.Select(node => node.Id == system.Id
+            ? node with { Parameters = [.. (node.Parameters ?? []).Where(p => p.Id is not (TopologyLayer.ProducerParameter or LiberaFx.Services.Gpu.GpuParticleEditorService.ParameterId)),
+                Text(TopologyLayer.ProducerParameter, "Sparks"),
+                new NodeParameterSnapshot(LiberaFx.Services.Gpu.GpuParticleEditorService.ParameterId, "gpuState",
+                    JsonSerializer.SerializeToElement(state, LiberaFx.Services.Gpu.GpuParticleEditorService.Json))] }
+            : node).ToList();
+        var draw = Node(RibbonDrawSchema.DrawId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake"),
+            new NodeParameterSnapshot("additive", "bool", JsonSerializer.SerializeToElement(true)),
+            new NodeParameterSnapshot("width", "float", JsonSerializer.SerializeToElement(2.0)));
+        nodes.Add(draw);
+        var source = Node(TopologyLayer.SourceKind, Text(TopologyLayer.SourceParameter, "Sparks"));
+        var output = Node(TopologyLayer.OutputKind, Text(TopologyLayer.OutputParameter, "Wake"));
+        var layer = GraphNodeDefinition.Find(GraphLayers.TopologyKind)!;
+        nodes.Add(new GraphNodeSnapshot(Guid.NewGuid(), layer.Kind, layer.Name, 0, 0, layer.PortType, layer.PortCategory,
+            ChildGraph: new GraphSnapshot([source, rule, output],
+                [new(source.Id, rule.Id, TopologyLayer.DrawPort), new(rule.Id, output.Id, TopologyLayer.DrawPort)])));
+        return sample with { Nodes = nodes };
+    }
+
+    private static JsonElement GpuTopologyDraws(GraphSnapshot graph, out JsonElement renderNodes)
+    {
+        var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(graph));
+        using var scene = JsonDocument.Parse(package.RootRenderConfiguration.Length == 0 ? "{\"nodes\":[]}"u8.ToArray() : package.RootRenderConfiguration);
+        renderNodes = scene.RootElement.GetProperty("nodes").Clone();
+        using var programs = JsonDocument.Parse(package.RootGpuPrograms);
+        return programs.RootElement.GetProperty("programs")[0].GetProperty("unreal").GetProperty("topologyDraws").Clone();
+    }
+
+    private static void VerifyGpuParticles()
+    {
+        var trail = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(16)),
+            new NodeParameterSnapshot("maxAge", "float", JsonSerializer.SerializeToElement(0.5)));
+        var draws = GpuTopologyDraws(GpuParticles(trail), out var renderNodes);
+        Require(renderNodes.EnumerateArray().All(node => node.GetProperty("kind").GetString() != "ribbon"),
+            "A Ribbon Draw of GPU particles leaves the render configuration.");
+        var draw = draws.EnumerateArray().Single();
+        Require(draw.GetProperty("rule").GetString() == "trail" && draw.GetProperty("trailPoints").GetInt32() == 16 &&
+                draw.GetProperty("maxAge").GetDouble() == 0.5 && draw.GetProperty("additive").GetBoolean() &&
+                draw.GetProperty("width").GetDouble() == 2 && draw.GetProperty("texture").GetString() == "/Game/T_Ribbon" &&
+                draw.GetProperty("tailWidth").GetDouble() == 0 && draw.GetProperty("cameraFacing").GetBoolean(),
+            "The GPU program carries the Trail and the draw's settings.");
+        var chain = Node(TopologyLayer.ChainKind, new NodeParameterSnapshot("maxSegment", "float", JsonSerializer.SerializeToElement(1.5)));
+        draw = GpuTopologyDraws(GpuParticles(chain), out _).EnumerateArray().Single();
+        Require(draw.GetProperty("rule").GetString() == "chain" && draw.GetProperty("maxSegment").GetDouble() == 1.5, "A GPU Chain reaches the program.");
+        var radial = Node(TopologyLayer.RadialKind, new NodeParameterSnapshot("center", "vector3", JsonSerializer.SerializeToElement(new[] { 0.0, 2.0, 0.0 })));
+        draw = GpuTopologyDraws(GpuParticles(radial), out _).EnumerateArray().Single();
+        Require(draw.GetProperty("rule").GetString() == "radial" && draw.GetProperty("center")[1].GetDouble() == 2, "A GPU Radial reaches the program.");
+        var longTrail = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(64)));
+        Reject(() => EffectBinary.Compile(GpuParticles(longTrail, capacity: 65536)), "capacity × Trail points");
+        var gpu = GpuParticles(trail);
+        var ribbonDraw = gpu.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
+        var value = Node(GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.Float).TypeId.ToString());
+        Reject(() => EffectBinary.Compile(gpu with { Nodes = [.. gpu.Nodes, value], Connections = [.. gpu.Connections, new(value.Id, ribbonDraw.Id, "width")] }),
+            "must not be connected");
+    }
+
     private static void VerifyDraftMigration()
     {
         // An experimental CPU ribbon: a Trail draft on the system and a sprite renderer bound to it.
@@ -225,7 +289,7 @@ public static class TopologyLayerTests
         SpawnableGroupPackage.Compile(migrated);
     }
 
-    /// <summary>Unreal fixtures (Libra.Runtime.TopologyRibbon): the fountain alone, with a particle Trail and with a Chain.</summary>
+    /// <summary>Unreal fixtures (Libra.Runtime.TopologyRibbon / AkiraField / GpuTopology).</summary>
     public static void WriteFixtures(string directory)
     {
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
@@ -236,6 +300,10 @@ public static class TopologyLayerTests
         var chain = Node(TopologyLayer.ChainKind);
         foreach (var (name, graph) in new[] { ("plain", LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain")),
                      ("trail", Particles(trail)), ("chain", Particles(chain)) })
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        // W6-2 (Libra.Runtime.GpuTopology): GPU curl particles with a Trail, a Chain and a Radial built on the GPU.
+        var radial = Node(TopologyLayer.RadialKind);
+        foreach (var (name, graph) in new[] { ("gpu-trail", GpuParticles(trail)), ("gpu-chain", GpuParticles(chain)), ("gpu-radial", GpuParticles(radial)) })
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         // W4 (Libra.Runtime.AkiraField): the AkiraField sample, and the same effect without its Ribbon Draw.
         var akira = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");

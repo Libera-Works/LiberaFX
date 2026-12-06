@@ -31,5 +31,6 @@
   "Ribbon.Capacity": "最大点数",
   "Ribbon.MaxAge": "最大保持時間（秒）",
   "Ribbon.Topology": "トポロジー",
-  "Ribbon.SourceName": "ソース名"
+  "Ribbon.SourceName": "ソース名",
+  "Ribbon.Additive": "加算（GPU パーティクル）"
 }

@@ -809,6 +809,8 @@ static void AddLibraFluidPlaneRasterPass(FRDGBuilder& graph,
 #include "LibraGpuRibbonMaterialBindings.inc"
 #endif
 #include "LibraGpuRibbonPreviewShaders.inc"
+#include "LibraGpuTopology.inc"
+#include "LibraGpuFieldReadback.inc"
 
 namespace
 {
@@ -1317,6 +1319,10 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
     TArray<FLibraGpuKernelPacket> Kernels;
     TArray<FLibraGpuFlowStep> Flow;
     TArray<FLibraGpuRenderTexture> Textures;
+    // W6-2: Ribbon Draws of this program's particles, built on the GPU after each step.
+    TArray<FLibraGpuTopology> Topologies;
+    // W6-3: World Field source through GPU readback; null when the program is not one.
+    TUniquePtr<FLibraGpuFieldReadback> FieldReadback;
     bool bCanonicalSimulation = false;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
     // Effect world space for Render Graphs. Without a basis (standalone use) effect space is Unreal world space.
@@ -2226,6 +2232,12 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
             graph.SetBufferAccessFinal(frameSelector, ERHIAccess::SRVMask);
             graph.SetBufferAccessFinal(executionTrace, ERHIAccess::SRVMask);
         }
+        if (!copySource && !preview)
+        {
+            for (auto& topology : Topologies)
+                AddLibraGpuTopologyBuildPasses(graph, topology, particles, Capacity, frame.Time, *ProfileName);
+            if (FieldReadback) FieldReadback->AddPasses(commandList, graph, particles, Capacity, *ProfileName);
+        }
         if (resourceOwner->PhysicalBudget || resourceOwner->bBuildRibbon)
         {
             const auto completion=RHICreateGPUFence(TEXT("LibraGpu.RibbonProducerAndSourceRead"));
@@ -2565,6 +2577,14 @@ public:
                                            *State->ProfileName, step.BillboardBlend, State->RenderView(view, step),
                                            State->SpriteBuffer(graph, step),
                                            step.bSpriteAnimation ? step.SpritePartCount : 1, step.bSpriteAnimation, consumer);
+        }
+        if (particles && consumer->Selector == 0)
+        {
+            // W6-2: Ribbon Draws of these particles, from the points the last step built.
+            static const FLibraGpuFlowStep topologyStep{};
+            for (const auto& topology : State->Topologies)
+                AddLibraGpuTopologyDrawPass(graph, view, topology, State->RenderView(view, topologyStep),
+                    output.Texture, output.ViewRect, *State->ProfileName);
         }
         if (State->bFluid2D && State->bFluidVisible && State->FluidOutput)
         {
@@ -3016,6 +3036,17 @@ bool ULibraGpuEffectRuntime::ResetEffect()
         }
         for (const auto& kernel : state->Kernels)
             state->MaximumRegisters = FMath::Max(state->MaximumRegisters, ComponentPacketWord(kernel.Bytes, 16));
+        for (const auto& draw : Effect->GetTopologyDraws())
+        {
+            auto& topology = state->Topologies.AddDefaulted_GetRef();
+            topology.Draw = draw;
+            if (draw.Texture) topology.Texture = draw.Texture->TextureReference.TextureReferenceRHI;
+        }
+        if (Effect->GetFieldSource().IsSource())
+        {
+            state->FieldReadback = MakeUnique<FLibraGpuFieldReadback>();
+            state->FieldReadback->Source = Effect->GetFieldSource();
+        }
     }
     if (State)
     {
@@ -3316,6 +3347,69 @@ bool ULibraGpuEffectRuntime::ReadParticlesForTest(int32 count, TArray<uint8>& by
     });
     FlushRenderingCommands();
     if (!copied) { bytes.Reset(); report = TEXT("GPU particle readback was not available."); }
+    return copied;
+}
+
+#endif
+
+const FLibraGpuFieldSource* ULibraGpuEffectRuntime::GetFieldSource() const
+{
+    return State && State->FieldReadback ? &State->FieldReadback->Source : nullptr;
+}
+
+void ULibraGpuEffectRuntime::SetFieldReduceEnabled(bool enabled)
+{
+    if (State && State->FieldReadback) State->FieldReadback->bEnabled.store(enabled);
+}
+
+bool ULibraGpuEffectRuntime::ConsumeFieldPoints(TArray<double>& points, TArray<uint64>& ids, int32& latencySteps)
+{
+    return State && State->FieldReadback && State->FieldReadback->Consume(points, ids, latencySteps);
+}
+
+#if !UE_BUILD_SHIPPING
+int32 ULibraGpuEffectRuntime::GetTopologyCount() const
+{
+    return State ? State->Topologies.Num() : 0;
+}
+
+bool ULibraGpuEffectRuntime::ReadTopologyForTest(int32 index, int32 pointCount, TArray<uint32>& counters,
+    TArray<FVector4f>& points, FString& report)
+{
+    counters.Reset();
+    points.Reset();
+    if (!State || GUsingNullRHI || !State->Topologies.IsValidIndex(index))
+    {
+        report = TEXT("No playing GPU instance with that topology.");
+        return false;
+    }
+    auto state = State;
+    counters.SetNumZeroed(8);
+    auto copied = false;
+    ENQUEUE_RENDER_COMMAND(LibraGpuTestTopologyReadback)([state, index, pointCount, &counters, &points, &copied](FRHICommandListImmediate& commandList)
+    {
+        const auto& topology = state->Topologies[index];
+        if (!topology.Counters || !topology.Points) return;
+        const auto floats = FMath::Clamp(pointCount, 0, int32(topology.Points->Desc.NumElements / 3)) * 3;
+        FRHIGPUBufferReadback counterReadback(TEXT("LibraGpu.TestTopologyCounters"));
+        FRHIGPUBufferReadback pointReadback(TEXT("LibraGpu.TestTopologyPoints"));
+        FRDGBuilder graph(commandList);
+        AddEnqueueCopyPass(graph, &counterReadback, graph.RegisterExternalBuffer(topology.Counters), 32);
+        if (floats) AddEnqueueCopyPass(graph, &pointReadback, graph.RegisterExternalBuffer(topology.Points), floats * 16);
+        graph.Execute();
+        if (!WaitForLibraGpuReadback(commandList, counterReadback) || (floats && !WaitForLibraGpuReadback(commandList, pointReadback))) return;
+        if (const auto* data = counterReadback.Lock(32)) FMemory::Memcpy(counters.GetData(), data, 32);
+        counterReadback.Unlock();
+        if (floats)
+        {
+            points.SetNumZeroed(floats);
+            if (const auto* data = pointReadback.Lock(floats * 16)) FMemory::Memcpy(points.GetData(), data, floats * 16);
+            pointReadback.Unlock();
+        }
+        copied = true;
+    });
+    FlushRenderingCommands();
+    if (!copied) report = TEXT("GPU topology readback was not available.");
     return copied;
 }
 

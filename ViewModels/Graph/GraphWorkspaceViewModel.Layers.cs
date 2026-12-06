@@ -132,6 +132,20 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(EffectTags));
     }
 
+    // W6-3: the "GPU 読み戻し" badge of a Collect Libra Particles node (world-layers.md §11).
+    public string FieldReadbackSummary(GraphNodeViewModel node)
+    {
+        var collector = new GraphNodeSnapshot(node.Id, node.BaseDefinition.Kind, node.Name, 0, 0, node.BaseDefinition.PortType,
+            node.BaseDefinition.PortCategory, Parameters: node.Parameters);
+        var systems = LiberaFx.Services.Gpu.GpuFieldReadback.Sources(_document._rootSnapshot, collector).Count;
+        var kilobytes = Math.Round(LiberaFx.Services.Gpu.GpuFieldReadback.TransferBytes / 1024.0 * Math.Max(systems, 1), 1);
+        return systems == 0
+            ? LiberaFx.Services.Settings.LocalizationService.Shared.Get("Field.Readback.Hint", LiberaFx.Services.Gpu.GpuFieldReadback.MinimumLatencyFrames,
+                LiberaFx.Services.Gpu.GpuFieldReadback.MaximumLatencyFrames, kilobytes)
+            : LiberaFx.Services.Settings.LocalizationService.Shared.Get("Field.Readback.Badge", LiberaFx.Services.Gpu.GpuFieldReadback.MinimumLatencyFrames,
+                LiberaFx.Services.Gpu.GpuFieldReadback.MaximumLatencyFrames, kilobytes, systems);
+    }
+
     public IReadOnlyList<string> NodeTags(Guid nodeId) =>
         GraphLayers.ReadTags(Nodes.FirstOrDefault(node => node.Id == nodeId) is { } node
             ? new GraphNodeSnapshot(node.Id, node.BaseDefinition.Kind, node.Name, 0, 0, node.BaseDefinition.PortType,

@@ -17,6 +17,8 @@ public static partial class PortableSource
     public const string Splat4 = "LIBRA_SPLAT4";           // LIBRA_SPLAT4(scalar) -> float4
     public const string Transform = "LIBRA_TRANSFORM";     // LIBRA_TRANSFORM(MatrixConstant, float4 v): the matrix applied to column vector v
     public const string Count = "LIBRA_COUNT";             // LIBRA_COUNT(BufferResource) -> uint element count
+    public const string AtomicAdd = "LIBRA_ATOMIC_ADD";    // LIBRA_ATOMIC_ADD(RwBuffer of uint, index, value) -> the value before the add
+    public const string AtomicCompareExchange = "LIBRA_ATOMIC_COMPARE_EXCHANGE"; // (RwBuffer of uint, index, compare, value) -> the value before; stores value only if it was compare
     public const string Discard = "LIBRA_DISCARD";         // LIBRA_DISCARD; in pixel code
     public const string Insert = "LIBRA_INSERT";           // LIBRA_INSERT(name) on its own line
     public const string Declarations = "LIBRA_DECLARATIONS"; // resource declarations go here (default: top)
@@ -40,6 +42,8 @@ public static partial class PortableSource
         (new(@"\bgl_\w+"), "GLSL built-ins belong to the backend's entry point"),
         (new(@"\b(input|output|sample|filter|common|partition|active|half|fixed|superp|union|enum|typedef|template|this|goto|inline|noinline|public|extern|external|interface|long|short|unsigned|cast|sizeof|namespace|using|precise|smooth|flat|varying|attribute|coherent|volatile|restrict|resource|buffer|shared|subroutine|patch|centroid|noperspective|invariant|lowp|mediump|highp|precision|uniform|instance|global|hint_\w+|source_color|render_mode|shader_type)\b"),
             "reserved word in GLSL or the Godot shading language"),
+        (new(@"\b(point|line|lineadj|triangle|triangleadj|vector|matrix|string|technique|pass|register|packoffset|groupshared|snorm|unorm|nointerpolation|linear)\b"),
+            "reserved word in HLSL"),
     ];
 
     /// <summary>Portable-language violations, one message per line.</summary>

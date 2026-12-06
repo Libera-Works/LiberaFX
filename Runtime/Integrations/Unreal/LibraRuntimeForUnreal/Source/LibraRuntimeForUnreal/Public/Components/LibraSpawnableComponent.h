@@ -275,6 +275,10 @@ public:
     // W6-1: the scope's World Field bindings packed for GPU particles; empty when none read a Field.
     // Valid until the next native advance.
     ELibraRuntimeResult ReadWorldFieldGpuData(FGuid containerId, int64 instanceId, const uint32*& words, int32& count) const;
+    // W6-3: GPU particle system `source` as a World Field source (points: effect-space xyz triples,
+    // one id each). Empty tags remove it. Whether a Field took it in the last native advance.
+    ELibraRuntimeResult SetGpuFieldSource(uint32 source, const TArray<FString>& tags, const TArray<double>& points, const TArray<uint64>& ids);
+    bool IsGpuFieldSourceCollected(uint32 source) const;
     ELibraRuntimeResult ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const;
     // Render Graph inputs (simulation space); custom receives customStride slots per particle.

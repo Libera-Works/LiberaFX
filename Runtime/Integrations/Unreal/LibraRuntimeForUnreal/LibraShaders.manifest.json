@@ -5,6 +5,255 @@
   "backend": "unreal",
   "shaders": [
     {
+      "module": "gpu-field-reduce",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LibraGpuFieldReduce.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LibraGpuFieldReduceParticles",
+          "slot": -1
+        },
+        {
+          "name": "Cells",
+          "engineName": "LibraGpuFieldReduceCells",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LibraGpuFieldReduceCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SlotCount",
+          "engineName": "LibraGpuFieldReduceSlotCount",
+          "slot": -1
+        },
+        {
+          "name": "Cell",
+          "engineName": "LibraGpuFieldReduceCell",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology-draw",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Shaders/Private/LibraGpuTopologyDraw.usf",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "LibraGpuTopologyDrawPoints",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "LibraGpuTopologyDrawSegments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "LibraGpuTopologyDrawCounters",
+          "slot": -1
+        },
+        {
+          "name": "Texture",
+          "engineName": "LibraGpuTopologyDrawTexture",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "LibraGpuTopologyDrawLinear",
+          "slot": -1
+        },
+        {
+          "name": "SimToHost",
+          "engineName": "LibraGpuTopologyDrawSimToHost",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "LibraGpuTopologyDrawViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "LibraGpuTopologyDrawPreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "LibraGpuTopologyDrawCamera",
+          "slot": -1
+        },
+        {
+          "name": "Up",
+          "engineName": "LibraGpuTopologyDrawUp",
+          "slot": -1
+        },
+        {
+          "name": "Facing",
+          "engineName": "LibraGpuTopologyDrawFacing",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "LibraGpuTopologyDrawPlanes",
+          "slot": -1
+        },
+        {
+          "name": "Subdivisions",
+          "engineName": "LibraGpuTopologyDrawSubdivisions",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "LibraGpuTopologyDrawSegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "WidthToHost",
+          "engineName": "LibraGpuTopologyDrawWidthToHost",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LibraGpuTopologyBuild.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LibraGpuTopologyParticles",
+          "slot": -1
+        },
+        {
+          "name": "History",
+          "engineName": "LibraGpuTopologyHistory",
+          "slot": -1
+        },
+        {
+          "name": "Meta",
+          "engineName": "LibraGpuTopologyMeta",
+          "slot": -1
+        },
+        {
+          "name": "Points",
+          "engineName": "LibraGpuTopologyPoints",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "LibraGpuTopologySegments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "LibraGpuTopologyCounters",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LibraGpuTopologyCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Rule",
+          "engineName": "LibraGpuTopologyRule",
+          "slot": -1
+        },
+        {
+          "name": "TrailPoints",
+          "engineName": "LibraGpuTopologyTrailPoints",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "LibraGpuTopologyPointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "LibraGpuTopologySegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Subdivisions",
+          "engineName": "LibraGpuTopologySubdivisions",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "LibraGpuTopologyPlanes",
+          "slot": -1
+        },
+        {
+          "name": "UvRepeat",
+          "engineName": "LibraGpuTopologyUvRepeat",
+          "slot": -1
+        },
+        {
+          "name": "Reset",
+          "engineName": "LibraGpuTopologyReset",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "LibraGpuTopologyTime",
+          "slot": -1
+        },
+        {
+          "name": "MaxAge",
+          "engineName": "LibraGpuTopologyMaxAge",
+          "slot": -1
+        },
+        {
+          "name": "MinDistance",
+          "engineName": "LibraGpuTopologyMinDistance",
+          "slot": -1
+        },
+        {
+          "name": "MaxSegment",
+          "engineName": "LibraGpuTopologyMaxSegment",
+          "slot": -1
+        },
+        {
+          "name": "TailWidth",
+          "engineName": "LibraGpuTopologyTailWidth",
+          "slot": -1
+        },
+        {
+          "name": "TailAlpha",
+          "engineName": "LibraGpuTopologyTailAlpha",
+          "slot": -1
+        },
+        {
+          "name": "WidthScale",
+          "engineName": "LibraGpuTopologyWidthScale",
+          "slot": -1
+        },
+        {
+          "name": "RepeatLength",
+          "engineName": "LibraGpuTopologyRepeatLength",
+          "slot": -1
+        },
+        {
+          "name": "Tint",
+          "engineName": "LibraGpuTopologyTint",
+          "slot": -1
+        },
+        {
+          "name": "Center",
+          "engineName": "LibraGpuTopologyCenter",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "procedural",
       "moduleVersion": 1,
       "profile": "compute",

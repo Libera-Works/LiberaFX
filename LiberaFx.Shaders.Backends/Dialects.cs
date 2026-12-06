@@ -8,6 +8,11 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
     // Unreal uploads matrices for row vectors (v * M); Unity for column vectors (M * v).
     public override string Transform(string matrix, string vector) => rowVectors ? $"mul({vector},{matrix})" : $"mul({matrix},{vector})";
     public override string Count(ShaderModule module, ShaderResource resource) => $"LibraCount_{ResourceName(module, resource)}()";
+    // InterlockedAdd is a statement with an out parameter; a helper makes it an expression like GLSL's atomicAdd.
+    public override string AtomicAdd(ShaderModule module, ShaderResource resource, string index, string value) =>
+        $"LibraAtomicAdd_{ResourceName(module, resource)}({index},{value})";
+    public override string AtomicCompareExchange(ShaderModule module, ShaderResource resource, string index, string compare, string value) =>
+        $"LibraAtomicCompareExchange_{ResourceName(module, resource)}({index},{compare},{value})";
     public override string Discard(ShaderStage stage) => "discard";
     public override string ResourceName(ShaderModule module, ShaderResource resource) => resource.BindingName ?? name(module, resource.Name);
     public override string ConstantName(ShaderModule module, ShaderConstant constant) => name(module, constant.Name);
@@ -51,6 +56,12 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
         {
             var engine = ResourceName(module, resource);
             output.Append($"uint LibraCount_{engine}() {{ uint count, stride; {engine}.GetDimensions(count, stride); return count; }}\n");
+        }
+        foreach (var resource in module.Resources.Where(item => usage.Atomic.Contains(item.Name)))
+        {
+            var engine = ResourceName(module, resource);
+            output.Append($"uint LibraAtomicAdd_{engine}(uint index, uint value) {{ uint original; InterlockedAdd({engine}[index], value, original); return original; }}\n");
+            output.Append($"uint LibraAtomicCompareExchange_{engine}(uint index, uint compare, uint value) {{ uint original; InterlockedCompareExchange({engine}[index], compare, value, original); return original; }}\n");
         }
         return bindings;
     }
@@ -108,6 +119,10 @@ internal sealed class GlslDialect(bool material) : ShaderDialect
     public override string Splat4(string value) => $"vec4({value})";
     public override string Transform(string matrix, string vector) => $"({matrix}*{vector})";
     public override string Count(ShaderModule module, ShaderResource resource) => $"uint({ResourceName(module, resource)}.length())";
+    public override string AtomicAdd(ShaderModule module, ShaderResource resource, string index, string value) =>
+        $"atomicAdd({ResourceName(module, resource)}[{index}],{value})";
+    public override string AtomicCompareExchange(ShaderModule module, ShaderResource resource, string index, string compare, string value) =>
+        $"atomicCompSwap({ResourceName(module, resource)}[{index}],{compare},{value})";
     // A vertex stage still compiles the (unused) pixel functions; discard is only legal in fragment shaders.
     public override string Discard(ShaderStage stage) => stage == ShaderStage.Vertex ? "" : "discard";
     public override string Unroll => "";

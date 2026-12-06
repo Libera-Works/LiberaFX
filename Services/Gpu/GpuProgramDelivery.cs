@@ -17,6 +17,21 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<object>? Textures = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<object>? Inputs = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GpuRenderProgram? RenderGraph = null);
+/// <summary>
+/// A Ribbon Draw of this program's particles (world-layers.md W6-2): the program builds the
+/// Trail / Chain / Radial strips from its particle buffer on the GPU and draws them with its fixed
+/// shader. Width is the particle's Size.x × Width; SizeScale converts it like the sprite renderer.
+/// </summary>
+public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, double MaxAge, double MaxSegment,
+    double TailWidth, double TailAlpha, double MinDistance, int Subdivisions, double[] Center,
+    double Width, double[] Tint, bool CameraFacing, bool CrossRibbon, double[] Up, bool Repeat, double RepeatLength,
+    bool Additive, string Texture, double SizeScale);
+/// <summary>
+/// W6-3: this program's particles are a World Field source with these tags. The engine reduces them
+/// on the GPU to a hash table of Slots coarse cells (Cell in simulation units) and reads it back
+/// asynchronously while a Collect Libra Particles Field takes the tags (see GpuFieldReadback).
+/// </summary>
+public sealed record GpuFieldSource(IReadOnlyList<string> Tags, double Cell, int Slots);
 public sealed record GpuProgramDelivery(
     long ProgramSequence, Guid NodeId, string CanonicalJson, GpuExportMetadata Metadata,
     string ShaderSource, IReadOnlyList<GpuKernelPacket> RegisterKernels,
@@ -25,6 +40,12 @@ public sealed record GpuProgramDelivery(
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyDictionary<string, GeneratedGpuResourceReference>? GeneratedResources { get; init; }
+    /// <summary>W6-2: Ribbon Draws of this program's particles (Unreal; Unity and Godot in W8).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<GpuTopologyDraw>? TopologyDraws { get; init; }
+    /// <summary>W6-3: World Field source through GPU readback (Unreal; Unity and Godot in W8).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuFieldSource? FieldSource { get; init; }
 }
 public sealed record GpuExecutableProgram(Guid NodeId, GpuProgramDelivery Unreal,
     string UnityMetadataJson, string UnityShaderSource);
@@ -268,6 +289,12 @@ public static class GpuProgramDeliveryService
             throw new InvalidDataException("Invalid GPU Ribbon prototype identity or digest.");
         var states = containers.Where(node => !ribbonIds.Contains(node.Id))
             .Select(node => (Node: node, State: StateForDelivery(graph, node))).ToArray();
+        // W6-2: Ribbon Draws of GPU particles, by system. Lower put each next to its system.
+        var topologyDraws = ScopeNodes(graph).Where(RibbonDrawSchema.IsGpuTopology)
+            .GroupBy(draw => TopologyLayer.ParticleRoute.Decode(draw)!.System).ToDictionary(group => group.Key, group => group.ToArray());
+        foreach (var system in topologyDraws.Keys)
+            if (!states.Any(item => item.Node.Id == system && item.State.Fluid2D is null))
+                throw new InvalidDataException($"Ribbon Draw '{topologyDraws[system][0].Name}' draws GPU particles of a system that is not in this scope.");
         ulong ownedBytes = 0;
         foreach (var node in ribbonNodes)
         {
@@ -286,6 +313,9 @@ public static class GpuProgramDeliveryService
                 var registers = compiled.RegisterKernels.Select(kernel => kernel.RegisterCount).DefaultIfEmpty().Max();
                 ownedBytes += compiled.ParticleBufferBytes + (ulong)compiled.Capacity * registers * 16 +
                     (ulong)compiled.RegisterKernels.Sum(kernel => 64L * (1 + kernel.Instructions.Count));
+                foreach (var draw in topologyDraws.GetValueOrDefault(item.Node.Id) ?? [])
+                    ownedBytes += GpuTopologyBytes(TopologyLayer.ParticleRoute.Decode(draw)!, compiled.Capacity);
+                if (GpuFieldReadback.Tags(item.Node).Count != 0) ownedBytes += GpuFieldReadback.OwnedBytes;
             }
         }
         if (ownedBytes > 256UL * 1024 * 1024)
@@ -336,6 +366,23 @@ public static class GpuProgramDeliveryService
                 ? ReadMaterialBindings(materialSource, resources, flatNodes, flatIncoming) : null;
             var unreal = CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence, ShaderFormat.Usf,
                 proceduralTexture, proceduralMaterial, drawMaterials, node.Parameters);
+            if (topologyDraws.TryGetValue(node.Id, out var draws))
+            {
+                if (draws.Length > 8) throw new InvalidDataException($"GPU node '{node.Id:D}' supports at most 8 Ribbon Draws of its particles.");
+                RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
+                var sizeScale = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite)
+                    .Select(flow => state.RendererSettings.GetValueOrDefault(flow.Id)?.SizeScale).FirstOrDefault(scale => scale is not null)
+                    ?? new GpuRendererSettings().SizeScale;
+                unreal = unreal with
+                {
+                    TopologyDraws = draws.Select(draw => RibbonDrawSchema.CreateGpuTopologyDraw(draw, flatIncoming, resources, sizeScale)).ToArray()
+                };
+            }
+            if (GpuFieldReadback.Tags(node) is { Count: > 0 } fieldTags)
+            {
+                RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
+                unreal = unreal with { FieldSource = new GpuFieldSource(fieldTags, GpuFieldReadback.Cell(node), GpuFieldReadback.Slots) };
+            }
             var unityShader = compiled.EmitUnityCompute();
             var dynamicRate = flatIncoming[node.Id].Any(edge => edge.TargetPortId == "spawnRate");
             GpuExportMetadata Metadata(ShaderFormat format)
@@ -359,6 +406,14 @@ public static class GpuProgramDeliveryService
             GeneratedDrawBindings = drawBindings.Count == 0 ? null : drawBindings,
             RibbonPrograms = ribbons.Length == 0 ? null : ribbons
         }, PayloadJson);
+    }
+
+    // Trail history (3 float4 per point), points (3 float4 each), segments and counters.
+    private static ulong GpuTopologyBytes(TopologyLayer.ParticleRoute route, uint capacity)
+    {
+        var points = route.Rule switch { "trail" => (ulong)capacity * (ulong)(route.TrailPoints + 1), "radial" => 2UL * capacity, _ => capacity };
+        var history = route.Rule == "trail" ? (ulong)capacity * (ulong)route.TrailPoints * 48 + (ulong)capacity * 16 : 16;
+        return history + points * 48 + points * 4 + 64;
     }
 
     private static bool IsSha256(string? value) => value is { Length: 64 } &&

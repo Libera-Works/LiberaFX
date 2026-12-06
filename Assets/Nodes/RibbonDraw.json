@@ -27,6 +27,7 @@
     { "id": "crossRibbon", "name": "Cross ribbon (2 planes)", "displayNameKey": "Ribbon.CrossRibbon", "type": "bool", "defaultValue": false },
     { "id": "up", "name": "Fixed up", "displayNameKey": "Ribbon.Up", "type": "vector3", "defaultValue": [0, 1, 0] },
     { "id": "repeat", "name": "Repeat UV", "displayNameKey": "Ribbon.Repeat", "type": "bool", "defaultValue": false },
-    { "id": "repeatLength", "name": "Repeat length", "displayNameKey": "Ribbon.RepeatLength", "type": "float", "defaultValue": 1 }
+    { "id": "repeatLength", "name": "Repeat length", "displayNameKey": "Ribbon.RepeatLength", "type": "float", "defaultValue": 1 },
+    { "id": "additive", "name": "Additive (GPU particles)", "displayNameKey": "Ribbon.Additive", "type": "bool", "defaultValue": false }
   ]
 }

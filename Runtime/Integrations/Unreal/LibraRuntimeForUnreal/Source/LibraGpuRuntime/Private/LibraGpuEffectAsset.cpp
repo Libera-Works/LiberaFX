@@ -678,6 +678,122 @@ ULibraGpuEffectAsset* ULibraGpuEffectAsset::CreateInMemory(UObject* outer, const
     return asset;
 }
 
+// W6-3: World Field source through GPU readback (GpuProgramDelivery.FieldSource).
+static bool ReadGpuFieldSource(const TSharedPtr<FJsonObject>& root, FLibraGpuFieldSource& output, FString& error)
+{
+    output = FLibraGpuFieldSource{};
+    if (!root->HasField(TEXT("fieldSource"))) return true;
+    const TSharedPtr<FJsonObject>* object = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* tags = nullptr;
+    auto cell = 0.0, slots = 0.0;
+    if (!root->TryGetObjectField(TEXT("fieldSource"), object) || !(*object)->TryGetArrayField(TEXT("tags"), tags) ||
+        tags->IsEmpty() || tags->Num() > 64 || !(*object)->TryGetNumberField(TEXT("cell"), cell) || !FMath::IsFinite(cell) ||
+        cell < 1e-3 || cell > 1e4 || !(*object)->TryGetNumberField(TEXT("slots"), slots) || slots != 1024)
+    {
+        error = TEXT("Invalid GPU Field source: 1 to 64 tags, a cell of 0.001 to 10000 and 1024 slots.");
+        return false;
+    }
+    for (const auto& tag : *tags)
+    {
+        auto text = FString{};
+        if (!tag.IsValid() || !tag->TryGetString(text) || text.IsEmpty() || text.Len() > 256)
+        {
+            error = TEXT("Invalid GPU Field source tag.");
+            return false;
+        }
+        output.Tags.Add(MoveTemp(text));
+    }
+    output.Cell = float(cell);
+    output.Slots = int32(slots);
+    return true;
+}
+
+// W6-2: Ribbon Draws of this program's particles (GpuProgramDelivery.TopologyDraws).
+static bool ReadGpuTopologyDraws(const TSharedPtr<FJsonObject>& root, int32 capacity,
+    TArray<FLibraGpuTopologyDraw>& output, FString& error)
+{
+    output.Reset();
+    const TArray<TSharedPtr<FJsonValue>>* draws = nullptr;
+    if (!root->HasField(TEXT("topologyDraws"))) return true;
+    if (!root->TryGetArrayField(TEXT("topologyDraws"), draws) || draws->Num() > 8)
+    {
+        error = TEXT("Invalid GPU topology draws: at most 8 per program.");
+        return false;
+    }
+    const auto number = [](const TSharedPtr<FJsonObject>& object, const TCHAR* name, double minimum, double maximum, float& value)
+    {
+        auto parsed = 0.0;
+        if (!object->TryGetNumberField(name, parsed) || !FMath::IsFinite(parsed) || parsed < minimum || parsed > maximum) return false;
+        value = float(parsed);
+        return true;
+    };
+    const auto vector = [](const TSharedPtr<FJsonObject>& object, const TCHAR* name, int32 width, float* values)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* items = nullptr;
+        if (!object->TryGetArrayField(name, items) || items->Num() != width) return false;
+        for (auto index = 0; index < width; ++index)
+        {
+            auto parsed = 0.0;
+            if (!(*items)[index].IsValid() || !(*items)[index]->TryGetNumber(parsed) || !FMath::IsFinite(parsed) || FMath::Abs(parsed) > 3.0e38) return false;
+            values[index] = float(parsed);
+        }
+        return true;
+    };
+    for (const auto& value : *draws)
+    {
+        const auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
+        auto draw = FLibraGpuTopologyDraw{};
+        auto id = FString{}, rule = FString{}, texture = FString{};
+        auto trailPoints = 0.0, subdivisions = 0.0;
+        float center[3]{}, tint[4]{}, up[3]{};
+        if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, draw.NodeId) || !draw.NodeId.IsValid() ||
+            !object->TryGetStringField(TEXT("rule"), rule) || (rule != TEXT("chain") && rule != TEXT("trail") && rule != TEXT("radial")) ||
+            !object->TryGetNumberField(TEXT("trailPoints"), trailPoints) || !object->TryGetNumberField(TEXT("subdivisions"), subdivisions) ||
+            subdivisions < 1 || subdivisions > 16 || FMath::FloorToDouble(subdivisions) != subdivisions ||
+            !number(object, TEXT("maxAge"), 0, 1e6, draw.MaxAge) || !number(object, TEXT("maxSegment"), 0, 1e15, draw.MaxSegment) ||
+            !number(object, TEXT("tailWidth"), 0, 1e6, draw.TailWidth) || !number(object, TEXT("tailAlpha"), 0, 1, draw.TailAlpha) ||
+            !number(object, TEXT("minDistance"), 0, 1e6, draw.MinDistance) || !number(object, TEXT("width"), 0, 1e6, draw.Width) ||
+            !number(object, TEXT("repeatLength"), 0, 1e15, draw.RepeatLength) || !number(object, TEXT("sizeScale"), 1e-6, 10000, draw.SizeScale) ||
+            !vector(object, TEXT("center"), 3, center) || !vector(object, TEXT("tint"), 4, tint) || !vector(object, TEXT("up"), 3, up) ||
+            !object->TryGetBoolField(TEXT("cameraFacing"), draw.bCameraFacing) || !object->TryGetBoolField(TEXT("crossRibbon"), draw.bCrossRibbon) ||
+            !object->TryGetBoolField(TEXT("repeat"), draw.bRepeat) || !object->TryGetBoolField(TEXT("additive"), draw.bAdditive) ||
+            !object->TryGetStringField(TEXT("texture"), texture) || (draw.bRepeat && draw.RepeatLength <= 0))
+        {
+            error = TEXT("Invalid GPU topology draw.");
+            return false;
+        }
+        draw.Rule = rule == TEXT("trail") ? 1u : rule == TEXT("radial") ? 2u : 0u;
+        draw.TrailPoints = uint32(trailPoints);
+        draw.Subdivisions = uint32(subdivisions);
+        if ((draw.Rule == 1 && (trailPoints < 2 || trailPoints > 4096 || FMath::FloorToDouble(trailPoints) != trailPoints || draw.MaxAge <= 0 ||
+                uint64(capacity) * uint64(draw.TrailPoints) > 2ull * 1024 * 1024)) ||
+            (draw.Rule != 1 && trailPoints != 0) || capacity < 1 || capacity > 65536)
+        {
+            error = TEXT("GPU topology draw exceeds its limits (capacity 1..65536, trail 2..4096 points, capacity x points <= 2Mi).");
+            return false;
+        }
+        draw.Center = FVector3f(center[0], center[1], center[2]);
+        draw.Tint = FLinearColor(tint[0], tint[1], tint[2], tint[3]);
+        draw.Up = FVector3f(up[0], up[1], up[2]);
+        if (texture != TEXT("builtin:white"))
+        {
+            if (texture.StartsWith(TEXT("builtin:")) || !FSoftObjectPath(texture).IsValid())
+            {
+                error = FString::Printf(TEXT("Invalid GPU topology texture '%s'."), *texture);
+                return false;
+            }
+            draw.Texture = LoadObject<UTexture2D>(nullptr, *texture);
+            if (!draw.Texture)
+            {
+                error = FString::Printf(TEXT("GPU topology texture not found or wrong type: %s"), *texture);
+                return false;
+            }
+        }
+        output.Add(MoveTemp(draw));
+    }
+    return true;
+}
+
 bool ULibraGpuEffectAsset::ImportBundle(const FString& json, FString& error)
 {
     return ImportBundleInternal(json, nullptr, error);
@@ -1528,7 +1644,23 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json,
         error = TEXT("Private LFGD requires exactly two referenced kernels and one root Ribbon, without texture/field resources.");
         return false;
     }
+    TArray<FLibraGpuTopologyDraw> newTopologyDraws;
+    if (!ReadGpuTopologyDraws(root, newCapacity, newTopologyDraws, error)) return false;
+    if (ribbon && !newTopologyDraws.IsEmpty())
+    {
+        error = TEXT("Private Ribbon carriers cannot also carry GPU topology draws.");
+        return false;
+    }
+    FLibraGpuFieldSource newFieldSource;
+    if (!ReadGpuFieldSource(root, newFieldSource, error)) return false;
+    if (ribbon && newFieldSource.IsSource())
+    {
+        error = TEXT("Private Ribbon carriers cannot also be GPU Field sources.");
+        return false;
+    }
     Capacity = newCapacity;
+    TopologyDraws = MoveTemp(newTopologyDraws);
+    FieldSource = MoveTemp(newFieldSource);
     AuthoredSpawnRate = static_cast<float>(newSpawnRate);
     bDynamicSpawnRate = dynamicSpawnRate;
     CanonicalJson = MoveTemp(canonical);

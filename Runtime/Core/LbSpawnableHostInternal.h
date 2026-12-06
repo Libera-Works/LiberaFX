@@ -16,6 +16,7 @@
 #include <memory>
 #include <new>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace liberafx::spawnable_host_detail {
@@ -307,6 +308,16 @@ struct SpawnableHost::Impl final {
   std::array<double, 16> worldMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
   // World Field frame for a host advanced on its own (only itself in it).
   std::unique_ptr<world_field::Frame> selfFieldFrame;
+  // W6-3: GPU particle systems as Field sources. The engine reduces each system on the
+  // GPU and hands the representative points (effect space) back a few frames late.
+  struct GpuFieldSource {
+    std::uint32_t source = 0;
+    std::vector<std::string> tags;
+    std::vector<double> points;
+    std::vector<std::uint64_t> ids;
+    bool collected = false; // a Collect Libra Particles definition took it in the last bind
+  };
+  std::vector<std::unique_ptr<GpuFieldSource>> gpuFieldSources;
   double frameDelta = 0;
   double realElapsed = 0, effectElapsed = 0, realFrameDelta = 0, timeScale = 1;
   auto realTimeAt(double effectAt) const noexcept -> double {

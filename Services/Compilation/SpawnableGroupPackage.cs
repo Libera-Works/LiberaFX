@@ -111,6 +111,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             graph = gpuBound;
             options = (options ?? VfxCompileOptions.Distribution) with { WorldFields = gpuTable };
         }
+        // Tagged GPU particle systems become World Field sources through GPU readback (W6-3).
+        graph = GpuFieldReadback.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
         graph = GraphLayers.StripLayers(TopologyLayer.Lower(graph));
         // Older programmatic callers may still pass the retired Burst pins.
         if (HasLegacyBurst(graph)) graph = ParticleEmission.Migrate(graph);

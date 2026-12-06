@@ -42,6 +42,7 @@ internal static class WorldFieldTests
         Expect(() => WorldFieldTable.Extract(WithField(crystal, Field("WorldFieldCollectParticles", "Untagged", []))), "choose at least one tag");
         Expect(() => WorldFieldTable.Extract(WithField(crystal, Field("WorldFieldCollectParticles", "Ki", ["Ki"]))), "unique");
         GpuReads();
+        GpuSources();
 
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
@@ -263,6 +264,42 @@ internal static class WorldFieldTests
             lines.Add($"{name} {name}.lfxp {graph.Nodes.Single(node => node.Name == system).Id:D}");
         }
         File.WriteAllLines(Path.Combine(directory, "world-field.txt"), lines);
+        // W6-3 (Libra.Runtime.GpuFieldReadback): a plain Crystal and a GPU-only effect tagged Ki.Spark whose
+        // particles stay at its origin; the Crystal collects them through GPU readback.
+        var crystal = Crystal();
+        File.WriteAllBytes(Path.Combine(directory, "crystal-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(crystal)));
+        File.WriteAllBytes(Path.Combine(directory, "gpu-ki.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(GpuKi())));
+        File.WriteAllLines(Path.Combine(directory, "gpu-field.txt"),
+            [$"crystal crystal-plain.lfxp {crystal.Nodes.Single(node => node.Name == "Crystal").Id:D}", "gpu gpu-ki.lfxp -"]);
+    }
+
+    // A GPU-only effect tagged Ki.Spark: four GPU particles that stay at the effect origin.
+    private static GraphSnapshot GpuKi()
+    {
+        var spawn = GpuDsl.Compile("""
+            @Position = float3(0, 0, 0);
+            @Velocity = float3(0, 0, 0);
+            @Lifetime = 100;
+            @Size = float2(1, 1);
+            @Color = float4(1, 1, 1, 1);
+            """, "spawn", KernelStage.Spawn);
+        var update = GpuDsl.Compile("@Velocity = float3(0, 0, 0);", "update", KernelStage.Update);
+        var state = new GpuEditorState();
+        state = state with
+        {
+            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
+            Program = state.Program with { Capacity = 4, InitialBurst = 4, SpawnRate = 0, Kernels = [spawn, update] }
+        };
+        var definition = Definition("GpuParticle");
+        var id = Guid.NewGuid();
+        var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "GpuSparks", 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
+            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 4)], [])));
+        var graph = GraphLayers.Ensure(new GraphSnapshot([gpu], []), GraphLayer.Field, out var container);
+        return graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Id == container.Id ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Ki.Spark"]) } : node).ToArray()
+        };
     }
 
     private static void VerifyCatalog(GraphSnapshot document)
@@ -326,6 +363,54 @@ internal static class WorldFieldTests
         var gpuOnlyPackage = SpawnableGroupPackage.Compile(gpuOnly);
         Require(BitConverter.ToUInt32(gpuOnlyPackage.CpuPrograms.AsSpan(0, 4)) == 7 && BitConverter.ToInt32(gpuOnlyPackage.CpuPrograms.AsSpan(4, 4)) == 0,
             "A GPU-only effect carries a CPU package with no systems.");
+    }
+
+    // W6-3: tagged GPU particle systems are World Field sources through GPU readback.
+    private static void GpuSources()
+    {
+        static global::System.Text.Json.Nodes.JsonNode? Source(GraphSnapshot graph)
+        {
+            var package = SpawnableGroupPackage.Compile(graph);
+            return global::System.Text.Json.Nodes.JsonNode.Parse(package.RootGpuPrograms)!["programs"]![0]!["unreal"]!["fieldSource"];
+        }
+        // The Aura effect is tagged Ki: its GPU particles publish Ki.
+        var aura = Source(WithGpuSystem(Aura(), []));
+        Require(aura is not null && aura["tags"]!.AsArray().Select(tag => (string)tag!).SequenceEqual(["Ki"]) &&
+            (double)aura["cell"]! == 0.5 && (int)aura["slots"]! == GpuFieldReadback.Slots, "A GPU system of a tagged effect is a Field source.");
+        // Node tags join the effect's; an untagged system in an untagged effect is not a source (zero cost).
+        var own = Source(WithGpuSystem(Aura(), ["Libra.Debris"], cell: 2));
+        Require(own!["tags"]!.AsArray().Select(tag => (string)tag!).SequenceEqual(["Ki", "Libra.Debris"]) && (double)own["cell"]! == 2,
+            "A GPU system's own tags join the effect's.");
+        Require(Source(WithGpuSystem(Crystal(), [])) is null, "An untagged GPU system reads nothing back.");
+        Expect(() => SpawnableGroupPackage.Compile(WithGpuSystem(Aura(), [], cell: 0)), "Field readback cell");
+
+        // The editor badge counts this document's GPU systems a collector would read back.
+        var crystal = WithGpuSystem(Crystal(), ["Ki.Spark"]);
+        var collector = GraphLayers.Find(crystal, GraphLayer.Field)!.ChildGraph!.Nodes.Single(node => node.Kind.Value == "WorldFieldCollectParticles");
+        Require(GpuFieldReadback.Sources(crystal, collector).Count == 0, "Exclude this effect skips the document's own GPU systems.");
+        var including = collector with { Parameters = [.. collector.Parameters!.Where(p => p.Id != "excludeSelf"), Parameter("excludeSelf", "bool", false)] };
+        Require(GpuFieldReadback.Sources(crystal, including).Count == 1, "A collector that includes this effect reads its Ki.Spark GPU system back.");
+        Require(GpuFieldReadback.Sources(WithGpuSystem(Crystal(), ["Libra.Debris"]), including).Count == 0, "Other tags are not read back.");
+        Require(GpuFieldReadback.TransferBytes == 16 + 1024 * 20, "One readback is the 1024-slot table.");
+        var gpuKi = Source(GpuKi());
+        Require(gpuKi is not null && gpuKi["tags"]!.AsArray().Select(tag => (string)tag!).SequenceEqual(["Ki.Spark"]), "A GPU-only tagged effect is a Field source.");
+    }
+
+    private static GraphSnapshot WithGpuSystem(GraphSnapshot graph, string[] tags, double cell = 0.5)
+    {
+        var state = new GpuEditorState();
+        state = state with
+        {
+            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
+            Program = state.Program with { Capacity = 64 }
+        };
+        var definition = Definition("GpuParticle");
+        var id = Guid.NewGuid();
+        var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "GpuSparks", 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: GraphLayers.WithTags([new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
+                Parameter(GpuFieldReadback.CellParameterId, "float", cell)], tags),
+            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 1)], [])));
+        return graph with { Nodes = [.. graph.Nodes, gpu] };
     }
 
     // GPU particles at the effect origin write Ki's influence, inside, distance and count to Color,

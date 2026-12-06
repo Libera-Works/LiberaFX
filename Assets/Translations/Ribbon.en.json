@@ -31,5 +31,6 @@
   "Ribbon.Capacity": "Capacity",
   "Ribbon.MaxAge": "Maximum age (seconds)",
   "Ribbon.Topology": "Topology",
-  "Ribbon.SourceName": "Source name"
+  "Ribbon.SourceName": "Source name",
+  "Ribbon.Additive": "Additive (GPU particles)"
 }

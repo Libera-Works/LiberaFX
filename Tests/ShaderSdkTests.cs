@@ -26,6 +26,12 @@ internal static class ShaderSdkTests
             worldField[0].Output.Content.Contains("float4 LibraWorldFieldRead(uint field, uint selector, float3 effectPosition)", StringComparison.Ordinal) &&
             !worldField[0].Output.Content.Contains("GetDimensions", StringComparison.Ordinal),
             "The World Field module is one Unreal function library, with no GetDimensions.");
+        // W6-2 / W6-3: atomics. HLSL wraps the Interlocked statements in expression helpers.
+        var reduce = shaders.Single(item => item.Module.Id == "gpu-field-reduce" && item.Backend.Id == "unreal").Output.Content;
+        Require(reduce.Contains("InterlockedCompareExchange(LibraGpuFieldReduceCells[index], compare, value, original)", StringComparison.Ordinal) &&
+            reduce.Contains("LibraAtomicCompareExchange_LibraGpuFieldReduceCells(base,0u,key + 1u)", StringComparison.Ordinal),
+            "LIBRA_ATOMIC_COMPARE_EXCHANGE becomes an HLSL helper call.");
+        Require(PortableSource.Check("uint point = 0u;").Count != 0, "HLSL reserved words are rejected as names.");
         foreach (var shader in shaders)
         {
             var name = $"{shader.Backend.Id}/{shader.Profile}";
@@ -285,7 +291,10 @@ ParticleMaterialValues MakeParticle()
                 }
                 else if (shader.Profile == ShaderProfiles.Compute)
                 {
-                    variants.Add(("compute", text.Replace("#pragma kernel Generate\n", "", StringComparison.Ordinal), "Generate", "cs_6_0"));
+                    // Every kernel of the module (Procedural: Generate; GpuTopology: Trail, Build, Args).
+                    var kernelSource = Regex.Replace(text, @"(?m)^#pragma kernel \w+\n", "");
+                    foreach (var kernel in shader.Module.Kernels)
+                        variants.Add(($"compute-{kernel.Name}", kernelSource, kernel.Name, "cs_6_0"));
                 }
                 else if (shader.Backend.Id == "unity")
                 {

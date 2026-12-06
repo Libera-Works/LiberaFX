@@ -30,6 +30,8 @@ public static class TopologyLayer
 
     public static bool IsProducer(GraphNodeKind kind) => kind.Value is "RibbonPointList" or "RibbonPointHistory";
     public static bool IsParticleProducer(GraphNodeKind kind) => kind.Value == "CpuParticle";
+    /// <summary>W6-2: a GPU particle system with a Source name is a topology source too (built and drawn on the GPU).</summary>
+    public static bool IsGpuParticleProducer(GraphNodeKind kind) => kind.Value == "GpuParticle";
     public static bool IsRule(GraphNodeKind kind) => kind == TrailKind || kind == ChainKind || kind == RadialKind;
 
     /// <summary>One named topology: its Source name and the optional rule between them.</summary>
@@ -39,10 +41,12 @@ public static class TopologyLayer
     /// What a Ribbon Draw of a particle source sends to the engine (render config ribbon.topology).
     /// Field (W4): the index of a remembering Field in the effect's Field table, whose captured
     /// particles are the points (System is empty then). Center: the Radial rule's center in effect space.
+    /// Gpu (W6-2): System is a GPU particle system; its program builds and draws the topology, so the
+    /// draw leaves the render configuration and travels with the GPU program instead.
     /// </summary>
     public sealed record ParticleRoute(Guid System, string Rule, int TrailPoints, double MaxAge, double MaxSegment, int MaxParticles,
         double TailWidth = 1, double TailAlpha = 1, double MinDistance = 0, int Subdivisions = 1,
-        int Field = -1, double CenterX = 0, double CenterY = 0, double CenterZ = 0)
+        int Field = -1, double CenterX = 0, double CenterY = 0, double CenterZ = 0, bool Gpu = false)
     {
         private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
         public string Encode() => JsonSerializer.Serialize(this, Options);
@@ -63,7 +67,8 @@ public static class TopologyLayer
     /// <summary>Files that use named topologies need project format 31.</summary>
     public static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node =>
         node.Kind == SourceKind || node.Kind == OutputKind || IsRule(node.Kind) ||
-        (node.Kind == DrawKind || IsProducer(node.Kind) || IsParticleProducer(node.Kind)) && (Text(node, DrawParameter).Length > 0 || Text(node, ProducerParameter).Length > 0) ||
+        (node.Kind == DrawKind || IsProducer(node.Kind) || IsParticleProducer(node.Kind) || IsGpuParticleProducer(node.Kind)) &&
+            (Text(node, DrawParameter).Length > 0 || Text(node, ProducerParameter).Length > 0) ||
         node.ChildGraph is { } child && Contains(child));
 
     /// <summary>Topology name → route, validated (unique names; Output ← optional rule ← Source).</summary>
@@ -127,7 +132,7 @@ public static class TopologyLayer
             if (!topologies.TryGetValue(name, out var route))
                 throw new InvalidDataException($"Ribbon Draw '{draw.Name}' draws topology '{name}', which is not in this effect's Topology graph.");
             var sourceName = route.SourceName;
-            var producers = nodes.Where(node => (IsProducer(node.Kind) || IsParticleProducer(node.Kind)) &&
+            var producers = nodes.Where(node => (IsProducer(node.Kind) || IsParticleProducer(node.Kind) || IsGpuParticleProducer(node.Kind)) &&
                 Text(node, ProducerParameter) == sourceName).ToArray();
             var fieldIndex = fields.Find(sourceName);
             if (producers.Length == 0 && fieldIndex >= 0)
@@ -158,12 +163,20 @@ public static class TopologyLayer
             }
             if (producers.Length != 1)
                 throw new InvalidDataException(producers.Length == 0
-                    ? $"Topology '{name}' uses Source '{sourceName}', but no Ribbon Point List, Point History or CPU particle system next to Ribbon Draw '{draw.Name}' has that Source name."
+                    ? $"Topology '{name}' uses Source '{sourceName}', but no Ribbon Point List, Point History or CPU / GPU particle system next to Ribbon Draw '{draw.Name}' has that Source name."
                     : $"More than one point source is named '{sourceName}'.");
             var producer = producers[0];
             var index = Array.IndexOf(nodes, draw);
             var rest = draw.Parameters!.Where(parameter => parameter.Id is not (DrawParameter or ParticleParameter)).ToList();
-            if (IsParticleProducer(producer.Kind))
+            if (IsGpuParticleProducer(producer.Kind))
+            {
+                // W6-2: the GPU program builds the strips from its particle buffer and draws them.
+                if (route.Rule is not { } gpuRule)
+                    throw new InvalidDataException($"Topology '{name}' uses the GPU particles of '{sourceName}': put a Trail, Chain or Radial between its Source and Output.");
+                rest.Add(new NodeParameterSnapshot(ParticleParameter, "string",
+                    JsonSerializer.SerializeToElement(GpuParticle(producer, gpuRule, name).Encode())));
+            }
+            else if (IsParticleProducer(producer.Kind))
             {
                 // W3-2: particles are not wired; the draw carries the system and the rule for the engine.
                 if (route.Rule is not { } rule)
@@ -192,6 +205,20 @@ public static class TopologyLayer
         if (capacity is < 1 or > LIBRA_TOPOLOGY_MAX || capacity != Math.Floor(capacity))
             throw new InvalidDataException($"Topology '{name}': a ribbon of particles supports systems with a capacity of 1 to 65536.");
         return Rule(rule, name, (int)capacity) with { System = system.Id };
+    }
+
+    /// <summary>GPU limits (W6-2): the trail history and the built points stay within a fixed budget.</summary>
+    public const long GpuTopologyMaxTrailPoints = 2L * 1024 * 1024;
+
+    private static ParticleRoute GpuParticle(GraphNodeSnapshot system, GraphNodeSnapshot rule, string name)
+    {
+        var capacity = (int)LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system).Program.Capacity;
+        if (capacity is < 1 or > LIBRA_TOPOLOGY_MAX)
+            throw new InvalidDataException($"Topology '{name}': a ribbon of GPU particles supports systems with a capacity of 1 to 65536.");
+        var route = Rule(rule, name, capacity) with { System = system.Id, Gpu = true };
+        if (route.Rule == "trail" && (long)capacity * route.TrailPoints > GpuTopologyMaxTrailPoints)
+            throw new InvalidDataException($"Topology '{name}': capacity × Trail points must be at most {GpuTopologyMaxTrailPoints} on the GPU ({capacity} × {route.TrailPoints}).");
+        return route;
     }
 
     // The rule's settings for up to `capacity` points (System and Field are set by the caller).

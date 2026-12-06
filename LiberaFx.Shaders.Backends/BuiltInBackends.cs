@@ -37,7 +37,7 @@ public sealed class UnrealShaderBackend : BuiltInShaderBackend
         var assembled = ModuleAssembler.Assemble(module, profile, Id, new HlslDialect((m, name) => m.Prefix + name, rowVectors: true));
         var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
         text.Append(ModuleAssembler.GuardStart(output.Guard));
-        if (profile == ShaderProfiles.Compute) text.Append("#include \"/Engine/Public/Platform.ush\"\n");
+        if (profile is ShaderProfiles.Compute or ShaderProfiles.Raster) text.Append("#include \"/Engine/Public/Platform.ush\"\n");
         text.Append(assembled.Body).Append(ModuleAssembler.GuardEnd(output.Guard));
         return new(output.Path, text.ToString(), assembled.Bindings);
     }

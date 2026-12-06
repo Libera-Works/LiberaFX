@@ -144,6 +144,16 @@ public:
     void captureWorldFields(world_field::Frame& frame) const;
     void bindWorldFields(world_field::Frame* frame);
     [[nodiscard]] auto usesWorldFields() const noexcept -> bool;
+    // W6-3: GPU particle system `source` (engine-chosen id) as a World Field source
+    // with `tags`. points are xyz triples in effect space (the engine's GPU reduction:
+    // one representative point per occupied cell), ids one per point (stable cell keys).
+    // Owner thread, between advances; replaces the source's previous points. The next
+    // advance captures them like a tagged CPU system. tagCount == 0 removes the source.
+    Result setGpuFieldSource(std::uint32_t source, const char* const* tags, std::size_t tagCount,
+        const double* points, const std::uint64_t* ids, std::size_t count);
+    // Whether a Collect Libra Particles Field took GPU source `source` in the last advance.
+    // Engines reduce and read back only while this is true (and once to find out).
+    [[nodiscard]] bool gpuFieldSourceCollected(std::uint32_t source) const noexcept;
     Result setCoordinateBasis(const CoordinateBasis& basis);
     CoordinateBasis coordinateBasis() const noexcept;
     Result setGameSpatialProperty(const char* name, SpatialValueKind kind, const double* values, std::size_t width);

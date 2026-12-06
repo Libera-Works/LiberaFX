@@ -21,6 +21,8 @@ internal abstract class ShaderDialect
     public virtual string MapLanguage(string code) => code;
     public abstract string Transform(string matrix, string vector);
     public abstract string Count(ShaderModule module, ShaderResource resource);
+    public abstract string AtomicAdd(ShaderModule module, ShaderResource resource, string index, string value);
+    public abstract string AtomicCompareExchange(ShaderModule module, ShaderResource resource, string index, string compare, string value);
     public abstract string Discard(ShaderStage stage);
     public abstract IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage);
     public abstract string Entry(ShaderKernel kernel);
@@ -36,6 +38,7 @@ internal sealed class ShaderUsage
 {
     public HashSet<string> ReadWritable { get; } = new(StringComparer.Ordinal);
     public HashSet<string> Counted { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> Atomic { get; } = new(StringComparer.Ordinal);
 }
 
 internal static class ModuleAssembler
@@ -113,6 +116,26 @@ internal static class ModuleAssembler
                 throw new InvalidDataException($"Shader module '{module.Id}': {PortableSource.Count} needs a buffer, not '{resource.Name}'.");
             usage.Counted.Add(resource.Name);
             return dialect.Count(module, resource);
+        });
+        source = PortableSource.ExpandCalls(source, PortableSource.AtomicAdd, arguments =>
+        {
+            Require(arguments.Count == 3, PortableSource.AtomicAdd, module);
+            var resource = module.Resource(arguments[0]);
+            if (!compute || resource.Kind != ShaderResourceKind.RwBuffer || resource.Type != "uint")
+                throw new InvalidDataException($"Shader module '{module.Id}': {PortableSource.AtomicAdd} needs a uint rwBuffer in compute code, not '{resource.Name}'.");
+            usage.ReadWritable.Add(resource.Name);
+            usage.Atomic.Add(resource.Name);
+            return dialect.AtomicAdd(module, resource, arguments[1], arguments[2]);
+        });
+        source = PortableSource.ExpandCalls(source, PortableSource.AtomicCompareExchange, arguments =>
+        {
+            Require(arguments.Count == 4, PortableSource.AtomicCompareExchange, module);
+            var resource = module.Resource(arguments[0]);
+            if (!compute || resource.Kind != ShaderResourceKind.RwBuffer || resource.Type != "uint")
+                throw new InvalidDataException($"Shader module '{module.Id}': {PortableSource.AtomicCompareExchange} needs a uint rwBuffer in compute code, not '{resource.Name}'.");
+            usage.ReadWritable.Add(resource.Name);
+            usage.Atomic.Add(resource.Name);
+            return dialect.AtomicCompareExchange(module, resource, arguments[1], arguments[2], arguments[3]);
         });
         source = PortableSource.ExpandCalls(source, PortableSource.Transform, arguments =>
         {

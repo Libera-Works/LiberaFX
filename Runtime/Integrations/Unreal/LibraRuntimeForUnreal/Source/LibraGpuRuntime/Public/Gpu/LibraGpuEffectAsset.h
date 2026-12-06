@@ -129,6 +129,55 @@ struct FLibraGpuFlowStep
     int32 RenderColorSlot = 0;
 };
 
+// W6-3: this program's particles are a World Field source with these tags. While a Collect Libra
+// Particles Field takes them, the runtime reduces the particles on the GPU to Slots coarse cells
+// of size Cell (LibraGpuFieldReduce.usf) and reads the table back asynchronously.
+USTRUCT()
+struct FLibraGpuFieldSource
+{
+    GENERATED_BODY()
+    UPROPERTY() TArray<FString> Tags;
+    UPROPERTY() float Cell = 0.5f;
+    UPROPERTY() int32 Slots = 0; // 0: not a source
+    bool IsSource() const { return Slots > 0 && !Tags.IsEmpty(); }
+};
+
+// W6-2: a Ribbon Draw of this program's particles. The runtime builds the Trail / Chain / Radial
+// strips from the particle buffer on the GPU (LibraGpuTopologyBuild.usf) and draws them with one
+// indirect draw (LibraGpuTopologyDraw.usf). Rule: 0 chain, 1 trail, 2 radial (LIBRA_RIBBON_TOPOLOGY_*).
+USTRUCT()
+struct FLibraGpuTopologyDraw
+{
+    GENERATED_BODY()
+    UPROPERTY() FGuid NodeId;
+    UPROPERTY() uint32 Rule = 0;
+    UPROPERTY() uint32 TrailPoints = 0;
+    UPROPERTY() float MaxAge = 0;
+    UPROPERTY() float MaxSegment = 0;
+    UPROPERTY() float TailWidth = 1;
+    UPROPERTY() float TailAlpha = 1;
+    UPROPERTY() float MinDistance = 0;
+    UPROPERTY() uint32 Subdivisions = 1;
+    UPROPERTY() FVector3f Center = FVector3f::ZeroVector;
+    UPROPERTY() float Width = 1;
+    UPROPERTY() FLinearColor Tint = FLinearColor::White;
+    UPROPERTY() bool bCameraFacing = true;
+    UPROPERTY() bool bCrossRibbon = false;
+    UPROPERTY() FVector3f Up = FVector3f(0, 1, 0);
+    UPROPERTY() bool bRepeat = false;
+    UPROPERTY() float RepeatLength = 1;
+    UPROPERTY() bool bAdditive = false;
+    UPROPERTY() float SizeScale = 1;
+    // Null draws with the built-in white texture.
+    UPROPERTY() TObjectPtr<UTexture2D> Texture;
+    uint32 Planes() const { return bCrossRibbon ? 2u : 1u; }
+    // Worst-case built points: a trail's history plus its head, two per radial line, one per chain point.
+    uint32 PointCapacity(int32 capacity) const
+    {
+        return uint32(capacity) * (Rule == 1 ? TrailPoints + 1 : Rule == 2 ? 2u : 1u);
+    }
+};
+
 UCLASS(BlueprintType)
 class LIBRAGPURUNTIME_API ULibraGpuEffectAsset : public UDataAsset
 {
@@ -197,6 +246,8 @@ public:
     const TArray<FLibraGpuKernelPacket>& GetKernels() const { return Kernels; }
     const TArray<FLibraGpuFlowStep>& GetFlow() const { return Flow; }
     const TArray<FLibraGpuTextureBinding>& GetTextures() const { return Textures; }
+    const TArray<FLibraGpuTopologyDraw>& GetTopologyDraws() const { return TopologyDraws; }
+    const FLibraGpuFieldSource& GetFieldSource() const { return FieldSource; }
     const FString& GetContentHash() const { return ContentHash; }
     const FString& GetSourceHash() const { return SourceHash; }
 
@@ -252,4 +303,10 @@ private:
 
     UPROPERTY()
     TArray<FLibraGpuTextureBinding> Textures;
+
+    UPROPERTY()
+    TArray<FLibraGpuTopologyDraw> TopologyDraws;
+
+    UPROPERTY()
+    FLibraGpuFieldSource FieldSource;
 };

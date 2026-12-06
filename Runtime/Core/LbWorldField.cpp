@@ -56,9 +56,9 @@ void Frame::clear() noexcept
 }
 
 void Frame::addSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
-                      std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids)
+                      std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected)
 {
-    sources_.push_back({instance, system, &tags, std::move(worldPoints), std::move(ids)});
+    sources_.push_back({instance, system, &tags, std::move(worldPoints), std::move(ids), collected});
 }
 
 void Memory::clear() noexcept
@@ -229,6 +229,15 @@ remember(Memory &memory, const Definition &definition, const std::vector<const S
 }
 } // namespace
 
+// Whether a Collect Libra Particles definition of `instance` takes `source`; marks the source collected.
+static bool collects(const Definition &definition, const SourceSet &source, std::uintptr_t instance) noexcept
+{
+    if (definition.excludeSelf && source.instance == instance) return false;
+    if (!queryMatches(definition.mode, definition.queryTags, *source.tags)) return false;
+    if (source.collected) *source.collected = true;
+    return true;
+}
+
 const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std::vector<Definition> &definitions, const Matrix &world,
                         double time, std::vector<Memory> *memory)
 {
@@ -250,26 +259,21 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
         {
             auto matched = std::vector<const SourceSet *>{};
             for (const auto &source : sources_)
-                if (!(definition.excludeSelf && source.instance == instance) &&
-                    queryMatches(definition.mode, definition.queryTags, *source.tags))
-                    matched.push_back(&source);
+                if (collects(definition, source, instance)) matched.push_back(&source);
             ranks = remember((*memory)[index], definition, matched, world, inverse, time, binding.truncated);
         }
         if (definition.kind == Kind::CollectParticles && definition.shape == Shape::Ribbon)
         {
             auto matched = std::vector<const SourceSet *>{};
             for (const auto &source : sources_)
-                if (!(definition.excludeSelf && source.instance == instance) &&
-                    queryMatches(definition.mode, definition.queryTags, *source.tags))
-                    matched.push_back(&source);
+                if (collects(definition, source, instance)) matched.push_back(&source);
             buildRibbon(binding, matched, definition.maxSources);
         }
         else if (definition.kind == Kind::CollectParticles)
         {
             for (const auto &source : sources_)
             {
-                if (definition.excludeSelf && source.instance == instance) continue;
-                if (!queryMatches(definition.mode, definition.queryTags, *source.tags)) continue;
+                if (!collects(definition, source, instance)) continue;
                 const auto room = static_cast<std::size_t>(definition.maxSources) * 3 - binding.points.size();
                 const auto take = std::min(room, source.points.size());
                 binding.points.insert(binding.points.end(), source.points.begin(), source.points.begin() + static_cast<std::ptrdiff_t>(take));

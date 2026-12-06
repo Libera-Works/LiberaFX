@@ -1,0 +1,32 @@
+{
+  // GPU particles as World Field sources (#82 W6-3). docs/design/world-layers.md §11, §14.1
+  // Reduces a particle buffer on the GPU to one representative point per occupied
+  // coarse cell (a hash table of cells); the engine reads the small table back
+  // asynchronously (2-3 frames late) and hands the points to the native World Field.
+  "schemaVersion": 1,
+  "id": "gpu-field-reduce",
+  "version": 1,
+  "prefix": "LibraGpuFieldReduce",
+  "source": "GpuFieldReduce.lsl",
+  "resources": [
+    { "name": "Particles", "kind": "buffer", "type": "LibraFieldParticle" },
+    // Words 0 occupied cells, 1 dropped particles, 2..3 reserved; then per slot 5 words:
+    // cell key + 1 (0 empty), count, and the summed offsets inside the cell (x, y, z in 1/1024 cells).
+    { "name": "Cells", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    { "name": "SlotCount", "type": "uint" },
+    { "name": "Cell", "type": "float" }
+  ],
+  "kernels": [
+    { "name": "Reduce", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LibraGpuFieldReduce.usf" }
+      }
+    }
+  }
+}

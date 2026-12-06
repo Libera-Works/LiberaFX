@@ -219,6 +219,8 @@ public static class RenderProgramBindings
                 if (material is not null)
                     throw new NotSupportedException("A procedural material currently requires a Procedural Model input.");
             }
+            // W6-2: a Ribbon Draw of GPU particles travels with the GPU program (GpuProgramDelivery.TopologyDraws).
+            if (RibbonDrawSchema.IsGpuTopology(node)) continue;
             if (RibbonDrawSchema.IsNode(node.Kind))
             {
                 if (renderNodes.Count >= 128)
