@@ -58,6 +58,9 @@ struct Definition final
     // been outside (or gone) for longer than forget seconds is forgotten.
     bool memory = false;
     double forget = 0.5;
+    // W6-1: GPU particles of the effect read this Field, so each bind also
+    // packs the consumer's bindings for upload (see pack()).
+    bool gpu = false;
 };
 
 bool tagMatches(const std::string &tag, const std::string &query) noexcept;
@@ -171,6 +174,23 @@ struct Sample final
     // Memory, Points shape: the nearest particle's capture state.
     double captured = 0, sinceCaptured = 0, captureOrder = 0;
 };
+
+// W6-1: a consumer's bindings as one flat array of 32-bit words for the GPU
+// (WorldField shader module). All positions are world space; floats are stored
+// as their bits. Layout (word offsets):
+//   0 kPackMagic, 1 field count N, 2..13 effect-to-world rows 0..2,
+//   14..25 world-to-effect rows 0..2, 26..31 reserved,
+//   32 + 24 * i: field i —
+//     0 kind, 1 shape, 2 flags (1 capture data, 2 truncated), 3 radius,
+//     4 count (points / segments / attractors), 5 data offset,
+//     6 cell-start offset, 7 cell-item offset, 8..10 grid origin, 11 cell size,
+//     12..14 cell counts, 15 total ribbon length, 16 capture offset, 17 time.
+//   Data: points 4 floats (xyz, 0); segments 8 floats (a.xyz, start length,
+//   b.xyz, 0); attractors 8 floats (xyz, radius, strength, 0, 0, 0);
+//   capture 2 words per point (rank or kNotCaptured, captured-at time).
+inline constexpr std::uint32_t kPackMagic = 0x3146574Cu; // "LWF1"
+inline constexpr std::uint32_t kPackHeaderWords = 32, kPackFieldWords = 24;
+void pack(const View &view, std::vector<std::uint32_t> &out);
 
 // Samples at a position in the consumer's effect space. Directions, points and
 // forces are returned in the same effect space.

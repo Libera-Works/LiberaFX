@@ -4,6 +4,7 @@
 #endif
 #include <cassert>
 #include <cmath>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -124,11 +125,69 @@ void limits()
     assert(memory[0].capturedOrder.empty());
 }
 
+float asFloat(std::uint32_t word)
+{
+    float value;
+    std::memcpy(&value, &word, sizeof value);
+    return value;
+}
+
+// W6-1: the bindings packed for the GPU keep every number of the CPU bindings.
+void packed()
+{
+    auto points = field();
+    points.offset = {0, -4, 0}; // world origin, as the effect sits at +4 Y
+    auto ribbon = field();
+    ribbon.memory = false;
+    ribbon.shape = wf::Shape::Ribbon;
+    auto attractors = wf::Definition{};
+    attractors.kind = wf::Kind::CollectFields;
+    attractors.queryTags = {"Libra.Attractor"};
+    attractors.excludeSelf = false;
+    auto publish = wf::Definition{};
+    publish.kind = wf::Kind::PublishAttractor;
+    publish.publishTags = {"Libra.Attractor"};
+    publish.radius = 3;
+    publish.strength = 2;
+    publish.offset = {1, 2, 3};
+    const auto definitions = std::vector<wf::Definition>{points, ribbon, attractors};
+    auto memory = std::vector<wf::Memory>(3);
+    auto world = wf::kIdentity;
+    world[7] = 4; // effect +4 Y
+    auto f = wf::Frame{};
+    frame(f, {{1, 0.5}, {2, 1}, {3, 1.5}});
+    f.addAttractor(1, publish, world);
+    int consumer = 0;
+    const auto *view = f.bind(&consumer, 1, definitions, world, 2, &memory);
+    auto words = std::vector<std::uint32_t>{};
+    wf::pack(*view, words);
+    assert(words[0] == wf::kPackMagic && words[1] == 3);
+    assert(asFloat(words[2 + 7]) == 4 && asFloat(words[14 + 7]) == -4); // world and inverse
+    // Points: 3 points, a grid and capture data (all three are within 2 of the center).
+    const auto *p = &words[wf::kPackHeaderWords];
+    assert(p[0] == 1 && p[1] == 0 && (p[2] & 1) && asFloat(p[3]) == 2 && p[4] == 3);
+    assert(asFloat(words[p[5] + 4]) == 1 && asFloat(words[p[5] + 7]) == 0); // second point x, pad
+    const auto &binding = (*view->bindings)[0];
+    assert(p[12] == binding.dims[0] && asFloat(p[11]) == static_cast<float>(binding.cell));
+    for (std::size_t c = 0; c < binding.cellStart.size(); ++c) assert(words[p[6] + c] == binding.cellStart[c]);
+    for (std::size_t i = 0; i < binding.cellItems.size(); ++i) assert(words[p[7] + i] == binding.cellItems[i]);
+    assert(words[p[16]] == 0 && words[p[16] + 2] == 1 && asFloat(words[p[16] + 1]) == 2 && asFloat(p[17]) == 2);
+    // Ribbon: ids 1..3 form one strip of 2 segments, total length 1.
+    const auto *r = &words[wf::kPackHeaderWords + wf::kPackFieldWords];
+    assert(r[1] == 1 && r[4] == 2 && asFloat(r[15]) == 1);
+    assert(asFloat(words[r[5] + 8 + 3]) == 0.5f); // second segment starts 0.5 along
+    // Attractors: the published one, in world space.
+    const auto *a = &words[wf::kPackHeaderWords + 2 * wf::kPackFieldWords];
+    assert(a[0] == 3 && a[4] == 1);
+    assert(asFloat(words[a[5]]) == 1 && asFloat(words[a[5] + 1]) == 6 && asFloat(words[a[5] + 3]) == 3 && asFloat(words[a[5] + 4]) == 2);
+}
+
 } // namespace
 
 int main()
 {
     capture();
     limits();
+    packed();
     return 0;
 }

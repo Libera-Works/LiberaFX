@@ -134,6 +134,26 @@ auto SpawnableHost::cpuFieldRead(const SpawnableScope& scope, std::size_t field,
     return instance && instance->cpuParticles ? instance->cpuParticles->readField(field,first,snapshots,timings,capacity,written) : Result::InvalidHandle;
 }
 
+auto SpawnableHost::worldFieldGpuData(const SpawnableScope& scope, const std::uint32_t*& data, std::size_t& words) const noexcept -> Result
+{
+    data=nullptr; words=0;
+    if (!spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    if (impl_->failure!=Result::Ok) return impl_->failure;
+    const CpuParticleWorld* world=nullptr;
+    if (scope.kind==SpawnableScopeKind::Effect) world=impl_->cpuParticles.get();
+    else
+    {
+        const auto state=impl_->findTemplate(scope.containerId);
+        const auto instance=state ? impl_->findInstance(*state,scope.instanceId) : nullptr;
+        world=instance ? instance->cpuParticles.get() : nullptr;
+    }
+    if (!world) return Result::InvalidHandle;
+    data=world->gpuFieldData().data();
+    words=world->gpuFieldData().size();
+    return Result::Ok;
+}
+
 auto SpawnableHost::cpuTopologySnapshot(const SpawnableDebugTarget& target, const std::uint8_t id[16],
     topology::Node* nodes, std::size_t capacity, std::size_t& written) const noexcept -> Result
 {

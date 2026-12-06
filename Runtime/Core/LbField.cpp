@@ -228,6 +228,23 @@ auto PolylineIndex::build(const double* points, std::size_t pointCount, const st
     }
 }
 
+void PolylineIndex::exportGrid(std::vector<float>& segments, std::vector<std::uint32_t>& cellStart,
+    std::vector<std::uint32_t>& cellSegments, std::array<double, 3>& minimum,
+    std::array<std::uint32_t, 3>& cells, double& cellSize, double& totalLength) const
+{
+    segments.clear();
+    segments.reserve(_segments.size() * 8);
+    for (const auto& s : _segments)
+        segments.insert(segments.end(), {float(s.a[0]), float(s.a[1]), float(s.a[2]), float(s.startLength),
+            float(s.b[0]), float(s.b[1]), float(s.b[2]), 0.0f});
+    cellStart = _cellStart;
+    cellSegments = _cellSegments;
+    minimum = _minimum;
+    cells = _cells;
+    cellSize = _cellSize;
+    totalLength = _totalLength;
+}
+
 auto PolylineIndex::query(const double* position, const ProximitySettings& settings,
     std::size_t segmentBudget, ProximityResult& out) const noexcept -> Result
 {

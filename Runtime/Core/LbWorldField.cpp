@@ -3,7 +3,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
+#include <type_traits>
 
 namespace liberafx::world_field
 {
@@ -305,6 +307,107 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
     state.view.world = world;
     state.view.inverse = inverse;
     return &state.view;
+}
+
+namespace
+{
+std::uint32_t bits(double value) noexcept
+{
+    const auto f = static_cast<float>(value);
+    std::uint32_t u;
+    std::memcpy(&u, &f, sizeof u);
+    return u;
+}
+} // namespace
+
+void pack(const View &view, std::vector<std::uint32_t> &out)
+{
+    out.clear();
+    const auto count = view.bindings ? view.bindings->size() : 0;
+    out.resize(kPackHeaderWords + kPackFieldWords * count);
+    out[0] = kPackMagic;
+    out[1] = static_cast<std::uint32_t>(count);
+    for (auto i = 0; i < 12; ++i)
+    {
+        out[2 + i] = bits(view.world[i]);
+        out[14 + i] = bits(view.inverse[i]);
+    }
+    auto append = [&](const auto &values) {
+        const auto offset = static_cast<std::uint32_t>(out.size());
+        for (const auto value : values)
+        {
+            if constexpr (std::is_same_v<std::decay_t<decltype(value)>, std::uint32_t>) out.push_back(value);
+            else out.push_back(bits(value));
+        }
+        return offset;
+    };
+    for (std::size_t index = 0; index < count; ++index)
+    {
+        const auto &binding = (*view.bindings)[index];
+        const auto base = kPackHeaderWords + kPackFieldWords * index;
+        out[base + 0] = static_cast<std::uint32_t>(binding.kind);
+        out[base + 1] = static_cast<std::uint32_t>(binding.shape);
+        out[base + 2] = (binding.captureRank.empty() ? 0u : 1u) | (binding.truncated ? 2u : 0u);
+        out[base + 3] = bits(binding.radius);
+        out[base + 17] = bits(binding.time);
+        if (binding.kind == Kind::CollectParticles && binding.shape == Shape::Ribbon)
+        {
+            auto segments = std::vector<float>{};
+            auto cellStart = std::vector<std::uint32_t>{}, cellItems = std::vector<std::uint32_t>{};
+            auto minimum = std::array<double, 3>{};
+            auto cells = std::array<std::uint32_t, 3>{};
+            auto cellSize = 1.0, total = 0.0;
+            binding.polyline.exportGrid(segments, cellStart, cellItems, minimum, cells, cellSize, total);
+            out[base + 4] = static_cast<std::uint32_t>(segments.size() / 8);
+            out[base + 5] = append(segments);
+            out[base + 6] = append(cellStart);
+            out[base + 7] = append(cellItems);
+            for (auto axis = 0; axis < 3; ++axis)
+            {
+                out[base + 8 + axis] = bits(minimum[axis]);
+                out[base + 12 + axis] = cells[axis];
+            }
+            out[base + 11] = bits(cellSize);
+            out[base + 15] = bits(total);
+        }
+        else if (binding.kind == Kind::CollectParticles)
+        {
+            auto points = std::vector<float>{};
+            points.reserve(binding.points.size() / 3 * 4);
+            for (std::size_t i = 0; i + 2 < binding.points.size(); i += 3)
+                points.insert(points.end(), {float(binding.points[i]), float(binding.points[i + 1]), float(binding.points[i + 2]), 0.0f});
+            out[base + 4] = static_cast<std::uint32_t>(binding.points.size() / 3);
+            out[base + 5] = append(points);
+            out[base + 6] = append(binding.cellStart);
+            out[base + 7] = append(binding.cellItems);
+            for (auto axis = 0; axis < 3; ++axis)
+            {
+                out[base + 8 + axis] = bits(binding.origin[axis]);
+                out[base + 12 + axis] = static_cast<std::uint32_t>(binding.dims[axis]);
+            }
+            out[base + 11] = bits(binding.cell);
+            if (!binding.captureRank.empty())
+            {
+                auto capture = std::vector<std::uint32_t>{};
+                capture.reserve(binding.captureRank.size() * 2);
+                for (std::size_t i = 0; i < binding.captureRank.size(); ++i)
+                {
+                    capture.push_back(binding.captureRank[i]);
+                    capture.push_back(bits(binding.capturedAt[i]));
+                }
+                out[base + 16] = append(capture);
+            }
+        }
+        else if (binding.kind == Kind::CollectFields)
+        {
+            auto attractors = std::vector<float>{};
+            for (const auto &a : binding.attractors)
+                attractors.insert(attractors.end(), {float(a.position[0]), float(a.position[1]), float(a.position[2]),
+                    float(a.radius), float(a.strength), 0.0f, 0.0f, 0.0f});
+            out[base + 4] = static_cast<std::uint32_t>(binding.attractors.size());
+            out[base + 5] = append(attractors);
+        }
+    }
 }
 
 Sample sample(const View &view, std::size_t definition, const double effectPosition[3]) noexcept

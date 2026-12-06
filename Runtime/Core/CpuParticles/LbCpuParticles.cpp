@@ -44,6 +44,7 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t
     {
         impl_->fieldMemory.resize(impl_->worldFields.size());
         view = frame->bind(this, instance, impl_->worldFields, world, time, &impl_->fieldMemory);
+        if (impl_->gpuFields) world_field::pack(*view, impl_->gpuFieldData);
     }
     for (auto& system : impl_->systems) system->worldView = view;
 }
@@ -70,6 +71,8 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
     }
     return Result::Ok;
 }
+
+const std::vector<std::uint32_t>& CpuParticleWorld::gpuFieldData() const noexcept { return impl_->gpuFieldData; }
 
 CpuParticleWorld::~CpuParticleWorld() = default;
 
@@ -126,6 +129,7 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
             impl->usesWorldFields |= system->usesWorldField || !system->tags.empty();
         }
         impl->usesWorldFields |= !impl->worldFields.empty();
+        for (const auto& field : impl->worldFields) impl->gpuFields |= field.gpu;
         out.reset(new CpuParticleWorld(std::move(impl)));
         return Result::Ok;
     }

@@ -96,6 +96,12 @@ public:
     auto query(const double* position, const ProximitySettings& settings,
         std::size_t segmentBudget, ProximityResult& out) const noexcept -> Result;
     [[nodiscard]] auto segmentCount() const noexcept -> std::size_t { return _segments.size(); }
+    // The index as flat arrays (for upload to the GPU, world-layers.md W6-1):
+    // 8 floats per segment (a.xyz, startLength, b.xyz, 0), the grid's cell
+    // ranges and members, its minimum, cell counts, cell size and total length.
+    void exportGrid(std::vector<float>& segments, std::vector<std::uint32_t>& cellStart,
+        std::vector<std::uint32_t>& cellSegments, std::array<double, 3>& minimum,
+        std::array<std::uint32_t, 3>& cells, double& cellSize, double& totalLength) const;
 
 private:
     struct Segment final {

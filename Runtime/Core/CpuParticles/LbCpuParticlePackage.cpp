@@ -96,7 +96,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
     auto reader = Reader(bytes, count);
     auto version = std::uint32_t{};
     auto systemCount = std::uint32_t{};
-    if (!reader.u32(version) || (version < 2 || version > 6) || !reader.u32(systemCount) || systemCount > 1024)
+    if (!reader.u32(version) || (version < 2 || version > 7) || !reader.u32(systemCount) || systemCount > 1024)
     {
         return Result::InvalidBinary;
     }
@@ -196,6 +196,12 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                     field.forget < 0 || field.forget > 1e6 || (memory && field.kind != world_field::Kind::CollectParticles))
                     return Result::InvalidBinary;
                 field.memory = memory != 0;
+            }
+            if (version >= 7)
+            {
+                auto flags = std::uint8_t{};
+                if (!reader.u8(flags) || flags > 1) return Result::InvalidBinary;
+                field.gpu = (flags & 1) != 0;
             }
         }
         if (worldFields) *worldFields = std::move(fields);

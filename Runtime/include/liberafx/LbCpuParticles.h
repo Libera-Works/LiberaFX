@@ -4,6 +4,7 @@
 #include "liberafx/LbTopology.h"
 #include "liberafx/LbRenderGraph.h"
 #include <array>
+#include <vector>
 #include <cstdint>
 #include <memory>
 
@@ -67,6 +68,9 @@ public:
     // table; must remember) holds now, in capture order. Effect space.
     Result readField(std::size_t field, std::size_t first, CpuParticleSnapshot* snapshots,
         CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
+    // W6-1: this world's Field bindings of the last bind, packed for the GPU
+    // (world_field::pack). Empty unless a Field is read by GPU particles.
+    const std::vector<std::uint32_t>& gpuFieldData() const noexcept;
     // At a new effect step, deliver previous step's explicit LastById reductions
     // before root evaluation, and signals after it. Inputs are then sampled once.
     Result prepare(Instance& root) noexcept;

@@ -432,6 +432,8 @@ struct CpuParticleWorld::Impl final {
     bool lifecycleJournalsEnabled = false;
     std::vector<world_field::Definition> worldFields;
     std::vector<world_field::Memory> fieldMemory; // one per definition once bound
+    std::vector<std::uint32_t> gpuFieldData;      // W6-1: packed bindings of the last bind
+    bool gpuFields = false;
     bool usesWorldFields = false;
 };
 }

@@ -216,6 +216,10 @@ public:
     // captured. Same paging as cpuParticleRead (written < capacity ends).
     Result cpuFieldRead(const SpawnableScope& scope, std::size_t field, std::size_t first,
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
+    // W6-1: the scope's World Field bindings packed for the GPU (world_field::pack
+    // layout) as of its last advance; empty when no Field is read by GPU
+    // particles. The pointer is valid until the next advance, stop or release.
+    Result worldFieldGpuData(const SpawnableScope& scope, const std::uint32_t*& data, std::size_t& words) const noexcept;
     // Owner-thread/job-boundary only. The target must still identify this
     // current host generation and an existing CPU scope/system. Like
     // cpuParticleRead, this can read a retained world before start, after root
