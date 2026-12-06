@@ -489,6 +489,11 @@ bool FLibraNativeInstancedMeshPrimitive::Update(TConstArrayView<FTransform> worl
     return true;
 }
 
+bool FLibraNativeInstancedMeshPrimitive::HasSceneProxy() const
+{
+    return Impl && Impl->SceneDesc.GetSceneProxy() != nullptr;
+}
+
 int32 FLibraNativeInstancedMeshPrimitive::GetAllocatedInstanceCapacity() const
 {
     if (!Impl || !Impl->InstanceDataProxy.IsValid())

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/LibraSpawnableComponent.h"
 
 class ULibraSpawnableComponent;
 class UMaterialInterface;
@@ -45,6 +46,7 @@ public:
         int32& allocatedInstanceCapacity, uint64& submittedBytes) const;
     void GetDrawSnapshots(TArray<FTransform>& transforms, TArray<FBoxSphereBounds>& bounds,
         TArray<FGuid>& drawIds, TArray<FGuid>& containerIds, TArray<int64>& instanceIds) const;
+    void GetNativeDraws(TArray<FLibraNativeDrawInfo>& draws) const;
     int32 GpuCount() const;
     void ClearPreviewDebugDraw();
 

@@ -13,8 +13,6 @@
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
-#include "Materials/MaterialExpressionPerInstanceCustomData.h"
-#include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "Engine/Texture2D.h"
 #include "Misc/PackageName.h"
 #include "UObject/SavePackage.h"
@@ -44,17 +42,17 @@ UTexture2D* WhiteTexture()
     }
     return white.Get();
 }
-UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, bool particle, bool ribbon)
+UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, bool particle)
 {
-    static TStrongObjectPtr<UMaterialInterface> materials[12];
-    const auto mode = ribbon ? 2 : (particle ? 1 : 0);
-    const auto index = mode * 4 + (additive ? 2 : 0) + (doubleSided ? 0 : 1);
+    static TStrongObjectPtr<UMaterialInterface> materials[8];
+    const auto index = (particle ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 0 : 1);
     if (materials[index].IsValid())
     {
         return materials[index].Get();
     }
-    const TCHAR* modeName = ribbon ? TEXT("Ribbon") : (particle ? TEXT("Particle") : TEXT("Mesh"));
-    const auto name = FString::Printf(TEXT("M_Procedural_v4_%s_%s_%s"), modeName,
+    // The masters ship with the plugin and match the runtime that generates them: no version in the name.
+    // After changing this generator, delete Content/Materials/M_Procedural_* and let the editor regenerate them.
+    const auto name = FString::Printf(TEXT("M_Procedural_%s_%s_%s"), particle ? TEXT("Particle") : TEXT("Mesh"),
         additive ? TEXT("Additive") : TEXT("Alpha"), doubleSided ? TEXT("Double") : TEXT("Single"));
     const auto packageName = TEXT("/LibraRuntimeForUnreal/Materials/") + name;
     auto* material = LoadObject<UMaterial>(nullptr, *(packageName + TEXT(".") + name), nullptr, LOAD_NoWarn);
@@ -98,26 +96,17 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
         textureInput(TEXT("Texture0"), TEXT("PixelTexture0")); textureInput(TEXT("Texture1"), TEXT("PixelTexture1"));
         textureInput(TEXT("Texture2"), TEXT("PixelTexture2")); textureInput(TEXT("Texture3"), TEXT("PixelTexture3"));
         textureInput(TEXT("ExtraValues"), TEXT("ParticleExtraValues"));
-        const bool hasParticleValues = particle || ribbon;
+        const bool hasParticleValues = particle;
         if (hasParticleValues)
         {
+            // Particle draws (CPU sprites and ribbons) carry the particle index in UV1.x.
             textureInput(TEXT("ParticleValues"), TEXT("ParticleValues"));
-            if (ribbon)
-            {
-                auto* uv1 = NewObject<UMaterialExpressionTextureCoordinate>(material);
-                uv1->CoordinateIndex = 1; expressions.AddExpression(uv1);
-                auto* mask = NewObject<UMaterialExpressionComponentMask>(material);
-                mask->R = 1; mask->G = 0; mask->B = 0; mask->A = 0;
-                mask->Input.Connect(0, uv1); expressions.AddExpression(mask);
-                addInput(TEXT("ParticleIndex"), mask);
-            }
-            else
-            {
-                auto* attribute = NewObject<UMaterialExpressionPerInstanceCustomData>(material);
-                attribute->DataIndex = 4; expressions.AddExpression(attribute);
-                auto* varying = NewObject<UMaterialExpressionVertexInterpolator>(material);
-                varying->Input.Connect(0, attribute); expressions.AddExpression(varying); addInput(TEXT("ParticleIndex"), varying);
-            }
+            auto* uv1 = NewObject<UMaterialExpressionTextureCoordinate>(material);
+            uv1->CoordinateIndex = 1; expressions.AddExpression(uv1);
+            auto* mask = NewObject<UMaterialExpressionComponentMask>(material);
+            mask->R = 1; mask->G = 0; mask->B = 0; mask->A = 0;
+            mask->Input.Connect(0, uv1); expressions.AddExpression(mask);
+            addInput(TEXT("ParticleIndex"), mask);
         }
         auto scalarInput = [&](const TCHAR* inputName, const TCHAR* parameter)
         {
@@ -170,11 +159,6 @@ UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, boo
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, rgb);
         material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
         material->UpdateCachedExpressionData();
-        if (particle)
-        {
-            auto needsRecompile = false;
-            material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
-        }
         material->PostEditChange();
         // Populate the expression metadata and matching shader map before saving
         // a newly authored master. Loaded/cooked masters reuse that cached data.

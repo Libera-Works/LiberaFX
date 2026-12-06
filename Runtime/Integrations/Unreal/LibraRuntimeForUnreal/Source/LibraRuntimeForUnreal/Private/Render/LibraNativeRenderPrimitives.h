@@ -34,6 +34,7 @@ public:
     void Remove();
     ~FLibraNativeInstancedMeshPrimitive();
     int32 GetAllocatedInstanceCapacity() const;
+    bool HasSceneProxy() const;
 
     int32 LiveInstanceCount = 0;
     uint64 SubmittedBytes = 0;

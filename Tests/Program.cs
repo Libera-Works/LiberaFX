@@ -344,6 +344,12 @@ internal static class Program
             ModelDrawTests.Run(modelFixtureDirectory);
             return;
         }
+        if (args is ["--real-rhi-fixtures", var realRhiFixtureDirectory])
+        {
+            InitializeIsolatedUi();
+            RealRhiFixtures.Run(realRhiFixtureDirectory);
+            return;
+        }
         if (args is ["--model-material-animation", var materialFixtureDirectory])
         {
             InitializeIsolatedUi();

@@ -242,7 +242,7 @@ bool FLibraOpaqueBatchRenderingTest::RunTest(const FString&)
         return false;
     }
     component->AssetBindings.Add({TEXT("/Engine/BasicShapes/Cube.Cube"), opaqueMesh});
-    component->AssetBindings.Add({TEXT("/Tests/Transparent"), opaqueMesh});
+    component->AssetBindings.Add({TEXT("/Game/LibraTests/Transparent.Transparent"), opaqueMesh});
 
     if (!TestEqual(TEXT("Opaque batch fixture starts"), component->Play(), ELibraRuntimeResult::Ok))
     {
@@ -283,7 +283,7 @@ bool FLibraOpaqueBatchRenderingTest::RunTest(const FString&)
 
     component->AssetBindings.Reset();
     component->AssetBindings.Add({TEXT("/Engine/BasicShapes/Cube.Cube"), opaqueMesh});
-    component->AssetBindings.Add({TEXT("/Tests/Transparent"), transparentMesh});
+    component->AssetBindings.Add({TEXT("/Game/LibraTests/Transparent.Transparent"), transparentMesh});
     if (!TestEqual(TEXT("Transparent batch-exclusion fixture restarts"),
         component->Play(), ELibraRuntimeResult::Ok))
     {
@@ -304,7 +304,7 @@ bool FLibraOpaqueBatchRenderingTest::RunTest(const FString&)
 
     component->AssetBindings.Reset();
     component->AssetBindings.Add({TEXT("/Engine/BasicShapes/Cube.Cube"), opaqueMesh});
-    component->AssetBindings.Add({TEXT("/Tests/Transparent"), opaqueMesh});
+    component->AssetBindings.Add({TEXT("/Game/LibraTests/Transparent.Transparent"), opaqueMesh});
     root->SetRelativeScale3D(FVector(-1.0, 1.0, 1.0));
     if (!TestEqual(TEXT("Mirrored opaque fixture restarts"), component->Play(), ELibraRuntimeResult::Ok))
     {
@@ -419,11 +419,11 @@ bool FLibraCpuSpriteRenderingTest::RunTest(const FString&)
     auto submittedBytes = uint64{};
     component->GetNativeRenderSubmissionStats(logicalRenderObjects, nativePrimitives, opaqueBatches,
         cpuParticleBatches, liveCpuParticles, allocatedInstanceCapacity, submittedBytes);
-    TestTrue(TEXT("CPU Sprite uses an effect-owned native instance primitive"),
+    TestTrue(TEXT("CPU Sprite uses an effect-owned native primitive"),
         logicalRenderObjects == 1 && nativePrimitives == 1 &&
         cpuParticleBatches == 1 && opaqueBatches == 0 && submittedBytes > 0);
-    TestTrue(TEXT("CPU fixture yields live instances with separate allocated capacity"),
-        liveCpuParticles > 0 && allocatedInstanceCapacity >= liveCpuParticles);
+    // Render Graph sprites are a per-view dynamic mesh: there is no instance capacity to allocate.
+    TestTrue(TEXT("CPU fixture yields live particles"), liveCpuParticles > 0);
     auto instanceComponents = TArray<UInstancedStaticMeshComponent*>{};
     actor->GetComponents(instanceComponents);
     TestEqual(TEXT("CPU Sprite rendering creates no ISM Component"), instanceComponents.Num(), 0);

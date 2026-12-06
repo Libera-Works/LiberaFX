@@ -23,7 +23,6 @@
 #include "HAL/PlatformProcess.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionMultiply.h"
-#include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
@@ -78,6 +77,14 @@ void DestroyWorld(UWorld*& world)
         }
         world = nullptr;
     }
+}
+
+// One whole frame: the component ticks, then the world's post-actor tick presents the frame.
+void StepFrame(UWorld& world, UActorComponent& component, float deltaSeconds)
+{
+    component.TickComponent(deltaSeconds, LEVELTICK_All, nullptr);
+    FWorldDelegates::OnWorldPostActorTick.Broadcast(&world, LEVELTICK_All, deltaSeconds);
+    FlushRenderingCommands();
 }
 
 auto CreateCapture(UWorld& world, const FVector& center, double distance) -> FSceneCapture
@@ -227,20 +234,15 @@ auto CreateCpuSpriteMaterial(UObject& outer, UTexture2D& texture) -> UMaterial*
     textureParameter->Texture = &texture;
     textureParameter->SamplerType = SAMPLERTYPE_LinearColor;
     material->GetExpressionCollection().AddExpression(textureParameter);
-    auto* instanceColor = NewObject<UMaterialExpressionPerInstanceCustomData3Vector>(material);
-    instanceColor->DataIndex = 0;
-    instanceColor->ConstDefaultValue = FLinearColor::Black;
-    material->GetExpressionCollection().AddExpression(instanceColor);
+    // Render Graph sprites carry the per-particle RGBA as vertex colour.
+    auto* vertexColor = NewObject<UMaterialExpressionVertexColor>(material);
+    material->GetExpressionCollection().AddExpression(vertexColor);
     auto* colorTimesTexture = NewObject<UMaterialExpressionMultiply>(material);
-    colorTimesTexture->A.Connect(0, instanceColor);
+    colorTimesTexture->A.Connect(0, vertexColor);
     colorTimesTexture->B.Connect(0, textureParameter);
     material->GetExpressionCollection().AddExpression(colorTimesTexture);
-    auto* instanceAlpha = NewObject<UMaterialExpressionPerInstanceCustomData>(material);
-    instanceAlpha->DataIndex = 3;
-    instanceAlpha->ConstDefaultValue = 0.0f;
-    material->GetExpressionCollection().AddExpression(instanceAlpha);
     material->GetEditorOnlyData()->EmissiveColor.Connect(0, colorTimesTexture);
-    material->GetEditorOnlyData()->Opacity.Connect(0, instanceAlpha);
+    material->GetEditorOnlyData()->Opacity.Connect(4, vertexColor);
     material->PostEditChange();
     material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
     return material;
@@ -421,14 +423,14 @@ auto RunOpaqueAcceptance(FAutomationTestBase& test, const FString& fixture,
         return false;
     }
     component->AssetBindings.Add({TEXT("/Engine/BasicShapes/Cube.Cube"), sourceMesh});
-    component->AssetBindings.Add({TEXT("/Tests/Transparent"), sourceMesh});
+    component->AssetBindings.Add({TEXT("/Game/LibraTests/Transparent.Transparent"), sourceMesh});
     if (!test.TestEqual(TEXT("Opaque package starts"), component->Play(), ELibraRuntimeResult::Ok))
     {
         return false;
     }
     for (auto tick = 0; tick < 4; ++tick)
     {
-        component->TickComponent(0.1f, LEVELTICK_All, nullptr);
+        StepFrame(*world, *component, 0.1f);
     }
     if (!WaitForShaderCompilation(test, TEXT("Opaque instancing")))
     {
@@ -469,7 +471,7 @@ auto RunOpaqueAcceptance(FAutomationTestBase& test, const FString& fixture,
         return false;
     }
     auto pixels = TArray<FColor>{};
-    if (!test.TestTrue(TEXT("D3D11 opaque batch renders to the target"),
+    if (!test.TestTrue(TEXT("Opaque batch renders to the target"),
         CapturePixels(*world, capture, pixels)))
     {
         component->Stop();
@@ -492,7 +494,7 @@ auto RunOpaqueAcceptance(FAutomationTestBase& test, const FString& fixture,
         cpuBatches, liveCpuParticles, capacity, submittedBytes);
     if (!test.TestTrue(TEXT("Stop removes the opaque scene primitive"),
         logical == 0 && primitives == 0 && batches == 0) ||
-        !test.TestTrue(TEXT("D3D11 opaque Stop capture is readable"),
+        !test.TestTrue(TEXT("Opaque Stop capture is readable"),
             CapturePixels(*world, capture, pixels, false)) ||
         !test.TestTrue(TEXT("Opaque Stop/flush removes the rendered pixels"),
             !HasAnyBrightPixels(pixels)) ||
@@ -567,7 +569,7 @@ auto RunCpuSpriteAcceptance(FAutomationTestBase& test, const FString& fixture,
     const auto ticks = nested ? 30 : 4;
     for (auto tick = 0; tick < ticks; ++tick)
     {
-        component->TickComponent(0.1f, LEVELTICK_All, nullptr);
+        StepFrame(*world, *component, 0.1f);
     }
     if (!WaitForShaderCompilation(test, TEXT("CPU Sprite custom data")))
     {
@@ -589,9 +591,8 @@ auto RunCpuSpriteAcceptance(FAutomationTestBase& test, const FString& fixture,
         cpuBatches, liveCpuParticles, capacity, submittedBytes);
     UE_LOG(LogTemp, Display, TEXT("Libra RHI CPU: live=%d batches=%d primitives=%d capacity=%d stagedBytes=%llu"),
         liveCpuParticles, cpuBatches, primitives, capacity, submittedBytes);
-    if (!test.TestTrue(TEXT("CPU Sprite has live native instances and RGBA payload"),
-        liveCpuParticles > 0 && cpuBatches == 1 && primitives == 1 &&
-        capacity >= liveCpuParticles && submittedBytes > 0 &&
+    if (!test.TestTrue(TEXT("CPU Sprite has live particles and an RGBA payload"),
+        liveCpuParticles > 0 && cpuBatches == 1 && primitives == 1 && submittedBytes > 0 &&
         (!nested || liveCpuParticles == 3)))
     {
         component->Stop();
@@ -599,7 +600,7 @@ auto RunCpuSpriteAcceptance(FAutomationTestBase& test, const FString& fixture,
         return false;
     }
     auto pixels = TArray<FColor>{};
-    if (!test.TestTrue(TEXT("D3D11 CPU Sprite render target is readable"),
+    if (!test.TestTrue(TEXT("CPU Sprite render target is readable"),
         CapturePixels(*world, capture, pixels)))
     {
         component->Stop();
@@ -635,7 +636,7 @@ auto RunCpuSpriteAcceptance(FAutomationTestBase& test, const FString& fixture,
     {
         for (auto tick = 0; tick < 15; ++tick)
         {
-            component->TickComponent(0.1f, LEVELTICK_All, nullptr);
+            StepFrame(*world, *component, 0.1f);
         }
         component->GetNativeRenderSubmissionStats(logical, primitives, batches,
             cpuBatches, liveCpuParticles, capacity, submittedBytes);
@@ -652,7 +653,7 @@ auto RunCpuSpriteAcceptance(FAutomationTestBase& test, const FString& fixture,
             texture->RemoveFromRoot();
             return false;
         }
-        component->TickComponent(0.1f, LEVELTICK_All, nullptr);
+        StepFrame(*world, *component, 0.1f);
         component->GetNativeRenderSubmissionStats(logical, primitives, batches,
             cpuBatches, liveCpuParticles, capacity, submittedBytes);
         if (!test.TestTrue(TEXT("Restart creates one fresh nested CPU batch"),
@@ -716,6 +717,9 @@ auto RunRibbonAcceptance(FAutomationTestBase& test, const FString& fixture,
         return false;
     }
     component->Package = package;
+    // The Ribbon fixture is authored in host units with Z up (points 0..2 on X, viewed from above).
+    component->EffectAxes = FIntVector(1, 2, 3);
+    component->HostUnitsPerMetre = 1;
     auto* texture = CreateTexture(*component);
     if (!test.TestNotNull(TEXT("Synthetic Ribbon texture"), texture))
     {
@@ -744,7 +748,7 @@ auto RunRibbonAcceptance(FAutomationTestBase& test, const FString& fixture,
     }
     for (auto tick = 0; tick < 4; ++tick)
     {
-        component->TickComponent(0.1f, LEVELTICK_All, nullptr);
+        StepFrame(*world, *component, 0.1f);
     }
     if (!WaitForShaderCompilation(test, TEXT("Ribbon vertex colors")))
     {
@@ -773,7 +777,7 @@ auto RunRibbonAcceptance(FAutomationTestBase& test, const FString& fixture,
         return false;
     }
     auto pixels = TArray<FColor>{};
-    if (!test.TestTrue(TEXT("D3D11 Ribbon render target is readable"),
+    if (!test.TestTrue(TEXT("Ribbon render target is readable"),
         CapturePixels(*world, capture, pixels)))
     {
         component->Stop();
@@ -845,9 +849,11 @@ bool FLibraNativeRenderRhiAcceptanceTest::RunTest(const FString&)
     auto ribbonFixture = FString{};
     auto outputDirectory = FString{};
     FParse::Value(FCommandLine::Get(), TEXT("LibraRealRenderOutput="), outputDirectory);
-    if (!TestTrue(TEXT("This acceptance requires a real D3D11 RHI, not NullRHI"),
-        GDynamicRHI && FString(GDynamicRHI->GetName()).Contains(TEXT("D3D11")) &&
-        GMaxRHIFeatureLevel == ERHIFeatureLevel::SM5))
+    // The plugin renders through the RHI, so the same build must pass on D3D11 and D3D12.
+    if (!TestTrue(TEXT("This acceptance requires a real D3D11 or D3D12 RHI, not NullRHI"),
+        GDynamicRHI && (RHIGetInterfaceType() == ERHIInterfaceType::D3D11 ||
+            RHIGetInterfaceType() == ERHIInterfaceType::D3D12) &&
+        GMaxRHIFeatureLevel >= ERHIFeatureLevel::SM5))
     {
         return false;
     }
@@ -1205,7 +1211,7 @@ bool FLibraParticleMaterialRealRhiTest::RunTest(const FString& testCase)
     {
         AddError(component->LastError); return false;
     }
-    component->TickComponent(.1f, LEVELTICK_All, nullptr); FlushRenderingCommands();
+    StepFrame(*world, *component, .1f);
     if (gpuMaterial)
     {
         AddInfo(FString::Printf(TEXT("GPU package time=%.3f playing=%d error=%s"), component->TimeSeconds, component->bIsPlaying, *component->LastError));

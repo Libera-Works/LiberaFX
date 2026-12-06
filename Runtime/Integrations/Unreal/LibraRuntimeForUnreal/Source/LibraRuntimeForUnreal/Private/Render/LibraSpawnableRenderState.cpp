@@ -1370,7 +1370,7 @@ struct FLibraSpawnableRenderState::FImpl
                 else if (!draw.ProceduralMaterial.IsEmpty())
                 {
                     auto error = FString{};
-                    auto* material = LibraProceduralMaterial::Resolve(draw.bAdditive, true, error, false, true);
+                    auto* material = LibraProceduralMaterial::Resolve(draw.bAdditive, true, error, true);
                     if (!material) return Fail(error);
                     draw.Material.Reset(material);
                 }
@@ -1966,7 +1966,7 @@ struct FLibraSpawnableRenderState::FImpl
             if (!system.ProceduralMaterial.IsEmpty())
             {
                 auto error = FString{};
-                master = LibraProceduralMaterial::Resolve(system.bAdditive, true, error, false, true);
+                master = LibraProceduralMaterial::Resolve(system.bAdditive, true, error, true);
                 if (!master) return Fail(error);
             }
             auto* material = UMaterialInstanceDynamic::Create(master, &Owner);
@@ -3432,6 +3432,46 @@ void FLibraSpawnableRenderState::GetDrawSnapshots(TArray<FTransform>& transforms
             drawIds.Add(draw.Id);
             containerIds.Add(instance->Container);
             instanceIds.Add(instance->Id);
+        }
+    }
+}
+
+void FLibraSpawnableRenderState::GetNativeDraws(TArray<FLibraNativeDrawInfo>& draws) const
+{
+    check(IsInGameThread());
+    draws.Reset();
+    for (const auto& instance : Impl->Instances)
+    {
+        for (auto drawIndex = 0; drawIndex < instance->Definition->Draws.Num(); ++drawIndex)
+        {
+            const auto& definition = instance->Definition->Draws[drawIndex];
+            auto& draw = draws.AddDefaulted_GetRef();
+            draw.DrawId = definition.Id;
+            draw.ContainerId = instance->Container;
+            draw.InstanceId = instance->Id;
+            draw.Mesh = definition.Mesh.Get();
+            for (const auto& material : instance->DrawMaterials[drawIndex])
+            {
+                draw.Materials.Add(material.Get());
+            }
+            draw.LocalTransform = instance->DrawLocalTransforms[drawIndex];
+            draw.WorldTransform = draw.LocalTransform * instance->PresentationRootTransform;
+            draw.TranslucentSortPriority = definition.SpriteAnimation.Version == 2
+                ? definition.SpriteAnimation.Composition.Order : 0;
+            if (const auto& primitive = instance->Draws[drawIndex])
+            {
+                draw.bHasSceneProxy = primitive->HasSceneProxy();
+                continue;
+            }
+            for (const auto& batch : instance->DrawBatches)
+            {
+                if (batch.DrawIndices.Contains(drawIndex))
+                {
+                    draw.bBatched = true;
+                    draw.bHasSceneProxy = batch.Primitive.IsValid() && batch.Primitive->HasSceneProxy();
+                    break;
+                }
+            }
         }
     }
 }

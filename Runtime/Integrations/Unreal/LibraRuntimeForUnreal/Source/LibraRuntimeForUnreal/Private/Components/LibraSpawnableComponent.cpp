@@ -163,7 +163,7 @@ ULibraSpawnableComponent::ULibraSpawnableComponent()
         {
             for (const auto* side : {TEXT("Double"), TEXT("Single")})
             {
-                const auto name = FString::Printf(TEXT("M_Procedural_v4_%s_%s_%s"), domain, blend, side);
+                const auto name = FString::Printf(TEXT("M_Procedural_%s_%s_%s"), domain, blend, side);
                 const auto path = FString::Printf(TEXT("/LibraRuntimeForUnreal/Materials/%s.%s"), *name, *name);
                 if (auto* material = LoadObject<UMaterialInterface>(nullptr, *path, nullptr, LOAD_NoWarn))
                 {
@@ -1278,6 +1278,15 @@ void ULibraSpawnableComponent::GetDrawSnapshots(TArray<FTransform>& transforms,
         RenderState->GetDrawSnapshots(transforms, bounds, drawIds, containerIds, instanceIds);
     }
 }
+void ULibraSpawnableComponent::GetNativeDraws(TArray<FLibraNativeDrawInfo>& draws) const
+{
+    draws.Reset();
+    if (RenderState)
+    {
+        RenderState->GetNativeDraws(draws);
+    }
+}
+
 int32 ULibraSpawnableComponent::GetGpuInstanceCount() const
 {
     if (RenderState)
@@ -1425,6 +1434,8 @@ bool ULibraSpawnableComponent::UsesPreparedStorage() const
 void ULibraSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* current,uint64 generation,double deltaTime,uint8 status,int32 batchSize)
 {
     if (!SharedFrameIsCurrent(current,generation)) { return; }
+    // The public component mirrors this frame's clock and state, not the previous frame's.
+    ON_SCOPE_EXIT { OnSharedFrameCompleted.Broadcast(); };
     LastSimulationBatchSize = batchSize;
     auto result=static_cast<liberafx::Result>(status);
     RealTimeSeconds = current->timeSnapshot().realTime;

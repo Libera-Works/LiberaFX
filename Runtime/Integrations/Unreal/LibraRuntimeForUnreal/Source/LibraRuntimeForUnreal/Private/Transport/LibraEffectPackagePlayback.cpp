@@ -45,6 +45,10 @@ auto ULibraEffectComponent::PlayPackage(bool bRestart) -> ELibraRuntimeResult
         PackagePlayback->OnHostEvent.AddDynamic(this, &ULibraEffectComponent::ForwardHostEvent);
         PackagePlayback->OnGameIoEvent.AddDynamic(this, &ULibraEffectComponent::ForwardGameIoEvent);
         PackagePlayback->OnRuntimeError.AddDynamic(this, &ULibraEffectComponent::ForwardRuntimeError);
+        PackagePlayback->OnSharedFrameCompleted.AddWeakLambda(this, [this, playback = PackagePlayback.Get()]
+        {
+            if (PackagePlayback == playback) SyncPackageState();
+        });
         GetOwner()->AddInstanceComponent(PackagePlayback);
         PackagePlayback->RegisterComponent();
     }
@@ -352,6 +356,15 @@ void ULibraEffectComponent::GetDrawSnapshots(TArray<FTransform>& transforms,
     if (PackagePlayback)
     {
         PackagePlayback->GetDrawSnapshots(transforms, bounds, drawIds, containerIds, instanceIds);
+    }
+}
+
+void ULibraEffectComponent::GetNativeDraws(TArray<FLibraNativeDrawInfo>& draws) const
+{
+    draws.Reset();
+    if (PackagePlayback)
+    {
+        PackagePlayback->GetNativeDraws(draws);
     }
 }
 

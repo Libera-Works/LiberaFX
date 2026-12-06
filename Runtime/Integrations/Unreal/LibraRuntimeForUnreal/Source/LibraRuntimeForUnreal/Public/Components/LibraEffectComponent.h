@@ -174,6 +174,7 @@ public:
 
     void GetDrawSnapshots(TArray<FTransform>& transforms, TArray<FBoxSphereBounds>& bounds,
         TArray<FGuid>& drawIds, TArray<FGuid>& containerIds, TArray<int64>& instanceIds) const;
+    void GetNativeDraws(TArray<FLibraNativeDrawInfo>& draws) const;
 
     UFUNCTION(BlueprintPure, Category = "Libra Runtime|Rendering")
     int32 GetGpuInstanceCount() const;

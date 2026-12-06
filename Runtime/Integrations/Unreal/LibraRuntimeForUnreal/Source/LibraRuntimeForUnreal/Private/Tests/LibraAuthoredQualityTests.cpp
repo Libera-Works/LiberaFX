@@ -4,11 +4,11 @@
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "Components/StaticMeshComponent.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/AutomationTest.h"
+#include "RenderingThread.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -114,6 +114,9 @@ bool FLibraAuthoredPhaseRenderTest::RunTest(const FString&)
     auto component = NewObject<ULibraEffectComponent>(actor);
     component->bAutoPlay = false;
     component->Package = asset;
+    // The phase positions are authored on the host's X axis in host units.
+    component->EffectAxes = FIntVector(1, 2, 3);
+    component->HostUnitsPerMetre = 1;
     actor->AddInstanceComponent(component);
     component->RegisterComponent();
     auto material = NewObject<UMaterial>(component, NAME_None, RF_Transient);
@@ -134,20 +137,25 @@ bool FLibraAuthoredPhaseRenderTest::RunTest(const FString&)
     auto playResult = component->Play();
     if (!TestEqual(*FString::Printf(TEXT("Public component starts the actual phase preset: %s"),
         *component->LastError), playResult, ELibraRuntimeResult::Ok)) return false;
-    auto originalMesh = static_cast<UStaticMeshComponent*>(nullptr);
+    auto original = TOptional<FLibraNativeDrawInfo>{};
     auto sample = [&](float delta, int32 phase)
     {
         component->TickComponent(delta, LEVELTICK_All, nullptr);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, delta);
+        FlushRenderingCommands();
         TestEqual(TEXT("Phase evaluation succeeds"), component->LastResult, ELibraRuntimeResult::Ok);
         TestEqual(TEXT("All phases retain one render object"), component->GetRenderObjectCount(), 1);
-        auto meshes = TArray<UStaticMeshComponent*>{};
-        actor->GetComponents(meshes);
-        if (!TestEqual(TEXT("One real engine mesh"), meshes.Num(), 1)) return;
-        if (!originalMesh) originalMesh = meshes[0];
-        TestTrue(TEXT("Phase changes retain the same mesh and instance"), meshes[0] == originalMesh);
-        TestTrue(TEXT("Phase selects its actual engine transform"),
-            FMath::IsNearlyEqual(meshes[0]->GetRelativeLocation().X, double(phase - 1)));
-        auto dynamic = Cast<UMaterialInstanceDynamic>(meshes[0]->GetMaterial(0));
+        auto draws = TArray<FLibraNativeDrawInfo>{};
+        component->GetNativeDraws(draws);
+        if (!TestEqual(TEXT("One real engine mesh"), draws.Num(), 1) ||
+            !TestEqual(TEXT("The mesh has its material slot"), draws[0].Materials.Num(), 1)) return;
+        if (!original) original = draws[0];
+        TestTrue(TEXT("Phase changes retain the same mesh and instance"), draws[0].DrawId == original->DrawId &&
+            draws[0].Mesh == model && draws[0].Materials[0] == original->Materials[0]);
+        TestTrue(*FString::Printf(TEXT("Phase selects its actual engine transform (%s)"),
+                *draws[0].LocalTransform.GetLocation().ToString()),
+            FMath::IsNearlyEqual(draws[0].LocalTransform.GetLocation().X, double(phase - 1)));
+        auto dynamic = Cast<UMaterialInstanceDynamic>(draws[0].Materials[0]);
         if (!TestNotNull(TEXT("Actual material instance"), dynamic)) return;
         auto expected = phase == 0 ? FLinearColor::Red :
             (phase == 1 ? FLinearColor::Green : FLinearColor::Blue);

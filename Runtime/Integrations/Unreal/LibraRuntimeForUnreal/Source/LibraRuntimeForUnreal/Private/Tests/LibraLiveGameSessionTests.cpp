@@ -4,7 +4,6 @@
 #include "LibraEffectComponent.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
-#include "Components/StaticMeshComponent.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Misc/AutomationTest.h"
@@ -110,10 +109,10 @@ bool FLibraLiveGameSessionTest::RunTest(const FString&)
     auto* originalOwner = original ? original->GetOwner() : nullptr;
     TestNotNull(TEXT("Real public effect component"), original);
     TestEqual(TEXT("Real rendered object from compiled graph"), original->GetRenderObjectCount(), 1);
-    auto meshes = TArray<UStaticMeshComponent*>{};
-    original->GetOwner()->GetComponents(meshes);
-    TestEqual(TEXT("Real game mesh component"), meshes.Num(), 1);
-    auto firstPosition = meshes.IsEmpty() ? FVector::ZeroVector : meshes[0]->GetRelativeLocation();
+    auto draws = TArray<FLibraNativeDrawInfo>{};
+    if (original) original->GetNativeDraws(draws);
+    TestEqual(TEXT("Real game mesh draw"), draws.Num(), 1);
+    auto firstPosition = draws.IsEmpty() ? FVector::ZeroVector : draws[0].LocalTransform.GetLocation();
     auto failed = send(TEXT("replace"), selected, unsupported);
     TestEqual(TEXT("Side-effect migration explicitly rejected"), failed->GetStringField(TEXT("result")), FString(TEXT("UnsupportedBinary")));
     TestTrue(TEXT("Unsupported graph protects old component"), session->Resolve(id) == original && original->GetRenderObjectCount() == 1);
@@ -124,9 +123,10 @@ bool FLibraLiveGameSessionTest::RunTest(const FString&)
     TestEqual(TEXT("Supported authored graph update commits"), changed->GetStringField(TEXT("result")), FString(TEXT("Ok")));
     TestTrue(TEXT("Generation-scoped instance now owns replacement component"), session->Resolve(id) != original && session->Resolve(id));
     TestTrue(TEXT("Replaced game actor is actually destroyed"), originalOwner && originalOwner->IsActorBeingDestroyed());
-    meshes.Reset(); session->Resolve(id)->GetOwner()->GetComponents(meshes);
-    TestEqual(TEXT("Exactly one real renderer after commit"), meshes.Num(), 1);
-    if (!meshes.IsEmpty()) TestFalse(TEXT("New graph arithmetic reaches real renderer transform"), meshes[0]->GetRelativeLocation().Equals(firstPosition));
+    session->Resolve(id)->GetNativeDraws(draws);
+    TestEqual(TEXT("Exactly one real renderer after commit"), draws.Num(), 1);
+    if (!draws.IsEmpty()) TestFalse(*FString::Printf(TEXT("New graph arithmetic reaches real renderer transform (%s)"),
+        *draws[0].LocalTransform.GetLocation().ToString()), draws[0].LocalTransform.GetLocation().Equals(firstPosition));
 
     auto workerRequests = std::array<liberafx::RequestId, 4>{};
     auto failures = std::atomic<int>{};

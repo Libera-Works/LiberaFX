@@ -5,7 +5,6 @@
 #include "AssetCompilingManager.h"
 #include "Async/TaskGraphInterfaces.h"
 #include "Components/SceneCaptureComponent2D.h"
-#include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/StaticMesh.h"
@@ -92,6 +91,9 @@ bool FLibraModelDrawTest::RunTest(const FString& parameters)
     auto actor = world->SpawnActor<ALibraEffectActor>();
     auto component = actor->EffectComponent;
     component->bAutoPlay = false;
+    // The Cube's authored rotation and scale are checked on the host's axes, in host units.
+    component->EffectAxes = FIntVector(1, 2, 3);
+    component->HostUnitsPerMetre = 1;
     auto asset = NewObject<ULibraSpawnableAsset>(actor);
     if (!TestEqual(TEXT("Compiled model package validates"), asset->SetPackageBytes(bytes), ELibraRuntimeResult::Ok))
         return false;
@@ -131,15 +133,24 @@ bool FLibraModelDrawTest::RunTest(const FString& parameters)
     component->AssetBindings.Add({materialKey, material});
     if (!TestEqual(*FString::Printf(TEXT("Public effect component plays authored model: %s"), *component->LastError),
         component->Play(), ELibraRuntimeResult::Ok)) return false;
-    component->TickComponent(0, LEVELTICK_All, nullptr);
-    auto meshes = TArray<UStaticMeshComponent*>{};
-    actor->GetComponents(meshes);
-    if (!TestEqual(TEXT("Exactly one real model renderer"), meshes.Num(), 1)) return false;
-    TestTrue(TEXT("Authored mesh"), meshes[0]->GetStaticMesh() == cube);
-    TestTrue(TEXT("Authored scale"), meshes[0]->GetRelativeScale3D().Equals(FVector(1, 1.5, 0.75)));
-    TestTrue(TEXT("Authored rotation"),
-        meshes[0]->GetRelativeRotation().Quaternion().Equals(FRotator(30, 0, 15).Quaternion()));
-    auto dynamic = Cast<UMaterialInstanceDynamic>(meshes[0]->GetMaterial(0));
+    // One whole frame: the component ticks, then the world's post-actor tick presents it.
+    auto stepFrame = [&](float deltaSeconds)
+    {
+        component->TickComponent(deltaSeconds, LEVELTICK_All, nullptr);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, deltaSeconds);
+        FlushRenderingCommands();
+    };
+    stepFrame(0);
+    auto draws = TArray<FLibraNativeDrawInfo>{};
+    component->GetNativeDraws(draws);
+    if (!TestEqual(TEXT("Exactly one real model renderer"), draws.Num(), 1) ||
+        !TestEqual(TEXT("The model has its material slot"), draws[0].Materials.Num(), 1)) return false;
+    TestTrue(TEXT("Authored mesh"), draws[0].Mesh == cube);
+    TestTrue(*FString::Printf(TEXT("Authored scale (%s)"), *draws[0].LocalTransform.GetScale3D().ToString()),
+        draws[0].LocalTransform.GetScale3D().Equals(FVector(1, 1.5, 0.75)));
+    TestTrue(*FString::Printf(TEXT("Authored rotation (%s)"), *draws[0].LocalTransform.Rotator().ToString()),
+        draws[0].LocalTransform.GetRotation().Equals(FRotator(30, 0, 15).Quaternion()));
+    auto* dynamic = Cast<UMaterialInstanceDynamic>(draws[0].Materials[0]);
     if (!TestNotNull(TEXT("Real instance material"), dynamic)) return false;
     TestTrue(TEXT("Compiled FloatX4 drives the exposed material color"),
         dynamic->K2_GetVectorParameterValue(TEXT("Color")).Equals(
@@ -158,8 +169,7 @@ bool FLibraModelDrawTest::RunTest(const FString& parameters)
     camera->ShowFlags.SetTemporalAA(false);
     camera->ShowFlags.SetFog(false);
     camera->ShowFlags.SetAtmosphere(false);
-    camera->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
-    camera->ShowOnlyComponent(meshes[0]);
+    // The isolated world holds only this effect, so the capture renders the whole scene.
     auto viewLocation = FVector(-300, -400, 200);
     capture->SetActorLocation(viewLocation);
     capture->SetActorRotation((-viewLocation).Rotation());
@@ -175,7 +185,9 @@ bool FLibraModelDrawTest::RunTest(const FString& parameters)
             if (GShaderCompilingManager) GShaderCompilingManager->ProcessAsyncResults(false, false);
             world->SendAllEndOfFrameUpdates();
             FlushRenderingCommands();
-            if (!meshes[0]->IsCompiling() && !meshes[0]->IsPSOPrecaching() && meshes[0]->GetSceneProxy())
+            auto ready = TArray<FLibraNativeDrawInfo>{};
+            component->GetNativeDraws(ready);
+            if (!cube->IsCompiling() && ready.Num() == 1 && ready[0].bHasSceneProxy)
             {
                 camera->CaptureScene();
                 FlushRenderingCommands();
@@ -210,13 +222,14 @@ bool FLibraModelDrawTest::RunTest(const FString& parameters)
         auto previous = 0;
         for (auto time : {0, 1, 2, 4})
         {
-            component->TickComponent(static_cast<float>(time - previous), LEVELTICK_All, nullptr);
+            stepFrame(static_cast<float>(time - previous));
             previous = time;
-            auto currentMeshes = TArray<UStaticMeshComponent*>{};
-            actor->GetComponents(currentMeshes);
+            auto current = TArray<FLibraNativeDrawInfo>{};
+            component->GetNativeDraws(current);
             if (!TestTrue(TEXT("Forward animation retains its mesh and material instance"),
-                currentMeshes.Num() == 1 && currentMeshes[0] == meshes[0] &&
-                meshes[0]->GetMaterial(0) == dynamic && component->LastResult == ELibraRuntimeResult::Ok)) return false;
+                current.Num() == 1 && current[0].DrawId == draws[0].DrawId && current[0].Mesh == cube &&
+                current[0].Materials.Num() == 1 && current[0].Materials[0] == dynamic &&
+                component->LastResult == ELibraRuntimeResult::Ok)) return false;
             auto expected = static_cast<float>(0.5 + 0.5 * FMath::Cos(UE_DOUBLE_PI / 2 * time));
             if (!TestTrue(TEXT("Native time and Lerp drive white-blue-white material color"),
                 dynamic->K2_GetVectorParameterValue(TEXT("Color")).Equals(FLinearColor(expected, expected, 1, 1), 0.001f)) ||
@@ -274,13 +287,13 @@ bool FLibraVerifySavedModelPlay::Update()
         test->TestTrue(TEXT("Saved public effect component auto-plays"), component->bAutoPlay && component->bIsPlaying);
         test->TestEqual(TEXT("Saved embedded package evaluates"), component->LastResult, ELibraRuntimeResult::Ok);
         test->TestEqual(TEXT("Saved map recreates the model"), component->GetRenderObjectCount(), 1);
-        auto meshes = TArray<UStaticMeshComponent*>{};
-        it->GetComponents(meshes);
-        if (!test->TestEqual(TEXT("One actual saved-scene model"), meshes.Num(), 1)) continue;
+        auto draws = TArray<FLibraNativeDrawInfo>{};
+        component->GetNativeDraws(draws);
+        if (!test->TestEqual(TEXT("One actual saved-scene model"), draws.Num(), 1) ||
+            !test->TestEqual(TEXT("The saved model has its material slot"), draws[0].Materials.Num(), 1)) continue;
         test->TestTrue(TEXT("Saved mesh binding references the engine asset"),
-            meshes[0]->GetStaticMesh() &&
-            meshes[0]->GetStaticMesh()->GetPathName() == TEXT("/Engine/BasicShapes/Cube.Cube"));
-        auto dynamic = Cast<UMaterialInstanceDynamic>(meshes[0]->GetMaterial(0));
+            draws[0].Mesh && draws[0].Mesh->GetPathName() == TEXT("/Engine/BasicShapes/Cube.Cube"));
+        auto* dynamic = Cast<UMaterialInstanceDynamic>(draws[0].Materials[0]);
         if (test->TestNotNull(TEXT("Saved material instantiates"), dynamic))
         {
             auto materialAnimation = FParse::Param(FCommandLine::Get(), TEXT("LibraModelDrawMaterialAnimation"));

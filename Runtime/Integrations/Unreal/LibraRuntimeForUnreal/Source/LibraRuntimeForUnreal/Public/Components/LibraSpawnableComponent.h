@@ -11,6 +11,7 @@ namespace liberafx { class SpawnableHost; class SpawnableHostPool; struct Spawna
 class ULibraSpawnableAsset;
 class UCameraComponent;
 class UMaterialInterface;
+class UStaticMesh;
 class UWorld;
 class FLibraSpawnableRenderState;
 class FLibraSpawnableDebugState;
@@ -87,6 +88,26 @@ struct FLibraCpuParticleEvent
     int32 Width = 0;
 };
 
+/** One ordinary Draw as the native renderer submits it (for inspection and tests). */
+struct FLibraNativeDrawInfo
+{
+    FGuid DrawId;
+    FGuid ContainerId;
+    int64 InstanceId = 0;
+    UStaticMesh* Mesh = nullptr;
+    /** The Draw's material instances, by slot. */
+    TArray<UMaterialInterface*> Materials;
+    /** Host space, relative to the owner's root component. */
+    FTransform LocalTransform;
+    FTransform WorldTransform;
+    /** Translucent layer order (Sprite Composition draw order). */
+    int32 TranslucentSortPriority = 0;
+    /** Drawn as one instance of a shared opaque batch rather than by its own primitive. */
+    bool bBatched = false;
+    /** The renderer has created the primitive's scene proxy. */
+    bool bHasSceneProxy = false;
+};
+
 UCLASS(HideDropdown, ClassGroup = (Effects), meta = (DisplayName = "Libra Spawnable (Internal)"))
 class LIBRARUNTIMEFORUNREAL_API ULibraSpawnableComponent : public UActorComponent
 {
@@ -157,6 +178,8 @@ public:
 
     bool SharedFrameIsCurrent(liberafx::SpawnableHost* host, uint64 generation) const;
     void CompleteSharedFrame(liberafx::SpawnableHost* host, uint64 generation, double delta, uint8 result, int32 batchSize = 1);
+    /** Broadcast after a shared simulation frame for this component completes (game thread). */
+    FSimpleMulticastDelegate OnSharedFrameCompleted;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libra Runtime", meta = (ClampMin = "1"))
     int32 InstructionBudget = 10000;
@@ -310,6 +333,7 @@ public:
     void UpdateOwnerPresentation();
     void GetDrawSnapshots(TArray<FTransform>& transforms, TArray<FBoxSphereBounds>& bounds,
         TArray<FGuid>& drawIds, TArray<FGuid>& containerIds, TArray<int64>& instanceIds) const;
+    void GetNativeDraws(TArray<FLibraNativeDrawInfo>& draws) const;
 
     UFUNCTION(BlueprintPure, Category = "Libra Runtime|Rendering")
     int32 GetGpuInstanceCount() const;

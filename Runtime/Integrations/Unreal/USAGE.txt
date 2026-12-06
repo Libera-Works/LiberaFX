@@ -340,22 +340,22 @@ Effect package playback
   -LibraSpawnableRootGpuFixture=<RootGpu.lfxp>. The isolated test project's
   --spawnable-adapter-fixtures command emits the root GPU and game I/O package
   fixtures, including an unsupported non-executable snapshot case.
-  Separate UE 5.7.4 D3D11/SM5 RealRhiAcceptance passed actual SceneCapture
-  readback for an instanced opaque batch, CPU Sprite custom RGB/half-alpha, and
-  fixed-up Ribbon red/green vertex colors. Each target became clear
-  after Stop, and all three isolated worlds were torn down. The CPU fixture
-  reported three live particles, one native batch/primitive, capacity three,
-  and 400 latest staged bytes; these bytes are not measured GPU transfer time.
-  A one-sided Plane lifetime variant passed three create/render/remove/clear
-  cycles, including a mirrored transform, followed by world teardown. The
-  earlier post-Stop capture crash no longer reproduces in these checks.
-  Synthetic materials are fully compiled before capture; a shader-manager idle
-  check alone previously allowed black fallback output. The fixed-up fixture
-  lies in XY, so capture it from above with a near plane smaller than its scale.
-  Run "Automation RunTests Libra.Runtime.Rendering.RealRhiAcceptance" with
-  -d3d11, -LibraOpaqueBatchFixture=<opaque-batch.lfxp>,
-  -LibraCpuParticleFixture=<cpu-particles-render.lfxp>, -LibraRhiCpuTinted,
-  -LibraRibbonFixture=<root-ribbon.lfxp>, and optionally
+  RealRhiAcceptance renders through SceneCapture readback on a real D3D11 or
+  D3D12 RHI (the plugin uses the RHI only, so one build serves both). It checks
+  an instanced opaque batch (two Cube draws in one primitive), CPU Sprite
+  vertex-colour RGB/alpha through the Render Graph sprite primitive, and a
+  fixed-up Ribbon with red/green vertex colours. Each target must be clear
+  after Stop, and every isolated world is torn down. A one-sided Plane
+  lifetime variant runs three create/render/remove/clear cycles, including a
+  mirrored transform. Synthetic materials are fully compiled before capture.
+  The Ribbon fixture lies in XY in host units, so the test uses identity effect
+  axes and captures it from above.
+  Generate the opaque and Ribbon packages with --real-rhi-fixtures
+  <new-isolated-directory> on the managed smoke executable (OpaqueBatch.lfxp,
+  Ribbon.lfxp). Run "Automation RunTests Libra.Runtime.Rendering.RealRhiAcceptance"
+  with -d3d11 or -d3d12, -LibraOpaqueBatchFixture=<OpaqueBatch.lfxp>,
+  -LibraCpuParticleFixture=<cpu-particles-render.lfxp>, optionally
+  -LibraRhiCpuTinted, -LibraRibbonFixture=<Ribbon.lfxp>, and optionally
   -LibraRealRenderOutput=<absolute-isolated-output-directory>.
   --cpu-particle-fixture <new-isolated-directory> on the managed smoke executable
   emits both the ordinary CPU fixture and this authored tinted/half-alpha variant.
@@ -595,7 +595,7 @@ CPU particle Sprite billboards
   CPU Sprite rendering supports nested Spawnables. Life Time stops emission,
   but particles and descendants retain their scope and renderer until done.
   Rebuild the complete plugin for format 5. To exercise the compiler-produced
-  nested-cpu-only-retention fixture with real D3D11 pixels, run
+  nested-cpu-only-retention fixture with real D3D11 or D3D12 pixels, run
   Libra.Runtime.Rendering.RealRhiAcceptance with -LibraRhiCpuSpriteOnly
   -LibraRhiNestedCpuSprite -LibraCpuParticleFixture=<absolute fixture path>.
   This checks rendering after both parent/child deadlines, natural retirement,
