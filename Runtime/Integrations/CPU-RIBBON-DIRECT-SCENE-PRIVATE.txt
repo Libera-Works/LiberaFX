@@ -288,7 +288,7 @@ UE 5.7 standard-mesh investigation (historical; see the PIE mesh update above):
   This is a plausible engine-owned geometry route, not proof of GPU completion
   or correct behavior under PIE material edits, teardown or device loss.
 - FLibraCpuRibbonSceneRenderer::Create already has an unused standard-mesh
-  branch. Its FLibraNativeFlexiblePlanePrimitive manually registers a scene
+  branch. Its FLibraNativeRibbonPrimitive manually registers a scene
   proxy, caches a raw material render proxy and holds the material via
   TStrongObjectPtr. It is not a UMeshComponent owning that primitive through
   CreateSceneProxy. UE material changes recreate registered component render

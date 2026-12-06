@@ -322,7 +322,7 @@ int main(int argc, char** argv)
                 CpuRibbonOwner::createForHost(host, target, system.data(), 7, limits, duplicate) ==
                     Result::InvalidHandle && !duplicate,
             "Unused teardown did not release, or duplicate owner was accepted.");
-        const auto plane = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+        const auto plane = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
         require(owner->update(1, plane) == Result::Ok,
             "Fixture must have valid styles and at least two non-coincident live positions.");
         require(CpuRibbonOwner::createForHost(host, target, system.data(), 7, limits, duplicate) ==

@@ -124,7 +124,7 @@ void journalToRibbon(NodeRef domain)
     auto queue = std::array<std::size_t, 4>{};
     auto paths = std::array<Path, 1>{};
     auto pathIndices = std::array<std::size_t, 2>{};
-    auto points = std::array<LibraFlexiblePoint, 2>{};
+    auto points = std::array<LibraRibbonPoint, 2>{};
     auto ranges = std::array<RibbonPath, 1>{};
     auto vertices = std::array<LibraSpriteVertex, 4>{};
     auto indices = std::array<std::uint32_t, 6>{};
@@ -136,7 +136,7 @@ void journalToRibbon(NodeRef domain)
     auto counts = RibbonCounts{};
     auto diagnostic = RibbonDiagnostic{};
     auto pathDiagnostic = PathDiagnostic{};
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     assert(buildRibbon(second.view, 7, styles.data(), styles.size(), options, work, output,
         counts, diagnostic, pathDiagnostic) == Result::Ok);
     assert(counts.paths == 1 && counts.vertices == 4 && counts.indices == 6 &&

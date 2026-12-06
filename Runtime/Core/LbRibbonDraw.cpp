@@ -1,22 +1,22 @@
-#include "liberafx/LbFlexiblePlaneDraw.h"
-#include "LbFlexiblePlaneFrame.h"
+#include "liberafx/LbRibbonDraw.h"
+#include "LbRibbonFrame.h"
 #include <cmath>
 #include <cfloat>
 #include <cstring>
 
-namespace liberafx::flexible_plane {
+namespace liberafx::ribbon {
 
-auto finitePoint(const LibraFlexiblePoint& p) -> bool
+auto finitePoint(const LibraRibbonPoint& p) -> bool
 {
     return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z) &&
         std::isfinite(p.width) && p.width >= 0 && std::isfinite(p.r) &&
         std::isfinite(p.g) && std::isfinite(p.b) && std::isfinite(p.a);
 }
-auto distinct(const LibraFlexiblePoint& a, const LibraFlexiblePoint& b) -> bool
+auto distinct(const LibraRibbonPoint& a, const LibraRibbonPoint& b) -> bool
 {
     return length(subtract(position(a), position(b))) > 1e-6;
 }
-auto nextPoint(const LibraFlexiblePoint* points, uint32_t count, uint32_t current) -> uint32_t
+auto nextPoint(const LibraRibbonPoint* points, uint32_t count, uint32_t current) -> uint32_t
 {
     auto next = current + 1;
     while (next < count && !distinct(points[current], points[next]))
@@ -29,7 +29,7 @@ auto validFloat(double value) -> bool
 {
     return std::isfinite(value) && std::abs(value) <= FLT_MAX;
 }
-auto validHistory(const LibraFlexibleHistory& history, const LibraFlexibleTimedPoint* storage) -> bool
+auto validHistory(const LibraRibbonHistory& history, const LibraRibbonTimedPoint* storage) -> bool
 {
     for (auto i = 0u; i < history.count; ++i)
     {
@@ -42,8 +42,8 @@ auto validHistory(const LibraFlexibleHistory& history, const LibraFlexibleTimedP
     return history.count == 0 || storage[history.count - 1].time == history.lastTime;
 }
 
-auto generatePass(const LibraFlexiblePoint* points, uint32_t pointCount,
-                  const LibraFlexiblePlaneOptions& options, uint32_t ribbonMode,
+auto generatePass(const LibraRibbonPoint* points, uint32_t pointCount,
+                  const LibraRibbonOptions& options, uint32_t ribbonMode,
                   double total, uint32_t segmentCount,
                   LibraSpriteVertex* vertices, uint32_t* indices) -> bool
 {
@@ -111,28 +111,28 @@ auto generatePass(const LibraFlexiblePoint* points, uint32_t pointCount,
 }
 }
 
-using namespace liberafx::flexible_plane;
+using namespace liberafx::ribbon;
 
-LibraResult LIBRA_INTEROP_CALL libra_flexible_plane_generate(
-    const LibraFlexiblePoint* points, uint32_t pointCount, const LibraFlexiblePlaneOptions* options,
+LibraResult LIBRA_INTEROP_CALL libra_ribbon_generate(
+    const LibraRibbonPoint* points, uint32_t pointCount, const LibraRibbonOptions* options,
     LibraSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices,
-    uint32_t indexCapacity, LibraFlexiblePlaneCounts* counts)
+    uint32_t indexCapacity, LibraRibbonCounts* counts)
 {
-    return libra_flexible_plane_generate_ribbon(
+    return libra_ribbon_generate_ribbon(
         points, pointCount, options, 0, vertices, vertexCapacity, indices, indexCapacity, counts);
 }
 
-LibraResult LIBRA_INTEROP_CALL libra_flexible_plane_generate_ribbon(
-    const LibraFlexiblePoint* points, uint32_t pointCount, const LibraFlexiblePlaneOptions* options,
+LibraResult LIBRA_INTEROP_CALL libra_ribbon_generate_ribbon(
+    const LibraRibbonPoint* points, uint32_t pointCount, const LibraRibbonOptions* options,
     uint32_t ribbonMode, LibraSpriteVertex* vertices, uint32_t vertexCapacity,
-    uint32_t* indices, uint32_t indexCapacity, LibraFlexiblePlaneCounts* counts)
+    uint32_t* indices, uint32_t indexCapacity, LibraRibbonCounts* counts)
 {
     if (!counts)
     {
         return LIBRA_INVALID_ARGUMENT;
     }
     *counts = {};
-    if (!options || ribbonMode > 1 || pointCount > LIBRA_FLEXIBLE_MAX_POINTS || (pointCount && !points) ||
+    if (!options || ribbonMode > 1 || pointCount > LIBRA_RIBBON_MAX_POINTS || (pointCount && !points) ||
         options->facing > 1 || options->uvMode > 1 || !std::isfinite(options->upX) ||
         !std::isfinite(options->upY) || !std::isfinite(options->upZ) ||
         !std::isfinite(options->cameraX) || !std::isfinite(options->cameraY) ||
@@ -186,7 +186,7 @@ LibraResult LIBRA_INTEROP_CALL libra_flexible_plane_generate_ribbon(
     return LIBRA_OK;
 }
 
-void LIBRA_INTEROP_CALL libra_flexible_history_reset(LibraFlexibleHistory* history)
+void LIBRA_INTEROP_CALL libra_ribbon_history_reset(LibraRibbonHistory* history)
 {
     if (history)
     {
@@ -194,11 +194,11 @@ void LIBRA_INTEROP_CALL libra_flexible_history_reset(LibraFlexibleHistory* histo
     }
 }
 
-LibraResult LIBRA_INTEROP_CALL libra_flexible_history_update(
-    LibraFlexibleHistory* history, LibraFlexibleTimedPoint* storage, uint32_t capacity,
-    double time, double maxAge, const LibraFlexiblePoint* point)
+LibraResult LIBRA_INTEROP_CALL libra_ribbon_history_update(
+    LibraRibbonHistory* history, LibraRibbonTimedPoint* storage, uint32_t capacity,
+    double time, double maxAge, const LibraRibbonPoint* point)
 {
-    if (!history || !storage || !point || capacity == 0 || capacity > LIBRA_FLEXIBLE_MAX_POINTS ||
+    if (!history || !storage || !point || capacity == 0 || capacity > LIBRA_RIBBON_MAX_POINTS ||
         history->count > capacity || history->reserved != 0 || !std::isfinite(time) ||
         !std::isfinite(maxAge) || maxAge <= 0 || !finitePoint(*point) ||
         (history->count && (!std::isfinite(history->lastTime) || !validHistory(*history, storage))))
@@ -237,11 +237,11 @@ LibraResult LIBRA_INTEROP_CALL libra_flexible_history_update(
     return LIBRA_OK;
 }
 
-LibraResult LIBRA_INTEROP_CALL libra_flexible_history_copy(
-    const LibraFlexibleHistory* history, const LibraFlexibleTimedPoint* storage,
-    uint32_t capacity, LibraFlexiblePoint* points, uint32_t pointCapacity, uint32_t* count)
+LibraResult LIBRA_INTEROP_CALL libra_ribbon_history_copy(
+    const LibraRibbonHistory* history, const LibraRibbonTimedPoint* storage,
+    uint32_t capacity, LibraRibbonPoint* points, uint32_t pointCapacity, uint32_t* count)
 {
-    if (!history || !count || history->count > capacity || capacity > LIBRA_FLEXIBLE_MAX_POINTS ||
+    if (!history || !count || history->count > capacity || capacity > LIBRA_RIBBON_MAX_POINTS ||
         history->reserved != 0 || (history->count && (!storage || !validHistory(*history, storage))))
     {
         return LIBRA_INVALID_ARGUMENT;

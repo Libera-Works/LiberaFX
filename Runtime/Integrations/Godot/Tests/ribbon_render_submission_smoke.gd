@@ -13,8 +13,8 @@ func run() -> void:
 				"Extension library loaded"):
 			return
 
-	var package := FileAccess.get_file_as_bytes("res://flexible-plane.lfxp")
-	if not check(not package.is_empty(), "Synthetic Flexible Plane package is available"):
+	var package := FileAccess.get_file_as_bytes("res://ribbon.lfxp")
+	if not check(not package.is_empty(), "Synthetic Ribbon package is available"):
 		return
 	var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
 	if not check(player != null, "Extension class loaded"):
@@ -27,28 +27,28 @@ func run() -> void:
 	image.fill(Color.WHITE)
 	if not check(player.set_texture_binding(TEXTURE_IDENTITY,
 			ImageTexture.create_from_image(image)) == 0,
-			"Flexible Plane texture binding is accepted"):
+			"Ribbon texture binding is accepted"):
 		return
-	if not check(player.play_package(package) == 0, "Flexible Plane package loads"):
+	if not check(player.play_package(package) == 0, "Ribbon package loads"):
 		return
 	player.set_process(false)
 	if not check(player.advance(0.0) == 0 and player.advance(0.1) == 0,
-			"Flexible Plane creates and then updates its dynamic mesh surface"):
+			"Ribbon creates and then updates its dynamic mesh surface"):
 		return
 	var stats: Dictionary = player.get_render_stats()
 	if not check(stats.get("render_server_instances", 0) == 1 and
 			stats.get("effect_scope_nodes", 0) == 1 and
-			stats.get("flexible_plane_surface_updates", 0) >= 2,
-			"Flexible Plane creates and updates one direct mesh in one effect scope"):
+			stats.get("ribbon_surface_updates", 0) >= 2,
+			"Ribbon creates and updates one direct mesh in one effect scope"):
 		return
 	if not check(not has_scene_tree_render_nodes(player),
-			"Flexible Plane creates no MeshInstance3D scene-tree Node"):
+			"Ribbon creates no MeshInstance3D scene-tree Node"):
 		return
-	print("OBS: Flexible Plane render submission stats = ", stats)
+	print("OBS: Ribbon render submission stats = ", stats)
 
 	player.stop()
 	player.free()
-	print("PASS: Godot updated Flexible Plane geometry through a persistent direct mesh RID")
+	print("PASS: Godot updated Ribbon geometry through a persistent direct mesh RID")
 	quit(0)
 
 

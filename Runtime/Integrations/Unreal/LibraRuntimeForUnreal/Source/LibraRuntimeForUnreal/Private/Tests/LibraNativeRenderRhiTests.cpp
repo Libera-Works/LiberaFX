@@ -244,7 +244,7 @@ auto CreateCpuSpriteMaterial(UObject& outer, UTexture2D& texture) -> UMaterial*
     return material;
 }
 
-auto CreateFlexiblePlaneMaterial(UObject& outer, UTexture2D& texture) -> UMaterial*
+auto CreateRibbonMaterial(UObject& outer, UTexture2D& texture) -> UMaterial*
 {
     auto* material = NewObject<UMaterial>(&outer, NAME_None, RF_Transient);
     material->BlendMode = BLEND_Opaque;
@@ -681,16 +681,16 @@ auto RunCpuSpriteAcceptance(FAutomationTestBase& test, const FString& fixture,
     return true;
 }
 
-auto RunFlexiblePlaneAcceptance(FAutomationTestBase& test, const FString& fixture,
+auto RunRibbonAcceptance(FAutomationTestBase& test, const FString& fixture,
     const FString& outputDirectory) -> bool
 {
     auto bytes = TArray<uint8>{};
-    if (!test.TestTrue(TEXT("Fixed-point FlexiblePlane package loads"),
+    if (!test.TestTrue(TEXT("Fixed-point Ribbon package loads"),
         FFileHelper::LoadFileToArray(bytes, *fixture)))
     {
         return false;
     }
-    auto* world = CreateWorld(test, TEXT("LibraRhiFlexiblePlaneWorld"));
+    auto* world = CreateWorld(test, TEXT("LibraRhiRibbonWorld"));
     if (!world)
     {
         return false;
@@ -701,7 +701,7 @@ auto RunFlexiblePlaneAcceptance(FAutomationTestBase& test, const FString& fixtur
         FlushRenderingCommands();
     };
     auto* package = NewObject<ULibraSpawnableAsset>();
-    if (!test.TestEqual(TEXT("Fixed-point FlexiblePlane package validates"),
+    if (!test.TestEqual(TEXT("Fixed-point Ribbon package validates"),
         package->SetPackageBytes(bytes), ELibraRuntimeResult::Ok))
     {
         return false;
@@ -709,32 +709,32 @@ auto RunFlexiblePlaneAcceptance(FAutomationTestBase& test, const FString& fixtur
     auto* component = static_cast<ULibraEffectComponent*>(nullptr);
     auto* root = static_cast<USceneComponent*>(nullptr);
     auto* actor = CreateEffectActor(*world, component, root);
-    if (!test.TestNotNull(TEXT("FlexiblePlane effect actor"), actor))
+    if (!test.TestNotNull(TEXT("Ribbon effect actor"), actor))
     {
         return false;
     }
     component->Package = package;
     auto* texture = CreateTexture(*component);
-    if (!test.TestNotNull(TEXT("Synthetic FlexiblePlane texture"), texture))
+    if (!test.TestNotNull(TEXT("Synthetic Ribbon texture"), texture))
     {
         return false;
     }
-    auto* material = CreateFlexiblePlaneMaterial(*component, *texture);
-    if (!test.TestNotNull(TEXT("Synthetic FlexiblePlane vertex-color material"), material))
+    auto* material = CreateRibbonMaterial(*component, *texture);
+    if (!test.TestNotNull(TEXT("Synthetic Ribbon vertex-color material"), material))
     {
         texture->RemoveFromRoot();
         return false;
     }
     auto* cubeSource = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-    if (!test.TestNotNull(TEXT("FlexiblePlane fixture cube binding"), cubeSource))
+    if (!test.TestNotNull(TEXT("Ribbon fixture cube binding"), cubeSource))
     {
         texture->RemoveFromRoot();
         return false;
     }
     component->AssetBindings.Add({TEXT("/Game/FX/T_Ribbon"), texture});
-    component->AssetBindings.Add({TEXT("builtin:flexible-plane"), material});
+    component->AssetBindings.Add({TEXT("builtin:ribbon"), material});
     component->AssetBindings.Add({TEXT("/Engine/BasicShapes/Cube.Cube"), cubeSource});
-    if (!test.TestEqual(TEXT("Fixed-point FlexiblePlane effect starts"),
+    if (!test.TestEqual(TEXT("Fixed-point Ribbon effect starts"),
         component->Play(), ELibraRuntimeResult::Ok))
     {
         texture->RemoveFromRoot();
@@ -744,14 +744,14 @@ auto RunFlexiblePlaneAcceptance(FAutomationTestBase& test, const FString& fixtur
     {
         component->TickComponent(0.1f, LEVELTICK_All, nullptr);
     }
-    if (!WaitForShaderCompilation(test, TEXT("FlexiblePlane vertex colors")))
+    if (!WaitForShaderCompilation(test, TEXT("Ribbon vertex colors")))
     {
         component->Stop();
         texture->RemoveFromRoot();
         return false;
     }
     auto capture = CreateCapture(*world, FVector(1.0, 0.0, 0.0), 8.0);
-    if (!test.TestNotNull(TEXT("FlexiblePlane scene capture"), capture.Component))
+    if (!test.TestNotNull(TEXT("Ribbon scene capture"), capture.Component))
     {
         component->Stop();
         texture->RemoveFromRoot();
@@ -763,7 +763,7 @@ auto RunFlexiblePlaneAcceptance(FAutomationTestBase& test, const FString& fixtur
     auto submittedBytes = uint64{};
     component->GetNativeRenderSubmissionStats(logical, primitives, batches,
         cpuBatches, liveCpuParticles, capacity, submittedBytes);
-    if (!test.TestTrue(TEXT("FlexiblePlane registers an effect-owned native primitive"),
+    if (!test.TestTrue(TEXT("Ribbon registers an effect-owned native primitive"),
         logical > 0 && primitives > 0 && submittedBytes > 0))
     {
         component->Stop();
@@ -771,16 +771,16 @@ auto RunFlexiblePlaneAcceptance(FAutomationTestBase& test, const FString& fixtur
         return false;
     }
     auto pixels = TArray<FColor>{};
-    if (!test.TestTrue(TEXT("D3D11 FlexiblePlane render target is readable"),
+    if (!test.TestTrue(TEXT("D3D11 Ribbon render target is readable"),
         CapturePixels(*world, capture, pixels)))
     {
         component->Stop();
         texture->RemoveFromRoot();
         return false;
     }
-    if (!test.TestTrue(TEXT("FlexiblePlane render evidence is saved"),
-            SavePixels(outputDirectory, TEXT("flexible-plane-active.png"), pixels)) ||
-        !test.TestTrue(TEXT("Fixed-point FlexiblePlane vertex colors render red and green"),
+    if (!test.TestTrue(TEXT("Ribbon render evidence is saved"),
+            SavePixels(outputDirectory, TEXT("ribbon-active.png"), pixels)) ||
+        !test.TestTrue(TEXT("Fixed-point Ribbon vertex colors render red and green"),
             HasRedPixels(pixels) && HasGreenPixels(pixels)))
     {
         component->Stop();
@@ -790,7 +790,7 @@ auto RunFlexiblePlaneAcceptance(FAutomationTestBase& test, const FString& fixtur
     // A second independent view must receive the same indexed geometry; this
     // covers the dynamic-mesh builder path, not CPU Ribbon or GPU retirement.
     auto secondCapture = CreateCapture(*world, FVector(1.0, 0.0, 0.0), 8.0);
-    if (!test.TestNotNull(TEXT("Second FlexiblePlane scene capture"), secondCapture.Component))
+    if (!test.TestNotNull(TEXT("Second Ribbon scene capture"), secondCapture.Component))
     {
         component->Stop();
         texture->RemoveFromRoot();
@@ -798,9 +798,9 @@ auto RunFlexiblePlaneAcceptance(FAutomationTestBase& test, const FString& fixtur
     }
     secondCapture.Actor->SetActorLocationAndRotation(FVector(1.0, 0.0, 8.0), FRotator(-90.0, 0.0, 0.0));
     auto secondPixels = TArray<FColor>{};
-    if (!test.TestTrue(TEXT("Second FlexiblePlane capture is readable"),
+    if (!test.TestTrue(TEXT("Second Ribbon capture is readable"),
             CapturePixels(*world, secondCapture, secondPixels)) ||
-        !test.TestTrue(TEXT("Second view receives FlexiblePlane indexed colors"),
+        !test.TestTrue(TEXT("Second view receives Ribbon indexed colors"),
             HasRedPixels(secondPixels) && HasGreenPixels(secondPixels)))
     {
         component->Stop();
@@ -811,18 +811,18 @@ auto RunFlexiblePlaneAcceptance(FAutomationTestBase& test, const FString& fixtur
     FlushRenderingCommands();
     component->GetNativeRenderSubmissionStats(logical, primitives, batches,
         cpuBatches, liveCpuParticles, capacity, submittedBytes);
-    if (!test.TestTrue(TEXT("Stop removes the FlexiblePlane native primitive"),
+    if (!test.TestTrue(TEXT("Stop removes the Ribbon native primitive"),
         logical == 0 && primitives == 0) ||
-        !test.TestTrue(TEXT("FlexiblePlane stopped capture is readable"),
+        !test.TestTrue(TEXT("Ribbon stopped capture is readable"),
             CapturePixels(*world, capture, pixels)) ||
-        !test.TestTrue(TEXT("FlexiblePlane Stop/flush removes its rendered colors"),
+        !test.TestTrue(TEXT("Ribbon Stop/flush removes its rendered colors"),
             !HasRedPixels(pixels) && !HasGreenPixels(pixels)) ||
-        !test.TestTrue(TEXT("Second stopped FlexiblePlane capture is readable"),
+        !test.TestTrue(TEXT("Second stopped Ribbon capture is readable"),
             CapturePixels(*world, secondCapture, secondPixels)) ||
-        !test.TestTrue(TEXT("FlexiblePlane Stop/flush removes second view colors"),
+        !test.TestTrue(TEXT("Ribbon Stop/flush removes second view colors"),
             !HasRedPixels(secondPixels) && !HasGreenPixels(secondPixels)) ||
-        !test.TestTrue(TEXT("FlexiblePlane stopped evidence is saved"),
-            SavePixels(outputDirectory, TEXT("flexible-plane-stopped.png"), pixels)))
+        !test.TestTrue(TEXT("Ribbon stopped evidence is saved"),
+            SavePixels(outputDirectory, TEXT("ribbon-stopped.png"), pixels)))
     {
         texture->RemoveFromRoot();
         return false;
@@ -840,7 +840,7 @@ bool FLibraNativeRenderRhiAcceptanceTest::RunTest(const FString&)
 {
     auto opaqueFixture = FString{};
     auto cpuFixture = FString{};
-    auto flexibleFixture = FString{};
+    auto ribbonFixture = FString{};
     auto outputDirectory = FString{};
     FParse::Value(FCommandLine::Get(), TEXT("LibraRealRenderOutput="), outputDirectory);
     if (!TestTrue(TEXT("This acceptance requires a real D3D11 RHI, not NullRHI"),
@@ -870,9 +870,9 @@ bool FLibraNativeRenderRhiAcceptanceTest::RunTest(const FString&)
     }
     if (!FParse::Value(FCommandLine::Get(), TEXT("LibraOpaqueBatchFixture="), opaqueFixture) ||
         !FParse::Value(FCommandLine::Get(), TEXT("LibraCpuParticleFixture="), cpuFixture) ||
-        !FParse::Value(FCommandLine::Get(), TEXT("LibraFlexiblePlaneFixture="), flexibleFixture))
+        !FParse::Value(FCommandLine::Get(), TEXT("LibraRibbonFixture="), ribbonFixture))
     {
-        AddError(TEXT("Supply isolated opaque, CPU Sprite and fixed-point FlexiblePlane fixtures."));
+        AddError(TEXT("Supply isolated opaque, CPU Sprite and fixed-point Ribbon fixtures."));
         return false;
     }
     if (!LibraNativeRenderRhiTests::RunOpaqueAcceptance(*this, opaqueFixture, outputDirectory))
@@ -887,8 +887,8 @@ bool FLibraNativeRenderRhiAcceptanceTest::RunTest(const FString&)
     {
         return false;
     }
-    return LibraNativeRenderRhiTests::RunFlexiblePlaneAcceptance(*this,
-        flexibleFixture, outputDirectory);
+    return LibraNativeRenderRhiTests::RunRibbonAcceptance(*this,
+        ribbonFixture, outputDirectory);
 }
 
 
@@ -954,7 +954,7 @@ bool FLibraGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
         return false;
     }
     component->AssetBindings.Add({TEXT("builtin:sprite"), material});
-    component->AssetBindings.Add({TEXT("builtin:flexible-plane"), material});
+    component->AssetBindings.Add({TEXT("builtin:ribbon"), material});
     auto capture = CreateCapture(*world, FVector::ZeroVector, 200);
     capture.Actor->SetActorLocationAndRotation(FVector(0, 0, 200), FRotator(-90, 0, 0));
     capture.Component->ProjectionType = ECameraProjectionMode::Orthographic;
@@ -964,7 +964,7 @@ bool FLibraGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
     camera->RegisterComponent();
     camera->SetWorldLocationAndRotation(FVector(0, 0, 200), FRotator(-90, 0, 0));
     component->EffectCameraOverride = camera;
-    for (const auto* mode : {TEXT("generated-sprite"), TEXT("generated-flexible"), TEXT("generated-material"), TEXT("generated-material-dye"), TEXT("generated-material-fields")})
+    for (const auto* mode : {TEXT("generated-sprite"), TEXT("generated-ribbon"), TEXT("generated-material"), TEXT("generated-material-dye"), TEXT("generated-material-fields")})
     {
         auto bytes = TArray<uint8>{};
         if (!TestTrue(TEXT("Generated ordinary draw fixture loads"), FFileHelper::LoadFileToArray(bytes,
@@ -1009,7 +1009,7 @@ bool FLibraGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
         else
         {
             component->AssetBindings.Add({TEXT("builtin:sprite"), material});
-            component->AssetBindings.Add({TEXT("builtin:flexible-plane"), material});
+            component->AssetBindings.Add({TEXT("builtin:ribbon"), material});
         }
         component->Package = package;
         if (!TestEqual(TEXT("Generated draw plays through the public component"), component->Play(), ELibraRuntimeResult::Ok))

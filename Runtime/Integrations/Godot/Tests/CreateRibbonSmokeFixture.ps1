@@ -61,12 +61,12 @@ $inputs = @(
 )
 $node = [ordered]@{
     nodeId = '0e438f2e-41c5-4321-9e03-29e7b895b93d'
-    kind = 'flexiblePlane'
+    kind = 'ribbon'
     assetPath = '/Game/FX/T_Ribbon'
     billboard = $false
     materials = @()
     textures = @()
-    flexiblePlane = [ordered]@{
+    ribbon = [ordered]@{
         version = 1
         capacity = 0
         sourceKind = 'list'
@@ -136,4 +136,4 @@ $output = [byte[]]::new($newSize)
 $outputDirectory = [System.IO.Path]::GetDirectoryName($outputPath)
 [System.IO.Directory]::CreateDirectory($outputDirectory) | Out-Null
 [System.IO.File]::WriteAllBytes($outputPath, $output)
-Write-Output "Created synthetic Flexible Plane package: $outputPath"
+Write-Output "Created synthetic Ribbon package: $outputPath"

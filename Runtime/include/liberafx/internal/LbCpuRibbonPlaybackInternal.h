@@ -135,12 +135,12 @@ public:
     Result ownerDiagnostic(const SpawnableCpuTopologyStream& stream,
         CpuRibbonCapacityDiagnostic& out) noexcept;
     Result update(const SpawnableCpuTopologyStream& stream, double widthScale,
-        const LibraFlexiblePlaneOptions& options, RibbonMode mode) noexcept;
+        const LibraRibbonOptions& options, RibbonMode mode) noexcept;
     Result update(const SpawnableCpuTopologyStream& stream, double widthScale,
-        const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+        const LibraRibbonOptions& options, RibbonMode mode,
         RibbonProfile profile, RibbonProfileSampling sampling) noexcept;
     Result update(const SpawnableCpuTopologyStream& stream, double widthScale,
-        const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+        const LibraRibbonOptions& options, RibbonMode mode,
         RibbonProfile profile, RibbonProfileSampling sampling, RibbonWidthWave wave) noexcept;
     Result retryGeometry(const SpawnableCpuTopologyStream& stream) noexcept;
     Result visit(const SpawnableCpuTopologyStream& stream, CpuRibbonVisitor visitor, void* context) noexcept;

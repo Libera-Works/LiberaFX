@@ -30,10 +30,10 @@ Scope
   DNS uses UE's platform socket subsystem; TLS pinning remains connection-local.
   Linux/macOS builds and cross-platform live connections have not been verified.
 
-Flexible Plane
-  FlexiblePlaneDraw uses one effect-owned native scene primitive per
+Ribbon
+  RibbonDraw uses one effect-owned native scene primitive per
   root/Spawnable instance; it does not create a UMeshComponent. Bind its
-  authored texture identity to a UTexture and bind "builtin:flexible-plane" to
+  authored texture identity to a UTexture and bind "builtin:ribbon" to
   a Material exposing the global Texture parameter and consuming vertex color.
   There is no material fallback.
   Camera-facing mode uses EffectCameraOverride or the first player's camera.
@@ -213,7 +213,7 @@ Effect package playback
   and named game I/O address package values. Unsupported requests fail explicitly
   rather than silently evaluating a separate CPU instance or ignoring behavior.
   The host owns package lifecycle, delayed work and parent/child routing.
-  Ordinary Draw, CPU Sprite and FlexiblePlane use effect-owned native
+  Ordinary Draw, CPU Sprite and Ribbon use effect-owned native
   FPrimitiveSceneDesc registrations and pre-created scene proxies; none creates
   a per-Draw, per-emitter or per-plane UPrimitiveComponent. A separate native
   primitive is retained for each transparent ordinary Draw to preserve engine
@@ -236,7 +236,7 @@ Effect package playback
   particles, allocated instance capacity and submitted payload bytes. Capacity
   is the latest observed minimum capacity of the render-thread transform and
   custom-data staging arrays (and may be zero until the first render update).
-  Two reusable upload slots keep CPU instance and FlexiblePlane geometry arrays
+  Two reusable upload slots keep CPU instance and Ribbon geometry arrays
   alive until their render-thread swaps/copies complete; the instancing proxy
   retains its engine-side array capacity. Submitted bytes count CPU payloads
   supplied to Scene/update commands, not completed GPU transfer bytes; the
@@ -290,7 +290,7 @@ Effect package playback
   transform presentation, Stop and natural cleanup. NullRHI does not verify
   visible pixels, GPU rendering, or console SDK behavior. The native primitive
   automation verifies CPU instance data/custom RGBA staging, bounds, capacity,
-  payload accounting, FlexiblePlane geometry and no ISM Components.
+  payload accounting, Ribbon geometry and no ISM Components.
   Libra.Runtime.Rendering.OpaqueBatchCompatibility, supplied the isolated
   opaque-batch .lfxp fixture, observes compatible logical Draws merged into one
   native opaque batch/primitive and verifies translucent material state is
@@ -319,7 +319,7 @@ Effect package playback
   fixtures, including an unsupported non-executable snapshot case.
   Separate UE 5.7.4 D3D11/SM5 RealRhiAcceptance passed actual SceneCapture
   readback for an instanced opaque batch, CPU Sprite custom RGB/half-alpha, and
-  fixed-up FlexiblePlane red/green vertex colors. Each target became clear
+  fixed-up Ribbon red/green vertex colors. Each target became clear
   after Stop, and all three isolated worlds were torn down. The CPU fixture
   reported three live particles, one native batch/primitive, capacity three,
   and 400 latest staged bytes; these bytes are not measured GPU transfer time.
@@ -332,7 +332,7 @@ Effect package playback
   Run "Automation RunTests Libra.Runtime.Rendering.RealRhiAcceptance" with
   -d3d11, -LibraOpaqueBatchFixture=<opaque-batch.lfxp>,
   -LibraCpuParticleFixture=<cpu-particles-render.lfxp>, -LibraRhiCpuTinted,
-  -LibraFlexiblePlaneFixture=<root-flexible-plane.lfxp>, and optionally
+  -LibraRibbonFixture=<root-ribbon.lfxp>, and optionally
   -LibraRealRenderOutput=<absolute-isolated-output-directory>.
   --cpu-particle-fixture <new-isolated-directory> on the managed smoke executable
   emits both the ordinary CPU fixture and this authored tinted/half-alpha variant.
@@ -600,7 +600,7 @@ density/depth and temperature. VelocityOutput/DensityOutput are typed views
 of FieldOutput, without copies. Storage is 144 bytes/cell before overhead.
 
 Version 3 generatedDrawBindings connect same-scope fluid outputs to ordinary
-Sprite/Flexible Plane main textures (ColorOutput only) or explicitly bound
+Sprite/Ribbon main textures (ColorOutput only) or explicitly bound
 material texture parameters. The compiled builtin:generated-texture marker
 requires an executable producer reference. It is not an engine asset fallback.
 Each instance resolves its own output; prepared definitions do not retain a

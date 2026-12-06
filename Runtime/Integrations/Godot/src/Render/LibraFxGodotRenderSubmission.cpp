@@ -54,8 +54,8 @@ void PackageRenderRenderer::synchronizeScope(godot::Node3D& scope,
     std::vector<RenderInstance>& renderables, bool enabled, bool exiting)
 {
     for (auto& renderable : renderables) {
-        if (renderable.flexiblePlane) {
-            renderable.flexiblePlane->synchronize(scope, enabled, exiting);
+        if (renderable.ribbon) {
+            renderable.ribbon->synchronize(scope, enabled, exiting);
         } else if (!renderable.batched) {
             if (!renderable.instance.isValid() && renderable.mesh.is_valid()) {
                 auto* server = godot::RenderingServer::get_singleton();
@@ -143,10 +143,10 @@ void PackageRenderRenderer::synchronizeModelBatches(bool exiting)
             found->members.push_back({&renderable, &scope, enabled});
         }
     };
-    collect(*root_, rootRenderables_, ownerVisible_ && !rootFlexibleHidden_);
+    collect(*root_, rootRenderables_, ownerVisible_ && !rootRibbonHidden_);
     for (auto& child : children_) {
         if (child.node) {
-            collect(*child.node, child.renderables, ownerVisible_ && !child.flexibleHidden);
+            collect(*child.node, child.renderables, ownerVisible_ && !child.ribbonHidden);
         }
     }
     modelBatches_.erase(std::remove_if(modelBatches_.begin(), modelBatches_.end(),
@@ -273,13 +273,13 @@ void PackageRenderRenderer::synchronizePresentation(bool exiting)
     {
         procedural_->synchronize(ownerVisible_, exiting);
     }
-    synchronizeScope(*root_, rootRenderables_, ownerVisible_ && !rootFlexibleHidden_, exiting);
-    synchronizeCpuScope(*root_, rootCpuRenderables_, ownerVisible_ && !rootFlexibleHidden_, exiting);
+    synchronizeScope(*root_, rootRenderables_, ownerVisible_ && !rootRibbonHidden_, exiting);
+    synchronizeCpuScope(*root_, rootCpuRenderables_, ownerVisible_ && !rootRibbonHidden_, exiting);
     for (auto& child : children_) {
         if (child.node) {
-            synchronizeScope(*child.node, child.renderables, ownerVisible_ && !child.flexibleHidden, exiting);
+            synchronizeScope(*child.node, child.renderables, ownerVisible_ && !child.ribbonHidden, exiting);
             synchronizeCpuScope(*child.node, child.cpuRenderables,
-                ownerVisible_ && !child.flexibleHidden, exiting);
+                ownerVisible_ && !child.ribbonHidden, exiting);
         }
     }
 }

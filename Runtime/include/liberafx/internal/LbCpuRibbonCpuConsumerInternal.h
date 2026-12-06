@@ -41,7 +41,7 @@ inline constexpr auto cpuRibbonCpuMaxFrameSystems = std::size_t{8};
 struct CpuRibbonCpuSystemFrame final {
     const std::uint8_t* systemId = nullptr;
     double width = 1;
-    LibraFlexiblePlaneOptions options{};
+    LibraRibbonOptions options{};
     RibbonMode mode{};
     const RibbonProfile* profile = nullptr;
     RibbonProfileSampling sampling{};
@@ -120,14 +120,14 @@ public:
     // (instance age). copyPreparedParticles concatenates the unmodified
     // particles of exactly the scopes appended to that frame, in the same order.
     Result prepareFrame(std::uint64_t ticket, const std::uint8_t systemId[16], double width,
-        const LibraFlexiblePlaneOptions& options, RibbonMode mode, const DrawCommand& draw,
+        const LibraRibbonOptions& options, RibbonMode mode, const DrawCommand& draw,
         CpuRibbonCpuSink copy, void* context) noexcept;
     Result prepareFrame(std::uint64_t ticket, const std::uint8_t systemId[16], double width,
-        const LibraFlexiblePlaneOptions& options, RibbonMode mode, RibbonProfile profile,
+        const LibraRibbonOptions& options, RibbonMode mode, RibbonProfile profile,
         RibbonProfileSampling sampling, const DrawCommand& draw,
         CpuRibbonCpuSink copy, void* context) noexcept;
     Result prepareFrame(std::uint64_t ticket, const std::uint8_t systemId[16], double width,
-        const LibraFlexiblePlaneOptions& options, RibbonMode mode, RibbonProfile profile,
+        const LibraRibbonOptions& options, RibbonMode mode, RibbonProfile profile,
         RibbonProfileSampling sampling, RibbonWidthWave wave, const DrawCommand& draw,
         CpuRibbonCpuSink copy, void* context) noexcept;
     // Prepares 1..cpuRibbonCpuMaxFrameSystems systems for one Advanced ticket.
@@ -198,12 +198,12 @@ public:
     Result copyStreams(SpawnableCpuTopologyStream* output, std::size_t capacity,
         std::size_t& written, std::size_t& required) noexcept;
     Result update(const SpawnableCpuTopologyStream& stream, double width,
-        const LibraFlexiblePlaneOptions& options, RibbonMode mode) noexcept;
+        const LibraRibbonOptions& options, RibbonMode mode) noexcept;
     Result update(const SpawnableCpuTopologyStream& stream, double width,
-        const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+        const LibraRibbonOptions& options, RibbonMode mode,
         RibbonProfile profile, RibbonProfileSampling sampling) noexcept;
     Result update(const SpawnableCpuTopologyStream& stream, double width,
-        const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+        const LibraRibbonOptions& options, RibbonMode mode,
         RibbonProfile profile, RibbonProfileSampling sampling, RibbonWidthWave wave) noexcept;
     CpuRibbonQueueResult consume(const SpawnableCpuTopologyStream& stream,
         const DrawCommand& draw, CpuRibbonCpuSink callback, void* context) noexcept;
@@ -242,7 +242,7 @@ private:
     auto reserveFrameImpl(std::size_t slot, std::uint64_t& ticket, bool detachedCopy) noexcept -> Result;
     auto advanceWithInputs(double at, double delta, const CpuRibbonFrameInputs& inputs) noexcept -> Result;
     auto prepareFrameImpl(std::uint64_t ticket, const std::uint8_t systemId[16], double width,
-        const LibraFlexiblePlaneOptions& options, RibbonMode mode, const RibbonProfile* profile,
+        const LibraRibbonOptions& options, RibbonMode mode, const RibbonProfile* profile,
         RibbonProfileSampling sampling, const RibbonWidthWave* wave, const DrawCommand& draw,
         CpuRibbonCpuSink copy, void* context) noexcept -> Result;
     enum class FrameState { Empty, Reserved, Advanced, Issued, Recording, Submitted };
@@ -274,7 +274,7 @@ private:
     auto submitCopied(const CpuRibbonCpuStamp& stamp, const DrawCommand& draw,
         CpuRibbonCpuSink callback, void* context) noexcept -> RenderResult;
     auto prepareChildScopes(const std::uint8_t systemId[16], double width,
-        const LibraFlexiblePlaneOptions& options, RibbonMode mode, const RibbonProfile* profile,
+        const LibraRibbonOptions& options, RibbonMode mode, const RibbonProfile* profile,
         RibbonProfileSampling sampling, const RibbonWidthWave* wave,
         const SpawnableCpuTopologyStream* streams, std::size_t count,
         const DrawCommand& draw, CpuRibbonCpuSink copy, void* context, CpuRibbonCpuStamp& stamp) noexcept -> Result;

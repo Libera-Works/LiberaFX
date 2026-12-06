@@ -183,12 +183,12 @@ public:
             auto queue = std::vector<std::size_t>(capacity);
             auto paths = std::vector<topology::Path>(capacity);
             auto indices = std::vector<std::size_t>(capacity * 2);
-            auto points = std::vector<LibraFlexiblePoint>(capacity);
+            auto points = std::vector<LibraRibbonPoint>(capacity);
             auto ranges = std::vector<topology::RibbonPath>(capacity);
             auto candidate = RibbonCopy{};
             candidate.vertices.resize(capacity * 2);
             candidate.indices.resize(capacity * 6);
-            auto options = LibraFlexiblePlaneOptions{};
+            auto options = LibraRibbonOptions{};
             options.upY = 1; options.repeatLength = 1;
             auto counts = topology::RibbonCounts{};
             auto diagnostic = topology::RibbonDiagnostic{};

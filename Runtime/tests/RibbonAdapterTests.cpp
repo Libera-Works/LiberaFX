@@ -1,4 +1,4 @@
-#include "liberafx/host/LbFlexiblePlaneAdapter.h"
+#include "liberafx/host/LbRibbonAdapter.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -6,7 +6,7 @@
 
 int main()
 {
-    using namespace liberafx::flexible_adapter;
+    using namespace liberafx::ribbon_adapter;
     auto definition = Definition{};
     definition.source[15] = 1;
     definition.history = true;

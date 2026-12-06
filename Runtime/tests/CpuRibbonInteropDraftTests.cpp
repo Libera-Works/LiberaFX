@@ -71,7 +71,7 @@ int main(int argc, char** argv)
             lease == sameLease, "Did not reuse scope lifetime.");
         require(libra_ribbon_draft_close(context) == LIBRA_BUSY &&
             libra_ribbon_draft_retire(context, lease) == LIBRA_BUSY, "Live scope was released.");
-        const auto plane = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+        const auto plane = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
         require(libra_ribbon_draft_update(context, lease, 1, &plane, 0, nullptr, 0, 1, 1) == LIBRA_OK,
             "Update failed.");
         auto first = LibraRibbonDraftPacket{};

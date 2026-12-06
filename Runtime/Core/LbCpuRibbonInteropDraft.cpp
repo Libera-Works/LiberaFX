@@ -360,7 +360,7 @@ LibraResult LIBRA_INTEROP_CALL libra_ribbon_draft_acquire(uint64_t contextId, co
 }
 
 LibraResult LIBRA_INTEROP_CALL libra_ribbon_draft_update(uint64_t contextId, uint64_t lease, double width,
-    const LibraFlexiblePlaneOptions* plane, uint32_t mode, const LibraRibbonDraftKey* keys, uint32_t keyCount,
+    const LibraRibbonOptions* plane, uint32_t mode, const LibraRibbonDraftKey* keys, uint32_t keyCount,
     uint32_t minimumSegments, double maxNormalizedStep)
 {
     return guarded([&]() -> LibraResult {
@@ -376,7 +376,7 @@ LibraResult LIBRA_INTEROP_CALL libra_ribbon_draft_update(uint64_t contextId, uin
         status = activeHost(*context, host);
         if (status != LIBRA_OK) return status;
         auto planeSpan = Span{}, keySpan = Span{};
-        if (!span(plane, 1, sizeof(*plane), alignof(LibraFlexiblePlaneOptions), planeSpan) ||
+        if (!span(plane, 1, sizeof(*plane), alignof(LibraRibbonOptions), planeSpan) ||
             !span(keys, keyCount, sizeof(*keys), alignof(LibraRibbonDraftKey), keySpan) ||
             overlap(planeSpan, keySpan) || mode > static_cast<uint32_t>(RibbonMode::Cross))
         {

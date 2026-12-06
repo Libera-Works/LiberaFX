@@ -293,7 +293,7 @@ internal static class PackageParameterDelta
         if (parameterId.StartsWith("editor.", StringComparison.Ordinal) ||
             type is "gpuState" or "proceduralState" or "spriteData" or "string" ||
             definition.Kind.Value is "CpuParticle" or "GpuParticle" or "ModelDraw" or "SpriteDraw" or
-                "FlexiblePlaneDraw" or "CpuParticleSpriteDraw" or "ProceduralMaterial" or "ProceduralTexture" or
+                "RibbonDraw" or "CpuParticleSpriteDraw" or "ProceduralMaterial" or "ProceduralTexture" or
                 "ProceduralModel")
             return false;
 

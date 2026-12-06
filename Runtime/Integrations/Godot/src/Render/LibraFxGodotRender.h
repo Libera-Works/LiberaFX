@@ -1,6 +1,6 @@
 #pragma once
 
-#include "LibraFxGodotFlexiblePlane.h"
+#include "LibraFxGodotRibbon.h"
 #include "LibraFxGodotProcedural.h"
 #include "LibraFxGodotGpu.h"
 #include "LibraFxGodotRenderServer.h"
@@ -67,7 +67,7 @@ public:
     void synchronizePresentation(bool exiting = false);
     void setPreviewOffset(const godot::Vector3& offset);
     // Call before an explicit non-contiguous seek; backwards time also resets automatically.
-    void resetFlexibleHistories();
+    void resetRibbonHistories();
 
 private:
     struct Input final {
@@ -123,11 +123,11 @@ private:
         std::string assetIdentity;
         bool sprite = false;
         bool billboard = false;
-        bool flexiblePlane = false;
+        bool ribbon = false;
         std::string proceduralTexture;
         std::string proceduralMaterial;
-        flexible_adapter::Definition flexibleDefinition;
-        godot::Ref<godot::Texture2D> flexibleTexture;
+        ribbon_adapter::Definition ribbonDefinition;
+        godot::Ref<godot::Texture2D> ribbonTexture;
         Input position{};
         Input rotation{};
         Input scale{};
@@ -144,7 +144,7 @@ private:
     };
     struct RenderInstance final {
         godot::Ref<godot::Mesh> mesh;
-        std::unique_ptr<FlexiblePlaneRenderer> flexiblePlane;
+        std::unique_ptr<RibbonRenderer> ribbon;
         godot::Ref<godot::QuadMesh> quad;
         godot::Ref<godot::StandardMaterial3D> material;
         std::unordered_map<std::int32_t, godot::Ref<godot::ShaderMaterial>> shaderMaterials;
@@ -223,11 +223,11 @@ private:
         godot::Node3D* node = nullptr;
         std::vector<RenderInstance> renderables;
         std::vector<CpuParticleRenderInstance> cpuRenderables;
-        flexible_adapter::HistoryScope flexibleHistory;
-        double lastFlexibleTime = 0;
-        bool hasFlexibleTime = false;
-        bool flexibleHidden = false;
-        bool visibleBeforeFlexibleFailure = true;
+        ribbon_adapter::HistoryScope ribbonHistory;
+        double lastRibbonTime = 0;
+        bool hasRibbonTime = false;
+        bool ribbonHidden = false;
+        bool visibleBeforeRibbonFailure = true;
     };
 
     PackageGpuRenderer* gpu_ = nullptr;
@@ -259,8 +259,8 @@ private:
     auto updateScope(SpawnableHost& host, const std::vector<Draw>& draws,
                      std::vector<RenderInstance>& renderables,
                      const VisualScope* child, double localTime,
-                     flexible_adapter::HistoryScope& flexibleHistory,
-                     bool& flexibleHidden, bool& visibleBeforeFlexibleFailure) -> Result;
+                     ribbon_adapter::HistoryScope& ribbonHistory,
+                     bool& ribbonHidden, bool& visibleBeforeRibbonFailure) -> Result;
     auto updateCpuParticles(SpawnableHost& host, const SpawnableScope& scope,
         const std::vector<CpuParticleDraw>& draws,
         std::vector<CpuParticleRenderInstance>& renderables, godot::Node3D& node) -> Result;
@@ -269,7 +269,7 @@ private:
     static void updateInstance(const OwnedRenderingRid& instance, godot::Node3D& scope,
                               const godot::Transform3D& localTransform, bool visible = true,
                               bool exiting = false);
-    auto currentFlexibleCamera() const -> godot::Camera3D*;
+    auto currentRibbonCamera() const -> godot::Camera3D*;
     void synchronizeScope(godot::Node3D& scope, std::vector<RenderInstance>& renderables,
                           bool enabled, bool exiting = false);
     void synchronizeCpuScope(godot::Node3D& scope,
@@ -296,11 +296,11 @@ private:
     std::vector<CpuParticleRenderInstance> rootCpuRenderables_;
     std::vector<VisualScope> children_;
     std::vector<ModelBatch> modelBatches_;
-    flexible_adapter::HistoryScope rootFlexibleHistory_;
-    double rootLastFlexibleTime_ = 0;
-    bool rootHasFlexibleTime_ = false;
-    bool rootFlexibleHidden_ = false;
-    bool rootVisibleBeforeFlexibleFailure_ = true;
+    ribbon_adapter::HistoryScope rootRibbonHistory_;
+    double rootLastRibbonTime_ = 0;
+    bool rootHasRibbonTime_ = false;
+    bool rootRibbonHidden_ = false;
+    bool rootVisibleBeforeRibbonFailure_ = true;
     bool ownerVisible_ = true;
     std::uint64_t cpuBufferUploads_ = 0;
     std::uint64_t cpuActiveRecords_ = 0;

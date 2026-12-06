@@ -39,7 +39,7 @@
   "Fluid.Operation.GreaterThan": "Greater than",
   "Fluid.Operation.LessThan": "Less than",
   "Fluid.DrawConsumers": "Draw / material texture consumers",
-  "Fluid.DrawConsumersHint": "Bind an output to a Sprite, Flexible Plane or a material texture parameter in this scope. ColorOutput uses straight alpha, DyeOutput uses premultiplied alpha, and FieldOutput contains raw velocity/density/temperature. Each spawned instance receives its own texture.",
+  "Fluid.DrawConsumersHint": "Bind an output to a Sprite, Ribbon or a material texture parameter in this scope. ColorOutput uses straight alpha, DyeOutput uses premultiplied alpha, and FieldOutput contains raw velocity/density/temperature. Each spawned instance receives its own texture.",
   "Fluid.MainTexture": "Main texture",
   "Fluid.BindDrawConsumer": "Bind output to draw / material",
   "Fluid.RemoveDrawConsumer": "Remove draw binding",

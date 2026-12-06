@@ -12,7 +12,7 @@ title: 標準ノード図鑑
 
 追加された10種類の演算と使用例は[スカラー演算の使い方](scalar-math-nodes.md)を参照してください。更新後のランタイム・SDK が必要です。
 
-[CPU パーティクル](cpu-particles.md)と[Flexible Plane Draw](flexible-plane-draw.md)には、専用の制作手順と対応範囲の説明があります。
+[CPU パーティクル](cpu-particles.md)と[Ribbon Draw](ribbon-draw.md)には、専用の制作手順と対応範囲の説明があります。
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
@@ -51,7 +51,7 @@ title: 標準ノード図鑑
   - [ホストから受け取る変換 (2)](#family-11)
 - [描画とパーティクル](#category-visuals)
   - [描画 (8)](#family-14)
-  - [リボン (2)](#family-group-flexible-plane)
+  - [リボン (2)](#family-group-ribbon)
   - [エミッター (15)](#family-group-emitters)
   - [CPU パーティクル (56)](#family-group-cpu-particles)
   - [GPU (3)](#family-2)
@@ -2319,12 +2319,12 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Material schema `materialSchema` (`string`): `"[]"`
 
-<span id="node-flexibleplanedraw"></span>
+<span id="node-ribbondraw"></span>
 #### リボン描画
 
-`FlexiblePlaneDraw` — 接続された点リストまたは位置履歴から、幅・色・向き・シングル/クロス・UV を調整できるテクスチャ付きの帯を描画します。
+`RibbonDraw` — 接続された点リストまたは位置履歴から、幅・色・向き・シングル/クロス・UV を調整できるテクスチャ付きの帯を描画します。
 
-- **入力:** 点 `points`: `FlexiblePlanePoints`, プロシージャルマテリアル `proceduralMaterial`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`
+- **入力:** 点 `points`: `RibbonPoints`, プロシージャルマテリアル `proceduralMaterial`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`
 - **出力:** 定義上の既定ピン: `RenderInstance`
 - **設定と既定値:**
   - テクスチャ `assetPath` (`string`): `""`
@@ -2409,16 +2409,16 @@ title: 標準ノード図鑑
   - Billboard `billboard` (`bool`): `true`
   - Sprite animation data `spriteData` (`spriteData`): `{}`
 
-<span id="family-group-flexible-plane"></span>
+<span id="family-group-ribbon"></span>
 ### リボン
 
-<span id="node-flexibleplanepointhistory"></span>
+<span id="node-ribbonpointhistory"></span>
 #### リボン点履歴
 
-`FlexiblePlanePointHistory` — 位置・幅・色を時間ごとに記録し、点数と保持時間を制限した軌跡をリボン描画に渡します。
+`RibbonPointHistory` — 位置・幅・色を時間ごとに記録し、点数と保持時間を制限した軌跡をリボン描画に渡します。
 
 - **入力:** 位置 `position`: `FloatX3`, 幅 `width`: `Float`, 色 `color`: `FloatX4`
-- **出力:** 定義上の既定ピン: `FlexiblePlanePoints`
+- **出力:** 定義上の既定ピン: `RibbonPoints`
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
   - 幅 `width` (`float`): `1`
@@ -2426,13 +2426,13 @@ title: 標準ノード図鑑
   - 最大点数 `capacity` (`int`): `64`
   - 最大保持時間（秒） `maxAge` (`float`): `1`
 
-<span id="node-flexibleplanepointlist"></span>
+<span id="node-ribbonpointlist"></span>
 #### リボン点リスト
 
-`FlexiblePlanePointList` — 位置の順序付きリストをリボン描画に渡します。ノード上またはインスペクターで Position ピン（2〜64）を増減して動的に接続できます。
+`RibbonPointList` — 位置の順序付きリストをリボン描画に渡します。ノード上またはインスペクターで Position ピン（2〜64）を増減して動的に接続できます。
 
 - **入力:** Position 0–63 `position0..63`: `FloatX3`（動的 2〜64、既定 2）
-- **出力:** 定義上の既定ピン: `FlexiblePlanePoints`
+- **出力:** 定義上の既定ピン: `RibbonPoints`
 
 <span id="family-group-emitters"></span>
 ### エミッター

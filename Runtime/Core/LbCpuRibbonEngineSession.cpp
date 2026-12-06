@@ -251,7 +251,7 @@ auto CpuRibbonEngineSession::advanceCopy(std::size_t slot, double at, double del
     {
         auto output = cpu_ribbon_engine_session_detail::Copy{
             vertices, vertexCapacity, 0, indices, indexCapacity, 0, {}};
-        const auto plane = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+        const auto plane = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
         const auto profile = RibbonProfile{descriptor_.profileKeys.data(), descriptor_.profileKeys.size()};
         result = descriptor_.profileKeys.empty()
             ? consumer_->prepareFrame(ticket, descriptor_.systemId.data(), descriptor_.widthScale,

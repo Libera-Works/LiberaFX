@@ -14,14 +14,14 @@ set(LIBERAFX_BUILD_INTEROP OFF)
 set(LIBERAFX_BUILD_TESTS OFF)
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../.." "${CMAKE_CURRENT_BINARY_DIR}/core")
 # LibraRuntimeCore includes all five Core/CpuParticles sources via CpuParticles.cmake.
-# The renderer uses SpawnableHost directly and the static Flexible Plane C ABI.
+# The renderer uses SpawnableHost directly and the static Ribbon C ABI.
 
 add_library(liberafx_godot SHARED
     src/Player/LibraFxGodot.cpp
     src/Render/LibraFxGodotRender.cpp
     src/Render/LibraFxGodotRenderConfig.cpp
     src/Render/LibraFxGodotRenderSubmission.cpp
-    src/Render/LibraFxGodotFlexiblePlane.cpp
+    src/Render/LibraFxGodotRibbon.cpp
     src/Gpu/LibraFxGodotGpu.cpp
     src/Gpu/LibraFxGodotGpuManifest.cpp
     src/Fluid2D/LibraFxGodotFluid2D.cpp

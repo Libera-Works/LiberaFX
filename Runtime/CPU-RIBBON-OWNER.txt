@@ -162,7 +162,7 @@ has not been compiled or run. It is not a cooked-runtime verification.
 The legacy `FLibraCpuRibbonSceneRenderer` path, given an already validated,
 exclusive consumer and resolved translucent UE material, reserves one of two
 bounded staging slots before advancing, copies the fixed-up/Single/stretch
-sequential strips, and submits them to the existing Flexible Plane SceneProxy.
+sequential strips, and submits them to the existing Ribbon SceneProxy.
 It is not the admitted direct material path. Its upload fence
 protects the staging arrays until the render-thread swap; only then may a slot
 be reused. A successful detached-copy publish is not GPU completion. Destroying
@@ -728,9 +728,9 @@ The actual consumer paths are not interchangeable. Unreal's
 `FLibraRenderDispatcher::Submit` snapshots a generic RenderQueue batch into
 owned arrays and enqueues a render command; its submission result describes
 the render-thread backend call, not a CPU Ribbon generation lease or actual
-GPU completion. Its flexible-plane primitive separately retains upload
+GPU completion. Its ribbon primitive separately retains upload
 arrays through an `FRenderCommandFence`, which is not established here as a
-GPU completion fence. Unity's flexible-plane path writes a Mesh and later calls
+GPU completion fence. Unity's ribbon path writes a Mesh and later calls
 `Graphics.RenderMesh`/`DrawMesh`; Godot updates RenderingServer mesh regions
 in three separate calls. None is wired to the private playback, nor supplies
 the same proven generation-bound admission, in-flight completion, stop/force/
@@ -811,7 +811,7 @@ geometry and CPU capacity rejection; it has not been run.
 
 Existing engine CPU upload boundaries (source inspection; not executed)
 -----------------------------------------------------------------------
-Unity Flexible Plane converts native vertices/indices to managed Lists, calls
+Unity Ribbon converts native vertices/indices to managed Lists, calls
 Mesh.SetVertices/SetUVs/SetColors/SetTriangles and later submits the Mesh from
 the camera rendering callbacks. Unity 6000.5 documentation says SetVertices
 copies its input into Mesh internal storage:
@@ -826,7 +826,7 @@ https://docs.unity.com/en-us/engine/6000.6/script-reference/unityengine/graphics
 The normal adapter draws at beginCameraRendering/onPreCull and does not record
 a fence after the actual final draw for all participating cameras.
 
-Unreal Flexible Plane's SetGeometry enqueues a render command capturing its
+Unreal Ribbon's SetGeometry enqueues a render command capturing its
 upload arrays by reference, and the renderer waits on the corresponding
 FRenderCommandFence before reusing them. The render-thread proxy swaps those
 arrays into its own storage; GetDynamicMeshElements later builds per-view
@@ -837,7 +837,7 @@ its completion is the backend's render-thread return only. The existing UE
 adapter test now also checks the index snapshot and the pending interval;
 neither check is a GPU fence, and neither has been run.
 
-Godot Flexible Plane fills owned PackedByteArrays and calls three separate
+Godot Ribbon fills owned PackedByteArrays and calls three separate
 RenderingServer mesh_surface_update_*_region methods, whose void returns give
 this adapter no receipt tying the data to the final scene draw. The inspected
 adapter does not establish whether the server retains or immediately copies
@@ -1170,7 +1170,7 @@ bounded reusable geometry storage, while the adapter still needs measured
 copy/upload/draw/synchronization costs and a safe batched material strategy.
 
 UE Scene investigation (source inspection only, 5.8 installed headers/source):
-`FLibraFlexiblePlaneSceneProxy::GetDynamicMeshElements` loops over visible
+`FLibraRibbonSceneProxy::GetDynamicMeshElements` loops over visible
 views. `FDynamicMeshBuilder::AddVertices` copies into the builder; `GetMesh`
 initializes resources and hands a mesh to `FMeshElementCollector::AddMesh`.
 The 5.8 collector records mesh batches for later renderer processing, not a
@@ -1179,7 +1179,7 @@ their RHI buffers and release them through the renderer's own lifecycle.
 That observation is not a proof of a consumer fence for this package, nor
 permission to release a Core GPU ticket at mesh collection time.
 
-`FLibraNativeFlexiblePlanePrimitive::SetGeometry` swaps CPU arrays on a
+`FLibraNativeRibbonPrimitive::SetGeometry` swaps CPU arrays on a
 render command; its `FRenderCommandFence` witnesses that command, not the
 last view's GPU draw. `Remove` calls `FScene::RemovePrimitive`; in the 5.8
 engine source the render command enqueues deferred scene deletion. A following
@@ -1203,7 +1203,7 @@ also implement the real material, depth, transform and multi-view contract;
 the existing GPU color-only experiment is not that implementation. No such
 hook or CPU Ribbon package/normal player integration exists yet.
 
-The existing Flexible Plane Scene path now skips builder setup for empty CPU
+The existing Ribbon Scene path now skips builder setup for empty CPU
 geometry and uses the engine's bulk triangle append. Its separate scene-capture
 acceptance source includes a second view; neither change is evidence of Ribbon,
 GPU completion, measured speed, or runtime support on any UE version.
@@ -1237,16 +1237,16 @@ The portable private factory can set and validate the host coordinate basis
 before reservation; output geometry remains in effect space. UE must apply
 the actual effect-to-host and owner transform and convert spatial inputs.
 
-The existing UE `FLibraNativeFlexiblePlanePrimitive::SetGeometry` now returns
+The existing UE `FLibraNativeRibbonPrimitive::SetGeometry` now returns
 false when its Scene/proxy is unavailable. A true result means only that the
 CPU-array swap was enqueued; the upload fence protects the caller-owned arrays
-until that swap finishes, not the later GPU draw. The ordinary Flexible Plane
+until that swap finishes, not the later GPU draw. The ordinary Ribbon
 renderer propagates rejection. No Ribbon caller uses it yet.
 
 UE priority: the ordinary `ULibraSpawnableComponent` still owns and advances
 its own Host, publishes frame inputs before advance, and drains events through
 its existing path. It does not call the private owned-Host frame API above.
-Its `FLibraFlexiblePlaneSceneProxy::GetDynamicMeshElements` submits through
+Its `FLibraRibbonSceneProxy::GetDynamicMeshElements` submits through
 `FDynamicMeshBuilder` and view-dependent `FMeshElementCollector`; the existing
 `FRenderCommandFence` establishes render-thread progress, not the last GPU
 draw across views and future Scene submissions. Do not equate upload, mesh

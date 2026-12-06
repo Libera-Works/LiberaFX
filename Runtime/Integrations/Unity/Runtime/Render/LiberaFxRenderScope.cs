@@ -14,10 +14,10 @@ namespace LiberaFx.Unity
         private readonly Transform owner;
         private readonly List<LiberaFxDirectRenderNodeInstance> renderNodes =
             new List<LiberaFxDirectRenderNodeInstance>();
-        private readonly List<LiberaFxFlexiblePlaneRenderer> flexiblePlanes =
-            new List<LiberaFxFlexiblePlaneRenderer>();
-        private readonly LiberaFxFlexiblePlaneHistoryScope flexibleHistory =
-            new LiberaFxFlexiblePlaneHistoryScope();
+        private readonly List<LiberaFxRibbonRenderer> ribbons =
+            new List<LiberaFxRibbonRenderer>();
+        private readonly LiberaFxRibbonHistoryScope ribbonHistory =
+            new LiberaFxRibbonHistoryScope();
         private readonly List<LiberaFxCpuParticleRenderInstance> cpuParticleRenderers =
             new List<LiberaFxCpuParticleRenderInstance>();
         private readonly List<LiberaFxDebugDrawInstance> debugDraws = new List<LiberaFxDebugDrawInstance>();
@@ -106,11 +106,11 @@ namespace LiberaFx.Unity
                     {
                         scope.proceduralDraws.Add(new LiberaFxProceduralDraw(renderParent, node.proceduralDraw, scope.proceduralResources, statistics));
                     }
-                    else if (node.flexiblePlane != null)
+                    else if (node.ribbon != null)
                     {
-                        scope.flexiblePlanes.Add(new LiberaFxFlexiblePlaneRenderer(
-                            renderParent, node.flexiblePlane,
-                            scope.flexibleHistory, statistics,
+                        scope.ribbons.Add(new LiberaFxRibbonRenderer(
+                            renderParent, node.ribbon,
+                            scope.ribbonHistory, statistics,
                             node.generatedTextures.Length == 0 ? null : Resolve(node.generatedTextures[0].producerNodeId, node.generatedTextures[0].outputId),
                             node.generatedTextures.Length != 0 && node.generatedTextures[0].outputId == "DyeOutput",
                             node.generatedTextures.Length != 0 && node.generatedTextures[0].outputId == "FieldOutput",
@@ -257,10 +257,10 @@ namespace LiberaFx.Unity
             {
                 scopeObject.layer = owner.gameObject.layer;
             }
-            flexibleHistory.BeginUpdate();
+            ribbonHistory.BeginUpdate();
             foreach (var producer in proceduralOrder) producer.Update(host, rootScope, containerId, instanceId, localTime);
             foreach (var draw in proceduralDraws) draw.Update(host, rootScope, containerId, instanceId);
-            foreach (var plane in flexiblePlanes)
+            foreach (var plane in ribbons)
             {
                 plane.Update(host, rootScope, containerId, instanceId, localTime);
             }
@@ -465,14 +465,14 @@ namespace LiberaFx.Unity
             foreach (var producer in proceduralResources.Values) producer.Dispose();
             proceduralResources.Clear();
             proceduralOrder.Clear();
-            foreach (var plane in flexiblePlanes)
+            foreach (var plane in ribbons)
             {
                 plane.Dispose();
             }
-            flexiblePlanes.Clear();
+            ribbons.Clear();
             foreach (var fluid in fluidPrograms) fluid.Dispose();
             fluidPrograms.Clear();
-            flexibleHistory.Reset();
+            ribbonHistory.Reset();
             foreach (var cpuParticleRenderer in cpuParticleRenderers)
             {
                 cpuParticleRenderer.Dispose();

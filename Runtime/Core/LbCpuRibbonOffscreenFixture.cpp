@@ -175,7 +175,7 @@ auto liberafx::topology::cpuRibbonFixtureCopy(const std::uint8_t* bytes, std::ui
         {
             return static_cast<std::int32_t>(liberafx::Result::NotReady);
         }
-        const auto plane = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+        const auto plane = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
         status = consumer->update(*root, 1, plane, liberafx::topology::RibbonMode::Single);
         if (status != liberafx::Result::Ok)
         {
@@ -324,7 +324,7 @@ auto advanceFixtureCopy(std::uint64_t handle, std::uint64_t reserved, double at,
         auto copy = FixtureCopy{};
         if (status == Result::Ok)
         {
-            const auto plane = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+            const auto plane = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
             status = consumer->update(*root, 1, plane, RibbonMode::Single);
         }
         if (status == Result::Ok)

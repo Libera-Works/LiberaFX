@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbFlexiblePlaneDraw.h"
+#include "liberafx/LbRibbonDraw.h"
 #include "liberafx/LbRibbonProfile.h"
 #include "liberafx/LbTopologyPaths.h"
 
@@ -30,7 +30,7 @@ struct RibbonWork final {
     std::size_t pathCapacity = 0;
     std::size_t* pathIndices = nullptr;
     std::size_t pathIndexCapacity = 0;
-    LibraFlexiblePoint* points = nullptr;
+    LibraRibbonPoint* points = nullptr;
     std::size_t pointCapacity = 0;
 };
 
@@ -53,7 +53,7 @@ enum class RibbonDiagnostic : std::uint8_t {
     StyleIdentity,
     TooManyPoints,
     CollapsedPosition,
-    FlexiblePlane,
+    Ribbon,
     Profile
 };
 
@@ -66,12 +66,12 @@ struct RibbonProfileWork final {
     RibbonProfile profile{};
     RibbonProfileSampling sampling{};
     // Separate from RibbonWork::points: holds the prepared longest path.
-    LibraFlexiblePoint* preparedPoints = nullptr;
+    LibraRibbonPoint* preparedPoints = nullptr;
     std::size_t preparedPointCapacity = 0;
 };
 
 // Produces separate open strips with global indices and per-path draw ranges.
-// buildPaths' directed DAG and split-at-junction rules apply. Flexible Plane's
+// buildPaths' directed DAG and split-at-junction rules apply. Ribbon's
 // facing and per-path stretch/repeat UV options are passed through unchanged.
 // Rather than silently collapse points or split strips, this rejects adjacent
 // float positions at the plane's <=1e-6 threshold and paths above 4096 points.
@@ -88,14 +88,14 @@ struct RibbonProfileWork final {
 // work and output are unspecified. Topology detail is in pathDiagnostic.
 LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraFlexiblePlaneOptions& options, RibbonWork work, RibbonOutput output,
+    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic,
     PathDiagnostic& pathDiagnostic) noexcept;
 
 // Explicit mode overload; the original overload remains Single.
 LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraFlexiblePlaneOptions& options, RibbonWork work, RibbonOutput output,
+    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic,
     PathDiagnostic& pathDiagnostic, RibbonMode mode) noexcept;
 
@@ -117,7 +117,7 @@ LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
 // the preflight and write passes.
 LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraFlexiblePlaneOptions& options, RibbonWork work, RibbonOutput output,
+    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic, PathDiagnostic& pathDiagnostic,
     RibbonMode mode, RibbonProfileWork profileWork,
     RibbonProfileDiagnostic& profileDiagnostic) noexcept;
@@ -131,7 +131,7 @@ LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
 // any inputs, scratch, outputs or other result/diagnostic references.
 LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraFlexiblePlaneOptions& options, RibbonWork work, RibbonOutput output,
+    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic, PathDiagnostic& pathDiagnostic,
     RibbonMode mode, RibbonProfileWork profileWork,
     RibbonProfileDiagnostic& profileDiagnostic, std::size_t& requiredPreparedPoints) noexcept;
@@ -139,7 +139,7 @@ LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
 // Explicit opt-in width wave; the existing overloads remain static.
 LIBRA_RUNTIME_CORE_API Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraFlexiblePlaneOptions& options, RibbonWork work, RibbonOutput output,
+    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic, PathDiagnostic& pathDiagnostic,
     RibbonMode mode, RibbonProfileWork profileWork, RibbonWidthWave wave,
     RibbonProfileDiagnostic& profileDiagnostic, std::size_t& requiredPreparedPoints) noexcept;

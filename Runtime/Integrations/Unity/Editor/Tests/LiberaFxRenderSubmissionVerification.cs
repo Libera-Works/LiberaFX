@@ -255,14 +255,14 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        public static void RunFlexiblePlane()
+        public static void RunRibbon()
         {
             GameObject owner = null;
             GameObject cameraObject = null;
             Material material = null;
             RenderTexture target = null;
             Texture2D readback = null;
-            LiberaFxFlexiblePlaneRenderer renderer = null;
+            LiberaFxRibbonRenderer renderer = null;
             NativeSpawnableHost host = null;
             try
             {
@@ -278,9 +278,9 @@ namespace LiberaFx.Unity.Editor
                     throw new InvalidOperationException("The verification vertex-color shader is unavailable.");
                 }
                 material = new Material(shader);
-                owner = new GameObject("LIBERA FX object-free Flexible Plane verification");
+                owner = new GameObject("LIBERA FX object-free Ribbon verification");
                 owner.transform.position = new Vector3(0.1f, 0, 0);
-                cameraObject = new GameObject("LIBERA FX Flexible Plane verification camera");
+                cameraObject = new GameObject("LIBERA FX Ribbon verification camera");
                 var camera = cameraObject.AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 0, -5);
                 camera.orthographic = true;
@@ -296,7 +296,7 @@ namespace LiberaFx.Unity.Editor
 
                 var nodeId = Guid.NewGuid().ToString("D");
                 var sourceId = Guid.NewGuid().ToString("D");
-                var payload = new LiberaFxFlexiblePlanePayload
+                var payload = new LiberaFxRibbonPayload
                 {
                     version = 1,
                     sourceKind = "list",
@@ -305,13 +305,13 @@ namespace LiberaFx.Unity.Editor
                     uvMode = "stretch",
                     points = new[]
                     {
-                        new LiberaFxFlexiblePointPayload
+                        new LiberaFxRibbonPointPayload
                         {
                             position = new[] { -0.7, 0.0, 0.0 },
                             color = new[] { 1.0, 0.0, 0.0, 1.0 },
                             width = 0.25
                         },
-                        new LiberaFxFlexiblePointPayload
+                        new LiberaFxRibbonPointPayload
                         {
                             position = new[] { 0.7, 0.0, 0.0 },
                             color = new[] { 1.0, 0.0, 0.0, 1.0 },
@@ -326,7 +326,7 @@ namespace LiberaFx.Unity.Editor
                 var node = new LiberaFxRenderNodePayload
                 {
                     nodeId = nodeId,
-                    kind = "flexiblePlane",
+                    kind = "ribbon",
                     assetPath = "/verification/vertex-color",
                     inputs = new[]
                     {
@@ -336,36 +336,36 @@ namespace LiberaFx.Unity.Editor
                         Input("tint", new[] { 1.0, 1.0, 1.0, 1.0 })
                     }
                 };
-                var prepared = LiberaFxPreparedFlexiblePlane.Prepare(node, payload,
+                var prepared = LiberaFxPreparedRibbon.Prepare(node, payload,
                     Texture2D.whiteTexture, material, "_MainTex", null);
                 var statistics = new LiberaFxRenderStatisticsCounter();
-                var history = new LiberaFxFlexiblePlaneHistoryScope();
-                renderer = new LiberaFxFlexiblePlaneRenderer(owner.transform,
+                var history = new LiberaFxRibbonHistoryScope();
+                renderer = new LiberaFxRibbonRenderer(owner.transform,
                     prepared, history, statistics);
                 host = new NativeSpawnableHost(System.IO.File.ReadAllBytes(fixture));
                 renderer.Update(host, true, null, 0, 0.5);
                 Require(statistics.value.activeSubmissions == 1 &&
                     statistics.value.geometryUploads == 1 &&
                     statistics.value.uploadedVertices == 4,
-                    "Flexible Plane did not generate and upload one reusable four-vertex ribbon.");
+                    "Ribbon did not generate and upload one reusable four-vertex ribbon.");
                 camera.Render();
                 Require(statistics.value.drawCalls == 1,
-                    "Flexible Plane did not submit one camera draw.");
+                    "Ribbon did not submit one camera draw.");
                 Require(owner.GetComponent<MeshRenderer>() == null &&
                     owner.GetComponent<MeshFilter>() == null,
-                    "Flexible Plane created a renderer GameObject.");
+                    "Ribbon created a renderer GameObject.");
                 readback = new Texture2D(64, 64, TextureFormat.RGBA32, false);
                 RenderTexture.active = target;
                 readback.ReadPixels(new Rect(0, 0, 64, 64), 0, 0);
                 readback.Apply();
                 var center = readback.GetPixel(32, 32);
                 Require(center.r > 0.8f && center.g < 0.2f,
-                    "The parent-transformed Flexible Plane did not render its vertex color.");
+                    "The parent-transformed Ribbon did not render its vertex color.");
                 renderer.Dispose();
                 renderer = null;
                 Require(statistics.value.activeSubmissions == 0,
-                    "Flexible Plane disposal left a direct submission registered.");
-                Debug.Log("PASS: native Flexible Plane geometry, parent transform, vertex-color pixels, and object-free cleanup.");
+                    "Ribbon disposal left a direct submission registered.");
+                Debug.Log("PASS: native Ribbon geometry, parent transform, vertex-color pixels, and object-free cleanup.");
             }
             finally
             {
@@ -492,17 +492,17 @@ namespace LiberaFx.Unity.Editor
         }
 
         public static void RunCpuPackage() => RunPublicGeometry(false);
-        public static void RunFlexiblePackage() => RunPublicGeometry(true);
+        public static void RunRibbonPackage() => RunPublicGeometry(true);
 
-        private static void RunPublicGeometry(bool flexible)
+        private static void RunPublicGeometry(bool ribbon)
         {
-            var path = Environment.GetEnvironmentVariable(flexible
-                ? "LIBERAFX_UNITY_FLEXIBLE_FIXTURE" : "LIBERAFX_UNITY_CPU_FIXTURE");
+            var path = Environment.GetEnvironmentVariable(ribbon
+                ? "LIBERAFX_UNITY_RIBBON_FIXTURE" : "LIBERAFX_UNITY_CPU_FIXTURE");
             var bytes = System.IO.File.ReadAllBytes(path);
             var owner = new GameObject("Public geometry package verification");
             owner.SetActive(false);
             owner.layer = 31;
-            owner.transform.position = new Vector3(flexible ? -1 : -0.5f, 0, 0);
+            owner.transform.position = new Vector3(ribbon ? -1 : -0.5f, 0, 0);
             var cameraObject = new GameObject("Public geometry verification camera");
             var camera = cameraObject.AddComponent<Camera>();
             camera.enabled = false;
@@ -522,15 +522,15 @@ namespace LiberaFx.Unity.Editor
             var player = owner.AddComponent<LiberaFxSpawnableComponent>();
             try
             {
-                if (flexible)
+                if (ribbon)
                 {
                     var serialized = new SerializedObject(bindings);
                     var assets = serialized.FindProperty("renderAssets");
                     assets.arraySize = 1;
-                    var ribbon = assets.GetArrayElementAtIndex(0);
-                    ribbon.FindPropertyRelative("assetIdentity").stringValue = "/Game/FX/T_Ribbon";
-                    ribbon.FindPropertyRelative("texture").objectReferenceValue = Texture2D.whiteTexture;
-                    var materials = ribbon.FindPropertyRelative("defaultMaterials");
+                    var ribbonAsset = assets.GetArrayElementAtIndex(0);
+                    ribbonAsset.FindPropertyRelative("assetIdentity").stringValue = "/Game/FX/T_Ribbon";
+                    ribbonAsset.FindPropertyRelative("texture").objectReferenceValue = Texture2D.whiteTexture;
+                    var materials = ribbonAsset.FindPropertyRelative("defaultMaterials");
                     materials.arraySize = 1;
                     materials.GetArrayElementAtIndex(0).objectReferenceValue = material;
                     serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -545,7 +545,7 @@ namespace LiberaFx.Unity.Editor
                 Require(statistics.activeSubmissions == 1 && statistics.geometryUploads > 0 &&
                     owner.transform.childCount == 0 && !owner.GetComponent<MeshRenderer>(),
                     "Expected reusable geometry and one object-free submission.");
-                if (!flexible)
+                if (!ribbon)
                 {
                     Require(player.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out var payload) == NativeResult.Ok,
                         "Could not read the CPU fixture's root configuration.");
@@ -568,7 +568,7 @@ namespace LiberaFx.Unity.Editor
                 pixels.Apply();
                 var center = pixels.GetPixel(32, 32);
                 Require(center.r > 0.15f && center.g > 0.15f &&
-                    (flexible ? center.b < 0.1f : center.b > 0.15f),
+                    (ribbon ? center.b < 0.1f : center.b > 0.15f),
                     "Unexpected public geometry package center pixel " + center);
                 var artifact = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_GEOMETRY_PNG");
                 if (!string.IsNullOrEmpty(artifact))
@@ -577,7 +577,7 @@ namespace LiberaFx.Unity.Editor
                 }
                 Require(player.Stop() == NativeResult.Ok && player.RenderStatistics.activeSubmissions == 0,
                     "Stop retained a package submission.");
-                Debug.Log($"PASS: public {(flexible ? "FlexiblePlane" : "CPU particle")} package, pixel {center}, " +
+                Debug.Log($"PASS: public {(ribbon ? "Ribbon" : "CPU particle")} package, pixel {center}, " +
                     $"uploads {statistics.geometryUploads}, vertices {statistics.uploadedVertices}.");
             }
             finally

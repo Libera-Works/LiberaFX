@@ -16,7 +16,7 @@ class UProceduralMeshComponent;
 class ULibraSpawnableComponent;
 class UMaterialInterface;
 class UWorld;
-class FLibraNativeFlexiblePlanePrimitive;
+class FLibraNativeRibbonPrimitive;
 class FLibraSpawnableRenderState;
 
 class FLibraCpuRibbonSceneRenderer;
@@ -183,7 +183,7 @@ private:
         const FTransform& transform, bool visible, FPreviewScratch& scratch);
     FPreviewScratch PreviewScratch;
 #endif
-    TUniquePtr<FLibraNativeFlexiblePlanePrimitive> Primitive;
+    TUniquePtr<FLibraNativeRibbonPrimitive> Primitive;
 #if WITH_EDITOR
     TStrongObjectPtr<UProceduralMeshComponent> PreviewMesh;
 #endif

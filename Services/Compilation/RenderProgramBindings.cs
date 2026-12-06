@@ -15,7 +15,7 @@ public static class RenderProgramBindings
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     public static bool IsRenderNode(GraphNodeKind kind) => GraphNodeDefinition.All.Any(definition =>
         definition.Kind == kind && definition.TypeName is "ModelDraw" or "SpriteDraw" or "SpriteAnimation" or "SpriteComposition")
-        || PreviewDebugDraw.IsDebugNode(kind) || FlexiblePlaneDrawSchema.IsNode(kind);
+        || PreviewDebugDraw.IsDebugNode(kind) || RibbonDrawSchema.IsNode(kind);
 
     internal static bool HasGpuDrawMatrix(GraphSnapshot graph)
     {
@@ -219,13 +219,13 @@ public static class RenderProgramBindings
                 if (material is not null)
                     throw new NotSupportedException("A procedural material currently requires a Procedural Model input.");
             }
-            if (FlexiblePlaneDrawSchema.IsNode(node.Kind))
+            if (RibbonDrawSchema.IsNode(node.Kind))
             {
                 if (renderNodes.Count >= 128)
                 {
                     throw new InvalidDataException("A render scope supports at most 128 draws.");
                 }
-                renderNodes.Add(FlexiblePlaneDrawSchema.CreateDraw(node, nodes, connections, resourceContext, instancePath,
+                renderNodes.Add(RibbonDrawSchema.CreateDraw(node, nodes, connections, resourceContext, instancePath,
                     generatedByNode[node.Id].Any(binding => binding.MainTexture), instanceScopes));
                 continue;
             }

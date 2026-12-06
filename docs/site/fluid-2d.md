@@ -61,7 +61,7 @@ Resources appear before the passes. Seven Float4 buffers hold velocity, scratch 
 | Output | Format | Channels / alpha |
 | --- | --- | --- |
 | `DyeOutput` | RGBA16Float | Premultiplied display RGB and opacity |
-| `ColorOutput` | RGBA16Float | Straight display RGB and opacity, for ordinary Sprite / Flexible Plane inputs |
+| `ColorOutput` | RGBA16Float | Straight display RGB and opacity, for ordinary Sprite / Ribbon inputs |
 | `FieldOutput` | RGBA32Float | RG = cell-centered local velocity; B = smoke density, water fraction or shallow-water depth; A = combustion temperature, otherwise zero |
 
 `FieldOutput` also publishes the node's **fields**: Velocity (RG, m/s along the fluid plane), Density (B) and Temperature (A). GPU particles read them by name; see [Drive another GPU particle system](#drive-another-gpu-particle-system).
@@ -94,9 +94,9 @@ This editor describes allocations and dependencies; it does not provide arbitrar
 
 ## Connect outputs to drawing
 
-In the fluid workspace's draw-consumer section, select a target in the **same execution scope**, its texture input and an output, then bind it. Ordinary **SpriteDraw** and **FlexiblePlaneDraw** main textures use `ColorOutput`. Material texture parameters can receive straight color, premultiplied dye or raw fields; the bound material must interpret that format explicitly. Sprite animation/composition main textures are not generated-texture targets.
+In the fluid workspace's draw-consumer section, select a target in the **same execution scope**, its texture input and an output, then bind it. Ordinary **SpriteDraw** and **RibbonDraw** main textures use `ColorOutput`. Material texture parameters can receive straight color, premultiplied dye or raw fields; the bound material must interpret that format explicitly. Sprite animation/composition main textures are not generated-texture targets.
 
-A draw consuming display color suppresses the automatic producer plane unless explicitly overridden. Raw sampling alone leaves the dedicated renderer enabled. Calculation and visibility are independent: turning the plane off does not stop field updates. Material bindings remain project scoped; Unreal normal draws require the documented Sprite / Flexible Plane materials. Unresolved materials are errors.
+A draw consuming display color suppresses the automatic producer plane unless explicitly overridden. Raw sampling alone leaves the dedicated renderer enabled. Calculation and visibility are independent: turning the plane off does not stop field updates. Material bindings remain project scoped; Unreal normal draws require the documented Sprite / Ribbon materials. Unresolved materials are errors.
 
 ## Drive another GPU particle system
 

@@ -68,8 +68,8 @@ void samplePathsAndGeometry()
     auto queue = std::array<std::size_t, 8>{};
     auto paths = std::array<Path, 8>{};
     auto pathIndices = std::array<std::size_t, 16>{};
-    auto points = std::array<LibraFlexiblePoint, 8>{};
-    auto prepared = std::array<LibraFlexiblePoint, 32>{};
+    auto points = std::array<LibraRibbonPoint, 8>{};
+    auto prepared = std::array<LibraRibbonPoint, 32>{};
     auto ranges = std::array<RibbonPath, 8>{};
     auto vertices = std::array<LibraSpriteVertex, 128>{};
     auto indices = std::array<std::uint32_t, 256>{};
@@ -85,7 +85,7 @@ void samplePathsAndGeometry()
         points.data(), points.size()};
     const auto output = RibbonOutput{ranges.data(), ranges.size(), vertices.data(), vertices.size(),
         indices.data(), indices.size()};
-    const auto plane = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const auto plane = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     assert(buildRibbon(view, 7, history->styles(), view.nodeCount, plane, work, output,
         counts, diagnostic, pathDiagnostic, RibbonMode::Cross, profileWork,
         RibbonWidthWave{.5, 1, 1, 0}, profileDiagnostic, required) == Result::Ok);

@@ -71,7 +71,7 @@ SDK は、位置・ベクトル・方向・法線・角速度ベクトル・変�
 
 対応する同じリリースのアダプターを導入してください。エフェクト全体を再生する
 Component／Node は残します。通常の Model／Sprite Draw、CPU Sprite 粒子、
-FlexiblePlane は、描く物ごとの MeshComponent・MeshRenderer・MeshInstance3D を
+Ribbon は、描く物ごとの MeshComponent・MeshRenderer・MeshInstance3D を
 作らず、エンジンの描画データとして扱います。アセット・マテリアル・描画基盤は
 エンジンを使い、共通 Core に独自の描画エンジンを持ち込みません。
 

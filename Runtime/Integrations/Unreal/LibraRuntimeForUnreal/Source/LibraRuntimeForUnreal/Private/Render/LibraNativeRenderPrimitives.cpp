@@ -137,10 +137,10 @@ private:
     std::atomic<bool> bOwnerVisible = true;
 };
 
-class FLibraFlexiblePlaneSceneProxy final : public FPrimitiveSceneProxy
+class FLibraRibbonSceneProxy final : public FPrimitiveSceneProxy
 {
 public:
-    FLibraFlexiblePlaneSceneProxy(const FPrimitiveSceneProxyDesc& description,
+    FLibraRibbonSceneProxy(const FPrimitiveSceneProxyDesc& description,
         UMaterialInterface& material, TSharedPtr<FLibraProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry,
         std::shared_ptr<std::atomic<bool>> exactMaterialFailure)
         : FPrimitiveSceneProxy(description), ProceduralGeometry(MoveTemp(proceduralGeometry)),
@@ -238,7 +238,7 @@ private:
     std::shared_ptr<std::atomic<bool>> ExactMaterialFailure;
 };
 
-struct FLibraFlexiblePlaneSceneProxyDesc final : FPrimitiveSceneProxyDesc
+struct FLibraRibbonSceneProxyDesc final : FPrimitiveSceneProxyDesc
 {
     UMaterialInterface* Material = nullptr;
 
@@ -647,7 +647,7 @@ FLibraNativeMeshPrimitive::~FLibraNativeMeshPrimitive()
     // FScene owns the proxy until its deferred primitive-scene update deletes it.
 }
 
-bool FLibraNativeFlexiblePlanePrimitive::Create(ULibraSpawnableComponent& owner,
+bool FLibraNativeRibbonPrimitive::Create(ULibraSpawnableComponent& owner,
     UMaterialInterface* material, const FTransform& worldTransform,
     TSharedPtr<FLibraProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry,
     std::shared_ptr<std::atomic<bool>> exactMaterialFailure)
@@ -659,7 +659,7 @@ bool FLibraNativeFlexiblePlanePrimitive::Create(ULibraSpawnableComponent& owner,
     {
         return false;
     }
-    auto proxyDesc = FLibraFlexiblePlaneSceneProxyDesc{};
+    auto proxyDesc = FLibraRibbonSceneProxyDesc{};
     proxyDesc.Scene = world->Scene;
     proxyDesc.World = world;
     proxyDesc.Owner = actor;
@@ -678,7 +678,7 @@ bool FLibraNativeFlexiblePlanePrimitive::Create(ULibraSpawnableComponent& owner,
     MaterialObject.Reset(material);
     LibraNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData,
         CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds);
-    SceneData.SceneProxy = new FLibraFlexiblePlaneSceneProxy(proxyDesc, *material,
+    SceneData.SceneProxy = new FLibraRibbonSceneProxy(proxyDesc, *material,
         MoveTemp(proceduralGeometry), std::move(exactMaterialFailure));
     if (!SceneData.SceneProxy)
     {
@@ -689,11 +689,11 @@ bool FLibraNativeFlexiblePlanePrimitive::Create(ULibraSpawnableComponent& owner,
     return true;
 }
 
-bool FLibraNativeFlexiblePlanePrimitive::SetGeometry(TArray<FDynamicMeshVertex>& vertices,
+bool FLibraNativeRibbonPrimitive::SetGeometry(TArray<FDynamicMeshVertex>& vertices,
     TArray<uint32>& indices, FRenderCommandFence& uploadFence, const FTransform& worldTransform)
 {
     check(IsInGameThread());
-    auto* proxy = static_cast<FLibraFlexiblePlaneSceneProxy*>(SceneDesc.GetSceneProxy());
+    auto* proxy = static_cast<FLibraRibbonSceneProxy*>(SceneDesc.GetSceneProxy());
     if (!bAdded || !Scene || !proxy || !uploadFence.IsFenceComplete())
     {
         return false;
@@ -712,7 +712,7 @@ bool FLibraNativeFlexiblePlanePrimitive::SetGeometry(TArray<FDynamicMeshVertex>&
     LocalBounds = FBoxSphereBounds(bounds);
     SetTransform(worldTransform);
     SubmittedBytes += geometryBytes;
-    ENQUEUE_RENDER_COMMAND(LibraFlexiblePlaneGeometry)(
+    ENQUEUE_RENDER_COMMAND(LibraRibbonGeometry)(
         [proxy, &vertices, &indices](FRHICommandListImmediate&)
         {
             proxy->SetGeometry(vertices, indices);
@@ -721,12 +721,12 @@ bool FLibraNativeFlexiblePlanePrimitive::SetGeometry(TArray<FDynamicMeshVertex>&
     return true;
 }
 
-void FLibraNativeFlexiblePlanePrimitive::SetLocalBounds(const FBoxSphereBounds& bounds)
+void FLibraNativeRibbonPrimitive::SetLocalBounds(const FBoxSphereBounds& bounds)
 {
     LocalBounds = bounds;
 }
 
-void FLibraNativeFlexiblePlanePrimitive::SetTransform(const FTransform& worldTransform)
+void FLibraNativeRibbonPrimitive::SetTransform(const FTransform& worldTransform)
 {
     check(IsInGameThread());
     WorldTransform = worldTransform;
@@ -742,16 +742,16 @@ void FLibraNativeFlexiblePlanePrimitive::SetTransform(const FTransform& worldTra
     }
 }
 
-void FLibraNativeFlexiblePlanePrimitive::SetVisible(bool visible)
+void FLibraNativeRibbonPrimitive::SetVisible(bool visible)
 {
     check(IsInGameThread());
-    if (auto* proxy = static_cast<FLibraFlexiblePlaneSceneProxy*>(SceneDesc.GetSceneProxy()))
+    if (auto* proxy = static_cast<FLibraRibbonSceneProxy*>(SceneDesc.GetSceneProxy()))
     {
         proxy->SetOwnerVisible(visible);
     }
 }
 
-void FLibraNativeFlexiblePlanePrimitive::Remove()
+void FLibraNativeRibbonPrimitive::Remove()
 {
     check(IsInGameThread());
     if (bAdded && Scene)
@@ -764,7 +764,7 @@ void FLibraNativeFlexiblePlanePrimitive::Remove()
     }
 }
 
-FLibraNativeFlexiblePlanePrimitive::~FLibraNativeFlexiblePlanePrimitive()
+FLibraNativeRibbonPrimitive::~FLibraNativeRibbonPrimitive()
 {
     check(IsInGameThread());
     Remove();

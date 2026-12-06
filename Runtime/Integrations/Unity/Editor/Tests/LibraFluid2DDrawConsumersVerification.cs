@@ -36,7 +36,7 @@ namespace LiberaFx.Unity.Editor
                 target = new RenderTexture(256, 256, 24, RenderTextureFormat.ARGB32);
                 target.Create(); camera.targetTexture = target;
                 image = new Texture2D(256, 256, TextureFormat.RGBA32, false);
-                foreach (var mode in new[] { "generated-sprite", "generated-flexible", "generated-material", "generated-material-dye", "generated-material-fields" })
+                foreach (var mode in new[] { "generated-sprite", "generated-ribbon", "generated-material", "generated-material-dye", "generated-material-fields" })
                 {
                     File.Copy(Path.Combine(fixtures, mode + ".lfxp"), folder + "/" + mode + ".lfxp");
                     AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);

@@ -108,7 +108,7 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
         if (binding.mainTexture)
         {
             mainTexture = texture;
-            draw.flexibleTexture = texture;
+            draw.ribbonTexture = texture;
         }
         else
         {
@@ -121,24 +121,24 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
             }
         }
     }
-    if (draw.flexiblePlane) {
+    if (draw.ribbon) {
         auto error = godot::String{};
         const auto hostMatIt = draw.materials.find(0);
         const auto hostMaterial = hostMatIt != draw.materials.end()
             ? hostMatIt->second
             : godot::Ref<godot::Material>{};
-        if (!FlexiblePlaneRenderer::create(parent, draw.flexibleDefinition,
-                draw.flexibleTexture, out.flexiblePlane, error, hostMaterial))
+        if (!RibbonRenderer::create(parent, draw.ribbonDefinition,
+                draw.ribbonTexture, out.ribbon, error, hostMaterial))
         {
             godot::UtilityFunctions::push_error(error.is_empty()
-                ? godot::String("Flexible Plane scope is unavailable.") : error);
+                ? godot::String("Ribbon scope is unavailable.") : error);
             return Result::InvalidArgument;
         }
         for (const auto& parameter : draw.parameters)
         {
             if (parameter.texture.is_valid())
             {
-                out.flexiblePlane->setShaderParameter(parameter.name, parameter.texture);
+                out.ribbon->setShaderParameter(parameter.name, parameter.texture);
             }
         }
         return Result::Ok;
@@ -469,17 +469,17 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
         }
     }
     if (!rootDraws_.empty()) {
-        if (rootHasFlexibleTime_ && effectTime < rootLastFlexibleTime_)
+        if (rootHasRibbonTime_ && effectTime < rootLastRibbonTime_)
         {
-            rootFlexibleHistory_.reset();
+            rootRibbonHistory_.reset();
         }
         result = updateScope(host, rootDraws_, rootRenderables_, nullptr, effectTime,
-            rootFlexibleHistory_, rootFlexibleHidden_, rootVisibleBeforeFlexibleFailure_);
+            rootRibbonHistory_, rootRibbonHidden_, rootVisibleBeforeRibbonFailure_);
         if (result != Result::Ok) {
             return result;
         }
-        rootLastFlexibleTime_ = effectTime;
-        rootHasFlexibleTime_ = true;
+        rootLastRibbonTime_ = effectTime;
+        rootHasRibbonTime_ = true;
     }
     for (auto& child : children_) {
         auto definition = findTemplate(child.containerId.data());
@@ -505,18 +505,18 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
             return Result::InvalidArgument;
         }
         localTime = std::max(0.0, localTime);
-        if (child.hasFlexibleTime && localTime < child.lastFlexibleTime)
+        if (child.hasRibbonTime && localTime < child.lastRibbonTime)
         {
-            child.flexibleHistory.reset();
+            child.ribbonHistory.reset();
         }
         result = updateScope(host, definition->draws, child.renderables, &child,
-            localTime, child.flexibleHistory, child.flexibleHidden,
-            child.visibleBeforeFlexibleFailure);
+            localTime, child.ribbonHistory, child.ribbonHidden,
+            child.visibleBeforeRibbonFailure);
         if (result != Result::Ok) {
             return result;
         }
-        child.lastFlexibleTime = localTime;
-        child.hasFlexibleTime = true;
+        child.lastRibbonTime = localTime;
+        child.hasRibbonTime = true;
     }
     synchronizePresentation();
     return Result::Ok;
@@ -525,35 +525,35 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
 auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
 {
     auto renderInstances = static_cast<std::uint64_t>(procedural_ ? procedural_->drawCount() : 0);
-    auto flexibleUpdates = std::uint64_t{};
+    auto ribbonUpdates = std::uint64_t{};
     auto allocatedDrawInstances = std::uint64_t{};
-    auto allocatedFlexibleInstances = std::uint64_t{};
+    auto allocatedRibbonInstances = std::uint64_t{};
     for (const auto& renderable : rootRenderables_) {
-        if (renderable.flexiblePlane || renderable.instance.isValid()) {
+        if (renderable.ribbon || renderable.instance.isValid()) {
             ++renderInstances;
         }
         if (renderable.instance.isValid()) {
             ++allocatedDrawInstances;
         }
-        if (renderable.flexiblePlane) {
-            flexibleUpdates += renderable.flexiblePlane->surfaceUpdates();
-            if (renderable.flexiblePlane->hasAllocatedInstance()) {
-                ++allocatedFlexibleInstances;
+        if (renderable.ribbon) {
+            ribbonUpdates += renderable.ribbon->surfaceUpdates();
+            if (renderable.ribbon->hasAllocatedInstance()) {
+                ++allocatedRibbonInstances;
             }
         }
     }
     for (const auto& child : children_) {
         for (const auto& renderable : child.renderables) {
-            if (renderable.flexiblePlane || renderable.instance.isValid()) {
+            if (renderable.ribbon || renderable.instance.isValid()) {
                 ++renderInstances;
             }
             if (renderable.instance.isValid()) {
                 ++allocatedDrawInstances;
             }
-            if (renderable.flexiblePlane) {
-                flexibleUpdates += renderable.flexiblePlane->surfaceUpdates();
-                if (renderable.flexiblePlane->hasAllocatedInstance()) {
-                    ++allocatedFlexibleInstances;
+            if (renderable.ribbon) {
+                ribbonUpdates += renderable.ribbon->surfaceUpdates();
+                if (renderable.ribbon->hasAllocatedInstance()) {
+                    ++allocatedRibbonInstances;
                 }
             }
         }
@@ -594,21 +594,21 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
             ++allocatedMultiMeshes;
         }
     }
-    const auto allocatedInstances = allocatedDrawInstances + allocatedFlexibleInstances +
+    const auto allocatedInstances = allocatedDrawInstances + allocatedRibbonInstances +
         allocatedCpuInstances + modelBatchCount;
     auto scopeNodes = static_cast<std::uint64_t>(root_ ? 1 : 0) + children_.size();
     auto stats = godot::Dictionary{};
     stats["render_server_instances"] = static_cast<std::int64_t>(renderInstances);
     stats["allocated_render_server_instances"] = static_cast<std::int64_t>(allocatedInstances);
     stats["allocated_draw_instances"] = static_cast<std::int64_t>(allocatedDrawInstances);
-    stats["allocated_flexible_plane_instances"] = static_cast<std::int64_t>(allocatedFlexibleInstances);
+    stats["allocated_ribbon_instances"] = static_cast<std::int64_t>(allocatedRibbonInstances);
     stats["allocated_cpu_particle_instances"] = static_cast<std::int64_t>(allocatedCpuInstances);
     stats["allocated_opaque_model_batch_instances"] = static_cast<std::int64_t>(modelBatchCount);
     stats["allocated_render_server_multimeshes"] = static_cast<std::int64_t>(allocatedMultiMeshes);
     stats["cpu_multimesh_batches"] = static_cast<std::int64_t>(cpuBatchCount);
     stats["opaque_model_multimesh_batches"] = static_cast<std::int64_t>(modelBatchCount);
     stats["opaque_model_multimesh_members"] = static_cast<std::int64_t>(modelBatchMembers);
-    stats["flexible_plane_surface_updates"] = static_cast<std::int64_t>(flexibleUpdates);
+    stats["ribbon_surface_updates"] = static_cast<std::int64_t>(ribbonUpdates);
     stats["effect_scope_nodes"] = static_cast<std::int64_t>(scopeNodes);
     stats["cpu_multimesh_buffer_uploads"] = static_cast<std::int64_t>(cpuBufferUploads_);
     stats["cpu_particle_active_records"] = static_cast<std::int64_t>(cpuActiveRecords_);
@@ -617,18 +617,18 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     return stats;
 }
 
-void PackageRenderRenderer::resetFlexibleHistories()
+void PackageRenderRenderer::resetRibbonHistories()
 {
-    rootFlexibleHistory_.reset();
-    rootHasFlexibleTime_ = false;
+    rootRibbonHistory_.reset();
+    rootHasRibbonTime_ = false;
     for (auto& child : children_)
     {
-        child.flexibleHistory.reset();
-        child.hasFlexibleTime = false;
+        child.ribbonHistory.reset();
+        child.hasRibbonTime = false;
     }
 }
 
-auto PackageRenderRenderer::currentFlexibleCamera() const -> godot::Camera3D*
+auto PackageRenderRenderer::currentRibbonCamera() const -> godot::Camera3D*
 {
     auto* owner = root_ ? root_->get_parent() : nullptr;
     auto* camera = static_cast<godot::Camera3D*>(nullptr);
@@ -1008,26 +1008,26 @@ auto PackageRenderRenderer::makeScope(godot::Node& parent,
 auto PackageRenderRenderer::updateScope(SpawnableHost& host,
     const std::vector<Draw>& draws, std::vector<RenderInstance>& renderables,
     const VisualScope* child, double localTime,
-    flexible_adapter::HistoryScope& flexibleHistory, bool& flexibleHidden,
-    bool& visibleBeforeFlexibleFailure) -> Result
+    ribbon_adapter::HistoryScope& ribbonHistory, bool& ribbonHidden,
+    bool& visibleBeforeRibbonFailure) -> Result
 {
     if (draws.size() != renderables.size()) {
         return Result::InvalidBinary;
     }
     auto* scopeNode = child ? child->node : root_;
-    if (flexibleHidden && scopeNode) {
-        scopeNode->set_visible(visibleBeforeFlexibleFailure);
-        flexibleHidden = false;
+    if (ribbonHidden && scopeNode) {
+        scopeNode->set_visible(visibleBeforeRibbonFailure);
+        ribbonHidden = false;
     }
-    flexibleHistory.beginUpdate();
+    ribbonHistory.beginUpdate();
     for (auto index = std::size_t{}; index < draws.size(); ++index) {
         const auto& draw = draws[index];
         auto& renderable = renderables[index];
-        if (draw.flexiblePlane)
+        if (draw.ribbon)
         {
-            auto* camera = currentFlexibleCamera();
+            auto* camera = currentRibbonCamera();
             auto error = godot::String{};
-            if (renderable.flexiblePlane && procedural_ &&
+            if (renderable.ribbon && procedural_ &&
                 (!draw.proceduralMaterial.empty() || !draw.proceduralTexture.empty()))
             {
                 const auto& resourceId = !draw.proceduralMaterial.empty()
@@ -1042,14 +1042,14 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
                         child ? child->instanceId : 0,
                         resourceId, procTexture, blend, doubleSided, emission))
                 {
-                    renderable.flexiblePlane->setTexture(procTexture);
+                    renderable.ribbon->setTexture(procTexture);
                     if (!draw.proceduralMaterial.empty())
                     {
-                        renderable.flexiblePlane->applyProceduralSettings(blend, doubleSided, emission);
+                        renderable.ribbon->applyProceduralSettings(blend, doubleSided, emission);
                     }
                 }
             }
-            if (renderable.flexiblePlane)
+            if (renderable.ribbon)
             {
                 for (const auto& parameter : draw.parameters)
                 {
@@ -1062,32 +1062,32 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
                     }
                     if (parameter.input.width == 1)
                     {
-                        renderable.flexiblePlane->setShaderParameter(parameter.name, static_cast<float>(values[0]));
+                        renderable.ribbon->setShaderParameter(parameter.name, static_cast<float>(values[0]));
                     }
                     else
                     {
-                        renderable.flexiblePlane->setShaderParameter(parameter.name,
+                        renderable.ribbon->setShaderParameter(parameter.name,
                             godot::Vector4(static_cast<float>(values[0]), static_cast<float>(values[1]),
                                 static_cast<float>(values[2]), static_cast<float>(values[3])));
                     }
                 }
             }
-            if (!scopeNode || !renderable.flexiblePlane ||
-                !renderable.flexiblePlane->update(*scopeNode, host,
+            if (!scopeNode || !renderable.ribbon ||
+                !renderable.ribbon->update(*scopeNode, host,
                     child ? child->containerId.data() : nullptr,
-                    child ? child->instanceId : 0, localTime, camera, flexibleHistory, error))
+                    child ? child->instanceId : 0, localTime, camera, ribbonHistory, error))
             {
-                if (scopeNode && !flexibleHidden)
+                if (scopeNode && !ribbonHidden)
                 {
-                    visibleBeforeFlexibleFailure = scopeNode->is_visible();
+                    visibleBeforeRibbonFailure = scopeNode->is_visible();
                     scopeNode->set_visible(false);
-                    flexibleHidden = true;
+                    ribbonHidden = true;
                 }
                 if (scopeNode) {
                     synchronizePresentation();
                 }
                 godot::UtilityFunctions::push_error(error.is_empty()
-                    ? godot::String("Flexible Plane render scope is unavailable.") : error);
+                    ? godot::String("Ribbon render scope is unavailable.") : error);
                 return Result::InvalidArgument;
             }
             continue;
@@ -1458,7 +1458,7 @@ void PackageRenderRenderer::clear() noexcept
     if (root_) {
         root_->setRenderer(nullptr);
     }
-    resetFlexibleHistories();
+    resetRibbonHistories();
     modelBatches_.clear();
     children_.clear();
     rootRenderables_.clear();

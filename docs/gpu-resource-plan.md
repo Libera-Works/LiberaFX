@@ -141,7 +141,7 @@ Unity binds a RenderTexture and Godot binds a Texture2DRD on the global device.
 
 Current local GPU evidence covers Windows Unity 7000.0.0a16 D3D11 with Built-in
 RP fallback and Godot 4.7.2 Vulkan Mobile / Forward+. Both execute the four
-fluid models, ordered cell forces, ordinary Sprite/Flexible Plane/material
+fluid models, ordered cell forces, ordinary Sprite/Ribbon/material
 consumers and generated particle velocity/density sampling. Diagnostic readbacks
 check finite fields, closed-domain water mass, hydrostatic rest, hot/cold fuel,
 and an independent combustion-step oracle. Framebuffer controls cover source

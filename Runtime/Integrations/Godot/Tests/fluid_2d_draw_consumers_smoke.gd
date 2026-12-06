@@ -11,7 +11,7 @@ func run() -> void:
 	var second: Variant = load_player(viewport)
 	first.set_process(false)
 	second.set_process(false)
-	for mode: String in ["generated-sprite", "generated-flexible", "generated-material", "generated-material-dye", "generated-material-fields"]:
+	for mode: String in ["generated-sprite", "generated-ribbon", "generated-material", "generated-material-dye", "generated-material-fields"]:
 		if mode.begins_with("generated-material"):
 			var shader := Shader.new()
 			var decode := "value.rgb / max(value.a, .000001)" if mode.ends_with("-dye") else "value.rgb"

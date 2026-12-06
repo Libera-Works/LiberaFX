@@ -3,7 +3,7 @@
 
 /* Internal draft ABI v1 only. Not registered in the production native plugin.
    Layouts and enum values are not yet a production compatibility promise. */
-#include "liberafx/LbFlexiblePlaneDraw.h"
+#include "liberafx/LbRibbonDraw.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -48,7 +48,7 @@ LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_ribbon_draft_acquire(
     uint64_t context, const LibraRibbonDraftScope* scope, uint32_t relation,
     const LibraRibbonDraftLimits* limits, uint64_t* lease);
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_ribbon_draft_update(
-    uint64_t context, uint64_t lease, double width, const LibraFlexiblePlaneOptions* plane,
+    uint64_t context, uint64_t lease, double width, const LibraRibbonOptions* plane,
     uint32_t mode, const LibraRibbonDraftKey* keys, uint32_t keyCount,
     uint32_t minimumSegments, double maxNormalizedStep);
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_ribbon_draft_grow(

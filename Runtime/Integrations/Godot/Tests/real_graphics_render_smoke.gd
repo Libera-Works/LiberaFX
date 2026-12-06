@@ -22,7 +22,7 @@ func run() -> void:
 			RenderingServer.get_video_adapter_vendor())
 	if not check(DisplayServer.get_name() != "headless", "A real display backend is required"):
 		return
-	if not await exercise("plane", "res://flexible-plane.lfxp", true):
+	if not await exercise("plane", "res://ribbon.lfxp", true):
 		return
 	if not await exercise("cpu", "res://cpu-particles.lfxp", false):
 		return
@@ -30,7 +30,7 @@ func run() -> void:
 		return
 	if not await exercise_failure():
 		return
-	print("PASS: real rendered CPU Sprite and fixed-point Flexible Plane lifecycle")
+	print("PASS: real rendered CPU Sprite and fixed-point Ribbon lifecycle")
 	quit(0)
 
 
@@ -93,7 +93,7 @@ func exercise(label: String, path: String, plane: bool) -> bool:
 		return false
 	var initial_stats: Dictionary = player.get_render_stats()
 	if not check(initial_stats.get("allocated_render_server_instances") == 1 and
-			initial_stats.get("allocated_flexible_plane_instances") == (1 if plane else 0) and
+			initial_stats.get("allocated_ribbon_instances") == (1 if plane else 0) and
 			initial_stats.get("allocated_cpu_particle_instances") == (0 if plane else 1) and
 			initial_stats.get("allocated_render_server_multimeshes") == (0 if plane else 1),
 			label + ": allocated instance and MultiMesh RIDs are counted"):

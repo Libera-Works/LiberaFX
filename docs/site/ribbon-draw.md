@@ -1,12 +1,12 @@
 ---
-title: Flexible Plane Draw
+title: Ribbon Draw
 ---
 
 [Home](index.md) · [Editor reference](editor-reference.md)
 
-# Flexible Plane Draw
+# Ribbon Draw
 
-Use **Flexible Plane Draw** to turn an ordered set of points into a textured ribbon. Use a point list for a fixed shape or point history for a moving trail.
+Use **Ribbon Draw** to turn an ordered set of points into a textured ribbon. Use a point list for a fixed shape or point history for a moving trail.
 
 A trail becomes visible after at least two distinct positions have been sampled. Supply a texture or procedural resource. For host rendering details, see [SDK and runtime reference](engine-integration.md#rendering).
 
@@ -20,14 +20,14 @@ A trail becomes visible after at least two distinct positions have been sampled.
 
 ## Authoring
 
-Add **Flexible Plane Draw** (Rendering) and either **Flexible Plane Point
-List** or **Flexible Plane Point History** (Flexible Plane). Connect the
+Add **Ribbon Draw** (Rendering) and either **Ribbon Point
+List** or **Ribbon Point History** (Ribbon). Connect the
 source's output to Draw's **Points**. Supply a Texture resource or connect a
 **Procedural Texture** or **Procedural Material** output to the corresponding
 input. Missing resources are not replaced with placeholders. To make a trail, connect an animated FloatX3
 position to History's Position; sampling starts with the instance and requires
 at least two distinct sampled positions before a ribbon appears. To build a point
-chain from graph nodes, use **Flexible Plane Point List**, adjust the number of
+chain from graph nodes, use **Ribbon Point List**, adjust the number of
 **Position** pins (`2`–`64`) with the **+** / **-** buttons on the node or in
 the inspector, and connect FloatX3 values to any **Position 0**–**Position 63**
 pin to drive each vertex position dynamically.
@@ -84,9 +84,9 @@ conversion between engine coordinate conventions.
 
 ## Host integration and ownership
 
-`FlexiblePlaneDrawSchema.CreateDraw` returns an additive `render_config.nodes`
-entry with kind `flexiblePlane`, `nodeId`, `assetPath`, existing-format
-`inputs`, and `flexiblePlane` version 1. Its source is `list` or `history`;
+`RibbonDrawSchema.CreateDraw` returns an additive `render_config.nodes`
+entry with kind `ribbon`, `nodeId`, `assetPath`, existing-format
+`inputs`, and `ribbon` version 1. Its source is `list` or `history`;
 list `points` have `position`, `width`, `color`; history has `capacity` and
 `maxAge`. `facing`, `up`, `uvMode`, and `repeatLength` match the table.
 Binding IDs are Draw `width`, `tint`; list `position0`–`position{N-1}` (up to `position63`); history
@@ -99,12 +99,12 @@ parameters from the host material schema can also be exported. The integrated
 renderer resolves and draws those resources; generating metadata alone does not
 verify rendering.
 
-The native C ABI is `Runtime/include/liberafx/LbFlexiblePlaneDraw.h`; implementation
-is `Runtime/Core/LbFlexiblePlaneDraw.cpp`. Build it into the native plugin with
-`LIBRA_INTEROP_BUILD`, or into a static host with `LIBRA_FLEXIBLE_STATIC` for
+The native C ABI is `Runtime/include/liberafx/LbRibbonDraw.h`; implementation
+is `Runtime/Core/LbRibbonDraw.cpp`. Build it into the native plugin with
+`LIBRA_INTEROP_BUILD`, or into a static host with `LIBRA_RIBBON_STATIC` for
 both its compilation and consumers. A host whose core is a separate shared
-module can instead define `LIBRA_FLEXIBLE_API` to that module's export/import
-macro for both core and consumers. `libra_flexible_plane_generate` accepts
+module can instead define `LIBRA_RIBBON_API` to that module's export/import
+macro for both core and consumers. `libra_ribbon_generate` accepts
 caller-owned point, vertex and 32-bit index buffers. Call with empty buffers
 to obtain counts (`LIBRA_INSUFFICIENT_WORK` for nonempty output), reserve and
 retry. On failure it does not write vertex/index buffers; check the result,
@@ -137,15 +137,15 @@ reusable geometry per draw/instance without creating a matching scene component:
   vertex color. Camera-facing draws use `Camera.main`. Each renderer owns its
   mesh and material clone, but no rendering GameObject or MeshRenderer.
 * Unreal requires the explicitly bound authored texture and a material bound
-  to `builtin:flexible-plane`. The material must expose a global `Texture`
+  to `builtin:ribbon`. The material must expose a global `Texture`
   parameter and use vertex color. Camera-facing draws use the camera override
   or player camera fallback. Native primitive/proxy geometry uses 8-bit vertex
-  colors and rejects values outside 0–1; no FlexiblePlane Component is created.
+  colors and rejects values outside 0–1; no Ribbon Component is created.
 * Godot's package renderer resolves the explicitly bound texture and uses a
   vertex-colored, unshaded, transparent `StandardMaterial3D`. Camera-facing
   draws require the player camera or current viewport camera. Root and each
   spawned child own separate histories. Backward time clears history; a host implementing an
-  explicit forward seek must call `resetFlexibleHistories()` before updating.
+  explicit forward seek must call `resetRibbonHistories()` before updating.
   RenderingServer RIDs and reusable dynamic ArrayMesh surfaces replace
   MeshInstance3D nodes. Surface updates, visibility, owner transforms and Stop
   have real-render coverage; other backends and exported players remain separate checks.

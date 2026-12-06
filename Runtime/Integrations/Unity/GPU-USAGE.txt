@@ -190,7 +190,7 @@ density/depth and temperature. VelocityOutput/DensityOutput are typed views
 of FieldOutput, without copies. Storage is 144 bytes/cell before overhead.
 
 The optional `generatedDrawBindings` field connects same-scope fluid outputs to ordinary
-Sprite/Flexible Plane main textures (ColorOutput only) or explicitly bound
+Sprite/Ribbon main textures (ColorOutput only) or explicitly bound
 material texture parameters. The compiled builtin:generated-texture marker
 requires an executable producer reference. It is not an engine asset fallback.
 Each instance resolves its own output; prepared definitions do not retain a

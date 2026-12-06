@@ -38,7 +38,7 @@ auto overlap(const void* a, std::size_t aCount, std::size_t aSize,
     return aStart < bStart + bBytes && bStart < aStart + aBytes;
 }
 
-auto distance(const LibraFlexiblePoint& a, const LibraFlexiblePoint& b) noexcept -> double
+auto distance(const LibraRibbonPoint& a, const LibraRibbonPoint& b) noexcept -> double
 {
     auto x = static_cast<double>(a.x) - b.x;
     auto y = static_cast<double>(a.y) - b.y;
@@ -165,8 +165,8 @@ Result validateRibbonWidthWave(RibbonWidthWave wave) noexcept
     return Result::Ok;
 }
 
-static Result prepareRibbonProfileImpl(const LibraFlexiblePoint* points, std::size_t pointCount,
-    RibbonProfile profile, RibbonProfileSampling sampling, LibraFlexiblePoint* output,
+static Result prepareRibbonProfileImpl(const LibraRibbonPoint* points, std::size_t pointCount,
+    RibbonProfile profile, RibbonProfileSampling sampling, LibraRibbonPoint* output,
     std::size_t outputCapacity, std::size_t& written, RibbonProfileDiagnostic& diagnostic,
     const RibbonWidthWave* wave) noexcept
 {
@@ -176,7 +176,7 @@ static Result prepareRibbonProfileImpl(const LibraFlexiblePoint* points, std::si
     if (!points || pointCount < 2 || (outputCapacity && !output) ||
         sampling.minimumSegmentsPerEdge == 0)
         return Result::InvalidArgument;
-    if (pointCount > LIBRA_FLEXIBLE_MAX_POINTS)
+    if (pointCount > LIBRA_RIBBON_MAX_POINTS)
     {
         diagnostic = RibbonProfileDiagnostic::TooManyPoints;
         return Result::InvalidArgument;
@@ -239,7 +239,7 @@ static Result prepareRibbonProfileImpl(const LibraFlexiblePoint* points, std::si
     for (auto i = std::size_t{1}; i < pointCount; ++i)
     {
         auto n = segments(distance(points[i - 1], points[i]), total, sampling);
-        if (!std::isfinite(n) || n > LIBRA_FLEXIBLE_MAX_POINTS - required)
+        if (!std::isfinite(n) || n > LIBRA_RIBBON_MAX_POINTS - required)
         {
             diagnostic = RibbonProfileDiagnostic::TooManyPoints;
             return Result::InvalidArgument;
@@ -261,7 +261,7 @@ static Result prepareRibbonProfileImpl(const LibraFlexiblePoint* points, std::si
     for (auto pass = 0; pass < 2; ++pass)
     {
         auto count = std::size_t{};
-        auto previous = LibraFlexiblePoint{};
+        auto previous = LibraRibbonPoint{};
         auto travelled = 0.0;
         for (auto edge = std::size_t{1}; edge < pointCount; ++edge)
         {
@@ -296,7 +296,7 @@ static Result prepareRibbonProfileImpl(const LibraFlexiblePoint* points, std::si
                     diagnostic = RibbonProfileDiagnostic::Sample;
                     return Result::ArithmeticOverflow;
                 }
-                auto point = LibraFlexiblePoint{static_cast<float>(x), static_cast<float>(y),
+                auto point = LibraRibbonPoint{static_cast<float>(x), static_cast<float>(y),
                     static_cast<float>(z), static_cast<float>(width), static_cast<float>(r),
                     static_cast<float>(g), static_cast<float>(blue), static_cast<float>(alpha)};
                 if (count && distance(previous, point) <= 1e-6)
@@ -320,17 +320,17 @@ static Result prepareRibbonProfileImpl(const LibraFlexiblePoint* points, std::si
     return Result::Ok;
 }
 
-Result prepareRibbonProfile(const LibraFlexiblePoint* points, std::size_t pointCount,
-    RibbonProfile profile, RibbonProfileSampling sampling, LibraFlexiblePoint* output,
+Result prepareRibbonProfile(const LibraRibbonPoint* points, std::size_t pointCount,
+    RibbonProfile profile, RibbonProfileSampling sampling, LibraRibbonPoint* output,
     std::size_t outputCapacity, std::size_t& written, RibbonProfileDiagnostic& diagnostic) noexcept
 {
     return prepareRibbonProfileImpl(points, pointCount, profile, sampling, output,
         outputCapacity, written, diagnostic, nullptr);
 }
 
-Result prepareRibbonProfile(const LibraFlexiblePoint* points, std::size_t pointCount,
+Result prepareRibbonProfile(const LibraRibbonPoint* points, std::size_t pointCount,
     RibbonProfile profile, RibbonProfileSampling sampling, RibbonWidthWave wave,
-    LibraFlexiblePoint* output, std::size_t outputCapacity,
+    LibraRibbonPoint* output, std::size_t outputCapacity,
     std::size_t& written, RibbonProfileDiagnostic& diagnostic) noexcept
 {
     return prepareRibbonProfileImpl(points, pointCount, profile, sampling, output,

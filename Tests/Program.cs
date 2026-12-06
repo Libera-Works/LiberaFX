@@ -219,10 +219,10 @@ internal static class Program
             LiberaFx.Tests.SpawnableHierarchyTests.WriteAdditionalFixtures(extraFixtureDirectory);
             return;
         }
-        if (args is ["--flexible-plane"])
+        if (args is ["--ribbon"])
         {
             InitializeIsolatedUi();
-            LiberaFx.Tests.FlexiblePlaneDrawSchemaTests.Run();
+            LiberaFx.Tests.RibbonDrawSchemaTests.Run();
             return;
         }
         if (args is ["--quaternion-random"])

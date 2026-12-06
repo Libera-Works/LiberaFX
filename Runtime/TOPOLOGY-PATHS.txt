@@ -26,18 +26,18 @@ traversal. Rebuilding every frame repeats these costs; avoid unconditional
 rebuilds where a safely retained and rebound snapshot is possible. Any
 retention must follow the host's scope, lifetime and synchronization rules.
 
-## Flexible Plane boundary
+## Ribbon boundary
 
 `buildRibbon` offers a portable, caller-buffer geometry step using
-`libra_flexible_plane_generate` for preflight and emission per path.
+`libra_ribbon_generate` for preflight and emission per path.
 Caller-provided width and color
 are matched to each snapshot node by stable NodeRef. Finite, float-range
 inputs are required. The original `buildRibbon` overload remains a single
 strip; the overload with `RibbonMode::Cross` adds a second strip centered on
 the same path. At each point its width direction is the cross product of the
-same normalized tangent and facing side used by Flexible Plane. Fixed-up and
+same normalized tangent and facing side used by Ribbon. Fixed-up and
 camera-facing frames, endpoint/curved tangent smoothing, 180-degree reversal
-and parallel-reference fallback are shared with Flexible Plane. A zero width
+and parallel-reference fallback are shared with Ribbon. A zero width
 collapses both pairs to the center without requiring a direction to be inferred
 from the first strip's output. Each node's full width is applied independently
 to both strips, so width may vary along one path. Existing overloads do not
@@ -314,7 +314,7 @@ owning scope and disposes them there; `LiberaFxRenderSubmission` registers
 camera callbacks and submits meshes. Godot keeps root and child CPU
 renderables separately and synchronizes their RenderingServer RIDs and bounds.
 Unreal keeps per-instance CPU batches and updates its native primitives;
-its Flexible Plane has a separate native primitive. None currently consumes
+its Ribbon has a separate native primitive. None currently consumes
 this topology. A ribbon adapter needs genuine indexed strip geometry and
 correct per-scope resource ownership; Sprite instance batches are not a
 substitute. In particular, Unreal editor resource extraction currently

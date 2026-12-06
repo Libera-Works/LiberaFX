@@ -5,7 +5,7 @@ using LiberaFx.Services.Assets;
 namespace LiberaFx.Services.Compilation;
 
 /// <summary>Metadata lowering only: none of these nodes is a numeric VM instruction.</summary>
-public static class FlexiblePlaneDrawSchema
+public static class RibbonDrawSchema
 {
     public const string DrawId = "864fea49-8719-4c36-a7d1-1f3000000001";
     public const string ListId = "864fea49-8719-4c36-a7d1-1f3000000002";
@@ -14,9 +14,9 @@ public static class FlexiblePlaneDrawSchema
     private static bool Is(GraphNodeKind kind, string id, string name) =>
         kind.Value == name || string.Equals(kind.Value, id, StringComparison.OrdinalIgnoreCase);
 
-    public static bool IsNode(GraphNodeKind kind) => Is(kind, DrawId, "FlexiblePlaneDraw");
+    public static bool IsNode(GraphNodeKind kind) => Is(kind, DrawId, "RibbonDraw");
     public static bool IsHelper(GraphNodeKind kind) =>
-        Is(kind, ListId, "FlexiblePlanePointList") || Is(kind, HistoryId, "FlexiblePlanePointHistory");
+        Is(kind, ListId, "RibbonPointList") || Is(kind, HistoryId, "RibbonPointHistory");
     public static bool IsMetadata(GraphNodeKind kind) => IsNode(kind) || IsHelper(kind);
 
     public sealed record Point(double[] Position, double Width, double[] Color);
@@ -28,12 +28,12 @@ public static class FlexiblePlaneDrawSchema
         var saved = node.Parameters?.SingleOrDefault(item => item.Id == id);
         if (saved is not null && saved.Type != declared.Type)
         {
-            throw new InvalidDataException($"Invalid Flexible Plane parameter '{id}' type.");
+            throw new InvalidDataException($"Invalid Ribbon parameter '{id}' type.");
         }
         var value = saved?.Value ?? declared.DefaultValue;
         if (!NodeParameter.IsValidValue(declared.Type, value))
         {
-            throw new InvalidDataException($"Invalid Flexible Plane parameter '{id}'.");
+            throw new InvalidDataException($"Invalid Ribbon parameter '{id}'.");
         }
         return value;
     }
@@ -43,7 +43,7 @@ public static class FlexiblePlaneDrawSchema
         if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out var number) ||
             !double.IsFinite(number) || Math.Abs(number) > float.MaxValue)
         {
-            throw new InvalidDataException($"Flexible Plane {label} must be a finite float.");
+            throw new InvalidDataException($"Ribbon {label} must be a finite float.");
         }
         return number;
     }
@@ -52,7 +52,7 @@ public static class FlexiblePlaneDrawSchema
     {
         if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != width)
         {
-            throw new InvalidDataException($"Flexible Plane {label} must have {width} components.");
+            throw new InvalidDataException($"Ribbon {label} must have {width} components.");
         }
         return value.EnumerateArray().Select(item => Number(item, label)).ToArray();
     }
@@ -61,7 +61,7 @@ public static class FlexiblePlaneDrawSchema
     {
         if (json.Length > 4096)
         {
-            throw new InvalidDataException("Flexible Plane points JSON exceeds 4096 characters.");
+            throw new InvalidDataException("Ribbon points JSON exceeds 4096 characters.");
         }
         try
         {
@@ -69,7 +69,7 @@ public static class FlexiblePlaneDrawSchema
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() is < 2 or > 64)
             {
-                throw new InvalidDataException("Flexible Plane point list must contain 2 to 64 points.");
+                throw new InvalidDataException("Ribbon point list must contain 2 to 64 points.");
             }
             return root.EnumerateArray().Select(item =>
             {
@@ -91,7 +91,7 @@ public static class FlexiblePlaneDrawSchema
         }
         catch (JsonException exception)
         {
-            throw new InvalidDataException("Invalid Flexible Plane points JSON.", exception);
+            throw new InvalidDataException("Invalid Ribbon points JSON.", exception);
         }
     }
 
@@ -102,7 +102,7 @@ public static class FlexiblePlaneDrawSchema
         if (storedCount is null) return parsed;
         if (storedCount.Type != "int" || storedCount.Value.ValueKind != JsonValueKind.Number ||
             !storedCount.Value.TryGetInt32(out var count) || count is < 2 or > 64)
-            throw new InvalidDataException("Flexible Plane point count must be between 2 and 64.");
+            throw new InvalidDataException("Ribbon point count must be between 2 and 64.");
         if (count == parsed.Length) return parsed;
         if (count < parsed.Length) return parsed[..count];
         var extended = new Point[count];
@@ -124,7 +124,7 @@ public static class FlexiblePlaneDrawSchema
     {
         if (!IsNode(node.Kind))
         {
-            throw new InvalidDataException("Expected Flexible Plane Draw.");
+            throw new InvalidDataException("Expected Ribbon Draw.");
         }
         var definition = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind), node.Parameters);
         var scopes = instanceScopes ?? new Dictionary<Guid, IReadOnlyList<Guid>>();
@@ -134,9 +134,9 @@ public static class FlexiblePlaneDrawSchema
         if (sources.Length != 1 || sources[0].SourcePortId is not null ||
             !nodes.TryGetValue(sources[0].SourceNodeId, out var source) || !IsHelper(source.Kind))
         {
-            throw new InvalidDataException("Flexible Plane Draw requires one connected point source.");
+            throw new InvalidDataException("Ribbon Draw requires one connected point source.");
         }
-        var isList = Is(source.Kind, ListId, "FlexiblePlanePointList");
+        var isList = Is(source.Kind, ListId, "RibbonPointList");
         var points = isList ? ResolveListPoints(source) : Array.Empty<Point>();
         var inputs = new List<object>();
         void Input(GraphNodeSnapshot target, string port, string id, double[] defaults, object? materialParameter = null)
@@ -152,14 +152,14 @@ public static class FlexiblePlaneDrawSchema
             {
                 if (!nodes.TryGetValue(edge.SourceNodeId, out var valueNode) || IsMetadata(valueNode.Kind))
                 {
-                    throw new InvalidDataException($"Flexible Plane '{port}' requires a numeric source.");
+                    throw new InvalidDataException($"Ribbon '{port}' requires a numeric source.");
                 }
                 var valueDefinition = GraphNodeDefinition.All.Single(item => item.Kind == valueNode.Kind);
                 var outputType = valueDefinition.GetOutputPortType(edge.SourcePortId);
                 var expected = defaults.Length switch { 1 => "Float", 3 => "FloatX3", _ => "FloatX4" };
                 if (outputType != expected)
                 {
-                    throw new InvalidDataException($"Flexible Plane '{port}' expects {expected}.");
+                    throw new InvalidDataException($"Ribbon '{port}' expects {expected}.");
                 }
                 if (valueDefinition.TypeName.StartsWith("BreakVector", StringComparison.Ordinal))
                 {
@@ -244,7 +244,7 @@ public static class FlexiblePlaneDrawSchema
         {
             if (proceduralMaterial is not null) path = "builtin:procedural-material";
             else if (proceduralTexture is not null) path = "builtin:procedural-texture";
-            else throw new InvalidDataException("Flexible Plane Draw requires a texture.");
+            else throw new InvalidDataException("Ribbon Draw requires a texture.");
         }
         if (!generatedTexture &&
             path is not ("builtin:procedural-material" or "builtin:procedural-texture") &&
@@ -284,9 +284,9 @@ public static class FlexiblePlaneDrawSchema
             uvMode = Parameter(node, "repeat", definition).GetBoolean() ? "repeat" : "stretch",
             repeatLength
         };
-        return new { nodeId = node.Id, kind = "flexiblePlane", assetPath = path,
+        return new { nodeId = node.Id, kind = "ribbon", assetPath = path,
             proceduralTexture, proceduralMaterial,
-            inputs, flexiblePlane = plane, materials, textures,
+            inputs, ribbon = plane, materials, textures,
             billboard = false };
     }
 }

@@ -580,7 +580,7 @@ bool FLibraCpuRibbonSceneRenderer::Create(ULibraSpawnableComponent& owner,
         slot.VertexCapacity = vertexCapacity;
         slot.IndexCapacity = indexCapacity;
     }
-    auto primitive = MakeUnique<FLibraNativeFlexiblePlanePrimitive>();
+    auto primitive = MakeUnique<FLibraNativeRibbonPrimitive>();
     auto failure = std::make_shared<std::atomic<bool>>(false);
     if (!primitive->Create(owner, &material, worldTransform, nullptr, failure))
     {
@@ -845,7 +845,7 @@ auto FLibraCpuRibbonSceneRenderer::Advance(liberafx::topology::CpuRibbonCpuConsu
         }
         return result;
     }
-    const auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     if (profileKeys.empty())
     {
         result = consumer.prepareFrame(ticket, systemId, widthScale, options, mode, draw, Copy, &slot);
@@ -1168,7 +1168,7 @@ auto FLibraCpuRibbonSceneRenderer::AdvanceEffect(liberafx::topology::CpuRibbonCp
         }
         return result;
     }
-    const auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto profiles = std::array<liberafx::topology::RibbonProfile, liberafx::topology::cpuRibbonCpuMaxFrameSystems>{};
     auto systems = std::array<liberafx::topology::CpuRibbonCpuSystemFrame, liberafx::topology::cpuRibbonCpuMaxFrameSystems>{};
     for (auto index = 0; index < draws.Num(); ++index)

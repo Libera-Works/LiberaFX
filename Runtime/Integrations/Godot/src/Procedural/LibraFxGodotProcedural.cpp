@@ -20,7 +20,7 @@
 namespace liberafx::godot_adapter {
 namespace procedural_godot {
 using namespace godot;
-using Id = flexible_adapter::Id;
+using Id = ribbon_adapter::Id;
 using Input = procedural_adapter::Input;
 static auto string(const Dictionary& object, const char* key, std::string& output) -> bool
 {

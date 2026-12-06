@@ -6,7 +6,7 @@
 #include "liberafx/internal/LbCpuSpriteTopologyFrameInternal.h"
 #include "LibraParticleSpriteData.h"
 #include "LibraDebugDrawScope.h"
-#include "LibraFlexiblePlaneRenderer.h"
+#include "LibraRibbonRenderer.h"
 #include "LibraProceduralScope.h"
 #include "LibraProceduralMaterial.h"
 #include "LibraProceduralGpu.h"
@@ -365,9 +365,9 @@ struct FCpuParticleDraw
     std::shared_ptr<const liberafx::RenderGraphProgram> RenderGraph;
 };
 
-struct FFlexiblePlaneDraw
+struct FRibbonDraw
 {
-    FLibraFlexiblePlaneDefinition Definition;
+    FLibraRibbonDefinition Definition;
     TStrongObjectPtr<UTexture> Texture;
     TStrongObjectPtr<UMaterialInterface> Material;
     TArray<TPair<FName, TStrongObjectPtr<UTexture>>> HostTextures;
@@ -398,7 +398,7 @@ struct FDefinition
     int32 DebugCount = 0;
     TArray<FDraw> Draws;
     TArray<FCpuParticleDraw> CpuParticles;
-    TArray<FFlexiblePlaneDraw> FlexiblePlanes;
+    TArray<FRibbonDraw> Ribbons;
     TArray<TStrongObjectPtr<ULibraGpuEffectAsset>> Gpu;
     TArray<FGuid> GpuNodeIds;
     TSet<FGuid> GpuRibbonSystems;
@@ -434,8 +434,8 @@ struct FInstance
     TArray<LibraCpuParticleRendering::FBatch> CpuDraws;
     TMap<FGuid, TUniquePtr<FLibraCpuRibbonSceneRenderer>> UnifiedRibbons;
     TMap<FGuid, TMap<uint64, TArray<FVector>>> UnifiedTrailHistory;
-    TArray<TUniquePtr<FLibraFlexiblePlaneRenderer>> FlexiblePlanes;
-    FLibraFlexiblePlaneHistoryScope FlexibleHistory;
+    TArray<TUniquePtr<FLibraRibbonRenderer>> Ribbons;
+    FLibraRibbonHistoryScope RibbonHistory;
     TArray<TStrongObjectPtr<ULibraGpuEffectRuntime>> Gpu;
     TArray<FGuid> GpuRuntimeNodeIds;
     TArray<bool> GpuRuntimeIsFluid;
@@ -1070,14 +1070,14 @@ struct FLibraSpawnableRenderState::FImpl
                 continue;
             }
             if (object && object->TryGetStringField(TEXT("kind"), kind) &&
-                kind == TEXT("flexiblePlane"))
+                kind == TEXT("ribbon"))
             {
-                auto plane = FFlexiblePlaneDraw{};
+                auto plane = FRibbonDraw{};
                 auto error = FString{};
-                if (!FLibraFlexiblePlaneRenderer::Prepare(object, plane.Definition, error) ||
+                if (!FLibraRibbonRenderer::Prepare(object, plane.Definition, error) ||
                     ids.Contains(plane.Definition.nodeId))
                 {
-                    return Fail(error.IsEmpty() ? TEXT("Duplicate Flexible Plane identity.") : error);
+                    return Fail(error.IsEmpty() ? TEXT("Duplicate Ribbon identity.") : error);
                 }
                 const bool isProceduralPlane = plane.Definition.assetPath == TEXT("builtin:procedural-texture") ||
                     plane.Definition.assetPath == TEXT("builtin:procedural-material");
@@ -1090,7 +1090,7 @@ struct FLibraSpawnableRenderState::FImpl
                     plane.Texture.Reset(Resolve<UTexture>(plane.Definition.assetPath, EKind::Texture));
                 }
                 const auto materialIdentity = plane.Definition.hostMaterialPath.IsEmpty()
-                    ? FString(TEXT("builtin:flexible-plane"))
+                    ? FString(TEXT("builtin:ribbon"))
                     : plane.Definition.hostMaterialPath;
                 plane.Material.Reset(Resolve<UMaterialInterface>(materialIdentity, EKind::Material));
                 if ((!plane.Texture.IsValid() && plane.Definition.assetPath != TEXT("builtin:generated-texture")) ||
@@ -1098,19 +1098,19 @@ struct FLibraSpawnableRenderState::FImpl
                     (plane.Definition.hostMaterialPath.IsEmpty() &&
                      !HasParameter(plane.Material.Get(), FMaterialParameterInfo(TEXT("Texture")), TEXT("texture"))))
                 {
-                    return Fail(TEXT("Flexible Plane requires its Texture binding and a compatible Material."));
+                    return Fail(TEXT("Ribbon requires its Texture binding and a compatible Material."));
                 }
                 for (const auto& hostTex : plane.Definition.hostTextures)
                 {
                     auto* resolvedTex = Resolve<UTexture>(hostTex.Value, EKind::Texture);
                     if (!resolvedTex)
                     {
-                        return Fail(TEXT("Missing Flexible Plane host material texture: ") + hostTex.Value);
+                        return Fail(TEXT("Missing Ribbon host material texture: ") + hostTex.Value);
                     }
                     plane.HostTextures.Emplace(hostTex.Key, TStrongObjectPtr<UTexture>(resolvedTex));
                 }
                 ids.Add(plane.Definition.nodeId);
-                definition.FlexiblePlanes.Add(MoveTemp(plane));
+                definition.Ribbons.Add(MoveTemp(plane));
                 continue;
             }
             if (object && object->TryGetStringField(TEXT("kind"), kind) &&
@@ -1728,13 +1728,13 @@ struct FLibraSpawnableRenderState::FImpl
                 }
                 binding.Parameter = FMaterialParameterInfo(*name, EMaterialParameterAssociation(association), index);
                 auto* draw = definition.Draws.FindByPredicate([&](const auto& item) { return item.Id == binding.NodeId; });
-                const auto* plane = definition.FlexiblePlanes.FindByPredicate([&](const auto& item) { return item.Definition.nodeId == binding.NodeId; });
+                const auto* plane = definition.Ribbons.FindByPredicate([&](const auto& item) { return item.Definition.nodeId == binding.NodeId; });
                 if (binding.bMainTexture)
                 {
                     if (!((draw && draw->bSprite && draw->bGeneratedMain) ||
                         (plane && plane->Definition.assetPath == TEXT("builtin:generated-texture"))))
                     {
-                        return Fail(TEXT("Generated main texture requires a Sprite or Flexible Plane marker."));
+                        return Fail(TEXT("Generated main texture requires a Sprite or Ribbon marker."));
                     }
                     binding.Slot = 0;
                     binding.Parameter = FMaterialParameterInfo(TEXT("Texture"));
@@ -1765,14 +1765,14 @@ struct FLibraSpawnableRenderState::FImpl
                 return Fail(TEXT("Generated sprite marker has no executable source binding."));
             }
         }
-        for (const auto& plane : definition.FlexiblePlanes)
+        for (const auto& plane : definition.Ribbons)
         {
             if (plane.Definition.assetPath == TEXT("builtin:generated-texture") &&
                 !definition.GeneratedDrawTextures.ContainsByPredicate([&](const auto& binding) {
                     return binding.NodeId == plane.Definition.nodeId && binding.bMainTexture;
                 }))
             {
-                return Fail(TEXT("Generated Flexible Plane marker has no executable source binding."));
+                return Fail(TEXT("Generated Ribbon marker has no executable source binding."));
             }
         }
         for (const auto& transform : definition.GpuDrawTransforms)
@@ -1888,11 +1888,11 @@ struct FLibraSpawnableRenderState::FImpl
         {
             if (instance->Container == container && instance->Id == id)
                 return Fail(TEXT("Duplicate engine instance identity."));
-            count += instance->Draws.Num() + instance->CpuDraws.Num() + instance->FlexiblePlanes.Num() +
+            count += instance->Draws.Num() + instance->CpuDraws.Num() + instance->Ribbons.Num() +
                 (instance->Debug ? instance->Debug->Count() : 0);
         }
         if (count + (*definition)->Draws.Num() + (*definition)->CpuParticles.Num() +
-            (*definition)->FlexiblePlanes.Num() +
+            (*definition)->Ribbons.Num() +
             (Owner.IsPreviewDebugDrawSuppressed() ? 0 : (*definition)->DebugCount) > 4096 ||
             (*definition)->GpuBytes > ULibraGpuEffectAsset::MaximumGpuBytes - GpuBytes)
             return Fail(TEXT("Active renderer or aggregate GPU memory budget exceeded."));
@@ -1942,13 +1942,13 @@ struct FLibraSpawnableRenderState::FImpl
             return instance->Gpu.IsValidIndex(sourceIndex)
                 ? instance->Gpu[sourceIndex]->GetFluidOutputTexture(binding.OutputId) : nullptr;
         };
-        for (const auto& plane : instance->Definition->FlexiblePlanes)
+        for (const auto& plane : instance->Definition->Ribbons)
         {
             if (!root)
             {
-                return Fail(TEXT("Flexible Plane rendering requires an actor root component."));
+                return Fail(TEXT("Ribbon rendering requires an actor root component."));
             }
-            auto renderer = TUniquePtr<FLibraFlexiblePlaneRenderer>{};
+            auto renderer = TUniquePtr<FLibraRibbonRenderer>{};
             auto error = FString{};
             const auto transform = root->GetComponentTransform();
             auto* texture = plane.Texture.Get();
@@ -1972,9 +1972,9 @@ struct FLibraSpawnableRenderState::FImpl
             }
             if (!texture && plane.Definition.hostMaterialPath.IsEmpty())
             {
-                return Fail(TEXT("Generated Flexible Plane texture is unavailable."));
+                return Fail(TEXT("Generated Ribbon texture is unavailable."));
             }
-            if (!FLibraFlexiblePlaneRenderer::Create(Owner, plane.Definition,
+            if (!FLibraRibbonRenderer::Create(Owner, plane.Definition,
                 texture, plane.Material.Get(), transform,
                 FName(TEXT("Texture")), renderer, error))
             {
@@ -1984,7 +1984,7 @@ struct FLibraSpawnableRenderState::FImpl
             {
                 renderer->SetTexture(hostTex.Value.Get(), hostTex.Key);
             }
-            instance->FlexiblePlanes.Add(MoveTemp(renderer));
+            instance->Ribbons.Add(MoveTemp(renderer));
         }
         for (const auto& system : instance->Definition->CpuParticles)
         {
@@ -2399,7 +2399,7 @@ struct FLibraSpawnableRenderState::FImpl
                 const auto transform = FTransform(Owner.EffectToHostMatrix() *
                     (root ? root->GetComponentTransform().ToMatrixWithScale() : FMatrix::Identity));
                 auto error = FString{};
-                if (!instance->Procedural->Update([this, &instance](const liberafx::flexible_adapter::Id& id,
+                if (!instance->Procedural->Update([this, &instance](const liberafx::ribbon_adapter::Id& id,
                     double* output, uint8& width) -> LibraResult
                     {
                         auto value = FVector4{}; auto count = int32{};
@@ -2421,16 +2421,16 @@ struct FLibraSpawnableRenderState::FImpl
                     return Fail(error);
                 }
             }
-            instance->FlexibleHistory.beginUpdate();
-            for (auto planeIndex = 0; planeIndex < instance->FlexiblePlanes.Num(); ++planeIndex)
+            instance->RibbonHistory.beginUpdate();
+            for (auto planeIndex = 0; planeIndex < instance->Ribbons.Num(); ++planeIndex)
             {
-                auto& plane = instance->FlexiblePlanes[planeIndex];
+                auto& plane = instance->Ribbons[planeIndex];
                 auto cameraPosition = FVector::ZeroVector;
                 auto* actor = Owner.GetOwner();
                 auto* root = actor ? actor->GetRootComponent() : nullptr;
                 if (!root)
                 {
-                    return Fail(TEXT("Flexible Plane actor root was destroyed externally."));
+                    return Fail(TEXT("Ribbon actor root was destroyed externally."));
                 }
                 const auto transform = FTransform(Owner.EffectToHostMatrix() * root->GetComponentTransform().ToMatrixWithScale());
                 auto* overrideCamera = Owner.EffectCameraOverride.Get();
@@ -2452,12 +2452,12 @@ struct FLibraSpawnableRenderState::FImpl
                     cameraPosition = GCurrentLevelEditingViewportClient->GetViewLocation();
                 }
 #endif
-                else if (instance->Definition->FlexiblePlanes[planeIndex].Definition.native.options.facing == 1)
+                else if (instance->Definition->Ribbons[planeIndex].Definition.native.options.facing == 1)
                 {
-                    return Fail(TEXT("Flexible Plane rendering requires a current effect or player camera."));
+                    return Fail(TEXT("Ribbon rendering requires a current effect or player camera."));
                 }
                 auto error = FString{};
-                const auto& planeDef = instance->Definition->FlexiblePlanes[planeIndex].Definition;
+                const auto& planeDef = instance->Definition->Ribbons[planeIndex].Definition;
                 if (instance->Procedural &&
                     (!planeDef.proceduralMaterial.IsEmpty() || !planeDef.proceduralTexture.IsEmpty()))
                 {
@@ -2493,7 +2493,7 @@ struct FLibraSpawnableRenderState::FImpl
                             output[lane] = value[lane];
                         }
                         return LIBRA_OK;
-                    }, instance->FlexibleHistory, error))
+                    }, instance->RibbonHistory, error))
                 {
                     return Fail(error);
                 }
@@ -3327,7 +3327,7 @@ bool FLibraSpawnableRenderState::PrepareMixedGpu(const liberafx::SpawnablePackag
                 ELibraRuntimeResult::UnsupportedBinary);
         }
         if (!definition.CpuParticles.IsEmpty() || !definition.Draws.IsEmpty() ||
-            !definition.FlexiblePlanes.IsEmpty() || definition.DebugCount != 0 ||
+            !definition.Ribbons.IsEmpty() || definition.DebugCount != 0 ||
             LibraProcedural::Bytes(definition.Procedural) != 0)
         {
             return Impl->Fail(TEXT("Mixed GPU render state must not create another CPU/generic draw or early procedural GPU producer."),
@@ -3389,7 +3389,7 @@ bool FLibraSpawnableRenderState::PreparePrivateCpuSpriteTopology(const liberafx:
     const auto* root = Impl->Definitions.Find(FGuid{});
     if (Impl->Definitions.Num() != 1 || !root || !root->IsValid() ||
         (*root)->CpuParticles.Num() != 1 || !(*root)->Draws.IsEmpty() ||
-        !(*root)->FlexiblePlanes.IsEmpty() || !(*root)->Gpu.IsEmpty() ||
+        !(*root)->Ribbons.IsEmpty() || !(*root)->Gpu.IsEmpty() ||
         !(*root)->FluidPrograms.IsEmpty() || (*root)->DebugConfiguration)
     {
         return Impl->Fail(TEXT("CPU Sprite topology requires exactly one Sprite renderer."));
@@ -3965,7 +3965,7 @@ void FLibraSpawnableRenderState::UpdateOwnerPresentation()
                     return;
                 }
             }
-            for (auto& plane : instance->FlexiblePlanes)
+            for (auto& plane : instance->Ribbons)
             {
                 plane->SetOwnerPresentation(canonicalRoot, visible);
             }
@@ -3981,7 +3981,7 @@ void FLibraSpawnableRenderState::UpdateOwnerPresentation()
                 });
                 if (batch.GraphPrimitive.IsValid()) batch.GraphPrimitive->SetVisible(visible);
             }
-            for (auto& plane : instance->FlexiblePlanes)
+            for (auto& plane : instance->Ribbons)
             {
                 plane->SetOwnerPresentation(canonicalRoot, visible);
             }
@@ -3994,7 +3994,7 @@ int32 FLibraSpawnableRenderState::DrawCount() const
     auto count = 0;
     for (const auto& instance : Impl->Instances)
     {
-        count += (instance->Procedural ? instance->Procedural->DrawCount() : 0) + instance->Draws.Num() + instance->CpuDraws.Num() + instance->FlexiblePlanes.Num() +
+        count += (instance->Procedural ? instance->Procedural->DrawCount() : 0) + instance->Draws.Num() + instance->CpuDraws.Num() + instance->Ribbons.Num() +
             (instance->Debug ? instance->Debug->Count() : 0);
     }
     return count;
@@ -4035,7 +4035,7 @@ void FLibraSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalRe
     for (const auto& instance : Impl->Instances)
     {
         logicalRenderObjects += instance->Definition->Draws.Num() +
-            instance->Definition->CpuParticles.Num() + instance->Definition->FlexiblePlanes.Num();
+            instance->Definition->CpuParticles.Num() + instance->Definition->Ribbons.Num();
         const auto proceduralDraws = instance->Procedural ? instance->Procedural->DrawCount() : 0;
         logicalRenderObjects += proceduralDraws;
         nativePrimitives += proceduralDraws;
@@ -4075,8 +4075,8 @@ void FLibraSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalRe
                 submittedBytes += batch.GraphPrimitive->SubmittedBytes;
             }
         }
-        nativePrimitives += instance->FlexiblePlanes.Num();
-        for (const auto& plane : instance->FlexiblePlanes)
+        nativePrimitives += instance->Ribbons.Num();
+        for (const auto& plane : instance->Ribbons)
         {
             submittedBytes += plane->GetSubmittedBytes();
         }

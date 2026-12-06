@@ -54,7 +54,7 @@ and Texture references are the engine asset handles in this sample.
 
 Build the native plugin
 -----------------------
-FlexiblePlaneDraw is wired into root and Spawnable render scopes, with a
+RibbonDraw is wired into root and Spawnable render scopes, with a
 separate history for each instance and point source. The Unity adapter uses
 owned dynamic geometry and direct per-camera Graphics draws; it borrows the
 bound material and supplies its texture through a property block.
@@ -221,13 +221,13 @@ time. Natural root completion follows `AutoDestroyWhenIdle`; explicit Stop
 retires instances without natural Destroy.
 
 Model Draw, grid/sequence Sprite Draw, every layered Sprite composition layer,
-CPU particles and Flexible Plane use direct draws without MeshFilter,
+CPU particles and Ribbon use direct draws without MeshFilter,
 MeshRenderer or rendering GameObjects. Meshes, materials and textures from
-Unity bindings are borrowed; sprite quads, CPU particle geometry, flexible
+Unity bindings are borrowed; sprite quads, CPU particle geometry, ribbon
 plane geometry and GPU buffers are owned and released on finish/Stop/restart/
 disable/destroy. Material parameters, texture bindings, per-effect tint and
 atlas rectangles use MaterialPropertyBlock state; shared Material assets are
-never mutated or cloned by the ordinary Draw/FlexiblePlane paths. CPU particle
+never mutated or cloned by the ordinary Draw/Ribbon paths. CPU particle
 snapshots come from the same native root/template instance that drives
 lifecycle (no second CPU effect is created). Model material slots and exposed
 scalar/vector properties are checked against the selected Unity Materials.
@@ -409,10 +409,10 @@ libra_spawnable_host_ prefix. Rebuild the plugin; the older released bridge
 does not support format 5. LiberaFxHierarchyVerification.Run exercises a
 compiler-produced nested fixture, retained pixels, subtree force and restart.
 
-Flexible Plane uses the same direct camera submission route. Its native
+Ribbon uses the same direct camera submission route. Its native
 geometry generator must be exported by the installed `liberafx_native` plugin;
 the isolated public playback geometry/pixel check is
-`LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunFlexiblePackage`.
+`LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage`.
 
 Particle material custom links
 -----------------------------

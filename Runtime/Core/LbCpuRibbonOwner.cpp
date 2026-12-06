@@ -229,7 +229,7 @@ Result SpawnableCpuRibbonSource::validate(std::uint64_t epoch) noexcept
 
 namespace cpu_ribbon_owner_detail {
 
-auto sameOptions(const LibraFlexiblePlaneOptions& a, const LibraFlexiblePlaneOptions& b) noexcept -> bool
+auto sameOptions(const LibraRibbonOptions& a, const LibraRibbonOptions& b) noexcept -> bool
 {
     return a.facing == b.facing && a.uvMode == b.uvMode &&
         a.upX == b.upX && a.upY == b.upY && a.upZ == b.upZ &&
@@ -240,7 +240,7 @@ auto sameOptions(const LibraFlexiblePlaneOptions& a, const LibraFlexiblePlaneOpt
 struct GeometryKey final {
     double widthScale = 0;
     double effectTime = 0;
-    LibraFlexiblePlaneOptions plane{};
+    LibraRibbonOptions plane{};
     RibbonMode mode = RibbonMode::Single;
     bool profileEnabled = false;
     std::uint32_t minimumSegmentsPerEdge = 1;
@@ -292,7 +292,7 @@ struct CpuRibbonOwner::Impl final {
         std::vector<PathNodeWork> nodes;
         std::vector<std::size_t> edges, queue, pathIndices;
         std::vector<Path> paths;
-        std::vector<LibraFlexiblePoint> points;
+        std::vector<LibraRibbonPoint> points;
         std::vector<RibbonStyle> styles;
         TrailScratch(std::size_t particles, std::size_t samples)
             : nodes(particles * samples), edges(particles * (samples - 1)),
@@ -344,8 +344,8 @@ struct CpuRibbonOwner::Impl final {
     std::vector<PathNodeWork> pathNodes;
     std::vector<std::size_t> pathEdges, queue, pathIndices;
     std::vector<Path> paths;
-    std::vector<LibraFlexiblePoint> points;
-    std::vector<LibraFlexiblePoint> preparedPoints;
+    std::vector<LibraRibbonPoint> points;
+    std::vector<LibraRibbonPoint> preparedPoints;
     std::vector<RibbonProfileKey> profileKeys, candidateKeys;
     std::size_t profileKeyCount = 0, candidateKeyCount = 0;
     std::size_t firstRequiredPreparedPoints = 0;
@@ -1474,23 +1474,23 @@ Result CpuRibbonOwner::createForPool(std::shared_ptr<SpawnableHostPool> pool, Sp
     }
 }
 
-Result CpuRibbonOwner::update(double widthScale, const LibraFlexiblePlaneOptions& options) noexcept
+Result CpuRibbonOwner::update(double widthScale, const LibraRibbonOptions& options) noexcept
 {
     return update(widthScale, options, RibbonMode::Single);
 }
 
-Result CpuRibbonOwner::update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode) noexcept
+Result CpuRibbonOwner::update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode) noexcept
 {
     return updateImpl(widthScale, options, mode, nullptr, {});
 }
 
-Result CpuRibbonOwner::update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+Result CpuRibbonOwner::update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode,
     RibbonProfile profile, RibbonProfileSampling sampling) noexcept
 {
     return updateImpl(widthScale, options, mode, &profile, sampling);
 }
 
-Result CpuRibbonOwner::update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+Result CpuRibbonOwner::update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode,
     RibbonProfile profile, RibbonProfileSampling sampling, RibbonWidthWave wave) noexcept
 {
     return updateImpl(widthScale, options, mode, &profile, sampling, false, &wave);
@@ -1538,7 +1538,7 @@ Result CpuRibbonOwner::retryGeometry() noexcept
         key.waveEnabled ? &key.wave : nullptr);
 }
 
-Result CpuRibbonOwner::updateImpl(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+Result CpuRibbonOwner::updateImpl(double widthScale, const LibraRibbonOptions& options, RibbonMode mode,
     const RibbonProfile* profile, RibbonProfileSampling sampling, bool topologyOnly,
     const RibbonWidthWave* wave) noexcept
 {
@@ -1596,8 +1596,8 @@ Result CpuRibbonOwner::updateImpl(double widthScale, const LibraFlexiblePlaneOpt
             return owner.rejectInput(waveStatus);
         }
     }
-    auto planeCounts = LibraFlexiblePlaneCounts{};
-    if (!topologyOnly && libra_flexible_plane_generate(nullptr, 0, &options, nullptr, 0,
+    auto planeCounts = LibraRibbonCounts{};
+    if (!topologyOnly && libra_ribbon_generate(nullptr, 0, &options, nullptr, 0,
         nullptr, 0, &planeCounts) != LIBRA_OK)
     {
         return owner.rejectInput(Result::InvalidArgument);
@@ -2212,11 +2212,11 @@ Result CpuRibbonLifetime::createUnmanagedForTesting(CpuRibbonSource& source, std
 }
 
 CpuRibbonAttachment CpuRibbonLifetime::attach() noexcept { return CpuRibbonAttachment{weak_from_this()}; }
-Result CpuRibbonLifetime::update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode) noexcept
+Result CpuRibbonLifetime::update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode) noexcept
 {
     return owner_->update(widthScale, options, mode);
 }
-Result CpuRibbonLifetime::update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+Result CpuRibbonLifetime::update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode,
     RibbonProfile profile, RibbonProfileSampling sampling) noexcept
 {
     return owner_->update(widthScale, options, mode, profile, sampling);
@@ -2267,12 +2267,12 @@ Result CpuRibbonAttachment::profileDiagnostic(RibbonProfileDiagnostic& out) cons
     out = lifetime->profileDiagnostic();
     return Result::Ok;
 }
-Result CpuRibbonAttachment::update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode) noexcept
+Result CpuRibbonAttachment::update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode) noexcept
 {
     auto lifetime = lifetime_.lock();
     return lifetime ? lifetime->update(widthScale, options, mode) : Result::InvalidHandle;
 }
-Result CpuRibbonAttachment::update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+Result CpuRibbonAttachment::update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode,
     RibbonProfile profile, RibbonProfileSampling sampling) noexcept
 {
     auto lifetime = lifetime_.lock();

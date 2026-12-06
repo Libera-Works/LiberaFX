@@ -520,7 +520,7 @@ void privateCpuConsumerUsesOwnedHostAndSynchronousCopy()
     assert(consumer->copyStreams(streams.data(), streams.size(), written, required) == Result::Ok &&
         written == 1 && required == 1);
     const auto stream = streams[0];
-    const auto plane = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const auto plane = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     assert(consumer->update(stream, 1, plane, topology::RibbonMode::Single) == Result::Ok);
     struct Sink final {
         topology::CpuRibbonCpuConsumer* consumer = nullptr;
@@ -668,7 +668,7 @@ void playbackInvalidatesForcedOwnerSlot()
     assert(playback->copyStreams(streams.data(), streams.size(), written, required) == Result::Ok &&
         written == 1);
     const auto old = streams[0];
-    const auto plane = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const auto plane = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto visits = std::size_t{};
     const auto visitor = [](void* context, const topology::CpuRibbonPacket&) noexcept -> Result {
         ++*static_cast<std::size_t*>(context);
@@ -1598,7 +1598,7 @@ void privatePlaybackQuarantinesAfterPartialBarrierCommit()
                     auto required = std::size_t{};
                     assert(playback->copyStreams(streams.data(), streams.size(), written, required) == Result::Ok &&
                         written == 2);
-                    const auto plane = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+                    const auto plane = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
                     assert(playback->update(streams[0], 1, plane, topology::RibbonMode::Single) == Result::Ok);
                     auto calls = std::size_t{};
                     const auto visitor = [](void* context, const topology::CpuRibbonPacket&) noexcept -> Result {

@@ -1,6 +1,6 @@
 #include "liberafx/LbTopologyPaths.h"
 #include "liberafx/LbTopologyRibbon.h"
-#include "LbFlexiblePlaneFrame.h"
+#include "LbRibbonFrame.h"
 #include "LbRibbonCountsInternal.h"
 #include <algorithm>
 #include <cmath>
@@ -195,11 +195,11 @@ auto ribbonFloat(double value) noexcept -> Result
 }
 
 // A zero-width first strip has no recoverable side vector in its output.
-// Compute both directions from the same frame used by Flexible Plane instead.
-auto ribbonCrossPass(const LibraFlexiblePoint* points, std::uint32_t pointCount,
-    const LibraFlexiblePlaneOptions& options, LibraSpriteVertex* vertices) noexcept -> bool
+// Compute both directions from the same frame used by Ribbon instead.
+auto ribbonCrossPass(const LibraRibbonPoint* points, std::uint32_t pointCount,
+    const LibraRibbonOptions& options, LibraSpriteVertex* vertices) noexcept -> bool
 {
-    using namespace liberafx::flexible_plane;
+    using namespace liberafx::ribbon;
     for (auto i = 0u; i < pointCount; ++i)
     {
         auto f = frame(points, i ? i - 1 : i, i, i + 1 < pointCount ? i + 1 : i, options);
@@ -233,7 +233,7 @@ auto ribbonCrossPass(const LibraFlexiblePoint* points, std::uint32_t pointCount,
 
 auto buildRibbonImpl(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraFlexiblePlaneOptions& options, RibbonWork work, RibbonOutput output,
+    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic,
     PathDiagnostic& pathDiagnostic, RibbonMode mode, const RibbonProfileWork* profileWork,
     RibbonProfileDiagnostic& profileDiagnostic, std::size_t* requiredPreparedPoints,
@@ -266,11 +266,11 @@ auto buildRibbonImpl(View view, std::uint32_t relation,
     {
         return Result::InvalidArgument;
     }
-    auto planeCounts = LibraFlexiblePlaneCounts{};
-    auto planeResult = libra_flexible_plane_generate(nullptr, 0, &options, nullptr, 0, nullptr, 0, &planeCounts);
+    auto planeCounts = LibraRibbonCounts{};
+    auto planeResult = libra_ribbon_generate(nullptr, 0, &options, nullptr, 0, nullptr, 0, &planeCounts);
     if (planeResult != LIBRA_OK)
     {
-        diagnostic = RibbonDiagnostic::FlexiblePlane;
+        diagnostic = RibbonDiagnostic::Ribbon;
         return ribbonPlaneResult(planeResult);
     }
     if (profileWork)
@@ -333,7 +333,7 @@ auto buildRibbonImpl(View view, std::uint32_t relation,
                 static_cast<float>(style.color[2]), static_cast<float>(style.color[3])};
         }
     };
-    auto preparePoints = [&](const Path& path, const LibraFlexiblePoint*& points,
+    auto preparePoints = [&](const Path& path, const LibraRibbonPoint*& points,
         std::size_t& pointCount) -> Result {
         fillPoints(path);
         points = work.points;
@@ -378,7 +378,7 @@ auto buildRibbonImpl(View view, std::uint32_t relation,
     for (auto p = std::size_t{}; p < pathCount; ++p)
     {
         const auto& path = work.paths[p];
-        if (path.count > LIBRA_FLEXIBLE_MAX_POINTS)
+        if (path.count > LIBRA_RIBBON_MAX_POINTS)
         {
             diagnostic = RibbonDiagnostic::TooManyPoints;
             return Result::InvalidArgument;
@@ -387,23 +387,23 @@ auto buildRibbonImpl(View view, std::uint32_t relation,
         {
             return Result::InsufficientWork;
         }
-        const auto* points = static_cast<const LibraFlexiblePoint*>(nullptr);
+        const auto* points = static_cast<const LibraRibbonPoint*>(nullptr);
         auto pointCount = std::size_t{};
         result = preparePoints(path, points, pointCount);
         if (result != Result::Ok) return result;
-        planeResult = libra_flexible_plane_generate(points, static_cast<std::uint32_t>(pointCount),
+        planeResult = libra_ribbon_generate(points, static_cast<std::uint32_t>(pointCount),
             &options, nullptr, 0, nullptr, 0, &planeCounts);
         if (planeResult != LIBRA_INSUFFICIENT_WORK ||
             planeCounts.vertices != pointCount * 2 || planeCounts.indices != (pointCount - 1) * 6)
         {
-            diagnostic = RibbonDiagnostic::FlexiblePlane;
+            diagnostic = RibbonDiagnostic::Ribbon;
             return planeResult == LIBRA_INSUFFICIENT_WORK || planeResult == LIBRA_OK
                 ? Result::InvalidArgument : ribbonPlaneResult(planeResult);
         }
         if (mode == RibbonMode::Cross && !ribbonCrossPass(points,
             static_cast<std::uint32_t>(pointCount), options, nullptr))
         {
-            diagnostic = RibbonDiagnostic::FlexiblePlane;
+            diagnostic = RibbonDiagnostic::Ribbon;
             return Result::ArithmeticOverflow;
         }
         if (!ribbon_detail::accumulateCounts(needed, planeCounts.vertices, planeCounts.indices, mode))
@@ -421,18 +421,18 @@ auto buildRibbonImpl(View view, std::uint32_t relation,
     for (auto p = std::size_t{}; p < pathCount; ++p)
     {
         const auto& path = work.paths[p];
-        const auto* points = static_cast<const LibraFlexiblePoint*>(nullptr);
+        const auto* points = static_cast<const LibraRibbonPoint*>(nullptr);
         auto pointCount = std::size_t{};
         result = preparePoints(path, points, pointCount);
         if (result != Result::Ok) return result;
         auto vertexCount = static_cast<std::uint32_t>(pointCount * 2);
         auto indexCount = static_cast<std::uint32_t>((pointCount - 1) * 6);
-        planeResult = libra_flexible_plane_generate(points, static_cast<std::uint32_t>(pointCount),
+        planeResult = libra_ribbon_generate(points, static_cast<std::uint32_t>(pointCount),
             &options, output.vertices + vertexOffset, vertexCount,
             output.indices + indexOffset, indexCount, &planeCounts);
         if (planeResult != LIBRA_OK || planeCounts.vertices != vertexCount || planeCounts.indices != indexCount)
         {
-            diagnostic = RibbonDiagnostic::FlexiblePlane;
+            diagnostic = RibbonDiagnostic::Ribbon;
             return planeResult == LIBRA_OK ? Result::InvalidArgument : ribbonPlaneResult(planeResult);
         }
         if (mode == RibbonMode::Cross)
@@ -440,7 +440,7 @@ auto buildRibbonImpl(View view, std::uint32_t relation,
             if (!ribbonCrossPass(points, static_cast<std::uint32_t>(pointCount),
                 options, output.vertices + vertexOffset))
             {
-                diagnostic = RibbonDiagnostic::FlexiblePlane;
+                diagnostic = RibbonDiagnostic::Ribbon;
                 return Result::ArithmeticOverflow;
             }
             for (auto i = std::size_t{}; i < indexCount; ++i)
@@ -465,7 +465,7 @@ auto buildRibbonImpl(View view, std::uint32_t relation,
 
 Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraFlexiblePlaneOptions& options, RibbonWork work, RibbonOutput output,
+    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic,
     PathDiagnostic& pathDiagnostic, RibbonMode mode) noexcept
 {
@@ -476,7 +476,7 @@ Result buildRibbon(View view, std::uint32_t relation,
 
 Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraFlexiblePlaneOptions& options, RibbonWork work, RibbonOutput output,
+    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic, PathDiagnostic& pathDiagnostic,
     RibbonMode mode, RibbonProfileWork profileWork,
     RibbonProfileDiagnostic& profileDiagnostic) noexcept
@@ -487,7 +487,7 @@ Result buildRibbon(View view, std::uint32_t relation,
 
 Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraFlexiblePlaneOptions& options, RibbonWork work, RibbonOutput output,
+    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic, PathDiagnostic& pathDiagnostic,
     RibbonMode mode, RibbonProfileWork profileWork,
     RibbonProfileDiagnostic& profileDiagnostic, std::size_t& requiredPreparedPoints) noexcept
@@ -499,7 +499,7 @@ Result buildRibbon(View view, std::uint32_t relation,
 
 Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraFlexiblePlaneOptions& options, RibbonWork work, RibbonOutput output,
+    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic, PathDiagnostic& pathDiagnostic,
     RibbonMode mode, RibbonProfileWork profileWork, RibbonWidthWave wave,
     RibbonProfileDiagnostic& profileDiagnostic, std::size_t& requiredPreparedPoints) noexcept
@@ -511,7 +511,7 @@ Result buildRibbon(View view, std::uint32_t relation,
 
 Result buildRibbon(View view, std::uint32_t relation,
     const RibbonStyle* styles, std::size_t styleCount,
-    const LibraFlexiblePlaneOptions& options, RibbonWork work, RibbonOutput output,
+    const LibraRibbonOptions& options, RibbonWork work, RibbonOutput output,
     RibbonCounts& counts, RibbonDiagnostic& diagnostic,
     PathDiagnostic& pathDiagnostic) noexcept
 {

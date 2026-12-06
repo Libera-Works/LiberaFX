@@ -1,4 +1,4 @@
-#include "LibraFxGodotFlexiblePlane.h"
+#include "LibraFxGodotRibbon.h"
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/thread.hpp>
@@ -16,7 +16,7 @@
 #include <cstring>
 
 namespace liberafx::godot_adapter {
-namespace flexible_godot {
+namespace ribbon_godot {
 
 auto text(const godot::Dictionary& object, const char* key, godot::String& output) -> bool
 {
@@ -36,7 +36,7 @@ auto number(const godot::Variant& value, double& output) -> bool
         return false;
     }
     output = value;
-    return flexible_adapter::finiteFloat(output);
+    return ribbon_adapter::finiteFloat(output);
 }
 
 auto integer(const godot::Dictionary& object, const char* key, int& output) -> bool
@@ -73,7 +73,7 @@ auto array(const godot::Variant& value, int width, double* output) -> bool
     return true;
 }
 
-auto guid(const godot::String& text, flexible_adapter::Id& id) -> bool
+auto guid(const godot::String& text, ribbon_adapter::Id& id) -> bool
 {
     if (text.length() != 36)
     {
@@ -104,11 +104,11 @@ auto guid(const godot::String& text, flexible_adapter::Id& id) -> bool
     return std::any_of(id.begin(), id.end(), [](auto value) { return value != 0; });
 }
 
-auto parse(const godot::Dictionary& node, flexible_adapter::Definition& output) -> bool
+auto parse(const godot::Dictionary& node, ribbon_adapter::Definition& output) -> bool
 {
     auto kind = godot::String{}, path = godot::String{}, nodeId = godot::String{};
-    auto drawId = flexible_adapter::Id{};
-    if (!text(node, "kind", kind) || kind != "flexiblePlane" ||
+    auto drawId = ribbon_adapter::Id{};
+    if (!text(node, "kind", kind) || kind != "ribbon" ||
         !text(node, "assetPath", path) || path.strip_edges().is_empty() ||
         !text(node, "nodeId", nodeId) || !guid(nodeId, drawId))
     {
@@ -130,7 +130,7 @@ auto parse(const godot::Dictionary& node, flexible_adapter::Definition& output) 
     {
         return false;
     }
-    const auto planeValue = node.get("flexiblePlane", godot::Variant{});
+    const auto planeValue = node.get("ribbon", godot::Variant{});
     const auto inputValue = node.get("inputs", godot::Variant{});
     if (planeValue.get_type() != godot::Variant::DICTIONARY || inputValue.get_type() != godot::Variant::ARRAY)
     {
@@ -207,7 +207,7 @@ auto parse(const godot::Dictionary& node, flexible_adapter::Definition& output) 
         item = inputs[index];
         auto id = godot::String{};
         auto width = 0, component = 0;
-        auto parsed = flexible_adapter::Input{};
+        auto parsed = ribbon_adapter::Input{};
         if (!text(item, "id", id) || !integer(item, "width", width) || width < 1 || width > 4 ||
             !integer(item, "sourceComponent", component) || component + width > 4 ||
             !array(item.get("defaults", godot::Variant{}), width, parsed.defaults.data()) ||
@@ -244,41 +244,41 @@ auto parse(const godot::Dictionary& node, flexible_adapter::Definition& output) 
         }
         output.inputs.push_back(std::move(parsed));
     }
-    return flexible_adapter::validate(output);
+    return ribbon_adapter::validate(output);
 }
 }
 
-FlexiblePlaneRenderer::FlexiblePlaneRenderer(const flexible_adapter::Definition& definition)
+RibbonRenderer::RibbonRenderer(const ribbon_adapter::Definition& definition)
     : definition_(definition), geometry_(definition)
 {
 }
 
-auto FlexiblePlaneRenderer::prepare(const godot::Dictionary& node,
-    const godot::Ref<godot::Texture2D>& texture, flexible_adapter::Definition& definition,
+auto RibbonRenderer::prepare(const godot::Dictionary& node,
+    const godot::Ref<godot::Texture2D>& texture, ribbon_adapter::Definition& definition,
     godot::String& error) -> bool
 {
-    auto candidate = flexible_adapter::Definition{};
-    if (!godot::Thread::is_main_thread() || !texture.is_valid() || !flexible_godot::parse(node, candidate))
+    auto candidate = ribbon_adapter::Definition{};
+    if (!godot::Thread::is_main_thread() || !texture.is_valid() || !ribbon_godot::parse(node, candidate))
     {
-        error = "Flexible Plane descriptor or texture binding is invalid.";
+        error = "Ribbon descriptor or texture binding is invalid.";
         return false;
     }
     definition = std::move(candidate);
     return true;
 }
 
-auto FlexiblePlaneRenderer::create(godot::Node3D& scope,
-    const flexible_adapter::Definition& definition, const godot::Ref<godot::Texture2D>& texture,
-    std::unique_ptr<FlexiblePlaneRenderer>& output, godot::String& error,
+auto RibbonRenderer::create(godot::Node3D& scope,
+    const ribbon_adapter::Definition& definition, const godot::Ref<godot::Texture2D>& texture,
+    std::unique_ptr<RibbonRenderer>& output, godot::String& error,
     const godot::Ref<godot::Material>& hostMaterial) -> bool
 {
     if (!godot::Thread::is_main_thread() || (!texture.is_valid() && hostMaterial.is_null()) ||
-        !flexible_adapter::validate(definition))
+        !ribbon_adapter::validate(definition))
     {
-        error = "Flexible Plane definition or texture is invalid.";
+        error = "Ribbon definition or texture is invalid.";
         return false;
     }
-    auto instance = std::unique_ptr<FlexiblePlaneRenderer>(new FlexiblePlaneRenderer(definition));
+    auto instance = std::unique_ptr<RibbonRenderer>(new RibbonRenderer(definition));
     instance->mesh_.instantiate();
     if (hostMaterial.is_valid())
     {
@@ -294,7 +294,7 @@ auto FlexiblePlaneRenderer::create(godot::Node3D& scope,
         instance->material_.instantiate();
     }
     if (instance->mesh_.is_null() || (instance->material_.is_null() && instance->hostMaterial_.is_null())) {
-        error = "Godot could not allocate Flexible Plane rendering resources.";
+        error = "Godot could not allocate Ribbon rendering resources.";
         return false;
     }
     if (instance->material_.is_valid())
@@ -318,7 +318,7 @@ auto FlexiblePlaneRenderer::create(godot::Node3D& scope,
         instance->uv_.size() != instance->maxVertices_ ||
         instance->colors_.size() != instance->maxVertices_ ||
         instance->indices_.size() != instance->maxIndices_) {
-        error = "Godot could not allocate Flexible Plane geometry buffers.";
+        error = "Godot could not allocate Ribbon geometry buffers.";
         return false;
     }
     auto* server = godot::RenderingServer::get_singleton();
@@ -328,7 +328,7 @@ auto FlexiblePlaneRenderer::create(godot::Node3D& scope,
     }
     instance->instance_ = OwnedRenderingRid(server->instance_create());
     if (!instance->instance_.isValid()) {
-        error = "Godot could not create a Flexible Plane rendering instance.";
+        error = "Godot could not create a Ribbon rendering instance.";
         return false;
     }
     server->instance_set_base(instance->instance_.get(), instance->mesh_->get_rid());
@@ -341,7 +341,7 @@ auto FlexiblePlaneRenderer::create(godot::Node3D& scope,
     return true;
 }
 
-auto FlexiblePlaneRenderer::initializeSurface(godot::String& error) -> bool
+auto RibbonRenderer::initializeSurface(godot::String& error) -> bool
 {
     auto arrays = godot::Array{};
     arrays.resize(godot::Mesh::ARRAY_MAX);
@@ -352,7 +352,7 @@ auto FlexiblePlaneRenderer::initializeSurface(godot::String& error) -> bool
     mesh_->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, arrays, {},
         godot::Dictionary{}, godot::Mesh::ARRAY_FLAG_USE_DYNAMIC_UPDATE);
     if (mesh_->get_surface_count() != 1) {
-        error = "Godot could not create the Flexible Plane dynamic mesh surface.";
+        error = "Godot could not create the Ribbon dynamic mesh surface.";
         return false;
     }
     mesh_->surface_set_material(0, hostMaterial_.is_valid()
@@ -383,7 +383,7 @@ auto FlexiblePlaneRenderer::initializeSurface(godot::String& error) -> bool
         vertexOffset_ + sizeof(godot::Vector3) > vertexStride_ ||
         uvOffset_ + sizeof(godot::Vector2) > attributeStride_ ||
         colorOffset_ + 4 > attributeStride_) {
-        error = "Godot returned an unsupported Flexible Plane mesh format.";
+        error = "Godot returned an unsupported Ribbon mesh format.";
         return false;
     }
     vertexBytes_.resize(static_cast<std::int64_t>(vertexStride_) * maxVertices_);
@@ -392,18 +392,18 @@ auto FlexiblePlaneRenderer::initializeSurface(godot::String& error) -> bool
     if (vertexBytes_.size() != static_cast<std::int64_t>(vertexStride_) * maxVertices_ ||
         attributeBytes_.size() != static_cast<std::int64_t>(attributeStride_) * maxVertices_ ||
         indexBytes_.size() != static_cast<std::int64_t>(indexStride_) * maxIndices_) {
-        error = "Godot could not allocate Flexible Plane upload buffers.";
+        error = "Godot could not allocate Ribbon upload buffers.";
         return false;
     }
     surfaceInitialized_ = true;
     return true;
 }
 
-auto FlexiblePlaneRenderer::updateSurface(godot::String& error) -> bool
+auto RibbonRenderer::updateSurface(godot::String& error) -> bool
 {
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || !surfaceInitialized_) {
-        error = "Flexible Plane dynamic mesh surface is unavailable.";
+        error = "Ribbon dynamic mesh surface is unavailable.";
         return false;
     }
     auto* vertexData = vertexBytes_.ptrw();
@@ -449,12 +449,12 @@ auto FlexiblePlaneRenderer::updateSurface(godot::String& error) -> bool
     return true;
 }
 
-FlexiblePlaneRenderer::~FlexiblePlaneRenderer()
+RibbonRenderer::~RibbonRenderer()
 {
     instance_.reset();
 }
 
-void FlexiblePlaneRenderer::setTexture(const godot::Ref<godot::Texture2D>& texture)
+void RibbonRenderer::setTexture(const godot::Ref<godot::Texture2D>& texture)
 {
     if (!texture.is_valid())
     {
@@ -466,7 +466,7 @@ void FlexiblePlaneRenderer::setTexture(const godot::Ref<godot::Texture2D>& textu
     }
 }
 
-void FlexiblePlaneRenderer::applyProceduralSettings(int blend, bool doubleSided, float emission)
+void RibbonRenderer::applyProceduralSettings(int blend, bool doubleSided, float emission)
 {
     if (material_.is_null())
     {
@@ -486,7 +486,7 @@ void FlexiblePlaneRenderer::applyProceduralSettings(int blend, bool doubleSided,
     }
 }
 
-void FlexiblePlaneRenderer::setShaderParameter(const godot::StringName& name, const godot::Variant& value)
+void RibbonRenderer::setShaderParameter(const godot::StringName& name, const godot::Variant& value)
 {
     if (auto shaderMat = godot::Ref<godot::ShaderMaterial>(hostMaterial_); shaderMat.is_valid())
     {
@@ -494,7 +494,7 @@ void FlexiblePlaneRenderer::setShaderParameter(const godot::StringName& name, co
     }
 }
 
-void FlexiblePlaneRenderer::synchronize(godot::Node3D& scope, bool enabled, bool exiting)
+void RibbonRenderer::synchronize(godot::Node3D& scope, bool enabled, bool exiting)
 {
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || !instance_.isValid()) {
@@ -512,16 +512,16 @@ void FlexiblePlaneRenderer::synchronize(godot::Node3D& scope, bool enabled, bool
     server->instance_set_visible(instance_.get(), enabled && hasGeometry_ && scope.is_visible_in_tree());
 }
 
-auto FlexiblePlaneRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std::uint8_t* container,
+auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std::uint8_t* container,
     std::uint64_t instance, double time, godot::Camera3D* camera,
-    flexible_adapter::HistoryScope& history, godot::String& error) -> bool
+    ribbon_adapter::HistoryScope& history, godot::String& error) -> bool
 {
     if (!godot::Thread::is_main_thread()) {
-        error = "Flexible Plane update must run on the Godot main thread.";
+        error = "Ribbon update must run on the Godot main thread.";
         return false;
     }
     if (!instance_.isValid()) {
-        error = "Flexible Plane RenderingServer instance is unavailable.";
+        error = "Ribbon RenderingServer instance is unavailable.";
         return false;
     }
     auto* server = godot::RenderingServer::get_singleton();
@@ -540,18 +540,18 @@ auto FlexiblePlaneRenderer::update(godot::Node3D& scope, SpawnableHost& host, co
     {
         if (!camera)
         {
-            error = "Flexible Plane requires a camera.";
+            error = "Ribbon requires a camera.";
             return false;
         }
         const auto determinant = scopeTransform.basis.determinant();
         if (!std::isfinite(determinant) || std::abs(determinant) < 1e-12)
         {
-            error = "Flexible Plane camera transform is singular.";
+            error = "Ribbon camera transform is singular.";
             return false;
         }
         localCamera = scopeTransform.affine_inverse().xform(camera->get_global_transform().origin);
     }
-    const auto read = [&host, container, instance](const flexible_adapter::Id& source,
+    const auto read = [&host, container, instance](const ribbon_adapter::Id& source,
         double* values, std::uint8_t& width) -> LibraResult {
         const auto result = container ? host.childValue(container, instance, source.data(), values, width)
                                       : host.rootValue(source.data(), values, width);
@@ -565,12 +565,12 @@ auto FlexiblePlaneRenderer::update(godot::Node3D& scope, SpawnableHost& host, co
         static_cast<float>(localCamera.x), static_cast<float>(localCamera.y), static_cast<float>(localCamera.z));
     if (result != LIBRA_OK)
     {
-        error = godot::String("Flexible Plane native evaluation failed: ") + godot::String::num_int64(result);
+        error = godot::String("Ribbon native evaluation failed: ") + godot::String::num_int64(result);
         return false;
     }
     const auto counts = geometry_.counts();
     if (counts.vertices > maxVertices_ || counts.indices > maxIndices_) {
-        error = "Flexible Plane geometry exceeded its reserved mesh capacity.";
+        error = "Ribbon geometry exceeded its reserved mesh capacity.";
         return false;
     }
     if (counts.indices == 0) {

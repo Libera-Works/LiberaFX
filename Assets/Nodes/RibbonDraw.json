@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "typeId": "864fea49-8719-4c36-a7d1-1f3000000001",
+  "namespace": "LiberaFx",
+  "kind": "RibbonDraw",
+  "name": "Ribbon Draw",
+  "displayNameKey": "Ribbon.Draw",
+  "descriptionKey": "Ribbon.DrawDescription",
+  "groupNameKey": "Assets.Rendering",
+  "group": "Rendering",
+  "portType": "RenderInstance",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    { "id": "points", "name": "Points", "displayNameKey": "Ribbon.Points", "portType": "RibbonPoints" },
+    { "id": "proceduralMaterial", "name": "Material", "displayNameKey": "Ribbon.ProceduralMaterial", "portType": "Material" },
+    { "id": "width", "name": "Width multiplier", "displayNameKey": "Ribbon.WidthMultiplier", "portType": "Float" },
+    { "id": "tint", "name": "Tint", "displayNameKey": "Ribbon.Tint", "portType": "FloatX4" }
+  ],
+  "parameters": [
+    { "id": "assetPath", "name": "Texture", "displayNameKey": "Ribbon.Texture", "type": "string", "defaultValue": "" },
+    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "[]" },
+    { "id": "width", "name": "Width multiplier", "displayNameKey": "Ribbon.WidthMultiplier", "type": "float", "defaultValue": 1 },
+    { "id": "tint", "name": "Tint", "displayNameKey": "Ribbon.Tint", "type": "vector4", "defaultValue": [1, 1, 1, 1] },
+    { "id": "cameraFacing", "name": "Camera facing", "displayNameKey": "Ribbon.CameraFacing", "type": "bool", "defaultValue": true },
+    { "id": "crossRibbon", "name": "Cross ribbon (2 planes)", "displayNameKey": "Ribbon.CrossRibbon", "type": "bool", "defaultValue": false },
+    { "id": "up", "name": "Fixed up", "displayNameKey": "Ribbon.Up", "type": "vector3", "defaultValue": [0, 1, 0] },
+    { "id": "repeat", "name": "Repeat UV", "displayNameKey": "Ribbon.Repeat", "type": "bool", "defaultValue": false },
+    { "id": "repeatLength", "name": "Repeat length", "displayNameKey": "Ribbon.RepeatLength", "type": "float", "defaultValue": 1 }
+  ]
+}

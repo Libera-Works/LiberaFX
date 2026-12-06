@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "typeId": "864fea49-8719-4c36-a7d1-1f3000000002",
+  "namespace": "LiberaFx",
+  "kind": "RibbonPointList",
+  "name": "Ribbon Point List",
+  "displayNameKey": "Ribbon.List",
+  "descriptionKey": "Ribbon.ListDescription",
+  "groupNameKey": "Ribbon.Group",
+  "group": "Ribbon",
+  "portType": "RibbonPoints",
+  "portCategory": "Parameter",
+  "dynamicPins": [
+    {
+      "parameterId": "pointCount",
+      "direction": "input",
+      "idPrefix": "position",
+      "nameTemplate": "Position {0}",
+      "portType": "FloatX3",
+      "portCategory": "Parameter",
+      "defaultCount": 2,
+      "minCount": 2,
+      "maxCount": 64
+    }
+  ],
+  "parameters": [
+    { "id": "pointData", "name": "Points", "displayNameKey": "Ribbon.PointData", "type": "string", "hidden": true, "defaultValue": "[{\"position\":[0,0,0],\"width\":1,\"color\":[1,1,1,1]},{\"position\":[1,0,0],\"width\":1,\"color\":[1,1,1,1]}]" }
+  ]
+}

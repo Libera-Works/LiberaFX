@@ -70,7 +70,7 @@ namespace LiberaFx.Unity
         public string nodeId;
         public string kind;
         public string proceduralModel, proceduralTexture, proceduralMaterial;
-        public LiberaFxFlexiblePlanePayload flexiblePlane;
+        public LiberaFxRibbonPayload ribbon;
         public string assetPath;
         public LiberaFxRenderMaterialPayload[] materials;
         public LiberaFxRenderInputPayload[] inputs;
@@ -243,7 +243,7 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxPreparedRenderNode
     {
         public LiberaFxRenderNodePayload proceduralDraw;
-        public LiberaFxPreparedFlexiblePlane flexiblePlane;
+        public LiberaFxPreparedRibbon ribbon;
         public LiberaFxRenderNodePayload debugDraw;
         public string nodeId;
         public bool isSprite;

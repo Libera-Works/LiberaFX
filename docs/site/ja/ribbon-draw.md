@@ -1,12 +1,12 @@
 ---
-title: フレキシブルプレーン描画
+title: リボン描画
 ---
 
 [ホーム](index.md) · [エディターリファレンス](editor-reference.md)
 
-# フレキシブルプレーン描画
+# リボン描画
 
-**Flexible Plane Draw** は、順番に並んだ点をテクスチャ付きの帯にします。固定した形には点リスト、動いた跡を残す軌跡には位置の履歴を使います。
+**Ribbon Draw** は、順番に並んだ点をテクスチャ付きの帯にします。固定した形には点リスト、動いた跡を残す軌跡には位置の履歴を使います。
 
 軌跡は異なる位置が2点以上たまってから表示されます。テクスチャかプロシージャル素材を指定してください。描画の実装は [SDK・ランタイムの詳細](engine-integration.md#rendering)で説明します。
 
@@ -20,14 +20,14 @@ title: フレキシブルプレーン描画
 
 ## 作り方
 
-「描画」の **Flexible Plane Draw** と、「フレキシブルプレーン」の
-**Flexible Plane Point List** または **Flexible Plane Point History** を
+「描画」の **Ribbon Draw** と、「リボン」の
+**Ribbon Point List** または **Ribbon Point History** を
 追加し、ソース出力を Draw の「点」へ接続します。テクスチャを指定するか、
 **プロシージャルテクスチャ**または**プロシージャルマテリアル**の出力を対応する入力に
 接続してください。未指定の素材を別のアセットで代用することはありません。軌跡では動く FloatX3 を
 History の「位置」に接続します。インスタンス開始後にサンプリングし、
 異なる位置が２点以上できてから帯が見えます。グラフから各点の位置を組む場合は
-**Flexible Plane Point List** を使い、ノード上またはインスペクターの
+**Ribbon Point List** を使い、ノード上またはインスペクターの
 **+** / **-** ボタンで **Position** ピンの数（`2`〜`64`）を増減させ、
 **Position 0**〜**Position 63** に FloatX3 を接続して各頂点位置を動的に
 駆動します。
@@ -81,9 +81,9 @@ Point List の初期状態は 2 点（`[0,0,0]` と `[1,0,0]`、幅 `1`、白
 
 ## ホストへの統合と所有権
 
-`FlexiblePlaneDrawSchema.CreateDraw` は `render_config.nodes` に
-kind `flexiblePlane`、`nodeId`、`assetPath`、既存形式の `inputs`、
-version 1 の `flexiblePlane` を返します。source は `list` または
+`RibbonDrawSchema.CreateDraw` は `render_config.nodes` に
+kind `ribbon`、`nodeId`、`assetPath`、既存形式の `inputs`、
+version 1 の `ribbon` を返します。source は `list` または
 `history`。list の `points` は `position`、`width`、`color`、history は
 `capacity` と `maxAge` を持ちます。`facing`、`up`、`uvMode`、
 `repeatLength` は上記の設定に対応します。バインディング ID は Draw の
@@ -96,11 +96,11 @@ version 1 の `flexiblePlane` を返します。source は `list` または
 `materials`・`textures`・パラメーターも出力します。実際の素材の解決・描画は
 統合側のレンダラーが担当し、メタデータの生成だけで描画を確認したことにはなりません。
 
-C ABI は `Runtime/include/liberafx/LbFlexiblePlaneDraw.h`、実装は
-`Runtime/Core/LbFlexiblePlaneDraw.cpp` です。ネイティブプラグインでは
+C ABI は `Runtime/include/liberafx/LbRibbonDraw.h`、実装は
+`Runtime/Core/LbRibbonDraw.cpp` です。ネイティブプラグインでは
 `LIBRA_INTEROP_BUILD`、静的ホストではコンパイル元と利用元の両方に
-`LIBRA_FLEXIBLE_STATIC` を定義します。コアが別の共有モジュールの場合は
-代わりに両側で `LIBRA_FLEXIBLE_API` をそのモジュールの export/import
+`LIBRA_RIBBON_STATIC` を定義します。コアが別の共有モジュールの場合は
+代わりに両側で `LIBRA_RIBBON_API` をそのモジュールの export/import
 マクロに定義できます。生成 API は呼び出し側所有の
 点・頂点・32-bit index バッファーを使用します。空バッファーで必要数を
 取得し（非空なら `LIBRA_INSUFFICIENT_WORK`）、確保後に再実行できます。
@@ -130,16 +130,16 @@ C ABI は `Runtime/include/liberafx/LbFlexiblePlaneDraw.h`、実装は
   サンプルし、頂点色を乗算する必要があります。カメラ向きでは `Camera.main`
   を使用します。メッシュとマテリアルの複製を所有しますが、
   描画用の GameObject／MeshRenderer は作りません。
-* Unreal は明示的にバインドしたテクスチャと、`builtin:flexible-plane` に
+* Unreal は明示的にバインドしたテクスチャと、`builtin:ribbon` に
   登録したマテリアルが必要です。マテリアルはグローバルな `Texture`
   パラメーターと頂点色を使用します。カメラ向きでは指定カメラ、なければ
   プレイヤーカメラを使用します。native primitive／proxy の頂点色は８ bit
-  のため 0～1 の範囲外はエラーです。FlexiblePlane 用 Component は作りません。
+  のため 0～1 の範囲外はエラーです。Ribbon 用 Component は作りません。
 * Godot のパッケージ描画は明示的に登録したテクスチャと、頂点色付き・非ライティング・
   透明の `StandardMaterial3D` を使用します。カメラ向きではプレイヤー指定または
   現在のビューポートのカメラが必要です。root と各 Spawnable 子は独立した履歴を持ち、時間の逆行で
   履歴を消去します。明示的な前方シークを実装するホストは更新前に
-  `resetFlexibleHistories()` を呼んでください。MeshInstance3D の代わりに
+  `resetRibbonHistories()` を呼んでください。MeshInstance3D の代わりに
   RenderingServer の RID と再利用する動的 ArrayMesh surface を使用します。
   surface 更新、表示切替、所有者の変換と Stop は実描画で確認しています。
   他バックエンドや配布用 Player は別途検証が必要です。

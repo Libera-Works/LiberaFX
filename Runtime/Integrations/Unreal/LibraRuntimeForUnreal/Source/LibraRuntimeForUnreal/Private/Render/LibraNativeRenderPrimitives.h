@@ -77,7 +77,7 @@ private:
     bool bRemovalPending = false;
 };
 
-class FLibraNativeFlexiblePlanePrimitive final
+class FLibraNativeRibbonPrimitive final
 {
 public:
     bool Create(ULibraSpawnableComponent& owner, UMaterialInterface* material,
@@ -93,7 +93,7 @@ public:
     void SetTransform(const FTransform& worldTransform);
     void SetVisible(bool visible);
     void Remove();
-    ~FLibraNativeFlexiblePlanePrimitive();
+    ~FLibraNativeRibbonPrimitive();
 
     FTransform WorldTransform = FTransform::Identity;
     FBoxSphereBounds WorldBounds;

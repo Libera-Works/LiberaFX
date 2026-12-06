@@ -85,7 +85,7 @@
     <Compile Include="..\..\Services\Compilation\SignalTimelineLowering.cs" Link="Services\SignalTimelineLowering.cs" />
     <Compile Include="..\..\Services\Compilation\RerouteLowering.cs" Link="Services\RerouteLowering.cs" />
     <Compile Include="..\..\Services\Compilation\RenderProgramBindings.cs" Link="Services\RenderProgramBindings.cs" />
-    <Compile Include="..\..\Services\Compilation\FlexiblePlaneDrawSchema.cs" Link="Services\FlexiblePlaneDrawSchema.cs" />
+    <Compile Include="..\..\Services\Compilation\RibbonDrawSchema.cs" Link="Services\RibbonDrawSchema.cs" />
     <Compile Include="..\..\Models\Graph\ProceduralResourceSchema.cs" Link="Models\ProceduralResourceSchema.cs" />
     <Compile Include="..\..\Services\Compilation\ProceduralProgramBindings.cs" Link="Services\ProceduralProgramBindings.cs" />
     <Compile Include="..\..\Services\Compilation\ProceduralLowering.cs" Link="Services\ProceduralLowering.cs" />

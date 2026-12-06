@@ -272,7 +272,7 @@ Result record(void* context, const CpuRibbonPacket& packet) noexcept
 Result reentrant(void* context, const CpuRibbonPacket&) noexcept
 {
     auto& owner = *static_cast<CpuRibbonOwner*>(context);
-    auto plane = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto plane = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     return owner.update(1, plane) == Result::Busy && owner.maintain() == Result::Busy &&
         owner.grow({}) == Result::Busy &&
         owner.retire() == Result::Busy
@@ -340,7 +340,7 @@ auto recordBatch(void* context, RenderBatch batch) noexcept -> bool
 }
 
 auto limits() -> CpuRibbonLimits { return {16, 8, 8, 2, 8, 16, 8, 32, 96}; }
-auto options() -> LibraFlexiblePlaneOptions { return {0, 0, 0, 1, 0, 0, 0, 0, 1}; }
+auto options() -> LibraRibbonOptions { return {0, 0, 0, 1, 0, 0, 0, 0, 1}; }
 auto identity(bool child) -> NodeRef
 {
     auto domain = NodeRef{};

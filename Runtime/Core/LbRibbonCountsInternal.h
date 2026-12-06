@@ -5,7 +5,7 @@
 
 namespace liberafx::topology::ribbon_detail {
 
-// Each plane count is bounded by the Flexible Plane point cap. Aggregate
+// Each plane count is bounded by the Ribbon point cap. Aggregate
 // offsets and sizes must fit the 32-bit RibbonPath/global-index contract.
 inline auto accumulateCounts(RibbonCounts& counts, std::uint32_t planeVertices,
     std::uint32_t planeIndices, RibbonMode mode) noexcept -> bool

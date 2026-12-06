@@ -26,7 +26,7 @@ This Windows x86-64 GDExtension embeds the same portable C++ Core Runtime used b
 
 The godot-cpp build profile enables JSON, Node3D/World3D, Mesh/ArrayMesh,
 MultiMesh and RenderingServer APIs used by the adapter. CPU package Draws,
-CPU Sprite particles and Flexible Plane use owned RenderingServer instance
+CPU Sprite particles and Ribbon use owned RenderingServer instance
 and MultiMesh RIDs rather than per-draw scene-tree render Nodes. The effect
 player and its root/child Node3D transform/visibility scopes remain. GPU
 submission retains its existing path. CMake links godot::cpp; no separate
@@ -100,12 +100,12 @@ Named Game I/O is available for packages:
 * get_render_stats() reports this player's current CPU package submissions:
   render_server_instances, cpu_multimesh_batches, opaque_model_multimesh_batches,
   opaque_model_multimesh_members, effect_scope_nodes and
-  flexible_plane_surface_updates. `render_server_instances` counts the current
+  ribbon_surface_updates. `render_server_instances` counts the current
   direct/batched submission slots, including hidden or not-yet-populated
   entries; it is not a visible-pixel count. `allocated_render_server_instances`
   counts every currently owned valid instance RID, including any hidden or
   fallback RIDs. Its breakdown is `allocated_draw_instances`,
-  `allocated_flexible_plane_instances`, `allocated_cpu_particle_instances`,
+  `allocated_ribbon_instances`, `allocated_cpu_particle_instances`,
   and `allocated_opaque_model_batch_instances`. The separate
   `allocated_render_server_multimeshes` counts owned MultiMesh RIDs, not
   instances. These CPU-renderer counters exclude GPU adapter resources.
@@ -166,7 +166,7 @@ Leaving the scene tree still stops playback. The root scope is named
 replacement started before the previous queued scope is freed receives a
 `LibraFxRootScope_<n>` name to avoid ambiguous siblings.
 
-Flexible Plane Draw is supported in this package renderer for
+Ribbon Draw is supported in this package renderer for
 root and spawned-child scopes. Bind its compiled texture identity explicitly
 with set_texture_binding before playback; a missing or invalid texture rejects
 the package. Each draw owns one ArrayMesh and direct RenderingServer instance
@@ -175,12 +175,12 @@ ribbons require the player camera_path Camera3D or, failing that, the active
 viewport Camera3D. The debug player uses the viewport camera. History is shared
 by draws of the same source within a scope, but never between root and child
 instances; backwards time clears it.
-The native renderer exposes resetFlexibleHistories() for hosts implementing
+The native renderer exposes resetRibbonHistories() for hosts implementing
 explicit discontinuous seeks. Normal player/debug advances are nonnegative;
 no public forward-seek API is provided here. Rendering failures are reported
 and hide the affected scope instead of leaving a stale ribbon visible.
 Visibility, owner transform and world scenario are synchronized to its owned
-RenderingServer instance. The playback Node3D scopes are retained; Flexible
+RenderingServer instance. The playback Node3D scopes are retained; Ribbon
 Plane adds no scene-tree Node.
 Geometry and byte buffers are reserved once per effect instance and stay
 bounded by the descriptor's list (up to 64 points) or history capacity (up to
@@ -453,18 +453,18 @@ material binding admission, root/child direct instance counts and no per-draw
 scene-tree render Nodes; use a graphics-enabled project to assess actual
 surface and uniform output.
 
-Flexible Plane dynamic-mesh smoke:
+Ribbon dynamic-mesh smoke:
 
 1. Generate `spawnable.adapter.lfxp` as described in the root/child
    ModelDraw regression above.
-2. Create an isolated synthetic Flexible Plane package:
-   pwsh -File Runtime\Integrations\Godot\Tests\CreateFlexiblePlaneSmokeFixture.ps1 `
+2. Create an isolated synthetic Ribbon package:
+   pwsh -File Runtime\Integrations\Godot\Tests\CreateRibbonSmokeFixture.ps1 `
      -BasePackage C:\LibraBuild\Fixtures\spawnable.adapter.lfxp `
-     -OutputPackage C:\LibraBuild\Smoke\flexible-plane.lfxp
-   Copy `Tests\flexible_plane_render_submission_smoke.gd` to the same scratch
+     -OutputPackage C:\LibraBuild\Smoke\ribbon.lfxp
+   Copy `Tests\ribbon_render_submission_smoke.gd` to the same scratch
    Godot project.
 3. Run Godot 4.7.2 with:
-   --headless --path C:\LibraBuild\Smoke --script res://flexible_plane_render_submission_smoke.gd --quit-after 120
+   --headless --path C:\LibraBuild\Smoke --script res://ribbon_render_submission_smoke.gd --quit-after 120
    This checks direct-instance admission, a first dynamic ArrayMesh surface,
    and a second in-place vertex/attribute/index update. It does not assert
    pixels or camera-facing/history behavior.
@@ -521,7 +521,7 @@ with Godot 4.7.2's console executable in an isolated scratch project. The CPU
 fixture reported one direct instance, one CPU batch, two uploads, six active
 records, eight submitted capacity records and 512 submitted bytes.
 
-An earlier Flexible Plane fixture mistakenly replaced a child template rather
+An earlier Ribbon fixture mistakenly replaced a child template rather
 than the root; the earlier headless result did not verify plane updates.
 The corrected fixture targets the root and the headless test now requires two
 actual plane surface updates. Real graphics checks with the Windows OpenGL
@@ -543,9 +543,9 @@ its direct baseline. The headless determinant check additionally covers zero
 determinants, mixed batches, draw-local scale and double reflections.
 
 To run `Tests\real_graphics_render_smoke.gd`, supply the CPU fixture,
-`adapter.lfxp` and IDs, a root `flexible-plane.lfxp` generated as above,
+`adapter.lfxp` and IDs, a root `ribbon.lfxp` generated as above,
 `opaque-batch.lfxp` generated by `Tests\CreateOpaqueBatchSmokeFixture.ps1`,
-and `camera-failure-plane.lfxp` generated by the Flexible Plane helper with
+and `camera-failure-plane.lfxp` generated by the Ribbon helper with
 `-CameraFacing -IncludeModel`. Set absolute `LIBERAFX_PIXEL_ARTIFACTS`,
 APPDATA, LOCALAPPDATA and LIBERAFX_DATA_ROOT to isolated directories; use a
 real display and graphics renderer, not --headless. The failure test
@@ -584,7 +584,7 @@ density/depth and temperature. VelocityOutput/DensityOutput are typed views
 of FieldOutput, without copies. Storage is 144 bytes/cell before overhead.
 
 The optional `generatedDrawBindings` field connects same-scope fluid outputs to ordinary
-Sprite/Flexible Plane main textures (ColorOutput only) or explicitly bound
+Sprite/Ribbon main textures (ColorOutput only) or explicitly bound
 material texture parameters. The compiled builtin:generated-texture marker
 requires an executable producer reference. It is not an engine asset fallback.
 Each instance resolves its own output; prepared definitions do not retain a

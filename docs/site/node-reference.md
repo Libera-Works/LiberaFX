@@ -12,7 +12,7 @@ See the [graph glossary](glossary.md#graphs) for pins, types, and defaults.
 
 See [scalar math recipes](scalar-math-nodes.md) for the ten new operations and examples. These require the updated runtime/SDK.
 
-See [CPU particles](cpu-particles.md) and [Flexible Plane Draw](flexible-plane-draw.md) for their dedicated workflows and support boundaries.
+See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for their dedicated workflows and support boundaries.
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
@@ -51,7 +51,7 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
   - [Host transforms (2)](#family-11)
 - [Rendering and particles](#category-visuals)
   - [Rendering (8)](#family-14)
-  - [Ribbon (2)](#family-group-flexible-plane)
+  - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (15)](#family-group-emitters)
   - [CPU Particles (56)](#family-group-cpu-particles)
   - [GPU (3)](#family-2)
@@ -2319,12 +2319,12 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Material schema `materialSchema` (`string`): `"[]"`
 
-<span id="node-flexibleplanedraw"></span>
+<span id="node-ribbondraw"></span>
 #### Ribbon Draw
 
-`FlexiblePlaneDraw` — Draws a textured ribbon from a connected point list or position history, with width, tint, facing, single/cross and UV controls.
+`RibbonDraw` — Draws a textured ribbon from a connected point list or position history, with width, tint, facing, single/cross and UV controls.
 
-- **Inputs:** Points `points`: `FlexiblePlanePoints`, Procedural Material `proceduralMaterial`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`
+- **Inputs:** Points `points`: `RibbonPoints`, Procedural Material `proceduralMaterial`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`
 - **Outputs:** Implicit definition port: `RenderInstance`
 - **Settings and defaults:**
   - Texture `assetPath` (`string`): `""`
@@ -2409,16 +2409,16 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
   - Billboard `billboard` (`bool`): `true`
   - Sprite animation data `spriteData` (`spriteData`): `{}`
 
-<span id="family-group-flexible-plane"></span>
+<span id="family-group-ribbon"></span>
 ### Ribbon
 
-<span id="node-flexibleplanepointhistory"></span>
+<span id="node-ribbonpointhistory"></span>
 #### Ribbon Point History
 
-`FlexiblePlanePointHistory` — Samples position, width and color over time to provide a capacity- and age-bounded trail to a Ribbon Draw.
+`RibbonPointHistory` — Samples position, width and color over time to provide a capacity- and age-bounded trail to a Ribbon Draw.
 
 - **Inputs:** Position `position`: `FloatX3`, Width `width`: `Float`, Color `color`: `FloatX4`
-- **Outputs:** Implicit definition port: `FlexiblePlanePoints`
+- **Outputs:** Implicit definition port: `RibbonPoints`
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Width `width` (`float`): `1`
@@ -2426,13 +2426,13 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
   - Capacity `capacity` (`int`): `64`
   - Maximum age (seconds) `maxAge` (`float`): `1`
 
-<span id="node-flexibleplanepointlist"></span>
+<span id="node-ribbonpointlist"></span>
 #### Ribbon Point List
 
-`FlexiblePlanePointList` — Provides an ordered list of positions for a Ribbon Draw; add or remove Position pins (2-64) on the node or inspector to connect them dynamically.
+`RibbonPointList` — Provides an ordered list of positions for a Ribbon Draw; add or remove Position pins (2-64) on the node or inspector to connect them dynamically.
 
 - **Inputs:** Position 0–63 `position0..63`: `FloatX3` (dynamic 2–64, default 2)
-- **Outputs:** Implicit definition port: `FlexiblePlanePoints`
+- **Outputs:** Implicit definition port: `RibbonPoints`
 
 <span id="family-group-emitters"></span>
 ### Emitters

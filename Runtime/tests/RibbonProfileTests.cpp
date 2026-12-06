@@ -13,7 +13,7 @@ namespace {
 using namespace liberafx;
 using namespace liberafx::topology;
 
-auto point(float x, float width, float color = 1) -> LibraFlexiblePoint
+auto point(float x, float width, float color = 1) -> LibraRibbonPoint
 {
     return {x, 0, 0, width, color, color, color, color};
 }
@@ -22,10 +22,10 @@ auto close(double a, double b) -> bool { return std::abs(a - b) < 1e-5; }
 
 void linearDistanceAndBranches()
 {
-    auto points = std::array<LibraFlexiblePoint, 3>{point(0, 2, 0), point(1, 4, .5f), point(4, 8, 1)};
+    auto points = std::array<LibraRibbonPoint, 3>{point(0, 2, 0), point(1, 4, .5f), point(4, 8, 1)};
     auto keys = std::array<RibbonProfileKey, 2>{};
     keys[0].value = 1; keys[1].distance = 1; keys[1].value = 3;
-    auto output = std::array<LibraFlexiblePoint, 16>{};
+    auto output = std::array<LibraRibbonPoint, 16>{};
     auto written = std::size_t{};
     auto diagnostic = RibbonProfileDiagnostic{};
     auto options = RibbonProfileSampling{1, .25, 0};
@@ -38,7 +38,7 @@ void linearDistanceAndBranches()
     assert(close(output[2].r, 2.0 / 3.0) && close(output[4].width, 24));
 
     // Two branch paths are prepared independently, including shared junction.
-    auto branch = std::array<LibraFlexiblePoint, 2>{points[1], point(7, 2)};
+    auto branch = std::array<LibraRibbonPoint, 2>{points[1], point(7, 2)};
     assert(prepareRibbonProfile(branch.data(), branch.size(), {keys.data(), keys.size()},
         options, output.data(), output.size(), written, diagnostic) == Result::Ok);
     assert(written == 5 && close(output[0].width, 4) && close(output[4].width, 6));
@@ -52,13 +52,13 @@ void linearDistanceAndBranches()
 
 void explicitWidthWave()
 {
-    auto points = std::array<LibraFlexiblePoint, 2>{point(0, 2, .25f), point(4, 2, .75f)};
+    auto points = std::array<LibraRibbonPoint, 2>{point(0, 2, .25f), point(4, 2, .75f)};
     auto key = RibbonProfileKey{};
     key.value = 2;
     auto profile = RibbonProfile{&key, 1};
     auto sampling = RibbonProfileSampling{1, 1.0 / 16.0, 0};
     auto wave = RibbonWidthWave{1, 1, 1, 0};
-    auto output = std::array<LibraFlexiblePoint, 17>{};
+    auto output = std::array<LibraRibbonPoint, 17>{};
     auto frozen = output;
     auto written = std::size_t{};
     auto diagnostic = RibbonProfileDiagnostic{};
@@ -121,13 +121,13 @@ void explicitWidthWave()
 
 void curveInterpolation()
 {
-    auto points = std::array<LibraFlexiblePoint, 2>{point(0, 1), point(1, 1)};
+    auto points = std::array<LibraRibbonPoint, 2>{point(0, 1), point(1, 1)};
     auto keys = std::array<RibbonProfileKey, 3>{};
     keys[0].distance = 0; keys[0].value = 1;
     keys[0].interpolation = RibbonProfileInterpolation::Constant;
     keys[1].distance = .5; keys[1].value = 3;
     keys[2].distance = 1; keys[2].value = 5;
-    auto output = std::array<LibraFlexiblePoint, 101>{};
+    auto output = std::array<LibraRibbonPoint, 101>{};
     auto written = std::size_t{};
     auto diagnostic = RibbonProfileDiagnostic{};
     auto options = RibbonProfileSampling{4, 1, 0};
@@ -157,7 +157,7 @@ void curveInterpolation()
     // At u=.25, weighted Bezier x=.184375 and y=1.465625; this
     // asymmetrical case also exercises inversion instead of the midpoint.
     keys[1].inWeight = .4;
-    auto asymmetric = std::array<LibraFlexiblePoint, 3>{
+    auto asymmetric = std::array<LibraRibbonPoint, 3>{
         point(0, 1), point(.184375f, 1), point(1, 1)};
     auto coarse = RibbonProfileSampling{1, 1, 0};
     assert(prepareRibbonProfile(asymmetric.data(), asymmetric.size(), profile, coarse,
@@ -180,14 +180,14 @@ void constantInternalKeyBoundary()
     keys[1].distance = .5; keys[1].value = 3;
     keys[1].interpolation = RibbonProfileInterpolation::Constant;
     keys[2].distance = 1; keys[2].value = 5;
-    auto output = std::array<LibraFlexiblePoint, 3>{};
+    auto output = std::array<LibraRibbonPoint, 3>{};
     auto written = std::size_t{};
     auto diagnostic = RibbonProfileDiagnostic{};
     auto before = std::nextafter(.5f, 0.0f);
     auto after = std::nextafter(.5f, 1.0f);
     for (auto sample : {before, .5f, after})
     {
-        auto points = std::array<LibraFlexiblePoint, 3>{
+        auto points = std::array<LibraRibbonPoint, 3>{
             point(0, 1), point(sample, 1), point(1, 1)};
         assert(prepareRibbonProfile(points.data(), points.size(), {keys.data(), keys.size()},
             {1, 1, 0}, output.data(), output.size(), written, diagnostic) == Result::Ok);
@@ -198,15 +198,15 @@ void constantInternalKeyBoundary()
 
 void invalidInputsAndThresholds()
 {
-    auto points = std::array<LibraFlexiblePoint, 2>{point(0, 1), point(1, 1)};
+    auto points = std::array<LibraRibbonPoint, 2>{point(0, 1), point(1, 1)};
     auto key = RibbonProfileKey{};
     auto profile = RibbonProfile{&key, 1};
     auto sampling = RibbonProfileSampling{};
-    auto output = std::array<LibraFlexiblePoint, 2>{};
+    auto output = std::array<LibraRibbonPoint, 2>{};
     auto written = std::size_t{};
     auto diagnostic = RibbonProfileDiagnostic{};
-    auto run = [&](const LibraFlexiblePoint* input, std::size_t count,
-        RibbonProfile p, RibbonProfileSampling s, LibraFlexiblePoint* out, std::size_t capacity) {
+    auto run = [&](const LibraRibbonPoint* input, std::size_t count,
+        RibbonProfile p, RibbonProfileSampling s, LibraRibbonPoint* out, std::size_t capacity) {
         written = 999;
         diagnostic = RibbonProfileDiagnostic::Sample;
         return prepareRibbonProfile(input, count, p, s, out, capacity, written, diagnostic);
@@ -220,7 +220,7 @@ void invalidInputsAndThresholds()
 
     assert(run(nullptr, 2, profile, sampling, output.data(), output.size()) == Result::InvalidArgument && written == 0);
     assert(run(points.data(), 1, profile, sampling, output.data(), output.size()) == Result::InvalidArgument && written == 0);
-    assert(run(points.data(), LIBRA_FLEXIBLE_MAX_POINTS + 1, profile, sampling,
+    assert(run(points.data(), LIBRA_RIBBON_MAX_POINTS + 1, profile, sampling,
         output.data(), output.size()) == Result::InvalidArgument &&
         diagnostic == RibbonProfileDiagnostic::TooManyPoints && written == 0);
     assert(run(points.data(), points.size(), profile, sampling, nullptr, 1) == Result::InvalidArgument && written == 0);
@@ -276,17 +276,17 @@ void invalidInputsAndThresholds()
 
 void narrowProfileAndBoundaries()
 {
-    auto points = std::array<LibraFlexiblePoint, 2>{point(0, 2), point(1, 2)};
+    auto points = std::array<LibraRibbonPoint, 2>{point(0, 2), point(1, 2)};
     auto keys = std::array<RibbonProfileKey, 4>{};
     keys[0].distance = 0; keys[0].value = 0;
     keys[1].distance = .10; keys[1].value = 0;
     keys[2].distance = .11; keys[2].value = 1;
     keys[3].distance = .12; keys[3].value = 0;
-    auto output = std::array<LibraFlexiblePoint, 101>{};
+    auto output = std::array<LibraRibbonPoint, 101>{};
     auto written = std::size_t{};
     auto diagnostic = RibbonProfileDiagnostic{};
     auto options = RibbonProfileSampling{1, .01, 0};
-    auto run = [&](LibraFlexiblePoint* out, std::size_t capacity) {
+    auto run = [&](LibraRibbonPoint* out, std::size_t capacity) {
         return prepareRibbonProfile(points.data(), points.size(), {keys.data(), keys.size()},
             options, out, capacity, written, diagnostic);
     };
@@ -297,7 +297,7 @@ void narrowProfileAndBoundaries()
     assert(run(nullptr, 0) == Result::InsufficientWork && written == 101);
     options.maxNormalizedStep = 1;
     assert(run(points.data(), points.size()) == Result::InvalidArgument && written == 0);
-    assert(run(reinterpret_cast<LibraFlexiblePoint*>(keys.data()), 1) == Result::InvalidArgument &&
+    assert(run(reinterpret_cast<LibraRibbonPoint*>(keys.data()), 1) == Result::InvalidArgument &&
         written == 0);
     options.minimumSegmentsPerEdge = 4096;
     assert(run(output.data(), output.size()) == Result::InvalidArgument &&
@@ -327,10 +327,10 @@ void narrowProfileAndBoundaries()
 
 void limitsAndOverflow()
 {
-    auto points = std::array<LibraFlexiblePoint, 2>{point(0, 1), point(8190, 1)};
+    auto points = std::array<LibraRibbonPoint, 2>{point(0, 1), point(8190, 1)};
     auto key = RibbonProfileKey{};
     auto options = RibbonProfileSampling{4095, 1, 0};
-    auto output = std::vector<LibraFlexiblePoint>(4096);
+    auto output = std::vector<LibraRibbonPoint>(4096);
     auto written = std::size_t{};
     auto diagnostic = RibbonProfileDiagnostic{};
     assert(prepareRibbonProfile(points.data(), points.size(), {&key, 1}, options,

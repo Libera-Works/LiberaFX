@@ -519,21 +519,21 @@ auto CpuRibbonCpuConsumer::forceScopeReserved(std::uint64_t ticket, const Spawna
 }
 
 auto CpuRibbonCpuConsumer::prepareFrame(std::uint64_t ticket, const std::uint8_t systemId[16], double width,
-    const LibraFlexiblePlaneOptions& options, RibbonMode mode, const DrawCommand& draw,
+    const LibraRibbonOptions& options, RibbonMode mode, const DrawCommand& draw,
     CpuRibbonCpuSink copy, void* context) noexcept -> Result
 {
     return prepareFrameImpl(ticket, systemId, width, options, mode, nullptr, {}, nullptr, draw, copy, context);
 }
 
 auto CpuRibbonCpuConsumer::prepareFrame(std::uint64_t ticket, const std::uint8_t systemId[16], double width,
-    const LibraFlexiblePlaneOptions& options, RibbonMode mode, RibbonProfile profile,
+    const LibraRibbonOptions& options, RibbonMode mode, RibbonProfile profile,
     RibbonProfileSampling sampling, const DrawCommand& draw, CpuRibbonCpuSink copy, void* context) noexcept -> Result
 {
     return prepareFrameImpl(ticket, systemId, width, options, mode, &profile, sampling, nullptr, draw, copy, context);
 }
 
 auto CpuRibbonCpuConsumer::prepareFrame(std::uint64_t ticket, const std::uint8_t systemId[16], double width,
-    const LibraFlexiblePlaneOptions& options, RibbonMode mode, RibbonProfile profile,
+    const LibraRibbonOptions& options, RibbonMode mode, RibbonProfile profile,
     RibbonProfileSampling sampling, RibbonWidthWave wave, const DrawCommand& draw,
     CpuRibbonCpuSink copy, void* context) noexcept -> Result
 {
@@ -541,7 +541,7 @@ auto CpuRibbonCpuConsumer::prepareFrame(std::uint64_t ticket, const std::uint8_t
 }
 
 auto CpuRibbonCpuConsumer::prepareFrameImpl(std::uint64_t ticket, const std::uint8_t systemId[16], double width,
-    const LibraFlexiblePlaneOptions& options, RibbonMode mode, const RibbonProfile* profile,
+    const LibraRibbonOptions& options, RibbonMode mode, const RibbonProfile* profile,
     RibbonProfileSampling sampling, const RibbonWidthWave* wave, const DrawCommand& draw,
     CpuRibbonCpuSink copy, void* context) noexcept -> Result
 {
@@ -1519,7 +1519,7 @@ auto CpuRibbonCpuConsumer::copyStreams(SpawnableCpuTopologyStream* output, std::
 }
 
 auto CpuRibbonCpuConsumer::update(const SpawnableCpuTopologyStream& stream, double width,
-    const LibraFlexiblePlaneOptions& options, RibbonMode mode) noexcept -> Result
+    const LibraRibbonOptions& options, RibbonMode mode) noexcept -> Result
 {
     auto keepAlive = weak_from_this().lock();
     if (!keepAlive || !available())
@@ -1536,7 +1536,7 @@ auto CpuRibbonCpuConsumer::update(const SpawnableCpuTopologyStream& stream, doub
 }
 
 auto CpuRibbonCpuConsumer::update(const SpawnableCpuTopologyStream& stream, double width,
-    const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+    const LibraRibbonOptions& options, RibbonMode mode,
     RibbonProfile profile, RibbonProfileSampling sampling) noexcept -> Result
 {
     auto keepAlive = weak_from_this().lock();
@@ -1554,7 +1554,7 @@ auto CpuRibbonCpuConsumer::update(const SpawnableCpuTopologyStream& stream, doub
 }
 
 auto CpuRibbonCpuConsumer::update(const SpawnableCpuTopologyStream& stream, double width,
-    const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+    const LibraRibbonOptions& options, RibbonMode mode,
     RibbonProfile profile, RibbonProfileSampling sampling, RibbonWidthWave wave) noexcept -> Result
 {
     auto keepAlive = weak_from_this().lock();
@@ -1660,7 +1660,7 @@ auto CpuRibbonCpuConsumer::appendPacket(void* context, const CpuRibbonPacket& pa
 }
 
 auto CpuRibbonCpuConsumer::prepareChildScopes(const std::uint8_t systemId[16], double width,
-    const LibraFlexiblePlaneOptions& options, RibbonMode mode, const RibbonProfile* profile,
+    const LibraRibbonOptions& options, RibbonMode mode, const RibbonProfile* profile,
     RibbonProfileSampling sampling, const RibbonWidthWave* wave,
     const SpawnableCpuTopologyStream* streams, std::size_t count,
     const DrawCommand& draw, CpuRibbonCpuSink copy, void* context, CpuRibbonCpuStamp& stamp) noexcept -> Result

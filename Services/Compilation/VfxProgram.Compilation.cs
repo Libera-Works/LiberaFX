@@ -120,7 +120,7 @@ public sealed partial class VfxProgram
         var nodes = Flatten(graph)
             .Where(node => node.Kind != GraphNodeKind.Comment && node.Kind != GraphNodeKind.GraphGroup &&
                 !GpuParticleEditorService.IsGpu(node.Kind) &&
-                !FlexiblePlaneDrawSchema.IsMetadata(node.Kind) &&
+                !RibbonDrawSchema.IsMetadata(node.Kind) &&
                 !ProceduralResourceSchema.IsMetadata(node.Kind) &&
                 GraphNodeDefinition.Find(node.Kind)?.TypeName != "EngineMaterial" &&
                 !RenderProgramBindings.IsRenderNode(node.Kind))

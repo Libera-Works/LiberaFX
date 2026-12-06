@@ -5,7 +5,7 @@
 
 namespace LibraProcedural
 {
-static bool Id(const FString& text, liberafx::flexible_adapter::Id& output)
+static bool Id(const FString& text, liberafx::ribbon_adapter::Id& output)
 {
     auto id = FGuid{};
     if (!FGuid::ParseExact(text, EGuidFormats::DigitsWithHyphens, id) || !id.IsValid())
@@ -85,7 +85,7 @@ bool Prepare(const TSharedPtr<FJsonObject>& config, TSharedPtr<FLibraProceduralD
     for (const auto& value : *resources)
     {
         const auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-        auto id = FString{}, encoded = FString{}, kind = FString{}; auto guid = liberafx::flexible_adapter::Id{};
+        auto id = FString{}, encoded = FString{}, kind = FString{}; auto guid = liberafx::ribbon_adapter::Id{};
         auto bytes = TArray<uint8>{}; auto resource = FLibraProceduralResourceDefinition{};
         if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !Id(id, guid) ||
             definition->Resources.contains(id) || !object->TryGetStringField(TEXT("definition"), encoded) || encoded.Len() > 5500 ||

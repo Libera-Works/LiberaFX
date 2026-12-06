@@ -145,7 +145,7 @@ Compiler/editor sources are not runtime dependencies.
 
 New exports have two user-facing files: the editable `.lfxproj` source and the compiled `.lfxp` package. `.lfxp` is the single compiled format for production playback and Live Preview, including graphs without children. Internal instruction blobs are implementation details inside the package, not standalone files or a second preview format. Use editor, converter and SDK builds from the same source revision; the published 2026.11.8 binaries do not support this unified package path.
 The [2026.11.22 Preview](https://github.com/Libra-Works/LibraFX/releases/tag/v2026.11.22)
-includes the unified exports and the CPU particle, Flexible Plane and Quaternion/
+includes the unified exports and the CPU particle, Ribbon and Quaternion/
 Random additions. Later renderer and authoring changes in source are not
 retroactive updates to those archives.
 The current source revision includes those renderer/authoring changes, four 2D
@@ -178,7 +178,7 @@ Nested Spawnables or template CPU programs use container 5/package 13.
 Root-only CPU particles use container 4/package 12; effects without CPU or
 nested ownership retain container 3/package 11. The source compatibility
 manifest's package ceiling must match the SDK revision being installed; it does
-not update older downloaded archives. CPU particles, Flexible Plane and Quaternion/
+not update older downloaded archives. CPU particles, Ribbon and Quaternion/
 Random additions have compiler/native regression coverage, but still require
 engine acceptance by integrators. Build results do not establish rendered
 pixels; the bilingual feature guides describe these verification boundaries.
@@ -445,7 +445,7 @@ been verified.
 
 The renderer migration after 2026.11.22 is not contained in that Preview's
 downloaded SDKs. The matching Preview update moves ordinary Draw, CPU Sprite and
-FlexiblePlane to direct Unity Graphics submissions, Unreal native
+Ribbon to direct Unity Graphics submissions, Unreal native
 primitive/proxy descriptors, and Godot RenderingServer Mesh/MultiMesh RIDs.
 Whole-effect playback entry points and engine-native assets remain; portable
 Core and the bytecode/package formats are unchanged by this renderer migration.

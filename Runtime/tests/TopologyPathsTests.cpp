@@ -1,7 +1,7 @@
 #include "liberafx/LbTopologyPaths.h"
 #include "liberafx/LbTopologyRibbon.h"
 #include "liberafx/LbTopologySequential.h"
-#include "liberafx/LbFlexiblePlaneDraw.h"
+#include "liberafx/LbRibbonDraw.h"
 #include "../Core/LbRibbonCountsInternal.h"
 #include <algorithm>
 #include <array>
@@ -55,14 +55,14 @@ struct Fixture {
 
 struct RibbonFixture {
     Fixture paths{};
-    std::array<LibraFlexiblePoint, 8> points{};
+    std::array<LibraRibbonPoint, 8> points{};
     std::array<RibbonPath, 16> ranges{};
     std::array<LibraSpriteVertex, 256> vertices{};
     std::array<std::uint32_t, 512> indices{};
     RibbonCounts counts{};
     RibbonDiagnostic diagnostic = RibbonDiagnostic::None;
     PathDiagnostic pathDiagnostic = PathDiagnostic::None;
-    std::array<LibraFlexiblePoint, 32> prepared{};
+    std::array<LibraRibbonPoint, 32> prepared{};
     RibbonProfileDiagnostic profileDiagnostic = RibbonProfileDiagnostic::None;
 
     auto work() -> RibbonWork
@@ -78,21 +78,21 @@ struct RibbonFixture {
     }
 
     auto run(View view, const RibbonStyle* styles, std::size_t count,
-        const LibraFlexiblePlaneOptions& options) -> Result
+        const LibraRibbonOptions& options) -> Result
     {
         return buildRibbon(view, 7, styles, count, options, work(), output(),
             counts, diagnostic, pathDiagnostic);
     }
 
     auto run(View view, const RibbonStyle* styles, std::size_t count,
-        const LibraFlexiblePlaneOptions& options, RibbonMode mode) -> Result
+        const LibraRibbonOptions& options, RibbonMode mode) -> Result
     {
         return buildRibbon(view, 7, styles, count, options, work(), output(),
             counts, diagnostic, pathDiagnostic, mode);
     }
 
     auto run(View view, const RibbonStyle* styles, std::size_t count,
-        const LibraFlexiblePlaneOptions& options, RibbonMode mode, RibbonProfileWork profileWork) -> Result
+        const LibraRibbonOptions& options, RibbonMode mode, RibbonProfileWork profileWork) -> Result
     {
         return buildRibbon(view, 7, styles, count, options, work(), output(),
             counts, diagnostic, pathDiagnostic, mode, profileWork, profileDiagnostic);
@@ -130,8 +130,8 @@ void branchesAndBreaks()
     assert(f.paths[1].offset == 2 && f.paths[1].count == 3);
     assert(f.paths[2].offset == 5 && f.paths[2].count == 3);
     assert(f.paths[3].offset == 8 && f.paths[3].count == 2);
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
-    auto points = std::array<LibraFlexiblePoint, 3>{};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto points = std::array<LibraRibbonPoint, 3>{};
     auto vertices = std::array<LibraSpriteVertex, 6>{};
     auto triangles = std::array<std::uint32_t, 12>{};
     for (auto i = std::size_t{}; i < f.pathCount; ++i)
@@ -142,8 +142,8 @@ void branchesAndBreaks()
             points[j] = {static_cast<float>(nodes[f.indices[path.offset + j]].position[0]),
                 0, 0, 1, 1, 1, 1, 1};
         }
-        auto counts = LibraFlexiblePlaneCounts{};
-        assert(libra_flexible_plane_generate(points.data(), static_cast<std::uint32_t>(path.count),
+        auto counts = LibraRibbonCounts{};
+        assert(libra_ribbon_generate(points.data(), static_cast<std::uint32_t>(path.count),
             &options, vertices.data(), static_cast<std::uint32_t>(vertices.size()), triangles.data(),
             static_cast<std::uint32_t>(triangles.size()), &counts) == LIBRA_OK);
         assert(counts.vertices == path.count * 2 && vertices[0].u == 0 &&
@@ -228,7 +228,7 @@ void ribbonGeometry()
         styles[i].color[0] = static_cast<double>(i) / 4;
     }
     auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto f = RibbonFixture{};
     assert(f.run(view, styles.data(), styles.size(), options) == Result::Ok);
     assert(f.counts.paths == 3 && f.counts.vertices == 12 && f.counts.indices == 18);
@@ -273,7 +273,7 @@ void ribbonGeometry()
     edges[0].directed = true;
     options.repeatLength = 0;
     assert(f.run(view, styles.data(), styles.size(), options) == Result::InvalidArgument &&
-        f.diagnostic == RibbonDiagnostic::FlexiblePlane);
+        f.diagnostic == RibbonDiagnostic::Ribbon);
 }
 
 void crossRibbonGeometry()
@@ -294,7 +294,7 @@ void crossRibbonGeometry()
         }
     }
     auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto f = RibbonFixture{};
     auto single = RibbonFixture{};
     assert(single.run(view, styles.data(), styles.size(), options) == Result::Ok);
@@ -424,7 +424,7 @@ void crossRibbonBoundaries()
     auto styles = std::array<RibbonStyle, 2>{};
     styles[0].ref = nodes[0].ref; styles[1].ref = nodes[1].ref;
     auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto f = RibbonFixture{};
     auto output = f.output();
     output.pathCapacity = 1; output.vertexCapacity = 8; output.indexCapacity = 12;
@@ -466,7 +466,7 @@ void crossRibbonBoundaries()
     nodes[1].position[0] = 1;
     options.uvMode = 1; options.repeatLength = 0;
     assert(call(output, RibbonMode::Cross) == Result::InvalidArgument &&
-        f.diagnostic == RibbonDiagnostic::FlexiblePlane);
+        f.diagnostic == RibbonDiagnostic::Ribbon);
     options.uvMode = 0; options.repeatLength = 1;
 
     // Only the rotated strip overflows: the original width direction is Z.
@@ -492,7 +492,7 @@ void waveRibbonGeometry()
     }
     auto key = RibbonProfileKey{};
     auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto baseline = RibbonFixture{};
     auto animated = RibbonFixture{};
     auto sampling = RibbonProfileSampling{1, 1.0 / 16.0, 0};
@@ -553,7 +553,7 @@ void profiledRibbonGeometry()
     work.pointCapacity = 3; // longest input path, not sum of path points
     auto profileWork = RibbonProfileWork{{keys.data(), keys.size()}, {2, 1, 0}, f.prepared.data(), 5};
     auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     for (auto mode : {RibbonMode::Single, RibbonMode::Cross})
     {
         for (auto uvMode = 0u; uvMode < 2; ++uvMode)
@@ -646,7 +646,7 @@ void profiledRibbonFailures()
     keys[1].distance = 1; keys[1].value = 2;
     auto f = RibbonFixture{};
     auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto work = f.work();
     auto output = f.output();
     auto profileWork = RibbonProfileWork{{keys.data(), keys.size()}, {2, 1, 0}, f.prepared.data(), 3};
@@ -722,7 +722,7 @@ void profiledRibbonFailures()
     styles[2].width = styles[3].width = FLT_MAX;
     options.upX = 1; options.upY = 0;
     assert(call(work, output, profileWork) == Result::ArithmeticOverflow &&
-        f.diagnostic == RibbonDiagnostic::FlexiblePlane); expect(Result::ArithmeticOverflow);
+        f.diagnostic == RibbonDiagnostic::Ribbon); expect(Result::ArithmeticOverflow);
     keys[1].value = 2;
     nodes[2].position[0] = 2; nodes[3].position[0] = 3; nodes[3].position[1] = 0;
     styles[2].width = styles[3].width = 1;
@@ -741,7 +741,7 @@ void profiledRibbonFailures()
     nodes[3].position[0] = 3;
     options.uvMode = 1; options.repeatLength = 0;
     assert(call(work, output, profileWork) == Result::InvalidArgument &&
-        f.diagnostic == RibbonDiagnostic::FlexiblePlane); expect(Result::InvalidArgument);
+        f.diagnostic == RibbonDiagnostic::Ribbon); expect(Result::InvalidArgument);
     options.uvMode = 0; options.repeatLength = 1;
     edges[0].directed = false;
     assert(call(work, output, profileWork) == Result::InvalidArgument &&
@@ -774,7 +774,7 @@ void profiledRibbonIdentityAndZero()
         styles[i].color[2] = static_cast<double>(i) / 4;
     }
     auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
-    auto options = LibraFlexiblePlaneOptions{1, 1, 0, 1, 0, 0, 2, 4, 2};
+    auto options = LibraRibbonOptions{1, 1, 0, 1, 0, 0, 2, 4, 2};
     auto legacy = RibbonFixture{};
     auto f = RibbonFixture{};
     auto key = RibbonProfileKey{};
@@ -826,7 +826,7 @@ void profiledRibbonNonuniformDistance()
     auto keys = std::array<RibbonProfileKey, 2>{};
     keys[1].distance = 1; keys[1].value = 2;
     auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 2};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 2};
     auto f = RibbonFixture{};
     auto profileWork = RibbonProfileWork{{keys.data(), keys.size()}, {1, .25, 0}, f.prepared.data(), 5};
     auto expectedWidth = std::array<double, 5>{2, 5, 8, 35.0 / 3.0, 16};
@@ -869,13 +869,13 @@ void profiledRibbonPointLimit()
     styles[0].ref = nodes[0].ref; styles[1].ref = nodes[1].ref;
     auto f = RibbonFixture{};
     auto key = RibbonProfileKey{};
-    auto prepared = std::vector<LibraFlexiblePoint>(4096);
+    auto prepared = std::vector<LibraRibbonPoint>(4096);
     auto vertices = std::vector<LibraSpriteVertex>(4096 * 4);
     auto indices = std::vector<std::uint32_t>(4095 * 12);
     auto range = RibbonPath{};
     auto output = RibbonOutput{&range, 1, vertices.data(), vertices.size(), indices.data(), indices.size()};
     auto profileWork = RibbonProfileWork{{&key, 1}, {4095, 1, 0}, prepared.data(), prepared.size()};
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
     auto required = std::size_t{};
     for (auto mode : {RibbonMode::Single, RibbonMode::Cross})
@@ -929,7 +929,7 @@ void profiledRibbonScratchSizing()
     auto key = RibbonProfileKey{};
     auto profileWork = RibbonProfileWork{{&key, 1}, {2, 1, 0}, nullptr, 0};
     auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto required = std::size_t{};
     auto call = [&](RibbonWork work, RibbonOutput output) {
         required = 99;
@@ -1017,7 +1017,7 @@ void ribbonSurvivorsDoNotReconnect()
     {
         styles[i].ref = live[i].ref;
     }
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto fixture = RibbonFixture{};
     assert(fixture.run(second.view, styles.data(), styles.size(), options) == Result::Ok);
     assert(fixture.counts.paths == 2 && fixture.counts.vertices == 10 &&
@@ -1038,9 +1038,9 @@ void ribbonSurvivorsDoNotReconnect()
 
 void ribbonBoundaryCases()
 {
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto counts = RibbonCounts{99, 99, 99};
-    auto diagnostic = RibbonDiagnostic::FlexiblePlane;
+    auto diagnostic = RibbonDiagnostic::Ribbon;
     auto pathDiagnostic = PathDiagnostic::Cycle;
     assert(buildRibbon({}, 7, nullptr, 0, options, {}, {}, counts, diagnostic,
         pathDiagnostic) == Result::Ok);
@@ -1107,7 +1107,7 @@ void ribbonBoundaryCases()
     assert(f.counts.paths == 0 && f.counts.vertices == 0 && f.counts.indices == 0);
 }
 
-void flexiblePlaneBoundary()
+void ribbonBoundary()
 {
     // No implicit collapse in topology: consumer explicitly chooses the
     // existing plane's collapse and per-path UV behavior.
@@ -1116,24 +1116,24 @@ void flexiblePlaneBoundary()
     auto f = Fixture{};
     assert(f.run({nodes.data(), nodes.size(), edges.data(), edges.size()}) == Result::Ok);
     assert(f.pathCount == 1 && f.paths[0].count == 3);
-    auto points = std::array<LibraFlexiblePoint, 3>{};
+    auto points = std::array<LibraRibbonPoint, 3>{};
     for (auto i = std::size_t{}; i < points.size(); ++i)
     {
         points[i] = {static_cast<float>(nodes[f.indices[i]].position[0]), 0, 0, 1, 1, 1, 1, 1};
     }
-    auto options = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto options = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto vertices = std::array<LibraSpriteVertex, 4>{};
     auto triangles = std::array<std::uint32_t, 6>{};
-    auto counts = LibraFlexiblePlaneCounts{};
-    assert(libra_flexible_plane_generate(points.data(), 3, &options, vertices.data(), 4,
+    auto counts = LibraRibbonCounts{};
+    assert(libra_ribbon_generate(points.data(), 3, &options, vertices.data(), 4,
         triangles.data(), 6, &counts) == LIBRA_OK);
     assert(counts.vertices == 4 && counts.indices == 6 && vertices[0].u == 0 && vertices[2].u == 1);
     options.uvMode = 1;
     options.repeatLength = 4;
-    assert(libra_flexible_plane_generate(points.data(), 3, &options, vertices.data(), 4,
+    assert(libra_ribbon_generate(points.data(), 3, &options, vertices.data(), 4,
         triangles.data(), 6, &counts) == LIBRA_OK && vertices[2].u == 0.5f);
-    auto tooMany = std::vector<LibraFlexiblePoint>(LIBRA_FLEXIBLE_MAX_POINTS + 1);
-    assert(libra_flexible_plane_generate(tooMany.data(), static_cast<std::uint32_t>(tooMany.size()),
+    auto tooMany = std::vector<LibraRibbonPoint>(LIBRA_RIBBON_MAX_POINTS + 1);
+    assert(libra_ribbon_generate(tooMany.data(), static_cast<std::uint32_t>(tooMany.size()),
         &options, nullptr, 0, nullptr, 0, &counts) == LIBRA_INVALID_ARGUMENT);
 
     auto longNodes = std::vector<Node>(tooMany.size());
@@ -1163,7 +1163,7 @@ void flexiblePlaneBoundary()
     {
         styles[i].ref = longNodes[i].ref;
     }
-    auto pointsWork = std::vector<LibraFlexiblePoint>(LIBRA_FLEXIBLE_MAX_POINTS);
+    auto pointsWork = std::vector<LibraRibbonPoint>(LIBRA_RIBBON_MAX_POINTS);
     auto ribbonPaths = std::vector<Path>(longEdges.size());
     auto ribbonIndices = std::vector<std::size_t>(longEdges.size() * 2);
     auto ribbonWork = RibbonWork{work.data(), work.size(), edgeWork.data(), edgeWork.size(),
@@ -1198,5 +1198,5 @@ int main()
     ribbonCountOverflow();
     ribbonSurvivorsDoNotReconnect();
     ribbonBoundaryCases();
-    flexiblePlaneBoundary();
+    ribbonBoundary();
 }

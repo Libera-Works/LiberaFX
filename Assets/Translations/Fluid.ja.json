@@ -39,7 +39,7 @@
   "Fluid.Operation.GreaterThan": "より大きい",
   "Fluid.Operation.LessThan": "より小さい",
   "Fluid.DrawConsumers": "描画・マテリアルへのテクスチャ割り当て",
-  "Fluid.DrawConsumersHint": "同じスコープの Sprite・Flexible Plane・マテリアルのテクスチャ引数へ割り当てます。ColorOutput は通常の Alpha、DyeOutput は乗算済み Alpha、FieldOutput は速度・密度／水深・温度の生データです。生成したインスタンスごとに別のテクスチャを渡します。",
+  "Fluid.DrawConsumersHint": "同じスコープの Sprite・Ribbon・マテリアルのテクスチャ引数へ割り当てます。ColorOutput は通常の Alpha、DyeOutput は乗算済み Alpha、FieldOutput は速度・密度／水深・温度の生データです。生成したインスタンスごとに別のテクスチャを渡します。",
   "Fluid.MainTexture": "メインテクスチャ",
   "Fluid.BindDrawConsumer": "描画・マテリアルへ出力を割り当てる",
   "Fluid.RemoveDrawConsumer": "描画への割り当てを解除",

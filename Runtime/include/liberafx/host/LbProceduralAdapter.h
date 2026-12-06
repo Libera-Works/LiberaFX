@@ -1,13 +1,13 @@
 #pragma once
 #include "liberafx/LbProceduralPixel.h"
-#include "liberafx/host/LbFlexiblePlaneAdapter.h"
+#include "liberafx/host/LbRibbonAdapter.h"
 #include <cstring>
 #include <memory>
 
 namespace liberafx::procedural_adapter {
 
-using Input = flexible_adapter::Input;
-using Read = flexible_adapter::Read;
+using Input = ribbon_adapter::Input;
+using Read = ribbon_adapter::Read;
 struct Definition
 {
     std::uint32_t kind = 0, resolution = 256, blend = 0;

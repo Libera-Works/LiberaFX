@@ -2,7 +2,7 @@
 title: パーティクルトポロジー・リボン
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [帯・軌跡を作る](flexible-plane-draw.md)
+[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [帯・軌跡を作る](ribbon-draw.md)
 
 # パーティクルトポロジー・リボン
 

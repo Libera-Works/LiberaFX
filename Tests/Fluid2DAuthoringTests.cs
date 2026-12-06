@@ -198,7 +198,7 @@ internal static class Fluid2DAuthoringTests
         RequireNewDirectory(directory);
         foreach (var mode in new[] { "fluid-only", "mixed", "nested", "odd-grid", "draw-matrix", "owner-matrix", "vorticity", "generated-output",
             "free-surface", "free-surface-source", "shallow-water", "shallow-water-source", "combustion", "cold-fuel", "combustion-oracle", "force-acceleration", "force-noise", "force-curl", "force-masked", "force-masked-empty",
-            "generated-sprite", "generated-flexible", "generated-material", "generated-material-dye", "generated-material-fields", "generated-fields", "generated-mask" })
+            "generated-sprite", "generated-ribbon", "generated-material", "generated-material-dye", "generated-material-fields", "generated-fields", "generated-mask" })
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
             GraphNodeViewModel? owner = null;
@@ -296,9 +296,9 @@ internal static class Fluid2DAuthoringTests
                     }
                 }], requireValid: true);
             }
-            if (mode is "generated-sprite" or "generated-flexible")
+            if (mode is "generated-sprite" or "generated-ribbon")
             {
-                var draw = scope.CreateNode(new(mode == "generated-sprite" ? "SpriteDraw" : "FlexiblePlaneDraw"));
+                var draw = scope.CreateNode(new(mode == "generated-sprite" ? "SpriteDraw" : "RibbonDraw"));
                 scope.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Game/LibraTests/UnusedTexture.UnusedTexture"));
                 if (mode == "generated-sprite")
                 {
@@ -307,11 +307,11 @@ internal static class Fluid2DAuthoringTests
                 }
                 else
                 {
-                    var points = scope.CreateNode(new("FlexiblePlanePointList"));
+                    var points = scope.CreateNode(new("RibbonPointList"));
                     scope.SetParameter(points, "pointData", JsonSerializer.SerializeToElement(
                         "[{\"position\":[-50,0,0],\"width\":100,\"color\":[1,1,1,1]},{\"position\":[50,0,0],\"width\":100,\"color\":[1,1,1,1]}]"));
                     Require(scope.TryConnectNodes(points, draw, out var error, targetPortId: "points"),
-                        error ?? "Cannot connect the generated Flexible Plane point source.");
+                        error ?? "Cannot connect the generated Ribbon point source.");
                 }
                 GpuParticleEditorService.Apply(scope, fluid.Id, [new()
                 {

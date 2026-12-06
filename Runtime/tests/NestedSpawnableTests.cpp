@@ -855,7 +855,7 @@ void verifyHostTopologyJournal(const std::string& path, bool batching)
     // Unused reservations must be reclaimed later, while used owners latch a
     // host failure even though ordinary abandon would return Busy here.
     const auto ribbonLimits = topology::CpuRibbonLimits{64, 8, 8, 2, 8, 16, 8, 16, 48};
-    const auto ribbonPlane = LibraFlexiblePlaneOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const auto ribbonPlane = LibraRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
     {
         auto raw = std::unique_ptr<SpawnableHost>{};
         require(SpawnableHost::create(package, strictOptions, descriptors.data(), descriptors.size(), raw) == Result::Ok,

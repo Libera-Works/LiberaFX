@@ -173,19 +173,19 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         {
             continue; // The procedural renderer validates and owns these draws.
         }
-        if (kind != "model" && kind != "sprite" && kind != "flexiblePlane") {
+        if (kind != "model" && kind != "sprite" && kind != "ribbon") {
             return Result::UnsupportedBinary;
         }
 
         auto draw = Draw{};
         draw.sprite = kind == "sprite";
-        draw.flexiblePlane = kind == "flexiblePlane";
+        draw.ribbon = kind == "ribbon";
         if (!parseId(idText, draw.nodeId)) {
             return Result::InvalidBinary;
         }
         if (std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) {
             return existing.nodeId == draw.nodeId &&
-                (existing.flexiblePlane || draw.flexiblePlane);
+                (existing.ribbon || draw.ribbon);
         }))
         {
             return Result::InvalidBinary;
@@ -210,11 +210,11 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         auto resolvedBindings = textureBindings;
         const auto generatedMain = std::any_of(draw.generatedTextures.begin(), draw.generatedTextures.end(),
             [](const auto& binding) { return binding.mainTexture; });
-        const auto isProceduralPlane = draw.flexiblePlane &&
+        const auto isProceduralPlane = draw.ribbon &&
             (draw.assetIdentity == "builtin:procedural-texture" || draw.assetIdentity == "builtin:procedural-material");
         if (draw.assetIdentity == "builtin:generated-texture" || isProceduralPlane)
         {
-            if (draw.assetIdentity == "builtin:generated-texture" && (!generatedMain || (!draw.sprite && !draw.flexiblePlane)))
+            if (draw.assetIdentity == "builtin:generated-texture" && (!generatedMain || (!draw.sprite && !draw.ribbon)))
             {
                 return Result::InvalidBinary;
             }
@@ -226,7 +226,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         {
             return Result::InvalidBinary;
         }
-        if (draw.flexiblePlane)
+        if (draw.ribbon)
         {
             const auto procTex = node.get("proceduralTexture", godot::Variant{});
             if (procTex.get_type() == godot::Variant::STRING)
@@ -243,16 +243,16 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                 texture->second->get_width() <= 0 || texture->second->get_height() <= 0)
             {
                 godot::UtilityFunctions::push_error(
-                    godot::String("Flexible Plane texture is unbound or invalid: ") + assetIdentity);
+                    godot::String("Ribbon texture is unbound or invalid: ") + assetIdentity);
                 return Result::InvalidArgument;
             }
             auto error = godot::String{};
-            if (!FlexiblePlaneRenderer::prepare(node, texture->second, draw.flexibleDefinition, error))
+            if (!RibbonRenderer::prepare(node, texture->second, draw.ribbonDefinition, error))
             {
                 godot::UtilityFunctions::push_error(error);
                 return Result::InvalidBinary;
             }
-            draw.flexibleTexture = texture->second;
+            draw.ribbonTexture = texture->second;
             const auto materialsValue = node.get("materials", godot::Variant{});
             if (materialsValue.get_type() == godot::Variant::ARRAY)
             {

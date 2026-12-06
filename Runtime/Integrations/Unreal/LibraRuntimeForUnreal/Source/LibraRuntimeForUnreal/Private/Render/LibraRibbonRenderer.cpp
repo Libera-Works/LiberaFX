@@ -1,4 +1,4 @@
-#include "LibraFlexiblePlaneRenderer.h"
+#include "LibraRibbonRenderer.h"
 #include "LibraNativeRenderPrimitives.h"
 #include "LibraSpawnableComponent.h"
 #include "Components/SceneComponent.h"
@@ -8,8 +8,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
-namespace librafx_unreal_flexible {
-using namespace liberafx::flexible_adapter;
+namespace librafx_unreal_ribbon {
+using namespace liberafx::ribbon_adapter;
 
 auto number(const TSharedPtr<FJsonValue>& value, double& output) -> bool
 {
@@ -60,13 +60,13 @@ auto guid(const FString& text, Id& output) -> bool
     return true;
 }
 
-auto parse(const TSharedPtr<FJsonObject>& node, FLibraFlexiblePlaneDefinition& output) -> bool
+auto parse(const TSharedPtr<FJsonObject>& node, FLibraRibbonDefinition& output) -> bool
 {
     auto kind = FString{}, nodeId = FString{};
     if (!node.IsValid() || !node->HasTypedField(TEXT("kind"), EJson::String) ||
         !node->HasTypedField(TEXT("nodeId"), EJson::String) ||
         !node->HasTypedField(TEXT("assetPath"), EJson::String) ||
-        !node->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("flexiblePlane") ||
+        !node->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("ribbon") ||
         !node->TryGetStringField(TEXT("nodeId"), nodeId) || !FGuid::Parse(nodeId, output.nodeId) ||
         !output.nodeId.IsValid() || !node->TryGetStringField(TEXT("assetPath"), output.assetPath) ||
         output.assetPath.TrimStartAndEnd().IsEmpty())
@@ -127,7 +127,7 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLibraFlexiblePlaneDefinition& o
     }
     const TSharedPtr<FJsonObject>* plane = nullptr;
     const TArray<TSharedPtr<FJsonValue>>* inputs = nullptr;
-    if (!node->TryGetObjectField(TEXT("flexiblePlane"), plane) || !plane->IsValid() ||
+    if (!node->TryGetObjectField(TEXT("ribbon"), plane) || !plane->IsValid() ||
         !node->TryGetArrayField(TEXT("inputs"), inputs) || inputs->Num() > 256)
     {
         return false;
@@ -239,7 +239,7 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLibraFlexiblePlaneDefinition& o
             {
                 return false;
             }
-            output.materialInputs.Add(FLibraFlexibleMaterialInput{
+            output.materialInputs.Add(FLibraRibbonMaterialInput{
                 FName(*mpName),
                 width == 1,
                 MoveTemp(parsed)
@@ -256,29 +256,29 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLibraFlexiblePlaneDefinition& o
 }
 }
 
-FLibraFlexiblePlaneRenderer::FLibraFlexiblePlaneRenderer(const FLibraFlexiblePlaneDefinition& definition)
+FLibraRibbonRenderer::FLibraRibbonRenderer(const FLibraRibbonDefinition& definition)
     : definition_(definition), geometry_(definition.native)
 {
 }
 
-bool FLibraFlexiblePlaneRenderer::Prepare(const TSharedPtr<FJsonObject>& node,
-    FLibraFlexiblePlaneDefinition& output, FString& error)
+bool FLibraRibbonRenderer::Prepare(const TSharedPtr<FJsonObject>& node,
+    FLibraRibbonDefinition& output, FString& error)
 {
     check(IsInGameThread());
-    auto definition = FLibraFlexiblePlaneDefinition{};
-    if (!librafx_unreal_flexible::parse(node, definition))
+    auto definition = FLibraRibbonDefinition{};
+    if (!librafx_unreal_ribbon::parse(node, definition))
     {
-        error = TEXT("Invalid Flexible Plane draw descriptor.");
+        error = TEXT("Invalid Ribbon draw descriptor.");
         return false;
     }
     output = MoveTemp(definition);
     return true;
 }
 
-bool FLibraFlexiblePlaneRenderer::Create(ULibraSpawnableComponent& owner,
-    const FLibraFlexiblePlaneDefinition& definition, UTexture* texture, UMaterialInterface* material,
+bool FLibraRibbonRenderer::Create(ULibraSpawnableComponent& owner,
+    const FLibraRibbonDefinition& definition, UTexture* texture, UMaterialInterface* material,
     const FTransform& worldTransform,
-    FName textureParameter, TUniquePtr<FLibraFlexiblePlaneRenderer>& output, FString& error)
+    FName textureParameter, TUniquePtr<FLibraRibbonRenderer>& output, FString& error)
 {
     check(IsInGameThread());
     auto parameters = TArray<FMaterialParameterInfo>{};
@@ -291,17 +291,17 @@ bool FLibraFlexiblePlaneRenderer::Create(ULibraSpawnableComponent& owner,
         return item.Name == textureParameter && item.Association == GlobalParameter && item.Index == INDEX_NONE;
     });
     const bool hasHostMaterial = !definition.hostMaterialPath.IsEmpty();
-    if (!material || !liberafx::flexible_adapter::validate(definition.native) ||
+    if (!material || !liberafx::ribbon_adapter::validate(definition.native) ||
         (!hasHostMaterial && (!texture || textureParameter.IsNone() || !hasParameter)))
     {
-        error = TEXT("Flexible Plane requires a compatible material and texture binding.");
+        error = TEXT("Ribbon requires a compatible material and texture binding.");
         return false;
     }
-    auto renderer = TUniquePtr<FLibraFlexiblePlaneRenderer>(new FLibraFlexiblePlaneRenderer(definition));
+    auto renderer = TUniquePtr<FLibraRibbonRenderer>(new FLibraRibbonRenderer(definition));
     auto* dynamic = UMaterialInstanceDynamic::Create(material, &owner);
     if (!dynamic)
     {
-        error = TEXT("Could not create Flexible Plane material.");
+        error = TEXT("Could not create Ribbon material.");
         return false;
     }
     if (texture && hasParameter)
@@ -309,22 +309,22 @@ bool FLibraFlexiblePlaneRenderer::Create(ULibraSpawnableComponent& owner,
         dynamic->SetTextureParameterValue(textureParameter, texture);
     }
     renderer->materialInstance_.Reset(dynamic);
-    renderer->primitive_ = MakeUnique<FLibraNativeFlexiblePlanePrimitive>();
+    renderer->primitive_ = MakeUnique<FLibraNativeRibbonPrimitive>();
     if (!renderer->primitive_->Create(owner, dynamic, worldTransform))
     {
-        error = TEXT("Could not register the Flexible Plane native scene primitive.");
+        error = TEXT("Could not register the Ribbon native scene primitive.");
         return false;
     }
     output = MoveTemp(renderer);
     return true;
 }
 
-FLibraFlexiblePlaneRenderer::~FLibraFlexiblePlaneRenderer()
+FLibraRibbonRenderer::~FLibraRibbonRenderer()
 {
     check(IsInGameThread());
 }
 
-void FLibraFlexiblePlaneRenderer::SetOwnerPresentation(const FTransform& worldTransform, bool visible)
+void FLibraRibbonRenderer::SetOwnerPresentation(const FTransform& worldTransform, bool visible)
 {
     check(IsInGameThread());
     if (primitive_.IsValid())
@@ -334,7 +334,7 @@ void FLibraFlexiblePlaneRenderer::SetOwnerPresentation(const FTransform& worldTr
     }
 }
 
-void FLibraFlexiblePlaneRenderer::SetTexture(UTexture* texture, FName textureParameter)
+void FLibraRibbonRenderer::SetTexture(UTexture* texture, FName textureParameter)
 {
     check(IsInGameThread());
     if (materialInstance_.IsValid() && texture && !textureParameter.IsNone())
@@ -343,19 +343,19 @@ void FLibraFlexiblePlaneRenderer::SetTexture(UTexture* texture, FName texturePar
     }
 }
 
-uint64 FLibraFlexiblePlaneRenderer::GetSubmittedBytes() const
+uint64 FLibraRibbonRenderer::GetSubmittedBytes() const
 {
     return primitive_.IsValid() ? primitive_->SubmittedBytes : 0;
 }
 
-bool FLibraFlexiblePlaneRenderer::Update(double time, const FTransform& worldTransform,
-    const FVector& cameraWorld, const FLibraFlexiblePlaneRead& read,
-    FLibraFlexiblePlaneHistoryScope& history, FString& error)
+bool FLibraRibbonRenderer::Update(double time, const FTransform& worldTransform,
+    const FVector& cameraWorld, const FLibraRibbonRead& read,
+    FLibraRibbonHistoryScope& history, FString& error)
 {
     check(IsInGameThread());
     if (!primitive_.IsValid() || !materialInstance_.IsValid() || !read || cameraWorld.ContainsNaN())
     {
-        error = TEXT("Flexible Plane has no native primitive, source reader or finite camera.");
+        error = TEXT("Ribbon has no native primitive, source reader or finite camera.");
         return false;
     }
     const auto scale = worldTransform.GetScale3D();
@@ -363,17 +363,17 @@ bool FLibraFlexiblePlaneRenderer::Update(double time, const FTransform& worldTra
     if (definition_.native.options.facing == 1 &&
         (scale.ContainsNaN() || !FMath::IsFinite(determinant) || FMath::Abs(determinant) < 1e-12))
     {
-        error = TEXT("Flexible Plane camera transform is singular.");
+        error = TEXT("Ribbon camera transform is singular.");
         return false;
     }
     const auto camera = worldTransform.InverseTransformPosition(cameraWorld);
-    const auto reader = [&read](const liberafx::flexible_adapter::Id& id, double* values,
+    const auto reader = [&read](const liberafx::ribbon_adapter::Id& id, double* values,
         std::uint8_t& width) -> LibraResult { return read(id.data(), values, width); };
     const auto result = geometry_.update(definition_.native, history, reader, time,
         static_cast<float>(camera.X), static_cast<float>(camera.Y), static_cast<float>(camera.Z));
     if (result != LIBRA_OK)
     {
-        error = FString::Printf(TEXT("Flexible Plane native evaluation failed: %d."), result);
+        error = FString::Printf(TEXT("Ribbon native evaluation failed: %d."), result);
         return false;
     }
     for (const auto& matInput : definition_.materialInputs)
@@ -386,7 +386,7 @@ bool FLibraFlexiblePlaneRenderer::Update(double time, const FTransform& worldTra
             const auto readResult = read(matInput.Native.source.data(), values.data(), readWidth);
             if (readResult != LIBRA_OK || matInput.Native.component + matInput.Native.width > readWidth)
             {
-                error = TEXT("Flexible Plane material parameter evaluation failed.");
+                error = TEXT("Ribbon material parameter evaluation failed.");
                 return false;
             }
             if (matInput.Native.component != 0)
@@ -424,7 +424,7 @@ bool FLibraFlexiblePlaneRenderer::Update(double time, const FTransform& worldTra
         if (vertex.r < 0 || vertex.r > 1 || vertex.g < 0 || vertex.g > 1 ||
             vertex.b < 0 || vertex.b > 1 || vertex.a < 0 || vertex.a > 1)
         {
-            error = TEXT("Unreal Flexible Plane vertex colors must be in [0,1] for the dynamic mesh.");
+            error = TEXT("Unreal Ribbon vertex colors must be in [0,1] for the dynamic mesh.");
             return false;
         }
         const auto pair = index & ~1u;
@@ -457,7 +457,7 @@ bool FLibraFlexiblePlaneRenderer::Update(double time, const FTransform& worldTra
     }
     if (!primitive_->SetGeometry(upload.Vertices, upload.Indices, upload.Fence, worldTransform))
     {
-        error = TEXT("Flexible Plane scene geometry was not accepted.");
+        error = TEXT("Ribbon scene geometry was not accepted.");
         return false;
     }
     nextGeometryUploadBuffer_ = (nextGeometryUploadBuffer_ + 1) %

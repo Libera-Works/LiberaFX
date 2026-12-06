@@ -280,7 +280,7 @@ namespace LiberaFx.Unity
             LiberaFxUnityRenderAssetBinding builtIn = null;
             if (node.assetPath == "builtin:generated-texture")
             {
-                if (!generatedMain || node.kind != "sprite" && node.kind != "flexiblePlane")
+                if (!generatedMain || node.kind != "sprite" && node.kind != "ribbon")
                     throw new InvalidOperationException("The generated texture renderer requires an explicit main-texture producer.");
                 var material = Resources.Load<Material>("LibraGeneratedTextureMaterial");
                 if (!material || !material.shader || !material.shader.isSupported)
@@ -288,12 +288,12 @@ namespace LiberaFx.Unity
                 builtIn = new LiberaFxUnityRenderAssetBinding { assetIdentity = node.assetPath, texture = Texture2D.whiteTexture,
                     defaultMaterials = new[] { material }, defaultTintPropertyNames = new[] { "_Color" } };
             }
-            if (node.kind == "flexiblePlane")
+            if (node.kind == "ribbon")
             {
                 if (generated.Any(binding => !binding.mainTexture))
-                    throw new InvalidOperationException("Flexible Plane supports only its generated main texture.");
+                    throw new InvalidOperationException("Ribbon supports only its generated main texture.");
                 if ((node.materials ?? Array.Empty<LiberaFxRenderMaterialPayload>()).Length > 1)
-                    throw new InvalidOperationException("Unity Flexible Plane rendering supports only material slot zero.");
+                    throw new InvalidOperationException("Unity Ribbon rendering supports only material slot zero.");
                 Texture planeTexture = Texture2D.whiteTexture;
                 Material planeMaterial = null;
                 LiberaFxUnityMaterialBinding slotZeroBinding = null;
@@ -313,7 +313,7 @@ namespace LiberaFx.Unity
                         planeAsset.defaultMaterials.Length != 1 || !planeAsset.defaultMaterials[0])
                     {
                         throw new InvalidOperationException(
-                            "Flexible Plane requires a Texture binding with exactly one vertex-colored Material.");
+                            "Ribbon requires a Texture binding with exactly one vertex-colored Material.");
                     }
                     planeTexture = planeAsset.texture;
                     planeMaterial = planeAsset.defaultMaterials[0];
@@ -324,7 +324,7 @@ namespace LiberaFx.Unity
                     if (mat == null || mat.slot != 0 ||
                         !materials.TryGetValue(mat.path ?? string.Empty, out var binding) || !binding.material)
                     {
-                        throw new InvalidOperationException("No Unity Material binding exists for Flexible Plane material slot 0.");
+                        throw new InvalidOperationException("No Unity Material binding exists for Ribbon material slot 0.");
                     }
                     planeMaterial = binding.material;
                     slotZeroBinding = binding;
@@ -335,7 +335,7 @@ namespace LiberaFx.Unity
                 {
                     ValidateUnityAssociation(texture.association, texture.index);
                     if (texture.slot != 0 || string.IsNullOrWhiteSpace(texture.name) || planeMaterial == null)
-                        throw new InvalidOperationException("Flexible Plane texture parameter has an invalid slot or material.");
+                        throw new InvalidOperationException("Ribbon texture parameter has an invalid slot or material.");
                     if (string.IsNullOrEmpty(texture.path)) continue;
                     if (!renderAssets.TryGetValue(texture.path, out var textureBinding) || !textureBinding.texture)
                         throw new InvalidOperationException("No Unity Texture binding exists for material texture '" + texture.path + "'.");
@@ -354,11 +354,11 @@ namespace LiberaFx.Unity
                     if (input?.materialParameter == null) continue;
                     ValidateUnityAssociation(input.materialParameter.association, input.materialParameter.index);
                     if (input.materialParameter.slot != 0 || string.IsNullOrWhiteSpace(input.materialParameter.name) || planeMaterial == null)
-                        throw new InvalidOperationException("Flexible Plane material parameter has an invalid slot or material.");
+                        throw new InvalidOperationException("Ribbon material parameter has an invalid slot or material.");
                     if (input.materialParameter.kind == "scalar" && input.width != 1 ||
                         input.materialParameter.kind == "vector" && input.width != 4 ||
                         input.materialParameter.kind != "scalar" && input.materialParameter.kind != "vector")
-                        throw new InvalidOperationException("Flexible Plane material parameter type is unsupported by Unity.");
+                        throw new InvalidOperationException("Ribbon material parameter type is unsupported by Unity.");
                     var propertyKind = input.materialParameter.kind == "scalar" ? "scalar" : "vector";
                     var unityPropertyName = ResolveMappedProperty(slotZeroBinding, input.materialParameter.name, 0, propertyKind);
                     ValidateMappedPropertyType(planeMaterial, unityPropertyName, input.materialParameter.name, propertyKind);
@@ -369,7 +369,7 @@ namespace LiberaFx.Unity
                     nodeId = node.nodeId,
                     inputs = node.inputs,
                     generatedTextures = generated,
-                    flexiblePlane = LiberaFxPreparedFlexiblePlane.Prepare(node, node.flexiblePlane,
+                    ribbon = LiberaFxPreparedRibbon.Prepare(node, node.ribbon,
                         planeTexture, planeMaterial, "_MainTex", Camera.main,
                         useProceduralShader, planeTexParams.ToArray(), planeMatPropNames.ToArray())
                 };
@@ -732,7 +732,7 @@ namespace LiberaFx.Unity
             {
                 if (node == null || !TryCanonicalGuid(node.nodeId, out var id) ||
                     !ids.Add(id) || (node.kind != "model" && node.kind != "sprite" &&
-                        node.kind != "debugText" && node.kind != "debugModel" && node.kind != "flexiblePlane" && node.kind != "proceduralModel") ||
+                        node.kind != "debugText" && node.kind != "debugModel" && node.kind != "ribbon" && node.kind != "proceduralModel") ||
                     node.kind != "debugText" && (string.IsNullOrWhiteSpace(node.assetPath) || node.assetPath.Length > 512))
                     throw new InvalidOperationException("Render configuration contains an invalid node identity, kind or asset.");
                 node.nodeId = id;
@@ -763,7 +763,7 @@ namespace LiberaFx.Unity
                     recipe.blend != "alpha" && recipe.blend != "additive" || !IsFiniteFloat(recipe.emission) || recipe.emission < 0 || recipe.emission > 64)
                     throw new InvalidOperationException("Invalid procedural resource recipe.");
                 resource.nodeId = resourceId;
-                ValidateInputs(new LiberaFxRenderNodePayload { nodeId = resource.nodeId, kind = "flexiblePlane", inputs = resource.inputs });
+                ValidateInputs(new LiberaFxRenderNodePayload { nodeId = resource.nodeId, kind = "ribbon", inputs = resource.inputs });
                 var textureSlots = new HashSet<int>();
                 foreach (var reference in resource.textures ?? Array.Empty<LiberaFxProceduralTextureReference>())
                 {
@@ -775,7 +775,7 @@ namespace LiberaFx.Unity
                 if (recipe.modifiers.Any(m => m == null) || recipe.operations.Any(op => op == null))
                     throw new InvalidOperationException("Null procedural operation.");
             }
-            foreach (var draw in payload.nodes.Where(n => n.kind == "proceduralModel" || n.kind == "flexiblePlane"))
+            foreach (var draw in payload.nodes.Where(n => n.kind == "proceduralModel" || n.kind == "ribbon"))
             {
                 if (draw.kind == "proceduralModel")
                 {
@@ -896,7 +896,7 @@ namespace LiberaFx.Unity
                     if (!IsFiniteFloat(lane))
                         throw new InvalidOperationException("Render node default exceeds finite Unity float range.");
             }
-            if (node.kind == "flexiblePlane")
+            if (node.kind == "ribbon")
             {
                 return;
             }

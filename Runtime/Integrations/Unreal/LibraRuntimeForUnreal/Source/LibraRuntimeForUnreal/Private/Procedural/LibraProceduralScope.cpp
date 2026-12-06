@@ -44,7 +44,7 @@ struct FLibraProceduralScope::FImpl
     };
     struct FDraw
     {
-        TUniquePtr<FLibraNativeFlexiblePlanePrimitive> Primitive;
+        TUniquePtr<FLibraNativeRibbonPrimitive> Primitive;
         TStrongObjectPtr<UMaterialInstanceDynamic> Material;
         FTransform Local = FTransform::Identity;
     };
@@ -221,7 +221,7 @@ bool FLibraProceduralScope::Create(ULibraSpawnableComponent& owner,
         auto* texture = material ? material->Gpu->GetTexture() : LibraProceduralMaterial::WhiteTexture();
         draw.Material->SetTextureParameterValue(TEXT("Texture"), texture);
         draw.Material->SetScalarParameterValue(TEXT("Emission"), material ? format.emission : 1);
-        draw.Primitive = MakeUnique<FLibraNativeFlexiblePlanePrimitive>();
+        draw.Primitive = MakeUnique<FLibraNativeRibbonPrimitive>();
         auto& model = *Impl->Resources.at(data.Model);
         draw.Primitive->SetLocalBounds(model.Bounds);
         if (!draw.Primitive->Create(owner, draw.Material.Get(), FTransform::Identity, model.Geometry))

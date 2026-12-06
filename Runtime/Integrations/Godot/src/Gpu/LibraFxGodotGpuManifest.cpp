@@ -1072,7 +1072,7 @@ auto readGeneratedDrawBindings(const Bytes& manifest, const Bytes& renderConfig,
             if (object(nodes[n], target) && nodeId(text(target, "nodeId"), id) && id == binding.nodeId)
             {
                 const auto kind = text(target, "kind");
-                found = binding.mainTexture ? kind == "sprite" || kind == "flexiblePlane" : kind == "model";
+                found = binding.mainTexture ? kind == "sprite" || kind == "ribbon" : kind == "model";
             }
         }
         if (!found || std::any_of(out.begin(), out.end(), [&](const auto& other) {

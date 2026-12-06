@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbFlexiblePlaneDraw.h"
+#include "liberafx/LbRibbonDraw.h"
 #include "liberafx/LbTopology.h"
 
 namespace liberafx::topology {
@@ -57,7 +57,7 @@ LIBRA_RUNTIME_CORE_API Result validateRibbonProfile(RibbonProfile profile,
 // applying max(0, curve(distance)) to width. Original endpoints are retained.
 // Each edge is divided into at least minimumSegmentsPerEdge and enough equal
 // segments that its normalized arc step is <= maxNormalizedStep (0,1].
-// The cap is LIBRA_FLEXIBLE_MAX_POINTS including inserted points. This controls
+// The cap is LIBRA_RIBBON_MAX_POINTS including inserted points. This controls
 // sampling resolution, not geometric smoothness or curve approximation error.
 //
 // Keys are strictly ordered, 1..10000, distance in [0,1], value in [0,1e6],
@@ -76,9 +76,9 @@ LIBRA_RUNTIME_CORE_API Result validateRibbonProfile(RibbonProfile profile,
 // failure it is zero. No output is modified on failure. Empty/single-point
 // paths are invalid. No geometry, GPU upload, or animated profile is produced.
 LIBRA_RUNTIME_CORE_API Result prepareRibbonProfile(
-    const LibraFlexiblePoint* points, std::size_t pointCount,
+    const LibraRibbonPoint* points, std::size_t pointCount,
     RibbonProfile profile, RibbonProfileSampling sampling,
-    LibraFlexiblePoint* output, std::size_t outputCapacity,
+    LibraRibbonPoint* output, std::size_t outputCapacity,
     std::size_t& written, RibbonProfileDiagnostic& diagnostic) noexcept;
 
 // The same atomic static-profile preparation, with an explicit finite wave.
@@ -86,9 +86,9 @@ LIBRA_RUNTIME_CORE_API Result prepareRibbonProfile(
 // max(0, 1 + amplitude*sin(2*pi*(distanceCycles*distance -
 // cyclesPerSecond*effectTime + phaseCycles))). Distance restarts per path.
 LIBRA_RUNTIME_CORE_API Result prepareRibbonProfile(
-    const LibraFlexiblePoint* points, std::size_t pointCount,
+    const LibraRibbonPoint* points, std::size_t pointCount,
     RibbonProfile profile, RibbonProfileSampling sampling, RibbonWidthWave wave,
-    LibraFlexiblePoint* output, std::size_t outputCapacity,
+    LibraRibbonPoint* output, std::size_t outputCapacity,
     std::size_t& written, RibbonProfileDiagnostic& diagnostic) noexcept;
 
 }

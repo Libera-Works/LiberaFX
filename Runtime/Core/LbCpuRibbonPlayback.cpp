@@ -1445,7 +1445,7 @@ auto CpuRibbonPlayback::ownerDiagnostic(const SpawnableCpuTopologyStream& stream
 }
 
 auto CpuRibbonPlayback::update(const SpawnableCpuTopologyStream& stream, double widthScale,
-    const LibraFlexiblePlaneOptions& options, RibbonMode mode) noexcept -> Result
+    const LibraRibbonOptions& options, RibbonMode mode) noexcept -> Result
 {
     if (!impl_->isOwnerThread() || impl_->active)
     {
@@ -1462,7 +1462,7 @@ auto CpuRibbonPlayback::update(const SpawnableCpuTopologyStream& stream, double 
 }
 
 auto CpuRibbonPlayback::update(const SpawnableCpuTopologyStream& stream, double widthScale,
-    const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+    const LibraRibbonOptions& options, RibbonMode mode,
     RibbonProfile profile, RibbonProfileSampling sampling) noexcept -> Result
 {
     if (!impl_->isOwnerThread() || impl_->active)
@@ -1480,7 +1480,7 @@ auto CpuRibbonPlayback::update(const SpawnableCpuTopologyStream& stream, double 
 }
 
 auto CpuRibbonPlayback::update(const SpawnableCpuTopologyStream& stream, double widthScale,
-    const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+    const LibraRibbonOptions& options, RibbonMode mode,
     RibbonProfile profile, RibbonProfileSampling sampling, RibbonWidthWave wave) noexcept -> Result
 {
     if (!impl_->isOwnerThread() || impl_->active)

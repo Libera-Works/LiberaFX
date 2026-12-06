@@ -2,7 +2,7 @@
 title: Particle Topology & Ribbons
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [Ribbons and trails](flexible-plane-draw.md)
+[Home](index.md) · [CPU particles](cpu-particles.md) · [Ribbons and trails](ribbon-draw.md)
 
 # Particle Topology & Ribbons
 

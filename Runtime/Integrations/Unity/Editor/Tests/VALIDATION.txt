@@ -200,7 +200,7 @@ Object-free direct renderer migration verification:
   The released 2026.11.22 win-x64 plugin (9727e45) was copied into the closed
   isolated projects; no native build was needed. Run `RunCpuPackage` with
   LIBERAFX_UNITY_CPU_FIXTURE set to the compiler-produced CPU package and
-  `RunFlexiblePackage` with LIBERAFX_UNITY_FLEXIBLE_FIXTURE set to a synthetic
+  `RunRibbonPackage` with LIBERAFX_UNITY_RIBBON_FIXTURE set to a synthetic
   package whose root contains the fixed-up XY red-to-green ribbon. Both use
   public ConfigureForSession/Play/AdvancePreview/Stop, check the native
   geometry reaching the framebuffer, and can write the PNG to the isolated

@@ -273,18 +273,18 @@ public:
     CpuRibbonOwner(const CpuRibbonOwner&) = delete;
     CpuRibbonOwner& operator=(const CpuRibbonOwner&) = delete;
 
-    Result update(double widthScale, const LibraFlexiblePlaneOptions& options) noexcept;
+    Result update(double widthScale, const LibraRibbonOptions& options) noexcept;
     // The existing two-argument overload selects Single.
-    Result update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode) noexcept;
+    Result update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode) noexcept;
     // Keys are borrowed only during this call and copied into bounded owner
     // storage before validation when they fit. An oversized profile is
     // validated in caller storage before the capacity diagnostic; caller must
     // keep the inputs immutable until return in either case. Sampling's
     // effectTime is validated but ignored: the retained host effect time is
     // passed to the static evaluator, which currently does not use it.
-    Result update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+    Result update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode,
         RibbonProfile profile, RibbonProfileSampling sampling) noexcept;
-    Result update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+    Result update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode,
         RibbonProfile profile, RibbonProfileSampling sampling, RibbonWidthWave wave) noexcept;
     // Playback-owned, synchronous journal/topology maintenance with no
     // geometry or renderer settings. Captures at most once per epoch. After a
@@ -339,7 +339,7 @@ private:
     Result preflightForPlayback(bool& needsCapture, CpuTopologyJournalInspection& inspection) noexcept;
     static Result createOwned(std::unique_ptr<SpawnableCpuRibbonSource> source, std::uint32_t relation,
         CpuRibbonLimits limits, std::unique_ptr<CpuRibbonOwner>& out) noexcept;
-    Result updateImpl(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+    Result updateImpl(double widthScale, const LibraRibbonOptions& options, RibbonMode mode,
         const RibbonProfile* profile, RibbonProfileSampling sampling, bool topologyOnly = false,
         const RibbonWidthWave* wave = nullptr) noexcept;
     std::unique_ptr<Impl> impl_;
@@ -369,8 +369,8 @@ public:
     CpuRibbonLifetime& operator=(const CpuRibbonLifetime&) = delete;
 
     CpuRibbonAttachment attach() noexcept;
-    Result update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode) noexcept;
-    Result update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+    Result update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode) noexcept;
+    Result update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode,
         RibbonProfile profile, RibbonProfileSampling sampling) noexcept;
     Result maintain() noexcept;
     Result retryGeometry() noexcept;
@@ -394,8 +394,8 @@ class LIBRA_RUNTIME_CORE_API CpuRibbonAttachment final {
 public:
     CpuRibbonAttachment() noexcept = default;
     void detach() noexcept;
-    Result update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode) noexcept;
-    Result update(double widthScale, const LibraFlexiblePlaneOptions& options, RibbonMode mode,
+    Result update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode) noexcept;
+    Result update(double widthScale, const LibraRibbonOptions& options, RibbonMode mode,
         RibbonProfile profile, RibbonProfileSampling sampling) noexcept;
     Result retryGeometry() noexcept;
     Result visit(CpuRibbonVisitor visitor, void* context) noexcept;

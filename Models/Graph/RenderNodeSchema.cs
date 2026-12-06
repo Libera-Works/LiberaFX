@@ -26,7 +26,7 @@ public static class RenderNodeSchema
 
     public static bool IsRenderNode(GraphNodeDefinition definition) =>
         !definition.IsCpuRenderer && definition.RendererTarget != "Gpu" && definition.TypeName != "GpuParticle" && (definition.IsParticleRenderer ||
-        definition.TypeName is "EngineMaterial" or "ModelDraw" or "SpriteDraw" or "SpriteAnimation" or "SpriteComposition" or "FlexiblePlaneDraw");
+        definition.TypeName is "EngineMaterial" or "ModelDraw" or "SpriteDraw" or "SpriteAnimation" or "SpriteComposition" or "RibbonDraw");
 
     public static bool IsTextureOnlyDraw(GraphNodeDefinition definition) => definition.TypeName == "CpuParticleSpriteAnimationDraw";
 

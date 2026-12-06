@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/LbFlexiblePlaneDraw.h"
+#include "liberafx/LbRibbonDraw.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace liberafx::flexible_adapter {
+namespace liberafx::ribbon_adapter {
 
 using Id = std::array<std::uint8_t, 16>;
 
@@ -27,10 +27,10 @@ struct Input {
 struct Definition {
     Id source{};
     std::vector<Input> inputs;
-    std::vector<LibraFlexiblePoint> points;
+    std::vector<LibraRibbonPoint> points;
     std::uint32_t capacity = 0;
     double maxAge = 0;
-    LibraFlexiblePlaneOptions options{};
+    LibraRibbonOptions options{};
     bool history = false;
     bool crossRibbon = false;
 };
@@ -179,12 +179,12 @@ inline auto sameInput(const Input& a, const Input& b) -> bool
 
 class HistoryScope final {
     struct Entry {
-        LibraFlexibleHistory history{};
-        std::vector<LibraFlexibleTimedPoint> storage;
+        LibraRibbonHistory history{};
+        std::vector<LibraRibbonTimedPoint> storage;
         std::array<Input, 3> inputs;
         double maxAge = 0;
         double sampleTime = 0;
-        LibraFlexiblePoint sample{};
+        LibraRibbonPoint sample{};
         bool sampled = false;
     };
     std::map<Id, Entry> entries_;
@@ -198,8 +198,8 @@ public:
             pair.second.sampled = false;
         }
     }
-    auto sample(const Definition& definition, double time, const LibraFlexiblePoint& point,
-                std::vector<LibraFlexiblePoint>& output, std::uint32_t& count) -> LibraResult
+    auto sample(const Definition& definition, double time, const LibraRibbonPoint& point,
+                std::vector<LibraRibbonPoint>& output, std::uint32_t& count) -> LibraResult
     {
         auto found = entries_.find(definition.source);
         if (found == entries_.end())
@@ -231,7 +231,7 @@ public:
         }
         else
         {
-            const auto result = libra_flexible_history_update(&entry.history, entry.storage.data(),
+            const auto result = libra_ribbon_history_update(&entry.history, entry.storage.data(),
                 static_cast<std::uint32_t>(entry.storage.size()), time, entry.maxAge, &point);
             if (result != LIBRA_OK)
             {
@@ -241,17 +241,17 @@ public:
             entry.sampleTime = time;
             entry.sample = point;
         }
-        return libra_flexible_history_copy(&entry.history, entry.storage.data(),
+        return libra_ribbon_history_copy(&entry.history, entry.storage.data(),
             static_cast<std::uint32_t>(entry.storage.size()), output.data(),
             static_cast<std::uint32_t>(output.size()), &count);
     }
 };
 
 class Geometry final {
-    std::vector<LibraFlexiblePoint> points_;
+    std::vector<LibraRibbonPoint> points_;
     std::vector<LibraSpriteVertex> vertices_;
     std::vector<std::uint32_t> indices_;
-    LibraFlexiblePlaneCounts counts_{};
+    LibraRibbonCounts counts_{};
 public:
     explicit Geometry(const Definition& definition)
     {
@@ -262,7 +262,7 @@ public:
     }
     auto vertices() const -> const std::vector<LibraSpriteVertex>& { return vertices_; }
     auto indices() const -> const std::vector<std::uint32_t>& { return indices_; }
-    auto counts() const -> LibraFlexiblePlaneCounts { return counts_; }
+    auto counts() const -> LibraRibbonCounts { return counts_; }
 
     auto update(const Definition& definition, HistoryScope& history, const Read& read, double time,
                 float cameraX, float cameraY, float cameraZ) -> LibraResult
@@ -289,7 +289,7 @@ public:
             {
                 return result == LIBRA_OK ? LIBRA_INVALID_ARGUMENT : result;
             }
-            auto point = LibraFlexiblePoint{static_cast<float>(position[0]), static_cast<float>(position[1]),
+            auto point = LibraRibbonPoint{static_cast<float>(position[0]), static_cast<float>(position[1]),
                 static_cast<float>(position[2]), static_cast<float>(width[0]), static_cast<float>(color[0]),
                 static_cast<float>(color[1]), static_cast<float>(color[2]), static_cast<float>(color[3])};
             result = history.sample(definition, time, point, points_, count);
@@ -347,7 +347,7 @@ public:
         options.cameraX = cameraX;
         options.cameraY = cameraY;
         options.cameraZ = cameraZ;
-        return libra_flexible_plane_generate_ribbon(points_.data(), count, &options,
+        return libra_ribbon_generate_ribbon(points_.data(), count, &options,
             definition.crossRibbon ? 1u : 0u, vertices_.data(),
             static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
             static_cast<std::uint32_t>(indices_.size()), &counts_);

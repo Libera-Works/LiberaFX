@@ -241,7 +241,7 @@ CATEGORIES = [
     ("composition", "Groups and host I/O", "Group とホスト入出力",
      ("Graph nodes", "Group boundary", "Game I/O", "Instance Game I/O", "Matrices / Transforms")),
     ("visuals", "Rendering and particles", "描画とパーティクル",
-     ("Rendering", "Flexible Plane", "Emitters", "CPU Particles", "GPU")),
+     ("Rendering", "Ribbon", "Emitters", "CPU Particles", "GPU")),
     ("tools", "Authoring and preview", "オーサリングとプレビュー", ("Utilities", "Debug (Preview Only)")),
 ]
 
@@ -292,9 +292,9 @@ def render(nodes, enums, modules, language):
         "追加された10種類の演算と使用例は[スカラー演算の使い方](scalar-math-nodes.md)を参照してください。更新後のランタイム・SDK が必要です。"
         if japanese else
         "See [scalar math recipes](scalar-math-nodes.md) for the ten new operations and examples. These require the updated runtime/SDK.", "",
-        "[CPU パーティクル](cpu-particles.md)と[Flexible Plane Draw](flexible-plane-draw.md)には、専用の制作手順と対応範囲の説明があります。"
+        "[CPU パーティクル](cpu-particles.md)と[Ribbon Draw](ribbon-draw.md)には、専用の制作手順と対応範囲の説明があります。"
         if japanese else
-        "See [CPU particles](cpu-particles.md) and [Flexible Plane Draw](flexible-plane-draw.md) for their dedicated workflows and support boundaries.", "",
+        "See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for their dedicated workflows and support boundaries.", "",
         "[クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。"
         if japanese else
         "See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.", "",

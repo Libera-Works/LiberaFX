@@ -86,7 +86,7 @@ See [Engine integration](engine-integration.md) for a first playback example.
 | Rendering / preview | Rendering produces visible pixels. Preview lets you inspect the effect before shipping. A connected preview client or a successful transfer does not prove that the engine drew the effect. |
 | Draw call / batching / instancing | A draw call asks the GPU to draw something. Batching groups compatible work; instancing draws copies of the same mesh using different transforms or other supported per-copy values. Different materials or transparent ordering can prevent grouping. |
 | SceneProxy / Graphics / RenderingServer | Engine-side drawing interfaces used by Unreal, Unity, and Godot respectively. They can accept rendering data without creating a full scene component for every drawn item. Their use alone does not guarantee fewer draw calls or better performance. |
-| Ribbon / point history | A ribbon is a strip joining a sequence of points. A point history records recent positions, so moving one input can leave a trail. [Flexible Plane Draw](flexible-plane-draw.md) turns these points into visible triangles. |
+| Ribbon / point history | A ribbon is a strip joining a sequence of points. A point history records recent positions, so moving one input can leave a trail. [Ribbon Draw](ribbon-draw.md) turns these points into visible triangles. |
 
 <span id="gpu"></span>
 

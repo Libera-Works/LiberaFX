@@ -69,7 +69,7 @@ There is no editor-side Y-up/Z-up selector in this workflow. Keep authored graph
 ## Drawing without per-Draw scene components
 
 The effect-level playback Component/Node remains. Ordinary Model/Sprite Draw,
-CPU Sprite particles and FlexiblePlane use engine-owned rendering resources
+CPU Sprite particles and Ribbon use engine-owned rendering resources
 without a MeshComponent, MeshRenderer or MeshInstance3D for each drawn item.
 Engine assets and materials are still used; portable Core does not implement a
 separate graphics engine.
