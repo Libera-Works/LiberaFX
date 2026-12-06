@@ -14,7 +14,7 @@ public abstract class BuiltInShaderBackend : IShaderBackend
     public abstract string Id { get; }
     public abstract string Name { get; }
     public int ApiVersion => ShaderSdk.ApiVersion;
-    public IReadOnlySet<string> Profiles { get; } = new HashSet<string> { ShaderProfiles.Compute, ShaderProfiles.Material };
+    public IReadOnlySet<string> Profiles { get; } = new HashSet<string> { ShaderProfiles.Compute, ShaderProfiles.Material, ShaderProfiles.Raster };
     public abstract string PluginRoot { get; }
     public virtual string ManifestPath => ShaderSdk.ManifestFileName;
     public abstract ShaderOutput Emit(ShaderModule module, string profile, ShaderEmitContext context);
@@ -34,7 +34,7 @@ public sealed class UnrealShaderBackend : BuiltInShaderBackend
     public override ShaderOutput Emit(ShaderModule module, string profile, ShaderEmitContext context)
     {
         var output = OutputOf(module, profile, Id);
-        var assembled = ModuleAssembler.Assemble(module, profile, Id, new HlslDialect((m, name) => m.Prefix + name));
+        var assembled = ModuleAssembler.Assemble(module, profile, Id, new HlslDialect((m, name) => m.Prefix + name, rowVectors: true));
         var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
         text.Append(ModuleAssembler.GuardStart(output.Guard));
         if (profile == ShaderProfiles.Compute) text.Append("#include \"/Engine/Public/Platform.ush\"\n");
@@ -55,7 +55,8 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
     public override ShaderOutput Emit(ShaderModule module, string profile, ShaderEmitContext context)
     {
         var output = OutputOf(module, profile, Id);
-        var assembled = ModuleAssembler.Assemble(module, profile, Id, new HlslDialect((_, name) => "_" + name));
+        if (profile == ShaderProfiles.Raster) return EmitShaderLab(module, output, context);
+        var assembled = ModuleAssembler.Assemble(module, profile, Id, Dialect);
         var text = new StringBuilder();
         if (profile == ShaderProfiles.Compute)
             foreach (var kernel in module.Kernels) text.Append("#pragma kernel ").Append(kernel.Name).Append('\n');
@@ -63,6 +64,39 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
         text.Append(ModuleAssembler.GuardStart(output.Guard)).Append(assembled.Body).Append(ModuleAssembler.GuardEnd(output.Guard));
         return new(output.Path, text.ToString(), assembled.Bindings);
     }
+
+    private static HlslDialect Dialect => new((_, name) => "_" + name, rowVectors: false);
+
+    // One ShaderLab Pass per module pass; the fixed-function state comes from the pass declaration.
+    private ShaderOutput EmitShaderLab(ShaderModule module, ShaderProfileOutput output, ShaderEmitContext context)
+    {
+        var name = output.ShaderName ?? throw new InvalidDataException($"Shader module '{module.Id}': Unity raster outputs need shaderName.");
+        var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
+        text.Append($"Shader \"{name}\"\n{{\n    SubShader\n    {{\n");
+        IReadOnlyList<ShaderBinding> bindings = [];
+        foreach (var pass in module.Passes)
+        {
+            var assembled = ModuleAssembler.Assemble(module, ShaderProfiles.Raster, Id, Dialect, onlyPass: pass);
+            bindings = assembled.Bindings;
+            var state = pass.State ?? new ShaderRasterState();
+            text.Append("        Pass\n        {\n");
+            text.Append($"            Cull {Capitalize(state.Cull)} ZWrite {(state.DepthWrite ? "On" : "Off")} ZTest {(state.DepthTest == "always" ? "Always" : "LEqual")}\n");
+            var blend = state.Blend switch
+            {
+                "alpha" => "Blend SrcAlpha OneMinusSrcAlpha",
+                "additive" => "Blend SrcAlpha One",
+                "premultiplied" => "Blend One OneMinusSrcAlpha",
+                _ => null
+            };
+            if (blend is not null) text.Append("            ").Append(blend).Append('\n');
+            text.Append($"            HLSLPROGRAM\n            #pragma target 5.0\n            #pragma vertex {pass.Name}VS\n            #pragma fragment {pass.Name}PS\n");
+            text.Append(assembled.Body).Append("            ENDHLSL\n        }\n");
+        }
+        text.Append("    }\n}\n");
+        return new(output.Path, text.ToString(), bindings);
+    }
+
+    private static string Capitalize(string value) => char.ToUpperInvariant(value[0]) + value[1..];
 }
 
 /// <summary>
@@ -91,6 +125,18 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
                 bindings = assembled.Bindings;
                 var glsl = $"#version 450\nlayout(local_size_x={kernel.Threads[0]},local_size_y={kernel.Threads[1]},local_size_z={kernel.Threads[2]}) in;\n{assembled.Body}";
                 Raw(text, module.Kernels.Count == 1 ? symbol : symbol + kernel.Name, glsl);
+            }
+        }
+        else if (profile == ShaderProfiles.Raster)
+        {
+            foreach (var pass in module.Passes)
+            {
+                foreach (var (stage, suffix) in new[] { (ShaderStage.Vertex, "Vertex"), (ShaderStage.Pixel, "Fragment") })
+                {
+                    var assembled = ModuleAssembler.Assemble(module, profile, Id, new GlslDialect(material: false), onlyPass: pass, stage: stage);
+                    bindings = assembled.Bindings;
+                    Raw(text, symbol + pass.Name + suffix, "#version 450\n" + assembled.Body);
+                }
             }
         }
         else

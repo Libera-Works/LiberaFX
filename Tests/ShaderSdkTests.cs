@@ -43,9 +43,162 @@ internal static class ShaderSdkTests
         var stale = ShaderGenerator.Write(root, shaders, verify: true);
         Require(stale.Count == 0, "Committed shaders match the modules. Run: LiberaFxConverter shaders\n" + string.Join("\n", stale));
 
-        CompileHlsl(shaders);
+        var raster = Raster(root);
+        CompileHlsl(shaders.Concat(raster).ToArray());
         Console.WriteLine("Shader SDK tests passed.");
     }
+
+    private static IReadOnlyList<GeneratedShader> Raster(string root)
+    {
+        var module = ShaderModule.Load(Path.Combine(root, "Tests/Fixtures/ShaderSdk/Raster/Raster.shader.json"));
+        var shaders = ShaderGenerator.Generate([module], BuiltInShaderBackends.CreateRegistry());
+        Require(shaders.Count == 3, "The raster fixture has one output per engine.");
+        string Of(string id) => shaders.Single(item => item.Backend.Id == id).Output.Content;
+        var unreal = Of("unreal");
+        Require(unreal.Contains("mul(float4(vertex.xyz,1.0),LibraSdkFixtureViewProjection)", StringComparison.Ordinal) &&
+            unreal.Contains("nointerpolation uint valid : TEXCOORD2;", StringComparison.Ordinal) &&
+            unreal.Contains("RibbonVaryings RibbonVS(uint vertexId : SV_VertexID)", StringComparison.Ordinal),
+            "Unreal: row-vector transform, flat integer varyings, VS/PS entries.");
+        var unity = Of("unity");
+        Require(unity.Contains("Shader \"Hidden/Libra/SdkRasterFixture\"", StringComparison.Ordinal) &&
+            unity.Contains("Blend SrcAlpha OneMinusSrcAlpha", StringComparison.Ordinal) &&
+            unity.Contains("#pragma vertex RibbonVS", StringComparison.Ordinal) &&
+            unity.Contains("mul(_ViewProjection,float4(vertex.xyz,1.0))", StringComparison.Ordinal),
+            "Unity: ShaderLab pass with state and a column-vector transform.");
+        var godot = GodotSources(Of("godot"));
+        Require(godot.Keys.Order(StringComparer.Ordinal).SequenceEqual(["rasterRibbonFragment", "rasterRibbonVertex"]), "Godot: one vertex and one fragment source per pass.");
+        Require(!Regex.IsMatch(godot["rasterRibbonVertex"], @"\bdiscard\b") && godot["rasterRibbonFragment"].Contains("discard;", StringComparison.Ordinal) &&
+            godot["rasterRibbonVertex"].Contains("layout(location=2) flat out uint libra_valid;", StringComparison.Ordinal) &&
+            godot["rasterRibbonVertex"].Contains("uint(_Vertices.length())", StringComparison.Ordinal) &&
+            godot["rasterRibbonVertex"].Contains("(pc.ViewProjection*vec4(vertex.xyz,1.0))", StringComparison.Ordinal),
+            "Godot: discard only in the fragment stage, flat integer outputs, buffer length and M*v.");
+        Require(PortableSource.Check("if(x) discard;").Count != 0 && PortableSource.Check("clip(a);").Count != 0, "Discard is written LIBRA_DISCARD.");
+        return shaders;
+    }
+
+    private static Dictionary<string, string> GodotSources(string header) =>
+        Regex.Matches(header, @"inline constexpr auto (\w+) = R""LFX\(\n(.*?)\)LFX"";", RegexOptions.Singleline)
+            .ToDictionary(match => match.Groups[1].Value, match => match.Groups[2].Value);
+
+    /// <summary>
+    /// Compiles every Godot output in a real Godot: GLSL through RenderingDevice,
+    /// gdshader through Shader.code (a broken canary proves errors are seen).
+    /// </summary>
+    public static void RunGodot(string godot)
+    {
+        var root = RepositoryRoot();
+        var modules = ShaderModule.LoadAll(Path.Combine(root, "Runtime/Shared/Shaders"))
+            .Append(ShaderModule.Load(Path.Combine(root, "Tests/Fixtures/ShaderSdk/Raster/Raster.shader.json")));
+        var shaders = ShaderGenerator.Generate(modules, BuiltInShaderBackends.CreateRegistry()).Where(item => item.Backend.Id == "godot");
+        var project = Path.Combine(Path.GetTempPath(), "libra-shader-sdk-godot-" + Environment.ProcessId);
+        var sources = Path.Combine(project, "sources");
+        Directory.CreateDirectory(sources);
+        try
+        {
+            var expected = new List<string>();
+            foreach (var shader in shaders)
+                foreach (var (symbol, code) in GodotSources(shader.Output.Content))
+                {
+                    var name = $"{shader.Module.Id}-{symbol}";
+                    if (shader.Profile == ShaderProfiles.Material)
+                    {
+                        File.WriteAllText(Path.Combine(sources, name + ".gdshader"), "shader_type spatial;\nrender_mode unshaded;\n" + code +
+                            "\nvoid fragment()\n{\n    ParticleMaterialValues p;\n    p.index=0.0; p.standard=vec4(0.0); p.color=vec4(1.0); p.custom0=vec4(0.0);\n" +
+                            "    p.custom1=vec4(0.0); p.custom2=vec4(0.0); p.custom3=vec4(0.0);\n    vec4 c=EvaluatePixel(UV,p);\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n");
+                        expected.Add(name + ".gdshader");
+                        continue;
+                    }
+                    var extension = symbol.EndsWith("Vertex", StringComparison.Ordinal) ? ".vert" : symbol.EndsWith("Fragment", StringComparison.Ordinal) ? ".frag" : ".comp";
+                    File.WriteAllText(Path.Combine(sources, name + extension), code);
+                    expected.Add(name + extension);
+                }
+            File.WriteAllText(Path.Combine(sources, "canary.gdshader"), "shader_type spatial;\nvoid fragment() { ALBEDO = undefined_libra_symbol; }\n");
+            File.WriteAllText(Path.Combine(project, "project.godot"), "config_version=5\n\n[application]\nconfig/name=\"LibraShaderSdk\"\n");
+            File.WriteAllText(Path.Combine(project, "check.gd"), GodotScript);
+            // Godot prints shader errors on stderr: one pipe keeps them next to the marker of the source being compiled.
+            // ArgumentList would re-quote the command for cmd, so pass the raw line.
+            var start = new ProcessStartInfo("cmd.exe", $"/s /c \"\"{godot}\" --path \"{project}\" --rendering-driver vulkan --script res://check.gd 2>&1\"")
+            {
+                RedirectStandardOutput = true, RedirectStandardError = true
+            };
+            using var process = Process.Start(start)!;
+            var stderr = process.StandardError.ReadToEndAsync();
+            var log = process.StandardOutput.ReadToEnd() + "\n" + stderr.Result;
+            if (!process.WaitForExit(120000)) { process.Kill(); throw new TimeoutException("Godot did not finish."); }
+            if (Environment.GetEnvironmentVariable("LIBERAFX_SHADER_SDK_GODOT_LOG") == "1") Console.WriteLine(log);
+            Require(log.Contains("LIBRA_DONE", StringComparison.Ordinal), "Godot ran the check script:\n" + log);
+            // Attribute output to the source named by the latest marker.
+            var current = "";
+            var errors = new Dictionary<string, List<string>>();
+            foreach (var line in log.Split('\n'))
+            {
+                var marker = Regex.Match(line, @"LIBRA_(?:BEGIN|OK|FAIL) (\S+)");
+                if (line.Contains("LIBRA_BEGIN ", StringComparison.Ordinal)) current = marker.Groups[1].Value;
+                if (line.Contains("LIBRA_FAIL ", StringComparison.Ordinal) || line.Contains("SHADER ERROR", StringComparison.Ordinal) ||
+                    (line.Contains("ERROR", StringComparison.Ordinal) && current.EndsWith(".gdshader", StringComparison.Ordinal)))
+                    (errors.TryGetValue(current, out var list) ? list : errors[current] = []).Add(line.Trim());
+            }
+            Require(errors.ContainsKey("canary.gdshader"), "The broken canary gdshader reports an error (the check is live):\n" + log);
+            foreach (var name in expected)
+            {
+                Require(!errors.ContainsKey(name), $"Godot compiles {name}:\n" + string.Join("\n", errors.GetValueOrDefault(name) ?? []));
+                Require(name.EndsWith(".gdshader", StringComparison.Ordinal) || log.Contains("LIBRA_OK " + name, StringComparison.Ordinal), $"Godot compiled {name}.");
+            }
+            Console.WriteLine($"Godot compiled {expected.Count} generated shader source(s).");
+        }
+        finally
+        {
+            Directory.Delete(project, recursive: true);
+        }
+    }
+
+    private const string GodotScript = """
+extends SceneTree
+
+var frames := 0
+
+func _process(_delta: float) -> bool:
+    frames += 1
+    if frames == 2:
+        check()
+    return frames > 4
+
+func check() -> void:
+    var rd := RenderingServer.create_local_rendering_device()
+    if rd == null:
+        print("LIBRA_FAIL no-rendering-device")
+    var holders := []
+    for file in DirAccess.get_files_at("res://sources"):
+        var code := FileAccess.get_file_as_string("res://sources/" + file)
+        print("LIBRA_BEGIN ", file)
+        if file.ends_with(".gdshader"):
+            var shader := Shader.new()
+            shader.code = code
+            var material := ShaderMaterial.new()
+            material.shader = shader
+            holders.append(material)
+            RenderingServer.force_sync()
+            continue
+        if rd == null:
+            continue
+        var stage := RenderingDevice.SHADER_STAGE_COMPUTE
+        if file.ends_with(".vert"):
+            stage = RenderingDevice.SHADER_STAGE_VERTEX
+        elif file.ends_with(".frag"):
+            stage = RenderingDevice.SHADER_STAGE_FRAGMENT
+        var source := RDShaderSource.new()
+        source.language = RenderingDevice.SHADER_LANGUAGE_GLSL
+        source.set_stage_source(stage, code)
+        var spirv := rd.shader_compile_spirv_from_source(source)
+        var error := spirv.get_stage_compile_error(stage)
+        if error != "":
+            print("LIBRA_FAIL ", file, "
+", error)
+        else:
+            print("LIBRA_OK ", file)
+    print("LIBRA_BEGIN end")
+    print("LIBRA_DONE")
+""";
 
     private static void Lint()
     {
@@ -105,7 +258,19 @@ ParticleMaterialValues MakeParticle()
                 // Unreal's Platform.ush only exists inside the engine.
                 var text = shader.Output.Content.Replace("#include \"/Engine/Public/Platform.ush\"\n", "", StringComparison.Ordinal);
                 var variants = new List<(string Name, string Text, string Entry, string Profile)>();
-                if (shader.Profile == ShaderProfiles.Compute)
+                if (shader.Profile == ShaderProfiles.Raster)
+                {
+                    // Unity: the HLSLPROGRAM block of each ShaderLab pass, without its pragmas.
+                    var body = shader.Backend.Id == "unity"
+                        ? Regex.Replace(Regex.Match(text, @"HLSLPROGRAM\n(.*?)ENDHLSL", RegexOptions.Singleline).Groups[1].Value, @"(?m)^\s*#pragma.*\n", "")
+                        : text;
+                    foreach (var pass in shader.Module.Passes)
+                    {
+                        variants.Add(($"raster-{pass.Name}-vs", body, pass.Name + "VS", "vs_6_0"));
+                        variants.Add(($"raster-{pass.Name}-ps", body, pass.Name + "PS", "ps_6_0"));
+                    }
+                }
+                else if (shader.Profile == ShaderProfiles.Compute)
                 {
                     variants.Add(("compute", text.Replace("#pragma kernel Generate\n", "", StringComparison.Ordinal), "Generate", "cs_6_0"));
                 }

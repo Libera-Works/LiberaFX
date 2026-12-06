@@ -15,6 +15,9 @@ public static partial class PortableSource
     public const string SampleLevel = "LIBRA_SAMPLE_LEVEL"; // LIBRA_SAMPLE_LEVEL(Resource, uv, lod)
     public const string Const = "LIBRA_CONST";             // LIBRA_CONST(Constant)
     public const string Splat4 = "LIBRA_SPLAT4";           // LIBRA_SPLAT4(scalar) -> float4
+    public const string Transform = "LIBRA_TRANSFORM";     // LIBRA_TRANSFORM(MatrixConstant, float4 v): the matrix applied to column vector v
+    public const string Count = "LIBRA_COUNT";             // LIBRA_COUNT(BufferResource) -> uint element count
+    public const string Discard = "LIBRA_DISCARD";         // LIBRA_DISCARD; in pixel code
     public const string Insert = "LIBRA_INSERT";           // LIBRA_INSERT(name) on its own line
     public const string Declarations = "LIBRA_DECLARATIONS"; // resource declarations go here (default: top)
     public const string Kernels = "LIBRA_KERNELS";         // the rest of the file is compute-only (kernel *Main functions)
@@ -33,6 +36,10 @@ public static partial class PortableSource
         (new(@"#\s*pragma\b"), "pragmas belong to the backend"),
         (new(@"\b(any|all)\s*\([^()]*(<|>|==|!=)"), "vector comparisons differ between HLSL and GLSL; compare components"),
         (new(@"\bcase\s+-?\d+\s*:"), "case labels need a u suffix (Godot does not convert int to uint)"),
+        (new(@"\bclip\s*\(|\bdiscard\b"), "write LIBRA_DISCARD instead of clip() / discard"),
+        (new(@"\bgl_\w+"), "GLSL built-ins belong to the backend's entry point"),
+        (new(@"\b(input|output|sample|filter|common|partition|active|half|fixed|superp|union|enum|typedef|template|this|goto|inline|noinline|public|extern|external|interface|long|short|unsigned|cast|sizeof|namespace|using|precise|smooth|flat|varying|attribute|coherent|volatile|restrict|resource|buffer|shared|subroutine|patch|centroid|noperspective|invariant|lowp|mediump|highp|precision|uniform|instance|global|hint_\w+|source_color|render_mode|shader_type)\b"),
+            "reserved word in GLSL or the Godot shading language"),
     ];
 
     /// <summary>Portable-language violations, one message per line.</summary>

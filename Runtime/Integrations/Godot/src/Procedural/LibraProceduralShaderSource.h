@@ -43,6 +43,10 @@ int asint(uint x) { return int(x); }
 float asfloat(uint x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 
 uint phash(ivec2 p, uint seed)
 {

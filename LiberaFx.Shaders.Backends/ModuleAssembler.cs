@@ -19,8 +19,23 @@ internal abstract class ShaderDialect
     public abstract string Loop { get; }
     public virtual string Prelude => "";
     public virtual string MapLanguage(string code) => code;
-    public abstract IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ISet<string> readWritable);
+    public abstract string Transform(string matrix, string vector);
+    public abstract string Count(ShaderModule module, ShaderResource resource);
+    public abstract string Discard(ShaderStage stage);
+    public abstract IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage);
     public abstract string Entry(ShaderKernel kernel);
+    public abstract string Varyings(ShaderPass pass);
+    public abstract string RasterEntry(ShaderPass pass, ShaderStage stage);
+}
+
+/// <summary>Which stage a raster body is for. All emits both entry points into one file (HLSL).</summary>
+internal enum ShaderStage { All, Vertex, Pixel }
+
+/// <summary>What the expanded source used, so declarations can follow it.</summary>
+internal sealed class ShaderUsage
+{
+    public HashSet<string> ReadWritable { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> Counted { get; } = new(StringComparer.Ordinal);
 }
 
 internal static class ModuleAssembler
@@ -32,8 +47,9 @@ internal static class ModuleAssembler
     /// without the backend's file header. Kernel entries are added for compute.
     /// </summary>
     public static Assembled Assemble(ShaderModule module, string profileName, string backendId, ShaderDialect dialect,
-        string? onlyKernel = null)
+        string? onlyKernel = null, ShaderPass? onlyPass = null, ShaderStage stage = ShaderStage.All)
     {
+        var raster = profileName == ShaderProfiles.Raster;
         var profile = module.Profiles[profileName];
         var options = profile.Backends.GetValueOrDefault(backendId) ?? new ShaderProfileBackend();
         var compute = profileName == ShaderProfiles.Compute;
@@ -56,7 +72,8 @@ internal static class ModuleAssembler
             [PortableSource.ContextParams] = options.ContextParams ?? "",
             [PortableSource.ContextArgs] = options.ContextArgs ?? "",
             [PortableSource.Unroll] = dialect.Unroll,
-            [PortableSource.Loop] = dialect.Loop
+            [PortableSource.Loop] = dialect.Loop,
+            [PortableSource.Discard] = dialect.Discard(stage)
         };
         // "uint kind LIBRA_CONTEXT_PARAMS" becomes "uint kind, Context context" (or "uint kind").
         source = PortableSource.MapCode(source, code => Regex.Replace(code,
@@ -65,12 +82,12 @@ internal static class ModuleAssembler
         // Unroll/loop hints that became empty leave a leading space; keep lines tidy.
         source = Regex.Replace(source, @"(?m)^([ \t]*) (?=for\b)", "$1");
 
-        var readWritable = new HashSet<string>(StringComparer.Ordinal);
+        var usage = new ShaderUsage();
         source = PortableSource.ExpandCalls(source, PortableSource.Load, arguments =>
         {
             Require(arguments.Count == 2, PortableSource.Load, module);
             var resource = module.Resource(arguments[0]);
-            if (resource.IsWritable) readWritable.Add(resource.Name);
+            if (resource.IsWritable) usage.ReadWritable.Add(resource.Name);
             return !compute && options.Loads.TryGetValue(resource.Name, out var template)
                 ? PortableSource.Format(template, [arguments[1]])
                 : dialect.Load(module, resource, arguments[1]);
@@ -87,6 +104,23 @@ internal static class ModuleAssembler
             return !compute && options.Samples.TryGetValue(resource.Name, out var template)
                 ? PortableSource.Format(template, [arguments[1], arguments[2]])
                 : dialect.SampleLevel(module, resource, arguments[1], arguments[2]);
+        });
+        source = PortableSource.ExpandCalls(source, PortableSource.Count, arguments =>
+        {
+            Require(arguments.Count == 1, PortableSource.Count, module);
+            var resource = module.Resource(arguments[0]);
+            if (resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer))
+                throw new InvalidDataException($"Shader module '{module.Id}': {PortableSource.Count} needs a buffer, not '{resource.Name}'.");
+            usage.Counted.Add(resource.Name);
+            return dialect.Count(module, resource);
+        });
+        source = PortableSource.ExpandCalls(source, PortableSource.Transform, arguments =>
+        {
+            Require(arguments.Count == 2, PortableSource.Transform, module);
+            var constant = module.Constants.SingleOrDefault(item => item.Name == arguments[0] && item.Type is "float4x4")
+                ?? throw new InvalidDataException($"Shader module '{module.Id}': {PortableSource.Transform} needs a float4x4 constant, not '{arguments[0]}'.");
+            var matrix = !compute && options.Constants.TryGetValue(constant.Name, out var template) ? template : dialect.ConstantName(module, constant);
+            return dialect.Transform(matrix, arguments[1]);
         });
         source = PortableSource.ExpandCalls(source, PortableSource.Const, arguments =>
         {
@@ -111,8 +145,11 @@ internal static class ModuleAssembler
         var body = new StringBuilder();
         body.Append(head);
         var bindings = options.DeclareResources
-            ? dialect.Declare(module, body, includeWritable: compute, readWritable)
+            ? dialect.Declare(module, body, includeWritable: compute, usage)
             : [];
+        if (raster)
+            foreach (var pass in module.Passes.Where(item => onlyPass is null || item == onlyPass))
+                body.Append(dialect.Varyings(pass));
         if (options.Before is { } before) body.Append(dialect.MapLanguage(module.Snippets[before]).TrimEnd('\n')).Append('\n');
         var prelude = dialect.Prelude;
         if (prelude.Length != 0) body.Append(prelude.TrimEnd('\n')).Append('\n');
@@ -120,6 +157,9 @@ internal static class ModuleAssembler
         if (compute)
             foreach (var kernel in module.Kernels.Where(item => onlyKernel is null || item.Name == onlyKernel))
                 body.Append(dialect.Entry(kernel));
+        if (raster)
+            foreach (var pass in module.Passes.Where(item => onlyPass is null || item == onlyPass))
+                body.Append(dialect.RasterEntry(pass, stage));
         if (options.After is { } after) body.Append(dialect.MapLanguage(module.Snippets[after]).TrimEnd('\n')).Append('\n');
         return new(body.ToString(), bindings);
     }

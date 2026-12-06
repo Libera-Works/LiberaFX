@@ -3,8 +3,12 @@ using System.Text;
 namespace LiberaFx.Shaders.Backends;
 
 /// <summary>HLSL as Unreal (.usf) and Unity (.compute) read it. Resources bind by name.</summary>
-internal sealed class HlslDialect(Func<ShaderModule, string, string> name) : ShaderDialect
+internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool rowVectors) : ShaderDialect
 {
+    // Unreal uploads matrices for row vectors (v * M); Unity for column vectors (M * v).
+    public override string Transform(string matrix, string vector) => rowVectors ? $"mul({vector},{matrix})" : $"mul({matrix},{vector})";
+    public override string Count(ShaderModule module, ShaderResource resource) => $"LibraCount_{ResourceName(module, resource)}()";
+    public override string Discard(ShaderStage stage) => "discard";
     public override string ResourceName(ShaderModule module, ShaderResource resource) => resource.BindingName ?? name(module, resource.Name);
     public override string ConstantName(ShaderModule module, ShaderConstant constant) => name(module, constant.Name);
     public override string Load(ShaderModule module, ShaderResource resource, string index) => resource.Kind switch
@@ -20,7 +24,7 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name) : Sha
     public override string Unroll => "[unroll]";
     public override string Loop => "[loop]";
 
-    public override IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ISet<string> readWritable)
+    public override IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage)
     {
         var bindings = new List<ShaderBinding>();
         foreach (var resource in module.Resources)
@@ -43,11 +47,31 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name) : Sha
             output.Append($"{constant.Type} {engine}{(constant.ArrayLength > 0 ? $"[{constant.ArrayLength}]" : "")};\n");
             bindings.Add(new(constant.Name, engine, -1));
         }
+        foreach (var resource in module.Resources.Where(item => usage.Counted.Contains(item.Name)))
+        {
+            var engine = ResourceName(module, resource);
+            output.Append($"uint LibraCount_{engine}() {{ uint count, stride; {engine}.GetDimensions(count, stride); return count; }}\n");
+        }
         return bindings;
     }
 
     public override string Entry(ShaderKernel kernel) =>
         $"[numthreads({kernel.Threads[0]},{kernel.Threads[1]},{kernel.Threads[2]})]\nvoid {kernel.Name}(uint3 id : SV_DispatchThreadID)\n{{\n    {kernel.Name}Main(id);\n}}\n";
+
+    public override string Varyings(ShaderPass pass)
+    {
+        var text = new StringBuilder().Append($"struct {pass.VaryingsType}\n{{\n    float4 position : SV_POSITION;\n");
+        for (var index = 0; index < pass.Varyings.Count; index++)
+        {
+            var varying = pass.Varyings[index];
+            text.Append($"    {(varying.IsFlat ? "nointerpolation " : "")}{varying.Type} {varying.Name} : TEXCOORD{index};\n");
+        }
+        return text.Append("};\n").ToString();
+    }
+
+    public override string RasterEntry(ShaderPass pass, ShaderStage stage) =>
+        $"{pass.VaryingsType} {pass.Name}VS(uint vertexId : SV_VertexID)\n{{\n    return {pass.Name}VertexMain(vertexId);\n}}\n" +
+        $"float4 {pass.Name}PS({pass.VaryingsType} input) : SV_Target0\n{{\n    return {pass.Name}PixelMain(input);\n}}\n";
 }
 
 /// <summary>
@@ -63,6 +87,7 @@ internal sealed class GlslDialect(bool material) : ShaderDialect
         ["int2"] = "ivec2", ["int3"] = "ivec3", ["int4"] = "ivec4",
         ["uint2"] = "uvec2", ["uint3"] = "uvec3", ["uint4"] = "uvec4",
         ["bool2"] = "bvec2", ["bool3"] = "bvec3", ["bool4"] = "bvec4",
+        ["float3x3"] = "mat3", ["float4x4"] = "mat4",
         ["lerp"] = "mix", ["frac"] = "fract", ["rsqrt"] = "inversesqrt", ["atan2"] = "atan",
         ["ddx"] = "dFdx", ["ddy"] = "dFdy"
     };
@@ -81,6 +106,10 @@ internal sealed class GlslDialect(bool material) : ShaderDialect
     public override string SampleLevel(ShaderModule module, ShaderResource resource, string uv, string lod) =>
         $"textureLod({ResourceName(module, resource)},{uv},float({lod}))";
     public override string Splat4(string value) => $"vec4({value})";
+    public override string Transform(string matrix, string vector) => $"({matrix}*{vector})";
+    public override string Count(ShaderModule module, ShaderResource resource) => $"uint({ResourceName(module, resource)}.length())";
+    // A vertex stage still compiles the (unused) pixel functions; discard is only legal in fragment shaders.
+    public override string Discard(ShaderStage stage) => stage == ShaderStage.Vertex ? "" : "discard";
     public override string Unroll => "";
     public override string Loop => "";
     public override string MapLanguage(string code) => PortableSource.ReplaceIdentifiers(code, Language);
@@ -101,9 +130,13 @@ int asint(uint x) { return int(x); }
 float asfloat(uint x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 """;
 
-    public override IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ISet<string> readWritable)
+    public override IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage)
     {
         var bindings = new List<ShaderBinding>();
         var slot = 0;
@@ -120,7 +153,7 @@ float asfloat(int x) { return intBitsToFloat(x); }
                 bindings.Add(new(resource.Name, engine, -1));
                 continue;
             }
-            var access = resource.IsWritable && !readWritable.Contains(resource.Name) ? "writeonly " : resource.IsWritable ? "" : "readonly ";
+            var access = resource.IsWritable && !usage.ReadWritable.Contains(resource.Name) ? "writeonly " : resource.IsWritable ? "" : "readonly ";
             output.Append(resource.Kind switch
             {
                 ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer =>
@@ -155,4 +188,32 @@ float asfloat(int x) { return intBitsToFloat(x); }
     }
 
     public override string Entry(ShaderKernel kernel) => $"void main()\n{{\n    {kernel.Name}Main(gl_GlobalInvocationID);\n}}\n";
+
+    public override string Varyings(ShaderPass pass)
+    {
+        var text = new StringBuilder().Append($"struct {pass.VaryingsType}\n{{\n    vec4 position;\n");
+        foreach (var varying in pass.Varyings) text.Append($"    {MapLanguage(varying.Type)} {varying.Name};\n");
+        return text.Append("};\n").ToString();
+    }
+
+    public override string RasterEntry(ShaderPass pass, ShaderStage stage)
+    {
+        if (stage == ShaderStage.All) throw new InvalidDataException("GLSL raster entries are emitted one stage at a time.");
+        var text = new StringBuilder();
+        var direction = stage == ShaderStage.Vertex ? "out" : "in";
+        for (var index = 0; index < pass.Varyings.Count; index++)
+        {
+            var varying = pass.Varyings[index];
+            text.Append($"layout(location={index}) {(varying.IsFlat ? "flat " : "")}{direction} {MapLanguage(varying.Type)} libra_{varying.Name};\n");
+        }
+        if (stage == ShaderStage.Vertex)
+        {
+            text.Append($"void main()\n{{\n    {pass.VaryingsType} o={pass.Name}VertexMain(uint(gl_VertexIndex));\n    gl_Position=o.position;\n");
+            foreach (var varying in pass.Varyings) text.Append($"    libra_{varying.Name}=o.{varying.Name};\n");
+            return text.Append("}\n").ToString();
+        }
+        text.Append($"layout(location=0) out vec4 libra_target;\nvoid main()\n{{\n    {pass.VaryingsType} i;\n    i.position=gl_FragCoord;\n");
+        foreach (var varying in pass.Varyings) text.Append($"    i.{varying.Name}=libra_{varying.Name};\n");
+        return text.Append($"    libra_target={pass.Name}PixelMain(i);\n}}\n").ToString();
+    }
 }

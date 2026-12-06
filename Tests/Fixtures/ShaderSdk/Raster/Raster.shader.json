@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "sdk-raster-fixture",
+  "prefix": "LibraSdkFixture",
+  "source": "Raster.lsl",
+  "resources": [
+    { "name": "Vertices", "kind": "buffer", "type": "float4" },
+    { "name": "Ramp", "kind": "texture2D", "sampler": "Linear" },
+    { "name": "Linear", "kind": "sampler" }
+  ],
+  "constants": [
+    { "name": "ViewProjection", "type": "float4x4" },
+    { "name": "Tint", "type": "float4" },
+    { "name": "VertexCount", "type": "uint" }
+  ],
+  "passes": [
+    {
+      "name": "Ribbon",
+      "varyings": [ { "name": "color", "type": "float4" }, { "name": "uv", "type": "float2" }, { "name": "valid", "type": "uint" } ],
+      "state": { "blend": "alpha", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    }
+  ],
+  "profiles": {
+    "raster": {
+      "outputs": {
+        "unreal": { "path": "Fixture/Raster.usf" },
+        "unity": { "path": "Fixture/Raster.shader", "shaderName": "Hidden/Libra/SdkRasterFixture" },
+        "godot": { "path": "Fixture/Raster.h", "cppNamespace": "libra_fixture", "cppSymbol": "raster" }
+      }
+    }
+  }
+}

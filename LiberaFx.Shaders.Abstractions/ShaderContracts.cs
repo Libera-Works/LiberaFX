@@ -22,6 +22,8 @@ public static class ShaderProfiles
     public const string Compute = "compute";
     // The module's functions as a library for engine materials/shaders.
     public const string Material = "material";
+    // Vertex + pixel passes (module "passes").
+    public const string Raster = "raster";
 }
 
 public interface IShaderBackend

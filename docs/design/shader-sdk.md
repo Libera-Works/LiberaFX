@@ -83,7 +83,15 @@
   - `material`: 関数だけを、エンジンのマテリアル / シェーダーから使うライブラリとして出す。書き込みリソースは宣言しない。
   - `backends.<id>`: `declareResources`（false ならリソース宣言をバックエンドの断片に任せる）、`contextParams` / `contextArgs`、`before` / `after`（エンジンのコードの断片。宣言の直後 / ファイルの最後）、`inserts`（`LIBRA_INSERT(name)` の差し替え）、`loads` / `samples` / `constants`（組み込みの展開を、`{0}`, `{1}` を引数にしたテンプレートで置き換える。`material` だけ）。
   - 断片（snippets）はエンジンの言語で書く。ポータブル規則の検査は、ソースと全バックエンド共通の `inserts` にだけかける。
-- 描画パス（頂点 / ピクセル）は S2 で `passes` として足す。入口は「構造体を受けて構造体を返す関数」とし、エンジンの組み込み変数（Godot の `VERTEX`、`COLOR` など）への対応はバックエンドが書く。
+- **passes**（`raster` プロファイル）: 頂点 + ピクセルのパス。例は `Tests/Fixtures/ShaderSdk/Raster/`。
+  ```json
+  "passes": [ { "name": "Ribbon",
+    "varyings": [ { "name": "color", "type": "float4" }, { "name": "valid", "type": "uint" } ],
+    "state": { "blend": "alpha", "cull": "off", "depthWrite": false, "depthTest": "always" } } ]
+  ```
+  - ソースは `RibbonVaryings RibbonVertexMain(uint vertexId)` と `float4 RibbonPixelMain(RibbonVaryings varyings)` を書く。`RibbonVaryings`（先頭に `float4 position`、続いて varyings）はバックエンドが宣言する。整数の varying は必ず flat。
+  - Unreal: `.usf` に `RibbonVS` / `RibbonPS`。Unity: `.shader`（パスごとの ShaderLab Pass。`state` から Cull / ZWrite / ZTest / Blend、出力に `shaderName`）。Godot: 段ごとの GLSL（`<symbol>RibbonVertex` / `<symbol>RibbonFragment`、varyings は `layout(location=n)`）。
+  - `state` を使うのは、シェーダーファイルに状態を書くエンジン（Unity）だけ。Unreal と Godot は、つなぎのコードがパイプラインの状態を作る。
 
 ### 3.2 ポータブルなソース（`.lsl`）
 
@@ -98,13 +106,16 @@ HLSL の書き方を基本に、GLSL / gdshader と共通に書ける範囲に�
 | スカラーを 4 成分に | `LIBRA_SPLAT4(x)` | HLSL は暗黙に広げるが GLSL は広げないため |
 | リソースを使う関数 | 引数の最後に `LIBRA_CONTEXT_PARAMS`、呼び出しに `LIBRA_CONTEXT_ARGS` | `compute` では空、`material` では引数の並びになる |
 | ループの指示 | `LIBRA_UNROLL`、`LIBRA_LOOP` | GLSL では空 |
+| 行列 | `LIBRA_TRANSFORM(Matrix, v)`（`float4x4` の定数を列ベクトルに掛ける） | Unreal は `mul(v, M)`、Unity は `mul(M, v)`、GLSL は `M * v`（エンジンの行列の渡し方の違いを吸収する） |
+| バッファの要素数 | `LIBRA_COUNT(Buffer)` | HLSL は `GetDimensions` の補助関数、GLSL は `.length()` |
+| 捨てる | `LIBRA_DISCARD;`（ピクセルのコード） | GLSL の頂点の段では空（使われないピクセル関数もコンパイルされるため） |
 | 置き場所 | `LIBRA_DECLARATIONS`（ここにリソース宣言）、`LIBRA_INSERT(name)`（断片の差し込み）、`LIBRA_KERNELS`（以降は compute だけ） | — |
 
-GLSL 系に無い HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`asfloat`）は、バックエンドの前置きが HLSL と同じ意味で定義する。
+GLSL 系に無い HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`asfloat`、`isfinite`）は、バックエンドの前置きが HLSL と同じ意味で定義する。
 
 検査（生成のたびに実行し、違反があれば生成しない）:
 
-- 禁止: `[unroll]` / `[loop]` の直書き、テクスチャのメソッド（`.SampleLevel(` / `.Load(` など）、`mul(`（行列の約束を決めるまで）、`static const` の配列、`SV_*`、`#pragma`、`any(` / `all(` の中のベクトル比較、構造体メンバーの複数宣言（`float4 p, q;`）、`u` の無い `case` ラベル。
+- 禁止: `[unroll]` / `[loop]` の直書き、テクスチャのメソッド（`.SampleLevel(` / `.Load(` など）、`mul(`（行列の約束を決めるまで）、`static const` の配列、`SV_*`、`#pragma`、`any(` / `all(` の中のベクトル比較、構造体メンバーの複数宣言（`float4 p, q;`）、`u` の無い `case` ラベル、`clip(` / `discard`（`LIBRA_DISCARD` を使う）、`gl_*`、GLSL / Godot の予約語（`input`、`output`、`sample`、`filter`、`buffer`、`uniform` など）。
 - 符号なしの値に対するシフトと `switch` の `case` には、`u` の付いたリテラルを使う。gdshader は int と uint を自動で変換しないため。
 
 ### 3.3 名前とバインド
@@ -153,15 +164,16 @@ public interface IShaderBackend
   - 生成が毎回同じになること
   - 生成済みファイルが最新であること（`--verify`）
   - HLSL の出力（unreal / unity）を DXC（Windows SDK の `dxc.exe`）でコンパイルすること（DXC が無ければ省略と表示）
-- GLSL / gdshader の出力: Godot の headless で実際にコンパイルして確かめる（エンジンの起動なので、事前に許可を取る）。
+- GLSL / gdshader の出力: `--shader-sdk-godot <Godot の実行ファイル>`。Godot（Vulkan）を起動し、GLSL は `RenderingDevice.shader_compile_spirv_from_source`、gdshader は `Shader.code` でコンパイルする。わざと壊した canary がエラーになることも確かめる（エンジンの起動なので、実行は許可を取ってから。CI では動かさない）。
+  - Godot は、動的なベクトルの添字（`v[c]` など）を含むマテリアルで `OpVectorExtractDynamic is not supported yet.` を出す。SDK 以前の手書きの版でも同じ数だけ出るもので、エラーではない。
 - エンジンのテスト: 移したモジュールは、そのモジュールを使う既存の自動テストで確かめる（Unreal を先に）。
 
 ## 7. 進め方
 
-- [ ] **S1 土台:**
+- [x] **S1 土台:**
   - 契約、共通処理、標準 3 バックエンド（compute / material）、コンバーターの `shaders` コマンド、`--shader-sdk`、`shaderAbi`。
   - 試しに移すモジュールはプロシージャル。今の `Generate-ProceduralShaders.ps1` の 6 つの出力を SDK で作り直し、正規表現の書き換えを無くす。
-- [ ] **S2 描画パス:** 頂点 / ピクセルの入口（W3 のリボンの描画で使う）。
+- [x] **S2 描画パス:** 頂点 / ピクセルの入口（W3 のリボンの描画で使う）。今ある GPU リボンの描画パスは、エンジンごとに名前や上限が違うので S3 で移す。
 - [ ] **W3:** world-layers.md の W3 を、この SDK の上で行う。
 - [ ] **S3 移行:** Field 以外のシェーダーを SDK に移す。
   - 対象: GPU リボン、トポロジー、ビルボード / スプライト、レシート、インタープリター、`LibraGpuSupport`、`ShaderEmitter`。
@@ -174,5 +186,8 @@ public interface IShaderBackend
   - `LiberaFx.Shaders.Abstractions`（契約、モジュール読み込み、ポータブル規則、生成と一覧）と `LiberaFx.Shaders.Backends`（unreal / unity / godot、compute / material）を追加。
   - プロシージャルを `Runtime/Shared/Shaders/Procedural/` のモジュールに移し、6 つの出力を SDK で生成。`Generate-ProceduralShaders.ps1` と元の `LibraProcedural.compute` は削除。CI は `LiberaFxConverter shaders --verify` と `--shader-sdk`。
   - `--shader-sdk`: HLSL の全出力（Unity compute / material、Unreal compute / material の 2 種）を DXC でコンパイルして通る。
-  - GLSL / gdshader の出力は、Godot での確認がまだ（起動の許可待ち）。
+  - GLSL / gdshader の出力は `--shader-sdk-godot` で Godot 4.7.2 に通した（プロシージャルの compute / material、描画パスの試験用モジュール）。
   - Unreal を実 RHI で起動したところ、`LibraGpuInterpreter.usf` の trace 版の `RWStructuredBuffer.GetDimensions` が SPIR-V 経由の SM5 変換で壊れることが分かった（今回の変更より前からある問題。NullRHI ではシェーダーをコンパイルしないので見えていなかった）。要素数を C++ から `LibraGpuTraceCount` で渡す形に直した。ポータブル規則でも `.GetDimensions(` を禁止しているので、S3 で移すときに残りも無くなる。
+- **S2（実装済み）:**
+  - `passes` と `raster` プロファイル、`LIBRA_TRANSFORM`、`LIBRA_COUNT`、`LIBRA_DISCARD`、GLSL の `isfinite`、予約語の検査。
+  - 試験用モジュール `Tests/Fixtures/ShaderSdk/Raster/` を Unreal / Unity は DXC（vs_6_0 / ps_6_0）、Godot は実機でコンパイルして確かめた。Godot で、`input` が GLSL の予約語であることが見つかり、検査に足した。

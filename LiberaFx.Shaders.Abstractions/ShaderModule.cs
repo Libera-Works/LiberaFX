@@ -15,6 +15,26 @@ public sealed record ShaderConstant(string Name, string Type, int ArrayLength = 
 
 public sealed record ShaderKernel(string Name, int[] Threads);
 
+/// <summary>A value passed from the vertex to the pixel stage. Integer types are always flat.</summary>
+public sealed record ShaderVarying(string Name, string Type, bool Flat = false)
+{
+    public bool IsFlat => Flat || Type.StartsWith("uint", StringComparison.Ordinal) || Type.StartsWith("int", StringComparison.Ordinal);
+}
+
+/// <summary>Fixed-function state of a raster pass (engines that describe it in the shader file use it; the others in their glue).</summary>
+public sealed record ShaderRasterState(string Blend = "alpha", string Cull = "off", bool DepthWrite = false, string DepthTest = "always");
+
+/// <summary>
+/// A vertex + pixel pass. The source defines
+/// "&lt;Name&gt;Varyings &lt;Name&gt;VertexMain(uint vertexId)" and
+/// "float4 &lt;Name&gt;PixelMain(&lt;Name&gt;Varyings input)"; backends declare the
+/// &lt;Name&gt;Varyings struct (position first, then Varyings) and the entry points.
+/// </summary>
+public sealed record ShaderPass(string Name, List<ShaderVarying> Varyings, ShaderRasterState? State = null)
+{
+    public string VaryingsType => Name + "Varyings";
+}
+
 /// <summary>
 /// How one backend uses a profile. Templates use {0}, {1} for intrinsic arguments.
 /// Missing entries fall back to the backend's defaults (global resources).
@@ -33,7 +53,8 @@ public sealed record ShaderProfileBackend
 }
 
 /// <summary>Where a backend writes a profile, relative to its plugin root.</summary>
-public sealed record ShaderProfileOutput(string Path, string? Guard = null, string? CppNamespace = null, string? CppSymbol = null);
+public sealed record ShaderProfileOutput(string Path, string? Guard = null, string? CppNamespace = null, string? CppSymbol = null,
+    string? ShaderName = null);
 
 public sealed record ShaderProfile
 {
@@ -54,6 +75,7 @@ public sealed record ShaderModule
     public List<ShaderResource> Resources { get; init; } = [];
     public List<ShaderConstant> Constants { get; init; } = [];
     public List<ShaderKernel> Kernels { get; init; } = [];
+    public List<ShaderPass> Passes { get; init; } = [];
     public Dictionary<string, ShaderProfile> Profiles { get; init; } = [];
 
     // Filled by Load: the module folder and its texts (source, snippets).
@@ -127,9 +149,25 @@ public sealed record ShaderModule
         foreach (var kernel in Kernels)
             if (!Identifier(kernel.Name) || kernel.Threads is not [> 0, > 0, > 0])
                 throw new InvalidDataException($"{path}: kernel '{kernel.Name}' needs a name and three positive thread counts.");
+        foreach (var pass in Passes)
+        {
+            if (!Identifier(pass.Name) || pass.Varyings.Count == 0)
+                throw new InvalidDataException($"{path}: pass '{pass.Name}' needs a name and at least one varying.");
+            var varyings = new HashSet<string>(StringComparer.Ordinal) { "position" };
+            foreach (var varying in pass.Varyings)
+                if (!Identifier(varying.Name) || !varyings.Add(varying.Name) || !Identifier(varying.Type))
+                    throw new InvalidDataException($"{path}: pass '{pass.Name}' varying '{varying.Name}' must be a unique identifier with a type.");
+            if (pass.State is { } state && (state.Blend is not ("alpha" or "additive" or "premultiplied" or "opaque") ||
+                state.Cull is not ("off" or "back" or "front") || state.DepthTest is not ("always" or "lessEqual")))
+                throw new InvalidDataException($"{path}: pass '{pass.Name}' has unknown raster state.");
+        }
         foreach (var profile in Profiles.Keys)
-            if (profile is not (ShaderProfiles.Compute or ShaderProfiles.Material))
+            if (profile is not (ShaderProfiles.Compute or ShaderProfiles.Material or ShaderProfiles.Raster))
                 throw new InvalidDataException($"{path}: unknown profile '{profile}'.");
+        if (Profiles.ContainsKey(ShaderProfiles.Raster) && Passes.Count == 0)
+            throw new InvalidDataException($"{path}: the raster profile needs passes.");
+        if (Profiles.ContainsKey(ShaderProfiles.Compute) && Kernels.Count == 0)
+            throw new InvalidDataException($"{path}: the compute profile needs kernels.");
         // Backend snippets are engine code; the source and shared inserts must be portable.
         var shared = Profiles.Values.SelectMany(profile => profile.Inserts.Values).Distinct();
         var errors = PortableSource.Check(SourceText, Source).Concat(shared.SelectMany(file => PortableSource.Check(Snippets[file], file))).ToArray();
