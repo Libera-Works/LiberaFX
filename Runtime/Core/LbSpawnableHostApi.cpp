@@ -281,18 +281,17 @@ auto SpawnableHost::advance(double at, double delta) -> Result {
   if (!reservation.acquired) {
     return Result::Busy;
   }
-  return advanceImpl(at, delta, false, false);
+  return advanceImpl(at, delta, false);
 }
 
 auto SpawnableHost::advanceForEffectWorld(double at, double delta) -> Result {
-  return advanceImpl(at, delta, false, true);
+  return advanceImpl(at, delta, true);
 }
 
-auto SpawnableHost::advanceImpl(double at, double delta, bool cpuRibbon, bool effectWorld) -> Result {
+auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Result {
   auto &host = *impl_;
   const auto reservation = host.executionReservation.load(std::memory_order_acquire);
-  const auto expected = cpuRibbon ? Impl::ExecutionReservation::CpuRibbon :
-      effectWorld ? Impl::ExecutionReservation::EffectWorld : Impl::ExecutionReservation::DirectAdvance;
+  const auto expected = effectWorld ? Impl::ExecutionReservation::EffectWorld : Impl::ExecutionReservation::DirectAdvance;
   if (reservation != expected) {
     return Result::Busy;
   }
@@ -833,17 +832,6 @@ auto SpawnableHost::setTimeScale(double ratio) -> Result {
   impl_->timeScale = ratio;
   return Result::Ok;
 }
-auto SpawnableHost::cpuRibbonSetTimeScale(double ratio) noexcept -> Result {
-  const auto status = cpuRibbonAdvancePreflight();
-  if (status != Result::Ok) {
-    return status;
-  }
-  if (!std::isfinite(ratio) || ratio < 0 || ratio > 1000000) {
-    return Result::InvalidArgument;
-  }
-  impl_->timeScale = ratio;
-  return Result::Ok;
-}
 auto SpawnableHost::timeSnapshot() const noexcept -> EffectTimeSnapshot {
   return {impl_->realElapsed, impl_->rootAge, impl_->realFrameDelta, impl_->frameDelta, impl_->timeScale};
 }
@@ -1022,7 +1010,7 @@ auto SpawnableHost::setInstanceProperty(const SpawnableDebugTarget &target,
 auto SpawnableHost::instanceProperty(const SpawnableDebugTarget &target,
                                      const char *name, double values[16],
                                      std::uint8_t &width) -> Result {
-  const auto outputStatus = impl_->cpuRibbonOutputStatus();
+  const auto outputStatus = impl_->topologyOutputStatus();
   if (outputStatus != Result::Ok) {
     return outputStatus;
   }
@@ -1206,14 +1194,6 @@ auto SpawnableHost::requestNaturalEnd() -> Result {
   }
   return requestNaturalEndImpl();
 }
-
-auto SpawnableHost::cpuRibbonRequestNaturalEnd() -> Result {
-  if (impl_->executionReservation.load(std::memory_order_acquire) != Impl::ExecutionReservation::CpuRibbon) {
-    return Result::Busy;
-  }
-  return requestNaturalEndImpl();
-}
-
 auto SpawnableHost::requestNaturalEndImpl() -> Result {
   auto &host = *impl_;
   if (host.operationActive) {
@@ -1255,14 +1235,6 @@ auto SpawnableHost::stop() -> Result {
   }
   return stopImpl();
 }
-
-auto SpawnableHost::cpuRibbonStop() -> Result {
-  if (impl_->executionReservation.load(std::memory_order_acquire) != Impl::ExecutionReservation::CpuRibbon) {
-    return Result::Busy;
-  }
-  return stopImpl();
-}
-
 auto SpawnableHost::stopImpl() -> Result {
   auto &host = *impl_;
   if (host.operationActive) {
@@ -1384,14 +1356,6 @@ auto SpawnableHost::forceTerminate(const SpawnableScope &scope) -> Result {
   }
   return forceTerminateImpl(scope);
 }
-
-auto SpawnableHost::cpuRibbonForceTerminate(const SpawnableScope &scope) -> Result {
-  if (impl_->executionReservation.load(std::memory_order_acquire) != Impl::ExecutionReservation::CpuRibbon) {
-    return Result::Busy;
-  }
-  return forceTerminateImpl(scope);
-}
-
 auto SpawnableHost::forceTerminateImpl(const SpawnableScope &scope) -> Result {
   auto &host = *impl_;
   if (!validScope(scope)) {
@@ -1434,170 +1398,6 @@ auto SpawnableHost::forceTerminateImpl(const SpawnableScope &scope) -> Result {
 auto SpawnableHost::debugGeneration() const noexcept -> std::uint64_t {
   return impl_->debugGeneration;
 }
-
-auto SpawnableHost::cpuRibbonCleanupStopped(bool &stopped) const noexcept -> Result {
-  stopped = false;
-  if (impl_->operationActive) {
-    return Result::Busy;
-  }
-  stopped = impl_->rootStopped;
-  return Result::Ok;
-}
-
-void SpawnableHost::cpuRibbonSetPublicationBlocked(bool blocked) noexcept {
-  auto &host = *impl_;
-  if (host.options.cpuTopologyRequireCoordinator) {
-    host.cpuRibbonPublicationBlocked = blocked || host.cpuRibbonOutputQuarantined ||
-        host.failure != Result::Ok;
-  }
-}
-
-auto SpawnableHost::cpuRibbonMaintenancePreflight() const noexcept -> Result {
-  if (impl_->operationActive) {
-    return Result::Busy;
-  }
-  if (impl_->failure != Result::Ok) {
-    return impl_->failure;
-  }
-  // This is the existing queue retry state, not a joined topology pause.
-  // Its scheduler may already have consumed only part of a frame.
-  if (impl_->pendingPump) {
-    return Result::QueueRejected;
-  }
-  return Result::Ok;
-}
-
-auto SpawnableHost::cpuRibbonAdvancePreflight() const noexcept -> Result {
-  auto &host = *impl_;
-  if (host.executionReservation.load(std::memory_order_acquire) != Impl::ExecutionReservation::CpuRibbon) {
-    return Result::Busy;
-  }
-  if (host.operationActive || host.cpuRibbonFailOnPending) {
-    return Result::Busy;
-  }
-  if (!host.options.cpuTopologyJournal || !host.options.cpuTopologyRequireCoordinator) {
-    return Result::NotReady;
-  }
-  if (host.failure != Result::Ok) {
-    return host.failure;
-  }
-  // Only the exact built-in CPU emitters have known host-local effects.
-  // Arbitrary project callbacks or debug hooks can do irreversible external
-  // work before a later retirement fails.
-  auto builtinCount = std::size_t{};
-  const auto *builtins = cpuEmitterNodes(builtinCount);
-  const auto untrusted = std::any_of(host.projectDescriptors.begin(),
-      host.projectDescriptors.end(), [&](const auto &descriptor) {
-        return std::none_of(builtins, builtins + builtinCount, [&](const auto &builtin) {
-          return sameCustomNodeDescriptor(builtin, descriptor);
-        });
-      });
-  auto debugAttached = host.executionDebugAttached;
-  for (const auto &state : host.templates) {
-    for (const auto &instance : state->instances) {
-      debugAttached = debugAttached || instance.executionDebugAttached;
-    }
-  }
-  if (untrusted || debugAttached) {
-    return Result::UnsupportedBinary;
-  }
-  return Result::Ok;
-}
-
-auto SpawnableHost::cpuRibbonAdvance(double at, double delta,
-    CpuRibbonBarrier callback, void *context) -> Result {
-  const auto status = cpuRibbonAdvancePreflight();
-  if (status != Result::Ok) {
-    return status;
-  }
-  if (!callback || !context) {
-    return Result::InvalidArgument;
-  }
-  auto &host = *impl_;
-  struct BarrierRegistration final {
-    Impl &host;
-    ~BarrierRegistration() {
-      host.cpuRibbonAuthorizedSource = nullptr;
-      host.cpuRibbonBarrierActive = false;
-      host.cpuRibbonBarrierCallback = nullptr;
-      host.cpuRibbonBarrierContext = nullptr;
-    }
-  };
-  host.cpuRibbonBarrierCallback = callback;
-  host.cpuRibbonBarrierContext = context;
-  auto registration = BarrierRegistration{host};
-  auto guard = OwnerOperation(host.cpuRibbonFailOnPending);
-  return advanceImpl(at, delta, true, false);
-}
-
-auto SpawnableHost::cpuRibbonAuthorizeSource(
-    const topology::SpawnableCpuRibbonSource *source,
-    const SpawnableDebugTarget &target) noexcept -> Result {
-  auto &host = *impl_;
-  if (!source || !host.operationActive || !host.cpuRibbonFailOnPending ||
-      !host.cpuRibbonBarrierActive || host.cpuRibbonAuthorizedSource ||
-      target.hostGeneration != host.cpuRibbonBarrierTarget.hostGeneration ||
-      target.scope.kind != host.cpuRibbonBarrierTarget.scope.kind ||
-      target.scope.instanceId != host.cpuRibbonBarrierTarget.scope.instanceId ||
-      !sameId(target.scope.containerId, host.cpuRibbonBarrierTarget.scope.containerId)) {
-    return Result::Busy;
-  }
-  host.cpuRibbonAuthorizedSource = source;
-  return Result::Ok;
-}
-
-void SpawnableHost::cpuRibbonClearAuthorization() noexcept {
-  impl_->cpuRibbonAuthorizedSource = nullptr;
-}
-
-auto SpawnableHost::cpuRibbonReclaimRetired(const SpawnableDebugTarget &target,
-    bool &retired) noexcept -> Result {
-  retired = false;
-  auto &host = *impl_;
-  if (!host.operationActive || !host.cpuRibbonFailOnPending ||
-      !host.cpuRibbonBarrierActive || host.cpuRibbonAuthorizedSource ||
-      host.topologyCaptureToken || host.pendingPump) {
-    return Result::Busy;
-  }
-  if (host.failure != Result::Ok) {
-    return host.failure;
-  }
-  if (!validScope(target.scope) || !target.hostGeneration ||
-      target.hostGeneration != host.debugGeneration) {
-    return Result::InvalidHandle;
-  }
-  if (target.scope.kind == SpawnableScopeKind::Effect) {
-    retired = host.rootFinished || host.rootStopped || host.rootForced;
-  } else {
-    auto *state = host.findTemplate(target.scope.containerId);
-    retired = !state || !host.findInstance(*state, target.scope.instanceId);
-  }
-  if (retired) {
-    host.reclaimRetiredTopologyCoordinators();
-  }
-  return Result::Ok;
-}
-
-auto SpawnableHost::cpuRibbonFailClosed(Result reason) noexcept -> Result {
-  auto &host = *impl_;
-  if (host.operationActive) {
-    return Result::Busy;
-  }
-  if (reason == Result::Ok) {
-    return Result::InvalidArgument;
-  }
-  if (!host.options.cpuTopologyRequireCoordinator) {
-    return Result::Ok;
-  }
-  host.cpuRibbonOutputQuarantined = true;
-  host.cpuRibbonPublicationBlocked = true;
-  if (host.failure == Result::Ok) {
-    host.failure = reason;
-  }
-  host.clearTopologyCapture();
-  return host.failure;
-}
-
 auto SpawnableHost::cpuTopologyStreams(SpawnableCpuTopologyStream *output,
     std::size_t capacity, std::size_t &written, std::size_t &required) const noexcept -> Result {
   written = 0;
@@ -1746,7 +1546,7 @@ auto SpawnableHost::rootValue(const std::uint8_t nodeId[16], double out[4],
   if (!nodeId || !out) {
     return Result::InvalidArgument;
   }
-  const auto outputStatus = impl_->cpuRibbonOutputStatus();
+  const auto outputStatus = impl_->topologyOutputStatus();
   if (outputStatus != Result::Ok) {
     return outputStatus;
   }
@@ -1763,7 +1563,7 @@ auto SpawnableHost::childValue(const std::uint8_t containerId[16],
   if (!containerId || !nodeId || !out) {
     return Result::InvalidArgument;
   }
-  const auto outputStatus = impl_->cpuRibbonOutputStatus();
+  const auto outputStatus = impl_->topologyOutputStatus();
   if (outputStatus != Result::Ok) {
     return outputStatus;
   }
@@ -1781,7 +1581,7 @@ auto SpawnableHost::scopeEmissionEnd(const SpawnableScope &scope,
     return Result::InvalidArgument;
   }
   auto &host = *impl_;
-  const auto outputStatus = host.cpuRibbonOutputStatus();
+  const auto outputStatus = host.topologyOutputStatus();
   if (outputStatus != Result::Ok) {
     return outputStatus;
   }
@@ -1821,7 +1621,7 @@ auto SpawnableHost::popEvent(SpawnableHostEvent &out) noexcept -> bool {
   // Strict host execution must not let a reentrant callback consume events
   // belonging to an operation that has not completed yet.
   if (host.options.cpuTopologyRequireCoordinator &&
-      (host.operationActive || host.failure != Result::Ok || host.cpuRibbonPublicationBlocked)) {
+      (host.operationActive || host.failure != Result::Ok)) {
     return false;
   }
   if (!host.eventCount) {
@@ -1852,7 +1652,7 @@ auto SpawnableHost::popEvent(SpawnableHostEvent &out) noexcept -> bool {
 
 auto SpawnableHost::popGameIoEvent(NamedIoEvent &out) noexcept -> bool {
   if (impl_->options.cpuTopologyRequireCoordinator &&
-      (impl_->operationActive || impl_->failure != Result::Ok || impl_->cpuRibbonPublicationBlocked)) {
+      (impl_->operationActive || impl_->failure != Result::Ok)) {
     return false;
   }
   if (impl_->gameIo && impl_->gameIo->popEvent(out)) {
@@ -1877,7 +1677,7 @@ auto SpawnableHost::rootFinished() const noexcept -> bool {
 }
 
 auto SpawnableHost::hasCpuParticleEvents() const noexcept -> bool {
-  if (impl_->cpuRibbonOutputStatus() != Result::Ok) {
+  if (impl_->topologyOutputStatus() != Result::Ok) {
     return false;
   }
   if (impl_->cpuParticles && impl_->cpuParticles->pendingEventCount() != 0) {

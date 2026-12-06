@@ -185,7 +185,6 @@ try {
         'LbVfxInstanceSignals.cpp',
         'LbVfxInstanceEvaluation.cpp',
         'LbLivePreview.cpp',
-        'LbCpuRibbonInteropDraft.cpp',
         'LbBuiltinNodes.cpp',
         'LbBuiltinMathNodes.cpp',
         'LbBuiltinMatrixNodes.cpp',

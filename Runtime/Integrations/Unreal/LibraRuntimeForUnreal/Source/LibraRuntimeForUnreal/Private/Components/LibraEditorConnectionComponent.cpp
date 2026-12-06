@@ -522,13 +522,6 @@ auto ULibraEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messag
             const auto payloadView = TConstArrayView<uint8>(frame.payload,
                 static_cast<int32>(frame.payloadLength));
             result = candidate->SetPackageBytes(payloadView);
-#if WITH_EDITOR
-            if (result != ELibraRuntimeResult::Ok && target->bExperimentalCpuRibbonMaterialPreview &&
-                target->GetWorld() && target->GetWorld()->WorldType == EWorldType::EditorPreview)
-            {
-                result = candidate->SetPrivateCpuRibbonEditorPreviewBytes(payloadView);
-            }
-#endif
             if (result == ELibraRuntimeResult::Ok)
             {
                 target->Stop();

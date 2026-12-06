@@ -16,17 +16,6 @@ void SpawnableHost::releaseEffectWorldExecution() noexcept
 {
     impl_->executionReservation.store(Impl::ExecutionReservation::None, std::memory_order_release);
 }
-bool SpawnableHost::reserveCpuRibbonExecution() noexcept
-{
-    auto expected = Impl::ExecutionReservation::None;
-    return impl_->executionReservation.compare_exchange_strong(expected, Impl::ExecutionReservation::CpuRibbon,
-        std::memory_order_acq_rel, std::memory_order_acquire);
-}
-void SpawnableHost::releaseCpuRibbonExecution() noexcept
-{
-    impl_->executionReservation.store(Impl::ExecutionReservation::None, std::memory_order_release);
-}
-
 bool SpawnableHost::supportsPoolReuse() const noexcept
 {
     return impl_->callbackReuseSafe;
@@ -37,8 +26,7 @@ bool SpawnableHost::supportsWorkerExecution() const noexcept
 }
 bool SpawnableHost::supportsSharedExecution() const noexcept
 {
-    if (impl_->executionReservation.load(std::memory_order_acquire) == Impl::ExecutionReservation::CpuRibbon ||
-        impl_->operationActive || impl_->executionDebugAttached)
+    if (impl_->operationActive || impl_->executionDebugAttached)
     {
         return false;
     }
@@ -97,7 +85,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     {
         if (host.options.cpuTopologyRequireCoordinator)
         {
-            host.cpuRibbonOutputQuarantined = true;
+            host.topologyOutputQuarantined = true;
         }
         if (host.topologyContinuation)
         {
@@ -163,7 +151,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     host.started=host.rootEnding=host.rootFinished=host.rootStopped=false;
     host.rootEmissionEnd=std::numeric_limits<double>::infinity();
     host.rootDestroySent=host.pendingPump=host.rootForced=false;
-    host.failure=Result::Ok; host.cpuRibbonOutputQuarantined=false; host.cpuRibbonPublicationBlocked=false;
+    host.failure=Result::Ok; host.topologyOutputQuarantined=false;
     host.debugGeneration=generation; host.topologyEpoch=1;
     host.topologyCaptureSequence=host.topologyCaptureToken=0;
     host.topologyCoordinatorSequence=host.topologyCaptureCoordinator=0;

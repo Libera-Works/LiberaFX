@@ -8,13 +8,7 @@
 auto ULibraEffectComponent::SetGpuEffect(ULibraGpuEffectAsset* newEffect) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
-    if (bStopping || bPrivateSpriteNoticeInProgress || bPrivateSpriteDeferredRuntimeError ||
-        (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress))
-    {
-        return LastResult = ELibraRuntimeResult::Busy;
-    }
-    if (PackagePlayback && (PackagePlayback->HasPrivateCpuSpriteEventBatch() || PackagePlayback->PrivateCpuSpriteLossId() ||
-        PackagePlayback->IsPrivateCpuSpriteOperationInProgress()))
+    if (bStopping)
     {
         return LastResult = ELibraRuntimeResult::Busy;
     }
@@ -38,10 +32,6 @@ auto ULibraEffectComponent::SetGpuEffect(ULibraGpuEffectAsset* newEffect) -> ELi
     if (Package && LastResult != ELibraRuntimeResult::Ok)
     {
         return LastResult;
-    }
-    if (PackagePlayback && (PackagePlayback->HasPrivateCpuSpriteEventBatch() || PackagePlayback->PrivateCpuSpriteLossId()))
-    {
-        return LastResult = ELibraRuntimeResult::Busy;
     }
     Package = nullptr;
     if (PackagePlayback)

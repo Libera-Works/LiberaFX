@@ -1,5 +1,4 @@
 #include "liberafx/LbSpawnableHost.h"
-#include "../Core/LbCpuRibbonPlaybackInternal.h"
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -271,32 +270,6 @@ void verifyEventBackpressure(const std::vector<std::uint8_t>& bytes, const std::
         "Draining and retrying a backpressured lifecycle must resume without replay or event loss.");
 }
 
-void verifyRibbonPlaybackBackpressure(const std::vector<std::uint8_t>& bytes)
-{
-    using namespace liberafx;
-    auto options = SpawnableHostOptions{};
-    options.eventCapacity = 1;
-    options.cpuTopologyJournal = true;
-    options.cpuTopologyRequireCoordinator = true;
-    options.cpuTopologyJournalCapacityPerSystem = 64;
-    auto raw = std::unique_ptr<SpawnableHost>{};
-    createHost(bytes, options, raw);
-    auto host = std::shared_ptr<SpawnableHost>{std::move(raw)};
-    auto playback = std::unique_ptr<topology::CpuRibbonPlayback>{};
-    const auto limits = topology::CpuRibbonLimits{64, 64, 64, 8, 64, 128, 64, 256, 768};
-    require(topology::CpuRibbonPlayback::createForHost(host, 7, limits, 128, playback) == Result::Ok &&
-                playback->advance(0, 0) == Result::Ok &&
-                playback->advance(2, 0) == Result::QueueRejected,
-            "Playback did not expose host event backpressure.");
-    require(playback->diagnostic().terminal &&
-                playback->advance(2, 0) == Result::QueueRejected &&
-                playback->synchronize() == Result::QueueRejected,
-            "Playback must fail closed when a frame has no resumable checkpoint.");
-    const auto teardown = playback->shutdown();
-    require(playback->diagnostic().shutdownAttempted &&
-                playback->diagnostic().lastShutdownResult == teardown,
-            "Playback must retain its teardown result.");
-}
 }
 
 auto main(int argc, char** argv) -> int
@@ -310,7 +283,6 @@ auto main(int argc, char** argv) -> int
         verifyManualStop(package);
         verifyDynamicKeepAlive(package, ids);
         verifyEventBackpressure(package, ids);
-        verifyRibbonPlaybackBackpressure(package);
         verifyCustomNodes(read(folder + "CustomSpawnable.lfxp"), ids[1]);
         std::cout << "Compiler-produced LFXP SpawnableHost lifecycle checks passed.\n";
         return 0;

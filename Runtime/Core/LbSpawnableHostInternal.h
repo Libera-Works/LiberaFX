@@ -162,7 +162,7 @@ auto passthroughDescriptor(CustomNodeDescriptor &out) noexcept -> void;
 
 namespace liberafx {
 struct SpawnableHost::Impl final {
-  enum class ExecutionReservation : std::uint8_t { None, DirectAdvance, EffectWorld, CpuRibbon };
+  enum class ExecutionReservation : std::uint8_t { None, DirectAdvance, EffectWorld };
   // EffectWorld and private CPU playback admission, plus the explicitly
   // guarded strict input methods. Not a general Host or renderer lock.
   std::atomic<ExecutionReservation> executionReservation{ExecutionReservation::None};
@@ -343,32 +343,14 @@ struct SpawnableHost::Impl final {
   bool rootDestroySent = false;
   bool pendingPump = false;
   bool operationActive = false;
-  // Only while the private ribbon playback advances. An unserviced strict
-  // journal at retirement is terminal there, not a delayed successful step.
-  bool cpuRibbonFailOnPending = false;
-  // Only the trusted synchronous maintenance frame sets this pointer.
-  // Public APIs always pass null and remain blocked during execution.
-  const topology::SpawnableCpuRibbonSource *cpuRibbonAuthorizedSource = nullptr;
-  using CpuRibbonBarrier = Result (*)(void *, const SpawnableDebugTarget &,
-                                      const CpuParticleWorld &) noexcept;
-  CpuRibbonBarrier cpuRibbonBarrierCallback = nullptr;
-  void *cpuRibbonBarrierContext = nullptr;
-  SpawnableDebugTarget cpuRibbonBarrierTarget{};
-  bool cpuRibbonBarrierActive = false;
-  bool cpuRibbonOutputQuarantined = false;
-  bool cpuRibbonPublicationBlocked = false;
+  // A coordinator-required topology journal was reset: its output is no longer trusted.
+  bool topologyOutputQuarantined = false;
   bool rootForced = false;
   bool retainForPool = false;
   Result failure = Result::Ok;
 
-  auto cpuRibbonOutputStatus() const noexcept -> Result {
-    if (cpuRibbonFailOnPending && operationActive) {
-      return Result::Busy;
-    }
-    if (cpuRibbonOutputQuarantined) {
-      return failure == Result::Ok ? Result::NotReady : failure;
-    }
-    if (cpuRibbonPublicationBlocked) {
+  auto topologyOutputStatus() const noexcept -> Result {
+    if (topologyOutputQuarantined) {
       return failure == Result::Ok ? Result::NotReady : failure;
     }
     return Result::Ok;
@@ -700,15 +682,11 @@ struct SpawnableHost::Impl final {
   auto topologyJournalWorld(const SpawnableDebugTarget &target,
                             const std::uint8_t systemId[16],
                             CpuParticleWorld *&world,
-                            std::size_t &pending,
-                            const topology::SpawnableCpuRibbonSource *source = nullptr) noexcept -> Result;
+                            std::size_t &pending) noexcept -> Result;
   auto topologyCapturedWorld(const SpawnableDebugTarget &target,
                              const std::uint8_t systemId[16],
                              CpuTopologyCoordinator coordinator, std::uint64_t token,
-                             CpuParticleWorld *&world,
-                             const topology::SpawnableCpuRibbonSource *source = nullptr) noexcept -> Result;
-  auto runCpuRibbonBarrier(const SpawnableScope &scope,
-                           const CpuParticleWorld &world) noexcept -> Result;
+                             CpuParticleWorld *&world) noexcept -> Result;
   using StartBoundaryPhase = topology::detail::CpuTopologyContinuation::StartBoundaryPhase;
   auto startRootBoundary(StartBoundaryPhase &phase) -> Result;
   auto startRoot(double initialFrameDelta) -> Result;

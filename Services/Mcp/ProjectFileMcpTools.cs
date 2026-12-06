@@ -101,7 +101,7 @@ public sealed class ProjectFileMcpTools
                         item.ContainerId, item.SystemId, item.ContainerName, item.SystemName, item.RendererId, item.RendererName,
                         item.CarrierSha256, item.ManifestSha256
                     }),
-                    limitations = "Unreal 5.8 DX12 cooked Game only, unverified. Export accepts root and Spawnable GPU Ribbon, ordinary GPU and Fluid programs, at most 16 per scope; multi-system native source is connected but build, runtime and pixels are unverified. CPU Ribbon mixed effects require libera_graph_export_cpu_ribbon_effect instead. World/native axes, finite transforms and static emission; unconnected Emitter Position defaults to Actor world translation, connected input is absolute. Rotation and scale are not automatically applied. PIE material unavailable; runtime budget can reject instances."
+                    limitations = "Unreal 5.8 DX12 cooked Game only, unverified. Export accepts root and Spawnable GPU Ribbon, ordinary GPU and Fluid programs, at most 16 per scope; multi-system native source is connected but build, runtime and pixels are unverified. World/native axes, finite transforms and static emission; unconnected Emitter Position defaults to Actor world translation, connected input is absolute. Rotation and scale are not automatically applied. PIE material unavailable; runtime budget can reject instances."
                 });
             });
         }

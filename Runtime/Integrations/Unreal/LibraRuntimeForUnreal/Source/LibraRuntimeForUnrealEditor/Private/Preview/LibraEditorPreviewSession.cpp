@@ -789,7 +789,6 @@ bool FLibraEditorPreviewSession::Tick(float deltaTime)
         effect->RegisterComponent();
         effect->HostUnitsPerMetre = previewUnitsPerMetre;
         effect->bUseSharedSimulation = false;
-        effect->bExperimentalCpuRibbonMaterialPreview = true;
         effect->AssetBindings.Add({TEXT("builtin:cpu-particle-additive"), GetBuiltinCpuParticlePreviewMaterial(true)});
         effect->AssetBindings.Add({TEXT("builtin:cpu-particle-alpha"), GetBuiltinCpuParticlePreviewMaterial(false)});
         effect->AssetBindings.Add({TEXT("builtin:unlit-color"), CreatePreviewColorMaterial()});

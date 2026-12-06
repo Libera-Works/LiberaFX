@@ -323,7 +323,6 @@ struct PathIndex final {
     // count/length are 0 and the IDs are 0.
     auto query(std::size_t slot, std::uint64_t id) const noexcept -> PathResult;
 };struct System;
-auto validatePrivateRibbonSystem(const System& system, bool allowValueInputs = false) noexcept -> Result;
 struct Callback final {
     System* system = nullptr;
     Id node{};

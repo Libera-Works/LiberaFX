@@ -3,9 +3,7 @@
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnableHostPool.h"
 #include "liberafx/LbCpuTopologyEvents.h"
-#include "liberafx/internal/LbCpuRibbonParticleProfileInternal.h"
 #include "liberafx/LbTopologySequential.h"
-#include "../Core/LbCpuRibbonPlaybackInternal.h"
 #include "../Core/LbCpuTopologyContinuationInternal.h"
 #include "../Core/CpuParticles/LbCpuParticlesInternal.h"
 #ifdef NDEBUG
@@ -153,54 +151,6 @@ auto inlineJob(void*, Job job, void* context) noexcept -> bool
 {
     job(context);
     return true;
-}
-void privateRibbonProfileTests()
-{
-    auto bytes = payload(8, 3, 0);
-    auto world = std::unique_ptr<CpuParticleWorld>{};
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::Ok);
-    assert(topology::internal::validateCpuRibbonParticleProfile(*world) == Result::Ok);
-
-    // The effect-level emission source must not enter this restricted profile.
-    bytes[56] = 9;
-    auto linked = std::unique_ptr<CpuParticleWorld>{};
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, linked) == Result::Ok);
-    assert(topology::internal::validateCpuRibbonParticleProfile(*linked) == Result::UnsupportedBinary);
-
-    auto withRate = payload(8, 3, 0);
-    withRate[0] = 3;
-    withRate.insert(withRate.begin() + 80, 20, 0);
-    withRate[80] = 1;
-    auto rateWorld = std::unique_ptr<CpuParticleWorld>{};
-    assert(CpuParticleWorld::create(withRate.data(), withRate.size(), nullptr, 0, rateWorld) == Result::Ok);
-    assert(topology::internal::validateCpuRibbonParticleProfile(*rateWorld) == Result::UnsupportedBinary);
-
-    auto withIo = payload(8, 3, 0);
-    const auto ioOffset = std::size_t{100} + emptyProgram().size();
-    withIo[ioOffset] = 1;
-    auto io = Bytes{3};
-    u32(io, 0);
-    io.resize(io.size() + 16, 0);
-    io[5] = 1;
-    io.resize(io.size() + 16, 0);
-    u32(io, 0);
-    withIo.insert(withIo.begin() + ioOffset + 4, io.begin(), io.end());
-    auto ioWorld = std::unique_ptr<CpuParticleWorld>{};
-    assert(CpuParticleWorld::create(withIo.data(), withIo.size(), nullptr, 0, ioWorld) == Result::Ok);
-    assert(topology::internal::validateCpuRibbonParticleProfile(*ioWorld) == Result::UnsupportedBinary);
-
-    auto system = cpu_particle_detail::System{};
-    system.emitterDefinitionBytes.push_back(1);
-    assert(cpu_particle_detail::validatePrivateRibbonSystem(system) == Result::UnsupportedBinary);
-
-    auto multiple = payload(4, 1, 0);
-    auto second = payload(4, 1, 0);
-    second[8] = 2;
-    multiple[4] = 2;
-    multiple.insert(multiple.end(), second.begin() + 8, second.end());
-    auto multiWorld = std::unique_ptr<CpuParticleWorld>{};
-    assert(CpuParticleWorld::create(multiple.data(), multiple.size(), nullptr, 0, multiWorld) == Result::Ok);
-    assert(topology::internal::validateCpuRibbonParticleProfile(*multiWorld) == Result::UnsupportedBinary);
 }
 void poolTests()
 {
@@ -1008,148 +958,6 @@ void scopedNodeTests()
     context.operation = 0x36;
     assert(System::invoke(invocation) == Result::Ok);
     assert(System::invoke(invocation) == Result::QueueRejected);
-}
-void syntheticRibbonPlaybackTests()
-{
-    auto package = SpawnablePackage{};
-    package.parentBytecode = emptyProgram();
-    package.cpuPrograms = payload(4, 1, 0);
-    auto second = payload(4, 1, 0);
-    second[8] = 2;
-    package.cpuPrograms[4] = 2;
-    package.cpuPrograms.insert(package.cpuPrograms.end(), second.begin() + 8, second.end());
-    package.autoDestroyWhenIdle = true;
-    auto options = SpawnableHostOptions{};
-    options.cpuTopologyJournal = true;
-    options.cpuTopologyRequireCoordinator = true;
-    options.cpuTopologyJournalCapacityPerSystem = 16;
-    auto raw = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(package, options, raw) == Result::Ok);
-    auto host = std::shared_ptr<SpawnableHost>{std::move(raw)};
-    auto playback = std::unique_ptr<topology::CpuRibbonPlayback>{};
-    auto limits = topology::CpuRibbonLimits{0, 8, 8, 2, 8, 16, 8, 32, 96};
-    assert(topology::CpuRibbonPlayback::createForHost(host, 7, limits, 2, playback) == Result::Ok &&
-        playback->synchronize() == Result::Ok);
-    auto streams = std::array<SpawnableCpuTopologyStream, 2>{};
-    auto written = std::size_t{};
-    auto required = std::size_t{};
-    assert(playback->copyStreams(streams.data(), streams.size(), written, required) == Result::Ok &&
-        written == 2 && required == 2 && streams[0].systemId[0] != streams[1].systemId[0]);
-    assert(playback->advance(0, 0) == Result::InsufficientWork);
-    auto first = playback->diagnostic();
-    assert(first.hasStream && !first.terminal && first.owner.growRetrySafe &&
-        (first.owner.shortages & topology::CpuRibbonShortageEvents));
-    limits.events = 16;
-    assert(playback->growOwner(first.stream, limits) == Result::Ok &&
-        playback->synchronize() == Result::InsufficientWork);
-    const auto secondShortage = playback->diagnostic();
-    assert(secondShortage.hasStream && !secondShortage.terminal && secondShortage.owner.growRetrySafe &&
-        secondShortage.stream.systemId[0] != first.stream.systemId[0]);
-    assert(playback->growOwner(secondShortage.stream, limits) == Result::Ok &&
-        playback->synchronize() == Result::Ok &&
-        playback->copyStreams(streams.data(), streams.size(), written, required) == Result::Ok);
-    // The same-time root barrier is connected: advancing through the root's
-    // finish commits the same-time events and finishes the root cleanly.
-    assert(playback->advance(2, 2) == Result::Ok && host->rootFinished() &&
-        !playback->diagnostic().terminal);
-    auto hiddenEvent = SpawnableHostEvent{};
-    auto available = true;
-    assert(playback->popEvent(hiddenEvent, available) == Result::Ok &&
-        playback->shutdown() == Result::Ok);
-
-    auto overflowPackage = package;
-    overflowPackage.cpuPrograms = payload(4, 2, 0);
-    auto overflowOptions = options;
-    overflowOptions.cpuTopologyJournalCapacityPerSystem = 1;
-    raw.reset();
-    assert(SpawnableHost::create(overflowPackage, overflowOptions, raw) == Result::Ok);
-    host = std::shared_ptr<SpawnableHost>{std::move(raw)};
-    playback.reset();
-    assert(topology::CpuRibbonPlayback::createForHost(host, 7, limits, 2, playback) == Result::Ok &&
-        playback->advance(0, 0) == Result::InsufficientWork && playback->diagnostic().terminal);
-    assert(playback->shutdown() == Result::Ok);
-    auto overflowDiagnostic = playback->diagnostic();
-    assert(overflowDiagnostic.lastFailure == Result::InsufficientWork &&
-        overflowDiagnostic.shutdownAttempted && overflowDiagnostic.firstShutdownFailure == Result::Ok &&
-        overflowDiagnostic.lastShutdownResult == Result::Ok &&
-        playback->synchronize() == Result::InsufficientWork &&
-        playback->diagnostic().firstShutdownFailure == Result::Ok);
-    assert(playback->shutdown() == Result::Ok &&
-        playback->diagnostic().firstShutdownFailure == Result::Ok &&
-        playback->diagnostic().lastShutdownResult == Result::Ok);
-
-    raw.reset();
-    assert(SpawnableHost::create(package, options, raw) == Result::Ok);
-    host = std::shared_ptr<SpawnableHost>{std::move(raw)};
-    playback.reset();
-    assert(topology::CpuRibbonPlayback::createForHost(host, 7, limits, 2, playback) == Result::Ok &&
-        playback->advance(0, 0) == Result::Ok &&
-        playback->stop() == Result::Ok &&
-        playback->shutdown() == Result::Ok);
-    const auto stoppedDiagnostic = playback->diagnostic();
-    assert(stoppedDiagnostic.terminal && stoppedDiagnostic.shutdownAttempted &&
-        stoppedDiagnostic.firstShutdownFailure == Result::Ok &&
-        stoppedDiagnostic.lastShutdownResult == Result::Ok &&
-        playback->synchronize() == Result::NotReady &&
-        playback->shutdown() == Result::Ok);
-
-    raw.reset();
-    assert(SpawnableHost::create(package, options, raw) == Result::Ok);
-    host = std::shared_ptr<SpawnableHost>{std::move(raw)};
-    playback.reset();
-    assert(topology::CpuRibbonPlayback::createForHost(host, 7, limits, 2, playback) == Result::Ok &&
-        playback->advance(0, 0) == Result::Ok &&
-        playback->forceTerminate({}) == Result::Ok &&
-        playback->shutdown() == Result::Ok && playback->shutdown() == Result::Ok);
-
-    // A rejected arbitrary operation is not evidence that the host stopped.
-    // It must not be invoked, mutate diagnostics, or prevent teardown.
-    raw.reset();
-    assert(SpawnableHost::create(package, options, raw) == Result::Ok);
-    host = std::shared_ptr<SpawnableHost>{std::move(raw)};
-    playback.reset();
-    auto callbackRan = false;
-    assert(topology::CpuRibbonPlayback::createForHost(host, 7, limits, 2, playback) == Result::Ok &&
-        playback->advance(0, 0) == Result::Ok &&
-        playback->transact([](void* context, SpawnableHost&) -> Result {
-            *static_cast<bool*>(context) = true;
-            return Result::NotReady;
-        }, &callbackRan) ==
-            Result::NotReady &&
-        !callbackRan && !playback->diagnostic().terminal &&
-        playback->shutdown() == Result::Ok && host->advance(0, 0) == Result::NotReady &&
-        playback->diagnostic().firstFailure == Result::Ok);
-
-    auto poolOptions = SpawnableHostPoolOptions{};
-    poolOptions.capacity = 1;
-    poolOptions.host = options;
-    auto rawPool = std::unique_ptr<SpawnableHostPool>{};
-    assert(SpawnableHostPool::create(package, poolOptions, rawPool) == Result::Ok);
-    auto pool = std::shared_ptr<SpawnableHostPool>{std::move(rawPool)};
-    auto lease = SpawnableHostLease{};
-    auto pooled = static_cast<SpawnableHost*>(nullptr);
-    playback.reset();
-    assert(pool->acquire(lease, pooled) == Result::Ok &&
-        topology::CpuRibbonPlayback::createForPool(pool, lease, 7, limits, 2, playback) == Result::Ok &&
-        playback->advance(0, 0) == Result::Ok);
-    // Active playback reservation blocks external pool release until shutdown.
-    assert(pool->release(lease) == Result::Busy &&
-        playback->shutdown() == Result::Ok &&
-        pool->release(lease) == Result::Ok &&
-        playback->synchronize() == Result::NotReady);
-    assert(playback->diagnostic().terminal &&
-        playback->shutdown() == Result::Ok);
-    playback.reset();
-    auto replacement = SpawnableHostLease{};
-    assert(pool->acquire(replacement, pooled) == Result::Ok &&
-        topology::CpuRibbonPlayback::createForPool(pool, replacement, 7, limits, 2, playback) == Result::Ok &&
-        playback->advance(0, 0) == Result::Ok &&
-        playback->forceTerminate({}) == Result::Ok &&
-        playback->shutdown() == Result::Ok && pool->release(replacement) == Result::Ok);
-    playback.reset();
-    auto afterForce = SpawnableHostLease{};
-    assert(pool->acquire(afterForce, pooled) == Result::Ok && afterForce.generation != replacement.generation &&
-        pooled->advance(0, 0) == Result::Ok && pool->release(afterForce) == Result::Ok);
 }
 void materialFixture(const char* path, unsigned slot = 0, bool high = false, bool dynamic = false)
 {
@@ -2231,7 +2039,6 @@ void neighborIndexTests()
 auto main(int argc, char** argv) -> int
 {
     liberafx::cpu_particle_tests::topologyContinuationStorageTests();
-    liberafx::cpu_particle_tests::privateRibbonProfileTests();
     liberafx::cpu_particle_tests::poolTests();
     liberafx::cpu_particle_tests::lifecycleJournalTests();
     liberafx::cpu_particle_tests::lifecycleJournalBatchTests();
@@ -2239,7 +2046,6 @@ auto main(int argc, char** argv) -> int
     liberafx::cpu_particle_tests::lifecycleJournalEnableAllTests();
     liberafx::cpu_particle_tests::topologyWorldAndHostTests();
     liberafx::cpu_particle_tests::scopedNodeTests();
-    liberafx::cpu_particle_tests::syntheticRibbonPlaybackTests();
     liberafx::cpu_particle_tests::neighborIndexTests();
     liberafx::cpu_particle_tests::readByIdOperationTests();
     liberafx::cpu_particle_tests::pathPositionTests();

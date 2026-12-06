@@ -116,49 +116,6 @@ auto CpuParticleWorld::systemCount() const noexcept -> std::size_t
     return impl_->systems.size();
 }
 
-auto cpu_particle_detail::validatePrivateRibbonSystem(const System& system, bool allowValueInputs) noexcept -> Result
-{
-    if (nonzero(system.emissionSource) || nonzero(system.rateSource) ||
-        !system.emitterDefinitionBytes.empty())
-    {
-        return Result::UnsupportedBinary;
-    }
-    for (const auto& stage : system.stages)
-    {
-        for (const auto& io : stage.io)
-        {
-            // Kind 0 is a pure start-of-step read of the scope program
-            // (Capture/Live values of a Spawnable instance). It emits no
-            // events and adds no lifetime dependency.
-            if (!allowValueInputs || io.kind != 0)
-            {
-                return Result::UnsupportedBinary;
-            }
-        }
-    }
-    return Result::Ok;
-}
-
-auto topology::internal::validateCpuRibbonParticleProfile(const CpuParticleWorld& world) noexcept -> Result
-{
-    if (!world.impl_ || world.impl_->systems.size() != 1)
-    {
-        return Result::UnsupportedBinary;
-    }
-    // This does not inspect the root VM for external calls to the always
-    // registered burst signal. The private package reader checks the root VM.
-    return cpu_particle_detail::validatePrivateRibbonSystem(*world.impl_->systems.front());
-}
-
-auto topology::internal::validateCpuRibbonChildParticleProfile(const CpuParticleWorld& world) noexcept -> Result
-{
-    if (!world.impl_ || world.impl_->systems.size() != 1)
-    {
-        return Result::UnsupportedBinary;
-    }
-    return cpu_particle_detail::validatePrivateRibbonSystem(*world.impl_->systems.front(), true);
-}
-
 auto CpuParticleWorld::systemIdAt(std::size_t index, std::uint8_t out[16]) const noexcept -> Result
 {
     if (!out)

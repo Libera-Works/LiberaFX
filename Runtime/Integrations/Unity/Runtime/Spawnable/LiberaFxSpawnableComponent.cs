@@ -116,11 +116,7 @@ namespace LiberaFx.Unity
 
         public bool IsRootFinished => rootFinished;
         public bool IsForceTerminated => effectForced;
-        public bool IsPaused => paused && (host != null
-#if LIBERAFX_CPU_RIBBON_EXPERIMENTAL_COMPONENTS
-            || cpuRibbonDiagnostic
-#endif
-            ) && !rootFinished && !effectForced;
+        public bool IsPaused => paused && host != null && !rootFinished && !effectForced;
         private bool paused;
         public double ElapsedTime => elapsed;
         public double RealElapsedTime => realElapsed;
@@ -518,14 +514,6 @@ namespace LiberaFx.Unity
 
         public NativeResult Play(bool restart = true)
         {
-#if LIBERAFX_CPU_RIBBON_EXPERIMENTAL_COMPONENTS
-            if (cpuRibbonDiagnostic)
-            {
-                if (!restart) return Report(NativeResult.Busy, "Stop the private diagnostic before normal playback.");
-                var diagnosticStop = Stop();
-                if (diagnosticStop != NativeResult.Ok) return diagnosticStop;
-            }
-#endif
             if (!effect || effect.PackageBytes == null || effect.PackageBytes.Length == 0)
                 return Report(NativeResult.InvalidArgument, "Assign a nonempty LiberaFx Spawnable package.");
             if (host != null && !restart)
@@ -873,9 +861,6 @@ namespace LiberaFx.Unity
         public NativeResult Pause()
         {
             UnityInstanceSession.RequireMainThread();
-#if LIBERAFX_CPU_RIBBON_EXPERIMENTAL_COMPONENTS
-            if (cpuRibbonDiagnostic) { paused = true; return NativeResult.Ok; }
-#endif
             if (host == null || rootFinished || effectForced) return NativeResult.NotReady;
             paused = true;
             return NativeResult.Ok;
@@ -884,9 +869,6 @@ namespace LiberaFx.Unity
         public NativeResult Resume()
         {
             UnityInstanceSession.RequireMainThread();
-#if LIBERAFX_CPU_RIBBON_EXPERIMENTAL_COMPONENTS
-            if (cpuRibbonDiagnostic) { paused = false; return NativeResult.Ok; }
-#endif
             if (host == null || rootFinished || effectForced) return NativeResult.NotReady;
             paused = false;
             return NativeResult.Ok;
@@ -895,17 +877,6 @@ namespace LiberaFx.Unity
         public NativeResult Stop()
         {
             paused = false;
-#if LIBERAFX_CPU_RIBBON_EXPERIMENTAL_COMPONENTS
-            if (cpuRibbonDiagnostic)
-            {
-                var diagnostic = cpuRibbonDiagnostic;
-                cpuRibbonDiagnostic = null;
-                cpuRibbonSource = null;
-                var closed = diagnostic.StopPrivate();
-                Destroy(diagnostic);
-                if (!closed) return Report(NativeResult.NotReady, "CPU Ribbon diagnostic retirement or Host teardown is unproven.");
-            }
-#endif
             var current = host;
             if (current == null)
             {

@@ -23,57 +23,12 @@ public:
     ULibraEffectComponent();
     virtual ~ULibraEffectComponent() override;
 
-    // Experimental LFSA16 only: explicitly register one C++ game-thread
-    // consumer before play; ordinary packages keep their existing delegates.
-    ELibraRuntimeResult ConfigurePrivateCpuSpriteEventConsumer(UObject* consumer);
-    ELibraRuntimeResult TakePrivateCpuSpriteEventBatch(UObject* consumer,
-        FLibraPrivateCpuSpriteEventBatch& batch, bool& hasBatch);
-    ELibraRuntimeResult AbandonPrivateCpuSpriteEventBatch();
-    ELibraRuntimeResult TakePrivateCpuSpriteEventLoss(FLibraPrivateCpuSpriteEventLoss& loss, bool& hasLoss);
-    bool HasPrivateCpuSpriteEventBatch() const
-    {
-        return PackagePlayback && PackagePlayback->HasPrivateCpuSpriteEventBatch();
-    }
-
-    // Development-only Blueprint diagnostics. Disable Auto Play and register
-    // a live consumer before Play. The status delegate is a poll hint only.
-    UFUNCTION(BlueprintCallable, Category = "Libra Runtime|Experimental", meta = (DevelopmentOnly))
-    ELibraRuntimeResult EnableExperimentalCpuSpriteEventBatches(UObject* consumer);
-
-    UFUNCTION(BlueprintCallable, Category = "Libra Runtime|Experimental", meta = (DevelopmentOnly))
-    ELibraRuntimeResult TakeExperimentalCpuSpriteEventBatch(UObject* consumer,
-        FLibraCpuSpriteEventBatchDiagnostic& batch, bool& hasBatch);
-
-    UFUNCTION(BlueprintCallable, Category = "Libra Runtime|Experimental", meta = (DevelopmentOnly))
-    ELibraRuntimeResult TakeExperimentalCpuSpriteEventLoss(FLibraCpuSpriteEventLossDiagnostic& loss, bool& hasLoss);
-
-    UFUNCTION(BlueprintCallable, Category = "Libra Runtime|Experimental", meta = (DevelopmentOnly))
-    ELibraRuntimeResult GetExperimentalCpuSpriteEventStatus(ELibraCpuSpriteEventDiagnosticStatus& status) const;
-
-    UFUNCTION(BlueprintCallable, Category = "Libra Runtime|Experimental", meta = (DevelopmentOnly))
-    ELibraRuntimeResult AbandonExperimentalCpuSpriteEventBatches();
-
-    UPROPERTY(BlueprintAssignable, Category = "Libra Runtime|Experimental")
-    FOnLibraCpuSpriteEventStatusChanged OnExperimentalCpuSpriteEventStatusChanged;
-
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libra Runtime", meta = (EditCondition = "GpuEffect == nullptr"))
     TObjectPtr<ULibraSpawnableAsset> Package;
 
-    // Explicit, project-owned trust anchor for experimental private CPU Ribbon.
-    UPROPERTY(EditAnywhere, Category = "Libra Runtime|Private Ribbon",
-        meta = (ToolTip = "Project material mapping for experimental CPU Ribbon. Cooked direct playback additionally requires artifact and immutable-host approval. PIE authored-material preview is a separate opt-in. / 実験的CPUリボンのプロジェクト素材マッピング。cooked直接再生には追加承認が必要。PIE実素材プレビューは別途有効化。"))
-    TObjectPtr<ULibraRibbonProjectAuthority> PrivateRibbonProjectAuthority;
 
 #if WITH_EDITORONLY_DATA
-    UPROPERTY(EditAnywhere, Category = "Libra Runtime|Private Ribbon",
-        meta = (DisplayName = "Experimental PIE Authored Material Ribbon / PIE実素材リボン（実験）",
-            ToolTip = "PIE only. One UE procedural mesh per effect; 8-bit linear vertex colors, no shear. Requires the existing imported material mapping and project material approval. Matching topology uses vertex updates; topology changes rebuild the section. Performance and output unverified. / PIE専用。エフェクトごとにUEメッシュ1個を使用し、頂点色は線形8ビット、せん断は非対応。既存の素材マッピングとプロジェクト素材承認が必要。トポロジーが同じ場合は頂点を更新し、変更時はセクションを再構築。性能・描画は未検証。"))
-    bool bExperimentalCpuRibbonMaterialPreview = false;
 
-    UPROPERTY(EditAnywhere, Category = "Libra Runtime|Private Ribbon",
-        meta = (DisplayName = "Experimental PIE Color-Only Ribbon Preview",
-            ToolTip = "PIE only. Draws vertex color, not the authored material or textures. Unsupported sorting/views; no shipping approval. Do not unload the plugin or use Live Coding in this Editor session."))
-    bool bExperimentalCpuRibbonColorPreview = false;
 
     UPROPERTY(EditAnywhere, Category = "Libra Runtime|Private Ribbon",
         meta = (DisplayName = "Experimental PIE Authored Material GPU Ribbon / GPU実素材PIEリボン（実験）",
@@ -298,18 +253,6 @@ protected:
 
 private:
     bool bSuppressPreviewDebugDraw = false;
-    TWeakObjectPtr<UObject> PrivateSpriteEventConsumer;
-    bool bPrivateSpritePullEvents = false;
-    bool bPrivateSpriteTickInProgress = false;
-    bool bPrivateSpriteNoticeInProgress = false;
-    bool bPrivateSpriteDeferredRuntimeError = false;
-    ELibraRuntimeResult PrivateSpriteDeferredRuntimeError = ELibraRuntimeResult::Ok;
-    FString PrivateSpriteDeferredErrorMessage;
-    uint64 LastPrivateSpriteNotifiedBatchId = 0;
-    uint64 LastPrivateSpriteNotifiedQuarantineId = 0;
-    uint64 LastPrivateSpriteNotifiedLossId = 0;
-    bool HasPrivateCpuSpriteStatusNotice() const;
-    bool DispatchPrivateCpuSpriteStatusNotice();
     ELibraRuntimeResult PlayPackage(bool bRestart);
     ELibraRuntimeResult EnsureGpuPlayback();
     ELibraRuntimeResult PlayCookedGpuRibbon(bool restart);

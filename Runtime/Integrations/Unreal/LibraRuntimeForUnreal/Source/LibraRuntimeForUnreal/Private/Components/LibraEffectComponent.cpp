@@ -54,32 +54,6 @@ void ULibraEffectComponent::BeginPlay()
 void ULibraEffectComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
 {
     Stop();
-    if (PackagePlayback && PackagePlayback->HasPrivateCpuSpriteEventBatch())
-    {
-        const auto result = PackagePlayback->RetirePrivateCpuSpriteEventBatchForTeardown();
-        if (result == ELibraRuntimeResult::Ok)
-        {
-            SyncPackageState();
-        }
-        else
-        {
-            UE_LOG(LogTemp, Warning, TEXT("CPU Sprite topology teardown could not report its pending batch before destruction."));
-        }
-    }
-    if (PackagePlayback && PackagePlayback->PrivateCpuSpriteLossId())
-    {
-        DispatchPrivateCpuSpriteStatusNotice();
-        if (PackagePlayback && PackagePlayback->PrivateCpuSpriteLossId() &&
-            PackagePlayback->PrivateCpuSpriteLossId() != LastPrivateSpriteNotifiedLossId)
-        {
-            DispatchPrivateCpuSpriteStatusNotice();
-        }
-        if (PackagePlayback && PackagePlayback->PrivateCpuSpriteLossId() &&
-            PackagePlayback->PrivateCpuSpriteLossId() != LastPrivateSpriteNotifiedLossId)
-        {
-            UE_LOG(LogTemp, Warning, TEXT("CPU Sprite topology teardown loss notice could not be delivered."));
-        }
-    }
     ReleasePackagePlayback();
     ReleaseGpuPlayback();
     Super::EndPlay(endPlayReason);
@@ -102,13 +76,7 @@ void ULibraEffectComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 auto ULibraEffectComponent::Play(bool bRestart) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
-    if (bStopping || bPrivateSpriteNoticeInProgress || bPrivateSpriteDeferredRuntimeError ||
-        (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress))
-    {
-        return LastResult = ELibraRuntimeResult::Busy;
-    }
-    if (PackagePlayback && (PackagePlayback->HasPrivateCpuSpriteEventBatch() || PackagePlayback->PrivateCpuSpriteLossId() ||
-        PackagePlayback->IsPrivateCpuSpriteOperationInProgress()))
+    if (bStopping)
     {
         return LastResult = ELibraRuntimeResult::Busy;
     }
@@ -120,23 +88,6 @@ auto ULibraEffectComponent::Play(bool bRestart) -> ELibraRuntimeResult
     {
         ReleaseGpuPlayback();
         bIsPlaying = false;
-        if (PackagePlayback && (PackagePlayback->IsPrivateCpuRibbonActive() ||
-            PackagePlayback->IsPrivateCpuSpriteTopologyActive()))
-        {
-            const auto requestedGpu = GpuEffect;
-            const auto requestedPackage = Package;
-            auto* playback = PackagePlayback.Get();
-            const auto stopResult = playback->Stop();
-            if (PackagePlayback != playback || !IsValid(playback) || GpuEffect != requestedGpu || Package != requestedPackage)
-            {
-                return LastResult;
-            }
-            SyncPackageState();
-            if (stopResult != ELibraRuntimeResult::Ok)
-            {
-                return LastResult = stopResult;
-            }
-        }
         LastError = TEXT("Assign either an LFXP package or a standalone GPU effect, not both.");
         return LastResult = ELibraRuntimeResult::InvalidArgument;
     }
@@ -157,10 +108,6 @@ auto ULibraEffectComponent::Play(bool bRestart) -> ELibraRuntimeResult
             if (result != ELibraRuntimeResult::Ok)
             {
                 return LastResult = result;
-            }
-            if (playback->HasPrivateCpuSpriteEventBatch())
-            {
-                return LastResult = ELibraRuntimeResult::Busy;
             }
             PackagePlayback->Package = nullptr;
         }
@@ -223,20 +170,13 @@ void ULibraEffectComponent::Pause()
         return;
     }
     bIsPlaying = false;
-    SetComponentTickEnabled(HasPrivateCpuSpriteEventBatch() || HasPrivateCpuSpriteStatusNotice());
+    SetComponentTickEnabled(false);
 }
 
 void ULibraEffectComponent::Stop()
 {
     check(IsInGameThread());
-    // The pull-tick guard protects CPU Sprite topology batches. A private CPU
-    // Ribbon never creates such a batch (only Sprite topology does, and Play
-    // is Busy while one is pending), and its Host-event callbacks run after the
-    // frame is published and re-check HostGeneration, so a callback may stop
-    // it, including through Deactivate, even when a pull consumer is set.
-    const auto ribbonActive = PackagePlayback && PackagePlayback->IsPrivateCpuRibbonActive();
-    if (bStopping || bPrivateSpriteNoticeInProgress ||
-        (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress && !ribbonActive))
+    if (bStopping)
     {
         LastResult = ELibraRuntimeResult::Busy;
         return;
@@ -265,7 +205,7 @@ void ULibraEffectComponent::Stop()
     LastEvaluatedTimeSeconds = 0;
     bRootFinished = false;
     LastResult = Package || GpuEffect ? ELibraRuntimeResult::Ok : ELibraRuntimeResult::NotReady;
-    SetComponentTickEnabled(HasPrivateCpuSpriteEventBatch() || HasPrivateCpuSpriteStatusNotice());
+    SetComponentTickEnabled(false);
 }
 
 auto ULibraEffectComponent::EvaluateAtTime(double evaluationTimeSeconds) -> ELibraRuntimeResult
@@ -281,75 +221,16 @@ auto ULibraEffectComponent::EvaluateAtTime(double evaluationTimeSeconds) -> ELib
 void ULibraEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
     FActorComponentTickFunction* tickFunction)
 {
-    if (bPrivateSpriteNoticeInProgress || (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress))
-    {
-        LastResult = ELibraRuntimeResult::Busy;
-        return;
-    }
-    if (PackagePlayback && PackagePlayback->IsPrivateCpuSpriteOperationInProgress())
-    {
-        LastResult = ELibraRuntimeResult::Busy;
-        return;
-    }
-    TGuardValue<bool> privateSpriteTick(bPrivateSpriteTickInProgress, true);
-    if (PackagePlayback && PackagePlayback->HasPrivateCpuSpriteEventBatch() &&
-        bPrivateSpritePullEvents && !PrivateSpriteEventConsumer.IsValid() &&
-        !PackagePlayback->IsPrivateCpuSpriteBatchQuarantined())
-    {
-        PackagePlayback->InvalidatePrivateCpuSpritePlayback();
-        SyncPackageState();
-        LastError = TEXT("CPU Sprite topology batch quarantined because its consumer was lost.");
-        LastResult = ELibraRuntimeResult::NotReady;
-    }
-    if (DispatchPrivateCpuSpriteStatusNotice())
-    {
-        return;
-    }
     Super::TickComponent(deltaTime, tickType, tickFunction);
     if (TickCookedGpuRibbon(deltaTime))
     {
         return;
     }
-    if (PackagePlayback && (Package || PackagePlayback->IsPrivateCpuRibbonActive() ||
-        PackagePlayback->IsPrivateCpuSpriteTopologyActive()))
+    if (PackagePlayback && Package)
     {
         auto playback = PackagePlayback;
-        if ((playback->IsPrivateCpuRibbonActive() || playback->IsPrivateCpuSpriteTopologyActive()) && GpuEffect)
-        {
-            if (playback->IsPrivateCpuSpriteTopologyActive() && playback->HasPrivateCpuSpriteEventBatch())
-            {
-                playback->InvalidatePrivateCpuSpritePlayback();
-                SyncPackageState();
-                LastError = TEXT("CPU Sprite topology batch quarantined because a GPU effect was assigned.");
-                LastResult = ELibraRuntimeResult::NotReady;
-                OnRuntimeError.Broadcast(LastResult);
-                return;
-            }
-            const auto stopResult = playback->Stop();
-            if (PackagePlayback != playback || !IsValid(playback))
-            {
-                return;
-            }
-            SyncPackageState();
-            LastError = TEXT("Private CPU playback stopped because a GPU effect was also assigned.");
-            LastResult = stopResult == ELibraRuntimeResult::Ok ? ELibraRuntimeResult::InvalidArgument : stopResult;
-            OnRuntimeError.Broadcast(LastResult);
-            return;
-        }
         playback->PlayRate = PlayRate;
         playback->EffectCameraOverride = EffectCameraOverride;
-        if (playback->IsPrivateCpuRibbonActive() || playback->IsPrivateCpuSpriteTopologyActive())
-        {
-            playback->Package = Package;
-            playback->PrivateRibbonProjectAuthority = PrivateRibbonProjectAuthority;
-#if WITH_EDITOR
-            playback->bExperimentalCpuRibbonColorPreview = bExperimentalCpuRibbonColorPreview;
-            playback->bExperimentalCpuRibbonMaterialPreview = bExperimentalCpuRibbonMaterialPreview;
-#endif
-            playback->EffectAxes = EffectAxes;
-            playback->HostUnitsPerMetre = HostUnitsPerMetre;
-            playback->AssetBindings = AssetBindings;
-        }
         playback->UpdateOwnerPresentation();
         if (PackagePlayback != playback || !IsValid(playback))
         {
@@ -377,14 +258,6 @@ void ULibraEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
 
 void ULibraEffectComponent::OnUnregister()
 {
-    if (PackagePlayback && (PackagePlayback->IsPrivateCpuRibbonMaterialPreviewActive() ||
-        PackagePlayback->IsPrivateCpuRibbonSharedSpriteActive()))
-    {
-        // Unregistering removes the public tick that validates these scopes.
-        // Destroy the playback without events, like the material preview;
-        // a later Play after re-registration creates a new playback and epoch.
-        ReleasePackagePlayback();
-    }
     const auto hadGpu = GpuPlayback != nullptr;
     ReleaseGpuPlayback();
     if (hadGpu)
@@ -397,16 +270,6 @@ void ULibraEffectComponent::OnUnregister()
 
 void ULibraEffectComponent::Deactivate()
 {
-    if (PackagePlayback && (PackagePlayback->IsPrivateCpuRibbonMaterialPreviewActive() ||
-        PackagePlayback->IsPrivateCpuRibbonSharedSpriteActive()))
-    {
-        // The public component owns the playback tick. Leaving the preview or
-        // the shared Ribbon/Sprite alive after Super disables that tick would
-        // leave stale draws visible without checking their material, project
-        // mapping or presentation. Like cooked GPU Ribbon, Activate does not
-        // restart them; an explicit Play does.
-        Stop();
-    }
     if (HasCookedGpuRibbonPlayback())
     {
         ReleaseGpuPlayback();

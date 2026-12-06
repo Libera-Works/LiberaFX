@@ -3,12 +3,6 @@
 #include "LibraSpawnableAsset.h"
 #include "LibraGpuEffectRuntime.h"
 #include "GameFramework/Actor.h"
-#if WITH_EDITOR
-#include "LibraRibbonProjectAuthority.h"
-#include "Engine/World.h"
-#include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/internal/LbCpuRibbonPackageInternal.h"
-#endif
 
 auto ULibraEffectComponent::ReportPackageError(ELibraRuntimeResult result, const FString& message) -> ELibraRuntimeResult
 {
@@ -21,69 +15,18 @@ auto ULibraEffectComponent::ReportPackageError(ELibraRuntimeResult result, const
 auto ULibraEffectComponent::SetPackage(ULibraSpawnableAsset* newPackage) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
-    if (bStopping || bPrivateSpriteNoticeInProgress || bPrivateSpriteDeferredRuntimeError ||
-        (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress))
+    if (bStopping)
     {
         return ELibraRuntimeResult::Busy;
-    }
-    if (PackagePlayback && (PackagePlayback->HasPrivateCpuSpriteEventBatch() || PackagePlayback->PrivateCpuSpriteLossId() ||
-        PackagePlayback->IsPrivateCpuSpriteOperationInProgress()))
-    {
-        return LastResult = ELibraRuntimeResult::Busy;
     }
     if (newPackage)
     {
         auto result = ELibraRuntimeResult::UnsupportedBinary;
-#if WITH_EDITOR
-        if (newPackage->IsPrivateRibbonColorPreviewOnly() && bExperimentalCpuRibbonColorPreview &&
-            GetWorld() && GetWorld()->WorldType == EWorldType::PIE && IsValid(PrivateRibbonProjectAuthority))
-        {
-            auto package = liberafx::SpawnablePackage{};
-            auto descriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
-            auto error = FString{};
-            if (newPackage->LoadPrivateCpuRibbonColorPreview(PrivateRibbonProjectAuthority->ProjectId,
-                package, descriptor, error))
-            {
-                result = ELibraRuntimeResult::Ok;
-            }
-            else
-            {
-                LastError = error;
-            }
-        }
-        else if (newPackage->IsPrivateCpuRibbonEditorPreview() && bExperimentalCpuRibbonMaterialPreview &&
-            GetWorld() && GetWorld()->WorldType == EWorldType::EditorPreview)
-        {
-            auto package = liberafx::SpawnablePackage{};
-            auto entries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
-            auto materials = TArray<UMaterialInterface*>{};
-            auto error = FString{};
-            if (newPackage->LoadPrivateCpuRibbonEditorPreviewEffect(package, entries, materials, error))
-            {
-                result = ELibraRuntimeResult::Ok;
-            }
-            else
-            {
-                LastError = error;
-            }
-        }
-        else
-#endif
-        {
-            result = newPackage->ValidatePackage();
-            if (newPackage->IsPrivateRibbonColorPreviewOnly())
-            {
-                LastError = TEXT("This asset is a CPU Ribbon color-only preview; explicitly enable it in PIE with a matching project authority.");
-            }
-        }
+        result = newPackage->ValidatePackage();
         if (result != ELibraRuntimeResult::Ok) return LastResult = result;
     }
     Stop();
     if (Package && LastResult != ELibraRuntimeResult::Ok) return LastResult;
-    if (PackagePlayback && (PackagePlayback->HasPrivateCpuSpriteEventBatch() || PackagePlayback->PrivateCpuSpriteLossId()))
-    {
-        return LastResult = ELibraRuntimeResult::Busy;
-    }
     Package = newPackage;
     GpuEffect = nullptr;
     ReleaseGpuPlayback();
@@ -95,15 +38,6 @@ auto ULibraEffectComponent::SetPackage(ULibraSpawnableAsset* newPackage) -> ELib
 auto ULibraEffectComponent::PlayPackage(bool bRestart) -> ELibraRuntimeResult
 {
     if (!GetOwner()) return LastResult = ELibraRuntimeResult::NotReady;
-    if (PackagePlayback && (PackagePlayback->HasPrivateCpuSpriteEventBatch() || PackagePlayback->PrivateCpuSpriteLossId()))
-    {
-        return LastResult = ELibraRuntimeResult::Busy;
-    }
-    if (bPrivateSpritePullEvents && !PrivateSpriteEventConsumer.IsValid())
-    {
-        LastError = TEXT("CPU Sprite topology batch consumer is no longer valid.");
-        return LastResult = ELibraRuntimeResult::NotReady;
-    }
     if (!PackagePlayback)
     {
         PackagePlayback = NewObject<ULibraSpawnableComponent>(GetOwner(), NAME_None, RF_Transient);
@@ -113,29 +47,10 @@ auto ULibraEffectComponent::PlayPackage(bool bRestart) -> ELibraRuntimeResult
         PackagePlayback->OnRuntimeError.AddDynamic(this, &ULibraEffectComponent::ForwardRuntimeError);
         GetOwner()->AddInstanceComponent(PackagePlayback);
         PackagePlayback->RegisterComponent();
-        if (bPrivateSpritePullEvents)
-        {
-            const auto result = PackagePlayback->ConfigurePrivateCpuSpriteEventConsumer(PrivateSpriteEventConsumer.Get());
-            if (result != ELibraRuntimeResult::Ok)
-            {
-                return LastResult = result;
-            }
-        }
     }
     auto playback = PackagePlayback;
-    if (playback->IsPrivateCpuSpriteTopologyActive() && playback->Package != Package)
-    {
-        playback->InvalidatePrivateCpuSpritePlayback();
-        LastError = TEXT("CPU Sprite topology source was replaced without stopping its owner.");
-        return LastResult = ELibraRuntimeResult::NotReady;
-    }
     auto restart = bRestart || playback->Package != Package;
     playback->Package = Package;
-    playback->PrivateRibbonProjectAuthority = PrivateRibbonProjectAuthority;
-#if WITH_EDITOR
-    playback->bExperimentalCpuRibbonColorPreview = bExperimentalCpuRibbonColorPreview;
-    playback->bExperimentalCpuRibbonMaterialPreview = bExperimentalCpuRibbonMaterialPreview;
-#endif
     playback->EffectAxes = EffectAxes;
     playback->HostUnitsPerMetre = HostUnitsPerMetre;
     playback->bUseSharedSimulation = bUseSharedSimulation;
@@ -154,253 +69,6 @@ auto ULibraEffectComponent::PlayPackage(bool bRestart) -> ELibraRuntimeResult
     return LastResult = result;
 }
 
-auto ULibraEffectComponent::ConfigurePrivateCpuSpriteEventConsumer(UObject* consumer) -> ELibraRuntimeResult
-{
-    if (!IsInGameThread())
-    {
-        return ELibraRuntimeResult::Busy;
-    }
-    if (bPrivateSpriteNoticeInProgress || bPrivateSpriteDeferredRuntimeError ||
-        (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress))
-    {
-        return ELibraRuntimeResult::Busy;
-    }
-    if (consumer && !IsValid(consumer))
-    {
-        return ELibraRuntimeResult::InvalidArgument;
-    }
-    if (bPrivateSpritePullEvents && consumer && PrivateSpriteEventConsumer.Get() != consumer)
-    {
-        return ELibraRuntimeResult::Busy;
-    }
-    if (PackagePlayback)
-    {
-        const auto result = PackagePlayback->ConfigurePrivateCpuSpriteEventConsumer(consumer);
-        if (result != ELibraRuntimeResult::Ok)
-        {
-            return result;
-        }
-    }
-    PrivateSpriteEventConsumer = consumer;
-    bPrivateSpritePullEvents = consumer != nullptr;
-    return ELibraRuntimeResult::Ok;
-}
-
-auto ULibraEffectComponent::TakePrivateCpuSpriteEventBatch(UObject* consumer,
-    FLibraPrivateCpuSpriteEventBatch& batch, bool& hasBatch) -> ELibraRuntimeResult
-{
-    hasBatch = false;
-    if (!IsInGameThread())
-    {
-        return ELibraRuntimeResult::Busy;
-    }
-    auto playback = PackagePlayback;
-    if (!playback)
-    {
-        return ELibraRuntimeResult::NotReady;
-    }
-    if (playback->IsPrivateCpuSpriteOperationInProgress())
-    {
-        return ELibraRuntimeResult::Busy;
-    }
-    if (playback->HasPrivateCpuSpriteEventBatch() &&
-        (GpuEffect || Package != playback->Package))
-    {
-        playback->InvalidatePrivateCpuSpritePlayback();
-        SyncPackageState();
-        LastError = TEXT("CPU Sprite topology batch quarantined because its package or GPU selection changed.");
-        return LastResult = ELibraRuntimeResult::NotReady;
-    }
-    playback->EffectAxes = EffectAxes;
-    playback->HostUnitsPerMetre = HostUnitsPerMetre;
-    playback->AssetBindings = AssetBindings;
-    const auto result = playback->TakePrivateCpuSpriteEventBatch(consumer, batch, hasBatch);
-    if (PackagePlayback == playback && (result == ELibraRuntimeResult::NotReady ||
-        (result == ELibraRuntimeResult::Ok && hasBatch)))
-    {
-        SyncPackageState();
-    }
-    return result;
-}
-
-auto ULibraEffectComponent::AbandonPrivateCpuSpriteEventBatch() -> ELibraRuntimeResult
-{
-    if (!IsInGameThread() || bPrivateSpriteNoticeInProgress ||
-        (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress))
-    {
-        return ELibraRuntimeResult::Busy;
-    }
-    if (!PackagePlayback)
-    {
-        return ELibraRuntimeResult::NotReady;
-    }
-    const auto result = PackagePlayback->AbandonPrivateCpuSpriteEventBatch();
-    if (result == ELibraRuntimeResult::Ok)
-    {
-        PrivateSpriteEventConsumer.Reset();
-        bPrivateSpritePullEvents = false;
-        SyncPackageState();
-    }
-    return result;
-}
-
-auto ULibraEffectComponent::TakePrivateCpuSpriteEventLoss(
-    FLibraPrivateCpuSpriteEventLoss& loss, bool& hasLoss) -> ELibraRuntimeResult
-{
-    hasLoss = false;
-    if (!IsInGameThread())
-    {
-        return ELibraRuntimeResult::Busy;
-    }
-    if (!PackagePlayback)
-    {
-        return ELibraRuntimeResult::NotReady;
-    }
-    return PackagePlayback->TakePrivateCpuSpriteEventLoss(loss, hasLoss);
-}
-
-auto ULibraEffectComponent::EnableExperimentalCpuSpriteEventBatches(UObject* consumer) -> ELibraRuntimeResult
-{
-#if UE_BUILD_SHIPPING || UE_BUILD_TEST
-    return ELibraRuntimeResult::UnsupportedBinary;
-#else
-    if (!consumer)
-    {
-        return ELibraRuntimeResult::InvalidArgument;
-    }
-    return ConfigurePrivateCpuSpriteEventConsumer(consumer);
-#endif
-}
-
-auto ULibraEffectComponent::TakeExperimentalCpuSpriteEventBatch(UObject* consumer,
-    FLibraCpuSpriteEventBatchDiagnostic& batch, bool& hasBatch) -> ELibraRuntimeResult
-{
-    hasBatch = false;
-#if UE_BUILD_SHIPPING || UE_BUILD_TEST
-    return ELibraRuntimeResult::UnsupportedBinary;
-#else
-    auto native = FLibraPrivateCpuSpriteEventBatch{};
-    const auto result = TakePrivateCpuSpriteEventBatch(consumer, native, hasBatch);
-    if (result == ELibraRuntimeResult::Ok && hasBatch)
-    {
-        batch.HostGeneration = LexToString(native.HostGeneration);
-        batch.BatchId = LexToString(native.BatchId);
-        batch.bHasTopologyEpoch = native.bHasTopologyEpoch;
-        batch.TopologyEpoch = native.bHasTopologyEpoch ? LexToString(native.TopologyEpoch) : FString{};
-        batch.Operation = native.Operation;
-        batch.Events = MoveTemp(native.Events);
-    }
-    return result;
-#endif
-}
-
-auto ULibraEffectComponent::TakeExperimentalCpuSpriteEventLoss(
-    FLibraCpuSpriteEventLossDiagnostic& loss, bool& hasLoss) -> ELibraRuntimeResult
-{
-    hasLoss = false;
-#if UE_BUILD_SHIPPING || UE_BUILD_TEST
-    return ELibraRuntimeResult::UnsupportedBinary;
-#else
-    auto native = FLibraPrivateCpuSpriteEventLoss{};
-    const auto result = TakePrivateCpuSpriteEventLoss(native, hasLoss);
-    if (result == ELibraRuntimeResult::Ok && hasLoss)
-    {
-        loss.LossId = LexToString(native.LossId);
-        loss.HostGeneration = LexToString(native.HostGeneration);
-        loss.BatchId = native.BatchId ? LexToString(native.BatchId) : FString{};
-        loss.Reason = native.Reason;
-        loss.Operation = native.Operation;
-        loss.KnownEventCount = native.KnownEventCount;
-        loss.bCountExact = native.bCountExact;
-    }
-    return result;
-#endif
-}
-
-auto ULibraEffectComponent::AbandonExperimentalCpuSpriteEventBatches() -> ELibraRuntimeResult
-{
-#if UE_BUILD_SHIPPING || UE_BUILD_TEST
-    return ELibraRuntimeResult::UnsupportedBinary;
-#else
-    return AbandonPrivateCpuSpriteEventBatch();
-#endif
-}
-
-auto ULibraEffectComponent::GetExperimentalCpuSpriteEventStatus(
-    ELibraCpuSpriteEventDiagnosticStatus& status) const -> ELibraRuntimeResult
-{
-    status = ELibraCpuSpriteEventDiagnosticStatus::Empty;
-#if UE_BUILD_SHIPPING || UE_BUILD_TEST
-    return ELibraRuntimeResult::UnsupportedBinary;
-#else
-    if (!IsInGameThread())
-    {
-        return ELibraRuntimeResult::Busy;
-    }
-    if (!PackagePlayback)
-    {
-        return ELibraRuntimeResult::NotReady;
-    }
-    if (PackagePlayback->IsPrivateCpuSpriteOperationInProgress())
-    {
-        return ELibraRuntimeResult::Busy;
-    }
-    if (PackagePlayback->PrivateCpuSpriteLossId())
-    {
-        status = ELibraCpuSpriteEventDiagnosticStatus::LossPending;
-    }
-    else if (PackagePlayback->IsPrivateCpuSpriteBatchQuarantined())
-    {
-        status = ELibraCpuSpriteEventDiagnosticStatus::BatchQuarantined;
-    }
-    else if (PackagePlayback->HasPrivateCpuSpriteEventBatch())
-    {
-        status = ELibraCpuSpriteEventDiagnosticStatus::BatchReady;
-    }
-    return ELibraRuntimeResult::Ok;
-#endif
-}
-
-bool ULibraEffectComponent::HasPrivateCpuSpriteStatusNotice() const
-{
-    return bPrivateSpriteDeferredRuntimeError || (PackagePlayback &&
-        ((PackagePlayback->PrivateCpuSpriteBatchId() != 0 &&
-          PackagePlayback->PrivateCpuSpriteBatchId() != LastPrivateSpriteNotifiedBatchId) ||
-         (PackagePlayback->PrivateCpuSpriteLossId() != 0 &&
-          PackagePlayback->PrivateCpuSpriteLossId() != LastPrivateSpriteNotifiedLossId) ||
-         (PackagePlayback->IsPrivateCpuSpriteBatchQuarantined() &&
-          PackagePlayback->PrivateCpuSpriteBatchId() != LastPrivateSpriteNotifiedQuarantineId)));
-}
-
-bool ULibraEffectComponent::DispatchPrivateCpuSpriteStatusNotice()
-{
-    if (!HasPrivateCpuSpriteStatusNotice() || bPrivateSpriteNoticeInProgress)
-    {
-        return false;
-    }
-    TGuardValue<bool> noticeGuard(bPrivateSpriteNoticeInProgress, true);
-    if (bPrivateSpriteDeferredRuntimeError)
-    {
-        const auto result = PrivateSpriteDeferredRuntimeError;
-        auto message = MoveTemp(PrivateSpriteDeferredErrorMessage);
-        bPrivateSpriteDeferredRuntimeError = false;
-        SyncPackageState();
-        LastResult = result;
-        LastError = MoveTemp(message);
-        OnRuntimeError.Broadcast(result);
-        return true;
-    }
-    LastPrivateSpriteNotifiedBatchId = PackagePlayback->PrivateCpuSpriteBatchId();
-    LastPrivateSpriteNotifiedLossId = PackagePlayback->PrivateCpuSpriteLossId();
-    if (PackagePlayback->IsPrivateCpuSpriteBatchQuarantined())
-    {
-        LastPrivateSpriteNotifiedQuarantineId = PackagePlayback->PrivateCpuSpriteBatchId();
-    }
-    SyncPackageState();
-    OnExperimentalCpuSpriteEventStatusChanged.Broadcast();
-    return true;
-}
-
 void ULibraEffectComponent::SyncPackageState()
 {
     if (!PackagePlayback) return;
@@ -411,8 +79,7 @@ void ULibraEffectComponent::SyncPackageState()
     LastError = PackagePlayback->LastError;
     // The public component is the only tick owner, including after callbacks.
     PackagePlayback->SetComponentTickEnabled(false);
-    SetComponentTickEnabled(bIsPlaying || PackagePlayback->HasPrivateCpuSpriteEventBatch() ||
-        HasPrivateCpuSpriteStatusNotice() || PackagePlayback->HasPendingDebugWork() ||
+    SetComponentTickEnabled(bIsPlaying || PackagePlayback->HasPendingDebugWork() ||
         PackagePlayback->GetRenderObjectCount() > 0 || PackagePlayback->GetGpuInstanceCount() > 0);
 }
 
@@ -503,14 +170,6 @@ void ULibraEffectComponent::ForwardGameIoEvent(const FLibraGameIoEvent& event)
 void ULibraEffectComponent::ForwardRuntimeError(ELibraRuntimeResult result)
 {
     SyncPackageState();
-    if (bPrivateSpritePullEvents && PackagePlayback && PackagePlayback->IsPrivateCpuSpriteOperationInProgress())
-    {
-        bPrivateSpriteDeferredRuntimeError = true;
-        PrivateSpriteDeferredRuntimeError = result;
-        PrivateSpriteDeferredErrorMessage = LastError;
-        SetComponentTickEnabled(true);
-        return;
-    }
     OnRuntimeError.Broadcast(result);
 }
 
@@ -527,10 +186,6 @@ auto ULibraEffectComponent::RequestNaturalEnd() -> ELibraRuntimeResult
 auto ULibraEffectComponent::ForceTerminate() -> ELibraRuntimeResult
 {
     check(IsInGameThread());
-    if (bPrivateSpriteNoticeInProgress || (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress))
-    {
-        return LastResult = ELibraRuntimeResult::Busy;
-    }
     if (!Package || !PackagePlayback)
         return LastResult = ELibraRuntimeResult::NotReady;
     auto playback = PackagePlayback;
@@ -542,10 +197,6 @@ auto ULibraEffectComponent::ForceTerminate() -> ELibraRuntimeResult
 auto ULibraEffectComponent::ForceTerminateChild(FGuid containerId, int64 instanceId) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
-    if (bPrivateSpriteNoticeInProgress || (bPrivateSpritePullEvents && bPrivateSpriteTickInProgress))
-    {
-        return LastResult = ELibraRuntimeResult::Busy;
-    }
     if (!Package || !PackagePlayback) return LastResult = ELibraRuntimeResult::NotReady;
     auto playback = PackagePlayback;
     auto result = playback->ForceTerminateChild(containerId, instanceId);

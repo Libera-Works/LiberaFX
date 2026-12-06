@@ -3,7 +3,6 @@
 #include "LibraMixedGpuScene.h"
 #include "LibraGpuScopeRetirement.h"
 #include "LibraGpuFrameBoundary.h"
-#include "liberafx/internal/LbCpuSpriteTopologyFrameInternal.h"
 #include "LibraParticleSpriteData.h"
 #include "LibraDebugDrawScope.h"
 #include "LibraRibbonRenderer.h"
@@ -13,7 +12,6 @@
 #include "LibraNativeRenderPrimitives.h"
 #include "LibraRenderGraphSpritePrimitive.h"
 #include "Misc/Base64.h"
-#include "Render/LibraCpuRibbonSceneRenderer.h"
 #include "Materials/Material.h"
 
 #include "LibraSpawnableComponent.h"
@@ -360,7 +358,6 @@ struct FCpuParticleDraw
     bool bCustomMaterial = false;
     // Scene identity of the slot-0 custom material; empty otherwise.
     FString MaterialIdentity;
-    TArray<liberafx::SpawnablePackageRibbonEntry> RibbonEntries;
     // Compiled Render Graph (mandatory for every CPU renderer).
     std::shared_ptr<const liberafx::RenderGraphProgram> RenderGraph;
 };
@@ -432,8 +429,6 @@ struct FInstance
     TArray<FDrawBatch> DrawBatches;
     TArray<TArray<TStrongObjectPtr<UMaterialInstanceDynamic>>> DrawMaterials;
     TArray<LibraCpuParticleRendering::FBatch> CpuDraws;
-    TMap<FGuid, TUniquePtr<FLibraCpuRibbonSceneRenderer>> UnifiedRibbons;
-    TMap<FGuid, TMap<uint64, TArray<FVector>>> UnifiedTrailHistory;
     TArray<TUniquePtr<FLibraRibbonRenderer>> Ribbons;
     FLibraRibbonHistoryScope RibbonHistory;
     TArray<TStrongObjectPtr<ULibraGpuEffectRuntime>> Gpu;
@@ -456,7 +451,6 @@ struct FInstance
 struct FLibraSpawnableRenderState::FImpl
 {
     ULibraSpawnableComponent& Owner;
-    bool PrivateSpriteTopology = false;
     bool PrivateSharedSpriteStaged = false;
     bool PrivateSharedSpriteEverStaged = false;
     double PrivateSharedSpriteTime = 0;
@@ -493,8 +487,6 @@ struct FLibraSpawnableRenderState::FImpl
         }
         return FPlatformProperties::RequiresCookedData() && world->WorldType == EWorldType::Game;
     }
-    const liberafx::topology::internal::CpuSpriteTopologyFrame* SpriteTopologyFrame = nullptr;
-    FGuid SpriteTopologySystem;
     FGuid SpriteMaterialState;
     TMap<FGuid, TUniquePtr<FDefinition>> Definitions;
     TArray<TUniquePtr<FInstance>> Instances;
@@ -948,7 +940,7 @@ struct FLibraSpawnableRenderState::FImpl
         if ((root->HasField(TEXT("cpuParticleVersion")) || (cpuParticles && !cpuParticles->IsEmpty())) &&
             (!root->TryGetNumberField(TEXT("cpuParticleVersion"), cpuVersion) ||
              (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 && cpuVersion != 5 &&
-              cpuVersion != 6 && !(PrivateSpriteTopology && cpuVersion == 7))))
+              cpuVersion != 6)))
         {
             return Fail(TEXT("Unsupported CPU particle scene metadata version."));
         }
@@ -2386,12 +2378,6 @@ struct FLibraSpawnableRenderState::FImpl
         }
         for (auto& instance : Instances)
         {
-            if (PrivateSpriteTopology &&
-                (!SpriteTopologyFrame || !SpriteTopologyFrame->valid ||
-                    !FMath::IsFinite(time) || time < instance->Previous || time - instance->Previous > MAX_flt))
-            {
-                return Fail(TEXT("CPU Sprite topology frame or time is invalid."));
-            }
             if (instance->Procedural)
             {
                 auto* actor = Owner.GetOwner();
@@ -2651,20 +2637,8 @@ struct FLibraSpawnableRenderState::FImpl
                 const auto& system = instance->Definition->CpuParticles[systemIndex];
                 auto particleCount = uint32{};
                 auto result = ELibraRuntimeResult::Ok;
-                if (PrivateSpriteTopology)
-                {
-                    if (instance->Container.IsValid() || instance->Id != 0 ||
-                        system.Id != SpriteTopologySystem || SpriteTopologyFrame->count > 256)
-                    {
-                        return Fail(TEXT("CPU Sprite topology scope or system changed."));
-                    }
-                    particleCount = static_cast<uint32>(SpriteTopologyFrame->count);
-                }
-                else
-                {
-                    result = Owner.ReadCpuParticleCount(instance->Container, instance->Id,
-                        system.Id, particleCount);
-                }
+                result = Owner.ReadCpuParticleCount(instance->Container, instance->Id,
+                    system.Id, particleCount);
                 if (result != ELibraRuntimeResult::Ok)
                 {
                     return Fail(TEXT("CPU particle count read failed with runtime result ") +
@@ -2732,75 +2706,6 @@ struct FLibraSpawnableRenderState::FImpl
                 const auto ownerScale = FVector(drawWorld.GetScaledAxis(EAxis::X).Size(),
                     drawWorld.GetScaledAxis(EAxis::Y).Size(), drawWorld.GetScaledAxis(EAxis::Z).Size());
                 const auto count = static_cast<int32>(particleCount);
-                if (!system.RibbonEntries.IsEmpty())
-                {
-#if WITH_EDITOR
-                    TArray<liberafx::CpuParticleSnapshot> allParticles;
-                    allParticles.SetNumUninitialized(count);
-                    for (int32 offset = 0; offset < count; offset += 256)
-                    {
-                        const int32 chunk = FMath::Min(256, count - offset);
-                        SIZE_T written = 0;
-                        result = Owner.ReadCpuParticleBatch(
-                            instance->Container, instance->Id, system.Id, offset,
-                            allParticles.GetData() + offset, nullptr, chunk, written);
-                        if (result != ELibraRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
-                        {
-                            return Fail(TEXT("CPU ribbon particle batch read failed."));
-                        }
-                    }
-                    auto* previewMaterial = batch.Material.IsValid()
-                        ? static_cast<UMaterialInterface*>(batch.Material.Get())
-                        : (system.Material.IsValid() ? system.Material.Get() : UMaterial::GetDefaultMaterial(MD_Surface));
-                    if (previewMaterial)
-                    {
-                        for (const auto& ribbonEntry : system.RibbonEntries)
-                        {
-                            const FGuid topoGuid = Guid(ribbonEntry.topologyId);
-                            auto& rendererPtr = instance->UnifiedRibbons.FindOrAdd(topoGuid);
-                            if (!rendererPtr)
-                            {
-                                auto created = MakeUnique<FLibraCpuRibbonSceneRenderer>();
-                                FString ribbonError;
-                                if (!created->CreateMaterialPreview(Owner, *previewMaterial, 10240, 30720, ribbonError))
-                                {
-                                    return Fail(ribbonError);
-                                }
-                                rendererPtr = MoveTemp(created);
-                            }
-                            auto& trailHist = instance->UnifiedTrailHistory.FindOrAdd(topoGuid);
-                            FString publishError;
-                            const bool ribbonVisible = root->IsVisible() && (!Owner.GetOwner() || !Owner.GetOwner()->IsHidden());
-                            FVector camPos = FVector::ZeroVector;
-                            bool hasCamPos = false;
-                            if (IsValid(overrideCamera)) { camPos = overrideCamera->GetComponentLocation(); hasCamPos = true; }
-                            else if (IsValid(camera)) { camPos = camera->GetCameraLocation(); hasCamPos = true; }
-#if WITH_EDITOR
-                            else if (hasEditorViewport && GCurrentLevelEditingViewportClient) { camPos = GCurrentLevelEditingViewportClient->GetViewLocation(); hasCamPos = true; }
-#endif
-                            const FLibraRibbonUvCurveOptions uvCurve{
-                                ribbonEntry.uvMode,
-                                ribbonEntry.uvTileLength,
-                                ribbonEntry.uvHeadLength,
-                                ribbonEntry.uvHeadEnd,
-                                ribbonEntry.uvTailLength,
-                                ribbonEntry.uvTailStart,
-                                ribbonEntry.curveEnabled,
-                                ribbonEntry.curveSubdivisions
-                            };
-                            if (!rendererPtr->PublishUnifiedParticles(
-                                allParticles, drawWorld, camPos, hasCamPos, ribbonVisible, ribbonEntry.widthScale,
-                                ribbonEntry.kind, ribbonEntry.ribbonMode, trailHist,
-                                ribbonEntry.trailMaxPoints, ribbonEntry.trailMinDistance,
-                                system.DrawScale, publishError, uvCurve))
-                            {
-                                return Fail(publishError);
-                            }
-                        }
-                    }
-#endif
-                    continue;
-                }
                 if (!system.RenderGraph)
                 {
                     return Fail(TEXT("CPU renderer has no compiled Render Graph."));
@@ -2825,26 +2730,9 @@ struct FLibraSpawnableRenderState::FImpl
                 {
                     const auto chunk = FMath::Min(256, count - offset);
                     SIZE_T written = 0;
-                    if (PrivateSpriteTopology)
-                    {
-                        for (auto index = 0; index < chunk; ++index)
-                        {
-                            const auto& source = SpriteTopologyFrame->particles[offset + index];
-                            auto& target = particles[offset + index];
-                            target = liberafx::RenderParticle{};
-                            std::copy_n(source.position, 3, target.position);
-                            std::copy_n(source.color, 4, target.color);
-                            std::copy_n(source.size, 2, target.size);
-                            target.id = source.id;
-                        }
-                        written = static_cast<SIZE_T>(chunk);
-                    }
-                    else
-                    {
-                        result = Owner.ReadCpuParticleRender(instance->Container, instance->Id, system.Id, offset,
-                            particles.GetData() + offset, chunk, written,
-                            customStride ? custom.GetData() + offset * customStride : nullptr, customStride);
-                    }
+                    result = Owner.ReadCpuParticleRender(instance->Container, instance->Id, system.Id, offset,
+                        particles.GetData() + offset, chunk, written,
+                        customStride ? custom.GetData() + offset * customStride : nullptr, customStride);
                     if (result != ELibraRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
                     {
                         return Fail(TEXT("CPU particle Render Graph input read failed."));
@@ -2952,11 +2840,6 @@ struct FLibraSpawnableRenderState::FImpl
                 }
                 batch.GraphPrimitive->SetVisible(root->IsVisible() && (!actor || !actor->IsHidden()));
                 batch.GraphPrimitive->Submit(MoveTemp(frame), bounds);
-            }
-            if (PrivateSpriteTopology)
-            {
-                instance->Previous = time;
-                continue;
             }
             auto delta = time - instance->Previous;
             if (!FMath::IsFinite(delta) || delta < 0 || delta > MAX_flt) return Fail(TEXT("Invalid GPU local time."));
@@ -3195,53 +3078,6 @@ struct FLibraSpawnableRenderState::FImpl
 FLibraSpawnableRenderState::FLibraSpawnableRenderState(ULibraSpawnableComponent& owner) : Impl(MakeUnique<FImpl>(owner)) {}
 FLibraSpawnableRenderState::~FLibraSpawnableRenderState() = default;
 
-bool FLibraSpawnableRenderState::ResolvePrivateRibbonMaterial(const FString& binding,
-    UMaterialInterface*& material, UMaterialInterface* approvedMaterial)
-{
-    check(IsInGameThread());
-    if (!FPackageName::IsValidObjectPath(binding))
-    {
-        return Impl->Fail(TEXT("CPU Ribbon material binding is not a valid Unreal object path."));
-    }
-    auto identities = TSet<FString>{};
-    auto hasBinding = false;
-    for (const auto& entry : Impl->Owner.AssetBindings)
-    {
-        if (entry.Identity.IsEmpty() || !entry.Asset || identities.Contains(entry.Identity))
-        {
-            return Impl->Fail(TEXT("Invalid or duplicate engine asset binding."));
-        }
-        identities.Add(entry.Identity);
-        hasBinding = hasBinding || entry.Identity == binding;
-    }
-    if (Impl->Owner.Package &&
-        !Impl->Owner.Package->HasUniqueResourceOverride(binding, ELibraPackageResourceKind::Material))
-    {
-        return Impl->Fail(TEXT("Duplicate or invalid CPU Ribbon package material override."));
-    }
-    auto* overrideAsset = Impl->Owner.Package
-        ? Impl->Owner.Package->FindResourceOverride(binding, ELibraPackageResourceKind::Material) : nullptr;
-    auto* resolved = static_cast<UMaterialInterface*>(nullptr);
-    if (!hasBinding && !overrideAsset && approvedMaterial)
-    {
-        if (!IsValid(approvedMaterial) || approvedMaterial->GetPathName() != binding)
-        {
-            return Impl->Fail(TEXT("The approved CPU Ribbon material no longer matches the binding path."));
-        }
-        resolved = approvedMaterial;
-    }
-    else
-    {
-        resolved = Impl->Resolve<UMaterialInterface>(binding, ELibraPackageResourceKind::Material);
-    }
-    if (!resolved)
-    {
-        return Impl->Fail(TEXT("Missing or invalid CPU Ribbon material binding: ") + binding);
-    }
-    material = resolved;
-    return true;
-}
-
 bool FLibraSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& package)
 {
     if (!FMath::IsFinite(Impl->Owner.GpuSpawnPerSecond) || Impl->Owner.GpuSpawnPerSecond < 0)
@@ -3269,21 +3105,6 @@ bool FLibraSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& packa
         auto id = Guid(entry.containerId);
         if (!id.IsValid() || Impl->Definitions.Contains(id)) return Impl->Fail(TEXT("Invalid rendering template identity."));
         Impl->Definitions.Add(id, MoveTemp(definition));
-    }
-    for (const auto& ribbonEntry : package.ribbonEntries)
-    {
-        const auto scopeId = Guid(ribbonEntry.templateContainerId);
-        const auto systemId = Guid(ribbonEntry.systemId);
-        if (auto* defPtr = Impl->Definitions.Find(scopeId); defPtr && *defPtr)
-        {
-            for (auto& cpuDraw : (*defPtr)->CpuParticles)
-            {
-                if (cpuDraw.Id == systemId)
-                {
-                    cpuDraw.RibbonEntries.Add(ribbonEntry);
-                }
-            }
-        }
     }
     return true;
 }
@@ -3387,426 +3208,6 @@ bool FLibraSpawnableRenderState::GpuAdmissionCurrent() const
 bool FLibraSpawnableRenderState::ReconcileGpuScopes()
 {
     return Impl->ReconcileGpuScopes();
-}
-
-bool FLibraSpawnableRenderState::PreparePrivateCpuSpriteTopology(const liberafx::SpawnablePackage& package)
-{
-    Impl->PrivateSpriteTopology = true;
-    if (!Prepare(package))
-    {
-        return false;
-    }
-    const auto* root = Impl->Definitions.Find(FGuid{});
-    if (Impl->Definitions.Num() != 1 || !root || !root->IsValid() ||
-        (*root)->CpuParticles.Num() != 1 || !(*root)->Draws.IsEmpty() ||
-        !(*root)->Ribbons.IsEmpty() || !(*root)->Gpu.IsEmpty() ||
-        !(*root)->FluidPrograms.IsEmpty() || (*root)->DebugConfiguration)
-    {
-        return Impl->Fail(TEXT("CPU Sprite topology requires exactly one Sprite renderer."));
-    }
-    const auto& draw = (*root)->CpuParticles[0];
-    auto* material = draw.Material.Get();
-    if (!IsValid(material) || !IsValid(material->GetMaterial()) || draw.HasSpriteAnimation ||
-        !draw.DrawRows.IsEmpty() || !draw.ProceduralMaterial.IsEmpty() ||
-        !draw.ProceduralTexture.IsEmpty() || (draw.bCustomMaterial && !Impl->PrivateSharedSprite))
-    {
-        return Impl->Fail(TEXT("CPU Sprite topology material or renderer is unsupported."));
-    }
-    // A cooked material without instanced-mesh usage would render the
-    // default material instead; refuse it rather than substitute.
-    if (draw.bCustomMaterial &&
-        (draw.MaterialIdentity.IsEmpty() ||
-         !material->GetMaterial()->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes)))
-    {
-        return Impl->Fail(TEXT("Shared CPU Sprite material must enable Used with Instanced Static Meshes."));
-    }
-    Impl->SpriteMaterialState = material->GetMaterial()->StateId;
-    Impl->SpriteMaterialBlend = material->GetBlendMode();
-    return PrivateCpuSpriteMaterialCurrent() ||
-        Impl->Fail(TEXT("CPU Sprite topology material binding is ambiguous or invalid."));
-}
-
-bool FLibraSpawnableRenderState::PreparePrivateSharedCpuSprite(const liberafx::SpawnablePackage& package,
-    SIZE_T capacity)
-{
-    check(IsInGameThread());
-    check(!Impl->PrivateSharedSpriteEverStaged);
-    if (capacity == 0 || capacity > static_cast<SIZE_T>(MAX_int32))
-    {
-        return Impl->Fail(TEXT("Shared CPU Sprite capacity is invalid."));
-    }
-    Impl->PrivateSharedSprite = true;
-    Impl->PrivateSharedSpriteCapacity = capacity;
-    Impl->PrivateSharedSpriteParticles.Reset();
-    Impl->PrivateSharedSpriteParticles.Reserve(static_cast<int32>(capacity));
-    return PreparePrivateCpuSpriteTopology(package);
-}
-
-bool FLibraSpawnableRenderState::PrivateCpuSpriteMaterialCurrent() const
-{
-    if (!Impl->PrivateSpriteTopology)
-    {
-        return false;
-    }
-    const auto* root = Impl->Definitions.Find(FGuid{});
-    if (!root || !root->IsValid() || (*root)->CpuParticles.Num() != 1)
-    {
-        return false;
-    }
-    const auto& draw = (*root)->CpuParticles[0];
-    auto* material = draw.Material.Get();
-    if (draw.bCustomMaterial)
-    {
-        // Shared Sprite's own material: the same identity must still resolve
-        // to this exact, unchanged material through one binding or override.
-        if (!Impl->PrivateSharedSprite || draw.MaterialIdentity.IsEmpty())
-        {
-            return false;
-        }
-        auto customMatches = 0;
-        for (const auto& binding : Impl->Owner.AssetBindings)
-        {
-            if (binding.Identity == draw.MaterialIdentity)
-            {
-                if (!IsValid(binding.Asset.Get()) || ++customMatches != 1)
-                {
-                    return false;
-                }
-            }
-        }
-        if (Impl->Owner.Package &&
-            !Impl->Owner.Package->HasUniqueResourceOverride(draw.MaterialIdentity, ELibraPackageResourceKind::Material))
-        {
-            return false;
-        }
-        return IsValid(material) && IsValid(material->GetMaterial()) &&
-            material->GetMaterial()->StateId == Impl->SpriteMaterialState &&
-            material->GetBlendMode() == Impl->SpriteMaterialBlend &&
-            material->GetMaterial()->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes) &&
-            Impl->Resolve<UMaterialInterface>(draw.MaterialIdentity, ELibraPackageResourceKind::Material) == material;
-    }
-    const auto* identity = draw.bAdditive ? TEXT("builtin:cpu-particle-additive")
-        : TEXT("builtin:cpu-particle-alpha");
-    auto matches = 0;
-    for (const auto& binding : Impl->Owner.AssetBindings)
-    {
-        if (binding.Identity == identity)
-        {
-            if (!IsValid(binding.Asset.Get()) || ++matches != 1)
-            {
-                return false;
-            }
-        }
-    }
-    if (Impl->Owner.Package &&
-        !Impl->Owner.Package->HasUniqueResourceOverride(identity, ELibraPackageResourceKind::Material))
-    {
-        return false;
-    }
-    return IsValid(material) && IsValid(material->GetMaterial()) &&
-        material->GetMaterial()->StateId == Impl->SpriteMaterialState &&
-        material->GetBlendMode() == (draw.bAdditive ? BLEND_Additive : BLEND_Translucent) &&
-        material->IsTwoSided() &&
-        Impl->Resolve<UMaterialInterface>(identity, ELibraPackageResourceKind::Material) == material;
-}
-
-bool FLibraSpawnableRenderState::StagePrivateSharedCpuSprite(double time,
-    const liberafx::CpuParticleSnapshot* particles, SIZE_T count, FGuid systemId,
-    const FMatrix& worldTransform, bool visible)
-{
-    check(IsInGameThread());
-    Impl->PrivateSharedSpriteStaged = false;
-    auto* actor = Impl->Owner.GetOwner();
-    auto* root = actor ? actor->GetRootComponent() : nullptr;
-    auto* world = Impl->Owner.GetWorld();
-    if (!Impl->SharedSpriteHostAllowed(world))
-    {
-        return Impl->Fail(TEXT("Shared CPU Ribbon/Sprite requires an immutable cooked game or the explicit PIE material preview."));
-    }
-    if (count > Impl->PrivateSharedSpriteCapacity)
-    {
-        return Impl->Fail(FString::Printf(TEXT("Shared CPU Sprite frame has %llu particles; its prepared capacity is %llu."),
-            static_cast<unsigned long long>(count), static_cast<unsigned long long>(Impl->PrivateSharedSpriteCapacity)));
-    }
-    if (!root || !systemId.IsValid() || (count && !particles) ||
-        !Impl->PrivateSpriteTopology || Impl->Instances.Num() != 1 ||
-        !PrivateCpuSpriteMaterialCurrent() || !FMath::IsFinite(time))
-    {
-        return Impl->Fail(TEXT("Shared CPU Sprite requires a valid material and one root system."));
-    }
-    auto& instance = *Impl->Instances[0];
-    if (instance.Container.IsValid() || instance.Id != 0 || !instance.Definition ||
-        instance.CpuDraws.Num() != 1 || instance.Definition->CpuParticles.Num() != 1 ||
-        time < instance.Previous || time - instance.Previous > MAX_flt)
-    {
-        return Impl->Fail(TEXT("Shared CPU Sprite scope or time is invalid."));
-    }
-    const auto& system = instance.Definition->CpuParticles[0];
-    auto& batch = instance.CpuDraws[0];
-    const auto rootTransform = root->GetComponentTransform();
-    const auto drawWorld = Impl->Owner.EffectToHostMatrix() * rootTransform.ToMatrixWithScale();
-    if (system.TextureIdentity != TEXT("builtin:white"))
-    {
-        return Impl->Fail(TEXT("Shared CPU Sprite currently supports only an explicitly authored builtin:white texture."));
-    }
-    if (system.Id != systemId || system.HasSpriteAnimation || !system.DrawRows.IsEmpty() ||
-        (system.bCustomMaterial && !Impl->PrivateSharedSprite) ||
-        !system.ProceduralMaterial.IsEmpty() ||
-        !system.ProceduralTexture.IsEmpty() || !system.Mesh.IsValid() || !system.Texture.IsValid() ||
-        !batch.Material.IsValid() || !batch.Frames.IsEmpty() || !batch.ParticleValues.IsEmpty() ||
-        !batch.ExtraValues.IsEmpty() || !FMath::IsFinite(system.DrawScale) || system.DrawScale <= 0 ||
-        (Impl->PrivateSharedSpriteEverStaged && (Impl->PrivateSharedSpriteWorldOwner.Get() != world ||
-            Impl->PrivateSharedSpriteRootOwner.Get() != root)) || !drawWorld.Equals(worldTransform, 0) ||
-        visible != (!actor->IsHidden() && root->IsVisible()) ||
-        rootTransform.ContainsNaN() || drawWorld.ContainsNaN())
-    {
-        return Impl->Fail(TEXT("Shared CPU Sprite renderer, resources or transform are unsupported."));
-    }
-    auto* camera = static_cast<UObject*>(nullptr);
-    auto view = FQuat::Identity;
-    const auto hasCamera = Impl->ReadSharedSpriteCamera(camera, view);
-    if (count && !hasCamera)
-    {
-        return Impl->Fail(TEXT("Shared CPU Sprite requires a player camera."));
-    }
-    auto rotation = FQuat::Identity;
-    if (hasCamera)
-    {
-        if (view.ContainsNaN() || !view.IsNormalized())
-        {
-            return Impl->Fail(TEXT("Shared CPU Sprite camera orientation is invalid."));
-        }
-        rotation = FRotationMatrix::MakeFromXY(view.GetRightVector(), view.GetUpVector()).ToQuat();
-        if (rotation.ContainsNaN() || !rotation.IsNormalized())
-        {
-            return Impl->Fail(TEXT("Shared CPU Sprite billboard orientation is invalid."));
-        }
-    }
-    const auto ownerScale = FVector(drawWorld.GetScaledAxis(EAxis::X).Size(),
-        drawWorld.GetScaledAxis(EAxis::Y).Size(), drawWorld.GetScaledAxis(EAxis::Z).Size());
-    batch.Transforms.Reset();
-    batch.Colors.Reset();
-    // Reserved to the fixed capacity: allocates on the first frame only.
-    batch.Transforms.Reserve(static_cast<int32>(Impl->PrivateSharedSpriteCapacity));
-    batch.Colors.Reserve(static_cast<int32>(Impl->PrivateSharedSpriteCapacity));
-    for (auto index = SIZE_T{}; index < count; ++index)
-    {
-        const auto& particle = particles[index];
-        const auto position = drawWorld.TransformPosition(FVector(particle.position[0] * system.DrawScale,
-           particle.position[1] * system.DrawScale, particle.position[2] * system.DrawScale));
-        const auto scaledX = particle.size[0] * system.DrawScale * ownerScale.X;
-        const auto scaledY = particle.size[1] * system.DrawScale * ownerScale.Y;
-        if (!particle.id || !Finite(FVector4(position.X, position.Y, position.Z, scaledX)) ||
-           !Finite(FVector4(scaledY, 0, 0, 0)) ||
-           !Finite(FVector4(particle.color[0], particle.color[1], particle.color[2], particle.color[3])))
-        {
-           return Impl->Fail(TEXT("Shared CPU Sprite snapshot exceeds the supported finite range."));
-        }
-        batch.Transforms.Emplace(rotation, position, FVector(scaledX / 100, scaledY / 100, 1));
-        batch.Colors.Emplace(static_cast<float>(particle.color[0]), static_cast<float>(particle.color[1]),
-           static_cast<float>(particle.color[2]), static_cast<float>(particle.color[3]));
-    }
-    Impl->PrivateSharedSpriteTime = time;
-    Impl->PrivateSharedSpriteWorld = worldTransform;
-    Impl->PrivateSharedSpriteRoot = rootTransform;
-    Impl->PrivateSharedSpriteVisible = visible;
-    Impl->PrivateSharedSpriteWorldOwner = world;
-    Impl->PrivateSharedSpriteRootOwner = root;
-    Impl->PrivateSharedSpriteNeedsCamera = count != 0;
-    Impl->PrivateSharedSpriteCamera = camera;
-    Impl->PrivateSharedSpriteView = view;
-    // A paused re-presentation stages the retained frame itself; it is
-    // already exactly this content, so it is neither copied nor reset.
-    const auto retained = count && particles == Impl->PrivateSharedSpriteParticles.GetData() &&
-        static_cast<SIZE_T>(Impl->PrivateSharedSpriteParticles.Num()) == count;
-    if (!retained)
-    {
-        Impl->PrivateSharedSpriteParticles.Reset();
-        Impl->PrivateSharedSpriteParticles.Append(particles, static_cast<int32>(count));
-    }
-    Impl->PrivateSharedSpriteSystem = systemId;
-    Impl->PrivateSharedSpriteEverStaged = true;
-    Impl->PrivateSharedSpriteStaged = true;
-    return true;
-}
-
-bool FLibraSpawnableRenderState::PublishPrivateSharedCpuSprite()
-{
-    check(IsInGameThread());
-    if (!Impl->PrivateSharedSpriteStaged || Impl->Instances.Num() != 1 ||
-        !PrivateCpuSpriteMaterialCurrent())
-    {
-        return Impl->Fail(TEXT("Shared CPU Sprite staging or material was invalidated."));
-    }
-    Impl->PrivateSharedSpriteStaged = false;
-    auto* actor = Impl->Owner.GetOwner();
-    auto* root = actor ? actor->GetRootComponent() : nullptr;
-    auto& instance = *Impl->Instances[0];
-    if (!root || root != Impl->PrivateSharedSpriteRootOwner.Get() ||
-        Impl->Owner.GetWorld() != Impl->PrivateSharedSpriteWorldOwner.Get() ||
-        !instance.Definition || instance.CpuDraws.Num() != 1 ||
-        instance.Definition->CpuParticles.Num() != 1 || !Impl->SharedSpriteCameraCurrent() ||
-        !root->GetComponentTransform().Equals(Impl->PrivateSharedSpriteRoot, 0) ||
-        (!actor->IsHidden() && root->IsVisible()) != Impl->PrivateSharedSpriteVisible ||
-        !(Impl->Owner.EffectToHostMatrix() * root->GetComponentTransform().ToMatrixWithScale())
-           .Equals(Impl->PrivateSharedSpriteWorld, 0))
-    {
-        return Impl->Fail(TEXT("Shared CPU Sprite presentation changed after staging."));
-    }
-    auto& batch = instance.CpuDraws[0];
-    const auto& system = instance.Definition->CpuParticles[0];
-    if (!batch.Material.IsValid() || !system.Mesh.IsValid() || !system.Texture.IsValid())
-    {
-        return Impl->Fail(TEXT("Shared CPU Sprite resources were destroyed after staging."));
-    }
-    if (!Impl->PrivateSharedSpriteVisible && batch.Primitive.IsValid())
-    {
-        batch.Primitive->SetVisible(false);
-    }
-    if (!batch.Primitive.IsValid() && !batch.Transforms.IsEmpty() && Impl->PrivateSharedSpriteVisible)
-    {
-        batch.Primitive = MakeUnique<FLibraNativeInstancedMeshPrimitive>();
-        auto materials = TArray<TObjectPtr<UMaterialInterface>>{batch.Material.Get()};
-        if (!batch.Primitive->CreateWithInstances(Impl->Owner, system.Mesh.Get(),
-           MakeArrayView(materials), MakeArrayView(batch.Transforms), MakeArrayView(batch.Colors),
-           Impl->PrivateSharedSpriteRoot))
-        {
-           return Impl->Fail(TEXT("Shared CPU Sprite primitive creation failed."));
-        }
-    }
-    else if (batch.Primitive.IsValid() &&
-        !batch.Primitive->Update(batch.Transforms, batch.Colors, Impl->PrivateSharedSpriteRoot))
-    {
-        return Impl->Fail(TEXT("Shared CPU Sprite primitive update failed."));
-    }
-    if (batch.Primitive.IsValid())
-    {
-        batch.Primitive->SetVisible(Impl->PrivateSharedSpriteVisible);
-    }
-    instance.Previous = Impl->PrivateSharedSpriteTime;
-    return true;
-}
-
-bool FLibraSpawnableRenderState::PrivateSharedCpuSpriteResourcesCurrent() const
-{
-    check(IsInGameThread());
-    auto* actor = Impl->Owner.GetOwner();
-    auto* root = actor ? actor->GetRootComponent() : nullptr;
-    auto* world = Impl->Owner.GetWorld();
-    if (!Impl->SharedSpriteHostAllowed(world) ||
-        !root || Impl->PrivateSharedSpriteStaged || Impl->Instances.Num() != 1 ||
-        !PrivateCpuSpriteMaterialCurrent())
-    {
-        return false;
-    }
-    // Before the first staged frame no world/root owner has been captured
-    // and nothing was presented; afterwards a different owner is a failure.
-    if (Impl->PrivateSharedSpriteEverStaged &&
-        (world != Impl->PrivateSharedSpriteWorldOwner.Get() || root != Impl->PrivateSharedSpriteRootOwner.Get()))
-    {
-        return false;
-    }
-    const auto& instance = *Impl->Instances[0];
-    if (!instance.Definition || instance.CpuDraws.Num() != 1 ||
-        instance.Definition->CpuParticles.Num() != 1)
-    {
-        return false;
-    }
-    const auto& system = instance.Definition->CpuParticles[0];
-    return system.Mesh.IsValid() && system.Texture.IsValid() && instance.CpuDraws[0].Material.IsValid();
-}
-
-bool FLibraSpawnableRenderState::PrivateSharedCpuSpriteCurrent() const
-{
-    check(IsInGameThread());
-    if (!Impl->PrivateSharedSpriteEverStaged || !PrivateSharedCpuSpriteResourcesCurrent() ||
-        !Impl->SharedSpriteCameraCurrent())
-    {
-        return false;
-    }
-    auto* actor = Impl->Owner.GetOwner();
-    auto* root = actor->GetRootComponent();
-    const auto visible = !actor->IsHidden() && root->IsVisible();
-    return root->GetComponentTransform().Equals(Impl->PrivateSharedSpriteRoot, 0) &&
-        (Impl->Owner.EffectToHostMatrix() * root->GetComponentTransform().ToMatrixWithScale())
-            .Equals(Impl->PrivateSharedSpriteWorld, 0) && visible == Impl->PrivateSharedSpriteVisible;
-}
-
-bool FLibraSpawnableRenderState::RefreshPausedPrivateSharedCpuSprite()
-{
-    check(IsInGameThread());
-    if (!PrivateSharedCpuSpriteResourcesCurrent())
-    {
-        return Impl->Fail(TEXT("Shared CPU Sprite material or resources changed while paused."));
-    }
-    if (!Impl->PrivateSharedSpriteEverStaged)
-    {
-        // Paused before any frame was staged: there is no presentation to
-        // keep or to compare yet, and the persistent state is still valid.
-        return true;
-    }
-    if (PrivateSharedCpuSpriteCurrent())
-    {
-        return true;
-    }
-    // Only camera, transform or visibility differ. Rebuild the retained
-    // frame at its own time; staging re-applies every owner, camera and
-    // finite-range check and fails closed instead of substituting state.
-    auto* actor = Impl->Owner.GetOwner();
-    auto* root = actor->GetRootComponent();
-    const auto worldTransform = Impl->Owner.EffectToHostMatrix() * root->GetComponentTransform().ToMatrixWithScale();
-    const auto visible = !actor->IsHidden() && root->IsVisible();
-    // Staged in place: Stage reads the retained frame and does not rewrite
-    // it when given that same storage (no per-tick copy while paused).
-    const auto& particles = Impl->PrivateSharedSpriteParticles;
-    return StagePrivateSharedCpuSprite(Impl->PrivateSharedSpriteTime, particles.GetData(),
-        static_cast<SIZE_T>(particles.Num()), Impl->PrivateSharedSpriteSystem, worldTransform, visible) &&
-        PublishPrivateSharedCpuSprite();
-}
-
-bool FLibraSpawnableRenderState::UsesOwner(const ULibraSpawnableComponent* owner) const
-{
-    return owner && &Impl->Owner == owner;
-}
-
-void FLibraSpawnableRenderState::AllowPrivateSharedCpuSpritePiePreview()
-{
-    check(IsInGameThread());
-    check(!Impl->PrivateSharedSpriteEverStaged);
-    Impl->PrivateSharedSpritePiePreview = true;
-}
-
-UMaterialInterface* FLibraSpawnableRenderState::GetPrivateCpuSpriteMaterial() const
-{
-    const auto* root = Impl->Definitions.Find(FGuid{});
-    if (!root || !root->IsValid() || (*root)->CpuParticles.Num() != 1)
-    {
-        return nullptr;
-    }
-    return (*root)->CpuParticles[0].Material.Get();
-}
-
-void FLibraSpawnableRenderState::RetirePrivateSharedCpuSprites()
-{
-    check(IsInGameThread());
-    Impl->PrivateSharedSpriteStaged = false;
-    Impl->PrivateSharedSpriteParticles.Reset();
-    Impl->Instances.Reset();
-    Impl->GpuBytes = 0;
-}
-
-bool FLibraSpawnableRenderState::UpdatePrivateCpuSpriteTopology(double time,
-    const liberafx::topology::internal::CpuSpriteTopologyFrame& frame, FGuid systemId)
-{
-    if (!Impl->PrivateSpriteTopology || !frame.valid || !systemId.IsValid() ||
-        Impl->SpriteTopologyFrame || !PrivateCpuSpriteMaterialCurrent())
-    {
-        return Impl->Fail(TEXT("CPU Sprite topology frame or material binding is invalid."));
-    }
-    TGuardValue<const liberafx::topology::internal::CpuSpriteTopologyFrame*> guard(
-        Impl->SpriteTopologyFrame, &frame);
-    TGuardValue<FGuid> systemGuard(Impl->SpriteTopologySystem, systemId);
-    return Impl->Update(time);
 }
 
 bool FLibraSpawnableRenderState::Spawn(FGuid container, int64 instance, double time, uint64 seed)
@@ -4026,7 +3427,6 @@ int32 FLibraSpawnableRenderState::NativeDrawPrimitiveCount() const
         {
             count += draw.IsValid() ? 1 : 0;
         }
-        count += instance->UnifiedRibbons.Num();
     }
     return count;
 }

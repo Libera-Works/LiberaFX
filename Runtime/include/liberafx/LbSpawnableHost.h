@@ -15,7 +15,6 @@ namespace liberafx {
 namespace world_field { class Frame; }
 
 namespace host { struct ParameterDeltaUpdate; }
-namespace topology { class CpuRibbonPlayback; class SpawnableCpuRibbonSource; }
 
 enum class SpawnableHostEventKind : std::uint8_t {
     Spawn = 1, Stop = 2, Destroy = 3, Signal = 4, ForceTerminated = 5
@@ -174,7 +173,7 @@ public:
     // scopes both born and retired during an operation are not a lifecycle log. The
     // strict journal-retirement hold is experimental: it does not yet preserve
     // natural child Destroy/route time or ordering, and must not be exposed as
-    // a completed playback integration. See CPU-RIBBON-OWNER.txt.
+    // a completed playback integration.
     // caller must serialize every host operation and worker at the same owner
     // boundary. No callbacks and no allocation. On insufficient capacity,
     // written=0, required is the full count and output remains unchanged.
@@ -360,22 +359,10 @@ public:
 private:
     friend class SpawnableHostPool;
     friend class EffectWorld;
-    friend class topology::CpuRibbonPlayback;
-    friend class topology::SpawnableCpuRibbonSource;
     bool reserveEffectWorldExecution() noexcept;
     void releaseEffectWorldExecution() noexcept;
-    bool reserveCpuRibbonExecution() noexcept;
-    void releaseCpuRibbonExecution() noexcept;
-    void cpuRibbonSetPublicationBlocked(bool blocked) noexcept;
     Result advanceForEffectWorld(double at, double delta);
-    Result advanceImpl(double at, double delta, bool cpuRibbon, bool effectWorld);
-    Result cpuRibbonStop();
-    // Graceful root end for private Ribbon playback: runs root On Destroy and
-    // routes like requestNaturalEnd. Retirements with pending journals are
-    // deferred to the next cpuRibbonAdvance barrier (no barrier here).
-    Result cpuRibbonRequestNaturalEnd();
-    Result cpuRibbonForceTerminate(const SpawnableScope& scope);
-    Result cpuRibbonSetTimeScale(double ratio) noexcept;
+    Result advanceImpl(double at, double delta, bool effectWorld);
     Result stopImpl();
     Result requestNaturalEndImpl();
     Result forceTerminateImpl(const SpawnableScope& scope);
@@ -383,51 +370,6 @@ private:
     Result notifyEndRequestImpl(const SpawnableScope& scope, const std::uint8_t nodeId[16]);
     Result setGamePropertyImpl(const char* name, const double* values, std::size_t width);
     Result setHostQualityImpl(const HostQualitySnapshot& snapshot);
-    // Serialized cleanup boundary only. This reports completed destructive
-    // host cleanup, not whether an earlier operation succeeded.
-    Result cpuRibbonCleanupStopped(bool& stopped) const noexcept;
-    // Experimental playback admission only; not a public capture API.
-    Result cpuRibbonMaintenancePreflight() const noexcept;
-    Result cpuRibbonAdvancePreflight() const noexcept;
-    // Private experimental advance; unserviced retirement is fail-closed.
-    using CpuRibbonBarrier = Result (*)(void*, const SpawnableDebugTarget&,
-        const CpuParticleWorld&) noexcept;
-    Result cpuRibbonAdvance(double at, double delta, CpuRibbonBarrier callback, void* context);
-    Result cpuRibbonAuthorizeSource(const topology::SpawnableCpuRibbonSource* source,
-        const SpawnableDebugTarget& target) noexcept;
-    void cpuRibbonClearAuthorization() noexcept;
-    Result cpuRibbonReclaimRetired(const SpawnableDebugTarget& target, bool& retired) noexcept;
-    // Serialized experimental playback failure: invalidate capture and
-    // latch the first host failure. Does not stop or recycle the host.
-    Result cpuRibbonFailClosed(Result reason) noexcept;
-    Result cpuRibbonClaim(const SpawnableDebugTarget& target, const std::uint8_t systemId[16],
-        CpuTopologyCoordinator& coordinator, const topology::SpawnableCpuRibbonSource* source) noexcept;
-    Result cpuRibbonValidate(const SpawnableDebugTarget& target, const std::uint8_t systemId[16],
-        CpuTopologyCoordinator coordinator, std::uint64_t epoch,
-        const topology::SpawnableCpuRibbonSource* source) noexcept;
-    Result cpuRibbonInspect(const SpawnableDebugTarget& target, const std::uint8_t systemId[16],
-        CpuTopologyCoordinator coordinator, CpuTopologyJournalInspection& inspection,
-        const topology::SpawnableCpuRibbonSource* source) noexcept;
-    Result cpuRibbonCapture(const SpawnableDebugTarget& target, const std::uint8_t systemId[16],
-        CpuTopologyCoordinator coordinator, CpuParticleLifecycleEvent* events, std::size_t eventCapacity,
-        std::size_t& eventCount, topology::Node* nodes, std::size_t nodeCapacity,
-        std::size_t& nodeCount, std::uint64_t& epoch, std::uint64_t& token,
-        const topology::SpawnableCpuRibbonSource* source) noexcept;
-    Result cpuRibbonCommit(const SpawnableDebugTarget& target, const std::uint8_t systemId[16],
-        CpuTopologyCoordinator coordinator, std::uint64_t token,
-        const topology::SpawnableCpuRibbonSource* source) noexcept;
-    Result cpuRibbonAbort(const SpawnableDebugTarget& target, const std::uint8_t systemId[16],
-        CpuTopologyCoordinator coordinator, std::uint64_t token,
-        const topology::SpawnableCpuRibbonSource* source) noexcept;
-    // Coordinator-only reads belonging to an outstanding journal capture.
-    Result cpuRibbonReadCapturedParticles(const SpawnableDebugTarget& target, const std::uint8_t systemId[16],
-        CpuTopologyCoordinator coordinator, std::uint64_t token, CpuParticleSnapshot* particles, std::size_t capacity,
-        std::size_t expectedCount, const topology::SpawnableCpuRibbonSource* source) noexcept;
-    // Scope-local Ribbon clock: root age for the Effect scope, and the
-    // instance's own age (root age minus its spawn time) for a template scope.
-    Result cpuRibbonCapturedEffectTime(const SpawnableDebugTarget& target, const std::uint8_t systemId[16],
-        CpuTopologyCoordinator coordinator, std::uint64_t token, double& effectTime,
-        const topology::SpawnableCpuRibbonSource* source) noexcept;
     Result prepareForPoolReuse() noexcept;
     Result resetForPoolReuse() noexcept;
     struct Impl;

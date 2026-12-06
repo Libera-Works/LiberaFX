@@ -1,9 +1,6 @@
 #include "LibraSpawnableAsset.h"
 #include "LibraSpawnableGpuRibbonManifest.h"
 #include "Assets/LibraGpuRibbonCookedAsset.h"
-#include "LibraCpuSpriteTopologyPackage.h"
-#include "LibraCpuRibbonMaterialContract.h"
-#include "Render/LibraPrivateCpuRibbonScene.h"
 #include "LibraRibbonMaterialAuthority.h"
 #include "LibraRibbonProjectAuthority.h"
 #include "Materials/Material.h"
@@ -26,7 +23,6 @@
 #include "UObject/Package.h"
 #endif
 #include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/internal/LbCpuRibbonPackageInternal.h"
 
 #if LIBRA_WITH_EDITOR_TRANSPORT && WITH_SSL
 THIRD_PARTY_INCLUDES_START
@@ -36,13 +32,6 @@ THIRD_PARTY_INCLUDES_END
 
 namespace
 {
-#if WITH_EDITOR
-TFunction<bool(const FGuid&, FString&)>& CpuRibbonProjectValidator()
-{
-    static auto validator = TFunction<bool(const FGuid&, FString&)>{};
-    return validator;
-}
-#endif
 FString LibraPackageJsonText(const std::vector<std::uint8_t>& bytes)
 {
     if (bytes.empty()) return {};
@@ -322,680 +311,35 @@ ULibraGpuRibbonCookedAsset* ULibraSpawnableAsset::FindGpuRibbonSource(FGuid cont
 
 auto ULibraSpawnableAsset::ValidatePackage() const -> ELibraRuntimeResult
 {
-    if (bPrivateRibbonColorPreviewOnly)
-    {
-        return ELibraRuntimeResult::UnsupportedBinary;
-    }
-    if (IsPrivateCpuRibbonEffect())
-    {
-        auto package = liberafx::SpawnablePackage{};
-        auto entries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
-        auto materials = TArray<UMaterialInterface*>{};
-        auto error = FString{};
-        return LoadPrivateCpuRibbonEffect(package, entries, materials, error)
-            ? ELibraRuntimeResult::Ok : ELibraRuntimeResult::InvalidBinary;
-    }
-    if (PrivateRibbonAuthority)
-    {
-        auto package = liberafx::SpawnablePackage{};
-        auto descriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
-        auto* material = static_cast<UMaterialInterface*>(nullptr);
-        auto error = FString{};
-        return LoadPrivateCpuRibbon(package, descriptor, material, error)
-            ? ELibraRuntimeResult::Ok : ELibraRuntimeResult::InvalidBinary;
-    }
     return ValidatePackageBuffer(PackageBytes);
 }
 
 auto ULibraSpawnableAsset::SetPackageBytes(TConstArrayView<uint8> bytes) -> ELibraRuntimeResult
 {
     check(IsInGameThread());
-    RevokePrivateCpuRibbonApprovalsFor(this);
-    if (bPrivateRibbonColorPreviewOnly)
-    {
-        return ELibraRuntimeResult::UnsupportedBinary;
-    }
     if (bytes.Num() <= 0 || bytes.Num() > MaximumPackageBytes)
         return ELibraRuntimeResult::InvalidBinary;
     auto result = ValidatePackageBuffer(bytes);
     if (result != ELibraRuntimeResult::Ok) return result;
-    ++PrivateSpriteTopologyRevision;
+    ++PackageRevision;
     PackageBytes.Reset(bytes.Num());
     PackageBytes.Append(bytes.GetData(), bytes.Num());
-    PrivateRibbonAuthority = nullptr;
-    PrivateRibbonMaterial = nullptr;
-    PrivateRibbonEffectMaterials.Reset();
-    PrivateRibbonProjectId.Invalidate();
-    PrivateRibbonResourceId.Invalidate();
-    PrivateRibbonMaterialStateId.Invalidate();
-    PrivateRibbonBinding.Reset();
-    PrivateRibbonPackageSha256.Reset();
-    PrivateRibbonContract = ELibraRibbonMaterialContract::TranslucentVertexRgbaUv0V1;
-#if WITH_EDITOR
-    bPrivateRibbonEditorPreview = false;
-#endif
     return ELibraRuntimeResult::Ok;
 }
 
-bool ULibraSpawnableAsset::TryComputePrivateRibbonSha256(TConstArrayView<uint8> bytes, FString& digest)
-{
-    digest.Reset();
-#if LIBRA_WITH_EDITOR_TRANSPORT && WITH_SSL
-    if (bytes.IsEmpty())
-    {
-        return false;
-    }
-    uint8 hash[SHA256_DIGEST_LENGTH]{};
-    if (!SHA256(bytes.GetData(), static_cast<size_t>(bytes.Num()), hash))
-    {
-        return false;
-    }
-    for (const auto value : hash)
-    {
-        digest += FString::Printf(TEXT("%02x"), value);
-    }
-    return true;
-#else
-    return false;
-#endif
-}
-
-bool ULibraSpawnableAsset::LoadPrivateCpuRibbon(liberafx::SpawnablePackage& package,
-    liberafx::topology::internal::CpuRibbonPackageDescriptor& descriptor,
-    UMaterialInterface*& material, FString& error) const
-{
-    check(IsInGameThread());
-    if (bPrivateRibbonColorPreviewOnly || !IsPrivateRibbonAuthorityCurrent(PrivateRibbonMaterial, error) ||
-        PackageBytes.IsEmpty() || PrivateRibbonPackageSha256.Len() != 64)
-    {
-        error = TEXT("CPU Ribbon import authority is missing, invalid or changed.");
-        return false;
-    }
-    auto signature = FString{};
-    if (!TryComputePrivateRibbonSha256(PackageBytes, signature) ||
-        signature != PrivateRibbonPackageSha256)
-    {
-        error = TEXT("CPU Ribbon package does not match the authorized import.");
-        return false;
-    }
-    uint8 projectBytes[16]{};
-    LibraNodeIdBytes(PrivateRibbonProjectId, projectBytes);
-    auto candidate = liberafx::SpawnablePackage{};
-    auto candidateDescriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
-    const auto status = liberafx::topology::internal::loadCpuRibbonUnrealArtifactPackage(
-        PackageBytes.GetData(), PackageBytes.Num(), "Unreal", "unreal.object-path",
-        projectBytes, candidate, candidateDescriptor);
-    uint8 resourceBytes[16]{};
-    LibraNodeIdBytes(PrivateRibbonResourceId, resourceBytes);
-    const auto text = FUTF8ToTCHAR(candidateDescriptor.materialBinding.data(),
-        static_cast<int32>(candidateDescriptor.materialBinding.size()));
-    const auto binding = FString(text.Length(), text.Get());
-    if (status != liberafx::Result::Ok ||
-        !LibraCpuRibbonContractMatches(candidateDescriptor, PrivateRibbonContract) ||
-        FMemory::Memcmp(candidateDescriptor.materialResourceId.data(), resourceBytes, 16) != 0 ||
-        binding != PrivateRibbonBinding)
-    {
-        error = TEXT("CPU Ribbon descriptor does not match the authorized project material.");
-        return false;
-    }
-    auto sharedSpriteMaterial = FString{};
-    if (candidateDescriptor.sharedSprite &&
-        !LibraValidateCpuRibbonSharedSpriteScene(candidateDescriptor.spriteScene, candidateDescriptor.systemId,
-            candidateDescriptor.spriteRendererId, sharedSpriteMaterial, error))
-    {
-        error = TEXT("CPU Ribbon shared Sprite scene is not the explicitly selected billboard Sprite: ") + error;
-        return false;
-    }
-    package = MoveTemp(candidate);
-    descriptor = MoveTemp(candidateDescriptor);
-    material = PrivateRibbonMaterial;
-    return true;
-}
-
-bool ULibraSpawnableAsset::IsPrivateRibbonAuthorityCurrent(UMaterialInterface* material, FString& error) const
-{
-    check(IsInGameThread());
-    if (bPrivateRibbonColorPreviewOnly || !IsValid(PrivateRibbonAuthority) || !IsValid(PrivateRibbonMaterial) ||
-        material != PrivateRibbonMaterial ||
-        !PrivateRibbonProjectId.IsValid() || !PrivateRibbonResourceId.IsValid() ||
-        !PrivateRibbonMaterialStateId.IsValid() ||
-        !PrivateRibbonAuthority->Validate(error) ||
-        PrivateRibbonAuthority->Contract != PrivateRibbonContract ||
-        (PrivateRibbonContract != ELibraRibbonMaterialContract::TranslucentVertexRgbaUv0V1 &&
-         PrivateRibbonContract != ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1) ||
-        PrivateRibbonAuthority->ProjectId != PrivateRibbonProjectId ||
-        PrivateRibbonAuthority->MaterialResourceId != PrivateRibbonResourceId ||
-        PrivateRibbonAuthority->Material != PrivateRibbonMaterial ||
-        PrivateRibbonAuthority->ObjectPath.ToString() != PrivateRibbonBinding ||
-        PrivateRibbonMaterial->GetMaterial()->StateId != PrivateRibbonMaterialStateId)
-    {
-        error = TEXT("CPU Ribbon import authority is missing, invalid or changed.");
-        return false;
-    }
-    return true;
-}
-
-bool ULibraSpawnableAsset::IsPrivateRibbonAuthorizedBy(
-    const ULibraRibbonProjectAuthority* authority, FString& error) const
-{
-    check(IsInGameThread());
-    if (IsPrivateCpuRibbonEffect())
-    {
-        auto materials = TArray<UMaterialInterface*>{};
-        for (const auto& entry : PrivateRibbonEffectMaterials)
-        {
-            materials.Add(entry.Material);
-        }
-        if (!IsPrivateRibbonEffectAuthorityCurrent(materials, error))
-        {
-            return false;
-        }
-        if (!IsValid(authority))
-        {
-            error = TEXT("A separate CPU Ribbon project authority is required.");
-            return false;
-        }
-        for (const auto& entry : PrivateRibbonEffectMaterials)
-        {
-            if (entry.Material == nullptr && entry.Authority == nullptr)
-            {
-                continue;
-            }
-            if (!authority->AuthorizesCpuDirectMaterial(PrivateRibbonProjectId, entry.ResourceId,
-                entry.Authority, error))
-            {
-                return false;
-            }
-        }
-        return true;
-    }
-    if (!IsPrivateRibbonAuthorityCurrent(PrivateRibbonMaterial, error))
-    {
-        return false;
-    }
-    if (!IsValid(authority))
-    {
-        error = TEXT("A separate CPU Ribbon project authority is required.");
-        return false;
-    }
-    if (PrivateRibbonContract == ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1)
-    {
-        return authority->AuthorizesCpuDirectMaterial(PrivateRibbonProjectId, PrivateRibbonResourceId,
-            PrivateRibbonAuthority, error);
-    }
-    return authority->AuthorizesCpu(PrivateRibbonProjectId, PrivateRibbonResourceId, PrivateRibbonAuthority, error);
-}
-
-bool ULibraSpawnableAsset::IsPrivateRibbonEffectAuthorityCurrent(
-    TConstArrayView<UMaterialInterface*> materials, FString& error) const
-{
-    check(IsInGameThread());
-    if (bPrivateRibbonColorPreviewOnly || PrivateRibbonEffectMaterials.IsEmpty() ||
-        PrivateRibbonEffectMaterials.Num() > static_cast<int32>(liberafx::topology::internal::cpuRibbonEffectMaxEntries) ||
-        materials.Num() != PrivateRibbonEffectMaterials.Num() || !PrivateRibbonProjectId.IsValid() ||
-        PrivateRibbonAuthority != nullptr || PrivateRibbonMaterial != nullptr ||
-        PrivateRibbonContract != ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1)
-    {
-        error = TEXT("CPU Ribbon effect import authority is missing, invalid or changed.");
-        return false;
-    }
-    for (auto index = 0; index < PrivateRibbonEffectMaterials.Num(); ++index)
-    {
-        const auto& entry = PrivateRibbonEffectMaterials[index];
-        if (entry.Material == nullptr && entry.Authority == nullptr && materials[index] == nullptr)
-        {
-            continue;
-        }
-        if (!IsValid(entry.Authority) || !IsValid(entry.Material) || materials[index] != entry.Material ||
-            !entry.ResourceId.IsValid() || !entry.MaterialStateId.IsValid() ||
-            !entry.Authority->Validate(error) ||
-            entry.Authority->Contract != ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1 ||
-            entry.Authority->ProjectId != PrivateRibbonProjectId ||
-            entry.Authority->MaterialResourceId != entry.ResourceId ||
-            entry.Authority->Material != entry.Material ||
-            entry.Authority->ObjectPath.ToString() != entry.Binding ||
-            entry.Material->GetMaterial()->StateId != entry.MaterialStateId)
-        {
-            error = FString::Printf(TEXT("CPU Ribbon effect entry %d material authority is missing, invalid or changed."), index);
-            return false;
-        }
-    }
-    return true;
-}
-
-// Shared by import and load: every LFRD 18/19 entry must match the approved
-// per-entry material snapshot in order, and every shared Sprite scene must be
-// the explicitly selected billboard. Nothing is substituted on mismatch.
-static bool LibraValidateCpuRibbonEffectEntries(
-    const std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>& entries,
-    TConstArrayView<FGuid> resources, TConstArrayView<FString> bindings, FString& error)
-{
-    if (entries.empty() || entries.size() > liberafx::topology::internal::cpuRibbonEffectMaxEntries ||
-        entries.size() != static_cast<std::size_t>(resources.Num()) ||
-        entries.size() != static_cast<std::size_t>(bindings.Num()))
-    {
-        error = TEXT("CPU Ribbon effect entry count does not match the approved materials.");
-        return false;
-    }
-    for (auto index = std::size_t{}; index < entries.size(); ++index)
-    {
-        const auto& entry = entries[index];
-        uint8 resourceBytes[16]{};
-        LibraNodeIdBytes(resources[static_cast<int32>(index)], resourceBytes);
-        const auto text = FUTF8ToTCHAR(entry.materialBinding.data(), static_cast<int32>(entry.materialBinding.size()));
-        const auto contractOk = entry.hasProceduralMaterial
-            ? (entry.materialContract == "unreal.cpu-procedural-material-v1" &&
-               entry.bindingFormat == "libera.procedural-material")
-            : LibraCpuRibbonContractMatches(entry, ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1);
-        if ((entry.schemaVersion != 18 && entry.schemaVersion != 19) ||
-            entry.schemaVersion != entries.front().schemaVersion ||
-            !contractOk ||
-            FMemory::Memcmp(entry.materialResourceId.data(), resourceBytes, 16) != 0 ||
-            FString(text.Length(), text.Get()) != bindings[static_cast<int32>(index)])
-        {
-            error = FString::Printf(TEXT("CPU Ribbon effect entry %d does not match its approved material."),
-                static_cast<int32>(index));
-            return false;
-        }
-        auto spriteMaterial = FString{};
-        if (entry.sharedSprite &&
-            !LibraValidateCpuRibbonSharedSpriteScene(entry.spriteScene, entry.systemId,
-                entry.spriteRendererId, spriteMaterial, error))
-        {
-            error = FString::Printf(TEXT("CPU Ribbon effect entry %d shared Sprite is not the selected billboard: %s"),
-                static_cast<int32>(index), *error);
-            return false;
-        }
-    }
-    return true;
-}
-
-bool ULibraSpawnableAsset::LoadPrivateCpuRibbonEffect(liberafx::SpawnablePackage& package,
-    std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>& entries,
-    TArray<UMaterialInterface*>& materials, FString& error) const
-{
-    check(IsInGameThread());
-    auto current = TArray<UMaterialInterface*>{};
-    auto resources = TArray<FGuid>{};
-    auto bindings = TArray<FString>{};
-    for (const auto& entry : PrivateRibbonEffectMaterials)
-    {
-        current.Add(entry.Material);
-        resources.Add(entry.ResourceId);
-        bindings.Add(entry.Binding);
-    }
-    if (!IsPrivateRibbonEffectAuthorityCurrent(current, error) ||
-        PackageBytes.IsEmpty() || PrivateRibbonPackageSha256.Len() != 64)
-    {
-        error = TEXT("CPU Ribbon effect import authority is missing, invalid or changed.");
-        return false;
-    }
-    auto signature = FString{};
-    if (!TryComputePrivateRibbonSha256(PackageBytes, signature) || signature != PrivateRibbonPackageSha256)
-    {
-        error = TEXT("CPU Ribbon effect package does not match the authorized import.");
-        return false;
-    }
-    uint8 projectBytes[16]{};
-    LibraNodeIdBytes(PrivateRibbonProjectId, projectBytes);
-    auto candidate = liberafx::SpawnablePackage{};
-    auto candidateEntries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
-    const auto status = liberafx::topology::internal::loadCpuRibbonUnrealEffectPackage(
-        PackageBytes.GetData(), PackageBytes.Num(), "Unreal", "unreal.object-path",
-        projectBytes, candidate, candidateEntries);
-    if (status != liberafx::Result::Ok)
-    {
-        error = TEXT("CPU Ribbon effect package was rejected by the runtime reader.");
-        return false;
-    }
-    if (!LibraValidateCpuRibbonEffectEntries(candidateEntries, resources, bindings, error))
-    {
-        return false;
-    }
-    package = MoveTemp(candidate);
-    entries = std::move(candidateEntries);
-    materials = MoveTemp(current);
-    return true;
-}
-
 #if WITH_EDITOR
-void ULibraSpawnableAsset::SetPrivateCpuRibbonProjectValidator(
-    TFunction<bool(const FGuid&, FString&)> validator)
-{
-    check(IsInGameThread());
-    RevokeAllPrivateCpuRibbonColorPreviews();
-    CpuRibbonProjectValidator() = MoveTemp(validator);
-}
-
-bool ULibraSpawnableAsset::LoadPrivateCpuRibbonColorPreview(const FGuid& expectedProject,
-    liberafx::SpawnablePackage& package,
-    liberafx::topology::internal::CpuRibbonPackageDescriptor& descriptor, FString& error) const
-{
-    check(IsInGameThread());
-    const auto& validateProject = CpuRibbonProjectValidator();
-    if (!validateProject || !validateProject(expectedProject, error))
-    {
-        if (error.IsEmpty())
-        {
-            error = TEXT("CPU Ribbon diagnostic requires the currently registered Unreal project identity.");
-        }
-        return false;
-    }
-    auto digest = FString{};
-    if (!bPrivateRibbonColorPreviewOnly || !expectedProject.IsValid() || expectedProject != PrivateRibbonProjectId ||
-        !PrivateRibbonResourceId.IsValid() ||
-        PrivateRibbonContract != ELibraRibbonMaterialContract::None ||
-        PackageBytes.IsEmpty() || PrivateRibbonPackageSha256.Len() != 64 ||
-        !TryComputePrivateRibbonSha256(PackageBytes, digest) || digest != PrivateRibbonPackageSha256)
-    {
-        error = TEXT("CPU Ribbon color-only preview requires a matching preview-only diagnostic descriptor and digest.");
-        return false;
-    }
-    uint8 projectBytes[16]{};
-    uint8 resourceBytes[16]{};
-    LibraNodeIdBytes(expectedProject, projectBytes);
-    LibraNodeIdBytes(PrivateRibbonResourceId, resourceBytes);
-    auto candidate = liberafx::SpawnablePackage{};
-    auto candidateDescriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
-    const auto status = liberafx::topology::internal::loadCpuRibbonColorPreviewPackage(
-        PackageBytes.GetData(), PackageBytes.Num(), "Unreal", "unreal.object-path",
-        projectBytes, candidate, candidateDescriptor);
-    const auto text = FUTF8ToTCHAR(candidateDescriptor.materialBinding.data(),
-        static_cast<int32>(candidateDescriptor.materialBinding.size()));
-    if (status != liberafx::Result::Ok ||
-        (candidateDescriptor.schemaVersion != 3 && candidateDescriptor.schemaVersion != 5 &&
-         candidateDescriptor.schemaVersion != 7 && candidateDescriptor.schemaVersion != 9 &&
-         candidateDescriptor.schemaVersion != 11) ||
-        candidateDescriptor.materialContract != "unreal.cpu-pie-vertex-color-diagnostic-v1" ||
-        FMemory::Memcmp(candidateDescriptor.materialResourceId.data(), resourceBytes, 16) != 0 ||
-        FString(text.Length(), text.Get()) != PrivateRibbonBinding)
-    {
-        error = TEXT("CPU Ribbon color-only preview descriptor is invalid or belongs to another project.");
-        return false;
-    }
-    package = MoveTemp(candidate);
-    descriptor = MoveTemp(candidateDescriptor);
-    return true;
-}
-
 void ULibraSpawnableAsset::PreEditChange(FProperty* propertyAboutToChange)
 {
-    ++PrivateSpriteTopologyRevision;
-    RevokePrivateCpuRibbonApprovalsFor(this);
+    ++PackageRevision;
     Super::PreEditChange(propertyAboutToChange);
 }
 
 void ULibraSpawnableAsset::PreEditUndo()
 {
-    ++PrivateSpriteTopologyRevision;
-    RevokePrivateCpuRibbonApprovalsFor(this);
+    ++PackageRevision;
     Super::PreEditUndo();
 }
 
-bool ULibraSpawnableAsset::SetPrivateCpuRibbon(TConstArrayView<uint8> bytes,
-    const FGuid& expectedProject, const FString& expectedSha256,
-    ELibraRibbonMaterialContract expectedContract, ULibraRibbonMaterialAuthority& authority, FString& error)
-{
-    check(IsInGameThread());
-    ++PrivateSpriteTopologyRevision;
-    RevokePrivateCpuRibbonApprovalsFor(this);
-    if (bPrivateRibbonColorPreviewOnly || bytes.IsEmpty() || bytes.Num() > MaximumPackageBytes || !expectedProject.IsValid() ||
-        authority.ProjectId != expectedProject || !authority.Validate(error) ||
-        authority.Contract != expectedContract ||
-        (expectedContract != ELibraRibbonMaterialContract::TranslucentVertexRgbaUv0V1 &&
-         expectedContract != ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1) ||
-        expectedSha256.Len() != 64)
-    {
-        error = TEXT("CPU Ribbon import authority or project is invalid.");
-        return false;
-    }
-    auto signature = FString{};
-    if (!TryComputePrivateRibbonSha256(bytes, signature) || signature != expectedSha256)
-    {
-        error = TEXT("CPU Ribbon companion package digest does not match.");
-        return false;
-    }
-    uint8 projectBytes[16]{};
-    LibraNodeIdBytes(expectedProject, projectBytes);
-    auto package = liberafx::SpawnablePackage{};
-    auto descriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
-    const auto status = liberafx::topology::internal::loadCpuRibbonUnrealArtifactPackage(
-        bytes.GetData(), bytes.Num(), "Unreal", "unreal.object-path", projectBytes, package, descriptor);
-    uint8 resourceBytes[16]{};
-    LibraNodeIdBytes(authority.MaterialResourceId, resourceBytes);
-    const auto text = FUTF8ToTCHAR(descriptor.materialBinding.data(),
-        static_cast<int32>(descriptor.materialBinding.size()));
-    const auto binding = FString(text.Length(), text.Get());
-    if (status != liberafx::Result::Ok ||
-        !LibraCpuRibbonContractMatches(descriptor, expectedContract) ||
-        FMemory::Memcmp(descriptor.materialResourceId.data(), resourceBytes, 16) != 0 ||
-        binding != authority.ObjectPath.ToString())
-    {
-        error = TEXT("CPU Ribbon descriptor does not match the approved material authority.");
-        return false;
-    }
-    auto sharedSpriteMaterial = FString{};
-    if (descriptor.sharedSprite &&
-        !LibraValidateCpuRibbonSharedSpriteScene(descriptor.spriteScene, descriptor.systemId,
-            descriptor.spriteRendererId, sharedSpriteMaterial, error))
-    {
-        error = TEXT("CPU Ribbon shared Sprite scene is not the explicitly selected billboard Sprite: ") + error;
-        return false;
-    }
-    PackageBytes.Reset(bytes.Num());
-    PackageBytes.Append(bytes.GetData(), bytes.Num());
-    PrivateRibbonAuthority = &authority;
-    PrivateRibbonMaterial = authority.Material;
-    PrivateRibbonEffectMaterials.Reset();
-    PrivateRibbonProjectId = expectedProject;
-    PrivateRibbonResourceId = authority.MaterialResourceId;
-    PrivateRibbonMaterialStateId = authority.Material->GetMaterial()->StateId;
-    PrivateRibbonBinding = binding;
-    PrivateRibbonPackageSha256 = expectedSha256;
-    PrivateRibbonContract = expectedContract;
-    return true;
-}
-
-bool ULibraSpawnableAsset::SetPrivateCpuRibbonColorPreview(TConstArrayView<uint8> bytes,
-    const FGuid& expectedProject, const FGuid& expectedResource, const FString& expectedBinding,
-    const FString& expectedSha256, FString& error)
-{
-    check(IsInGameThread());
-    ++PrivateSpriteTopologyRevision;
-    RevokePrivateCpuRibbonApprovalsFor(this);
-    if ((!PackageBytes.IsEmpty() && !bPrivateRibbonColorPreviewOnly) || bytes.IsEmpty() ||
-        bytes.Num() > MaximumPackageBytes || !expectedProject.IsValid() || !expectedResource.IsValid() ||
-        expectedBinding.IsEmpty() || expectedSha256.Len() != 64)
-    {
-        error = TEXT("CPU Ribbon preview import is invalid or cannot replace a non-preview asset.");
-        return false;
-    }
-    auto digest = FString{};
-    if (!TryComputePrivateRibbonSha256(bytes, digest) || digest != expectedSha256)
-    {
-        error = TEXT("CPU Ribbon preview companion digest mismatch.");
-        return false;
-    }
-    uint8 projectBytes[16]{}, resourceBytes[16]{};
-    LibraNodeIdBytes(expectedProject, projectBytes);
-    LibraNodeIdBytes(expectedResource, resourceBytes);
-    auto package = liberafx::SpawnablePackage{};
-    auto descriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
-    const auto status = liberafx::topology::internal::loadCpuRibbonColorPreviewPackage(
-        bytes.GetData(), bytes.Num(), "Unreal", "unreal.object-path", projectBytes, package, descriptor);
-    const auto text = FUTF8ToTCHAR(descriptor.materialBinding.data(),
-        static_cast<int32>(descriptor.materialBinding.size()));
-    if (status != liberafx::Result::Ok ||
-        (descriptor.schemaVersion != 3 && descriptor.schemaVersion != 5 &&
-         descriptor.schemaVersion != 7 && descriptor.schemaVersion != 9 && descriptor.schemaVersion != 11) ||
-        descriptor.materialContract != "unreal.cpu-pie-vertex-color-diagnostic-v1" ||
-        FMemory::Memcmp(descriptor.materialResourceId.data(), resourceBytes, 16) != 0 ||
-        FString(text.Length(), text.Get()) != expectedBinding)
-    {
-        error = TEXT("CPU Ribbon preview descriptor does not match the project and companion.");
-        return false;
-    }
-    PackageBytes.Reset(bytes.Num());
-    PackageBytes.Append(bytes.GetData(), bytes.Num());
-    PrivateRibbonAuthority = nullptr;
-    PrivateRibbonMaterial = nullptr;
-    PrivateRibbonEffectMaterials.Reset();
-    PrivateRibbonProjectId = expectedProject;
-    PrivateRibbonResourceId = expectedResource;
-    PrivateRibbonMaterialStateId.Invalidate();
-    PrivateRibbonBinding = expectedBinding;
-    PrivateRibbonPackageSha256 = expectedSha256;
-    PrivateRibbonContract = ELibraRibbonMaterialContract::None;
-    bPrivateRibbonColorPreviewOnly = true;
-    return true;
-}
-#endif
-
-#if WITH_EDITOR
-bool ULibraSpawnableAsset::SetPrivateCpuRibbonEffect(TConstArrayView<uint8> bytes,
-    const FGuid& expectedProject, const FString& expectedSha256,
-    TConstArrayView<ULibraRibbonMaterialAuthority*> authorities, FString& error)
-{
-    check(IsInGameThread());
-    ++PrivateSpriteTopologyRevision;
-    RevokePrivateCpuRibbonApprovalsFor(this);
-    if (bPrivateRibbonColorPreviewOnly || bytes.IsEmpty() || bytes.Num() > MaximumPackageBytes ||
-        !expectedProject.IsValid() || expectedSha256.Len() != 64 || authorities.IsEmpty() ||
-        authorities.Num() > static_cast<int32>(liberafx::topology::internal::cpuRibbonEffectMaxEntries))
-    {
-        error = TEXT("CPU Ribbon effect import authority or project is invalid.");
-        return false;
-    }
-    auto resources = TArray<FGuid>{};
-    auto bindings = TArray<FString>{};
-    for (auto index = 0; index < authorities.Num(); ++index)
-    {
-        auto* authority = authorities[index];
-        if (!IsValid(authority) || authority->ProjectId != expectedProject || !authority->Validate(error) ||
-            authority->Contract != ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1)
-        {
-            error = FString::Printf(TEXT("CPU Ribbon effect entry %d material authority is invalid."), index);
-            return false;
-        }
-        resources.Add(authority->MaterialResourceId);
-        bindings.Add(authority->ObjectPath.ToString());
-    }
-    auto signature = FString{};
-    if (!TryComputePrivateRibbonSha256(bytes, signature) || signature != expectedSha256)
-    {
-        error = TEXT("CPU Ribbon effect companion package digest does not match.");
-        return false;
-    }
-    uint8 projectBytes[16]{};
-    LibraNodeIdBytes(expectedProject, projectBytes);
-    auto package = liberafx::SpawnablePackage{};
-    auto entries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
-    const auto status = liberafx::topology::internal::loadCpuRibbonUnrealEffectPackage(
-        bytes.GetData(), bytes.Num(), "Unreal", "unreal.object-path", projectBytes, package, entries);
-    if (status != liberafx::Result::Ok)
-    {
-        error = TEXT("CPU Ribbon effect package was rejected by the runtime reader.");
-        return false;
-    }
-    if (!LibraValidateCpuRibbonEffectEntries(entries, resources, bindings, error))
-    {
-        return false;
-    }
-    auto stored = TArray<FLibraPrivateCpuRibbonEffectMaterial>{};
-    for (auto index = 0; index < authorities.Num(); ++index)
-    {
-        auto& entry = stored.AddDefaulted_GetRef();
-        entry.Authority = authorities[index];
-        entry.Material = authorities[index]->Material;
-        entry.ResourceId = authorities[index]->MaterialResourceId;
-        entry.MaterialStateId = authorities[index]->Material->GetMaterial()->StateId;
-        entry.Binding = bindings[index];
-    }
-    PackageBytes.Reset(bytes.Num());
-    PackageBytes.Append(bytes.GetData(), bytes.Num());
-    PrivateRibbonAuthority = nullptr;
-    PrivateRibbonMaterial = nullptr;
-    PrivateRibbonEffectMaterials = MoveTemp(stored);
-    PrivateRibbonProjectId = expectedProject;
-    PrivateRibbonResourceId.Invalidate();
-    PrivateRibbonMaterialStateId.Invalidate();
-    PrivateRibbonBinding.Reset();
-    PrivateRibbonPackageSha256 = expectedSha256;
-    PrivateRibbonContract = ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1;
-    bPrivateRibbonEditorPreview = false;
-    return true;
-}
-
-ELibraRuntimeResult ULibraSpawnableAsset::SetPrivateCpuRibbonEditorPreviewBytes(TConstArrayView<uint8> bytes)
-{
-    check(IsInGameThread());
-    RevokePrivateCpuRibbonApprovalsFor(this);
-    if (bPrivateRibbonColorPreviewOnly)
-    {
-        return ELibraRuntimeResult::UnsupportedBinary;
-    }
-    if (bytes.Num() <= 0 || bytes.Num() > MaximumPackageBytes)
-    {
-        return ELibraRuntimeResult::InvalidBinary;
-    }
-    auto package = liberafx::SpawnablePackage{};
-    auto entries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
-    const auto status = liberafx::topology::internal::loadCpuRibbonEditorPreviewEffectPackage(
-        bytes.GetData(), bytes.Num(), package, entries);
-    if (status != liberafx::Result::Ok)
-    {
-        return ToLibraResult(status);
-    }
-    ++PrivateSpriteTopologyRevision;
-    PackageBytes.Reset(bytes.Num());
-    PackageBytes.Append(bytes.GetData(), bytes.Num());
-    PrivateRibbonAuthority = nullptr;
-    PrivateRibbonMaterial = nullptr;
-    PrivateRibbonEffectMaterials.Reset();
-    PrivateRibbonProjectId.Invalidate();
-    PrivateRibbonResourceId.Invalidate();
-    PrivateRibbonMaterialStateId.Invalidate();
-    PrivateRibbonBinding.Reset();
-    PrivateRibbonPackageSha256.Reset();
-    PrivateRibbonContract = ELibraRibbonMaterialContract::CpuDirectUnlitTranslucentVertexRgbaUv0V1;
-    bPrivateRibbonEditorPreview = true;
-    return ELibraRuntimeResult::Ok;
-}
-
-bool ULibraSpawnableAsset::LoadPrivateCpuRibbonEditorPreviewEffect(liberafx::SpawnablePackage& package,
-    std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>& entries,
-    TArray<UMaterialInterface*>& materials, FString& error) const
-{
-    check(IsInGameThread());
-    if (!bPrivateRibbonEditorPreview || bPrivateRibbonColorPreviewOnly || PackageBytes.IsEmpty())
-    {
-        error = TEXT("EditorPreview CPU Ribbon package is not loaded.");
-        return false;
-    }
-    auto candidate = liberafx::SpawnablePackage{};
-    auto candidateEntries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
-    const auto status = liberafx::topology::internal::loadCpuRibbonEditorPreviewEffectPackage(
-        PackageBytes.GetData(), PackageBytes.Num(), candidate, candidateEntries);
-    if (status != liberafx::Result::Ok || candidateEntries.empty())
-    {
-        error = TEXT("EditorPreview CPU Ribbon package was rejected by the runtime reader.");
-        return false;
-    }
-    auto* defaultMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
-    if (!defaultMaterial)
-    {
-        error = TEXT("Default surface material is unavailable for EditorPreview CPU Ribbon.");
-        return false;
-    }
-    materials.Reset(static_cast<int32>(candidateEntries.size()));
-    for (std::size_t index = 0; index < candidateEntries.size(); ++index)
-    {
-        materials.Add(defaultMaterial);
-    }
-    package = MoveTemp(candidate);
-    entries = std::move(candidateEntries);
-    return true;
-}
 #endif
 
 auto ULibraSpawnableAsset::ValidatePackageBuffer(TConstArrayView<uint8> bytes) -> ELibraRuntimeResult
@@ -1003,14 +347,6 @@ auto ULibraSpawnableAsset::ValidatePackageBuffer(TConstArrayView<uint8> bytes) -
     if (bytes.Num() <= 0 || bytes.Num() > MaximumPackageBytes)
         return ELibraRuntimeResult::InvalidBinary;
     auto package = liberafx::SpawnablePackage{};
-    if (bytes.Num() >= 6 && FMemory::Memcmp(bytes.GetData(), "LFXP", 4) == 0 &&
-        bytes[4] == 16 && bytes[5] == 0)
-    {
-        auto descriptor = liberafx::topology::internal::CpuSpriteTopologyDescriptor{};
-        auto error = FString{};
-        return LibraReadCpuSpriteTopologyPackage(bytes, package, descriptor, error)
-            ? ELibraRuntimeResult::Ok : ELibraRuntimeResult::InvalidBinary;
-    }
     auto result = liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), package);
     if (result != liberafx::Result::Ok) return ToLibraResult(result);
     auto failure = FString{};
@@ -1090,7 +426,7 @@ bool AddLibraPackageResourceKey(TArray<FLibraPackageResourceOverride>& keys, con
 }
 
 bool ReadLibraPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
-    TArray<FLibraPackageResourceOverride>& keys, bool privateSpriteTopology = false)
+    TArray<FLibraPackageResourceOverride>& keys)
 {
     if (bytes.empty()) return true;
     const auto root = ReadLibraPackageResourceObject(bytes);
@@ -1140,7 +476,7 @@ bool ReadLibraPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
         if (cpuParticles->Num() > 128 ||
             (!cpuParticles->IsEmpty() && (!root->TryGetNumberField(TEXT("cpuParticleVersion"), cpuVersion) ||
                 (cpuVersion != 1 && cpuVersion != 2 && cpuVersion != 3 && cpuVersion != 4 &&
-                 cpuVersion != 5 && !(privateSpriteTopology && cpuVersion == 7)))))
+                 cpuVersion != 5))))
         {
             return false;
         }
@@ -1259,71 +595,9 @@ bool ULibraSpawnableAsset::GetPackageResourceKeys(TArray<FLibraPackageResourceOv
     error.Reset();
     auto package = liberafx::SpawnablePackage{};
     auto candidate = TArray<FLibraPackageResourceOverride>{};
-    if (PrivateRibbonAuthority && !bPrivateRibbonColorPreviewOnly)
-    {
-        // LFRD 16 and LFRD 17 bit 3 (Spawnable): the Ribbon material is fixed
-        // by its approved authority, so
-        // only the shared Sprite's material is listed: its own slot-0 Unreal
-        // material, or the builtin CPU Sprite material. It resolves through
-        // the normal Component binding or this override.
-        auto ribbonDescriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
-        auto* ribbonMaterial = static_cast<UMaterialInterface*>(nullptr);
-        auto ribbonError = FString{};
-        if (LoadPrivateCpuRibbon(package, ribbonDescriptor, ribbonMaterial, ribbonError) &&
-            ribbonDescriptor.sharedSprite)
-        {
-            const auto scene = std::vector<std::uint8_t>(ribbonDescriptor.spriteScene.begin(),
-                ribbonDescriptor.spriteScene.end());
-            if (!ReadLibraPackageResourceDrawKeys(scene, candidate, true))
-            {
-                error = TEXT("Cannot read the shared CPU Sprite resource list. Export a valid .lfxp and reimport it.");
-                return false;
-            }
-            keys = MoveTemp(candidate);
-            return true;
-        }
-        package = liberafx::SpawnablePackage{};
-    }
-    if (IsPrivateCpuRibbonEffect() && !bPrivateRibbonColorPreviewOnly)
-    {
-        // LFRD 18/19: list every shared Sprite's material across all CPU
-        // entries so the asset details and ResourceOverrides keep hard cook
-        // references for shared Sprite materials just like LFRD 16/17.
-        auto effectEntries = std::vector<liberafx::topology::internal::CpuRibbonPackageDescriptor>{};
-        auto effectMaterials = TArray<UMaterialInterface*>{};
-        auto effectError = FString{};
-        if (!LoadPrivateCpuRibbonEffect(package, effectEntries, effectMaterials, effectError))
-        {
-            error = effectError.IsEmpty()
-                ? TEXT("Cannot read the CPU Ribbon effect resource list. Export a valid .lfxp and reimport it.")
-                : effectError;
-            return false;
-        }
-        for (const auto& entry : effectEntries)
-        {
-            if (!entry.sharedSprite)
-            {
-                continue;
-            }
-            const auto scene = std::vector<std::uint8_t>(entry.spriteScene.begin(),
-                entry.spriteScene.end());
-            if (!ReadLibraPackageResourceDrawKeys(scene, candidate, true))
-            {
-                error = TEXT("Cannot read a shared CPU Sprite resource list in the CPU Ribbon effect. Export a valid .lfxp and reimport it.");
-                return false;
-            }
-        }
-        keys = MoveTemp(candidate);
-        return true;
-    }
-    const auto privateSprite = PackageBytes.Num() >= 6 &&
-        FMemory::Memcmp(PackageBytes.GetData(), "LFXP", 4) == 0 &&
-        PackageBytes[4] == 16 && PackageBytes[5] == 0;
-    auto descriptor = liberafx::topology::internal::CpuSpriteTopologyDescriptor{};
     auto valid = !PackageBytes.IsEmpty() &&
-        (privateSprite ? LibraReadCpuSpriteTopologyPackage(PackageBytes, package, descriptor, error) :
-            liberafx::loadSpawnablePackage(PackageBytes.GetData(), PackageBytes.Num(), package) == liberafx::Result::Ok) &&
-        ReadLibraPackageResourceDrawKeys(package.rootRenderConfiguration, candidate, privateSprite) &&
+        liberafx::loadSpawnablePackage(PackageBytes.GetData(), PackageBytes.Num(), package) == liberafx::Result::Ok &&
+        ReadLibraPackageResourceDrawKeys(package.rootRenderConfiguration, candidate) &&
         ReadLibraPackageResourceGpuKeys(package.rootGpuProgramsJson, candidate);
     if (valid)
         for (const auto& entry : package.templates)
@@ -1357,8 +631,7 @@ bool ULibraSpawnableAsset::SetResourceOverride(const FString& identity, ELibraPa
     UObject* asset, FString& error)
 {
     check(IsInGameThread());
-    ++PrivateSpriteTopologyRevision;
-    RevokePrivateCpuRibbonApprovalsFor(this);
+    ++PackageRevision;
     error.Reset();
     auto matches = [&](const auto& key) {
         return key.Kind == kind && key.Identity.Equals(identity, ESearchCase::CaseSensitive);

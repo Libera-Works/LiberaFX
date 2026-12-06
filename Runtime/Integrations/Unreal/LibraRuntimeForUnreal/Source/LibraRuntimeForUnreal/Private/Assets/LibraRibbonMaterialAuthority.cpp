@@ -7,21 +7,18 @@
 #include "Misc/PackageName.h"
 #if WITH_EDITOR
 #include "Gpu/LibraGpuRibbonMaterialApproval.h"
-#include "Render/LibraPrivateCpuRibbonScene.h"
 #endif
 
 #if WITH_EDITOR
 void ULibraRibbonMaterialAuthority::PreEditChange(FProperty* propertyAboutToChange)
 {
     RevokePrivateRibbonApprovalsFor(this);
-    RevokePrivateCpuRibbonApprovalsFor(this);
     Super::PreEditChange(propertyAboutToChange);
 }
 
 void ULibraRibbonMaterialAuthority::PreEditUndo()
 {
     RevokePrivateRibbonApprovalsFor(this);
-    RevokePrivateCpuRibbonApprovalsFor(this);
     Super::PreEditUndo();
 }
 #endif

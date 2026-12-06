@@ -24,7 +24,7 @@ auto SpawnableHost::cpuParticleCount(const SpawnableScope& scope,
     {
         return Result::Busy;
     }
-    const auto outputStatus = impl_->cpuRibbonOutputStatus();
+    const auto outputStatus = impl_->topologyOutputStatus();
     if (outputStatus != Result::Ok)
     {
         return outputStatus;
@@ -63,7 +63,7 @@ auto SpawnableHost::cpuParticleAt(const SpawnableScope& scope,
     {
         return Result::Busy;
     }
-    const auto outputStatus = impl_->cpuRibbonOutputStatus();
+    const auto outputStatus = impl_->topologyOutputStatus();
     if (outputStatus != Result::Ok)
     {
         return outputStatus;
@@ -94,7 +94,7 @@ auto SpawnableHost::cpuParticleTiming(const SpawnableScope& scope, const std::ui
     out = {};
     if (!id || !spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
-    const auto outputStatus = impl_->cpuRibbonOutputStatus();
+    const auto outputStatus = impl_->topologyOutputStatus();
     if (outputStatus != Result::Ok) return outputStatus;
     if (impl_->failure != Result::Ok) return impl_->failure;
     if (scope.kind == SpawnableScopeKind::Effect)
@@ -110,7 +110,7 @@ auto SpawnableHost::cpuParticleRead(const SpawnableScope& scope, const std::uint
     written=0;
     if (!id || !snapshots || capacity==0 || !spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
-    const auto outputStatus = impl_->cpuRibbonOutputStatus();
+    const auto outputStatus = impl_->topologyOutputStatus();
     if (outputStatus != Result::Ok) return outputStatus;
     if (impl_->failure!=Result::Ok) return impl_->failure;
     if (scope.kind==SpawnableScopeKind::Effect)
@@ -132,7 +132,7 @@ auto SpawnableHost::cpuTopologySnapshot(const SpawnableDebugTarget& target, cons
     {
         return Result::Busy;
     }
-    const auto outputStatus = impl_->cpuRibbonOutputStatus();
+    const auto outputStatus = impl_->topologyOutputStatus();
     if (outputStatus != Result::Ok)
     {
         return outputStatus;
@@ -166,8 +166,7 @@ auto SpawnableHost::cpuTopologySnapshot(const SpawnableDebugTarget& target, cons
 }
 
 auto SpawnableHost::Impl::topologyJournalWorld(const SpawnableDebugTarget& target,
-    const std::uint8_t id[16], CpuParticleWorld*& world, std::size_t& pending,
-    const topology::SpawnableCpuRibbonSource* source) noexcept -> Result
+    const std::uint8_t id[16], CpuParticleWorld*& world, std::size_t& pending) noexcept -> Result
 {
     world = nullptr;
     pending = 0;
@@ -175,17 +174,9 @@ auto SpawnableHost::Impl::topologyJournalWorld(const SpawnableDebugTarget& targe
     {
         return Result::InvalidArgument;
     }
-    if (operationActive && (!source || source != cpuRibbonAuthorizedSource || !cpuRibbonFailOnPending))
+    if (operationActive)
     {
         return Result::Busy;
-    }
-    if (operationActive &&
-        (!cpuRibbonBarrierActive || target.hostGeneration != cpuRibbonBarrierTarget.hostGeneration ||
-         target.scope.kind != cpuRibbonBarrierTarget.scope.kind ||
-         target.scope.instanceId != cpuRibbonBarrierTarget.scope.instanceId ||
-         !spawnable_host_detail::sameId(target.scope.containerId, cpuRibbonBarrierTarget.scope.containerId)))
-    {
-        return Result::InvalidHandle;
     }
     if (!target.hostGeneration || target.hostGeneration != debugGeneration)
     {
@@ -244,10 +235,10 @@ auto SpawnableHost::Impl::topologyJournalWorld(const SpawnableDebugTarget& targe
 
 auto SpawnableHost::Impl::topologyCapturedWorld(const SpawnableDebugTarget& target,
     const std::uint8_t id[16], CpuTopologyCoordinator coordinator, std::uint64_t token,
-    CpuParticleWorld*& world, const topology::SpawnableCpuRibbonSource* source) noexcept -> Result
+    CpuParticleWorld*& world) noexcept -> Result
 {
     auto pending = std::size_t{};
-    const auto result = topologyJournalWorld(target, id, world, pending, source);
+    const auto result = topologyJournalWorld(target, id, world, pending);
     if (result != Result::Ok)
     {
         return result;
@@ -266,78 +257,6 @@ auto SpawnableHost::Impl::topologyCapturedWorld(const SpawnableDebugTarget& targ
     }
     return Result::Ok;
 }
-
-auto SpawnableHost::cpuRibbonReadCapturedParticles(const SpawnableDebugTarget& target,
-    const std::uint8_t id[16], CpuTopologyCoordinator coordinator, std::uint64_t token,
-    CpuParticleSnapshot* particles, std::size_t capacity, std::size_t expectedCount,
-    const topology::SpawnableCpuRibbonSource* source) noexcept -> Result
-{
-    if (capacity && !particles)
-    {
-        return Result::InvalidArgument;
-    }
-    auto world = static_cast<CpuParticleWorld*>(nullptr);
-    auto result = impl_->topologyCapturedWorld(target, id, coordinator, token, world, source);
-    if (result != Result::Ok)
-    {
-        return result;
-    }
-    auto count = std::size_t{};
-    result = world->count(id, count);
-    if (result != Result::Ok)
-    {
-        return result;
-    }
-    if (count != expectedCount)
-    {
-        return Result::InvalidHandle;
-    }
-    if (capacity < count)
-    {
-        return Result::InsufficientWork;
-    }
-    if (!count)
-    {
-        return Result::Ok;
-    }
-    auto written = std::size_t{};
-    result = world->read(id, 0, particles, nullptr, count, written);
-    return result != Result::Ok ? result : written == count ? Result::Ok : Result::InvalidHandle;
-}
-
-auto SpawnableHost::cpuRibbonCapturedEffectTime(const SpawnableDebugTarget& target,
-    const std::uint8_t id[16], CpuTopologyCoordinator coordinator, std::uint64_t token, double& effectTime,
-    const topology::SpawnableCpuRibbonSource* source) noexcept -> Result
-{
-    effectTime = 0;
-    auto world = static_cast<CpuParticleWorld*>(nullptr);
-    const auto result = impl_->topologyCapturedWorld(target, id, coordinator, token, world, source);
-    if (result != Result::Ok)
-    {
-        return result;
-    }
-    effectTime = impl_->rootAge;
-    if (target.scope.kind != SpawnableScopeKind::Effect)
-    {
-        // A Spawnable instance's Ribbon clock is its own age (effect time
-        // since its spawn), just as the root scope's clock is the root age.
-        // Each instance therefore animates its width wave and stamps its
-        // Trail history independently of siblings born at other times.
-        auto state = impl_->findTemplate(target.scope.containerId);
-        auto instance = state ? impl_->findInstance(*state, target.scope.instanceId) : nullptr;
-        if (!instance)
-        {
-            return Result::InvalidHandle;
-        }
-        effectTime = (std::max)(0.0, impl_->rootAge - instance->start);
-    }
-    if (!std::isfinite(effectTime))
-    {
-        return Result::NonFinite;
-    }
-    return effectTime >= 0 ? Result::Ok : Result::InvalidArgument;
-}
-
 auto SpawnableHost::validateCpuTopologyJournal(const SpawnableDebugTarget& target,
     const std::uint8_t id[16], std::uint64_t epoch) noexcept -> Result
 {
@@ -347,13 +266,6 @@ auto SpawnableHost::validateCpuTopologyJournal(const SpawnableDebugTarget& targe
 auto SpawnableHost::claimCpuTopologyCoordinator(const SpawnableDebugTarget& target,
     const std::uint8_t id[16], CpuTopologyCoordinator& coordinator) noexcept -> Result
 {
-    return cpuRibbonClaim(target, id, coordinator, nullptr);
-}
-
-auto SpawnableHost::cpuRibbonClaim(const SpawnableDebugTarget& target,
-    const std::uint8_t id[16], CpuTopologyCoordinator& coordinator,
-    const topology::SpawnableCpuRibbonSource* source) noexcept -> Result
-{
     coordinator = {};
     if (!impl_->options.cpuTopologyRequireCoordinator)
     {
@@ -361,7 +273,7 @@ auto SpawnableHost::cpuRibbonClaim(const SpawnableDebugTarget& target,
     }
     auto world = static_cast<CpuParticleWorld*>(nullptr);
     auto pending = std::size_t{};
-    auto result = impl_->topologyJournalWorld(target, id, world, pending, source);
+    auto result = impl_->topologyJournalWorld(target, id, world, pending);
     if (result != Result::Ok)
     {
         return result;
@@ -484,16 +396,9 @@ auto SpawnableHost::releaseCpuTopologyCoordinatorForOwner(const SpawnableDebugTa
 auto SpawnableHost::validateCpuTopologyJournal(const SpawnableDebugTarget& target,
     const std::uint8_t id[16], CpuTopologyCoordinator coordinator, std::uint64_t epoch) noexcept -> Result
 {
-    return cpuRibbonValidate(target, id, coordinator, epoch, nullptr);
-}
-
-auto SpawnableHost::cpuRibbonValidate(const SpawnableDebugTarget& target,
-    const std::uint8_t id[16], CpuTopologyCoordinator coordinator, std::uint64_t epoch,
-    const topology::SpawnableCpuRibbonSource* source) noexcept -> Result
-{
     auto world = static_cast<CpuParticleWorld*>(nullptr);
     auto pending = std::size_t{};
-    auto result = impl_->topologyJournalWorld(target, id, world, pending, source);
+    auto result = impl_->topologyJournalWorld(target, id, world, pending);
     if (result != Result::Ok)
     {
         return result;
@@ -561,17 +466,10 @@ auto SpawnableHost::inspectCpuTopologyJournal(const SpawnableDebugTarget& target
     const std::uint8_t id[16], CpuTopologyCoordinator coordinator,
     CpuTopologyJournalInspection& inspection) noexcept -> Result
 {
-    return cpuRibbonInspect(target, id, coordinator, inspection, nullptr);
-}
-
-auto SpawnableHost::cpuRibbonInspect(const SpawnableDebugTarget& target,
-    const std::uint8_t id[16], CpuTopologyCoordinator coordinator,
-    CpuTopologyJournalInspection& inspection, const topology::SpawnableCpuRibbonSource* source) noexcept -> Result
-{
     inspection = {};
     auto world = static_cast<CpuParticleWorld*>(nullptr);
     auto pending = std::size_t{};
-    auto result = impl_->topologyJournalWorld(target, id, world, pending, source);
+    auto result = impl_->topologyJournalWorld(target, id, world, pending);
     if (result != Result::Ok)
     {
         return result;
@@ -610,17 +508,6 @@ auto SpawnableHost::captureCpuTopologyJournal(const SpawnableDebugTarget& target
     std::size_t& eventCount, topology::Node* nodes, std::size_t nodeCapacity,
     std::size_t& nodeCount, std::uint64_t& epoch, std::uint64_t& token) noexcept -> Result
 {
-    return cpuRibbonCapture(target, id, coordinator, events, eventCapacity, eventCount,
-        nodes, nodeCapacity, nodeCount, epoch, token, nullptr);
-}
-
-auto SpawnableHost::cpuRibbonCapture(const SpawnableDebugTarget& target,
-    const std::uint8_t id[16], CpuTopologyCoordinator coordinator,
-    CpuParticleLifecycleEvent* events, std::size_t eventCapacity,
-    std::size_t& eventCount, topology::Node* nodes, std::size_t nodeCapacity,
-    std::size_t& nodeCount, std::uint64_t& epoch, std::uint64_t& token,
-    const topology::SpawnableCpuRibbonSource* source) noexcept -> Result
-{
     eventCount = 0;
     nodeCount = 0;
     epoch = 0;
@@ -631,7 +518,7 @@ auto SpawnableHost::cpuRibbonCapture(const SpawnableDebugTarget& target,
     }
     auto world = static_cast<CpuParticleWorld*>(nullptr);
     auto pending = std::size_t{};
-    auto result = impl_->topologyJournalWorld(target, id, world, pending, source);
+    auto result = impl_->topologyJournalWorld(target, id, world, pending);
     if (result != Result::Ok)
     {
         return result;
@@ -726,25 +613,11 @@ auto SpawnableHost::commitCpuTopologyJournal(const SpawnableDebugTarget& target,
 auto SpawnableHost::commitCpuTopologyJournal(const SpawnableDebugTarget& target,
     const std::uint8_t id[16], CpuTopologyCoordinator coordinator, std::uint64_t token) noexcept -> Result
 {
-    return cpuRibbonCommit(target, id, coordinator, token, nullptr);
-}
-
-auto SpawnableHost::cpuRibbonCommit(const SpawnableDebugTarget& target,
-    const std::uint8_t id[16], CpuTopologyCoordinator coordinator, std::uint64_t token,
-    const topology::SpawnableCpuRibbonSource* source) noexcept -> Result
-{
     if (!id || !spawnable_host_detail::validScope(target.scope))
     {
         return Result::InvalidArgument;
     }
-    if (impl_->operationActive &&
-        (!source || source != impl_->cpuRibbonAuthorizedSource || !impl_->cpuRibbonFailOnPending ||
-         !impl_->cpuRibbonBarrierActive ||
-         target.hostGeneration != impl_->cpuRibbonBarrierTarget.hostGeneration ||
-         target.scope.kind != impl_->cpuRibbonBarrierTarget.scope.kind ||
-         target.scope.instanceId != impl_->cpuRibbonBarrierTarget.scope.instanceId ||
-         !spawnable_host_detail::sameId(target.scope.containerId,
-                                        impl_->cpuRibbonBarrierTarget.scope.containerId)))
+    if (impl_->operationActive)
     {
         return Result::Busy;
     }
@@ -781,14 +654,7 @@ auto SpawnableHost::abortCpuTopologyJournal(const SpawnableDebugTarget& target,
 auto SpawnableHost::abortCpuTopologyJournal(const SpawnableDebugTarget& target,
     const std::uint8_t id[16], CpuTopologyCoordinator coordinator, std::uint64_t token) noexcept -> Result
 {
-    return cpuRibbonAbort(target, id, coordinator, token, nullptr);
-}
-
-auto SpawnableHost::cpuRibbonAbort(const SpawnableDebugTarget& target,
-    const std::uint8_t id[16], CpuTopologyCoordinator coordinator, std::uint64_t token,
-    const topology::SpawnableCpuRibbonSource* source) noexcept -> Result
-{
-    auto result = cpuRibbonCommit(target, id, coordinator, token, source);
+    auto result = commitCpuTopologyJournal(target, id, coordinator, token);
     if (result == Result::Ok)
     {
         impl_->failure = Result::NotReady;
@@ -808,7 +674,7 @@ auto SpawnableHost::cpuParticleReadMaterial(const SpawnableScope& scope, const s
     {
         return Result::Busy;
     }
-    const auto outputStatus = impl_->cpuRibbonOutputStatus();
+    const auto outputStatus = impl_->topologyOutputStatus();
     if (outputStatus != Result::Ok)
     {
         return outputStatus;
@@ -833,7 +699,7 @@ auto SpawnableHost::cpuParticleReadMaterialCustom(const SpawnableScope& scope, c
     written = 0;
     if (!spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
-    const auto outputStatus = impl_->cpuRibbonOutputStatus();
+    const auto outputStatus = impl_->topologyOutputStatus();
     if (outputStatus != Result::Ok) return outputStatus;
     if (impl_->failure != Result::Ok) return impl_->failure;
     if (scope.kind == SpawnableScopeKind::Effect)
@@ -850,7 +716,7 @@ auto SpawnableHost::cpuParticleReadRender(const SpawnableScope& scope, const std
     written = 0;
     if (!spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
-    const auto outputStatus = impl_->cpuRibbonOutputStatus();
+    const auto outputStatus = impl_->topologyOutputStatus();
     if (outputStatus != Result::Ok) return outputStatus;
     if (impl_->failure != Result::Ok) return impl_->failure;
     if (scope.kind == SpawnableScopeKind::Effect)
@@ -868,13 +734,6 @@ auto SpawnableHost::popCpuParticleEvent(const SpawnableScope& scope,
                                         CpuParticleEvent& out) noexcept -> bool
 {
     out = {};
-    if (impl_->operationActive ||
-        !spawnable_host_detail::validScope(scope) ||
-        impl_->cpuRibbonOutputStatus() != Result::Ok ||
-        impl_->failure != Result::Ok)
-    {
-        return false;
-    }
     if (scope.kind == SpawnableScopeKind::Effect)
     {
         return impl_->cpuParticles && impl_->cpuParticles->popEvent(out);

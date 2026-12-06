@@ -176,9 +176,7 @@ bool FLibraGpuRibbonDiagnosticLifecycleFixtureTest::RunTest(const FString&)
         AddError(error);
         return false;
     }
-    TestFalse(TEXT("Diagnostic import does not approve CPU material host"), project->bCpuDirectImmutableCookedHostApproved);
     TestTrue(TEXT("Diagnostic import does not register artist materials"), project->Materials.IsEmpty());
-    TestTrue(TEXT("Diagnostic import does not grant cooked artifact approval"), project->CpuDirectArtifacts.IsEmpty());
     auto preview = FLibraGpuRibbonPreviewApproval{};
     TestFalse(TEXT("Import consent does not infer restricted-host acceptance"),
         diagnostic->IssuePreview(false, preview, error));

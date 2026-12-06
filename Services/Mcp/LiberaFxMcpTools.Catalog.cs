@@ -20,30 +20,6 @@ public sealed partial class LiberaFxMcpTools
         JsonSerializer.Serialize(new
         {
             trailChain = ParticleAuthoringCapabilities.TrailChain,
-            experimentalCpuSpriteAlpha = new
-            {
-                verified = false, normalExport = false, engine = "Unreal only",
-                configure = "libera_graph_set_cpu_sprite_topology", inspect = "libera_graph_get_cpu_sprite_topology",
-                export = "libera_graph_export_cpu_sprite_topology",
-                limitations = "One root CPU system and one Sprite Draw; no warmup, GPU, nested systems or stage I/O. CPU events and GPU rendering are not atomic; material opacity is not guaranteed."
-            },
-            experimentalCpuSharedRibbonSprite = new
-            {
-                experimental = true, available = CpuParticleSchema.SharedRendererRolesAvailable,
-                verified = false, normalExport = false, engine = "Unreal only",
-                roleNode = CpuParticleSchema.SharedRendererRolesKind,
-                roleInputs = new[] { "ribbon", "sprite" },
-                rendererOutput = "cpu-renderer:{Sprite Draw GUID}; use libera_graph_describe_node_ports on the CPU Particle",
-                add = "libera_graph_add_shared_cpu_ribbon", remove = "libera_graph_remove_shared_cpu_ribbon",
-                export = "libera_graph_export_cpu_ribbon_sprite",
-                limitations = "One CPU system, two distinct Sprite Draws, Chain or Trail, Single or Cross, optional width profile and wave, capacity 1–256 and builtin:white Sprite texture. Spawnable Max Active Per Template is 1–32; Unreal checks its preallocated stream against a 32 MiB budget and stops both renderers if the frame exceeds capacity. Unreal explicit PIE authored-material preview or separately approved cooked Game only. No Unity/Godot, visual atomicity or verified rendering."
-            },
-            experimentalSpawnableCpuRibbon = new
-            {
-                experimental = true, verified = false, normalExport = false, engine = "Unreal only",
-                export = "libera_graph_export_spawnable_cpu_ribbon",
-                limitations = "One CPU Chain or Trail, Single/Cross, in a Spawnable-only hierarchy, optionally with a width profile and wave, including shared Sprite. Shared Sprite stream capacity is preallocated and budget-checked at play. Capture/Live stage values support Float, Bool, Vector3 and Vector4. Other particle systems, Graph Groups and Game I/O are rejected. PIE and cooked playback require separate authority."
-            },
             experimentalSpawnableGpuRibbon = new
             {
                 experimental = true, verified = false, normalExport = false, engine = "Unreal 5.8 DX12 cooked Game only",
@@ -56,37 +32,16 @@ public sealed partial class LiberaFxMcpTools
                 editable = true, parameter = ParticleTopology.ParameterId, version = ParticleTopology.CurrentVersion,
                 create = "libera_graph_create_topology", rename = "libera_graph_rename_topology_draft",
                 remove = "libera_graph_delete_topology_draft",
-                attach = new[] { "libera_graph_add_shared_cpu_ribbon", "gpu_add_shared_ribbon_sprite" },
-                retainedCpuSettings = "A removed shared CPU Ribbon retains its profile, wave and Trail in suspendedRibbon. Re-adding restores them; generic edits cannot discard them except by explicitly deleting the draft.",
+                attach = new[] { "gpu_add_shared_ribbon_sprite" },
                 topology = new[] { "Trail", "Chain" }, ribbon = new[] { "Single", "Cross" },
                 width = "finite particle-size width multiplier in [0, 10000]; null removes the draft",
                 warning = ParticleTopology.UnsupportedMessage
-            },
-            cpuSequentialDiagnostic = new
-            {
-                experimental = true, verified = false, editor = "Unreal PIE only",
-                topology = "SequentialDiagnostic", version = ParticleTopology.DiagnosticVersion,
-                ribbon = new[] { "Single", "Cross" }, widthScale = "0..10000",
-                distanceCurve = "1..32 keys; normalized path distance 0..1; Constant, Linear or Cubic; private CPU diagnostics only",
-                widthWave = "optional amplitude/distanceCycles/cyclesPerSecond/phaseCycles; Spawnable waves use per-instance age; seek unsupported",
-                materialDisplayed = false,
-                trail = "optional CPU per-particle actual capture history; Spawnable history is per instance; maxParticles 1..64, maxPoints 2..8, minDistance 0.0001..10000; UE fixed budget may reject; death clears; reverse seek unsupported",
-                warning = "Unverified Unreal PIE and separate Unity/Godot manual offscreen CPU diagnostics; cooked material remains Unreal-only. Ordinary export unsupported."
-            },
-            privateCpuOffscreenColorTest = new
-            {
-                verified = false, engine = new[] { "Unity", "Godot" },
-                output = "Engine-owned vertex color only, manual offscreen pixels; no authored material, normal Scene or GPU playback.",
-                unity = "Standalone with experimental native and managed options; manual advance and pixel copy, bounded fence retirement.",
-                godot = "Test hooks, isolated mode and Godot 4.7.0 stable only; manual advance and per-frame blocking readback.",
-                export = "Use libera_graph_export_cpu_ribbon_diagnostic with the exact engine and a matching connected project and material provenance mapping. Companion is not consumed by these entries or an approval."
             },
             unrealColorTest = new
             {
                 verified = false, output = "PIE vertex color only; no material, texture or shipping playback",
                 topology = new[] { "Chain: living particles in birth order", "Trail: actual per-particle position history" },
                 ribbon = new[] { "Single", "Cross" },
-                cpu = "Enable CPU Ribbon, then use CPU mode, Trail, width profile and wave tools as needed. One root CPU system, one Sprite renderer and one connected Engine Material with a real Unreal binding.",
                 gpu = "Set explicit spawn rate and capacity, enable GPU Ribbon, then use GPU mode, Trail and width tools as needed. Diagnostic root contains one GPU particle alone. Trail capacity equals maxParticles and is at most 64.",
                 next = "Export the matching CPU or GPU diagnostic as .lfxp and keep its same-stem .lfxribbon.json beside it. In Unreal select the .lfxp only using the matching CPU or GPU diagnostic import.",
                 restrictions = "Unreal only; GPU requires UE 5.8 DX12 single GPU and identity placement. No normal export, Unity, Godot or seeking; actual playback and performance unverified."

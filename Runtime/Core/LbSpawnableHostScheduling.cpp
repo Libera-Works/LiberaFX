@@ -429,14 +429,6 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
           return result;
         }
         if (pendingTopology) {
-          if (cpuRibbonFailOnPending) {
-            const auto maintenance = runCpuRibbonBarrier({}, *cpuParticles);
-            if (maintenance != Result::Ok) {
-              return maintenance;
-            }
-            cursor.phase = Phase::FinishLifecycle;
-            break;
-          }
           cursor.phase = Phase::Done;
           break;
         }
@@ -458,40 +450,6 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
   }
   return Result::Ok;
 }
-
-auto SpawnableHost::Impl::runCpuRibbonBarrier(
-    const SpawnableScope &scope, const CpuParticleWorld &world) noexcept -> Result {
-  if (!operationActive || !cpuRibbonFailOnPending || !cpuRibbonBarrierCallback ||
-      !cpuRibbonBarrierContext || cpuRibbonBarrierActive || cpuRibbonAuthorizedSource ||
-      topologyCaptureToken || pendingPump || failure != Result::Ok) {
-    return Result::NotReady;
-  }
-  invalidateTopologyEpoch();
-  if (failure != Result::Ok) {
-    return failure;
-  }
-  cpuRibbonBarrierTarget = {debugGeneration, scope};
-  cpuRibbonBarrierActive = true;
-  const auto status = cpuRibbonBarrierCallback(cpuRibbonBarrierContext, cpuRibbonBarrierTarget, world);
-  cpuRibbonAuthorizedSource = nullptr;
-  cpuRibbonBarrierActive = false;
-  if (status != Result::Ok) {
-    cpuRibbonOutputQuarantined = true;
-    failure = status;
-    clearTopologyCapture();
-    return status;
-  }
-  auto pending = false;
-  const auto check = world.lifecycleJournalsPending(pending);
-  if (check != Result::Ok || pending || topologyCaptureToken) {
-    cpuRibbonOutputQuarantined = true;
-    failure = check != Result::Ok ? check : Result::NotReady;
-    clearTopologyCapture();
-    return failure;
-  }
-  return Result::Ok;
-}
-
 // A single scan item, including its existing side effects. This separation
 // does not make the item transactional or resumable: publication and route
 // dispatch can still precede a failure. The enclosing scan owns its order.
@@ -524,18 +482,7 @@ auto SpawnableHost::Impl::finishRetiredInstance(
       return status;
     }
     if (pendingTopology) {
-      if (cpuRibbonFailOnPending) {
-        auto scope = SpawnableScope{};
-        scope.kind = SpawnableScopeKind::Instance;
-        std::copy_n(state.data->containerId.data(), 16, scope.containerId);
-        scope.instanceId = instance.id;
-        const auto maintenance = runCpuRibbonBarrier(scope, *instance.cpuParticles);
-        if (maintenance != Result::Ok) {
-          return maintenance;
-        }
-      } else {
-        return Result::Ok;
-      }
+      return Result::Ok;
     }
   }
   auto mutableInstance = findInstance(state, instance.id);

@@ -18,7 +18,6 @@
     <Compile Include="..\..\Services\Gpu\ExperimentalGpuSpawnableRibbonPackage.cs" Link="Services\ExperimentalGpuSpawnableRibbonPackage.cs" />
     <Compile Include="..\..\Services\Gpu\ExperimentalGpuRibbonDelivery.cs" Link="Services\ExperimentalGpuRibbonDelivery.cs" />
     <Compile Include="..\..\Services\Assets\PrivateRibbonResourceDelivery.cs" Link="Services\PrivateRibbonResourceDelivery.cs" />
-    <Compile Include="..\..\Services\Compilation\CpuSpriteTopologyPackage.cs" Link="Services\CpuSpriteTopologyPackage.cs" />
     <Compile Include="..\..\Services\Compilation\CpuEmitterMatrixLowering.cs" Link="Services\CpuEmitterMatrixLowering.cs" />
     <Compile Include="..\..\Services\Compilation\TimeOutputLowering.cs" Link="Services\TimeOutputLowering.cs" />
     <Compile Include="..\..\Models\Graph\BuiltInAssets.cs" Link="Models\BuiltInAssets.cs" />
@@ -68,9 +67,6 @@
     <Compile Include="..\..\Models\Graph\ParticleTopologyGraph.cs" Link="Models\ParticleTopologyGraph.cs" />
     <Compile Include="..\..\Models\Graph\CpuSpriteTopology.cs" Link="Models\CpuSpriteTopology.cs" />
     <Compile Include="..\..\Models\Graph\CpuRibbonWidthProfile.cs" Link="Models\CpuRibbonWidthProfile.cs" />
-    <Compile Include="..\..\Services\Compilation\CpuRibbonAuthoring.cs" Link="Services\CpuRibbonAuthoring.cs" />
-    <Compile Include="..\..\Services\Compilation\CpuRibbonPackage.cs" Link="Services\CpuRibbonPackage.cs" />
-    <Compile Include="..\..\Services\Compilation\CpuRibbonPackage.Effect.cs" Link="Services\CpuRibbonPackage.Effect.cs" />
     <Compile Include="..\..\Services\Gpu\GpuRibbonWidthProfile.cs" Link="Services\GpuRibbonWidthProfile.cs" />
     <Compile Include="..\..\Models\Commands\IUndoableCommand.cs" Link="Models\IUndoableCommand.cs" />
     <Compile Include="..\..\Models\Commands\UndoRedoManager.cs" Link="Models\UndoRedoManager.cs" />

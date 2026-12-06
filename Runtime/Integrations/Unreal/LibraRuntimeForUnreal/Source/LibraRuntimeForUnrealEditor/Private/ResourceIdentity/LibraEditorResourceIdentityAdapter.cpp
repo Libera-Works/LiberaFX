@@ -1,6 +1,5 @@
 #include "LibraEditorResourceIdentityAdapter.h"
 #include "Assets/LibraGpuRibbonDiagnosticAsset.h"
-#include "LibraPrivateCpuRibbonScene.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/StaticMesh.h"
@@ -355,7 +354,6 @@ namespace
             // Withdraw diagnostic admission BEFORE either config/marker write,
             // including failed policy changes. Submitted work retires normally.
             ULibraGpuRibbonDiagnosticAsset::RevokeAllDiagnostics();
-            RevokeAllPrivateCpuRibbonColorPreviews();
         }
         const auto current = ReadProjectIdentity();
         if (operation == TEXT("initialize"))

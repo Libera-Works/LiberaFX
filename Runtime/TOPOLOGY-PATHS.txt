@@ -173,17 +173,6 @@ bridge only. The lifecycle journal capture/commit C ABI and explicit Unity
 managed bindings expose the complete journal and matching nodes, but do not
 expose this converter, sequential builder, or any render adapter.
 
-`alignCpuRibbonStyles` matches a complete CPU particle snapshot to topology
-nodes by ID, even when active-slot order differs. It checks the full domain,
-identity, positions, finite width/color and caller-selected width scale, and
-leaves output unchanged on failure. Position equality alone cannot prove epoch
-coherence. At a serialized host boundary, read the matching particles with
-`cpuParticleRead` after capture and before committing its token: simulation
-cannot advance while that token is outstanding. Treat a failed read, cancelled
-capture, invalidated scope or changed epoch as invalid and suppress submission.
-The host and its buffers must not be accessed concurrently. This handles neither
-material channels nor renderer transforms, and is not yet wired to any engine.
-
 The C++ host has an opt-in `SpawnableHostOptions::cpuTopologyJournal`, with
 explicit per-system event capacity, enabled for every simulation world before
 its first tick. Prepared worlds retain their journal reservation across reuse.

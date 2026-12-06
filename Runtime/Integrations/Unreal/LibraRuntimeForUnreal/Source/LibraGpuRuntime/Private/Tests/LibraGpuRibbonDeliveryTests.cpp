@@ -6,7 +6,6 @@
 #include "LibraGpuRibbonApprovalRegistry.h"
 #include "LibraGpuRibbonDeliveryReader.h"
 #include "liberafx/LbSpawnablePackage.h"
-#include "liberafx/internal/LbCpuRibbonPackageInternal.h"
 #include "Materials/Material.h"
 #include "Engine/World.h"
 #include "UObject/Package.h"
@@ -678,26 +677,12 @@ bool FLibraGpuRibbonCookedCarrierTest::RunTest(const FString&)
         copy->ImportRibbonDiagnosticPackage(wrongDiagnostic,
             ribbonTestJson(ribbonDiagnosticTestManifest(crossEnvelope, wrongDiagnostic)), project, system, error));
     auto ordinary = liberafx::SpawnablePackage{};
-    auto cpuDescriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
-    const auto expectedCpuProject = std::array<std::uint8_t, 16>{0x11};
     for (const auto* crossPurpose : {&crossBytes, &crossDiagnostic})
     {
         TestTrue(TEXT("General LFXP cannot route either GPU Cross purpose"),
             liberafx::loadSpawnablePackage(crossPurpose->GetData(), crossPurpose->Num(), ordinary) == liberafx::Result::UnsupportedBinary);
-        TestTrue(TEXT("CPU actual-material loader cannot consume a GPU Cross carrier"),
-            liberafx::topology::internal::loadCpuRibbonPrivatePackage(crossPurpose->GetData(), crossPurpose->Num(),
-                "Unreal", "unreal.object-path", expectedCpuProject.data(), ordinary, cpuDescriptor) == liberafx::Result::UnsupportedBinary);
-        TestTrue(TEXT("CPU diagnostic loader cannot consume a GPU Cross carrier"),
-            liberafx::topology::internal::loadCpuRibbonColorPreviewPackage(crossPurpose->GetData(), crossPurpose->Num(),
-                "Unreal", "unreal.object-path", expectedCpuProject.data(), ordinary, cpuDescriptor) == liberafx::Result::UnsupportedBinary);
     }
     TestTrue(TEXT("General package rejects v9"), liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), ordinary) == liberafx::Result::UnsupportedBinary);
-    TestTrue(TEXT("CPU private reader rejects v9"),
-        liberafx::topology::internal::loadCpuRibbonPrivatePackage(bytes.GetData(), bytes.Num(),
-            "Unreal", "unreal.object-path", expectedCpuProject.data(), ordinary, cpuDescriptor) == liberafx::Result::UnsupportedBinary);
-    TestTrue(TEXT("CPU color preview reader rejects v9"),
-        liberafx::topology::internal::loadCpuRibbonColorPreviewPackage(bytes.GetData(), bytes.Num(),
-            "Unreal", "unreal.object-path", expectedCpuProject.data(), ordinary, cpuDescriptor) == liberafx::Result::UnsupportedBinary);
     auto profileEnvelope = TSharedPtr<FJsonObject>{};
     if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(raw), profileEnvelope) || !profileEnvelope)
     {
@@ -806,9 +791,6 @@ bool FLibraGpuRibbonCookedCarrierTest::RunTest(const FString&)
     {
         TestTrue(TEXT("General LFXP refuses width-profile GPU purposes"),
             liberafx::loadSpawnablePackage(candidate->GetData(),candidate->Num(),ordinary)==liberafx::Result::UnsupportedBinary);
-        TestTrue(TEXT("CPU reader refuses GPU profile/wave purposes"),
-            liberafx::topology::internal::loadCpuRibbonPrivatePackage(candidate->GetData(),candidate->Num(),
-                "Unreal","unreal.object-path",expectedCpuProject.data(),ordinary,cpuDescriptor)==liberafx::Result::UnsupportedBinary);
     }
     auto trailEnvelope=TSharedPtr<FJsonObject>{};
     if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(raw),trailEnvelope) || !trailEnvelope)
@@ -891,9 +873,6 @@ bool FLibraGpuRibbonCookedCarrierTest::RunTest(const FString&)
     {
         TestTrue(TEXT("General LFXP refuses both GPU Trail purposes"),
             liberafx::loadSpawnablePackage(candidate->GetData(),candidate->Num(),ordinary)==liberafx::Result::UnsupportedBinary);
-        TestTrue(TEXT("CPU material reader never interprets GPU Trail history"),
-            liberafx::topology::internal::loadCpuRibbonPrivatePackage(candidate->GetData(),candidate->Num(),
-                "Unreal","unreal.object-path",expectedCpuProject.data(),ordinary,cpuDescriptor)==liberafx::Result::UnsupportedBinary);
     }
     return true; // Synthetic wire validation only; NOT compiler/material/render evidence.
 }
@@ -1124,16 +1103,6 @@ bool FLibraGpuRibbonDiagnosticPackageTest::RunTest(const FString&)
     auto ordinary = liberafx::SpawnablePackage{};
     TestTrue(TEXT("Ordinary/CPU spawnable package reader rejects GPU diagnostic v8"),
         liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), ordinary) != liberafx::Result::Ok);
-    auto cpuDescriptor = liberafx::topology::internal::CpuRibbonPackageDescriptor{};
-    const auto expectedCpuProject = std::array<std::uint8_t, 16>{0x11};
-    TestTrue(TEXT("Dedicated CPU diagnostic reader rejects v8 at its version boundary"),
-        liberafx::topology::internal::loadCpuRibbonColorPreviewPackage(bytes.GetData(), bytes.Num(),
-            "Unreal", "unreal.object-path", expectedCpuProject.data(), ordinary, cpuDescriptor) ==
-            liberafx::Result::UnsupportedBinary);
-    TestTrue(TEXT("CPU material reader also rejects v8 at its version boundary"),
-        liberafx::topology::internal::loadCpuRibbonPrivatePackage(bytes.GetData(), bytes.Num(),
-            "Unreal", "unreal.object-path", expectedCpuProject.data(), ordinary, cpuDescriptor) ==
-            liberafx::Result::UnsupportedBinary);
     auto renamedLegacy = TArray<uint8>{};
     const auto legacyUtf8 = FTCHARToUTF8(*legacyText, legacyText.Len());
     renamedLegacy.Append(reinterpret_cast<const uint8*>(legacyUtf8.Get()), legacyUtf8.Length());
