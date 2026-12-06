@@ -7,7 +7,10 @@ namespace LiberaFx.Services.Compilation;
 public static class ParticleEmissionLowering
 {
     // Keep GPU authoring scopes intact until the final host program is compiled.
-    public static GraphSnapshot Lower(GraphSnapshot graph, bool gpu)
+    public static GraphSnapshot Lower(GraphSnapshot graph, bool gpu) => Lower(graph, gpu, false);
+
+    // A Graph Group's content keeps its boundary nodes: they are resolved when the parent expands the group.
+    private static GraphSnapshot Lower(GraphSnapshot graph, bool gpu, bool groupContents)
     {
         var nodes = new List<GraphNodeSnapshot>();
         var contexts = new Dictionary<Guid, Guid[]>();
@@ -54,11 +57,14 @@ public static class ParticleEmissionLowering
                 }
             }
             else if (!ParticleEmission.IsContainer(node.Kind) && node.ChildGraph is { } nested)
-                node = node with { ChildGraph = Lower(nested, gpu) };
+                node = node with { ChildGraph = Lower(nested, gpu, node.Kind == GraphNodeKind.GraphGroup) };
             nodes.Add(node);
         }
-        var flat = GroupBoundaryLowering.Lower(graph with { Nodes = nodes, Connections = edges });
+        var flat = groupContents
+            ? GroupBoundaryLowering.LowerGroupContents(graph with { Nodes = nodes, Connections = edges })
+            : GroupBoundaryLowering.Lower(graph with { Nodes = nodes, Connections = edges });
         flat = EmitterContextLowering.Lower(flat, contexts);
+        if (groupContents) return flat; // The parent scope, which flattens this group, owns the lifecycle entry.
         // Emission Start shares its scope's lifecycle entry, preserving one OnStart per scope.
         var starts = flat.Nodes.Where(n => n.Kind.Value == "EmissionStart").ToArray();
         if (starts.Length == 0) return flat;

@@ -4,6 +4,7 @@
 #include "liberafx/LbVfxRuntime.h"
 #include "LibraSpawnableAsset.h"
 #include "Engine/World.h"
+#include "RenderingThread.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -12,6 +13,7 @@
 #include "liberafx/LbNamedIo.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include <algorithm>
+#include <vector>
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraInstanceGameIoFacadeTest,
     "Libra.Runtime.Spawnable.InstanceGameIoFacade",
@@ -60,7 +62,11 @@ bool FLibraInstanceGameIoFacadeTest::RunTest(const FString&)
     auto templateBytecode = TArray<uint8>{};
     templateBytecode.Append(instanceTemplate->bytecode.data(), static_cast<int32>(instanceTemplate->bytecode.size()));
     auto templateProgram = liberafx::Program{};
-    auto templateLoadResult = liberafx::Program::load(templateBytecode.GetData(), templateBytecode.Num(), templateProgram);
+    // V3 bytecode with signal nodes needs caller-owned bindings, one per instruction; every
+    // instruction is longer than a byte, so the byte count is a safe upper bound.
+    auto templateBindings = std::vector<liberafx::CustomNodeBinding>(static_cast<size_t>(templateBytecode.Num()));
+    auto templateLoadResult = liberafx::Program::load(templateBytecode.GetData(), templateBytecode.Num(), nullptr, 0,
+        templateBindings.data(), templateBindings.size(), templateProgram);
     if (!TestEqual(TEXT("Template bytecode exposes its instance I/O metadata"),
         templateLoadResult, liberafx::Result::Ok))
         return false;
@@ -194,7 +200,10 @@ bool FLibraInstanceGameIoFacadeTest::RunTest(const FString&)
         return false;
     }
 
+    // A whole frame: the shared world simulation advances after the actor tick.
     component->TickComponent(0.25f, LEVELTICK_All, nullptr);
+    FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 0.25f);
+    FlushRenderingCommands();
     auto firstAfter = TArray<double>{};
     auto secondAfter = TArray<double>{};
     TestTrue(TEXT("Read updated and sibling values through the public facade"),

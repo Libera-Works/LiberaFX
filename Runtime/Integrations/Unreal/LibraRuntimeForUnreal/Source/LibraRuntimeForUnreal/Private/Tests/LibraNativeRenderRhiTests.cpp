@@ -1235,6 +1235,7 @@ bool FLibraParticleMaterialRealRhiTest::RunTest(const FString& testCase)
     {
         (x < 128 ? left : right) += static_cast<uint64>(FLinearColor::FromSRGBColor(pixels[y * 256 + x]).R * 65535);
     }
+    AddInfo(FString::Printf(TEXT("Particle material red sums: left=%llu right=%llu"), left, right));
     if (gpuMaterial && !gpuPair)
     {
         const auto center = pixels[128 * 256 + 128].R;
