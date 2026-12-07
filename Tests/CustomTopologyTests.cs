@@ -1,0 +1,162 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using LiberaFx.Models.Commands;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Preview;
+using LiberaFx.ViewModels.Graph;
+
+namespace LiberaFx.Tests;
+
+// custom-topology-plan: a Custom Topology's rule graph runs once per point on the
+// Topology VM (the Render Graph evaluator) and links each point to another one.
+public static partial class TopologyLayerTests
+{
+    public static void RunCustom()
+    {
+        VerifyCustomAuthoring();
+        VerifyCustomRoute();
+        VerifyCustomRuntime();
+        Console.WriteLine("Custom Topology: default rule graph, placement, route, payload and native Topology VM passed.");
+    }
+
+    private static GraphNodeSnapshot Custom(GraphSnapshot? rule = null)
+    {
+        var definition = GraphNodeDefinition.Find(TopologyLayer.CustomKind)!;
+        return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+            ChildGraph: rule ?? RenderGraphSchema.CreateDefault(definition.Kind));
+    }
+
+    private static void VerifyCustomAuthoring()
+    {
+        var custom = Custom();
+        RenderGraphSchema.Validate(custom);
+        Require(custom.ChildGraph!.Nodes.Any(node => node.Kind.Value == CustomTopologyCompilation.PointKind) &&
+                custom.ChildGraph.Nodes.Any(node => node.Kind.Value == CustomTopologyCompilation.BirthOffsetKind),
+            "A new Custom Topology links each point to the previous one.");
+        var point = GraphNodeDefinition.Find(new GraphNodeKind(CustomTopologyCompilation.PointKind))!.Kind;
+        var view = GraphNodeDefinition.Find(new GraphNodeKind(RenderGraphSchema.ViewKind))!.Kind;
+        Require(RenderGraphSchema.PlacementError(point, false) is not null, "Topology Point is not placed outside a Custom Topology.");
+        Require(RenderGraphSchema.PlacementError(point, true) is not null, "Topology Point is not placed in a renderer's Render Graph.");
+        Require(RenderGraphSchema.PlacementError(point, true, true) is null, "Topology Point is placed in a Custom Topology.");
+        Require(RenderGraphSchema.PlacementError(view, true, true) is not null, "Render View is not placed in a Custom Topology.");
+        Require(RenderGraphSchema.PlacementError(GraphNodeKind.Add, true, true) is null, "Math nodes are placed in a Custom Topology.");
+
+        // In the editor: a Custom Topology added to a particle's Topology Graph opens as a node canvas.
+        var history = new UndoRedoManager();
+        var graph = new GraphWorkspaceViewModel(history);
+        graph.InitializeFromSnapshot(Particles(Node(TopologyLayer.ChainKind)));
+        Require(graph.EnterLayer(GraphLayer.Topology), "The World Topology opens.");
+        var node = graph.CreateNode(TopologyLayer.CustomKind, 0, 0);
+        Require(graph.IsLayerFlow, "The Topology Graph is a flow view.");
+        Require(graph.EnterGraph(node) && !graph.IsLayerFlow && graph.IsEffectLayer, "A Custom Topology's rule graph is a node canvas.");
+        Require(graph.Nodes.Any(item => item.Definition.Kind.Value == CustomTopologyCompilation.PointKind), "Its default rule graph is shown.");
+    }
+
+    private static void VerifyCustomRoute()
+    {
+        var topology = RibbonNode(Particles(Custom())).GetProperty("ribbon").GetProperty("topology");
+        var program = Convert.FromBase64String(topology.GetProperty("program").GetString()!);
+        Require(topology.GetProperty("rule").GetString() == "custom" && BitConverter.ToUInt32(program, 0) == CustomTopologyCompilation.Magic,
+            "The Custom Topology rule graph reaches the engine as an LFTP program.");
+        var chain = RibbonNode(Particles(Node(TopologyLayer.ChainKind))).GetProperty("ribbon").GetProperty("topology");
+        Require(chain.GetProperty("program").GetString() == "", "Built-in rules carry no program.");
+    }
+
+    // Rule graph: Nearest Point (radius, Pick) → Link To.
+    private static GraphSnapshot NearestRule(double radius, string direction)
+    {
+        GraphNodeSnapshot Make(string kind, params NodeParameterSnapshot[] parameters)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == kind);
+            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+                Parameters: parameters.Length == 0 ? null : parameters);
+        }
+        var nearest = Make(CustomTopologyCompilation.NearestKind, new NodeParameterSnapshot("radius", "float", JsonSerializer.SerializeToElement(radius)),
+            new NodeParameterSnapshot("direction", "string", JsonSerializer.SerializeToElement(direction)));
+        var output = Make(RenderGraphSchema.OutputKind, new NodeParameterSnapshot(RenderGraphSchema.RendererTypeParameter, "string",
+            JsonSerializer.SerializeToElement(GraphNodeDefinition.Find(TopologyLayer.CustomKind)!.TypeId.ToString("D"))));
+        return new GraphSnapshot([nearest, output], [new(nearest.Id, output.Id, "linkTo", "point")]);
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    private struct Desc
+    {
+        public uint rule, trailPoints;
+        public double maxAge;
+        public float maxSegment;
+        public uint maxParticles;
+        public float tailWidth, tailAlpha, minDistance;
+        public uint subdivisions;
+        public float centerX, centerY, centerZ, radius;
+        public uint maxNeighbors;
+        public float maxDistance;
+        public uint metric, falloff, aggregate, passes;
+        public float blendWeight;
+        public uint includeSelf;
+        public float filterLength;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    private struct Snapshot
+    {
+        public ulong id;
+        public double x, y, z, r, g, b, a, width, height;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Options
+    {
+        public uint facing, uvMode;
+        public float upX, upY, upZ, cameraX, cameraY, cameraZ, repeatLength;
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(ref Desc desc, out IntPtr topology);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetProgram(IntPtr topology, byte[] bytes, uint size);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Update(IntPtr topology, double time, Snapshot[] particles, uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Generate(IntPtr topology, ref Options options, uint mode,
+        float width, float[] tint, IntPtr vertices, uint vertexCapacity, IntPtr indices, uint indexCapacity, out ulong counts);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Destroy(IntPtr topology);
+
+    private static void VerifyCustomRuntime()
+    {
+        var library = NativeLibrary.Load(Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY") is { Length: > 0 } path
+            ? path : PreviewNativeLibrary.ResolveLibraryPath());
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        var create = Export<Create>("libera_ribbon_topology_create");
+        var setProgram = Export<SetProgram>("libera_ribbon_topology_set_program");
+        var update = Export<Update>("libera_ribbon_topology_update");
+        var generate = Export<Generate>("libera_ribbon_topology_generate");
+        var destroy = Export<Destroy>("libera_ribbon_topology_destroy");
+        // Four points on a line, one unit apart, born in order.
+        var points = Enumerable.Range(0, 4).Select(index => new Snapshot
+            { id = (ulong)(index + 1), x = index, r = 1, g = 1, b = 1, a = 1, width = 0.1, height = 0.1 }).ToArray();
+        // Segments drawn: each 2-point strip is 4 vertices.
+        int Segments(GraphSnapshot? rule)
+        {
+            var desc = new Desc { rule = 7, maxParticles = 64, tailWidth = 1, tailAlpha = 1, subdivisions = 1 };
+            Require(create(ref desc, out var handle) == 0, "A custom topology is created.");
+            try
+            {
+                Require(update(handle, 0, points, (uint)points.Length) == 7, "A custom topology needs its program first.");
+                var program = CustomTopologyCompilation.Compile(Custom(rule));
+                Require(setProgram(handle, program, (uint)program.Length) == 0, "The rule graph program loads.");
+                Require(update(handle, 0, points, (uint)points.Length) == 0, "The Topology VM runs the rule graph.");
+                var options = new Options { facing = 0, uvMode = 0, upY = 1, repeatLength = 1 };
+                var result = generate(handle, ref options, 0, 1, [1, 1, 1, 1], IntPtr.Zero, 0, IntPtr.Zero, 0, out var counts);
+                var vertices = (uint)(counts & 0xffffffff);
+                Require(result is 0 or 4 && vertices % 4 == 0, "The segments are generated.");
+                return (int)(vertices / 4);
+            }
+            finally { destroy(handle); }
+        }
+        Require(Segments(null) == 3, "The default rule (previous point) links 4 points with 3 segments.");
+        Require(Segments(NearestRule(1.5, "any")) == 3, "Nearest Point links neighbours once per pair.");
+        Require(Segments(NearestRule(0.5, "any")) == 0, "Nothing is linked when no point is within the radius.");
+        Require(Segments(NearestRule(1.5, "younger")) == 3, "Nearest younger point: 0→1, 1→2, 2→3.");
+        var bad = new Desc { rule = 7, maxParticles = 64, tailWidth = 1, tailAlpha = 1, subdivisions = 1 };
+        Require(create(ref bad, out var other) == 0, "A second custom topology is created.");
+        Require(setProgram(other, [1, 2, 3, 4], 4) != 0, "An invalid program is rejected.");
+        destroy(other);
+    }
+}

@@ -15,6 +15,8 @@ namespace LiberaFx.Unity
         // Neighbour rules and Filter (topology-ops-restore); 0 for the other rules.
         public double radius, maxDistance, blendWeight, filterLength;
         public int maxNeighbors, metric, falloff, aggregate, passes, includeSelf;
+        // Custom Topology: the rule graph (base64 LFTP); empty for the built-in rules.
+        public string program;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -49,6 +51,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern void libera_ribbon_topology_destroy(IntPtr topology);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_topology_set_program(IntPtr topology, [In] byte[] bytes, uint size);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_ribbon_topology_update(IntPtr topology, double time,
             [In] NativeCpuParticleSnapshot[] particles, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -69,7 +73,7 @@ namespace LiberaFx.Unity
         private readonly NativeCpuParticleSnapshot[] page = new NativeCpuParticleSnapshot[Page];
         private IntPtr handle;
 
-        internal LiberaFxRibbonTopology(LiberaFxRibbonTopologyDesc desc, byte[] system, int field)
+        internal LiberaFxRibbonTopology(LiberaFxRibbonTopologyDesc desc, byte[] program, byte[] system, int field)
         {
             this.desc = desc;
             this.system = system;
@@ -79,6 +83,28 @@ namespace LiberaFx.Unity
             {
                 throw new InvalidOperationException("Ribbon topology could not be created: " + result);
             }
+            if (program != null && program.Length > 0)
+            {
+                result = LiberaFxRibbonTopologyNative.libera_ribbon_topology_set_program(handle, program, (uint)program.Length);
+                if (result != NativeResult.Ok)
+                {
+                    LiberaFxRibbonTopologyNative.libera_ribbon_topology_destroy(handle);
+                    handle = IntPtr.Zero;
+                    throw new InvalidOperationException("Custom Topology program was rejected: " + result);
+                }
+            }
+        }
+
+        /// <summary>The Custom Topology rule graph bytes, or null for the built-in rules.</summary>
+        internal static byte[] Program(LiberaFxRibbonTopologyPayload topology)
+        {
+            var custom = topology != null && topology.rule == "custom";
+            if (!custom) return null;
+            if (string.IsNullOrEmpty(topology.program))
+            {
+                throw new InvalidOperationException("Custom Topology has no program.");
+            }
+            return Convert.FromBase64String(topology.program);
         }
 
         /// <summary>Parses the payload's topology; field is the Field index for sourceKind "field", otherwise -1.</summary>
@@ -114,7 +140,7 @@ namespace LiberaFx.Unity
         // The native LIBERA_RIBBON_TOPOLOGY_* ids; -1 for an unknown rule.
         private static int Rule(string rule) => rule switch
         {
-            "chain" => 0, "trail" => 1, "radial" => 2, "spatial" => 3, "shortestPath" => 4, "propagation" => 5, "sequential" => 6,
+            "chain" => 0, "trail" => 1, "radial" => 2, "spatial" => 3, "shortestPath" => 4, "propagation" => 5, "sequential" => 6, "custom" => 7,
             _ => -1
         };
 

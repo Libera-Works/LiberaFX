@@ -244,7 +244,14 @@ public sealed class LayerFlowView : UserControl
         var selected = graph.SelectedNodes.Contains(node);
         var body = new StackPanel { Spacing = 4 };
         body.Children.Add(new TextBlock { Text = node.DisplayName, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        if (Summary(graph, node) is { Length: > 0 } summary)
+        // A Custom Topology owns a rule graph: its card opens it.
+        if (node.Definition.Kind == TopologyLayer.CustomKind)
+        {
+            var edit = new Button { Content = LocalizationService.Shared.Get("Cpu.RenderGraph.Open"), Padding = new Thickness(8, 2) };
+            edit.Click += (_, e) => { graph.EnterGraph(node); e.Handled = true; };
+            body.Children.Add(edit);
+        }
+        else if (Summary(graph, node) is { Length: > 0 } summary)
             body.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, MaxHeight = 40,
                 Foreground = ThemeBrush("EffectMutedForegroundBrush") });
         var card = new Border

@@ -1,4 +1,5 @@
 #include "liberafx/LbRibbonDraw.h"
+#include "LbRibbonTopologyCustom.h"
 #include <algorithm>
 #include <array>
 #include <functional>
@@ -30,6 +31,7 @@ struct LiberaRibbonTopology final {
     std::vector<LiberaRibbonPoint> points;  // all strips of the last update
     std::vector<std::uint32_t> starts;     // strip i is points[starts[i] .. starts[i + 1])
     std::vector<LiberaRibbonPoint> scaled;  // generate scratch
+    std::shared_ptr<liberafx::ribbon_custom::Rule> custom; // custom rule: the compiled rule graph
 };
 
 namespace {
@@ -373,6 +375,20 @@ void rebuildSequential(LiberaRibbonTopology& topology, const std::vector<LiberaC
     addStyledStrip(topology, strip);
 }
 
+auto rebuildCustom(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& ordered) -> bool
+{
+    auto segments = std::vector<liberafx::ribbon_custom::Segment>{};
+    if (!liberafx::ribbon_custom::build(*topology.custom, ordered, segments)) return false;
+    auto strip = std::vector<LiberaRibbonPoint>(2);
+    for (const auto& segment : segments)
+    {
+        strip[0] = segment.from;
+        strip[1] = segment.to;
+        addStyledStrip(topology, strip);
+    }
+    return true;
+}
+
 void rebuildTrails(LiberaRibbonTopology& topology)
 {
     auto strip = std::vector<LiberaRibbonPoint>{};
@@ -466,6 +482,8 @@ auto validDesc(const LiberaRibbonTopologyDesc& desc) -> bool
         return desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 && desc.maxSegment == 0 &&
             finiteValue(desc.centerX) && finiteValue(desc.centerY) && finiteValue(desc.centerZ);
     if (desc.centerX != 0 || desc.centerY != 0 || desc.centerZ != 0) return false;
+    if (desc.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM)
+        return desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 && desc.maxSegment == 0;
     if (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN || desc.rule == LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL)
         return (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN || desc.maxSegment == 0) && desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 &&
             std::isfinite(desc.maxSegment) && desc.maxSegment >= 0;
@@ -487,6 +505,24 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_create(
     topology->desc = *desc;
     *output = topology;
     return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_program(
+    LiberaRibbonTopologyHandle topology, const void* bytes, uint32_t size)
+{
+    if (!topology) return LIBERA_INVALID_HANDLE;
+    if (topology->desc.rule != LIBERA_RIBBON_TOPOLOGY_CUSTOM || !bytes || size == 0) return LIBERA_INVALID_ARGUMENT;
+    try
+    {
+        auto rule = liberafx::ribbon_custom::load(bytes, size);
+        if (!rule) return LIBERA_INVALID_ARGUMENT;
+        topology->custom = std::move(rule);
+        return LIBERA_OK;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return LIBERA_OUT_OF_MEMORY;
+    }
 }
 
 void LIBERA_INTEROP_CALL libera_ribbon_topology_destroy(LiberaRibbonTopologyHandle topology)
@@ -530,6 +566,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update(
             rebuildPropagation(*topology, byId({particles, particles + count}));
         else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL)
             rebuildSequential(*topology, byId({particles, particles + count}));
+        else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM)
+        {
+            if (!topology->custom) return LIBERA_NOT_READY;
+            if (!rebuildCustom(*topology, byId({particles, particles + count})))
+            {
+                topology->points.clear();
+                topology->starts.clear();
+                return LIBERA_INVALID_ARGUMENT;
+            }
+        }
         else
         {
             updateTrails(*topology, time, particles, count);

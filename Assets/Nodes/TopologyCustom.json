@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c2b",
+  "namespace": "LiberaFx",
+  "kind": "TopologyCustom",
+  "name": "Custom Topology",
+  "displayNameKey": "Editor.Node.TopologyCustom",
+  "descriptionKey": "Topology.Help.Custom",
+  "group": "Topology",
+  "groupNameKey": "Topology.Group",
+  "layers": ["topology"],
+  "rendererTarget": "Topology",
+  "portType": "Topology",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    { "id": "points", "name": "Points", "displayNameKey": "Topology.Points", "portType": "Topology" }
+  ],
+  "parameters": [
+    { "id": "wrap", "name": "Wrap Link To around", "displayNameKey": "Topology.Custom.Wrap", "type": "bool", "defaultValue": false }
+  ],
+  "renderGraph": {
+    "outputs": [
+      { "id": "linkTo", "name": "Link To", "displayNameKey": "Topology.Custom.LinkTo", "portType": "Float", "space": "None", "default": { "value": [-1] } },
+      { "id": "width", "name": "Width", "displayNameKey": "Topology.Custom.Width", "portType": "Float", "space": "None", "default": { "value": [1] } },
+      { "id": "color", "name": "Color", "displayNameKey": "Topology.Custom.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } }
+    ]
+  }
+}

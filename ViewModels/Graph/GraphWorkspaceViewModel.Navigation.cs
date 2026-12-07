@@ -347,12 +347,15 @@ public sealed partial class GraphWorkspaceViewModel
         GraphNodeSnapshot? owner = null;
         var insideCpuStage = false;
         var insideRenderGraph = false;
+        var insideTopologyRule = false;
         foreach (var id in _graphPath)
         {
             owner = parent.Nodes.First(node => node.Id == id);
             insideCpuStage |= CpuParticleSchema.IsStage(owner.Kind);
             insideRenderGraph = RenderGraphSchema.IsRenderer(owner.Kind) ||
                 insideRenderGraph && owner.Kind == GraphNodeKind.GraphGroup;
+            insideTopologyRule = Services.Compilation.CustomTopologyCompilation.IsCustom(owner.Kind) ||
+                insideTopologyRule && owner.Kind == GraphNodeKind.GraphGroup;
             parent = owner.ChildGraph!;
         }
         var layer = GraphLayers.LayerOf(_rootSnapshot, _graphPath);
@@ -365,7 +368,7 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return "Render Output is created with its renderer and cannot be added.";
         }
-        if (additions.Select(kind => RenderGraphSchema.PlacementError(kind, insideRenderGraph))
+        if (additions.Select(kind => RenderGraphSchema.PlacementError(kind, insideRenderGraph, insideTopologyRule))
                 .FirstOrDefault(error => error is not null) is { } renderGraphError)
         {
             return renderGraphError;

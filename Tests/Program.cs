@@ -187,6 +187,12 @@ internal static class Program
             LiberaFx.Tests.TopologyLayerTests.WriteFixtures(topologyDirectory);
             return;
         }
+        if (args is ["--custom-topology"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.TopologyLayerTests.RunCustom();
+            return;
+        }
         if (args is ["--topology"])
         {
             InitializeIsolatedUi();

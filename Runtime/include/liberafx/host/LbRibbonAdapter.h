@@ -38,6 +38,8 @@ struct Definition {
     // rule turns its live particles into strips (libera_ribbon_topology_*).
     bool particles = false;
     LiberaRibbonTopologyDesc topology{};
+    // Custom rule: the rule graph (LFTP bytes, decoded from the payload's base64 "program").
+    std::vector<std::uint8_t> program;
     // Field topology (W4): >= 0 reads what this Field (index in the effect's
     // Field table) captured instead of a particle system (engines call
     // SpawnableHost::cpuFieldRead); source is then only an identity.
@@ -49,6 +51,36 @@ using Read = std::function<LiberaResult(const Id&, double*, std::uint8_t&)>;
 // Reads live particles of the definition's system from first (any order); written < capacity ends the read.
 using ReadParticles = std::function<LiberaResult(std::uint32_t first, LiberaCpuParticleSnapshot* output,
     std::uint32_t capacity, std::uint32_t& written)>;
+
+// Standard base64 (the payload's Custom Topology "program"); false on any invalid character or padding.
+inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out) -> bool
+{
+    out.clear();
+    if (text.size() % 4 != 0) return false;
+    auto value = [](char c) -> int {
+        if (c >= 'A' && c <= 'Z') return c - 'A';
+        if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+        if (c >= '0' && c <= '9') return c - '0' + 52;
+        return c == '+' ? 62 : c == '/' ? 63 : -1;
+    };
+    out.reserve(text.size() / 4 * 3);
+    for (auto index = std::size_t{}; index < text.size(); index += 4)
+    {
+        int v[4]{};
+        auto padding = 0;
+        for (auto k = 0; k < 4; ++k)
+        {
+            const auto c = text[index + k];
+            if (c == '=' && index + 4 == text.size() && k >= 2) { ++padding; v[k] = 0; continue; }
+            if (padding || (v[k] = value(c)) < 0) return false;
+        }
+        const auto bits = (v[0] << 18) | (v[1] << 12) | (v[2] << 6) | v[3];
+        out.push_back(static_cast<std::uint8_t>(bits >> 16));
+        if (padding < 2) out.push_back(static_cast<std::uint8_t>((bits >> 8) & 0xff));
+        if (padding < 1) out.push_back(static_cast<std::uint8_t>(bits & 0xff));
+    }
+    return true;
+}
 
 inline auto finiteFloat(double value) -> bool
 {
@@ -104,7 +136,8 @@ inline auto validate(const Definition& definition) -> bool
     {
         const auto& topology = definition.topology;
         return !definition.history && definition.points.empty() && definition.capacity == 0 &&
-            definition.maxAge == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL &&
+            definition.maxAge == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_CUSTOM &&
+            (topology.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM) == !definition.program.empty() &&
             topology.maxParticles >= 1 && topology.maxParticles <= LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
             input(definition, "width")->defaults[0] >= 0;
     }
@@ -329,6 +362,9 @@ public:
             auto* topology = static_cast<LiberaRibbonTopology*>(nullptr);
             created_ = libera_ribbon_topology_create(&definition.topology, &topology);
             topology_.reset(topology);
+            if (created_ == LIBERA_OK && !definition.program.empty())
+                created_ = libera_ribbon_topology_set_program(topology, definition.program.data(),
+                    static_cast<std::uint32_t>(definition.program.size()));
             return;
         }
         const auto capacity = definition.history ? definition.capacity : definition.points.size();

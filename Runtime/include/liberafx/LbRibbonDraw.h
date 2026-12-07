@@ -142,10 +142,14 @@ typedef struct LiberaRibbonTopologyDesc {
 #pragma pack(pop)
 enum { LIBERA_RIBBON_TOPOLOGY_CHAIN = 0, LIBERA_RIBBON_TOPOLOGY_TRAIL = 1, LIBERA_RIBBON_TOPOLOGY_RADIAL = 2,
     LIBERA_RIBBON_TOPOLOGY_SPATIAL = 3, LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH = 4, LIBERA_RIBBON_TOPOLOGY_PROPAGATION = 5,
-    LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL = 6, LIBERA_RIBBON_TOPOLOGY_MAX_NEIGHBORS = 64, LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES = 65536 };
+    LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL = 6, LIBERA_RIBBON_TOPOLOGY_CUSTOM = 7, LIBERA_RIBBON_TOPOLOGY_MAX_NEIGHBORS = 64, LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES = 65536 };
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_create(
     const LiberaRibbonTopologyDesc* desc, LiberaRibbonTopologyHandle* output);
 LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_topology_destroy(LiberaRibbonTopologyHandle topology);
+/* Custom rule (7): the editor's LFTP binary (a per-point rule graph). Required
+   before the first update of a custom topology; invalid for the other rules. */
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_program(
+    LiberaRibbonTopologyHandle topology, const void* bytes, uint32_t size);
 /* Forget every trail (seek, reuse or a restarted system). */
 LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_topology_reset(LiberaRibbonTopologyHandle topology);
 /* time is finite seconds; going back in time resets. On failure the state is unchanged. */

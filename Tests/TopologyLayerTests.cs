@@ -9,7 +9,7 @@ namespace LiberaFx.Tests;
 
 // #82 W3-1: Ribbon Draw draws a ◆ topology by name; the Topology Graph picks
 // Effect producers by Source name. Engines see the same package as before.
-public static class TopologyLayerTests
+public static partial class TopologyLayerTests
 {
     public static void Run()
     {

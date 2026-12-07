@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c2d",
+  "namespace": "LiberaFx",
+  "kind": "TopologyNearestPoint",
+  "name": "Nearest Point",
+  "displayNameKey": "Editor.Node.TopologyNearestPoint",
+  "descriptionKey": "Topology.Help.NearestPoint",
+  "group": "Custom Topology",
+  "groupNameKey": "Topology.Custom.Group",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "point", "name": "Point", "displayNameKey": "Topology.Custom.Point", "portType": "Float" },
+    { "id": "distance", "name": "Distance", "displayNameKey": "Topology.Custom.Distance", "portType": "Float" }
+  ],
+  "parameters": [
+    { "id": "radius", "name": "Radius", "displayNameKey": "Topology.Radius", "type": "float", "defaultValue": 100 },
+    {
+      "id": "direction", "name": "Pick", "displayNameKey": "Topology.Custom.Direction", "type": "string", "defaultValue": "any",
+      "editor": { "kind": "choices", "choices": [
+        { "value": "any", "name": "Any point", "displayNameKey": "Topology.Custom.Direction.Any" },
+        { "value": "older", "name": "Older points", "displayNameKey": "Topology.Custom.Direction.Older" },
+        { "value": "younger", "name": "Younger points", "displayNameKey": "Topology.Custom.Direction.Younger" }
+      ] }
+    }
+  ]
+}

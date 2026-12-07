@@ -19,7 +19,11 @@ public static class RenderGraphSchema
     public const string OutputKind = "RenderOutput";
 
     public static bool IsContextNode(GraphNodeKind kind) =>
-        kind.Value is ViewKind or ParticleKind or ParticleCustomKind or ContextKind or OutputKind;
+        kind.Value is ViewKind or ParticleKind or ParticleCustomKind or ContextKind or OutputKind ||
+        Services.Compilation.CustomTopologyCompilation.IsContextNode(kind);
+
+    // Custom Topology (custom-topology-plan) owns a rule graph through the same contract machinery.
+    private static bool IsTopologyRule(GraphNodeKind kind) => Services.Compilation.CustomTopologyCompilation.IsCustom(kind);
 
     /// <summary>A renderer node that owns a mandatory Render Graph.</summary>
     public static bool IsRenderer(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.RenderGraph is not null;
@@ -70,6 +74,7 @@ public static class RenderGraphSchema
     /// </summary>
     public static GraphSnapshot CreateDefault(GraphNodeKind rendererKind)
     {
+        if (IsTopologyRule(rendererKind)) return Services.Compilation.CustomTopologyCompilation.CreateDefault(rendererKind);
         var renderer = GraphNodeDefinition.Find(rendererKind)
             ?? throw new InvalidDataException($"Unknown renderer '{rendererKind}'.");
         var contract = renderer.RenderGraph
@@ -153,7 +158,9 @@ public static class RenderGraphSchema
         }
         foreach (var node in Flatten(graph))
         {
-            var error = node.PortCategory == GraphPortCategory.Signal ? SignalError : PlacementError(node.Kind, insideRenderGraph: true);
+            // Context nodes are checked when they are placed (Render or Topology context, by owner).
+            var error = node.PortCategory == GraphPortCategory.Signal ? SignalError
+                : IsContextNode(node.Kind) ? null : PlacementError(node.Kind, insideRenderGraph: true);
             if (error is not null)
             {
                 throw new InvalidDataException($"Render Graph node '{node.Name}': {error}");
@@ -164,9 +171,18 @@ public static class RenderGraphSchema
     private const string SignalError = "Signals are not available; a Render Graph is a pure per-view function.";
 
     /// <summary>Why a node kind cannot be placed here, or null. Shared by the editor and validation.</summary>
-    public static string? PlacementError(GraphNodeKind kind, bool insideRenderGraph)
+    public static string? PlacementError(GraphNodeKind kind, bool insideRenderGraph, bool insideTopologyRule = false)
     {
         var definition = GraphNodeDefinition.Find(kind);
+        var topologyContext = Services.Compilation.CustomTopologyCompilation.IsContextNode(kind);
+        if (topologyContext && !insideTopologyRule)
+        {
+            return "Topology Point nodes can only be placed in a Custom Topology's graph.";
+        }
+        if (insideTopologyRule && IsContextNode(kind) && !topologyContext)
+        {
+            return "Render Graph nodes are not available in a Custom Topology; use Topology Point.";
+        }
         if (definition?.RendererTarget == "Gpu")
         {
             return "GPU renderers are added from the GPU Particle flow.";

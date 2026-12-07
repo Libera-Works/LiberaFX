@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 330 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 334 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -59,11 +59,12 @@ This reference covers 330 built-in authoring definitions. Some typed variants ar
   - [Utilities (1)](#family-17)
   - [Debug (Preview Only) (2)](#family-1)
 - [Other definitions](#category-other)
+  - [Custom Topology (3)](#family-group-custom-topology)
   - [Field (3)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
-  - [Topology (11)](#family-group-topology)
+  - [Topology (12)](#family-group-topology)
 - [Standard Group Modules (25)](#standard-modules)
 
 <span id="category-control"></span>
@@ -3268,6 +3269,38 @@ This reference covers 330 built-in authoring definitions. Some typed variants ar
 <span id="category-other"></span>
 ## Other definitions
 
+<span id="family-group-custom-topology"></span>
+### Custom Topology
+
+<span id="node-topologybirthoffset"></span>
+#### Point By Birth Offset
+
+`TopologyBirthOffset` — The index of the point born Offset places later (-1: the previous point), or -1 when there is none.
+
+- **Inputs:** None
+- **Outputs:** Point `point`: `Float`
+- **Settings and defaults:**
+  - Offset (-1 the previous point) `offset` (`int`): `-1`
+
+<span id="node-topologynearestpoint"></span>
+#### Nearest Point
+
+`TopologyNearestPoint` — The index of the nearest other point within the radius, or -1 when there is none. Pick limits it to older or younger points.
+
+- **Inputs:** None
+- **Outputs:** Point `point`: `Float`, Distance `distance`: `Float`
+- **Settings and defaults:**
+  - Neighbour radius `radius` (`float`): `100`
+  - Pick `direction` (`string`): `"any"`
+
+<span id="node-topologypoint"></span>
+#### Topology Point
+
+`TopologyPoint` — The point the rule runs for. Index counts the live points in birth order (0 is the oldest); Count is how many are alive.
+
+- **Inputs:** None
+- **Outputs:** Index `index`: `Float`, Count `count`: `Float`, Position `position`: `FloatX3`, Color `color`: `Color`, Size `size`: `Float`, ID `id`: `Float`
+
 <span id="family-group-field"></span>
 ### Field
 
@@ -3433,6 +3466,16 @@ This reference covers 330 built-in authoring definitions. Some typed variants ar
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`
   - Smoothing `smoothing` (`int`): `1`
+
+<span id="node-topologycustom"></span>
+#### Custom Topology
+
+`TopologyCustom` — Connects points with your own rule. Edit Graph opens a graph that runs once for every point and outputs Link To (the index of the point to connect to, -1 for none), Width and Color.
+
+- **Inputs:** Points `points`: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+- **Settings and defaults:**
+  - Wrap Link To around `wrap` (`bool`): `false`
 
 <span id="node-topologyfilter"></span>
 #### Filter

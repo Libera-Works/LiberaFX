@@ -82,11 +82,19 @@ public static class GraphLayers
             var node = graph?.Nodes.FirstOrDefault(item => item.Id == id);
             if (node is null) return GraphLayer.Effect;
             if (node.Kind == FieldKind) return GraphLayer.Field;
-            if (node.Kind == TopologyKind || node.Kind == ParticleTopologyKind) return GraphLayer.Topology;
+            if (node.Kind == TopologyKind || node.Kind == ParticleTopologyKind)
+            {
+                // A Custom Topology's rule graph inside it is an ordinary node canvas.
+                return path.SkipWhile(item => item != id).Skip(1).Any(inner => FindRule(node.ChildGraph, inner))
+                    ? GraphLayer.Effect : GraphLayer.Topology;
+            }
             graph = node.ChildGraph;
         }
         return GraphLayer.Effect;
     }
+
+    private static bool FindRule(GraphSnapshot? graph, Guid id) =>
+        graph?.Nodes.FirstOrDefault(item => item.Id == id) is { } node && RenderGraphSchema.IsRenderer(node.Kind);
 
     // Whether a graph path ends inside a particle's Topology Graph.
     public static bool IsParticleTopologyPath(GraphSnapshot root, IReadOnlyList<Guid> path)
@@ -213,7 +221,8 @@ public static class GraphLayers
                     continue;
                 }
                 CheckNode(node, layer);
-                if (node.ChildGraph is { } child) CheckScope(child, layer, node);
+                // A Custom Topology's rule graph is an ordinary node graph.
+                if (node.ChildGraph is { } child) CheckScope(child, RenderGraphSchema.IsRenderer(node.Kind) ? GraphLayer.Effect : layer, node);
             }
         }
 

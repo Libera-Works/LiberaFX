@@ -316,7 +316,9 @@ public static class RibbonDrawSchema
                     radius = particles.Radius, maxNeighbors = particles.MaxNeighbors, maxDistance = particles.MaxDistance,
                     metric = particles.Metric, falloff = particles.Falloff, aggregate = particles.Aggregate,
                     passes = particles.Passes, blendWeight = particles.BlendWeight, includeSelf = particles.IncludeSelf ? 1 : 0,
-                    filterLength = particles.FilterLength
+                    filterLength = particles.FilterLength,
+                    // Custom rule: the rule graph (LFTP, base64); empty for the built-in rules.
+                    program = particles.Program ?? ""
                 }
             };
         return new { nodeId = node.Id, kind = "ribbon", assetPath = path,

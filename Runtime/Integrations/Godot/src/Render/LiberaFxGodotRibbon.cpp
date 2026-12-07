@@ -105,7 +105,7 @@ auto guid(const godot::String& text, ribbon_adapter::Id& id) -> bool
 }
 
 // W3-2: the particle (or Field) source's topology rule, as in Unreal's LiberaRibbonRenderer.
-auto parseTopology(const godot::Dictionary& plane, LiberaRibbonTopologyDesc& output) -> bool
+auto parseTopology(const godot::Dictionary& plane, LiberaRibbonTopologyDesc& output, std::vector<std::uint8_t>& program) -> bool
 {
     const auto value = plane.get("topology", godot::Variant{});
     if (value.get_type() != godot::Variant::DICTIONARY) return false;
@@ -115,7 +115,7 @@ auto parseTopology(const godot::Dictionary& plane, LiberaRibbonTopologyDesc& out
     auto trailPoints = 0, subdivisions = 1;
     auto maxAge = 0.0, maxSegment = 0.0, maxParticles = 0.0, tailWidth = 1.0, tailAlpha = 1.0, minDistance = 0.0;
     if (!text(topology, "rule", rule) || (rule != "chain" && rule != "trail" && rule != "radial" && rule != "spatial" &&
-            rule != "shortestPath" && rule != "propagation" && rule != "sequential") ||
+            rule != "shortestPath" && rule != "propagation" && rule != "sequential" && rule != "custom") ||
         !integer(topology, "trailPoints", trailPoints) ||
         !number(topology.get("maxAge", godot::Variant{}), maxAge) ||
         !number(topology.get("maxSegment", godot::Variant{}), maxSegment) ||
@@ -136,7 +136,8 @@ auto parseTopology(const godot::Dictionary& plane, LiberaRibbonTopologyDesc& out
         : rule == "spatial" ? LIBERA_RIBBON_TOPOLOGY_SPATIAL
         : rule == "shortestPath" ? LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH
         : rule == "propagation" ? LIBERA_RIBBON_TOPOLOGY_PROPAGATION
-        : rule == "sequential" ? LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL : LIBERA_RIBBON_TOPOLOGY_CHAIN;
+        : rule == "sequential" ? LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL
+        : rule == "custom" ? LIBERA_RIBBON_TOPOLOGY_CUSTOM : LIBERA_RIBBON_TOPOLOGY_CHAIN;
     output = {static_cast<std::uint32_t>(ruleId), static_cast<std::uint32_t>(trailPoints), maxAge,
         static_cast<float>(maxSegment), static_cast<std::uint32_t>(maxParticles), static_cast<float>(tailWidth),
         static_cast<float>(tailAlpha), static_cast<float>(minDistance), static_cast<std::uint32_t>(subdivisions),
@@ -154,6 +155,12 @@ auto parseTopology(const godot::Dictionary& plane, LiberaRibbonTopologyDesc& out
         out = static_cast<std::uint32_t>(value);
         return true;
     };
+    // Custom Topology: the rule graph as base64 LFTP bytes.
+    program.clear();
+    auto encoded = godot::String{};
+    if (topology.has("program") && (!text(topology, "program", encoded) ||
+            (!encoded.is_empty() && !ribbon_adapter::decodeBase64(encoded.utf8().get_data(), program))))
+        return false;
     return real("radius", output.radius) && whole("maxNeighbors", output.maxNeighbors) &&
         real("maxDistance", output.maxDistance) && whole("metric", output.metric) && whole("falloff", output.falloff) &&
         whole("aggregate", output.aggregate) && whole("passes", output.passes) && real("blendWeight", output.blendWeight) &&
@@ -219,7 +226,7 @@ auto parse(const godot::Dictionary& node, ribbon_adapter::Definition& output) ->
         if (!integer(plane, "field", field) || field > 255) return false;
         output.field = field;
     }
-    if (output.particles && !parseTopology(plane, output.topology)) return false;
+    if (output.particles && !parseTopology(plane, output.topology, output.program)) return false;
     auto ribbonMode = godot::String{};
     if (plane.has("ribbonMode"))
     {

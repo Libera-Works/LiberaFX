@@ -103,6 +103,7 @@ namespace LiberaFx.Unity
         internal uint ribbonMode;
         internal byte[] sourceBytes;
         internal LiberaFxRibbonTopologyDesc topology;
+        internal byte[] topologyProgram;
         internal string proceduralTexture;
         internal string proceduralMaterial;
         internal bool useProceduralShader;
@@ -192,6 +193,7 @@ namespace LiberaFx.Unity
                 ribbonMode = plane.ribbonMode == "cross" ? 1u : 0u,
                 sourceBytes = new NativeSignal(plane.sourceNodeId).Id,
                 topology = particles ? LiberaFxRibbonTopology.Parse(plane.topology) : default,
+                topologyProgram = particles ? LiberaFxRibbonTopology.Program(plane.topology) : null,
                 byId = new Dictionary<string, LiberaFxRenderInputPayload>(StringComparer.Ordinal)
             };
             for (var index = 0; index < prepared.points.Length; index++)
@@ -536,7 +538,7 @@ namespace LiberaFx.Unity
             {
                 try
                 {
-                    topology = new LiberaFxRibbonTopology(definition.topology, definition.sourceBytes, definition.field);
+                    topology = new LiberaFxRibbonTopology(definition.topology, definition.topologyProgram, definition.sourceBytes, definition.field);
                 }
                 catch
                 {

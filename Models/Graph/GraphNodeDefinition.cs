@@ -128,6 +128,10 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c28")] = "TopologySequential",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c29")] = "TopologyMerge",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c2a")] = "TopologyFilter",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c2b")] = "TopologyCustom",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c2c")] = "TopologyPoint",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c2d")] = "TopologyNearestPoint",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c2e")] = "TopologyBirthOffset",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c30")] = "FlowMapField",
         [Guid.Parse("5bf459b5-77aa-4ec5-a704-cc59df700001")] = "ModelDraw",
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000001")] = "ProceduralModel",
@@ -634,8 +638,9 @@ public sealed record GraphNodeDefinition(
                 outputs.Add(new GraphOutputPortDefinition(port.Id!, port.Name, port.PortType, portCategory)
                     { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced });
             }
-            if (node.RendererTarget is not (null or "Cpu" or "Gpu" or "Both"))
-                throw new InvalidDataException("RendererTarget must be Cpu, Gpu, or Both.");
+            // Topology: a Custom Topology, whose rule graph uses the Render Graph contract machinery.
+            if (node.RendererTarget is not (null or "Cpu" or "Gpu" or "Both" or "Topology"))
+                throw new InvalidDataException("RendererTarget must be Cpu, Gpu, Both or Topology.");
             if (outputs.Count == 0 && node.Runtime?.Execution != "signal" &&
                 node.RendererTarget is null &&
                 node.TypeId != Guid.Parse("57980d8e-701f-443c-91f6-8db56a09d2fc") &&

@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 330 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 334 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -59,11 +59,12 @@ title: 標準ノード図鑑
   - [ユーティリティー (1)](#family-17)
   - [デバッグ（プレビュー専用） (2)](#family-1)
 - [その他の定義](#category-other)
+  - [カスタムトポロジー (3)](#family-group-custom-topology)
   - [Field (3)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
-  - [Topology (11)](#family-group-topology)
+  - [Topology (12)](#family-group-topology)
 - [標準 Group モジュール (25)](#standard-modules)
 
 <span id="category-control"></span>
@@ -3268,6 +3269,38 @@ title: 標準ノード図鑑
 <span id="category-other"></span>
 ## その他の定義
 
+<span id="family-group-custom-topology"></span>
+### カスタムトポロジー
+
+<span id="node-topologybirthoffset"></span>
+#### 生まれ順でずらした点
+
+`TopologyBirthOffset` — 生まれた順で Offset だけずらした点の番号です（-1 で 1 つ前の点）。なければ -1。
+
+- **入力:** なし
+- **出力:** 点 `point`: `Float`
+- **設定と既定値:**
+  - Offset（-1 で 1 つ前の点） `offset` (`int`): `-1`
+
+<span id="node-topologynearestpoint"></span>
+#### 一番近い点
+
+`TopologyNearestPoint` — 半径の中で一番近いほかの点の番号です。なければ -1。対象で古い点だけ・新しい点だけに絞れます。
+
+- **入力:** なし
+- **出力:** 点 `point`: `Float`, 距離 `distance`: `Float`
+- **設定と既定値:**
+  - 近傍の半径 `radius` (`float`): `100`
+  - 対象 `direction` (`string`): `"any"`
+
+<span id="node-topologypoint"></span>
+#### トポロジーの点
+
+`TopologyPoint` — 規則を実行している点です。Index は生きている点を生まれた順に数えた番号（0 が一番古い）、Count は生きている点の数です。
+
+- **入力:** なし
+- **出力:** Index `index`: `Float`, Count `count`: `Float`, 位置 `position`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `Float`, ID `id`: `Float`
+
 <span id="family-group-field"></span>
 ### Field
 
@@ -3433,6 +3466,16 @@ title: 標準ノード図鑑
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`
   - なめらかさ `smoothing` (`int`): `1`
+
+<span id="node-topologycustom"></span>
+#### カスタムトポロジー
+
+`TopologyCustom` — 自分で決めた規則で点をつなぎます。「グラフを編集」で開くグラフは点ごとに 1 回実行され、Link To（つなぐ先の点の番号。-1 でつながない）・幅・色を出します。
+
+- **入力:** 点 `points`: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+- **設定と既定値:**
+  - Link To を範囲内に折り返す `wrap` (`bool`): `false`
 
 <span id="node-topologyfilter"></span>
 #### 除去

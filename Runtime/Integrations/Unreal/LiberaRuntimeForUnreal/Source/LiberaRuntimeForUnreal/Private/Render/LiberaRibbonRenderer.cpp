@@ -7,6 +7,7 @@
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/Base64.h"
 
 namespace liberafx_unreal_ribbon {
 using namespace liberafx::ribbon_adapter;
@@ -178,7 +179,7 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output)
         if (!(*plane)->TryGetObjectField(TEXT("topology"), topology) || !topology->IsValid() ||
             !(*topology)->TryGetStringField(TEXT("rule"), rule) ||
             (rule != TEXT("chain") && rule != TEXT("trail") && rule != TEXT("radial") && rule != TEXT("spatial") &&
-                rule != TEXT("shortestPath") && rule != TEXT("propagation") && rule != TEXT("sequential")) ||
+                rule != TEXT("shortestPath") && rule != TEXT("propagation") && rule != TEXT("sequential") && rule != TEXT("custom")) ||
             !integer(*topology, TEXT("trailPoints"), trailPoints) ||
             !(*topology)->TryGetNumberField(TEXT("maxAge"), trailAge) || !finiteFloat(trailAge) ||
             !(*topology)->TryGetNumberField(TEXT("maxSegment"), maxSegment) || !finiteFloat(maxSegment) ||
@@ -209,7 +210,8 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output)
             : rule == TEXT("spatial") ? LIBERA_RIBBON_TOPOLOGY_SPATIAL
             : rule == TEXT("shortestPath") ? LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH
             : rule == TEXT("propagation") ? LIBERA_RIBBON_TOPOLOGY_PROPAGATION
-            : rule == TEXT("sequential") ? LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL : LIBERA_RIBBON_TOPOLOGY_CHAIN;
+            : rule == TEXT("sequential") ? LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL
+            : rule == TEXT("custom") ? LIBERA_RIBBON_TOPOLOGY_CUSTOM : LIBERA_RIBBON_TOPOLOGY_CHAIN;
         definition.topology = {static_cast<uint32_t>(ruleId),
             static_cast<uint32>(trailPoints), trailAge, static_cast<float>(maxSegment), static_cast<uint32>(maxParticles),
             static_cast<float>(tailWidth), static_cast<float>(tailAlpha), static_cast<float>(minDistance), static_cast<uint32>(subdivisions),
@@ -235,6 +237,14 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output)
             !real(TEXT("filterLength"), desc.filterLength))
         {
             return false;
+        }
+        // Custom Topology: the rule graph as base64 LFTP bytes.
+        auto program = FString{};
+        if ((*topology)->TryGetStringField(TEXT("program"), program) && !program.IsEmpty())
+        {
+            auto bytes = TArray<uint8>{};
+            if (!FBase64::Decode(program, bytes) || bytes.Num() == 0) return false;
+            definition.program.assign(bytes.GetData(), bytes.GetData() + bytes.Num());
         }
     }
     definition.capacity = static_cast<uint32>(capacity);

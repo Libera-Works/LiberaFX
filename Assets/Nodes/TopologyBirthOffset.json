@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c2e",
+  "namespace": "LiberaFx",
+  "kind": "TopologyBirthOffset",
+  "name": "Point By Birth Offset",
+  "displayNameKey": "Editor.Node.TopologyBirthOffset",
+  "descriptionKey": "Topology.Help.BirthOffset",
+  "group": "Custom Topology",
+  "groupNameKey": "Topology.Custom.Group",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "point", "name": "Point", "displayNameKey": "Topology.Custom.Point", "portType": "Float" }
+  ],
+  "parameters": [
+    { "id": "offset", "name": "Offset (-1 the previous point)", "displayNameKey": "Topology.Custom.Offset", "type": "int", "defaultValue": -1 }
+  ]
+}

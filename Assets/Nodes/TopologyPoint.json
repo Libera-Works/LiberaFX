@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c2c",
+  "namespace": "LiberaFx",
+  "kind": "TopologyPoint",
+  "name": "Topology Point",
+  "displayNameKey": "Editor.Node.TopologyPoint",
+  "descriptionKey": "Topology.Help.Point",
+  "group": "Custom Topology",
+  "groupNameKey": "Topology.Custom.Group",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "index", "name": "Index", "displayNameKey": "Topology.Custom.Index", "portType": "Float" },
+    { "id": "count", "name": "Count", "displayNameKey": "Topology.Custom.Count", "portType": "Float" },
+    { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Port.Position", "portType": "FloatX3" },
+    { "id": "color", "name": "Color", "displayNameKey": "RenderGraph.Port.Color", "portType": "Color" },
+    { "id": "size", "name": "Size", "displayNameKey": "RenderGraph.Port.Size", "portType": "Float" },
+    { "id": "id", "name": "ID", "displayNameKey": "RenderGraph.Port.Id", "portType": "Float", "advanced": true }
+  ]
+}

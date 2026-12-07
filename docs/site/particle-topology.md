@@ -52,6 +52,19 @@ For example: `Source → Spatial → Merge (A)`, `Source → Chain → Merge (B)
 
 Every rule runs on CPU particles (and on what a World Field remembers) and on GPU particles. On the GPU, a particle using Spatial, Shortest Path or Neighbor Propagation can hold at most 8192 particles, and Shortest Path connects particles up to 32 links away from the start.
 
+## Custom Topology
+
+When none of the rules fits, write your own. Add **Custom Topology** and click **Edit Graph** on its card. Its graph runs once for every live point and says which point it connects to:
+
+- **Topology Point** gives the point: **Index** (its place in birth order; 0 is the oldest), **Count** (how many points are alive), **Position**, **Color** and **Size**.
+- **Nearest Point** gives the index of the nearest other point within **Radius**, or -1. **Pick** limits it to older or younger points.
+- **Point By Birth Offset** gives the point born **Offset** places later (-1 is the previous point), or -1.
+- The output takes **Link To** (the index to connect to; -1 or out of range draws nothing), **Width** (times the point's size) and **Color**. Turn on **Wrap Link To around** on the card's node to wrap indices past the end back to the start.
+
+A new Custom Topology links each point to the previous one, the same strip as Chain. Some ideas: `Link To = Index + 3` with wrapping joins every third point in a ring; Nearest Point with **Pick: Older points** joins each spark to the closest one born before it.
+
+Custom Topology runs on CPU particles (and on what a World Field remembers). GPU particles come next.
+
 ## World Topology
 
 The **World Topology** graph (a card at the top of the file) builds topologies from points a [World Field](fields.md) collected from the world, for example everything a field captured. A particle's own lines belong in its Topology Graph.

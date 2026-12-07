@@ -28,6 +28,8 @@ public static class TopologyLayer
     public static readonly GraphNodeKind SequentialKind = new("TopologySequential");
     public static readonly GraphNodeKind MergeKind = new("TopologyMerge");
     public static readonly GraphNodeKind FilterKind = new("TopologyFilter");
+    // Custom Topology (custom-topology-plan): a per-point rule graph run by the Topology VM.
+    public static readonly GraphNodeKind CustomKind = new("TopologyCustom");
     public const string ParticleParameter = "particleTopology";
     public const string DrawParameter = "topology";
     public const string SourceParameter = "source";
@@ -41,7 +43,7 @@ public static class TopologyLayer
     /// <summary>W6-2: a GPU particle system with a Source name is a topology source too (built and drawn on the GPU).</summary>
     public static bool IsGpuParticleProducer(GraphNodeKind kind) => kind.Value == "GpuParticle";
     public static bool IsRule(GraphNodeKind kind) => kind == TrailKind || kind == ChainKind || kind == RadialKind ||
-        kind == SpatialKind || kind == ShortestPathKind || kind == PropagationKind || kind == SequentialKind;
+        kind == SpatialKind || kind == ShortestPathKind || kind == PropagationKind || kind == SequentialKind || kind == CustomKind;
     public static bool IsCombinator(GraphNodeKind kind) => kind == MergeKind || kind == FilterKind;
 
     /// <summary>One drawn branch of a named topology: its Source name, the optional rule, and the Filter length (0 none).</summary>
@@ -72,6 +74,8 @@ public static class TopologyLayer
         public double BlendWeight { get; init; }
         public bool IncludeSelf { get; init; }
         public double FilterLength { get; init; }
+        // Custom rule: the LFTP binary (base64) of the rule graph.
+        public string? Program { get; init; }
         private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
         public string Encode() => JsonSerializer.Serialize(this, Options);
         public static ParticleRoute? Decode(GraphNodeSnapshot draw) =>
@@ -403,6 +407,8 @@ public static class TopologyLayer
         var capacity = (int)LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system).Program.Capacity;
         if (capacity is < 1 or > LIBERA_TOPOLOGY_MAX)
             throw new InvalidDataException($"Topology '{name}': a ribbon of GPU particles supports systems with a capacity of 1 to 65536.");
+        if (rule.Kind == CustomKind)
+            throw new InvalidDataException($"Topology '{name}': Custom Topology runs on CPU particles for now ('{system.Name}' is a GPU particle).");
         var route = Rule(rule, name, capacity) with { System = system.Id, Gpu = true };
         if (route.Rule is "spatial" or "shortestPath" or "propagation" && capacity > GpuNeighbourMaxCapacity)
             throw new InvalidDataException($"Topology '{name}': {rule.Name} of GPU particles supports systems with a capacity of up to {GpuNeighbourMaxCapacity} ({capacity}).");
@@ -439,6 +445,11 @@ public static class TopologyLayer
             return new ParticleRoute(Guid.Empty, "radial", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing,
                 CenterX: center[0], CenterY: center[1], CenterZ: center[2]);
         }
+        if (rule.Kind == CustomKind)
+            return new ParticleRoute(Guid.Empty, "custom", 0, 0, 0, capacity, 1, 1, 0, 1)
+            {
+                Program = Convert.ToBase64String(LiberaFx.Services.Compilation.CustomTopologyCompilation.Compile(rule))
+            };
         if (rule.Kind == SequentialKind)
             return new ParticleRoute(Guid.Empty, "sequential", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing);
         if (rule.Kind == SpatialKind || rule.Kind == ShortestPathKind || rule.Kind == PropagationKind)
