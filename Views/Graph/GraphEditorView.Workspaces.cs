@@ -50,6 +50,15 @@ public partial class GraphEditorView
         return true;
     }
 
+    // Opens a GPU node's Flow from a screen that is not its graph (the Local Field screen).
+    internal void OpenGpuFlow(IReadOnlyList<Guid> parentPath, Guid nodeId)
+    {
+        if (DataContext is not GraphWorkspaceViewModel graph) return;
+        var document = graph.Document;
+        document.EnterScopeGraph(parentPath);
+        OpenGpuWorkspace(document, nodeId);
+    }
+
     private void OpenGpuWorkspace(object? sender, Guid nodeId)
     {
         if (!PrepareSpecializedWorkspace(sender, nodeId)) return;

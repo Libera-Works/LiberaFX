@@ -66,6 +66,7 @@ public partial class EffectOverviewView : UserControl
     private void OnEditGraphClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control { Tag: string tag } || _graph is null) return;
+        if (tag == "LocalField") { _graph.RunAuthoringAction(_graph.ShowLocalFieldOverview); return; }
         if (Enum.TryParse<GraphLayer>(tag, out var layer)) _graph.RunAuthoringAction(() => _graph.EnterLayer(layer));
     }
 
@@ -74,6 +75,7 @@ public partial class EffectOverviewView : UserControl
     {
         e.Handled = true;
         if (e.ClickCount != 2 || _graph is null) return;
+        if (ReferenceEquals(sender, LocalFieldCard)) { _graph.RunAuthoringAction(_graph.ShowLocalFieldOverview); return; }
         var layer = ReferenceEquals(sender, WorldFieldCard) ? GraphLayer.Field
             : ReferenceEquals(sender, WorldTopologyCard) ? GraphLayer.Topology
             : ReferenceEquals(sender, EffectCard) ? GraphLayer.Effect : (GraphLayer?)null;

@@ -29,6 +29,7 @@ public partial class GpuWorkspaceView : UserControl
         var resourceText = LocalizationService.Shared;
         if (!vm.State.IsFluid)
         {
+            AddLocalFieldCard(vm);
             var emission = new StackPanel { Spacing = 8, Margin = new Thickness(12) };
             emission.Children.Add(new TextBlock { Text = resourceText.Get("Emission.Node.ParticleEmission"), FontWeight = FontWeight.SemiBold });
             emission.Children.Add(new TextBlock { Text = resourceText.Get("Emission.Detail"), TextWrapping = TextWrapping.Wrap, MaxWidth = 640 });

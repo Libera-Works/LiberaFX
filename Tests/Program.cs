@@ -123,6 +123,12 @@ internal static class Program
             LiberaFx.Tests.ProceduralResourceTests.WriteFixtures(proceduralDirectory);
             return;
         }
+        if (args is ["--local-field"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.LocalFieldTests.Run();
+            return;
+        }
         if (args is ["--fluid-2d"])
         {
             InitializeIsolatedUi();

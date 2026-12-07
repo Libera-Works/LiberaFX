@@ -1,0 +1,107 @@
+using LiberaFx.Services.Gpu;
+
+namespace LiberaFx.Models.Graph;
+
+/// <summary>A field provider (Fluid 2D / Fluid 3D) and the graph path of the graph that holds it.</summary>
+public sealed record LocalFieldEntry(GraphNodeSnapshot Node, IReadOnlyList<Guid> ParentPath);
+
+/// <summary>
+/// One Local Field scope: the root Effect Graph or a Spawnable Group. A scope sees its own
+/// fields and its ancestors' fields; it never sees siblings' or children's (ui-root-cards §3).
+/// </summary>
+public sealed class LocalFieldScope
+{
+    internal LocalFieldScope(Guid? groupId, string name, IReadOnlyList<Guid> graphPath, LocalFieldScope? parent)
+    {
+        GroupId = groupId;
+        Name = name;
+        GraphPath = graphPath;
+        Parent = parent;
+        Depth = parent is null ? 0 : parent.Depth + 1;
+    }
+
+    public Guid? GroupId { get; }
+    public string Name { get; }
+    /// <summary>The path of the scope's own graph (empty for the root).</summary>
+    public IReadOnlyList<Guid> GraphPath { get; }
+    public LocalFieldScope? Parent { get; }
+    public int Depth { get; }
+    public bool IsRoot => Parent is null;
+    public List<LocalFieldEntry> Fields { get; } = [];
+    public List<LocalFieldScope> Children { get; } = [];
+
+    /// <summary>This scope, then its parent, up to the root.</summary>
+    public IEnumerable<LocalFieldScope> SelfAndAncestors()
+    {
+        for (var scope = this; scope is not null; scope = scope.Parent) yield return scope;
+    }
+
+    /// <summary>The scopes in depth-first order (root first).</summary>
+    public IEnumerable<LocalFieldScope> DepthFirst()
+    {
+        yield return this;
+        foreach (var child in Children)
+            foreach (var nested in child.DepthFirst()) yield return nested;
+    }
+
+    /// <summary>Fields visible here: own first, then each ancestor's.</summary>
+    public IEnumerable<(LocalFieldScope Scope, LocalFieldEntry Field)> VisibleFields() =>
+        SelfAndAncestors().SelectMany(scope => scope.Fields.Select(field => (scope, field)));
+}
+
+public static class LocalFieldScopes
+{
+    public static LocalFieldScope Build(GraphSnapshot root, string rootName)
+    {
+        var scope = new LocalFieldScope(null, rootName, [], null);
+        Walk(root, [], scope);
+        return scope;
+    }
+
+    /// <summary>The scope whose graph holds a node, or null when the node is not in the Effect Graph.</summary>
+    public static LocalFieldScope? ScopeOf(LocalFieldScope root, GraphSnapshot graph, Guid nodeId) =>
+        PathTo(graph, nodeId) is { } path ? ScopeOfPath(root, path) : null;
+
+    /// <summary>The innermost scope whose graph contains the given graph path.</summary>
+    public static LocalFieldScope ScopeOfPath(LocalFieldScope root, IReadOnlyList<Guid> parentPath)
+    {
+        var scope = root;
+        while (scope.Children.FirstOrDefault(child => child.GraphPath.Count <= parentPath.Count &&
+                   child.GraphPath.SequenceEqual(parentPath.Take(child.GraphPath.Count))) is { } child)
+            scope = child;
+        return scope;
+    }
+
+    /// <summary>The graph path of the graph holding <paramref name="nodeId"/>.</summary>
+    public static IReadOnlyList<Guid>? PathTo(GraphSnapshot graph, Guid nodeId)
+    {
+        foreach (var node in graph.Nodes)
+        {
+            if (node.Id == nodeId) return [];
+            if (node.ChildGraph is { } child && PathTo(child, nodeId) is { } nested) return [node.Id, .. nested];
+        }
+        return null;
+    }
+
+    private static void Walk(GraphSnapshot graph, IReadOnlyList<Guid> path, LocalFieldScope scope)
+    {
+        foreach (var node in graph.Nodes)
+        {
+            if (GraphLayers.IsLayer(node.Kind) || GraphLayers.IsHidden(node.Kind)) continue;
+            if (GpuParticleEditorService.IsFluid(node.Kind))
+            {
+                scope.Fields.Add(new(node, path));
+                continue;
+            }
+            if (node.ChildGraph is not { } child || GpuParticleEditorService.IsGpu(node.Kind) || CpuParticleSchema.HasChild(node.Kind))
+                continue;
+            if (node.Kind == GraphNodeKind.SpawnableGroup)
+            {
+                var nested = new LocalFieldScope(node.Id, node.Name, [.. path, node.Id], scope);
+                scope.Children.Add(nested);
+                Walk(child, nested.GraphPath, nested);
+            }
+            else Walk(child, [.. path, node.Id], scope);
+        }
+    }
+}

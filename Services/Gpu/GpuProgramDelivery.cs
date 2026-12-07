@@ -79,14 +79,28 @@ public sealed record GpuExecutablePayload(int Version, IReadOnlyList<GpuExecutab
     public IReadOnlyList<GpuFluid3DProgram>? Fluid3DPrograms { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuGeneratedRenderTexture>? GeneratedDrawBindings { get; init; }
+    /// <summary>Fluids of ancestor scopes that this scope's programs read (Local Field: a child sees its ancestors).
+    /// The runtime resolves each through the spawning instance's parent chain.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<GpuAncestorProducer>? AncestorProducers { get; init; }
 }
 public sealed record GpuGeneratedRenderTexture(Guid NodeId, int Slot, string Name, int Association, int Index,
     Guid ProducerNodeId, string OutputId, bool MainTexture);
 public sealed record GpuDrawTextureTarget(Guid NodeId, string NodeName, string ParameterId, string ParameterName);
 public sealed record GpuContainerDiagnostic(Guid NodeId, GpuDiagnostic Diagnostic);
 
+/// <summary>A fluid in an ancestor scope; <paramref name="ContainerId"/> is the Spawnable Group that owns it, null for the root.</summary>
+public sealed record GpuAncestorProducer(Guid NodeId, Guid? ContainerId, string Kind);
+
+/// <summary>A fluid visible to a nested scope, with its state for validation.</summary>
+public sealed record GpuAncestorFluid(GraphNodeSnapshot Node, Guid? ContainerId);
+
 public static class GpuProgramDeliveryService
 {
+    /// <summary>The Fluid 2D / Fluid 3D nodes of one execution scope, as seen by its nested scopes.</summary>
+    public static IReadOnlyList<GpuAncestorFluid> ScopeFluids(GraphSnapshot graph, Guid? containerId) =>
+        Containers(graph).Where(node => GpuParticleEditorService.IsFluid(node.Kind)).Select(node => new GpuAncestorFluid(node, containerId)).ToArray();
+
     private static GpuEditorState StateForDelivery(GraphSnapshot graph, GraphNodeSnapshot node, bool hostEmission = true)
     {
         ParticleTopology.RejectUnsupported(node.Parameters);
@@ -198,18 +212,23 @@ public static class GpuProgramDeliveryService
         return targets;
     }
 
-    private static IReadOnlyList<GpuContainerDiagnostic> ValidateGeneratedResources(GraphSnapshot graph)
+    private static IReadOnlyList<GpuContainerDiagnostic> ValidateGeneratedResources(GraphSnapshot graph,
+        IReadOnlyList<GpuAncestorFluid>? ancestors = null)
     {
         var nodes = Containers(graph).ToArray();
-        var states = nodes.ToDictionary(node => node.Id, GpuParticleEditorService.ReadState);
+        var own = nodes.ToDictionary(node => node.Id, GpuParticleEditorService.ReadState);
+        // Providers: this scope's fluids, then its ancestors' (a child sees its ancestors, never siblings or children).
+        var states = new Dictionary<Guid, GpuEditorState>(own);
+        foreach (var ancestor in ancestors ?? [])
+            states.TryAdd(ancestor.Node.Id, GpuParticleEditorService.ReadState(ancestor.Node));
         var errors = new List<GpuContainerDiagnostic>();
-        foreach (var (id, state) in states.Where(pair => !pair.Value.IsFluid))
+        foreach (var (id, state) in own.Where(pair => !pair.Value.IsFluid))
         {
         foreach (var field in state.Program.Fields ?? [])
         {
             if (field.Provider is not { } provider) continue;
             if (!states.TryGetValue(provider.ProducerNodeId, out var producer) || !producer.IsFluid)
-                errors.Add(new(id, new("FieldProvider", $"Field '{field.Name}' needs a Fluid 2D or Fluid 3D provider in the same scope.")));
+                errors.Add(new(id, new("FieldProvider", $"Field '{field.Name}' needs a Fluid 2D or Fluid 3D provider in its scope or an ancestor scope.")));
             else if (producer.Fluid2D is not null && !LiberaGpu.Core.Fields.FieldProviders.Fluid2D.Any(output => output.OutputId == provider.OutputId))
                 errors.Add(new(id, new("FieldProvider", $"Fluid 2D does not publish field output '{provider.OutputId}'.")));
             else if (producer.Fluid3D is not null && !LiberaGpu.Core.Fields.FieldProviders.Fluid3D.Any(output => output.OutputId == provider.OutputId))
@@ -227,7 +246,7 @@ public static class GpuProgramDeliveryService
             if (resource is null || resource.Kind != ResourceKind.Texture2D || state.ResourceAssetPaths.ContainsKey(resourceId))
                 errors.Add(new(id, new("GeneratedResourceBinding", $"'{resourceId}' requires one generated Texture2D binding, separate from engine assets.")));
             else if (!states.TryGetValue(reference.ProducerNodeId, out var producer) || producer.Fluid2D is not { } settings)
-                errors.Add(new(id, new("GeneratedResourceProducer", $"Producer '{reference.ProducerNodeId}' is not an active fluid in the same scope.")));
+                errors.Add(new(id, new("GeneratedResourceProducer", $"Producer '{reference.ProducerNodeId}' is not an active fluid in this scope or an ancestor scope.")));
             else if (!((reference.OutputId is "DyeOutput" or "FieldOutput" or "ColorOutput") && resource.Kind == ResourceKind.Texture2D))
                 errors.Add(new(id, new("GeneratedResourceOutput", $"Unsupported generated output '{reference.OutputId}'.")));
             else if (resource.Width != 0 && (resource.Width != settings.Width || resource.Height != settings.Height))
@@ -262,11 +281,11 @@ public static class GpuProgramDeliveryService
     }
 
     public static byte[] CreateExecutablePayload(GraphSnapshot graph, long programSequence = 0,
-        IRenderResourceBindingContext? resources = null) =>
-        CreateExecutablePayloadCore(graph, programSequence, resources);
+        IRenderResourceBindingContext? resources = null, IReadOnlyList<GpuAncestorFluid>? ancestors = null) =>
+        CreateExecutablePayloadCore(graph, programSequence, resources, ancestors);
 
     private static byte[] CreateExecutablePayloadCore(GraphSnapshot graph, long programSequence,
-        IRenderResourceBindingContext? resources)
+        IRenderResourceBindingContext? resources, IReadOnlyList<GpuAncestorFluid>? ancestors)
     {
         var containers = Containers(graph).ToArray();
         if (containers.Length > MaximumProgramsPerScope)
@@ -311,7 +330,7 @@ public static class GpuProgramDeliveryService
         }
         if (ownedBytes > 256UL * 1024 * 1024)
             throw new InvalidDataException("An execution scope exceeds the 256 MiB owned GPU resource budget.");
-        var generatedErrors = ValidateGeneratedResources(graph);
+        var generatedErrors = ValidateGeneratedResources(graph, ancestors);
         if (generatedErrors.Count != 0)
             throw new GpuValidationException(generatedErrors.Select(error => error.Diagnostic));
         var drawBindings = GeneratedDrawBindings(graph);
@@ -403,8 +422,23 @@ public static class GpuProgramDeliveryService
         {
             FluidPrograms = fluids.Length == 0 ? null : fluids,
             Fluid3DPrograms = volumes.Length == 0 ? null : volumes,
-            GeneratedDrawBindings = drawBindings.Count == 0 ? null : drawBindings
+            GeneratedDrawBindings = drawBindings.Count == 0 ? null : drawBindings,
+            AncestorProducers = AncestorProducers(states.Select(item => item.State), ancestors)
         }, PayloadJson);
+    }
+
+    // Only the ancestor fluids some program of this scope actually reads.
+    private static IReadOnlyList<GpuAncestorProducer>? AncestorProducers(IEnumerable<GpuEditorState> states, IReadOnlyList<GpuAncestorFluid>? ancestors)
+    {
+        if (ancestors is not { Count: > 0 }) return null;
+        var read = states.Where(state => !state.IsFluid).SelectMany(state =>
+            (state.Program.Fields ?? []).Select(field => field.Provider?.ProducerNodeId)
+                .Concat((state.GeneratedResources ?? []).Values.Select(reference => (Guid?)reference.ProducerNodeId)))
+            .OfType<Guid>().ToHashSet();
+        var result = ancestors.Where(item => read.Contains(item.Node.Id))
+            .Select(item => new GpuAncestorProducer(item.Node.Id, item.ContainerId,
+                GpuParticleEditorService.IsFluid3D(item.Node.Kind) ? "Fluid3D" : "Fluid2D")).ToArray();
+        return result.Length == 0 ? null : result;
     }
 
     // Trail history (3 float4 per point), points (3 float4 each), segments and counters.

@@ -1,0 +1,199 @@
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Path = Avalonia.Controls.Shapes.Path;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using LiberaGpu.Core.Fields;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
+
+namespace LiberaFx.Views.Graph;
+
+// The Local Field screen (ui-root-cards §3): the scopes — Root and each Spawnable Group —
+// sit in a row joined by parent → child lines; each scope lists its fields (Fluid 2D /
+// Fluid 3D outputs) and can add more. A scope sees its own and its ancestors' fields.
+public sealed class LocalFieldView : UserControl
+{
+    internal const double ColumnWidth = 240;
+    private const double ColumnSpacing = 272;
+    private const double Margin0 = 40;
+    private const double LineStep = 14;
+
+    private readonly Canvas _canvas = new() { Background = Brushes.Transparent };
+    private readonly TextBlock _title = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(16, 10, 16, 4) };
+    private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 0, 16, 8) };
+    private GraphWorkspaceViewModel? _graph;
+    private bool _attached;
+    private bool _refreshQueued;
+
+    public LocalFieldView()
+    {
+        _hint.Foreground = ThemeBrush("EffectMutedForegroundBrush");
+        var root = new DockPanel();
+        DockPanel.SetDock(_title, Avalonia.Controls.Dock.Top);
+        DockPanel.SetDock(_hint, Avalonia.Controls.Dock.Top);
+        root.Children.Add(_title);
+        root.Children.Add(_hint);
+        root.Children.Add(new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Content = _canvas
+        });
+        Content = root;
+        Background = ThemeBrush("EffectWindowBackgroundBrush");
+        AttachedToVisualTree += (_, _) => { _attached = true; Observe(); Refresh(); };
+        DetachedFromVisualTree += (_, _) => { _attached = false; Observe(); };
+    }
+
+    private static IBrush ThemeBrush(string key) =>
+        Application.Current?.TryGetResource(key, Application.Current.ActualThemeVariant, out var value) == true && value is IBrush brush
+            ? brush : Brushes.Gray;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        Observe();
+        Refresh();
+    }
+
+    private void Observe()
+    {
+        if (_graph is not null)
+        {
+            _graph.PropertyChanged -= OnGraphChanged;
+            _graph.History.StateChanged -= OnHistoryChanged;
+            LocalizationService.Shared.LanguageChanged -= OnHistoryChanged;
+        }
+        _graph = _attached ? DataContext as GraphWorkspaceViewModel : null;
+        if (_graph is null) return;
+        _graph.PropertyChanged += OnGraphChanged;
+        _graph.History.StateChanged += OnHistoryChanged;
+        LocalizationService.Shared.LanguageChanged += OnHistoryChanged;
+    }
+
+    private void OnHistoryChanged(object? sender, EventArgs e) => QueueRefresh();
+
+    private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsLocalFieldOverview) or nameof(GraphWorkspaceViewModel.IsReadOnly) or
+            nameof(GraphWorkspaceViewModel.DocumentName))
+            QueueRefresh();
+    }
+
+    private void QueueRefresh()
+    {
+        if (_refreshQueued) return;
+        _refreshQueued = true;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => { _refreshQueued = false; Refresh(); }, Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    private void Refresh()
+    {
+        _canvas.Children.Clear();
+        if (_graph is not { IsLocalFieldOverview: true } graph) return;
+        var text = LocalizationService.Shared;
+        _title.Text = text.Get("Layers.LocalField");
+        _hint.Text = text.Get("LocalField.Hint");
+        var tree = graph.LocalFieldScopeTree();
+        var scopes = tree.DepthFirst().ToArray();
+        var maxDepth = scopes.Max(scope => scope.Depth);
+        var top = Margin0 + maxDepth * LineStep;
+        var x = new Dictionary<LocalFieldScope, double>();
+        for (var i = 0; i < scopes.Length; i++) x[scopes[i]] = Margin0 + i * ColumnSpacing;
+        var lineBrush = ThemeBrush("EffectMutedForegroundBrush");
+        foreach (var scope in scopes.Where(scope => scope.Parent is not null))
+        {
+            var from = x[scope.Parent!] + ColumnWidth / 2;
+            var to = x[scope] + ColumnWidth / 2;
+            var y = top - LineStep * scope.Depth + LineStep / 2;
+            var geometry = new StreamGeometry();
+            using (var context = geometry.Open())
+            {
+                context.BeginFigure(new Point(from, top), false);
+                context.LineTo(new Point(from, y));
+                context.LineTo(new Point(to, y));
+                context.LineTo(new Point(to, top));
+                context.EndFigure(false);
+            }
+            _canvas.Children.Add(new Path { Data = geometry, Stroke = lineBrush, StrokeThickness = 1.5 });
+        }
+        var bottom = top;
+        foreach (var scope in scopes)
+        {
+            var column = BuildColumn(graph, scope);
+            Canvas.SetLeft(column, x[scope]);
+            Canvas.SetTop(column, top);
+            _canvas.Children.Add(column);
+            column.Measure(Size.Infinity);
+            bottom = Math.Max(bottom, top + column.DesiredSize.Height);
+        }
+        _canvas.Width = Margin0 * 2 + scopes.Length * ColumnSpacing;
+        _canvas.Height = bottom + Margin0;
+    }
+
+    private Control BuildColumn(GraphWorkspaceViewModel graph, LocalFieldScope scope)
+    {
+        var text = LocalizationService.Shared;
+        var column = new StackPanel { Width = ColumnWidth, Spacing = 8, Tag = scope };
+        var header = new StackPanel { Spacing = 4 };
+        header.Children.Add(new TextBlock { Text = scope.Name, FontWeight = FontWeight.SemiBold, FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis });
+        header.Children.Add(Muted(text.Get(scope.IsRoot ? "LocalField.RootKind" : "LocalField.GroupKind")));
+        if (!scope.IsRoot)
+            header.Children.Add(Muted(text.Get("LocalField.AlsoSees", string.Join(", ", scope.SelfAndAncestors().Skip(1).Select(item => item.Name)))));
+        column.Children.Add(Card(header, strong: true));
+        if (scope.Fields.Count == 0) column.Children.Add(Muted(text.Get("LocalField.NoFields")));
+        foreach (var field in scope.Fields)
+        {
+            var volume = GpuParticleEditorService.IsFluid3D(field.Node.Kind);
+            var body = new StackPanel { Spacing = 3 };
+            body.Children.Add(new TextBlock { Text = field.Node.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            body.Children.Add(Muted(text.Get(volume ? "LocalField.Fluid3D" : "LocalField.Fluid2D")));
+            foreach (var output in volume ? FieldProviders.Fluid3D : FieldProviders.Fluid2D)
+                body.Children.Add(new TextBlock { Text = "· " + text.Get("Field.Output." + output.OutputId), TextWrapping = TextWrapping.Wrap });
+            var card = Card(body, strong: false);
+            card.Name = "LocalField_" + field.Node.Id.ToString("N");
+            card.Cursor = new Cursor(StandardCursorType.Hand);
+            ToolTip.SetTip(card, text.Get("LocalField.OpenField"));
+            var entry = field;
+            card.PointerPressed += (_, e) =>
+            {
+                if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
+                this.FindAncestorOfType<GraphEditorView>()?.OpenGpuFlow(entry.ParentPath, entry.Node.Id);
+                e.Handled = true;
+            };
+            column.Children.Add(card);
+        }
+        var actions = new WrapPanel { Orientation = Orientation.Horizontal };
+        actions.Children.Add(AddButton("LocalField.AddFluid2D", scope, volume: false));
+        actions.Children.Add(AddButton("LocalField.AddFluid3D", scope, volume: true));
+        column.Children.Add(actions);
+        return column;
+
+        Button AddButton(string key, LocalFieldScope target, bool volume)
+        {
+            var button = new Button { Content = text.Get(key), Margin = new Thickness(0, 0, 6, 6), IsEnabled = !graph.IsReadOnly };
+            button.Click += (_, _) => graph.RunAuthoringAction(() => graph.AddLocalFieldFluid(target.GraphPath, volume));
+            return button;
+        }
+    }
+
+    private static TextBlock Muted(string value) =>
+        new() { Text = value, TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("EffectMutedForegroundBrush") };
+
+    private static Border Card(Control content, bool strong) => new()
+    {
+        Child = content,
+        Padding = new Thickness(12, 10),
+        CornerRadius = new CornerRadius(6),
+        BorderThickness = new Thickness(strong ? 1.5 : 1),
+        Background = ThemeBrush("EffectSurfaceBrush"),
+        BorderBrush = ThemeBrush(strong ? "EffectForegroundBrush" : "EffectBorderBrush")
+    };
+}

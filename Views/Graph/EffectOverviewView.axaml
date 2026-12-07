@@ -74,9 +74,8 @@
                                 <TextBlock Text="{DynamicResource Text.Layers.LocalField}" FontSize="15" FontWeight="SemiBold" />
                                 <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.LocalFieldDescription}" />
                                 <TextBlock x:Name="LocalFieldSummary" />
-                                <Button x:Name="EditLocalField" IsEnabled="False"
-                                        Content="{DynamicResource Text.Layers.EditGraph}"
-                                        ToolTip.Tip="{DynamicResource Text.Layers.LocalFieldSoon}" />
+                                <Button x:Name="EditLocalField" Tag="LocalField" Click="OnEditGraphClick"
+                                        Content="{DynamicResource Text.Layers.EditGraph}" />
                             </StackPanel>
                         </Border>
                     </DockPanel>

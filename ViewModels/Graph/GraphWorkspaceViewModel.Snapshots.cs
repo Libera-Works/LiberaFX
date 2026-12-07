@@ -200,7 +200,9 @@ public sealed partial class GraphWorkspaceViewModel
         // World Field, World Topology), then the nested groups.
         Breadcrumbs.Add(new GraphBreadcrumb(DocumentName, 0, Models.Appearance.EditorIcon.Document, IsOverview: true));
         var localization = LiberaFx.Services.Settings.LocalizationService.Shared;
-        if (!IsRootOverview && (_graphPath.Count == 0 || _rootSnapshot.Nodes.FirstOrDefault(node => node.Id == _graphPath[0]) is not { } first ||
+        if (IsLocalFieldOverview)
+            Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("Layers.LocalField"), 0, Models.Appearance.EditorIcon.Group, IsLocalField: true));
+        else if (!IsRootOverview && (_graphPath.Count == 0 || _rootSnapshot.Nodes.FirstOrDefault(node => node.Id == _graphPath[0]) is not { } first ||
                 !GraphLayers.IsLayer(first.Kind)))
             Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("Layers.Effect"), 0, Models.Appearance.EditorIcon.Group, IsLayer: true));
         var graph = _rootSnapshot;

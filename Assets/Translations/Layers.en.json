@@ -7,7 +7,6 @@
   "Layers.EffectDescription": "How the effect looks: particles, renderers and Spawnable Groups.",
   "Layers.LocalField": "Local Field",
   "Layers.LocalFieldDescription": "Fields inside this effect, such as fluids. A Spawnable Group sees its own fields and its parents'.",
-  "Layers.LocalFieldSoon": "The Local Field graph comes in a later update. Today Fluid 2D / Fluid 3D nodes in the Effect Graph provide Local Fields.",
   "Layers.EditGraph": "Edit Graph",
   "Layers.FieldCount": "Fields: {0}",
   "Layers.TopologyCount": "Topologies: {0}",
@@ -80,5 +79,18 @@
   "Layers.FlowInput": "Input",
   "Layers.FlowOutput": "Drag to a node below to connect",
   "Layers.FlowThisParticle": "This particle",
-  "Layers.FlowCannotConnect": "These nodes cannot be connected."
+  "Layers.FlowCannotConnect": "These nodes cannot be connected.",
+  "LocalField.RootScope": "Root",
+  "LocalField.RootKind": "Root of the effect",
+  "LocalField.GroupKind": "Spawnable Group",
+  "LocalField.AlsoSees": "Also sees: {0}",
+  "LocalField.NoFields": "No fields yet.",
+  "LocalField.Fluid2D": "Fluid 2D",
+  "LocalField.Fluid3D": "Fluid 3D",
+  "LocalField.AddFluid2D": "+ Fluid 2D",
+  "LocalField.AddFluid3D": "+ Fluid 3D",
+  "LocalField.OpenField": "Open this fluid's Fluid Flow",
+  "LocalField.Hint": "Fields this effect makes, by scope. A scope can use its own fields and the fields of the scopes above it (its parent, up to Root), never a sibling's or a child's. GPU particles pick the fields they read on their Local Field card.",
+  "LocalField.ParticleHint": "Fields this particle reads. Checked outputs are sampled by name with Sample Field. Fields of this scope and of the scopes above it are listed.",
+  "LocalField.NoneVisible": "No fields are visible here. Add a Fluid 2D / Fluid 3D on the Local Field screen (top of the file › Local Field › Edit Graph)."
 }

@@ -15,6 +15,7 @@ public sealed partial class GraphWorkspaceViewModel
     public bool IsEffectLayer => CurrentLayer == GraphLayer.Effect;
 
     private bool _rootOverview;
+    private bool _localFieldOverview;
 
     // The document's top level: World Field / World Topology / Effect Graph cards
     // (the Effect card holds the Local Field card). Not a graph of its own: the
@@ -39,6 +40,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (_graphPath.Count > 0 || _navigationSpecializedNode is not null) NavigateToGraph(0);
         if (_navigationSpecializedNode is not null) return;
         _rootOverview = true;
+        _localFieldOverview = false;
         SelectNode(null);
         RecordNavigation();
         RaiseLayerChanged();
@@ -46,9 +48,66 @@ public sealed partial class GraphWorkspaceViewModel
 
     private void LeaveRootOverview()
     {
-        if (!_rootOverview) return;
+        if (!_rootOverview && !_localFieldOverview) return;
         _rootOverview = false;
+        _localFieldOverview = false;
         OnPropertyChanged(nameof(IsRootOverview));
+        OnPropertyChanged(nameof(IsLocalFieldOverview));
+    }
+
+    // The Local Field screen: the scopes (root + Spawnable Groups) and their fields. Like the
+    // root overview it covers the root canvas; the fields themselves are ordinary nodes.
+    public bool IsLocalFieldOverview => ReferenceEquals(_document, this) && _localFieldOverview && _graphPath.Count == 0 &&
+        _navigationSpecializedNode is null && !IsInlineWorkspace;
+
+    public void ShowLocalFieldOverview()
+    {
+        if (!ReferenceEquals(_document, this)) { _document.ShowLocalFieldOverview(); return; }
+        if (_graphPath.Count > 0 || _navigationSpecializedNode is not null) NavigateToGraph(0);
+        if (_navigationSpecializedNode is not null) return;
+        _rootOverview = false;
+        _localFieldOverview = true;
+        SelectNode(null);
+        RecordNavigation();
+        RaiseLayerChanged();
+    }
+
+    // Leaves any overview and shows an Effect Graph level (the graph that holds a field or particle).
+    public void EnterScopeGraph(IReadOnlyList<Guid> path)
+    {
+        if (!ReferenceEquals(_document, this)) { _document.EnterScopeGraph(path); return; }
+        LeaveRootOverview();
+        if (path.Count > 0) NavigateToNode(path, Guid.Empty, frameSelection: false);
+        else if (_graphPath.Count > 0 || _navigationSpecializedNode is not null) NavigateToGraph(0);
+        RecordNavigation();
+        RaiseLayerChanged();
+    }
+
+    public LocalFieldScope LocalFieldScopeTree() =>
+        LocalFieldScopes.Build(_document.CreateSnapshot(), LiberaFx.Services.Settings.LocalizationService.Shared.Get("LocalField.RootScope"));
+
+    // The fields a GPU particle can read: its own scope's, then its ancestors'.
+    public IReadOnlyList<(LocalFieldScope Scope, LocalFieldEntry Field)> VisibleLocalFields(Guid particleId)
+    {
+        var snapshot = _document.CreateSnapshot();
+        var tree = LocalFieldScopes.Build(snapshot, LiberaFx.Services.Settings.LocalizationService.Shared.Get("LocalField.RootScope"));
+        return LocalFieldScopes.ScopeOf(tree, snapshot, particleId) is { } scope
+            ? scope.VisibleFields().Where(item => item.Field.Node.Id != particleId).ToArray() : [];
+    }
+
+    // Adds a Fluid 2D / Fluid 3D to a scope's graph as one undoable edit, then returns to the Local Field screen.
+    public GraphNodeViewModel? AddLocalFieldFluid(IReadOnlyList<Guid> scopePath, bool volume)
+    {
+        if (!ReferenceEquals(_document, this)) return _document.AddLocalFieldFluid(scopePath, volume);
+        if (IsReadOnly) return null;
+        if (scopePath.Count > 0) NavigateToNode(scopePath, Guid.Empty, frameSelection: false);
+        else if (_graphPath.Count > 0) NavigateToGraph(0);
+        var x = Nodes.Count == 0 ? 80 : Nodes.Max(node => node.X) + 260;
+        var y = Nodes.Count == 0 ? 80 : Nodes.Min(node => node.Y);
+        var node = volume ? LiberaFx.Services.Gpu.GpuParticleEditorService.CreateFluid3D(this, x, y)
+            : LiberaFx.Services.Gpu.GpuParticleEditorService.CreateFluid(this, x, y);
+        ShowLocalFieldOverview();
+        return node;
     }
 
     // Summaries shown on the overview cards.
@@ -150,6 +209,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(IsParticleTopologyGraph));
         OnPropertyChanged(nameof(IsLayerFlow));
         OnPropertyChanged(nameof(IsRootOverview));
+        OnPropertyChanged(nameof(IsLocalFieldOverview));
         OnPropertyChanged(nameof(WorldFieldCount));
         OnPropertyChanged(nameof(WorldTopologyCount));
         OnPropertyChanged(nameof(EffectNodeCount));

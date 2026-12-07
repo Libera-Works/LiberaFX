@@ -7,7 +7,6 @@
   "Layers.EffectDescription": "どう見せるか：パーティクル、レンダラー、Spawnable Group",
   "Layers.LocalField": "Local Field",
   "Layers.LocalFieldDescription": "このエフェクトの中だけの Field（フルイドなど）。Spawnable Group からは自分と親の Field が見える",
-  "Layers.LocalFieldSoon": "Local Field のグラフは今後のアップデートで追加します。今は Effect Graph の Fluid 2D / Fluid 3D ノードが Local Field を提供します。",
   "Layers.EditGraph": "グラフを編集",
   "Layers.FieldCount": "Field: {0}",
   "Layers.TopologyCount": "Topology: {0}",
@@ -80,5 +79,18 @@
   "Layers.FlowInput": "入力",
   "Layers.FlowOutput": "下のノードへドラッグしてつなぐ",
   "Layers.FlowThisParticle": "このパーティクル",
-  "Layers.FlowCannotConnect": "このノード同士はつなげません。"
+  "Layers.FlowCannotConnect": "このノード同士はつなげません。",
+  "LocalField.RootScope": "ルート",
+  "LocalField.RootKind": "エフェクトのルート",
+  "LocalField.GroupKind": "Spawnable Group",
+  "LocalField.AlsoSees": "上位も参照: {0}",
+  "LocalField.NoFields": "Field はまだありません。",
+  "LocalField.Fluid2D": "Fluid 2D",
+  "LocalField.Fluid3D": "Fluid 3D",
+  "LocalField.AddFluid2D": "+ Fluid 2D",
+  "LocalField.AddFluid3D": "+ Fluid 3D",
+  "LocalField.OpenField": "この流体の Fluid Flow を開く",
+  "LocalField.Hint": "このエフェクトが作る Field をスコープごとに並べます。スコープは自分の Field と、上位のスコープ（親からルートまで）の Field を使えます。兄弟や子の Field は使えません。GPU パーティクルは Local Field カードで読む Field を選びます。",
+  "LocalField.ParticleHint": "このパーティクルが読む Field です。チェックした出力を Sample Field で名前を指定して読みます。このスコープと上位のスコープの Field が並びます。",
+  "LocalField.NoneVisible": "ここから見える Field はありません。Local Field 画面（ファイルの最上位 › Local Field › グラフを編集）で Fluid 2D / Fluid 3D を追加してください。"
 }
