@@ -4,6 +4,7 @@
 #endif
 #include <cassert>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <vector>
 
