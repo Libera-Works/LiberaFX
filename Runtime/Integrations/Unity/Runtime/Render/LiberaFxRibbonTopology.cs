@@ -1,0 +1,182 @@
+using System;
+using System.Runtime.InteropServices;
+
+namespace LiberaFx.Unity
+{
+    // W3-2 / W4 (#82 W8-2): Ribbon Draw of a CPU particle system or of what a Field captured.
+    // The topology rule turns the live particles into strips natively (libra_ribbon_topology_*),
+    // as Unreal's and Godot's ribbon_adapter::Geometry do.
+    [Serializable] internal sealed class LiberaFxRibbonTopologyPayload
+    {
+        public string rule;
+        public int trailPoints, subdivisions;
+        public double maxAge, maxSegment, maxParticles, tailWidth, tailAlpha, minDistance;
+        public double[] center;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct LiberaFxRibbonTopologyDesc
+    {
+        public uint rule, trailPoints;
+        public double maxAge;
+        public float maxSegment;
+        public uint maxParticles;
+        public float tailWidth, tailAlpha, minDistance;
+        public uint subdivisions;
+        public float centerX, centerY, centerZ;
+    }
+
+    internal static class LiberaFxRibbonTopologyNative
+    {
+#if UNITY_IOS && !UNITY_EDITOR
+        private const string Library = "__Internal";
+#else
+        private const string Library = "liberafx_native";
+#endif
+        internal const uint MaxParticles = 65536;
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_ribbon_topology_create(ref LiberaFxRibbonTopologyDesc desc, out IntPtr topology);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern void libra_ribbon_topology_destroy(IntPtr topology);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_ribbon_topology_update(IntPtr topology, double time,
+            [In] NativeCpuParticleSnapshot[] particles, uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_ribbon_topology_generate(IntPtr topology, ref LiberaFxRibbonOptions options,
+            uint ribbonMode, float widthScale, [In] float[] tint, [Out] SpriteVertex[] vertices, uint vertexCapacity,
+            [Out] uint[] indices, uint indexCapacity, out LiberaFxRibbonCounts counts);
+    }
+
+    /// <summary>Owner-thread-only native topology of one Ribbon Draw.</summary>
+    internal sealed class LiberaFxRibbonTopology : IDisposable
+    {
+        private const int Page = 256;
+        private readonly LiberaFxRibbonTopologyDesc desc;
+        private readonly byte[] system;
+        private readonly int field;
+        private readonly float[] tint = new float[4];
+        private NativeCpuParticleSnapshot[] particles = new NativeCpuParticleSnapshot[Page];
+        private readonly NativeCpuParticleSnapshot[] page = new NativeCpuParticleSnapshot[Page];
+        private IntPtr handle;
+
+        internal LiberaFxRibbonTopology(LiberaFxRibbonTopologyDesc desc, byte[] system, int field)
+        {
+            this.desc = desc;
+            this.system = system;
+            this.field = field;
+            var result = LiberaFxRibbonTopologyNative.libra_ribbon_topology_create(ref desc, out handle);
+            if (result != NativeResult.Ok || handle == IntPtr.Zero)
+            {
+                throw new InvalidOperationException("Ribbon topology could not be created: " + result);
+            }
+        }
+
+        /// <summary>Parses the payload's topology; field is the Field index for sourceKind "field", otherwise -1.</summary>
+        internal static LiberaFxRibbonTopologyDesc Parse(LiberaFxRibbonTopologyPayload topology)
+        {
+            if (topology == null || (topology.rule != "chain" && topology.rule != "trail" && topology.rule != "radial") ||
+                topology.trailPoints < 0 || topology.trailPoints > 4096 || topology.subdivisions < 0 || topology.subdivisions > 4096 ||
+                topology.maxParticles < 1 || topology.maxParticles > LiberaFxRibbonTopologyNative.MaxParticles ||
+                Math.Floor(topology.maxParticles) != topology.maxParticles ||
+                (topology.center != null && topology.center.Length != 3))
+            {
+                throw new InvalidOperationException("Invalid Ribbon topology.");
+            }
+            var center = topology.center ?? new double[3];
+            return new LiberaFxRibbonTopologyDesc
+            {
+                rule = topology.rule == "trail" ? 1u : topology.rule == "radial" ? 2u : 0u,
+                trailPoints = (uint)topology.trailPoints, maxAge = Finite(topology.maxAge) == 0 ? 0 : topology.maxAge,
+                maxSegment = Finite(topology.maxSegment), maxParticles = (uint)topology.maxParticles,
+                tailWidth = Finite(topology.tailWidth), tailAlpha = Finite(topology.tailAlpha),
+                minDistance = Finite(topology.minDistance), subdivisions = (uint)topology.subdivisions,
+                centerX = Finite(center[0]), centerY = Finite(center[1]), centerZ = Finite(center[2])
+            };
+        }
+
+        /// <summary>Reads the live particles (or the Field's capture) and generates every strip; grows the buffers.</summary>
+        internal LiberaFxRibbonCounts Generate(NativeInstance.NativeSpawnableHostBase host, byte[] container, ulong instance,
+            double time, LiberaFxRibbonOptions options, uint ribbonMode, float width, UnityEngine.Vector4 color,
+            ref SpriteVertex[] vertices, ref uint[] indices)
+        {
+            if (handle == IntPtr.Zero)
+            {
+                throw new ObjectDisposedException(nameof(LiberaFxRibbonTopology));
+            }
+            // Read one past the limit so too many particles is an error, not a silent cut.
+            var limit = desc.maxParticles + 1u;
+            var count = 0u;
+            while (count < limit)
+            {
+                var want = (int)Math.Min(Page, limit - count);
+                // CpuParticleRead takes its capacity from the array length.
+                var buffer = field >= 0 || want == Page ? page : Slice(want);
+                var result = field >= 0
+                    ? host.CpuFieldRead(container, instance, (uint)field, count, buffer, 0, want, out var written)
+                    : host.CpuParticleRead(container, instance, system, count, buffer, null, out written);
+                if (result != NativeResult.Ok || written > want)
+                {
+                    throw new InvalidOperationException("Ribbon topology source read failed: " + result);
+                }
+                if (particles.Length < count + written)
+                {
+                    Array.Resize(ref particles, (int)Math.Max(particles.Length * 2, count + written));
+                }
+                Array.Copy(buffer, 0, particles, count, written);
+                count += written;
+                if (written < want)
+                {
+                    break;
+                }
+            }
+            var update = LiberaFxRibbonTopologyNative.libra_ribbon_topology_update(handle, time, particles, count);
+            if (update != NativeResult.Ok)
+            {
+                throw new InvalidOperationException("Ribbon topology update failed: " + update);
+            }
+            tint[0] = color.x;
+            tint[1] = color.y;
+            tint[2] = color.z;
+            tint[3] = color.w;
+            var generated = LiberaFxRibbonTopologyNative.libra_ribbon_topology_generate(handle, ref options, ribbonMode, width, tint,
+                vertices, (uint)vertices.Length, indices, (uint)indices.Length, out var counts);
+            if (generated == NativeResult.InsufficientWork)
+            {
+                if (vertices.Length < counts.vertices) vertices = new SpriteVertex[Math.Max(counts.vertices, (uint)vertices.Length * 2)];
+                if (indices.Length < counts.indices) indices = new uint[Math.Max(counts.indices, (uint)indices.Length * 2)];
+                generated = LiberaFxRibbonTopologyNative.libra_ribbon_topology_generate(handle, ref options, ribbonMode, width, tint,
+                    vertices, (uint)vertices.Length, indices, (uint)indices.Length, out counts);
+            }
+            if (generated != NativeResult.Ok)
+            {
+                throw new InvalidOperationException("Ribbon topology geometry failed: " + generated);
+            }
+            return counts;
+        }
+
+        private NativeCpuParticleSnapshot[] lastSlice = Array.Empty<NativeCpuParticleSnapshot>();
+        private NativeCpuParticleSnapshot[] Slice(int length)
+        {
+            if (lastSlice.Length != length) lastSlice = new NativeCpuParticleSnapshot[length];
+            return lastSlice;
+        }
+
+        private static float Finite(double value)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value) || Math.Abs(value) > float.MaxValue)
+            {
+                throw new InvalidOperationException("Ribbon topology contains a non-finite value.");
+            }
+            return (float)value;
+        }
+
+        public void Dispose()
+        {
+            if (handle != IntPtr.Zero)
+            {
+                LiberaFxRibbonTopologyNative.libra_ribbon_topology_destroy(handle);
+                handle = IntPtr.Zero;
+            }
+        }
+    }
+}

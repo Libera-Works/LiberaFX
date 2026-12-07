@@ -454,6 +454,8 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read_render(ulong host, byte* containerId, ulong instance,
             byte* systemId, uint first, NativeRenderParticle* particles, uint capacity, out uint written, double* custom, uint customStride);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_spawnable_host_cpu_field_read(ulong host, byte* containerId, ulong instance, uint field, uint first, NativeCpuParticleSnapshot* output, uint capacity, out uint written);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_world_field_gpu_data(ulong host, byte* containerId, ulong instance, uint* output, uint capacity, out uint words);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, NativeCpuParticleSnapshot* snapshots, NativeCpuParticleTiming* timings, uint capacity, out uint written);

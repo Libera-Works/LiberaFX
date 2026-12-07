@@ -455,6 +455,20 @@ namespace LiberaFx.Unity
                         return Native.libra_spawnable_host_scoped_cpu_particle_read(Alive,container,instance,system,first,
                             particles,clocks,(uint)snapshots.Length,out written);
                 }
+                // W4: what Field `field` (index in the scope's Field table) captured, in capture order.
+                internal NativeResult CpuFieldRead(byte[] containerId, ulong instance, uint field, uint first,
+                    NativeCpuParticleSnapshot[] snapshots, int offset, int capacity, out uint written)
+                {
+                    written = 0;
+                    var scope = containerId ?? CpuRootScopeContainer;
+                    if (scope.Length != 16 || snapshots == null || offset < 0 || capacity < 1 ||
+                        offset + capacity > snapshots.Length)
+                        return NativeResult.InvalidArgument;
+                    fixed (byte* container = scope)
+                    fixed (NativeCpuParticleSnapshot* particles = snapshots)
+                        return Native.libra_spawnable_host_cpu_field_read(Alive, container, instance, field, first,
+                            particles + offset, (uint)capacity, out written);
+                }
                 // W6-1: this scope's World Field bindings packed for GPU particles; grows words as needed.
                 internal NativeResult WorldFieldGpuData(byte[] containerId, ulong instance, ref uint[] words, out int count)
                 {

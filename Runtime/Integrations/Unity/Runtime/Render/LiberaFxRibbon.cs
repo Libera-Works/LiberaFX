@@ -9,9 +9,13 @@ namespace LiberaFx.Unity
     [Serializable] internal sealed class LiberaFxRibbonPayload
     {
         public int version;
-        public string sourceKind, sourceNodeId, facing, uvMode;
+        public string sourceKind, sourceNodeId, facing, uvMode, ribbonMode;
         public LiberaFxRibbonPointPayload[] points;
         public int capacity;
+        // W4: index in the effect's Field table (sourceKind "field").
+        public int field;
+        // W3-2: the topology rule (sourceKind "particles" or "field").
+        public LiberaFxRibbonTopologyPayload topology;
         public double maxAge, repeatLength;
         public double[] up;
     }
@@ -68,6 +72,11 @@ namespace LiberaFx.Unity
             [Out] SpriteVertex[] vertices, uint vertexCapacity, [Out] uint[] indices, uint indexCapacity,
             out LiberaFxRibbonCounts counts);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_ribbon_generate_ribbon(
+            [In] LiberaFxRibbonPoint[] points, uint pointCount, ref LiberaFxRibbonOptions options, uint ribbonMode,
+            [Out] SpriteVertex[] vertices, uint vertexCapacity, [Out] uint[] indices, uint indexCapacity,
+            out LiberaFxRibbonCounts counts);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_ribbon_history_update(ref LiberaFxRibbonHistory history,
             [In, Out] LiberaFxRibbonTimedPoint[] storage, uint capacity, double time, double maxAge,
             ref LiberaFxRibbonPoint point);
@@ -89,6 +98,11 @@ namespace LiberaFx.Unity
         internal string textureProperty;
         internal Camera camera;
         internal string historySignature;
+        internal bool particles;
+        internal int field = -1;
+        internal uint ribbonMode;
+        internal byte[] sourceBytes;
+        internal LiberaFxRibbonTopologyDesc topology;
         internal string proceduralTexture;
         internal string proceduralMaterial;
         internal bool useProceduralShader;
@@ -138,7 +152,9 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Invalid Ribbon default material texture property.");
             }
             var history = plane.sourceKind == "history";
-            if ((!history && plane.sourceKind != "list") ||
+            var particles = plane.sourceKind == "particles" || plane.sourceKind == "field";
+            if ((!history && !particles && plane.sourceKind != "list") ||
+                (plane.ribbonMode != null && plane.ribbonMode != "" && plane.ribbonMode != "single" && plane.ribbonMode != "cross") ||
                 (plane.facing != "camera" && plane.facing != "fixedUp") ||
                 (plane.uvMode != "stretch" && plane.uvMode != "repeat") ||
                 (plane.facing == "camera" && !camera) || Finite(plane.repeatLength) <= 0)
@@ -151,7 +167,12 @@ namespace LiberaFx.Unity
             {
                 throw new InvalidOperationException("Invalid Ribbon history settings.");
             }
-            if (!history && (plane.points == null || plane.points.Length < 2 || plane.points.Length > 64 ||
+            if (particles && (plane.capacity != 0 || plane.maxAge != 0 || (plane.points != null && plane.points.Length != 0) ||
+                (plane.sourceKind == "field" && (plane.field < 0 || plane.field > 255))))
+            {
+                throw new InvalidOperationException("Invalid Ribbon particle or Field source.");
+            }
+            if (!history && !particles && (plane.points == null || plane.points.Length < 2 || plane.points.Length > 64 ||
                 plane.capacity != 0 || plane.maxAge != 0))
             {
                 throw new InvalidOperationException("Invalid Ribbon point list.");
@@ -165,7 +186,12 @@ namespace LiberaFx.Unity
                 useProceduralShader = useProceduralShader,
                 textureParameters = textureParameters ?? Array.Empty<LiberaFxPreparedTextureParameter>(),
                 materialParameterPropertyNames = materialParameterPropertyNames ?? Array.Empty<string>(),
-                points = new LiberaFxRibbonPoint[history ? 0 : plane.points.Length],
+                points = new LiberaFxRibbonPoint[history || particles ? 0 : plane.points.Length],
+                particles = particles,
+                field = plane.sourceKind == "field" ? plane.field : -1,
+                ribbonMode = plane.ribbonMode == "cross" ? 1u : 0u,
+                sourceBytes = new NativeSignal(plane.sourceNodeId).Id,
+                topology = particles ? LiberaFxRibbonTopology.Parse(plane.topology) : default,
                 byId = new Dictionary<string, LiberaFxRenderInputPayload>(StringComparer.Ordinal)
             };
             for (var index = 0; index < prepared.points.Length; index++)
@@ -231,6 +257,10 @@ namespace LiberaFx.Unity
             if (prepared.byId["width"].defaults[0] < 0)
             {
                 throw new InvalidOperationException("Ribbon default width multiplier is negative.");
+            }
+            if (particles)
+            {
+                return prepared;
             }
             if (history)
             {
@@ -378,8 +408,9 @@ namespace LiberaFx.Unity
         private readonly LiberaFxRenderSubmission submission;
         private readonly LiberaFxRenderStatisticsCounter statistics;
         private readonly LiberaFxRibbonPoint[] points;
-        private readonly SpriteVertex[] nativeVertices;
-        private readonly uint[] nativeIndices;
+        private SpriteVertex[] nativeVertices;
+        private uint[] nativeIndices;
+        private readonly LiberaFxRibbonTopology topology;
         private readonly List<Vector3> vertices = new List<Vector3>();
         private readonly List<Vector2> uv = new List<Vector2>();
         private readonly List<Color> colors = new List<Color>();
@@ -404,7 +435,8 @@ namespace LiberaFx.Unity
             this.parent = parent;
             this.statistics = statistics;
             ownerThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
-            var capacity = definition.payload.sourceKind == "history" ? definition.payload.capacity : definition.points.Length;
+            // Particle and Field topologies produce a varying strip count: start small, grow in Update.
+            var capacity = definition.particles ? 128 : definition.payload.sourceKind == "history" ? definition.payload.capacity : definition.points.Length;
             points = new LiberaFxRibbonPoint[capacity];
             nativeVertices = new SpriteVertex[capacity * 2];
             nativeIndices = new uint[(capacity - 1) * 6];
@@ -500,6 +532,18 @@ namespace LiberaFx.Unity
             }
             mesh = createdMesh;
             ownedMaterial = createdMaterial;
+            if (definition.particles)
+            {
+                try
+                {
+                    topology = new LiberaFxRibbonTopology(definition.topology, definition.sourceBytes, definition.field);
+                }
+                catch
+                {
+                    Dispose();
+                    throw;
+                }
+            }
         }
 
         internal void Update(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
@@ -511,7 +555,11 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Invalid Ribbon renderer state or time.");
             }
             var count = 0u;
-            if (definition.payload.sourceKind == "history")
+            if (definition.particles)
+            {
+                // Inputs are only width and tint (and material parameters).
+            }
+            else if (definition.payload.sourceKind == "history")
             {
                 var p = Read(host, root, container, instance, "position");
                 var w = Read(host, root, container, instance, "pointWidth").x;
@@ -559,7 +607,7 @@ namespace LiberaFx.Unity
             {
                 throw new InvalidOperationException("Ribbon width multiplier is negative.");
             }
-            for (var index = 0; index < count; index++)
+            for (var index = 0; index < count && !definition.particles; index++)
             {
                 points[index].width = Checked(points[index].width * (double)width);
                 points[index].r = Checked(points[index].r * (double)tint.x);
@@ -590,12 +638,30 @@ namespace LiberaFx.Unity
                 cameraY = Checked(camera.y), cameraZ = Checked(camera.z),
                 repeatLength = Checked(definition.payload.repeatLength)
             };
-            var result = LiberaFxRibbonNative.libra_ribbon_generate(points, count, ref options,
-                nativeVertices, (uint)nativeVertices.Length, nativeIndices, (uint)nativeIndices.Length,
-                out var counts);
-            if (result != NativeResult.Ok)
+            LiberaFxRibbonCounts counts;
+            if (definition.particles)
             {
-                throw new InvalidOperationException("Ribbon geometry failed: " + result);
+                counts = topology.Generate(host, root ? null : container, root ? 0 : instance, time, options,
+                    definition.ribbonMode, width, tint, ref nativeVertices, ref nativeIndices);
+            }
+            else
+            {
+                var result = LiberaFxRibbonNative.libra_ribbon_generate_ribbon(points, count, ref options, definition.ribbonMode,
+                    nativeVertices, (uint)nativeVertices.Length, nativeIndices, (uint)nativeIndices.Length,
+                    out counts);
+                if (result == NativeResult.InsufficientWork)
+                {
+                    // A cross ribbon needs two strips.
+                    nativeVertices = new SpriteVertex[counts.vertices];
+                    nativeIndices = new uint[counts.indices];
+                    result = LiberaFxRibbonNative.libra_ribbon_generate_ribbon(points, count, ref options, definition.ribbonMode,
+                        nativeVertices, (uint)nativeVertices.Length, nativeIndices, (uint)nativeIndices.Length,
+                        out counts);
+                }
+                if (result != NativeResult.Ok)
+                {
+                    throw new InvalidOperationException("Ribbon geometry failed: " + result);
+                }
             }
             if (counts.vertices == 0 || counts.indices == 0)
             {
@@ -699,7 +765,8 @@ namespace LiberaFx.Unity
                 return;
             }
             disposed = true;
-            submission.Dispose();
+            topology?.Dispose();
+            submission?.Dispose();
             DestroyOwned(mesh);
             DestroyOwned(ownedMaterial);
         }
