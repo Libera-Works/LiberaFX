@@ -846,6 +846,30 @@ R"LFX(            influence = saturate(1.0 - best / radius);
             }
         }
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+            float lingerCell = LiberaWorldFieldFloat(block + 3u);
+            ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+                int(LiberaWorldFieldWord(block + 6u)));
+            vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+            if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+            {
+                ivec3 i0 = ivec3(floor(u));
+                vec3 f = u - vec3(i0);
+                for (uint corner = 0u; corner < 8u; ++corner)
+                {
+                    ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+                    vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                        (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+                    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+                    uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+                    worldForce += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+                }
+            }
+        }
     }
     else if (kind == 4u)
     {
@@ -971,7 +995,8 @@ uvec4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
 
 void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uvec4 bits, uint particle, uint type)
 {
-    if (slot >= 12u)
+)LFX"
+R"LFX(    if (slot >= 12u)
     {
         uint base = particle * LiberaGpuCustomCount() + slot - 12u;
        for (uint c = 0u; c < LiberaGpuWidth(type); ++c)
@@ -1006,8 +1031,7 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 6u: return textureLod(_FlowMap6,uv,float(0.0));
         case 7u: return textureLod(_FlowMap7,uv,float(0.0));
         case 8u: return textureLod(_FlowMap8,uv,float(0.0));
-)LFX"
-R"LFX(        case 9u: return textureLod(_FlowMap9,uv,float(0.0));
+        case 9u: return textureLod(_FlowMap9,uv,float(0.0));
         case 10u: return textureLod(_FlowMap10,uv,float(0.0));
         case 11u: return textureLod(_FlowMap11,uv,float(0.0));
         case 12u: return textureLod(_FlowMap12,uv,float(0.0));
@@ -1195,7 +1219,8 @@ LiberaSceneHit LiberaGpuSceneDepth(uint aux, vec3 effectPosition)
     vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
     vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
     if (!(center.z > 1e-4)) return hit;
-    // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
+)LFX"
+R"LFX(    // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
     vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
     vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
     vec3 up = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(0.0, texel.y));
@@ -1219,8 +1244,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint aux, vec3 effectPosition)
 // Op 55: integer.x = 1 inside, 2 distance, 4 normal, 7 surface point; immediate.x = thickness.
 uvec4 LiberaGpuSceneDepthRead(uint aux, uint selector, float thickness, vec3 effectPosition)
 {
-)LFX"
-R"LFX(    LiberaSceneHit hit = LiberaGpuSceneDepth(aux, effectPosition);
+    LiberaSceneHit hit = LiberaGpuSceneDepth(aux, effectPosition);
     if (selector == 1u) return asuint(vec4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
     if (selector == 2u) return asuint(vec4(hit.distance, 0.0, 0.0, 0.0));
     if (selector == 4u) return asuint(vec4(hit.normal, 0.0));

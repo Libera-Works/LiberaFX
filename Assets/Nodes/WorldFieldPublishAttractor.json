@@ -91,6 +91,12 @@
       "name": "Also push engine physics",
       "type": "bool",
       "defaultValue": false
+    },
+    {
+      "id": "linger",
+      "name": "Linger (seconds the push stays in the air after it passes; 0 off)",
+      "type": "float",
+      "defaultValue": 0
     }
   ]
 }

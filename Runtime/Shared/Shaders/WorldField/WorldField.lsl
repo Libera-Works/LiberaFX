@@ -240,6 +240,30 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
             }
         }
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
+        uint block = LiberaWorldFieldWord(d + 20u LIBERA_CONTEXT_ARGS);
+        if (block != 0u)
+        {
+            float3 lingerOrigin = LiberaWorldFieldFloat3(block LIBERA_CONTEXT_ARGS);
+            float lingerCell = LiberaWorldFieldFloat(block + 3u LIBERA_CONTEXT_ARGS);
+            int3 lingerDims = int3(int(LiberaWorldFieldWord(block + 4u LIBERA_CONTEXT_ARGS)), int(LiberaWorldFieldWord(block + 5u LIBERA_CONTEXT_ARGS)),
+                int(LiberaWorldFieldWord(block + 6u LIBERA_CONTEXT_ARGS)));
+            float3 u = (p - lingerOrigin) / lingerCell - 0.5;
+            if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+            {
+                int3 i0 = int3(floor(u));
+                float3 f = u - float3(i0);
+                LIBERA_UNROLL for (uint corner = 0u; corner < 8u; ++corner)
+                {
+                    int3 c = i0 + int3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+                    float3 w3 = float3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                        (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+                    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+                    uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+                    worldForce += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u LIBERA_CONTEXT_ARGS) * (w3.x * w3.y * w3.z);
+                }
+            }
+        }
     }
     else if (kind == 4u)
     {

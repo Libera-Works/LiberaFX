@@ -216,7 +216,9 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                     field.extent[1] < 0 || field.extent[2] < 0 || !reader.u8(forceMode) || forceMode > 2 ||
                     !finite3(field.direction) || !reader.u8(timeShape) || timeShape > 2 || !reader.number(field.duration) ||
                     !std::isfinite(field.duration) || field.duration < 0 || field.duration > 1e6 || !reader.u8(combine) ||
-                    combine > 2 || !reader.u8(physics) || physics > 1)
+                    combine > 2 || !reader.u8(physics) || physics > 1 || !reader.number(field.linger) ||
+                    !std::isfinite(field.linger) || field.linger < 0 || field.linger > 1e6 ||
+                    (field.linger > 0 && field.kind != world_field::Kind::PublishAttractor))
                     return Result::InvalidBinary;
                 field.publishShape = static_cast<world_field::PublishShape>(publishShape);
                 field.forceMode = static_cast<world_field::ForceMode>(forceMode);

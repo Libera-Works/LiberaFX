@@ -114,6 +114,9 @@ struct Definition final
     double duration = 1;
     Combine combine = Combine::Add;
     bool physics = false;
+    // Publish: seconds the push stays in the world's shared wind grid after it
+    // passes (lingering wind, §4.6); 0 = off.
+    double linger = 0;
 };
 
 // Strength factor of a published Field at effect time `time` (0 when it is gone).
@@ -150,6 +153,7 @@ struct Attractor final
     std::array<double, 3> extent{};
     ForceMode forceMode = ForceMode::Attract;
     std::array<double, 3> direction{1, 0, 0};
+    double linger = 0;
 };
 
 // A shape the engine registered (W7a), in world space. axes are unit vectors.
@@ -197,6 +201,12 @@ struct Binding final
     field::PolylineIndex polyline;
     // CollectFields.
     std::vector<Attractor> attractors;
+    // CollectFields: the lingering wind of the matching tags as a dense block
+    // (cell centers at origin + (i + 0.5) * cell), added to Force by trilinear lookup.
+    std::array<double, 3> lingerOrigin{};
+    double lingerCell = 1;
+    std::array<std::int64_t, 3> lingerDims{};
+    std::vector<float> linger; // xyz per cell, x fastest
     // CollectExternal.
     std::vector<External> externals;
     double strength = 1;
@@ -279,7 +289,8 @@ struct Sample final
 //     4 count (points / segments / attractors), 5 data offset,
 //     6 cell-start offset, 7 cell-item offset, 8..10 grid origin, 11 cell size,
 //     12..14 cell counts, 15 total ribbon length, 16 capture offset, 17 time,
-//     18 combine, 19 strength.
+//     18 combine, 19 strength, 20 lingering wind block offset (0 none):
+//     origin.xyz, cell, dims.xyz (words), 0, then 4 floats per cell (xyz, 0).
 //   Data: points 4 floats (xyz, 0); segments 8 floats (a.xyz, start length,
 //   b.xyz, 0); attractors 24 floats (xyz, radius, axis0.xyz, strength,
 //   axis1.xyz, shape, axis2.xyz, force mode, extent.xyz, 0, direction.xyz, 0
@@ -293,6 +304,60 @@ void pack(const View &view, std::vector<std::uint32_t> &out);
 // Samples at a position in the consumer's effect space. Directions, points and
 // forces are returned in the same effect space.
 Sample sample(const View &view, std::size_t definition, const double effectPosition[3]) noexcept;
+
+// The world's shared wind grid (§4.6 "lingering wind"): published Fields with
+// Linger write their push into coarse cells; a cell keeps it and fades with the
+// writer's linger time, spreading to its neighbours. Kept across frames by the
+// EffectWorld; only exists where something wrote.
+class LingerGrid final
+{
+  public:
+    explicit LingerGrid(double cell = 1) : cell_(cell) {}
+    double cell() const noexcept { return cell_; }
+    std::size_t size() const noexcept { return cells_.size(); }
+    void clear() noexcept { cells_.clear(); }
+    // Fades and spreads every cell over dt seconds.
+    void step(double dt);
+    // Steers the cells within a published Field's reach toward its push within about
+    // 0.1 s (at most kMaxDeposit cells per Field); a held cell does not fade, so a
+    // steady Field leaves its push.
+    void deposit(const Attractor &attractor, const std::vector<std::string> &tags, double dt);
+    // The summed lingering push of the cells whose tags match, as a dense block.
+    void block(QueryMode mode, const std::vector<std::string> &query, Binding &binding) const;
+    // Trilinear lookup of the matching cells' push at a world position.
+    void sample(QueryMode mode, const std::vector<std::string> &query, const double p[3], double out[3]) const;
+    static constexpr std::size_t kMaxDeposit = 32768, kMaxBlock = 65536;
+
+  private:
+    struct Key final
+    {
+        std::uint32_t tags = 0;
+        std::int32_t x = 0, y = 0, z = 0;
+        bool operator==(const Key &other) const noexcept
+        {
+            return tags == other.tags && x == other.x && y == other.y && z == other.z;
+        }
+    };
+    struct KeyHash final
+    {
+        std::size_t operator()(const Key &key) const noexcept
+        {
+            auto h = std::hash<std::uint64_t>{}((std::uint64_t(std::uint32_t(key.x)) << 32) ^ std::uint32_t(key.y));
+            h ^= std::hash<std::uint64_t>{}((std::uint64_t(key.tags) << 32) ^ std::uint32_t(key.z)) + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2);
+            return h;
+        }
+    };
+    struct Cell final
+    {
+        double v[3]{};
+        double tau = 0;
+        bool held = false; // written last frame: it spreads but does not fade
+    };
+    std::uint32_t intern(const std::vector<std::string> &tags);
+    double cell_ = 1;
+    std::vector<std::vector<std::string>> tagSets_;
+    std::unordered_map<Key, Cell, KeyHash> cells_;
+};
 
 class Frame final
 {
@@ -315,6 +380,9 @@ class Frame final
     // queries between frames; Libera Field Receiver). World space.
     Sample query(QueryMode mode, const std::vector<std::string> &tags, Combine combine, const double worldPosition[3]) const;
     const std::vector<PhysicsEvent> &physicsEvents() const noexcept { return physics_; }
+    // After every capture, before binding: the lingering wind steps dt and takes this
+    // frame's writes; bindings and queries then read it. Null = no lingering wind.
+    void settle(LingerGrid *grid, double dt);
 
   private:
     struct Consumer final
@@ -328,6 +396,7 @@ class Frame final
     std::vector<PhysicsEvent> physics_;
     // Published tags are copied: the engine may query after an instance is gone.
     std::deque<std::vector<std::string>> tagStore_;
+    LingerGrid *linger_ = nullptr;
     std::unordered_map<const void *, Consumer> consumers_;
 };
 } // namespace liberafx::world_field

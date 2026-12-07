@@ -30,6 +30,8 @@ internal static partial class WorldFieldTests
         Expect(() => WorldFieldTable.Extract(WithPublish(("coreShape", 2))), "Shape must be 0 (sphere) or 1 (box)");
         Expect(() => WorldFieldTable.Extract(WithPublish(("forceMode", 1), ("direction", new[] { 0d, 0, 0 }))), "Direction must not be zero");
         Expect(() => WorldFieldTable.Extract(WithPublish(("timeShape", 2), ("duration", 0d))), "Duration must be more than 0");
+        Require(WorldFieldTable.Extract(WithPublish(("linger", 1.5))).Fields.Single().Linger == 1.5, "Publish Field reads Linger.");
+        Expect(() => WorldFieldTable.Extract(WithPublish(("linger", -1d))), "Linger must be 0 to 1000000 seconds");
         Expect(() => WorldFieldTable.Extract(WithField(new GraphSnapshot([], []), Field("WorldFieldCollectFields", "W", ["Libera.Wind"], ("combine", 3d)))),
             "Combine must be 0 (add), 1 (strongest) or 2 (weakest)");
         Expect(() => WorldFieldTable.Extract(WithField(new GraphSnapshot([], []), Field("WorldFieldCollectExternal", "S", []))), "choose at least one tag");

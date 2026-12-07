@@ -206,6 +206,60 @@ void externals()
     assert(asFloat(words[e[5]]) == 5 && asFloat(words[e[5] + 3]) == 0 && asFloat(words[e[5] + 7]) == 1 &&
            asFloat(words[e[5] + 18]) == 4);
 }
+void linger()
+{
+    // A wind box (half size 1, reach 1) blowing +x at 2 with Linger 0.5 s, on a 1 m grid.
+    auto wind = publish();
+    wind.publishShape = wf::PublishShape::Box;
+    wind.extent = {1, 1, 1};
+    wind.radius = 1;
+    wind.strength = 2;
+    wind.forceMode = wf::ForceMode::Direction;
+    wind.direction = {1, 0, 0};
+    wind.linger = 0.5;
+    auto grid = wf::LingerGrid{1.0};
+    auto frame = wf::Frame{};
+    const double at[3] = {0.5, 0.5, 0.5};
+    // Blow for 3 s at 60 fps: the cells settle on the push itself.
+    for (auto step = 0; step < 180; ++step)
+    {
+        frame.clear();
+        frame.addAttractor(1, wind, wf::kIdentity, step / 60.0);
+        frame.settle(&grid, 1.0 / 60);
+    }
+    auto s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, at);
+    assert(grid.size() > 0 && s.count == 1 && s.force[0] > 3.5 && s.force[0] < 4.05); // the Field (2) plus the lingering push (~2)
+    // The writer is gone: the push stays and fades with Linger (0.5 s).
+    frame.clear();
+    frame.settle(&grid, 1.0 / 60);
+    s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, at);
+    const auto first = s.force[0];
+    assert(s.count == 0 && first > 1.5 && first < 2.05 && std::abs(s.force[1]) < 0.1);
+    for (auto step = 0; step < 30; ++step)
+    {
+        frame.clear();
+        frame.settle(&grid, 1.0 / 60);
+    }
+    s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, at);
+    assert(s.force[0] > 0.3 && s.force[0] < first * 0.5); // half a second later: faded (e^-1) and spread out
+    // Other tags do not feel it; readers see it in their binding (and the GPU block).
+    assert(frame.query(wf::QueryMode::Any, std::vector<std::string>{"Libera.Fire"}, wf::Combine::Add, at).force[0] == 0);
+    auto definitions = std::vector<wf::Definition>{reader(wf::Kind::CollectFields, kWind)};
+    const auto *view = frame.bind(&frame, 1, definitions, wf::kIdentity);
+    const auto read = wf::sample(*view, 0, at);
+    assert(std::abs(read.force[0] - s.force[0]) < 1e-5 && read.count == 0);
+    auto words = std::vector<std::uint32_t>{};
+    wf::pack(*view, words);
+    const auto *f = &words[wf::kPackHeaderWords];
+    assert(f[20] != 0 && asFloat(words[f[20] + 3]) == 1 && words[f[20] + 4] >= 3);
+    // Long after, it is gone.
+    for (auto step = 0; step < 600; ++step)
+    {
+        frame.clear();
+        frame.settle(&grid, 1.0 / 60);
+    }
+    assert(grid.size() == 0);
+}
 } // namespace
 
 int main()
@@ -215,5 +269,6 @@ int main()
     combine();
     physics();
     externals();
+    linger();
     return 0;
 }

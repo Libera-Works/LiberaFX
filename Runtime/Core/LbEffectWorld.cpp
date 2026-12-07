@@ -41,6 +41,8 @@ struct EffectWorld::Impl final
         world_field::External shape;
     };
     std::map<std::uint64_t, ExternalEntry> externals;
+    // §4.6: the shared wind grid that published Fields with Linger write into.
+    world_field::LingerGrid linger{1.0};
     ~Impl()
     {
         {
@@ -216,6 +218,10 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         impl.fieldFrame.clear();
         for (const auto &[id, entry] : impl.externals) impl.fieldFrame.addExternal(entry.tags, entry.shape);
         for (auto i = std::size_t{}; i < count; ++i) frames[i].host->captureWorldFields(impl.fieldFrame);
+        auto delta = 0.0;
+        for (auto i = std::size_t{}; i < count; ++i)
+            if (std::isfinite(frames[i].delta)) delta = std::max(delta, frames[i].delta);
+        impl.fieldFrame.settle(&impl.linger, delta);
         for (auto i = std::size_t{}; i < count; ++i) frames[i].host->bindWorldFields(&impl.fieldFrame);
     }
     catch (const std::bad_alloc &)

@@ -29,6 +29,8 @@ public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, Libe
     public double Duration { get; init; } = 1;
     public WorldFieldCombine Combine { get; init; }
     public bool Physics { get; init; }
+    // Seconds the push stays in the world's shared wind grid (lingering wind); 0 = off.
+    public double Linger { get; init; }
 }
 
 // How collected particles are read: separate points, or ribbons joining
@@ -132,6 +134,8 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             var timeShape = publish ? Choice(node, "timeShape", 2, name, "Time must be 0 (always), 1 (burst) or 2 (fade)") : 0;
             var duration = timeShape != 0 ? Number(node, "duration", 1) : 1;
             if (!(duration > 0) || duration > 1e6) throw new InvalidDataException($"Field '{name}' Duration must be more than 0 seconds.");
+            var linger = publish ? Number(node, "linger", 0) : 0;
+            if (!double.IsFinite(linger) || linger is < 0 or > 1e6) throw new InvalidDataException($"Field '{name}' Linger must be 0 to 1000000 seconds.");
             var combine = kind is WorldFieldKind.CollectFields or WorldFieldKind.CollectExternal
                 ? Choice(node, "combine", 2, name, "Combine must be 0 (add), 1 (strongest) or 2 (weakest)") : 0;
             fields.Add(new WorldFieldDefinition(name, kind, (LiberaTagQueryMode)mode,
@@ -141,7 +145,7 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             {
                 PublishShape = (WorldFieldPublishShape)publishShape, Extent = extent, ForceMode = (WorldFieldForceMode)forceMode,
                 Direction = direction, TimeShape = (WorldFieldTimeShape)timeShape, Duration = duration,
-                Combine = (WorldFieldCombine)combine, Physics = publish && Bool(node, "physics", false)
+                Combine = (WorldFieldCombine)combine, Physics = publish && Bool(node, "physics", false), Linger = linger
             });
         }
         if (fields.Count > 256) throw new InvalidDataException("An effect has at most 256 Fields.");
@@ -198,6 +202,7 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             writer.Write(field.Duration);
             writer.Write((byte)field.Combine);
             writer.Write(field.Physics ? (byte)1 : (byte)0);
+            writer.Write(field.Linger);
         }
     }
 

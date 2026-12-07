@@ -1,4 +1,5 @@
 #include "LbWorldField.h"
+#include "LbWorldFieldInternal.h"
 #include "liberafx/math/LbMatrixMath.h"
 
 #include <algorithm>
@@ -55,6 +56,7 @@ void Frame::clear() noexcept
     externals_.clear();
     physics_.clear();
     tagStore_.clear();
+    linger_ = nullptr;
     consumers_.clear();
 }
 
@@ -95,6 +97,7 @@ void Frame::addAttractor(std::uintptr_t instance, const Definition &definition, 
     transformPoint(world, definition.offset.data(), attractor.position.data());
     attractor.shape = definition.publishShape;
     attractor.forceMode = definition.forceMode;
+    attractor.linger = definition.linger;
     for (auto axis = 0; axis < 3; ++axis)
     {
         const double unit[3] = {axis == 0 ? 1.0 : 0.0, axis == 1 ? 1.0 : 0.0, axis == 2 ? 1.0 : 0.0};
@@ -402,6 +405,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
                 }
                 binding.attractors.push_back(attractor);
             }
+            if (linger_ && linger_->size() != 0) linger_->block(definition.mode, definition.queryTags, binding);
         }
         else if (definition.kind == Kind::CollectExternal)
         {
@@ -526,6 +530,17 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
                     float(a.direction[0]), float(a.direction[1]), float(a.direction[2]), 0.0f});
             out[base + 4] = static_cast<std::uint32_t>(binding.attractors.size());
             out[base + 5] = append(attractors);
+            if (!binding.linger.empty())
+            {
+                auto block = std::vector<float>{float(binding.lingerOrigin[0]), float(binding.lingerOrigin[1]),
+                                                float(binding.lingerOrigin[2]), float(binding.lingerCell)};
+                const auto offset = append(block);
+                for (auto axis = 0; axis < 3; ++axis) out.push_back(static_cast<std::uint32_t>(binding.lingerDims[axis]));
+                out.push_back(0);
+                for (std::size_t i = 0; i + 2 < binding.linger.size(); i += 3)
+                    out.insert(out.end(), {bits(binding.linger[i]), bits(binding.linger[i + 1]), bits(binding.linger[i + 2]), 0u});
+                out[base + 20] = offset;
+            }
         }
         else if (binding.kind == Kind::CollectExternal)
         {
@@ -542,7 +557,7 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
     }
 }
 
-namespace
+namespace detail
 {
 // Combines one contribution (weight, force) into the result by the reader's rule.
 struct Combiner final
@@ -656,7 +671,49 @@ void sampleExternals(const Binding &binding, const double p[3], Sample &result, 
         result.inside = best <= 0 ? 1 : 0;
     }
 }
-} // namespace
+// Trilinear lookup of a binding's lingering wind block at world position p, added to out.
+void lingerLookup(const Binding &binding, const double p[3], double out[3]) noexcept
+{
+    if (binding.linger.empty()) return;
+    double u[3];
+    std::int64_t i0[3];
+    for (auto axis = 0; axis < 3; ++axis)
+    {
+        u[axis] = (p[axis] - binding.lingerOrigin[axis]) / binding.lingerCell - 0.5;
+        if (!(u[axis] > -1) || !(u[axis] < static_cast<double>(binding.lingerDims[axis]))) return;
+        i0[axis] = static_cast<std::int64_t>(std::floor(u[axis]));
+        u[axis] -= static_cast<double>(i0[axis]);
+    }
+    for (auto corner = 0; corner < 8; ++corner)
+    {
+        std::int64_t c[3];
+        auto weight = 1.0;
+        auto valid = true;
+        for (auto axis = 0; axis < 3; ++axis)
+        {
+            const auto high = (corner >> axis) & 1;
+            c[axis] = i0[axis] + high;
+            weight *= high ? u[axis] : 1.0 - u[axis];
+            valid = valid && c[axis] >= 0 && c[axis] < binding.lingerDims[axis];
+        }
+        if (!valid || weight == 0) continue;
+        const auto index = static_cast<std::size_t>((c[2] * binding.lingerDims[1] + c[1]) * binding.lingerDims[0] + c[0]) * 3;
+        for (auto k = 0; k < 3; ++k) out[k] += binding.linger[index + k] * weight;
+    }
+}
+} // namespace detail
+using detail::lingerLookup;
+using detail::sampleAttractors;
+using detail::sampleExternals;
+
+void Frame::settle(LingerGrid *grid, double dt)
+{
+    linger_ = grid;
+    if (!grid) return;
+    grid->step(dt);
+    for (const auto &attractor : attractors_)
+        if (attractor.linger > 0) grid->deposit(attractor, *attractor.tags, dt);
+}
 
 Sample Frame::query(QueryMode mode, const std::vector<std::string> &tags, Combine combine, const double worldPosition[3]) const
 {
@@ -666,6 +723,7 @@ Sample Frame::query(QueryMode mode, const std::vector<std::string> &tags, Combin
     auto result = Sample{};
     double nearest[3] = {worldPosition[0], worldPosition[1], worldPosition[2]};
     sampleAttractors(matched, combine, worldPosition, result, result.direction, result.force, nearest);
+    if (linger_ && linger_->size() != 0) linger_->sample(mode, tags, worldPosition, result.force);
     normalize(result.direction);
     for (auto k = 0; k < 3; ++k) result.nearest[k] = nearest[k];
     return result;
@@ -767,7 +825,10 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
         }
     }
     else if (binding.kind == Kind::CollectFields)
+    {
         sampleAttractors(binding.attractors, binding.combine, p, result, worldDirection, worldForce, worldNearest);
+        lingerLookup(binding, p, worldForce);
+    }
     else if (binding.kind == Kind::CollectExternal)
     {
         double worldVelocity[3]{};
