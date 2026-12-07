@@ -62,6 +62,16 @@
           "ja": "Fluid2D：煙・水・炎"
         },
         {
+          "path": "fluid-3d.html",
+          "en": "Fluid 3D: smoke, fire, water",
+          "ja": "Fluid 3D：煙・炎・水"
+        },
+        {
+          "path": "local-field.html",
+          "en": "Local Field",
+          "ja": "Local Field"
+        },
+        {
           "path": "procedural-resources.html",
           "en": "Procedural resources",
           "ja": "プロシージャル素材"
