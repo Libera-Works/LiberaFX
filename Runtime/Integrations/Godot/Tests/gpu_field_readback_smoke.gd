@@ -1,0 +1,81 @@
+extends SceneTree
+
+# GPU particles as World Field sources (#82 W8-5) in Godot: a GPU-only effect tagged Ki.Spark at
+# x = 2 keeps four GPU particles at its origin; the Crystal (CPU, origin) collects Ki within 4.5.
+# The GPU reduces its particles to coarse cells and downloads the table asynchronously, so a few
+# frames later the Crystal counts one point about 2 away. Same expectations as Unreal's
+# Libra.Runtime.GpuFieldReadback. Fixtures: dotnet run --project Tests -- --world-field-fixtures
+# <dir>; copy crystal-plain.lfxp, gpu-ki.lfxp and gpu-field.txt next to this script.
+# Requires LIBERAFX_GODOT_TEST_HOOKS.
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	const EXTENSION = "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
+				"Extension library loaded"):
+			return
+	var lines := FileAccess.get_file_as_string("res://gpu-field.txt").strip_edges().split("\n")
+	if not check(lines.size() == 2, "Two GPU Field fixtures"):
+		return
+	var players: Array = []
+	var crystal_system := ""
+	for i in 2:
+		var parts := lines[i].strip_edges().split(" ", false)
+		var bytes := FileAccess.get_file_as_bytes("res://" + parts[1])
+		if not check(parts.size() == 3 and not bytes.is_empty(), "Fixture " + parts[0] + " exists"):
+			return
+		if i == 0:
+			crystal_system = parts[2]
+		# Root GPU particles need a manually ended root, as on Unreal.
+		bytes[24] = 0
+		var holder := Node3D.new()
+		holder.position = Vector3(2.0 * i, 0, 0)
+		root.add_child(holder)
+		var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+		holder.add_child(player)
+		if not check(player.play_package(bytes) == 0, "Play " + parts[0] + ": " + player.get_gpu_error()):
+			return
+		players.append(player)
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.position = Vector3(1, 0, 10)
+	camera.make_current()
+	var seen_at := -1
+	var ki: Array = []
+	for step in 60:
+		await process_frame
+		var values: PackedFloat64Array = players[0].call("_test_read_cpu_particles", crystal_system)
+		if values.size() >= 10:
+			ki = [values[4], values[5], values[6], values[7]]
+			if ki[3] >= 1:
+				seen_at = step
+				break
+	for player in players:
+		if not check(player.get_gpu_error() == "", "No GPU error: " + player.get_gpu_error()):
+			return
+	print("OBS: Crystal Ki ", ki, " after ", seen_at, " frames")
+	if not check(seen_at >= 0, "The Crystal collects the GPU particles through readback"):
+		return
+	if not check(seen_at >= 2, "The readback arrives a few frames late, not at once"):
+		return
+	if not check(absf(ki[3] - 1) < 1e-6, "Four particles at one origin reduce to one point"):
+		return
+	if not check(absf(ki[2] - 2) < 0.01, "The point is about 2 away"):
+		return
+	if not check(absf(ki[1] - 1) < 1e-6, "It is inside"):
+		return
+	print("PASS: Godot GPU particles reach the World Field through asynchronous readback like Unreal")
+	quit(0)
+
+
+func check(condition: bool, message: String) -> bool:
+	if not condition:
+		push_error("FAIL: " + message)
+		print("FAIL: " + message)
+		quit(1)
+	return condition

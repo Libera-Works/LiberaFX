@@ -613,6 +613,27 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_world_field_gpu_data(
         return LIBRA_OK;
     });
 }
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_set_gpu_field_source(
+    LibraSpawnableHostHandle host, uint32_t source, const char* const* tags, uint32_t tagCount,
+    const double* points, const uint64_t* ids, uint32_t count)
+{
+    return guardedSpawnable(host, [&]() -> LibraResult
+    {
+        return toLibraResult(findSpawnableHost(host)->setGpuFieldSource(source, tags, tagCount, points,
+            reinterpret_cast<const std::uint64_t*>(ids), count));
+    });
+}
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_gpu_field_source_collected(
+    LibraSpawnableHostHandle host, uint32_t source, uint32_t* collected)
+{
+    if (!collected) return LIBRA_INVALID_ARGUMENT;
+    *collected = 0;
+    return guardedSpawnable(host, [&]() -> LibraResult
+    {
+        *collected = findSpawnableHost(host)->gpuFieldSourceCollected(source) ? 1u : 0u;
+        return LIBRA_OK;
+    });
+}
 LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_particle_pop_event(
     LibraSpawnableHostHandle host, LibraCpuParticleEvent* out, uint32_t* hasEvent)
 {

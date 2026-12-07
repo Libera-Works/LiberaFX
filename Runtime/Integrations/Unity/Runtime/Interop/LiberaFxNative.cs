@@ -469,6 +469,37 @@ namespace LiberaFx.Unity
                         return Native.libra_spawnable_host_cpu_field_read(Alive, container, instance, field, first,
                             particles + offset, (uint)capacity, out written);
                 }
+                // W6-3 / W8-5: GPU particle system `source` as a World Field source (no tags removes it);
+                // points are count xyz triples in effect space, ids one cell key per point.
+                internal NativeResult SetGpuFieldSource(uint source, string[] tags, double[] points, ulong[] ids)
+                {
+                    tags ??= Array.Empty<string>();
+                    points ??= Array.Empty<double>();
+                    ids ??= Array.Empty<ulong>();
+                    if (points.Length != ids.Length * 3) return NativeResult.InvalidArgument;
+                    var encoded = new IntPtr[Math.Max(tags.Length, 1)];
+                    try
+                    {
+                        for (var index = 0; index < tags.Length; ++index)
+                        {
+                            var bytes = StrictUtf8.GetBytes(tags[index] + "\0");
+                            encoded[index] = System.Runtime.InteropServices.Marshal.AllocHGlobal(bytes.Length);
+                            System.Runtime.InteropServices.Marshal.Copy(bytes, 0, encoded[index], bytes.Length);
+                        }
+                        fixed (IntPtr* names = encoded)
+                        fixed (double* xyz = points)
+                        fixed (ulong* keys = ids)
+                            return Native.libra_spawnable_host_set_gpu_field_source(Alive, source, tags.Length == 0 ? null : names,
+                                (uint)tags.Length, ids.Length == 0 ? null : xyz, ids.Length == 0 ? null : keys, (uint)ids.Length);
+                    }
+                    finally
+                    {
+                        foreach (var name in encoded)
+                            if (name != IntPtr.Zero) System.Runtime.InteropServices.Marshal.FreeHGlobal(name);
+                    }
+                }
+                internal bool GpuFieldSourceCollected(uint source) =>
+                    Native.libra_spawnable_host_gpu_field_source_collected(Alive, source, out var collected) == NativeResult.Ok && collected != 0;
                 // W6-1: this scope's World Field bindings packed for GPU particles; grows words as needed.
                 internal NativeResult WorldFieldGpuData(byte[] containerId, ulong instance, ref uint[] words, out int count)
                 {

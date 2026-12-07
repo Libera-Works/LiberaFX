@@ -85,6 +85,39 @@
       ]
     },
     {
+      "module": "gpu-field-reduce",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LibraGpuFieldReduce.compute",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": -1
+        },
+        {
+          "name": "Cells",
+          "engineName": "_Cells",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "_Capacity",
+          "slot": -1
+        },
+        {
+          "name": "SlotCount",
+          "engineName": "_SlotCount",
+          "slot": -1
+        },
+        {
+          "name": "Cell",
+          "engineName": "_Cell",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-particle",
       "moduleVersion": 1,
       "profile": "compute",

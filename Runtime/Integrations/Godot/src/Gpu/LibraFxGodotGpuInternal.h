@@ -2,6 +2,7 @@
 
 #include "LibraFxGodotGpu.h"
 #include "LibraFxGodotGpuTopology.h"
+#include "LibraFxGodotGpuFieldReadback.h"
 #include "LibraFxParticleSprite.h"
 #include "LibraFxGodotFluid2D.h"
 #include "liberafx/gpu/LbFluid2D.h"
@@ -83,6 +84,9 @@ struct EmitterConfig {
     NodeId burstValueNode{};
     // Ribbon Draws of these particles built on the GPU (#82 W8-4); at most 8.
     std::vector<GpuTopologyDraw> topologyDraws;
+    NodeId nodeId{}; // The GPU program's node.
+    // World Field source through GPU readback (#82 W8-5); no tags: not a source.
+    GpuFieldSourceConfig fieldSource;
 };
 
 struct KernelResources {
@@ -191,6 +195,7 @@ struct EmitterResources {
         swap(selectedPresentation, other.selectedPresentation);
         swap(verificationHost, other.verificationHost);
         swap(topologies, other.topologies);
+        swap(fieldReadback, other.fieldReadback);
     }
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
@@ -221,6 +226,7 @@ struct EmitterResources {
     godot::Ref<godot::MultiMesh> multiMesh;
     std::uint64_t visualId = 0;
     std::vector<GpuTopologyResources> topologies; // One per EmitterConfig::topologyDraws once set up.
+    std::shared_ptr<GpuFieldReadbackState> fieldReadback; // When EmitterConfig::fieldSource has tags.
     godot::RID executionTrace;
     std::uint32_t executionPasses = 0;
     // Physical owner and logical scope have independent revocation domains.

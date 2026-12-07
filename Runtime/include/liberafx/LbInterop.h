@@ -304,6 +304,17 @@ LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_field_
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_world_field_gpu_data(
     LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     uint32_t* out, uint32_t capacity, uint32_t* words);
+/* W6-3 / W8-5: GPU particle system `source` (engine-chosen id) as a World Field source with
+   tagCount UTF-8 tags; points are count xyz triples in effect space (one per occupied cell of the
+   engine's GPU reduction) and ids one stable cell key per point. tagCount 0 removes the source.
+   Owner thread, between advances. */
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_set_gpu_field_source(
+    LibraSpawnableHostHandle host, uint32_t source, const char* const* tags, uint32_t tagCount,
+    const double* points, const uint64_t* ids, uint32_t count);
+/* *collected = 1 when a Collect Libra Particles Field took GPU source `source` in the last
+   advance (engines reduce and read back only then). */
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_gpu_field_source_collected(
+    LibraSpawnableHostHandle host, uint32_t source, uint32_t* collected);
 /* Optional animation timing. The existing 80-byte particle snapshot is unchanged.
    A zero container UUID and instanceId=0 select the root effect. */
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_timing(

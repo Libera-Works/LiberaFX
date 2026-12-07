@@ -41,6 +41,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LibraFxGodotGpuPacket.cpp
     src/Gpu/LibraFxGodotGpuFluid2DManifest.cpp
     src/Gpu/LibraFxGodotGpuTopology.cpp
+    src/Gpu/LibraFxGodotGpuFieldReadback.cpp
     src/Fluid2D/LibraFxGodotFluid2D.cpp
     src/Fluid2D/LibraFxGodotFluid2DBridge.cpp
     src/Procedural/LibraFxGodotProcedural.cpp

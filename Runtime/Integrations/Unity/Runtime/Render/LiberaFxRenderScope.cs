@@ -173,6 +173,7 @@ namespace LiberaFx.Unity
                     runtime.SetProceduralMaterial(pixelMaterial);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
                     runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyTextures);
+                    runtime.ConfigureFieldSource(gpu.fieldSource);
                     scope.gpuPrograms.Add(runtime);
                     scope.gpuDrawTransforms.Add(runtime, gpu);
                 }
@@ -282,6 +283,7 @@ namespace LiberaFx.Unity
                 if (fields != NativeResult.Ok)
                     throw new InvalidOperationException("Cannot read the World Fields of GPU particles: " + fields + ".");
                 foreach (var gpu in gpuPrograms) gpu.SetWorldFieldData(worldFieldWords, fieldWords);
+                HandOffFieldSources(host);
             }
             foreach (var gpu in gpuPrograms)
             {
@@ -464,10 +466,64 @@ namespace LiberaFx.Unity
             debugDraws.Clear();
         }
 
+        // W6-3 / W8-5: this scope's GPU World Field sources as handed to the host (source -> has points).
+        private readonly Dictionary<uint, bool> fieldSources = new Dictionary<uint, bool>();
+        private NativeInstance.NativeSpawnableHostBase fieldSourceHost;
+
+        // Each frame, as Unreal's render update: registers every GPU Field source of this scope, enables its
+        // reduction while a Field collects its tags, hands fresh points to the host (a few frames late) and
+        // clears them when nobody collects.
+        private void HandOffFieldSources(NativeInstance.NativeSpawnableHostBase host)
+        {
+            foreach (var gpu in gpuPrograms)
+            {
+                if (!gpu || !gpu.IsFieldSource) continue;
+                var prepared = gpuDrawTransforms[gpu];
+                var source = FieldSourceId(prepared.nodeId);
+                fieldSourceHost = host;
+                var registered = fieldSources.TryGetValue(source, out var hasPoints);
+                var collected = registered && host.GpuFieldSourceCollected(source);
+                gpu.SetFieldReduceEnabled(collected);
+                var fresh = gpu.ConsumeFieldPoints(out var points, out var ids);
+                if (registered && !(fresh && collected) && (collected || !hasPoints)) continue;
+                if (!collected)
+                {
+                    points = Array.Empty<double>();
+                    ids = Array.Empty<ulong>();
+                }
+                var result = host.SetGpuFieldSource(source, prepared.fieldSource.tags, points, ids);
+                if (result != NativeResult.Ok)
+                    throw new InvalidOperationException("Cannot hand GPU particles to the World Field: " + result + ".");
+                fieldSources[source] = ids.Length != 0;
+            }
+        }
+
+        // FNV-1a over the scope's container, instance id and the program's node id.
+        private uint FieldSourceId(string nodeId)
+        {
+            var hash = 2166136261u;
+            void Mix(byte value) => hash = (hash ^ value) * 16777619u;
+            foreach (var value in rootScope ? new byte[16] : containerId) Mix(value);
+            foreach (var value in BitConverter.GetBytes(rootScope ? 0ul : instanceId)) Mix(value);
+            foreach (var value in Guid.Parse(nodeId).ToByteArray()) Mix(value);
+            return hash;
+        }
+
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
+            // The scope's instance is gone: its GPU systems stop being World Field sources.
+            if (fieldSourceHost != null)
+            {
+                try
+                {
+                    foreach (var source in fieldSources.Keys) fieldSourceHost.SetGpuFieldSource(source, null, null, null);
+                }
+                catch (ObjectDisposedException) { }
+                fieldSources.Clear();
+                fieldSourceHost = null;
+            }
             if (scopeObject) scopeObject.SetActive(false);
             foreach (var gpu in gpuPrograms)
             {

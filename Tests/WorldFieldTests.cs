@@ -271,9 +271,12 @@ internal static class WorldFieldTests
         // particles stay at its origin; the Crystal collects them through GPU readback.
         var crystal = Crystal();
         File.WriteAllBytes(Path.Combine(directory, "crystal-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(crystal)));
-        File.WriteAllBytes(Path.Combine(directory, "gpu-ki.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(GpuKi())));
+        var gpuKi = GpuKi();
+        File.WriteAllBytes(Path.Combine(directory, "gpu-ki.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(gpuKi)));
+        // The GPU line names its GPU Particle node (Unity binds it by id).
         File.WriteAllLines(Path.Combine(directory, "gpu-field.txt"),
-            [$"crystal crystal-plain.lfxp {crystal.Nodes.Single(node => node.Name == "Crystal").Id:D}", "gpu gpu-ki.lfxp -"]);
+            [$"crystal crystal-plain.lfxp {crystal.Nodes.Single(node => node.Name == "Crystal").Id:D}",
+             $"gpu gpu-ki.lfxp {gpuKi.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id:D}"]);
     }
 
     // A GPU-only effect tagged Ki.Spark: four GPU particles that stay at the effect origin.

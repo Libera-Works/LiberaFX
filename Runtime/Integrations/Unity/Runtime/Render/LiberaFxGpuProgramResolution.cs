@@ -113,8 +113,11 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("No Unity Texture binding exists for GPU topology texture '" + draw.texture + "'.");
                 topologyTextures[index] = asset.texture;
             }
+            var fieldSource = delivery.fieldSource != null && delivery.fieldSource.IsSource ? delivery.fieldSource : null;
+            fieldSource?.Validate();
             return new LiberaFxPreparedGpuProgram
             {
+                fieldSource = fieldSource,
                 topologyDraws = topologyDraws,
                 topologyTextures = topologyTextures,
                 nodeId = nodeId,

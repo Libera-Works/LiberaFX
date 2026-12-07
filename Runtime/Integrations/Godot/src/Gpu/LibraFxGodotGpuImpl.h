@@ -22,6 +22,9 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     godot::RID selectedPublishShader, selectedPublishPipeline;
     godot::RID renderShader, renderPipeline;
     GpuTopologyPipelines topologyPipelines; // Created only when a program has topology draws.
+    GpuFieldReducePipeline fieldReducePipeline; // Created only when a program is a World Field source.
+    // Main thread: GPU Field sources handed to the host, and those that currently have points.
+    std::unordered_set<std::uint32_t> fieldSources, fieldSourcesWithPoints;
     std::array<godot::RID, 3> standIns{}; // Zeroed VolumeFields, WorldFieldData and Trace buffers.
     godot::RID fieldSampler;
     godot::RID emptyField;
@@ -100,6 +103,11 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
 #endif
 
     void releaseResources(EmitterResources& emitter);
+
+    // Main thread, each advance (#82 W8-5, as Unreal's render update): registers every GPU Field
+    // source, enables its reduction while a Field collects its tags, hands fresh points to the host
+    // and clears the points of sources nobody collects or whose instance is gone.
+    auto handOffFieldSources(SpawnableHost& host, String& error) -> Result;
 
     void release(Emitter& emitter)
     {

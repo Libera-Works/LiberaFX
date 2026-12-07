@@ -228,6 +228,15 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 result = impl->topologyPipelines.create(*impl->device, error);
                 if (result != Result::Ok) return result;
             }
+            const auto hasFieldSources = [](const std::vector<EmitterConfig>& configs) {
+                return std::any_of(configs.begin(), configs.end(), [](const auto& config) { return !config.fieldSource.tags.empty(); });
+            };
+            if (std::any_of(impl->emitters.begin(), impl->emitters.end(), [](const auto& emitter) { return !emitter.fieldSource.tags.empty(); }) ||
+                std::any_of(impl->templates.begin(), impl->templates.end(), [&](const auto& definition) { return hasFieldSources(definition.emitters); }))
+            {
+                result = impl->fieldReducePipeline.create(*impl->device, error);
+                if (result != Result::Ok) return result;
+            }
             if (impl->parameters.resize(pushConstantBytes) != godot::OK) {
                 return fail(error, "Could not allocate LGPK dispatch uniforms", Result::InsufficientWork);
             }
@@ -253,6 +262,10 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 if (result == Result::Ok) {
                     result = setupTopologies(*impl->device, impl->topologyPipelines, emitter.particles, emitter.capacity,
                         emitter.topologyDraws, emitter.topologies, error);
+                }
+                if (result == Result::Ok) {
+                    result = setupFieldReadback(*impl->device, impl->fieldReducePipeline, emitter.particles,
+                        emitter.fieldSource, emitter.fieldReadback, error);
                 }
                 if (result != Result::Ok) {
                     return result;
@@ -489,8 +502,10 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 auto result = impl_->runOnRenderThread([&]() {
                     const auto setup = setupEmitter(*impl_->device, impl_->shader, impl_->publishShader,
                         impl_->publishPipeline, impl_->fieldSampler, impl_->emptyField, impl_->renderShader, impl_->standIns, emitter, error);
-                    return setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines, emitter.particles,
-                        emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
+                    const auto topologies = setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines,
+                        emitter.particles, emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
+                    return topologies != Result::Ok ? topologies : setupFieldReadback(*impl_->device, impl_->fieldReducePipeline,
+                        emitter.particles, emitter.fieldSource, emitter.fieldReadback, error);
                 }, error);
                 if (result != Result::Ok) {
                     return result;
@@ -669,6 +684,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             resourceOwner.worldFieldWords = static_cast<std::uint32_t>(wordCount);
         }
     }
+    const auto fieldSources = impl_->handOffFieldSources(host, error);
+    if (fieldSources != Result::Ok) return fieldSources;
     if (delta == 0)
     {
         return Result::Ok;
@@ -744,6 +761,10 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                     emitter.topologyDraws, emitter.particleResources().topologies))
             {
                 return fail(error, "Could not build GPU topologies", Result::NotReady);
+            }
+            if (emitter.fieldReadback && !recordFieldReadback(device, impl_->fieldReducePipeline, emitter.capacity, *emitter.fieldReadback))
+            {
+                return fail(error, "Could not reduce GPU particles for World Fields", Result::NotReady);
             }
         }
         for (const auto& emitter : impl_->emitters)

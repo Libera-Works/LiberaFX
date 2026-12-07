@@ -212,6 +212,8 @@ namespace LiberaFx.Unity
         public LiberaFxGpuRendererBinding[] rendererBindings;
         // W6-2: Ribbon Draws of this program's particles, built and drawn on the GPU.
         public LibraGpuTopologyDrawPayload[] topologyDraws;
+        // W6-3 / W8-5: the tags this system publishes to World Fields through GPU readback.
+        public LibraGpuFieldSourcePayload fieldSource;
     }
 
     [Serializable] internal sealed class LiberaFxGpuRendererBinding
@@ -291,6 +293,7 @@ namespace LiberaFx.Unity
         public Material customMaterial;
         public LibraGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LibraGpuTopologyDrawPayload>();
         public Texture[] topologyTextures = Array.Empty<Texture>();
+        public LibraGpuFieldSourcePayload fieldSource; // null: not a World Field source
     }
 
     internal sealed class LiberaFxPreparedFluidProgram

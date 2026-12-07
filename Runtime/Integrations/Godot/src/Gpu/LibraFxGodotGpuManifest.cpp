@@ -409,7 +409,30 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         return fail(error, "LGPK billboard sizeScale is below the Godot GPU float range",
             Result::UnsupportedBinary);
     }
-    return readTopologyDraws(delivery, textures, emitter.capacity, emitter.topologyDraws, error);
+    const auto topologies = readTopologyDraws(delivery, textures, emitter.capacity, emitter.topologyDraws, error);
+    return topologies != Result::Ok ? topologies : readFieldSource(delivery, emitter.fieldSource, error);
+}
+
+// GpuProgramDelivery.fieldSource (#82 W6-3 / W8-5), validated like Unreal.
+auto readFieldSource(const Dictionary& delivery, GpuFieldSourceConfig& out, String& error) -> Result
+{
+    out = GpuFieldSourceConfig{};
+    if (!delivery.has("fieldSource")) return Result::Ok;
+    auto source = Dictionary{};
+    auto tags = Array{};
+    if (!object(delivery.get("fieldSource", Variant{}), source) || !array(source, "tags", tags) || tags.is_empty() ||
+        tags.size() > 64 || !std::isfinite(number(source, "cell")) || number(source, "cell") < 1e-3 ||
+        number(source, "cell") > 1e4 || number(source, "slots") != GpuFieldReadbackState::Slots)
+        return fail(error, "Invalid GPU Field source: 1 to 64 tags, a cell of 0.001 to 10000 and 1024 slots");
+    for (auto index = 0; index < tags.size(); ++index)
+    {
+        if (tags[index].get_type() != Variant::STRING) return fail(error, "Invalid GPU Field source tag");
+        const auto tag = static_cast<String>(tags[index]);
+        if (tag.is_empty() || tag.length() > 256 || !noNul(tag)) return fail(error, "Invalid GPU Field source tag");
+        out.tags.emplace_back(tag.utf8().get_data());
+    }
+    out.cell = static_cast<float>(number(source, "cell"));
+    return Result::Ok;
 }
 
 // GpuProgramDelivery.topologyDraws (#82 W8-4), validated like Unreal and Unity.
@@ -658,6 +681,7 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
         }
         ids.erase(matching);
         auto emitter = EmitterConfig{};
+        emitter.nodeId = id;
         result = readEmitter(delivery, textureBindings, emitter, error);
         if (result != Result::Ok) {
             error = "GPU emitter " + text(program, "nodeId") + ": " + error;

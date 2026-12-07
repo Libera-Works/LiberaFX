@@ -56,6 +56,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         }
         emitter.receiptUniforms = RID{};
         releaseTopologies(*device, emitter.topologies);
+        releaseFieldReadback(*device, emitter.fieldReadback);
         for (auto* resource : {&emitter.identityIds, &emitter.expectedBirths, &emitter.particleReceipt,
             &emitter.emptyIdentity, &emitter.emptyReceipt, &emitter.frameSelector})
         {
@@ -156,6 +157,52 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
     emitter.topologies.clear();
 }
 
+auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& error) -> Result
+{
+    auto seen = std::unordered_set<std::uint32_t>{};
+    for (auto& emitter : emitters)
+    {
+        if (!emitter.fieldReadback) continue;
+        const auto source = fieldSourceId(emitter.containerId, emitter.instanceId, emitter.nodeId);
+        seen.insert(source);
+        auto tags = std::vector<const char*>{};
+        for (const auto& tag : emitter.fieldSource.tags) tags.push_back(tag.c_str());
+        auto points = std::vector<double>{};
+        auto ids = std::vector<std::uint64_t>{};
+        auto latency = 0;
+        const auto registered = fieldSources.count(source) != 0;
+        const auto collected = registered && host.gpuFieldSourceCollected(source);
+        emitter.fieldReadback->enabled.store(collected);
+        const auto fresh = emitter.fieldReadback->consume(points, ids, latency);
+        // Points arrive a few frames late; nobody collecting clears them.
+        if (!registered || (fresh && collected) || (!collected && fieldSourcesWithPoints.count(source) != 0))
+        {
+            if (!collected)
+            {
+                points.clear();
+                ids.clear();
+            }
+            if (host.setGpuFieldSource(source, tags.data(), tags.size(), points.data(), ids.data(), ids.size()) != Result::Ok)
+                return fail(error, "Cannot hand GPU particles to the World Field", Result::NotReady);
+            fieldSources.insert(source);
+            if (ids.empty()) fieldSourcesWithPoints.erase(source);
+            else fieldSourcesWithPoints.insert(source);
+        }
+    }
+    for (auto item = fieldSources.begin(); item != fieldSources.end();)
+    {
+        if (seen.count(*item) != 0)
+        {
+            ++item;
+            continue;
+        }
+        host.setGpuFieldSource(*item, nullptr, 0, nullptr, nullptr, 0); // the system's instance is gone
+        fieldSourcesWithPoints.erase(*item);
+        item = fieldSources.erase(item);
+    }
+    return Result::Ok;
+}
+
 void PackageGpuRenderer::Impl::stop()
 {
     if (stopping)
@@ -202,6 +249,7 @@ PackageGpuRenderer::Impl::~Impl()
             release(buffer);
         }
         topologyPipelines.release(*device);
+        fieldReducePipeline.release(*device);
         release(renderPipeline);
         release(renderShader);
         release(publishPipeline);

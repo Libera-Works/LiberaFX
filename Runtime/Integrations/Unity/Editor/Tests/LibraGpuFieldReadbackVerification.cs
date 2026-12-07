@@ -1,0 +1,121 @@
+using System;
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+
+namespace LiberaFx.Unity.Editor
+{
+    /// <summary>
+    /// GPU particles as World Field sources in Unity (#82 W8-5): a GPU-only effect tagged Ki.Spark at x = 2 keeps
+    /// four GPU particles at its origin; the Crystal (CPU, origin) collects Ki within 4.5. The GPU reduces its
+    /// particles to coarse cells and reads them back with AsyncGPUReadback, so a few frames later the Crystal
+    /// counts one point about 2 away. Same expectations as Unreal's Libra.Runtime.GpuFieldReadback.
+    /// Fixtures: dotnet run --project Tests -- --world-field-fixtures DIR; set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES=DIR.
+    /// Run LiberaFx.Unity.Editor.LibraGpuFieldReadbackVerification.Run in a dedicated project (no -quit); it exits the Editor.
+    /// </summary>
+    [InitializeOnLoad]
+    public static class LibraGpuFieldReadbackVerification
+    {
+        const string Key = "LibraGpuFieldReadbackVerification.Active";
+        static LiberaFxSpawnableComponent[] effects;
+        static string crystalSystem;
+        static int startFrame;
+        static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "gpu-field-readback-verification.txt");
+
+        static LibraGpuFieldReadbackVerification() => EditorApplication.playModeStateChanged += Changed;
+
+        public static void Run()
+        {
+            File.WriteAllText(ResultPath, "STARTED\n");
+            SessionState.SetBool(Key, true);
+            EditorSettings.enterPlayModeOptionsEnabled = false;
+            EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
+        }
+
+        static void Changed(PlayModeStateChange state)
+        {
+            if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
+            try
+            {
+                var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_WORLD_FIELD_FIXTURES");
+                Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES.");
+                var lines = File.ReadAllLines(Path.Combine(directory, "gpu-field.txt"));
+                Require(lines.Length == 2, "Two GPU Field fixtures.");
+                var camera = new GameObject("GPU Field camera").AddComponent<Camera>();
+                camera.transform.position = new Vector3(1, 0, -10);
+                camera.tag = "MainCamera";
+                effects = new LiberaFxSpawnableComponent[2];
+                for (var i = 0; i < 2; ++i)
+                {
+                    var parts = lines[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    Require(parts.Length == 3, "Fixture line has name, file and node.");
+                    var bytes = File.ReadAllBytes(Path.Combine(directory, parts[1]));
+                    bytes[24] = 0; // Root GPU particles need a manually ended root, as on Unreal.
+                    var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+                    if (i == 0) crystalSystem = parts[2];
+                    else
+                    {
+                        var material = new Material(Shader.Find("Libra/GPU Particle Billboard")) { enableInstancing = true };
+                        Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = parts[2], billboardMaterial = material,
+                            spawnRate = 1, sizeScale = 1, textures = new[] { new LibraGpuTextureBinding { resourceId = "billboardTexture", texture = Texture2D.whiteTexture } } } });
+                    }
+                    var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                    asset.SetPackageBytes(bytes);
+                    var owner = new GameObject(parts[0]);
+                    owner.transform.position = new Vector3(2 * i, 0, 0);
+                    owner.SetActive(false);
+                    effects[i] = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    Require(effects[i].ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure " + parts[0] + ": " + effects[i].LastError);
+                    owner.SetActive(true);
+                    Require(effects[i].Play() == NativeResult.Ok, "Play " + parts[0] + ": " + effects[i].LastError);
+                }
+                startFrame = Time.frameCount;
+                EditorApplication.update += Check;
+            }
+            catch (Exception error) { Finish(error); }
+        }
+
+        static void Check()
+        {
+            try
+            {
+                foreach (var effect in effects)
+                    Require(string.IsNullOrEmpty(effect.LastError), effect.name + " has no error: " + effect.LastError);
+                var nodeId = new NativeSignal(crystalSystem).Id;
+                var frames = Time.frameCount - startFrame;
+                if (effects[0].InspectCpuParticleCount(nodeId, out var count) == NativeResult.Ok && count > 0 &&
+                    effects[0].InspectCpuParticle(nodeId, 0, out var particle) == NativeResult.Ok && particle.ColorA >= 1)
+                {
+                    EditorApplication.update -= Check;
+                    var report = $"Crystal Ki ({particle.ColorR:F6}, {particle.ColorG:F6}, {particle.ColorB:F6}, {particle.ColorA:F6}) after {frames} frames\n";
+                    Require(frames >= 2, "The readback arrives a few frames late, not at once: " + report);
+                    Require(Math.Abs(particle.ColorA - 1) < 1e-6, "Four particles at one origin reduce to one point: " + report);
+                    Require(Math.Abs(particle.ColorB - 2) < 0.01, "The point is about 2 away: " + report);
+                    Require(Math.Abs(particle.ColorG - 1) < 1e-6, "It is inside: " + report);
+                    File.WriteAllText(ResultPath, report + "PASS: Unity GPU particles reach the World Field through AsyncGPUReadback like Unreal\n");
+                    Finish(null);
+                    return;
+                }
+                Require(frames < 240, "The Crystal collects the GPU particles through readback within 240 frames.");
+            }
+            catch (Exception error)
+            {
+                EditorApplication.update -= Check;
+                Finish(error);
+            }
+        }
+
+        static void Set(object target, string name, object value) =>
+            target.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(target, value);
+        static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+
+        static void Finish(Exception error)
+        {
+            SessionState.EraseBool(Key);
+            if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
+            EditorApplication.isPlaying = false;
+            EditorApplication.delayCall += () => EditorApplication.Exit(error == null ? 0 : 1);
+        }
+    }
+}

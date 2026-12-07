@@ -42,6 +42,7 @@ auto readDrawMatrices(const Bytes& renderConfig, const std::vector<NodeId>& ids,
 auto stageIndex(const String& stage) -> int;
 auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std::uint32_t capacity,
     std::vector<GpuTopologyDraw>& out, String& error) -> Result;
+auto readFieldSource(const Dictionary& delivery, GpuFieldSourceConfig& out, String& error) -> Result;
 auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterConfig& emitter,
     String& error) -> Result;
 

@@ -491,6 +491,7 @@ namespace LiberaFx.Unity
             hasPrevEmitterTransform = true;
             DispatchSimulation(state, spawnStart, spawnCount);
             BuildTopologies(state, elapsed);
+            ReduceFieldSource(state);
             RuntimeExecuted = true;
             billboardSubmission.Update(emitterPosition, camera);
         }
@@ -846,6 +847,7 @@ namespace LiberaFx.Unity
             billboardSubmission?.Dispose();
             billboardSubmission = null;
             ReleaseTopologies();
+            ReleaseFieldReadback();
             var previous = resources;
             resources = null; // No new consumer can acquire the retired scope.
             previous?.CloseScope();
