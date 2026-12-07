@@ -93,7 +93,10 @@ internal static class SceneDepthTests
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Supply an absolute NEW isolated fixture directory.");
         Directory.CreateDirectory(directory);
-        File.WriteAllBytes(Path.Combine(directory, "gpu-scene-depth.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Falling())));
+        var falling = Falling();
+        File.WriteAllBytes(Path.Combine(directory, "gpu-scene-depth.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(falling)));
+        // Unity binds GPU programs by node id.
+        File.WriteAllText(Path.Combine(directory, "gpu-scene-depth.node.txt"), falling.Nodes.Single(node => node.KindDomain == "GpuParticle").Id.ToString("D"));
     }
 
     private static GraphSnapshot Falling()

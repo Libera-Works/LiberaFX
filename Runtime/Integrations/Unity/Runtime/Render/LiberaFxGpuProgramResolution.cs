@@ -146,7 +146,10 @@ namespace LiberaFx.Unity
                     byId.ContainsKey(binding.resourceId))
                     throw new InvalidOperationException("Unity GPU texture bindings contain an unresolved or duplicate resource for " + nodeId + ".");
                 else byId.Add(binding.resourceId, binding);
-            generated = generated ?? new HashSet<string>();
+            generated = new HashSet<string>(generated ?? new HashSet<string>(), StringComparer.Ordinal);
+            // Scene Depth slots (W7c) read the captured depth, never a binding.
+            foreach (var resource in metadata.resources)
+                if (resource.kind == "SceneDepth" && !byId.ContainsKey(resource.id)) generated.Add(resource.id);
             if (generated.Any(byId.ContainsKey) || metadata.resources.Length != byId.Count + generated.Count)
                 throw new InvalidOperationException("Unity GPU texture binding count does not match metadata for " + nodeId + ".");
             foreach (var resource in metadata.resources)

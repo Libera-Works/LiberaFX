@@ -154,6 +154,9 @@ namespace LiberaFx.Unity
                 if (!map.ContainsKey(id)) map.Add(id, null);
                 else throw new ArgumentException("A resource has both generated and asset bindings.");
             var metadata = next.Metadata;
+            // Scene Depth slots (W7c) read the captured depth (LiberaFxSceneDepth), never a binding.
+            foreach (var r in metadata.resources)
+                if (r.kind == "SceneDepth" && !map.ContainsKey(r.id)) map.Add(r.id, null);
             if (map.Count != metadata.resources.Length || metadata.resources.Any(r => !map.ContainsKey(r.id)))
                 throw new ArgumentException("GPU texture bindings do not exactly match the program resources.");
             if (metadata.resources.Any(r => r.kind == "FlowMap2D" && map[r.id] == null))
@@ -254,6 +257,8 @@ namespace LiberaFx.Unity
             fieldSources = metadata.resources.Select(r => r.kind == "Field2D"
                 ? bindings.FirstOrDefault(b => b != null && b.resourceId == r.id)?.generatedSource : null).ToArray();
             if (fieldSources.All(source => source == null)) fieldSources = null;
+            sceneDepthSlots = Enumerable.Range(0, metadata.resources.Length).Where(i => metadata.resources[i].kind == "SceneDepth").ToArray();
+            if (sceneDepthSlots.Length == 0) sceneDepthSlots = null;
             billboardTextureFlags = flags;
             // Bindings that never change for this program; per-generation buffers bind at dispatch.
             simulate.SetBuffer(simulateKernel, RegistersId, registers);
@@ -868,7 +873,7 @@ namespace LiberaFx.Unity
             operationsStandIn?.Release(); operationsStandIn = null;
             instructions = null; registers = renderInstructions = renderRegisters = renderOutputs = null;
             volumeStandIn = worldFieldStandIn = mappingStandIn = traceStandIn = null;
-            fieldSources = null; fieldMappings = null;
+            fieldSources = null; fieldMappings = null; sceneDepthSlots = null;
             if (simulate != null) DestroyOwnedObject(simulate);
             if (render != null) DestroyOwnedObject(render);
             simulate = render = null;

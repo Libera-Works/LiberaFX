@@ -152,8 +152,8 @@ namespace LiberaFx.Unity
                 var r = resources[i];
                 var billboard = r != null && r.id == flow[2].resourceId;
                 if (r == null || string.IsNullOrEmpty(r.id) || r.register != i || !resourceIds.Add(r.id) ||
-                    (billboard ? r.kind != "Texture2D" : r.kind != "FlowMap2D" && r.kind != "Field2D"))
-                    throw new ArgumentException("GPU resources must be the billboard Texture2D, FlowMap2D and Field2D slots.");
+                    (billboard ? r.kind != "Texture2D" : r.kind != "FlowMap2D" && r.kind != "Field2D" && r.kind != "SceneDepth"))
+                    throw new ArgumentException("GPU resources must be the billboard Texture2D, FlowMap2D, Field2D and SceneDepth slots.");
                 if (r.kind == "Field2D")
                 {
                     if (r.field == null) throw new ArgumentException("Field2D resources require a field contract with a provider.");
@@ -370,6 +370,16 @@ namespace LiberaFx.Unity
                     if (aux >= 4096 || type != (vector ? 5u : 0u) || !(selector <= 4 || selector == 7 || selector == 10 ||
                         selector == 13 || selector == 14 || selector >= 17 && selector <= 20))
                         throw new ArgumentException("Kernel " + id + ": invalid World Field instruction.");
+                }
+                else if (op == 55 || op == 56)
+                {
+                    // Scene Depth (W7c): aux = the SceneDepth slot, Integer0 = output, Float0 = thickness.
+                    var selector = Word(bytes, at + 48);
+                    var vector = op == 55 ? selector == 4 || selector == 7 : selector <= 1;
+                    if (aux >= metadata.resources.Length || metadata.resources[aux].kind != "SceneDepth" ||
+                        !(op == 55 ? selector == 1 || selector == 2 || selector == 4 || selector == 7 : selector <= 2) ||
+                        type != (vector ? 5u : 0u) || !(BitConverter.Int32BitsToSingle((int)Word(bytes, at + 32)) > 0))
+                        throw new ArgumentException("Kernel " + id + ": invalid Scene Depth instruction.");
                 }
                 else if (op > 43 || type > 6)
                     throw new NotSupportedException("Kernel " + id + ": unsupported opcode " + op + " or type " + type + ".");
