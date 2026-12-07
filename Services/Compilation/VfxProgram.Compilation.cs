@@ -119,7 +119,7 @@ public sealed partial class VfxProgram
         graph = SequenceSchema.Lower(graph);
         var nodes = Flatten(graph)
             .Where(node => node.Kind != GraphNodeKind.Comment && node.Kind != GraphNodeKind.GraphGroup &&
-                !GpuParticleEditorService.IsGpu(node.Kind) &&
+                !GpuParticleEditorService.IsGpu(node.Kind) && !FlowMapFieldSchema.Is(node.Kind) &&
                 !RibbonDrawSchema.IsMetadata(node.Kind) &&
                 !ProceduralResourceSchema.IsMetadata(node.Kind) &&
                 GraphNodeDefinition.Find(node.Kind)?.TypeName != "EngineMaterial" &&

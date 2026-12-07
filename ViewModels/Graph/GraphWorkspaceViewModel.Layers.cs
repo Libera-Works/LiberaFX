@@ -110,6 +110,27 @@ public sealed partial class GraphWorkspaceViewModel
         return node;
     }
 
+    // Adds a Flow Map Field (a Local Field from a texture) to a scope's graph and selects it for the Inspector.
+    public GraphNodeViewModel? AddLocalFieldFlowMap(IReadOnlyList<Guid> scopePath)
+    {
+        if (!ReferenceEquals(_document, this)) return _document.AddLocalFieldFlowMap(scopePath);
+        if (IsReadOnly) return null;
+        EnterScopeGraph(scopePath);
+        var x = Nodes.Count == 0 ? 80 : Nodes.Max(node => node.X) + 260;
+        var y = Nodes.Count == 0 ? 80 : Nodes.Min(node => node.Y);
+        var node = CreateNode(FlowMapFieldSchema.Kind, x, y);
+        SelectNode(node);
+        return node;
+    }
+
+    // Shows a Local Field provider that has no Flow of its own (Flow Map Field): its scope graph, node selected.
+    public void OpenLocalFieldNode(IReadOnlyList<Guid> scopePath, Guid nodeId)
+    {
+        if (!ReferenceEquals(_document, this)) { _document.OpenLocalFieldNode(scopePath, nodeId); return; }
+        EnterScopeGraph(scopePath);
+        SelectNode(Nodes.FirstOrDefault(node => node.Id == nodeId));
+    }
+
     // Summaries shown on the overview cards.
     public int WorldFieldCount => WorldFieldNames().Count;
     public int WorldTopologyCount => TopologyNames().Count;
@@ -118,7 +139,7 @@ public sealed partial class GraphWorkspaceViewModel
     public int LocalFieldProviderCount => CountFluids(_document._rootSnapshot);
 
     private static int CountFluids(GraphSnapshot graph) => graph.Nodes.Where(node => !GraphLayers.IsLayer(node.Kind))
-        .Sum(node => (LiberaFx.Services.Gpu.GpuParticleEditorService.IsFluid(node.Kind) ? 1 : 0) +
+        .Sum(node => (LiberaFx.Services.Gpu.GpuParticleEditorService.IsFluid(node.Kind) || FlowMapFieldSchema.Is(node.Kind) ? 1 : 0) +
             (node.ChildGraph is { } child ? CountFluids(child) : 0));
 
     public bool HasLayer(GraphLayer layer) => layer == GraphLayer.Effect || GraphLayers.Find(_document.CreateSnapshot(), layer) is not null;

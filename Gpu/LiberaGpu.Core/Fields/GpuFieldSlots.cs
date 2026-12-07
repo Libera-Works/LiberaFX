@@ -28,7 +28,7 @@ public static class GpuFieldSlots
     /// </summary>
     public static int Channel(FieldDescriptor field) => field.Provider?.OutputId switch
     {
-        "Velocity" or "VolumeVelocity" => 0, "Density" or "VolumeDensity" => 2, "Temperature" or "VolumeTemperature" => 3, _ => -1
+        "Velocity" or "VolumeVelocity" or "FlowVelocity" => 0, "Density" or "VolumeDensity" => 2, "Temperature" or "VolumeTemperature" => 3, _ => -1
     };
 
     /// <summary>A Fluid 3D volume field: the op samples the provider's 3D buffer (encoding bit 0x200).</summary>

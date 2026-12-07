@@ -16,6 +16,7 @@
   "Field.WorldOutput": "Output",
   "Field.Sampled": "Field",
   "Field.OutOfBoundsLabel": "Outside the area",
+  "Field.Output.FlowVelocity": "Flow velocity (m/s, from the texture)",
   "Field.Output.Velocity": "Velocity (m/s, along the fluid plane)",
   "Field.Output.VolumeVelocity": "Volume velocity (m/s, effect axes)",
   "Field.Output.VolumeDensity": "Volume density",

@@ -92,5 +92,15 @@
   "LocalField.OpenField": "この流体の Fluid Flow を開く",
   "LocalField.Hint": "このエフェクトが作る Field をスコープごとに並べます。スコープは自分の Field と、上位のスコープ（親からルートまで）の Field を使えます。兄弟や子の Field は使えません。GPU パーティクルは Local Field カードで読む Field を選びます。",
   "LocalField.ParticleHint": "このパーティクルが読む Field です。チェックした出力を Sample Field で名前を指定して読みます。このスコープと上位のスコープの Field が並びます。",
-  "LocalField.NoneVisible": "ここから見える Field はありません。Local Field 画面（ファイルの最上位 › Local Field › グラフを編集）で Fluid 2D / Fluid 3D を追加してください。"
+  "LocalField.NoneVisible": "ここから見える Field はありません。Local Field 画面（ファイルの最上位 › Local Field › グラフを編集）で Fluid 2D / Fluid 3D / Flow Map を追加してください。",
+  "LocalField.FlowMap": "Flow Map Field（テクスチャ）",
+  "LocalField.FlowMap.Node": "Flow Map Field",
+  "LocalField.FlowMap.NoTexture": "テクスチャ未設定",
+  "LocalField.FlowMap.Open": "この Flow Map Field を選んで、インスペクターでテクスチャとワールド範囲を設定します",
+  "LocalField.AddFlowMap": "+ Flow Map",
+  "LocalField.FlowMap.Texture": "テクスチャ",
+  "LocalField.FlowMap.AxisU": "U 軸（0 X、1 Y、2 Z）",
+  "LocalField.FlowMap.AxisV": "V 軸（0 X、1 Y、2 Z）",
+  "LocalField.FlowMap.Minimum": "ワールド最小（U, V）",
+  "LocalField.FlowMap.Maximum": "ワールド最大（U, V）"
 }

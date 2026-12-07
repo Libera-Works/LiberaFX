@@ -29,7 +29,7 @@ public partial class GpuWorkspaceView
         foreach (var (scope, entry) in visible)
         {
             var node = entry.Node;
-            var outputs = GpuParticleEditorService.IsFluid3D(node.Kind) ? FieldProviders.Fluid3D : FieldProviders.Fluid2D;
+            var outputs = LocalFieldScopes.Outputs(node.Kind);
             panel.Children.Add(new TextBlock
             {
                 Text = node.Name + " · " + scope.Name, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 0)

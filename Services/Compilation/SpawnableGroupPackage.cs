@@ -135,7 +135,12 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             // Local Field: nested scopes see this scope's fluids and every ancestor's; this scope is their nearest parent.
             var visibleToChildren = new GpuAncestorContext(
                 ancestors.Fluids.Concat(GpuProgramDeliveryService.ScopeFluids(source, ownerContainerId)).ToArray(),
-                [ownerContainerId, .. ancestors.ParentScopes]);
+                [ownerContainerId, .. ancestors.ParentScopes])
+            {
+                FlowMaps = [.. ancestors.FlowMaps, .. FlowMapFieldLowering.ScopeFlowMaps(source)]
+            };
+            // Flow Map Fields become each reading particle's FlowMap2D resource.
+            source = FlowMapFieldLowering.Lower(source, ancestors.FlowMaps);
             var emissionScope = GroupBoundaryLowering.Lower(source);
             var emissionKeepAlive = emissionScope.Nodes.Where(ParticleNode).Any(n =>
                 ParticleEmission.Stage(n.ChildGraph) is not null &&
@@ -191,6 +196,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
 
                 var childResources = ScopedRenderResourceBindingContext.UnderGroup(scopeResources, node.Id);
                 var childBuild = BuildScope(child, node.Id, childResources, visibleToChildren);
+                var gpuChild = FlowMapFieldLowering.Lower(child, visibleToChildren.FlowMaps);
                 var life = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "LifeTime").ToArray();
                 var onStart = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OnStart").ToArray();
                 var ownerDestroy = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OwnerDestroy").ToArray();
@@ -223,11 +229,11 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                         ParameterSourceComponent(binding, edge.SourcePortId)));
                 }
                 templates.Add(new(node.Id, SignalTypeId(node.Id, child), childBuild.Bytecode, inputs,
-                    childBuild.RenderConfiguration, CollectGpu(child).ToArray(),
+                    childBuild.RenderConfiguration, CollectGpu(gpuChild).ToArray(),
                     new(onStart.SingleOrDefault()?.Id, life.SingleOrDefault()?.Id, ownerDestroy.SingleOrDefault()?.Id),
                     outputs, liveInputs.AsReadOnly(), capturedInputs.AsReadOnly(), signalInputs, signalOutputs)
                 {
-                    GpuPrograms = CreateGpuPrograms(child, childBuild.RenderConfiguration, childResources, visibleToChildren),
+                    GpuPrograms = CreateGpuPrograms(gpuChild, childBuild.RenderConfiguration, childResources, visibleToChildren),
                     ParentContainerId = ownerContainerId,
                     CpuPrograms = childBuild.CpuPrograms,
                     DynamicEmissionKeepAlive = childBuild.EmissionKeepAlive || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph),

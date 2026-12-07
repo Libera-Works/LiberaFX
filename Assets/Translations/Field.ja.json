@@ -16,6 +16,7 @@
   "Field.WorldOutput": "出力",
   "Field.Sampled": "Field",
   "Field.OutOfBoundsLabel": "範囲外",
+  "Field.Output.FlowVelocity": "流れの速度（m/s、テクスチャから）",
   "Field.Output.Velocity": "速度（m/s、流体の平面に沿う）",
   "Field.Output.VolumeVelocity": "ボリュームの速度（m/s、エフェクト軸）",
   "Field.Output.VolumeDensity": "ボリュームの密度",

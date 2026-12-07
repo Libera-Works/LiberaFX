@@ -2,7 +2,7 @@ using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Models.Graph;
 
-/// <summary>A field provider (Fluid 2D / Fluid 3D) and the graph path of the graph that holds it.</summary>
+/// <summary>A field provider (Fluid 2D / Fluid 3D / Flow Map Field) and the graph path of the graph that holds it.</summary>
 public sealed record LocalFieldEntry(GraphNodeSnapshot Node, IReadOnlyList<Guid> ParentPath);
 
 /// <summary>
@@ -51,6 +51,12 @@ public sealed class LocalFieldScope
 
 public static class LocalFieldScopes
 {
+    /// <summary>The field outputs a Local Field provider publishes.</summary>
+    public static IReadOnlyList<LiberaGpu.Core.Fields.FieldProviderOutput> Outputs(GraphNodeKind kind) =>
+        FlowMapFieldSchema.Is(kind) ? LiberaGpu.Core.Fields.FieldProviders.FlowMap
+        : GpuParticleEditorService.IsFluid3D(kind) ? LiberaGpu.Core.Fields.FieldProviders.Fluid3D
+        : LiberaGpu.Core.Fields.FieldProviders.Fluid2D;
+
     public static LocalFieldScope Build(GraphSnapshot root, string rootName)
     {
         var scope = new LocalFieldScope(null, rootName, [], null);
@@ -88,7 +94,7 @@ public static class LocalFieldScopes
         foreach (var node in graph.Nodes)
         {
             if (GraphLayers.IsLayer(node.Kind) || GraphLayers.IsHidden(node.Kind)) continue;
-            if (GpuParticleEditorService.IsFluid(node.Kind))
+            if (GpuParticleEditorService.IsFluid(node.Kind) || FlowMapFieldSchema.Is(node.Kind))
             {
                 scope.Fields.Add(new(node, path));
                 continue;

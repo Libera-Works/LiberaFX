@@ -152,20 +152,24 @@ public sealed class LocalFieldView : UserControl
         foreach (var field in scope.Fields)
         {
             var volume = GpuParticleEditorService.IsFluid3D(field.Node.Kind);
+            var flowMap = FlowMapFieldSchema.Is(field.Node.Kind);
             var body = new StackPanel { Spacing = 3 };
             body.Children.Add(new TextBlock { Text = field.Node.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            body.Children.Add(Muted(text.Get(volume ? "LocalField.Fluid3D" : "LocalField.Fluid2D")));
-            foreach (var output in volume ? FieldProviders.Fluid3D : FieldProviders.Fluid2D)
+            body.Children.Add(Muted(text.Get(flowMap ? "LocalField.FlowMap" : volume ? "LocalField.Fluid3D" : "LocalField.Fluid2D")));
+            if (flowMap)
+                body.Children.Add(Muted(FlowMapFieldSchema.AssetPath(field.Node) is { Length: > 0 } path ? path : text.Get("LocalField.FlowMap.NoTexture")));
+            foreach (var output in LocalFieldScopes.Outputs(field.Node.Kind))
                 body.Children.Add(new TextBlock { Text = "· " + text.Get("Field.Output." + output.OutputId), TextWrapping = TextWrapping.Wrap });
             var card = Card(body, strong: false);
             card.Name = "LocalField_" + field.Node.Id.ToString("N");
             card.Cursor = new Cursor(StandardCursorType.Hand);
-            ToolTip.SetTip(card, text.Get("LocalField.OpenField"));
+            ToolTip.SetTip(card, text.Get(flowMap ? "LocalField.FlowMap.Open" : "LocalField.OpenField"));
             var entry = field;
             card.PointerPressed += (_, e) =>
             {
                 if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
-                this.FindAncestorOfType<GraphEditorView>()?.OpenGpuFlow(entry.ParentPath, entry.Node.Id);
+                if (FlowMapFieldSchema.Is(entry.Node.Kind)) graph.OpenLocalFieldNode(entry.ParentPath, entry.Node.Id);
+                else this.FindAncestorOfType<GraphEditorView>()?.OpenGpuFlow(entry.ParentPath, entry.Node.Id);
                 e.Handled = true;
             };
             column.Children.Add(card);
@@ -173,6 +177,11 @@ public sealed class LocalFieldView : UserControl
         var actions = new WrapPanel { Orientation = Orientation.Horizontal };
         actions.Children.Add(AddButton("LocalField.AddFluid2D", scope, volume: false));
         actions.Children.Add(AddButton("LocalField.AddFluid3D", scope, volume: true));
+        var addFlowMap = new Button { Name = "AddFlowMap_" + (scope.GroupId ?? Guid.Empty).ToString("N"), Content = text.Get("LocalField.AddFlowMap"),
+            Margin = new Thickness(0, 0, 6, 6), IsEnabled = !graph.IsReadOnly };
+        var flowTarget = scope;
+        addFlowMap.Click += (_, _) => graph.RunAuthoringAction(() => graph.AddLocalFieldFlowMap(flowTarget.GraphPath));
+        actions.Children.Add(addFlowMap);
         column.Children.Add(actions);
         return column;
 

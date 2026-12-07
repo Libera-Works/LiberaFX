@@ -102,6 +102,9 @@ public sealed record GpuAncestorFluid(GraphNodeSnapshot Node, Guid? ContainerId)
 /// <summary>What a nested scope sees above it: the fluids of its ancestors and the ancestor scopes, nearest first.</summary>
 public sealed record GpuAncestorContext(IReadOnlyList<GpuAncestorFluid> Fluids, IReadOnlyList<Guid?> ParentScopes)
 {
+    /// <summary>Flow Map Fields of the ancestor scopes; lowered at compile time, never seen by a runtime.</summary>
+    public IReadOnlyList<GraphNodeSnapshot> FlowMaps { get; init; } = [];
+
     public static readonly GpuAncestorContext Root = new([], []);
 }
 

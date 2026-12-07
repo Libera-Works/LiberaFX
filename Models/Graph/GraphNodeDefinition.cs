@@ -123,6 +123,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c22")] = "TopologyTrail",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c23")] = "TopologyChain",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c24")] = "TopologyRadial",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c30")] = "FlowMapField",
         [Guid.Parse("5bf459b5-77aa-4ec5-a704-cc59df700001")] = "ModelDraw",
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000001")] = "ProceduralModel",
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000002")] = "ProceduralTexture",
@@ -640,7 +641,7 @@ public sealed record GraphNodeDefinition(
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
-                       "CpuRibbonSpriteRoles" or "RenderOutput" or "Fluid2D" or "Fluid3D" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or
+                       "CpuRibbonSpriteRoles" or "RenderOutput" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or
                        "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "TopologyOutput")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }

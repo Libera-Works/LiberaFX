@@ -75,7 +75,8 @@ internal static class LocalFieldTests
         Require(Throws(() => SpawnableGroupPackage.Compile(parentReadsChild)), "The root cannot read a child scope's fluid.");
 
         VerifyScreen(document, consumer.Id, groupC.Id);
-        Console.WriteLine("Local Field: scopes, ancestor visibility, ancestor producers in packages, sibling/child rejection and the Local Field screen passed.");
+        VerifyFlowMap(factory, spawn);
+        Console.WriteLine("Local Field: scopes, ancestor visibility, ancestor producers in packages, sibling/child rejection, Flow Map Field lowering and the Local Field screen passed.");
     }
 
     // Engine fixture: root fluid; OnStart spawns A (its own fluid), whose OnStart spawns B; B's
@@ -143,14 +144,69 @@ internal static class LocalFieldTests
         finally { window.Close(); }
     }
 
+    // Flow Map Field: a texture Local Field, lowered at compile time into each reading particle's FlowMap2D resource.
+    private static void VerifyFlowMap(GraphWorkspaceViewModel factory, GraphNodeSnapshot spawn)
+    {
+        const string path = "Game/Textures/Wind";
+        GraphNodeSnapshot FlowMap(string texture) => Node(FlowMapFieldSchema.Kind, null) with
+        {
+            Name = "Wind map",
+            Parameters =
+            [
+                new NodeParameterSnapshot("assetPath", "string", JsonSerializer.SerializeToElement(texture)),
+                new NodeParameterSnapshot("worldMinimum", "vector2", JsonSerializer.SerializeToElement(new[] { -5.0, -5.0 })),
+                new NodeParameterSnapshot("worldMaximum", "vector2", JsonSerializer.SerializeToElement(new[] { 5.0, 5.0 }))
+            ]
+        };
+        var flow = FlowMap(path);
+        var consumer = Consumer(factory, LiberaGpu.Core.Fields.FieldProviders.FlowMap[0], (flow.Id, "wind"));
+        var groupId = Guid.NewGuid();
+        GraphSnapshot Document(GraphNodeSnapshot map, GraphNodeSnapshot reader) =>
+            new GraphSnapshot([spawn, map, Spawnable("A", new GraphSnapshot([reader], [])) with { Id = groupId }],
+                [new(spawn.Id, groupId, "spawn", "then")]) { AutoDestroyWhenIdle = false };
+        var document = Document(flow, consumer);
+
+        var tree = LocalFieldScopes.Build(document, "Root");
+        Require(tree.Fields.Single().Node.Id == flow.Id && tree.Children.Single().VisibleFields().Single().Field.Node.Id == flow.Id,
+            "A Flow Map Field is a Local Field of its scope, visible to child scopes.");
+        var package = SpawnableGroupPackage.Compile(document);
+        var lowered = GpuParticleEditorService.ReadState(package.Templates.Single().GpuContainers.Single());
+        var resource = lowered.Program.Resources.SingleOrDefault(item => item.Id == "wind");
+        Require(resource is { Kind: LiberaGpu.Core.ResourceKind.FlowMap2D, FlowMap: { WorldMinimumU: -5, WorldMaximumV: 5 } } &&
+            lowered.ResourceAssetPaths["wind"] == path && lowered.Program.Fields is null &&
+            lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaGpu.Core.GpuOp.SampleFlowMap && node.Resource == "wind") &&
+            !lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaGpu.Core.GpuOp.SampleField),
+            "The child's field becomes a FlowMap2D resource 'wind' with the texture and world rectangle, read by Sample Flow Map.");
+        using (var payload = JsonDocument.Parse(package.Templates.Single().GpuPrograms))
+            Require(!payload.RootElement.TryGetProperty("ancestorProducers", out _), "A lowered flow map needs no runtime ancestor lookup.");
+        Require(Throws(() => SpawnableGroupPackage.Compile(Document(FlowMap(""), consumer))), "A Flow Map Field without a texture is an error.");
+        var rootReadsChild = new GraphSnapshot([spawn, Consumer(factory, LiberaGpu.Core.Fields.FieldProviders.FlowMap[0], (flow.Id, "wind")),
+            Spawnable("A", new GraphSnapshot([flow], []))], []) { AutoDestroyWhenIdle = false };
+        Require(Throws(() => SpawnableGroupPackage.Compile(rootReadsChild)), "The root cannot read a child scope's Flow Map Field.");
+
+        var history = new UndoRedoManager();
+        var graph = new GraphWorkspaceViewModel(history);
+        graph.InitializeFromSnapshot(document);
+        var groupPath = new[] { document.Nodes[2].Id };
+        var added = graph.AddLocalFieldFlowMap(groupPath);
+        Require(added is not null && graph.LocalFieldScopeTree().Children.Single().Fields.Any(field => field.Node.Id == added.Id),
+            "+ Flow Map adds a Flow Map Field to that scope.");
+        history.Undo();
+        Require(graph.LocalFieldScopeTree().Children.Single().Fields.Count == 0, "Adding a Flow Map Field is one undoable step.");
+    }
+
     private static GraphNodeSnapshot Snapshot(GraphWorkspaceViewModel graph, Guid id) => graph.CreateSnapshot().Nodes.Single(node => node.Id == id);
 
-    private static GraphNodeSnapshot Consumer(GraphWorkspaceViewModel graph, params (Guid Producer, string Name)[] fields)
+    private static GraphNodeSnapshot Consumer(GraphWorkspaceViewModel graph, params (Guid Producer, string Name)[] fields) =>
+        Consumer(graph, LiberaGpu.Core.Fields.FieldProviders.Fluid2D[0], fields);
+
+    private static GraphNodeSnapshot Consumer(GraphWorkspaceViewModel graph, LiberaGpu.Core.Fields.FieldProviderOutput output,
+        params (Guid Producer, string Name)[] fields)
     {
         var consumer = GpuParticleEditorService.Create(graph, 420, 80);
         var edits = new List<GpuEdit> { new() { Action = "capacity", Capacity = 1 } };
         foreach (var (producer, name) in fields)
-            edits.Add(new() { Action = "field-add", Field = LiberaGpu.Core.Fields.FieldProviders.Describe(LiberaGpu.Core.Fields.FieldProviders.Fluid2D[0], producer, name) });
+            edits.Add(new() { Action = "field-add", Field = LiberaGpu.Core.Fields.FieldProviders.Describe(output, producer, name) });
         edits.Add(new() { Action = "text", KernelId = "spawn", Text =
             "@Position = float3(0,0,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(.1,.1); @Color = float4(1,1,1,1);" });
         edits.Add(new() { Action = "text", KernelId = "update", Text = $"@Velocity = sampleField(\"{fields[0].Name}\", @Position);" });

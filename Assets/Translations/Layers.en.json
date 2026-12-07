@@ -92,5 +92,15 @@
   "LocalField.OpenField": "Open this fluid's Fluid Flow",
   "LocalField.Hint": "Fields this effect makes, by scope. A scope can use its own fields and the fields of the scopes above it (its parent, up to Root), never a sibling's or a child's. GPU particles pick the fields they read on their Local Field card.",
   "LocalField.ParticleHint": "Fields this particle reads. Checked outputs are sampled by name with Sample Field. Fields of this scope and of the scopes above it are listed.",
-  "LocalField.NoneVisible": "No fields are visible here. Add a Fluid 2D / Fluid 3D on the Local Field screen (top of the file › Local Field › Edit Graph)."
+  "LocalField.NoneVisible": "No fields are visible here. Add a Fluid 2D / Fluid 3D / Flow Map on the Local Field screen (top of the file › Local Field › Edit Graph).",
+  "LocalField.FlowMap": "Flow Map Field (texture)",
+  "LocalField.FlowMap.Node": "Flow Map Field",
+  "LocalField.FlowMap.NoTexture": "No texture yet",
+  "LocalField.FlowMap.Open": "Select this Flow Map Field to set its texture and world rectangle in the Inspector",
+  "LocalField.AddFlowMap": "+ Flow Map",
+  "LocalField.FlowMap.Texture": "Texture",
+  "LocalField.FlowMap.AxisU": "U axis (0 X, 1 Y, 2 Z)",
+  "LocalField.FlowMap.AxisV": "V axis (0 X, 1 Y, 2 Z)",
+  "LocalField.FlowMap.Minimum": "World minimum (U, V)",
+  "LocalField.FlowMap.Maximum": "World maximum (U, V)"
 }

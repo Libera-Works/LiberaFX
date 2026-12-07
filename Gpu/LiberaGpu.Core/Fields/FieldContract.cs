@@ -119,6 +119,12 @@ public static class FieldProviders
         new("VolumeTemperature", FieldSemantic.Temperature, FieldValueType.Scalar, FieldUnit.Normalized, FieldBackend.Gpu),
     ];
 
+    // Flow Map Field: a texture's signed-normalized RG as velocity on two effect axes (lowered to a FlowMap2D resource).
+    public static readonly IReadOnlyList<FieldProviderOutput> FlowMap =
+    [
+        new("FlowVelocity", FieldSemantic.Velocity, FieldValueType.Vector3, FieldUnit.MetresPerSecond, FieldBackend.Gpu),
+    ];
+
     // Ribbon proximity (Topology). Computed on the CPU from the ribbon centre line.
     public static readonly IReadOnlyList<FieldProviderOutput> RibbonProximity =
     [
