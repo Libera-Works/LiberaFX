@@ -31,7 +31,7 @@ Capacity is a limit, not an emission rate; increasing capacity alone does not cr
 ### 3. Change the upward speed
 
 1. Double-click `Fountain`.
-2. Choose **Spawn → Open stage graph**.
+2. Choose **Spawn → Edit Graph**.
 3. Select the sample node named `Upward velocity`.
 4. Change the Y component of `b` from `5` to `3`; keep X and Z at `0`.
 
@@ -42,7 +42,7 @@ The separate `Horizontal spread` node controls sideways variation; change one se
 ### 4. Change gravity
 
 1. Use the CPU Particle breadcrumb to return to its Flow.
-2. Choose **Update → Open stage graph**.
+2. Choose **Update → Edit Graph**.
 3. Select the **Gravity Force** module (or `Integrate Motion` for velocity integration).
 4. Change **Gravity** Y from `-9.81` to `-4`.
 

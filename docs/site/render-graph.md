@@ -15,7 +15,7 @@ edits, not renderer options.
 
 ## Opening and editing
 
-Click a renderer card in the CPU particle Flow, or **Open Render Graph** on a
+Click a renderer card in the CPU particle Flow, or **Edit Graph** on a
 GPU **RenderSprite** card. The card opens the renderer's
 Render Graph in the normal node editor, with breadcrumbs, Undo and copy/paste.
 A new renderer starts with a default graph that reproduces a camera-facing

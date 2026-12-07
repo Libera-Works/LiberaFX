@@ -30,7 +30,7 @@
   "RenderGraph.Output.Size": "Size",
   "RenderGraph.Output.Color": "Color",
   "RenderGraph.Breadcrumb": "Render Graph",
-  "RenderGraph.Open": "Open Render Graph",
+  "RenderGraph.Open": "Edit Graph",
   "RenderGraph.Card": "Render Graph: {0} nodes",
   "Matrix.Node.Axes": "Matrix Axes",
   "Matrix.Help.Axes": "Splits a transform Matrix into its X, Y and Z axis columns and its translation. For a camera: X = Right, Y = Up, Z = Forward.",

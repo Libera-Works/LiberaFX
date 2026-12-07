@@ -47,7 +47,7 @@ A connected field gets its value from the other node.
 
 1. Double-click `Fountain`.
 2. Find the **Spawn**, **Update** and **Draw** cards.
-3. On Spawn, choose **Open stage graph**.
+3. On Spawn, choose **Edit Graph**.
 4. Look at the breadcrumbs above the graph to see your current location.
 5. Select the parent CPU Particle breadcrumb to return to its Flow; select its parent to return to the root graph.
 

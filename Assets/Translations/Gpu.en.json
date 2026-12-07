@@ -118,7 +118,7 @@
   "Gpu.FlowOrderHint": "↓ declared flow-list order · not a runtime trace",
   "Gpu.CompiledSourceRef": "Compiled source reference · {0}",
   "Gpu.KernelLabel": "Kernel: {0} · {1}",
-  "Gpu.OpenKernel": "Open kernel",
+  "Gpu.OpenKernel": "Edit Graph",
   "Gpu.UnexpectedKernelRef": "Unexpected kernel reference: {0}",
   "Gpu.InspectReferencedKernel": "Inspect referenced kernel",
   "Gpu.InspectReferencedKernelUnsupported": "Inspect referenced kernel (unsupported binding)",

@@ -60,14 +60,14 @@ time. It does not use a fluid simulation.
    The intended result is a gradually filling, drifting blue cloud. Capacity is
    a limit, not the number of immediately visible particles; allow time for
    emission and the one-second fade-in.
-4. Open **Spawn → Open kernel** and select **Kernel Graph**. Find the
+4. Open **Spawn → Edit Graph** and select **Kernel Graph**. Find the
    `Constant : Float` written to `Lifetime` in **Attribute writes** and select
    it. Under **GPU properties**, change **Constant components** from `12` to
    `6` and press **Apply properties**. Lifetime is set when a particle is born,
    so restart from the beginning to compare. Similarly, select the
    `Constant : Float2` written to `Size` and change `0.025, 0.025` to
    `0.05, 0.05` to make newly spawned particles larger.
-5. Return with **Flow**, then choose **Update → Open kernel**. If the graph is
+5. Return with **Flow**, then choose **Update → Edit Graph**. If the graph is
    crowded, use **Frame all** and pan or zoom. Follow the output of
    `Curl Noise : Float3` to input A of `Mul : Float3`. Select the
    `Constant : Float` connected to that Mul's B, change **Constant components**
@@ -96,7 +96,7 @@ share the same name, so use the connections and types above to identify them.
    `density` read the `Fluid 2D smoke` node's Velocity and Density fields,
    reading zero outside the fluid area. The fluid solver runs before the
    particles in the same frame.
-3. Open **Update → Open kernel** and inspect the **Kernel Graph**.
+3. Open **Update → Edit Graph** and inspect the **Kernel Graph**.
    `Read Attribute · Position` connects to `Sample Field · velocity`, which
    reads the fluid velocity at the particle's position. Its output is written
    to `Velocity` and also multiplied by `Read Uniform · Delta Time (deltaTime)`
@@ -131,7 +131,7 @@ For field details, see
 1. In **Node List → Core / GPU**, add **GPU Particle** to the main graph.
 2. Double-click **GPU Particle**. The
    breadcrumb changes from the CPU graph to the GPU workspace.
-3. Use **Open kernel** on a Spawn or Update card to edit its calculations.
+3. Use **Edit Graph** on a Spawn or Update card to edit its calculations.
    **Flow** returns to the flow; **Main graph** returns to the main graph.
 
 ![GPU Particle workspace showing the Spawn flow card, GPU palette, and renderer properties](images/editor/gpu-flow.png)

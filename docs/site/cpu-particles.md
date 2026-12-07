@@ -138,7 +138,7 @@ it only as a reference for the Inspector layout.
 ### 2. Inside CPU Particle: choose the editing scope
 
 Open CPU Particle to find the **Spawn → Update → Draw** Flow cards, matching the
-GPU overview's stage-oriented presentation. Use **Open stage graph** on Spawn
+GPU overview's stage-oriented presentation. Use **Edit Graph** on Spawn
 or Update; use **Edit draw settings** on Draw for the existing Inspector.
 This is a fixed simulation-phase order, not Signal connections, a live trace,
 or support for arbitrary extra passes. Property and Signal wiring remains free

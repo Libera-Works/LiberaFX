@@ -30,7 +30,7 @@
   "RenderGraph.Output.Size": "サイズ",
   "RenderGraph.Output.Color": "色",
   "RenderGraph.Breadcrumb": "Render Graph",
-  "RenderGraph.Open": "Render Graph を開く",
+  "RenderGraph.Open": "グラフを編集",
   "RenderGraph.Card": "Render Graph：{0} ノード",
   "Matrix.Node.Axes": "行列の軸",
   "Matrix.Help.Axes": "変換行列を X・Y・Z 軸の列と平行移動に分解します。カメラでは X = Right、Y = Up、Z = Forward です。",

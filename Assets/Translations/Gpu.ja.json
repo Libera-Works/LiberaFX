@@ -118,7 +118,7 @@
   "Gpu.FlowOrderHint": "↓ 保存された順序 · 実行トレースではありません",
   "Gpu.CompiledSourceRef": "ソースコンパイル済み · {0}",
   "Gpu.KernelLabel": "カーネル: {0} · {1}",
-  "Gpu.OpenKernel": "カーネルを開く",
+  "Gpu.OpenKernel": "グラフを編集",
   "Gpu.UnexpectedKernelRef": "想定外のカーネル参照: {0}",
   "Gpu.InspectReferencedKernel": "参照カーネルを確認",
   "Gpu.InspectReferencedKernelUnsupported": "参照カーネルを確認（未対応バインディング）",
