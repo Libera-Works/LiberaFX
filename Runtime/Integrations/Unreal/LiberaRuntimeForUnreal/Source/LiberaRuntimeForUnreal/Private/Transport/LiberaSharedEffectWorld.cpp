@@ -4,6 +4,10 @@
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableComponent.h"
 #include "Tasks/Task.h"
+#include "Components/PrimitiveComponent.h"
+#include "Engine/OverlapResult.h"
+#include "CollisionQueryParams.h"
+#include "WorldCollision.h"
 #include "liberafx/LbEffectWorld.h"
 #include <array>
 
@@ -24,6 +28,9 @@ struct FState
     TArray<FPending> Pending, Ready;
     std::array<liberafx::EffectFrame, 1024> Frames{};
     std::array<std::size_t, 1024> Indices{};
+    // World Field glue: the effects' host coordinates (taken from the hosts that advance).
+    liberafx::CoordinateBasis Basis = liberafx::CoordinateBasis::unreal();
+    TArray<liberafx::FieldPhysicsEvent> LastPhysics;
     FState()
     {
         Pending.Reserve(1024);
@@ -104,11 +111,24 @@ class FWorlds
                         for (auto column = 0; column < 4; ++column) lanes[row * 4 + column] = world.M[column][row];
                     next.Host->setWorldMatrix(lanes, 16);
                 }
+                if (count == 0) state->Basis = next.Host->coordinateBasis();
                 state->Indices[i] = count;
                 state->Frames[count++] = {next.Host, next.Time, next.Delta};
             }
         }
         const auto status = state->Executor->advance(state->Frames.data(), count);
+        state->LastPhysics.Reset();
+        if (status == liberafx::Result::Ok)
+        {
+            // Published Fields with "Also push engine physics" (world-layers.md §8 part 3).
+            const auto events = state->Executor->physicsEvents(nullptr, 0, state->Basis);
+            if (events != 0)
+            {
+                state->LastPhysics.SetNum(static_cast<int32>(FMath::Min<std::size_t>(events, 256)));
+                state->Executor->physicsEvents(state->LastPhysics.GetData(), state->LastPhysics.Num(), state->Basis);
+                ApplyPhysicsEvents(world, state->LastPhysics.GetData(), state->LastPhysics.Num());
+            }
+        }
         for (auto i = 0; i < state->Ready.Num(); ++i)
         {
             const auto next = state->Ready[i];
@@ -148,6 +168,85 @@ liberafx::Result Acquire(UWorld *world, const uint8 *bytes, std::size_t size,
     }
     auto *state = Worlds().Find(world);
     return state ? state->Prepared.acquire(bytes, size, options, out) : liberafx::Result::NotReady;
+}
+namespace
+{
+// Tags as UTF-8 C strings for the core (at most 64).
+struct FTagList
+{
+    TArray<FTCHARToUTF8> Storage;
+    TArray<const char *> Pointers;
+    explicit FTagList(const TArray<FString> &tags)
+    {
+        for (const auto &tag : tags)
+            if (!tag.IsEmpty() && Pointers.Num() < 64) Storage.Emplace(*tag);
+        for (const auto &item : Storage) Pointers.Add(item.Get());
+    }
+};
+} // namespace
+bool SetExternalShape(UWorld *world, uint64 id, const TArray<FString> &tags, const liberafx::ExternalFieldShape &shape)
+{
+    if (!IsInGameThread() || !world || !world->IsGameWorld()) return false;
+    auto &state = Worlds().Get(world);
+    if (!state.Executor) return false;
+    const auto list = FTagList(tags);
+    return state.Executor->setExternalShape(id, list.Pointers.GetData(), list.Pointers.Num(), shape, state.Basis) ==
+           liberafx::Result::Ok;
+}
+void RemoveExternalShape(UWorld *world, uint64 id)
+{
+    if (!IsInGameThread() || !world) return;
+    if (auto *state = Worlds().Find(world); state && state->Executor) state->Executor->removeExternalShape(id);
+}
+bool QueryFields(UWorld *world, const TArray<FString> &tags, uint8 mode, uint8 combine, const FVector &location,
+                 liberafx::FieldQueryResult &out)
+{
+    out = {};
+    if (!IsInGameThread() || !world) return false;
+    auto *state = Worlds().Find(world);
+    if (!state || !state->Executor) return false;
+    const auto list = FTagList(tags);
+    const double position[3] = {location.X, location.Y, location.Z};
+    return state->Executor->queryFields(list.Pointers.GetData(), list.Pointers.Num(), mode, combine, position, state->Basis,
+                                        out) == liberafx::Result::Ok;
+}
+int32 LastPhysicsEvents(UWorld *world, TArray<liberafx::FieldPhysicsEvent> &out)
+{
+    out.Reset();
+    if (auto *state = world ? Worlds().Find(world) : nullptr) out = state->LastPhysics;
+    return out.Num();
+}
+void ApplyPhysicsEvents(UWorld *world, const liberafx::FieldPhysicsEvent *events, int32 count)
+{
+    if (!world || !events) return;
+    for (auto index = 0; index < count; ++index)
+    {
+        const auto &event = events[index];
+        const auto center = FVector(event.position[0], event.position[1], event.position[2]);
+        const auto axis = FVector(event.direction[0], event.direction[1], event.direction[2]);
+        if (!(event.radius > 0) || event.strength == 0) continue;
+        TArray<FOverlapResult> overlaps;
+        world->OverlapMultiByObjectType(overlaps, center, FQuat::Identity, FCollisionObjectQueryParams::AllDynamicObjects,
+                                        FCollisionShape::MakeSphere(static_cast<float>(event.radius)));
+        TSet<UPrimitiveComponent *> pushed;
+        for (const auto &overlap : overlaps)
+        {
+            auto *body = overlap.GetComponent();
+            if (!body || !body->IsSimulatingPhysics() || pushed.Contains(body)) continue;
+            pushed.Add(body);
+            const auto offset = body->GetComponentLocation() - center;
+            const auto distance = offset.Size();
+            const auto weight = FMath::Clamp(1.0 - distance / event.radius, 0.0, 1.0);
+            // Libera's push: 0 toward the center (Strength > 0 pulls), 1 along the direction, 2 around it.
+            auto direction = FVector::ZeroVector;
+            if (event.forceMode == 1) direction = axis;
+            else if (event.forceMode == 2) direction = FVector::CrossProduct(axis, offset).GetSafeNormal();
+            else direction = -offset.GetSafeNormal();
+            const auto push = direction * event.strength * weight;
+            if (event.impulse) body->AddImpulse(push, NAME_None, true);
+            else body->AddForce(push, NAME_None, true);
+        }
+    }
 }
 bool Queue(ULiberaSpawnableComponent &component, liberafx::SpawnableHost &host, uint64 generation, double time,
            double delta)

@@ -278,6 +278,13 @@ internal static partial class WorldFieldTests
         File.WriteAllLines(Path.Combine(directory, "gpu-field.txt"),
             [$"crystal crystal-plain.lfxp {crystal.Nodes.Single(node => node.Name == "Crystal").Id:D}",
              $"gpu gpu-ki.lfxp {gpuKi.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id:D}"]);
+        // Field glue (Libera.Runtime.FieldGlue): a Gust that always blows +y with physics, and a Pebble
+        // reading the shapes tagged Libera.Hand that a Libera Field Source registers.
+        var pebble = Pebble();
+        File.WriteAllBytes(Path.Combine(directory, "gust.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Gust(("timeShape", 0d)))));
+        File.WriteAllBytes(Path.Combine(directory, "pebble.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(pebble)));
+        File.WriteAllLines(Path.Combine(directory, "field-glue.txt"),
+            [$"gust gust.lfxp {Guid.Empty:D}", $"pebble pebble.lfxp {pebble.Nodes.Single(node => node.Name == "Pebble").Id:D}"]);
     }
 
     // A GPU-only effect tagged Ki.Spark: four GPU particles that stay at the effect origin.
