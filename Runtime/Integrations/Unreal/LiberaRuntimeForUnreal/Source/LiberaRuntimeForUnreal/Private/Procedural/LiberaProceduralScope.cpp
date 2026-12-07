@@ -9,6 +9,7 @@
 #include "GameFramework/Actor.h"
 #include "Engine/World.h"
 #include "Engine/Texture2D.h"
+#include "TextureResource.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
