@@ -33,7 +33,7 @@ bool LibraReceiptShapes()
     uint capacity = LIBRA_CONST(Capacity);
     return LIBRA_COUNT(SourceParticles) >= capacity && LIBRA_COUNT(CandidateParticles) >= capacity &&
         LIBRA_COUNT(CandidateIds) >= capacity && LIBRA_COUNT(ExpectedBirths) >= capacity &&
-        LIBRA_COUNT(ExecutionTrace) >= capacity + 1u && LIBRA_COUNT(SourceReceipt) >= 9u &&
+        LIBRA_COUNT(ExecutionTrace) >= (capacity + 1u) * 2u && LIBRA_COUNT(SourceReceipt) >= 9u &&
         LIBRA_COUNT(SourceIds) >= (LIBRA_CONST(Bootstrap) != 0u ? 1u : capacity);
 }
 
@@ -139,7 +139,7 @@ void SealMain(uint3 id)
         if (LIBRA_ATOMIC_COMPARE_EXCHANGE(Receipt, 0u, 4u, 8u) != 4u) LibraReceiptFail();
         return;
     }
-    uint2 traceEnd = LIBRA_LOAD(ExecutionTrace, capacity);
+    uint2 traceEnd = uint2(LIBRA_LOAD(ExecutionTrace, capacity * 2u), LIBRA_LOAD(ExecutionTrace, capacity * 2u + 1u));
     if (phase != 1u || LIBRA_LOAD(Receipt, 0u) != 8u || !sameFrame || traceEnd.x != 0u || traceEnd.y != 0u)
     {
         LibraReceiptFail(); return;
@@ -148,7 +148,7 @@ void SealMain(uint3 id)
     uint2 last = uint2(LIBRA_LOAD(Receipt, 3u), LIBRA_LOAD(Receipt, 4u));
     for (uint i = 0u; i < capacity; ++i)
     {
-        uint2 trace = LIBRA_LOAD(ExecutionTrace, i);
+        uint2 trace = uint2(LIBRA_LOAD(ExecutionTrace, i * 2u), LIBRA_LOAD(ExecutionTrace, i * 2u + 1u));
         uint planned = LIBRA_LOAD(ExpectedBirths, i);
         uint2 identity = LIBRA_LOAD(CandidateIds, i);
         uint alive = LIBRA_LOAD(CandidateParticles, i).e.y;

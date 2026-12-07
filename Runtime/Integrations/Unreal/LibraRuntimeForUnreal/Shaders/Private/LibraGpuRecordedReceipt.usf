@@ -16,7 +16,7 @@ StructuredBuffer<LibraReceiptParticle> LibraGpuReceiptSourceParticles;
 StructuredBuffer<LibraReceiptParticle> LibraGpuReceiptCandidateParticles;
 StructuredBuffer<uint2> LibraGpuReceiptSourceIds;
 StructuredBuffer<uint> LibraGpuReceiptSourceReceipt;
-StructuredBuffer<uint2> LibraGpuReceiptExecutionTrace;
+StructuredBuffer<uint> LibraGpuReceiptExecutionTrace;
 RWStructuredBuffer<uint2> LibraGpuReceiptCandidateIds;
 RWStructuredBuffer<uint> LibraGpuReceiptExpectedBirths;
 RWStructuredBuffer<uint> LibraGpuReceiptReceipt;
@@ -68,7 +68,7 @@ bool LibraReceiptShapes()
     uint capacity = LibraGpuReceiptCapacity;
     return LibraCount_LibraGpuReceiptSourceParticles() >= capacity && LibraCount_LibraGpuReceiptCandidateParticles() >= capacity &&
         LibraCount_LibraGpuReceiptCandidateIds() >= capacity && LibraCount_LibraGpuReceiptExpectedBirths() >= capacity &&
-        LibraCount_LibraGpuReceiptExecutionTrace() >= capacity + 1u && LibraCount_LibraGpuReceiptSourceReceipt() >= 9u &&
+        LibraCount_LibraGpuReceiptExecutionTrace() >= (capacity + 1u) * 2u && LibraCount_LibraGpuReceiptSourceReceipt() >= 9u &&
         LibraCount_LibraGpuReceiptSourceIds() >= (LibraGpuReceiptBootstrap != 0u ? 1u : capacity);
 }
 
@@ -173,7 +173,7 @@ void SealMain(uint3 id)
         if (LibraAtomicCompareExchange_LibraGpuReceiptReceipt(0u,4u,8u) != 4u) LibraReceiptFail();
         return;
     }
-    uint2 traceEnd = LibraGpuReceiptExecutionTrace[capacity];
+    uint2 traceEnd = uint2(LibraGpuReceiptExecutionTrace[capacity * 2u], LibraGpuReceiptExecutionTrace[capacity * 2u + 1u]);
     if (phase != 1u || LibraGpuReceiptReceipt[0u] != 8u || !sameFrame || traceEnd.x != 0u || traceEnd.y != 0u)
     {
         LibraReceiptFail(); return;
@@ -182,7 +182,7 @@ void SealMain(uint3 id)
     uint2 last = uint2(LibraGpuReceiptReceipt[3u], LibraGpuReceiptReceipt[4u]);
    for (uint i = 0u; i < capacity; ++i)
     {
-        uint2 trace = LibraGpuReceiptExecutionTrace[i];
+        uint2 trace = uint2(LibraGpuReceiptExecutionTrace[i * 2u], LibraGpuReceiptExecutionTrace[i * 2u + 1u]);
         uint planned = LibraGpuReceiptExpectedBirths[i];
         uint2 identity = LibraGpuReceiptCandidateIds[i];
         uint alive = LibraGpuReceiptCandidateParticles[i].e.y;

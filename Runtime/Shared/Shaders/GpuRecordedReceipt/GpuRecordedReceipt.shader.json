@@ -13,8 +13,8 @@
     { "name": "SourceIds", "kind": "buffer", "type": "uint2" },
     // The source frame's receipt (9 words, see Receipt).
     { "name": "SourceReceipt", "kind": "buffer", "type": "uint" },
-    // Per particle (passes completed, births); [Capacity] = failure flags.
-    { "name": "ExecutionTrace", "kind": "buffer", "type": "uint2" },
+    // Two words per particle (passes completed, births); [2 * Capacity] = failure flags.
+    { "name": "ExecutionTrace", "kind": "buffer", "type": "uint" },
     { "name": "CandidateIds", "kind": "rwBuffer", "type": "uint2" },
     { "name": "ExpectedBirths", "kind": "rwBuffer", "type": "uint" },
     // 0 state (4 prepared, 8 planned, 1 sealed, bit 2 failed), 1-2 scope, 3-4 last identity,

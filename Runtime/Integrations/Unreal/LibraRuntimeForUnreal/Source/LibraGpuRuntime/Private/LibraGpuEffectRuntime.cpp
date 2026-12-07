@@ -60,31 +60,26 @@
 
 static constexpr int32 LibraGpuFlowMapTextureCount = static_cast<int32>(liberafx::gpu::kGpuMaxFlowResources);
 
-#define LIBRA_GPU_FLOWMAP_PARAMETER(Index) SHADER_PARAMETER_TEXTURE(Texture2D, FlowMapTexture##Index)
+#define LIBRA_GPU_FLOWMAP_PARAMETER(Index) SHADER_PARAMETER_TEXTURE(Texture2D, LibraGpuFlowMap##Index)
 
 class FLibraGpuInterpreterCS : public FGlobalShader
 {
     DECLARE_GLOBAL_SHADER(FLibraGpuInterpreterCS);
     SHADER_USE_PARAMETER_STRUCT(FLibraGpuInterpreterCS, FGlobalShader);
-    class FTransactionTrace : SHADER_PERMUTATION_BOOL("LIBRA_GPU_TRANSACTION");
-    using FPermutationDomain = TShaderPermutationDomain<FTransactionTrace>;
 
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_ARRAY(FVector4f, FieldMappings, [256])
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LibraParticle>, Particles)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, CustomData)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, Registers)
-        // Keep the 64 texture SRV slots available on shader models with a 64-SRV limit.
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, Instructions)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint2>, LibraGpuExecutionTrace)
-        SHADER_PARAMETER(uint32, LibraGpuTracePass)
-        SHADER_PARAMETER(uint32, LibraGpuTraceCount)
+        // Generated from Runtime/Shared/Shaders/GpuParticle (gpu-particle). Every buffer is a UAV:
+        // the 64 flow-map texture SRVs are the SM5 limit.
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LibraParticle>, LibraGpuParticles)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LibraGpuCustomData)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LibraGpuRegisters)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LibraGpuInstructions)
+        // Fluid 3D volume fields (op 52/53 flag 0x200): the one producer's Published buffer.
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LibraGpuVolumeFields)
         // W6-1: the effect's World Field bindings (world_field::pack), read by op 54.
-        // A UAV: the interpreter's 64 texture SRVs are the SM5 limit.
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LibraWorldFieldData)
-        SHADER_PARAMETER(uint32, LibraWorldFieldWordCount)
-        // Fluid 3D volume fields (op 52/53 flag 0x200): the one producer's Published buffer, a UAV for the same reason.
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, VolumeFields)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LibraGpuWorldFieldData)
+        // Recorded frames: two words per slot (passes, births) + failure flags; a stand-in otherwise.
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LibraGpuTrace)
         LIBRA_GPU_FLOWMAP_PARAMETER(0)
         LIBRA_GPU_FLOWMAP_PARAMETER(1)
         LIBRA_GPU_FLOWMAP_PARAMETER(2)
@@ -149,21 +144,25 @@ class FLibraGpuInterpreterCS : public FGlobalShader
         LIBRA_GPU_FLOWMAP_PARAMETER(61)
         LIBRA_GPU_FLOWMAP_PARAMETER(62)
         LIBRA_GPU_FLOWMAP_PARAMETER(63)
-        SHADER_PARAMETER_SAMPLER(SamplerState, FlowMapSampler)
-        SHADER_PARAMETER(uint32, Capacity)
-        SHADER_PARAMETER(uint32, Count)
-        SHADER_PARAMETER(uint32, SpawnStart)
-        SHADER_PARAMETER(uint32, SpawnCount)
-        SHADER_PARAMETER(float, DeltaTime)
-        SHADER_PARAMETER(float, Time)
-        SHADER_PARAMETER(uint32, EmitterSeed)
-        SHADER_PARAMETER(uint32, FrameIndex)
-        SHADER_PARAMETER(FVector3f, EmitterPosition)
-        SHADER_PARAMETER_ARRAY(FVector4f, EmitterRows, [4])
-        SHADER_PARAMETER(uint32, RegisterCount)
-        SHADER_PARAMETER(uint32, InstructionCount)
-        SHADER_PARAMETER(uint32, Stage)
-        SHADER_PARAMETER(uint32, DefaultAge)
+        SHADER_PARAMETER_SAMPLER(SamplerState, LibraGpuFlowMapSampler)
+        SHADER_PARAMETER(uint32, LibraGpuCapacity)
+        SHADER_PARAMETER(uint32, LibraGpuCount)
+        SHADER_PARAMETER(uint32, LibraGpuSpawnStart)
+        SHADER_PARAMETER(uint32, LibraGpuSpawnCount)
+        SHADER_PARAMETER(float, LibraGpuDeltaTime)
+        SHADER_PARAMETER(float, LibraGpuTime)
+        SHADER_PARAMETER(uint32, LibraGpuEmitterSeed)
+        SHADER_PARAMETER(uint32, LibraGpuFrameIndex)
+        SHADER_PARAMETER(uint32, LibraGpuRegisterCount)
+        SHADER_PARAMETER(uint32, LibraGpuInstructionCount)
+        SHADER_PARAMETER(uint32, LibraGpuStage)
+        SHADER_PARAMETER(uint32, LibraGpuDefaultAge)
+        SHADER_PARAMETER(uint32, LibraGpuWorldFieldWordCount)
+        SHADER_PARAMETER(uint32, LibraGpuTracePass)
+        SHADER_PARAMETER(uint32, LibraGpuTraceCount)
+        SHADER_PARAMETER(FVector4f, LibraGpuEmitterPosition)
+        SHADER_PARAMETER_ARRAY(FVector4f, LibraGpuEmitterRows, [4])
+        SHADER_PARAMETER_ARRAY(FVector4f, LibraGpuFieldMappings, [256])
     END_SHADER_PARAMETER_STRUCT()
 
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
@@ -175,7 +174,7 @@ class FLibraGpuInterpreterCS : public FGlobalShader
 #undef LIBRA_GPU_FLOWMAP_PARAMETER
 
 #define LIBRA_GPU_BIND_FLOWMAP_TEXTURE(Index) \
-    case Index: parameters.FlowMapTexture##Index = texture; break
+    case Index: parameters.LibraGpuFlowMap##Index = texture; break
 
 static void BindFlowMapTexture(FLibraGpuInterpreterCS::FParameters& parameters, int32 textureIndex, FRHITexture* texture)
 {
@@ -255,7 +254,7 @@ static void BindFlowMapTexture(FLibraGpuInterpreterCS::FParameters& parameters, 
 
 #undef LIBRA_GPU_BIND_FLOWMAP_TEXTURE
 
-IMPLEMENT_GLOBAL_SHADER(FLibraGpuInterpreterCS, "/LibraGpu/Private/LibraGpuInterpreter.usf", "MainCS", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraGpuInterpreterCS, "/LibraGpu/Private/LibraGpuInterpreter.usf", "Simulate", SF_Compute);
 
 class FLibraGpuRecordedReceiptCS : public FGlobalShader
 {
@@ -266,7 +265,7 @@ class FLibraGpuRecordedReceiptCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LibraReceiptParticle>, LibraGpuReceiptCandidateParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LibraGpuReceiptSourceIds)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LibraGpuReceiptSourceReceipt)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LibraGpuReceiptExecutionTrace)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LibraGpuReceiptExecutionTrace)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint2>, LibraGpuReceiptCandidateIds)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LibraGpuReceiptExpectedBirths)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LibraGpuReceiptReceipt)
@@ -459,24 +458,25 @@ class FLibraGpuRenderGraphCS : public FGlobalShader
     DECLARE_GLOBAL_SHADER(FLibraGpuRenderGraphCS);
     SHADER_USE_PARAMETER_STRUCT(FLibraGpuRenderGraphCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LibraParticle>, Particles)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, Instructions)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, Registers)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, RenderOutputs)
-        SHADER_PARAMETER(uint32, Capacity)
-        SHADER_PARAMETER(uint32, RegisterCount)
-        SHADER_PARAMETER(uint32, InstructionCount)
-        SHADER_PARAMETER(uint32, OutputStride)
-        SHADER_PARAMETER(float, Time)
-        SHADER_PARAMETER(float, SizeScale)
-        SHADER_PARAMETER_ARRAY(FVector4f, RenderRows, [8])
+        // Generated from Runtime/Shared/Shaders/GpuRenderGraph (gpu-render-graph).
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LibraParticle>, LibraGpuRenderParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LibraGpuRenderInstructions)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LibraGpuRenderRegisters)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, LibraGpuRenderOutputs)
+        SHADER_PARAMETER(uint32, LibraGpuRenderCapacity)
+        SHADER_PARAMETER(uint32, LibraGpuRenderRegisterCount)
+        SHADER_PARAMETER(uint32, LibraGpuRenderInstructionCount)
+        SHADER_PARAMETER(uint32, LibraGpuRenderOutputStride)
+        SHADER_PARAMETER(float, LibraGpuRenderTime)
+        SHADER_PARAMETER(float, LibraGpuRenderSizeScale)
+        SHADER_PARAMETER_ARRAY(FVector4f, LibraGpuRenderRows, [8])
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
         return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
     }
 };
-IMPLEMENT_GLOBAL_SHADER(FLibraGpuRenderGraphCS, "/LibraGpu/Private/LibraGpuRenderGraph.usf", "MainCS", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraGpuRenderGraphCS, "/LibraGpu/Private/LibraGpuRenderGraph.usf", "Render", SF_Compute);
 
 /// Per-view inputs of a GPU renderer's Render Graph. View and Draw are row-major
 /// column-vector matrices in effect world space; EffectToHost converts the outputs.
@@ -667,20 +667,20 @@ static void AddLibraGpuBillboardRasterPass(FRDGBuilder &graph, FLibraGpuBillboar
             TEXT("LibraGpu.RenderGraphOutputs"));
         AddClearUAVFloatPass(graph, graph.CreateUAV(outputs), 0.0f);
         auto evaluate = graph.AllocParameters<FLibraGpuRenderGraphCS::FParameters>();
-        evaluate->Particles = parameters->VS.ParticleData;
-        evaluate->Instructions = graph.CreateSRV(program);
-        evaluate->Registers = graph.CreateUAV(registers);
-        evaluate->RenderOutputs = graph.CreateUAV(outputs);
-        evaluate->Capacity = uint32(count);
-        evaluate->RegisterCount = registerCount;
-        evaluate->InstructionCount = instructionCount;
-        evaluate->OutputStride = uint32(step->RenderStride);
-        evaluate->Time = render.Time;
-        evaluate->SizeScale = render.SizeScale;
+        evaluate->LibraGpuRenderParticles = parameters->VS.ParticleData;
+        evaluate->LibraGpuRenderInstructions = graph.CreateSRV(program);
+        evaluate->LibraGpuRenderRegisters = graph.CreateUAV(registers);
+        evaluate->LibraGpuRenderOutputs = graph.CreateUAV(outputs);
+        evaluate->LibraGpuRenderCapacity = uint32(count);
+        evaluate->LibraGpuRenderRegisterCount = registerCount;
+        evaluate->LibraGpuRenderInstructionCount = instructionCount;
+        evaluate->LibraGpuRenderOutputStride = uint32(step->RenderStride);
+        evaluate->LibraGpuRenderTime = render.Time;
+        evaluate->LibraGpuRenderSizeScale = render.SizeScale;
         for (auto row = 0; row < 4; ++row)
         {
-            evaluate->RenderRows[row] = FVector4f(render.View.M[row][0], render.View.M[row][1], render.View.M[row][2], render.View.M[row][3]);
-            evaluate->RenderRows[row + 4] = FVector4f(render.Draw.M[row][0], render.Draw.M[row][1], render.Draw.M[row][2], render.Draw.M[row][3]);
+            evaluate->LibraGpuRenderRows[row] = FVector4f(render.View.M[row][0], render.View.M[row][1], render.View.M[row][2], render.View.M[row][3]);
+            evaluate->LibraGpuRenderRows[row + 4] = FVector4f(render.Draw.M[row][0], render.Draw.M[row][1], render.Draw.M[row][2], render.Draw.M[row][3]);
         }
         TShaderMapRef<FLibraGpuRenderGraphCS> evaluator(shaderMap);
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.RenderGraph", profileName), evaluator, evaluate,
@@ -1561,7 +1561,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
         {
             check(&resourceOwner.Get() != copySource);
             check(!resourceOwner->Particles && !resourceOwner->CustomData && !resourceOwner->Registers);
-            executionTrace = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(8, uint32(Capacity) + 1),
+            executionTrace = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, (uint32(Capacity) + 1) * 2),
                 TEXT("LibraGpu.ExecutionTrace"));
             AddClearUAVPass(graph, graph.CreateUAV(executionTrace), 0);
             resourceOwner->ExecutionTrace = graph.ConvertToExternalBuffer(executionTrace);
@@ -1692,10 +1692,14 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
         {
             resourceOwner->RecordedPrograms = Programs;
         }
-        auto permutation = FLibraGpuInterpreterCS::FPermutationDomain{};
-        permutation.Set<FLibraGpuInterpreterCS::FTransactionTrace>(executionTrace != nullptr);
-        auto shader = TShaderRef<FLibraGpuInterpreterCS>(
-            TShaderMapRef<FLibraGpuInterpreterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel), permutation));
+        auto shader = TShaderRef<FLibraGpuInterpreterCS>(TShaderMapRef<FLibraGpuInterpreterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)));
+        // Untraced frames bind a stand-in trace (LibraGpuTraceCount = 0 switches tracing off).
+        auto traceBuffer = executionTrace;
+        if (!traceBuffer)
+        {
+            traceBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 2), TEXT("LibraGpu.NoExecutionTrace"));
+            AddClearUAVPass(graph, graph.CreateUAV(traceBuffer), 0u);
+        }
         // W6-1: one upload of the World Field bindings for every kernel this frame (a zero word when none).
         static const uint32 noWorldFields = 0;
         const auto worldFieldWords = frame.WorldFields ? frame.WorldFields->Num() : 0;
@@ -1721,17 +1725,17 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
             {
                 RDG_EVENT_SCOPE(graph, "LibraGpu.Simulate");
                 auto parameters = graph.AllocParameters<FLibraGpuInterpreterCS::FParameters>();
-                for (auto mapping = 0; mapping < 256; ++mapping) parameters->FieldMappings[mapping] = FVector4f(0, 0, 0, 0);
-                parameters->Particles = graph.CreateUAV(particles);
-                parameters->CustomData = graph.CreateUAV(customData);
-                parameters->Registers = graph.CreateUAV(registers);
-                parameters->Instructions = graph.CreateUAV(program);
-                parameters->LibraGpuExecutionTrace = executionTrace ? graph.CreateUAV(executionTrace) : nullptr;
+                for (auto mapping = 0; mapping < 256; ++mapping) parameters->LibraGpuFieldMappings[mapping] = FVector4f(0, 0, 0, 0);
+                parameters->LibraGpuParticles = graph.CreateUAV(particles);
+                parameters->LibraGpuCustomData = graph.CreateUAV(customData);
+                parameters->LibraGpuRegisters = graph.CreateUAV(registers);
+                parameters->LibraGpuInstructions = graph.CreateUAV(program);
+                parameters->LibraGpuTrace = graph.CreateUAV(traceBuffer);
                 parameters->LibraGpuTracePass = executionTrace ? ++resourceOwner->ExecutionPasses : 0;
-                parameters->LibraGpuTraceCount = executionTrace && executionTrace->Desc.BytesPerElement == 8 ? executionTrace->Desc.NumElements : 0;
-                parameters->LibraWorldFieldData = graph.CreateUAV(worldFields);
-                parameters->LibraWorldFieldWordCount = uint32(worldFieldWords);
-                parameters->VolumeFields = graph.CreateUAV(volumeFields);
+                parameters->LibraGpuTraceCount = executionTrace && executionTrace->Desc.BytesPerElement == 4 ? executionTrace->Desc.NumElements / 2 : 0;
+                parameters->LibraGpuWorldFieldData = graph.CreateUAV(worldFields);
+                parameters->LibraGpuWorldFieldWordCount = uint32(worldFieldWords);
+                parameters->LibraGpuVolumeFields = graph.CreateUAV(volumeFields);
                 for (auto textureIndex = 0; textureIndex < LibraGpuFlowMapTextureCount; ++textureIndex)
                 {
                     auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;
@@ -1743,7 +1747,7 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                     if (textureIndex < Textures.Num() && Textures[textureIndex].bGeneratedVolume &&
                         Textures[textureIndex].GeneratedOwner && Textures[textureIndex].GeneratedOwner->Volume)
                         LibraFluid3DFieldMapping(*Textures[textureIndex].GeneratedOwner->Volume, DrawTransform,
-                            &parameters->FieldMappings[textureIndex * 4]);
+                            &parameters->LibraGpuFieldMappings[textureIndex * 4]);
                     if (textureIndex < Textures.Num() && Textures[textureIndex].bGeneratedFields)
                     {
                         const auto& producer = Textures[textureIndex].GeneratedOwner;
@@ -1753,15 +1757,15 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                             const auto worldToConsumer = DrawTransform.Inverse();
                             const auto width = producer->FluidSettings.domainWidth * producer->FluidSizeScale;
                             const auto height = producer->FluidSettings.domainHeight * producer->FluidSizeScale;
-                            auto& u = parameters->FieldMappings[textureIndex * 4];
-                            auto& v = parameters->FieldMappings[textureIndex * 4 + 1];
+                            auto& u = parameters->LibraGpuFieldMappings[textureIndex * 4];
+                            auto& v = parameters->LibraGpuFieldMappings[textureIndex * 4 + 1];
                             u = FVector4f(inverse.M[0][0], inverse.M[0][1], inverse.M[0][2], inverse.M[0][3]) / width; u.W += .5f;
                             v = FVector4f(inverse.M[1][0], inverse.M[1][1], inverse.M[1][2], inverse.M[1][3]) / height; v.W += .5f;
                             for (auto axis = 0; axis < 2; ++axis)
                             {
                                 const auto basis = FVector4f(producer->FluidLocalToWorld.M[0][axis], producer->FluidLocalToWorld.M[1][axis], producer->FluidLocalToWorld.M[2][axis], 0) * producer->FluidSizeScale;
                                 // W carries the grid resolution so Field2D Nearest sampling can snap to cell centres.
-                                parameters->FieldMappings[textureIndex * 4 + 2 + axis] = FVector4f(
+                                parameters->LibraGpuFieldMappings[textureIndex * 4 + 2 + axis] = FVector4f(
                                     worldToConsumer.M[0][0] * basis.X + worldToConsumer.M[0][1] * basis.Y + worldToConsumer.M[0][2] * basis.Z,
                                     worldToConsumer.M[1][0] * basis.X + worldToConsumer.M[1][1] * basis.Y + worldToConsumer.M[1][2] * basis.Z,
                                     worldToConsumer.M[2][0] * basis.X + worldToConsumer.M[2][1] * basis.Y + worldToConsumer.M[2][2] * basis.Z,
@@ -1770,23 +1774,23 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
                         }
                     }
                 }
-                parameters->FlowMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
-                parameters->Capacity = Capacity;
-                parameters->Count = Capacity;
-                parameters->SpawnStart = start;
-                parameters->SpawnCount = count;
-                parameters->DeltaTime = frame.Delta;
-                parameters->Time = frame.Time;
-                parameters->EmitterSeed = frame.Seed;
-                parameters->FrameIndex = frame.Frame;
-                parameters->EmitterPosition = frame.Position;
+                parameters->LibraGpuFlowMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+                parameters->LibraGpuCapacity = Capacity;
+                parameters->LibraGpuCount = Capacity;
+                parameters->LibraGpuSpawnStart = start;
+                parameters->LibraGpuSpawnCount = count;
+                parameters->LibraGpuDeltaTime = frame.Delta;
+                parameters->LibraGpuTime = frame.Time;
+                parameters->LibraGpuEmitterSeed = frame.Seed;
+                parameters->LibraGpuFrameIndex = frame.Frame;
+                parameters->LibraGpuEmitterPosition = FVector4f(frame.Position, 0.0f);
                 for (auto row = 0; row < 4; ++row)
-                    parameters->EmitterRows[row] = FVector4f(frame.EmitterTransform.M[row][0], frame.EmitterTransform.M[row][1],
+                    parameters->LibraGpuEmitterRows[row] = FVector4f(frame.EmitterTransform.M[row][0], frame.EmitterTransform.M[row][1],
                         frame.EmitterTransform.M[row][2], frame.EmitterTransform.M[row][3]);
-                parameters->RegisterCount = ComponentPacketWord(kernel.Bytes, 16);
-                parameters->InstructionCount = ComponentPacketWord(kernel.Bytes, 12);
-                parameters->Stage = kernel.bUpdate ? 1 : 0;
-                parameters->DefaultAge = ComponentPacketWord(kernel.Bytes, 48);
+                parameters->LibraGpuRegisterCount = ComponentPacketWord(kernel.Bytes, 16);
+                parameters->LibraGpuInstructionCount = ComponentPacketWord(kernel.Bytes, 12);
+                parameters->LibraGpuStage = kernel.bUpdate ? 1 : 0;
+                parameters->LibraGpuDefaultAge = ComponentPacketWord(kernel.Bytes, 48);
                 FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.Interpret.%s", *ProfileName, *kernel.Id),
                     shader, parameters, FIntVector(FMath::DivideAndRoundUp(Capacity, 64), 1, 1));
             };
@@ -3565,8 +3569,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuInterpreterShaderCompileTest,
 
 bool FLibraGpuInterpreterShaderCompileTest::RunTest(const FString& parameters)
 {
-    TShaderMapRef<FLibraGpuInterpreterCS> shader(
-        GetGlobalShaderMap(GMaxRHIFeatureLevel), FLibraGpuInterpreterCS::FPermutationDomain{});
+    TShaderMapRef<FLibraGpuInterpreterCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
     TestTrue(TEXT("GPU interpreter shader is compiled for the current feature level"), shader.IsValid());
     return true;
 }
@@ -4603,22 +4606,6 @@ bool FLibraGpuFlowMapReadbackTest::RunTest(const FString& parameters)
         FMath::IsNearlyZero(outputs[0].VelocityLifetime.Z, 0.02f));
     TestEqual(TEXT("FlowMap writes a finite live particle"), outputs[0].SeedAlive.Y, 1u);
     AddInfo(TEXT("FlowMap world-axis projection, texture sampling and signed RG decoding executed on the GPU."));
-    return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuSharedSupportTest,
-    "Libra.GPU.Assets.CanonicalSharedShaderSupport",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FLibraGpuSharedSupportTest::RunTest(const FString& parameters)
-{
-    auto plugin = IPluginManager::Get().FindPlugin(TEXT("LibraRuntimeForUnreal"));
-    if (!plugin) return false;
-    TArray<uint8> actual, canonical;
-    auto loaded = FFileHelper::LoadFileToArray(actual, *FPaths::Combine(plugin->GetBaseDir(), TEXT("Shaders/Private/LibraGpuSupport.ush"))) &&
-        FFileHelper::LoadFileToArray(canonical, *LibraGpuFixturePath(TEXT("LibraGpuSupport.hlsl")));
-    TestTrue(TEXT("Shared helper fixtures exist"), loaded);
-    TestTrue(TEXT("UE helper is byte-identical to the canonical Core export"), loaded && actual == canonical);
     return true;
 }
 

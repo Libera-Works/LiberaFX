@@ -223,8 +223,9 @@ namespace LiberaFx.Unity
                 nextSprite = new ComputeBuffer(sourceDraw.sprite.count, 16);
                 if (captureExecution)
                 {
-                    nextTrace = new ComputeBuffer(checked(particles.count + 1), 8);
-                    nextTrace.SetData(new Vector2Int[particles.count + 1]);
+                    // Two words per slot (passes, births) + the failure flags pair (gpu-particle Trace).
+                    nextTrace = new ComputeBuffer(checked((particles.count + 1) * 2), 4);
+                    nextTrace.SetData(new uint[(particles.count + 1) * 2]);
                 }
                 // Mesh/args are immutable presentation inputs in this adapter.
                 // Clone them instead of sharing ownership or rewriting old args.

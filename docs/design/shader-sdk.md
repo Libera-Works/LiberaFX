@@ -83,6 +83,7 @@
   - `material`: 関数だけを、エンジンのマテリアル / シェーダーから使うライブラリとして出す。書き込みリソースは宣言しない。
   - `backends.<id>`: `declareResources`（false ならリソース宣言をバックエンドの断片に任せる）、`contextParams` / `contextArgs`、`before` / `after`（エンジンのコードの断片。宣言の直後 / ファイルの最後）、`inserts`（`LIBRA_INSERT(name)` の差し替え）、`loads` / `samples` / `constants`（組み込みの展開を、`{0}`, `{1}` を引数にしたテンプレートで置き換える。`material` だけ）。
   - 断片（snippets）はエンジンの言語で書く。ポータブル規則の検査は、ソースと全バックエンド共通の `inserts` にだけかける。
+- **imports**: 共有する `.lsl` を差し込む（シェーダーのルート `Runtime/Shared/Shaders/` からの相対パスでもよい。例 `"../GpuShared/GpuSupport.lsl"`）。差し込む側のモジュールのリソースと定数を使って書く。各ファイルの `LIBRA_DECLARATIONS` より前（構造体など）は宣言の前に、後ろは宣言の後に、`imports` の順で入る。差し込むファイルに `LIBRA_KERNELS` は書けない。
 - **passes**（`raster` プロファイル）: 頂点 + ピクセルのパス。例は `Tests/Fixtures/ShaderSdk/Raster/`。
   ```json
   "passes": [ { "name": "Ribbon",
@@ -204,3 +205,6 @@ public interface IShaderBackend
   - 確認: `--shader-sdk`（DXC）、`--shader-sdk-godot`（19 ソース）、Unreal の `Libra.GPU.*`（19 件、BillboardFramebuffer と ParticleSpriteAnimation を含む）と `Libra.Runtime.ParticleSpriteAnimation`、Unity の built-in 用 Billboard のコンパイル、Godot で組み立てた GPU Billboard マテリアル 2 種のコンパイル。Unity と Godot の GPU Billboard の描画は、両エンジンの GPU パーティクルが今のパッケージ（RenderSprite、renderer bindings v5）を再生できないため、共通インタープリターに移ってから確かめる。
   - Recorded receipt: モジュール `GpuRecordedReceipt`（compute、カーネル `Seal`、3 エンジン）。3 つあった手書きのコピー（Unreal の usf、Unity の compute、Godot の GLSL）を置き換えた。違いだった点は、バッファの大きさを下限で確かめる（Unreal のバッファプールは切り上げる）、容量の上限を 1,000,000 にそろえる（エンジンごとの上限はホストが確かめる）、の 2 つにまとめた。SDK に `LIBRA_ATOMIC_OR` を追加し、`DeviceMemoryBarrier` を GLSL の `memoryBarrierBuffer` に読み替える。
   - 確認: DXC、Godot のコンパイル（20 ソース）、Unreal の `Libra.GPU.*`（`InactiveRecording` が受け取り確認と frame selector を読み戻して確かめる）、Unity の compute のコンパイル。Godot の実行（`gpu_scope_smoke`）は、Godot の GPU パーティクルが Render Graph のスプライトを再生できるようになってから。
+  - GPU パーティクルのインタープリター: モジュール `GpuParticle`（シミュレーション、カーネル `Simulate`）と `GpuRenderGraph`（Render Graph、カーネル `Render`）、3 エンジン。どちらも `imports` で `GpuShared/GpuSupport.lsl`（数学とノイズ。手書きの `LibraGpuSupport.ush` / `.hlsl` の置き換え）と `GpuShared/GpuInterpreterCore.lsl`（粒子の構造体、レジスターの読み出し、粒子の外を読まない命令）を共有し、`GpuParticle` は World Field（`WorldField/WorldField.lsl`。リソースと定数は `WorldFieldData` / `WorldFieldWordCount` に改名）も差し込む。フローマップは 64 枚の `Texture2D`。記録したフレームの trace は `uint` 2 語ずつ（通った回数、生まれた回数）に変え、permutation をやめて `TraceCount = 0` で切る（使わないときは小さな代わりのバッファを渡す）。受け取り確認（`GpuRecordedReceipt`）と Unity の trace も同じ並びにした。
+  - Unreal は生成された `LibraGpuInterpreter.usf` / `LibraGpuRenderGraph.usf` を使う。手書きの `LibraGpuSupport.ush`、`LibraGpuExecutionTrace.ush`、テスト `Libra.GPU.Assets.CanonicalSharedShaderSupport` は削除。
+  - 確認: DXC、Godot のコンパイル（22 ソース）、Unreal の `Libra.GPU.*`（18 件。数学 / ノイズの正解値、FlowMap、InactiveRecording、Billboard を含む）、`Libra.Runtime.WorldField` / `GpuFieldReadback` / `AkiraField` / `GpuTopology` / `TopologyRibbon`。Godot と Unity のつなぎ（共通インタープリターへの切り替え）はこのあと。

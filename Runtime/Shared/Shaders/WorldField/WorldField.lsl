@@ -5,11 +5,11 @@
 // Portable Libra shader source: see docs/design/shader-sdk.md.
 LIBRA_DECLARATIONS
 
-uint LibraWorldFieldWord(uint index LIBRA_CONTEXT_PARAMS) { return LIBRA_LOAD(Data, index); }
-float LibraWorldFieldFloat(uint index LIBRA_CONTEXT_PARAMS) { return asfloat(LIBRA_LOAD(Data, index)); }
+uint LibraWorldFieldWord(uint index LIBRA_CONTEXT_PARAMS) { return LIBRA_LOAD(WorldFieldData, index); }
+float LibraWorldFieldFloat(uint index LIBRA_CONTEXT_PARAMS) { return asfloat(LIBRA_LOAD(WorldFieldData, index)); }
 float3 LibraWorldFieldFloat3(uint index LIBRA_CONTEXT_PARAMS)
 {
-    return float3(asfloat(LIBRA_LOAD(Data, index)), asfloat(LIBRA_LOAD(Data, index + 1u)), asfloat(LIBRA_LOAD(Data, index + 2u)));
+    return float3(asfloat(LIBRA_LOAD(WorldFieldData, index)), asfloat(LIBRA_LOAD(WorldFieldData, index + 1u)), asfloat(LIBRA_LOAD(WorldFieldData, index + 2u)));
 }
 // Rows of a 3x4 matrix at word `base` (effect-to-world at 2, world-to-effect at 14).
 float3 LibraWorldFieldPoint(uint base, float3 v LIBRA_CONTEXT_PARAMS)
@@ -39,7 +39,7 @@ float4 LibraWorldFieldRead(uint field, uint selector, float3 effectPosition LIBR
 {
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
-    if (LIBRA_CONST(WordCount) < 32u || LibraWorldFieldWord(0u LIBRA_CONTEXT_ARGS) != 0x3146574Cu ||
+    if (LIBRA_CONST(WorldFieldWordCount) < 32u || LibraWorldFieldWord(0u LIBRA_CONTEXT_ARGS) != 0x3146574Cu ||
         field >= LibraWorldFieldWord(1u LIBRA_CONTEXT_ARGS)) return zero;
     uint d = 32u + field * 24u;
     uint kind = LibraWorldFieldWord(d LIBRA_CONTEXT_ARGS);

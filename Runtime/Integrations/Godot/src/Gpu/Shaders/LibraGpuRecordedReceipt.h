@@ -20,7 +20,7 @@ layout(set=0,binding=0,std430) readonly buffer SourceParticlesBlock { LibraRecei
 layout(set=0,binding=1,std430) readonly buffer CandidateParticlesBlock { LibraReceiptParticle _CandidateParticles[]; };
 layout(set=0,binding=2,std430) readonly buffer SourceIdsBlock { uvec2 _SourceIds[]; };
 layout(set=0,binding=3,std430) readonly buffer SourceReceiptBlock { uint _SourceReceipt[]; };
-layout(set=0,binding=4,std430) readonly buffer ExecutionTraceBlock { uvec2 _ExecutionTrace[]; };
+layout(set=0,binding=4,std430) readonly buffer ExecutionTraceBlock { uint _ExecutionTrace[]; };
 layout(set=0,binding=5,std430) buffer CandidateIdsBlock { uvec2 _CandidateIds[]; };
 layout(set=0,binding=6,std430) buffer ExpectedBirthsBlock { uint _ExpectedBirths[]; };
 layout(set=0,binding=7,std430) buffer ReceiptBlock { uint _Receipt[]; };
@@ -81,7 +81,7 @@ bool LibraReceiptShapes()
     uint capacity = pc.Capacity;
     return uint(_SourceParticles.length()) >= capacity && uint(_CandidateParticles.length()) >= capacity &&
         uint(_CandidateIds.length()) >= capacity && uint(_ExpectedBirths.length()) >= capacity &&
-        uint(_ExecutionTrace.length()) >= capacity + 1u && uint(_SourceReceipt.length()) >= 9u &&
+        uint(_ExecutionTrace.length()) >= (capacity + 1u) * 2u && uint(_SourceReceipt.length()) >= 9u &&
         uint(_SourceIds.length()) >= (pc.Bootstrap != 0u ? 1u : capacity);
 }
 
@@ -186,7 +186,7 @@ void SealMain(uvec3 id)
         if (atomicCompSwap(_Receipt[0u],4u,8u) != 4u) LibraReceiptFail();
         return;
     }
-    uvec2 traceEnd = _ExecutionTrace[capacity];
+    uvec2 traceEnd = uvec2(_ExecutionTrace[capacity * 2u], _ExecutionTrace[capacity * 2u + 1u]);
     if (phase != 1u || _Receipt[0u] != 8u || !sameFrame || traceEnd.x != 0u || traceEnd.y != 0u)
     {
         LibraReceiptFail(); return;
@@ -195,7 +195,7 @@ void SealMain(uvec3 id)
     uvec2 last = uvec2(_Receipt[3u], _Receipt[4u]);
    for (uint i = 0u; i < capacity; ++i)
     {
-        uvec2 trace = _ExecutionTrace[i];
+        uvec2 trace = uvec2(_ExecutionTrace[i * 2u], _ExecutionTrace[i * 2u + 1u]);
         uint planned = _ExpectedBirths[i];
         uvec2 identity = _CandidateIds[i];
         uint alive = _CandidateParticles[i].e.y;

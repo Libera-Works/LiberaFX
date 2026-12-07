@@ -16,7 +16,7 @@ StructuredBuffer<LibraReceiptParticle> _SourceParticles;
 StructuredBuffer<LibraReceiptParticle> _CandidateParticles;
 StructuredBuffer<uint2> _SourceIds;
 StructuredBuffer<uint> _SourceReceipt;
-StructuredBuffer<uint2> _ExecutionTrace;
+StructuredBuffer<uint> _ExecutionTrace;
 RWStructuredBuffer<uint2> _CandidateIds;
 RWStructuredBuffer<uint> _ExpectedBirths;
 RWStructuredBuffer<uint> _Receipt;
@@ -68,7 +68,7 @@ bool LibraReceiptShapes()
     uint capacity = _Capacity;
     return LibraCount__SourceParticles() >= capacity && LibraCount__CandidateParticles() >= capacity &&
         LibraCount__CandidateIds() >= capacity && LibraCount__ExpectedBirths() >= capacity &&
-        LibraCount__ExecutionTrace() >= capacity + 1u && LibraCount__SourceReceipt() >= 9u &&
+        LibraCount__ExecutionTrace() >= (capacity + 1u) * 2u && LibraCount__SourceReceipt() >= 9u &&
         LibraCount__SourceIds() >= (_Bootstrap != 0u ? 1u : capacity);
 }
 
@@ -173,7 +173,7 @@ void SealMain(uint3 id)
         if (LibraAtomicCompareExchange__Receipt(0u,4u,8u) != 4u) LibraReceiptFail();
         return;
     }
-    uint2 traceEnd = _ExecutionTrace[capacity];
+    uint2 traceEnd = uint2(_ExecutionTrace[capacity * 2u], _ExecutionTrace[capacity * 2u + 1u]);
     if (phase != 1u || _Receipt[0u] != 8u || !sameFrame || traceEnd.x != 0u || traceEnd.y != 0u)
     {
         LibraReceiptFail(); return;
@@ -182,7 +182,7 @@ void SealMain(uint3 id)
     uint2 last = uint2(_Receipt[3u], _Receipt[4u]);
    for (uint i = 0u; i < capacity; ++i)
     {
-        uint2 trace = _ExecutionTrace[i];
+        uint2 trace = uint2(_ExecutionTrace[i * 2u], _ExecutionTrace[i * 2u + 1u]);
         uint planned = _ExpectedBirths[i];
         uint2 identity = _CandidateIds[i];
         uint alive = _CandidateParticles[i].e.y;

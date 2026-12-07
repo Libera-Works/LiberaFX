@@ -1,0 +1,40 @@
+{
+  // Render Graph evaluation for GPU renderers (docs/design/gpu-particles.md): one dispatch per
+  // renderer x view runs the renderer's Render-stage register packet (the instruction ABI of the
+  // simulation interpreter) for every live particle and writes its output row. It never writes particles.
+  "schemaVersion": 1,
+  "id": "gpu-render-graph",
+  "version": 1,
+  "prefix": "LibraGpuRender",
+  "source": "GpuRenderGraph.lsl",
+  "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl" ],
+  "resources": [
+    { "name": "Particles", "kind": "buffer", "type": "LibraParticle" },
+    { "name": "Instructions", "kind": "buffer", "type": "uint4" },
+    { "name": "Registers", "kind": "rwBuffer", "type": "uint4" },
+    // OutputStride floats per particle; op 18 writes an output's components at its offset (aux).
+    { "name": "Outputs", "kind": "rwBuffer", "type": "float" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    { "name": "RegisterCount", "type": "uint" },
+    { "name": "InstructionCount", "type": "uint" },
+    { "name": "OutputStride", "type": "uint" },
+    { "name": "Time", "type": "float" },
+    { "name": "SizeScale", "type": "float" },
+    // 0-3: view (camera) rows in effect world space; 4-7: draw rows, simulation to effect world space.
+    { "name": "Rows", "type": "float4", "arrayLength": 8 }
+  ],
+  "kernels": [
+    { "name": "Render", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LibraGpuRenderGraph.usf" },
+        "unity": { "path": "Runtime/Resources/LibraGpuRenderGraph.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LibraGpuRenderGraph.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuRenderGraph" }
+      }
+    }
+  }
+}

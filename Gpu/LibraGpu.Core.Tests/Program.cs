@@ -70,7 +70,7 @@ internal static partial class Program
                     "Private trace entry is separately compiled, not enabled on a normal kernel");
                 Check(traced.Contains("LibraGpuTraceBirth(i, LibraGpuCapacity)") &&
                     traced.Contains("LibraGpuTraceComplete(id.x, LibraGpuCapacity)") &&
-                    traced.Contains("InterlockedCompareExchange(LibraGpuExecutionTrace[i].x"),
+                    traced.Contains("InterlockedCompareExchange(LibraGpuExecutionTrace[i * 2u]"),
                     "Actual spawn admission and all early-return paths require execution evidence");
                 Check(!c.EmitUsf().Text.Contains("LibraGpuExecutionTrace") &&
                     !c.EmitHlslInclude().Text.Contains("LibraGpuExecutionTrace"),

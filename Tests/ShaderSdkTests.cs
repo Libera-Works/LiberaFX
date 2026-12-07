@@ -32,6 +32,20 @@ internal static class ShaderSdkTests
             reduce.Contains("LibraAtomicCompareExchange_LibraGpuFieldReduceCells(base,0u,key + 1u)", StringComparison.Ordinal),
             "LIBRA_ATOMIC_COMPARE_EXCHANGE becomes an HLSL helper call.");
         Require(PortableSource.Check("uint point = 0u;").Count != 0, "HLSL reserved words are rejected as names.");
+        // Imports: the GPU particle interpreters share GpuSupport/GpuInterpreterCore (and World Field) on every engine.
+        foreach (var id in new[] { "gpu-particle", "gpu-render-graph" })
+        {
+            var outputs = shaders.Where(item => item.Module.Id == id).ToArray();
+            Require(outputs.Length == 3 && outputs.All(item =>
+                    Regex.Matches(item.Output.Content, @"\bLibraGpuPureOperation\(uint op").Count == 1 &&
+                    item.Output.Content.Contains("LibraGpuCurlNoise", StringComparison.Ordinal) &&
+                    item.Output.Content.IndexOf("struct LibraParticle", StringComparison.Ordinal) <
+                    item.Output.Content.IndexOf(item.Backend.Id == "unreal" ? (id == "gpu-particle" ? "LibraGpuParticles;" : "LibraGpuRenderParticles;") : "LibraGpuPureOperation(", StringComparison.Ordinal)),
+                $"{id} imports the interpreter core once per engine, with its struct ahead of the declarations.");
+        }
+        Require(shaders.Single(item => item.Module.Id == "gpu-particle" && item.Backend.Id == "unreal").Output.Content
+            .Contains("LibraWorldFieldRead(uint field, uint selector, float3 effectPosition)", StringComparison.Ordinal),
+            "The simulation interpreter imports the World Field reader.");
         foreach (var shader in shaders)
         {
             var name = $"{shader.Backend.Id}/{shader.Profile}";

@@ -76,6 +76,12 @@ public sealed record ShaderModule
     public int Version { get; init; } = 1;
     public required string Prefix { get; init; }
     public required string Source { get; init; }
+    /// <summary>
+    /// Shared .lsl files (paths relative to the module folder, inside the shaders root) spliced
+    /// into this module's source: their part before LIBRA_DECLARATIONS (types) goes before the
+    /// declarations, the rest (functions) after them. They use this module's resources and constants.
+    /// </summary>
+    public List<string> Imports { get; init; } = [];
     public List<ShaderResource> Resources { get; init; } = [];
     public List<ShaderConstant> Constants { get; init; } = [];
     public List<ShaderKernel> Kernels { get; init; } = [];
@@ -101,11 +107,11 @@ public sealed record ShaderModule
         var module = JsonSerializer.Deserialize<ShaderModule>(File.ReadAllText(declarationPath), Json)
             ?? throw new InvalidDataException($"{declarationPath}: empty shader module.");
         var directory = Path.GetDirectoryName(Path.GetFullPath(declarationPath))!;
-        string Read(string relative)
+        string Read(string relative, string? root = null)
         {
             var path = Path.GetFullPath(Path.Combine(directory, relative));
-            if (!path.StartsWith(directory, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"{declarationPath}: '{relative}' leaves the module folder.");
+            if (!path.StartsWith(root ?? directory, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"{declarationPath}: '{relative}' leaves the {(root is null ? "module folder" : "shaders root")}.");
             return File.ReadAllText(path).Replace("\r\n", "\n");
         }
         var snippets = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -119,9 +125,36 @@ public sealed record ShaderModule
                 if (backend.After is { } after) snippets[after] = Read(after);
             }
         }
-        module = module with { Directory = directory, SourceText = Read(module.Source), Snippets = snippets };
+        var shadersRoot = Path.GetDirectoryName(directory)!;
+        var source = Compose(Read(module.Source), module.Imports.Select(item => (item, Read(item, shadersRoot))), declarationPath);
+        module = module with { Directory = directory, SourceText = source, Snippets = snippets };
         module.Validate(declarationPath);
         return module;
+    }
+
+    private static (string Head, string Tail) SplitAtDeclarations(string source)
+    {
+        var marker = System.Text.RegularExpressions.Regex.Match(source, @"^[ \t]*" + PortableSource.Declarations + @"[ \t]*\n",
+            System.Text.RegularExpressions.RegexOptions.Multiline);
+        return marker.Success ? (source[..marker.Index], source[(marker.Index + marker.Length)..]) : ("", source);
+    }
+
+    private static string Compose(string own, IEnumerable<(string Path, string Text)> imports, string declarationPath)
+    {
+        var parts = imports.ToArray();
+        if (parts.Length == 0) return own;
+        var heads = new System.Text.StringBuilder();
+        var tails = new System.Text.StringBuilder();
+        foreach (var (path, text) in parts)
+        {
+            if (text.Contains(PortableSource.Kernels, StringComparison.Ordinal))
+                throw new InvalidDataException($"{declarationPath}: import '{path}' cannot hold kernels.");
+            var (head, tail) = SplitAtDeclarations(text);
+            if (head.Trim().Length != 0) heads.Append(head.TrimEnd('\n')).Append('\n');
+            tails.Append(tail.TrimEnd('\n')).Append("\n\n");
+        }
+        var (ownHead, ownTail) = SplitAtDeclarations(own);
+        return heads.ToString() + ownHead + PortableSource.Declarations + "\n" + tails + ownTail;
     }
 
     /// <summary>Every *.shader.json below a folder, in a stable order.</summary>
