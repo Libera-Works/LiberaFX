@@ -161,10 +161,12 @@ int LiberaEffectPlayer::advance(double delta)
     return code(Result::NotReady);
 }
 
-LiberaSharedEffectWorld* LiberaEffectPlayer::shared_world()
+LiberaSharedEffectWorld* LiberaEffectPlayer::shared_world() { return LiberaSharedEffectWorld::of(*this); }
+
+LiberaSharedEffectWorld* LiberaSharedEffectWorld::of(Node& node)
 {
-    if (!get_tree()) { return nullptr; }
-    auto* root = get_tree()->get_root();
+    if (!node.get_tree()) { return nullptr; }
+    auto* root = node.get_tree()->get_root();
     auto* found = godot::Object::cast_to<LiberaSharedEffectWorld>(root->get_node_or_null(godot::NodePath("__LiberaFxSharedWorld")));
     if (!found) {
         found = memnew(LiberaSharedEffectWorld);

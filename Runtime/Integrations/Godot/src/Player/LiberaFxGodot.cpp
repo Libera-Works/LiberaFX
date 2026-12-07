@@ -26,9 +26,14 @@ void LiberaSharedEffectWorld::_process(double)
         frameIndices_[entry] = SIZE_MAX;
         auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(next.player));
         auto* host = player && player->is_inside_tree() ? player->shared_host(next.generation, next.revision) : nullptr;
-        if (host) { frameIndices_[entry] = count; frames_[count++] = {host, next.time, next.delta}; }
+        if (host) {
+            if (count == 0) basis_ = player->coordinate_basis();
+            frameIndices_[entry] = count; frames_[count++] = {host, next.time, next.delta};
+        }
     }
     const auto status = world_->advance(frames_.data(), count);
+    physics_.clear();
+    if (status == Result::Ok) applyPhysicsEvents();
     for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
         const auto& next = ready_[entry];
         const auto index = frameIndices_[entry];
@@ -52,6 +57,7 @@ void initialize(godot::ModuleInitializationLevel level)
         godot::ClassDB::register_internal_class<gpu_detail::GpuFieldReadbackSink>();
         godot::ClassDB::register_internal_class<LiberaSharedEffectWorld>();
         godot::ClassDB::register_class<LiberaEffectPlayer>();
+        registerFieldNodes();
         registerGodotDebugPlayback();
     }
 }

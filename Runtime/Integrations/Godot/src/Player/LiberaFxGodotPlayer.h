@@ -28,6 +28,8 @@
 #include <godot_cpp/variant/node_path.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float64_array.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
+#include <godot_cpp/variant/vector3.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
 #include <array>
@@ -58,6 +60,8 @@ using liberafx::SpawnableHostOptions;
 using liberafx::SpawnablePackage;
 
 class LiberaEffectPlayer;
+// LiberaFieldSource / LiberaFieldReceiver (LiberaFxGodotFieldNodes.cpp).
+void registerFieldNodes();
 class LiberaSharedEffectWorld final : public Node {
     GDCLASS(LiberaSharedEffectWorld, Node)
     struct Pending { uint64_t player = 0, generation = 0; double time = 0, delta = 0; uint64_t revision = 0; };
@@ -65,9 +69,19 @@ class LiberaSharedEffectWorld final : public Node {
     std::vector<Pending> pending_, ready_;
     std::vector<EffectFrame> frames_;
     std::vector<std::size_t> frameIndices_;
+    // World Field glue (world-layers.md §8): the effects' coordinates, taken from the players that advance.
+    CoordinateBasis basis_ = CoordinateBasis::godot();
+    std::vector<FieldPhysicsEvent> physics_;
+    void applyPhysicsEvents();
 protected:
     static void _bind_methods() {}
 public:
+    // The tree's shared world (created on first use).
+    static LiberaSharedEffectWorld* of(Node& node);
+    bool set_external_shape(uint64_t id, const godot::PackedStringArray& tags, const ExternalFieldShape& shape);
+    void remove_external_shape(uint64_t id);
+    bool query_fields(const godot::PackedStringArray& tags, int mode, int combine, const godot::Vector3& position, FieldQueryResult& out) const;
+    const std::vector<FieldPhysicsEvent>& last_physics_events() const { return physics_; }
     host::PreparedPlaybackCache prepared;
     LiberaSharedEffectWorld()
     {
@@ -307,6 +321,7 @@ private:
     std::uint64_t playbackGeneration_ = 0;
 public:
     uint64_t shared_revision() const { return sharedRevision_; }
+    const CoordinateBasis& coordinate_basis() const { return coordinateBasis_; }
     void record_shared_frame(std::size_t effects, std::size_t workers)
     {
         sharedFrameEffects_ = static_cast<int64_t>(effects); sharedFrameWorkers_ = static_cast<int64_t>(workers);
