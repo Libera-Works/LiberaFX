@@ -70,10 +70,37 @@ Ease・Noise・Emitter 形状ノード・HLSL 出力に対応した大規模 GPU
 </div>
 <div class="doc-card" markdown="1">
 
-[Fluid2D（煙・水・炎）](fluid-2d.md)
+[パーティクルのアニメーション](sprite-animation.md)
+{: .doc-card-title}
+
+アトラスをコマに切り分け、パーツを重ね、パーティクルごとに再生します。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Topology・リボン](particle-topology.md)
+{: .doc-card-title}
+
+パーティクルをトレイル・チェーン・網・経路でつなぎ、リボンで描きます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Fluid 2D（煙・炎・水）](fluid-2d.md)
 {: .doc-card-title}
 
 2D 格子ベースの煙・燃焼・自由表面水・浅水シミュレーション。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Fluid 3D（煙・炎・水）](fluid-3d.md)
+{: .doc-card-title}
+
+Field とつながる立体の煙・炎・格子の水（Unreal）。
 {: .doc-card-desc}
 
 </div>
@@ -83,24 +110,6 @@ Ease・Noise・Emitter 形状ノード・HLSL 出力に対応した大規模 GPU
 {: .doc-card-title}
 
 エフェクトが作り、自分の GPU パーティクルが読むフルイドと Flow Map テクスチャ。スコープごとに見える範囲が決まります。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Fluid3D（煙・炎・水）](fluid-3d.md)
-{: .doc-card-title}
-
-Field とつながる立体の煙・炎・格子の水（Unreal）。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Topology ・リボン](particle-topology.md)
-{: .doc-card-title}
-
-パーティクルをトレイル・チェーン・網・経路でつなぎ、リボンで描きます。
 {: .doc-card-desc}
 
 </div>
@@ -119,15 +128,6 @@ Field とつながる立体の煙・炎・格子の水（Unreal）。
 {: .doc-card-title}
 
 グラフ内でメッシュ・テクスチャ・マテリアルをプロシージャル生成します。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[パーティクルのアニメーション](sprite-animation.md)
-{: .doc-card-title}
-
-アトラスをコマに切り分け、パーツを重ね、パーティクルごとに再生します。
 {: .doc-card-desc}
 
 </div>
@@ -177,7 +177,7 @@ Signal・Spawnable・Group の基本と [残像サンプル](afterimage-gate.md)
 [用語集](glossary.md)
 {: .doc-card-title}
 
-グラフ・ Topology ・GPU・ランタイム用語の解説。
+グラフ・Topology・GPU・ランタイム用語の解説。
 {: .doc-card-desc}
 
 </div>

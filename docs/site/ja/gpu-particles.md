@@ -15,7 +15,7 @@ title: GPU パーティクル制作
 
 [![GPU Sprite Renderer と ◆ Trail を描く Ribbon で終わる GPU パーティクルの Flow](../images/editor/gpu-flow-ja.png)](../images/editor/gpu-flow-ja.png)
 
-外側のグラフはエフェクトのタイミングと Signal、GPU カーネルはパーティクルの値を扱います。格子状の煙・水・炎には [Fluid2D](fluid-2d.md) を使います。言葉の意味は [GPU の用語集](glossary.md#gpu)で確認できます。
+外側のグラフはエフェクトのタイミングと Signal、GPU カーネルはパーティクルの値を扱います。格子状の煙・炎・水には [Fluid2D](fluid-2d.md) を使います。言葉の意味は [GPU の用語集](glossary.md#gpu)で確認できます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>

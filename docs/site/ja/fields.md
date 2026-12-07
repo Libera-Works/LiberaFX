@@ -119,7 +119,7 @@ GPU Particle のカーネルで次のように使います。
 
 ## フィールドから線を作る
 
-**World Topology** カードでは、World Field が集めたもの（たとえばフィールドが覚えたパーティクル）から点と線を作り、Ribbon Draw で描けます。[Topology ・リボン](particle-topology.md)を参照してください。
+**World Topology** カードでは、World Field が集めたもの（たとえばフィールドが覚えたパーティクル）から点と線を作り、Ribbon Draw で描けます。[Topology・リボン](particle-topology.md)を参照してください。
 
 ## サンプル
 

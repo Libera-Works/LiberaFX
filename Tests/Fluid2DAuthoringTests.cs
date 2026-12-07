@@ -211,6 +211,9 @@ internal static class Fluid2DAuthoringTests
             }
             var fluid = GpuParticleEditorService.CreateFluid(scope);
             scope.RenameNode(fluid, "2D Smoke");
+            // Engine render smokes frame a 100-unit plane (1 m domain x 100): the default metre scale
+            // would draw it a few pixels wide in Godot and Unity, whose units are metres.
+            GpuParticleEditorService.Apply(scope, fluid.Id, [new() { Action = "fluid-renderer", SizeScale = 100 }], requireValid: true);
             GpuParticleEditorService.Apply(scope, fluid.Id, [new()
             {
                 Action = "fluid-settings",
@@ -333,8 +336,7 @@ internal static class Fluid2DAuthoringTests
             }
             if (mode is "generated-fields" or "generated-mask")
             {
-                // The producer plane spans 100 units (as Unreal's test sets): the consumer at (0, -30, 0) samples uv (0.5, 0.2).
-                GpuParticleEditorService.Apply(scope, fluid.Id, [new() { Action = "fluid-renderer", SizeScale = 100 }], requireValid: true);
+                // The producer plane spans 100 units (set above): the consumer at (0, -30, 0) samples uv (0.5, 0.2).
                 CreateGeneratedFieldConsumer(scope, fluid.Id, mode == "generated-mask");
             }
             if (mode == "mixed")

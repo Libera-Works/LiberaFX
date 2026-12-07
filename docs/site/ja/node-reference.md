@@ -3169,7 +3169,7 @@ title: 標準ノード図鑑
 <span id="node-fluid2d"></span>
 #### Fluid 2D
 
-`Fluid2D` — 2D の格子で煙・水・炎を計算します。ダブルクリックで Fluid Flow を開きます。Fluid2D のページを参照してください。
+`Fluid2D` — 2D の格子で煙・炎・水を計算します。ダブルクリックで Fluid Flow を開きます。Fluid2D のページを参照してください。
 
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
 - **出力:** なし

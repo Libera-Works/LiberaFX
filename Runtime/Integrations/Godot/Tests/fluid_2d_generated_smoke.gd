@@ -7,6 +7,8 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK, "Extension loads"):
 			return
 	var viewport := make_viewport()
+	# The consumer is one 1 m sprite at the origin (Godot units are metres): frame it.
+	(viewport.get_child(0) as Camera3D).size = 4.0
 	var player: Variant = load_player(viewport)
 	var package := FileAccess.get_file_as_bytes("res://generated-output.lfxp")
 	if not check(player.play_package(package) == 0, "Generated resource package loads: " + player.get_gpu_error()):
@@ -49,8 +51,10 @@ func run() -> void:
 	for step in range(30):
 		if not check(player.advance(1.0 / 60.0) == 0, "Control advances"):
 			return
+	# The fixture plane is 100 m (sizeScale 100): frame it 100x wider so it lands where a 1 m plane would.
+	(viewport.get_child(0) as Camera3D).size = 400.0
 	var control: Dictionary = await capture(viewport)
-	# The existing particle quad spans [-1,1]; the automatic plane spans [-0.5,0.5].
+	# The existing particle quad spans [-1,1]; the automatic plane spans [-0.5,0.5] (in framed units).
 	if not check(control.colored > 10 and absf((generated.centroid_y - HEIGHT * 0.5) * 0.5 -
 			(control.centroid_y - HEIGHT * 0.5)) < 5.0,
 			"Generated texture preserves the source vertical orientation: " + str(control)):

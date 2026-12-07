@@ -1,8 +1,8 @@
 ---
-title: 2D fluids: smoke, water and fire
+title: 2D fluids: smoke, fire and water
 ---
 
-# 2D fluids: smoke, water and fire
+# 2D fluids: smoke, fire and water
 
 Create smoke, ink, water and fire on a 2D simulation grid. Start with a preset, adjust the source and forces, then preview it through a connected engine.
 
@@ -65,7 +65,7 @@ A fluid uses about **144 bytes per cell**: 2.25 MiB at 128 × 128, 144 MiB at 10
 
 ## Solver steps (advanced)
 
-**Solver steps (advanced)** at the bottom of the Flow shows the simulation's buffers and passes. You normally do not need it: the model, source, force and grid settings cover smoke, water and fire. Only the built-in solver plan plays in the engine; if you change it, choose **Use built-in plan** to play the fluid again.
+**Solver steps (advanced)** at the bottom of the Flow shows the simulation's buffers and passes. You normally do not need it: the model, source, force and grid settings cover smoke, fire and water. Only the built-in solver plan plays in the engine; if you change it, choose **Use built-in plan** to play the fluid again.
 
 ## Connect outputs to drawing
 

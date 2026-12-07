@@ -1,10 +1,10 @@
 ---
-title: パーティクル Topology ・リボン
+title: パーティクル Topology・リボン
 ---
 
 [ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [帯・軌跡を作る](ribbon-draw.md)
 
-# パーティクル Topology ・リボン
+# パーティクル Topology・リボン
 
 **Topology** は点をつないで線にする決まりです。CPU / GPU パーティクルにはそれぞれ **Topology Graph** があり、そのパーティクルの点をトレイル・チェーン・放射でつないで、結果に名前を付けます。パーティクルの **Ribbon** 描画が、その名前で描きます。
 

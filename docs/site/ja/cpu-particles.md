@@ -140,7 +140,7 @@ CPU パーティクルは **Procedural Model** の表面から出せます。エ
 
 ## パーティクルをリボンで描く
 
-1. パーティクルの **Topology** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology Output** で名前（たとえば `Wake`）を付けます。[Topology ・リボン](particle-topology.md)を参照してください。
+1. パーティクルの **Topology** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology Output** で名前（たとえば `Wake`）を付けます。[Topology・リボン](particle-topology.md)を参照してください。
 2. Flow に戻り、**+ 描画 (Renderer) を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**） を選びます。新しいカードには、まだトポロジーが選ばれていないと表示されます。
 3. Ribbon のカードを選び、インスペクターの **トポロジー** で **◆ Wake** を選びます。テクスチャ・幅・乗算色もここで設定します。
 

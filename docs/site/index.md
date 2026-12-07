@@ -70,19 +70,28 @@ Simulate up to 1,000,000+ particles on the GPU with Ease, Noise, Emitter shapes,
 </div>
 <div class="doc-card" markdown="1">
 
-[Fluid2D](fluid-2d.md)
+[Sprite Animation](sprite-animation.md)
 {: .doc-card-title}
 
-2D grid-based smoke, fire, free-surface water, and shallow-water simulations.
+Cut an atlas into frames, layer parts and play them on each particle.
 {: .doc-card-desc}
 
 </div>
 <div class="doc-card" markdown="1">
 
-[Local Field](local-field.md)
+[Particle Topology & Ribbons](particle-topology.md)
 {: .doc-card-title}
 
-Fluids and flow-map textures that an effect makes and its own GPU particles read, scope by scope.
+Join particles into trails, chains, webs and paths, and draw them as ribbons.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Fluid2D](fluid-2d.md)
+{: .doc-card-title}
+
+2D grid-based smoke, fire, free-surface water, and shallow-water simulations.
 {: .doc-card-desc}
 
 </div>
@@ -97,10 +106,10 @@ Volumetric smoke, fire and grid water connected to Fields (Unreal).
 </div>
 <div class="doc-card" markdown="1">
 
-[Particle Topology & Ribbons](particle-topology.md)
+[Local Field](local-field.md)
 {: .doc-card-title}
 
-Join particles into trails, chains, webs and paths, and draw them as ribbons.
+Fluids and flow-map textures that an effect makes and its own GPU particles read, scope by scope.
 {: .doc-card-desc}
 
 </div>
@@ -119,15 +128,6 @@ Let effects react to each other through tags: glow near another effect, pull tow
 {: .doc-card-title}
 
 Generate procedural meshes, textures, and materials directly inside the node graph.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Sprite Animation](sprite-animation.md)
-{: .doc-card-title}
-
-Cut an atlas into frames, layer parts and play them on each particle.
 {: .doc-card-desc}
 
 </div>

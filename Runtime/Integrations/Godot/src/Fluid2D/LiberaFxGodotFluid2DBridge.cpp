@@ -363,8 +363,9 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
         }
     }
 
+    // Copy-from: GPU particle consumers freeze their Field inputs (FlowMaps) by copying them.
     const auto textureUsage = RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
-        RenderingDevice::TEXTURE_USAGE_STORAGE_BIT;
+        RenderingDevice::TEXTURE_USAGE_STORAGE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT;
     if (!device_->texture_is_format_supported_for_usage(
             RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT, textureUsage)) {
         releaseOnRenderThread(resources);

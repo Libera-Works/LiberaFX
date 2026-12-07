@@ -297,12 +297,16 @@ namespace LiberaFx.Unity
             if (gpuPrograms.Count != 0)
             {
                 RefreshGpuEmissionWindow(host, localTime);
-                // W6-1/W8: the World Fields this scope's GPU particles read, as of this frame's advance.
-                var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, ref worldFieldWords, out var fieldWords);
-                if (fields != NativeResult.Ok)
-                    throw new InvalidOperationException("Cannot read the World Fields of GPU particles: " + fields + ".");
-                foreach (var gpu in gpuPrograms) gpu.SetWorldFieldData(worldFieldWords, fieldWords);
-                foreach (var fluid in fluidPrograms) fluid.SetWorldFieldData(worldFieldWords, fieldWords);
+                // W6-1/W8: the World Fields this scope's GPU particles read, as of this frame's advance
+                // (none without a host, as in the package verifications).
+                if (host != null)
+                {
+                    var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, ref worldFieldWords, out var fieldWords);
+                    if (fields != NativeResult.Ok)
+                        throw new InvalidOperationException("Cannot read the World Fields of GPU particles: " + fields + ".");
+                    foreach (var gpu in gpuPrograms) gpu.SetWorldFieldData(worldFieldWords, fieldWords);
+                    foreach (var fluid in fluidPrograms) fluid.SetWorldFieldData(worldFieldWords, fieldWords);
+                }
                 HandOffFieldSources(host);
             }
             foreach (var gpu in gpuPrograms)
