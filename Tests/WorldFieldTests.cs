@@ -147,7 +147,8 @@ internal static partial class WorldFieldTests
         VerifyCatalog(crystal);
         Akira();
         Writes();
-        Console.WriteLine("World Field: Field table, lowering, v8 payload, zero-cost fallback, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes and queries passed.");
+        FieldSamples();
+        Console.WriteLine("World Field: Field table, lowering, v8 payload, zero-cost fallback, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries and the explosion and plasma ball samples passed.");
     }
 
     // W4: the AkiraField sample. Its Field "Swallowed" remembers the debris that came within 2.5 of

@@ -308,6 +308,8 @@ struct SpawnableHost::Impl final {
   std::array<double, 16> worldMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
   // World Field frame for a host advanced on its own (only itself in it).
   std::unique_ptr<world_field::Frame> selfFieldFrame;
+  // Its own lingering wind (§4.6), so Linger also works in the preview.
+  std::unique_ptr<world_field::LingerGrid> selfLinger;
   // W6-3: GPU particle systems as Field sources. The engine reduces each system on the
   // GPU and hands the representative points (effect space) back a few frames late.
   struct GpuFieldSource {

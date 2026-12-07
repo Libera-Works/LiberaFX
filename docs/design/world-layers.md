@@ -182,6 +182,7 @@ Fluid 2D は Field Graph 専用のノードになる（Effect Graph には置か
 - 合成は Collect Libera Fields の `combine`: 0 加算（Influence は最大）、1 最大、2 最小。最大 / 最小は weight × |strength| がいちばん大きい / 小さい Field 1 つだけを使う。どれも順番に依存しない。
 - 送り先「エンジンの物理」は物理イベント（§8 の 3）。一瞬の形は Field ごとに 1 回だけ衝撃を送り（時間が戻ると送り直す）、ずっと / 減衰は毎フレーム加速度を送る。
 - 残る風（`LbWorldFieldLinger.cpp`）: EffectWorld が 1 m のセルの疎なグリッドを持つ（キーはタグの組 + セルの座標）。Linger が正の Field は、吹いている間、届く範囲のセルを約 0.1 秒で自分の押す力に寄せ、そのセルはそのフレームは弱まらない。通り過ぎた後は e^{-dt / Linger} で弱まり、隣の 6 セルへ広がる（1 ステップに最大 1/6）。ほぼ 0 のセルは消す。Collect Libera Fields は、タグが合うセルを密なブロック（各軸最大 64 セル、65,536 セル）にして Force に 3 線形補間で足す。GPU ではブロックを Field の見出しの 20 語目から読む。エンジンの問い合わせ（Receiver）も足す。1 つの Field が触れるセルが 32,768 を超えると残さない。
+- 単独で advance するホスト（プレビュー）も自分の残る風のグリッドを持つ（`selfLinger`。最初のフレームで空にする）。
 - まだ無いもの: 読む人がいるときだけグリッドを作ること（今は Linger の Field があれば作る）、Fluid 2D への書き込み、流れ（移流）の計算。
 
 ## 5. Effect Graph から使う
@@ -459,7 +460,7 @@ VFX で一番重いのはたいていピクセルの重ね塗りなので、少�
 - [x] **W4 Field の記憶と Field のトポロジー（Unreal。Unity / Godot は W8）:** 入った時刻と順、Field が集めたものをソースにする。**AKIRA サンプル（CPU）。**
 - [ ] **W5 共有の過去点バッファとルートの Trail:** 点ごとの時間情報と Presence、既定の見た目。今のパーティクルの Trail を寄せる。
 - [ ] **W6 GPU:** 世界の GPU Field、GPU のトポロジー、条件付き読み戻し（GPU 上での集計、バッジ）。field-core.md の M4 を含む。
-- [ ] **W7 物理とエンジン（Unreal 先行）:** W7a Field Source コンポーネント、W7b 問い合わせ・Receiver・物理イベント、W7c 深度バッファ（§8 の表）。Field への書き込み（時間の形、共有グリッド、送り先）。**プラズマボールと爆発のサンプル。** 2026-12-08: サンプル以外は 3 エンジンで完了（§4.6、§8）。
+- [ ] **W7 物理とエンジン（Unreal 先行）:** W7a Field Source コンポーネント、W7b 問い合わせ・Receiver・物理イベント、W7c 深度バッファ（§8 の表）。Field への書き込み（時間の形、共有グリッド、送り先）。**プラズマボールと爆発のサンプル。** 2026-12-08: 3 エンジンで完了（§4.6、§8）。サンプルは `FieldExplosion` / `FieldPlasmaBall`。
 - [ ] **W8 Unity / Godot:** 中間シェーダーの変換器と、グルー（Libera System の保持、外部形状、問い合わせ、物理イベント）。W4 / W6 までの Field とトポロジー（W8-1〜W8-5、命令 52 / 53）は 2026-12-07 に完了。W7 のグルーと Scene Depth は 2026-12-08 に完了。W5 の分は、Unreal に入ってから足す。
 - [ ] **W9 後回し:** W7d コリジョン形状の自動収集、W7e UE の Global Distance Field。
 
@@ -589,4 +590,6 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - グルー（§8 の W7a / W7b）と Scene Depth（W7c）を 3 エンジンで。詳しくは §8。
   - テスト: ネイティブ `liberafx_world_field_write_tests`（形、押し方、時間、合成、外部形状、物理イベント、残る風）、`--world-fields`（`WorldFieldTests.Writes.cs`）、Unreal `Libera.Runtime.FieldGlue` / `SceneDepth`、Unity `LiberaFieldGlueVerification` / `LiberaSceneDepthVerification`、Godot `field_glue_smoke.gd` / `scene_depth_smoke.gd`。
   - D3D11（Unity）の教訓: `[loop]` の中でベクトルの成分に動的な添字で書くと「can't unroll loops marked with loop attribute」になる。select の式で書く。
-  - 残り: プラズマボールと爆発のサンプル、残る風の Fluid 2D への書き込みと移流、Unity の URP での実カメラ深度の確認。
+  - UI: Field ノードの設定を選択肢（enum `WorldFieldShape` / `Push` / `Time` / `Combine` / `Match` / `ParticleShape`）にし、効かない設定は灰色（`enabledWhen` に `notEquals` を追加）。`--field-ui-review` が実際の Inspector を英日で描いて確かめる。
+  - サンプル（`Services/Samples/ParticleSamples.Fields.cs`、`Assets/Samples`）: FieldExplosion（Blast: 点、強さ -50、一瞬 0.15 秒、物理、Linger 1.5。砂ぼこりは Air で Libera.Wind を読む）、FieldPlasmaBall（Sparks を半径 1 の球面に保ち、Arcs が覚えて Radial で放電の線。Hand は Collect External Shapes で強さ -40、届く距離 3）。タグ Libera.Hand / Libera.Spark を Core に追加。テスト `--world-fields` の `FieldSamples`（Linger ありは爆発の後も広がり続ける、剛体への衝撃 1 回、手があると火花の平均 x が 0.14 → 0.52）。
+  - 残り: 残る風の Fluid 2D への書き込みと移流、Unity の URP での実カメラ深度の確認、サンプルのエンジン上での見た目の確認。

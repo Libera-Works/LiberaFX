@@ -8,10 +8,10 @@ using LiberaFx.Services.Gpu;
 namespace LiberaFx.Services.Samples;
 
 /// <summary>Editable Y-up, metre-based source graphs with no imported assets.</summary>
-public static class ParticleSamples
+public static partial class ParticleSamples
 {
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "AkiraField", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "Fireworks",
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "AkiraField", "FieldExplosion", "FieldPlasmaBall", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField"];
 
     public static GraphSnapshot Create(string name)
@@ -21,6 +21,8 @@ public static class ParticleSamples
         if (name == "GpuFluidVelocity") return FluidVelocity();
         if (name == "CpuRibbonGlow") return RibbonGlow();
         if (name == "AkiraField") return AkiraField();
+        if (name == "FieldExplosion") return FieldExplosion();
+        if (name == "FieldPlasmaBall") return FieldPlasmaBall();
         if (name.StartsWith("Fluid3D", StringComparison.Ordinal)) return Fluid3D(name);
         var root = new Builder();
         if (name is "CpuRadial" or "CpuFountain" or "CpuMeshSurface")

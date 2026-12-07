@@ -124,5 +124,7 @@ GPU Particle のカーネルで次のように使います。
 ## サンプル
 
 - `CpuRibbonGlow.lfxproj`：`Libera.Trail` タグの付いた青い流れをリボンとして集め、火花はその近くにいる間だけ光ります。
+- `FieldExplosion.lfxproj`：**Blast** が 0.15 秒だけ外へ押し（時間は**一瞬**）、ゲームの剛体を 1 回押し、押す力を 1.5 秒空気に残します。砂ぼこりは **Air** で `Libera.Wind` の Field をすべて読むので、爆発の後も流れ続けます。
+- `FieldPlasmaBall.lfxproj`：ガラス玉の表面を火花が走り、World Topology グラフが中心から各火花へ放電の線を引きます。プレイヤーの手に `Libera.Hand` タグの **Libera Field Source** を付けると、押す強さを負にした **Collect External Shapes** が火花と線を手へ引き寄せます。プレビューには手がありません。
 
 エディターのパッケージの `Assets/Samples` から **ファイル → 開く** で開き、World Field カードを開いてください。

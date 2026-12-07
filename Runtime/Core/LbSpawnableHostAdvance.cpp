@@ -313,8 +313,11 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Re
   if (!effectWorld && usesWorldFields()) {
     try {
       if (!host.selfFieldFrame) host.selfFieldFrame = std::make_unique<world_field::Frame>();
+      if (!host.selfLinger) host.selfLinger = std::make_unique<world_field::LingerGrid>(1.0);
+      if (host.time < 0) host.selfLinger->clear(); // a fresh start forgets the air
       host.selfFieldFrame->clear();
       captureWorldFields(*host.selfFieldFrame);
+      host.selfFieldFrame->settle(host.selfLinger.get(), std::isfinite(delta) && delta > 0 ? delta : 0.0);
       selfFields.owner = this;
       bindWorldFields(host.selfFieldFrame.get());
     } catch (const std::bad_alloc &) {

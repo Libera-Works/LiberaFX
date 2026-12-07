@@ -6,6 +6,8 @@
     { "tag": "Libera.Danger", "description": "Areas that hurt or repel." },
     { "tag": "Libera.Attractor", "description": "Pulls nearby things toward a point or shape." },
     { "tag": "Libera.Trail", "description": "A stream or trail of particles that others can follow or glow near." },
-    { "tag": "Libera.Debris", "description": "Loose pieces that a force field can capture and swallow." }
+    { "tag": "Libera.Debris", "description": "Loose pieces that a force field can capture and swallow." },
+    { "tag": "Libera.Hand", "description": "A hand or other body part the game registers with a Libera Field Source." },
+    { "tag": "Libera.Spark", "description": "Small glowing particles that others can connect or light up." }
   ]
 }
