@@ -1,3 +1,6 @@
+using System.Text.Json;
+using LiberaGpu.Core;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Samples;
@@ -38,6 +41,40 @@ public static partial class ParticleSamples
             ("strength", "float", -50d), ("coreShape", ShapeEnum, 0), ("forceMode", PushEnum, 0), ("timeShape", TimeEnum, 1),
             ("duration", "float", .15), ("physics", "bool", true), ("linger", "float", 1.5));
         fields.Add("WorldFieldCollectFields", ExplosionAir, ("fieldName", "string", ExplosionAir), ("excludeSelf", "bool", false));
+        return WithChild(graph, fieldLayer.Id, Tagged(fields.Graph, _ => ["Libera.Wind"]));
+    }
+
+    // World forces on a Fluid 2D (world-layers.md §4.6): Breeze publishes a wind along +X; the smoke reads
+    // every Libera.Wind Field through Air as a World force, so it leans to the right. Lingering wind that
+    // other effects leave (FieldExplosion's Blast) is part of Air too.
+    public const string FluidWindAir = "Air";
+    public const string FluidWindBreeze = "Breeze";
+
+    private static GraphSnapshot FluidWind()
+    {
+        var root = new Builder();
+        var fluid = Fluid2DPresets.Create(Fluid2DModel.Smoke) with
+        {
+            WorldForces = [new FluidWorldForce { Field = FluidWindAir, Output = FluidWorldForceOutput.Force, Strength = 1 }]
+        };
+        root.Add(GpuParticleEditorService.FluidKind.Value, "Smoke in the wind", (GpuParticleEditorService.ParameterId, "gpuState",
+            JsonSerializer.SerializeToElement(new GpuEditorState
+            {
+                ResourceAssetPaths = new() { ["billboardTexture"] = "builtin:white" },
+                RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) },
+                Fluid2D = fluid, FluidRenderer = new(Fluid2DPresets.RendererMaterial(Fluid2DModel.Smoke), 1)
+            }, GpuParticleEditorService.Json)));
+        root.Comment("FluidWind · World Field → Fluid 2D World force\n" +
+            "The World Field graph's Breeze blows along +X. The smoke reads every Libera.Wind Field through Air (Fluid settings → World Field forces), " +
+            "so it rises and leans to the right. Wind other effects leave in the air (Publish Field → Linger, as in FieldExplosion) blows it too.\n" +
+            "Preview: 60 FPS, frames 0–600. Plays on Unreal, Unity and Godot.\n" +
+            "Breeze が +X 方向に風を吹かせ、煙は Air で Libera.Wind を読んで右へなびきます。他のエフェクトが残した風（Linger）でも流れます。");
+        var graph = GraphLayers.Ensure(root.Graph with { AutoDestroyWhenIdle = false }, GraphLayer.Field, out var fieldLayer);
+        var fields = new Builder();
+        fields.Add("WorldFieldPublishAttractor", FluidWindBreeze, ("fieldName", "string", FluidWindBreeze), ("radius", "float", 4d),
+            ("strength", "float", 1d), ("coreShape", ShapeEnum, 0), ("forceMode", PushEnum, 1),
+            ("direction", "vector3", new double[] { 1, 0, 0 }), ("timeShape", TimeEnum, 0));
+        fields.Add("WorldFieldCollectFields", FluidWindAir, ("fieldName", "string", FluidWindAir), ("excludeSelf", "bool", false));
         return WithChild(graph, fieldLayer.Id, Tagged(fields.Graph, _ => ["Libera.Wind"]));
     }
 

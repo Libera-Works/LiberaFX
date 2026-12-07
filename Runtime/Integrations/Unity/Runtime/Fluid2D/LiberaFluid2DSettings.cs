@@ -11,6 +11,13 @@ namespace LiberaFx.Unity
         internal static readonly string[] Kinds = { "Acceleration", "Noise", "CurlNoise", "CellPosition", "Time", "Density", "Temperature", "Add", "Multiply", "Sine", "Smoothstep" };
         internal int KindId => Array.IndexOf(Kinds, kind);
     }
+    // A World Field that pushes the fluid (world-layers.md §4.6); the name was lowered to a Field table index.
+    internal sealed class LiberaFluid2DWorldForce
+    {
+        internal int fieldIndex;
+        internal int output; // 0 Force, 1 Direction x Influence.
+        internal float strength = 1;
+    }
     /// <summary>Statistics for the most recent simulation call.</summary>
     public struct LiberaFluid2DFrameStats
     {
@@ -31,6 +38,7 @@ namespace LiberaFx.Unity
         public float gravity, initialWaterDepth, maximumWaterSpeed, fuelBurnRate;
         public float ignitionTemperature, heatYield, coolingRate, sourceTemperature;
         public LiberaFluid2DForceNode[] forces;
+        [NonSerialized] internal LiberaFluid2DWorldForce[] worldForces;
         internal int ModelId => model == "FreeSurface" ? 1 : model == "ShallowWater" ? 2 : model == "Combustion" ? 3 : 0;
         internal static string MaterialFor(int modelId) => modelId == 1 || modelId == 2 ? "builtin:fluid-water" : modelId == 3 ? "builtin:fluid-fire" : "builtin:fluid-alpha";
 
@@ -41,6 +49,7 @@ namespace LiberaFx.Unity
             fuelBurnRate = parameters.fuelBurnRate; ignitionTemperature = parameters.ignitionTemperature;
             heatYield = parameters.heatYield; coolingRate = parameters.coolingRate; sourceTemperature = parameters.sourceTemperature;
             forces = parameters.forces;
+            worldForces = parameters.worldForces;
         }
 
         internal double MaximumStableStep()
@@ -56,6 +65,11 @@ namespace LiberaFx.Unity
             if (model == null) ApplyModel(new LiberaFluid2DModelParameters());
             var ids = new System.Collections.Generic.HashSet<string>();
             if ((forces?.Length ?? 0) > 8) throw new InvalidOperationException("At most eight cell-force nodes are supported.");
+            if ((worldForces?.Length ?? 0) > 4) throw new InvalidOperationException("At most four World Field forces are supported.");
+            foreach (var force in worldForces ?? Array.Empty<LiberaFluid2DWorldForce>())
+                if (force == null || force.fieldIndex < 0 || force.fieldIndex > 255 || force.output < 0 || force.output > 1 ||
+                    !Range(force.strength, -1000, 1000))
+                    throw new InvalidOperationException("Invalid World Field force.");
             foreach (var node in forces ?? Array.Empty<LiberaFluid2DForceNode>())
             {
                 if (node == null || !Guid.TryParse(node.id, out var id) || id == Guid.Empty || !ids.Add(id.ToString("D")) ||

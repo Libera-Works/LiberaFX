@@ -205,10 +205,10 @@ inline bool ReadFluid2DUint(const TSharedPtr<FJsonObject>& object, const TCHAR* 
 }
 
 inline bool ReadFluid2DSettings(const TSharedPtr<FJsonObject>& object,
-    liberafx::gpu::Fluid2DSettings& settings)
+    liberafx::gpu::Fluid2DSettings& settings, const TArray<int32>* worldFieldIndices = nullptr)
 {
     using namespace liberafx::gpu;
-    if (!LiberaReadFluidModelProperties(object, settings))
+    if (!LiberaReadFluidModelProperties(object, settings, worldFieldIndices))
     {
         return false;
     }
@@ -274,7 +274,10 @@ inline bool ReadFluid3DProgram(const TSharedPtr<FJsonObject>& object, FFluid3DPr
 
 inline bool ReadFluidProgram(const TSharedPtr<FJsonObject>& object, FFluidProgram& program)
 {
-    if (!object.IsValid() || object->Values.Num() != 3 + (object->HasField(TEXT("automaticPlane")) ? 1 : 0)) return false;
+    if (!object.IsValid() || object->Values.Num() != 3 + (object->HasField(TEXT("automaticPlane")) ? 1 : 0) +
+        (object->HasField(TEXT("worldFieldIndices")) ? 1 : 0)) return false;
+    TArray<int32> indices;
+    if (!LiberaReadFluidWorldFieldIndices(object, indices)) return false;
     if (object->HasField(TEXT("automaticPlane")) && !object->TryGetBoolField(TEXT("automaticPlane"), program.bAutomaticPlane)) return false;
     FString nodeId;
     FGuid parsedNodeId;
@@ -289,7 +292,7 @@ inline bool ReadFluidProgram(const TSharedPtr<FJsonObject>& object, FFluidProgra
         !LiberaFluidMaterialMatches(*settings, material) ||
         !renderer->Get()->TryGetNumberField(TEXT("sizeScale"), sizeScale) ||
         !FMath::IsFinite(sizeScale) || sizeScale <= 0 || sizeScale > 10000 ||
-        float(sizeScale) <= 0 || !ReadFluid2DSettings(*settings, program.Settings))
+        float(sizeScale) <= 0 || !ReadFluid2DSettings(*settings, program.Settings, &indices))
         return false;
     program.NodeId = parsedNodeId;
     program.SizeScale = static_cast<float>(sizeScale);

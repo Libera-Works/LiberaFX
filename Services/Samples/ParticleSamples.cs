@@ -11,7 +11,7 @@ namespace LiberaFx.Services.Samples;
 public static partial class ParticleSamples
 {
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "AkiraField", "FieldExplosion", "FieldPlasmaBall", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "Fireworks",
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "AkiraField", "FieldExplosion", "FieldPlasmaBall", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField"];
 
     public static GraphSnapshot Create(string name)
@@ -23,6 +23,7 @@ public static partial class ParticleSamples
         if (name == "AkiraField") return AkiraField();
         if (name == "FieldExplosion") return FieldExplosion();
         if (name == "FieldPlasmaBall") return FieldPlasmaBall();
+        if (name == "FluidWind") return FluidWind();
         if (name.StartsWith("Fluid3D", StringComparison.Ordinal)) return Fluid3D(name);
         var root = new Builder();
         if (name is "CpuRadial" or "CpuFountain" or "CpuMeshSurface")
@@ -89,7 +90,8 @@ public static partial class ParticleSamples
             "GPU Curl: capacity 100,000; particles fill gradually. Fluid2D: edit typed Flow controls.\n" +
             "Suggested preview: 60 FPS, frames 0–1200.\n" +
             "Yアップ・メートル単位。CPUは生成グロー画像を使用。GPU/フルイドは実GPUの接続先で確認してください。");
-        return root.Graph;
+        // A fluid never idles: Unreal refuses auto-idle draining for root GPU systems.
+        return name.StartsWith("Fluid", StringComparison.Ordinal) ? root.Graph with { AutoDestroyWhenIdle = false } : root.Graph;
     }
 
     // World Field, ribbon shape (#82): sparks glow while they drift near a particle stream.
@@ -275,7 +277,7 @@ public static partial class ParticleSamples
         var model = name switch { "Fluid3DFire" => Fluid3DModel.Combustion, "Fluid3DWater" => Fluid3DModel.Water, _ => Fluid3DModel.Smoke };
         var settings = Fluid3DPresets.Create(model);
         if (name == "Fluid3DWorldField")
-            settings = settings with { WorldForces = [new Fluid3DWorldForce { Field = "Pull", Output = Fluid3DWorldForceOutput.Force, Strength = 1 }] };
+            settings = settings with { WorldForces = [new FluidWorldForce { Field = "Pull", Output = FluidWorldForceOutput.Force, Strength = 1 }] };
         var producer = root.Add("Fluid3D", name switch
         {
             "Fluid3DFire" => "Fluid 3D fire", "Fluid3DWater" => "Fluid 3D water", _ => "Fluid 3D smoke"

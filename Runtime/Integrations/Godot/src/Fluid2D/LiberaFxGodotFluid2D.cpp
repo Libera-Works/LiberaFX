@@ -1,5 +1,6 @@
 // PackageFluid2DRenderer: Fluid 2D domains of a package, their scopes, presentation and test controls.
 #include "LiberaFxGodotFluid2DBridge.h"
+#include <cstring>
 
 namespace liberafx::godot_adapter {
 namespace detail {
@@ -537,9 +538,55 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         if (!liberafx::gpu::makeFluid2DFrame(state->program.settings, localDelta, frame)) {
             return error(detail, "Godot rejected a Fluid2D frame delta", Result::InvalidArgument);
         }
-        if (frame.substeps != 0) {
-            impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame);
+        if (frame.substeps == 0) {
+            continue;
         }
+        if (state->program.settings.worldForceCount == 0) {
+            impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame);
+            continue;
+        }
+        // World forces (world-layers.md §4.6): this scope's World Fields as of this frame's advance,
+        // and the domain (centred metres) placed in effect space: effect -> world is the scope node
+        // under the coordinate basis; the fluid surface is drawTransform (world when exported) scaled.
+        auto scope = SpawnableScope{};
+        if (state->program.instanceId != 0) {
+            scope.kind = SpawnableScopeKind::Instance;
+            std::memcpy(scope.containerId, state->program.containerId.data(), 16);
+            scope.instanceId = state->program.instanceId;
+        }
+        const std::uint32_t* words = nullptr;
+        auto wordCount = std::size_t{};
+        auto bytes = PackedByteArray{};
+        const auto fields = host.worldFieldGpuData(scope, words, wordCount);
+        if (fields == Result::Ok && wordCount != 0 && wordCount <= (1u << 20)) {
+            if (bytes.resize(static_cast<std::int64_t>(wordCount * 4)) != OK) {
+                return error(detail, "Could not stage the Fluid2D World Fields", Result::InsufficientWork);
+            }
+            std::memcpy(bytes.ptrw(), words, wordCount * 4);
+        } else if (fields != Result::Ok && fields != Result::InvalidHandle) {
+            return error(detail, "Cannot read the World Fields of a fluid", fields);
+        }
+        auto* scopeNode = impl_->rootNodeId != 0
+            ? Object::cast_to<FluidRenderScopeNode>(ObjectDB::get_instance(impl_->rootNodeId)) : nullptr;
+        const auto scopeToWorld = scopeNode && scopeNode->is_inside_tree() ? scopeNode->get_global_transform() : Transform3D{};
+        auto effectBasis = Transform3D{};
+        effectToHost(host.coordinateBasis(), Transform3D{}, effectBasis);
+        const auto effectToWorld = scopeToWorld * effectBasis;
+        const auto surfaceToWorld = state->drawMatrixIsWorld ? state->drawTransform : scopeToWorld * state->drawTransform;
+        const auto s = static_cast<real_t>(state->program.sizeScale);
+        const auto shallow = state->program.settings.model == 2;
+        const auto domain = Transform3D(Basis(Vector3(s, 0, 0), shallow ? Vector3(0, 0, s) : Vector3(0, s, 0),
+            shallow ? Vector3(0, s, 0) : Vector3(0, 0, s)), Vector3());
+        const auto domainToEffect = effectToWorld.affine_inverse() * surfaceToWorld * domain;
+        auto columns = std::array<double, 16>{};
+        for (auto row = 0; row < 3; ++row) {
+            for (auto column = 0; column < 3; ++column) {
+                columns[column * 4 + row] = domainToEffect.basis.rows[row][column];
+            }
+            columns[12 + row] = domainToEffect.origin[row];
+        }
+        columns[15] = 1;
+        impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame, bytes, columns);
     }
     synchronizePresentation();
     return Result::Ok;

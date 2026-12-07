@@ -75,6 +75,9 @@ public sealed record GpuFluidProgram(Guid NodeId, Fluid2DSettings Settings, GpuF
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AutomaticPlane { get; init; }
+    /// <summary>The Field table indices of Settings.WorldForces, in order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? WorldFieldIndices { get; init; }
 }
 /// <summary>
 /// A Fluid 3D simulation (docs/design/fluid-3d.md): the fixed SDK kernels (module fluid-3d) run the
@@ -379,9 +382,13 @@ public static class GpuProgramDeliveryService
                 throw new GpuValidationException(errors);
             }
             var renderer = item.State.FluidRenderer ?? new(Fluid2DPresets.RendererMaterial(item.State.Fluid2D!.Model), 1);
+            var indices = GpuWorldFieldBinding.WorldForceIndices(item.Node);
+            if (item.State.Fluid2D!.WorldForces is { Count: > 0 } forces && (indices is null || indices.Count != forces.Count))
+                throw new InvalidDataException($"Fluid 2D '{item.Node.Name}' World forces need the effect's World Field graph (whole-effect package delivery).");
             return new GpuFluidProgram(item.Node.Id, item.State.Fluid2D!, new GpuFluidRenderer(renderer.Material, renderer.SizeScale))
             {
-                AutomaticPlane = item.State.FluidAutomaticPlane ?? (consumers.Contains(item.Node.Id) ? false : null)
+                AutomaticPlane = item.State.FluidAutomaticPlane ?? (consumers.Contains(item.Node.Id) ? false : null),
+                WorldFieldIndices = item.State.Fluid2D!.WorldForces is { Count: > 0 } ? indices : null
             };
         }).ToArray();
         var volumes = states.Where(item => item.State.Fluid3D is not null).Select(item =>

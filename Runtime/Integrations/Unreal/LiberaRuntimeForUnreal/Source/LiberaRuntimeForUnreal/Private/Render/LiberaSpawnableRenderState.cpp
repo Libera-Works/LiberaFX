@@ -312,7 +312,7 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
             const auto updated = instance->GpuRuntimeIsFluid[gpuIndex]
                 ? (instance->Gpu[gpuIndex]->IsFluid3D()
                     ? instance->Gpu[gpuIndex]->SetFluid3DPresentation(localToWorld, ownerMatrix, visible)
-                    : instance->Gpu[gpuIndex]->SetFluidPresentation(localToWorld, visible))
+                    : instance->Gpu[gpuIndex]->SetFluidPresentation(localToWorld, visible, &ownerMatrix))
                 : instance->Gpu[gpuIndex]->SetDrawTransform(localToWorld, true);
             if (!updated)
             {

@@ -8,13 +8,17 @@
   "version": 1,
   "prefix": "LiberaFluid",
   "source": "Fluid2D.lsl",
+  // World forces (world-layers.md §4.6) read the packed World Field bindings of W6-1.
+  "imports": [ "../WorldField/WorldField.lsl" ],
   "resources": [
     { "name": "Read0", "kind": "buffer", "type": "float4" },
     { "name": "Read1", "kind": "buffer", "type": "float4" },
     { "name": "Write0", "kind": "rwBuffer", "type": "float4" },
     { "name": "Write1", "kind": "rwBuffer", "type": "float4" },
     // RenderDye and RenderColor: rgba16f colour. RenderFields: rgba32f (velocity, density, temperature).
-    { "name": "Output", "kind": "rwTexture2D", "format": "rgba16f" }
+    { "name": "Output", "kind": "rwTexture2D", "format": "rgba16f" },
+    // The packed World Field bindings (world_field::pack), one uint per word.
+    { "name": "WorldFieldData", "kind": "buffer", "type": "uint" }
   ],
   "constants": [
     // xy cells, z step (seconds), w vorticity confinement.
@@ -31,7 +35,13 @@
     // x fuel burn rate, y ignition temperature, z heat yield, w cooling rate.
     { "name": "Reaction", "type": "float4" },
     // [0] x node count, y time; then three float4 per authored force node (8 nodes).
-    { "name": "ForceNodes", "type": "float4", "arrayLength": 25 }
+    { "name": "ForceNodes", "type": "float4", "arrayLength": 25 },
+    // World forces: [0..3] x Field index, y output (0 Force, 1 Direction x Influence), z strength, w 0;
+    // [4..6] rows of domain metres (centred, z = 0) to effect space; [7..8] rows of effect axes to domain
+    // axes. The count is ForceNodes[0].z.
+    { "name": "WorldForces", "type": "float4", "arrayLength": 9 },
+    // Words in WorldFieldData.
+    { "name": "WorldFieldWordCount", "type": "uint" }
   ],
   "kernels": [
     { "name": "Clear", "threads": [8, 8, 1] },

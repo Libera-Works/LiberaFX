@@ -263,11 +263,18 @@ public partial class GpuWorkspaceView
     // World Field forces (§6.2): a Field of the effect's World Field graph, by name, pushes the fluid.
     private void BuildFluid3DWorldForces(GpuWorkspaceViewModel vm)
     {
+        BuildFluidWorldForces(vm, vm.State.Fluid3D!.WorldForces, forces => Edit(vm.State.Fluid3D! with { WorldForces = forces }));
+        BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Fluid3D.PublishHint"), TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 0) });
+    }
+
+    // Shared by Fluid 2D and Fluid 3D: up to four World Fields, by name, that push the fluid.
+    private void BuildFluidWorldForces(GpuWorkspaceViewModel vm, IReadOnlyList<FluidWorldForce>? current, Action<IReadOnlyList<FluidWorldForce>?> set)
+    {
         var text = LocalizationService.Shared;
         BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid3D.WorldForces"), FontWeight = FontWeight.SemiBold });
         BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid3D.WorldForcesHint"), TextWrapping = TextWrapping.Wrap });
-        var forces = vm.State.Fluid3D!.WorldForces ?? [];
-        var outputs = Enum.GetValues<Fluid3DWorldForceOutput>();
+        var forces = current ?? [];
+        var outputs = Enum.GetValues<FluidWorldForceOutput>();
         for (var index = 0; index < forces.Count; index++)
         {
             var force = forces[index];
@@ -286,31 +293,25 @@ public partial class GpuWorkspaceView
             panel.Children.Add(output);
             panel.Children.Add(new TextBlock { Text = text.Get("Fluid.Force.Strength") });
             panel.Children.Add(strength);
-            var apply = Button(text.Get("Fluid.Apply"), () => Edit(vm.State.Fluid3D! with
+            var apply = Button(text.Get("Fluid.Apply"), () => set(forces.Select((item, i) => i != at ? item : new FluidWorldForce
             {
-                WorldForces = (vm.State.Fluid3D!.WorldForces ?? []).Select((item, i) => i != at ? item : new Fluid3DWorldForce
-                {
-                    Field = (field.Text ?? "").Trim(), Output = outputs[Math.Max(output.SelectedIndex, 0)],
-                    Strength = float.Parse(strength.Text ?? "", NumberStyles.Float, CultureInfo.InvariantCulture)
-                }).ToList()
-            }));
+                Field = (field.Text ?? "").Trim(), Output = outputs[Math.Max(output.SelectedIndex, 0)],
+                Strength = float.Parse(strength.Text ?? "", NumberStyles.Float, CultureInfo.InvariantCulture)
+            }).ToList()));
             var remove = Button(text.Get("Fluid.RemoveForce"), () =>
             {
-                var rest = (vm.State.Fluid3D!.WorldForces ?? []).Where((_, i) => i != at).ToList();
-                Edit(vm.State.Fluid3D! with { WorldForces = rest.Count == 0 ? null : rest });
+                var rest = forces.Where((_, i) => i != at).ToList();
+                set(rest.Count == 0 ? null : rest);
             });
             apply.IsEnabled = remove.IsEnabled = !vm.Graph.IsReadOnly;
             panel.Children.Add(apply);
             panel.Children.Add(remove);
             BindingsPanel.Children.Add(FluidCard(panel));
         }
-        if (vm.Graph.IsReadOnly || forces.Count >= Fluid3DCompiler.MaximumWorldForces) return;
+        if (vm.Graph.IsReadOnly || forces.Count >= FluidWorldForces.Maximum) return;
         var name = new TextBox { PlaceholderText = text.Get("Fluid3D.WorldForceField") };
         BindingsPanel.Children.Add(name);
-        BindingsPanel.Children.Add(Button(text.Get("Fluid3D.AddWorldForce"), () => Edit(vm.State.Fluid3D! with
-        {
-            WorldForces = [.. vm.State.Fluid3D!.WorldForces ?? [], new Fluid3DWorldForce { Field = (name.Text ?? "").Trim() }]
-        })));
-        BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid3D.PublishHint"), TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 0) });
+        BindingsPanel.Children.Add(Button(text.Get("Fluid3D.AddWorldForce"), () =>
+            set([.. forces, new FluidWorldForce { Field = (name.Text ?? "").Trim() }])));
     }
 }

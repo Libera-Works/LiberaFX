@@ -40,11 +40,37 @@ internal static partial class Program
                 Math.Abs(frame.DiscardedDelta + frame.StepDelta * frame.Substeps - 2) < 1e-6,
                 "A hitch must not cause unbounded GPU work or silently advance skipped time.");
             var uniforms = Fluid2DCompiler.Uniforms(settings with { SourceEnabled = false }, frame.StepDelta);
-            Check(uniforms.Length == 128 && uniforms[15] == 0 && uniforms[11] == settings.SourceDensity,
+            Check(uniforms.Length == 168 && uniforms[15] == 0 && uniforms[11] == settings.SourceDensity,
                 "Source gating must disable the source without changing the saved density or buoyancy.");
             uniforms[0] = 0;
             Check(Fluid2DCompiler.Uniforms(settings, frame.StepDelta)[0] == settings.Width,
                 "One emitter's uniform upload must not modify another emitter.");
+        });
+        Run("fluid World forces", () =>
+        {
+            var settings = new Fluid2DSettings
+            {
+                WorldForces = [new FluidWorldForce { Field = "Air", Output = FluidWorldForceOutput.Pull, Strength = 2.5f }]
+            };
+            var parsed = Fluid2DCompiler.Parse(Fluid2DCompiler.Serialize(settings));
+            Check(parsed.WorldForces is [{ Field: "Air", Output: FluidWorldForceOutput.Pull, Strength: 2.5f }],
+                "World forces must survive persistence.");
+            Check(!Fluid2DCompiler.Serialize(new Fluid2DSettings()).Contains("worldForces", StringComparison.Ordinal),
+                "No World forces writes no key (older packages stay byte-identical).");
+            var uniforms = Fluid2DCompiler.Uniforms(settings, 0, 0, [7]);
+            Check(uniforms[28 + 2] == 1 && uniforms[128] == 7 && uniforms[129] == 1 && uniforms[130] == 2.5f &&
+                uniforms[144] == 1 && uniforms[149] == 1 && uniforms[154] == 1 && uniforms[156] == 1 && uniforms[161] == 1 &&
+                uniforms[164] == 0, "World force lanes: count in ForceNodes[0].z, entries, identity placement, word count.");
+            foreach (var invalid in new[]
+            {
+                settings with { WorldForces = [new FluidWorldForce { Field = " " }] },
+                settings with { WorldForces = Enumerable.Range(0, 5).Select(i => new FluidWorldForce { Field = "F" + i }).ToList() },
+                settings with { WorldForces = [new FluidWorldForce { Field = "Air", Strength = float.NaN }] }
+            })
+            {
+                try { Fluid2DCompiler.Validate(invalid); throw new InvalidOperationException("Invalid World forces must be rejected."); }
+                catch (ArgumentException) { }
+            }
         });
         Run("fluid settings validation and persistence", () =>
         {
@@ -133,7 +159,7 @@ internal static partial class Program
                 Check(Fluid2DCompiler.Parse(Fluid2DCompiler.Serialize(settings)) == settings,
                     "The distinct simulation model must survive canonical settings persistence.");
                 var metadata = Fluid2DCompiler.Metadata(settings);
-                Check(metadata.UniformBufferBytes == 512 && metadata.ResourcePlan is not null,
+                Check(metadata.UniformBufferBytes == 672 && metadata.ResourcePlan is not null,
                     "Every model must declare its complete uniform and resource contract.");
                 Check(Fluid2DCompiler.Uniforms(settings, 0)[20] == (float)model,
                     "The GPU model selector must be separate from vorticity.");

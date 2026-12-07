@@ -162,7 +162,7 @@ Fluid 2D は Field Graph 専用のノードになる（Effect Graph には置か
 - **書き込み = 公開:** 風を起こすエフェクトは、自分の Field を `Wind` タグで公開する。「このあたりだけ強風」は、箱の形の Field を公開するだけで作れる。
 - **時間の形:** 一瞬（衝撃）/ 減衰しながら / ずっと。
 - **合成は順番に依存しないものだけ:** 加算、最大、最小。書き込みは次のフレームの開始時に反映するので、誰が先に書いても結果が同じになる。
-- **残る風（共有グリッド）:** 爆発の後もしばらく空気が渦巻く表現のために、Libera System が共有のグリッドを持ち、書き込みを溜めて減衰と流れを計算する。誰かが読んでいるときだけ作る。Fluid 2D に力として書き込むこともできる（爆風で煙が渦を巻く）。
+- **残る風（共有グリッド）:** 爆発の後もしばらく空気が渦巻く表現のために、Libera System が共有のグリッドを持ち、書き込みを溜めて減衰と流れを計算する。誰かが読んでいるときだけ作る。Fluid 2D / Fluid 3D は World の力（最大 4 つ、Field 名・Force / Pull・強さ）として Field を読み、残る風も Collect Libera Fields 経由で流体を押す（爆風で煙が渦を巻く。2026-12-08 に 3 エンジンで完了、サンプル `FluidWind`）。
 - **送り先:** 書き込みノードごとに選ぶ。
 
 ```
@@ -590,6 +590,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - グルー（§8 の W7a / W7b）と Scene Depth（W7c）を 3 エンジンで。詳しくは §8。
   - テスト: ネイティブ `liberafx_world_field_write_tests`（形、押し方、時間、合成、外部形状、物理イベント、残る風）、`--world-fields`（`WorldFieldTests.Writes.cs`）、Unreal `Libera.Runtime.FieldGlue` / `SceneDepth`、Unity `LiberaFieldGlueVerification` / `LiberaSceneDepthVerification`、Godot `field_glue_smoke.gd` / `scene_depth_smoke.gd`。
   - D3D11（Unity）の教訓: `[loop]` の中でベクトルの成分に動的な添字で書くと「can't unroll loops marked with loop attribute」になる。select の式で書く。
+  - 流体への風（§4.6）: Fluid 2D の World の力。`Fluid2D.lsl` が `WorldField.lsl` を読み込み、セルの中心（範囲の中心からのメートル）を `WorldForces[4..6]` でエフェクト空間へ移して読み、`[7..8]` で範囲の軸へ戻して ApplyForces / ShallowWater に足す。数は `ForceNodes[0].z`。ネイティブの uniform は 672 バイト（`setFluid2DDomainToEffect`）。エディターは `worldFieldIndices` を流体の項目に出す。各エンジンは毎フレームその範囲の World Field の語と「範囲 → 面 → ワールド → エフェクト」の行列を渡す。確認: Unreal `Libera.Runtime.Spawnable.FluidWind`、Unity `LiberaFluidWindVerification`、Godot `fluid_2d_wind_smoke.gd`（FluidSmoke と FluidWind。1/60 秒 × 120 ステップで 3 エンジンが一致：濃さ 1287.155 / 325.966、重心 0.2385）。Unity のバッチモードは `Time.captureDeltaTime` で刻みを固定する（固定しないと 2 秒で 7000 フレーム以上回り、結果が変わる）。
   - UI: Field ノードの設定を選択肢（enum `WorldFieldShape` / `Push` / `Time` / `Combine` / `Match` / `ParticleShape`）にし、効かない設定は灰色（`enabledWhen` に `notEquals` を追加）。`--field-ui-review` が実際の Inspector を英日で描いて確かめる。
   - サンプル（`Services/Samples/ParticleSamples.Fields.cs`、`Assets/Samples`）: FieldExplosion（Blast: 点、強さ -50、一瞬 0.15 秒、物理、Linger 1.5。砂ぼこりは Air で Libera.Wind を読む）、FieldPlasmaBall（Sparks を半径 1 の球面に保ち、Arcs が覚えて Radial で放電の線。Hand は Collect External Shapes で強さ -40、届く距離 3）。タグ Libera.Hand / Libera.Spark を Core に追加。テスト `--world-fields` の `FieldSamples`（Linger ありは爆発の後も広がり続ける、剛体への衝撃 1 回、手があると火花の平均 x が 0.14 → 0.52）。
   - 残り: 残る風の Fluid 2D への書き込みと移流、Unity の URP での実カメラ深度の確認、サンプルのエンジン上での見た目の確認。

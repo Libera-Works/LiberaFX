@@ -637,7 +637,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             else if (instance->GpuRuntimeIsFluid[gpuIndex])
             {
                 const auto localToWorld = connected ? drawTransform : ownerMatrix;
-                if (!gpu->SetFluidPresentation(localToWorld, visible))
+                if (!gpu->SetFluidPresentation(localToWorld, visible, &ownerMatrix))
                     return Fail(gpu->LastError.IsEmpty()
                         ? TEXT("GPU fluid presentation transform is invalid.") : gpu->LastError);
             }

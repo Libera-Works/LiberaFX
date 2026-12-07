@@ -15,6 +15,13 @@ struct Fluid2DForceNode {
     float roughness = 0.5f, animationSpeed = 0;
 };
 
+// A World Field that pushes the fluid (world-layers.md §4.6); the name was lowered to a Field table index.
+struct Fluid2DWorldForce {
+    std::int32_t fieldIndex = -1;
+    std::uint32_t output = 0; // 0 Force, 1 Direction x Influence.
+    float strength = 1;
+};
+
 struct Fluid2DSettings {
     std::uint32_t version = 1;
     std::uint32_t width = 128;
@@ -46,6 +53,8 @@ struct Fluid2DSettings {
     float sourceTemperature = 1;
     std::uint32_t forceCount = 0;
     std::array<Fluid2DForceNode, 8> forces{};
+    std::uint32_t worldForceCount = 0;
+    std::array<Fluid2DWorldForce, 4> worldForces{};
     float colorR = 1;
     float colorG = 1;
     float colorB = 1;
@@ -84,17 +93,52 @@ struct alignas(16) Fluid2DUniforms {
     std::array<float, 4> model{};
     std::array<float, 4> reaction{};
     std::array<std::array<float, 4>, 25> forceNodes{};
+    // [0..3] World forces (field, output, strength, 0); [4..6] domain metres to effect rows;
+    // [7..8] effect axes to domain axes rows. Their count is forceNodes[0][2].
+    std::array<std::array<float, 4>, 9> worldForces{};
+    std::uint32_t worldFieldWordCount = 0;
+    std::uint32_t padding[3]{};
 };
-static_assert(sizeof(Fluid2DUniforms) == 512, "Fluid model and force uniforms require 32 float4 slots.");
+static_assert(sizeof(Fluid2DUniforms) == 672, "Fluid uniforms: 32 float4 model slots, nine World force float4 and the word count.");
+
+// Rows of the Fluid 2D domain (centred metres, z = 0) to effect space, from a column-major
+// 4x4 domain-to-effect matrix; the inverse linear rows map effect forces to domain axes.
+inline auto setFluid2DDomainToEffect(Fluid2DUniforms& uniforms, const double (&domainToEffect)[16]) noexcept -> bool
+{
+    const auto m = [&](int row, int column) { return domainToEffect[column * 4 + row]; };
+    for (auto row = 0; row < 3; ++row)
+        uniforms.worldForces[4 + row] = {static_cast<float>(m(row, 0)), static_cast<float>(m(row, 1)),
+            static_cast<float>(m(row, 2)), static_cast<float>(m(row, 3))};
+    const double a = m(0, 0), b = m(0, 1), c = m(0, 2), d = m(1, 0), e = m(1, 1), f = m(1, 2), g = m(2, 0), h = m(2, 1), i = m(2, 2);
+    const auto det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+    if (!std::isfinite(det) || std::abs(det) < 1e-12)
+    {
+        uniforms.worldForces[7] = uniforms.worldForces[8] = {0, 0, 0, 0};
+        return false;
+    }
+    uniforms.worldForces[7] = {static_cast<float>((e * i - f * h) / det), static_cast<float>((c * h - b * i) / det),
+        static_cast<float>((b * f - c * e) / det), 0};
+    uniforms.worldForces[8] = {static_cast<float>((f * g - d * i) / det), static_cast<float>((a * i - c * g) / det),
+        static_cast<float>((c * d - a * f) / det), 0};
+    return true;
+}
 
 inline auto validFluid2DSettings(const Fluid2DSettings& settings) noexcept -> bool
 {
     const auto range = [](float value, float minimum, float maximum) {
         return std::isfinite(value) && value >= minimum && value <= maximum;
     };
-    if (settings.forceCount > settings.forces.size())
+    if (settings.forceCount > settings.forces.size() || settings.worldForceCount > settings.worldForces.size())
     {
         return false;
+    }
+    for (auto index = 0u; index < settings.worldForceCount; ++index)
+    {
+        const auto& force = settings.worldForces[index];
+        if (force.fieldIndex < 0 || force.fieldIndex > 255 || force.output > 1 || !range(force.strength, -1000, 1000))
+        {
+            return false;
+        }
     }
     for (auto index = 0u; index < settings.forceCount; ++index)
     {
@@ -219,7 +263,19 @@ inline auto makeFluid2DUniforms(const Fluid2DSettings& settings, float delta, do
             settings.model == 3 ? settings.sourceTemperature : settings.maximumWaterSpeed},
         {settings.fuelBurnRate, settings.ignitionTemperature, settings.heatYield, settings.coolingRate}
     };
-    uniforms.forceNodes[0] = {static_cast<float>(settings.forceCount), static_cast<float>(std::fmod(time, 4096)), 0, 0};
+    uniforms.forceNodes[0] = {static_cast<float>(settings.forceCount), static_cast<float>(std::fmod(time, 4096)),
+        static_cast<float>(std::min<std::uint32_t>(settings.worldForceCount, 4)), 0};
+    for (auto index = 0u; index < std::min<std::uint32_t>(settings.worldForceCount, 4); ++index)
+    {
+        const auto& force = settings.worldForces[index];
+        uniforms.worldForces[index] = {static_cast<float>(force.fieldIndex), static_cast<float>(force.output), force.strength, 0};
+    }
+    // Identity until the engine sets the domain placement (setFluid2DDomainToEffect).
+    uniforms.worldForces[4] = {1, 0, 0, 0};
+    uniforms.worldForces[5] = {0, 1, 0, 0};
+    uniforms.worldForces[6] = {0, 0, 1, 0};
+    uniforms.worldForces[7] = {1, 0, 0, 0};
+    uniforms.worldForces[8] = {0, 1, 0, 0};
     for (auto index = 0u; index < std::min<std::uint32_t>(settings.forceCount, 8); ++index)
     {
         const auto& node = settings.forces[index];

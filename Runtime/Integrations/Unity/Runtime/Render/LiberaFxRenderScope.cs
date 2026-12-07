@@ -33,6 +33,7 @@ namespace LiberaFx.Unity
         private readonly List<LiberaFxProceduralDraw> proceduralDraws = new List<LiberaFxProceduralDraw>();
         private readonly List<LiberaGpuParticleRuntime> gpuPrograms = new List<LiberaGpuParticleRuntime>();
         private readonly List<LiberaFluid2DInstance> fluidPrograms = new List<LiberaFluid2DInstance>();
+        internal IReadOnlyList<LiberaFluid2DInstance> FluidsForDiagnostics => fluidPrograms;
         private readonly Dictionary<LiberaGpuParticleRuntime, LiberaFxPreparedGpuProgram> gpuDrawTransforms =
             new Dictionary<LiberaGpuParticleRuntime, LiberaFxPreparedGpuProgram>();
         private readonly Dictionary<LiberaGpuParticleRuntime, double> gpuBurstCounters =
@@ -285,6 +286,14 @@ namespace LiberaFx.Unity
             }
             foreach (var draw in debugDraws)
                 draw.Update(host, rootScope, containerId, instanceId);
+            if (host != null && gpuPrograms.Count == 0 && fluidPrograms.Exists(fluid => fluid.UsesWorldFields))
+            {
+                // Fluid 2D World forces read the World Fields of this frame's advance.
+                var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, ref worldFieldWords, out var fieldWords);
+                if (fields != NativeResult.Ok)
+                    throw new InvalidOperationException("Cannot read the World Fields of a fluid: " + fields + ".");
+                foreach (var fluid in fluidPrograms) fluid.SetWorldFieldData(worldFieldWords, fieldWords);
+            }
             if (gpuPrograms.Count != 0)
             {
                 RefreshGpuEmissionWindow(host, localTime);
@@ -293,6 +302,7 @@ namespace LiberaFx.Unity
                 if (fields != NativeResult.Ok)
                     throw new InvalidOperationException("Cannot read the World Fields of GPU particles: " + fields + ".");
                 foreach (var gpu in gpuPrograms) gpu.SetWorldFieldData(worldFieldWords, fieldWords);
+                foreach (var fluid in fluidPrograms) fluid.SetWorldFieldData(worldFieldWords, fieldWords);
                 HandOffFieldSources(host);
             }
             foreach (var gpu in gpuPrograms)
@@ -342,7 +352,8 @@ namespace LiberaFx.Unity
             if (host != null)
                 foreach (var fluid in fluidPrograms)
                     fluid.UpdateTransform(host.CoordinateBasis.EffectToHostMatrix() *
-                        ReadDrawTransform(host, rootScope, containerId, instanceId, fluid.DrawRows));
+                        ReadDrawTransform(host, rootScope, containerId, instanceId, fluid.DrawRows),
+                        (scopeObject ? scopeObject.transform.localToWorldMatrix : owner.localToWorldMatrix) * host.CoordinateBasis.EffectToHostMatrix());
             previousLocalTime = localTime;
         }
 

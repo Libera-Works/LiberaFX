@@ -34,7 +34,7 @@ auto readRenderGraph(const Dictionary& renderer, EmitterConfig& emitter, String&
 auto unsignedSetting(const Dictionary& settings, const char* key, std::uint32_t& output) -> bool;
 auto floatSetting(const Dictionary& settings, const char* key, float& output) -> bool;
 auto readFluid2DSettings(const Dictionary& values, Fluid2DSettings& settings,
-    String& detail) -> bool;
+    String& detail, const Array* worldFieldIndices = nullptr) -> bool;
 auto readFluid2DPrograms(const Array& entries, std::vector<NodeId>& ids,
     const std::vector<std::pair<NodeId, MatrixRows>>& bindings,
     std::vector<Fluid2DProgram>& programs, String& error) -> Result;

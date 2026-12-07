@@ -126,6 +126,11 @@
           "slot": -1
         },
         {
+          "name": "WorldFieldData",
+          "engineName": "LiberaFluidWorldFieldData",
+          "slot": -1
+        },
+        {
           "name": "Grid",
           "engineName": "LiberaFluidGrid",
           "slot": -1
@@ -163,6 +168,16 @@
         {
           "name": "ForceNodes",
           "engineName": "LiberaFluidForceNodes",
+          "slot": -1
+        },
+        {
+          "name": "WorldForces",
+          "engineName": "LiberaFluidWorldForces",
+          "slot": -1
+        },
+        {
+          "name": "WorldFieldWordCount",
+          "engineName": "LiberaFluidWorldFieldWordCount",
           "slot": -1
         }
       ]

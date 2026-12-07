@@ -76,20 +76,22 @@ public sealed class GpuParticleMcpTools
         {
             kind = "Fluid2D", node = "Create a Fluid2D graph node; it always simulates a fluid and provides fields.", settings = new Fluid2DSettings(),
             models = Enum.GetNames<Fluid2DModel>(), forceKinds = Enum.GetNames<Fluid2DForceKind>(),
+            worldForces = "settings.worldForces: up to four { field, output (Force | Pull), strength } naming Fields of the effect's World Field graph; they push the fluid at each cell (Collect Libera Fields includes the lingering wind).",
+            worldForceOutputs = Enum.GetNames<FluidWorldForceOutput>(),
             presets = Enum.GetValues<Fluid2DModel>().Select(model => new
             {
                 model, settings = Fluid2DPresets.Create(model), material = Fluid2DPresets.RendererMaterial(model)
             }),
             resources = Fluid2DCompiler.Resources(new()), passes = Fluid2DCompiler.Step(new()),
             packageVersion = 2, generatedPackageVersion = 3, material = "builtin:fluid-alpha",
-            limits = "Grid8-1024, pressure1-128, substeps1-64, force nodes0-8. Smoke, side-view free surface, flat-bed shallow water and fuel/temperature combustion. 3D fluids are the Fluid3D node; no arbitrary runtime passes or writable main-framebuffer binding."
+            limits = "Grid8-1024, pressure1-128, substeps1-64, force nodes0-8, World forces0-4. Smoke, side-view free surface, flat-bed shallow water and fuel/temperature combustion. 3D fluids are the Fluid3D node; no arbitrary runtime passes or writable main-framebuffer binding."
         },
         fluid3D = new
         {
             kind = "Fluid3D",
             node = "Create a Fluid3D graph node (Draw Matrix places the box [0, domain] in metres, Y up). It simulates smoke, fire or grid water, draws its own ray-marched volume and provides volume fields.",
             settings = new Fluid3DSettings(), models = Enum.GetNames<Fluid3DModel>(), forceKinds = Enum.GetNames<Fluid2DForceKind>(),
-            worldForceOutputs = Enum.GetNames<Fluid3DWorldForceOutput>(),
+            worldForceOutputs = Enum.GetNames<FluidWorldForceOutput>(),
             presets = Enum.GetValues<Fluid3DModel>().Select(model => new { model, settings = Fluid3DPresets.Create(model) }),
             resources = Fluid3DCompiler.Resources(new()), passes = Fluid3DCompiler.Step(new()).Select(pass => pass.Kernel).Distinct(),
             shaderModules = new[] { "fluid-3d", "fluid-3d-volume" },

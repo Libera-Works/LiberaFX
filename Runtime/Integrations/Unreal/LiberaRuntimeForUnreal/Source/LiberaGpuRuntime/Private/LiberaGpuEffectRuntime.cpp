@@ -233,11 +233,12 @@ bool ULiberaGpuEffectRuntime::SetEffect(ULiberaGpuEffectAsset* newEffect)
 }
 
 bool ULiberaGpuEffectRuntime::SetFluid2D(const liberafx::gpu::Fluid2DSettings& settings,
-    float sizeScale, const FMatrix44f& localToWorld, bool visible, bool automaticPlane)
+    float sizeScale, const FMatrix44f& localToWorld, bool visible, bool automaticPlane, const FMatrix44f& effectToHost)
 {
     check(IsInGameThread());
     if (!liberafx::gpu::validFluid2DSettings(settings) || !FMath::IsFinite(sizeScale) ||
-        sizeScale <= 0 || sizeScale > 10000 || !IsFiniteAffineDrawTransform(localToWorld))
+        sizeScale <= 0 || sizeScale > 10000 || !IsFiniteAffineDrawTransform(localToWorld) ||
+        !IsFiniteAffineDrawTransform(effectToHost))
     {
         LastError = TEXT("Invalid 2D fluid settings, sizeScale, or affine presentation transform.");
         return false;
@@ -251,14 +252,16 @@ bool ULiberaGpuEffectRuntime::SetFluid2D(const liberafx::gpu::Fluid2DSettings& s
     FluidConfiguration->LocalToWorld = localToWorld;
     FluidConfiguration->bVisible = visible;
     FluidConfiguration->bAutomaticPlane = automaticPlane;
+    FluidConfiguration->EffectToHost = effectToHost;
     LastError.Reset();
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::SetFluidPresentation(const FMatrix44f& localToWorld, bool visible)
+bool ULiberaGpuEffectRuntime::SetFluidPresentation(const FMatrix44f& localToWorld, bool visible, const FMatrix44f* effectToHost)
 {
     check(IsInGameThread());
     if (!FluidConfiguration || !IsFiniteAffineDrawTransform(localToWorld) ||
+        (effectToHost && !IsFiniteAffineDrawTransform(*effectToHost)) ||
         (FluidConfiguration->bRequiresInvertibleMapping && FMath::Abs(localToWorld.Determinant()) < 1.e-8f))
     {
         LastError = TEXT("Fluid presentation requires a configured fluid and finite affine transform.");
@@ -266,14 +269,17 @@ bool ULiberaGpuEffectRuntime::SetFluidPresentation(const FMatrix44f& localToWorl
     }
     FluidConfiguration->LocalToWorld = localToWorld;
     FluidConfiguration->bVisible = visible;
+    if (effectToHost) FluidConfiguration->EffectToHost = *effectToHost;
     if (State)
     {
         auto state = State;
         auto nextTransform = localToWorld;
         ENQUEUE_RENDER_COMMAND(LiberaGpuFluidPresentation)(
-            [state, nextTransform, visible = visible && FluidConfiguration->bAutomaticPlane](FRHICommandListImmediate&)
+            [state, nextTransform, effect = FluidConfiguration->EffectToHost,
+                visible = visible && FluidConfiguration->bAutomaticPlane](FRHICommandListImmediate&)
             {
                 state->FluidLocalToWorld = nextTransform;
+                state->FluidEffectToHost = effect;
                 state->bFluidVisible = visible;
             });
     }
@@ -624,12 +630,13 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->FluidSettings = FluidConfiguration->Settings;
         state->FluidSizeScale = FluidConfiguration->SizeScale;
         state->FluidLocalToWorld = FluidConfiguration->LocalToWorld;
+        state->FluidEffectToHost = FluidConfiguration->EffectToHost;
         state->bFluidVisible = FluidConfiguration->bVisible && FluidConfiguration->bAutomaticPlane;
         // Allocate and publish before borrowed engine textures are initialized.
         // A zero-duration dispatch establishes water's initial state without injection.
         ENQUEUE_RENDER_COMMAND(LiberaGpuInitializeFluid)([state](FRHICommandListImmediate& commands)
         {
-            state->DispatchFluid(commands, 0);
+            state->DispatchFluid(commands, FLiberaGpuFrame{});
         });
     }
     else

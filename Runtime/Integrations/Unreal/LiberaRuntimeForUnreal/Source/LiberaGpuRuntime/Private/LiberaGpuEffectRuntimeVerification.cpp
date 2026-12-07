@@ -434,6 +434,59 @@ bool ULiberaGpuEffectRuntime::ReadFluid3DForTest(TArray<FVector4f>& published, F
     return true;
 }
 
+bool ULiberaGpuEffectRuntime::ReadFluid2DForTest(TArray<FVector4f>& velocity, TArray<FVector4f>& dye, FIntPoint& grid, FString& report)
+{
+    velocity.Reset();
+    dye.Reset();
+    if (!State || !State->bFluid2D || GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+    {
+        report = TEXT("No active Fluid 2D instance on a real SM5 GPU.");
+        return false;
+    }
+    auto state = State;
+    auto copied = false;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuFluid2DTestReadback)([state, &velocity, &dye, &grid, &copied](FRHICommandListImmediate& commandList)
+    {
+        using liberafx::gpu::Fluid2DField;
+        if (state->FluidFields.Num() != 7 || !state->FluidFields[int32(Fluid2DField::Velocity)] || !state->FluidFields[int32(Fluid2DField::Dye)])
+            return;
+        grid = FIntPoint(int32(state->FluidSettings.width), int32(state->FluidSettings.height));
+        const auto count = grid.X * grid.Y;
+        FRHIGPUBufferReadback velocityReadback(TEXT("LiberaGpu.Fluid2DTestVelocity"));
+        FRHIGPUBufferReadback dyeReadback(TEXT("LiberaGpu.Fluid2DTestDye"));
+        FRDGBuilder graph(commandList);
+        AddEnqueueCopyPass(graph, &velocityReadback, graph.RegisterExternalBuffer(state->FluidFields[int32(Fluid2DField::Velocity)]),
+            count * sizeof(FVector4f));
+        AddEnqueueCopyPass(graph, &dyeReadback, graph.RegisterExternalBuffer(state->FluidFields[int32(Fluid2DField::Dye)]),
+            count * sizeof(FVector4f));
+        graph.Execute();
+        if (!WaitForLiberaGpuReadback(commandList, velocityReadback) || !WaitForLiberaGpuReadback(commandList, dyeReadback)) return;
+        const auto copy = [count](FRHIGPUBufferReadback& readback, TArray<FVector4f>& target)
+        {
+            if (const auto* data = readback.Lock(count * sizeof(FVector4f)))
+            {
+                target.SetNumUninitialized(count);
+                FMemory::Memcpy(target.GetData(), data, count * sizeof(FVector4f));
+            }
+            readback.Unlock();
+        };
+        copy(velocityReadback, velocity);
+        copy(dyeReadback, dye);
+        copied = velocity.Num() == count && dye.Num() == count;
+    });
+    FlushRenderingCommands();
+    if (!copied)
+    {
+        report = TEXT("The Fluid 2D cell buffer readback was unavailable.");
+        return false;
+    }
+    report = FString::Printf(TEXT("Fluid2D readback: %dx%d, words %u, world rows"), grid.X, grid.Y, State->FluidLastUniforms.worldFieldWordCount);
+    for (const auto& row : State->FluidLastUniforms.worldForces)
+        report += FString::Printf(TEXT(" (%g %g %g %g)"), row[0], row[1], row[2], row[3]);
+    report += FString::Printf(TEXT(" grid.z %g simulated %.3f"), State->FluidLastUniforms.grid[2], State->FluidSimulationTime);
+    return true;
+}
+
 bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, FString& report)
 {
     coveredPixels = 0;

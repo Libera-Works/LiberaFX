@@ -7,9 +7,6 @@ namespace LiberaGpu.Core;
 // water fraction on a collocated 3D grid. Canonical space: metres, Y up.
 public enum Fluid3DModel { Smoke, Combustion, Water }
 
-/// <summary>What a World Field contributes to the fluid as an acceleration.</summary>
-public enum Fluid3DWorldForceOutput { Force, Pull }
-
 public sealed record Fluid3DForceNode
 {
     public Guid Id { get; init; }
@@ -28,14 +25,6 @@ public sealed record Fluid3DForceNode
     public uint Octaves { get; init; } = 3;
     public float Roughness { get; init; } = .5f;
     public float AnimationSpeed { get; init; }
-}
-
-/// <summary>A World Field (by name) that pushes the fluid. Lowered to a Field table index at compile time.</summary>
-public sealed record Fluid3DWorldForce
-{
-    public string Field { get; init; } = "";
-    public Fluid3DWorldForceOutput Output { get; init; }
-    public float Strength { get; init; } = 1;
 }
 
 public sealed record Fluid3DSettings
@@ -90,7 +79,7 @@ public sealed record Fluid3DSettings
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<Fluid3DForceNode>? Forces { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyList<Fluid3DWorldForce>? WorldForces { get; init; }
+    public IReadOnlyList<FluidWorldForce>? WorldForces { get; init; }
 }
 
 public enum Fluid3DField
@@ -120,7 +109,7 @@ public static class Fluid3DCompiler
 {
     public const uint MaximumCells = 4_194_304;
     public const int MaximumForceNodes = 8;
-    public const int MaximumWorldForces = 4;
+    public const int MaximumWorldForces = FluidWorldForces.Maximum;
     // Nodes buffer: four float4 per force node, then one float4 per World force.
     public const int NodeVectors = MaximumForceNodes * 4 + MaximumWorldForces;
     public const int ConstantFloats = 9 * 4 + 2 * 16;
@@ -182,17 +171,7 @@ public static class Fluid3DCompiler
         }
     }
 
-    public static void ValidateWorldForces(IReadOnlyList<Fluid3DWorldForce>? forces)
-    {
-        if (forces is null) return;
-        if (forces.Count > MaximumWorldForces) throw new ArgumentException("At most four World Field forces are supported.");
-        foreach (var force in forces)
-        {
-            if (force is null || string.IsNullOrWhiteSpace(force.Field) || force.Field.Length > 128 ||
-                !Enum.IsDefined(force.Output) || !Range(force.Strength, -1000, 1000))
-                throw new ArgumentException("Invalid World Field force.");
-        }
-    }
+    public static void ValidateWorldForces(IReadOnlyList<FluidWorldForce>? forces) => FluidWorldForces.Validate(forces);
 
     private static bool Range(float value, float minimum, float maximum) =>
         float.IsFinite(value) && value >= minimum && value <= maximum;

@@ -47,6 +47,9 @@ public sealed record Fluid2DSettings
     public float? SourceTemperature { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<Fluid2DForceNode>? Forces { get; init; }
+    /// <summary>World Fields that push the fluid (world-layers.md §4.6), read at each cell centre in effect space.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<FluidWorldForce>? WorldForces { get; init; }
     public float ColorR { get; init; } = 1;
     public float ColorG { get; init; } = 1;
     public float ColorB { get; init; } = 1;
@@ -96,6 +99,7 @@ public static class Fluid2DCompiler
     {
         ArgumentNullException.ThrowIfNull(settings);
         Fluid2DForceCompiler.Validate(settings.Forces);
+        FluidWorldForces.Validate(settings.WorldForces);
         if (settings.Version != 1 || settings.Width is < 8 or > 1024 || settings.Height is < 8 or > 1024 ||
             settings.PressureIterations is < 1 or > 128 || settings.MaximumSubsteps is < 1 or > 64 ||
             !Enum.IsDefined(settings.Model) ||
@@ -301,7 +305,9 @@ public static class Fluid2DCompiler
         return new() { Resources = resources, Passes = passes };
     }
 
-    public static float[] Uniforms(Fluid2DSettings settings, float delta, double time = 0)
+    /// <summary>liberafx::gpu::Fluid2DUniforms as floats (the World Field word count, 0, is the zero bit pattern).
+    /// World forces take worldFieldIndices (default 0 each); the domain placement rows are identity.</summary>
+    public static float[] Uniforms(Fluid2DSettings settings, float delta, double time = 0, IReadOnlyList<int>? worldFieldIndices = null)
     {
         Validate(settings);
         if (!Range(delta, 0, settings.MaximumStep))
@@ -319,8 +325,23 @@ public static class Fluid2DCompiler
             settings.Model == Fluid2DModel.Combustion ? settings.SourceTemperature ?? 1 : settings.MaximumWaterSpeed ?? 4,
             settings.FuelBurnRate ?? 4, settings.IgnitionTemperature ?? .5f, settings.HeatYield ?? 2, settings.CoolingRate ?? 1
         ];
-        return [.. values, .. Fluid2DForceCompiler.Uniforms(settings.Forces, time)];
+        var forces = Fluid2DForceCompiler.Uniforms(settings.Forces, time);
+        var world = settings.WorldForces ?? [];
+        forces[2] = world.Count;
+        var placement = new float[9 * 4 + 4];
+        for (var index = 0; index < world.Count; index++)
+        {
+            placement[index * 4] = worldFieldIndices is { } indices ? indices[index] : 0;
+            placement[index * 4 + 1] = (int)world[index].Output;
+            placement[index * 4 + 2] = world[index].Strength;
+        }
+        // Domain-to-effect rows 4..6 and effect-to-domain rows 7..8 start as identity.
+        placement[16] = placement[21] = placement[26] = placement[28] = placement[33] = 1;
+        return [.. values, .. forces, .. placement];
     }
+
+    /// <summary>The model and force constants (liberafx::gpu::Fluid2DUniforms): 32 float4, nine World force float4 and the World Field word count.</summary>
+    public const int UniformBytes = 672;
 
     // The kernels are the fixed shader SDK module Runtime/Shared/Shaders/Fluid2D.
     public const string ShaderModuleId = "fluid-2d";
@@ -329,7 +350,7 @@ public static class Fluid2DCompiler
     {
         var json = Serialize(settings);
         return new(2, "Fluid2D", "SourceExport", false, GpuHash.Of(json), ShaderModuleId,
-            settings, Resources(settings), Step(settings), 512)
+            settings, Resources(settings), Step(settings), UniformBytes)
         {
             ResourcePlan = GpuResourcePlanCompiler.Compile(ResourcePlan(settings))
         };

@@ -56,11 +56,11 @@ bool LiberaReadFluidInteger(const TSharedPtr<FJsonObject>& object, const TCHAR* 
     return true;
 }
 
-bool LiberaValidateFluidSettings(const TSharedPtr<FJsonObject>& object)
+bool LiberaValidateFluidSettings(const TSharedPtr<FJsonObject>& object, const TArray<int32>* worldFieldIndices)
 {
     using namespace liberafx::gpu;
     auto settings = Fluid2DSettings{};
-    if (!LiberaReadFluidModelProperties(object, settings))
+    if (!LiberaReadFluidModelProperties(object, settings, worldFieldIndices))
     {
         return false;
     }
@@ -285,10 +285,12 @@ bool LiberaValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
         const TSharedPtr<FJsonObject>* settings = nullptr;
         const TSharedPtr<FJsonObject>* renderer = nullptr;
         auto sizeScale = double{};
+        TArray<int32> worldFieldIndices;
         if (!fluid || !fluid->TryGetStringField(TEXT("nodeId"), id) ||
             !FGuid::Parse(id, guid) || !expectedFluids.Remove(guid) ||
             !fluid->TryGetObjectField(TEXT("settings"), settings) ||
-            !LiberaValidateFluidSettings(*settings) ||
+            !LiberaReadFluidWorldFieldIndices(fluid, worldFieldIndices) ||
+            !LiberaValidateFluidSettings(*settings, &worldFieldIndices) ||
             !fluid->TryGetObjectField(TEXT("renderer"), renderer) || !renderer->IsValid() ||
             !(*renderer)->TryGetStringField(TEXT("material"), material) ||
             !LiberaFluidMaterialMatches(*settings, material) ||

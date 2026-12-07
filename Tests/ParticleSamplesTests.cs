@@ -78,6 +78,17 @@ internal static class ParticleSamplesTests
                     throw new InvalidOperationException("GpuFluidVelocity must move particles with the Fluid 2D velocity field and glow by density.");
                 }
             }
+            if (name == "FluidWind")
+            {
+                // World forces on a Fluid 2D (world-layers.md §4.6): the fluid entry carries the Air Field index.
+                using var gpu = JsonDocument.Parse(package.RootGpuPrograms);
+                var fluids = gpu.RootElement.GetProperty("fluidPrograms");
+                var table = WorldFieldTable.Extract(graph);
+                if (fluids.GetArrayLength() != 1 || !fluids[0].TryGetProperty("worldFieldIndices", out var indices) ||
+                    indices.GetArrayLength() != 1 || indices[0].GetInt32() != table.Find(ParticleSamples.FluidWindAir) ||
+                    fluids[0].GetProperty("settings").GetProperty("worldForces")[0].GetProperty("output").GetString() != "Force")
+                    throw new InvalidOperationException("FluidWind must lower its World force to the Air Field.");
+            }
             if (name.StartsWith("Fluid3D", StringComparison.Ordinal))
             {
                 // Fluid 3D (fluid-3d.md §10): one fixed-kernel program per Fluid3D node in the GPU payload.

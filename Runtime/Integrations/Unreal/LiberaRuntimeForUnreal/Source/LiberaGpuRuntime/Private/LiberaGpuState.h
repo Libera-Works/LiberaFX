@@ -88,6 +88,7 @@ struct FLiberaGpuFluid2DConfiguration
     bool bVisible = true;
     bool bAutomaticPlane = true;
     bool bRequiresInvertibleMapping = false;
+    FMatrix44f EffectToHost = FMatrix44f::Identity;
 };
 
 template<typename Shader>
@@ -95,9 +96,22 @@ inline void AddLiberaFluidComputePass(FRDGBuilder& graph,
     const TShaderMapRef<Shader>& shader, const liberafx::gpu::Fluid2DDispatch& dispatch,
     const liberafx::gpu::Fluid2DUniforms& uniforms,
     const TArray<FRDGBufferRef>& fields, FRDGTextureRef output,
-    uint32 width, uint32 height, const TCHAR* eventName)
+    uint32 width, uint32 height, const TCHAR* eventName, FRDGBufferRef worldFields = nullptr)
 {
     auto parameters = graph.AllocParameters<typename Shader::FParameters>();
+    // World forces (world-layers.md §4.6): every kernel declares the module's World Field buffer.
+    if (!worldFields)
+    {
+        static const uint32 none = 0;
+        worldFields = CreateStructuredBuffer(graph, TEXT("LiberaFluid.NoWorldFields"), 4, 1, &none, 4);
+    }
+    parameters->LiberaFluidWorldFieldData = graph.CreateSRV(worldFields);
+    parameters->LiberaFluidWorldFieldWordCount = uniforms.worldFieldWordCount;
+    for (auto index = 0; index < 9; ++index)
+    {
+        const auto& value = uniforms.worldForces[index];
+        parameters->LiberaFluidWorldForces[index] = FVector4f(value[0], value[1], value[2], value[3]);
+    }
     if (dispatch.read0 != liberafx::gpu::Fluid2DField::None)
         parameters->LiberaFluidRead0 = graph.CreateSRV(fields[static_cast<int32>(dispatch.read0)]);
     if (dispatch.read1 != liberafx::gpu::Fluid2DField::None)
@@ -334,6 +348,10 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     bool bFluidVisible = true;
     double FluidDiscardedDelta = 0;
     TArray<TRefCountPtr<FRDGPooledBuffer>> FluidFields;
+    // Effect space in Unreal world for World forces.
+    FMatrix44f FluidEffectToHost = FMatrix44f::Identity;
+    // Tests: the World force rows and word count of the last fluid step.
+    liberafx::gpu::Fluid2DUniforms FluidLastUniforms{};
     TRefCountPtr<IPooledRenderTarget> FluidOutput;
     TRefCountPtr<IPooledRenderTarget> FluidFieldOutput;
     TRefCountPtr<IPooledRenderTarget> FluidColorOutput;
@@ -343,7 +361,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     uint32 TestTraceFirstOrdinal = 0;
 #endif
 
-    void DispatchFluid(FRHICommandListImmediate& commandList, double delta);
+    void DispatchFluid(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame);
 
     void Dispatch(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame);
 

@@ -26,6 +26,7 @@ namespace LiberaFx.Unity
         internal float gravity = 9.81f, initialWaterDepth = .25f, maximumWaterSpeed = 4, fuelBurnRate = 4;
         internal float ignitionTemperature = .5f, heatYield = 2, coolingRate = 1, sourceTemperature = 1;
         internal LiberaFluid2DForceNode[] forces = System.Array.Empty<LiberaFluid2DForceNode>();
+        internal LiberaFluid2DWorldForce[] worldForces = System.Array.Empty<LiberaFluid2DWorldForce>();
     }
     // JsonUtility silently accepts missing fields and duplicate keys. The current
     // manifest schema is checked before any GPU state is created.
@@ -193,6 +194,40 @@ namespace LiberaFx.Unity
                     }
                     parameters.forces = forces.ToArray();
                 }
+                // World forces (world-layers.md §4.6): names in the settings, Field table indices on the entry.
+                var indices = new List<int>();
+                if (fluid.TryGetValue("worldFieldIndices", out var indexValue))
+                {
+                    if (!(indexValue is List<object> indexList) || indexList.Count == 0 || indexList.Count > 4)
+                        throw new InvalidOperationException("Invalid World Field indices.");
+                    foreach (var index in indexList)
+                    {
+                        if (!(index is double number) || number != Math.Truncate(number) || number < 0 || number > 255)
+                            throw new InvalidOperationException("Invalid World Field index.");
+                        indices.Add((int)number);
+                    }
+                }
+                if (settings.TryGetValue("worldForces", out var worldValue))
+                {
+                    extraFields++;
+                    if (!(worldValue is List<object> worldList) || worldList.Count > 4 || worldList.Count != indices.Count)
+                        throw new InvalidOperationException("World forces need one Field index each.");
+                    var world = new List<LiberaFluid2DWorldForce>();
+                    foreach (var worldItem in worldList)
+                    {
+                        var force = Object(worldItem, "World force");
+                        var count = 0;
+                        var worldStrength = OptionalFloat(force, "strength", float.NaN, ref count);
+                        if (force.Count != 3 || !(Required(force, "field") is string field) || string.IsNullOrEmpty(field) ||
+                            !(Required(force, "output") is string output) || output != "Force" && output != "Pull" ||
+                            count != 1 || !InRange(worldStrength, -1000f, 1000f))
+                            throw new InvalidOperationException("Invalid World force.");
+                        world.Add(new LiberaFluid2DWorldForce { fieldIndex = indices[world.Count], output = output == "Pull" ? 1 : 0, strength = worldStrength });
+                    }
+                    parameters.worldForces = world.ToArray();
+                }
+                else if (indices.Count != 0)
+                    throw new InvalidOperationException("World Field indices without World forces.");
                 result.models.Add(fluidId, parameters);
                 if (settings.Count != IntegerFields.Length + FloatFields.Length + 1 + (hasVorticity ? 1 : 0) + extraFields)
                     throw new InvalidOperationException("Fluid settings have missing or unknown properties.");

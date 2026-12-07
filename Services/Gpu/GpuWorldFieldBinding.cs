@@ -10,7 +10,7 @@ namespace LiberaFx.Services.Gpu;
 // and those Fields are flagged so the CPU world packs their bindings for upload each frame.
 public static class GpuWorldFieldBinding
 {
-    /// <summary>Compile-time only: a Fluid 3D node's World force Field indices, as JSON text.</summary>
+    /// <summary>Compile-time only: a Fluid 2D or Fluid 3D node's World force Field indices, as JSON text.</summary>
     public const string WorldForceIndicesParameterId = "liberafxFluid3DWorldFields";
 
     public static IReadOnlyList<int>? WorldForceIndices(GraphNodeSnapshot node) =>
@@ -60,11 +60,12 @@ public static class GpuWorldFieldBinding
         var changed = false;
         var nodes = graph.Nodes.Select(node =>
         {
-            if (node.KindDomain == "GpuParticle" && GpuParticleEditorService.ReadState(node).Fluid3D is { WorldForces.Count: > 0 } fluid)
+            if (node.KindDomain == "GpuParticle" && GpuParticleEditorService.ReadState(node) is var fluidState &&
+                (fluidState.Fluid3D?.WorldForces ?? fluidState.Fluid2D?.WorldForces) is { Count: > 0 } worldForces)
             {
-                // Fluid 3D World forces (fluid-3d.md §6.2): the names lower to Field table indices.
-                var indices = fluid.WorldForces!.Select(force => table.IndexOf(force.Field, node.Name)).ToArray();
-                foreach (var force in fluid.WorldForces!) used.Add(force.Field);
+                // Fluid 2D / 3D World forces (fluid-3d.md §6.2, world-layers.md §4.6): the names lower to Field table indices.
+                var indices = worldForces.Select(force => table.IndexOf(force.Field, node.Name)).ToArray();
+                foreach (var force in worldForces) used.Add(force.Field);
                 changed = true;
                 return node with
                 {

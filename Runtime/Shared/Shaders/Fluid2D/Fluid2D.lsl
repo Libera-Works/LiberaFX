@@ -256,6 +256,30 @@ float2 LiberaFluidAuthoredForce(int2 cell, float density, float temperature)
     return total;
 }
 
+// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
+// and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
+float2 LiberaFluidWorldForce(int2 cell)
+{
+    int count = int(LIBERA_CONST(ForceNodes)[0].z + 0.5);
+    if (count <= 0 || LIBERA_CONST(WorldFieldWordCount) == 0u) return float2(0, 0);
+    float4 local = float4(((float2(cell) + float2(0.5, 0.5)) / LIBERA_CONST(Grid).xy - float2(0.5, 0.5)) * LIBERA_CONST(Domain).xy, 0.0, 1.0);
+    float3 effectPosition = float3(dot(LIBERA_CONST(WorldForces)[4], local), dot(LIBERA_CONST(WorldForces)[5], local),
+        dot(LIBERA_CONST(WorldForces)[6], local));
+    float3 total = float3(0, 0, 0);
+    for (int index = 0; index < 4; ++index)
+    {
+        if (index >= count) break;
+        float4 force = LIBERA_CONST(WorldForces)[index];
+        uint field = uint(force.x + 0.5);
+        float3 value;
+        if (force.y < 0.5) value = LiberaWorldFieldRead(field, 10u, effectPosition).xyz;
+        else value = LiberaWorldFieldRead(field, 4u, effectPosition).xyz * LiberaWorldFieldRead(field, 0u, effectPosition).x;
+        total += value * force.z;
+    }
+    float2 domainForce = float2(dot(LIBERA_CONST(WorldForces)[7].xyz, total), dot(LIBERA_CONST(WorldForces)[8].xyz, total));
+    return abs(domainForce.x) < 1e30 && abs(domainForce.y) < 1e30 ? domainForce : float2(0, 0);
+}
+
 LIBERA_KERNELS
 
 void ClearMain(uint3 id)
@@ -304,6 +328,7 @@ void ApplyForcesMain(uint3 id)
     velocity += LIBERA_CONST(Grid).z * LiberaFluidConfinement0(cell);
     velocity += LIBERA_CONST(Grid).z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
+    velocity += LIBERA_CONST(Grid).z * LiberaFluidWorldForce(cell);
     LIBERA_STORE(Write0, index, float4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0));
 }
 
@@ -487,6 +512,7 @@ void ShallowWaterMain(uint3 id)
     q.x += min(maximumDepth - q.x, LIBERA_CONST(Grid).z * LIBERA_CONST(Source).w * source);
     q.yz += q.x * LIBERA_CONST(Grid).z * LIBERA_CONST(Force).xy * source;
     q.yz += q.x * LIBERA_CONST(Grid).z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
+    q.yz += q.x * LIBERA_CONST(Grid).z * LiberaFluidWorldForce(cell);
     q.yz *= exp(-LIBERA_CONST(Domain).z * LIBERA_CONST(Grid).z);
     if (q.x <= 0.000001) q.yz = float2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);

@@ -7,7 +7,7 @@ param(
     [string[]] $RenderingMethods = @('mobile', 'forward_plus'),
     [string[]] $Scripts = @('fluid_2d_models_smoke', 'fluid_2d_draw_consumers_smoke',
         'fluid_2d_field_consumers_smoke', 'fluid_2d_generated_smoke', 'fluid_2d_vorticity_smoke',
-        'fluid_2d_gpu_smoke', 'gpu_scope_smoke')
+        'fluid_2d_gpu_smoke', 'fluid_2d_wind_smoke', 'gpu_scope_smoke')
 )
 $ErrorActionPreference = 'Stop'
 foreach ($fluidPath in @($GodotExecutable, $ProjectDirectory, $ArtifactDirectory)) {

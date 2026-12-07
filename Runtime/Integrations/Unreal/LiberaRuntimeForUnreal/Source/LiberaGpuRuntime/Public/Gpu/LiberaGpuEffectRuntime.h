@@ -66,10 +66,12 @@ public:
 
     // Fluid scopes use the shipped LiberaFluid2D global shader and an engine-owned
     // RGBA16F output texture. No author-created component or user shader is used.
+    // effectToHost is the owner's effect space in Unreal world (World forces read World Fields there).
     bool SetFluid2D(const liberafx::gpu::Fluid2DSettings& settings, float sizeScale,
-        const FMatrix44f& localToWorld, bool visible, bool automaticPlane = true);
+        const FMatrix44f& localToWorld, bool visible, bool automaticPlane = true,
+        const FMatrix44f& effectToHost = FMatrix44f::Identity);
     bool BindGeneratedTexture(const FString& resourceId, ULiberaGpuEffectRuntime* producer, const FString& outputId);
-    bool SetFluidPresentation(const FMatrix44f& localToWorld, bool visible);
+    bool SetFluidPresentation(const FMatrix44f& localToWorld, bool visible, const FMatrix44f* effectToHost = nullptr);
     bool IsFluid2D() const;
     UTexture* GetFluidOutputTexture(const FString& outputId);
     // Fluid 3D (docs/design/fluid-3d.md): the shipped LiberaFluid3D kernels and a ray-marched box.
@@ -135,6 +137,8 @@ public:
     // that looks at the domain box (pixels with colour or alpha are counted).
     bool ReadFluid3DForTest(TArray<FVector4f>& published, FIntVector& grid, FString& report);
     bool VerifyFluid3DFramebuffer(int32& coveredPixels, FString& report);
+    // Tests (Fluid 2D): the Velocity and Dye cell buffers (index x + W * y).
+    bool ReadFluid2DForTest(TArray<FVector4f>& velocity, TArray<FVector4f>& dye, FIntPoint& grid, FString& report);
     // Tests (W6-3): how many World Field points the newest ConsumeFieldPoints returned, and how many reads returned some.
     int32 GetLastFieldPointCount() const { return LastFieldPointCount; }
     int32 GetFieldPointDeliveries() const { return FieldPointDeliveries; }

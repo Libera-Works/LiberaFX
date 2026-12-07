@@ -36,11 +36,11 @@ auto floatSetting(const Dictionary& settings, const char* key, float& output) ->
 }
 
 auto readFluid2DSettings(const Dictionary& values, Fluid2DSettings& settings,
-    String& detail) -> bool
+    String& detail, const Array* worldFieldIndices) -> bool
 {
     auto optionalCount = values.has("vorticity") ? 1 : 0;
     for (const auto* key : {"model", "gravity", "initialWaterDepth", "maximumWaterSpeed", "fuelBurnRate",
-        "ignitionTemperature", "heatYield", "coolingRate", "sourceTemperature", "forces"})
+        "ignitionTemperature", "heatYield", "coolingRate", "sourceTemperature", "forces", "worldForces"})
     {
         optionalCount += values.has(key) ? 1 : 0;
     }
@@ -164,6 +164,36 @@ auto readFluid2DSettings(const Dictionary& values, Fluid2DSettings& settings,
         }
         settings.forceCount = static_cast<std::uint32_t>(forces.size());
     }
+    // World forces (world-layers.md §4.6): names in the settings, Field table indices on the program entry.
+    settings.worldForceCount = 0;
+    const auto indexCount = worldFieldIndices ? worldFieldIndices->size() : 0;
+    if (values.has("worldForces"))
+    {
+        auto forces = Array{};
+        if (!array(values, "worldForces", forces) || forces.size() > 4 || forces.size() != indexCount)
+            return invalid("worldForces");
+        for (auto index = 0; index < forces.size(); ++index)
+        {
+            auto force = Dictionary{};
+            auto& target = settings.worldForces[index];
+            if (!object(forces[index], force) || force.size() != 3 || text(force, "field").is_empty() ||
+                !floatSetting(force, "strength", target.strength))
+                return invalid("worldForces.entry");
+            const auto kind = text(force, "output");
+            if (kind == "Force") target.output = 0;
+            else if (kind == "Pull") target.output = 1;
+            else return invalid("worldForces.output");
+            const auto field = number((*worldFieldIndices)[index]);
+            if (!std::isfinite(field) || field < 0 || field > 255 || std::floor(field) != field)
+                return invalid("worldFieldIndices");
+            target.fieldIndex = static_cast<std::int32_t>(field);
+        }
+        settings.worldForceCount = static_cast<std::uint32_t>(forces.size());
+    }
+    else if (indexCount != 0)
+    {
+        return invalid("worldFieldIndices");
+    }
     if (!liberafx::gpu::validFluid2DSettings(settings)) {
         detail = "Fluid2D settings are outside supported limits";
         return false;
@@ -207,7 +237,10 @@ auto readFluid2DPrograms(const Array& entries, std::vector<NodeId>& ids,
                 Result::UnsupportedBinary);
         }
         auto settingsError = String{};
-        if (!readFluid2DSettings(settingsValue, program.settings, settingsError)) {
+        auto indices = Array{};
+        if (entry.has("worldFieldIndices") && (!array(entry, "worldFieldIndices", indices) || indices.is_empty()))
+            return fail(error, "Fluid2D worldFieldIndices must be a non-empty array", Result::UnsupportedBinary);
+        if (!readFluid2DSettings(settingsValue, program.settings, settingsError, &indices)) {
             return fail(error, settingsError, Result::UnsupportedBinary);
         }
         const auto expectedMaterial = program.settings.model == 3 ? "builtin:fluid-fire"

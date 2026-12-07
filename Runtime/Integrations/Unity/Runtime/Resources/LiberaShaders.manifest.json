@@ -43,6 +43,11 @@
           "slot": -1
         },
         {
+          "name": "WorldFieldData",
+          "engineName": "_WorldFieldData",
+          "slot": -1
+        },
+        {
           "name": "Grid",
           "engineName": "_Grid",
           "slot": -1
@@ -80,6 +85,16 @@
         {
           "name": "ForceNodes",
           "engineName": "_ForceNodes",
+          "slot": -1
+        },
+        {
+          "name": "WorldForces",
+          "engineName": "_WorldForces",
+          "slot": -1
+        },
+        {
+          "name": "WorldFieldWordCount",
+          "engineName": "_WorldFieldWordCount",
           "slot": -1
         }
       ]

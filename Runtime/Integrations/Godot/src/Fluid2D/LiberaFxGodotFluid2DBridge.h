@@ -81,6 +81,10 @@ struct FluidResources final {
     RID fieldOutput;
     RID colorOutput;
     RID uniforms;
+    // World forces (world-layers.md §4.6): the packed World Fields, worldFieldCapacity words; the
+    // empty stand-in (dummy) when the fluid has no World forces.
+    RID worldFields;
+    std::uint32_t worldFieldCapacity = 0;
     std::vector<RID> uniformSets;
     std::shared_ptr<double> simulationTime = std::make_shared<double>(0);
 };
@@ -114,11 +118,14 @@ public:
         String& detail) -> Result;
 #endif
 
+    // worldFields: this frame's packed World Field words (empty when the fluid has none);
+    // domainToEffect: column-major domain metres (centred) to effect space.
     void dispatch(const FluidResources& resources, const Fluid2DSettings& settings,
-        const Fluid2DPlan& plan, const Fluid2DFrame& frame)
+        const Fluid2DPlan& plan, const Fluid2DFrame& frame, PackedByteArray worldFields = {},
+        std::array<double, 16> domainToEffect = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1})
     {
-        enqueue([this, resources, settings, plan, frame]() {
-            dispatchOnRenderThread(resources, settings, plan, frame);
+        enqueue([this, resources, settings, plan, frame, worldFields, domainToEffect]() {
+            dispatchOnRenderThread(resources, settings, plan, frame, worldFields, domainToEffect);
         });
     }
 
@@ -162,7 +169,8 @@ private:
         FluidResources& resources, String& detail) -> Result;
 
     void dispatchOnRenderThread(const FluidResources& resources, const Fluid2DSettings& settings,
-        const Fluid2DPlan& plan, const Fluid2DFrame& frame);
+        const Fluid2DPlan& plan, const Fluid2DFrame& frame, const PackedByteArray& worldFields,
+        const std::array<double, 16>& domainToEffect);
 
     void releaseOnRenderThread(FluidResources& resources);
 

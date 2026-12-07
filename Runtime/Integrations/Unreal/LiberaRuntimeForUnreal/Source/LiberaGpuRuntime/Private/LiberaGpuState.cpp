@@ -155,12 +155,12 @@ FRDGBufferRef FLiberaGpuState::SpriteBuffer(FRDGBuilder &graph, const FLiberaGpu
     return graph.RegisterExternalBuffer(stored);
 }
 
-void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, double delta)
+void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& gpuFrame)
 {
     using namespace liberafx::gpu;
     auto frame = Fluid2DFrame{};
 
-    if (!makeFluid2DFrame(FluidSettings, delta, frame)) return;
+    if (!makeFluid2DFrame(FluidSettings, gpuFrame.Delta, frame)) return;
     FluidDiscardedDelta += frame.discardedDelta;
     FRDGBuilder graph(commandList);
     auto fields = TArray<FRDGBufferRef>{};
@@ -210,6 +210,27 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, doubl
 
     auto plan = Fluid2DPlan{};
     if (!makeFluid2DPlan(FluidSettings, plan)) return;
+    // World forces: the packed World Fields and the domain placement in effect space
+    // (domain metres -> surface units -> Unreal world -> effect).
+    const auto* worldWords = gpuFrame.WorldFields.Get();
+    const auto wordCount = FluidSettings.worldForceCount && worldWords ? uint32(worldWords->Num()) : 0u;
+    static const uint32 noWorldFields = 0;
+    const auto worldFields = CreateStructuredBuffer(graph, TEXT("LiberaFluid.WorldFields"), 4, FMath::Max(wordCount, 1u),
+        wordCount ? worldWords->GetData() : &noWorldFields, FMath::Max(wordCount, 1u) * 4);
+    auto domainToEffect = FMatrix44f::Identity;
+    {
+        auto scale = FMatrix44f::Identity;
+        scale.M[0][0] = scale.M[1][1] = scale.M[2][2] = FluidSizeScale;
+        domainToEffect = FluidEffectToHost.Inverse() * FluidLocalToWorld * scale;
+    }
+    double domainToEffectColumns[16];
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) domainToEffectColumns[column * 4 + row] = domainToEffect.M[row][column];
+    const auto placeWorldForces = [&](Fluid2DUniforms& uniforms)
+    {
+        uniforms.worldFieldWordCount = wordCount;
+        setFluid2DDomainToEffect(uniforms, domainToEffectColumns);
+    };
     TShaderMapRef<FLiberaFluidClearCS> clearShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
     TShaderMapRef<FLiberaFluidAdvectVelocityCS> advectVelocityShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
     TShaderMapRef<FLiberaFluidApplyForcesCS> applyForcesShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
@@ -229,20 +250,22 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, doubl
         const auto initialize = Fluid2DDispatch{Fluid2DPass::InitializeWater, Fluid2DField::None,
             Fluid2DField::None, Fluid2DField::Dye};
         AddLiberaFluidComputePass(graph, initializeWaterShader, initialize, uniforms, fields, output,
-            FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.InitializeWater"));
+            FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.InitializeWater"), worldFields);
         const auto render = Fluid2DDispatch{Fluid2DPass::RenderDye, Fluid2DField::Dye};
         AddLiberaFluidComputePass(graph, renderDyeShader, render, uniforms, fields, output,
-            FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.InitialWaterOutput"));
+            FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.InitialWaterOutput"), worldFields);
         const auto raw = Fluid2DDispatch{Fluid2DPass::RenderFields, Fluid2DField::Velocity, Fluid2DField::Dye};
         AddLiberaFluidComputePass(graph, renderFieldsShader, raw, uniforms, fields, fieldOutput,
-            FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.InitialFields"));
+            FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.InitialFields"), worldFields);
         const auto color = Fluid2DDispatch{Fluid2DPass::RenderColor, Fluid2DField::Dye};
         AddLiberaFluidComputePass(graph, renderColorShader, color, uniforms, fields, colorOutput,
-            FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.InitialColor"));
+            FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.InitialColor"), worldFields);
     }
     for (auto substep = uint32{0}; substep < frame.substeps; ++substep)
     {
         auto uniforms = makeFluid2DUniforms(FluidSettings, frame.stepDelta, FluidSimulationTime);
+        placeWorldForces(uniforms);
+        FluidLastUniforms = uniforms;
         FluidSimulationTime += frame.stepDelta;
         for (auto index = uint32{0}; index < plan.count; ++index)
         {
@@ -251,53 +274,53 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, doubl
             {
             case Fluid2DPass::Clear:
                 AddLiberaFluidComputePass(graph, clearShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.Clear"));
+                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.Clear"), worldFields);
                 break;
             case Fluid2DPass::AdvectVelocity:
                 AddLiberaFluidComputePass(graph, advectVelocityShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.AdvectVelocity"));
+                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.AdvectVelocity"), worldFields);
                 break;
             case Fluid2DPass::ApplyForces:
                 AddLiberaFluidComputePass(graph, applyForcesShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.ApplyForces"));
+                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.ApplyForces"), worldFields);
                 break;
             case Fluid2DPass::Divergence:
                 AddLiberaFluidComputePass(graph, divergenceShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.Divergence"));
+                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.Divergence"), worldFields);
                 break;
             case Fluid2DPass::Jacobi:
                 AddLiberaFluidComputePass(graph, jacobiShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.Jacobi"));
+                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.Jacobi"), worldFields);
                 break;
             case Fluid2DPass::ProjectVelocity:
                 AddLiberaFluidComputePass(graph, projectVelocityShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.ProjectVelocity"));
+                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.ProjectVelocity"), worldFields);
                 break;
             case Fluid2DPass::AdvectDye:
                 AddLiberaFluidComputePass(graph, advectDyeShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.AdvectDye"));
+                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.AdvectDye"), worldFields);
                 break;
             case Fluid2DPass::Publish:
                 AddLiberaFluidComputePass(graph, publishShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.Publish"));
+                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.Publish"), worldFields);
                 break;
             case Fluid2DPass::RenderDye:
                 AddLiberaFluidComputePass(graph, renderDyeShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.RenderDye"));
+                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.RenderDye"), worldFields);
                 break;
             case Fluid2DPass::ShallowWater:
                 AddLiberaFluidComputePass(graph, shallowWaterShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.ShallowWater"));
+                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.ShallowWater"), worldFields);
                 break;
             case Fluid2DPass::InitializeWater:
                 break;
             case Fluid2DPass::RenderFields:
                 AddLiberaFluidComputePass(graph, renderFieldsShader, dispatch, uniforms, fields, fieldOutput,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.RenderFields"));
+                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.RenderFields"), worldFields);
                 break;
             case Fluid2DPass::RenderColor:
                 AddLiberaFluidComputePass(graph, renderColorShader, dispatch, uniforms, fields, colorOutput,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.RenderColor"));
+                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.RenderColor"), worldFields);
                 break;
             }
         }
@@ -317,7 +340,7 @@ void FLiberaGpuState::Dispatch(FRHICommandListImmediate& commandList, const FLib
 {
     if (bFluid2D)
     {
-        DispatchFluid(commandList, frame.Delta);
+        DispatchFluid(commandList, frame);
         return;
     }
     if (Volume)

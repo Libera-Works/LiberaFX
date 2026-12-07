@@ -57,6 +57,9 @@ public partial class GpuWorkspaceView
                 ? text.Get("Fluid.Flow.Source2D", Number(plane.SourceX), Number(plane.SourceY), Number(plane.SourceRadius), Number(plane.SourceDensity))
                 : text.Get("Fluid.Flow.SourceOff");
             forces = ForceText(plane.Forces?.Count ?? 0);
+            worldForces = plane.WorldForces is { Count: > 0 } world
+                ? text.Get("Fluid.Flow.WorldForces", string.Join(", ", world.Select(item => item.Field)))
+                : text.Get("Fluid.Flow.NoWorldForces");
         }
         AddCard("Domain", "1. " + text.Get("Fluid.Flow.DomainTitle"), domain, prefix + "Width");
         AddCard("Source", "2. " + text.Get("Fluid.Flow.SourceTitle"), source, prefix + "SourceEnabled");

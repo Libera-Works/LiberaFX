@@ -103,6 +103,14 @@ Fluid 2D の Field は Unreal・Unity・Godot で動きます。Fluid 3D の Fie
 
 例：セル位置・時間 → カールノイズ、カールノイズ × 密度 → 外力。加算・乗算・サイン・Smoothstep はセルごとに計算します。ノイズには周波数・シード・オクターブ・粗さ・時間変化があり、Smoothstep は X と Y が下限と上限です。最後のノードの結果を足し合わせたものが外力になります。
 
+<span id="push-the-fluid-with-world-fields-wind"></span>
+
+## World Field で流体を押す（風）
+
+Inspector の **ワールドフィールドの力** に、このエフェクトの World Field グラフにある Field を名前で最大 4 つ追加します。それぞれがすべてのセルを押します。**Force** は Field の力を、**Pull** は方向 × 影響度を読み、**強さ** で倍率を決めます。**Collect Libera Fields** の Field には、他のエフェクトが空気に残した風（Publish Field の **Linger**）も入ります。そのため、近くの爆発が終わったあとも煙は流され続けます。流体は毎ステップ、各セルの中心の位置で Field をエフェクト空間で読みます。
+
+World の力を使うときは、流体だけでなくエフェクト全体を書き出してください。サンプル `FluidWind` では、そよ風で立ち上る煙がなびきます。Unreal・Unity・Godot で同じように再生されます。
+
 
 ## エンジンごとの注意
 

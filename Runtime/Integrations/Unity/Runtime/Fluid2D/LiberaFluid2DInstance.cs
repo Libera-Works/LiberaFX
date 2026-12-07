@@ -21,6 +21,11 @@ namespace LiberaFx.Unity
         private readonly byte[][] drawRows;
         private readonly int[] kernels = new int[13];
         private readonly Vector4[] forceUniforms = new Vector4[25];
+        // World forces: [0..3] entries, [4..6] domain metres to effect rows, [7..8] effect to domain rows.
+        private readonly Vector4[] worldForceUniforms = new Vector4[9];
+        private ComputeBuffer worldFieldData, worldFieldStandIn;
+        private int worldFieldWords;
+        private Matrix4x4 effectToWorld = Matrix4x4.identity;
         private double simulationTime;
         private readonly LiberaFxRenderStatisticsCounter memoryCounter;
         private long reservedBytes;
@@ -87,6 +92,11 @@ namespace LiberaFx.Unity
                         value.inputB != null && Guid.Parse(value.inputB) == Guid.Parse(node.id));
                 forceUniforms[3 + index * 3] = new Vector4(node.animationSpeed, inputA, inputB, outputNode ? 1 : 0);
             }
+            var worldForces = settings.worldForces ?? Array.Empty<LiberaFluid2DWorldForce>();
+            forceUniforms[0].z = worldForces.Length;
+            for (var index = 0; index < worldForces.Length; index++)
+                worldForceUniforms[index] = new Vector4(worldForces[index].fieldIndex, worldForces[index].output, worldForces[index].strength, 0);
+            PlaceWorldForces();
             memoryCounter = statistics;
             try
             {
@@ -96,6 +106,8 @@ namespace LiberaFx.Unity
                 compute = UnityEngine.Object.Instantiate(ValidateAssets());
                 compute.hideFlags = HideFlags.DontSave;
                 for (var i = 0; i < Names.Length; i++) kernels[i] = compute.FindKernel(Names[i]);
+                worldFieldStandIn = new ComputeBuffer(1, 4);
+                worldFieldStandIn.SetData(new uint[1]);
                 buffers = new ComputeBuffer[7];
                 for (var i = 0; i < buffers.Length; i++)
                     buffers[i] = new ComputeBuffer(settings.width * settings.height, 16, ComputeBufferType.Structured);
@@ -232,6 +244,43 @@ namespace LiberaFx.Unity
                 settings.heatYield, settings.coolingRate));
             forceUniforms[0].y = (float)(simulationTime % 4096);
             compute.SetVectorArray("_ForceNodes", forceUniforms);
+            compute.SetVectorArray("_WorldForces", worldForceUniforms);
+            compute.SetInt("_WorldFieldWordCount", worldFieldWords);
+        }
+
+        /// <summary>The World Fields (W6-1) of this frame for World forces: words packed by the native host
+        /// for this scope (world_field::pack). Zero words binds the empty stand-in.</summary>
+        internal void SetWorldFieldData(uint[] words, int count)
+        {
+            if (disposed || (settings.worldForces?.Length ?? 0) == 0) return;
+            if (count < 0 || count > 0 && (words == null || count > words.Length)) throw new ArgumentOutOfRangeException(nameof(count));
+            if (count > 0 && (worldFieldData == null || worldFieldData.count < count))
+            {
+                worldFieldData?.Release();
+                worldFieldData = new ComputeBuffer(Math.Max(1024, count), 4);
+            }
+            if (count > 0) worldFieldData.SetData(words, 0, 0, count);
+            worldFieldWords = count;
+        }
+
+        // Domain metres (centred) -> surface units -> world -> effect, and the inverse linear part for forces.
+        private void PlaceWorldForces()
+        {
+            var domain = Matrix4x4.identity;
+            domain.SetColumn(0, new Vector4(sizeScale, 0, 0, 0));
+            domain.SetColumn(1, settings.ModelId == 2 ? new Vector4(0, 0, sizeScale, 0) : new Vector4(0, sizeScale, 0, 0));
+            domain.SetColumn(2, settings.ModelId == 2 ? new Vector4(0, sizeScale, 0, 0) : new Vector4(0, 0, sizeScale, 0));
+            var domainToEffect = effectToWorld.inverse * sourceToWorld * domain;
+            for (var row = 0; row < 3; row++) worldForceUniforms[4 + row] = domainToEffect.GetRow(row);
+            var determinant = domainToEffect.determinant;
+            if (float.IsNaN(determinant) || float.IsInfinity(determinant) || Math.Abs(determinant) < 1e-12f)
+            {
+                worldForceUniforms[7] = worldForceUniforms[8] = Vector4.zero;
+                return;
+            }
+            var inverse = domainToEffect.inverse;
+            worldForceUniforms[7] = inverse.GetRow(0); worldForceUniforms[7].w = 0;
+            worldForceUniforms[8] = inverse.GetRow(1); worldForceUniforms[8].w = 0;
         }
 
         private void Dispatch(int pass, int read0, int read1, int write0, int write1)
@@ -241,15 +290,18 @@ namespace LiberaFx.Unity
             if (read1 >= 0) compute.SetBuffer(kernel, "_Read1", buffers[read1]);
             if (write0 >= 0) compute.SetBuffer(kernel, "_Write0", buffers[write0]);
             if (write1 >= 0) compute.SetBuffer(kernel, "_Write1", buffers[write1]);
+            compute.SetBuffer(kernel, "_WorldFieldData", worldFieldWords > 0 ? worldFieldData : worldFieldStandIn);
             if (pass == 8) compute.SetTexture(kernel, "_Output", output);
             if (pass == 11) compute.SetTexture(kernel, "_Output", fieldOutput);
             if (pass == 12) compute.SetTexture(kernel, "_Output", colorOutput);
             compute.Dispatch(kernel, (settings.width + 7) / 8, (settings.height + 7) / 8, 1);
         }
 
-        internal void UpdateTransform(Matrix4x4 connected)
+        internal void UpdateTransform(Matrix4x4 connected, Matrix4x4? effectSpaceToWorld = null)
         {
             sourceToWorld = drawRows != null ? connected : owner.localToWorldMatrix;
+            effectToWorld = effectSpaceToWorld ?? owner.localToWorldMatrix;
+            PlaceWorldForces();
             if (submission == null) return;
             submission.layer = owner.gameObject.layer;
             var scale = settings.ModelId == 2
@@ -260,6 +312,7 @@ namespace LiberaFx.Unity
         }
 
         internal byte[][] DrawRows => drawRows;
+        internal bool UsesWorldFields => (settings.worldForces?.Length ?? 0) != 0;
         internal ComputeBuffer FieldForDiagnostics(int index) => buffers[index];
 
         public void GetGridSize(out int width, out int height) { width = settings.width; height = settings.height; }
@@ -313,9 +366,13 @@ namespace LiberaFx.Unity
             submission = null;
             var oldBuffers = buffers; var oldOutput = output; var oldFieldOutput = fieldOutput; var oldColorOutput = colorOutput; var oldMesh = mesh;
             var oldMaterial = material; var oldCompute = compute;
+            var oldWorld = worldFieldData; var oldStandIn = worldFieldStandIn;
+            worldFieldData = null; worldFieldStandIn = null;
             buffers = null; output = null; fieldOutput = null; colorOutput = null; mesh = null; material = null; compute = null;
             var retiredBytes = reservedBytes;
             reservedBytes = 0;
+            oldWorld?.Release();
+            oldStandIn?.Release();
             if (oldBuffers == null && !oldOutput && !oldFieldOutput && !oldColorOutput && !oldMesh && !oldMaterial && !oldCompute)
             {
                 memoryCounter?.ReleaseFluid(retiredBytes);

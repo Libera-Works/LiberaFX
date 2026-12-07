@@ -35,6 +35,9 @@ namespace LiberaFx.Unity
         public bool UsesPreparedStorage => host != null && host.UsesPreparedStorage;
         public int LastSimulationBatchSize { get; private set; }
         private LiberaFxRenderScope rootRenderScope;
+        // Verification: the root scope's Fluid 2D instances.
+        internal IReadOnlyList<LiberaFluid2DInstance> RootFluidsForDiagnostics =>
+            rootRenderScope?.FluidsForDiagnostics ?? (IReadOnlyList<LiberaFluid2DInstance>)Array.Empty<LiberaFluid2DInstance>();
         private readonly LiberaFxRenderStatisticsCounter renderStatistics =
             new LiberaFxRenderStatisticsCounter();
         private readonly Dictionary<string, LiberaFxPreparedScope> templateDefinitions =

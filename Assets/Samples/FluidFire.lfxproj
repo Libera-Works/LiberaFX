@@ -1,6 +1,6 @@
 {
   "FormatVersion": 14,
-  "AutoDestroyWhenIdle": true,
+  "AutoDestroyWhenIdle": false,
   "WarmupTime": 0,
   "WarmupFps": 60,
   "Nodes": [
@@ -1524,7 +1524,7 @@
           ],
           "Connections": [],
           "ExposedItems": null,
-          "AutoDestroyWhenIdle": true,
+          "AutoDestroyWhenIdle": false,
           "WarmupTime": 0,
           "WarmupFps": 60,
           "ResourceIdentities": null

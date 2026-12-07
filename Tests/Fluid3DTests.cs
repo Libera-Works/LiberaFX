@@ -36,7 +36,7 @@ public static class Fluid3DTests
                 new Fluid3DForceNode { Id = curl, InputA = position, Kind = Fluid2DForceKind.CurlNoise, Strength = 3, Frequency = 2, Seed = 7, Octaves = 2 },
                 new Fluid3DForceNode { Id = noise, Kind = Fluid2DForceKind.Acceleration, X = 1, Y = -2, Z = .5f }
             ],
-            WorldForces = [new Fluid3DWorldForce { Field = "Wind", Output = Fluid3DWorldForceOutput.Pull, Strength = 4 }]
+            WorldForces = [new FluidWorldForce { Field = "Wind", Output = FluidWorldForceOutput.Pull, Strength = 4 }]
         };
     }
 
@@ -60,10 +60,10 @@ public static class Fluid3DTests
         Fluid3DCompiler.Validate(settings with { Width = 256, Height = 256, Depth = 64 });
         Throws(() => Fluid3DCompiler.Validate(settings with { Vorticity = float.NaN }), "NaN vorticity.");
         Throws(() => Fluid3DCompiler.Validate(settings with { SourceZ = 1.5f }), "Source outside the domain.");
-        Throws(() => Fluid3DCompiler.Validate(settings with { WorldForces = [new Fluid3DWorldForce { Field = " " }] }), "Unnamed World force.");
+        Throws(() => Fluid3DCompiler.Validate(settings with { WorldForces = [new FluidWorldForce { Field = " " }] }), "Unnamed World force.");
         Throws(() => Fluid3DCompiler.Validate(settings with
         {
-            WorldForces = Enumerable.Range(0, 5).Select(i => new Fluid3DWorldForce { Field = "F" + i }).ToList()
+            WorldForces = Enumerable.Range(0, 5).Select(i => new FluidWorldForce { Field = "F" + i }).ToList()
         }), "Five World forces.");
         Throws(() => Fluid3DCompiler.Validate(settings with
         {
