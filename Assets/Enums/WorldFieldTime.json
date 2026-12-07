@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e14",
+  "namespace": "LiberaFx",
+  "name": "WorldFieldTime",
+  "values": [
+    {
+      "value": 0,
+      "name": "Always",
+      "displayNameKey": "Field.Time.Always"
+    },
+    {
+      "value": 1,
+      "name": "Burst",
+      "displayNameKey": "Field.Time.Burst"
+    },
+    {
+      "value": 2,
+      "name": "Fade",
+      "displayNameKey": "Field.Time.Fade"
+    }
+  ]
+}

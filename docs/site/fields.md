@@ -32,7 +32,7 @@ Every effect reads the world as it was at the start of the frame, so the order i
 |---|---|
 | **Collect Libera Particles** | Collects, each frame, the particles of every effect whose tags match. **Radius** sets how far its influence reaches. **Shape** 1 joins each system's particles into ribbons, like a trail. **Remember what comes in** records each particle that came within Radius of the centre (**Offset**): when and in which order; it forgets a particle that has been outside for **Forget after** seconds. |
 | **Publish Field** | Puts a Field into the world, with your tags, that pushes nearby things. See [Publish a Field](#publish-a-field). |
-| **Collect Libera Fields** | Collects the Fields other effects publish whose tags match. **Combine** chooses how several Fields mix: 0 adds their forces (Influence is the strongest one), 1 keeps only the strongest and 2 only the weakest. The result never depends on which effect published first. |
+| **Collect Libera Fields** | Collects the Fields other effects publish whose tags match. **Combine** chooses how several Fields mix: **Add** sums their forces (Influence is the strongest one), **Strongest** keeps only the strongest and **Weakest** only the weakest. The result never depends on which effect published first. |
 | **Collect External Shapes** | Collects the shapes the game registers with a **Libera Field Source** (spheres, capsules and boxes, with tags and velocity). See [Fields from the game](#fields-from-the-game). |
 
 **Match** chooses whether any of the tags, all of them, or none of them must match. **Exclude this effect** is on by default. An effect played on its own, such as in the preview, sees only itself, so turn it off to test with your own particles.
@@ -43,15 +43,17 @@ Every effect reads the world as it was at the start of the frame, so the order i
 
 | Setting | Does |
 |---|---|
-| **Shape** | 0 is a point; 1 is a box of **Box half size**, turned with the effect. |
+| **Shape** | **Point**, or **Box** of **Box half size**, turned with the effect. |
 | **Radius**, **Strength** | The push is **Strength** at the core (the point, or inside the box) and falls to 0 at **Radius** outside it. A negative Strength pushes the other way. |
-| **Push** | 0 pulls toward the center, 1 blows along **Direction** (wind), 2 swirls around Direction. |
-| **Time** | 0 always; 1 a burst of **Duration** seconds; 2 fades from Strength to 0 over Duration. Time counts from the effect's start, and an effect that only publishes stays alive while its Field does. |
+| **Push** | **Pull in** draws things to the center, **Wind** blows along **Direction**, **Swirl** turns around Direction. |
+| **Time** | **Always**; **Burst** lasts **Duration** seconds; **Fade** weakens from Strength to 0 over Duration. Time counts from the effect's start, and an effect that only publishes stays alive while its Field does. |
 | **Also push engine physics** | Rigid bodies within reach are pushed too. A burst is one push (a change of velocity); otherwise an acceleration every frame. |
 | **Linger** | Seconds the push stays in the air after it passes (0 off). See below. |
 | **Offset** | Moves the core from the effect's origin. |
 
-Example: an explosion is a sphere with a negative Strength, Time 1 and engine physics on; a gust is a box with Push 1 and Time 2.
+Example: an explosion is a Point with a negative Strength, Time **Burst** and engine physics on; a gust is a Box with Push **Wind** and Time **Fade**.
+
+Settings that do nothing for the current choice are greyed out: Box half size needs Box, Direction needs a Push other than Pull in, and Duration needs a Time other than Always.
 
 **Lingering wind.** With **Linger**, the push also fills the world's shared wind grid while the Field blows. After the Field moves on or ends, the push stays in each cell, fades over Linger seconds and spreads to the neighbouring cells. Collect Libera Fields adds this lingering push of matching tags to **Force**, on CPU and GPU particles, and Libera Field Receivers feel it too. The grid has 1 m cells, so it suits large, soft motion such as the wake of a passing car. A Field that covers more than 32,768 cells does not linger, and a reader sees at most 64 cells (64 m) along each axis.
 

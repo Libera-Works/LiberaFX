@@ -692,10 +692,14 @@ public sealed record GraphNodeDefinition(
                     throw new InvalidDataException("String choices require distinct labelled values and a matching default.");
                 editor = new NodeParameterEditorDefinition(config.Kind, config.Minimum, config.Maximum, config.Step, config.Choices);
             }
-            if (parameter.EnabledWhen is { Expected.ValueKind: JsonValueKind.Undefined })
-                throw new InvalidDataException("Parameter enable condition requires a value.");
+            if (parameter.EnabledWhen is { } check &&
+                (check.Expected.ValueKind == JsonValueKind.Undefined) == (check.NotExpected.ValueKind == JsonValueKind.Undefined))
+                throw new InvalidDataException("Parameter enable condition requires exactly one of equals or notEquals.");
             var condition = parameter.EnabledWhen is { } when
-                ? new NodeParameterCondition(when.Parameter ?? "", when.Expected.Clone()) : null;
+                ? when.Expected.ValueKind != JsonValueKind.Undefined
+                    ? new NodeParameterCondition(when.Parameter ?? "", when.Expected.Clone())
+                    : new NodeParameterCondition(when.Parameter ?? "", when.NotExpected.Clone(), Negate: true)
+                : null;
             parameters.Add(new NodeParameterDefinition(parameter.Id!, parameter.Name, parameter.Type,
                 parameter.DefaultValue.Clone())
             {
@@ -900,6 +904,8 @@ public sealed record GraphNodeDefinition(
         public string? Parameter { get; set; }
         [JsonPropertyName("equals")]
         public JsonElement Expected { get; set; }
+        [JsonPropertyName("notEquals")]
+        public JsonElement NotExpected { get; set; }
     }
 
     private sealed class ParameterEditorFile

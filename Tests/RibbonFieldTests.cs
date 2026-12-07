@@ -175,7 +175,7 @@ internal static class RibbonFieldTests
         });
         var graph = GraphLayers.Ensure(new GraphSnapshot([ribbon, sparks], []), GraphLayer.Field, out var container);
         var stream = Node("WorldFieldCollectParticles", Parameter("fieldName", "string", "Stream"), Parameter("radius", "float", 1d),
-            Parameter("excludeSelf", "bool", false), Parameter("shape", "int", 1));
+            Parameter("excludeSelf", "bool", false), Parameter("shape", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e15", 1));
         stream = stream with { Parameters = GraphLayers.WithTags(stream.Parameters, ["Libera.Trail"]) };
         return graph with
         {
@@ -191,7 +191,7 @@ internal static class RibbonFieldTests
         {
             Nodes = child.Nodes.Select(node => node.Kind.Value != kind ? node : node with
             {
-                Parameters = node.Parameters!.Where(parameter => parameter.Id != "shape").Append(Parameter("shape", "int", shape)).ToArray()
+                Parameters = node.Parameters!.Where(parameter => parameter.Id != "shape").Append(Parameter("shape", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e15", shape)).ToArray()
             }).ToArray()
         };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == container.Id ? node with { ChildGraph = child } : node).ToArray() };

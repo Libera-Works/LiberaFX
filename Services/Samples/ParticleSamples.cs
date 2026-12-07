@@ -109,7 +109,7 @@ public static class ParticleSamples
         graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var container);
         var fields = new Builder();
         fields.Add("WorldFieldCollectParticles", "Stream", ("fieldName", "string", RibbonGlowField), ("radius", "float", .8d),
-            ("excludeSelf", "bool", false), ("shape", "int", 1), ("maxSources", "int", 4096));
+            ("excludeSelf", "bool", false), ("shape", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e15", 1), ("maxSources", "int", 4096));
         var child = fields.Graph;
         child = child with
         {

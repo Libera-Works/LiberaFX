@@ -8,18 +8,86 @@
   "descriptionKey": "Field.Help.CollectParticles",
   "group": "Field",
   "groupNameKey": "Field.Group",
-  "layers": ["field"],
+  "layers": [
+    "field"
+  ],
   "portType": "Float",
   "portCategory": "Parameter",
   "parameters": [
-    { "id": "fieldName", "name": "Field name", "type": "string", "defaultValue": "Nearby" },
-    { "id": "queryMode", "name": "Match (0 any tag, 1 all tags, 2 none of the tags)", "type": "int", "defaultValue": 0 },
-    { "id": "radius", "name": "Radius", "type": "float", "defaultValue": 1 },
-    { "id": "excludeSelf", "name": "Exclude this effect", "type": "bool", "defaultValue": true },
-    { "id": "shape", "name": "Shape (0 points, 1 ribbon: consecutive particles joined)", "type": "int", "defaultValue": 0 },
-    { "id": "maxSources", "name": "Max particles", "type": "int", "defaultValue": 4096 },
-    { "id": "memory", "name": "Remember what comes in", "displayNameKey": "Field.Memory", "type": "bool", "defaultValue": false },
-    { "id": "offset", "name": "Center (offset)", "displayNameKey": "Field.Center", "type": "vector3", "defaultValue": [0, 0, 0] },
-    { "id": "forget", "name": "Forget after (seconds outside)", "displayNameKey": "Field.Forget", "type": "float", "defaultValue": 0.5 }
+    {
+      "id": "fieldName",
+      "name": "Field name",
+      "type": "string",
+      "defaultValue": "Nearby",
+      "displayNameKey": "Field.Param.Name"
+    },
+    {
+      "id": "queryMode",
+      "name": "Match",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e10",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Match"
+    },
+    {
+      "id": "radius",
+      "name": "Radius",
+      "type": "float",
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Radius"
+    },
+    {
+      "id": "excludeSelf",
+      "name": "Exclude this effect",
+      "type": "bool",
+      "defaultValue": true,
+      "displayNameKey": "Field.Param.ExcludeSelf"
+    },
+    {
+      "id": "shape",
+      "name": "Shape",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e15",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.ParticleShape"
+    },
+    {
+      "id": "maxSources",
+      "name": "Max particles",
+      "type": "int",
+      "defaultValue": 4096,
+      "displayNameKey": "Field.Param.MaxParticles"
+    },
+    {
+      "id": "memory",
+      "name": "Remember what comes in",
+      "displayNameKey": "Field.Memory",
+      "type": "bool",
+      "defaultValue": false
+    },
+    {
+      "id": "offset",
+      "name": "Offset",
+      "displayNameKey": "Field.Center",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ],
+      "enabledWhen": {
+        "parameter": "memory",
+        "equals": true
+      }
+    },
+    {
+      "id": "forget",
+      "name": "Forget after (seconds outside)",
+      "displayNameKey": "Field.Forget",
+      "type": "float",
+      "defaultValue": 0.5,
+      "enabledWhen": {
+        "parameter": "memory",
+        "equals": true
+      }
+    }
   ]
 }

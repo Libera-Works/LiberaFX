@@ -3307,46 +3307,46 @@ title: 標準ノード図鑑
 <span id="node-worldfieldcollectexternal"></span>
 #### Collect External Shapes
 
-`WorldFieldCollectExternal` — ゲーム側が Libera Field Source コンポーネントで登録した形（球、カプセル、箱。タグと速度つき）を毎フレーム集めます。World Field ノードでは、Distance が最も近い表面までの符号つき距離（内側は負）、Inside が形の内側で 1、Direction が表面の法線、Nearest Point が表面の点、Velocity が形の速度です。Force は Push strength で外へ押し、表面から Reach outside the surface 離れると 0 になります。例: Hand タグの手のコンポーネントがプラズマの粒子を押しのけます。
+`WorldFieldCollectExternal` — ゲーム側が Libera Field Source コンポーネントで登録した形（球、カプセル、箱。タグと速度つき）を毎フレーム集めます。World Field ノードでは、Distance が最も近い表面までの符号つき距離（内側は負）、Inside が形の内側で 1、Direction が表面の法線、Nearest Point が表面の点、Velocity が形の速度です。Force は「押す強さ」で外へ押し、表面から「表面の外へ届く距離」離れると 0 になります。例: Hand タグの手のコンポーネントがプラズマの粒子を押しのけます。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
 - **設定と既定値:**
-  - Field name `fieldName` (`string`): `"Shapes"`
-  - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
-  - Reach outside the surface `radius` (`float`): `1`
-  - Push strength `strength` (`float`): `1`
-  - Combine (0 add, 1 strongest, 2 weakest) `combine` (`int`): `0`
-  - Max shapes `maxSources` (`int`): `64`
+  - Field 名 `fieldName` (`string`): `"Shapes"`
+  - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
+  - 表面の外へ届く距離 `radius` (`float`): `1`
+  - 押す強さ `strength` (`float`): `1`
+  - 合成 `combine` (`WorldFieldCombine`): 足す (0) — 選択肢: 足す / 最も強いもの / 最も弱いもの
+  - 形の上限 `maxSources` (`int`): `64`
 
 <span id="node-worldfieldcollectfields"></span>
 #### Collect Libera Fields
 
-`WorldFieldCollectFields` — 他の Libera エフェクトが公開した Field のうち、タグが合うものを毎フレーム集めます。Combine 0 は力を足し合わせ（Influence は最も強いもの）、1 は最も強いものだけ、2 は最も弱いものだけを使います。誰が先に公開しても結果は同じです。例: Wind タグの Field を全部合わせたものが世界の風です。
+`WorldFieldCollectFields` — 他の Libera エフェクトが公開した Field のうち、タグが合うものを毎フレーム集めます。合成: 「足す」は力を足し合わせ（Influence は最も強いもの）、「最も強いもの」「最も弱いもの」はそれだけを使います。誰が先に公開しても結果は同じです。例: Wind タグの Field を全部合わせたものが世界の風です。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
 - **設定と既定値:**
-  - Field name `fieldName` (`string`): `"World"`
-  - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
-  - Exclude this effect `excludeSelf` (`bool`): `true`
-  - Combine (0 add, 1 strongest, 2 weakest) `combine` (`int`): `0`
-  - Max fields `maxSources` (`int`): `64`
+  - Field 名 `fieldName` (`string`): `"World"`
+  - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
+  - 自分を除く `excludeSelf` (`bool`): `true`
+  - 合成 `combine` (`WorldFieldCombine`): 足す (0) — 選択肢: 足す / 最も強いもの / 最も弱いもの
+  - Field の上限 `maxSources` (`int`): `64`
 
 <span id="node-worldfieldcollectparticles"></span>
 #### Collect Libera Particles
 
-`WorldFieldCollectParticles` — ワールド内のすべての Libera エフェクトから、タグが一致するパーティクルを毎フレーム集めます。タグは Tags ボタンで選びます。Match で「いずれか」「すべて」「どれも含まない」を選べます。Shape を 1 にすると、各システムの連続するパーティクルをリボン（軌跡のように）としてつなぎ、Along と Tangent を出します。「入ったものを覚える」をオンにすると、中心（Offset）から Radius 以内に入ったパーティクルごとに、入った時刻と順番を覚えます。外に出て「忘れるまで」の秒数がたつと忘れます。覚えたものは World Field の Captured などで読めるほか、World Topology グラフ のソースにも使えます（Field 名を入れる）。Effect Graph の World Field ノードでは Field name で参照します。例: クリスタルが Radius 5 以内の Ki タグのパーティクルを集め、Count で光らせます。
+`WorldFieldCollectParticles` — ワールド内のすべての Libera エフェクトから、タグが一致するパーティクルを毎フレーム集めます。タグは Tags ボタンで選びます。「タグの合わせ方」で「どれか」「すべて」「どれも無し」を選べます。形を「リボン」にすると、各システムの連続するパーティクルをリボン（軌跡のように）としてつなぎ、Along と Tangent を出します。「入ったものを覚える」をオンにすると、中心（Offset）から半径以内に入ったパーティクルごとに、入った時刻と順番を覚えます。外に出て「忘れるまで」の秒数がたつと忘れます。覚えたものは World Field の Captured などで読めるほか、World Topology グラフ のソースにも使えます（Field 名を入れる）。Effect Graph の World Field ノードでは Field 名で参照します。例: クリスタルが半径 5 以内の Ki タグのパーティクルを集め、Count で光らせます。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
 - **設定と既定値:**
-  - Field name `fieldName` (`string`): `"Nearby"`
-  - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
-  - Radius `radius` (`float`): `1`
-  - Exclude this effect `excludeSelf` (`bool`): `true`
-  - Shape (0 points, 1 ribbon: consecutive particles joined) `shape` (`int`): `0`
-  - Max particles `maxSources` (`int`): `4096`
+  - Field 名 `fieldName` (`string`): `"Nearby"`
+  - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
+  - 半径 `radius` (`float`): `1`
+  - 自分を除く `excludeSelf` (`bool`): `true`
+  - 形 `shape` (`WorldFieldParticleShape`): 点 (0) — 選択肢: 点 / リボン
+  - 粒子の上限 `maxSources` (`int`): `4096`
   - 入ったものを覚える `memory` (`bool`): `false`
   - 中心（Offset） `offset` (`vector3`): `[0, 0, 0]`
   - 忘れるまで（外に出てからの秒数） `forget` (`float`): `0.5`
@@ -3354,23 +3354,23 @@ title: 標準ノード図鑑
 <span id="node-worldfieldpublishattractor"></span>
 #### Publish Field
 
-`WorldFieldPublishAttractor` — 近くのものを押す Field を、選んだタグを付けて公開します。他のエフェクトは Collect Libera Fields で読みます。Shape 0 は点、1 は箱（Box half size）です。押す強さは芯で Strength、芯から Radius 離れると 0 になります。Push 0 は中心へ引き寄せ、1 は Direction の向きに吹き（風）、2 は Direction を軸に渦を巻きます。Time 0 はずっと、1 は Duration 秒だけの一瞬、2 は Duration 秒かけて弱まります（エフェクトの開始から数えます）。Also push engine physics をオンにすると、範囲内の剛体にも同じ力がかかります（一瞬のものは 1 回の衝撃）。Offset は芯をエフェクトの原点から動かします。例: 爆発は、Strength を負にした球で Time 1、エンジンの物理をオン。Linger（秒）は押す力を空気に残します。Field が吹いている間は世界で共有する風のグリッド（1 m のセル）を満たし、通り過ぎた後は Linger 秒かけて弱まりながら広がります。Collect Libera Fields とエンジン側の Receiver は、その残った力も受けます。
+`WorldFieldPublishAttractor` — 近くのものを押す Field を、選んだタグを付けて公開します。他のエフェクトは Collect Libera Fields で読みます。形は点か箱です（箱の半分の大きさ。箱はエフェクトと一緒に回ります）。押す強さは芯で「強さ」、芯から「半径」離れると 0 になります。押し方: 「引き寄せ」は中心へ引き、「風」は Direction の向きに吹き、「渦」は Direction を軸に渦を巻きます。時間: 「ずっと」は続き、「一瞬」は Duration 秒だけ、「弱まる」は Duration 秒かけて 0 へ弱まります（エフェクトの開始から数えます）。「エンジンの物理も押す」をオンにすると、範囲内の剛体にも同じ力がかかります（一瞬のものは 1 回の衝撃）。Linger（秒）は押す力を空気に残します。Field が吹いている間は世界で共有する風のグリッド（1 m のセル）を満たし、通り過ぎた後は Linger 秒かけて弱まりながら広がります。Collect Libera Fields とエンジン側の Receiver は、その残った力も受けます。Offset は芯をエフェクトの原点から動かします。例: 爆発は、強さを負にした点で、時間は一瞬、エンジンの物理をオン。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
 - **設定と既定値:**
-  - Field name `fieldName` (`string`): `"Pull"`
-  - Radius `radius` (`float`): `10`
-  - Strength `strength` (`float`): `1`
+  - Field 名 `fieldName` (`string`): `"Pull"`
+  - 半径 `radius` (`float`): `10`
+  - 強さ `strength` (`float`): `1`
   - Offset `offset` (`vector3`): `[0, 0, 0]`
-  - Shape (0 sphere, 1 box) `coreShape` (`int`): `0`
-  - Box half size `extent` (`vector3`): `[0.5, 0.5, 0.5]`
-  - Push (0 toward the center, 1 along Direction, 2 swirl around Direction) `forceMode` (`int`): `0`
-  - Direction `direction` (`vector3`): `[1, 0, 0]`
-  - Time (0 always, 1 burst, 2 fade) `timeShape` (`int`): `0`
-  - Duration `duration` (`float`): `1`
-  - Also push engine physics `physics` (`bool`): `false`
-  - Linger (seconds the push stays in the air after it passes; 0 off) `linger` (`float`): `0`
+  - 形 `coreShape` (`WorldFieldShape`): 点 (0) — 選択肢: 点 / 箱
+  - 箱の半分の大きさ `extent` (`vector3`): `[0.5, 0.5, 0.5]`
+  - 押し方 `forceMode` (`WorldFieldPush`): 引き寄せ (0) — 選択肢: 引き寄せ / 風 / 渦
+  - Direction（向き） `direction` (`vector3`): `[1, 0, 0]`
+  - 時間 `timeShape` (`WorldFieldTime`): ずっと (0) — 選択肢: ずっと / 一瞬 / 弱まる
+  - Duration（秒） `duration` (`float`): `1`
+  - エンジンの物理も押す `physics` (`bool`): `false`
+  - Linger（秒） `linger` (`float`): `0`
 
 <span id="node-worldfieldscenedepth"></span>
 #### Scene Depth
@@ -3380,8 +3380,8 @@ title: 標準ノード図鑑
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
 - **設定と既定値:**
-  - Field name `fieldName` (`string`): `"Scene"`
-  - Thickness `thickness` (`float`): `0.5`
+  - Field 名 `fieldName` (`string`): `"Scene"`
+  - 厚み `thickness` (`float`): `0.5`
 
 <span id="family-group-flow"></span>
 ### Flow

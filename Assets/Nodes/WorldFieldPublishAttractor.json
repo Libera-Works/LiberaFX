@@ -18,19 +18,22 @@
       "id": "fieldName",
       "name": "Field name",
       "type": "string",
-      "defaultValue": "Pull"
+      "defaultValue": "Pull",
+      "displayNameKey": "Field.Param.Name"
     },
     {
       "id": "radius",
       "name": "Radius",
       "type": "float",
-      "defaultValue": 10
+      "defaultValue": 10,
+      "displayNameKey": "Field.Param.Radius"
     },
     {
       "id": "strength",
       "name": "Strength",
       "type": "float",
-      "defaultValue": 1
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Strength"
     },
     {
       "id": "offset",
@@ -40,13 +43,15 @@
         0,
         0,
         0
-      ]
+      ],
+      "displayNameKey": "Field.Param.Offset"
     },
     {
       "id": "coreShape",
-      "name": "Shape (0 sphere, 1 box)",
-      "type": "int",
-      "defaultValue": 0
+      "name": "Shape",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e12",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Shape"
     },
     {
       "id": "extent",
@@ -56,13 +61,19 @@
         0.5,
         0.5,
         0.5
-      ]
+      ],
+      "displayNameKey": "Field.Param.BoxHalfSize",
+      "enabledWhen": {
+        "parameter": "coreShape",
+        "equals": 1
+      }
     },
     {
       "id": "forceMode",
-      "name": "Push (0 toward the center, 1 along Direction, 2 swirl around Direction)",
-      "type": "int",
-      "defaultValue": 0
+      "name": "Push",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e13",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Push"
     },
     {
       "id": "direction",
@@ -72,31 +83,44 @@
         1,
         0,
         0
-      ]
+      ],
+      "displayNameKey": "Field.Param.Direction",
+      "enabledWhen": {
+        "parameter": "forceMode",
+        "notEquals": 0
+      }
     },
     {
       "id": "timeShape",
-      "name": "Time (0 always, 1 burst, 2 fade)",
-      "type": "int",
-      "defaultValue": 0
+      "name": "Time",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e14",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Time"
     },
     {
       "id": "duration",
-      "name": "Duration",
+      "name": "Duration (seconds)",
       "type": "float",
-      "defaultValue": 1
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Duration",
+      "enabledWhen": {
+        "parameter": "timeShape",
+        "notEquals": 0
+      }
     },
     {
       "id": "physics",
       "name": "Also push engine physics",
       "type": "bool",
-      "defaultValue": false
+      "defaultValue": false,
+      "displayNameKey": "Field.Param.Physics"
     },
     {
       "id": "linger",
-      "name": "Linger (seconds the push stays in the air after it passes; 0 off)",
+      "name": "Linger (seconds in the air after it passes; 0 off)",
       "type": "float",
-      "defaultValue": 0
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Linger"
     }
   ]
 }

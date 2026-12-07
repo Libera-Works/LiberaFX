@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e15",
+  "namespace": "LiberaFx",
+  "name": "WorldFieldParticleShape",
+  "values": [
+    {
+      "value": 0,
+      "name": "Points",
+      "displayNameKey": "Field.ParticleShape.Points"
+    },
+    {
+      "value": 1,
+      "name": "Ribbon",
+      "displayNameKey": "Field.ParticleShape.Ribbon"
+    }
+  ]
+}

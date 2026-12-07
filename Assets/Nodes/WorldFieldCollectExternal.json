@@ -18,37 +18,43 @@
       "id": "fieldName",
       "name": "Field name",
       "type": "string",
-      "defaultValue": "Shapes"
+      "defaultValue": "Shapes",
+      "displayNameKey": "Field.Param.Name"
     },
     {
       "id": "queryMode",
-      "name": "Match (0 any tag, 1 all tags, 2 none of the tags)",
-      "type": "int",
-      "defaultValue": 0
+      "name": "Match",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e10",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Match"
     },
     {
       "id": "radius",
       "name": "Reach outside the surface",
       "type": "float",
-      "defaultValue": 1
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Reach"
     },
     {
       "id": "strength",
       "name": "Push strength",
       "type": "float",
-      "defaultValue": 1
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.PushStrength"
     },
     {
       "id": "combine",
-      "name": "Combine (0 add, 1 strongest, 2 weakest)",
-      "type": "int",
-      "defaultValue": 0
+      "name": "Combine",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e11",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.Combine"
     },
     {
       "id": "maxSources",
       "name": "Max shapes",
       "type": "int",
-      "defaultValue": 64
+      "defaultValue": 64,
+      "displayNameKey": "Field.Param.MaxShapes"
     }
   ]
 }

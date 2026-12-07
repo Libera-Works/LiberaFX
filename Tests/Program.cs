@@ -833,6 +833,12 @@ internal static class Program
             else File.WriteAllText(Path.Combine(directory, "language.json"), languageFixture);
         }
         AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
+        if (args is ["--field-ui-review", var fieldReviewDirectory])
+        {
+            FieldInterfaceTests.Run(fieldReviewDirectory);
+            Console.WriteLine("Field settings UI: named choices, disabled settings, undo and Japanese labels passed.");
+            return;
+        }
         if (args is ["--matrix-ui-review", var reviewDirectory])
         {
             MatrixInterfaceTests.Run(reviewDirectory);

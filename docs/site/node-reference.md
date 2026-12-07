@@ -3313,39 +3313,39 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Implicit definition port: `Float`
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Shapes"`
-  - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
+  - Match `queryMode` (`WorldFieldMatch`): Any tag (0) — Options: Any tag / All tags / No tag
   - Reach outside the surface `radius` (`float`): `1`
   - Push strength `strength` (`float`): `1`
-  - Combine (0 add, 1 strongest, 2 weakest) `combine` (`int`): `0`
+  - Combine `combine` (`WorldFieldCombine`): Add (0) — Options: Add / Strongest / Weakest
   - Max shapes `maxSources` (`int`): `64`
 
 <span id="node-worldfieldcollectfields"></span>
 #### Collect Libera Fields
 
-`WorldFieldCollectFields` — Collects the Fields other Libera effects publish whose tags match, each frame. Combine 0 adds their forces (Influence is the strongest), 1 keeps only the strongest and 2 only the weakest, so the result never depends on who published first. Example: every Field tagged Wind together is the world's wind.
+`WorldFieldCollectFields` — Collects the Fields other Libera effects publish whose tags match, each frame. Combine: Add sums their forces (Influence is the strongest), Strongest keeps only the strongest and Weakest only the weakest, so the result never depends on who published first. Example: every Field tagged Wind together is the world's wind.
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"World"`
-  - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
+  - Match `queryMode` (`WorldFieldMatch`): Any tag (0) — Options: Any tag / All tags / No tag
   - Exclude this effect `excludeSelf` (`bool`): `true`
-  - Combine (0 add, 1 strongest, 2 weakest) `combine` (`int`): `0`
+  - Combine `combine` (`WorldFieldCombine`): Add (0) — Options: Add / Strongest / Weakest
   - Max fields `maxSources` (`int`): `64`
 
 <span id="node-worldfieldcollectparticles"></span>
 #### Collect Libera Particles
 
-`WorldFieldCollectParticles` — Collects the particles of every Libera effect in the world whose tags match, each frame. Choose tags with the Tags button; Match picks any tag, all tags or none of them. Use the Field name in a World Field node of the Effect Graph. Shape 1 joins consecutive particles of each system into ribbons (like a trail) for Along and Tangent. With Remember what comes in, the Field remembers each particle that came within Radius of its center (Offset): when and in which order. It forgets a particle that has been outside for Forget after seconds. World Field reads this as Captured and more, and a World Topology graph Source can use the Field by name. Example: a crystal collects particles tagged Ki within Radius 5 and glows by Count.
+`WorldFieldCollectParticles` — Collects the particles of every Libera effect in the world whose tags match, each frame. Choose tags with the Tags button; Match picks any tag, all tags or none of them. Use the Field name in a World Field node of the Effect Graph. Shape Ribbon joins consecutive particles of each system into ribbons (like a trail) for Along and Tangent. With Remember what comes in, the Field remembers each particle that came within Radius of its center (Offset): when and in which order. It forgets a particle that has been outside for Forget after seconds. World Field reads this as Captured and more, and a World Topology graph Source can use the Field by name. Example: a crystal collects particles tagged Ki within Radius 5 and glows by Count.
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Nearby"`
-  - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
+  - Match `queryMode` (`WorldFieldMatch`): Any tag (0) — Options: Any tag / All tags / No tag
   - Radius `radius` (`float`): `1`
   - Exclude this effect `excludeSelf` (`bool`): `true`
-  - Shape (0 points, 1 ribbon: consecutive particles joined) `shape` (`int`): `0`
+  - Shape `shape` (`WorldFieldParticleShape`): Points (0) — Options: Points / Ribbon
   - Max particles `maxSources` (`int`): `4096`
   - Remember what comes in `memory` (`bool`): `false`
   - Center (offset) `offset` (`vector3`): `[0, 0, 0]`
@@ -3354,7 +3354,7 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
 <span id="node-worldfieldpublishattractor"></span>
 #### Publish Field
 
-`WorldFieldPublishAttractor` — Publishes a Field that pushes nearby things, tagged with the tags you choose; other effects read it with Collect Libera Fields. Shape 0 is a point; shape 1 is a box (Box half size). The push falls from Strength at the core to 0 at Radius outside it. Push 0 pulls toward the center, 1 blows along Direction (wind) and 2 swirls around Direction. Time 0 keeps it, 1 is a burst for Duration seconds and 2 fades out over Duration, counted from the start of the effect. With Also push engine physics, rigid bodies in reach get the same push (a burst is one impulse). Offset moves the core from the effect's origin. Example: an explosion is a sphere with negative Strength, Time 1 and engine physics. Linger (seconds) leaves the push in the air: while the Field blows it fills the world's shared wind grid (1 m cells), and after it passes the push fades over Linger seconds and spreads, so Collect Libera Fields and engine receivers still feel it.
+`WorldFieldPublishAttractor` — Publishes a Field that pushes nearby things, tagged with the tags you choose; other effects read it with Collect Libera Fields. Shape is a Point or a Box (Box half size, turned with the effect). The push falls from Strength at the core to 0 at Radius outside it. Push: Pull in draws things to the center, Wind blows along Direction, Swirl turns around Direction. Time: Always keeps it, Burst lasts Duration seconds and Fade weakens to 0 over Duration, counted from the start of the effect. With Also push engine physics, rigid bodies in reach get the same push (a burst is one impulse). Linger (seconds) leaves the push in the air: while the Field blows it fills the world's shared wind grid (1 m cells), and after it passes the push fades over Linger seconds and spreads, so Collect Libera Fields and engine receivers still feel it. Offset moves the core from the effect's origin. Example: an explosion is a Point with negative Strength, Time Burst and engine physics.
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`
@@ -3363,14 +3363,14 @@ This reference covers 336 built-in authoring definitions. Some typed variants ar
   - Radius `radius` (`float`): `10`
   - Strength `strength` (`float`): `1`
   - Offset `offset` (`vector3`): `[0, 0, 0]`
-  - Shape (0 sphere, 1 box) `coreShape` (`int`): `0`
+  - Shape `coreShape` (`WorldFieldShape`): Point (0) — Options: Point / Box
   - Box half size `extent` (`vector3`): `[0.5, 0.5, 0.5]`
-  - Push (0 toward the center, 1 along Direction, 2 swirl around Direction) `forceMode` (`int`): `0`
+  - Push `forceMode` (`WorldFieldPush`): Pull in (0) — Options: Pull in / Wind / Swirl
   - Direction `direction` (`vector3`): `[1, 0, 0]`
-  - Time (0 always, 1 burst, 2 fade) `timeShape` (`int`): `0`
-  - Duration `duration` (`float`): `1`
+  - Time `timeShape` (`WorldFieldTime`): Always (0) — Options: Always / Burst / Fade
+  - Duration (seconds) `duration` (`float`): `1`
   - Also push engine physics `physics` (`bool`): `false`
-  - Linger (seconds the push stays in the air after it passes; 0 off) `linger` (`float`): `0`
+  - Linger (seconds) `linger` (`float`): `0`
 
 <span id="node-worldfieldscenedepth"></span>
 #### Scene Depth

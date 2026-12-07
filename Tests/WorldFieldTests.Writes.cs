@@ -15,9 +15,31 @@ internal static partial class WorldFieldTests
     private static readonly LiberaCoordinateBasis UnityBasis = new() { AxisX = 1, AxisY = 2, AxisZ = 3, UnitsPerMetre = 1 };
     private static readonly LiberaCoordinateBasis UnrealBasis = new() { AxisX = 2, AxisY = 3, AxisZ = 1, UnitsPerMetre = 100 };
 
+    // The Field nodes' settings are labelled choices, and settings that do nothing are disabled.
+    private static void VerifySettingsUi()
+    {
+        var publish = Definition("WorldFieldPublishAttractor");
+        string Enum(GraphNodeDefinition node, string id) =>
+            GraphEnumDefinition.TryGetTypeId(node.Parameters.Single(item => item.Id == id).Type, out var typeId) &&
+            GraphEnumDefinition.All.TryGetValue(typeId, out var enumeration) ? enumeration.Name : "";
+        Require(Enum(publish, "coreShape") == "WorldFieldShape" && Enum(publish, "forceMode") == "WorldFieldPush" &&
+                Enum(publish, "timeShape") == "WorldFieldTime" && Enum(Definition("WorldFieldCollectFields"), "combine") == "WorldFieldCombine" &&
+                Enum(Definition("WorldFieldCollectExternal"), "queryMode") == "WorldFieldMatch" &&
+                Enum(Definition("WorldFieldCollectParticles"), "shape") == "WorldFieldParticleShape",
+            "Field settings are choices.");
+        NodeParameterCondition When(string id) => publish.Parameters.Single(item => item.Id == id).EnabledWhen!;
+        var number = (int value) => JsonSerializer.SerializeToElement(value);
+        Require(When("extent").IsMet(number(1)) && !When("extent").IsMet(number(0)) &&
+                When("direction").IsMet(number(1)) && When("direction").IsMet(number(2)) && !When("direction").IsMet(number(0)) &&
+                When("duration").IsMet(number(2)) && !When("duration").IsMet(number(0)) &&
+                publish.Parameters.All(item => item.DisplayNameKey is not null),
+            "Box half size, Direction and Duration are enabled only when they matter.");
+    }
+
     public static void Writes()
     {
         Require(Definition("WorldFieldCollectExternal").Layers.SequenceEqual(["field"]), "Collect External Shapes lives in the Field Graph.");
+        VerifySettingsUi();
         var gust = Gust();
         var table = WorldFieldTable.Extract(gust);
         var wind = table.Fields.Single();
@@ -171,8 +193,8 @@ internal static partial class WorldFieldTests
         var parameters = new List<NodeParameterSnapshot>
         {
             Parameter("fieldName", "string", "Gust"), Parameter("radius", "float", 2d), Parameter("strength", "float", 3d),
-            Parameter("coreShape", "int", 1), Parameter("extent", "vector3", new[] { 1d, 1, 1 }), Parameter("forceMode", "int", 1),
-            Parameter("direction", "vector3", new[] { 0d, 1, 0 }), Parameter("timeShape", "int", 1), Parameter("duration", "float", .25),
+            Parameter("coreShape", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e12", 1), Parameter("extent", "vector3", new[] { 1d, 1, 1 }), Parameter("forceMode", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e13", 1),
+            Parameter("direction", "vector3", new[] { 0d, 1, 0 }), Parameter("timeShape", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e14", 1), Parameter("duration", "float", .25),
             Parameter("physics", "bool", true)
         };
         foreach (var (id, value) in overrides)

@@ -2061,7 +2061,7 @@
               },
               {
                 "Id": "shape",
-                "Type": "int",
+                "Type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e15",
                 "Value": 1
               },
               {
@@ -4219,7 +4219,7 @@
                       },
                       {
                         "Id": "shape",
-                        "Type": "int",
+                        "Type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e15",
                         "Value": 1
                       },
                       {

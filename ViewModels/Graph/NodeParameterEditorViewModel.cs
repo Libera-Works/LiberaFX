@@ -119,7 +119,7 @@ public sealed class NodeParameterEditorViewModel : ObservableObject, IDisposable
             }
             if (_definition.EnabledWhen is not { } condition) return true;
             var dependency = _node.Definition.Parameters.FirstOrDefault(item => item.Id == condition.Parameter);
-            return dependency is not null && JsonElement.DeepEquals(_node.GetParameterValue(dependency), condition.Expected);
+            return dependency is not null && condition.IsMet(_node.GetParameterValue(dependency));
         }
     }
     public IReadOnlyList<GraphEnumValue> EnumValues

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e10",
+  "namespace": "LiberaFx",
+  "name": "WorldFieldMatch",
+  "values": [
+    {
+      "value": 0,
+      "name": "AnyTag",
+      "displayNameKey": "Field.Match.Any"
+    },
+    {
+      "value": 1,
+      "name": "AllTags",
+      "displayNameKey": "Field.Match.All"
+    },
+    {
+      "value": 2,
+      "name": "NoTag",
+      "displayNameKey": "Field.Match.None"
+    }
+  ]
+}
