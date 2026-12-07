@@ -55,7 +55,7 @@ translation_url: /cpu-particles/
 |---|---|
 | **CPU Sprite Renderer** | パーティクルごとにカメラを向くスプライト。 |
 | **CPU Sprite Animation Renderer** | [Sprite エディター](sprite-animation.md)で作ったアニメーションを再生するスプライト。 |
-| **Ribbon** | パーティクルの ◆ トポロジーに沿ったリボン。[パーティクルをリボンで描く](#パーティクルをリボンで描く)を参照。 |
+| **Ribbon** | パーティクルの ◆ トポロジーに沿ったリボン。[パーティクルをリボンで描く](#draw-particles-as-a-ribbon)を参照。 |
 
 [![CPU Flow で Sprite の描画を選んだ画面](../images/editor/cpu-particles-draw-ja.png)](../images/editor/cpu-particles-draw-ja.png)
 
@@ -135,6 +135,8 @@ CPU パーティクルは **Procedural Model** の表面から出せます。エ
 ## ほかのパーティクルやエフェクトに反応する（World Field）
 
 生成・更新ステージに **World Field** ノードを置くと、ファイルの World Field グラフのフィールドを読めます。ほかのエフェクト（または自分）のパーティクルとの距離、引き寄せる力、集めたパーティクルでできたリボンなどです。たとえば、流れの近くを漂う間だけ火花を光らせられます。`CpuRibbonGlow` サンプルと [World Field](fields.md) を参照してください。
+
+<a id="draw-particles-as-a-ribbon"></a>
 
 ## パーティクルをリボンで描く
 

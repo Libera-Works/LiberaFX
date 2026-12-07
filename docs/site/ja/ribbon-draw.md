@@ -11,7 +11,7 @@ title: リボン描画
 * **配線する**：**リボン点リスト**（自分で置いた点）または **リボン点履歴**（動く点の軌跡）を **点** 入力につなぎます。
 * **◆ トポロジーを選ぶ**：**トポロジー** 設定で、[Topology グラフ](particle-topology.md)で作ったパーティクルのトレイルなどを選びます。
 
-パーティクルをリボンで描くときは、パーティクルに **Ribbon** 描画を追加します。[CPU パーティクル](cpu-particles.md#パーティクルをリボンで描く)を参照してください。
+パーティクルをリボンで描くときは、パーティクルに **Ribbon** 描画を追加します。[CPU パーティクル](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>

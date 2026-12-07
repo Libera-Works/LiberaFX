@@ -29,10 +29,7 @@ jobs:
           cp docs/site/assets/css/liberadark.css pages-source/assets/css/
           cp Assets/Brand/LiberaFx.ico pages-source/assets/libera-fx.ico
           cp docs/images/{afterimage-gate-editor,sprite-animation-en,sprite-animation-ja}.png pages-source/images/
-          cp docs/site/images/editor/{chat,content,crash-reports,engine-connection,f-curve,gpu-dsl,gpu-flow,gpu-kernel,history,inspector,live-game,log,node-list,outliner,profiler,revision-history,search,settings-appearance,settings-extensions,settings-inspectors,settings-projects,settings-servers,settings-shortcuts,sprite,startup,timeline,workspace,workspace-graph}.png pages-source/images/editor/
-          cp docs/site/images/editor/cpu-particles-*.png pages-source/images/editor/
-          cp docs/site/images/editor/fluid-2d-*.png pages-source/images/editor/
-          cp docs/site/images/editor/procedural-model-flow-*.png pages-source/images/editor/
+          cp docs/site/images/editor/*.png pages-source/images/editor/
           python3 Tools/Generate-NodeReference.py pages-source
           python3 Tools/Stage-ReleaseNotes.py pages-source
       - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1
@@ -90,7 +87,7 @@ jobs:
             grep -Fq 'glossary.html#gpu' "pages-output/${lang}gpu-particles.html"
             grep -q 'node-reference.html' "pages-output/${lang}index.html"
             grep -q 'gpu-particles.html' "pages-output/${lang}index.html"
-            grep -q 'images/editor/gpu-kernel.png' "pages-output/${lang}gpu-particles.html"
+            grep -q 'images/editor/gpu-kernel-' "pages-output/${lang}gpu-particles.html"
             grep -q 'procedural-resources.html' "pages-output/${lang}index.html"
             grep -q 'images/editor/procedural-model-flow-' "pages-output/${lang}procedural-resources.html"
             grep -q 'images/editor/workspace.png' "pages-output/${lang}editor-reference.html"
