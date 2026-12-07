@@ -245,7 +245,8 @@ try {
         }
         $relative = [IO.Path]::GetRelativePath($coreRoot, $file.FullName).Replace('\', '/')
         if ($sourcesWithHandwrittenWrappers.Contains($relative) -or
-            $relative -eq 'Core/CpuParticles/LbInteropCpuParticles.cpp')
+            $relative -eq 'Core/CpuParticles/LbInteropCpuParticles.cpp' -or
+            $relative -eq 'Core/RenderGraph/LbInteropRenderGraph.cpp')
         {
             continue
         }
