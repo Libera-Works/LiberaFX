@@ -18,7 +18,14 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../.." "${CMAKE_CURRENT_BINARY_DIR
 
 add_library(liberafx_godot SHARED
     src/Player/LibraFxGodot.cpp
+    src/Player/LibraFxGodotPlayer.cpp
+    src/Player/LibraFxGodotPlayerGameIo.cpp
+    src/Player/LibraFxGodotPlayerBindings.cpp
+    src/Player/LibraFxGodotPlayerTestHooks.cpp
     src/Render/LibraFxGodotRender.cpp
+    src/Render/LibraFxGodotRenderables.cpp
+    src/Render/LibraFxGodotCpuParticles.cpp
+    src/Render/LibraFxGodotRenderScopes.cpp
     src/Render/LibraFxGodotRenderConfig.cpp
     src/Render/LibraFxGodotRenderSubmission.cpp
     src/Render/LibraFxGodotRibbon.cpp
@@ -30,7 +37,11 @@ add_library(liberafx_godot SHARED
     src/Gpu/LibraFxGodotGpuSpatial.cpp
     src/Gpu/LibraFxGodotGpuTestHooks.cpp
     src/Gpu/LibraFxGodotGpuManifest.cpp
+    src/Gpu/LibraFxGodotGpuJson.cpp
+    src/Gpu/LibraFxGodotGpuPacket.cpp
+    src/Gpu/LibraFxGodotGpuFluid2DManifest.cpp
     src/Fluid2D/LibraFxGodotFluid2D.cpp
+    src/Fluid2D/LibraFxGodotFluid2DBridge.cpp
     src/Procedural/LibraFxGodotProcedural.cpp
     src/Procedural/LibraFxGodotProceduralMesh.cpp
     src/Procedural/LibraFxGodotProceduralGpu.cpp)
