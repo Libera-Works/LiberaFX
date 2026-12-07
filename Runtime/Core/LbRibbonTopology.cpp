@@ -34,7 +34,7 @@ struct LiberaRibbonTopology final {
 
 namespace {
 
-auto finite(double value) -> bool
+auto finiteValue(double value) -> bool
 {
     return std::isfinite(value) && std::abs(value) <= FLT_MAX;
 }
@@ -49,9 +49,9 @@ auto point(const LiberaCpuParticleSnapshot& particle) -> LiberaRibbonPoint
 
 auto validParticle(const LiberaCpuParticleSnapshot& particle) -> bool
 {
-    return finite(particle.position[0]) && finite(particle.position[1]) && finite(particle.position[2]) &&
-        finite(particle.size[0]) && particle.size[0] >= 0 && finite(particle.color[0]) &&
-        finite(particle.color[1]) && finite(particle.color[2]) && finite(particle.color[3]);
+    return finiteValue(particle.position[0]) && finiteValue(particle.position[1]) && finiteValue(particle.position[2]) &&
+        finiteValue(particle.size[0]) && particle.size[0] >= 0 && finiteValue(particle.color[0]) &&
+        finiteValue(particle.color[1]) && finiteValue(particle.color[2]) && finiteValue(particle.color[3]);
 }
 
 auto distance(const LiberaRibbonPoint& a, const LiberaRibbonPoint& b) -> double
@@ -464,7 +464,7 @@ auto validDesc(const LiberaRibbonTopologyDesc& desc) -> bool
         return false;
     if (desc.rule == LIBERA_RIBBON_TOPOLOGY_RADIAL)
         return desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 && desc.maxSegment == 0 &&
-            finite(desc.centerX) && finite(desc.centerY) && finite(desc.centerZ);
+            finiteValue(desc.centerX) && finiteValue(desc.centerY) && finiteValue(desc.centerZ);
     if (desc.centerX != 0 || desc.centerY != 0 || desc.centerZ != 0) return false;
     if (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN || desc.rule == LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL)
         return (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN || desc.maxSegment == 0) && desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 &&
@@ -554,8 +554,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate(
     if (!counts) return LIBERA_INVALID_ARGUMENT;
     *counts = {};
     if (!topology) return LIBERA_INVALID_HANDLE;
-    if (!options || !tint || !finite(widthScale) || widthScale < 0 || ribbonMode > 1 ||
-        !finite(tint[0]) || !finite(tint[1]) || !finite(tint[2]) || !finite(tint[3]))
+    if (!options || !tint || !finiteValue(widthScale) || widthScale < 0 || ribbonMode > 1 ||
+        !finiteValue(tint[0]) || !finiteValue(tint[1]) || !finiteValue(tint[2]) || !finiteValue(tint[3]))
         return LIBERA_INVALID_ARGUMENT;
     try
     {
@@ -566,7 +566,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate(
             const auto& p = topology->points[index];
             const double values[5] = {static_cast<double>(p.width) * widthScale, static_cast<double>(p.r) * tint[0],
                 static_cast<double>(p.g) * tint[1], static_cast<double>(p.b) * tint[2], static_cast<double>(p.a) * tint[3]};
-            for (const auto value : values) if (!finite(value)) return LIBERA_ARITHMETIC_OVERFLOW;
+            for (const auto value : values) if (!finiteValue(value)) return LIBERA_ARITHMETIC_OVERFLOW;
             scaled[index] = {p.x, p.y, p.z, static_cast<float>(values[0]), static_cast<float>(values[1]),
                 static_cast<float>(values[2]), static_cast<float>(values[3]), static_cast<float>(values[4])};
         }
