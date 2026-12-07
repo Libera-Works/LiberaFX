@@ -73,8 +73,12 @@ internal static class SequenceNodeTests
             node.RemoveDynamicInputCommand.Execute(null);
             Require(node.InputPorts.Count == 2 && graph.Connections.Count == 0,
                 "Removing dynamic input port did not prune its connection.");
-            Require(graph.History.Undo() && node.InputPorts.Count == 3 && graph.Connections.Count == 1,
-                "Undoing dynamic pin removal did not restore port and connection.");
+            // Undo restores a snapshot, so the node view model is rebuilt: look it up again.
+            var undone = graph.History.Undo();
+            var restored = graph.Nodes.Single(item => item.Id == node.Id);
+            Require(undone && restored.InputPorts.Count == 3 && graph.Connections.Count == 1,
+                $"Undoing dynamic pin removal did not restore port and connection (undo {undone}, " +
+                $"ports {restored.InputPorts.Count}, connections {graph.Connections.Count}).");
         }
         finally
         {
