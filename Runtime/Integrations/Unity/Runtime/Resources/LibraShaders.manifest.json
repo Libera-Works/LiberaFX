@@ -85,6 +85,109 @@
       ]
     },
     {
+      "module": "gpu-recorded-receipt",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LibraParticleReceipt.compute",
+      "bindings": [
+        {
+          "name": "SourceParticles",
+          "engineName": "_SourceParticles",
+          "slot": -1
+        },
+        {
+          "name": "CandidateParticles",
+          "engineName": "_CandidateParticles",
+          "slot": -1
+        },
+        {
+          "name": "SourceIds",
+          "engineName": "_SourceIds",
+          "slot": -1
+        },
+        {
+          "name": "SourceReceipt",
+          "engineName": "_SourceReceipt",
+          "slot": -1
+        },
+        {
+          "name": "ExecutionTrace",
+          "engineName": "_ExecutionTrace",
+          "slot": -1
+        },
+        {
+          "name": "CandidateIds",
+          "engineName": "_CandidateIds",
+          "slot": -1
+        },
+        {
+          "name": "ExpectedBirths",
+          "engineName": "_ExpectedBirths",
+          "slot": -1
+        },
+        {
+          "name": "Receipt",
+          "engineName": "_Receipt",
+          "slot": -1
+        },
+        {
+          "name": "FrameSelector",
+          "engineName": "_FrameSelector",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "_Capacity",
+          "slot": -1
+        },
+        {
+          "name": "SpawnStart",
+          "engineName": "_SpawnStart",
+          "slot": -1
+        },
+        {
+          "name": "SpawnCount",
+          "engineName": "_SpawnCount",
+          "slot": -1
+        },
+        {
+          "name": "ExpectedPasses",
+          "engineName": "_ExpectedPasses",
+          "slot": -1
+        },
+        {
+          "name": "Bootstrap",
+          "engineName": "_Bootstrap",
+          "slot": -1
+        },
+        {
+          "name": "SourceSelector",
+          "engineName": "_SourceSelector",
+          "slot": -1
+        },
+        {
+          "name": "Phase",
+          "engineName": "_Phase",
+          "slot": -1
+        },
+        {
+          "name": "Scope",
+          "engineName": "_Scope",
+          "slot": -1
+        },
+        {
+          "name": "Nonce",
+          "engineName": "_Nonce",
+          "slot": -1
+        },
+        {
+          "name": "SourceNonce",
+          "engineName": "_SourceNonce",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "particle-sprite",
       "moduleVersion": 1,
       "profile": "material",

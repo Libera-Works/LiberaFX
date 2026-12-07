@@ -48,6 +48,7 @@ float4 LibraGpuTopologyTint;
 float4 LibraGpuTopologyCenter;
 uint LibraAtomicAdd_LibraGpuTopologyCounters(uint index, uint value) { uint original; InterlockedAdd(LibraGpuTopologyCounters[index], value, original); return original; }
 uint LibraAtomicCompareExchange_LibraGpuTopologyCounters(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(LibraGpuTopologyCounters[index], compare, value, original); return original; }
+uint LibraAtomicOr_LibraGpuTopologyCounters(uint index, uint value) { uint original; InterlockedOr(LibraGpuTopologyCounters[index], value, original); return original; }
 
 bool LibraTopologyFinite3(float3 v)
 {

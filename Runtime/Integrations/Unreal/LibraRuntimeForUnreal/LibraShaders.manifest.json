@@ -367,6 +367,109 @@
       ]
     },
     {
+      "module": "gpu-recorded-receipt",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LibraGpuRecordedReceipt.usf",
+      "bindings": [
+        {
+          "name": "SourceParticles",
+          "engineName": "LibraGpuReceiptSourceParticles",
+          "slot": -1
+        },
+        {
+          "name": "CandidateParticles",
+          "engineName": "LibraGpuReceiptCandidateParticles",
+          "slot": -1
+        },
+        {
+          "name": "SourceIds",
+          "engineName": "LibraGpuReceiptSourceIds",
+          "slot": -1
+        },
+        {
+          "name": "SourceReceipt",
+          "engineName": "LibraGpuReceiptSourceReceipt",
+          "slot": -1
+        },
+        {
+          "name": "ExecutionTrace",
+          "engineName": "LibraGpuReceiptExecutionTrace",
+          "slot": -1
+        },
+        {
+          "name": "CandidateIds",
+          "engineName": "LibraGpuReceiptCandidateIds",
+          "slot": -1
+        },
+        {
+          "name": "ExpectedBirths",
+          "engineName": "LibraGpuReceiptExpectedBirths",
+          "slot": -1
+        },
+        {
+          "name": "Receipt",
+          "engineName": "LibraGpuReceiptReceipt",
+          "slot": -1
+        },
+        {
+          "name": "FrameSelector",
+          "engineName": "LibraGpuReceiptFrameSelector",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LibraGpuReceiptCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SpawnStart",
+          "engineName": "LibraGpuReceiptSpawnStart",
+          "slot": -1
+        },
+        {
+          "name": "SpawnCount",
+          "engineName": "LibraGpuReceiptSpawnCount",
+          "slot": -1
+        },
+        {
+          "name": "ExpectedPasses",
+          "engineName": "LibraGpuReceiptExpectedPasses",
+          "slot": -1
+        },
+        {
+          "name": "Bootstrap",
+          "engineName": "LibraGpuReceiptBootstrap",
+          "slot": -1
+        },
+        {
+          "name": "SourceSelector",
+          "engineName": "LibraGpuReceiptSourceSelector",
+          "slot": -1
+        },
+        {
+          "name": "Phase",
+          "engineName": "LibraGpuReceiptPhase",
+          "slot": -1
+        },
+        {
+          "name": "Scope",
+          "engineName": "LibraGpuReceiptScope",
+          "slot": -1
+        },
+        {
+          "name": "Nonce",
+          "engineName": "LibraGpuReceiptNonce",
+          "slot": -1
+        },
+        {
+          "name": "SourceNonce",
+          "engineName": "LibraGpuReceiptSourceNonce",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-topology-draw",
       "moduleVersion": 1,
       "profile": "raster",

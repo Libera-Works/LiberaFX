@@ -53,7 +53,9 @@ internal static class SpawnablePackageBinaryTests
     public static byte[] Verify(SpawnableGroupPackage package)
     {
         var binary = SpawnableGroupPackageBinary.Serialize(package);
-        const int expectedContainerVersion = 5;
+        // Version 6 marks a package that keeps dynamic emission alive; 5 is every other package.
+        var expectedContainerVersion = package.DynamicEmissionKeepAlive ||
+            package.Templates.Any(template => template.DynamicEmissionKeepAlive) ? 6 : 5;
         Require(binary.AsSpan(0, 4).SequenceEqual("LFXP"u8) &&
             BinaryPrimitives.ReadUInt16LittleEndian(binary.AsSpan(4)) == expectedContainerVersion &&
             BinaryPrimitives.ReadUInt32LittleEndian(binary.AsSpan(16)) == package.Version,

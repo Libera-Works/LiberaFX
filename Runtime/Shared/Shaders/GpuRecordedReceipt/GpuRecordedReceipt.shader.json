@@ -1,0 +1,50 @@
+{
+  // The recorded-frame receipt of GPU particles (docs/design/gpu-particles.md): prepare plans the
+  // births and their identities, the real Spawn/Update runs with an execution trace, seal checks
+  // the trace against the plan, finalize turns the candidate's own frame selector. One thread.
+  "schemaVersion": 1,
+  "id": "gpu-recorded-receipt",
+  "version": 1,
+  "prefix": "LibraGpuReceipt",
+  "source": "GpuRecordedReceipt.lsl",
+  "resources": [
+    { "name": "SourceParticles", "kind": "buffer", "type": "LibraReceiptParticle" },
+    { "name": "CandidateParticles", "kind": "buffer", "type": "LibraReceiptParticle" },
+    { "name": "SourceIds", "kind": "buffer", "type": "uint2" },
+    // The source frame's receipt (9 words, see Receipt).
+    { "name": "SourceReceipt", "kind": "buffer", "type": "uint" },
+    // Per particle (passes completed, births); [Capacity] = failure flags.
+    { "name": "ExecutionTrace", "kind": "buffer", "type": "uint2" },
+    { "name": "CandidateIds", "kind": "rwBuffer", "type": "uint2" },
+    { "name": "ExpectedBirths", "kind": "rwBuffer", "type": "uint" },
+    // 0 state (4 prepared, 8 planned, 1 sealed, bit 2 failed), 1-2 scope, 3-4 last identity,
+    // 5 births, 6 source selector, 7-8 nonce.
+    { "name": "Receipt", "kind": "rwBuffer", "type": "uint" },
+    { "name": "FrameSelector", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    { "name": "SpawnStart", "type": "uint" },
+    { "name": "SpawnCount", "type": "uint" },
+    { "name": "ExpectedPasses", "type": "uint" },
+    { "name": "Bootstrap", "type": "uint" },
+    { "name": "SourceSelector", "type": "uint" },
+    // 0 prepare, 1 seal, 2 finalize.
+    { "name": "Phase", "type": "uint" },
+    { "name": "Scope", "type": "uint2" },
+    { "name": "Nonce", "type": "uint2" },
+    { "name": "SourceNonce", "type": "uint2" }
+  ],
+  "kernels": [
+    { "name": "Seal", "threads": [1, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LibraGpuRecordedReceipt.usf" },
+        "unity": { "path": "Runtime/Resources/LibraParticleReceipt.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LibraGpuRecordedReceipt.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "recordedReceipt" }
+      }
+    }
+  }
+}

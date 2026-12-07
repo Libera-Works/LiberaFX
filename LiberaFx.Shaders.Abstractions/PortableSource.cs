@@ -19,6 +19,7 @@ public static partial class PortableSource
     public const string Count = "LIBRA_COUNT";             // LIBRA_COUNT(BufferResource) -> uint element count
     public const string AtomicAdd = "LIBRA_ATOMIC_ADD";    // LIBRA_ATOMIC_ADD(RwBuffer of uint, index, value) -> the value before the add
     public const string AtomicCompareExchange = "LIBRA_ATOMIC_COMPARE_EXCHANGE"; // (RwBuffer of uint, index, compare, value) -> the value before; stores value only if it was compare
+    public const string AtomicOr = "LIBRA_ATOMIC_OR";      // LIBRA_ATOMIC_OR(RwBuffer of uint, index, value) -> the value before the or
     public const string Discard = "LIBRA_DISCARD";         // LIBRA_DISCARD; in pixel code
     public const string Insert = "LIBRA_INSERT";           // LIBRA_INSERT(name) on its own line
     public const string Declarations = "LIBRA_DECLARATIONS"; // resource declarations go here (default: top)

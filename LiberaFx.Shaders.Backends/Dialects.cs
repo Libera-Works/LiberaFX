@@ -13,6 +13,8 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
         $"LibraAtomicAdd_{ResourceName(module, resource)}({index},{value})";
     public override string AtomicCompareExchange(ShaderModule module, ShaderResource resource, string index, string compare, string value) =>
         $"LibraAtomicCompareExchange_{ResourceName(module, resource)}({index},{compare},{value})";
+    public override string AtomicOr(ShaderModule module, ShaderResource resource, string index, string value) =>
+        $"LibraAtomicOr_{ResourceName(module, resource)}({index},{value})";
     public override string Discard(ShaderStage stage) => "discard";
     public override string ResourceName(ShaderModule module, ShaderResource resource) => resource.BindingName ?? name(module, resource.Name);
     public override string ConstantName(ShaderModule module, ShaderConstant constant) => name(module, constant.Name);
@@ -62,6 +64,7 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
             var engine = ResourceName(module, resource);
             output.Append($"uint LibraAtomicAdd_{engine}(uint index, uint value) {{ uint original; InterlockedAdd({engine}[index], value, original); return original; }}\n");
             output.Append($"uint LibraAtomicCompareExchange_{engine}(uint index, uint compare, uint value) {{ uint original; InterlockedCompareExchange({engine}[index], compare, value, original); return original; }}\n");
+            output.Append($"uint LibraAtomicOr_{engine}(uint index, uint value) {{ uint original; InterlockedOr({engine}[index], value, original); return original; }}\n");
         }
         return bindings;
     }
@@ -102,7 +105,7 @@ internal sealed class GlslDialect(bool material) : ShaderDialect
         ["bool2"] = "bvec2", ["bool3"] = "bvec3", ["bool4"] = "bvec4",
         ["float3x3"] = "mat3", ["float4x4"] = "mat4",
         ["lerp"] = "mix", ["frac"] = "fract", ["rsqrt"] = "inversesqrt", ["atan2"] = "atan",
-        ["ddx"] = "dFdx", ["ddy"] = "dFdy"
+        ["ddx"] = "dFdx", ["ddy"] = "dFdy", ["DeviceMemoryBarrier"] = "memoryBarrierBuffer"
     };
 
     public override string ResourceName(ShaderModule module, ShaderResource resource) => resource.BindingName ?? "_" + resource.Name;
@@ -125,6 +128,8 @@ internal sealed class GlslDialect(bool material) : ShaderDialect
         $"atomicAdd({ResourceName(module, resource)}[{index}],{value})";
     public override string AtomicCompareExchange(ShaderModule module, ShaderResource resource, string index, string compare, string value) =>
         $"atomicCompSwap({ResourceName(module, resource)}[{index}],{compare},{value})";
+    public override string AtomicOr(ShaderModule module, ShaderResource resource, string index, string value) =>
+        $"atomicOr({ResourceName(module, resource)}[{index}],{value})";
     // A vertex stage still compiles the (unused) pixel functions; discard is only legal in fragment shaders.
     public override string Discard(ShaderStage stage) => stage == ShaderStage.Vertex ? "" : "discard";
     public override string Unroll => "";

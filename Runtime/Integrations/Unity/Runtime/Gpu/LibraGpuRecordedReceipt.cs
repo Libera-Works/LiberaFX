@@ -59,27 +59,27 @@ namespace LiberaFx.Unity
             if (!ReferenceEquals(candidate.receipt, this))
                 throw new InvalidOperationException("Receipt does not belong to this particle generation.");
             const int kernel = 0;
-            shader.SetInt("Capacity", candidate.particles.count);
-            shader.SetInt("SpawnStart", (int)(start == candidate.particles.count ? 0u : start));
-            shader.SetInt("SpawnCount", (int)count);
-            shader.SetInt("ExpectedPasses", unchecked((int)(phase == 0 ? 1u :
+            shader.SetInt("_Capacity", candidate.particles.count);
+            shader.SetInt("_SpawnStart", (int)(start == candidate.particles.count ? 0u : start));
+            shader.SetInt("_SpawnCount", (int)count);
+            shader.SetInt("_ExpectedPasses", unchecked((int)(phase == 0 ? 1u :
                 candidate.executionPasses+(phase==1 && rejectSealForVerification?1u:0u))));
-            shader.SetInt("Bootstrap", source.receipt == null ? 1 : 0);
-            shader.SetInt("SourceSelector", unchecked((int)sourceSelector));
-            shader.SetInt("Phase", (int)phase);
-            shader.SetInts("Scope", unchecked((int)scope), unchecked((int)(scope >> 32)));
-            shader.SetInts("Nonce", unchecked((int)nonce), unchecked((int)(nonce >> 32)));
+            shader.SetInt("_Bootstrap", source.receipt == null ? 1 : 0);
+            shader.SetInt("_SourceSelector", unchecked((int)sourceSelector));
+            shader.SetInt("_Phase", (int)phase);
+            shader.SetInts("_Scope", unchecked((int)scope), unchecked((int)(scope >> 32)));
+            shader.SetInts("_Nonce", unchecked((int)nonce), unchecked((int)(nonce >> 32)));
             ulong parentNonce = source.receipt?.nonce ?? 0;
-            shader.SetInts("SourceNonce", unchecked((int)parentNonce), unchecked((int)(parentNonce >> 32)));
-            shader.SetBuffer(kernel, "SourceParticles", source.particles);
-            shader.SetBuffer(kernel, "CandidateParticles", candidate.particles);
-            shader.SetBuffer(kernel, "SourceIds", source.receipt?.ids ?? emptyIds);
-            shader.SetBuffer(kernel, "SourceReceipt", source.receipt?.state ?? emptyState);
-            shader.SetBuffer(kernel, "ExecutionTrace", candidate.executionTrace);
-            shader.SetBuffer(kernel, "CandidateIds", ids);
-            shader.SetBuffer(kernel, "ExpectedBirths", planned);
-            shader.SetBuffer(kernel, "Receipt", state);
-            shader.SetBuffer(kernel, "FrameSelector", selector);
+            shader.SetInts("_SourceNonce", unchecked((int)parentNonce), unchecked((int)(parentNonce >> 32)));
+            shader.SetBuffer(kernel, "_SourceParticles", source.particles);
+            shader.SetBuffer(kernel, "_CandidateParticles", candidate.particles);
+            shader.SetBuffer(kernel, "_SourceIds", source.receipt?.ids ?? emptyIds);
+            shader.SetBuffer(kernel, "_SourceReceipt", source.receipt?.state ?? emptyState);
+            shader.SetBuffer(kernel, "_ExecutionTrace", candidate.executionTrace);
+            shader.SetBuffer(kernel, "_CandidateIds", ids);
+            shader.SetBuffer(kernel, "_ExpectedBirths", planned);
+            shader.SetBuffer(kernel, "_Receipt", state);
+            shader.SetBuffer(kernel, "_FrameSelector", selector);
             source.MarkSubmitted();
             candidate.MarkSubmitted();
             shader.Dispatch(kernel, 1, 1, 1);

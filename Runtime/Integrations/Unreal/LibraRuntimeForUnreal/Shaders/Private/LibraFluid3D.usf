@@ -31,6 +31,7 @@ float LibraFluid3DCell;
 float LibraFluid3DThreshold;
 uint LibraAtomicAdd_LibraFluid3DCells(uint index, uint value) { uint original; InterlockedAdd(LibraFluid3DCells[index], value, original); return original; }
 uint LibraAtomicCompareExchange_LibraFluid3DCells(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(LibraFluid3DCells[index], compare, value, original); return original; }
+uint LibraAtomicOr_LibraFluid3DCells(uint index, uint value) { uint original; InterlockedOr(LibraFluid3DCells[index], value, original); return original; }
 #include "/LibraGpu/Private/LibraWorldField.ush"
 float4 LibraFluid3DWorldField(uint field, uint selector, float3 effectPosition)
 {

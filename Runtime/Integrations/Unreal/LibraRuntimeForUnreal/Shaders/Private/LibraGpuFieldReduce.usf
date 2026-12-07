@@ -22,6 +22,7 @@ uint LibraGpuFieldReduceSlotCount;
 float LibraGpuFieldReduceCell;
 uint LibraAtomicAdd_LibraGpuFieldReduceCells(uint index, uint value) { uint original; InterlockedAdd(LibraGpuFieldReduceCells[index], value, original); return original; }
 uint LibraAtomicCompareExchange_LibraGpuFieldReduceCells(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(LibraGpuFieldReduceCells[index], compare, value, original); return original; }
+uint LibraAtomicOr_LibraGpuFieldReduceCells(uint index, uint value) { uint original; InterlockedOr(LibraGpuFieldReduceCells[index], value, original); return original; }
 
 
 // Slots start after 4 header words and have 5 words each; a cell probes 16 slots.

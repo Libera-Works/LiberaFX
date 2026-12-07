@@ -23,6 +23,7 @@ internal abstract class ShaderDialect
     public abstract string Count(ShaderModule module, ShaderResource resource);
     public abstract string AtomicAdd(ShaderModule module, ShaderResource resource, string index, string value);
     public abstract string AtomicCompareExchange(ShaderModule module, ShaderResource resource, string index, string compare, string value);
+    public abstract string AtomicOr(ShaderModule module, ShaderResource resource, string index, string value);
     public abstract string Discard(ShaderStage stage);
     public abstract IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage, ShaderKernel? kernel);
     public abstract string Entry(ShaderKernel kernel);
@@ -136,6 +137,16 @@ internal static class ModuleAssembler
             usage.ReadWritable.Add(resource.Name);
             usage.Atomic.Add(resource.Name);
             return dialect.AtomicCompareExchange(module, resource, arguments[1], arguments[2], arguments[3]);
+        });
+        source = PortableSource.ExpandCalls(source, PortableSource.AtomicOr, arguments =>
+        {
+            Require(arguments.Count == 3, PortableSource.AtomicOr, module);
+            var resource = module.Resource(arguments[0]);
+            if (!compute || resource.Kind != ShaderResourceKind.RwBuffer || resource.Type != "uint")
+                throw new InvalidDataException($"Shader module '{module.Id}': {PortableSource.AtomicOr} needs a uint rwBuffer in compute code, not '{resource.Name}'.");
+            usage.ReadWritable.Add(resource.Name);
+            usage.Atomic.Add(resource.Name);
+            return dialect.AtomicOr(module, resource, arguments[1], arguments[2]);
         });
         source = PortableSource.ExpandCalls(source, PortableSource.Transform, arguments =>
         {

@@ -4,6 +4,7 @@
 #include "LibraFxGodotProcedural.h"
 #include "LibraProceduralMaterialShader.h"
 #include "Shaders/LibraParticleSprite.h"
+#include "Shaders/LibraGpuRecordedReceipt.h"
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -65,9 +66,8 @@
 namespace liberafx::godot_adapter {
 namespace gpu_runtime_detail {
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
-constexpr auto recordedReceiptSource =
-#include "Shaders/LgpkRecordedReceipt.glsl.inc"
-;
+// Generated from the shader SDK module GpuRecordedReceipt.
+constexpr auto recordedReceiptSource = liberafx::gpu::shaders::recordedReceipt;
 #endif
 
 using namespace godot;
@@ -904,19 +904,20 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
         // Do not copy it here: ptrw() on a copy could allocate through COW.
         auto& values = receiptPush;
         auto* data = values.ptrw();
-        const auto words = std::array<std::uint32_t, 16>{candidate.capacity, start, count,
+        // The generated push constants (std430): seven words, Scope at 32, Nonce, SourceNonce.
+        const auto words = std::array<std::uint32_t, 14>{candidate.capacity, start, count,
             phase == 0 ? 1u : candidate.executionPasses,
             candidate.emptyReceipt.is_valid() ? 1u : 0u, candidate.recordedSourceSelector, phase, 0u,
             std::uint32_t(candidate.recordedScope), std::uint32_t(candidate.recordedScope >> 32),
             std::uint32_t(candidate.recordedNonce), std::uint32_t(candidate.recordedNonce >> 32),
-            std::uint32_t(candidate.recordedParentNonce), std::uint32_t(candidate.recordedParentNonce >> 32), 0u, 0u};
+            std::uint32_t(candidate.recordedParentNonce), std::uint32_t(candidate.recordedParentNonce >> 32)};
         for (auto index = std::size_t{}; index < words.size(); ++index)
         {
             putWord(data + index * 4, words[index]);
         }
         device->compute_list_bind_compute_pipeline(list, receiptPipeline);
         device->compute_list_bind_uniform_set(list, candidate.receiptUniforms, 0);
-        device->compute_list_set_push_constant(list, values, 64);
+        device->compute_list_set_push_constant(list, values, 56);
         device->compute_list_dispatch(list, 1, 1, 1);
     }
 
@@ -1172,7 +1173,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
             {
                 return imageSetup;
             }
-            if (receiptPush.resize(64) != OK)
+            if (receiptPush.resize(56) != OK)
             {
                 return fail(error, "Could not allocate receipt push constants", Result::InsufficientWork);
             }

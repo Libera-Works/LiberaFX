@@ -262,32 +262,32 @@ class FLibraGpuRecordedReceiptCS : public FGlobalShader
     DECLARE_GLOBAL_SHADER(FLibraGpuRecordedReceiptCS);
     SHADER_USE_PARAMETER_STRUCT(FLibraGpuRecordedReceiptCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<ReceiptParticle>, SourceParticles)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<ReceiptParticle>, CandidateParticles)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, SourceIds)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, SourceReceipt)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, ExecutionTrace)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint2>, CandidateIds)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, ExpectedBirths)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, Receipt)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, FrameSelector)
-        SHADER_PARAMETER(uint32, Capacity)
-        SHADER_PARAMETER(uint32, SpawnStart)
-        SHADER_PARAMETER(uint32, SpawnCount)
-        SHADER_PARAMETER(uint32, ExpectedPasses)
-        SHADER_PARAMETER(uint32, Bootstrap)
-        SHADER_PARAMETER(uint32, SourceSelector)
-        SHADER_PARAMETER(uint32, Phase)
-        SHADER_PARAMETER(FUintVector2, Scope)
-        SHADER_PARAMETER(FUintVector2, Nonce)
-        SHADER_PARAMETER(FUintVector2, SourceNonce)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LibraReceiptParticle>, LibraGpuReceiptSourceParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LibraReceiptParticle>, LibraGpuReceiptCandidateParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LibraGpuReceiptSourceIds)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LibraGpuReceiptSourceReceipt)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LibraGpuReceiptExecutionTrace)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint2>, LibraGpuReceiptCandidateIds)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LibraGpuReceiptExpectedBirths)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LibraGpuReceiptReceipt)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LibraGpuReceiptFrameSelector)
+        SHADER_PARAMETER(uint32, LibraGpuReceiptCapacity)
+        SHADER_PARAMETER(uint32, LibraGpuReceiptSpawnStart)
+        SHADER_PARAMETER(uint32, LibraGpuReceiptSpawnCount)
+        SHADER_PARAMETER(uint32, LibraGpuReceiptExpectedPasses)
+        SHADER_PARAMETER(uint32, LibraGpuReceiptBootstrap)
+        SHADER_PARAMETER(uint32, LibraGpuReceiptSourceSelector)
+        SHADER_PARAMETER(uint32, LibraGpuReceiptPhase)
+        SHADER_PARAMETER(FUintVector2, LibraGpuReceiptScope)
+        SHADER_PARAMETER(FUintVector2, LibraGpuReceiptNonce)
+        SHADER_PARAMETER(FUintVector2, LibraGpuReceiptSourceNonce)
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
         return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
     }
 };
-IMPLEMENT_GLOBAL_SHADER(FLibraGpuRecordedReceiptCS, "/LibraGpu/Private/LibraGpuRecordedReceipt.usf", "MainCS", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraGpuRecordedReceiptCS, "/LibraGpu/Private/LibraGpuRecordedReceipt.usf", "Seal", SF_Compute);
 
 #define LIBRA_FLUID_PARAMETERS \
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LibraFluidRead0) \
@@ -1649,25 +1649,25 @@ struct FLibraGpuState : FLibraGpuPixelMaterial
         const auto recordReceipt = [&](uint32 phase)
         {
             auto parameters = graph.AllocParameters<FLibraGpuRecordedReceiptCS::FParameters>();
-            parameters->SourceParticles = graph.CreateSRV(sourceParticles);
-            parameters->CandidateParticles = graph.CreateSRV(particles);
-            parameters->SourceIds = graph.CreateSRV(sourceIds);
-            parameters->SourceReceipt = graph.CreateSRV(sourceReceipt);
-            parameters->ExecutionTrace = graph.CreateSRV(executionTrace);
-            parameters->CandidateIds = graph.CreateUAV(identityIds);
-            parameters->ExpectedBirths = graph.CreateUAV(expectedBirths);
-            parameters->Receipt = graph.CreateUAV(receipt);
-            parameters->FrameSelector = graph.CreateUAV(frameSelector);
-            parameters->Capacity = Capacity;
-            parameters->SpawnStart = frame.SpawnStart == uint32(Capacity) ? 0u : frame.SpawnStart;
-            parameters->SpawnCount = frame.SpawnCount;
-            parameters->ExpectedPasses = phase == 0 ? 1u : resourceOwner->ExecutionPasses;
-            parameters->Bootstrap = copySource->ParticleReceipt ? 0u : 1u;
-            parameters->SourceSelector = resourceOwner->RecordedSourceSelector;
-            parameters->Phase = phase;
-            parameters->Scope = FUintVector2(uint32(resourceOwner->RecordedScope), uint32(resourceOwner->RecordedScope >> 32));
-            parameters->Nonce = FUintVector2(uint32(resourceOwner->RecordedNonce), uint32(resourceOwner->RecordedNonce >> 32));
-            parameters->SourceNonce = FUintVector2(uint32(copySource->RecordedNonce), uint32(copySource->RecordedNonce >> 32));
+            parameters->LibraGpuReceiptSourceParticles = graph.CreateSRV(sourceParticles);
+            parameters->LibraGpuReceiptCandidateParticles = graph.CreateSRV(particles);
+            parameters->LibraGpuReceiptSourceIds = graph.CreateSRV(sourceIds);
+            parameters->LibraGpuReceiptSourceReceipt = graph.CreateSRV(sourceReceipt);
+            parameters->LibraGpuReceiptExecutionTrace = graph.CreateSRV(executionTrace);
+            parameters->LibraGpuReceiptCandidateIds = graph.CreateUAV(identityIds);
+            parameters->LibraGpuReceiptExpectedBirths = graph.CreateUAV(expectedBirths);
+            parameters->LibraGpuReceiptReceipt = graph.CreateUAV(receipt);
+            parameters->LibraGpuReceiptFrameSelector = graph.CreateUAV(frameSelector);
+            parameters->LibraGpuReceiptCapacity = Capacity;
+            parameters->LibraGpuReceiptSpawnStart = frame.SpawnStart == uint32(Capacity) ? 0u : frame.SpawnStart;
+            parameters->LibraGpuReceiptSpawnCount = frame.SpawnCount;
+            parameters->LibraGpuReceiptExpectedPasses = phase == 0 ? 1u : resourceOwner->ExecutionPasses;
+            parameters->LibraGpuReceiptBootstrap = copySource->ParticleReceipt ? 0u : 1u;
+            parameters->LibraGpuReceiptSourceSelector = resourceOwner->RecordedSourceSelector;
+            parameters->LibraGpuReceiptPhase = phase;
+            parameters->LibraGpuReceiptScope = FUintVector2(uint32(resourceOwner->RecordedScope), uint32(resourceOwner->RecordedScope >> 32));
+            parameters->LibraGpuReceiptNonce = FUintVector2(uint32(resourceOwner->RecordedNonce), uint32(resourceOwner->RecordedNonce >> 32));
+            parameters->LibraGpuReceiptSourceNonce = FUintVector2(uint32(copySource->RecordedNonce), uint32(copySource->RecordedNonce >> 32));
             TShaderMapRef<FLibraGpuRecordedReceiptCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
             FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LibraGpu.RealReceipt.%u", phase),
                 shader, parameters, FIntVector(1, 1, 1));
