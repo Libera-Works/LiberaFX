@@ -42,7 +42,7 @@ public sealed partial class GraphWorkspaceViewModel
             if (IsReadOnly) return false;
             var after = GraphLayers.Ensure(before, layer, out _);
             ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after,
-                layer == GraphLayer.Field ? "Add Field graph" : "Add Topology graph"));
+                layer == GraphLayer.Field ? "Add Field Graph" : "Add Topology Graph"));
         }
         var container = GraphLayers.Find(_rootSnapshot, layer)!;
         var previousKey = CurrentHierarchyKey;
@@ -71,11 +71,11 @@ public sealed partial class GraphWorkspaceViewModel
 
     // Effect-level tags: stored on the Field layer container.
     // World Field (#82 W2): Add Node ▸ Field ▸ ◇ name lists the Fields of this
-    // document's Field graph; an effect may read only those (world-layers.md §5.1).
+    // document's Field Graph; an effect may read only those (world-layers.md §5.1).
     public static readonly GraphNodeKind WorldFieldReadKind = new("CpuParticleWorldField");
 
     public IReadOnlyList<string> WorldFieldNames() =>
-        // Outside the Field graph its container in the root snapshot is current; avoid a full snapshot.
+        // Outside the Field Graph its container in the root snapshot is current; avoid a full snapshot.
         (GraphLayers.Find(IsFieldLayer ? _document.CreateSnapshot() : _document._rootSnapshot, GraphLayer.Field)?.ChildGraph?.Nodes ?? [])
             .Where(node => node.Kind.Value is "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields")
             .Select(node => node.Parameters?.FirstOrDefault(parameter => parameter.Id == "fieldName")?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value
@@ -85,7 +85,7 @@ public sealed partial class GraphWorkspaceViewModel
     public GraphNodeViewModel CreateWorldFieldNode(string name, double? x = null, double? y = null)
     {
         if (!WorldFieldNames().Contains(name, StringComparer.Ordinal))
-            throw new InvalidOperationException($"Field '{name}' is not in this effect's Field graph.");
+            throw new InvalidOperationException($"Field '{name}' is not in this effect's Field Graph.");
         return CreateNodeCore(WorldFieldReadKind, x, y, false,
             [new NodeParameterSnapshot("field", "string", System.Text.Json.JsonSerializer.SerializeToElement(name))]);
     }
@@ -97,7 +97,7 @@ public sealed partial class GraphWorkspaceViewModel
     public GraphNodeViewModel CreateTopologyDrawNode(string name, double? x = null, double? y = null)
     {
         if (!TopologyNames().Contains(name, StringComparer.Ordinal))
-            throw new InvalidOperationException($"Topology '{name}' is not in this effect's Topology graph.");
+            throw new InvalidOperationException($"Topology '{name}' is not in this effect's Topology Graph.");
         return CreateNodeCore(TopologyLayer.DrawKind, x, y, false,
             [new NodeParameterSnapshot(TopologyLayer.DrawParameter, "string", System.Text.Json.JsonSerializer.SerializeToElement(name))]);
     }

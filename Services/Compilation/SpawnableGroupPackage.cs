@@ -94,11 +94,11 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     private static SpawnableGroupPackage CompileCore(GraphSnapshot graph, bool includePreviewSignalKeys,
         IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options)
     {
-        // The Field graph becomes a table every CPU particle world carries (world-layers.md W2);
+        // The Field Graph becomes a table every CPU particle world carries (world-layers.md W2);
         // the layers themselves are not part of the Effect runtime.
         if (options?.WorldFields is null && GraphLayers.Find(graph, GraphLayer.Field) is not null)
             options = (options ?? VfxCompileOptions.Distribution) with { WorldFields = WorldFieldTable.Extract(graph) };
-        // GPU particles reading Fields (W6-1); a read with no Field graph fails here with the Field's name.
+        // GPU particles reading Fields (W6-1); a read with no Field Graph fails here with the Field's name.
         var (gpuBound, gpuTable) = GpuWorldFieldBinding.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
         if (!ReferenceEquals(gpuBound, graph))
         {

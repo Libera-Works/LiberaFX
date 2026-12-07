@@ -7,7 +7,7 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
 
-// #82 W3-1: Ribbon Draw draws a ◆ topology by name; the Topology graph picks
+// #82 W3-1: Ribbon Draw draws a ◆ topology by name; the Topology Graph picks
 // Effect producers by Source name. Engines see the same package as before.
 public static class TopologyLayerTests
 {
@@ -57,7 +57,7 @@ public static class TopologyLayerTests
         Require(ReferenceEquals(TopologyLayer.Lower(GraphLayers.StripLayers(lowered)), GraphLayers.StripLayers(lowered)) ||
                 GraphSnapshot.ContentEquals(TopologyLayer.Lower(GraphLayers.StripLayers(lowered)), GraphLayers.StripLayers(lowered)),
             "Lowering twice (a nested compile) changes nothing.");
-        Reject(() => EffectBinary.Compile(Named(drawName: "Missing")), "not in this effect's Topology graph");
+        Reject(() => EffectBinary.Compile(Named(drawName: "Missing")), "not in this effect's Topology Graph");
         Reject(() => EffectBinary.Compile(Named(sourceName: "Shield")), "has that Source name");
         Reject(() => EffectBinary.Compile(Named(sourceName: "")), "needs a Source name");
         var doubled = Named();
@@ -81,7 +81,7 @@ public static class TopologyLayerTests
         Require(TopologyLayer.Text(migrated.Nodes.Single(node => node.Id == draw.Id), TopologyLayer.DrawParameter) == "Sword" &&
                 TopologyLayer.Text(migrated.Nodes.Single(node => node.Id == list.Id), TopologyLayer.ProducerParameter) == "Sword",
             "The draw names the topology and the producer gets a Source name from its node name.");
-        Require(TopologyLayer.Resolve(migrated).Single() is { Key: "Sword", Value.SourceName: "Sword", Value.Rule: null }, "The Topology graph gets Source → Topology Output.");
+        Require(TopologyLayer.Resolve(migrated).Single() is { Key: "Sword", Value.SourceName: "Sword", Value.Rule: null }, "The Topology Graph gets Source → Topology Output.");
         Require(GraphSnapshot.ContentEquals(TopologyLayer.Migrate(legacy), migrated), "Migration is deterministic (history states agree).");
         Require(ReferenceEquals(TopologyLayer.Migrate(migrated), migrated), "Migrated documents are left alone.");
         Require(EffectBinary.Compile(migrated).AsSpan().SequenceEqual(EffectBinary.Compile(legacy)), "Migrated files compile to the same package.");
@@ -102,7 +102,7 @@ public static class TopologyLayerTests
     {
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         workspace.InitializeFromSnapshot(Named());
-        Require(workspace.TopologyNames().SequenceEqual(["Trail"]), "The workspace lists the Topology graph's names.");
+        Require(workspace.TopologyNames().SequenceEqual(["Trail"]), "The workspace lists the Topology Graph's names.");
         var entry = NodeCatalogViewModel.BuildEntries(workspace, null, null).Single(item => item.Preset?.Kind == NamedNodePreset.Topology);
         Require(entry.Name == "◆ Trail" && entry.KindName == TopologyLayer.DrawKind.Value && entry.CanCreate, "Add Node shows ◆ Trail as a Ribbon Draw.");
         Require(NamedNodePreset.Parse(entry.DragIdentifier[NodeCatalogEntryViewModel.PresetPrefix.Length..]) == entry.Preset, "Drag identifiers round-trip.");
@@ -111,7 +111,7 @@ public static class TopologyLayerTests
             "◆ Trail places a Ribbon Draw of that topology.");
         Require(!created.VisibleInputPorts.Any(port => port.Id == TopologyLayer.DrawPort), "The internal points port is hidden.");
         try { workspace.CreateTopologyDrawNode("Missing"); throw new InvalidOperationException("An unknown topology was placed."); }
-        catch (InvalidOperationException error) when (error.Message.Contains("not in this effect's Topology graph", StringComparison.Ordinal)) { }
+        catch (InvalidOperationException error) when (error.Message.Contains("not in this effect's Topology Graph", StringComparison.Ordinal)) { }
 
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
@@ -121,7 +121,7 @@ public static class TopologyLayerTests
         Require(GraphSnapshot.ContentEquals(loaded.Graph, workspace.CreateSnapshot()), "Save and load keep the topology names.");
     }
 
-    // W3-2: a CPU particle system as the Source, Trail / Chain in the Topology graph.
+    // W3-2: a CPU particle system as the Source, Trail / Chain in the Topology Graph.
     private static GraphSnapshot Particles(GraphNodeSnapshot rule, string sourceName = "Sparks", bool withRule = true)
     {
         var sample = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");

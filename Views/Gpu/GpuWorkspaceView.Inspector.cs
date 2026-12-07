@@ -96,7 +96,7 @@ public partial class GpuWorkspaceView : UserControl
                 }
             };
             NodeInspector.Children.Add(typeCombo);
-            var editDag = Button(LocalizationService.Shared.GetOrDefault("Particle.EditTopologyDag", "Edit Topology DAG"), () =>
+            var editDag = Button(LocalizationService.Shared.GetOrDefault("Particle.EditTopologyDag", "Edit Local Topology"), () =>
                 this.FindAncestorOfType<LiberaFx.Views.Graph.GraphEditorView>()?.OpenTopologyWorkspace(vm.Graph, vm.ContainerId));
             editDag.IsEnabled = !vm.Graph.IsReadOnly;
             NodeInspector.Children.Add(editDag);
@@ -258,7 +258,7 @@ public partial class GpuWorkspaceView : UserControl
             SelectedIndex = Math.Clamp(n.ComponentIndex ?? 0, 0, 3)
         };
         if (n.Op == GpuOp.Component) { NodeInspector.Children.Add(new TextBlock { Text = "Component" }); NodeInspector.Children.Add(component); }
-        // W6-1: World Field reads a Field of the effect's Field graph; the output decides the type.
+        // W6-1: World Field reads a Field of the effect's Field Graph; the output decides the type.
         var worldOutputs = GpuWorldFields.Outputs.OrderBy(pair => pair.Value).Select(pair => pair.Key).ToArray();
         var worldFieldBox = new ComboBox { ItemsSource = vm.Graph.WorldFieldNames(), SelectedItem = n.Resource, IsEnabled = !vm.Graph.IsReadOnly };
         var worldOutputBox = new ComboBox

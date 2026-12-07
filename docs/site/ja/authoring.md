@@ -16,7 +16,7 @@ title: グラフ制作ガイド
 
 </details>
 
-## 値とシグナルを接続する
+## 値と Signal を接続する
 
 **Parameter** ピンは Float、Vector3、Color、Matrix などの型付きデータを渡します。
 **Signal** ピンは数値ではなく実行イベントを渡します。型の合うピンを接続し、

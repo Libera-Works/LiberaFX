@@ -6,7 +6,7 @@ title: 残像サンプルを読む
 
 `Assets/Samples/AfterimageGate.lfxproj` を開き、紫のリングと、少し遅れて現れる水色の残像をたどります。
 **Sequence・Delay・Spawnable Group・Time・Life Time**の役割を学ぶサンプルです。
-粒子の編集が初めてなら、先に[最初の噴水](first-fountain.md)を試してください。
+パーティクルの編集が初めてなら、先に[最初の噴水](first-fountain.md)を試してください。
 
 グラフを読むだけなら、エンジンは不要です。素材参照はUnreal向けなので、下の描画手順ではUnrealの専用プレビューを使います。
 

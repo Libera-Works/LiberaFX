@@ -7,7 +7,7 @@ title: LIBERA FX ドキュメント
 <div class="doc-hero" markdown="1">
 
 **LIBERA FX とは？**  
-LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエンジン非依存のノードベース VFX 制作ツールです。パーティクル、2D 流体、プロシージャルメッシュ／マテリアル、マルチパス・リボントポロジーをひとつのグラフエディターで組み、各エンジンのライブプレビューで確認してゲーム用パッケージへ書き出せます。
+LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエンジン非依存のノードベース VFX 制作ツールです。パーティクル、2D 流体、プロシージャルメッシュ／マテリアル、マルチパス・リボン Topology をひとつのグラフエディターで組み、各エンジンのライブプレビューで確認してゲーム用パッケージへ書き出せます。
 
 [![グラフ・インスペクター・アウトライナー・再生コントロールを表示した LIBERA FX の制作画面](../images/editor/workspace.png)](../images/editor/workspace.png)
 
@@ -55,7 +55,7 @@ LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエン
 [CPU パーティクル](cpu-particles.md)
 {: .doc-card-title}
 
-Emission・Spawn・Update・Topology・Draw を使い、シグナル制御込みで粒子を作ります。
+Emission・Spawn・Update・Topology・Draw を使い、Signal 制御込みでパーティクルを作ります。
 {: .doc-card-desc}
 
 </div>
@@ -88,7 +88,7 @@ Field とつながる立体の煙・炎・格子の水（Unreal）。
 </div>
 <div class="doc-card" markdown="1">
 
-[トポロジー・リボン](particle-topology.md)
+[Topology ・リボン](particle-topology.md)
 {: .doc-card-title}
 
 Chain・Trail・Spatial・Shortest Path・Neighbor Propagation を DAG で組みます。
@@ -109,7 +109,7 @@ CPU / GPU / Fluid2D で横断利用できる空間フォース・ターゲット
 [プロシージャル素材](procedural-resources.md)
 {: .doc-card-title}
 
-グラフ内でメッシュ・テクスチャー・マテリアルをプロシージャル生成します。
+グラフ内でメッシュ・テクスチャ・マテリアルをプロシージャル生成します。
 {: .doc-card-desc}
 
 </div>
@@ -118,7 +118,7 @@ CPU / GPU / Fluid2D で横断利用できる空間フォース・ターゲット
 [パーティクルのアニメーション](sprite-animation.md)
 {: .doc-card-title}
 
-連番スプライト・パーツ合成・F-Curve タイムラインで粒子を動かします。
+連番スプライト・パーツ合成・F-Curve タイムラインでパーティクルを動かします。
 {: .doc-card-desc}
 
 </div>
@@ -168,7 +168,7 @@ Signal・Spawnable・Group の基本と [残像サンプル](afterimage-gate.md)
 [用語集](glossary.md)
 {: .doc-card-title}
 
-グラフ・トポロジー・GPU・ランタイム用語の解説。
+グラフ・ Topology ・GPU・ランタイム用語の解説。
 {: .doc-card-desc}
 
 </div>

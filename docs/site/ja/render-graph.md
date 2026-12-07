@@ -2,7 +2,7 @@
 title: Render Graph
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [トポロジー・リボン](particle-topology.md)
+[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [Topology ・リボン](particle-topology.md)
 
 # Render Graph
 
@@ -57,7 +57,7 @@ Signal を持つノード、Game I/O、ライフサイクルノード、パー�
 * **カメラに向くビルボード** — 既定グラフです。
 * **固定方向を向く** — Right/Up を未接続のままにするか、定数をつなぎます。
 * **速度方向に伸びる筋** — 正規化した Velocity を Up に、Up とビューの Forward 軸の外積を Right につなぎます。
-* **粒子ごとの色のフェード** — Color に Normalized Age のカーブを掛けます。
+* **パーティクルごとの色のフェード** — Color に Normalized Age のカーブを掛けます。
 
 ## GPU パーティクル
 
@@ -96,5 +96,5 @@ Unreal では、Render Graph の Sprite はビューごとに作るダイナミ�
 マテリアルの詳しい契約は Unreal の `USAGE.txt` を参照してください。
 
 拡張: 今後追加するレンダラーは独自の Render Output 契約を宣言するだけで、
-編集可能な Render Graph が自動的に使えます。トポロジーやフィールドの読み取りは、
+編集可能な Render Graph が自動的に使えます。Topology やフィールドの読み取りは、
 コンテキストノードとして追加する予定です。

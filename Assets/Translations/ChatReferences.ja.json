@@ -6,5 +6,5 @@
   "Chat.SelectionChanged": "対象のグラフまたはノードが変わりました。選択し直してから送信してください。",
   "Chat.JumpToNode": "グラフのノードへ移動",
   "Chat.NodeNavigated": "参照先のノードへ移動しました。次のメッセージは新しいグラフの文脈で開始します。",
-  "Chat.NodeUnavailable": "参照先のドキュメント・グループ・ノードが閉じられたか、削除済み、または利用できません。"
+  "Chat.NodeUnavailable": "参照先のドキュメント・ Group ・ノードが閉じられたか、削除済み、または利用できません。"
 }

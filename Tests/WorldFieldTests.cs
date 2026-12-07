@@ -19,7 +19,7 @@ internal static class WorldFieldTests
             !Definition("CpuParticleWorldField").IsInternalRuntime, "World Field is an author node lowered to hidden runtime reads.");
         Require(Definition("WorldFieldCollectParticles").Layers.SequenceEqual(["field"]) &&
             !GraphLayers.Allows(Definition("WorldFieldPublishAttractor"), GraphLayer.Effect) &&
-            !GraphLayers.Allows(Definition("CpuParticleWorldField"), GraphLayer.Field), "Field nodes live only in the Field graph.");
+            !GraphLayers.Allows(Definition("CpuParticleWorldField"), GraphLayer.Field), "Field nodes live only in the Field Graph.");
 
         var crystal = Crystal();
         var aura = Aura();
@@ -31,14 +31,14 @@ internal static class WorldFieldTests
         Require(BitConverter.ToUInt32(crystalPackage.CpuPrograms.AsSpan(0, 4)) == 6 && BitConverter.ToUInt32(auraPackage.CpuPrograms.AsSpan(0, 4)) == 6,
             "Effects with Fields or tags carry CPU package v6.");
 
-        // Zero cost when unused: no Field graph and no tags keep the old payload.
+        // Zero cost when unused: no Field Graph and no tags keep the old payload.
         var plain = GraphLayers.StripLayers(crystal);
         plain = plain with { Nodes = plain.Nodes.Select(node => node with { Parameters = GraphLayers.WithTags(node.Parameters, []) }).ToArray() };
         plain = ReplaceFieldRead(plain, null);
         Require(BitConverter.ToUInt32(SpawnableGroupPackage.Compile(plain).CpuPrograms.AsSpan(0, 4)) < 5, "Effects without Fields keep the earlier CPU payload.");
 
-        Expect(() => SpawnableGroupPackage.Compile(ReplaceFieldRead(crystal, "Missing")), "not in this effect's Field graph");
-        Expect(() => SpawnableGroupPackage.Compile(ReplaceFieldRead(GraphLayers.StripLayers(crystal), "Ki")), "Field graph is empty");
+        Expect(() => SpawnableGroupPackage.Compile(ReplaceFieldRead(crystal, "Missing")), "not in this effect's Field Graph");
+        Expect(() => SpawnableGroupPackage.Compile(ReplaceFieldRead(GraphLayers.StripLayers(crystal), "Ki")), "Field Graph is empty");
         Expect(() => WorldFieldTable.Extract(WithField(crystal, Field("WorldFieldCollectParticles", "Untagged", []))), "choose at least one tag");
         Expect(() => WorldFieldTable.Extract(WithField(crystal, Field("WorldFieldCollectParticles", "Ki", ["Ki"]))), "unique");
         GpuReads();
@@ -150,7 +150,7 @@ internal static class WorldFieldTests
     }
 
     // W4: the AkiraField sample. Its Field "Swallowed" remembers the debris that came within 2.5 of
-    // the center; the Topology graph draws Radial tethers from the center to what it holds.
+    // the center; the Topology Graph draws Radial tethers from the center to what it holds.
     private static void Akira()
     {
         var graph = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");
@@ -247,7 +247,7 @@ internal static class WorldFieldTests
         finally { NativeLibrary.Free(library); }
     }
 
-    // Add Node ▸ Field ▸ ◇ name lists exactly the Fields of the document's Field graph.
+    // Add Node ▸ Field ▸ ◇ name lists exactly the Fields of the document's Field Graph.
     // Unreal acceptance (Libra.Runtime.WorldField): the Crystal and Aura
     // packages plus their CPU system ids, one "name lfxp-file system-guid" per line.
     public static void WriteFixtures(string directory)
@@ -312,18 +312,18 @@ internal static class WorldFieldTests
     {
         var graph = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
         graph.InitializeFromSnapshot(document);
-        Require(graph.WorldFieldNames().SequenceEqual(["Ki", "Pull"]), "The workspace lists the Field graph's names: " + string.Join(", ", graph.WorldFieldNames()));
+        Require(graph.WorldFieldNames().SequenceEqual(["Ki", "Pull"]), "The workspace lists the Field Graph's names: " + string.Join(", ", graph.WorldFieldNames()));
         var entries = LiberaFx.ViewModels.Graph.NodeCatalogViewModel.BuildEntries(graph, null, null)
             .Where(entry => entry.Preset?.Kind == LiberaFx.ViewModels.Graph.NamedNodePreset.Field).ToArray();
         Require(entries.Select(entry => entry.Name).SequenceEqual(["◇ Ki", "◇ Pull"]) && entries.All(entry => !entry.CanCreate),
             "Add Node shows ◇ entries per Field, unavailable outside a CPU stage.");
         try { graph.CreateWorldFieldNode("Missing"); throw new InvalidOperationException("An unknown Field was placed."); }
-        catch (InvalidOperationException error) when (error.Message.Contains("not in this effect's Field graph", StringComparison.Ordinal)) { }
+        catch (InvalidOperationException error) when (error.Message.Contains("not in this effect's Field Graph", StringComparison.Ordinal)) { }
     }
 
     private static bool Near(double value, double expected) => Math.Abs(value - expected) < 1e-9;
 
-    // W6-1: GPU particles read Fields of the effect's Field graph like the CPU World Field node.
+    // W6-1: GPU particles read Fields of the effect's Field Graph like the CPU World Field node.
     private static void GpuReads()
     {
         var kernel = GpuDsl.Compile("@Velocity = worldField(\"Pull:force\", @Position);", "update", KernelStage.Update);
@@ -347,9 +347,9 @@ internal static class WorldFieldTests
             !GpuBackendCapabilities.Unity.Opcodes.Contains(GpuInstructionOpcode.WorldField), "World Field runs on Unreal first.");
         Require(GpuCompiler.Validate(gpu with { WorldFields = ["Pull"] }).Any(d => d.Code == "WorldFieldReference"),
             "A read of a Field outside the table is rejected.");
-        Expect(() => SpawnableGroupPackage.Compile(WithGpuReader(GraphLayers.StripLayers(Crystal()))), "Field graph is empty");
+        Expect(() => SpawnableGroupPackage.Compile(WithGpuReader(GraphLayers.StripLayers(Crystal()))), "Field Graph is empty");
 
-        // The GPU workspace adds a World Field node on the first Field of the Field graph.
+        // The GPU workspace adds a World Field node on the first Field of the Field Graph.
         var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
         workspace.InitializeFromSnapshot(graph);
         var gpuNode = graph.Nodes.Single(node => node.KindDomain == "GpuParticle");

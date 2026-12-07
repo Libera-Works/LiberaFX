@@ -4,7 +4,7 @@
   "Vcs.LeftFile": "左のファイル（変更前）",
   "Vcs.RightFile": "右のファイル（変更後）",
   "Vcs.BrowseFile": "参照…",
-  "Vcs.GraphFiles": "LIBERA FX プロジェクト／グループ",
+  "Vcs.GraphFiles": "LIBERA FX プロジェクト／Group",
   "Vcs.FileCompareHint": "比較するローカルの .lfxproj または .lfxgroup ファイルを2つ選択してください。ファイルは変更されません。",
   "Vcs.FileComparing": "グラフファイルを読み込んでいます…",
   "Vcs.NoGraphChanges": "グラフの差分はありません。",

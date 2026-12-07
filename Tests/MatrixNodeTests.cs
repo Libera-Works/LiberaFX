@@ -202,14 +202,14 @@ internal static class MatrixNodeTests
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 var expectedDelta = nodeLanguage == "ja" ? "差分行列" : "Delta Matrix";
-                var expectedLegacy = nodeLanguage == "ja" ? "エミッター差分行 0（旧）" : "Emitter Delta Row 0 (Legacy)";
+                var expectedLegacy = nodeLanguage == "ja" ? "Emitter 差分行 0（旧）" : "Emitter Delta Row 0 (Legacy)";
                 Require(emitter.OutputPorts.Single(port => port.Id == "deltaMatrix").Name == expectedDelta &&
                         view.GetVisualDescendants().OfType<TextBlock>().Any(block =>
                             block.IsEffectivelyVisible && block.Text == expectedDelta) &&
                         legacy.DisplayName == expectedLegacy &&
                         legacyView.GetVisualDescendants().OfType<TextBlock>().Any(block =>
                             block.IsEffectivelyVisible && block.Text == expectedLegacy) &&
-                        legacy.HeaderHelp.Contains(uiLanguage == "ja" ? "エミッター入力 → 差分行列" : "Emitter Input → Delta Matrix",
+                        legacy.HeaderHelp.Contains(uiLanguage == "ja" ? "Emitter 入力 → 差分行列" : "Emitter Input → Delta Matrix",
                             StringComparison.Ordinal),
                     "The rendered Matrix output and legacy guidance must follow their respective language settings.");
 

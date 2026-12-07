@@ -12,7 +12,7 @@
   "Profiler.CategoryNodes": "ノード",
   "Profiler.CategoryEvaluate": "評価処理",
   "Profiler.CategorySchedule": "スケジューリング",
-  "Profiler.CategorySignals": "シグナル",
+  "Profiler.CategorySignals": "Signal",
   "Profiler.CategoryAccessors": "アクセサー",
   "Profiler.CategoryOther": "その他 / 描画",
   "Profiler.SampleTip": "スナップショット {0} | 受信 +{1} 秒 | 排他処理時間 {2} ms",

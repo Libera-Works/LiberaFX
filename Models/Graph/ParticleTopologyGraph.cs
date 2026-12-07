@@ -202,9 +202,9 @@ public sealed record ParticleTopologyGraph(int Version, IReadOnlyList<ParticleTo
             if (!byId.TryAdd(node.TopologyId, i))
                 throw new InvalidDataException($"Duplicate TopologyId '{node.TopologyId:D}' in topology graph.");
             if (!double.IsFinite(node.X) || !double.IsFinite(node.Y))
-                throw new InvalidDataException("Topology graph node coordinates must be finite.");
+                throw new InvalidDataException("Topology Graph node coordinates must be finite.");
             if (node.ParentTopologyIds is null)
-                throw new InvalidDataException("Topology graph node ParentTopologyIds cannot be null.");
+                throw new InvalidDataException("Topology Graph node ParentTopologyIds cannot be null.");
             if (node.FilterSettings is { } filter)
                 ParticleTopologyFilterSettings.Validate(filter);
         }

@@ -46,7 +46,7 @@ Libra System（ワールドに 1 つ。ネイティブ。エンジンはグル�
  └─ フレーム開始時の状態（スナップショット）
         ↑ 公開 / 収集
  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
- │ Field Graph  │ │Topology Graph│ │ Effect Graph │   ← 1 つの .librafx の中
+ │ Field Graph  │ │Topology Graph│ │ Effect Graph │   ← 1 つの .lfxproj の中
  └──────────────┘ └──────────────┘ └──────────────┘
 ```
 

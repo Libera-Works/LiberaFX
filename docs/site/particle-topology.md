@@ -6,7 +6,7 @@ title: Particle Topology & Ribbons
 
 # Particle Topology & Ribbons
 
-**Particle Topology** defines how particles are connected into lines, trails, networks, or ribbons. Instead of forcing every particle to render only as an isolated billboard, you can build a **Topology DAG** inside a `CPU Particle` (or `GPU Particle`) container and bind any topology node to one or more **Ribbon** or **Sprite** renderers.
+**Particle Topology** defines how particles are connected into lines, trails, networks, or ribbons. Instead of forcing every particle to render only as an isolated billboard, you can build a **Local Topology** inside a `CPU Particle` (or `GPU Particle`) container and bind any topology node to one or more **Ribbon** or **Sprite** renderers.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -16,9 +16,9 @@ title: Particle Topology & Ribbons
 
 </details>
 
-## Authoring with Topology DAG
+## Authoring with Local Topology
 
-1. Inside **CPU Particle Flow**, click **Edit Topology DAG** on the **Topology** card (or add a **Ribbon** renderer via **+ Add Renderer**).
+1. Inside **CPU Particle Flow**, click **Edit Local Topology** on the **Topology** card (or add a **Ribbon** renderer via **+ Add Renderer**).
 2. Add topology nodes (`Chain`, `Trail`, `Spatial`, `ShortestPath`, `NeighborPropagation`, `Filter`, `Merge`) and wire bottom output pins (`●`) to top input pins (`○`) to form a directed acyclic graph (DAG).
 3. Select a **Ribbon** renderer card in the Flow view and choose which Topology node drives it in the Inspector.
 4. Click empty space in the Flow view to inspect the container's overall parameters, or click a Topology/Renderer card to inspect only that card's settings.

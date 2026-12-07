@@ -4,9 +4,9 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Compilation;
 
-// World Field (#82, world-layers.md W2): the Field graph of one document,
+// World Field (#82, world-layers.md W2): the Field Graph of one document,
 // reduced to the table every CPU particle world of the effect carries. Each
-// row is one named Field; World Field nodes in the Effect graph refer to a row
+// row is one named Field; World Field nodes in the Effect Graph refer to a row
 // by name and lower to its index.
 public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, CollectFields = 3 }
 
@@ -38,8 +38,8 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
         for (var index = 0; index < Fields.Count; ++index)
             if (string.Equals(Fields[index].Name, name, StringComparison.Ordinal)) return index;
         throw new InvalidDataException(Fields.Count == 0
-            ? $"World Field '{node}' reads Field '{name}', but this effect's Field graph is empty. Add the Field in the Field graph first."
-            : $"World Field '{node}' reads Field '{name}', which is not in this effect's Field graph (has: {string.Join(", ", Fields.Select(field => field.Name))}).");
+            ? $"World Field '{node}' reads Field '{name}', but this effect's Field Graph is empty. Add the Field in the Field Graph first."
+            : $"World Field '{node}' reads Field '{name}', which is not in this effect's Field Graph (has: {string.Join(", ", Fields.Select(field => field.Name))}).");
     }
 
     public static WorldFieldTable Extract(GraphSnapshot root)

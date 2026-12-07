@@ -8,7 +8,7 @@ title: 標準ノード図鑑
 
 ピン・型・既定値の意味は[グラフの用語](glossary.md#graphs)を参照してください。
 
-**新規作成時に置かれるシグナルは [開始時（On Start）](#node-onstart) です。** 削除してもノード一覧から再作成できます。Spawnable Group の分類にありますが、エフェクトのルートでも使います。通常の [シグナル（Signal）](#node-signal) とは別のノードです。
+**新規作成時に置かれる Signal は [開始時（On Start）](#node-onstart) です。** 削除してもノード一覧から再作成できます。Spawnable Group の分類にありますが、エフェクトのルートでも使います。通常の [Signal](#node-signal) とは別のノードです。
 
 追加された10種類の演算と使用例は[スカラー演算の使い方](scalar-math-nodes.md)を参照してください。更新後のランタイム・SDK が必要です。
 
@@ -19,7 +19,7 @@ title: 標準ノード図鑑
 標準ノードの 311 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
-  - [シグナルノード (2)](#family-15)
+  - [Signal ノード (2)](#family-15)
   - [ライフサイクル (15)](#family-7)
   - [Spawnable Group (17)](#family-16)
     - [インスタンスのイベントと経過時間 (3)](#family-16-scope)
@@ -52,7 +52,7 @@ title: 標準ノード図鑑
 - [描画とパーティクル](#category-visuals)
   - [描画 (8)](#family-14)
   - [リボン (2)](#family-group-ribbon)
-  - [エミッター (15)](#family-group-emitters)
+  - [Emitter (15)](#family-group-emitters)
   - [CPU パーティクル (56)](#family-group-cpu-particles)
   - [GPU (3)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
@@ -68,7 +68,7 @@ title: 標準ノード図鑑
 ## 実行フローと寿命
 
 <span id="family-15"></span>
-### シグナルノード
+### Signal ノード
 
 <span id="node-sequence"></span>
 #### シーケンス
@@ -81,9 +81,9 @@ title: 標準ノード図鑑
   - 出力数 `outputs` (`int`): `2`
 
 <span id="node-signal"></span>
-#### シグナル
+#### Signal
 
-`Signal` — グラフとタイムラインで使うシグナルの入口を作ります。
+`Signal` — グラフとタイムラインで使う Signal の入口を作ります。
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** 定義上の既定ピン: `Signal`
@@ -255,7 +255,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputbool"></span>
 ##### Spawn入力（真偽値）
 
-`SpawnInputBool` — このスポーン可能グループに入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+`SpawnInputBool` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Bool`
@@ -266,7 +266,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputcolor"></span>
 ##### スポーン入力（Color）
 
-`SpawnInputColor` — このスポーン可能グループに入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+`SpawnInputColor` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Color`
@@ -277,7 +277,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputfloat"></span>
 ##### スポーン入力（Float）
 
-`SpawnInputFloat` — このスポーン可能グループに入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+`SpawnInputFloat` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
@@ -288,7 +288,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputsignal"></span>
 ##### スポーン入力（Signal）
 
-`SpawnInputSignal` — スポーン可能グループにローカルSignal入力を追加します。Signalは現在稼働中の全子インスタンスへ配信されます。Spawnは新しいインスタンスを生成し、Destroyは発生元ごとのライフサイクルイベントとして扱います。
+`SpawnInputSignal` — Spawnable Group にローカルSignal入力を追加します。Signalは現在稼働中の全子インスタンスへ配信されます。Spawnは新しいインスタンスを生成し、Destroyは発生元ごとのライフサイクルイベントとして扱います。
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** Then `then`: `Signal`
@@ -296,7 +296,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputvector2"></span>
 ##### スポーン入力（Vector2）
 
-`SpawnInputVector2` — このスポーン可能グループに入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+`SpawnInputVector2` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX2`
@@ -307,7 +307,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputvector3"></span>
 ##### スポーン入力（Vector3）
 
-`SpawnInputVector3` — このスポーン可能グループに入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+`SpawnInputVector3` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX3`
@@ -318,7 +318,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputvector4"></span>
 ##### スポーン入力（Vector4）
 
-`SpawnInputVector4` — このスポーン可能グループに入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+`SpawnInputVector4` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX4`
@@ -330,7 +330,7 @@ title: 標準ノード図鑑
 #### Spawnable の出力
 
 <span id="node-spawnoutputbool"></span>
-##### グループ出力（真偽値）
+##### Group 出力（真偽値）
 
 `SpawnOutputBool` — Spawnable テンプレートの境界に値の出力を作ります。
 
@@ -340,7 +340,7 @@ title: 標準ノード図鑑
   - Value `value` (`bool`): `false`
 
 <span id="node-spawnoutputcolor"></span>
-##### グループ出力 (Color)
+##### Group 出力 (Color)
 
 `SpawnOutputColor` — Spawnable テンプレートの境界に値の出力を作ります。
 
@@ -350,7 +350,7 @@ title: 標準ノード図鑑
   - Value `value` (`color`): `[1, 1, 1, 1]`
 
 <span id="node-spawnoutputfloat"></span>
-##### グループ出力 (Float)
+##### Group 出力 (Float)
 
 `SpawnOutputFloat` — Spawnable テンプレートの境界に値の出力を作ります。
 
@@ -360,7 +360,7 @@ title: 標準ノード図鑑
   - Value `value` (`float`): `0`
 
 <span id="node-spawnoutputsignal"></span>
-##### グループ出力（Signal）
+##### Group 出力（Signal）
 
 `SpawnOutputSignal` — このノードに到達したインスタンスごとにローカルSignalイベントを発火します。ホストは発生元インスタンスを保ったまま親へルーティングします。自然終了のDestroy出力とは別です。
 
@@ -368,7 +368,7 @@ title: 標準ノード図鑑
 - **出力:** なし
 
 <span id="node-spawnoutputvector2"></span>
-##### グループ出力 (Vector2)
+##### Group 出力 (Vector2)
 
 `SpawnOutputVector2` — Spawnable テンプレートの境界に値の出力を作ります。
 
@@ -378,7 +378,7 @@ title: 標準ノード図鑑
   - Value `value` (`vector2`): `[0, 0]`
 
 <span id="node-spawnoutputvector3"></span>
-##### グループ出力 (Vector3)
+##### Group 出力 (Vector3)
 
 `SpawnOutputVector3` — Spawnable テンプレートの境界に値の出力を作ります。
 
@@ -388,7 +388,7 @@ title: 標準ノード図鑑
   - Value `value` (`vector3`): `[0, 0, 0]`
 
 <span id="node-spawnoutputvector4"></span>
-##### グループ出力 (Vector4)
+##### Group 出力 (Vector4)
 
 `SpawnOutputVector4` — Spawnable テンプレートの境界に値の出力を作ります。
 
@@ -482,7 +482,7 @@ title: 標準ノード図鑑
 <span id="node-emittercontext"></span>
 #### Emitter Context
 
-`EmitterContext` — CPU／GPUのEmission内で使います。Matrixは粒子側へ渡す行列のスナップショットです。前回行列と前回時刻は、直前に完了したシミュレーション更新の値です。初回の時間差は0です。Resetで両方の履歴を初期化します。同じEmitter内のContextノードは履歴を共有します。
+`EmitterContext` — CPU／GPUのEmission内で使います。Matrixはパーティクル側へ渡す行列のスナップショットです。前回行列と前回時刻は、直前に完了したシミュレーション更新の値です。初回の時間差は0です。Resetで両方の履歴を初期化します。同じEmitter内のContextノードは履歴を共有します。
 
 - **入力:** Reset history `reset`: `Signal`
 - **出力:** Matrix `matrix`: `Matrix`, Previous matrix `previousMatrix`: `Matrix`, Time `time`: `Float`, Previous time `previousTime`: `Float`, Delta time `deltaTime`: `Float`, Has previous `hasPrevious`: `Bool`
@@ -498,7 +498,7 @@ title: 標準ノード図鑑
 <span id="node-previousvalue"></span>
 #### Previous Value
 
-`PreviousValue` — シミュレーション時刻ごとに値を記録します。初回は前回値＝現在値、Has previousはfalseです。次の更新から、前回完了した更新の値を返します。Resetで現在の入力値を記録し直します。状態はグラフのインスタンスごとに独立します。循環接続には対応しません。ホストグラフ用で、GPUの粒子ごとの履歴ではありません。
+`PreviousValue` — シミュレーション時刻ごとに値を記録します。初回は前回値＝現在値、Has previousはfalseです。次の更新から、前回完了した更新の値を返します。Resetで現在の入力値を記録し直します。状態はグラフのインスタンスごとに独立します。循環接続には対応しません。ホストグラフ用で、GPUのパーティクルごとの履歴ではありません。
 
 - **入力:** Value `value`: `Float`, Reset `reset`: `Signal`
 - **出力:** Previous `value`: `Float`, Current snapshot `current`: `Float`, Has previous `hasPrevious`: `Bool`
@@ -1974,7 +1974,7 @@ title: 標準ノード図鑑
 ### グラフノード
 
 <span id="node-graphgroup"></span>
-#### グラフグループ
+#### Graph Group
 
 `GraphGroup` — グラフをまとめ、入出力の境界を公開します。
 
@@ -1982,7 +1982,7 @@ title: 標準ノード図鑑
 - **出力:** 定義上の既定ピン: `Float`
 
 <span id="node-spawnablegroup"></span>
-#### スポーン可能グループ
+#### Spawnable Group
 
 `SpawnableGroup` — ダブルクリックして生成されるインスタンスを編集します。Then は Spawn 時に即座に発火し、Destroy は自然終了時のみ発火します。
 
@@ -1993,7 +1993,7 @@ title: 標準ノード図鑑
 ### Group の入出力
 
 <span id="node-groupinputbool"></span>
-#### グループ入力（真偽値）
+#### Group 入力（真偽値）
 
 `GroupInputBool` — 所属する Groupの境界に値の入力を作ります。
 
@@ -2003,7 +2003,7 @@ title: 標準ノード図鑑
   - Default `value` (`bool`): `false`
 
 <span id="node-groupinputcolor"></span>
-#### グループ入力 (Color)
+#### Group 入力 (Color)
 
 `GroupInputColor` — 所属する Groupの境界に値の入力を作ります。
 
@@ -2013,7 +2013,7 @@ title: 標準ノード図鑑
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
 <span id="node-groupinputfloat"></span>
-#### グループ入力 (Float)
+#### Group 入力 (Float)
 
 `GroupInputFloat` — 所属する Groupの境界に値の入力を作ります。
 
@@ -2023,7 +2023,7 @@ title: 標準ノード図鑑
   - Default `value` (`float`): `0`
 
 <span id="node-groupinputint32"></span>
-#### グループ入力 (Int32)
+#### Group 入力 (Int32)
 
 `GroupInputInt32` — 所属する Groupの境界に値の入力を作ります。
 
@@ -2033,7 +2033,7 @@ title: 標準ノード図鑑
   - Default `value` (`int`): `0`
 
 <span id="node-groupinputmatrix"></span>
-#### グループ入力 (Matrix)
+#### Group 入力 (Matrix)
 
 `GroupInputMatrix` — 所属する Groupの境界に値の入力を作ります。
 
@@ -2041,15 +2041,15 @@ title: 標準ノード図鑑
 - **出力:** 定義上の既定ピン: `Matrix`
 
 <span id="node-groupinputsignal"></span>
-#### グループ入力 (Signal)
+#### Group 入力 (Signal)
 
-`GroupInputSignal` — 所属する Groupの境界にシグナルの入力を作ります。
+`GroupInputSignal` — 所属する Groupの境界に Signal の入力を作ります。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Signal`
 
 <span id="node-groupinputvector2"></span>
-#### グループ入力 (Vector2)
+#### Group 入力 (Vector2)
 
 `GroupInputVector2` — 所属する Groupの境界に値の入力を作ります。
 
@@ -2059,7 +2059,7 @@ title: 標準ノード図鑑
   - Default `value` (`vector2`): `[0, 0]`
 
 <span id="node-groupinputvector3"></span>
-#### グループ入力 (Vector3)
+#### Group 入力 (Vector3)
 
 `GroupInputVector3` — 所属する Groupの境界に値の入力を作ります。
 
@@ -2069,7 +2069,7 @@ title: 標準ノード図鑑
   - Default `value` (`vector3`): `[0, 0, 0]`
 
 <span id="node-groupinputvector4"></span>
-#### グループ入力 (Vector4)
+#### Group 入力 (Vector4)
 
 `GroupInputVector4` — 所属する Groupの境界に値の入力を作ります。
 
@@ -2079,7 +2079,7 @@ title: 標準ノード図鑑
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-groupoutputbool"></span>
-#### グループ出力（真偽値）
+#### Group 出力（真偽値）
 
 `GroupOutputBool` — 所属する Groupの境界に値の出力を作ります。
 
@@ -2089,7 +2089,7 @@ title: 標準ノード図鑑
   - Default `value` (`bool`): `false`
 
 <span id="node-groupoutputcolor"></span>
-#### グループ出力 (Color)
+#### Group 出力 (Color)
 
 `GroupOutputColor` — 所属する Groupの境界に値の出力を作ります。
 
@@ -2099,7 +2099,7 @@ title: 標準ノード図鑑
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
 <span id="node-groupoutputfloat"></span>
-#### グループ出力 (Float)
+#### Group 出力 (Float)
 
 `GroupOutputFloat` — 所属する Groupの境界に値の出力を作ります。
 
@@ -2109,7 +2109,7 @@ title: 標準ノード図鑑
   - Default `value` (`float`): `0`
 
 <span id="node-groupoutputint32"></span>
-#### グループ出力 (Int32)
+#### Group 出力 (Int32)
 
 `GroupOutputInt32` — 所属する Groupの境界に値の出力を作ります。
 
@@ -2119,7 +2119,7 @@ title: 標準ノード図鑑
   - Default `value` (`int`): `0`
 
 <span id="node-groupoutputmatrix"></span>
-#### グループ出力 (Matrix)
+#### Group 出力 (Matrix)
 
 `GroupOutputMatrix` — 所属する Groupの境界に値の出力を作ります。
 
@@ -2127,15 +2127,15 @@ title: 標準ノード図鑑
 - **出力:** なし
 
 <span id="node-groupoutputsignal"></span>
-#### グループ出力 (Signal)
+#### Group 出力 (Signal)
 
-`GroupOutputSignal` — 所属する Groupの境界にシグナルの出力を作ります。
+`GroupOutputSignal` — 所属する Groupの境界に Signal の出力を作ります。
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** なし
 
 <span id="node-groupoutputvector2"></span>
-#### グループ出力 (Vector2)
+#### Group 出力 (Vector2)
 
 `GroupOutputVector2` — 所属する Groupの境界に値の出力を作ります。
 
@@ -2145,7 +2145,7 @@ title: 標準ノード図鑑
   - Default `value` (`vector2`): `[0, 0]`
 
 <span id="node-groupoutputvector3"></span>
-#### グループ出力 (Vector3)
+#### Group 出力 (Vector3)
 
 `GroupOutputVector3` — 所属する Groupの境界に値の出力を作ります。
 
@@ -2155,7 +2155,7 @@ title: 標準ノード図鑑
   - Default `value` (`vector3`): `[0, 0, 0]`
 
 <span id="node-groupoutputvector4"></span>
-#### グループ出力 (Vector4)
+#### Group 出力 (Vector4)
 
 `GroupOutputVector4` — 所属する Groupの境界に値の出力を作ります。
 
@@ -2179,9 +2179,9 @@ title: 標準ノード図鑑
   - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
 
 <span id="node-inputsignal"></span>
-#### 入力シグナル
+#### 入力 Signal
 
-`InputSignal` — エフェクトのルートとホストの境界にシグナルの入力を作ります。
+`InputSignal` — エフェクトのルートとホストの境界に Signal の入力を作ります。
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** Then `then`: `Signal`
@@ -2200,9 +2200,9 @@ title: 標準ノード図鑑
   - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
 
 <span id="node-outputsignal"></span>
-#### 出力シグナル
+#### 出力 Signal
 
-`OutputSignal` — エフェクトのルートとホストの境界にシグナルの出力を作ります。
+`OutputSignal` — エフェクトのルートとホストの境界に Signal の出力を作ります。
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
@@ -2226,7 +2226,7 @@ title: 標準ノード図鑑
 <span id="node-instanceinputsignal"></span>
 #### インスタンス入力Signal
 
-`InstanceInputSignal` — 生成済みインスタンスとホストの境界にシグナルの入力を作ります。
+`InstanceInputSignal` — 生成済みインスタンスとホストの境界に Signal の入力を作ります。
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** Then `then`: `Signal`
@@ -2247,7 +2247,7 @@ title: 標準ノード図鑑
 <span id="node-instanceoutputsignal"></span>
 #### インスタンス出力Signal
 
-`InstanceOutputSignal` — 生成済みインスタンスとホストの境界にシグナルの出力を作ります。
+`InstanceOutputSignal` — 生成済みインスタンスとホストの境界に Signal の出力を作ります。
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
@@ -2288,7 +2288,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlespriteanimationdraw"></span>
 #### CPU Sprite Animation Renderer
 
-`CpuParticleSpriteAnimationDraw` — 全生存 CPU 粒子をバッチ描画します。Material を接続し、合成方式と正の描画倍率を設定します。アトラスアニメーションは Procedural Material 内の FlipbookUV で指定します。
+`CpuParticleSpriteAnimationDraw` — 全生存 CPU パーティクルをバッチ描画します。Material を接続し、合成方式と正の描画倍率を設定します。アトラスアニメーションは Procedural Material 内の FlipbookUV で指定します。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
@@ -2301,7 +2301,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
 
-`CpuParticleSpriteDraw` — 全生存 CPU 粒子をバッチ描画します。Material を接続し、合成方式と正の描画倍率を設定します。アトラスアニメーションは Procedural Material 内の FlipbookUV で指定します。
+`CpuParticleSpriteDraw` — 全生存 CPU パーティクルをバッチ描画します。Material を接続し、合成方式と正の描画倍率を設定します。アトラスアニメーションは Procedural Material 内の FlipbookUV で指定します。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
@@ -2435,12 +2435,12 @@ title: 標準ノード図鑑
 - **出力:** 定義上の既定ピン: `RibbonPoints`
 
 <span id="family-group-emitters"></span>
-### エミッター
+### Emitter
 
 <span id="node-cpuparticleemitterbox"></span>
 #### Box 放出位置
 
-`CpuParticleEmitterBox` — システム Seed と現在の粒子 ID から放出位置を決定的に求めます。Spawn の Set Particle Position へ接続します。Box は半径幅、Sphere は体積内、Circle は XY 円周です。
+`CpuParticleEmitterBox` — システム Seed と現在のパーティクル ID から放出位置を決定的に求めます。Spawn の Set Particle Position へ接続します。Box は半径幅、Sphere は体積内、Circle は XY 円周です。
 
 - **入力:** Center `center`: `FloatX3`, Half extent `extent`: `FloatX3`
 - **出力:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
@@ -2451,7 +2451,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleemittercircle"></span>
 #### Circle 放出位置
 
-`CpuParticleEmitterCircle` — システム Seed と現在の粒子 ID から放出位置を決定的に求めます。Spawn の Set Particle Position へ接続します。Box は半径幅、Sphere は体積内、Circle は XY 円周です。
+`CpuParticleEmitterCircle` — システム Seed と現在のパーティクル ID から放出位置を決定的に求めます。Spawn の Set Particle Position へ接続します。Box は半径幅、Sphere は体積内、Circle は XY 円周です。
 
 - **入力:** Center `center`: `FloatX3`, Radius (XY) `radius`: `Float`
 - **出力:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
@@ -2462,7 +2462,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleemittersphere"></span>
 #### Sphere 放出位置
 
-`CpuParticleEmitterSphere` — システム Seed と現在の粒子 ID から放出位置を決定的に求めます。Spawn の Set Particle Position へ接続します。Box は半径幅、Sphere は体積内、Circle は XY 円周です。
+`CpuParticleEmitterSphere` — システム Seed と現在のパーティクル ID から放出位置を決定的に求めます。Spawn の Set Particle Position へ接続します。Box は半径幅、Sphere は体積内、Circle は XY 円周です。
 
 - **入力:** Center `center`: `FloatX3`, Radius `radius`: `Float`
 - **出力:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
@@ -2473,7 +2473,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlemeshcolor"></span>
 #### メッシュ表面の頂点色
 
-`CpuParticleMeshColor` — メッシュ表面のサンプリング地点で、線形空間の頂点色を補間して読み取ります。テクスチャーの色は読み取りません。
+`CpuParticleMeshColor` — メッシュ表面のサンプリング地点で、線形空間の頂点色を補間して読み取ります。テクスチャの色は読み取りません。
 
 - **入力:** Triangle `triangle`: `Float`
 - **出力:** Color `value`: `Color`
@@ -2567,7 +2567,7 @@ title: 標準ノード図鑑
   - Vertex `vertex` (`float`): `-1`
 
 <span id="node-emitterburst"></span>
-#### バーストエミッター
+#### バースト Emitter
 
 `EmitterBurst` — Signal が届くたびに固定の生成数を累積出力へ加算する旧ノードです。Emission 内の Spawn requests に出力を加算します。個数を外部接続したい場合は Emission の Burst ノードを使ってください。
 
@@ -2577,7 +2577,7 @@ title: 標準ノード図鑑
   - Particles per arrival `count` (`float`): `10`
 
 <span id="node-emitterrate"></span>
-#### 連続放出エミッター
+#### 連続放出 Emitter
 
 `EmitterRate` — 毎秒の生成率から累積生成数を作ります。端数は Emitter インスタンスごとに繰り越し、同じ時刻の再評価では重複生成しません。Emission 内の Spawn requests に出力を加算します。更新用 Signal は不要です。
 
@@ -2592,36 +2592,36 @@ title: 標準ノード図鑑
 <span id="node-cpuparticle"></span>
 #### CPU パーティクル
 
-`CpuParticle` — 有界プールで CPU 粒子を実行します。Spawn・Update の子グラフを開いて編集し、通常の CPU 値と Signal を粒子ごとのスコープで実行します。対応する更新版 SDK が必要です。
+`CpuParticle` — 有界プールで CPU パーティクルを実行します。Spawn・Update の子グラフを開いて編集し、通常の CPU 値と Signal をパーティクルごとのスコープで実行します。対応する更新版 SDK が必要です。
 
 - **入力:** Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`
 - **出力:** なし
 - **設定と既定値:**
-  - 粒子上限（超過はエラー） `capacity` (`int`): `1024`
+  - パーティクル上限（超過はエラー） `capacity` (`int`): `1024`
   - Seed（UInt32） `seed` (`float`): `1`
   - 有界キューの容量 `queueCapacity` (`int`): `4096`
   - 出力の集約方法（None / LastById） `outputReduction` (`string`): `"None"`
 
 <span id="node-cpuparticleage"></span>
-#### 粒子の経過時間
+#### パーティクルの経過時間
 
-`CpuParticleAge` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+`CpuParticleAge` — CPU Spawn・Update 内で現在のパーティクル属性を読み取ります。値はパーティクルに属し、システム全体の乱数列ではありません。
 
 - **入力:** なし
 - **出力:** Age `value`: `Float`
 
 <span id="node-cpuparticleattributesinput"></span>
-#### 粒子ステージ入力
+#### パーティクルステージ入力
 
-`CpuParticleAttributesInput` — CPU Spawn・Update ステージ開始時の現在の粒子属性を読み取ります。
+`CpuParticleAttributesInput` — CPU Spawn・Update ステージ開始時の現在のパーティクル属性を読み取ります。
 
 - **入力:** なし
 - **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 
 <span id="node-cpuparticleattributesoutput"></span>
-#### 粒子ステージ出力
+#### パーティクルステージ出力
 
-`CpuParticleAttributesOutput` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+`CpuParticleAttributesOutput` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
 - **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 - **出力:** Then `then`: `Signal`
@@ -2637,17 +2637,17 @@ title: 標準ノード図鑑
   - Burst count `burstCount` (`float`): `0`
 
 <span id="node-cpuparticlecolor"></span>
-#### 粒子の色
+#### パーティクルの色
 
-`CpuParticleColor` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+`CpuParticleColor` — CPU Spawn・Update 内で現在のパーティクル属性を読み取ります。値はパーティクルに属し、システム全体の乱数列ではありません。
 
 - **入力:** なし
 - **出力:** Color `value`: `Color`
 
 <span id="node-cpuparticlecustomread"></span>
-#### 粒子カスタム属性
+#### パーティクルカスタム属性
 
-`CpuParticleCustomRead` — CPU Spawn・Update ステージ開始時の現在の粒子属性を読み取ります。
+`CpuParticleCustomRead` — CPU Spawn・Update ステージ開始時の現在のパーティクル属性を読み取ります。
 
 - **入力:** Slot `slot`: `Float`
 - **出力:** Value `value`: `Float`
@@ -2655,9 +2655,9 @@ title: 標準ノード図鑑
   - Slot `slot` (`int`): `0`
 
 <span id="node-cpuparticlecustomwrite"></span>
-#### 粒子カスタム属性を設定
+#### パーティクルカスタム属性を設定
 
-`CpuParticleCustomWrite` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+`CpuParticleCustomWrite` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
 - **入力:** Set `signal`: `Signal`, Slot `slot`: `Float`, Value `value`: `Float`
 - **出力:** Then `then`: `Signal`
@@ -2668,63 +2668,63 @@ title: 標準ノード図鑑
 <span id="node-cpuparticledeltaposition"></span>
 #### Emitter Delta Position
 
-`CpuParticleDeltaPosition` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+`CpuParticleDeltaPosition` — CPU Spawn・Update 内で現在のパーティクル属性を読み取ります。値はパーティクルに属し、システム全体の乱数列ではありません。
 
 - **入力:** なし
 - **出力:** Delta Position `value`: `FloatX3`
 
 <span id="node-cpuparticledeltarow0"></span>
-#### エミッター差分行 0（旧）
+#### Emitter 差分行 0（旧）
 
-`CpuParticleDeltaRow0` — 既存グラフのために残された旧エミッター差分行です。新しい接続には「エミッター入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
+`CpuParticleDeltaRow0` — 既存グラフのために残された旧 Emitter 差分行です。新しい接続には「Emitter 入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
 
 - **入力:** なし
 - **出力:** Row 0 `value`: `FloatX4`
 
 <span id="node-cpuparticledeltarow1"></span>
-#### エミッター差分行 1（旧）
+#### Emitter 差分行 1（旧）
 
-`CpuParticleDeltaRow1` — 既存グラフのために残された旧エミッター差分行です。新しい接続には「エミッター入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
+`CpuParticleDeltaRow1` — 既存グラフのために残された旧 Emitter 差分行です。新しい接続には「Emitter 入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
 
 - **入力:** なし
 - **出力:** Row 1 `value`: `FloatX4`
 
 <span id="node-cpuparticledeltarow2"></span>
-#### エミッター差分行 2（旧）
+#### Emitter 差分行 2（旧）
 
-`CpuParticleDeltaRow2` — 既存グラフのために残された旧エミッター差分行です。新しい接続には「エミッター入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
+`CpuParticleDeltaRow2` — 既存グラフのために残された旧 Emitter 差分行です。新しい接続には「Emitter 入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
 
 - **入力:** なし
 - **出力:** Row 2 `value`: `FloatX4`
 
 <span id="node-cpuparticledeltarow3"></span>
-#### エミッター差分行 3（旧）
+#### Emitter 差分行 3（旧）
 
-`CpuParticleDeltaRow3` — 既存グラフのために残された旧エミッター差分行です。新しい接続には「エミッター入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
+`CpuParticleDeltaRow3` — 既存グラフのために残された旧 Emitter 差分行です。新しい接続には「Emitter 入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
 
 - **入力:** なし
 - **出力:** Row 3 `value`: `FloatX4`
 
 <span id="node-cpuparticleemitterinput"></span>
-#### エミッター入力
+#### Emitter 入力
 
-`CpuParticleEmitterInput` — CPU Spawn・Update 内でエミッターの属性を読み取ります。差分行列は前のシミュレーションステップからの変化で、Matrix 入力へ直接接続できます。
+`CpuParticleEmitterInput` — CPU Spawn・Update 内で Emitter の属性を読み取ります。差分行列は前のシミュレーションステップからの変化で、Matrix 入力へ直接接続できます。
 
 - **入力:** なし
-- **出力:** エミッター行列 `matrix`: `Matrix`, 差分行列 `deltaMatrix`: `Matrix`, エフェクト時間 `time`: `Float`, シード `seed`: `Float`, 放出率 `rate`: `Float`, 最大数 `capacity`: `Float`
+- **出力:** Emitter 行列 `matrix`: `Matrix`, 差分行列 `deltaMatrix`: `Matrix`, エフェクト時間 `time`: `Float`, シード `seed`: `Float`, 放出率 `rate`: `Float`, 最大数 `capacity`: `Float`
 
 <span id="node-cpuparticlegetmeshinfo"></span>
 #### メッシュ情報取得
 
-`CpuParticleGetMeshInfo` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+`CpuParticleGetMeshInfo` — CPU Spawn・Update 内で現在のパーティクル属性を読み取ります。値はパーティクルに属し、システム全体の乱数列ではありません。
 
 - **入力:** Mesh `mesh`: `ProceduralModel`
 - **出力:** Vertex Count `vertexCount`: `Float`, Triangle Count `triangleCount`: `Float`, Surface Position `surfacePosition`: `FloatX3`, Surface Normal `surfaceNormal`: `FloatX3`, Surface UV `surfaceUv`: `FloatX2`, Vertex Position `vertexPosition`: `FloatX3`, Vertex Normal `vertexNormal`: `FloatX3`
 
 <span id="node-cpuparticleid"></span>
-#### 粒子 ID
+#### パーティクル ID
 
-`CpuParticleId` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+`CpuParticleId` — CPU Spawn・Update 内で現在のパーティクル属性を読み取ります。値はパーティクルに属し、システム全体の乱数列ではありません。
 
 - **入力:** なし
 - **出力:** ID (UInt32 sample index) `value`: `Float`
@@ -2732,7 +2732,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputbool"></span>
 #### パーティクル入力（真偽値）
 
-`CpuParticleInputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Bool`
@@ -2740,9 +2740,9 @@ title: 標準ノード図鑑
   - Default `value` (`bool`): `false`
 
 <span id="node-cpuparticleinputfloat"></span>
-#### 粒子 Float 入力
+#### パーティクル Float 入力
 
-`CpuParticleInputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
@@ -2752,7 +2752,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputmaterial"></span>
 #### パーティクル入力マテリアル
 
-`CpuParticleInputMaterial` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputMaterial` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
 
 - **入力:** なし
 - **出力:** Material `value`: `Material`
@@ -2760,23 +2760,23 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputmesh"></span>
 #### パーティクル入力メッシュ
 
-`CpuParticleInputMesh` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputMesh` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
 
 - **入力:** なし
 - **出力:** Mesh `value`: `ProceduralModel`
 
 <span id="node-cpuparticleinputsignal"></span>
-#### 粒子 Signal 入力
+#### パーティクル Signal 入力
 
-`CpuParticleInputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Signal`
 
 <span id="node-cpuparticleinputvector3"></span>
-#### 粒子 Vector3 入力
+#### パーティクル Vector3 入力
 
-`CpuParticleInputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX3`
@@ -2784,9 +2784,9 @@ title: 標準ノード図鑑
   - Default `value` (`vector3`): `[0, 0, 0]`
 
 <span id="node-cpuparticleinputvector4"></span>
-#### 粒子 Vector4 入力
+#### パーティクル Vector4 入力
 
-`CpuParticleInputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX4`
@@ -2807,15 +2807,15 @@ title: 標準ノード図鑑
   - Delta `delta` (`float`): `0`
 
 <span id="node-cpuparticlelife"></span>
-#### 粒子の寿命
+#### パーティクルの寿命
 
-`CpuParticleLife` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+`CpuParticleLife` — CPU Spawn・Update 内で現在のパーティクル属性を読み取ります。値はパーティクルに属し、システム全体の乱数列ではありません。
 
 - **入力:** なし
 - **出力:** Life `value`: `Float`
 
 <span id="node-cpuparticlemove"></span>
-#### 粒子を移動
+#### パーティクルを移動
 
 `CpuParticleMove` — Signal 到着時、速度 += 加速度 × stepDelta、位置 += 速度 × stepDelta の順に更新します。Update の CPU ステージイベントから接続します。
 
@@ -2825,9 +2825,9 @@ title: 標準ノード図鑑
   - Acceleration `acceleration` (`vector3`): `[0, 0, 0]`
 
 <span id="node-cpuparticleneighbors"></span>
-#### 近傍の粒子
+#### 近傍のパーティクル
 
-`CpuParticleNeighbors` — 同じ CPU Particle の他の生存粒子のうち、この粒子の現在位置から Radius 未満の距離にあるもの（自身を除く）をステップ開始時のスナップショットから検索します。Count、Found、Nearest ID（見つからなければ 0。ID 指定で粒子を読み取るノードと組み合わせ可能）、Nearest Distance（見つからなければ Radius）、Center（近傍の平均位置。見つからなければ自身の位置）を出力します。Search Limit（1〜65536）は粒子ごとに調べるセルと粒子数の上限で、到達すると Complete が false になり、結果は調べた粒子だけを反映します。ステージに配置しない限りコストはかかりません。
+`CpuParticleNeighbors` — 同じ CPU Particle の他の生存パーティクルのうち、このパーティクルの現在位置から Radius 未満の距離にあるもの（自身を除く）をステップ開始時のスナップショットから検索します。Count、Found、Nearest ID（見つからなければ 0。ID 指定でパーティクルを読み取るノードと組み合わせ可能）、Nearest Distance（見つからなければ Radius）、Center（近傍の平均位置。見つからなければ自身の位置）を出力します。Search Limit（1〜65536）はパーティクルごとに調べるセルとパーティクル数の上限で、到達すると Complete が false になり、結果は調べたパーティクルだけを反映します。ステージに配置しない限りコストはかかりません。
 
 - **入力:** Radius `radius`: `Float`
 - **出力:** Count `count`: `Float`, Found `found`: `Bool`, Nearest ID `nearestId`: `Float`, Nearest Distance `nearestDistance`: `Float`, Center `center`: `FloatX3`, Complete `complete`: `Bool`
@@ -2838,7 +2838,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleoutputbool"></span>
 #### パーティクル出力（真偽値）
 
-`CpuParticleOutputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleOutputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
 
 - **入力:** 定義上の既定ピン: `Bool`
 - **出力:** 定義上の既定ピン: `Bool`
@@ -2846,9 +2846,9 @@ title: 標準ノード図鑑
   - Default `value` (`bool`): `false`
 
 <span id="node-cpuparticleoutputfloat"></span>
-#### 粒子 Float 出力
+#### パーティクル Float 出力
 
-`CpuParticleOutputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleOutputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
@@ -2856,17 +2856,17 @@ title: 標準ノード図鑑
   - Default `value` (`float`): `0`
 
 <span id="node-cpuparticleoutputsignal"></span>
-#### 粒子 Signal 出力
+#### パーティクル Signal 出力
 
-`CpuParticleOutputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleOutputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** 定義上の既定ピン: `Signal`
 
 <span id="node-cpuparticleoutputvector3"></span>
-#### 粒子 Vector3 出力
+#### パーティクル Vector3 出力
 
-`CpuParticleOutputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleOutputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
 
 - **入力:** 定義上の既定ピン: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX3`
@@ -2874,9 +2874,9 @@ title: 標準ノード図鑑
   - Default `value` (`vector3`): `[0, 0, 0]`
 
 <span id="node-cpuparticleoutputvector4"></span>
-#### 粒子 Vector4 出力
+#### パーティクル Vector4 出力
 
-`CpuParticleOutputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・粒子 ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleOutputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
 
 - **入力:** 定義上の既定ピン: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
@@ -2884,17 +2884,17 @@ title: 標準ノード図鑑
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-cpuparticleposition"></span>
-#### 粒子の位置
+#### パーティクルの位置
 
-`CpuParticlePosition` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+`CpuParticlePosition` — CPU Spawn・Update 内で現在のパーティクル属性を読み取ります。値はパーティクルに属し、システム全体の乱数列ではありません。
 
 - **入力:** なし
 - **出力:** Position `value`: `FloatX3`
 
 <span id="node-cpuparticlereadbyid"></span>
-#### ID 指定で粒子を読み取る
+#### ID 指定でパーティクルを読み取る
 
-`CpuParticleReadById` — 指定した ID の生存粒子の属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭粒子（ID 1）の参照に使えます。
+`CpuParticleReadById` — 指定した ID の生存パーティクルの属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭パーティクル（ID 1）の参照に使えます。
 
 - **入力:** ID `id`: `Float`
 - **出力:** Found `found`: `Bool`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
@@ -2902,9 +2902,9 @@ title: 標準ノード図鑑
   - ID `id` (`float`): `1`
 
 <span id="node-cpuparticlereadbyidcolor"></span>
-#### ID 指定で粒子を読み取る (Color)
+#### ID 指定でパーティクルを読み取る (Color)
 
-`CpuParticleReadByIdColor` — 指定した ID の生存粒子の属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭粒子（ID 1）の参照に使えます。
+`CpuParticleReadByIdColor` — 指定した ID の生存パーティクルの属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭パーティクル（ID 1）の参照に使えます。
 
 - **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
 - **出力:** Value `value`: `Color`
@@ -2914,9 +2914,9 @@ title: 標準ノード図鑑
   - Slot `slot` (`int`): `0`
 
 <span id="node-cpuparticlereadbyidscalar"></span>
-#### ID 指定で粒子を読み取る (Scalar)
+#### ID 指定でパーティクルを読み取る (Scalar)
 
-`CpuParticleReadByIdScalar` — 指定した ID の生存粒子の属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭粒子（ID 1）の参照に使えます。
+`CpuParticleReadByIdScalar` — 指定した ID の生存パーティクルの属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭パーティクル（ID 1）の参照に使えます。
 
 - **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
 - **出力:** Value `value`: `Float`
@@ -2926,9 +2926,9 @@ title: 標準ノード図鑑
   - Slot `slot` (`int`): `0`
 
 <span id="node-cpuparticlereadbyidvec2"></span>
-#### ID 指定で粒子を読み取る (Vector2)
+#### ID 指定でパーティクルを読み取る (Vector2)
 
-`CpuParticleReadByIdVec2` — 指定した ID の生存粒子の属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭粒子（ID 1）の参照に使えます。
+`CpuParticleReadByIdVec2` — 指定した ID の生存パーティクルの属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭パーティクル（ID 1）の参照に使えます。
 
 - **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
 - **出力:** Value `value`: `FloatX2`
@@ -2938,9 +2938,9 @@ title: 標準ノード図鑑
   - Slot `slot` (`int`): `0`
 
 <span id="node-cpuparticlereadbyidvec3"></span>
-#### ID 指定で粒子を読み取る (Vector3)
+#### ID 指定でパーティクルを読み取る (Vector3)
 
-`CpuParticleReadByIdVec3` — 指定した ID の生存粒子の属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭粒子（ID 1）の参照に使えます。
+`CpuParticleReadByIdVec3` — 指定した ID の生存パーティクルの属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭パーティクル（ID 1）の参照に使えます。
 
 - **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
 - **出力:** Value `value`: `FloatX3`
@@ -2950,17 +2950,17 @@ title: 標準ノード図鑑
   - Slot `slot` (`int`): `0`
 
 <span id="node-cpuparticleseed"></span>
-#### 粒子の Seed
+#### パーティクルの Seed
 
-`CpuParticleSeed` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+`CpuParticleSeed` — CPU Spawn・Update 内で現在のパーティクル属性を読み取ります。値はパーティクルに属し、システム全体の乱数列ではありません。
 
 - **入力:** なし
 - **出力:** Seed `value`: `Float`
 
 <span id="node-cpuparticlesetage"></span>
-#### 粒子の経過時間を設定
+#### パーティクルの経過時間を設定
 
-`CpuParticleSetAge` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+`CpuParticleSetAge` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
 - **入力:** Set `signal`: `Signal`, Age `value`: `Float`
 - **出力:** Then `then`: `Signal`
@@ -2968,9 +2968,9 @@ title: 標準ノード図鑑
   - Age `value` (`float`): `0`
 
 <span id="node-cpuparticlesetcolor"></span>
-#### 粒子の色を設定
+#### パーティクルの色を設定
 
-`CpuParticleSetColor` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+`CpuParticleSetColor` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
 - **入力:** Set `signal`: `Signal`, Color `value`: `Color`
 - **出力:** Then `then`: `Signal`
@@ -2978,9 +2978,9 @@ title: 標準ノード図鑑
   - Color `value` (`color`): `[1, 1, 1, 1]`
 
 <span id="node-cpuparticlesetlife"></span>
-#### 粒子の寿命を設定
+#### パーティクルの寿命を設定
 
-`CpuParticleSetLife` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+`CpuParticleSetLife` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
 - **入力:** Set `signal`: `Signal`, Life `value`: `Float`
 - **出力:** Then `then`: `Signal`
@@ -2990,7 +2990,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlesetmaterialscalar"></span>
 #### マテリアル値を設定 (Scalar)
 
-`CpuParticleSetMaterialScalar` — 名前付きマテリアルパラメータにパーティクル単位のスカラー値を書き込みます。
+`CpuParticleSetMaterialScalar` — 名前付きマテリアルパラメーターにパーティクル単位のスカラー値を書き込みます。
 
 - **入力:** Set `signal`: `Signal`, Value `value`: `Float`
 - **出力:** Then `then`: `Signal`
@@ -3001,7 +3001,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlesetmaterialvector2"></span>
 #### マテリアル値を設定 (Vector2)
 
-`CpuParticleSetMaterialVector2` — 名前付きマテリアルパラメータにパーティクル単位の Vector2 値を書き込みます。
+`CpuParticleSetMaterialVector2` — 名前付きマテリアルパラメーターにパーティクル単位の Vector2 値を書き込みます。
 
 - **入力:** Set `signal`: `Signal`, Value `value`: `FloatX2`
 - **出力:** Then `then`: `Signal`
@@ -3012,7 +3012,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlesetmaterialvector3"></span>
 #### マテリアル値を設定 (Vector3)
 
-`CpuParticleSetMaterialVector3` — 名前付きマテリアルパラメータにパーティクル単位の Vector3 値を書き込みます。
+`CpuParticleSetMaterialVector3` — 名前付きマテリアルパラメーターにパーティクル単位の Vector3 値を書き込みます。
 
 - **入力:** Set `signal`: `Signal`, Value `value`: `FloatX3`
 - **出力:** Then `then`: `Signal`
@@ -3023,7 +3023,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlesetmaterialvector4"></span>
 #### マテリアル値を設定 (Vector4)
 
-`CpuParticleSetMaterialVector4` — 名前付きマテリアルパラメータにパーティクル単位の Vector4 値を書き込みます。
+`CpuParticleSetMaterialVector4` — 名前付きマテリアルパラメーターにパーティクル単位の Vector4 値を書き込みます。
 
 - **入力:** Set `signal`: `Signal`, Value `value`: `FloatX4`
 - **出力:** Then `then`: `Signal`
@@ -3032,9 +3032,9 @@ title: 標準ノード図鑑
   - Value `value` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-cpuparticlesetposition"></span>
-#### 粒子の位置を設定
+#### パーティクルの位置を設定
 
-`CpuParticleSetPosition` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+`CpuParticleSetPosition` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
 - **入力:** Set `signal`: `Signal`, Position `value`: `FloatX3`
 - **出力:** Then `then`: `Signal`
@@ -3042,9 +3042,9 @@ title: 標準ノード図鑑
   - Position `value` (`vector3`): `[0, 0, 0]`
 
 <span id="node-cpuparticlesetsize"></span>
-#### 粒子のサイズを設定
+#### パーティクルのサイズを設定
 
-`CpuParticleSetSize` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+`CpuParticleSetSize` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
 - **入力:** Set `signal`: `Signal`, Size `value`: `FloatX2`
 - **出力:** Then `then`: `Signal`
@@ -3052,9 +3052,9 @@ title: 標準ノード図鑑
   - Size `value` (`vector2`): `[1, 1]`
 
 <span id="node-cpuparticlesetvelocity"></span>
-#### 粒子の速度を設定
+#### パーティクルの速度を設定
 
-`CpuParticleSetVelocity` — Signal 到着時に現在の粒子属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
+`CpuParticleSetVelocity` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
 - **入力:** Set `signal`: `Signal`, Velocity `value`: `FloatX3`
 - **出力:** Then `then`: `Signal`
@@ -3062,9 +3062,9 @@ title: 標準ノード図鑑
   - Velocity `value` (`vector3`): `[0, 1, 0]`
 
 <span id="node-cpuparticlesize"></span>
-#### 粒子のサイズ
+#### パーティクルのサイズ
 
-`CpuParticleSize` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+`CpuParticleSize` — CPU Spawn・Update 内で現在のパーティクル属性を読み取ります。値はパーティクルに属し、システム全体の乱数列ではありません。
 
 - **入力:** なし
 - **出力:** Size `value`: `FloatX2`
@@ -3086,9 +3086,9 @@ title: 標準ノード図鑑
 - **出力:** Then `then`: `Signal`
 
 <span id="node-cpuparticlestepdelta"></span>
-#### 粒子のステップ時間差
+#### パーティクルのステップ時間差
 
-`CpuParticleStepDelta` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+`CpuParticleStepDelta` — CPU Spawn・Update 内で現在のパーティクル属性を読み取ります。値はパーティクルに属し、システム全体の乱数列ではありません。
 
 - **入力:** なし
 - **出力:** Step delta `value`: `Float`
@@ -3102,9 +3102,9 @@ title: 標準ノード図鑑
 - **出力:** なし
 
 <span id="node-cpuparticlevelocity"></span>
-#### 粒子の速度
+#### パーティクルの速度
 
-`CpuParticleVelocity` — CPU Spawn・Update 内で現在の粒子属性を読み取ります。値は粒子に属し、システム全体の乱数列ではありません。
+`CpuParticleVelocity` — CPU Spawn・Update 内で現在のパーティクル属性を読み取ります。値はパーティクルに属し、システム全体の乱数列ではありません。
 
 - **入力:** なし
 - **出力:** Velocity `value`: `FloatX3`
@@ -3112,7 +3112,7 @@ title: 標準ノード図鑑
 <span id="node-cpuribbonspriteroles"></span>
 #### 実験的 CPU Ribbon と Sprite
 
-`CpuRibbonSpriteRoles` — 未検証の Unreal 実験機能です。ルート CPU Particle の Flow で Sprite と粒子を共有するリボンを追加すると、Chain Single と描画の役割接続が作られます。容量を1～256に設定し、リボン専用の Engine Material を接続して、出力時はルート CPU Particle を選択します。Unreal のリソース識別対応接続が1つ必要です。Sprite テクスチャは builtin:white で、任意の Sprite Engine Material には専用の対応付けが必要です。PIE には明示的な実素材プレビュー、cooked Game には別の成果物承認が必要です。Unity・Godot は未対応です。同一エポックのステージングは GPU 描画の原子性を保証しません。
+`CpuRibbonSpriteRoles` — 未検証の Unreal 実験機能です。ルート CPU Particle の Flow で Sprite とパーティクルを共有するリボンを追加すると、Chain Single と描画の役割接続が作られます。容量を1～256に設定し、リボン専用の Engine Material を接続して、出力時はルート CPU Particle を選択します。Unreal のリソース識別対応接続が1つ必要です。Sprite テクスチャは builtin:white で、任意の Sprite Engine Material には専用の対応付けが必要です。PIE には明示的な実素材プレビュー、cooked Game には別の成果物承認が必要です。Unity・Godot は未対応です。同一エポックのステージングは GPU 描画の原子性を保証しません。
 
 - **入力:** Ribbon 描画 `ribbon`: `CpuParticleRendererRef`, Sprite 描画 `sprite`: `CpuParticleRendererRef`
 - **出力:** なし
@@ -3125,7 +3125,7 @@ title: 標準ノード図鑑
 
 `GpuParticle` — 対応バックエンド向けの GPU パーティクルを構成します。エンジンの対応範囲を確認してください。
 
-- **入力:** 発生位置（既定値） `emitterPosition`: `FloatX3`, 発生源の行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`
+- **入力:** 発生位置（既定値） `emitterPosition`: `FloatX3`, Emitter の行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`
 - **出力:** なし
 - **設定と既定値:**
   - GPU workspace `gpuState` (`gpuState`): `{}`
@@ -3141,7 +3141,7 @@ title: 標準ノード図鑑
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer
 
-`GpuParticleSpriteRenderer` — GPU Particle のスプライト描画ステップです。Render Graph は GPU バイトコードに変換され、ビューごとにすべての生存粒子で評価されます。既定のグラフはカメラに正対します。
+`GpuParticleSpriteRenderer` — GPU Particle のスプライト描画ステップです。Render Graph は GPU バイトコードに変換され、ビューごとにすべての生存パーティクルで評価されます。既定のグラフはカメラに正対します。
 
 - **入力:** なし
 - **出力:** なし
@@ -3237,7 +3237,7 @@ title: 標準ノード図鑑
 <span id="node-proceduralmaterial"></span>
 #### プロシージャルマテリアル
 
-`ProceduralMaterial` — プロシージャルテクスチャー・色・透明度を組み合わせます。プロシージャルモデルと一緒に Model Draw に接続してください。
+`ProceduralMaterial` — プロシージャルテクスチャ・色・透明度を組み合わせます。プロシージャルモデルと一緒に Model Draw に接続してください。
 
 - **入力:** Texture 0 `texture0`: `ProceduralTexture`, Texture 1 `texture1`: `ProceduralTexture`, Texture 2 `texture2`: `ProceduralTexture`, Texture 3 `texture3`: `ProceduralTexture`
 - **出力:** Output `value`: `Material`
@@ -3253,7 +3253,7 @@ title: 標準ノード図鑑
 <span id="node-proceduraltexture"></span>
 #### プロシージャルテクスチャ
 
-`ProceduralTexture` — ノイズ・グラデーション・マスクからテクスチャーを作ります。ダブルクリックでフローを編集できます。同じ静的設定の出力はエフェクト間で共有します。
+`ProceduralTexture` — ノイズ・グラデーション・マスクからテクスチャを作ります。ダブルクリックでフローを編集できます。同じ静的設定の出力はエフェクト間で共有します。
 
 - **入力:** なし
 - **出力:** Output `value`: `ProceduralTexture`
@@ -3311,7 +3311,7 @@ title: 標準ノード図鑑
 
 ### 開始／ループ／終了
 
-単一インスタンスで非選択フェーズを実行しません。開始は時間、ループは回数または Loop 中の End Request 後の次境界で完了します。End Complete でも破棄しません。方針を変更する場合はグループを複製してください。即時終了は非分岐の Enter End を別途配線できます。この一巡プリセットの再生し直しにはインスタンスを Reset します。
+単一インスタンスで非選択フェーズを実行しません。開始は時間、ループは回数または Loop 中の End Request 後の次境界で完了します。End Complete でも破棄しません。方針を変更する場合は Group を複製してください。即時終了は非分岐の Enter End を別途配線できます。この一巡プリセットの再生し直しにはインスタンスを Reset します。
 
 - **入力:** 各区間長・回数・回数制限・Loop 中の End Request
 - **出力:** 選択区間データ（時間・index・累積境界・完了）／フェーズ時間／End Complete
@@ -3327,7 +3327,7 @@ title: 標準ノード図鑑
 
 ### オイラー位置ステップ
 
-純粋な更新ステップ: positionNext = positionPrevious + velocity * deltaTime。粒子状態の受け渡しと保持は呼び出し側の責任です。
+純粋な更新ステップ: positionNext = positionPrevious + velocity * deltaTime。パーティクル状態の受け渡しと保持は呼び出し側の責任です。
 
 - **入力:** 前回位置（Vector3）、速度（Vector3）、delta time（Float、秒）。
 - **出力:** 次の位置（Vector3）。
@@ -3339,7 +3339,7 @@ title: 標準ノード図鑑
 
 ### オイラー速度ステップ
 
-純粋な更新ステップ: velocityNext = velocityPrevious + acceleration * deltaTime。粒子状態の受け渡しと保持は呼び出し側の責任です。
+純粋な更新ステップ: velocityNext = velocityPrevious + acceleration * deltaTime。パーティクル状態の受け渡しと保持は呼び出し側の責任です。
 
 - **入力:** 前回速度（Vector3）、加速度（Vector3）、delta time（Float、秒）。
 - **出力:** 次の速度（Vector3）。
@@ -3357,21 +3357,21 @@ title: 標準ノード図鑑
 - **出力:** 速度（Vector3）。
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 方向は無次元。速さと出力速度は呼び出し側定義の位置単位/秒です。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 - **速度スケール:** 入力速さに乗算します。
 
 ### Fカーブ（エフェクト時間）
 
-ランタイムのエフェクト時間で評価するスカラー F カーブです。キー時刻は秒であり、正規化粒子年齢ではありません。
+ランタイムのエフェクト時間で評価するスカラー F カーブです。キー時刻は秒であり、正規化パーティクル年齢ではありません。
 
 - **入力:** グラフ入力なし。ランタイムのエフェクト時間で公開 F カーブを評価します。
 - **出力:** カーブ値（Float）。
 - **フェーズ:** エフェクト時間による評価
 - **単位:** F カーブのキー時刻とランタイムのエフェクト時間は秒です。出力単位は呼び出し側定義です。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** ポータブル C++ Core と Converter のカーブ bytecode。Unity / Unreal の描画連携は本モジュールでは認証していません。
-- **エフェクト時間カーブ:** 秒単位で編集し、粒子の正規化年齢ではなくエフェクト時間で評価します。
+- **エフェクト時間カーブ:** 秒単位で編集し、パーティクルの正規化年齢ではなくエフェクト時間で評価します。
 
 ### Fカーブ（2次元）
 
@@ -3381,7 +3381,7 @@ title: 標準ノード図鑑
 - **出力:** 変化する値（Vector2）。
 - **フェーズ:** エフェクト時間による評価
 - **単位:** F カーブのキー時刻とランタイムのエフェクト時間は秒です。出力単位は呼び出し側定義です。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** ポータブル C++ Core と Converter のカーブ bytecode。Unity / Unreal の描画連携は本モジュールでは認証していません。
 
 ### Fカーブ（3次元）
@@ -3392,7 +3392,7 @@ title: 標準ノード図鑑
 - **出力:** 変化する値（Vector3）。
 - **フェーズ:** エフェクト時間による評価
 - **単位:** F カーブのキー時刻とランタイムのエフェクト時間は秒です。出力単位は呼び出し側定義です。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** ポータブル C++ Core と Converter のカーブ bytecode。Unity / Unreal の描画連携は本モジュールでは認証していません。
 
 ### Fカーブ（4次元）
@@ -3403,7 +3403,7 @@ title: 標準ノード図鑑
 - **出力:** 変化する値（Vector4）。
 - **フェーズ:** エフェクト時間による評価
 - **単位:** F カーブのキー時刻とランタイムのエフェクト時間は秒です。出力単位は呼び出し側定義です。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** ポータブル C++ Core と Converter のカーブ bytecode。Unity / Unreal の描画連携は本モジュールでは認証していません。
 
 ### Fカーブ（色）
@@ -3414,7 +3414,7 @@ title: 標準ノード図鑑
 - **出力:** 変化する RGBA 値（Color）。
 - **フェーズ:** エフェクト時間による評価
 - **単位:** F カーブのキー時刻とランタイムのエフェクト時間は秒です。出力単位は呼び出し側定義です。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** ポータブル C++ Core と Converter のカーブ bytecode。Unity / Unreal の描画連携は本モジュールでは認証していません。
 
 ### ビルボード
@@ -3425,7 +3425,7 @@ title: 標準ノード図鑑
 - **出力:** World Matrix（Matrix）と Valid（有効な向きなら Float の 1、退化時は 0。無効行列はゼロ）。
 - **フェーズ:** 呼び出し側が実行する向き／描画変換準備
 - **単位:** Position と Target は呼び出し側のワールド座標単位、Pivot はメッシュローカル単位です。World Up とローカル軸は無次元方向、Scale は無次元です。Tolerance は退化判定のしきい値です。World Matrix はメッシュローカル座標をワールドへ変換します。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 - **モード:** 球面ビルボード、軸固定、または指定点への注視を選びます。
 - **ワールド位置:** メッシュのワールド空間アンカーです。Position と Target は同じ座標系で指定してください。
@@ -3437,31 +3437,31 @@ title: 標準ノード図鑑
 - **メッシュピボット:** World Position に配置するメッシュローカル上の点です。
 - **退化判定しきい値:** 正の最小距離／軸しきい値で、1e-12 以上に制限されます。向きが無効な場合はゼロ行列を返します。
 
-### スフィアグローテクスチャー
+### スフィアグローテクスチャ
 
-プロシージャルテクスチャーノードで作成したシンプルな放射スフィアグローです。
+プロシージャルテクスチャノードで作成したシンプルな放射スフィアグローです。
 
 - **入力:** なし
-- **出力:** プロシージャルテクスチャー（放射スフィアグロー）
+- **出力:** プロシージャルテクスチャ（放射スフィアグロー）
 - **フェーズ:** エフェクト時間による評価
 - **単位:** 正規化 UV (0～1)
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 
 ### 年齢の正規化 (Normalize Age)
 
-粒子の Age を Life で割り、0〜1 にクランプします。Float F-Curve の Time ピンに繋いで寿命カーブを制御できます。
+パーティクルの Age を Life で割り、0〜1 にクランプします。Float F-Curve の Time ピンに繋いで寿命カーブを制御できます。
 
 - **入力:** Age (Float) と Life (Float)
 - **出力:** Normalized Age (0〜1 の Float)
 - **フェーズ:** 更新ステップ（呼び出し側が実行）
 - **単位:** 無次元 [0, 1]
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 
 ### ドラッグ (Drag)
 
-速度に線形減衰（Velocity × max(0, 1 - Drag × Delta)）を適用し、粒子を自然に減速・停止させます。
+速度に線形減衰（Velocity × max(0, 1 - Drag × Delta)）を適用し、パーティクルを自然に減速・停止させます。
 
 - **入力:** Velocity (Vector3), Drag (Float), Delta (Float)
 - **出力:** 次の速度（Vector3）。
@@ -3500,7 +3500,7 @@ Center から Position への外向きベクトルを正規化して Speed を�
 - **出力:** 速度（Vector3）。
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 方向は無次元。速さと出力速度は呼び出し側定義の位置単位/秒です。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 
 ### スポーン座標変換 (Transform Spawn)
@@ -3511,12 +3511,12 @@ Emitter Input を使ってローカルの初期位置・初速度をワールド
 - **出力:** Position (Vector3), Velocity (Vector3)
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 方向は無次元。速さと出力速度は呼び出し側定義の位置単位/秒です。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 
-### エミッター追従 (Follow Emitter)
+### Emitter 追従 (Follow Emitter)
 
-エミッター入力の差分行列を使ってワールド空間の粒子をエミッターの動きへ追従させます（Follow Weight 0..1）。
+Emitter 入力の差分行列を使ってワールド空間のパーティクルを Emitter の動きへ追従させます（Follow Weight 0..1）。
 
 - **入力:** Position (Vector3), Follow Weight (Float 0..1)
 - **出力:** 次の位置（Vector3）。
@@ -3533,7 +3533,7 @@ Emitter Input を使ってローカルの初期位置・初速度をワールド
 - **出力:** Position (Vector3), Normal (Vector3)
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 
 ### ボックスロケーション (Box Location)
@@ -3544,7 +3544,7 @@ Emitter Input を使ってローカルの初期位置・初速度をワールド
 - **出力:** Position (Vector3), Normal (Vector3)
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 
 ### トーラスロケーション (Torus Location)
@@ -3555,7 +3555,7 @@ Emitter Input を使ってローカルの初期位置・初速度をワールド
 - **出力:** Position (Vector3), Normal (Vector3)
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 
 ### コーンロケーション (Cone Location)
@@ -3566,7 +3566,7 @@ Emitter Input を使ってローカルの初期位置・初速度をワールド
 - **出力:** Position (Vector3), Direction (Vector3)
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 
 ### メッシュ厚み (Mesh Shell)
@@ -3577,27 +3577,27 @@ Emitter Input を使ってローカルの初期位置・初速度をワールド
 - **出力:** Position (Vector3)
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 
 ### ワールド CPU パーティクル (World CPU Particle)
 
-Emitter Matrix 入力と Identity → Draw Matrix を接続済みの編集可能なグラフグループです。発生点がエミッターに追従しつつ、発生済みパーティクルはワールド空間に留まります。
+Emitter Matrix 入力と Identity → Draw Matrix を接続済みの編集可能な Graph Group です。発生点が Emitter に追従しつつ、発生済みパーティクルはワールド空間に留まります。
 
 - **入力:** Emitter Matrix (Matrix4x4、例: Owner Matrix)
 - **出力:** なし（ワールド空間に直接パーティクルを描画します）
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 
 ### ワールド GPU パーティクル (World GPU Particle)
 
-Emitter Matrix 入力と Identity → Draw Matrix を接続済みの編集可能なグラフグループです。発生点がエミッターに追従しつつ、発生済みパーティクルはワールド空間に留まります。
+Emitter Matrix 入力と Identity → Draw Matrix を接続済みの編集可能な Graph Group です。発生点が Emitter に追従しつつ、発生済みパーティクルはワールド空間に留まります。
 
 - **入力:** Emitter Matrix (Matrix4x4、例: Owner Matrix)
 - **出力:** なし（ワールド空間に直接パーティクルを描画します）
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
-- **状態:** ステートレス。隠れた粒子状態、スケジューラー、乱数 seed はありません。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。

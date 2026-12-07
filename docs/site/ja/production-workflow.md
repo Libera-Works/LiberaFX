@@ -6,7 +6,7 @@ title: 制作からゲーム組み込みまで：Unity・Unreal・Godot
 
 使うエンジンを選び、導入からゲーム内での再生まで順番に進めます。
 
-**SDK 導入 → LIBERA FX 起動 → エンジン資源の取得・割り当て →
+**SDK 導入 → LIBERA FX 起動 → エンジンリソースの取得・割り当て →
 制作とプレビュー転送 → 書き出し → エンジン用アセット化 →
 LIBERA FX なしで再生 → 一括変換・ゲームビルド**の順に進めます。
 
@@ -27,23 +27,23 @@ LIBERA FX なしで再生 → 一括変換・ゲームビルド**の順に進め
 | データ | 役割 |
 | --- | --- |
 | `.lfxproj` | 編集用ソースと履歴。バージョン管理しますが、ゲーム用の再生データではありません。 |
-| エンジンの Mesh・Material・Texture | エンジンのプロジェクト内に保持します。資源取得は参照・メタデータの取得であり、エンジンの実体アセットを LIBERA FX に複製することではありません。 |
+| エンジンの Mesh・Material・Texture | エンジンのプロジェクト内に保持します。リソース取得は参照・メタデータの取得であり、エンジンの実体アセットを LIBERA FX に複製することではありません。 |
 | ライブプレビュー | 制作中だけ使う、認証付きの一時接続。保存済みのゲーム用アセットではありません。 |
-| `.lfxp` | 通常再生用のコンパイル済みエフェクト。対応する CPU／GPU データを含みますが、エンジン資源ファイルそのものをすべて内包するわけではありません。 |
-| エンジン用アセット・割り当て | Unity のインポート済みアセットと参照、Unreal の `.uasset` と cook 対象の参照、Godot の資源と明示的バインド。 |
+| `.lfxp` | 通常再生用のコンパイル済みエフェクト。対応する CPU／GPU データを含みますが、エンジンリソースファイルそのものをすべて内包するわけではありません。 |
+| エンジン用アセット・割り当て | Unity のインポート済みアセットと参照、Unreal の `.uasset` と cook 対象の参照、Godot のリソースと明示的バインド。 |
 
 ### 現在のエンジン間の違い
 
 | 操作 | Unreal | Unity | Godot |
 | --- | --- | --- | --- |
-| 「コンテンツ」からエンジン資源を一覧検索 | 対応（`/Game/`・`/Engine/`） | 対応（`Assets/`・`Packages/`） | 対応（`res://`） |
-| Resource Identity 経由の厳密な資源・プロパティ照会 | 対応 | 対応 | 対応（`godot.res-path.v1`） |
+| 「コンテンツ」からエンジンリソースを一覧検索 | 対応（`/Game/`・`/Engine/`） | 対応（`Assets/`・`Packages/`） | 対応（`res://`） |
+| Resource Identity 経由の厳密なリソース・プロパティ照会 | 対応 | 対応 | 対応（`godot.res-path.v1`） |
 | デスクトップからのプレビュー | Unreal 専用プレビュー画面 | Unity 専用プレビュー画面（Paste Connection 対応） | Godot EditorPlugin ドック（またはスクリプト接続） |
-| ゲーム内での通常再生 | `.lfxp` をインポート | `.lfxp` をインポートし資源を割り当て | `.lfxp` をインポート（`LibraFxPackage` / `LibraFxEffect`） |
+| ゲーム内での通常再生 | `.lfxp` をインポート | `.lfxp` をインポートしリソースを割り当て | `.lfxp` をインポート（`LibraFxPackage` / `LibraFxEffect`） |
 
 **Resource Identity 対応付けの通常 `.lfxp` 出力にも対応しました。**
 GUI の **Export VFX...**（対応エンジン接続時）および Converter CLI（`--resource-export-project` と `--resource-snapshot` 指定時の `.lfxp` 出力）から、解決済みの `.lfxp` を直接書き出せます（`.lfxrm` 診断マニフェスト出力も引き続き利用可能です）。未接続・未解決 ID のままでは安全のため出力を拒否します。
-[資源 ID の仕様](https://github.com/Libra-Works/LibraFX/blob/main/docs/resource-identity.txt)に詳細があります。
+[リソース ID の仕様](https://github.com/Libra-Works/LibraFX/blob/main/docs/resource-identity.txt)に詳細があります。
 
 この工程差の解消と、ID 対応付けから通常配布までの完結は
 [issue #71](https://github.com/Libra-Works/LibraFX/issues/71)で追跡します。
@@ -77,11 +77,11 @@ LIBERA FX の **View → Content（コンテンツ）→ 接続中エンジン**
 対象の Unreal 接続を選び、名前・種類で検索し、アセットを選択してサムネイルと
 マテリアル情報を取得します。対応する **モデル追加／スプライト追加**を使うか、
 グラフの対象ノードを選んで**割り当て先 → 割り当て**を実行します。
-詳細取得を待ち、候補が複数なら正しいスロット・Texture 資源を選んでください。
+詳細取得を待ち、候補が複数なら正しいスロット・Texture リソースを選んでください。
 割り当ては Undo／Redo の対象です。
 
 `/Game`・`/Engine` の参照は Unreal 側で解決します。
-別プロジェクトの同名ファイルを自動的に同じ資源とは扱いません。
+別プロジェクトの同名ファイルを自動的に同じリソースとは扱いません。
 ローカル PNG／JPEG のプレビューも、エンジンにインポート済みの Texture ではありません。
 Resource Identity 登録は別の任意操作で、前述の通常出力の制限があります。
 
@@ -90,7 +90,7 @@ Resource Identity 登録は別の任意操作で、前述の通常出力の制�
 ノード・接続・値・タイムラインを編集します。
 接続中の Unreal 専用シーンへコンパイル済みデータが転送され、実エンジンで描画されます。
 ゲーム用レベルを直接書き換える操作ではありません。
-**Preview connections** と **View → Log** でコンパイル・資源解決・シェーダーのエラーを確認し、
+**Preview connections** と **View → Log** でコンパイル・リソース解決・シェーダーのエラーを確認し、
 接続表示だけでなく Unreal 側の動きと実画面を確認します。
 
 GPU は [GPU パーティクル](gpu-particles.md)／[2D の煙・インク](fluid-2d.md)も参照してください。
@@ -120,9 +120,9 @@ LIBERA FX が起動済みの場合は既存画面からソースを開いてく�
 ### 6. 更新と配布
 
 同じ `.lfxp` を再出力し、Unreal で再インポートして再生し直します。
-資源キーを変更した場合は割り当ても確認してください。新しいキーへの推測移行は行いません。
+リソースキーを変更した場合は割り当ても確認してください。新しいキーへの推測移行は行いません。
 LIBERA FX を切断した状態でも Play・自然終了・Stop・再生し直しを確認します。
-インポート済みエフェクトと参照資源を cook し、配布先に元の `.lfxproj` や制作 PC のパスを要求しません。
+インポート済みエフェクトと参照リソースを cook し、配布先に元の `.lfxproj` や制作 PC のパスを要求しません。
 CPU／GPU・Fluid2Dの出力は[一括コンバーター](batch-conversion.md)で自動化し、
 その後はプロジェクトの通常の Unreal インポート・cook 手順を実行します。
 
@@ -153,11 +153,11 @@ LIBERA FX の **View → Preview connections → Copy manual connection informat
 | TLS SHA-256 fingerprint | `certificateFingerprint` |
 
 描画する場合は **Connect の前に Render desktop preview in Unity を有効化**し、接続します。
-資源照会だけの接続では描画されません。
+リソース照会だけの接続では描画されません。
 これは Preview 用で、MCP・デバッガーの認証情報とは別です。
 招待情報をアセット・スクリプト・ログ・リポジトリに保存しないでください。
 
-### 3. Unity の資源情報を取得して明示的に割り当て
+### 3. Unity のリソース情報を取得して明示的に割り当て
 
 Unity でも **View → Content** から `Assets/`・`Packages/` の一覧検索・詳細・
 サムネイル取得が利用できます。ID 対応付け（`unity.asset-guid-local-id.v1`）を使う
@@ -167,7 +167,7 @@ Unity でも **View → Content** から `Assets/`・`Packages/` の一覧検索
    複製プロジェクトの場合は共有 ID の維持／別 ID への分岐を意図的に選びます。
 2. 保存済み Mesh・Texture2D・Material を選び、同メニューの **Copy Selected Asset Binding**。
 3. LIBERA FX の **View → Content → Resource identity** で Unity 接続を選び、
-   **Read project identity**。対象ノード・資源位置を選び、GUID／local-file-ID を貼り付け、
+   **Read project identity**。対象ノード・リソース位置を選び、GUID／local-file-ID を貼り付け、
    **Query this exact binding** で照会します。
 4. 成功後に **Register and assign selected location**。
    マテリアルは実スキーマを読み、プロパティも明示的に対応付けます。名前から推測しません。
@@ -187,7 +187,7 @@ Unity ウィンドウ内の専用プレビューへ送られます。
 `Assets\LiberaFx\LiberaFxBindings.asset` を作成・更新します。
 プレビュー用割り当ては一時的であり、この配送だけで通常パッケージが出力されたり、
 ID 対応付けの出力制限が解消したりするわけではありません。
-この WSS 経路は SOURCE 骨格入力・手動 Editor Send・GPU 資源対応付けには未対応で、
+この WSS 経路は SOURCE 骨格入力・手動 Editor Send・GPU リソース対応付けには未対応で、
 Live Game 接続とは別です。
 
 ### 5. エンジン用アセットを作成しゲームで再生
@@ -211,7 +211,7 @@ GPU は [GPU ガイド](gpu-particles.md)のアーティファクト・割り当
 `.lfxp` を再出力し、Unity の再インポート完了後に再生し直します。
 変更していない `.meta` とシリアライズ済み参照を保持してください。
 デスクトップ接続なしで読込・Play・自然終了・Stop・再生し直しを確認します。
-ゲームの通常ビルドにインポート済みアセット・参照資源・ターゲットに合う native plugin を含めます。
+ゲームの通常ビルドにインポート済みアセット・参照リソース・ターゲットに合う native plugin を含めます。
 [一括コンバーター](batch-conversion.md)は実行用エフェクトパッケージを生成しますが、
 Unity シーン・割り当てアセット・Player ビルドは生成しません。
 
@@ -235,7 +235,7 @@ Camera3D、必要な照明・環境を持つ検証シーンを用意します。
 ライブプレビューは**停止中の専用 Player**を使い、ゲーム再生中の Player と兼用しません。
 Player と接続用 Node の両方をシーンツリーへ入れてから接続します。
 
-### 3. Godot 資源を明示的にバインド
+### 3. Godot リソースを明示的にバインド
 
 `liberafx_live_preview.gd`（`liberafx_resource_adapter.gd` 同梱）で接続すると、
 **View → Content** での `res://` ブラウズおよび **Resource identity**（`godot.res-path.v1`）
@@ -249,7 +249,7 @@ $LibraEffectPlayer.set_texture_binding("/Game/FX/T_Atlas.T_Atlas", preload("res:
 文字列は**グラフ側の参照キーの例**であり、Godot のファイルパスでも
 Unreal から自動読込する指定でもありません。エフェクト内の正確な識別子に合わせます。
 Material は `set_material_binding(identity, material)` を使います。
-未登録の資源は代用品に置換せず、再生を拒否します。
+未登録のリソースは代用品に置換せず、再生を拒否します。
 
 ### 4. 接続してプレビュー転送
 
@@ -263,7 +263,7 @@ var desktop_preview: Node
 func _ready() -> void:
     desktop_preview = preload("res://addons/liberafx/liberafx_live_preview.gd").new()
     add_child(desktop_preview)
-    # 接続する前に、このエフェクトが使う資源を登録します。
+    # 接続する前に、このエフェクトが使うリソースを登録します。
 
 func connect_desktop(invitation_json: String, public_pem: String) -> Error:
     return desktop_preview.connect_package_local(
@@ -284,7 +284,7 @@ GPU を任意フレームへ完全復元する保証ではありません。
 ### 5. 通常再生用データを読み込む
 
 通常出力できる文書から `.lfxp` を出力し、Godot プロジェクトへ配置します。
-ゲーム用 Player をシーンツリーへ入れ、同じ明示的資源バインドを設定した後に読み込みます。
+ゲーム用 Player をシーンツリーへ入れ、同じ明示的リソースバインドを設定した後に読み込みます。
 
 ```gdscript
 var result = $LibraEffectPlayer.play_package(
@@ -301,10 +301,10 @@ if result != 0:
 ### 6. 更新と配布
 
 再出力したパッケージを置き換えて再生し直します。
-資源のバインドは引き続き Godot プロジェクト側の責任です。
+リソースのバインドは引き続き Godot プロジェクト側の責任です。
 FileAccess で読む `.lfxp` は Export Preset の
 **リソース以外のファイルを含めるフィルター**へ `*.lfxp` を追加します。
-対応する GDExtension と参照資源もゲームへ含め、制作元 PC のパスに依存させません。
+対応する GDExtension と参照リソースもゲームへ含め、制作元 PC のパスに依存させません。
 [一括コンバーター](batch-conversion.md)でCPU／GPU・Fluid2Dを生成した後、通常の Godot export を実行します。
 
 ## ゲーム側へ渡す前の確認

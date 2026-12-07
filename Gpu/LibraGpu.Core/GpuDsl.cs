@@ -379,7 +379,7 @@ public static class GpuDsl
             }
             if (c.Name == "worldField")
             {
-                // W6-1: worldField("Field:output", position) reads a Field of the effect's Field graph.
+                // W6-1: worldField("Field:output", position) reads a Field of the effect's Field Graph.
                 if (c.Arguments.Count != 1 || c.Parameter is null || !GpuWorldFields.TryParse(c.Parameter, out var fieldName, out var selector))
                     throw Error("worldField needs \"Field:output\" (influence, inside, distance, count, direction, nearest, force, along, tangent, captured, sinceCaptured or captureOrder) and one position.", c.Span, id);
                 var position = Expression(c.Arguments[0]);

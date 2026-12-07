@@ -33,7 +33,7 @@ internal static class SpawnableGroupTests
         if (localization.Get("Editor.NewSpawnableGroup") != "New Spawnable Group")
             throw new InvalidOperationException("English Spawnable Group action is missing.");
         localization.SelectedLanguage = localization.Languages.Single(language => language.Id == "ja");
-        if (localization.Get("Editor.NewSpawnableGroup") != "スポーン可能グループを作成")
+        if (localization.Get("Editor.NewSpawnableGroup") != "Spawnable Group を作成")
             throw new InvalidOperationException("Japanese Spawnable Group action is missing.");
         localization.SelectedLanguage = previousLanguage;
         typeof(GraphEditorView).GetField("_pastePosition", BindingFlags.NonPublic | BindingFlags.Instance)!

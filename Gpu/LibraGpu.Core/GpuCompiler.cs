@@ -327,14 +327,14 @@ public static class GpuCompiler
                 Add("Payload", "Unexpected operation payload.", n.Id);
             if (n.Op == GpuOp.WorldField)
             {
-                // W6-1: a Field of the effect's Field graph, by name; ComponentIndex selects the output.
+                // W6-1: a Field of the effect's Field Graph, by name; ComponentIndex selects the output.
                 var selector = n.ComponentIndex ?? -1;
                 if (string.IsNullOrWhiteSpace(n.Resource) || !GpuWorldFields.Outputs.Values.Contains(selector))
                     Add("WorldFieldReference", "World Field needs a Field name and one of its outputs.", n.Id, "resource");
                 else if (n.Type != GpuWorldFields.Type(selector))
                     Add("TypeMismatch", $"World Field output {GpuWorldFields.Format(n.Resource!, selector)} is {GpuWorldFields.Type(selector)}.", n.Id, "out");
                 else if (worldFields is { } table && !table.Contains(n.Resource!, StringComparer.Ordinal))
-                    Add("WorldFieldReference", $"World Field reads Field '{n.Resource}', which is not in this effect's Field graph.", n.Id, "resource");
+                    Add("WorldFieldReference", $"World Field reads Field '{n.Resource}', which is not in this effect's Field Graph.", n.Id, "resource");
                 if (k.Stage == KernelStage.Render)
                     Add("WorldFieldStage", "World Field is read in Spawn and Update kernels, not in render kernels.", n.Id);
             }

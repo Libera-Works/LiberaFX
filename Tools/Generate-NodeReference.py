@@ -60,7 +60,7 @@ NOTES = {
     "CpuParticleMeshPosition": ("Sample a mesh surface position (weighted by triangle area, or a specific Triangle index when >= 0). Connect a Procedural Model to the CPU Particle's Emitter Mesh input.", "メッシュ表面の位置をサンプリングします（Triangle 入力が -1 なら面積重みランダム、0 以上なら指定三角形）。CPU Particle の Emitter Mesh 入力へ Procedural Model を接続してください。"),
     "CpuParticleMeshNormal": ("Read the interpolated source-space normal at the sampled mesh surface point.", "メッシュ表面のサンプリング地点で、元のメッシュ座標系の補間済み法線を読み取ります。"),
     "CpuParticleMeshUV": ("Read interpolated UV coordinates at the sampled mesh surface point.", "メッシュ表面のサンプリング地点で、補間済みの UV 座標を読み取ります。"),
-    "CpuParticleMeshColor": ("Read the interpolated linear vertex color at the sampled mesh surface point. This does not sample a texture.", "メッシュ表面のサンプリング地点で、線形空間の頂点色を補間して読み取ります。テクスチャーの色は読み取りません。"),
+    "CpuParticleMeshColor": ("Read the interpolated linear vertex color at the sampled mesh surface point. This does not sample a texture.", "メッシュ表面のサンプリング地点で、線形空間の頂点色を補間して読み取ります。テクスチャの色は読み取りません。"),
     "CpuParticleMeshVertexPosition": ("Sample a mesh vertex position (random when Vertex < 0, or a specific Vertex index when >= 0) from the connected Emitter Mesh.", "接続した Emitter Mesh の頂点位置を取得します（Vertex 入力が -1 ならランダム、0 以上なら指定頂点番号）。"),
     "CpuParticleMeshVertexNormal": ("Read the source-space vertex normal at the sampled or specified Vertex index.", "サンプリングまたは指定した頂点番号の法線を読み取ります。"),
     "CpuParticleMeshVertexUV": ("Read the vertex UV coordinates at the sampled or specified Vertex index.", "サンプリングまたは指定した頂点番号の UV 座標を読み取ります。"),
@@ -72,7 +72,7 @@ NOTES = {
     "ComposeVector4": ("Assemble four scalar inputs into a Vector4.", "4 個のスカラー入力を Vector4 に組み立てます。"),
     "Comment": ("Annotate the graph without contributing to runtime execution.", "実行内容を変えずにグラフへ説明を付けます。"),
     "GraphGroup": ("Organize graph contents and expose a group boundary.", "グラフをまとめ、入出力の境界を公開します。"),
-    "SpawnableGroup": ("Define a child effect template instantiated by a Spawn signal.", "Spawn シグナルでインスタンス化する子エフェクトのテンプレートを定義します。"),
+    "SpawnableGroup": ("Define a child effect template instantiated by a Spawn signal.", "Spawn Signal でインスタンス化する子エフェクトのテンプレートを定義します。"),
     "FloatFCurve": ("Sample an editable curve to produce a numeric value.", "編集したカーブをサンプリングして数値を出力します。"),
     "ModelDraw": ("Submit a model draw using resources bound in the host engine.", "ホストエンジンで割り当てたリソースを使ってモデル描画を要求します。"),
     "SpriteDraw": ("Submit a sprite draw using host-engine resources.", "ホストエンジンのリソースを使ってスプライト描画を要求します。"),
@@ -87,7 +87,7 @@ NOTES = {
     "LifeTime": ("Set the current scope's lifetime deadline.", "現在のスコープの寿命の期限を設定します。"),
     "OnStart": ("The On Start node placed in a new project sends Then once when the effect starts. Inside a Spawnable, it runs once when that instance starts. If deleted, undo or search for On Start in the node list and add it again, then reconnect Then. Its identity is not tied to the original node ID. Only one direct On Start is supported per scope.",
                 "新規プロジェクトに最初から置かれる「開始時（On Start）」ノードです。エフェクト開始時に Then を一度送ります。Spawnable 内では、そのインスタンスの開始時に一度実行します。削除した場合は Undo で戻すか、ノード一覧で「開始時」または「On Start」を検索して追加し、Then を接続し直してください。最初のノード固有の ID は不要です。同じスコープの直下に置ける On Start は1個です。"),
-    "Signal": ("Author a signal entry used by the graph and its timeline.", "グラフとタイムラインで使うシグナルの入口を作ります。"),
+    "Signal": ("Author a signal entry used by the graph and its timeline.", "グラフとタイムラインで使う Signal の入口を作ります。"),
     "OwnerMatrix": ("Read the owner transform supplied by the host.", "ホストから渡されたオーナーの変換を読み取ります。"),
     "CurrentCamera": ("Read the host camera inputs and check their validity.", "ホストのカメラ入力を読み取り、有効かどうかを確認します。"),
     "DecomposeTransform": ("Read position, rotation and scale from a transform matrix.", "変換行列から位置・回転・スケールを取り出します。"),
@@ -103,10 +103,10 @@ NOTES = {
     "Reroute": ("Pass a wire through a compact waypoint without changing its value.", "値を変えずに配線を中継するコンパクトな経由ノードです。"),
     "NamedRerouteDeclaration": ("Declare a named reroute value from an input wire (with optional passthrough) so Usage nodes can read it without long wires.", "入力ワイヤーの値を名前付きルーターとして宣言し、離れた場所の参照ノードから配線なしで受け取れるようにします。"),
     "NamedRerouteUsage": ("Read the value of the Named Reroute Declaration with the same Name in the current graph.", "同じグラフ内にある同名の「名前付きルーター宣言」から値を受け取ります。"),
-    "CpuParticleSetMaterialScalar": ("Write a per-particle scalar value to a named material parameter.", "名前付きマテリアルパラメータにパーティクル単位のスカラー値を書き込みます。"),
-    "CpuParticleSetMaterialVector2": ("Write a per-particle Vector2 value to a named material parameter.", "名前付きマテリアルパラメータにパーティクル単位の Vector2 値を書き込みます。"),
-    "CpuParticleSetMaterialVector3": ("Write a per-particle Vector3 value to a named material parameter.", "名前付きマテリアルパラメータにパーティクル単位の Vector3 値を書き込みます。"),
-    "CpuParticleSetMaterialVector4": ("Write a per-particle Vector4 value to a named material parameter.", "名前付きマテリアルパラメータにパーティクル単位の Vector4 値を書き込みます。"),
+    "CpuParticleSetMaterialScalar": ("Write a per-particle scalar value to a named material parameter.", "名前付きマテリアルパラメーターにパーティクル単位のスカラー値を書き込みます。"),
+    "CpuParticleSetMaterialVector2": ("Write a per-particle Vector2 value to a named material parameter.", "名前付きマテリアルパラメーターにパーティクル単位の Vector2 値を書き込みます。"),
+    "CpuParticleSetMaterialVector3": ("Write a per-particle Vector3 value to a named material parameter.", "名前付きマテリアルパラメーターにパーティクル単位の Vector3 値を書き込みます。"),
+    "CpuParticleSetMaterialVector4": ("Write a per-particle Vector4 value to a named material parameter.", "名前付きマテリアルパラメーターにパーティクル単位の Vector4 値を書き込みます。"),
     "TemporalPreviousFloat": ("Read the previous simulation frame's Float value from a host-side temporal snapshot.", "ホスト側の時間スナップショットから前フレームの Float 値を読み取ります。"),
     "TemporalPreviousVector2": ("Read the previous simulation frame's Vector2 value from a host-side temporal snapshot.", "ホスト側の時間スナップショットから前フレームの Vector2 値を読み取ります。"),
     "TemporalPreviousVector3": ("Read the previous simulation frame's Vector3 value from a host-side temporal snapshot.", "ホスト側の時間スナップショットから前フレームの Vector3 値を読み取ります。"),
@@ -160,7 +160,7 @@ def note(node, strings, language):
         channel = "signal" if kind.endswith("Signal") else "value"
         if language == "ja":
             caption = {"input": "入力", "output": "出力"}[direction]
-            return f"{scope[1]}の境界に{'シグナル' if channel == 'signal' else '値'}の{caption}を作ります。"
+            return f"{scope[1]}の境界に{'Signal' if channel == 'signal' else '値'}の{caption}を作ります。"
         return f"Define a {channel} {direction} at the boundary of {scope[0]}."
     raise ValueError(f"No {language} explanation for {kind}")
 
@@ -286,7 +286,7 @@ def render(nodes, enums, modules, language):
         "ピン・型・既定値の意味は[グラフの用語](glossary.md#graphs)を参照してください。"
         if japanese else
         "See the [graph glossary](glossary.md#graphs) for pins, types, and defaults.", "",
-        "**新規作成時に置かれるシグナルは [開始時（On Start）](#node-onstart) です。** 削除してもノード一覧から再作成できます。Spawnable Group の分類にありますが、エフェクトのルートでも使います。通常の [シグナル（Signal）](#node-signal) とは別のノードです。"
+        "**新規作成時に置かれる Signal は [開始時（On Start）](#node-onstart) です。** 削除してもノード一覧から再作成できます。Spawnable Group の分類にありますが、エフェクトのルートでも使います。通常の [Signal（Signal）](#node-signal) とは別のノードです。"
         if japanese else
         "**The signal node in a new project is [On Start](#node-onstart).** If deleted, add it again from the node list. It is listed under Spawnable Group but also works in the effect root. It is separate from the ordinary [Signal](#node-signal) node.", "",
         "追加された10種類の演算と使用例は[スカラー演算の使い方](scalar-math-nodes.md)を参照してください。更新後のランタイム・SDK が必要です。"
@@ -308,7 +308,7 @@ def render(nodes, enums, modules, language):
         title = next((strings[n["groupNameKey"]] for n in entries if n.get("groupNameKey") in strings), group)
         if japanese:
             title = {"Graph nodes": "グラフ", "Utilities": "ユーティリティ", "Curve nodes": "カーブ",
-                     "Parameter nodes": "パラメーター", "Signal nodes": "シグナル",
+                     "Parameter nodes": "パラメーター", "Signal nodes": "Signal",
                      "Debug (Preview Only)": "デバッグ（プレビュー専用）",
                      "Group boundary": "Group の入出力"}.get(title, title)
         if group == "Matrices / Transforms":

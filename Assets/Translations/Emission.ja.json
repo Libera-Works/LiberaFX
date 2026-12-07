@@ -2,12 +2,12 @@
   "Emission.Node.ParticleEmission": "Emission",
   "Emission.Node.EmissionStart": "Emission Start",
   "Emission.Node.EmissionBurst": "Burst",
-  "Emission.Detail": "ホスト側のグラフで Rate と Burst を組み立てます。グループ入力で外側のグラフと接続できます。",
+  "Emission.Detail": "ホスト側のグラフで Rate と Burst を組み立てます。Group 入力で外側のグラフと接続できます。",
   "Emission.Help.Graph": "CPU／GPU Particle 共通のホスト側グラフです。累積生成数を合流して Spawn requests に渡します。Group Input ノードを置くと Particle 本体に入力ピンが現れます。",
   "Emission.Help.Start": "Emitter のスコープが開始したときに Then を一度送ります。生成個数が 0 の場合も送られます。",
   "Emission.Help.Burst": "Emit を受け取るたびに Count を読み、Requested total に加算します。Then は各 Emit に対して一度送られます。Requested total を Emission グラフの出力に加算してください。",
   "Emission.Node.PreviousValue": "Previous Value",
   "Emission.Node.EmitterContext": "Emitter Context",
-  "Emission.Help.PreviousValue": "シミュレーション時刻ごとに値を記録します。初回は前回値＝現在値、Has previousはfalseです。次の更新から、前回完了した更新の値を返します。Resetで現在の入力値を記録し直します。状態はグラフのインスタンスごとに独立します。循環接続には対応しません。ホストグラフ用で、GPUの粒子ごとの履歴ではありません。",
-  "Emission.Help.EmitterContext": "CPU／GPUのEmission内で使います。Matrixは粒子側へ渡す行列のスナップショットです。前回行列と前回時刻は、直前に完了したシミュレーション更新の値です。初回の時間差は0です。Resetで両方の履歴を初期化します。同じEmitter内のContextノードは履歴を共有します。"
+  "Emission.Help.PreviousValue": "シミュレーション時刻ごとに値を記録します。初回は前回値＝現在値、Has previousはfalseです。次の更新から、前回完了した更新の値を返します。Resetで現在の入力値を記録し直します。状態はグラフのインスタンスごとに独立します。循環接続には対応しません。ホストグラフ用で、GPUのパーティクルごとの履歴ではありません。",
+  "Emission.Help.EmitterContext": "CPU／GPUのEmission内で使います。Matrixはパーティクル側へ渡す行列のスナップショットです。前回行列と前回時刻は、直前に完了したシミュレーション更新の値です。初回の時間差は0です。Resetで両方の履歴を初期化します。同じEmitter内のContextノードは履歴を共有します。"
 }

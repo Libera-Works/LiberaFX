@@ -4,7 +4,7 @@
   "Lifecycle.SignalCapture": "Signal 値を取得（Vector4）",
   "Lifecycle.SignalCaptureHelp": "到着ごとに有限・無単位の利用者定義数値 4 個を取得します。値は後続入力、Signal は実行経路へ接続します。FIFO 分岐でも到着単位の所有スナップショットを保持し、エンジンオブジェクトやポインターは保持しません。単値・法線・色の意味には明示変換や Break を使います。同一インスタンス内の文脈であり、別インスタンスや非同期メッセージではありません。",
   "Lifecycle.PresetName": "開始／ループ／終了",
-  "Lifecycle.PresetDescription": "単一インスタンスで非選択フェーズを実行しません。開始は時間、ループは回数または Loop 中の End Request 後の次境界で完了します。End Complete でも破棄しません。方針を変更する場合はグループを複製してください。即時終了は非分岐の Enter End を別途配線できます。この一巡プリセットの再生し直しにはインスタンスを Reset します。",
+  "Lifecycle.PresetDescription": "単一インスタンスで非選択フェーズを実行しません。開始は時間、ループは回数または Loop 中の End Request 後の次境界で完了します。End Complete でも破棄しません。方針を変更する場合は Group を複製してください。即時終了は非分岐の Enter End を別途配線できます。この一巡プリセットの再生し直しにはインスタンスを Reset します。",
   "Lifecycle.PresetPhases": "開始／区間ループ／終了",
   "Lifecycle.PresetUnits": "秒／整数のループ回数／制限フラグ 0 または 1",
   "Lifecycle.PresetInputs": "各区間長・回数・回数制限・Loop 中の End Request",

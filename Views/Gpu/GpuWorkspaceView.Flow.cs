@@ -154,7 +154,7 @@ public partial class GpuWorkspaceView : UserControl
                     delete.IsEnabled = canEditShared;
                     AddTopologyAction(delete);
                 }
-                var editDag = Button(resourceText.GetOrDefault("Particle.EditTopologyDag", "Edit Topology DAG"), () =>
+                var editDag = Button(resourceText.GetOrDefault("Particle.EditTopologyDag", "Edit Local Topology"), () =>
                     this.FindAncestorOfType<LiberaFx.Views.Graph.GraphEditorView>()?.OpenTopologyWorkspace(vm.Graph, vm.ContainerId));
                 editDag.IsEnabled = !vm.Graph.IsReadOnly;
                 AddTopologyAction(editDag);

@@ -423,7 +423,7 @@ void LibraEffectPlayer::_process(double delta)
     const auto result = advance(delta);
     if (cpuPlayback && result != code(Result::Ok)) {
         godot::UtilityFunctions::push_error(
-            String("Libra FX CPU package advance failed: ") + String::num_int64(result));
+            String("Libera FX CPU package advance failed: ") + String::num_int64(result));
         set_process(false);
     }
 }

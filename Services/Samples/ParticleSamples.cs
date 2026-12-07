@@ -97,9 +97,9 @@ public static class ParticleSamples
         root.System(true, 0, 90, 1.6, [.35, .7, 1, 1], launch: true, name: "Ribbon stream", size: .06);
         root.System(false, 0, 60, 3, [1, .75, .3, 1], name: "Sparks", worldFieldRead: RibbonGlowField);
         root.Comment("CpuRibbonGlow · World Field (ribbon) → CPU particles\n" +
-            "The blue stream is tagged Libra.Trail. The Field graph's Stream collects Libra.Trail particles as a ribbon (consecutive particles joined) within 0.8, including this effect. Each spark reads it and glows while it is near the stream.\n" +
-            "Open the Field graph and Sparks → Update. Preview: 60 FPS, frames 0–600.\n" +
-            "青い流れには Libra.Trail タグ。Field グラフの Stream がそれを粒子をつないだリボンとして集め、火花は近くにいる間だけ明るく光ります。");
+            "The blue stream is tagged Libra.Trail. The Field Graph's Stream collects Libra.Trail particles as a ribbon (consecutive particles joined) within 0.8, including this effect. Each spark reads it and glows while it is near the stream.\n" +
+            "Open the Field Graph and Sparks → Update. Preview: 60 FPS, frames 0–600.\n" +
+            "青い流れには Libra.Trail タグ。Field Graph の Stream がそれをパーティクルをつないだリボンとして集め、火花は近くにいる間だけ明るく光ります。");
         var graph = root.Graph;
         graph = graph with
         {
@@ -121,7 +121,7 @@ public static class ParticleSamples
     private const string RibbonGlowField = "Stream";
 
     // W4 (world-layers.md §0, AKIRA): a force field swallows the debris around it. Its Field
-    // remembers what came in (order and time), and the Topology graph draws a tether from the
+    // remembers what came in (order and time), and the Topology Graph draws a tether from the
     // center to everything it holds. Exclude this effect is off so it works in the preview too.
     public const string AkiraCapturedField = "Swallowed";
     public const string AkiraTopology = "Tethers";
@@ -140,10 +140,10 @@ public static class ParticleSamples
         root.Add("RibbonDraw", "Tethers", (TopologyLayer.DrawParameter, "string", AkiraTopology), ("assetPath", "string", TopologyLayer.MigratedRibbonTexture),
             ("width", "float", .04d), ("tint", "vector4", new double[] { .6, .8, 1, .8 }));
         root.Comment("AkiraField · World Field memory + Field topology (W4)\n" +
-            "Debris (tagged Libra.Debris) appears around the core. The Field graph's Core pulls it in; Swallowed remembers each piece that comes within 2.5 of the center — when, and in which order. " +
-            "The Topology graph draws a tether from the center to everything Swallowed holds (Source Swallowed → Radial → Tethers), and captured debris glows brighter.\n" +
+            "Debris (tagged Libra.Debris) appears around the core. The Field Graph's Core pulls it in; Swallowed remembers each piece that comes within 2.5 of the center — when, and in which order. " +
+            "The Topology Graph draws a tether from the center to everything Swallowed holds (Source Swallowed → Radial → Tethers), and captured debris glows brighter.\n" +
             "Preview: 60 FPS, frames 0–600.\n" +
-            "力場が周りの破片を吸い込みます。Swallowed は中心から 2.5 以内に入った破片を順番と時刻つきで覚え、Topology グラフが中心から捕まえたものすべてへ接続線を引きます。");
+            "力場が周りの破片を吸い込みます。Swallowed は中心から 2.5 以内に入った破片を順番と時刻つきで覚え、Topology Graph が中心から捕まえたものすべてへ接続線を引きます。");
         var graph = root.Graph;
         graph = graph with
         {
@@ -261,7 +261,7 @@ public static class ParticleSamples
         root.Comment("GpuFluidVelocity · Fluid 2D fields → GPU particles\n" +
             "The smoke runs first. Particles sample its velocity and density fields: velocity moves them, density makes them glow.\n" +
             "64 × 64 cells; 100 particles per second. Preview: 60 FPS, frames 0–600. Fields play on Unreal first.\n" +
-            "粒子が Fluid 2D の速度と密度の Field を読み、流れに乗って煙の濃い所で明るくなります。");
+            "パーティクルが Fluid 2D の速度と密度の Field を読み、流れに乗って煙の濃い所で明るくなります。");
         return root.Graph;
     }
 
@@ -305,11 +305,11 @@ public static class ParticleSamples
                 "下から 3 割が水で満たされ、上から水が注がれます。",
             "Fluid3DParticles" => "Fluid3DParticles · Fluid 3D fields → GPU particles\n" +
                 "Particles read the smoke's volume velocity and density: the flow carries them and they glow where the smoke is dense.\n" +
-                "粒子が Fluid 3D の速度と密度を読み、煙に乗って濃い所で明るくなります。",
+                "パーティクルが Fluid 3D の速度と密度を読み、煙に乗って濃い所で明るくなります。",
             "Fluid3DWorldField" => "Fluid3DWorldField · World Fields push the fluid, and the fluid publishes itself\n" +
-                "The Field graph's Core attracts; the smoke reads Pull as a World force and bends towards it. The smoke is tagged Libra.Smoke, " +
+                "The Field Graph's Core attracts; the smoke reads Pull as a World force and bends towards it. The smoke is tagged Libra.Smoke, " +
                 "so the Smoke Field collects its dense cells (GPU readback, a few frames late) and the particles fly to the cloud.\n" +
-                "フィールドが煙を引き寄せ、タグの付いた煙はワールドフィールドに公開され、粒子が煙に集まります。",
+                "フィールドが煙を引き寄せ、タグの付いた煙は World Field に公開され、パーティクルが煙に集まります。",
             _ => "Fluid3DSmoke · rising smoke in a 1 m box, 64³ cells, vorticity confinement.\n" +
                 "Draw Matrix moves and scales the box. Preview: 60 FPS, frames 0–600. Plays on Unreal first.\n" +
                 "立ち上る 3D の煙です。"
@@ -378,7 +378,7 @@ public static class ParticleSamples
         root.Wire(launchGroup, burstGroup, SpawnableGroupSchema.PortId(center), SpawnableGroupSchema.OutputPortId(final));
         root.Comment("Fireworks · Y-up / metres · generated radial glow sprites\n" +
             "Launch 1.2 s → capture centre → burst 384 CPU particles, gravity and fade.\n" +
-            "Preview: 60 FPS, frames 0–300.\n打ち上げ後に384粒子を放射。外部テクスチャーは不要です。");
+            "Preview: 60 FPS, frames 0–300.\n打ち上げ後に384パーティクルを放射。外部テクスチャは不要です。");
         return root.Graph;
     }
 

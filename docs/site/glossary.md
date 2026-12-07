@@ -9,7 +9,7 @@ appear in the editor or Node List.
 
 [Graphs](#graphs) · [Time and lifetime](#time) · [Groups](#groups) ·
 [Engine and files](#engine) · [Assets and drawing](#assets) ·
-[GPU particles](#gpu) · [CPU particles](#cpu) · [Editor tools](#editor)
+[Fields and topologies](#world) · [GPU particles](#gpu) · [CPU particles](#cpu) · [Editor tools](#editor)
 
 <span id="graphs"></span>
 
@@ -27,7 +27,7 @@ appear in the editor or Node List.
 | --- | --- |
 | VFX | Visual effects, such as a spark, dust puff, or an afterimage. |
 | Graph / node | A graph is the effect's diagram. A node is one box that does a job, such as waiting, adding values, or asking the engine to draw something. |
-| Pin / port / connection | A pin is a connection point on a node, also called a port. A line connects an output to an input. An exposed port can be connected from outside its group. |
+| Pin / exposed port / connection | A pin is a connection point on a node. A line connects an output pin to an input pin. An **exposed port** is a pin that can be connected from outside its Group. |
 | Parameter / default | A parameter is a value used by a node. A default is the value supplied initially; for example, a Delay can start with `0.55` seconds. |
 | Type | The kind of value a pin accepts: **Float** is a number that can have a fraction, **Int32** is a whole number, **Bool** is true or false, and **Vector3** is three numbers, often X, Y, Z. **Color** includes color channels and alpha (opacity). |
 | Matrix / transform | A transform describes placement, orientation, or scale. A Matrix can represent such a transform so that several operations can be applied together. |
@@ -56,7 +56,7 @@ For a worked example, see [Graph authoring](authoring.md).
 | --- | --- |
 | Root / child graph | The root graph is the top-level diagram. A child graph is a diagram inside a group. |
 | Graph Group | A reusable collection of nodes with selected pins exposed to the outside. It does not create independent running objects. |
-| Spawnable Group / instance | **Spawn** creates a running copy called an instance, with its own local time and lifetime. Several instances can run at once; a burst can start while another burst is still playing. |
+| Spawnable Group / instance | A Spawnable Group creates a running copy called an instance, with its own local time and lifetime. Several instances can run at once; a burst can start while another burst is still playing. |
 | Group asset / revision / lock | A Group asset stores a reusable definition. A revision is a saved version of that definition. Locking protects the shared structure without locking the exposed values you set on individual instances. |
 
 <span id="engine"></span>
@@ -88,6 +88,18 @@ See [Engine integration](engine-integration.md) for a first playback example.
 | SceneProxy / Graphics / RenderingServer | Engine-side drawing interfaces used by Unreal, Unity, and Godot respectively. They can accept rendering data without creating a full scene component for every drawn item. Their use alone does not guarantee fewer draw calls or better performance. |
 | Ribbon / point history | A ribbon is a strip joining a sequence of points. A point history records recent positions, so moving one input can leave a trail. [Ribbon Draw](ribbon-draw.md) turns these points into visible triangles. |
 
+<span id="world"></span>
+
+## Fields and topologies
+
+| Term | What it means |
+| --- | --- |
+| Effect Graph / Field Graph / Topology Graph | The three graphs in every file. The **Effect Graph** is where you edit the effect's nodes and decide how it looks. The **Field Graph** collects and publishes World Fields, and the **Topology Graph** decides points and how they connect. Switch between them with the tabs. |
+| Local Field / World Field | A field is spatial data with a meaning and unit, such as velocity or density. A **Local Field** is read only inside the same effect, such as Fluid 2D velocity read with Sample Field. A **World Field** is shared with every effect in the world by tags: make it with Collect Libra Particles or Publish Attractor and read it with a World Field node. |
+| Local Topology / World Topology | A topology is a rule for points and how they connect. A **Local Topology** is built from this effect's own particles or points; a **World Topology** from points a World Field collected from the world. Either can be drawn with Ribbon Draw and similar nodes. |
+| Tag | A name on an effect or node, with dots joining parent and child, such as `Ki.Goku`. A World Field collects only what its tags match. |
+| Scope / provider / publisher | A scope is the part of an effect whose outputs can be handed over directly. A **provider** gives a Local Field or other output to its scope (such as Fluid 2D); a **publisher** puts a World Field into the world with tags. |
+
 <span id="gpu"></span>
 
 ## GPU particles
@@ -101,7 +113,7 @@ See [Engine integration](engine-integration.md) for a first playback example.
 | Ping-pong buffers / synchronization | Ping-pong uses two storage areas: read the old state from one and write the new state to the other, then swap their roles. Synchronization ensures later GPU work can safely use earlier results. The [2D fluid solver](fluid-2d.md) manages its fixed fields and passes; engine execution of arbitrary resource plans remains future work. |
 | Fluid field / dye / projection | A fluid field stores a grid of values such as velocity or dye density, rather than individual particles. Dye is transported color, not a liquid surface. Projection approximately reduces velocity divergence by solving a pressure field. |
 | Free surface / shallow water | Free surface tracks water and air in a side-view grid. Shallow water tracks one depth and horizontal momentum per cell on a flat bed. Their state and surface renderers differ. |
-| Generated output / borrowed texture | A producer exposes display color or raw fields directly to drawing and particle consumers in the same scope. A borrowed texture aliases that GPU storage; stopping the producer invalidates it. |
+| Provided output / borrowed texture | A provider exposes display color or raw fields directly to drawing and particle consumers in the same scope. A borrowed texture aliases that GPU storage; stopping the producer invalidates it. |
 | Cell force / field mask / CFL | Cell forces evaluate noise and math on each grid cell. A field mask weights the force using density, depth or temperature. A CFL bound limits a water step according to cell size and propagation speed. |
 | Spawn / Update / billboard | GPU **Spawn** sets initial particle values; **Update** changes them over time. **RenderSprite** draws the resulting particles as flat shapes; its Render Graph decides how they face each view. GPU Spawn initializes particles; a CPU Spawnable Group creates child graph instances. |
 | Typed DSL / IR / shader | The typed DSL is the small language used to author a GPU kernel. IR is the intermediate representation shared by the graph and text workflows. A shader is code intended to run on the GPU; exported source alone is not a playable effect. |

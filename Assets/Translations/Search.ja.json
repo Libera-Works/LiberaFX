@@ -7,8 +7,8 @@
   "Search.Node": "ノード",
   "Search.CreateNode": "ノードを追加",
   "Search.Asset": "アセット",
-  "Search.Group": "グループ",
-  "Search.GroupDetail": "再利用できるグラフグループ · リビジョン {0}",
+  "Search.Group": "Group",
+  "Search.GroupDetail": "再利用できる Graph Group · リビジョン {0}",
   "Search.Command": "コマンド",
   "Search.Panel": "パネル",
   "Messages.Shortcut.search.anything": "エニシング検索"

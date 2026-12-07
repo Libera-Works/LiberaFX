@@ -134,7 +134,7 @@ internal static class RibbonFieldTests
     }
 
     // "Ribbon" (tagged Libra.Trail): four particles at (k, k, k), k = 1..4.
-    // The Field graph's "Stream" collects Libra.Trail particles as a ribbon
+    // The Field Graph's "Stream" collects Libra.Trail particles as a ribbon
     // (radius 1, this effect included). "Sparks": two particles at
     // (2.5k, 2.5k, 2.5k) whose Color records (influence, inside, distance,
     // along), or (tangent xyz, along) when tangent is set.

@@ -404,7 +404,7 @@ public sealed class TopologyDagWorkspaceView : UserControl
         _autoLayoutButton.IsEnabled = graph.Nodes.Count > 0;
         _status.Text = _selectedEdge is { } edge
             ? $"Wire {edge.ParentId.ToString("D")[..8]} -> {edge.ChildId.ToString("D")[..8]} selected (Delete / Disconnect / Alt+Click / Right-Click)."
-            : $"Topology DAG ({graph.Nodes.Count} nodes) • Drag pins (● ↔ ○) to add parents • Click wire to select/disconnect • Drag cards or click Auto Layout.";
+            : $"Local Topology ({graph.Nodes.Count} nodes) • Drag pins (● ↔ ○) to add parents • Click wire to select/disconnect • Drag cards or click Auto Layout.";
     }
 
     private void OnCanvasPointerMoved(object? sender, PointerEventArgs e)

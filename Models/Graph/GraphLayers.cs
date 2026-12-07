@@ -4,7 +4,7 @@ namespace LiberaFx.Models.Graph;
 
 public enum GraphLayer { Effect, Field, Topology }
 
-// One .lfxproj holds three graphs (world-layers.md §1.5): the Effect graph is the
+// One .lfxproj holds three graphs (world-layers.md §1.5): the Effect Graph is the
 // document root; the Field and Topology graphs are the child graphs of two hidden
 // root container nodes. Keeping them as ordinary child graphs means every path
 // walker, undo, save, copy and MCP edit already handles them. The Effect canvas
@@ -88,7 +88,7 @@ public static class GraphLayers
 
     public static IEnumerable<GraphNodeSnapshot> Containers(GraphSnapshot root) => root.Nodes.Where(node => IsLayer(node.Kind));
 
-    // The Effect graph as the runtime sees it today: the layer containers removed.
+    // The Effect Graph as the runtime sees it today: the layer containers removed.
     public static GraphSnapshot StripLayers(GraphSnapshot root) =>
         root.Nodes.Any(node => IsLayer(node.Kind)) ? root with { Nodes = root.Nodes.Where(node => !IsLayer(node.Kind)).ToArray() } : root;
 
@@ -165,8 +165,8 @@ public static class GraphLayers
         if (GraphNodeDefinition.Find(kind) is not { } definition || Allows(definition, layer)) return null;
         return layer switch
         {
-            GraphLayer.Field => $"'{definition.Name}' belongs in the Effect graph. The Field graph holds fields and their sources.",
-            GraphLayer.Topology => $"'{definition.Name}' belongs in the Effect graph. The Topology graph holds point sources and connection rules.",
+            GraphLayer.Field => $"'{definition.Name}' belongs in the Effect Graph. The Field Graph holds fields and their sources.",
+            GraphLayer.Topology => $"'{definition.Name}' belongs in the Effect Graph. The Topology Graph holds point sources and connection rules.",
             _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "Field" : "Topology")} graph."
         };
     }

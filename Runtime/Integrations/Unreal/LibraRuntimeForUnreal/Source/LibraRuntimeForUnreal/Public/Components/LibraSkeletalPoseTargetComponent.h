@@ -27,11 +27,11 @@ class LIBRARUNTIMEFORUNREAL_API ULibraSkeletalPoseTargetComponent : public UActo
 public:
     ULibraSkeletalPoseTargetComponent();
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libra FX|SOURCE")
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera FX|SOURCE")
     TObjectPtr<USkeletalMeshComponent> SkeletalMesh;
 
     // Empty disables registration. This is an explicit key, not an actor or bone name lookup.
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libra FX|SOURCE")
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera FX|SOURCE")
     FString RegistrationKey;
 
     virtual void OnRegister() override;

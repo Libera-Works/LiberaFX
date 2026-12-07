@@ -1,12 +1,12 @@
 ---
-title: パーティクルトポロジー・リボン
+title: パーティクル Topology ・リボン
 ---
 
 [ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [帯・軌跡を作る](ribbon-draw.md)
 
-# パーティクルトポロジー・リボン
+# パーティクル Topology ・リボン
 
-**パーティクルトポロジー** は、パーティクル同士のつながり方や軌跡の作り方を定義する仕組みです。パーティクルを単なる独立した板（スプライト）として描くだけでなく、`CPU Particle`（または `GPU Particle`）内部の **Topology DAG** で接続グラフを組み、任意のトポロジーノードを **Ribbon** や **Sprite** レンダラーへ割り当てられます。
+**パーティクル Topology** は、パーティクル同士のつながり方や軌跡の作り方を定義する仕組みです。パーティクルを単なる独立した板（スプライト）として描くだけでなく、`CPU Particle`（または `GPU Particle`）内部の **Local Topology** で接続グラフを組み、任意の Topology ノードを **Ribbon** や **Sprite** レンダラーへ割り当てられます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -16,16 +16,16 @@ title: パーティクルトポロジー・リボン
 
 </details>
 
-## Topology DAG での編集手順
+## Local Topology での編集手順
 
-1. **CPU Particle Flow** 画面で **Topology** カードの **Topology DAG を編集** をクリックします（または **+ Renderer を追加** から **Ribbon** を追加します）。
-2. DAG 画面でトポロジーノード（`Chain`、`Trail`、`Spatial`、`ShortestPath`、`NeighborPropagation`、`Filter`、`Merge`）を追加し、下の出力ピン（`●`）から上の入力ピン（`○`）へドラッグして接続します。
-3. Flow 画面で **Ribbon** レンダラーカードを選択し、インスペクターから使用するトポロジーノードを指定します。
+1. **CPU Particle Flow** 画面で **Topology** カードの **Local Topology を編集** をクリックします（または **+ Renderer を追加** から **Ribbon** を追加します）。
+2. DAG 画面で Topology ノード（`Chain`、`Trail`、`Spatial`、`ShortestPath`、`NeighborPropagation`、`Filter`、`Merge`）を追加し、下の出力ピン（`●`）から上の入力ピン（`○`）へドラッグして接続します。
+3. Flow 画面で **Ribbon** レンダラーカードを選択し、インスペクターから使用する Topology ノードを指定します。
 4. Flow 画面の何もない背景をクリックするとコンテナ全体のプロパティが表示され、Topology カードや Renderer カードをクリックするとそのカード専用の設定だけが表示されます。
 
 ---
 
-## 各トポロジータイプの詳細と使い分け
+## 各 Topology タイプの詳細と使い分け
 
 ### Chain（`Chain`）
 **現在生存している複数のパーティクル同士** を、生存順（`0 → 1 → 2 → …`）に 1 本の連続したリボンとしてつなぎます。
@@ -55,7 +55,7 @@ title: パーティクルトポロジー・リボン
   - `Grid`: 一様空間グリッド（`CellSize`）を使った高速な近傍探索で接続
 - **どういうときに使うか:**
   - プレクサス（Plexus）／星座／SF 的なネットワーク網
-  - 浮遊する粒子同士をランダムに結ぶ放電網・結晶メッシュ表現
+  - 浮遊するパーティクル同士をランダムに結ぶ放電網・結晶メッシュ表現
 
 ### ShortestPath（`ShortestPath`）
 上流の空間グラフ（`Spatial` 等）の上で、始点・終点間の **最短経路** を探索してパスを抽出します（`MaxHops`、`MaxPaths`）。
@@ -72,15 +72,15 @@ title: パーティクルトポロジー・リボン
 
 ### Filter（`Filter`）と Merge（`Merge`）
 - **Filter:** 条件に合うパーティクルやエッジだけを抽出して下流へ流します。
-- **Merge:** 複数のトポロジー分岐を 1 つに統合します。
+- **Merge:** 複数の Topology 分岐を 1 つに統合します。
 - **どういうときに使うか:**
-  - 太いメインの `Chain` / `Trail` と細い `Spatial` 放電を 1 つの Topology DAG 内で組み合わせて描画したいときなど。
+  - 太いメインの `Chain` / `Trail` と細い `Spatial` 放電を 1 つの Local Topology 内で組み合わせて描画したいときなど。
 
 ---
 
 ## Ribbon レンダラー設定
 
-Ribbon レンダラーをトポロジーへ割り当てると、インスペクターで次の設定を行えます。
+Ribbon レンダラーを Topology へ割り当てると、インスペクターで次の設定を行えます。
 
 ### Ribbon Mode（面構成）
 - **Single:** カメラ方向を向くビルボード帯（進行方向を軸にカメラへ正対）。軌跡・煙・光の帯の基本設定です。

@@ -202,7 +202,7 @@ public sealed partial class GraphWorkspaceViewModel
                     Breadcrumbs.Add(new GraphBreadcrumb(specialized.DisplayName, _graphPath.Count + 1, icon, IsSpecialized: true));
                     if (_navigationIsTopologyDag)
                     {
-                        Breadcrumbs.Add(new GraphBreadcrumb("Topology DAG", _graphPath.Count + 2, Models.Appearance.EditorIcon.Settings, IsSpecialized: true));
+                        Breadcrumbs.Add(new GraphBreadcrumb("Local Topology", _graphPath.Count + 2, Models.Appearance.EditorIcon.Settings, IsSpecialized: true));
                     }
                     else if (_navigationKernel is { } kernel)
                     {
@@ -213,7 +213,7 @@ public sealed partial class GraphWorkspaceViewModel
                 else
                 {
                     var label = ParticleTopology.IsContainer(specialized.Definition.Kind)
-                        ? "Topology DAG"
+                        ? "Local Topology"
                         : specialized.DisplayName;
                     Breadcrumbs.Add(new GraphBreadcrumb(label, _graphPath.Count + 1, icon, IsSpecialized: true));
                     if (_navigationKernel is { } kernel)
@@ -224,7 +224,7 @@ public sealed partial class GraphWorkspaceViewModel
             }
             else if (_graphPath.Count > 0 && _graphPath[^1] == specializedId)
             {
-                Breadcrumbs.Add(new GraphBreadcrumb("Topology DAG", _graphPath.Count + 1, Models.Appearance.EditorIcon.Settings, IsSpecialized: true));
+                Breadcrumbs.Add(new GraphBreadcrumb("Local Topology", _graphPath.Count + 1, Models.Appearance.EditorIcon.Settings, IsSpecialized: true));
             }
         }
         RefreshContainingSpawnable();

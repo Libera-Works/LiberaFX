@@ -337,7 +337,7 @@ public static class GpuProgramDeliveryService
             var settings = item.State.Fluid3D!;
             var indices = GpuWorldFieldBinding.WorldForceIndices(item.Node);
             if (settings.WorldForces is { Count: > 0 } forces && (indices is null || indices.Count != forces.Count))
-                throw new InvalidDataException($"Fluid 3D '{item.Node.Name}' World forces need the effect's Field graph (whole-effect package delivery).");
+                throw new InvalidDataException($"Fluid 3D '{item.Node.Name}' World forces need the effect's Field Graph (whole-effect package delivery).");
             var tags = GpuFieldReadback.Tags(item.Node);
             return new GpuFluid3DProgram(item.Node.Id, settings)
             {

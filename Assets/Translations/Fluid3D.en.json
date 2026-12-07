@@ -60,7 +60,7 @@
   "Fluid3D.Units": "Positions are normalized to the box; lengths in metres, speeds in m/s. Draw Matrix places, rotates and scales the box.",
   "Fluid3D.ForcesHint": "Up to eight nodes evaluated per cell. Acceleration has X, Y and Z; noise and curl noise are 3D. Unconnected value nodes add to the acceleration.",
   "Fluid3D.WorldForces": "World Field forces",
-  "Fluid3D.WorldForcesHint": "Up to four Fields of this effect's Field graph push the fluid. Force reads the Field's force; Pull reads direction × influence.",
+  "Fluid3D.WorldForcesHint": "Up to four Fields of this effect's Field Graph push the fluid. Force reads the Field's force; Pull reads direction × influence.",
   "Fluid3D.WorldForceField": "Field name",
   "Fluid3D.WorldForceOutput": "Output",
   "Fluid3D.WorldForceOutput.Force": "Force",

@@ -3,13 +3,13 @@
   "SharedRibbon.NamedRenderer": "{0}（{1}）",
   "SharedRibbon.AddRenderer": "CPU Ribbon Renderer",
   "SharedRibbon.DefaultName": "リボン",
-  "SharedRibbon.TopologyLocked": "トポロジーを無効にする前に共有リボンを削除してください。",
-  "SharedRibbon.TopologyId": "トポロジー ID: {0}",
-  "SharedRibbon.TopologyName": "トポロジー名",
-  "SharedRibbon.TopologyNameDefault": "トポロジー",
-  "SharedRibbon.DeleteDraft": "トポロジー下書きを削除",
-  "SharedRibbon.DraftCreateUnavailable": "既存トポロジーのないロック解除済みパーティクルシステムを選択してください。",
-  "SharedRibbon.DraftUnavailable": "トポロジーの下書きを利用できなくなりました。",
-  "SharedRibbon.PreservedDraftLocked": "保持したトポロジー設定を編集するにはリボンを追加するか、下書きを明示的に削除してください。",
-  "SharedRibbon.InvalidTopologyName": "トポロジー名は制御文字を含まない1～128文字で入力してください。"
+  "SharedRibbon.TopologyLocked": "Topology を無効にする前に共有リボンを削除してください。",
+  "SharedRibbon.TopologyId": "Topology ID: {0}",
+  "SharedRibbon.TopologyName": "Topology 名",
+  "SharedRibbon.TopologyNameDefault": "Topology",
+  "SharedRibbon.DeleteDraft": "Topology 下書きを削除",
+  "SharedRibbon.DraftCreateUnavailable": "既存 Topology のないロック解除済みパーティクルシステムを選択してください。",
+  "SharedRibbon.DraftUnavailable": "Topology の下書きを利用できなくなりました。",
+  "SharedRibbon.PreservedDraftLocked": "保持した Topology 設定を編集するにはリボンを追加するか、下書きを明示的に削除してください。",
+  "SharedRibbon.InvalidTopologyName": "Topology 名は制御文字を含まない1～128文字で入力してください。"
 }

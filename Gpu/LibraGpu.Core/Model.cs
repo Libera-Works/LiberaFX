@@ -20,7 +20,7 @@ public enum GpuOp
     EmitterBox = 49, EmitterSphere = 50, EmitterCircle = 51,
     // Field Core (#82): value of a declared field at a simulation-space position, and whether it was inside the domain.
     SampleField = 52, FieldInside = 53,
-    // World Field (#82 W6-1): a Field of the effect's Field graph (Resource = Field name,
+    // World Field (#82 W6-1): a Field of the effect's Field Graph (Resource = Field name,
     // ComponentIndex = output selector, as the CPU World Field) at a simulation-space position.
     WorldField = 54
 }

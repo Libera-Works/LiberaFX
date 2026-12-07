@@ -33,8 +33,8 @@ internal static class GraphLayerTests
         Require(GraphLayers.Allows(comment, GraphLayer.Field) && GraphLayers.Allows(Definition("GraphGroup"), GraphLayer.Topology) &&
             !GraphLayers.Allows(multiply, GraphLayer.Field) && GraphLayers.Allows(multiply, GraphLayer.Effect), "Definitions declare their layers.");
         Require(!GraphNodeDefinition.AuthoringCore.Any(item => GraphLayers.IsLayer(item.Kind)), "Layer containers never appear in Add Node.");
-        Require(GraphLayers.PlacementError(multiply.Kind, GraphLayer.Field) is { } message && message.Contains("Effect graph", StringComparison.Ordinal),
-            "Placing an Effect node in the Field graph explains where it belongs.");
+        Require(GraphLayers.PlacementError(multiply.Kind, GraphLayer.Field) is { } message && message.Contains("Effect Graph", StringComparison.Ordinal),
+            "Placing an Effect node in the Field Graph explains where it belongs.");
 
         var root = new GraphSnapshot([Node(multiply)], []);
         var layered = GraphLayers.Ensure(GraphLayers.Ensure(root, GraphLayer.Field, out var field), GraphLayer.Topology, out _);
@@ -72,31 +72,31 @@ internal static class GraphLayerTests
         var history = new UndoRedoManager();
         var graph = new GraphWorkspaceViewModel(history);
         var effectNode = graph.CreateNode(Definition("Multiply").Kind);
-        Require(graph.IsEffectLayer && !graph.HasLayer(GraphLayer.Field), "A new document starts in the Effect graph without layers.");
+        Require(graph.IsEffectLayer && !graph.HasLayer(GraphLayer.Field), "A new document starts in the Effect Graph without layers.");
 
-        Require(graph.EnterLayer(GraphLayer.Field) && graph.IsFieldLayer && graph.HasLayer(GraphLayer.Field), "Entering the Field graph creates it.");
-        Require(graph.Nodes.Count == 0, "The Field graph starts empty.");
-        Require(!graph.CanCreateNode(Definition("Multiply").Kind, out var reason) && reason!.Contains("Effect graph", StringComparison.Ordinal),
-            "Add Node refuses Effect nodes in the Field graph.");
+        Require(graph.EnterLayer(GraphLayer.Field) && graph.IsFieldLayer && graph.HasLayer(GraphLayer.Field), "Entering the Field Graph creates it.");
+        Require(graph.Nodes.Count == 0, "The Field Graph starts empty.");
+        Require(!graph.CanCreateNode(Definition("Multiply").Kind, out var reason) && reason!.Contains("Effect Graph", StringComparison.Ordinal),
+            "Add Node refuses Effect nodes in the Field Graph.");
         Require(graph.CanCreateNode(Definition("Comment").Kind, out _), "Comments are allowed in every graph.");
         graph.CreateNode(Definition("Comment").Kind);
         graph.SetEffectTags(["Ki.Goku", "Team.Ally"]);
-        Require(graph.EffectTags.SequenceEqual(["Ki.Goku", "Team.Ally"]), "Effect tags are stored on the Field graph.");
+        Require(graph.EffectTags.SequenceEqual(["Ki.Goku", "Team.Ally"]), "Effect tags are stored on the Field Graph.");
 
-        Require(graph.EnterLayer(GraphLayer.Effect) && graph.IsEffectLayer, "Back to the Effect graph.");
+        Require(graph.EnterLayer(GraphLayer.Effect) && graph.IsEffectLayer, "Back to the Effect Graph.");
         Require(graph.Nodes.Count == 1 && graph.Nodes[0].Id == effectNode.Id, "The Effect canvas never shows the layer containers.");
         graph.SetNodeTags(effectNode.Id, ["Ki"]);
         var snapshot = graph.CreateSnapshot();
         var field = GraphLayers.Find(snapshot, GraphLayer.Field)!;
         Require(field.ChildGraph!.Nodes.Count == 1 && GraphLayers.ReadTags(snapshot.Nodes.Single(node => node.Id == effectNode.Id)).SequenceEqual(["Ki"]),
-            "The document keeps the Field graph and node tags.");
+            "The document keeps the Field Graph and node tags.");
 
         // Save / load round-trips the layers.
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-        Require(GraphSnapshot.ContentEquals(loaded.Graph, snapshot), "Save and load keep the Field graph, effect tags and node tags.");
+        Require(GraphSnapshot.ContentEquals(loaded.Graph, snapshot), "Save and load keep the Field Graph, effect tags and node tags.");
         var reopened = new GraphWorkspaceViewModel(new UndoRedoManager());
         reopened.InitializeFromSnapshot(loaded.Graph);
         Require(reopened.Nodes.Count == 1 && reopened.EnterLayer(GraphLayer.Field) && reopened.Nodes.Count == 1, "A reopened document shows each graph's nodes.");
@@ -108,9 +108,9 @@ internal static class GraphLayerTests
         Require(graph.EffectTags.Count == 0, "Undo removes effect tags.");
         history.Undo();
         history.Undo();
-        Require(!graph.HasLayer(GraphLayer.Field) && graph.IsEffectLayer, "Undo removes the Field graph and returns to the Effect graph.");
+        Require(!graph.HasLayer(GraphLayer.Field) && graph.IsEffectLayer, "Undo removes the Field Graph and returns to the Effect Graph.");
         history.Redo();
-        Require(graph.HasLayer(GraphLayer.Field), "Redo restores the Field graph.");
+        Require(graph.HasLayer(GraphLayer.Field), "Redo restores the Field Graph.");
     }
 
     // The start cards and the tabs drive the same layer navigation.

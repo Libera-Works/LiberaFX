@@ -1,0 +1,76 @@
+# 用語の決まり（Terminology）
+
+- Status: 2026-12-07 合意。UI・ドキュメント・翻訳はこの表に合わせる。
+- この表の §2 以降は画面に出る文字列の決まり。コードの型名・ファイル形式の ID は変えない。
+- 迷ったら、この表を先に直してから UI とドキュメントを直す。
+
+## 1. 製品名
+
+| 使う | 使わない | メモ |
+| --- | --- | --- |
+| **LIBERA FX**（文中で小文字にするときは Libera FX） | LIBRA FX、Libra FX | 画面・ドキュメント・翻訳・インストーラーの表示名。ラテン語・イタリア語の「自由な」から。 |
+
+コードもエディター・C++ ランタイム・SDK に合わせて `LiberaFx` / `liberafx` / `LIBERAFX_*` にそろえる。
+エンジン連携に残っている `Libra*`（`LibraRuntimeForUnreal`、Godot の `LibraFxGodot*`、Unity の `LibraGpu*`、テスト名 `Libra.*`）
+とリポジトリ名 `LibraFX` は、別のコミットで `Libera*` に改名する。
+
+## 2. グラフと画面
+
+1 つのファイルには 3 つのグラフがある。タブの名前もこのとおりにする。
+
+| 使う | 意味 | 使わない |
+| --- | --- | --- |
+| **Effect Graph** | エフェクトのノードを編集する画面（どう見せるか）。 | Effect（単独）、effect graph、Effect グラフ |
+| **Field Graph** | World Field を集める・公開するグラフ。 | Field（タブ名として）、Field グラフ |
+| **Topology Graph** | 点とつながりを定義するグラフ。 | Topology DAG、Topology グラフ |
+| **Flow** | GPU パーティクルや手続きリソースの処理段階を並べる画面。 | フロー（UI ラベルとして） |
+| **Render Graph** | 描画の段取りを決めるグラフ。 | レンダーグラフ、描画グラフ |
+
+## 3. Field と Topology
+
+Field と Topology は、それぞれ **World** と **Local** に分ける。単に「Field」「Topology」と書くときは総称。
+
+| 使う | 意味 | 今のノード・UI |
+| --- | --- | --- |
+| **Local Field** | 同じエフェクト（同じスコープ）の中だけで読む Field。提供元が出し、消費側が読む。 | Fluid 2D の出力（Velocity / Density / Temperature）、Sample Field、Field Inside |
+| **World Field** | タグを使って、世界のすべての Libra エフェクトと共有する Field。 | Field Graph の Collect Libra Particles / Publish Attractor / Collect Libra Fields、Effect Graph の World Field ノード |
+| **Local Topology** | このエフェクト自身の点（CPU / GPU パーティクル、Ribbon Point List / History）から作るトポロジー。 | GPU パーティクルの Local Topology（旧 Topology DAG）、Topology Graph の Source（このエフェクトの名前） |
+| **World Topology** | 世界から集めた点で作るトポロジー。 | Topology Graph の Source（記憶する World Field の名前）、リボンの形で集める World Field |
+
+画面の作り（4 つをどのタブで編集するか）は、UI の直しで決める。今は名前と説明だけ合わせる。
+
+## 4. 役割の名前
+
+| 使う | 意味 | 使わない |
+| --- | --- | --- |
+| **提供元（Provider）** | 同じスコープの中に出力（Local Field、表示色など）を出す側。例: Fluid 2D。 | 生成元、ソース（この意味で） |
+| **提供出力（Provided output）** | 提供元が同じスコープの描画やパーティクルに渡す出力。 | 生成出力、Generated output |
+| **公開元（Publisher）** | タグを付けて World Field に出す側。 | 発生源、ソース（この意味で） |
+| **ソース（Source）** | Topology Graph の入力ノードと、その点の出どころ。 | — |
+| **発生源** | Fluid の注入点（煙・水を足す場所）だけに使う。 | パーティクルの Emitter の意味で使わない |
+
+## 5. Spawn とインスタンス
+
+| 使う | 意味 |
+| --- | --- |
+| **Spawn** | パーティクルの初期化（CPU パーティクルの Spawn グラフ、GPU パーティクルの Spawn）。 |
+| **インスタンスを作る** | Spawnable Group が、動いているコピー（インスタンス）を作ること。文章では「Spawn する」と書かない。 |
+| **Spawnable Group** / **Graph Group** | Group の種類。ノード名・型名なので英語。 |
+
+ノード名やピン名に残っている Spawn（Spawnable Group の Spawn ピンなど）は、UI の直しでまとめて見直す。
+
+## 6. 日本語の表記
+
+| 使う | 使わない | メモ |
+| --- | --- | --- |
+| パーティクル | 粒子 | |
+| パラメーター | パラメータ | |
+| テクスチャ | テクスチャー | |
+| リソース | 資源 | |
+| Group | グループ | Group Node、Spawnable Group、Graph Group |
+| Emitter | エミッター | |
+| Signal | シグナル | |
+| Topology | トポロジー、トポロジ | |
+| ピン | ポート（ノードの接続口として） | Group の外へ出すものだけ **公開ポート**。ネットワークの「ポート番号」「MCP ポート」はそのまま。 |
+
+英語の言葉と日本語の間には半角スペースを入れる（例: 「Group を開く」「Signal は」）。

@@ -2,7 +2,7 @@ namespace LibraGpu.Core;
 
 /// <summary>
 /// World Field reads in GPU programs (#82 W6-1). <c>worldField("Pull:force", position)</c> reads an
-/// output of a Field from the effect's Field graph, like the CPU World Field node. The output
+/// output of a Field from the effect's Field Graph, like the CPU World Field node. The output
 /// selectors match the native op (influence 0 … capture order 19); Direction, Nearest Point, Force
 /// and Tangent are Float3, the rest Float. Positions and results are in simulation space.
 /// </summary>
