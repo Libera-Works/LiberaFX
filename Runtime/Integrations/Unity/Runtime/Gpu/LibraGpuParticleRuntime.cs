@@ -91,6 +91,8 @@ namespace LiberaFx.Unity
         ComputeBuffer[] instructions;
         ComputeBuffer registers, renderInstructions, renderRegisters, renderOutputs;
         ComputeBuffer volumeStandIn, worldFieldStandIn, mappingStandIn, traceStandIn;
+        // World Fields this program reads (W6-1/W8): the host's packed bindings, grown on demand.
+        ComputeBuffer worldFieldData;
         // The billboard's procedural pixel program reads _Operations; a plain material binds this one
         // operation so D3D12 (which skips draws with unbound SRVs) draws like D3D11.
         ComputeBuffer operationsStandIn;
@@ -421,6 +423,30 @@ namespace LiberaFx.Unity
         // buffer position belong to this component instance and reset on configure.
         // emissionDelta (<= effectLocalDelta) limits continuous births to the part of
         // the step before the scope's emission end; null keeps the whole step.
+        /// <summary>
+        /// The World Fields (W6-1) of this frame: words packed by the native host for this scope
+        /// (world_field::pack). Zero words binds the empty stand-in. Applies to the next dispatch.
+        /// </summary>
+        public void SetWorldFieldData(uint[] words, int count)
+        {
+            if (!IsConfigured) throw new InvalidOperationException("GPU runtime is not configured.");
+            if (count < 0 || count > 0 && (words == null || count > words.Length)) throw new ArgumentOutOfRangeException(nameof(count));
+            if (count == 0)
+            {
+                simulate.SetBuffer(simulateKernel, WorldFieldDataId, worldFieldStandIn);
+                simulate.SetInt(WorldFieldWordsId, 0);
+                return;
+            }
+            if (worldFieldData == null || worldFieldData.count < count)
+            {
+                worldFieldData?.Release();
+                worldFieldData = new ComputeBuffer(Math.Max(1024, Math.Max(count, worldFieldData != null ? worldFieldData.count * 2 : 0)), 4);
+            }
+            worldFieldData.SetData(words, 0, 0, count);
+            simulate.SetBuffer(simulateKernel, WorldFieldDataId, worldFieldData);
+            simulate.SetInt(WorldFieldWordsId, count);
+        }
+
         public void StepSpawnable(float effectLocalDelta, Vector3 emitterPosition, Camera camera = null, uint extraBurst = 0,
             float? emissionDelta = null)
         {
@@ -824,6 +850,7 @@ namespace LiberaFx.Unity
             foreach (var buffer in instructions ?? Array.Empty<ComputeBuffer>()) buffer?.Release();
             registers?.Release(); renderInstructions?.Release(); renderRegisters?.Release(); renderOutputs?.Release();
             volumeStandIn?.Release(); worldFieldStandIn?.Release(); mappingStandIn?.Release(); traceStandIn?.Release();
+            worldFieldData?.Release(); worldFieldData = null;
             operationsStandIn?.Release(); operationsStandIn = null;
             instructions = null; registers = renderInstructions = renderRegisters = renderOutputs = null;
             volumeStandIn = worldFieldStandIn = mappingStandIn = traceStandIn = null;

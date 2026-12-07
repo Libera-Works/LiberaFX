@@ -298,8 +298,15 @@ namespace LiberaFx.Unity
                 if (op == 52 || op == 53)
                     throw new NotSupportedException("Fields (Sample Field / Field Inside) are not supported by the Unity GPU backend yet.");
                 if (op == 54)
-                    throw new NotSupportedException("World Field reads are not supported by the Unity GPU backend yet.");
-                if (op > 43 || type > 6)
+                {
+                    // World Field (W6-1): a Float3 effect-space position; aux = Field index, Integer0 = output selector.
+                    var selector = Word(bytes, at + 48);
+                    var vector = selector == 4 || selector == 7 || selector == 10 || selector == 14;
+                    if (aux >= 4096 || type != (vector ? 5u : 0u) || !(selector <= 4 || selector == 7 || selector == 10 ||
+                        selector == 13 || selector == 14 || selector >= 17 && selector <= 19))
+                        throw new ArgumentException("Kernel " + id + ": invalid World Field instruction.");
+                }
+                else if (op > 43 || type > 6)
                     throw new NotSupportedException("Kernel " + id + ": unsupported opcode " + op + " or type " + type + ".");
                 foreach (var offset in new[] { 8, 12, 16, 28 })
                 {

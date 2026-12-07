@@ -120,9 +120,9 @@ internal static class WorldFieldTests
                         Check(advanceWorld(world, frames, 2));
                         Check(frames[0].Result);
                     }
-                    Check(gpuData(gpuHost, null, 0, out var size));
+                    Check(gpuData(gpuHost, new byte[16], 0, null, 0, out var size));
                     var words = new uint[size];
-                    Check(gpuData(gpuHost, words, size, out _));
+                    Check(gpuData(gpuHost, new byte[16], 0, words, size, out _));
                     float F(uint word) => BitConverter.Int32BitsToSingle((int)word);
                     Require(size > 32 && words[0] == 0x3146574Cu && words[1] == 2, $"The GPU-only effect packs its two Fields ({size} words).");
                     var kiBase = 32 + 24 * 1; // Ki is the second Field (Pull, Ki)
@@ -130,7 +130,7 @@ internal static class WorldFieldTests
                     var xs = new[] { F(words[words[kiBase + 5]]), F(words[words[kiBase + 5] + 4]) }.Order().ToArray();
                     Require(xs.SequenceEqual([4f, 5f]), $"Ki's points are in world space: {string.Join(", ", xs)}");
                     uint none = 0;
-                    Check(gpuData(auraHost, null, 0, out none));
+                    Check(gpuData(auraHost, new byte[16], 0, null, 0, out none));
                     Require(none == 0, "An effect whose GPU particles read no Field packs nothing.");
                 }
                 finally { Check(release(gpuHost)); }
@@ -210,7 +210,7 @@ internal static class WorldFieldTests
             {
                 (ulong Id, double X, double Y, double Z)[] Captured()
                 {
-                    Check(read(host, (uint)index, 0, snapshots, 512, out var written));
+                    Check(read(host, new byte[16], 0, (uint)index, 0, snapshots, 512, out var written));
                     return Enumerable.Range(0, (int)written).Select(i => ((ulong)Marshal.ReadInt64(snapshots, i * 80),
                         BitConverter.Int64BitsToDouble(Marshal.ReadInt64(snapshots, i * 80 + 8)),
                         BitConverter.Int64BitsToDouble(Marshal.ReadInt64(snapshots, i * 80 + 16)),
@@ -234,9 +234,9 @@ internal static class WorldFieldTests
                 }
                 Require(peak > 4, $"The core swallows the debris over time (peak {peak}).");
                 // Read past the end and the error cases.
-                Check(read(host, (uint)index, 100000, snapshots, 4, out var none));
+                Check(read(host, new byte[16], 0, (uint)index, 100000, snapshots, 4, out var none));
                 Require(none == 0, "Reading past the end returns nothing.");
-                Require(read(host, 0, 0, snapshots, 4, out _) != 0, "A Field without memory cannot be read as a topology.");
+                Require(read(host, new byte[16], 0, 0, 0, snapshots, 4, out _) != 0, "A Field without memory cannot be read as a topology.");
             }
             finally
             {
@@ -259,6 +259,9 @@ internal static class WorldFieldTests
         // The Crystal also carries GPU particles reading Ki (W6-1): Unreal compares them with the CPU read.
         foreach (var (name, graph, system) in new[] { ("crystal", WithGpuReader(Crystal()), "Crystal"), ("aura", Aura(), "Aura") })
         {
+            // Unity binds each GPU Particle node by id (its billboard material).
+            foreach (var gpu in graph.Nodes.Where(node => node.Kind.Value == "GpuParticle"))
+                File.AppendAllText(Path.Combine(directory, "world-field-gpu.txt"), $"{name} {gpu.Id:D}" + Environment.NewLine);
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
             lines.Add($"{name} {name}.lfxp {graph.Nodes.Single(node => node.Name == system).Id:D}");
@@ -594,6 +597,6 @@ internal static class WorldFieldTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, uint workers, out ulong world);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] EffectFrame[] frames, uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseWorld(ulong world);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, uint[]? output, uint capacity, out uint words);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FieldRead(ulong host, uint field, uint first, nint output, uint capacity, out uint written);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, uint[]? output, uint capacity, out uint words);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FieldRead(ulong host, byte[] container, ulong instanceId, uint field, uint first, nint output, uint capacity, out uint written);
 }

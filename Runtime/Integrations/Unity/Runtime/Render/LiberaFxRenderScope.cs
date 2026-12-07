@@ -10,6 +10,7 @@ namespace LiberaFx.Unity
         private readonly bool rootScope;
         private readonly byte[] containerId;
         private readonly ulong instanceId;
+        private uint[] worldFieldWords;
         private readonly double startTime;
         private readonly Transform owner;
         private readonly List<LiberaFxDirectRenderNodeInstance> renderNodes =
@@ -272,7 +273,15 @@ namespace LiberaFx.Unity
             }
             foreach (var draw in debugDraws)
                 draw.Update(host, rootScope, containerId, instanceId);
-            if (gpuPrograms.Count != 0) RefreshGpuEmissionWindow(host, localTime);
+            if (gpuPrograms.Count != 0)
+            {
+                RefreshGpuEmissionWindow(host, localTime);
+                // W6-1/W8: the World Fields this scope's GPU particles read, as of this frame's advance.
+                var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, ref worldFieldWords, out var fieldWords);
+                if (fields != NativeResult.Ok)
+                    throw new InvalidOperationException("Cannot read the World Fields of GPU particles: " + fields + ".");
+                foreach (var gpu in gpuPrograms) gpu.SetWorldFieldData(worldFieldWords, fieldWords);
+            }
             foreach (var gpu in gpuPrograms)
             {
                 gpu.SetEmitterTransform(ReadDrawTransform(host, rootScope, containerId, instanceId,

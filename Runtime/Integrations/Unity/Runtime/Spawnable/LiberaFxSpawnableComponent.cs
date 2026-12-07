@@ -494,6 +494,18 @@ namespace LiberaFx.Unity
 
         private bool PublishFrameInputs(NativeSpawnableHost current)
         {
+            // World Field (#82 W2/W8): where this effect sits in the shared world, this
+            // GameObject's transform (Unity units/axes; the host converts), as on Unreal.
+            var world = transform.localToWorldMatrix;
+            for (var row = 0; row < 4; row++)
+                for (var column = 0; column < 4; column++) worldLanes[row * 4 + column] = world[row, column];
+            var worldResult = current.SetWorldMatrix(worldLanes);
+            if (worldResult != NativeResult.Ok && worldResult != NativeResult.Busy)
+            {
+                FailPlayback(worldResult, "Publishing the world matrix failed: " + worldResult + ".", current);
+                enabled = false;
+                return false;
+            }
             var cameraResult = PublishCurrentCamera(current);
             if (cameraResult != NativeResult.Ok)
             {
@@ -751,6 +763,8 @@ namespace LiberaFx.Unity
             var result = current.SetOwnerMatrix(values);
             return result == NativeResult.Ok ? result : Report(result, "Owner matrix update failed: " + result + ".");
         }
+
+        private readonly double[] worldLanes = new double[16];
 
         public NativeResult SetOwnerMatrix(Matrix4x4 matrix)
         {

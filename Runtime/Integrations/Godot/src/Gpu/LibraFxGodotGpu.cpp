@@ -374,6 +374,54 @@ auto packetRegisters(const PackedByteArray& packet) -> std::uint32_t
     return packet.size() >= blockBytes ? word(packet.ptr() + 16) : 0u;
 }
 
+// The simulation kernel's uniform set: storage 0..7 and the flow-map samplers.
+static auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
+    const RID& emptyField, const std::array<RID, 3>& standIns, const EmitterResources& resourceOwner,
+    const RID& packet) -> RID
+{
+    auto bindings = TypedArray<RDUniform>{};
+    bindings.append(storageUniform(0, resourceOwner.particles));
+    bindings.append(storageUniform(1, resourceOwner.customStorage));
+    bindings.append(storageUniform(2, resourceOwner.registers));
+    bindings.append(storageUniform(3, packet));
+    bindings.append(storageUniform(4, standIns[0]));
+    bindings.append(storageUniform(5, resourceOwner.worldFields.is_valid() ? resourceOwner.worldFields : standIns[1]));
+    bindings.append(storageUniform(6, resourceOwner.boundTrace ? resourceOwner.executionTrace : standIns[2]));
+    bindings.append(storageUniform(7, resourceOwner.fieldMappingStorage));
+    for (auto slot = 0u; slot < maxFlowResources; ++slot)
+    {
+        bindings.append(samplerUniform(flowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
+            resourceOwner.flowMaps[slot].is_valid() ? resourceOwner.flowMaps[slot] : emptyField));
+    }
+    return device.uniform_set_create(bindings, shader, 0);
+}
+
+// Uploads the staged World Field words, growing the buffer (and rebinding both kernels) when needed.
+static auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
+    const RID& emptyField, const std::array<RID, 3>& standIns, EmitterResources& resourceOwner) -> bool
+{
+    if (resourceOwner.worldFieldWords == 0) return true;
+    if (resourceOwner.worldFieldWords > resourceOwner.worldFieldCapacity)
+    {
+        for (auto& kernel : resourceOwner.kernelResources)
+        {
+            if (kernel.uniforms.is_valid() && device.uniform_set_is_valid(kernel.uniforms)) device.free_rid(kernel.uniforms);
+            kernel.uniforms = RID{};
+        }
+        if (resourceOwner.worldFields.is_valid()) device.free_rid(resourceOwner.worldFields);
+        resourceOwner.worldFieldCapacity = std::max({resourceOwner.worldFieldWords, resourceOwner.worldFieldCapacity * 2, 1024u});
+        resourceOwner.worldFields = device.storage_buffer_create(resourceOwner.worldFieldCapacity * 4u);
+        if (!resourceOwner.worldFields.is_valid()) { resourceOwner.worldFieldCapacity = 0; return false; }
+        for (auto& kernel : resourceOwner.kernelResources)
+        {
+            if (!kernel.storage.is_valid()) continue;
+            kernel.uniforms = createKernelUniforms(device, shader, fieldSampler, emptyField, standIns, resourceOwner, kernel.storage);
+            if (!kernel.uniforms.is_valid()) return false;
+        }
+    }
+    return device.buffer_update(resourceOwner.worldFields, 0, resourceOwner.worldFieldWords * 4u, resourceOwner.worldFieldBytes) == OK;
+}
+
 // standIns: zeroed VolumeFields, WorldFieldData and Trace buffers for kernels that do not use them.
 auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publishShader,
     const RID& publishPipeline, const RID& fieldSampler, const RID& emptyField, const RID& renderShader,
@@ -473,21 +521,8 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         {
             return fail(error, "Could not copy LGPK packet " + kernel.id, Result::NotReady);
         }
-        auto bindings = TypedArray<RDUniform>{};
-        bindings.append(storageUniform(0, resourceOwner.particles));
-        bindings.append(storageUniform(1, resourceOwner.customStorage));
-        bindings.append(storageUniform(2, resourceOwner.registers));
-        bindings.append(storageUniform(3, resources.storage));
-        bindings.append(storageUniform(4, standIns[0]));
-        bindings.append(storageUniform(5, standIns[1]));
-        bindings.append(storageUniform(6, captureExecution ? resourceOwner.executionTrace : standIns[2]));
-        bindings.append(storageUniform(7, resourceOwner.fieldMappingStorage));
-        for (auto slot = 0u; slot < maxFlowResources; ++slot)
-        {
-            bindings.append(samplerUniform(flowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
-                resourceOwner.flowMaps[slot].is_valid() ? resourceOwner.flowMaps[slot] : emptyField));
-        }
-        resources.uniforms = device.uniform_set_create(bindings, shader, 0);
+        resourceOwner.boundTrace = captureExecution;
+        resources.uniforms = createKernelUniforms(device, shader, fieldSampler, emptyField, standIns, resourceOwner, resources.storage);
         if (!resources.uniforms.is_valid()) {
             return fail(error, "Could not bind LGPK packet " + kernel.id, Result::NotReady);
         }
@@ -743,6 +778,7 @@ static auto recordParticleSimulation(RenderingDevice& device, std::int64_t list,
     putFloat(parameters + 16, static_cast<float>(localTime));
     putWord(parameters + 20, emitter.seed);
     putWord(parameters + 24, emitter.frame++);
+    putWord(parameters + 28, resourceOwner.worldFieldWords);
     // Simulation is emitter-local (EmitterPosition stays zero); the authored Matrix applies only to presentation.
     emitter.cursor = (emitter.cursor + count) % emitter.capacity;
     if (beforeSimulation)
@@ -1546,6 +1582,12 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
                 device->free_rid(emitter.fieldMappingStorage);
                 emitter.fieldMappingStorage = RID{};
             }
+            if (emitter.worldFields.is_valid())
+            {
+                device->free_rid(emitter.worldFields);
+                emitter.worldFields = RID{};
+            }
+            emitter.worldFieldCapacity = 0;
             if (emitter.customStorage.is_valid())
             {
                 device->free_rid(emitter.customStorage);
@@ -2296,6 +2338,28 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         if (presented != Result::Ok) return presented;
         const auto viewed = updateRenderView(emitter, host, root, elapsed, error);
         if (viewed != Result::Ok) return viewed;
+        // W6-1/W8: the World Fields this scope reads, as of this frame's native advance.
+        auto& resourceOwner = emitter.particleResources();
+        auto scope = SpawnableScope{};
+        if (emitter.instanceId != 0)
+        {
+            scope.kind = SpawnableScopeKind::Instance;
+            std::memcpy(scope.containerId, emitter.containerId.data(), 16);
+            scope.instanceId = emitter.instanceId;
+        }
+        const std::uint32_t* words = nullptr;
+        auto wordCount = std::size_t{};
+        const auto fields = host.worldFieldGpuData(scope, words, wordCount);
+        if (fields == Result::InvalidHandle || wordCount == 0) resourceOwner.worldFieldWords = 0;
+        else if (fields != Result::Ok || wordCount > (1u << 26)) return fail(error, "Cannot read the World Fields of GPU particles", fields);
+        else
+        {
+            if (resourceOwner.worldFieldBytes.size() < static_cast<std::int64_t>(wordCount * 4) &&
+                resourceOwner.worldFieldBytes.resize(static_cast<std::int64_t>(wordCount * 4)) != OK)
+                return fail(error, "Could not stage World Fields", Result::InsufficientWork);
+            std::memcpy(resourceOwner.worldFieldBytes.ptrw(), words, wordCount * 4);
+            resourceOwner.worldFieldWords = static_cast<std::uint32_t>(wordCount);
+        }
     }
     if (delta == 0)
     {
@@ -2340,12 +2404,16 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     }
     const auto dispatchResult = impl_->runOnRenderThread([&]() -> Result {
         auto& device = *impl_->device;
-        for (const auto& emitter : impl_->emitters)
+        for (auto& emitter : impl_->emitters)
         {
-            const auto& resourceOwner = emitter.particleResources();
+            auto& resourceOwner = emitter.particleResources();
             if (device.buffer_update(resourceOwner.fieldMappingStorage, 0, 4096, resourceOwner.fieldMappingData) != OK)
             {
                 return fail(error, "Could not upload generated field coordinates", Result::NotReady);
+            }
+            if (!uploadWorldFields(device, impl_->shader, impl_->fieldSampler, impl_->emptyField, impl_->standIns, resourceOwner))
+            {
+                return fail(error, "Could not upload World Fields", Result::NotReady);
             }
         }
         const auto list = device.compute_list_begin();

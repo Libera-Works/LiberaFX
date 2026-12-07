@@ -119,6 +119,13 @@ namespace LiberaFx.Unity
                         return Native.libra_spawnable_host_set_game_property(Alive, pointer, lanes, (uint)values.Length);
                 }
 
+                public NativeResult SetWorldMatrix(double[] values)
+                {
+                    if (values == null || values.Length != 16) return NativeResult.InvalidArgument;
+                    fixed (double* lanes = values)
+                        return Native.libra_spawnable_host_set_world_matrix(Alive, lanes);
+                }
+
                 public NativeResult SetOwnerMatrix(double[] values)
                 {
                     if (values == null || values.Length != 16) return NativeResult.InvalidArgument;
@@ -447,6 +454,31 @@ namespace LiberaFx.Unity
                     fixed(NativeCpuParticleTiming* clocks=timings)
                         return Native.libra_spawnable_host_scoped_cpu_particle_read(Alive,container,instance,system,first,
                             particles,clocks,(uint)snapshots.Length,out written);
+                }
+                // W6-1: this scope's World Field bindings packed for GPU particles; grows words as needed.
+                internal NativeResult WorldFieldGpuData(byte[] containerId, ulong instance, ref uint[] words, out int count)
+                {
+                    count = 0;
+                    var containerBytes = containerId ?? CpuRootScopeContainer;
+                    if (containerBytes.Length != 16) return NativeResult.InvalidArgument;
+                    words ??= new uint[1024];
+                    fixed (byte* container = containerBytes)
+                    {
+                        uint size;
+                        NativeResult result;
+                        fixed (uint* output = words)
+                            result = Native.libra_spawnable_host_world_field_gpu_data(Alive, container, instance, output, (uint)words.Length, out size);
+                        if (result != NativeResult.Ok) return result;
+                        if (size > words.Length)
+                        {
+                            words = new uint[Math.Max(size, (uint)words.Length * 2)];
+                            fixed (uint* output = words)
+                                result = Native.libra_spawnable_host_world_field_gpu_data(Alive, container, instance, output, (uint)words.Length, out size);
+                            if (result != NativeResult.Ok) return result;
+                        }
+                        count = (int)size;
+                        return NativeResult.Ok;
+                    }
                 }
                 internal NativeResult CpuParticleTiming(byte[] containerId, ulong instance, byte[] systemId,
                     uint index, out double age, out double life)

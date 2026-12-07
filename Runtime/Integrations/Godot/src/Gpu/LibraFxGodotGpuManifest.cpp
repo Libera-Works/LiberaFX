@@ -219,7 +219,7 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
             return fail(error, "Fields (Sample Field / Field Inside) run on the Unreal GPU backend first; Godot does not support them yet",
                 Result::UnsupportedBinary);
         }
-        if (op > 43 || type > 6) {
+        if ((op > 43 && op != 54) || type > 6) {
             return invalid("unsupported opcode " + String::num_uint64(op) +
                 " or type " + String::num_uint64(type), Result::UnsupportedBinary);
         }
@@ -237,6 +237,8 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
             arity = 3;
         } else if (op >= 38 && op <= 40) {
             arity = 4;
+        } else if (op == 54) {
+            arity = 1;
         } else if (op >= 7) {
             arity = 1;
         }
@@ -318,6 +320,13 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
             }
         } else if (op == 42 || op == 43) {
             valid = aux == 0 && type == 3 && argType(0) == 0 && argType(1) == 0;
+        } else if (op == 54) {
+            // World Field (W6-1): a Float3 effect-space position; aux = Field index, Integer0 = output selector.
+            const auto selector = word(instruction + 48);
+            const auto vector = selector == 4 || selector == 7 || selector == 10 || selector == 14;
+            valid = aux < 4096u && argType(0) == 5 && type == (vector ? 5u : 0u) &&
+                (selector <= 4 || selector == 7 || selector == 10 || selector == 13 || selector == 14 ||
+                 (selector >= 17 && selector <= 19));
         } else if (op >= 38 && op <= 40) {
             valid = aux == 0 && type == (op == 40 ? 5u : 0u) && argType(0) == 5 &&
                 argType(1) == 2 && argType(2) == 1 && argType(3) == 0;
@@ -349,6 +358,8 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
                 if ((j == 0 ? integerBits > 2 : integerBits != 0) || !std::isfinite(value) || (j >= 2 && value <= 0.0f)) {
                     return invalid("invalid FlowMap world bounds");
                 }
+            } else if (op == 54) {
+                if (floatBits || (j > 0 && integerBits)) return invalid("nonzero inactive immediate fields");
             } else if (floatBits || (integerBits && !((op == 0 && !isFloat(type) && j == 0) || (op == 41 && j == 0 && integerBits <= 2)))) {
                 return invalid("nonzero inactive immediate fields");
             }

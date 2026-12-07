@@ -577,31 +577,34 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_particle_at(
     });
 }
 LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_field_read(
-    LibraSpawnableHostHandle host, uint32_t field, uint32_t first, LibraCpuParticleSnapshot* out,
-    uint32_t capacity, uint32_t* written)
+    LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    uint32_t field, uint32_t first, LibraCpuParticleSnapshot* out, uint32_t capacity, uint32_t* written)
 {
-    if (!out || !written || capacity == 0) return LIBRA_INVALID_ARGUMENT;
-    *written = 0;
+    if (written) *written = 0;
+    auto scope = liberafx::SpawnableScope{};
+    if (!out || !written || capacity == 0 || !readCpuParticleScope(containerId, instanceId, scope)) return LIBRA_INVALID_ARGUMENT;
     return guardedSpawnable(host, [&]() -> LibraResult
     {
         static_assert(sizeof(liberafx::CpuParticleSnapshot) == sizeof(*out));
         auto count = std::size_t{};
-        const auto result = findSpawnableHost(host)->cpuFieldRead(liberafx::SpawnableScope{}, field, first,
+        const auto result = findSpawnableHost(host)->cpuFieldRead(scope, field, first,
             reinterpret_cast<liberafx::CpuParticleSnapshot*>(out), nullptr, capacity, count);
         *written = static_cast<uint32_t>(count);
         return toLibraResult(result);
     });
 }
 LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_world_field_gpu_data(
-    LibraSpawnableHostHandle host, uint32_t* out, uint32_t capacity, uint32_t* words)
+    LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    uint32_t* out, uint32_t capacity, uint32_t* words)
 {
-    if (!words || (capacity != 0 && !out)) return LIBRA_INVALID_ARGUMENT;
-    *words = 0;
+    if (words) *words = 0;
+    auto scope = liberafx::SpawnableScope{};
+    if (!words || (capacity != 0 && !out) || !readCpuParticleScope(containerId, instanceId, scope)) return LIBRA_INVALID_ARGUMENT;
     return guardedSpawnable(host, [&]() -> LibraResult
     {
         const std::uint32_t* data = nullptr;
         auto size = std::size_t{};
-        const auto result = findSpawnableHost(host)->worldFieldGpuData(liberafx::SpawnableScope{}, data, size);
+        const auto result = findSpawnableHost(host)->worldFieldGpuData(scope, data, size);
         if (result == liberafx::Result::InvalidHandle) return LIBRA_OK; // no CPU world: nothing to upload
         if (result != liberafx::Result::Ok) return toLibraResult(result);
         if (size > UINT32_MAX) return LIBRA_INVALID_ARGUMENT;

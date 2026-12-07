@@ -13,6 +13,7 @@
 #include <godot_cpp/classes/thread.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -229,6 +230,7 @@ public:
         if (!playback_) {
             return code(Result::NotReady);
         }
+        syncWorldMatrix();
         ++sharedRevision_;
         auto elapsed = playback_->elapsed + delta;
         if (!std::isfinite(elapsed)) {
@@ -286,6 +288,28 @@ public:
         options.capacity = static_cast<std::size_t>(capacity); options.preparationWorkers = static_cast<std::size_t>(workers);
         const auto result = shared_world()->prepared.prepare(bytes.ptr(), static_cast<std::size_t>(bytes.size()), options);
         return code(result);
+    }
+    // World Field (#82 W2/W8): where this effect sits in the shared world, the nearest
+    // Node3D ancestor's global transform (Godot units/axes; the host converts), as the
+    // render root scope follows. Without one the effect stays at the world origin.
+    void syncWorldMatrix()
+    {
+        if (!playback_ || !playback_->packageHost || !is_inside_tree()) return;
+        auto* ancestor = get_parent();
+        while (ancestor && !Object::cast_to<godot::Node3D>(ancestor)) {
+            if (Object::cast_to<godot::Viewport>(ancestor)) return;
+            ancestor = ancestor->get_parent();
+        }
+        const auto* spatial = Object::cast_to<godot::Node3D>(ancestor);
+        if (!spatial) return;
+        const auto world = spatial->get_global_transform();
+        double lanes[16]{};
+        for (auto row = 0; row < 3; ++row) {
+            for (auto column = 0; column < 3; ++column) lanes[row * 4 + column] = world.basis.rows[row][column];
+            lanes[row * 4 + 3] = world.origin[row];
+        }
+        lanes[15] = 1;
+        playback_->packageHost->setWorldMatrix(lanes, 16);
     }
     SpawnableHost* shared_host(uint64_t generation, uint64_t revision)
     {
@@ -473,6 +497,29 @@ public:
         fields["result"] = code(result);
         fields["error"] = detail;
         return fields;
+    }
+
+    // Root CPU particles of one system: 10 doubles each (id, x, y, z, r, g, b, a, size x, size y).
+    PackedFloat64Array _test_read_cpu_particles(const String& systemId)
+    {
+        auto values = PackedFloat64Array{};
+        auto id = std::array<std::uint8_t, 16>{};
+        if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost || !parse_node_id(systemId, id)) return values;
+        auto count = std::size_t{};
+        if (playback_->packageHost->cpuParticleCount(SpawnableScope{}, id.data(), count) != Result::Ok) return values;
+        auto batch = std::array<CpuParticleSnapshot, 256>{};
+        for (auto first = std::size_t{}; first < count; first += batch.size()) {
+            auto written = std::size_t{};
+            if (playback_->packageHost->cpuParticleRead(SpawnableScope{}, id.data(), first, batch.data(), nullptr,
+                    std::min(batch.size(), count - first), written) != Result::Ok) break;
+            for (auto index = std::size_t{}; index < written; ++index) {
+                const auto& particle = batch[index];
+                for (const auto value : {static_cast<double>(particle.id), particle.position[0], particle.position[1],
+                         particle.position[2], particle.color[0], particle.color[1], particle.color[2], particle.color[3],
+                         particle.size[0], particle.size[1]}) values.push_back(value);
+            }
+        }
+        return values;
     }
 
     Dictionary _test_read_fluid_fields()
@@ -900,6 +947,7 @@ public:
         if (playback_ && playback_->packageHost && playback_->packageHost->supportsSharedExecution())
         {
             const auto time = playback_->elapsed + delta;
+            syncWorldMatrix();
             const auto input = updateCurrentCamera(*playback_->packageHost);
             if (input == Result::Ok && std::isfinite(time) && delta >= 0 &&
                 shared_world()->queue(*this, playbackGeneration_, time, delta)) { return; }
@@ -967,6 +1015,8 @@ protected:
             &LibraEffectPlayer::_test_selected_gpu_spatial);
         godot::ClassDB::bind_method(godot::D_METHOD("_test_read_gpu_particles", "emitter"),
             &LibraEffectPlayer::_test_read_gpu_particles);
+        godot::ClassDB::bind_method(godot::D_METHOD("_test_read_cpu_particles", "system_id"),
+            &LibraEffectPlayer::_test_read_cpu_particles);
         godot::ClassDB::bind_method(godot::D_METHOD("_test_read_fluid_fields"),
             &LibraEffectPlayer::_test_read_fluid_fields);
         godot::ClassDB::bind_method(godot::D_METHOD("_test_disable_fluid_source_and_zero_forces"),

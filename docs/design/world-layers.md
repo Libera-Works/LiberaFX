@@ -455,7 +455,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 **W6-1 の進み具合（2026-12-06、Unreal で完了）**
 
 - ネイティブ: `world_field::pack`（配列の並びは `LbWorldField.h` に書いた）、`PolylineIndex::exportGrid`、CPU パッケージ v7（Field ごとのフラグ。bit 0 = GPU パーティクルが読む）。フラグの立った Field を持つ CPU の世界は、バインドのたびに詰める。`SpawnableHost::worldFieldGpuData` と C ABI `libra_spawnable_host_world_field_gpu_data`（W8 の Unity / Godot 用）。システム 0 個の CPU パッケージでも集めて詰める。
-- C#: GPU の命令 `WorldField`（54）、DSL `worldField("Field:output", position)`（出力を省くと Influence）、`GpuProgram.WorldFields`（エフェクトの Field 表。コンパイル時に `GpuWorldFieldBinding` が入れ、読む Field に GPU フラグを立てる）。Field 表に無い名前はエラー。World Field を読む GPU プログラムは Unreal だけで動く（Unity / Godot は読み込み時に断る）。GPU ワークスペースでノードを追加し、インスペクターで Field と出力を選べる。
+- C#: GPU の命令 `WorldField`（54）、DSL `worldField("Field:output", position)`（出力を省くと Influence）、`GpuProgram.WorldFields`（エフェクトの Field 表。コンパイル時に `GpuWorldFieldBinding` が入れ、読む Field に GPU フラグを立てる）。Field 表に無い名前はエラー。World Field を読む GPU プログラムは Unreal / Unity / Godot で動く（Unity / Godot は W8 で対応）。GPU ワークスペースでノードを追加し、インスペクターで Field と出力を選べる。
 - シェーダー: SDK のモジュール `Runtime/Shared/Shaders/WorldField/`（`material` プロファイルの関数ライブラリ）から `LibraWorldField.ush` を生成し、インタープリターが含める。インタープリターはテクスチャの SRV が SM5 の上限の 64 に達しているので、データは読むだけの UAV で渡し、語数は定数で渡す（`GetDimensions` は使わない）。
 - 粒子の位置はエフェクト空間として読む（Draw Matrix をつながない GPU パーティクルはエフェクト空間でシミュレーションする）。Draw Matrix をつないだ GPU パーティクルの空間の変換は、W6-2 で決める。
 - 確認: Unreal の実 RHI で `Libra.Runtime.WorldField` に GPU パーティクルを足し、原点の GPU 粒子と CPU 粒子が同じ Ki の値（Influence 0.111、Inside 1、Distance 4、Count 1、Nearest x 4）になることを確かめた。`Libra.GPU` の失敗 7 件は変更前の HEAD でも同じだった。
@@ -542,3 +542,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - サンプル AkiraField: 半径 5 の球に出る破片（Libra.Debris）を Core（Publish Attractor）が引き寄せ、Swallowed（覚える Collect、半径 2.5）が入った順に覚え、Swallowed → Radial → Tethers で中心から捕まえたものすべてへ接続線を引く。捕まった破片は Captured で明るくなる。Exclude this effect をオフにしているので、プレビュー単独でも動く。
   - テスト: ネイティブ `liberafx_world_field_memory_tests`（入る・出る・戻る・忘れる・時間の巻き戻し・上限・自分の除外）と `liberafx_ribbon_topology_tests` の radial、`--world-fields`（AkiraField: v6、render config、捕まえたものが半径内で入った順に並ぶ、エラー）、Unreal `Libra.Runtime.AkiraField`（実 RHI。120 フレームで Swallowed が 58 個を保持し、接続線の分だけ送る量が増える）。
   - 残り: Field 自身の年齢と強さのカーブ（§4.5 の 1 つ目）、Ribbon 形の Field での Captured、他のエフェクトから記憶を読むこと（今は持ち主のエフェクトだけが読める）、Unity / Godot での描画（W8）。
+- W8（2026-12-07〜、Unity / Godot）:
+  - 範囲: W8-1 CPU の世界の Field、W8-2 CPU のトポロジー（Ribbon Draw のパーティクル / Field ソース）、W8-3 GPU パーティクルが世界の Field を読む、W8-4 GPU のトポロジー、W8-5 GPU パーティクルを Field に集める。GPU パーティクルが Field テクスチャを読む命令（52 / 53、Sample Field / Field Inside）も Unity / Godot にないので足す。W5 と W7 は Unreal でもまだ無い。Fluid 3D は Unreal だけ（W8 の範囲外）。
+  - W8-1 / W8-3（完了）: Unity（`transform.localToWorldMatrix`）と Godot（いちばん近い Node3D の祖先）が、advance の前にエフェクトのワールド行列を `setWorldMatrix` で渡す（Unreal はアクターのルート）。GPU は命令 54 を受け付け、ホストの `worldFieldGpuData` を毎フレーム `WorldFieldData` に上げ、語数を `WorldFieldWordCount` に入れる（Godot は足りないとバッファを大きくして uniform set を作り直す）。C ABI の `libra_spawnable_host_cpu_field_read` と `libra_spawnable_host_world_field_gpu_data` はコンテナとインスタンスを受け取る（子スコープ用）。`--world-field-fixtures` は Unity が GPU ノードをバインドするための `world-field-gpu.txt` も書く。
+  - 確認: Godot の `world_field_smoke.gd`、Unity の `LibraWorldFieldVerification`（Play Mode）とも、Unreal の `Libra.Runtime.WorldField` と同じ値（Crystal の Ki = 0.111 / 1 / 4 / 1、Aura の引き寄せ -1.2 / 0.6 と -1 / 0.5、GPU の Ki が CPU と一致、最近点 x = 4）。.NET の `--world-fields`。

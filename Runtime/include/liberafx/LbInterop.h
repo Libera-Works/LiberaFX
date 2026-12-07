@@ -289,18 +289,21 @@ LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_partic
     LibraSpawnableHostHandle host, const uint8_t systemId[16], uint32_t* outCount);
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_particle_at(
     LibraSpawnableHostHandle host, const uint8_t systemId[16], uint32_t index, LibraCpuParticleSnapshot* out);
-/* Field topology (W4): what Field `field` (index in the root effect's Field
-   table; it must remember) holds now, in capture order: id = capture order,
-   effect-space position, white, size 1. written < capacity ends the read. */
+/* Field topology (W4): what Field `field` (index in the scope's Field table;
+   it must remember) holds now, in capture order: id = capture order,
+   effect-space position, white, size 1. written < capacity ends the read.
+   A zero container UUID and instanceId=0 select the root effect. */
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_cpu_field_read(
-    LibraSpawnableHostHandle host, uint32_t field, uint32_t first, LibraCpuParticleSnapshot* out,
-    uint32_t capacity, uint32_t* written);
-/* W6-1: the root effect's World Field bindings packed for GPU particles
+    LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    uint32_t field, uint32_t first, LibraCpuParticleSnapshot* out, uint32_t capacity, uint32_t* written);
+/* W6-1: the scope's World Field bindings packed for GPU particles
    (world_field::pack layout) as of the last advance. Copies min(capacity, words)
    words to out (out may be null when capacity is 0); *words is the full size,
-   0 when no Field is read by GPU particles. */
+   0 when no Field is read by GPU particles or the scope has no CPU world.
+   A zero container UUID and instanceId=0 select the root effect. */
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_world_field_gpu_data(
-    LibraSpawnableHostHandle host, uint32_t* out, uint32_t capacity, uint32_t* words);
+    LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    uint32_t* out, uint32_t capacity, uint32_t* words);
 /* Optional animation timing. The existing 80-byte particle snapshot is unchanged.
    A zero container UUID and instanceId=0 select the root effect. */
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_timing(

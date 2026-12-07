@@ -151,6 +151,11 @@ struct EmitterResources {
         swap(renderOutput, other.renderOutput);
         swap(renderOutputTexture, other.renderOutputTexture);
         swap(fieldMappingStorage, other.fieldMappingStorage);
+        swap(worldFields, other.worldFields);
+        swap(worldFieldBytes, other.worldFieldBytes);
+        swap(worldFieldWords, other.worldFieldWords);
+        swap(worldFieldCapacity, other.worldFieldCapacity);
+        swap(boundTrace, other.boundTrace);
         swap(fieldMappingData, other.fieldMappingData);
         swap(particles, other.particles);
         swap(output, other.output);
@@ -198,6 +203,12 @@ struct EmitterResources {
     godot::Ref<godot::Texture2DRD> renderOutputTexture;
     godot::RID fieldMappingStorage;
     godot::PackedByteArray fieldMappingData;
+    // World Fields the program reads (W6-1/W8): the host's packed bindings of this scope, staged on
+    // the main thread and uploaded before simulation into a buffer that grows (rebinding the kernels).
+    godot::RID worldFields;
+    godot::PackedByteArray worldFieldBytes;
+    std::uint32_t worldFieldWords = 0, worldFieldCapacity = 0;
+    bool boundTrace = false; // The kernels bind executionTrace (verification capture).
     godot::RID particles;
     godot::RID output;
     godot::RID publishUniforms;
