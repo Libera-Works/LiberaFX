@@ -6,7 +6,7 @@ static_assert(static_cast<int>(liberafx::Result::InstructionBudgetExceeded) == L
 static_assert(static_cast<int>(liberafx::Result::CounterOverflow) == LIBRA_COUNTER_OVERFLOW);
 static_assert(LIBRA_ARITHMETIC_OVERFLOW == 18);
 static_assert(sizeof(LibraValue) == 40 && sizeof(LibraAtlasFrame) == 20 && sizeof(LibraSpriteVertex) == 36);
-static_assert(sizeof(LibraGameIoEvent) == 64 && sizeof(LibraGameIoEventV2) == 160);
+static_assert(sizeof(LibraGameIoEvent) == 160);
 static_assert(sizeof(LibraSpawnableHostEvent) == 64);
 static_assert(static_cast<std::uint32_t>(liberafx::SpawnableHostEventKind::ForceTerminated) ==
               LIBRA_SPAWNABLE_EVENT_FORCE_TERMINATED);

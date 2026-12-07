@@ -167,37 +167,6 @@ auto Instance::dispatchGeneratedSignals(std::size_t maxInstructions) noexcept
   return drainLogicalSignals(maxInstructions, true);
 }
 
-auto Instance::dispatchSignalV9(const SignalHandle &entry, double time,
-                                std::size_t maxInstructions,
-                                int resumeBranch) noexcept -> Result {
-  if (logicalQueueCount_ != 0 || generatedSignalsPending_ ||
-      generatedQueueSeeded_) {
-    return Result::NotReady;
-  }
-  if (program_->logicalQueueCapacity_ == 0) {
-    return Result::InvalidBinary;
-  }
-  auto queue = reinterpret_cast<LogicalQueuedSignal *>(
-      reinterpret_cast<std::uint8_t *>(work_) + program_->logicalQueueOffset_);
-  auto payloadQueue = program_->signalPayloadQueueOffset_ == 0
-                          ? nullptr
-                          : reinterpret_cast<SignalPayload *>(
-                                reinterpret_cast<std::uint8_t *>(work_) +
-                                program_->signalPayloadQueueOffset_);
-  if (resumeBranch >= 0) {
-    queue[0] = {entry.nodeIndex, static_cast<std::uint8_t>(resumeBranch), 2, 0};
-  } else {
-    queue[0] = {entry.nodeIndex, 0, 1, 0};
-  }
-  if (payloadQueue != nullptr) {
-    payloadQueue[0] = {};
-  }
-  logicalQueueHead_ = 0;
-  logicalQueueCount_ = 1;
-  time_ = time;
-  return drainLogicalSignals(maxInstructions, false);
-}
-
 auto Instance::drainLogicalSignals(std::size_t maxInstructions,
                                    bool seedGenerated) noexcept -> Result {
   if (dispatching_) {
@@ -785,7 +754,7 @@ auto Instance::dispatchSignalInternal(const SignalHandle &entry, double time,
   if (dispatching_) {
     return Result::Busy;
   }
-  if (program_ == nullptr || program_->version_ < 3 || !std::isfinite(time) ||
+  if (program_ == nullptr || !std::isfinite(time) ||
       maxInstructions == 0) {
     return Result::InvalidArgument;
   }
@@ -806,205 +775,35 @@ auto Instance::dispatchSignalInternal(const SignalHandle &entry, double time,
   if (entryInstruction[16] != customSignalOpcode) {
     return Result::InvalidValueType;
   }
-  if (program_->version_ >= 8 &&
-      !isBranchActive(branchGuard(entryInstruction, program_->version_))) {
+  if (!isBranchActive(branchGuard(entryInstruction, program_->version_))) {
     return resumeBranch >= 0 ? Result::NotReady : Result::Ok;
   }
-  if (program_->version_ >= 9) {
-    return dispatchSignalV9(entry, time, maxInstructions, resumeBranch);
+  if (logicalQueueCount_ != 0 || generatedSignalsPending_ ||
+      generatedQueueSeeded_) {
+    return Result::NotReady;
   }
-  auto profileScope = ProfileScope(profiling_, ProfileEvent::Signal);
-
-  struct DispatchScope final {
-    bool &active;
-    ~DispatchScope() { active = false; }
-  };
-  auto scope = DispatchScope{dispatching_};
-  dispatching_ = true;
-  auto visited = std::size_t{0};
-  auto pending = std::size_t{0};
-  auto predecessor = noInput;
-  auto stack =
-      reinterpret_cast<std::uint8_t *>(work_) + program_->signalStackOffset_;
-  auto selectBranch = [&](const std::uint8_t *current,
-                          unsigned branch) noexcept -> Result {
-    if (branch >= current[19]) {
-      return Result::InvalidValueType;
-    }
-    if (program_->version_ >= 5) {
-      auto offset = read32(current + 224 + branch * 8);
-      auto extraCount = read32(current + 228 + branch * 8);
-      if (extraCount > program_->signalStackCapacity_ - pending) {
-        return Result::InvalidBinary;
-      }
-      for (auto extra = extraCount; extra > 0; --extra) {
-        auto target = read32(program_->bytes_ + program_->signalRoutesOffset_ +
-                             offset + std::size_t{extra - 1} * 4);
-        auto packed = target | ((index + 1) << 16);
-        std::memcpy(stack + pending++ * sizeof(packed), &packed,
-                    sizeof(packed));
-      }
-    }
-    predecessor = index;
-    index = read32(current + 208 + branch * 4);
-    return Result::Ok;
-  };
+  if (program_->logicalQueueCapacity_ == 0) {
+    return Result::InvalidBinary;
+  }
+  auto queue = reinterpret_cast<LogicalQueuedSignal *>(
+      reinterpret_cast<std::uint8_t *>(work_) + program_->logicalQueueOffset_);
+  auto payloadQueue = program_->signalPayloadQueueOffset_ == 0
+                          ? nullptr
+                          : reinterpret_cast<SignalPayload *>(
+                                reinterpret_cast<std::uint8_t *>(work_) +
+                                program_->signalPayloadQueueOffset_);
   if (resumeBranch >= 0) {
-    status = selectBranch(instruction(program_->bytes_, 3, index),
-                          static_cast<unsigned>(resumeBranch));
-    if (status != Result::Ok) {
-      return status;
-    }
+    queue[0] = {entry.nodeIndex, static_cast<std::uint8_t>(resumeBranch), 2, 0};
+  } else {
+    queue[0] = {entry.nodeIndex, 0, 1, 0};
   }
-  while (index != noInput || pending != 0) {
-    if (index == noInput) {
-      auto packed = std::uint32_t{};
-      std::memcpy(&packed, stack + --pending * sizeof(packed), sizeof(packed));
-      index = packed & 0xffff;
-      predecessor = (packed >> 16) - 1;
-      continue;
-    }
-    if (++visited > maxInstructions) {
-      return Result::InstructionBudgetExceeded;
-    }
-    auto current = instruction(program_->bytes_, 3, index);
-    if (program_->version_ >= 8 &&
-        !isBranchActive(branchGuard(current, program_->version_))) {
-      index = noInput;
-      continue;
-    }
-    auto nodeScope =
-        ProfileScope(profiling_, ProfileEvent::Node, index, profiling_.nodes);
-    auto descriptor = program_->bindings_[index].descriptor;
-    if (descriptor == nullptr ||
-        descriptor->execution != CustomExecution::Signal) {
-      return Result::UnknownCustomNode;
-    }
-    alignas(customWorkAlignment) auto inputs =
-        std::array<double, customMaxPorts * 4>{};
-    auto inputWidths = std::array<std::uint8_t, customMaxPorts>{};
-    alignas(customWorkAlignment) auto constants =
-        std::array<double, customMaxPorts * 4>{};
-    for (auto input = 0u; input < current[18]; ++input) {
-      auto inputRecord = current + 48 + input * 8;
-      auto sourceIndex = read32(inputRecord);
-      inputWidths[input] = descriptor->inputWidths[input];
-      for (auto lane = 0u; lane < descriptor->inputWidths[input]; ++lane) {
-        constants[input * 4 + lane] =
-            defaults_ == nullptr
-                ? readDouble(current + 80 + input * 32 + lane * 8)
-                : defaults_[index * 16 + input * 4 + lane];
-        inputs[input * 4 + lane] =
-            sourceIndex == noInput
-                ? constants[input * 4 + lane]
-                : work_[sourceIndex * 4 + inputRecord[5] + lane];
-      }
-    }
-    auto state = reinterpret_cast<std::uint8_t *>(work_) +
-                 stateOffset(program_->bindings_, index);
-    status = debugResolvedInputs(
-        index, time, inputs.data(), inputWidths.data(),
-        descriptor->inputIsColor,
-        predecessor == noInput ? nullptr
-                               : instruction(program_->bytes_, 3, predecessor));
-    if (status != Result::Ok) {
-      return status;
-    }
-    if (signalObserver_ != nullptr) {
-      status = signalObserver_(signalObserverContext_, current);
-      if (status != Result::Ok) {
-        return status;
-      }
-    }
-    for (auto lane = 0u; lane < current[17]; ++lane) {
-      work_[index * 4 + lane] = 0;
-    }
-    auto invocation = CustomNodeInvocation{inputs.data(),
-                                           current[18],
-                                           inputWidths.data(),
-                                           nullptr,
-                                           0,
-                                           constants.data(),
-                                           std::size_t{current[18]} * 4,
-                                           state,
-                                           descriptor->stateBytes,
-                                           time,
-                                           0xff,
-                                           descriptor->context,
-                                           effectTime_,
-                                           frameDelta_,
-                                           evaluatedTimeContext_};
-    invocation.realEffectTime = realEffectTime_;
-    invocation.realInstanceAge = realInstanceAge_;
-    invocation.realFrameDelta = realFrameDelta_;
-    status = descriptor->function(invocation);
-    if (status != Result::Ok) {
-      return status;
-    }
-    if (invocation.enterPhase != 0) {
-      if (invocation.enterPhase > 3) {
-        return Result::InvalidArgument;
-      }
-      pendingPhase_ = invocation.enterPhase;
-      pendingPhaseTime_ = time;
-    }
-    if (invocation.forceScope != 0) {
-      if (!forceRequestsEnabled_) {
-        return Result::UnsupportedBinary;
-      }
-      if (invocation.forceScope > 2) {
-        return Result::InvalidArgument;
-      }
-      forceScope_ = invocation.forceScope;
-      deferredCount_ = 0;
-      return Result::Ok;
-    }
-    if (current[19] == 0) {
-      index = noInput;
-      continue;
-    }
-    if (invocation.selectedBranch >= current[19]) {
-      return Result::InvalidValueType;
-    }
-    if (invocation.deferSignal) {
-      auto guardId = program_->version_ >= 8
-                         ? branchGuard(current, program_->version_)
-                         : noInput;
-      auto usesBranchTime = guardId != noInput;
-      auto baseTime = time;
-      if (usesBranchTime) {
-        if (guardId >= program_->branchGuardCount_ || guardId >= 0xff) {
-          return Result::UnsupportedBinary;
-        }
-        auto clock = reinterpret_cast<const std::uint8_t *>(work_) +
-                     program_->branchClockOffset_ + std::size_t{guardId} * 24;
-        baseTime = readDouble(clock);
-      }
-      auto due = baseTime + invocation.delaySeconds;
-      if (!std::isfinite(invocation.delaySeconds) ||
-          invocation.delaySeconds < 0 || !std::isfinite(due)) {
-        return Result::InvalidArgument;
-      }
-      if (!deferredSignals_) {
-        return Result::NotReady;
-      }
-      if (deferredCount_ == deferredCapacity_) {
-        return Result::QueueRejected;
-      }
-      deferredSignals_[deferredCount_++] = {
-          due, index, invocation.selectedBranch,
-          usesBranchTime ? static_cast<std::uint8_t>(guardId)
-                         : std::uint8_t{0xff},
-          usesBranchTime};
-      index = noInput;
-      continue;
-    }
-    status = selectBranch(current, invocation.selectedBranch);
-    if (status != Result::Ok) {
-      return status;
-    }
+  if (payloadQueue != nullptr) {
+    payloadQueue[0] = {};
   }
-  return Result::Ok;
+  logicalQueueHead_ = 0;
+  logicalQueueCount_ = 1;
+  time_ = time;
+  return drainLogicalSignals(maxInstructions, false);
 }
 
 void Instance::run(void *context) noexcept {

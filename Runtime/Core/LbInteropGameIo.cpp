@@ -173,48 +173,6 @@ LibraResult LIBRA_INTEROP_CALL libra_game_io_next_event(LibraInstance instance, 
       return LIBRA_NOT_READY;
     }
     auto event = liberafx::NamedIoEvent{};
-    if (!native->gameIo->peekEvent(event))
-    {
-      return LIBRA_OK;
-    }
-    if (event.width > 4)
-    {
-      return LIBRA_INVALID_VALUE_TYPE;
-    }
-    if (!native->gameIo->popEvent(event))
-    {
-      return LIBRA_INTERNAL_ERROR;
-    }
-    std::memcpy(outEvent->containerId, event.identity.containerId, 16);
-    outEvent->instanceId = event.identity.instanceId;
-    outEvent->portIndex = event.portIndex;
-    outEvent->kind = static_cast<uint8_t>(event.kind);
-    outEvent->width = event.width;
-    outEvent->isColor = event.isColor ? 1 : 0;
-    std::copy_n(std::begin(event.values), event.width, outEvent->values);
-    *hasEvent = 1;
-    return LIBRA_OK;
-  });
-}
-LibraResult LIBRA_INTEROP_CALL libra_game_io_next_event_v2(LibraInstance instance, LibraGameIoEventV2 *outEvent,
-                                                           uint32_t *hasEvent) {
-  if (!outEvent || !hasEvent)
-  {
-    return LIBRA_INVALID_ARGUMENT;
-  }
-  *outEvent = {};
-  *hasEvent = 0;
-  return guarded([&]() -> LibraResult {
-    auto native = findInstance(instance);
-    if (!native)
-    {
-      return LIBRA_INVALID_HANDLE;
-    }
-    if (!native->gameIo)
-    {
-      return LIBRA_NOT_READY;
-    }
-    auto event = liberafx::NamedIoEvent{};
     if (!native->gameIo->popEvent(event))
     {
       return LIBRA_OK;

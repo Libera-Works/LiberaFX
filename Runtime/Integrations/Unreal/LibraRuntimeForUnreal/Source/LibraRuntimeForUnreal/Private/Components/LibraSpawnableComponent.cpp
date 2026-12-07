@@ -65,8 +65,8 @@ auto PublishLibraQuality(liberafx::SpawnableHost& host) -> liberafx::Result
 auto PublishLibraFrameInputs(liberafx::SpawnableHost& host, const ULibraSpawnableComponent& effect)
     -> liberafx::Result
 {
-    constexpr auto matrixName = "__LFX_CAMERA_V2";
-    constexpr auto validName = "__LFX_CAMERA_VALID_V2";
+    constexpr auto matrixName = "__LFX_CAMERA";
+    constexpr auto validName = "__LFX_CAMERA_VALID";
     auto usesMatrix = false, usesValid = false;
     for (const auto& port : host.package().gameIoPorts)
     {

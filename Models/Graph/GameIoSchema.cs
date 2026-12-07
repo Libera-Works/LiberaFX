@@ -19,9 +19,9 @@ public sealed record GameIoPort(Guid NodeId, string Name, GameIoPortKind Kind, i
 public static class GameIoSchema
 {
     /// <summary>Host camera world transform (Matrix, effect space; columns Right, Up, Forward, Position).</summary>
-    public const string CurrentCameraProperty = "__LFX_CAMERA_V2";
+    public const string CurrentCameraProperty = "__LFX_CAMERA";
     /// <summary>1 when the host supplied a camera for this frame, otherwise 0.</summary>
-    public const string CurrentCameraValidProperty = "__LFX_CAMERA_VALID_V2";
+    public const string CurrentCameraValidProperty = "__LFX_CAMERA_VALID";
     private static readonly GraphNodeKind CurrentCameraKind = new("CurrentCamera");
     private const string TypeParameterId = "valueType";
     private const string NameParameterId = "name";

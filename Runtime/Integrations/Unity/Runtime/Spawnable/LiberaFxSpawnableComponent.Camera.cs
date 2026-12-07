@@ -7,8 +7,8 @@ namespace LiberaFx.Unity
     {
         // Current Camera V2: the camera world transform (16 lanes, row-major,
         // column vectors: Right, Up, Forward, Position) and a separate Valid flag.
-        private const string CurrentCameraProperty = "__LFX_CAMERA_V2";
-        private const string CurrentCameraValidProperty = "__LFX_CAMERA_VALID_V2";
+        private const string CurrentCameraProperty = "__LFX_CAMERA";
+        private const string CurrentCameraValidProperty = "__LFX_CAMERA_VALID";
         private readonly double[] currentCameraLanes = new double[16];
         private readonly double[] currentCameraValid = new double[1];
         private Camera[] viewCameras = Array.Empty<Camera>();

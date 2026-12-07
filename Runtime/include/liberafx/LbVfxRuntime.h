@@ -359,8 +359,6 @@ private:
     bool isBranchActive(std::uint32_t guardId) const noexcept;
     Result dispatchSignalInternal(const SignalHandle& entry, double time,
                                   std::size_t maxInstructions, int resumeBranch) noexcept;
-    Result dispatchSignalV9(const SignalHandle& entry, double time,
-                            std::size_t maxInstructions, int resumeBranch) noexcept;
     Result drainLogicalSignals(std::size_t maxInstructions, bool seedGenerated) noexcept;
     Result refreshDirtyPure() noexcept;
     void cleanupStates() noexcept;

@@ -587,7 +587,7 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_next_event(
 }
 
 LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_next_game_io_event(
-    LibraSpawnableHostHandle host, LibraGameIoEventV2 *outEvent,
+    LibraSpawnableHostHandle host, LibraGameIoEvent *outEvent,
     uint32_t *hasEvent) {
   if (!outEvent || !hasEvent)
     return LIBRA_INVALID_ARGUMENT;

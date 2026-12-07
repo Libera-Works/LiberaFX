@@ -54,7 +54,7 @@ void verifyRootMatrix(const std::filesystem::path& folder)
         libra_spawnable_host_set_game_property(host.value, "local", local.data(), 16) == LIBRA_OK &&
         libra_spawnable_host_advance(host.value, 0, 0) == LIBRA_OK,
         "Root Matrix bindings must use their lowered runtime rows.");
-    auto event = LibraGameIoEventV2{};
+    auto event = LibraGameIoEvent{};
     auto has = std::uint32_t{};
     require(libra_spawnable_host_next_game_io_event(host.value, &event, &has) == LIBRA_OK &&
         has && event.width == 16, "Root Matrix output was not published.");
@@ -105,7 +105,7 @@ auto main() -> int
             "An untouched sibling must retain the identity Matrix default.");
         require(libra_spawnable_host_fire_instance_signal(host.value, generation, container.data(),
             first, "ping") == LIBRA_OK, "Targeted signal failed.");
-        auto event = LibraGameIoEventV2{};
+        auto event = LibraGameIoEvent{};
         auto has = std::uint32_t{};
         require(libra_spawnable_host_next_game_io_event(host.value, &event, &has) == LIBRA_OK &&
             has && event.instanceId == first && std::memcmp(event.containerId, container.data(), 16) == 0,

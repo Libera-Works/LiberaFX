@@ -355,8 +355,8 @@ To exercise a real editor breakpoint on Windows, copy `Tests\breakpoint_smoke.gd
 The test uses the editor's execution-debug service and requires an authored root breakpoint to pause a real Godot worker; it checks that the scene stays visible before sending Resume.
 
 The Current Camera graph input is connected only when the package contains
-the reserved hidden input-property ports "__LFX_CAMERA_V2" (width 16) and/or
-"__LFX_CAMERA_VALID_V2" (width 1). Before each root advance (including the
+the reserved hidden input-property ports "__LFX_CAMERA" (width 16) and/or
+"__LFX_CAMERA_VALID" (width 1). Before each root advance (including the
 first), the player writes the selected Camera3D global transform (scale
 removed) as a row-major column-vector Matrix converted to effect coordinates,
 and Valid = 1; without a camera it writes a zero matrix and Valid = 0. Set the

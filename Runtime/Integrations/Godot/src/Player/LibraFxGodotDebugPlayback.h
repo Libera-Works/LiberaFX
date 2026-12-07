@@ -39,8 +39,8 @@ using godot::String;
 inline Result publishLibraCurrentCamera(SpawnableHost& host, godot::Camera3D* camera)
 {
     for (const auto& port : host.package().gameIoPorts) {
-        const auto isMatrix = port.name == "__LFX_CAMERA_V2";
-        const auto isValid = port.name == "__LFX_CAMERA_VALID_V2";
+        const auto isMatrix = port.name == "__LFX_CAMERA";
+        const auto isValid = port.name == "__LFX_CAMERA_VALID";
         if (!isMatrix && !isValid) {
             continue;
         }

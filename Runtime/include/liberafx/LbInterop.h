@@ -371,16 +371,8 @@ typedef struct LIBRA_INTEROP_ALIGN(8) LibraGameIoEvent {
     uint64_t instanceId;
     uint32_t portIndex;
     uint8_t kind, width, isColor, reserved;
-    double values[4];
-} LibraGameIoEvent;
-
-typedef struct LIBRA_INTEROP_ALIGN(8) LibraGameIoEventV2 {
-    uint8_t containerId[16];
-    uint64_t instanceId;
-    uint32_t portIndex;
-    uint8_t kind, width, isColor, reserved;
     double values[16];
-} LibraGameIoEventV2;
+} LibraGameIoEvent;
 
 typedef struct LIBRA_INTEROP_ALIGN(8) LibraSpawnableHostEvent {
     uint32_t kind, reserved;
@@ -468,8 +460,8 @@ LIBRA_INTEROP_ASSERT(offsetof(LibraSpawnableSignalInputBinding, signalTypeId) ==
     offsetof(LibraSpawnableSignalInputBinding, pool) == 32 &&
     offsetof(LibraSpawnableSignalInputBinding, proxyNodeId) == 40 &&
     offsetof(LibraSpawnableSignalInputBinding, signalNodeId) == 56);
-LIBRA_INTEROP_ASSERT(sizeof(LibraGameIoEvent) == 64 && sizeof(LibraGameIoEventV2) == 160 &&
-    LIBRA_INTEROP_ALIGNOF(LibraGameIoEventV2) == 8);
+LIBRA_INTEROP_ASSERT(sizeof(LibraGameIoEvent) == 160 &&
+    LIBRA_INTEROP_ALIGNOF(LibraGameIoEvent) == 8);
 LIBRA_INTEROP_ASSERT(sizeof(LibraSpawnableHostEvent) == 64 &&
     LIBRA_INTEROP_ALIGNOF(LibraSpawnableHostEvent) == 8);
 LIBRA_INTEROP_ASSERT(offsetof(LibraSpawnableHostEvent, containerId) == 8 &&
@@ -699,10 +691,6 @@ LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_game_io_fire_signal(
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_game_io_publish_properties(LibraInstance instance);
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_game_io_next_event(
     LibraInstance instance, LibraGameIoEvent* outEvent, uint32_t* hasEvent);
-/* Matrix output events require this larger record. The legacy event function
-   reports LIBRA_INVALID_VALUE_TYPE and leaves a matrix event queued. */
-LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_game_io_next_event_v2(
-    LibraInstance instance, LibraGameIoEventV2* outEvent, uint32_t* hasEvent);
 
 typedef enum LibraSpawnableScopeKind {
     LIBRA_SPAWNABLE_SCOPE_EFFECT = 0,
@@ -811,7 +799,7 @@ LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scope_emis
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_next_event(
     LibraSpawnableHostHandle host, LibraSpawnableHostEvent* outEvent, uint32_t* hasEvent);
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_next_game_io_event(
-    LibraSpawnableHostHandle host, LibraGameIoEventV2* outEvent, uint32_t* hasEvent);
+    LibraSpawnableHostHandle host, LibraGameIoEvent* outEvent, uint32_t* hasEvent);
 /* Copies a root Game I/O port name as strict UTF-8 without a trailing NUL.
    Query with destination=NULL/capacity=0; short buffers are left unchanged and
    return INSUFFICIENT_WORK with the required byte count. Invalid indices return

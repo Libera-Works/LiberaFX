@@ -41,7 +41,7 @@ current numerical-only rejection without reading inactive branch values.
      if (debugStatus != Result::Ok) return debugStatus;
    Do not resolve unselected cases, even when the editor asks for inputs.
 
-5. Instance::dispatchSignalV9: call debugResolvedInputs in each branch just
+5. Instance::drainLogicalSignals (signal dispatch): call debugResolvedInputs in each branch just
    before onSignal/function, after its existing input loop; index is
    event.nodeIndex, time is time_, colors null for logical and
    customDescriptor->inputIsColor for custom. The optional final argument is
