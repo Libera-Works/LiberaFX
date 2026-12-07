@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c26",
+  "namespace": "LiberaFx",
+  "kind": "TopologyShortestPath",
+  "name": "Shortest Path",
+  "displayNameKey": "Editor.Node.TopologyShortestPath",
+  "descriptionKey": "Topology.Help.ShortestPath",
+  "group": "Topology",
+  "groupNameKey": "Topology.Group",
+  "layers": [
+    "topology"
+  ],
+  "portType": "Topology",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "displayNameKey": "Topology.Points",
+      "portType": "Topology"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "radius",
+      "name": "Neighbour radius",
+      "displayNameKey": "Topology.Radius",
+      "type": "float",
+      "defaultValue": 100
+    },
+    {
+      "id": "maxNeighbors",
+      "name": "Neighbours per particle (1-64)",
+      "displayNameKey": "Topology.MaxNeighbors",
+      "type": "int",
+      "defaultValue": 4
+    },
+    {
+      "id": "maxDistance",
+      "name": "Reach (0 unlimited)",
+      "displayNameKey": "Topology.MaxDistance",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "metric",
+      "name": "Distance by",
+      "displayNameKey": "Topology.Metric",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e01",
+      "defaultValue": 0
+    },
+    {
+      "id": "falloff",
+      "name": "Fade with distance",
+      "displayNameKey": "Topology.Falloff",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e02",
+      "defaultValue": 0
+    },
+    {
+      "id": "tailWidth",
+      "name": "Width at the tail",
+      "displayNameKey": "Topology.TailWidth",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "tailAlpha",
+      "name": "Opacity at the tail",
+      "displayNameKey": "Topology.TailAlpha",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "smoothing",
+      "name": "Smoothing (1 off)",
+      "displayNameKey": "Topology.Smoothing",
+      "type": "int",
+      "defaultValue": 1,
+      "advanced": true
+    }
+  ]
+}

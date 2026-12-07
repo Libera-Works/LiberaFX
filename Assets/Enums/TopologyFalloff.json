@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e02",
+  "namespace": "LiberaFx",
+  "name": "TopologyFalloff",
+  "values": [
+    {
+      "value": 0,
+      "name": "None",
+      "displayNameKey": "Topology.Falloff.None"
+    },
+    {
+      "value": 1,
+      "name": "Linear",
+      "displayNameKey": "Topology.Falloff.Linear"
+    },
+    {
+      "value": 2,
+      "name": "Smooth",
+      "displayNameKey": "Topology.Falloff.Smooth"
+    }
+  ]
+}

@@ -12,6 +12,9 @@ namespace LiberaFx.Unity
         public int trailPoints, subdivisions;
         public double maxAge, maxSegment, maxParticles, tailWidth, tailAlpha, minDistance;
         public double[] center;
+        // Neighbour rules and Filter (topology-ops-restore); 0 for the other rules.
+        public double radius, maxDistance, blendWeight, filterLength;
+        public int maxNeighbors, metric, falloff, aggregate, passes, includeSelf;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -24,6 +27,13 @@ namespace LiberaFx.Unity
         public float tailWidth, tailAlpha, minDistance;
         public uint subdivisions;
         public float centerX, centerY, centerZ;
+        public float radius;
+        public uint maxNeighbors;
+        public float maxDistance;
+        public uint metric, falloff, aggregate, passes;
+        public float blendWeight;
+        public uint includeSelf;
+        public float filterLength;
     }
 
     internal static class LiberaFxRibbonTopologyNative
@@ -74,7 +84,9 @@ namespace LiberaFx.Unity
         /// <summary>Parses the payload's topology; field is the Field index for sourceKind "field", otherwise -1.</summary>
         internal static LiberaFxRibbonTopologyDesc Parse(LiberaFxRibbonTopologyPayload topology)
         {
-            if (topology == null || (topology.rule != "chain" && topology.rule != "trail" && topology.rule != "radial") ||
+            if (topology == null || Rule(topology.rule) < 0 ||
+                topology.maxNeighbors < 0 || topology.metric < 0 || topology.falloff < 0 || topology.aggregate < 0 ||
+                topology.passes < 0 || topology.includeSelf < 0 ||
                 topology.trailPoints < 0 || topology.trailPoints > 4096 || topology.subdivisions < 0 || topology.subdivisions > 4096 ||
                 topology.maxParticles < 1 || topology.maxParticles > LiberaFxRibbonTopologyNative.MaxParticles ||
                 Math.Floor(topology.maxParticles) != topology.maxParticles ||
@@ -85,14 +97,26 @@ namespace LiberaFx.Unity
             var center = topology.center ?? new double[3];
             return new LiberaFxRibbonTopologyDesc
             {
-                rule = topology.rule == "trail" ? 1u : topology.rule == "radial" ? 2u : 0u,
+                rule = (uint)Rule(topology.rule),
                 trailPoints = (uint)topology.trailPoints, maxAge = Finite(topology.maxAge) == 0 ? 0 : topology.maxAge,
                 maxSegment = Finite(topology.maxSegment), maxParticles = (uint)topology.maxParticles,
                 tailWidth = Finite(topology.tailWidth), tailAlpha = Finite(topology.tailAlpha),
                 minDistance = Finite(topology.minDistance), subdivisions = (uint)topology.subdivisions,
-                centerX = Finite(center[0]), centerY = Finite(center[1]), centerZ = Finite(center[2])
+                centerX = Finite(center[0]), centerY = Finite(center[1]), centerZ = Finite(center[2]),
+                // The native create validates which settings each rule may have.
+                radius = Finite(topology.radius), maxNeighbors = (uint)topology.maxNeighbors,
+                maxDistance = Finite(topology.maxDistance), metric = (uint)topology.metric, falloff = (uint)topology.falloff,
+                aggregate = (uint)topology.aggregate, passes = (uint)topology.passes, blendWeight = Finite(topology.blendWeight),
+                includeSelf = (uint)topology.includeSelf, filterLength = Finite(topology.filterLength)
             };
         }
+
+        // The native LIBERA_RIBBON_TOPOLOGY_* ids; -1 for an unknown rule.
+        private static int Rule(string rule) => rule switch
+        {
+            "chain" => 0, "trail" => 1, "radial" => 2, "spatial" => 3, "shortestPath" => 4, "propagation" => 5, "sequential" => 6,
+            _ => -1
+        };
 
         /// <summary>Reads the live particles (or the Field's capture) and generates every strip; grows the buffers.</summary>
         internal LiberaFxRibbonCounts Generate(NativeInstance.NativeSpawnableHostBase host, byte[] container, ulong instance,

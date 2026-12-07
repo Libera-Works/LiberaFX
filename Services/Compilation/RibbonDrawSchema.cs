@@ -311,7 +311,12 @@ public static class RibbonDrawSchema
                     maxSegment = particles.MaxSegment, maxParticles = particles.MaxParticles,
                     tailWidth = particles.TailWidth, tailAlpha = particles.TailAlpha,
                     minDistance = particles.MinDistance, subdivisions = particles.Subdivisions,
-                    center = new[] { particles.CenterX, particles.CenterY, particles.CenterZ }
+                    center = new[] { particles.CenterX, particles.CenterY, particles.CenterZ },
+                    // Restored DAG rules (topology-ops-restore): zero for chain, trail and radial.
+                    radius = particles.Radius, maxNeighbors = particles.MaxNeighbors, maxDistance = particles.MaxDistance,
+                    metric = particles.Metric, falloff = particles.Falloff, aggregate = particles.Aggregate,
+                    passes = particles.Passes, blendWeight = particles.BlendWeight, includeSelf = particles.IncludeSelf ? 1 : 0,
+                    filterLength = particles.FilterLength
                 }
             };
         return new { nodeId = node.Id, kind = "ribbon", assetPath = path,

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e01",
+  "namespace": "LiberaFx",
+  "name": "TopologyMetric",
+  "values": [
+    {
+      "value": 0,
+      "name": "Euclidean",
+      "displayNameKey": "Topology.Metric.Euclidean"
+    },
+    {
+      "value": 1,
+      "name": "Hops",
+      "displayNameKey": "Topology.Metric.Hops"
+    }
+  ]
+}

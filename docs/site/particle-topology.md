@@ -21,7 +21,7 @@ A **topology** joins points into lines. Every CPU and GPU particle has its own *
 1. Open the particle (double-click a CPU Particle, or a GPU Particle to open its Flow).
 2. On the **Topology** card, click **Edit Graph**. The breadcrumb shows `Document › Effect Graph › CPU Particle › Topology Graph`.
 3. The graph flows from top to bottom. It starts with a **Source**, which is this particle (its Source name is not used here).
-4. Add **Trail**, **Chain** or **Radial** with **+ Add node** (or right-click), then a **Topology Output**. Drag from a node's bottom dot to the next node to connect them: `Source → Trail → Topology Output`.
+4. Right-click and choose **Add Node ▸ Trail** (or another rule below), then **Add Node ▸ Topology Output**. The same menu has **Delete**, **Copy** and **Paste** for the selection. Drag from a node's bottom dot to the next node to connect them: `Source → Trail → Topology Output`.
 5. Name the Topology Output, for example `Wake`. Select a node to edit its settings in the Inspector.
 6. Back in the Effect Graph, add **Ribbon Draw** with **Add Node ▸ Topology ▸ ◆ Wake**. The Topology card now lists ◆ Wake.
 
@@ -34,6 +34,21 @@ A particle can have several Topology Outputs; each is one ◆ name.
 | **Trail** | Each particle leaves a line of its recent positions, thinner and fainter toward the tail. | Sword slashes, sparks, missile smoke |
 | **Chain** | The live particles joined in the order they were born. **Break longer than** splits it where neighbours are far apart. | Beads, tethers, lightning from spawned points |
 | **Radial** | A line from a center to each particle. | Connection lines from a core |
+| **Spatial** | Joins particles that are close: each links to its nearest neighbours (**Neighbours per particle**, 1–64) within **Neighbour radius**. | Webs, nets, sparks arcing to each other |
+| **Shortest Path** | From the oldest particle, follows neighbour links and draws the shortest route to every particle it reaches. **Reach** limits the distance (0 unlimited); **Distance by** counts length or steps; **Fade with distance** dims far ends. | Branching lightning, spreading cracks |
+| **Neighbor Propagation** | Spreads particle colours to their neighbours over 1–4 **Passes** (average, maximum, minimum or sum, mixed in by **Blend**), then draws the neighbour links in the spread colours. | Glow passing through a swarm |
+| **Sequential** | Every live particle joined in birth order, red (oldest) to blue (newest). | Checking the spawn order |
+
+Two more nodes combine rules:
+
+| Node | What it does |
+| --- | --- |
+| **Merge** | Draws the topologies connected to **A** and **B** together, for example a Spatial web and a Chain. |
+| **Filter** | Removes segments longer than **Drop segments longer than** from everything above it. |
+
+For example: `Source → Spatial → Merge (A)`, `Source → Chain → Merge (B)`, `Merge → Filter → Topology Output`.
+
+Spatial, Shortest Path, Neighbor Propagation, Sequential and Filter run on CPU particles (and on what a World Field remembers). GPU particles support Trail, Chain and Radial for now.
 
 ## World Topology
 

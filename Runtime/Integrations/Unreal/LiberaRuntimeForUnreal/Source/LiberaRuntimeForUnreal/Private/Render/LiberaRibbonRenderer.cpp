@@ -177,7 +177,8 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output)
         const TSharedPtr<FJsonObject>* topology = nullptr;
         if (!(*plane)->TryGetObjectField(TEXT("topology"), topology) || !topology->IsValid() ||
             !(*topology)->TryGetStringField(TEXT("rule"), rule) ||
-            (rule != TEXT("chain") && rule != TEXT("trail") && rule != TEXT("radial")) ||
+            (rule != TEXT("chain") && rule != TEXT("trail") && rule != TEXT("radial") && rule != TEXT("spatial") &&
+                rule != TEXT("shortestPath") && rule != TEXT("propagation") && rule != TEXT("sequential")) ||
             !integer(*topology, TEXT("trailPoints"), trailPoints) ||
             !(*topology)->TryGetNumberField(TEXT("maxAge"), trailAge) || !finiteFloat(trailAge) ||
             !(*topology)->TryGetNumberField(TEXT("maxSegment"), maxSegment) || !finiteFloat(maxSegment) ||
@@ -204,11 +205,37 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output)
         auto center = std::array<double, 3>{};
         if ((*topology)->HasField(TEXT("center")) && !vector(*topology, TEXT("center"), 3, center.data())) return false;
         const auto ruleId = rule == TEXT("trail") ? LIBERA_RIBBON_TOPOLOGY_TRAIL
-            : rule == TEXT("radial") ? LIBERA_RIBBON_TOPOLOGY_RADIAL : LIBERA_RIBBON_TOPOLOGY_CHAIN;
+            : rule == TEXT("radial") ? LIBERA_RIBBON_TOPOLOGY_RADIAL
+            : rule == TEXT("spatial") ? LIBERA_RIBBON_TOPOLOGY_SPATIAL
+            : rule == TEXT("shortestPath") ? LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH
+            : rule == TEXT("propagation") ? LIBERA_RIBBON_TOPOLOGY_PROPAGATION
+            : rule == TEXT("sequential") ? LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL : LIBERA_RIBBON_TOPOLOGY_CHAIN;
         definition.topology = {static_cast<uint32_t>(ruleId),
             static_cast<uint32>(trailPoints), trailAge, static_cast<float>(maxSegment), static_cast<uint32>(maxParticles),
             static_cast<float>(tailWidth), static_cast<float>(tailAlpha), static_cast<float>(minDistance), static_cast<uint32>(subdivisions),
             static_cast<float>(center[0]), static_cast<float>(center[1]), static_cast<float>(center[2])};
+        // Neighbour rules and Filter (topology-ops-restore); absent fields stay 0. The native create validates them.
+        auto real = [&](const TCHAR* key, float& out) {
+            auto value = 0.0;
+            if ((*topology)->HasField(key) && (!(*topology)->TryGetNumberField(key, value) || !finiteFloat(value))) return false;
+            out = static_cast<float>(value);
+            return true;
+        };
+        auto whole = [&](const TCHAR* key, uint32_t& out) {
+            auto value = 0;
+            if ((*topology)->HasField(key) && (!integer(*topology, key, value) || value < 0)) return false;
+            out = static_cast<uint32_t>(value);
+            return true;
+        };
+        auto& desc = definition.topology;
+        if (!real(TEXT("radius"), desc.radius) || !whole(TEXT("maxNeighbors"), desc.maxNeighbors) ||
+            !real(TEXT("maxDistance"), desc.maxDistance) || !whole(TEXT("metric"), desc.metric) || !whole(TEXT("falloff"), desc.falloff) ||
+            !whole(TEXT("aggregate"), desc.aggregate) || !whole(TEXT("passes"), desc.passes) ||
+            !real(TEXT("blendWeight"), desc.blendWeight) || !whole(TEXT("includeSelf"), desc.includeSelf) ||
+            !real(TEXT("filterLength"), desc.filterLength))
+        {
+            return false;
+        }
     }
     definition.capacity = static_cast<uint32>(capacity);
     definition.maxAge = age;

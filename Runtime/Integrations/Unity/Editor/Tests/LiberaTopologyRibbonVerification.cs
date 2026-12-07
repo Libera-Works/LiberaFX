@@ -18,7 +18,9 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaTopologyRibbonVerification
     {
         const string Key = "LiberaTopologyRibbonVerification.Active";
-        static readonly string[] Names = { "plain", "trail", "chain", "akira-plain", "akira" };
+        // 5.. topology-ops-restore T1: the restored rules and a Merge (Spatial + Chain, filtered).
+        static readonly string[] Names = { "plain", "trail", "chain", "akira-plain", "akira",
+            "spatial", "shortest-path", "propagation", "sequential", "merged" };
         static LiberaFxSpawnableComponent[] effects;
         static int startFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "topology-ribbon-verification.txt");
@@ -87,6 +89,9 @@ namespace LiberaFx.Unity.Editor
                 Require(uploaded[1] > uploaded[0], "The Trail ribbon draws geometry: " + report);
                 Require(uploaded[2] > uploaded[0], "The Chain ribbon draws geometry: " + report);
                 Require(uploaded[4] > uploaded[3], "The AkiraField tethers draw what the core swallowed: " + report);
+                for (var i = 5; i < Names.Length; ++i)
+                    Require(uploaded[i] > uploaded[0], $"The {Names[i]} ribbon draws geometry: " + report);
+                Require(uploaded[9] > uploaded[2] && uploaded[9] > uploaded[5], "The Merge draws both branches: " + report);
                 File.WriteAllText(ResultPath, report + "PASS: Unity draws particle and Field topologies with Ribbon Draw\n");
                 Finish(null);
             }

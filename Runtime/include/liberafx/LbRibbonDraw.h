@@ -97,6 +97,23 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_copy(
      rule 2 Radial (W4): one strip per particle from center (tail) to the
        particle (head), for example lines from a Field's center to what it
        captured. Like chain, trailPoints, maxAge, maxSegment and minDistance are 0.
+   Neighbour rules: particles closer than radius are neighbours, each keeping its
+   maxNeighbors nearest (the union is symmetric).
+     rule 3 Spatial: one two-point strip per neighbour pair (older particle at the tail).
+     rule 4 Shortest Path: from the oldest live particle (the seed) along neighbour
+       edges, metric 0 euclidean or 1 hops, up to maxDistance (0: unlimited); one
+       strip per reached particle from its predecessor. Alpha is multiplied by the
+       seed influence: falloff 0 none, 1 linear, 2 smooth (over maxDistance, or the
+       farthest reached distance when unlimited).
+     rule 5 Neighbor Propagation: particle colours spread along neighbour edges for
+       passes (1..4): each pass mixes a colour toward the aggregate of its
+       neighbours (aggregate 0 average, 1 max, 2 min, 3 sum; includeSelf adds the
+       particle itself) by blendWeight. The neighbour pairs are drawn with the
+       propagated colours.
+     rule 6 Sequential: the chain in spawn order without breaks, coloured red ->
+       green -> blue along the order (a diagnostic of the spawn sequence).
+   Other rules keep radius, maxNeighbors and the neighbour settings 0.
+   filterLength (every rule, 0 off) drops segments longer than it: strips split there.
    A handle is used from one thread at a time. */
 typedef struct LiberaRibbonTopology* LiberaRibbonTopologyHandle;
 #pragma pack(push, 8)
@@ -111,9 +128,21 @@ typedef struct LiberaRibbonTopologyDesc {
     float minDistance;      /* trail: 0..1e6; chain: 0 */
     uint32_t subdivisions;  /* 1..16 (1: straight segments) */
     float centerX, centerY, centerZ; /* radial: finite; others: 0 */
+    float radius;           /* neighbour rules: finite, 0 < radius <= 1e15 */
+    uint32_t maxNeighbors;  /* neighbour rules: 1..64 */
+    float maxDistance;      /* shortest path: finite >= 0 (0 unlimited) */
+    uint32_t metric;        /* shortest path: 0 euclidean, 1 hops */
+    uint32_t falloff;       /* shortest path: 0 none, 1 linear, 2 smooth */
+    uint32_t aggregate;     /* propagation: 0 average, 1 max, 2 min, 3 sum */
+    uint32_t passes;        /* propagation: 1..4 */
+    float blendWeight;      /* propagation: 0..1 */
+    uint32_t includeSelf;   /* propagation: 0 or 1 */
+    float filterLength;     /* every rule: finite >= 0, 0 off */
 } LiberaRibbonTopologyDesc;
 #pragma pack(pop)
-enum { LIBERA_RIBBON_TOPOLOGY_CHAIN = 0, LIBERA_RIBBON_TOPOLOGY_TRAIL = 1, LIBERA_RIBBON_TOPOLOGY_RADIAL = 2, LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES = 65536 };
+enum { LIBERA_RIBBON_TOPOLOGY_CHAIN = 0, LIBERA_RIBBON_TOPOLOGY_TRAIL = 1, LIBERA_RIBBON_TOPOLOGY_RADIAL = 2,
+    LIBERA_RIBBON_TOPOLOGY_SPATIAL = 3, LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH = 4, LIBERA_RIBBON_TOPOLOGY_PROPAGATION = 5,
+    LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL = 6, LIBERA_RIBBON_TOPOLOGY_MAX_NEIGHBORS = 64, LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES = 65536 };
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_create(
     const LiberaRibbonTopologyDesc* desc, LiberaRibbonTopologyHandle* output);
 LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_topology_destroy(LiberaRibbonTopologyHandle topology);

@@ -60,9 +60,12 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
     material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
     material->PostEditChange();
 
-    const TCHAR *names[] = {TEXT("plain"), TEXT("trail"), TEXT("chain")};
-    ULiberaSpawnableComponent *effects[3] = {};
-    for (auto i = 0; i < 3; ++i)
+    // topology-ops-restore T1: Spatial, Shortest Path, Neighbor Propagation, Sequential and a Merge (Spatial + Chain, filtered).
+    const TCHAR *names[] = {TEXT("plain"), TEXT("trail"), TEXT("chain"), TEXT("spatial"), TEXT("shortest-path"),
+                            TEXT("propagation"), TEXT("sequential"), TEXT("merged")};
+    constexpr auto count = static_cast<int32>(UE_ARRAY_COUNT(names));
+    ULiberaSpawnableComponent *effects[count] = {};
+    for (auto i = 0; i < count; ++i)
     {
         TArray<uint8> bytes;
         if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, FString(names[i]) + TEXT(".lfxp")))))
@@ -103,7 +106,7 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
         }
         effects[i] = effect;
     }
-    uint64 bytes[3] = {};
+    uint64 bytes[count] = {};
     for (auto step = 0; step < 30; ++step)
     {
         for (auto *effect : effects)
@@ -114,7 +117,7 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
     }
     FlushRenderingCommands();
-    for (auto i = 0; i < 3; ++i)
+    for (auto i = 0; i < count; ++i)
     {
         TestEqual(FString::Printf(TEXT("%s advanced"), names[i]), effects[i]->LastResult, ELiberaRuntimeResult::Ok);
         TestTrue(FString::Printf(TEXT("%s has no error (%s)"), names[i], *effects[i]->LastError), effects[i]->LastError.IsEmpty());
@@ -125,6 +128,10 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
     }
     TestTrue(TEXT("The Trail ribbon submits geometry"), bytes[1] > bytes[0]);
     TestTrue(TEXT("The Chain ribbon submits geometry"), bytes[2] > bytes[0]);
+    for (auto i = 3; i < count; ++i)
+        TestTrue(FString::Printf(TEXT("The %s ribbon submits geometry"), names[i]), bytes[i] > bytes[0]);
+    // The Merge draws a Spatial and a Chain: more than the Chain alone.
+    TestTrue(TEXT("The merged ribbon submits both branches"), bytes[7] > bytes[2] && bytes[7] > bytes[3]);
     return true;
 }
 #endif

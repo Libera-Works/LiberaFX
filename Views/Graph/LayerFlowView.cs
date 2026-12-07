@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Path = Avalonia.Controls.Shapes.Path;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using LiberaFx.Models.Graph;
@@ -29,7 +30,6 @@ public sealed class LayerFlowView : UserControl
     private readonly Canvas _canvas = new() { Background = Brushes.Transparent };
     private readonly TextBlock _title = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 0, 16, 8) };
-    private readonly Button _addButton = new();
     private readonly Button _deleteButton = new();
     private readonly Dictionary<Guid, Point> _positions = [];
     private GraphWorkspaceViewModel? _graph;
@@ -40,10 +40,9 @@ public sealed class LayerFlowView : UserControl
 
     public LayerFlowView()
     {
-        _addButton.Click += (_, _) => ShowAddMenu(_addButton, null);
         _deleteButton.Click += (_, _) => _graph?.RunAuthoringAction(() => _graph.DeleteSelection());
         var toolbar = new DockPanel { Margin = new Thickness(16, 10, 16, 6) };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _addButton, _deleteButton } };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _deleteButton } };
         DockPanel.SetDock(actions, Avalonia.Controls.Dock.Right);
         toolbar.Children.Add(actions);
         toolbar.Children.Add(_title);
@@ -74,7 +73,7 @@ public sealed class LayerFlowView : UserControl
         _canvas.PointerReleased += OnCanvasPointerReleased;
         _canvas.ContextRequested += (_, e) =>
         {
-            if (e.TryGetPosition(_canvas, out var point)) ShowAddMenu(_canvas, point);
+            if (e.TryGetPosition(_canvas, out var point)) ShowContextMenu(point);
             e.Handled = true;
         };
         KeyDown += (_, e) =>
@@ -82,6 +81,16 @@ public sealed class LayerFlowView : UserControl
             if (e.Key is Key.Delete or Key.Back && _graph is { } graph)
             {
                 graph.RunAuthoringAction(graph.DeleteSelection);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.C && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            {
+                _ = CopyAsync();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.V && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            {
+                _ = PasteAsync(null);
                 e.Handled = true;
             }
             else if (e.Key == Key.Escape && _wireSource is not null)
@@ -176,8 +185,6 @@ public sealed class LayerFlowView : UserControl
             : graph.IsFieldLayer ? text.Get("Layers.Field") : text.Get("Layers.Topology");
         _hint.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.FlowHint.ParticleTopology")
             : graph.IsFieldLayer ? text.Get("Layers.FlowHint.Field") : text.Get("Layers.FlowHint.Topology");
-        _addButton.Content = text.Get("Layers.AddNode");
-        _addButton.IsEnabled = !graph.IsReadOnly;
         _deleteButton.Content = text.Get("Layers.Delete");
         _deleteButton.IsEnabled = !graph.IsReadOnly && (graph.SelectedNodes.Count > 0 || graph.SelectedConnections.Count > 0);
 
@@ -253,7 +260,10 @@ public sealed class LayerFlowView : UserControl
         AutomationProperties.SetName(card, node.DisplayName);
         card.PointerPressed += (_, e) =>
         {
-            if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
+            var properties = e.GetCurrentPoint(card).Properties;
+            // A right click on an unselected card selects it, so Delete / Copy in the menu act on it.
+            if (properties.IsRightButtonPressed && !graph.SelectedNodes.Contains(node)) { graph.SelectNode(node); return; }
+            if (!properties.IsLeftButtonPressed) return;
             if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) graph.ToggleSelection(node);
             else graph.SelectNode(node);
             Focus();
@@ -345,12 +355,14 @@ public sealed class LayerFlowView : UserControl
         return string.Join(" · ", parts);
     }
 
-    private void ShowAddMenu(Control anchor, Point? at)
+    // Right click: Add Node > (the nodes of this layer), a separator, then Delete / Copy / Paste.
+    private void ShowContextMenu(Point at)
     {
-        if (_graph is not { IsReadOnly: false } graph) return;
+        if (_graph is not { } graph) return;
         var text = LocalizationService.Shared;
         var layer = graph.CurrentLayer;
-        var menu = new MenuFlyout();
+        var editable = !graph.IsReadOnly;
+        var add = new MenuItem { Header = text.Get("Layers.Context.AddNode"), IsEnabled = editable };
         foreach (var definition in graph.AvailableNodeDefinitions.Where(item => GraphLayers.Allows(item, layer) && item.Kind != GraphNodeKind.GraphGroup))
         {
             var label = string.IsNullOrEmpty(definition.DisplayNameKey) ? definition.Name : text.Get(definition.DisplayNameKey);
@@ -360,14 +372,76 @@ public sealed class LayerFlowView : UserControl
             {
                 // New nodes go to the right of everything, so they land at the end of their row.
                 var x = graph.Nodes.Count == 0 ? 0 : graph.Nodes.Max(node => node.X) + 240;
-                var node = graph.CreateNode(captured.Kind, x, at?.Y ?? 0);
+                var node = graph.CreateNode(captured.Kind, x, at.Y);
                 if (graph.SelectedNode is { } parent && parent != node && HasOutput(parent) && node.Definition.InputPorts is { Count: > 0 })
                     graph.TryConnectNodes(parent, node, out _);
                 graph.SelectNode(node);
             });
-            menu.Items.Add(item);
+            add.Items.Add(item);
         }
-        if (menu.Items.Count == 0) return;
-        menu.ShowAt(anchor, at is not null);
+        add.IsEnabled = editable && add.Items.Count > 0;
+        var hasSelection = graph.SelectedNodes.Count > 0 || graph.SelectedConnections.Count > 0;
+        var delete = new MenuItem { Header = text.Get("Layers.Context.Delete"), IsEnabled = editable && hasSelection, InputGesture = new KeyGesture(Key.Delete) };
+        delete.Click += (_, _) => graph.RunAuthoringAction(graph.DeleteSelection);
+        var copy = new MenuItem { Header = text.Get("Layers.Context.Copy"), IsEnabled = graph.SelectedNodes.Count > 0,
+            InputGesture = new KeyGesture(Key.C, KeyModifiers.Control) };
+        copy.Click += async (_, _) => await CopyAsync();
+        var paste = new MenuItem { Header = text.Get("Layers.Context.Paste"), IsEnabled = editable,
+            InputGesture = new KeyGesture(Key.V, KeyModifiers.Control) };
+        paste.Click += async (_, _) => await PasteAsync(at);
+        var menu = new MenuFlyout();
+        menu.Items.Add(add);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(delete);
+        menu.Items.Add(copy);
+        menu.Items.Add(paste);
+        menu.ShowAt(_canvas, true);
+    }
+
+    private async Task CopyAsync()
+    {
+        if (_graph is not { } graph || graph.SelectedNodes.Count == 0) return;
+        try
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard
+                ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Editor.ClipboardUnavailable"));
+            await clipboard.SetTextAsync(GraphEditorView.ClipboardPrefix + JsonSerializer.Serialize(graph.CreateSelectionSnapshot()));
+            graph.SetConnectionStatus("Editor.NodesCopied");
+        }
+        catch (Exception ex)
+        {
+            graph.SetConnectionStatus("Editor.ClipboardFailed", MessageLocalization.Error(ex.Message));
+        }
+    }
+
+    // Pastes nodes copied from a Field or Topology graph; nodes this layer does not allow are refused.
+    private async Task PasteAsync(Point? at)
+    {
+        if (_graph is not { IsReadOnly: false } graph) return;
+        try
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard
+                ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Editor.ClipboardUnavailable"));
+            var text = await clipboard.TryGetTextAsync();
+            if (text is null || text.Length > 1_000_000 || !text.StartsWith(GraphEditorView.ClipboardPrefix, StringComparison.Ordinal))
+            {
+                graph.SetConnectionStatus("Editor.ClipboardNotNodes");
+                return;
+            }
+            var snapshot = JsonSerializer.Deserialize<GraphSnapshot>(text[GraphEditorView.ClipboardPrefix.Length..])
+                ?? throw new InvalidDataException(LocalizationService.Shared.Get("Editor.ClipboardEmpty"));
+            var layer = graph.CurrentLayer;
+            if (snapshot.Nodes.Any(node => GraphNodeDefinition.Find(node.Kind) is not { } definition || !GraphLayers.Allows(definition, layer)))
+            {
+                graph.SetConnectionStatus("Layers.Context.PasteWrongLayer");
+                return;
+            }
+            var x = graph.Nodes.Count == 0 ? 0 : graph.Nodes.Max(node => node.X) + 240;
+            graph.RunAuthoringAction(() => graph.PasteSnapshot(snapshot, x, at?.Y ?? 0));
+        }
+        catch (Exception ex)
+        {
+            graph.SetConnectionStatus("Editor.PasteFailed", MessageLocalization.Error(ex.Message));
+        }
     }
 }

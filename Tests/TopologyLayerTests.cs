@@ -17,6 +17,7 @@ public static class TopologyLayerTests
         VerifyMigration();
         VerifyWorkspace();
         VerifyParticles();
+        VerifyRestoredRules();
         VerifyDraftMigration();
         VerifyGpuParticles();
         VerifyParticleTopologyGraph();
@@ -82,7 +83,7 @@ public static class TopologyLayerTests
         Require(TopologyLayer.Text(migrated.Nodes.Single(node => node.Id == draw.Id), TopologyLayer.DrawParameter) == "Sword" &&
                 TopologyLayer.Text(migrated.Nodes.Single(node => node.Id == list.Id), TopologyLayer.ProducerParameter) == "Sword",
             "The draw names the topology and the producer gets a Source name from its node name.");
-        Require(TopologyLayer.Resolve(migrated).Single() is { Key: "Sword", Value.SourceName: "Sword", Value.Rule: null }, "The Topology Graph gets Source → Topology Output.");
+        Require(TopologyLayer.Resolve(migrated).Single() is { Key: "Sword", Value: [{ SourceName: "Sword", Rule: null }] }, "The Topology Graph gets Source → Topology Output.");
         Require(GraphSnapshot.ContentEquals(TopologyLayer.Migrate(legacy), migrated), "Migration is deterministic (history states agree).");
         Require(ReferenceEquals(TopologyLayer.Migrate(migrated), migrated), "Migrated documents are left alone.");
         Require(EffectBinary.Compile(migrated).AsSpan().SequenceEqual(EffectBinary.Compile(legacy)), "Migrated files compile to the same package.");
@@ -181,6 +182,77 @@ public static class TopologyLayerTests
             [new(source.Id, chain.Id, TopologyLayer.DrawPort), new(chain.Id, output.Id, TopologyLayer.DrawPort)]) };
         Reject(() => EffectBinary.Compile(named with { Nodes = named.Nodes.Select(node => node.Id == container.Id ? ruled : node).ToArray() }),
             "already lines");
+    }
+
+    // topology-ops-restore T1: Spatial, Shortest Path, Neighbor Propagation, Sequential, Filter and Merge on CPU particles.
+    private static void VerifyRestoredRules()
+    {
+        NodeParameterSnapshot Number(string id, double value) => new(id, "float", JsonSerializer.SerializeToElement(value));
+        var spatial = RibbonNode(Particles(Node(TopologyLayer.SpatialKind, Number("radius", 30), Number("maxNeighbors", 6))))
+            .GetProperty("ribbon").GetProperty("topology");
+        Require(spatial.GetProperty("rule").GetString() == "spatial" && spatial.GetProperty("radius").GetDouble() == 30 &&
+                spatial.GetProperty("maxNeighbors").GetInt32() == 6 && spatial.GetProperty("passes").GetInt32() == 0 &&
+                spatial.GetProperty("filterLength").GetDouble() == 0, "The Spatial settings reach the engine.");
+        var path = RibbonNode(Particles(Node(TopologyLayer.ShortestPathKind, Number("maxDistance", 80), Number("metric", 1), Number("falloff", 2))))
+            .GetProperty("ribbon").GetProperty("topology");
+        Require(path.GetProperty("rule").GetString() == "shortestPath" && path.GetProperty("maxDistance").GetDouble() == 80 &&
+                path.GetProperty("metric").GetInt32() == 1 && path.GetProperty("falloff").GetInt32() == 2 &&
+                path.GetProperty("radius").GetDouble() == 100, "The Shortest Path settings reach the engine.");
+        var spread = RibbonNode(Particles(Node(TopologyLayer.PropagationKind, Number("aggregate", 1), Number("passes", 3),
+                Number("blendWeight", 0.25), new NodeParameterSnapshot("includeSelf", "bool", JsonSerializer.SerializeToElement(false)))))
+            .GetProperty("ribbon").GetProperty("topology");
+        Require(spread.GetProperty("rule").GetString() == "propagation" && spread.GetProperty("aggregate").GetInt32() == 1 &&
+                spread.GetProperty("passes").GetInt32() == 3 && spread.GetProperty("blendWeight").GetDouble() == 0.25 &&
+                spread.GetProperty("includeSelf").GetInt32() == 0, "The Neighbor Propagation settings reach the engine.");
+        var sequential = RibbonNode(Particles(Node(TopologyLayer.SequentialKind))).GetProperty("ribbon").GetProperty("topology");
+        Require(sequential.GetProperty("rule").GetString() == "sequential" && sequential.GetProperty("radius").GetDouble() == 0,
+            "Sequential reaches the engine.");
+        Reject(() => EffectBinary.Compile(Particles(Node(TopologyLayer.SpatialKind, Number("maxNeighbors", 65)))), "1 to 64 neighbours");
+        Reject(() => EffectBinary.Compile(Particles(Node(TopologyLayer.PropagationKind, Number("passes", 5)))), "1 to 4 passes");
+        Reject(() => EffectBinary.Compile(GpuParticles(Node(TopologyLayer.SpatialKind))), "runs on CPU particles for now");
+
+        // Source -> Spatial -> Merge.a, Source -> Chain -> Merge.b, Merge -> Filter -> Output: two draws, both filtered.
+        var merged = Merged(20, 12, out var With);
+        var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(merged));
+        using var scene = JsonDocument.Parse(package.RootRenderConfiguration);
+        var ribbons = scene.RootElement.GetProperty("nodes").EnumerateArray().Where(node => node.GetProperty("kind").GetString() == "ribbon")
+            .Select(node => node.GetProperty("ribbon").GetProperty("topology")).ToArray();
+        Require(ribbons.Length == 2 && ribbons.Select(item => item.GetProperty("rule").GetString()).OrderBy(rule => rule).SequenceEqual(["chain", "spatial"]) &&
+                ribbons.All(item => item.GetProperty("filterLength").GetDouble() == 12), "A Merge draws each branch; the Filter applies to both.");
+        Require(EffectBinary.Compile(merged).AsSpan().SequenceEqual(EffectBinary.Compile(merged)), "Merged draws get deterministic ids.");
+        Reject(() => EffectBinary.Compile(With(false)), "needs both A and B");
+    }
+
+    // CPU particles drawn as Spatial (A) merged with a Chain (B), then filtered; `broken(false)` leaves B unconnected.
+    private static GraphSnapshot Merged(double radius, double maxLength, out Func<bool, GraphSnapshot> broken)
+    {
+        NodeParameterSnapshot Number(string id, double value) => new(id, "float", JsonSerializer.SerializeToElement(value));
+        var graph = Particles(Node(TopologyLayer.ChainKind));
+        var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.TopologyKind);
+        var child = layer.ChildGraph!;
+        var source = child.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
+        var chain = child.Nodes.Single(node => node.Kind == TopologyLayer.ChainKind);
+        var output = child.Nodes.Single(node => node.Kind == TopologyLayer.OutputKind);
+        var near = Node(TopologyLayer.SpatialKind, Number("radius", radius));
+        var merge = Node(TopologyLayer.MergeKind);
+        var filter = Node(TopologyLayer.FilterKind, Number("maxLength", maxLength));
+        GraphSnapshot With(bool complete) => graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? layer with
+            {
+                ChildGraph = complete
+                    ? new GraphSnapshot([source, chain, near, merge, filter, output],
+                    [
+                        new(source.Id, near.Id, TopologyLayer.DrawPort), new(source.Id, chain.Id, TopologyLayer.DrawPort),
+                        new(near.Id, merge.Id, "a"), new(chain.Id, merge.Id, "b"),
+                        new(merge.Id, filter.Id, TopologyLayer.DrawPort), new(filter.Id, output.Id, TopologyLayer.DrawPort)
+                    ])
+                    : new GraphSnapshot([source, chain, merge, output],
+                        [new(source.Id, chain.Id, TopologyLayer.DrawPort), new(chain.Id, merge.Id, "a"), new(merge.Id, output.Id, TopologyLayer.DrawPort)])
+            } : node).ToArray()
+        };
+        broken = With;
+        return With(true);
     }
 
     // W6-2: a GPU particle system as the Source; its program builds and draws the strips.
@@ -367,8 +439,15 @@ public static class TopologyLayerTests
         var trail = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(16)),
             new NodeParameterSnapshot("maxAge", "float", JsonSerializer.SerializeToElement(0.5)));
         var chain = Node(TopologyLayer.ChainKind);
+        // topology-ops-restore T1: the restored rules on the same fountain; radius 1000 links every close particle.
+        NodeParameterSnapshot Wide() => new("radius", "float", JsonSerializer.SerializeToElement(1000.0));
         foreach (var (name, graph) in new[] { ("plain", LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain")),
-                     ("trail", Particles(trail)), ("chain", Particles(chain)) })
+                     ("trail", Particles(trail)), ("chain", Particles(chain)),
+                     ("spatial", Particles(Node(TopologyLayer.SpatialKind, Wide()))),
+                     ("shortest-path", Particles(Node(TopologyLayer.ShortestPathKind, Wide()))),
+                     ("propagation", Particles(Node(TopologyLayer.PropagationKind, Wide()))),
+                     ("sequential", Particles(Node(TopologyLayer.SequentialKind))),
+                     ("merged", Merged(1000, 1e6, out _)) })
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         // W6-2 (Libera.Runtime.GpuTopology): GPU curl particles with a Trail, a Chain and a Radial built on the GPU.
         var radial = Node(TopologyLayer.RadialKind);

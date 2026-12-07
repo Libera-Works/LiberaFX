@@ -114,7 +114,8 @@ auto parseTopology(const godot::Dictionary& plane, LiberaRibbonTopologyDesc& out
     auto rule = godot::String{};
     auto trailPoints = 0, subdivisions = 1;
     auto maxAge = 0.0, maxSegment = 0.0, maxParticles = 0.0, tailWidth = 1.0, tailAlpha = 1.0, minDistance = 0.0;
-    if (!text(topology, "rule", rule) || (rule != "chain" && rule != "trail" && rule != "radial") ||
+    if (!text(topology, "rule", rule) || (rule != "chain" && rule != "trail" && rule != "radial" && rule != "spatial" &&
+            rule != "shortestPath" && rule != "propagation" && rule != "sequential") ||
         !integer(topology, "trailPoints", trailPoints) ||
         !number(topology.get("maxAge", godot::Variant{}), maxAge) ||
         !number(topology.get("maxSegment", godot::Variant{}), maxSegment) ||
@@ -131,12 +132,32 @@ auto parseTopology(const godot::Dictionary& plane, LiberaRibbonTopologyDesc& out
     auto center = std::array<double, 3>{};
     if (topology.has("center") && !array(topology.get("center", godot::Variant{}), 3, center.data())) return false;
     const auto ruleId = rule == "trail" ? LIBERA_RIBBON_TOPOLOGY_TRAIL
-        : rule == "radial" ? LIBERA_RIBBON_TOPOLOGY_RADIAL : LIBERA_RIBBON_TOPOLOGY_CHAIN;
+        : rule == "radial" ? LIBERA_RIBBON_TOPOLOGY_RADIAL
+        : rule == "spatial" ? LIBERA_RIBBON_TOPOLOGY_SPATIAL
+        : rule == "shortestPath" ? LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH
+        : rule == "propagation" ? LIBERA_RIBBON_TOPOLOGY_PROPAGATION
+        : rule == "sequential" ? LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL : LIBERA_RIBBON_TOPOLOGY_CHAIN;
     output = {static_cast<std::uint32_t>(ruleId), static_cast<std::uint32_t>(trailPoints), maxAge,
         static_cast<float>(maxSegment), static_cast<std::uint32_t>(maxParticles), static_cast<float>(tailWidth),
         static_cast<float>(tailAlpha), static_cast<float>(minDistance), static_cast<std::uint32_t>(subdivisions),
         static_cast<float>(center[0]), static_cast<float>(center[1]), static_cast<float>(center[2])};
-    return true;
+    // Neighbour rules and Filter (topology-ops-restore); absent fields stay 0. The native create validates them.
+    auto real = [&](const char* key, float& out) {
+        auto value = 0.0;
+        if (topology.has(key) && !number(topology.get(key, godot::Variant{}), value)) return false;
+        out = static_cast<float>(value);
+        return true;
+    };
+    auto whole = [&](const char* key, std::uint32_t& out) {
+        auto value = 0;
+        if (topology.has(key) && !integer(topology, key, value)) return false;
+        out = static_cast<std::uint32_t>(value);
+        return true;
+    };
+    return real("radius", output.radius) && whole("maxNeighbors", output.maxNeighbors) &&
+        real("maxDistance", output.maxDistance) && whole("metric", output.metric) && whole("falloff", output.falloff) &&
+        whole("aggregate", output.aggregate) && whole("passes", output.passes) && real("blendWeight", output.blendWeight) &&
+        whole("includeSelf", output.includeSelf) && real("filterLength", output.filterLength);
 }
 
 auto parse(const godot::Dictionary& node, ribbon_adapter::Definition& output) -> bool

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c2a",
+  "namespace": "LiberaFx",
+  "kind": "TopologyFilter",
+  "name": "Filter",
+  "displayNameKey": "Editor.Node.TopologyFilter",
+  "descriptionKey": "Topology.Help.Filter",
+  "group": "Topology",
+  "groupNameKey": "Topology.Group",
+  "layers": [
+    "topology"
+  ],
+  "portType": "Topology",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "displayNameKey": "Topology.Points",
+      "portType": "Topology"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "maxLength",
+      "name": "Drop segments longer than",
+      "displayNameKey": "Topology.MaxLength",
+      "type": "float",
+      "defaultValue": 100
+    }
+  ]
+}

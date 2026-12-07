@@ -104,7 +104,7 @@ inline auto validate(const Definition& definition) -> bool
     {
         const auto& topology = definition.topology;
         return !definition.history && definition.points.empty() && definition.capacity == 0 &&
-            definition.maxAge == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_RADIAL &&
+            definition.maxAge == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL &&
             topology.maxParticles >= 1 && topology.maxParticles <= LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
             input(definition, "width")->defaults[0] >= 0;
     }

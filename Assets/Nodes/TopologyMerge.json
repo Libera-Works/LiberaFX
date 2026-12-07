@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c29",
+  "namespace": "LiberaFx",
+  "kind": "TopologyMerge",
+  "name": "Merge",
+  "displayNameKey": "Editor.Node.TopologyMerge",
+  "descriptionKey": "Topology.Help.Merge",
+  "group": "Topology",
+  "groupNameKey": "Topology.Group",
+  "layers": [
+    "topology"
+  ],
+  "portType": "Topology",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "a",
+      "name": "A",
+      "displayNameKey": "Topology.MergeA",
+      "portType": "Topology"
+    },
+    {
+      "id": "b",
+      "name": "B",
+      "displayNameKey": "Topology.MergeB",
+      "portType": "Topology"
+    }
+  ],
+  "parameters": []
+}

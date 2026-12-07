@@ -20,6 +20,13 @@ public static class TopologyLayer
     public static readonly GraphNodeKind TrailKind = new("TopologyTrail");
     public static readonly GraphNodeKind ChainKind = new("TopologyChain");
     public static readonly GraphNodeKind RadialKind = new("TopologyRadial");
+    // Restored DAG rules (topology-ops-restore): neighbour rules, the spawn-order diagnostic, and the combinators.
+    public static readonly GraphNodeKind SpatialKind = new("TopologySpatial");
+    public static readonly GraphNodeKind ShortestPathKind = new("TopologyShortestPath");
+    public static readonly GraphNodeKind PropagationKind = new("TopologyPropagation");
+    public static readonly GraphNodeKind SequentialKind = new("TopologySequential");
+    public static readonly GraphNodeKind MergeKind = new("TopologyMerge");
+    public static readonly GraphNodeKind FilterKind = new("TopologyFilter");
     public const string ParticleParameter = "particleTopology";
     public const string DrawParameter = "topology";
     public const string SourceParameter = "source";
@@ -32,10 +39,15 @@ public static class TopologyLayer
     public static bool IsParticleProducer(GraphNodeKind kind) => kind.Value == "CpuParticle";
     /// <summary>W6-2: a GPU particle system with a Source name is a topology source too (built and drawn on the GPU).</summary>
     public static bool IsGpuParticleProducer(GraphNodeKind kind) => kind.Value == "GpuParticle";
-    public static bool IsRule(GraphNodeKind kind) => kind == TrailKind || kind == ChainKind || kind == RadialKind;
+    public static bool IsRule(GraphNodeKind kind) => kind == TrailKind || kind == ChainKind || kind == RadialKind ||
+        kind == SpatialKind || kind == ShortestPathKind || kind == PropagationKind || kind == SequentialKind;
+    public static bool IsCombinator(GraphNodeKind kind) => kind == MergeKind || kind == FilterKind;
 
-    /// <summary>One named topology: its Source name and the optional rule between them.</summary>
-    public sealed record Route(string SourceName, GraphNodeSnapshot? Rule);
+    /// <summary>One drawn branch of a named topology: its Source name, the optional rule, and the Filter length (0 none).</summary>
+    public sealed record Route(string SourceName, GraphNodeSnapshot? Rule)
+    {
+        public double FilterLength { get; init; }
+    }
 
     /// <summary>
     /// What a Ribbon Draw of a particle source sends to the engine (render config ribbon.topology).
@@ -48,6 +60,17 @@ public static class TopologyLayer
         double TailWidth = 1, double TailAlpha = 1, double MinDistance = 0, int Subdivisions = 1,
         int Field = -1, double CenterX = 0, double CenterY = 0, double CenterZ = 0, bool Gpu = false)
     {
+        // Neighbour rules (spatial, shortestPath, propagation) and Filter; zero for the other rules.
+        public double Radius { get; init; }
+        public int MaxNeighbors { get; init; }
+        public double MaxDistance { get; init; }
+        public int Metric { get; init; }
+        public int Falloff { get; init; }
+        public int Aggregate { get; init; }
+        public int Passes { get; init; }
+        public double BlendWeight { get; init; }
+        public bool IncludeSelf { get; init; }
+        public double FilterLength { get; init; }
         private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
         public string Encode() => JsonSerializer.Serialize(this, Options);
         public static ParticleRoute? Decode(GraphNodeSnapshot draw) =>
@@ -124,16 +147,16 @@ public static class TopologyLayer
 
     /// <summary>Files that use named topologies need project format 31.</summary>
     public static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node =>
-        node.Kind == SourceKind || node.Kind == OutputKind || IsRule(node.Kind) ||
+        node.Kind == SourceKind || node.Kind == OutputKind || IsRule(node.Kind) || IsCombinator(node.Kind) ||
         (node.Kind == DrawKind || IsProducer(node.Kind) || IsParticleProducer(node.Kind) || IsGpuParticleProducer(node.Kind)) &&
             (Text(node, DrawParameter).Length > 0 || Text(node, ProducerParameter).Length > 0) ||
         node.ChildGraph is { } child && Contains(child));
 
     /// <summary>Topology name → route, validated (unique names; Output ← optional rule ← Source).</summary>
-    public static IReadOnlyDictionary<string, Route> Resolve(GraphSnapshot root)
+    public static IReadOnlyDictionary<string, IReadOnlyList<Route>> Resolve(GraphSnapshot root)
     {
         root = HoistParticleTopologies(root);
-        var result = new Dictionary<string, Route>(StringComparer.Ordinal);
+        var result = new Dictionary<string, IReadOnlyList<Route>>(StringComparer.Ordinal);
         if (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph is not { } graph) return result;
         var nodes = graph.Nodes.ToDictionary(node => node.Id);
         foreach (var output in graph.Nodes.Where(node => node.Kind == OutputKind))
@@ -141,25 +164,47 @@ public static class TopologyLayer
             var name = Text(output, OutputParameter);
             if (name.Length == 0) throw new InvalidDataException("A Topology Output needs a name.");
             if (result.ContainsKey(name)) throw new InvalidDataException($"Two Topology Outputs are named '{name}'.");
-            GraphNodeSnapshot? Upstream(GraphNodeSnapshot node)
+            GraphNodeSnapshot? Upstream(GraphNodeSnapshot node, string port = DrawPort)
             {
-                var wires = graph.Connections.Where(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == DrawPort).ToArray();
+                var wires = graph.Connections.Where(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == port).ToArray();
                 return wires.Length == 1 && nodes.TryGetValue(wires[0].SourceNodeId, out var found) ? found : null;
             }
-            var source = Upstream(output);
-            GraphNodeSnapshot? rule = null;
-            if (source is not null && IsRule(source.Kind))
+            // Output <- [Filter / Merge]* <- [rule] <- Source; a Merge gives one branch per input.
+            IReadOnlyList<Route> Branches(GraphNodeSnapshot? node, int depth)
             {
-                rule = source;
-                source = Upstream(rule);
+                if (depth > 64) throw new InvalidDataException($"Topology '{name}' is nested too deeply.");
+                if (node is null) throw new InvalidDataException($"Topology '{name}' needs one connected Source.");
+                if (node.Kind == MergeKind)
+                {
+                    var a = Upstream(node, "a");
+                    var b = Upstream(node, "b");
+                    if (a is null || b is null) throw new InvalidDataException($"The Merge of topology '{name}' needs both A and B connected.");
+                    return [.. Branches(a, depth + 1), .. Branches(b, depth + 1)];
+                }
+                if (node.Kind == FilterKind)
+                {
+                    var length = Number(node, "maxLength", 100);
+                    if (!double.IsFinite(length) || length <= 0 || length > 1e15)
+                        throw new InvalidDataException($"The Filter of topology '{name}' needs a positive length.");
+                    return Branches(Upstream(node), depth + 1)
+                        .Select(route => route with { FilterLength = route.FilterLength > 0 ? Math.Min(route.FilterLength, length) : length }).ToArray();
+                }
+                GraphNodeSnapshot? rule = null;
+                var source = node;
+                if (IsRule(source.Kind))
+                {
+                    rule = source;
+                    source = Upstream(rule);
+                }
+                if (source is null || source.Kind != SourceKind)
+                    throw new InvalidDataException(rule is null
+                        ? $"Topology '{name}' needs one connected Source."
+                        : $"The {rule.Name} of topology '{name}' needs one connected Source.");
+                var sourceName = Text(source, SourceParameter);
+                if (sourceName.Length == 0) throw new InvalidDataException($"The Source of topology '{name}' needs a Source name.");
+                return [new Route(sourceName, rule)];
             }
-            if (source is null || source.Kind != SourceKind)
-                throw new InvalidDataException(rule is null
-                    ? $"Topology '{name}' needs one connected Source."
-                    : $"The {rule.Name} of topology '{name}' needs one connected Source.");
-            var sourceName = Text(source, SourceParameter);
-            if (sourceName.Length == 0) throw new InvalidDataException($"The Source of topology '{name}' needs a Source name.");
-            result[name] = new Route(sourceName, rule);
+            result[name] = Branches(Upstream(output), 0);
         }
         return result;
     }
@@ -177,11 +222,11 @@ public static class TopologyLayer
         return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Extract(root));
     }
 
-    private static GraphSnapshot LowerScope(GraphSnapshot scope, IReadOnlyDictionary<string, Route> topologies,
+    private static GraphSnapshot LowerScope(GraphSnapshot scope, IReadOnlyDictionary<string, IReadOnlyList<Route>> topologies,
         LiberaFx.Services.Compilation.WorldFieldTable fields)
     {
         var nodes = scope.Nodes.Select(node => node.ChildGraph is { } child && !GraphLayers.IsLayer(node.Kind)
-            ? node with { ChildGraph = LowerScope(child, topologies, fields) } : node).ToArray();
+            ? node with { ChildGraph = LowerScope(child, topologies, fields) } : node).ToList();
         var added = new List<GraphConnectionSnapshot>();
         foreach (var draw in nodes.Where(node => node.Kind == DrawKind).ToArray())
         {
@@ -189,73 +234,103 @@ public static class TopologyLayer
             var wired = scope.Connections.Any(edge => edge.TargetNodeId == draw.Id && edge.TargetPortId == DrawPort);
             if (name.Length == 0) continue; // a legacy wired draw (e.g. inside an unmigrated group asset) compiles as before
             if (wired) throw new InvalidDataException($"Ribbon Draw '{draw.Name}' both names topology '{name}' and has a wired point source.");
-            if (!topologies.TryGetValue(name, out var route))
+            if (!topologies.TryGetValue(name, out var routes))
                 throw new InvalidDataException($"Ribbon Draw '{draw.Name}' draws topology '{name}', which is not in this effect's World Topology graph.");
-            var sourceName = route.SourceName;
-            var producers = nodes.Where(node => (IsProducer(node.Kind) || IsParticleProducer(node.Kind) || IsGpuParticleProducer(node.Kind)) &&
-                Text(node, ProducerParameter) == sourceName).ToArray();
-            var fieldIndex = fields.Find(sourceName);
-            if (producers.Length == 0 && fieldIndex >= 0)
+            var index = nodes.IndexOf(draw);
+            // A Merge draws each branch with its own copy of the draw (same settings and inputs).
+            for (var branch = 0; branch < routes.Count; branch++)
             {
-                // W4: the Field topology — what a remembering Field captured.
-                var field = fields.Fields[fieldIndex];
-                if (!field.Memory)
-                    throw new InvalidDataException($"Topology '{name}' uses Field '{sourceName}', which does not remember: turn on Remember what comes in.");
-                if (route.Rule is not { } fieldRule)
-                    throw new InvalidDataException($"Topology '{name}' uses Field '{sourceName}': put a Trail, Chain or Radial between its Source and Output.");
-                // The Field runs with the CPU particles of the draw's scope (it has the Field table).
-                if (!nodes.Any(node => IsParticleProducer(node.Kind)))
-                    throw new InvalidDataException($"Topology '{name}' uses Field '{sourceName}': Ribbon Draw '{draw.Name}' needs a CPU particle system next to it (Fields run with the CPU particles).");
-                if (field.MaxSources > LIBERA_TOPOLOGY_MAX)
-                    throw new InvalidDataException($"Topology '{name}': Field '{sourceName}' may hold up to {field.MaxSources} particles; a topology supports up to {LIBERA_TOPOLOGY_MAX}.");
-                var drawIndex = Array.IndexOf(nodes, draw);
-                var kept = draw.Parameters!.Where(parameter => parameter.Id is not (DrawParameter or ParticleParameter)).ToList();
-                var fieldRoute = Rule(fieldRule, name, (int)field.MaxSources) with { Field = fieldIndex };
-                if (fieldRoute.Rule == "radial")
-                    fieldRoute = fieldRoute with
-                    {
-                        CenterX = fieldRoute.CenterX + field.Offset.X, CenterY = fieldRoute.CenterY + field.Offset.Y,
-                        CenterZ = fieldRoute.CenterZ + field.Offset.Z
-                    };
-                kept.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(fieldRoute.Encode())));
-                nodes[drawIndex] = draw with { Parameters = kept };
-                continue;
+                var copy = branch == 0 ? draw : draw with { Id = BranchId(draw.Id, branch) };
+                var lowered = LowerBranch(nodes, copy, name, routes[branch], fields, added);
+                if (branch == 0) nodes[index] = lowered;
+                else
+                {
+                    nodes.Add(lowered);
+                    added.AddRange(scope.Connections.Where(edge => edge.TargetNodeId == draw.Id)
+                        .Select(edge => edge with { TargetNodeId = copy.Id }));
+                }
             }
-            if (producers.Length != 1)
-                throw new InvalidDataException(producers.Length == 0
-                    ? $"Topology '{name}' uses Source '{sourceName}', but no Ribbon Point List, Point History or CPU / GPU particle system next to Ribbon Draw '{draw.Name}' has that Source name."
-                    : $"More than one point source is named '{sourceName}'.");
-            var producer = producers[0];
-            var index = Array.IndexOf(nodes, draw);
-            var rest = draw.Parameters!.Where(parameter => parameter.Id is not (DrawParameter or ParticleParameter)).ToList();
-            if (IsGpuParticleProducer(producer.Kind))
-            {
-                // W6-2: the GPU program builds the strips from its particle buffer and draws them.
-                if (route.Rule is not { } gpuRule)
-                    throw new InvalidDataException($"Topology '{name}' uses the GPU particles of '{sourceName}': put a Trail, Chain or Radial between its Source and Output.");
-                rest.Add(new NodeParameterSnapshot(ParticleParameter, "string",
-                    JsonSerializer.SerializeToElement(GpuParticle(producer, gpuRule, name).Encode())));
-            }
-            else if (IsParticleProducer(producer.Kind))
-            {
-                // W3-2: particles are not wired; the draw carries the system and the rule for the engine.
-                if (route.Rule is not { } rule)
-                    throw new InvalidDataException($"Topology '{name}' uses the particles of '{sourceName}': put a Trail, Chain or Radial between its Source and Output.");
-                rest.Add(new NodeParameterSnapshot(ParticleParameter, "string",
-                    JsonSerializer.SerializeToElement(Particle(producer, rule, name).Encode())));
-            }
-            else
-            {
-                if (route.Rule is { } rule)
-                    throw new InvalidDataException($"Topology '{name}' has a {rule.Name}, but Ribbon Point List and Point History are already lines; connect their Source straight to the Output.");
-                added.Add(new GraphConnectionSnapshot(producer.Id, draw.Id, DrawPort));
-            }
-            // The lowered draw is exactly the legacy wired draw, so lowering again (a nested compile) changes nothing.
-            nodes[index] = draw with { Parameters = rest.Count == 0 ? null : rest };
         }
         return added.Count == 0 && nodes.SequenceEqual(scope.Nodes) ? scope
-            : scope with { Nodes = nodes, Connections = [.. scope.Connections, .. added] };
+            : scope with { Nodes = nodes.ToArray(), Connections = [.. scope.Connections, .. added] };
     }
+
+    private static Guid BranchId(Guid draw, int branch)
+    {
+        var bytes = System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes($"topology-branch:{draw:N}:{branch}"));
+        return new Guid(bytes);
+    }
+
+    // One branch of a named topology on one Ribbon Draw: the lowered draw (and a wire for point lists).
+    private static GraphNodeSnapshot LowerBranch(IReadOnlyList<GraphNodeSnapshot> nodes, GraphNodeSnapshot draw, string name, Route route,
+        LiberaFx.Services.Compilation.WorldFieldTable fields, List<GraphConnectionSnapshot> added)
+    {
+        var sourceName = route.SourceName;
+        var producers = nodes.Where(node => (IsProducer(node.Kind) || IsParticleProducer(node.Kind) || IsGpuParticleProducer(node.Kind)) &&
+            Text(node, ProducerParameter) == sourceName).ToArray();
+        var fieldIndex = fields.Find(sourceName);
+        var rest = draw.Parameters!.Where(parameter => parameter.Id is not (DrawParameter or ParticleParameter)).ToList();
+        ParticleRoute Filtered(ParticleRoute particle) => particle with { FilterLength = route.FilterLength };
+        if (producers.Length == 0 && fieldIndex >= 0)
+        {
+            // W4: the Field topology — what a remembering Field captured.
+            var field = fields.Fields[fieldIndex];
+            if (!field.Memory)
+                throw new InvalidDataException($"Topology '{name}' uses Field '{sourceName}', which does not remember: turn on Remember what comes in.");
+            if (route.Rule is not { } fieldRule)
+                throw new InvalidDataException($"Topology '{name}' uses Field '{sourceName}': put a Trail, Chain or Radial (or another topology rule) between its Source and Output.");
+            // The Field runs with the CPU particles of the draw's scope (it has the Field table).
+            if (!nodes.Any(node => IsParticleProducer(node.Kind)))
+                throw new InvalidDataException($"Topology '{name}' uses Field '{sourceName}': Ribbon Draw '{draw.Name}' needs a CPU particle system next to it (Fields run with the CPU particles).");
+            if (field.MaxSources > LIBERA_TOPOLOGY_MAX)
+                throw new InvalidDataException($"Topology '{name}': Field '{sourceName}' may hold up to {field.MaxSources} particles; a topology supports up to {LIBERA_TOPOLOGY_MAX}.");
+            var fieldRoute = Rule(fieldRule, name, (int)field.MaxSources) with { Field = fieldIndex };
+            if (fieldRoute.Rule == "radial")
+                fieldRoute = fieldRoute with
+                {
+                    CenterX = fieldRoute.CenterX + field.Offset.X, CenterY = fieldRoute.CenterY + field.Offset.Y,
+                    CenterZ = fieldRoute.CenterZ + field.Offset.Z
+                };
+            rest.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(Filtered(fieldRoute).Encode())));
+            return draw with { Parameters = rest };
+        }
+        if (producers.Length != 1)
+            throw new InvalidDataException(producers.Length == 0
+                ? $"Topology '{name}' uses Source '{sourceName}', but no Ribbon Point List, Point History or CPU / GPU particle system next to Ribbon Draw '{draw.Name}' has that Source name."
+                : $"More than one point source is named '{sourceName}'.");
+        var producer = producers[0];
+        if (IsGpuParticleProducer(producer.Kind))
+        {
+            // W6-2: the GPU program builds the strips from its particle buffer and draws them.
+            if (route.Rule is not { } gpuRule)
+                throw new InvalidDataException($"Topology '{name}' uses the GPU particles of '{sourceName}': put a Trail, Chain or Radial between its Source and Output.");
+            if (!GpuRule(gpuRule.Kind) || route.FilterLength > 0)
+                throw new InvalidDataException($"Topology '{name}': {gpuRule.Name}{(route.FilterLength > 0 ? " with a Filter" : "")} runs on CPU particles for now; GPU particles support Trail, Chain and Radial.");
+            rest.Add(new NodeParameterSnapshot(ParticleParameter, "string",
+                JsonSerializer.SerializeToElement(GpuParticle(producer, gpuRule, name).Encode())));
+        }
+        else if (IsParticleProducer(producer.Kind))
+        {
+            // W3-2: particles are not wired; the draw carries the system and the rule for the engine.
+            if (route.Rule is not { } rule)
+                throw new InvalidDataException($"Topology '{name}' uses the particles of '{sourceName}': put a Trail, Chain or Radial (or another topology rule) between its Source and Output.");
+            rest.Add(new NodeParameterSnapshot(ParticleParameter, "string",
+                JsonSerializer.SerializeToElement(Filtered(Particle(producer, rule, name)).Encode())));
+        }
+        else
+        {
+            if (route.Rule is { } rule)
+                throw new InvalidDataException($"Topology '{name}' has a {rule.Name}, but Ribbon Point List and Point History are already lines; connect their Source straight to the Output.");
+            if (route.FilterLength > 0)
+                throw new InvalidDataException($"Topology '{name}': a Filter needs particles or a Field; Ribbon Point List and Point History are drawn as they are.");
+            added.Add(new GraphConnectionSnapshot(producer.Id, draw.Id, DrawPort));
+        }
+        // The lowered draw is exactly the legacy wired draw, so lowering again (a nested compile) changes nothing.
+        return draw with { Parameters = rest.Count == 0 ? null : rest };
+    }
+
+    /// <summary>Rules the GPU topology builds today (W6-2); the restored neighbour rules follow (topology-ops-restore T2).</summary>
+    public static bool GpuRule(GraphNodeKind kind) => kind == TrailKind || kind == ChainKind || kind == RadialKind;
 
     private const int LIBERA_TOPOLOGY_MAX = 65536;
 
@@ -309,6 +384,37 @@ public static class TopologyLayer
             return new ParticleRoute(Guid.Empty, "radial", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing,
                 CenterX: center[0], CenterY: center[1], CenterZ: center[2]);
         }
+        if (rule.Kind == SequentialKind)
+            return new ParticleRoute(Guid.Empty, "sequential", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing);
+        if (rule.Kind == SpatialKind || rule.Kind == ShortestPathKind || rule.Kind == PropagationKind)
+        {
+            var radius = Number(rule, "radius", 100);
+            var neighbours = Number(rule, "maxNeighbors", 4);
+            if (!double.IsFinite(radius) || radius <= 0 || radius > 1e15 || neighbours is < 1 or > 64 || neighbours != Math.Floor(neighbours))
+                throw new InvalidDataException($"The {rule.Name} of topology '{name}' needs a positive radius and 1 to 64 neighbours.");
+            var neighbourRoute = new ParticleRoute(Guid.Empty, rule.Kind == SpatialKind ? "spatial" : rule.Kind == ShortestPathKind ? "shortestPath" : "propagation",
+                0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing) { Radius = radius, MaxNeighbors = (int)neighbours };
+            if (rule.Kind == ShortestPathKind)
+            {
+                var reach = Number(rule, "maxDistance", 0);
+                var metric = Number(rule, "metric", 0);
+                var falloff = Number(rule, "falloff", 0);
+                if (!double.IsFinite(reach) || reach < 0 || reach > 1e15 || metric is not (0 or 1) || falloff is not (0 or 1 or 2))
+                    throw new InvalidDataException($"The Shortest Path of topology '{name}' needs a reach of 0 or more.");
+                return neighbourRoute with { MaxDistance = reach, Metric = (int)metric, Falloff = (int)falloff };
+            }
+            if (rule.Kind == PropagationKind)
+            {
+                var aggregate = Number(rule, "aggregate", 0);
+                var passes = Number(rule, "passes", 1);
+                var blend = Number(rule, "blendWeight", 0.5);
+                if (aggregate is not (0 or 1 or 2 or 3) || passes is < 1 or > 4 || passes != Math.Floor(passes) ||
+                    !double.IsFinite(blend) || blend is < 0 or > 1)
+                    throw new InvalidDataException($"The Neighbor Propagation of topology '{name}' needs 1 to 4 passes and a blend of 0 to 1.");
+                return neighbourRoute with { Aggregate = (int)aggregate, Passes = (int)passes, BlendWeight = blend, IncludeSelf = Flag(rule, "includeSelf", true) };
+            }
+            return neighbourRoute;
+        }
         var segment = Number(rule, "maxSegment", 0);
         if (!double.IsFinite(segment) || segment < 0 || segment > 1e15)
             throw new InvalidDataException($"The Chain of topology '{name}' needs a nonnegative break distance.");
@@ -320,6 +426,10 @@ public static class TopologyLayer
             ? value.EnumerateArray().Select(item => item.ValueKind == JsonValueKind.Number ? item.GetDouble() : double.NaN).ToArray() is { Length: 3 } items
                 ? items : [double.NaN, double.NaN, double.NaN]
             : [0, 0, 0];
+
+    private static bool Flag(GraphNodeSnapshot node, string id, bool fallback) =>
+        node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: JsonValueKind.True or JsonValueKind.False } value
+            ? value.GetBoolean() : fallback;
 
     private static double Number(GraphNodeSnapshot node, string id, double fallback) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: JsonValueKind.Number } value

@@ -204,6 +204,77 @@ void radial()
     libera_ribbon_topology_destroy(topology);
 }
 
+auto neighbourDesc(uint32_t rule, float radius) -> LiberaRibbonTopologyDesc
+{
+    auto desc = LiberaRibbonTopologyDesc{rule, 0, 0, 0, 16, 1, 1, 0, 1};
+    desc.radius = radius;
+    desc.maxNeighbors = 4;
+    if (rule == LIBERA_RIBBON_TOPOLOGY_PROPAGATION) { desc.passes = 1; desc.blendWeight = 1; desc.includeSelf = 1; }
+    return desc;
+}
+
+auto strips(LiberaRibbonTopologyDesc desc, const std::vector<LiberaCpuParticleSnapshot>& particles, Mesh* out = nullptr) -> std::size_t
+{
+    auto topology = LiberaRibbonTopologyHandle{};
+    assert(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    assert(libera_ribbon_topology_update(topology, 0, particles.data(), static_cast<uint32_t>(particles.size())) == LIBERA_OK);
+    auto mesh = generate(topology);
+    libera_ribbon_topology_destroy(topology);
+    if (out) *out = mesh;
+    return mesh.indices.size() / 6; // a two-point strip is one quad
+}
+
+// Restored DAG rules (topology-ops-restore T1): neighbours within radius.
+void neighbours()
+{
+    const auto line = std::vector<LiberaCpuParticleSnapshot>{particle(3, 2), particle(1, 0), particle(2, 1), particle(4, 10)};
+    // Spatial: 0-1 and 1-2 are within 1.5; 10 is alone.
+    assert(strips(neighbourDesc(LIBERA_RIBBON_TOPOLOGY_SPATIAL, 1.5f), line) == 2);
+    assert(strips(neighbourDesc(LIBERA_RIBBON_TOPOLOGY_SPATIAL, 20), line) == 6);
+    auto one = neighbourDesc(LIBERA_RIBBON_TOPOLOGY_SPATIAL, 20);
+    one.maxNeighbors = 1; // nearest only: 1-2, 2-1(same), 3-2, 4-3 -> pairs 1-2, 2-3, 3-4
+    assert(strips(one, line) == 3);
+    auto filtered = neighbourDesc(LIBERA_RIBBON_TOPOLOGY_SPATIAL, 20);
+    filtered.filterLength = 1.5f; // drops every pair longer than 1.5
+    assert(strips(filtered, line) == 2);
+
+    // Shortest path from the oldest particle (id 1 at x 0).
+    assert(strips(neighbourDesc(LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH, 1.5f), line) == 2);
+    auto limited = neighbourDesc(LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH, 1.5f);
+    limited.maxDistance = 1.5f;
+    limited.falloff = 1;
+    auto mesh = Mesh{};
+    assert(strips(limited, line, &mesh) == 1);
+    // Linear falloff over 1.5: the seed keeps alpha 1, the particle at distance 1 keeps 1/3.
+    assert(std::abs(mesh.vertices[0].a - 1) < 1e-5f && std::abs(mesh.vertices[2].a - 1.0f / 3) < 1e-4f);
+
+    // Neighbor Propagation: average with self, blend 1 -> both ends meet in the middle.
+    auto red = particle(1, 0), blue = particle(2, 1);
+    red.color[1] = red.color[2] = 0;
+    blue.color[0] = blue.color[1] = 0;
+    assert(strips(neighbourDesc(LIBERA_RIBBON_TOPOLOGY_PROPAGATION, 1.5f), {red, blue}, &mesh) == 1);
+    assert(std::abs(mesh.vertices[0].r - 0.5f) < 1e-5f && std::abs(mesh.vertices[0].b - 0.5f) < 1e-5f);
+
+    // Sequential: one strip in spawn order, red at the oldest.
+    auto sequential = LiberaRibbonTopologyDesc{LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL, 0, 0, 0, 16, 1, 1, 0, 1};
+    assert(strips(sequential, line, &mesh) == 3);
+    assert(mesh.vertices[0].r == 1 && mesh.vertices[0].b == 0);
+
+    // Settings belong to their rules.
+    auto topology = LiberaRibbonTopologyHandle{};
+    auto bad = neighbourDesc(LIBERA_RIBBON_TOPOLOGY_SPATIAL, 0);
+    assert(libera_ribbon_topology_create(&bad, &topology) == LIBERA_INVALID_ARGUMENT);
+    bad = neighbourDesc(LIBERA_RIBBON_TOPOLOGY_SPATIAL, 1);
+    bad.maxNeighbors = 65;
+    assert(libera_ribbon_topology_create(&bad, &topology) == LIBERA_INVALID_ARGUMENT);
+    auto chainWithRadius = LiberaRibbonTopologyDesc{LIBERA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 16, 1, 1, 0, 1};
+    chainWithRadius.radius = 1;
+    assert(libera_ribbon_topology_create(&chainWithRadius, &topology) == LIBERA_INVALID_ARGUMENT);
+    bad = neighbourDesc(LIBERA_RIBBON_TOPOLOGY_SPATIAL, 1);
+    bad.passes = 1;
+    assert(libera_ribbon_topology_create(&bad, &topology) == LIBERA_INVALID_ARGUMENT);
+}
+
 } // namespace
 
 int main()
@@ -213,5 +284,6 @@ int main()
     style();
     validation();
     radial();
+    neighbours();
     return 0;
 }

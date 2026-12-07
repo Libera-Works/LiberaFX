@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c27",
+  "namespace": "LiberaFx",
+  "kind": "TopologyPropagation",
+  "name": "Neighbor Propagation",
+  "displayNameKey": "Editor.Node.TopologyPropagation",
+  "descriptionKey": "Topology.Help.Propagation",
+  "group": "Topology",
+  "groupNameKey": "Topology.Group",
+  "layers": [
+    "topology"
+  ],
+  "portType": "Topology",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "displayNameKey": "Topology.Points",
+      "portType": "Topology"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "radius",
+      "name": "Neighbour radius",
+      "displayNameKey": "Topology.Radius",
+      "type": "float",
+      "defaultValue": 100
+    },
+    {
+      "id": "maxNeighbors",
+      "name": "Neighbours per particle (1-64)",
+      "displayNameKey": "Topology.MaxNeighbors",
+      "type": "int",
+      "defaultValue": 4
+    },
+    {
+      "id": "aggregate",
+      "name": "Combine neighbours by",
+      "displayNameKey": "Topology.Aggregate",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e03",
+      "defaultValue": 0
+    },
+    {
+      "id": "passes",
+      "name": "Passes (1-4)",
+      "displayNameKey": "Topology.Passes",
+      "type": "int",
+      "defaultValue": 1
+    },
+    {
+      "id": "blendWeight",
+      "name": "Blend (0-1)",
+      "displayNameKey": "Topology.BlendWeight",
+      "type": "float",
+      "defaultValue": 0.5
+    },
+    {
+      "id": "includeSelf",
+      "name": "Include the particle itself",
+      "displayNameKey": "Topology.IncludeSelf",
+      "type": "bool",
+      "defaultValue": true
+    },
+    {
+      "id": "tailWidth",
+      "name": "Width at the tail",
+      "displayNameKey": "Topology.TailWidth",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "tailAlpha",
+      "name": "Opacity at the tail",
+      "displayNameKey": "Topology.TailAlpha",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "smoothing",
+      "name": "Smoothing (1 off)",
+      "displayNameKey": "Topology.Smoothing",
+      "type": "int",
+      "defaultValue": 1,
+      "advanced": true
+    }
+  ]
+}

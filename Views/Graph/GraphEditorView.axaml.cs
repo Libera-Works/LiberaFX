@@ -68,7 +68,7 @@ public partial class GraphEditorView : UserControl
     private Point _nodeSearchPosition;
     private GraphWorkspaceViewModel? _observedGraph;
     private readonly HashSet<GraphNodeViewModel> _observedNodes = [];
-    private const string ClipboardPrefix = "LIBERA-FX-GRAPH-1\n";
+    internal const string ClipboardPrefix = "LIBERA-FX-GRAPH-1\n";
     public GraphEditorView()
     {
         InitializeComponent();

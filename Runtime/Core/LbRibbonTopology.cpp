@@ -1,10 +1,15 @@
 #include "liberafx/LbRibbonDraw.h"
 #include <algorithm>
+#include <array>
+#include <functional>
+#include <limits>
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
 #include <map>
 #include <new>
+#include <queue>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -69,8 +74,28 @@ void addStrip(LiberaRibbonTopology& topology, const LiberaRibbonPoint* points, s
 
 auto lerp(double a, double b, double t) -> double { return a + (b - a) * t; }
 
-// Catmull-Rom points between neighbours, then the taper along the strip (head = last point).
+void addStyledRun(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonPoint>& input);
+
+// The filter length splits a strip where a segment is longer; each run is styled on its own.
 void addStyledStrip(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonPoint>& input)
+{
+    if (input.size() < 2) return;
+    if (!(topology.desc.filterLength > 0)) { addStyledRun(topology, input); return; }
+    auto run = std::vector<LiberaRibbonPoint>{};
+    for (const auto& next : input)
+    {
+        if (!run.empty() && distance(run.back(), next) > topology.desc.filterLength)
+        {
+            addStyledRun(topology, run);
+            run.clear();
+        }
+        run.push_back(next);
+    }
+    addStyledRun(topology, run);
+}
+
+// Catmull-Rom points between neighbours, then the taper along the strip (head = last point).
+void addStyledRun(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonPoint>& input)
 {
     if (input.size() < 2) return;
     const auto& desc = topology.desc;
@@ -150,6 +175,204 @@ void rebuildRadial(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticle
     }
 }
 
+// Neighbours (rules 3-5): within radius, each particle's maxNeighbors nearest, made symmetric.
+// A uniform grid of radius-sized cells keeps the search local. Particles are in spawn order.
+auto neighbourEdges(const std::vector<LiberaCpuParticleSnapshot>& particles, double radius, std::uint32_t maxNeighbors)
+    -> std::vector<std::vector<std::pair<std::uint32_t, double>>>
+{
+    struct Key final
+    {
+        std::int64_t x, y, z;
+        auto operator==(const Key& other) const -> bool { return x == other.x && y == other.y && z == other.z; }
+    };
+    struct Hash final
+    {
+        auto operator()(const Key& key) const -> std::size_t
+        {
+            return static_cast<std::size_t>(key.x * 73856093LL ^ key.y * 19349663LL ^ key.z * 83492791LL);
+        }
+    };
+    auto cell = [radius](double value) { return static_cast<std::int64_t>(std::floor(value / radius)); };
+    auto grid = std::unordered_map<Key, std::vector<std::uint32_t>, Hash>{};
+    for (auto index = 0u; index < particles.size(); ++index)
+    {
+        const auto& p = particles[index].position;
+        grid[{cell(p[0]), cell(p[1]), cell(p[2])}].push_back(index);
+    }
+    auto edges = std::vector<std::vector<std::pair<std::uint32_t, double>>>(particles.size());
+    auto candidates = std::vector<std::pair<double, std::uint32_t>>{};
+    for (auto index = 0u; index < particles.size(); ++index)
+    {
+        const auto& p = particles[index].position;
+        const auto key = Key{cell(p[0]), cell(p[1]), cell(p[2])};
+        candidates.clear();
+        for (auto x = -1; x <= 1; ++x)
+            for (auto y = -1; y <= 1; ++y)
+                for (auto z = -1; z <= 1; ++z)
+                {
+                    const auto found = grid.find({key.x + x, key.y + y, key.z + z});
+                    if (found == grid.end()) continue;
+                    for (const auto other : found->second)
+                    {
+                        if (other == index) continue;
+                        const auto& q = particles[other].position;
+                        const auto dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
+                        const auto d = std::sqrt(dx * dx + dy * dy + dz * dz);
+                        if (d <= radius) candidates.push_back({d, other});
+                    }
+                }
+        const auto keep = std::min<std::size_t>(maxNeighbors, candidates.size());
+        std::partial_sort(candidates.begin(), candidates.begin() + static_cast<std::ptrdiff_t>(keep), candidates.end());
+        for (auto n = std::size_t{}; n < keep; ++n)
+        {
+            const auto [d, other] = candidates[n];
+            auto& mine = edges[index];
+            if (std::none_of(mine.begin(), mine.end(), [other = other](const auto& e) { return e.first == other; }))
+            {
+                mine.push_back({other, d});
+                edges[other].push_back({index, d});
+            }
+        }
+    }
+    for (auto& list : edges) std::sort(list.begin(), list.end());
+    return edges;
+}
+
+auto byId(std::vector<LiberaCpuParticleSnapshot> particles) -> std::vector<LiberaCpuParticleSnapshot>
+{
+    std::sort(particles.begin(), particles.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
+    return particles;
+}
+
+// Each neighbour pair once, older particle at the tail; colours from `colors` when given.
+void addPairs(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& particles,
+    const std::vector<std::vector<std::pair<std::uint32_t, double>>>& edges, const std::vector<std::array<double, 4>>* colors)
+{
+    auto strip = std::vector<LiberaRibbonPoint>(2);
+    for (auto index = 0u; index < particles.size(); ++index)
+        for (const auto& [other, d] : edges[index])
+        {
+            if (other <= index) continue;
+            strip[0] = point(particles[index]);
+            strip[1] = point(particles[other]);
+            if (colors)
+                for (auto end = 0; end < 2; ++end)
+                {
+                    const auto& c = (*colors)[end ? other : index];
+                    strip[end].r = static_cast<float>(c[0]); strip[end].g = static_cast<float>(c[1]);
+                    strip[end].b = static_cast<float>(c[2]); strip[end].a = static_cast<float>(c[3]);
+                }
+            addStyledStrip(topology, strip);
+        }
+}
+
+void rebuildSpatial(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& particles)
+{
+    addPairs(topology, particles, neighbourEdges(particles, topology.desc.radius, topology.desc.maxNeighbors), nullptr);
+}
+
+void rebuildShortestPath(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& particles)
+{
+    if (particles.empty()) return;
+    const auto& desc = topology.desc;
+    const auto edges = neighbourEdges(particles, desc.radius, desc.maxNeighbors);
+    constexpr auto unreached = std::numeric_limits<double>::infinity();
+    auto distances = std::vector<double>(particles.size(), unreached);
+    auto previous = std::vector<std::uint32_t>(particles.size(), UINT32_MAX);
+    using Item = std::pair<double, std::uint32_t>;
+    auto queue = std::priority_queue<Item, std::vector<Item>, std::greater<Item>>{};
+    distances[0] = 0;
+    queue.push({0, 0});
+    while (!queue.empty())
+    {
+        const auto [d, index] = queue.top();
+        queue.pop();
+        if (d > distances[index]) continue;
+        for (const auto& [other, length] : edges[index])
+        {
+            const auto next = d + (desc.metric == 1 ? 1.0 : length);
+            if (desc.maxDistance > 0 && next > desc.maxDistance) continue;
+            if (next < distances[other] || (next == distances[other] && index < previous[other]))
+            {
+                distances[other] = next;
+                previous[other] = index;
+                queue.push({next, other});
+            }
+        }
+    }
+    auto range = static_cast<double>(desc.maxDistance);
+    if (!(range > 0))
+        for (const auto d : distances) if (d != unreached) range = std::max(range, d);
+    auto influence = [&](double d) {
+        if (desc.falloff == 0 || !(range > 0)) return 1.0;
+        const auto t = std::clamp(1.0 - d / range, 0.0, 1.0);
+        return desc.falloff == 1 ? t : t * t * (3 - 2 * t);
+    };
+    auto strip = std::vector<LiberaRibbonPoint>(2);
+    for (auto index = 1u; index < particles.size(); ++index)
+    {
+        if (previous[index] == UINT32_MAX) continue;
+        strip[0] = point(particles[previous[index]]);
+        strip[1] = point(particles[index]);
+        strip[0].a = static_cast<float>(strip[0].a * influence(distances[previous[index]]));
+        strip[1].a = static_cast<float>(strip[1].a * influence(distances[index]));
+        addStyledStrip(topology, strip);
+    }
+}
+
+void rebuildPropagation(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& particles)
+{
+    const auto& desc = topology.desc;
+    const auto edges = neighbourEdges(particles, desc.radius, desc.maxNeighbors);
+    auto values = std::vector<std::array<double, 4>>(particles.size());
+    for (auto index = std::size_t{}; index < particles.size(); ++index)
+        for (auto c = 0; c < 4; ++c) values[index][c] = particles[index].color[c];
+    auto next = values;
+    for (auto pass = 0u; pass < desc.passes; ++pass)
+    {
+        for (auto index = std::size_t{}; index < particles.size(); ++index)
+        {
+            auto count = 0u;
+            auto aggregate = std::array<double, 4>{};
+            auto add = [&](const std::array<double, 4>& value) {
+                for (auto c = 0; c < 4; ++c)
+                    aggregate[c] = count == 0 ? value[c]
+                        : desc.aggregate == 1 ? std::max(aggregate[c], value[c])
+                        : desc.aggregate == 2 ? std::min(aggregate[c], value[c]) : aggregate[c] + value[c];
+                ++count;
+            };
+            if (desc.includeSelf) add(values[index]);
+            for (const auto& edge : edges[index]) add(values[edge.first]);
+            if (count == 0) { next[index] = values[index]; continue; }
+            if (desc.aggregate == 0) for (auto& value : aggregate) value /= count;
+            for (auto c = 0; c < 4; ++c)
+            {
+                const auto mixed = lerp(values[index][c], aggregate[c], desc.blendWeight);
+                next[index][c] = std::clamp(mixed, -static_cast<double>(FLT_MAX), static_cast<double>(FLT_MAX));
+            }
+        }
+        values.swap(next);
+    }
+    addPairs(topology, particles, edges, &values);
+}
+
+void rebuildSequential(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& particles)
+{
+    auto strip = std::vector<LiberaRibbonPoint>{};
+    strip.reserve(particles.size());
+    for (auto index = std::size_t{}; index < particles.size(); ++index)
+    {
+        auto p = point(particles[index]);
+        // red (oldest) -> green -> blue (newest)
+        const auto t = particles.size() > 1 ? static_cast<double>(index) / static_cast<double>(particles.size() - 1) : 0.0;
+        p.r = static_cast<float>(std::max(0.0, 1 - 2 * t));
+        p.g = static_cast<float>(1 - std::abs(2 * t - 1));
+        p.b = static_cast<float>(std::max(0.0, 2 * t - 1));
+        strip.push_back(p);
+    }
+    addStyledStrip(topology, strip);
+}
+
 void rebuildTrails(LiberaRibbonTopology& topology)
 {
     auto strip = std::vector<LiberaRibbonPoint>{};
@@ -198,8 +421,41 @@ void updateTrails(LiberaRibbonTopology& topology, double time, const LiberaCpuPa
     }
 }
 
+auto neighbourRule(std::uint32_t rule) -> bool
+{
+    return rule == LIBERA_RIBBON_TOPOLOGY_SPATIAL || rule == LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH ||
+        rule == LIBERA_RIBBON_TOPOLOGY_PROPAGATION;
+}
+
+auto validNeighbourSettings(const LiberaRibbonTopologyDesc& desc) -> bool
+{
+    const auto neighbours = neighbourRule(desc.rule);
+    if (!std::isfinite(desc.filterLength) || desc.filterLength < 0 || desc.filterLength > 1e15) return false;
+    if (!neighbours)
+        return desc.radius == 0 && desc.maxNeighbors == 0 && desc.maxDistance == 0 && desc.metric == 0 &&
+            desc.falloff == 0 && desc.aggregate == 0 && desc.passes == 0 && desc.blendWeight == 0 && desc.includeSelf == 0;
+    if (!std::isfinite(desc.radius) || !(desc.radius > 0) || desc.radius > 1e15 ||
+        desc.maxNeighbors < 1 || desc.maxNeighbors > LIBERA_RIBBON_TOPOLOGY_MAX_NEIGHBORS ||
+        desc.trailPoints != 0 || desc.maxAge != 0 || desc.minDistance != 0 || desc.maxSegment != 0 ||
+        desc.centerX != 0 || desc.centerY != 0 || desc.centerZ != 0)
+        return false;
+    const auto path = desc.rule == LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH;
+    const auto spread = desc.rule == LIBERA_RIBBON_TOPOLOGY_PROPAGATION;
+    if (path ? !std::isfinite(desc.maxDistance) || desc.maxDistance < 0 || desc.maxDistance > 1e15 || desc.metric > 1 || desc.falloff > 2
+             : desc.maxDistance != 0 || desc.metric != 0 || desc.falloff != 0)
+        return false;
+    return spread ? desc.aggregate <= 3 && desc.passes >= 1 && desc.passes <= 4 && std::isfinite(desc.blendWeight) &&
+            desc.blendWeight >= 0 && desc.blendWeight <= 1 && desc.includeSelf <= 1
+        : desc.aggregate == 0 && desc.passes == 0 && desc.blendWeight == 0 && desc.includeSelf == 0;
+}
+
 auto validDesc(const LiberaRibbonTopologyDesc& desc) -> bool
 {
+    if (!validNeighbourSettings(desc)) return false;
+    if (neighbourRule(desc.rule)) return desc.maxParticles >= 1 && desc.maxParticles <= LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
+        std::isfinite(desc.tailWidth) && desc.tailWidth >= 0 && desc.tailWidth <= 1e6 &&
+        std::isfinite(desc.tailAlpha) && desc.tailAlpha >= 0 && desc.tailAlpha <= 1 &&
+        desc.subdivisions >= 1 && desc.subdivisions <= 16;
     if (desc.maxParticles < 1 || desc.maxParticles > LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES ||
         !std::isfinite(desc.tailWidth) || desc.tailWidth < 0 || desc.tailWidth > 1e6 ||
         !std::isfinite(desc.tailAlpha) || desc.tailAlpha < 0 || desc.tailAlpha > 1 ||
@@ -210,8 +466,8 @@ auto validDesc(const LiberaRibbonTopologyDesc& desc) -> bool
         return desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 && desc.maxSegment == 0 &&
             finite(desc.centerX) && finite(desc.centerY) && finite(desc.centerZ);
     if (desc.centerX != 0 || desc.centerY != 0 || desc.centerZ != 0) return false;
-    if (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN)
-        return desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 &&
+    if (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN || desc.rule == LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL)
+        return (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN || desc.maxSegment == 0) && desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 &&
             std::isfinite(desc.maxSegment) && desc.maxSegment >= 0;
     return desc.rule == LIBERA_RIBBON_TOPOLOGY_TRAIL && desc.trailPoints >= 2 &&
         desc.trailPoints <= LIBERA_RIBBON_MAX_POINTS && std::isfinite(desc.maxAge) && desc.maxAge > 0 &&
@@ -266,6 +522,14 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update(
             rebuildChain(*topology, std::vector<LiberaCpuParticleSnapshot>(particles, particles + count));
         else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_RADIAL)
             rebuildRadial(*topology, std::vector<LiberaCpuParticleSnapshot>(particles, particles + count));
+        else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_SPATIAL)
+            rebuildSpatial(*topology, byId({particles, particles + count}));
+        else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH)
+            rebuildShortestPath(*topology, byId({particles, particles + count}));
+        else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_PROPAGATION)
+            rebuildPropagation(*topology, byId({particles, particles + count}));
+        else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL)
+            rebuildSequential(*topology, byId({particles, particles + count}));
         else
         {
             updateTrails(*topology, time, particles, count);

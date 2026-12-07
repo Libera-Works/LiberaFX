@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e03",
+  "namespace": "LiberaFx",
+  "name": "TopologyAggregate",
+  "values": [
+    {
+      "value": 0,
+      "name": "Average",
+      "displayNameKey": "Topology.Aggregate.Average"
+    },
+    {
+      "value": 1,
+      "name": "Max",
+      "displayNameKey": "Topology.Aggregate.Max"
+    },
+    {
+      "value": 2,
+      "name": "Min",
+      "displayNameKey": "Topology.Aggregate.Min"
+    },
+    {
+      "value": 3,
+      "name": "Sum",
+      "displayNameKey": "Topology.Aggregate.Sum"
+    }
+  ]
+}
