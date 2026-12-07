@@ -68,12 +68,13 @@ public sealed record Fluid2DResource(string Id, string Kind, string Format, uint
 public sealed record Fluid2DDispatch(Fluid2DPass Pass, Fluid2DField? Read0 = null,
     Fluid2DField? Read1 = null, Fluid2DField? Write0 = null, Fluid2DField? Write1 = null)
 {
-    public string EntryPoint => "LibraFluid" + Pass;
+    // The kernel of the shader SDK module fluid-2d.
+    public string EntryPoint => Pass.ToString();
 }
 
 public sealed record Fluid2DFrame(uint Substeps, float StepDelta, double DiscardedDelta);
 public sealed record Fluid2DExportMetadata(int Version, string Kind, string Purpose, bool RuntimeExecuted,
-    string ContentHash, string SourceHash, ShaderFormat Format, Fluid2DSettings Settings,
+    string ContentHash, string ShaderModule, Fluid2DSettings Settings,
     IReadOnlyList<Fluid2DResource> Resources, IReadOnlyList<Fluid2DDispatch> Passes, int UniformBufferBytes)
 {
     public CompiledGpuResourcePlan? ResourcePlan { get; init; }
@@ -321,12 +322,14 @@ public static class Fluid2DCompiler
         return [.. values, .. Fluid2DForceCompiler.Uniforms(settings.Forces, time)];
     }
 
-    public static Fluid2DExportMetadata Metadata(Fluid2DSettings settings, ShaderFormat format)
+    // The kernels are the fixed shader SDK module Runtime/Shared/Shaders/Fluid2D.
+    public const string ShaderModuleId = "fluid-2d";
+
+    public static Fluid2DExportMetadata Metadata(Fluid2DSettings settings)
     {
         var json = Serialize(settings);
-        var source = Fluid2DShaders.EmitHlsl(format);
-        return new(2, "Fluid2D", "SourceExport", false, ShaderEmitter.Hash(json), ShaderEmitter.Hash(source),
-            format, settings, Resources(settings), Step(settings), 512)
+        return new(2, "Fluid2D", "SourceExport", false, ShaderEmitter.Hash(json), ShaderModuleId,
+            settings, Resources(settings), Step(settings), 512)
         {
             ResourcePlan = GpuResourcePlanCompiler.Compile(ResourcePlan(settings))
         };

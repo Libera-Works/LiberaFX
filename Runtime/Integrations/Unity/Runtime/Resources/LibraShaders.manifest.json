@@ -5,6 +5,86 @@
   "backend": "unity",
   "shaders": [
     {
+      "module": "fluid-2d-shading",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Runtime/Resources/LibraFluid2DShading.hlsl",
+      "bindings": []
+    },
+    {
+      "module": "fluid-2d",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Fluid2D/LibraFluid2D.compute",
+      "bindings": [
+        {
+          "name": "Read0",
+          "engineName": "_Read0",
+          "slot": -1
+        },
+        {
+          "name": "Read1",
+          "engineName": "_Read1",
+          "slot": -1
+        },
+        {
+          "name": "Write0",
+          "engineName": "_Write0",
+          "slot": -1
+        },
+        {
+          "name": "Write1",
+          "engineName": "_Write1",
+          "slot": -1
+        },
+        {
+          "name": "Output",
+          "engineName": "_Output",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "_Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "_Domain",
+          "slot": -1
+        },
+        {
+          "name": "Source",
+          "engineName": "_Source",
+          "slot": -1
+        },
+        {
+          "name": "Force",
+          "engineName": "_Force",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "_Color",
+          "slot": -1
+        },
+        {
+          "name": "Model",
+          "engineName": "_Model",
+          "slot": -1
+        },
+        {
+          "name": "Reaction",
+          "engineName": "_Reaction",
+          "slot": -1
+        },
+        {
+          "name": "ForceNodes",
+          "engineName": "_ForceNodes",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "procedural",
       "moduleVersion": 1,
       "profile": "compute",

@@ -76,8 +76,8 @@
 ```
 
 - **resources**: `buffer` / `rwBuffer`（`type` が要素型）、`texture2D`（`sampler` で使うサンプラー）、`rwTexture2D`（`format`）、`sampler`。`bindingName` はエンジン側の名前を固定したいとき（Unity のインラインサンプラーなど）。
-- **constants**: 並び順が Godot の push constant の配置になる。
-- **kernels**: ソースの `void <Name>Main(uint3 id)` を呼ぶ入口（`[numthreads]` / `local_size` / `#pragma kernel`）をバックエンドが作る。
+- **constants**: 並び順が Godot の定数ブロックの配置になる。std430 で 128 バイト（Vulkan が保証する push constant の大きさ）以内なら push constant、超えたらリソースの次の番号の std140 の uniform buffer `Parameters`（一覧に番号を書く）。配列は 4 成分の型だけ（std140 と std430 で配置が同じになるため）。
+- **kernels**: ソースの `void <Name>Main(uint3 id)` を呼ぶ入口（`[numthreads]` / `local_size` / `#pragma kernel`）をバックエンドが作る。`formats` で、そのカーネルだけ `rwTexture2D` の形式を変えられる（GLSL のイメージは形式を宣言するため。例: Fluid 2D の RenderFields は rgba32f）。
 - **profiles**: プロファイルごとに、出力先（`outputs`、バックエンドのプラグインルートからの相対パス）と、バックエンドごとの使い方（`backends`）を書く。
   - `compute`: 計算カーネル。リソースは全部宣言する。
   - `material`: 関数だけを、エンジンのマテリアル / シェーダーから使うライブラリとして出す。書き込みリソースは宣言しない。
@@ -196,3 +196,6 @@ public interface IShaderBackend
   - `LIBRA_ATOMIC_ADD` と `LIBRA_ATOMIC_COMPARE_EXCHANGE`（compute だけ）。HLSL の予約語の検査（`point` を名前に使ったモジュールが DXC で通らなかったため）。
   - Unreal の compute / raster の出力は `/Engine/Public/Platform.ush` を含める。`--shader-sdk` は compute の全カーネルを DXC でコンパイルする（以前は最初のエントリだけ）。
   - モジュール: `GpuTopology`（Trail / Build / Args、W6-2）、`GpuTopologyDraw`（raster、インダイレクト描画、W6-2）、`GpuFieldReduce`（Reduce、W6-3）。いずれも Unreal の出力だけ（Unity / Godot は W8）。
+- **S3 / W8（2026-12-07、全ランタイムシェーダーの移行を開始）:** ユーザーの決定で、残りの手書きのシェーダーをすべて .lsl に移し、GPU パーティクルは 3 エンジン共通のインタープリターにする（Unity もエフェクトごとの生成をやめる）。そのあと Field とトポロジーを Unity / Godot で動かす。
+  - Fluid 2D: モジュール `Fluid2D`（13 カーネル、3 エンジン）、`Fluid2DShading`（見た目の関数ライブラリ、3 エンジン）、`Fluid2DSurface`（Unreal の頂点 ID の描画パス）。C# の `Fluid2DShaders`（HLSL / GLSL を文字列で組み立てていたもの）と手書きの `LibraFluid2DDisplay.usf` は削除。Unity と Godot の表示シェーダーは、頂点の扱い（エンジンのメッシュ）だけを持ち、見た目は `LibraFluid2DShade` を呼ぶ。
+  - 確認: `--shader-sdk`（DXC）、`--shader-sdk-godot`（Godot 4.7.2 で全 18 ソース）、Unreal の `Libra.GPU.Fluid2D.*` と `Libra.Runtime.Spawnable.Fluid2DCompilerFixtures`、Godot の `fluid_2d_vorticity_smoke` / `fluid_2d_draw_consumers_smoke`。Godot の `fluid_2d_gpu_smoke` / `fluid_2d_models_smoke` は平面がほとんど描かれず失敗するが、変更前のコードでも同じ（別に直す）。

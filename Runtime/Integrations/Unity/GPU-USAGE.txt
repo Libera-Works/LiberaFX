@@ -23,7 +23,7 @@ The optional settings.vorticity value (0..100, omitted when zero by the editor)
 reinforces the curl of the advected velocity. It is evaluated per substep in
 the force pass, before pressure projection; it is separate from authored noise.
 Old settings default to zero. The expanded fluid uniform block is 512 bytes:
-LibraFluidGrid.w carries the strength. Use a matching updated SDK for nonzero
+_Grid.w (the Fluid2D shader SDK module) carries the strength. Use a matching updated SDK for nonzero
 values; older SDKs reject the unknown setting.
 LibraFluid2DVorticityVerification.Run uses a compiler-exported
 fluid-vorticity-settings.json (LIBERAFX_FLUID_SETTINGS) to compare real GPU

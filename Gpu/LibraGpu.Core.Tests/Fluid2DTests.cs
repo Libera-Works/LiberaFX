@@ -148,7 +148,7 @@ internal static partial class Program
                     DomainWidth = 10, DomainHeight = 10, MaximumSubsteps = 16, InitialWaterDepth = .25f };
                 Check(Fluid2DCompiler.Parse(Fluid2DCompiler.Serialize(settings)) == settings,
                     "The distinct simulation model must survive canonical settings persistence.");
-                var metadata = Fluid2DCompiler.Metadata(settings, ShaderFormat.UnityCompute);
+                var metadata = Fluid2DCompiler.Metadata(settings);
                 Check(metadata.UniformBufferBytes == 512 && metadata.ResourcePlan is not null,
                     "Every model must declare its complete uniform and resource contract.");
                 Check(Fluid2DCompiler.Uniforms(settings, 0)[20] == (float)model,
@@ -173,13 +173,6 @@ internal static partial class Program
     private static void ExportFluid2D(string directory)
     {
         Directory.CreateDirectory(directory);
-        File.WriteAllText(Path.Combine(directory, "LibraFluid2D.compute"), Fluid2DShaders.EmitHlsl(ShaderFormat.UnityCompute));
-        File.WriteAllText(Path.Combine(directory, "LibraFluid2D.usf"), Fluid2DShaders.EmitHlsl(ShaderFormat.Usf));
-        File.WriteAllText(Path.Combine(directory, "LibraFluid2DShaderSource.h"), Fluid2DShaders.EmitGodotHeader());
-        foreach (var pass in Enum.GetValues<Fluid2DPass>())
-        {
-            File.WriteAllText(Path.Combine(directory, "LibraFluid" + pass + ".glsl"), Fluid2DShaders.EmitGlsl(pass));
-        }
         var settings = new Fluid2DSettings { Width = 24, Height = 40, PressureIterations = 39 };
         File.WriteAllText(Path.Combine(directory, "fluid-settings.json"), Fluid2DCompiler.Serialize(settings));
         File.WriteAllText(Path.Combine(directory, "fluid-vorticity-settings.json"),

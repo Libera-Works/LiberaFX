@@ -49,7 +49,9 @@ public sealed record GpuProgramDelivery(
 }
 public sealed record GpuExecutableProgram(Guid NodeId, GpuProgramDelivery Unreal,
     string UnityMetadataJson, string UnityShaderSource);
-public sealed record GpuFluidProgram(Guid NodeId, Fluid2DSettings Settings, GpuRendererSettings Renderer)
+/// <summary>How a Fluid 2D plane is drawn: one of the builtin:fluid-* looks and the plane scale. Nothing else.</summary>
+public sealed record GpuFluidRenderer(string Material, double SizeScale);
+public sealed record GpuFluidProgram(Guid NodeId, Fluid2DSettings Settings, GpuFluidRenderer Renderer)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AutomaticPlane { get; init; }
@@ -328,8 +330,8 @@ public static class GpuProgramDeliveryService
             {
                 throw new GpuValidationException(errors);
             }
-            return new GpuFluidProgram(item.Node.Id, item.State.Fluid2D!,
-                item.State.FluidRenderer ?? new(Fluid2DPresets.RendererMaterial(item.State.Fluid2D!.Model), 1))
+            var renderer = item.State.FluidRenderer ?? new(Fluid2DPresets.RendererMaterial(item.State.Fluid2D!.Model), 1);
+            return new GpuFluidProgram(item.Node.Id, item.State.Fluid2D!, new GpuFluidRenderer(renderer.Material, renderer.SizeScale))
             {
                 AutomaticPlane = item.State.FluidAutomaticPlane ?? (consumers.Contains(item.Node.Id) ? false : null)
             };

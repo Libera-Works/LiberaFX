@@ -10,10 +10,10 @@ namespace LiberaFx.Unity
     {
         private static readonly string[] Names =
         {
-            "LibraFluidClear", "LibraFluidAdvectVelocity", "LibraFluidApplyForces",
-            "LibraFluidDivergence", "LibraFluidJacobi", "LibraFluidProjectVelocity",
-            "LibraFluidAdvectDye", "LibraFluidPublish", "LibraFluidRenderDye",
-            "LibraFluidInitializeWater", "LibraFluidShallowWater", "LibraFluidRenderFields", "LibraFluidRenderColor"
+            "Clear", "AdvectVelocity", "ApplyForces",
+            "Divergence", "Jacobi", "ProjectVelocity",
+            "AdvectDye", "Publish", "RenderDye",
+            "InitializeWater", "ShallowWater", "RenderFields", "RenderColor"
         };
         private readonly LibraFluid2DSettings settings;
         private readonly float sizeScale;
@@ -185,7 +185,7 @@ namespace LiberaFx.Unity
             for (var step = 0; step < LastSubsteps; step++)
             {
                 forceUniforms[0].y = (float)(simulationTime % 4096);
-                compute.SetVectorArray("LibraFluidForceNodes", forceUniforms);
+                compute.SetVectorArray("_ForceNodes", forceUniforms);
                 simulationTime += duration / LastSubsteps;
                 if (settings.ModelId == 2)
                 {
@@ -218,32 +218,32 @@ namespace LiberaFx.Unity
 
         private void Uniforms(float delta)
         {
-            compute.SetVector("LibraFluidGrid", new Vector4(settings.width, settings.height, delta, settings.vorticity));
-            compute.SetVector("LibraFluidDomain", new Vector4(settings.domainWidth, settings.domainHeight,
+            compute.SetVector("_Grid", new Vector4(settings.width, settings.height, delta, settings.vorticity));
+            compute.SetVector("_Domain", new Vector4(settings.domainWidth, settings.domainHeight,
                 settings.velocityDissipation, settings.densityDissipation));
-            compute.SetVector("LibraFluidSource", new Vector4(settings.sourceX, settings.sourceY,
+            compute.SetVector("_Source", new Vector4(settings.sourceX, settings.sourceY,
                 settings.sourceRadius, settings.sourceDensity));
-            compute.SetVector("LibraFluidForce", new Vector4(settings.sourceVelocityX, settings.sourceVelocityY,
+            compute.SetVector("_Force", new Vector4(settings.sourceVelocityX, settings.sourceVelocityY,
                 settings.buoyancy, settings.sourceEnabled ? 1 : 0));
-            compute.SetVector("LibraFluidColor", new Vector4(settings.colorR, settings.colorG, settings.colorB, settings.colorA));
-            compute.SetVector("LibraFluidModel", new Vector4(settings.ModelId, settings.gravity, settings.initialWaterDepth,
+            compute.SetVector("_Color", new Vector4(settings.colorR, settings.colorG, settings.colorB, settings.colorA));
+            compute.SetVector("_Model", new Vector4(settings.ModelId, settings.gravity, settings.initialWaterDepth,
                 settings.ModelId == 3 ? settings.sourceTemperature : settings.maximumWaterSpeed));
-            compute.SetVector("LibraFluidReaction", new Vector4(settings.fuelBurnRate, settings.ignitionTemperature,
+            compute.SetVector("_Reaction", new Vector4(settings.fuelBurnRate, settings.ignitionTemperature,
                 settings.heatYield, settings.coolingRate));
             forceUniforms[0].y = (float)(simulationTime % 4096);
-            compute.SetVectorArray("LibraFluidForceNodes", forceUniforms);
+            compute.SetVectorArray("_ForceNodes", forceUniforms);
         }
 
         private void Dispatch(int pass, int read0, int read1, int write0, int write1)
         {
             var kernel = kernels[pass];
-            if (read0 >= 0) compute.SetBuffer(kernel, "LibraFluidRead0", buffers[read0]);
-            if (read1 >= 0) compute.SetBuffer(kernel, "LibraFluidRead1", buffers[read1]);
-            if (write0 >= 0) compute.SetBuffer(kernel, "LibraFluidWrite0", buffers[write0]);
-            if (write1 >= 0) compute.SetBuffer(kernel, "LibraFluidWrite1", buffers[write1]);
-            if (pass == 8) compute.SetTexture(kernel, "LibraFluidOutput", output);
-            if (pass == 11) compute.SetTexture(kernel, "LibraFluidOutput", fieldOutput);
-            if (pass == 12) compute.SetTexture(kernel, "LibraFluidOutput", colorOutput);
+            if (read0 >= 0) compute.SetBuffer(kernel, "_Read0", buffers[read0]);
+            if (read1 >= 0) compute.SetBuffer(kernel, "_Read1", buffers[read1]);
+            if (write0 >= 0) compute.SetBuffer(kernel, "_Write0", buffers[write0]);
+            if (write1 >= 0) compute.SetBuffer(kernel, "_Write1", buffers[write1]);
+            if (pass == 8) compute.SetTexture(kernel, "_Output", output);
+            if (pass == 11) compute.SetTexture(kernel, "_Output", fieldOutput);
+            if (pass == 12) compute.SetTexture(kernel, "_Output", colorOutput);
             compute.Dispatch(kernel, (settings.width + 7) / 8, (settings.height + 7) / 8, 1);
         }
 

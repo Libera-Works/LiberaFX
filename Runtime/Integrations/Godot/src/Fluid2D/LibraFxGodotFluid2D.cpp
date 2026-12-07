@@ -5,6 +5,8 @@
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include "LibraFluid2DShaderSource.h"
+#include "LibraFluid2DShading.h"
+#include "liberafx/gpu/LbFluid2D.h"
 #include "LibraFxGodotRenderTaskQueue.h"
 #include <godot_cpp/classes/quad_mesh.hpp>
 #include <godot_cpp/classes/rd_shader_source.hpp>
@@ -40,6 +42,31 @@
 #include <mutex>
 #include <utility>
 
+namespace {
+// The Fluid2D shader SDK module emits one GLSL source per kernel, in Fluid2DPass order.
+auto fluid2DComputeSource(liberafx::gpu::Fluid2DPass pass) noexcept -> const char*
+{
+    namespace shaders = liberafx::gpu::shaders;
+    using liberafx::gpu::Fluid2DPass;
+    switch (pass) {
+    case Fluid2DPass::Clear: return shaders::fluid2DClear;
+    case Fluid2DPass::AdvectVelocity: return shaders::fluid2DAdvectVelocity;
+    case Fluid2DPass::ApplyForces: return shaders::fluid2DApplyForces;
+    case Fluid2DPass::Divergence: return shaders::fluid2DDivergence;
+    case Fluid2DPass::Jacobi: return shaders::fluid2DJacobi;
+    case Fluid2DPass::ProjectVelocity: return shaders::fluid2DProjectVelocity;
+    case Fluid2DPass::AdvectDye: return shaders::fluid2DAdvectDye;
+    case Fluid2DPass::Publish: return shaders::fluid2DPublish;
+    case Fluid2DPass::RenderDye: return shaders::fluid2DRenderDye;
+    case Fluid2DPass::InitializeWater: return shaders::fluid2DInitializeWater;
+    case Fluid2DPass::ShallowWater: return shaders::fluid2DShallowWater;
+    case Fluid2DPass::RenderFields: return shaders::fluid2DRenderFields;
+    case Fluid2DPass::RenderColor: return shaders::fluid2DRenderColor;
+    }
+    return "";
+}
+}
+
 namespace liberafx::godot_adapter {
 namespace detail {
 
@@ -56,7 +83,9 @@ constexpr auto passCount = 13u;
 constexpr auto fieldCount = 7u;
 constexpr auto uniformBytes = sizeof(Fluid2DUniforms);
 constexpr auto maximumActiveFluids = 16u;
-constexpr auto fluidSpatialSource = R"(
+// The surface look is the shader SDK module fluid-2d-shading (LibraFluid2DShading.h), placed
+// between the uniforms and the stage functions. Godot is Y up; NORMAL and VIEW are in view space.
+constexpr auto fluidSpatialHead = R"(
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_premul_alpha;
 uniform sampler2D fluid_texture : filter_linear, repeat_disable;
@@ -67,41 +96,26 @@ uniform float ignition_temperature = 0.5;
 uniform float height_scale = 1.0;
 uniform vec2 domain_size = vec2(1.0);
 uniform vec2 field_texel = vec2(0.0078125);
-
+)";
+constexpr auto fluidSpatialStages = R"(
 float depth_at(vec2 uv) { return textureLod(fluid_fields, clamp(uv, vec2(0), vec2(1)), 0.0).b; }
 void vertex() {
     if (model_id == 2) {
         vec2 uv = vec2(UV.x, 1.0 - UV.y);
         VERTEX.y += (depth_at(uv) - initial_depth) * height_scale;
-        float du = (depth_at(uv + vec2(field_texel.x, 0)) - depth_at(uv - vec2(field_texel.x, 0))) / (2.0 * field_texel.x * domain_size.x);
-        float dv = (depth_at(uv + vec2(0, field_texel.y)) - depth_at(uv - vec2(0, field_texel.y))) / (2.0 * field_texel.y * domain_size.y);
-        NORMAL = normalize(vec3(-du, 1.0, -dv));
+        vec2 slope = LibraFluid2DSlope(depth_at(uv - vec2(field_texel.x, 0.0)), depth_at(uv + vec2(field_texel.x, 0.0)),
+            depth_at(uv - vec2(0.0, field_texel.y)), depth_at(uv + vec2(0.0, field_texel.y)), field_texel, domain_size);
+        NORMAL = normalize(vec3(-slope.x, 1.0, -slope.y));
     }
 }
 
 void fragment() {
     vec2 uv = vec2(UV.x, 1.0 - UV.y);
-    vec4 dye = texture(fluid_texture, uv);
-    ALBEDO = dye.rgb;
-    ALPHA = dye.a;
-    if (model_id == 3) {
-        vec4 field = texture(fluid_fields, uv);
-        float heat = max(field.a - ignition_temperature, 0.0);
-        vec3 fire = clamp(vec3(heat * 2.0, heat * 0.7, heat * 0.2), vec3(0), vec3(1));
-        ALBEDO = vec3(0.08, 0.08, 0.09) * dye.a;
-        EMISSION = fire * (1.0 + min(heat, 8.0)) * dye.a;
-    } else if (model_id == 1 || model_id == 2) {
-        vec4 field = texture(fluid_fields, uv);
-        vec3 normal = normalize(NORMAL);
-        float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(abs(dot(VIEW, normal)), 0.0, 1.0), 5.0);
-        vec3 tint = dye.rgb / max(dye.a, 0.000001);
-        float light = 0.45 + 0.55 * clamp(dot(normal, normalize(vec3(0.3, 0.8, 0.5))), 0.0, 1.0);
-        vec3 water = mix(tint * light, vec3(0.45, 0.65, 0.85), fresnel);
-        float edge = model_id == 1 ? clamp(fwidth(field.b) * 4.0, 0.0, 1.0) : clamp(length(dFdx(normal)) + length(dFdy(normal)), 0.0, 1.0);
-        float foam = clamp(edge * (0.3 + length(field.rg) * 0.2), 0.0, 1.0);
-        water = mix(water, vec3(0.9, 0.96, 1.0), foam);
-        ALBEDO = water * dye.a;
-    }
+    vec3 light_direction = normalize((VIEW_MATRIX * vec4(0.3, 0.8, 0.5, 0.0)).xyz);
+    vec4 shaded = LibraFluid2DShade(texture(fluid_texture, uv), texture(fluid_fields, uv), uint(model_id),
+        ignition_temperature, normalize(NORMAL), VIEW, light_direction);
+    ALBEDO = shaded.rgb;
+    ALPHA = shaded.a;
 }
 )";
 
@@ -271,8 +285,8 @@ public:
                 bindings.append(storageUniform(1, fieldRid(resources.fields, dispatch.read1, dummy_)));
                 bindings.append(storageUniform(2, fieldRid(resources.fields, dispatch.write0, dummy_)));
                 bindings.append(storageUniform(3, fieldRid(resources.fields, dispatch.write1, dummy_)));
-                bindings.append(bufferUniform(4, resources.uniforms));
-                bindings.append(imageUniform(5, dispatch.pass == Fluid2DPass::RenderFields ? resources.fieldOutput : dispatch.pass == Fluid2DPass::RenderColor ? resources.colorOutput : resources.output));
+                bindings.append(bufferUniform(5, resources.uniforms));
+                bindings.append(imageUniform(4, dispatch.pass == Fluid2DPass::RenderFields ? resources.fieldOutput : dispatch.pass == Fluid2DPass::RenderColor ? resources.colorOutput : resources.output));
                 const auto set = device_->uniform_set_create(bindings, shaders_[pass], 0);
                 if (!set.is_valid()) {
                     for (const auto& created : replacement) {
@@ -427,7 +441,7 @@ private:
             auto source = Ref<RDShaderSource>{};
             source.instantiate();
             source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE,
-                String::utf8(liberafx::gpu::fluid2DComputeSource(static_cast<Fluid2DPass>(pass))));
+                String::utf8(fluid2DComputeSource(static_cast<Fluid2DPass>(pass))));
             const auto spirv = device_->shader_compile_spirv_from_source(source);
             if (spirv.is_null()) {
                 detail = "Godot could not compile the trusted Fluid2D compute shader";
@@ -582,8 +596,8 @@ private:
             bindings.append(storageUniform(1, fieldRid(resources.fields, dispatch.read1, dummy_)));
             bindings.append(storageUniform(2, fieldRid(resources.fields, dispatch.write0, dummy_)));
             bindings.append(storageUniform(3, fieldRid(resources.fields, dispatch.write1, dummy_)));
-            bindings.append(bufferUniform(4, resources.uniforms));
-            bindings.append(imageUniform(5, dispatch.pass == Fluid2DPass::RenderFields ? resources.fieldOutput : dispatch.pass == Fluid2DPass::RenderColor ? resources.colorOutput : resources.output));
+            bindings.append(bufferUniform(5, resources.uniforms));
+            bindings.append(imageUniform(4, dispatch.pass == Fluid2DPass::RenderFields ? resources.fieldOutput : dispatch.pass == Fluid2DPass::RenderColor ? resources.colorOutput : resources.output));
             const auto set = device_->uniform_set_create(bindings, shaders_[pass], 0);
             if (!set.is_valid()) {
                 releaseOnRenderThread(resources);
@@ -606,8 +620,8 @@ private:
                 bindings.append(storageUniform(1, index == 2 ? resources.fields[2] : dummy_));
                 bindings.append(storageUniform(2, index == 0 ? resources.fields[2] : dummy_));
                 bindings.append(storageUniform(3, dummy_));
-                bindings.append(bufferUniform(4, resources.uniforms));
-                bindings.append(imageUniform(5, index == 2 ? resources.fieldOutput : index == 3 ? resources.colorOutput : resources.output));
+                bindings.append(bufferUniform(5, resources.uniforms));
+                bindings.append(imageUniform(4, index == 2 ? resources.fieldOutput : index == 3 ? resources.colorOutput : resources.output));
                 initializationSets[index] = device_->uniform_set_create(bindings, shaders_[index == 0 ? initialize : index == 1 ? render : index == 2 ? renderFields : renderColor], 0);
                 if (!initializationSets[index].is_valid())
                 {
@@ -1093,7 +1107,7 @@ auto PackageFluid2DRenderer::attach(Node& owner, String& detail) -> Result
     if (impl_->shader.is_null()) {
         return error(detail, "Godot could not create the Fluid2D spatial shader");
     }
-    impl_->shader->set_code(String(fluidSpatialSource));
+    impl_->shader->set_code(String(String(fluidSpatialHead) + liberafx::gpu::shaders::fluid2DShading + fluidSpatialStages));
     auto* root = memnew(FluidRenderScopeNode);
     auto rootName = String("LibraFxFluid2DRoot");
     auto suffix = std::uint64_t{2};

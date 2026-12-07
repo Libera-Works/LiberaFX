@@ -24,7 +24,7 @@ internal abstract class ShaderDialect
     public abstract string AtomicAdd(ShaderModule module, ShaderResource resource, string index, string value);
     public abstract string AtomicCompareExchange(ShaderModule module, ShaderResource resource, string index, string compare, string value);
     public abstract string Discard(ShaderStage stage);
-    public abstract IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage);
+    public abstract IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage, ShaderKernel? kernel);
     public abstract string Entry(ShaderKernel kernel);
     public abstract string Varyings(ShaderPass pass);
     public abstract string RasterEntry(ShaderPass pass, ShaderStage stage);
@@ -168,7 +168,7 @@ internal static class ModuleAssembler
         var body = new StringBuilder();
         body.Append(head);
         var bindings = options.DeclareResources
-            ? dialect.Declare(module, body, includeWritable: compute, usage)
+            ? dialect.Declare(module, body, includeWritable: compute, usage, module.Kernels.FirstOrDefault(item => item.Name == onlyKernel))
             : [];
         if (raster)
             foreach (var pass in module.Passes.Where(item => onlyPass is null || item == onlyPass))

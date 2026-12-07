@@ -29,7 +29,7 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
     public override string Unroll => "[unroll]";
     public override string Loop => "[loop]";
 
-    public override IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage)
+    public override IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage, ShaderKernel? kernel)
     {
         var bindings = new List<ShaderBinding>();
         foreach (var resource in module.Resources)
@@ -88,7 +88,9 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
 /// <summary>
 /// GLSL 4.50 for Godot's RenderingDevice (compute) and, with Material set, the
 /// Godot shading language (gdshader). Resources bind by number in declaration
-/// order (samplers are combined with their textures); constants are push constants.
+/// order (samplers are combined with their textures). Constants are push constants
+/// (std430) when they fit Vulkan's guaranteed 128 bytes, else a std140 uniform
+/// buffer "Parameters" at the binding after the resources.
 /// </summary>
 internal sealed class GlslDialect(bool material) : ShaderDialect
 {
@@ -151,7 +153,37 @@ bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 """;
 
-    public override IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage)
+    public const int PushConstantLimit = 128;
+
+    /// <summary>Size of the constants as a std430 block; arrays of non-vec4 types are rejected (std140 would pad them).</summary>
+    public static int ConstantBlockSize(ShaderModule module)
+    {
+        var offset = 0;
+        var largest = 4;
+        foreach (var constant in module.Constants)
+        {
+            var (size, align) = constant.Type switch
+            {
+                "float" or "int" or "uint" => (4, 4),
+                "float2" or "int2" or "uint2" => (8, 8),
+                "float3" or "int3" or "uint3" => (12, 16),
+                "float4" or "int4" or "uint4" => (16, 16),
+                "float4x4" => (64, 16),
+                _ => throw new InvalidDataException($"Shader module '{module.Id}': constant type '{constant.Type}' has no GLSL layout.")
+            };
+            if (constant.ArrayLength > 0)
+            {
+                if (align != 16 || size % 16 != 0)
+                    throw new InvalidDataException($"Shader module '{module.Id}': array constant '{constant.Name}' must be float4/int4/uint4/float4x4.");
+                size *= constant.ArrayLength;
+            }
+            offset = (offset + align - 1) / align * align + size;
+            largest = Math.Max(largest, align);
+        }
+        return (offset + largest - 1) / largest * largest;
+    }
+
+    public override IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage, ShaderKernel? kernel)
     {
         var bindings = new List<ShaderBinding>();
         var slot = 0;
@@ -174,7 +206,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
                 ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer =>
                     $"layout(set=0,binding={slot},std430) {access}buffer {resource.Name}Block {{ {MapLanguage(resource.Type!)} {engine}[]; }};",
                 ShaderResourceKind.Texture2D => $"layout(set=0,binding={slot}) uniform sampler2D {engine};",
-                _ => $"layout(set=0,binding={slot},{resource.Format}) uniform {access}image2D {engine};"
+                _ => $"layout(set=0,binding={slot},{kernel?.FormatOf(resource) ?? resource.Format}) uniform {access}image2D {engine};"
             }).Append('\n');
             bindings.Add(new(resource.Name, engine, slot++));
         }
@@ -190,7 +222,11 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
             }
             else
             {
-                output.Append("layout(push_constant,std430) uniform Parameters\n{\n");
+                var uniformBuffer = ConstantBlockSize(module) > PushConstantLimit;
+                output.Append(uniformBuffer
+                    ? $"layout(set=0,binding={slot},std140) uniform Parameters\n{{\n"
+                    : "layout(push_constant,std430) uniform Parameters\n{\n");
+                if (uniformBuffer) bindings.Add(new("Parameters", "Parameters", slot));
                 foreach (var constant in module.Constants)
                 {
                     output.Append($"    {MapLanguage(constant.Type)} {constant.Name}{(constant.ArrayLength > 0 ? $"[{constant.ArrayLength}]" : "")};\n");

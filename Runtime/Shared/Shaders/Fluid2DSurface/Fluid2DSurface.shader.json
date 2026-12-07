@@ -1,0 +1,52 @@
+{
+  // Unreal's Fluid 2D display: a grid of SurfaceCells quads drawn by vertex id (6 per cell),
+  // lifted by the water depth for shallow water, shaded by fluid-2d-shading. Unity and Godot
+  // draw an engine mesh and call fluid-2d-shading from their own display shader.
+  "schemaVersion": 1,
+  "id": "fluid-2d-surface",
+  "version": 1,
+  "prefix": "LibraFluid2DSurface",
+  "source": "Fluid2DSurface.lsl",
+  "resources": [
+    { "name": "Dye", "kind": "texture2D", "sampler": "Linear" },
+    { "name": "Fields", "kind": "texture2D", "sampler": "Linear" },
+    { "name": "Linear", "kind": "sampler" }
+  ],
+  "constants": [
+    // Translated world to clip, and the fluid plane to world (row vectors in Unreal).
+    { "name": "ViewProjection", "type": "float4x4" },
+    { "name": "ModelToWorld", "type": "float4x4" },
+    { "name": "PreViewTranslation", "type": "float3" },
+    { "name": "CameraPosition", "type": "float3" },
+    // Plane size in host units, cells of the drawn grid, simulation cells and domain metres.
+    { "name": "DomainSize", "type": "float2" },
+    { "name": "SurfaceCells", "type": "uint2" },
+    { "name": "Grid", "type": "float2" },
+    { "name": "PhysicalDomain", "type": "float2" },
+    { "name": "Model", "type": "uint" },
+    { "name": "InitialDepth", "type": "float" },
+    { "name": "HeightScale", "type": "float" },
+    { "name": "Ignition", "type": "float" }
+  ],
+  "passes": [
+    {
+      "name": "Surface",
+      "varyings": [
+        { "name": "uv", "type": "float2" },
+        { "name": "world", "type": "float3" },
+        { "name": "normal", "type": "float3" }
+      ],
+      "state": { "blend": "premultiplied", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    }
+  ],
+  "profiles": {
+    "raster": {
+      "backends": {
+        "unreal": { "before": "snippets/unreal-shading.ush" }
+      },
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LibraFluid2DSurface.usf" }
+      }
+    }
+  }
+}

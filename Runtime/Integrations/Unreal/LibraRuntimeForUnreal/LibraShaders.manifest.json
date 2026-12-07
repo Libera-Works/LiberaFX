@@ -5,6 +5,169 @@
   "backend": "unreal",
   "shaders": [
     {
+      "module": "fluid-2d-shading",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Shaders/Private/LibraFluid2DShading.ush",
+      "bindings": []
+    },
+    {
+      "module": "fluid-2d-surface",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Shaders/Private/LibraFluid2DSurface.usf",
+      "bindings": [
+        {
+          "name": "Dye",
+          "engineName": "LibraFluid2DSurfaceDye",
+          "slot": -1
+        },
+        {
+          "name": "Fields",
+          "engineName": "LibraFluid2DSurfaceFields",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "LibraFluid2DSurfaceLinear",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "LibraFluid2DSurfaceViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "ModelToWorld",
+          "engineName": "LibraFluid2DSurfaceModelToWorld",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "LibraFluid2DSurfacePreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "CameraPosition",
+          "engineName": "LibraFluid2DSurfaceCameraPosition",
+          "slot": -1
+        },
+        {
+          "name": "DomainSize",
+          "engineName": "LibraFluid2DSurfaceDomainSize",
+          "slot": -1
+        },
+        {
+          "name": "SurfaceCells",
+          "engineName": "LibraFluid2DSurfaceSurfaceCells",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LibraFluid2DSurfaceGrid",
+          "slot": -1
+        },
+        {
+          "name": "PhysicalDomain",
+          "engineName": "LibraFluid2DSurfacePhysicalDomain",
+          "slot": -1
+        },
+        {
+          "name": "Model",
+          "engineName": "LibraFluid2DSurfaceModel",
+          "slot": -1
+        },
+        {
+          "name": "InitialDepth",
+          "engineName": "LibraFluid2DSurfaceInitialDepth",
+          "slot": -1
+        },
+        {
+          "name": "HeightScale",
+          "engineName": "LibraFluid2DSurfaceHeightScale",
+          "slot": -1
+        },
+        {
+          "name": "Ignition",
+          "engineName": "LibraFluid2DSurfaceIgnition",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fluid-2d",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LibraFluid2D.usf",
+      "bindings": [
+        {
+          "name": "Read0",
+          "engineName": "LibraFluidRead0",
+          "slot": -1
+        },
+        {
+          "name": "Read1",
+          "engineName": "LibraFluidRead1",
+          "slot": -1
+        },
+        {
+          "name": "Write0",
+          "engineName": "LibraFluidWrite0",
+          "slot": -1
+        },
+        {
+          "name": "Write1",
+          "engineName": "LibraFluidWrite1",
+          "slot": -1
+        },
+        {
+          "name": "Output",
+          "engineName": "LibraFluidOutput",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LibraFluidGrid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "LibraFluidDomain",
+          "slot": -1
+        },
+        {
+          "name": "Source",
+          "engineName": "LibraFluidSource",
+          "slot": -1
+        },
+        {
+          "name": "Force",
+          "engineName": "LibraFluidForce",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "LibraFluidColor",
+          "slot": -1
+        },
+        {
+          "name": "Model",
+          "engineName": "LibraFluidModel",
+          "slot": -1
+        },
+        {
+          "name": "Reaction",
+          "engineName": "LibraFluidReaction",
+          "slot": -1
+        },
+        {
+          "name": "ForceNodes",
+          "engineName": "LibraFluidForceNodes",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fluid-3d-volume",
       "moduleVersion": 1,
       "profile": "raster",

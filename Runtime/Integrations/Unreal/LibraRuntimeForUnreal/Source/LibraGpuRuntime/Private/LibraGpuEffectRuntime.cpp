@@ -333,38 +333,44 @@ LIBRA_DECLARE_FLUID_SHADER(FLibraFluidRenderColorCS)
 #undef LIBRA_DECLARE_FLUID_SHADER
 #undef LIBRA_FLUID_PARAMETERS
 
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidClearCS, "/LibraGpu/Private/LibraFluid2D.usf", "LibraFluidClear", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidAdvectVelocityCS, "/LibraGpu/Private/LibraFluid2D.usf", "LibraFluidAdvectVelocity", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidApplyForcesCS, "/LibraGpu/Private/LibraFluid2D.usf", "LibraFluidApplyForces", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidDivergenceCS, "/LibraGpu/Private/LibraFluid2D.usf", "LibraFluidDivergence", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidJacobiCS, "/LibraGpu/Private/LibraFluid2D.usf", "LibraFluidJacobi", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidProjectVelocityCS, "/LibraGpu/Private/LibraFluid2D.usf", "LibraFluidProjectVelocity", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidAdvectDyeCS, "/LibraGpu/Private/LibraFluid2D.usf", "LibraFluidAdvectDye", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidPublishCS, "/LibraGpu/Private/LibraFluid2D.usf", "LibraFluidPublish", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidRenderDyeCS, "/LibraGpu/Private/LibraFluid2D.usf", "LibraFluidRenderDye", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidInitializeWaterCS, "/LibraGpu/Private/LibraFluid2D.usf", "LibraFluidInitializeWater", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidShallowWaterCS, "/LibraGpu/Private/LibraFluid2D.usf", "LibraFluidShallowWater", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidRenderFieldsCS, "/LibraGpu/Private/LibraFluid2D.usf", "LibraFluidRenderFields", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidRenderColorCS, "/LibraGpu/Private/LibraFluid2D.usf", "LibraFluidRenderColor", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidClearCS, "/LibraGpu/Private/LibraFluid2D.usf", "Clear", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidAdvectVelocityCS, "/LibraGpu/Private/LibraFluid2D.usf", "AdvectVelocity", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidApplyForcesCS, "/LibraGpu/Private/LibraFluid2D.usf", "ApplyForces", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidDivergenceCS, "/LibraGpu/Private/LibraFluid2D.usf", "Divergence", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidJacobiCS, "/LibraGpu/Private/LibraFluid2D.usf", "Jacobi", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidProjectVelocityCS, "/LibraGpu/Private/LibraFluid2D.usf", "ProjectVelocity", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidAdvectDyeCS, "/LibraGpu/Private/LibraFluid2D.usf", "AdvectDye", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidPublishCS, "/LibraGpu/Private/LibraFluid2D.usf", "Publish", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidRenderDyeCS, "/LibraGpu/Private/LibraFluid2D.usf", "RenderDye", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidInitializeWaterCS, "/LibraGpu/Private/LibraFluid2D.usf", "InitializeWater", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidShallowWaterCS, "/LibraGpu/Private/LibraFluid2D.usf", "ShallowWater", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidRenderFieldsCS, "/LibraGpu/Private/LibraFluid2D.usf", "RenderFields", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidRenderColorCS, "/LibraGpu/Private/LibraFluid2D.usf", "RenderColor", SF_Compute);
+
+// One parameter struct for both stages, named as in the shader SDK module fluid-2d-surface.
+BEGIN_SHADER_PARAMETER_STRUCT(FLibraFluidSurfaceShaderParameters, )
+    SHADER_PARAMETER_RDG_TEXTURE(Texture2D, LibraFluid2DSurfaceDye)
+    SHADER_PARAMETER_RDG_TEXTURE(Texture2D, LibraFluid2DSurfaceFields)
+    SHADER_PARAMETER_SAMPLER(SamplerState, LibraFluid2DSurfaceLinear)
+    SHADER_PARAMETER(FMatrix44f, LibraFluid2DSurfaceViewProjection)
+    SHADER_PARAMETER(FMatrix44f, LibraFluid2DSurfaceModelToWorld)
+    SHADER_PARAMETER(FVector3f, LibraFluid2DSurfacePreViewTranslation)
+    SHADER_PARAMETER(FVector3f, LibraFluid2DSurfaceCameraPosition)
+    SHADER_PARAMETER(FVector2f, LibraFluid2DSurfaceDomainSize)
+    SHADER_PARAMETER(FUintVector2, LibraFluid2DSurfaceSurfaceCells)
+    SHADER_PARAMETER(FVector2f, LibraFluid2DSurfaceGrid)
+    SHADER_PARAMETER(FVector2f, LibraFluid2DSurfacePhysicalDomain)
+    SHADER_PARAMETER(uint32, LibraFluid2DSurfaceModel)
+    SHADER_PARAMETER(float, LibraFluid2DSurfaceInitialDepth)
+    SHADER_PARAMETER(float, LibraFluid2DSurfaceHeightScale)
+    SHADER_PARAMETER(float, LibraFluid2DSurfaceIgnition)
+END_SHADER_PARAMETER_STRUCT()
 
 class FLibraFluidPlaneVS final : public FGlobalShader
 {
     DECLARE_GLOBAL_SHADER(FLibraFluidPlaneVS);
     SHADER_USE_PARAMETER_STRUCT(FLibraFluidPlaneVS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER(FMatrix44f, ViewProjection)
-        SHADER_PARAMETER(FMatrix44f, ModelToWorld)
-        SHADER_PARAMETER(FVector3f, PreViewTranslation)
-        SHADER_PARAMETER(FVector2f, DomainSize)
-        SHADER_PARAMETER_RDG_TEXTURE(Texture2D, VertexFieldOutput)
-        SHADER_PARAMETER_SAMPLER(SamplerState, VertexFluidSampler)
-        SHADER_PARAMETER(uint32, VSModel)
-        SHADER_PARAMETER(FIntPoint, SurfaceCells)
-        SHADER_PARAMETER(FVector2f, VSGrid)
-        SHADER_PARAMETER(FVector2f, PhysicalDomain)
-        SHADER_PARAMETER(float, VSInitialDepth)
-        SHADER_PARAMETER(float, VSHeightScale)
-    END_SHADER_PARAMETER_STRUCT()
+    using FParameters = FLibraFluidSurfaceShaderParameters;
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
         return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
@@ -375,27 +381,19 @@ class FLibraFluidPlanePS final : public FGlobalShader
 {
     DECLARE_GLOBAL_SHADER(FLibraFluidPlanePS);
     SHADER_USE_PARAMETER_STRUCT(FLibraFluidPlanePS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_TEXTURE(Texture2D, FluidOutput)
-        SHADER_PARAMETER_SAMPLER(SamplerState, FluidSampler)
-        SHADER_PARAMETER_RDG_TEXTURE(Texture2D, PixelFieldOutput)
-        SHADER_PARAMETER(uint32, PSModel)
-        SHADER_PARAMETER(float, PSIgnitionTemperature)
-        SHADER_PARAMETER(FVector3f, TranslatedCameraPosition)
-        RENDER_TARGET_BINDING_SLOTS()
-    END_SHADER_PARAMETER_STRUCT()
+    using FParameters = FLibraFluidSurfaceShaderParameters;
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
         return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
     }
 };
 
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidPlaneVS, "/LibraGpu/Private/LibraFluid2DDisplay.usf", "MainVS", SF_Vertex);
-IMPLEMENT_GLOBAL_SHADER(FLibraFluidPlanePS, "/LibraGpu/Private/LibraFluid2DDisplay.usf", "MainPS", SF_Pixel);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidPlaneVS, "/LibraGpu/Private/LibraFluid2DSurface.usf", "SurfaceVS", SF_Vertex);
+IMPLEMENT_GLOBAL_SHADER(FLibraFluidPlanePS, "/LibraGpu/Private/LibraFluid2DSurface.usf", "SurfacePS", SF_Pixel);
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLibraFluidPlanePassParameters, )
-    SHADER_PARAMETER_STRUCT_INCLUDE(FLibraFluidPlaneVS::FParameters, VS)
-    SHADER_PARAMETER_STRUCT_INCLUDE(FLibraFluidPlanePS::FParameters, PS)
+    SHADER_PARAMETER_STRUCT_INCLUDE(FLibraFluidSurfaceShaderParameters, Shader)
+    RENDER_TARGET_BINDING_SLOTS()
 END_SHADER_PARAMETER_STRUCT()
 
 class FLibraGpuBillboardVS : public FGlobalShader
@@ -766,14 +764,13 @@ static void AddLibraFluidPlaneRasterPass(FRDGBuilder& graph,
     const FLibraFluidSurfaceParameters* surface = nullptr)
 {
     const auto settings = surface ? *surface : FLibraFluidSurfaceParameters{};
-    parameters->VS.VertexFieldOutput = settings.Fields ? settings.Fields : parameters->PS.FluidOutput;
-    parameters->VS.VertexFluidSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
-    parameters->VS.VSModel = settings.Model; parameters->VS.SurfaceCells = settings.Cells;
-    parameters->VS.VSGrid = settings.Grid; parameters->VS.PhysicalDomain = settings.Domain;
-    parameters->VS.VSInitialDepth = settings.InitialDepth; parameters->VS.VSHeightScale = settings.HeightScale;
-    parameters->PS.PixelFieldOutput = settings.Fields ? settings.Fields : parameters->PS.FluidOutput;
-    parameters->PS.PSModel = settings.Model; parameters->PS.PSIgnitionTemperature = settings.IgnitionTemperature;
-    parameters->PS.TranslatedCameraPosition = settings.Camera;
+    parameters->Shader.LibraFluid2DSurfaceFields = settings.Fields ? settings.Fields : parameters->Shader.LibraFluid2DSurfaceDye;
+    parameters->Shader.LibraFluid2DSurfaceLinear = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+    parameters->Shader.LibraFluid2DSurfaceModel = settings.Model; parameters->Shader.LibraFluid2DSurfaceSurfaceCells = FUintVector2(settings.Cells.X, settings.Cells.Y);
+    parameters->Shader.LibraFluid2DSurfaceGrid = settings.Grid; parameters->Shader.LibraFluid2DSurfacePhysicalDomain = settings.Domain;
+    parameters->Shader.LibraFluid2DSurfaceInitialDepth = settings.InitialDepth; parameters->Shader.LibraFluid2DSurfaceHeightScale = settings.HeightScale;
+    parameters->Shader.LibraFluid2DSurfaceIgnition = settings.IgnitionTemperature;
+    parameters->Shader.LibraFluid2DSurfaceCameraPosition = settings.Camera;
     const auto triangles = static_cast<uint32>(settings.Cells.X * settings.Cells.Y * 2);
     auto shaderMap = GetGlobalShaderMap(featureLevel);
     TShaderMapRef<FLibraFluidPlaneVS> vertexShader(shaderMap);
@@ -794,8 +791,8 @@ static void AddLibraFluidPlaneRasterPass(FRDGBuilder& graph,
             pipeline.PrimitiveType = PT_TriangleList;
             SetGraphicsPipelineState(commandList, pipeline, 0);
             commandList.SetViewport(rect.Min.X, rect.Min.Y, 0, rect.Max.X, rect.Max.Y, 1);
-            SetShaderParameters(commandList, vertexShader, vertexShader.GetVertexShader(), parameters->VS);
-            SetShaderParameters(commandList, pixelShader, pixelShader.GetPixelShader(), parameters->PS);
+            SetShaderParameters(commandList, vertexShader, vertexShader.GetVertexShader(), parameters->Shader);
+            SetShaderParameters(commandList, pixelShader, pixelShader.GetPixelShader(), parameters->Shader);
             commandList.SetStreamSource(0, nullptr, 0);
             commandList.DrawPrimitive(0, triangles, 1);
         });
@@ -2059,14 +2056,14 @@ public:
         if (State->bFluid2D && State->bFluidVisible && State->FluidOutput)
         {
             auto parameters = graph.AllocParameters<FLibraFluidPlanePassParameters>();
-            parameters->VS.ViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix());
-            parameters->VS.ModelToWorld = State->FluidLocalToWorld;
-            parameters->VS.PreViewTranslation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
-            parameters->VS.DomainSize = FVector2f(State->FluidSettings.domainWidth * State->FluidSizeScale,
+            parameters->Shader.LibraFluid2DSurfaceViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix());
+            parameters->Shader.LibraFluid2DSurfaceModelToWorld = State->FluidLocalToWorld;
+            parameters->Shader.LibraFluid2DSurfacePreViewTranslation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
+            parameters->Shader.LibraFluid2DSurfaceDomainSize = FVector2f(State->FluidSettings.domainWidth * State->FluidSizeScale,
                 State->FluidSettings.domainHeight * State->FluidSizeScale);
-            parameters->PS.FluidOutput = graph.RegisterExternalTexture(State->FluidOutput.GetReference());
-            parameters->PS.FluidSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
-            parameters->PS.RenderTargets[0] = FRenderTargetBinding(output.Texture, ERenderTargetLoadAction::ELoad);
+            parameters->Shader.LibraFluid2DSurfaceDye = graph.RegisterExternalTexture(State->FluidOutput.GetReference());
+            parameters->Shader.LibraFluid2DSurfaceLinear = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+            parameters->RenderTargets[0] = FRenderTargetBinding(output.Texture, ERenderTargetLoadAction::ELoad);
             auto surface = FLibraFluidSurfaceParameters{};
             surface.Model = State->FluidSettings.model;
             if (surface.Model == 2) surface.Cells = FIntPoint(FMath::Min(State->FluidSettings.width - 1, 128u), FMath::Min(State->FluidSettings.height - 1, 128u));
@@ -4673,16 +4670,16 @@ static bool RenderFluidPlaneProof(const TSharedPtr<FLibraGpuState, ESPMode::Thre
             if (state->bFluidVisible && state->FluidOutput)
             {
                 auto draw = graph.AllocParameters<FLibraFluidPlanePassParameters>();
-                draw->VS.ViewProjection = FMatrix44f::Identity;
-                draw->VS.ViewProjection.M[0][0] = 0.01f;
-                draw->VS.ViewProjection.M[1][1] = 0.01f;
-                draw->VS.ModelToWorld = state->FluidLocalToWorld;
-                draw->VS.PreViewTranslation = FVector3f::ZeroVector;
-                draw->VS.DomainSize = FVector2f(state->FluidSettings.domainWidth * state->FluidSizeScale,
+                draw->Shader.LibraFluid2DSurfaceViewProjection = FMatrix44f::Identity;
+                draw->Shader.LibraFluid2DSurfaceViewProjection.M[0][0] = 0.01f;
+                draw->Shader.LibraFluid2DSurfaceViewProjection.M[1][1] = 0.01f;
+                draw->Shader.LibraFluid2DSurfaceModelToWorld = state->FluidLocalToWorld;
+                draw->Shader.LibraFluid2DSurfacePreViewTranslation = FVector3f::ZeroVector;
+                draw->Shader.LibraFluid2DSurfaceDomainSize = FVector2f(state->FluidSettings.domainWidth * state->FluidSizeScale,
                     state->FluidSettings.domainHeight * state->FluidSizeScale);
-                draw->PS.FluidOutput = graph.RegisterExternalTexture(state->FluidOutput.GetReference());
-                draw->PS.FluidSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
-                draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
+                draw->Shader.LibraFluid2DSurfaceDye = graph.RegisterExternalTexture(state->FluidOutput.GetReference());
+                draw->Shader.LibraFluid2DSurfaceLinear = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+                draw->RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
                 AddLibraFluidPlaneRasterPass(graph, draw, FIntRect(0, 0, 32, 32),
                     GMaxRHIFeatureLevel, TEXT("LibraGpu.FluidPlaneProof"));
             }

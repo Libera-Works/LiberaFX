@@ -1,0 +1,19 @@
+{
+  // How a Fluid 2D surface looks (docs/design/fluid-2d.md): smoke as its dye, combustion as
+  // smoke plus fire, water with fresnel, foam and a highlight. Every engine's display shader
+  // calls these functions; only the vertex path (engine mesh or vertex id) is engine code.
+  "schemaVersion": 1,
+  "id": "fluid-2d-shading",
+  "version": 1,
+  "prefix": "LibraFluid2DShading",
+  "source": "Fluid2DShading.lsl",
+  "profiles": {
+    "material": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LibraFluid2DShading.ush", "guard": "LIBRA_FLUID_2D_SHADING_INCLUDED" },
+        "unity": { "path": "Runtime/Resources/LibraFluid2DShading.hlsl", "guard": "LIBRA_FLUID_2D_SHADING_INCLUDED" },
+        "godot": { "path": "src/Fluid2D/LibraFluid2DShading.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid2DShading" }
+      }
+    }
+  }
+}

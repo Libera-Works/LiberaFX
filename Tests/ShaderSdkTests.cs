@@ -40,6 +40,15 @@ internal static class ShaderSdkTests
             if (shader.Backend.Id == "godot")
                 Require(!Regex.IsMatch(shader.Output.Content, @"\b(float[234]|int[234]|uint[234]|lerp|frac)\b|\[unroll\]|\[loop\]"), $"{name} is GLSL, not HLSL.");
         }
+        // Fluid 2D: 512 bytes of constants exceed the push-constant limit, so Godot reads a uniform buffer after the resources;
+        // RenderFields overrides the image format of Output.
+        var fluid = shaders.Single(item => item.Backend.Id == "godot" && item.Module.Id == "fluid-2d");
+        Require(fluid.Output.Bindings.Where(item => item.Slot >= 0).Select(item => (item.Name, item.Slot)).SequenceEqual(
+            [("Read0", 0), ("Read1", 1), ("Write0", 2), ("Write1", 3), ("Output", 4), ("Parameters", 5)]) &&
+            fluid.Output.Content.Contains("layout(set=0,binding=5,std140) uniform Parameters", StringComparison.Ordinal) &&
+            Regex.IsMatch(fluid.Output.Content, @"fluid2DRenderFields = R""LFX\((?:(?!LFX"").)*binding=4,rgba32f", RegexOptions.Singleline) &&
+            Regex.IsMatch(fluid.Output.Content, @"fluid2DRenderDye = R""LFX\((?:(?!LFX"").)*binding=4,rgba16f", RegexOptions.Singleline),
+            "Godot Fluid 2D binds its constants as a uniform buffer and RenderFields writes rgba32f.");
         var godotCompute = shaders.Single(item => item.Backend.Id == "godot" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");
         Require(godotCompute.Output.Bindings.Where(item => item.Slot >= 0).Select(item => (item.Name, item.Slot)).SequenceEqual(
             [("Operations", 0), ("Output", 1), ("Texture0", 2), ("Texture1", 3), ("Texture2", 4), ("Texture3", 5)]),
@@ -114,9 +123,15 @@ internal static class ShaderSdkTests
                     var name = $"{shader.Module.Id}-{symbol}";
                     if (shader.Profile == ShaderProfiles.Material)
                     {
-                        File.WriteAllText(Path.Combine(sources, name + ".gdshader"), "shader_type spatial;\nrender_mode unshaded;\n" + code +
-                            "\nvoid fragment()\n{\n    ParticleMaterialValues p;\n    p.index=0.0; p.standard=vec4(0.0); p.color=vec4(1.0); p.custom0=vec4(0.0);\n" +
-                            "    p.custom1=vec4(0.0); p.custom2=vec4(0.0); p.custom3=vec4(0.0);\n    vec4 c=EvaluatePixel(UV,p);\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n");
+                        // Each material library is compiled with stage functions that call it, as its engine glue does.
+                        var stages = shader.Module.Id switch
+                        {
+                            "fluid-2d-shading" => "\nvoid vertex()\n{\n    vec2 s=LibraFluid2DSlope(0.0,1.0,0.0,1.0,vec2(0.01),vec2(1.0));\n    NORMAL=normalize(vec3(-s.x,1.0,-s.y));\n}\n" +
+                                "void fragment()\n{\n    vec4 c=LibraFluid2DShade(vec4(1.0),vec4(0.0),uint(1),0.5,normalize(NORMAL),VIEW,vec3(0.0,1.0,0.0));\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n",
+                            _ => "\nvoid fragment()\n{\n    ParticleMaterialValues p;\n    p.index=0.0; p.standard=vec4(0.0); p.color=vec4(1.0); p.custom0=vec4(0.0);\n" +
+                                "    p.custom1=vec4(0.0); p.custom2=vec4(0.0); p.custom3=vec4(0.0);\n    vec4 c=EvaluatePixel(UV,p);\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n"
+                        };
+                        File.WriteAllText(Path.Combine(sources, name + ".gdshader"), "shader_type spatial;\nrender_mode unshaded;\n" + code + stages);
                         expected.Add(name + ".gdshader");
                         continue;
                     }
@@ -281,14 +296,12 @@ ParticleMaterialValues MakeParticle()
             {
                 // Unreal's Platform.ush only exists inside the engine.
                 var text = shader.Output.Content.Replace("#include \"/Engine/Public/Platform.ush\"\n", "", StringComparison.Ordinal);
-                // Fluid 3D reads World Fields through the generated World Field library: inline it.
-                const string worldFieldInclude = "#include \"/LibraGpu/Private/LibraWorldField.ush\"\n";
-                if (shader.Backend.Id == "unreal" && text.Contains(worldFieldInclude, StringComparison.Ordinal))
-                {
-                    var library = shaders.Single(item => item.Backend.Id == "unreal" && item.Module.Id == "world-field").Output.Content
-                        .Replace("#include \"/Engine/Public/Platform.ush\"\n", "", StringComparison.Ordinal);
-                    text = text.Replace(worldFieldInclude, library + "\n", StringComparison.Ordinal);
-                }
+                // Generated Unreal libraries included by other modules (World Field in Fluid 3D, the
+                // Fluid 2D shading in its surface pass): inline them.
+                if (shader.Backend.Id == "unreal")
+                    text = Regex.Replace(text, @"#include ""/LibraGpu/Private/(\w+\.ush)""\n", match =>
+                        shaders.SingleOrDefault(item => item.Backend.Id == "unreal" && item.Output.Path == "Shaders/Private/" + match.Groups[1].Value)?.Output.Content
+                            .Replace("#include \"/Engine/Public/Platform.ush\"\n", "", StringComparison.Ordinal) + "\n" ?? match.Value);
                 var variants = new List<(string Name, string Text, string Entry, string Profile)>();
                 if (shader.Profile == ShaderProfiles.Raster)
                 {
@@ -315,6 +328,12 @@ ParticleMaterialValues MakeParticle()
                     var kernelSource = Regex.Replace(text, @"(?m)^#pragma kernel \w+\n", "");
                     foreach (var kernel in shader.Module.Kernels)
                         variants.Add(($"compute-{kernel.Name}", kernelSource, kernel.Name, "cs_6_0"));
+                }
+                else if (shader.Module.Id == "fluid-2d-shading")
+                {
+                    const string entry = "float4 Main(float3 n : TEXCOORD0) : SV_Target { float2 s = LibraFluid2DSlope(0.0, 1.0, 0.0, 1.0, float2(0.01, 0.01), float2(1.0, 1.0));" +
+                        " return LibraFluid2DShade(float4(1, 1, 1, 1), float4(s, 0, 0), 1u, 0.5, normalize(n), float3(0, 0, 1), float3(0, 1, 0)); }\n";
+                    variants.Add(("material", text + entry, "Main", "ps_6_0"));
                 }
                 else if (shader.Backend.Id == "unity")
                 {

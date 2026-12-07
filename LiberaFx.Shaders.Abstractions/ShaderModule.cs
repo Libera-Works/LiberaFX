@@ -13,7 +13,11 @@ public sealed record ShaderResource(string Name, ShaderResourceKind Kind, string
 
 public sealed record ShaderConstant(string Name, string Type, int ArrayLength = 0);
 
-public sealed record ShaderKernel(string Name, int[] Threads);
+/// <summary>A compute entry point. Formats overrides an rwTexture2D's format for this kernel (GLSL images declare it).</summary>
+public sealed record ShaderKernel(string Name, int[] Threads, Dictionary<string, string>? Formats = null)
+{
+    public string FormatOf(ShaderResource resource) => Formats?.GetValueOrDefault(resource.Name) ?? resource.Format!;
+}
 
 /// <summary>A value passed from the vertex to the pixel stage. Integer types are always flat.</summary>
 public sealed record ShaderVarying(string Name, string Type, bool Flat = false)
@@ -149,6 +153,8 @@ public sealed record ShaderModule
         foreach (var kernel in Kernels)
             if (!Identifier(kernel.Name) || kernel.Threads is not [> 0, > 0, > 0])
                 throw new InvalidDataException($"{path}: kernel '{kernel.Name}' needs a name and three positive thread counts.");
+            else if (kernel.Formats?.Keys.FirstOrDefault(name => Resources.SingleOrDefault(item => item.Name == name)?.Kind != ShaderResourceKind.RwTexture2D) is { } unknown)
+                throw new InvalidDataException($"{path}: kernel '{kernel.Name}' sets the format of '{unknown}', which is not an rwTexture2D.");
         foreach (var pass in Passes)
         {
             if (!Identifier(pass.Name) || pass.Varyings.Count == 0)

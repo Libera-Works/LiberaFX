@@ -927,14 +927,9 @@ public static class GpuParticleEditorService
             {
                 throw new GpuValidationException(errors);
             }
-            return format switch
-            {
-                "json" => Fluid2DCompiler.Serialize(fluid),
-                "usf" => Fluid2DShaders.EmitHlsl(ShaderFormat.Usf),
-                "hlsl" => Fluid2DShaders.EmitHlsl(ShaderFormat.HlslInclude),
-                "compute" => Fluid2DShaders.EmitHlsl(ShaderFormat.UnityCompute),
-                _ => throw new ArgumentException("Format must be json, usf, hlsl or compute.")
-            };
+            // The kernels are the shader SDK module Runtime/Shared/Shaders/Fluid2D (fixed, not per effect).
+            return format == "json" ? Fluid2DCompiler.Serialize(fluid)
+                : throw new ArgumentException("A 2D fluid exports its settings as json; its shaders come from the shader SDK module Fluid2D.");
         }
         var compiled = Compile(state);
         return format switch
@@ -968,7 +963,7 @@ public static class GpuParticleEditorService
         {
             throw new GpuValidationException(errors);
         }
-        return state.Fluid2D is { } fluid ? Fluid2DCompiler.Metadata(fluid, shaderFormat)
+        return state.Fluid2D is { } fluid ? Fluid2DCompiler.Metadata(fluid)
             : Compile(state).GetExportMetadata(shaderFormat);
     }
     public static GpuResourcePlan ResourcePlan(GpuEditorState state) => state.ResourcePlanDraft ??

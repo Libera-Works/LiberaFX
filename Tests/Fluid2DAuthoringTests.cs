@@ -110,11 +110,11 @@ internal static class Fluid2DAuthoringTests
             var package = SpawnableGroupPackage.Compile(authored);
             Require(Encoding.UTF8.GetString(package.RootGpuPrograms).Contains("\"fluidPrograms\"", StringComparison.Ordinal),
                 "The whole-effect package must carry the executable fluid scope.");
-            Require(GpuParticleEditorService.Export(vm.State, "compute").Contains("#pragma kernel LibraFluidJacobi", StringComparison.Ordinal) &&
+            Require(ExportRefused(() => GpuParticleEditorService.Export(vm.State, "compute")) &&
                 Fluid2DCompiler.Parse(GpuParticleEditorService.Export(vm.State, "json")).Width == 24,
                 "Source exports must describe the selected simulation, not the dormant particle graph.");
             Require(GpuParticleEditorService.ExportMetadata(vm.State, "compute") is Fluid2DExportMetadata
-                { Kind: "Fluid2D", UniformBufferBytes: 512, RuntimeExecuted: false } &&
+                { Kind: "Fluid2D", ShaderModule: "fluid-2d", UniformBufferBytes: 512, RuntimeExecuted: false } &&
                 ResourceAssignment.Targets(graph.GetNode(node.Id),
                     new EngineAsset("builtin:white", "White", "texture", "Core")).Count == 0,
                 "Fluid source metadata and resource assignment must not expose dormant particle resources.");
@@ -126,11 +126,6 @@ internal static class Fluid2DAuthoringTests
                     compiled.RootElement.GetProperty("metadata").GetProperty("resourcePlan").GetProperty("ownedBytes").GetUInt64() == 24 * 40 * 144 &&
                     compiled.RootElement.GetProperty("metadata").GetProperty("resources").GetArrayLength() == 10,
                     "MCP must return the actual fluid resource plan instead of particle register metadata.");
-            }
-            using (var source = JsonDocument.Parse(Complete(GpuParticleMcpTools.Export(provider, node.Id.ToString(), "compute"))))
-            {
-                Require(source.RootElement.GetProperty("source").GetString()!.Contains("LibraFluidJacobi", StringComparison.Ordinal),
-                    "MCP fluid shader export must preserve the selected mode.");
             }
             using (var bundle = JsonDocument.Parse(Complete(GpuParticleMcpTools.ExportBundle(provider, node.Id.ToString()))))
             {
@@ -674,5 +669,12 @@ internal static class Fluid2DAuthoringTests
         {
             throw new InvalidOperationException(message);
         }
+    }
+
+    // Fluid shaders are the fixed shader SDK module, not a per-effect export.
+    private static bool ExportRefused(Func<string> export)
+    {
+        try { export(); return false; }
+        catch (ArgumentException) { return true; }
     }
 }

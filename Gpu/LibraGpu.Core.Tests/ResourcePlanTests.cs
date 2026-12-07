@@ -140,10 +140,10 @@ internal static partial class Program
                 Check(compiled.Passes[^1].Id == "visualize" && compiled.Transitions.Any(t =>
                     t.Resource == "DyeOutput" && t.Before == GpuResourceAccess.StorageWrite && t.After == GpuResourceAccess.Sample),
                     "Generated output must transition from compute to sampled visualization.");
-                var projection = compiled.Passes.Single(p => p.Operation == "LibraFluidProjectVelocity");
+                var projection = compiled.Passes.Single(p => p.Operation == "ProjectVelocity");
                 Check(projection.Uses.Single(u => u.Binding == "Read1").Resource ==
                     (iterations % 2 == 1 ? "PressureScratch" : "Pressure"), "Resource graph must retain pressure ping-pong parity.");
-                Check(Fluid2DCompiler.Metadata(settings, ShaderFormat.UnityCompute).ResourcePlan?.OwnedBytes == compiled.OwnedBytes,
+                Check(Fluid2DCompiler.Metadata(settings).ResourcePlan?.OwnedBytes == compiled.OwnedBytes,
                     "Actual fluid exports must contain the compiled resource contract.");
             }
         });

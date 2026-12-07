@@ -5,6 +5,91 @@
   "backend": "godot",
   "shaders": [
     {
+      "module": "fluid-2d-shading",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "src/Fluid2D/LibraFluid2DShading.h",
+      "bindings": []
+    },
+    {
+      "module": "fluid-2d",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Fluid2D/LibraFluid2DShaderSource.h",
+      "bindings": [
+        {
+          "name": "Read0",
+          "engineName": "_Read0",
+          "slot": 0
+        },
+        {
+          "name": "Read1",
+          "engineName": "_Read1",
+          "slot": 1
+        },
+        {
+          "name": "Write0",
+          "engineName": "_Write0",
+          "slot": 2
+        },
+        {
+          "name": "Write1",
+          "engineName": "_Write1",
+          "slot": 3
+        },
+        {
+          "name": "Output",
+          "engineName": "_Output",
+          "slot": 4
+        },
+        {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 5
+        },
+        {
+          "name": "Grid",
+          "engineName": "pc.Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "pc.Domain",
+          "slot": -1
+        },
+        {
+          "name": "Source",
+          "engineName": "pc.Source",
+          "slot": -1
+        },
+        {
+          "name": "Force",
+          "engineName": "pc.Force",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "pc.Color",
+          "slot": -1
+        },
+        {
+          "name": "Model",
+          "engineName": "pc.Model",
+          "slot": -1
+        },
+        {
+          "name": "Reaction",
+          "engineName": "pc.Reaction",
+          "slot": -1
+        },
+        {
+          "name": "ForceNodes",
+          "engineName": "pc.ForceNodes",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "procedural",
       "moduleVersion": 1,
       "profile": "compute",

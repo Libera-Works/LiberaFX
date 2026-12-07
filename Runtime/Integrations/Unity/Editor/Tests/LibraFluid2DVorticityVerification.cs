@@ -41,18 +41,18 @@ namespace LiberaFx.Unity.Editor
                 input = new ComputeBuffer(count, 16); dye = new ComputeBuffer(count, 16); output = new ComputeBuffer(count, 16);
                 input.SetData(source); dye.SetData(new Vector4[count]);
                 compute = UnityEngine.Object.Instantiate(LibraFluid2DInstance.ValidateAssets());
-                var kernel = compute.FindKernel("LibraFluidApplyForces");
-                compute.SetBuffer(kernel, "LibraFluidRead0", input);
-                compute.SetBuffer(kernel, "LibraFluidRead1", dye);
-                compute.SetBuffer(kernel, "LibraFluidWrite0", output);
-                compute.SetVector("LibraFluidDomain", new Vector4(settings.domainWidth, settings.domainHeight, 0, 0));
-                compute.SetVector("LibraFluidSource", new Vector4(.5f, .5f, .1f, 0));
-                compute.SetVector("LibraFluidForce", Vector4.zero);
+                var kernel = compute.FindKernel("ApplyForces");
+                compute.SetBuffer(kernel, "_Read0", input);
+                compute.SetBuffer(kernel, "_Read1", dye);
+                compute.SetBuffer(kernel, "_Write0", output);
+                compute.SetVector("_Domain", new Vector4(settings.domainWidth, settings.domainHeight, 0, 0));
+                compute.SetVector("_Source", new Vector4(.5f, .5f, .1f, 0));
+                compute.SetVector("_Force", Vector4.zero);
                 var measured = new Vector4[count];
                 var maximumError = 0f; var maximumEffect = 0f;
                 foreach (var strength in new[] { 0f, settings.vorticity })
                 {
-                    compute.SetVector("LibraFluidGrid", new Vector4(width, height, settings.maximumStep, strength));
+                    compute.SetVector("_Grid", new Vector4(width, height, settings.maximumStep, strength));
                     compute.Dispatch(kernel, (width + 7) / 8, (height + 7) / 8, 1);
                     output.GetData(measured);
                     for (var y = 0; y < height; y++)

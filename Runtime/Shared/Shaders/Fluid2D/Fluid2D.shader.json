@@ -1,0 +1,65 @@
+{
+  // Fluid 2D simulation (docs/design/fluid-2d.md): smoke, side-view water (MAC), shallow
+  // water and combustion on a W x H grid of float4 cells (index x + W * y). The engine runs
+  // the passes of Fluid2DCompiler / makeFluid2DPlan; each pass reads Read0/Read1 and writes
+  // distinct Write0/Write1 buffers, and the Render passes write Output.
+  "schemaVersion": 1,
+  "id": "fluid-2d",
+  "version": 1,
+  "prefix": "LibraFluid",
+  "source": "Fluid2D.lsl",
+  "resources": [
+    { "name": "Read0", "kind": "buffer", "type": "float4" },
+    { "name": "Read1", "kind": "buffer", "type": "float4" },
+    { "name": "Write0", "kind": "rwBuffer", "type": "float4" },
+    { "name": "Write1", "kind": "rwBuffer", "type": "float4" },
+    // RenderDye and RenderColor: rgba16f colour. RenderFields: rgba32f (velocity, density, temperature).
+    { "name": "Output", "kind": "rwTexture2D", "format": "rgba16f" }
+  ],
+  "constants": [
+    // xy cells, z step (seconds), w vorticity confinement.
+    { "name": "Grid", "type": "float4" },
+    // xy domain size (metres), z velocity dissipation, w density dissipation.
+    { "name": "Domain", "type": "float4" },
+    // xy normalized source centre, z radius (metres), w source amount.
+    { "name": "Source", "type": "float4" },
+    // xy source force, z buoyancy, w source enabled.
+    { "name": "Force", "type": "float4" },
+    { "name": "Color", "type": "float4" },
+    // x model (0 smoke, 1 water, 2 shallow water, 3 combustion), y gravity, z initial depth, w maximum speed / source temperature.
+    { "name": "Model", "type": "float4" },
+    // x fuel burn rate, y ignition temperature, z heat yield, w cooling rate.
+    { "name": "Reaction", "type": "float4" },
+    // [0] x node count, y time; then three float4 per authored force node (8 nodes).
+    { "name": "ForceNodes", "type": "float4", "arrayLength": 25 }
+  ],
+  "kernels": [
+    { "name": "Clear", "threads": [8, 8, 1] },
+    { "name": "AdvectVelocity", "threads": [8, 8, 1] },
+    { "name": "ApplyForces", "threads": [8, 8, 1] },
+    { "name": "Divergence", "threads": [8, 8, 1] },
+    { "name": "Jacobi", "threads": [8, 8, 1] },
+    { "name": "ProjectVelocity", "threads": [8, 8, 1] },
+    { "name": "AdvectDye", "threads": [8, 8, 1] },
+    { "name": "Publish", "threads": [8, 8, 1] },
+    { "name": "RenderDye", "threads": [8, 8, 1] },
+    { "name": "InitializeWater", "threads": [8, 8, 1] },
+    { "name": "ShallowWater", "threads": [8, 8, 1] },
+    { "name": "RenderFields", "threads": [8, 8, 1], "formats": { "Output": "rgba32f" } },
+    { "name": "RenderColor", "threads": [8, 8, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      // RenderColor writes rows top-down where the engine's textures start at the top.
+      "inserts": { "colorRow": "snippets/color-row-flipped.lsl" },
+      "backends": {
+        "unity": { "inserts": { "colorRow": "snippets/color-row.lsl" } }
+      },
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LibraFluid2D.usf" },
+        "unity": { "path": "Runtime/Fluid2D/LibraFluid2D.compute" },
+        "godot": { "path": "src/Fluid2D/LibraFluid2DShaderSource.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid2D" }
+      }
+    }
+  }
+}
