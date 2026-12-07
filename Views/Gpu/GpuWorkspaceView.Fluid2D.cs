@@ -25,19 +25,10 @@ public partial class GpuWorkspaceView
         });
     }
 
-    private void BuildFluidFlow()
+    private void BuildFluidSolverSteps(Panel target)
     {
         var settings = Workspace!.State.Fluid2D!;
         var text = LocalizationService.Shared;
-        FlowPanel.Children.Clear();
-        FlowPanel.Children.Add(new TextBlock
-        {
-            Text = text.Get("Fluid.Model." + settings.Model), FontSize = 20, FontWeight = FontWeight.SemiBold
-        });
-        FlowPanel.Children.Add(new TextBlock
-        {
-            Text = text.Get("Fluid.Summary"), TextWrapping = TextWrapping.Wrap, MaxWidth = 640
-        });
         var resources = new StackPanel { Spacing = 5, Name = "FluidResources" };
         resources.Children.Add(new TextBlock { Text = text.Get("Fluid.Resources"), FontWeight = FontWeight.SemiBold });
         foreach (var resource in Fluid2DCompiler.Resources(settings))
@@ -53,7 +44,7 @@ public partial class GpuWorkspaceView
             Text = text.Get("Fluid.ResourceOwnership"), TextWrapping = TextWrapping.Wrap, MaxWidth = 640
         });
         resources.Children.Add(BuildResourcePlanEditor());
-        FlowPanel.Children.Add(FluidCard(resources));
+        target.Children.Add(FluidCard(resources));
         var pressureShown = false;
         foreach (var pass in Fluid2DCompiler.Step(settings))
         {
@@ -62,7 +53,7 @@ public partial class GpuWorkspaceView
                 continue;
             }
             pressureShown |= pass.Pass == Fluid2DPass.Jacobi;
-            FlowPanel.Children.Add(new TextBlock { Text = "↓", HorizontalAlignment = HorizontalAlignment.Center });
+            target.Children.Add(new TextBlock { Text = "↓", HorizontalAlignment = HorizontalAlignment.Center });
             var panel = new StackPanel { Spacing = 5 };
             panel.Children.Add(new TextBlock
             {
@@ -88,9 +79,9 @@ public partial class GpuWorkspaceView
             }
             var card = FluidCard(panel);
             card.Tag = pass.Pass;
-            FlowPanel.Children.Add(card);
+            target.Children.Add(card);
         }
-        FlowPanel.Children.Add(FluidCard(new TextBlock
+        target.Children.Add(FluidCard(new TextBlock
         {
             Text = text.Get("Fluid.Renderer." + settings.Model) + "\n" + text.Get("Fluid.FieldLayout." + settings.Model),
             TextWrapping = TextWrapping.Wrap

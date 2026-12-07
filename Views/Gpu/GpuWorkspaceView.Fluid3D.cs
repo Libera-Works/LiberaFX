@@ -13,16 +13,10 @@ namespace LiberaFx.Views.Gpu;
 // Every edit replaces the whole settings record through "fluid3d-settings".
 public partial class GpuWorkspaceView
 {
-    private void BuildFluid3DFlow()
+    private void BuildFluid3DSolverSteps(Panel target)
     {
         var settings = Workspace!.State.Fluid3D!;
         var text = LocalizationService.Shared;
-        FlowPanel.Children.Clear();
-        FlowPanel.Children.Add(new TextBlock
-        {
-            Text = text.Get("Fluid3D.Model." + settings.Model), FontSize = 20, FontWeight = FontWeight.SemiBold
-        });
-        FlowPanel.Children.Add(new TextBlock { Text = text.Get("Fluid3D.Summary"), TextWrapping = TextWrapping.Wrap, MaxWidth = 640 });
         var resources = new StackPanel { Spacing = 5, Name = "Fluid3DResources" };
         resources.Children.Add(new TextBlock { Text = text.Get("Fluid.Resources"), FontWeight = FontWeight.SemiBold });
         foreach (var resource in Fluid3DCompiler.Resources(settings))
@@ -32,13 +26,13 @@ public partial class GpuWorkspaceView
                     $"{resource.Bytes / 1048576.0:0.0} MiB",
                 TextWrapping = TextWrapping.Wrap
             });
-        FlowPanel.Children.Add(FluidCard(resources));
+        target.Children.Add(FluidCard(resources));
         var pressureShown = false;
         foreach (var pass in Fluid3DCompiler.Step(settings))
         {
             if (pass.Pass == Fluid3DPass.Jacobi && pressureShown) continue;
             pressureShown |= pass.Pass == Fluid3DPass.Jacobi;
-            FlowPanel.Children.Add(new TextBlock { Text = "↓", HorizontalAlignment = HorizontalAlignment.Center });
+            target.Children.Add(new TextBlock { Text = "↓", HorizontalAlignment = HorizontalAlignment.Center });
             var panel = new StackPanel { Spacing = 5 };
             panel.Children.Add(new TextBlock
             {
@@ -56,9 +50,9 @@ public partial class GpuWorkspaceView
             });
             var card = FluidCard(panel);
             card.Tag = pass.Pass;
-            FlowPanel.Children.Add(card);
+            target.Children.Add(card);
         }
-        FlowPanel.Children.Add(FluidCard(new TextBlock
+        target.Children.Add(FluidCard(new TextBlock
         {
             Text = text.Get("Fluid3D.Renderer." + settings.Model) + "\n" + text.Get("Fluid3D.FieldLayout"),
             TextWrapping = TextWrapping.Wrap

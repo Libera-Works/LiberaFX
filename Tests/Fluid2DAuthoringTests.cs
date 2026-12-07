@@ -52,8 +52,9 @@ internal static class Fluid2DAuthoringTests
                 "A Fluid 2D node lists the fields it publishes instead of a particle-mode switch.");
             var vm = view.Workspace!;
             Require(vm.State.Fluid2D is not null && vm.ValidateSources() &&
-                view.GetVisualDescendants().OfType<Border>().Count(card => card.Tag is Fluid2DPass) == 11,
-                "The actual mode action must display the resource-first fixed solver Flow.");
+                view.GetLogicalDescendants().OfType<Border>().Count(card => card.Tag is Fluid2DPass) == 11 &&
+                new[] { "Domain", "Source", "Forces", "Outputs", "Display" }.All(id => view.GetLogicalDescendants().OfType<Border>().Any(card => card.Name == "FluidCard" + id)),
+                "A Fluid node shows the five Fluid Flow cards and keeps the solver steps under Solver steps.");
             Require(Find<TextBlock>("CapacityLabel").Text == LocalizationService.Shared.Get("Fluid.CellCount"),
                 "Fluid mode must label its disabled capacity as grid cells.");
             Find<TextBox>("FluidWidth").Text = "24";

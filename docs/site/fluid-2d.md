@@ -18,7 +18,7 @@ Fluid2D shares the GPU Particle workspace but simulates grid cells rather than i
 
 ## Make a water or fire effect
 
-1. Add a **Fluid 2D** node and open its workspace. A Fluid 2D node always simulates a fluid; GPU particles are a separate **GPU Particle** node.
+1. Add a **Fluid 2D** node and open it. Its **Fluid Flow** screen shows five cards from top to bottom: **Grid and domain**, **Source**, **Forces**, **Outputs (Local Field)** and **Display**. Click a card (or **Show settings**) to jump to its settings in the Inspector. The solver's compute passes and resources are under **Solver steps (advanced)**. A Fluid 2D node always simulates a fluid; GPU particles are a separate **GPU Particle** node.
 2. Select **Simulation model / preset**. Changing model loads that preset's settings and clears its previous force nodes; Undo restores them.
 3. Adjust the grid, domain, source and model settings. Start with a small grid. Source coordinates are normalized; radius and depth use simulation-domain distance units.
 4. Leave **Output plane: Auto / On / Off** at Auto to use the dedicated renderer. For a continuous root effect, disable **End automatically when idle**. A Spawnable template needs a Spawn Signal and an appropriate **Life Time**.
@@ -78,7 +78,7 @@ Pressure iterations apply to smoke, free surface and combustion. Free surface wa
 
 For normal smoke, water and fire adjustments, use the fluid inspector: select a model, toggle the source checkbox and edit grid or velocity numbers. No handwritten JSON is required.
 
-To edit resource structure, expand **Resource declarations / pass plan (source contract)** in Resources / Targets. Use the form controls below to edit the resource contract.
+To edit resource structure, expand **Resource declarations / pass plan (source contract)** under **Solver steps (advanced)** › Resources / Targets. Use the form controls below to edit the resource contract.
 
 1. Expand a resource name. Select its kind, format, lifetime and initialization, then enter width, height and depth. Buffer width is the element count. Use **Add resource** and **Remove** to change the rows.
 2. Expand a pass. Enter its operation and check **Run after these passes** to specify dependencies.

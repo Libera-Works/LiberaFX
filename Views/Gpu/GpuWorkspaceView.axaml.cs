@@ -273,8 +273,7 @@ public partial class GpuWorkspaceView : UserControl
             if (fluid)
             {
                 AddSimulationModeControl(vm);
-                if (vm.State.Fluid3D is not null) BuildFluid3DFlow();
-                else BuildFluidFlow();
+                BuildFluidOverview(vm);
                 AddTopologyDraftNotice(vm);
             }
             else if (vm.Kernel is null)

@@ -31,6 +31,8 @@ internal static class ResourcePlanAuthoringTests
         try
         {
             Pump();
+            Find<Expander>("FluidSolverSteps").IsExpanded = true;
+            Pump();
             Find<Expander>("ResourcePlanEditor").IsExpanded = true;
             Pump();
             Invoke("ApplyResourcePlanForm");
