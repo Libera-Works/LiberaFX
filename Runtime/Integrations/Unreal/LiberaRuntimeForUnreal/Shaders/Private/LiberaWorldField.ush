@@ -259,7 +259,7 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
             {
                 int3 i0 = int3(floor(u));
                 float3 f = u - float3(i0);
-                [unroll] for (uint corner = 0u; corner < 8u; ++corner)
+               for (uint corner = 0u; corner < 8u; ++corner)
                 {
                     int3 c = i0 + int3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
                     float3 w3 = float3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
@@ -305,16 +305,15 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
                 }
                 else
                 {
+                    // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     float3 room = extent - abs(l);
-                    uint face = room.y < room.x ? 1u : 0u;
-                    if (room.z < room[face]) face = 2u;
-                    float3 n = float3(0.0, 0.0, 0.0);
-                    n[face] = l[face] < 0.0 ? -1.0 : 1.0;
-                    float3 s = l;
-                    s[face] = n[face] * extent[face];
+                    float3 pick = room.x <= room.y && room.x <= room.z ? float3(1.0, 0.0, 0.0)
+                        : (room.y <= room.z ? float3(0.0, 1.0, 0.0) : float3(0.0, 0.0, 1.0));
+                    float3 n = pick * float3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
+                    float3 s = l * (float3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
-                    gap = -room[face];
+                    gap = -dot(room, pick);
                 }
             }
             else

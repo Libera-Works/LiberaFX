@@ -16,6 +16,32 @@ namespace LiberaFx.Unity
         public NativeResult result;
         public uint reserved;
     }
+    // World Field glue (world-layers.md §8), host coordinates.
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct ExternalFieldShape
+    {
+        public uint type, reserved; // 0 sphere, 1 capsule, 2 box
+        public fixed double center[3];
+        public fixed double axes[9];
+        public fixed double extent[3];
+        public fixed double velocity[3];
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct FieldQueryResult
+    {
+        public double influence, inside, distance, count;
+        public fixed double direction[3];
+        public fixed double nearest[3];
+        public fixed double force[3];
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct FieldPhysicsEvent
+    {
+        public fixed double position[3];
+        public fixed double direction[3];
+        public double radius, strength;
+        public uint forceMode, impulse; // 0 attract, 1 along direction, 2 vortex
+    }
     internal static unsafe class PreparedNative
     {
 #if UNITY_IOS && !UNITY_EDITOR
@@ -42,6 +68,17 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_effect_world_advance(ulong world, SharedEffectFrame* frames, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_effect_world_release(ulong world);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_effect_world_set_external_shape(ulong world, ulong id, IntPtr* tags, uint tagCount,
+            ref ExternalFieldShape shape, ref CoordinateBasis basis);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_effect_world_remove_external_shape(ulong world, ulong id);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_effect_world_query_fields(ulong world, IntPtr* tags, uint tagCount, uint mode, uint combine,
+            double* position, ref CoordinateBasis basis, out FieldQueryResult result);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_effect_world_physics_events(ulong world, ref CoordinateBasis basis, FieldPhysicsEvent* events,
+            uint capacity, out uint count);
     }
     // Explicit loading-time preparation. Dispose hosts on their creating thread
     // before disposing the pool; Busy does not silently discard its handle.

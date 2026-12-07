@@ -859,7 +859,7 @@ R"LFX(            influence = saturate(1.0 - best / radius);
             {
                 ivec3 i0 = ivec3(floor(u));
                 vec3 f = u - vec3(i0);
-                for (uint corner = 0u; corner < 8u; ++corner)
+               for (uint corner = 0u; corner < 8u; ++corner)
                 {
                     ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
                     vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
@@ -905,16 +905,15 @@ R"LFX(            influence = saturate(1.0 - best / radius);
                 }
                 else
                 {
+                    // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-                    uint face = room.y < room.x ? 1u : 0u;
-                    if (room.z < room[face]) face = 2u;
-                    vec3 n = vec3(0.0, 0.0, 0.0);
-                    n[face] = l[face] < 0.0 ? -1.0 : 1.0;
-                    vec3 s = l;
-                    s[face] = n[face] * extent[face];
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                        : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
+                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
-                    gap = -room[face];
+                    gap = -dot(room, pick);
                 }
             }
             else
@@ -989,14 +988,14 @@ uvec4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
     uvec4 result = uvec4(0u, 0u, 0u, 0u);
     uint base = particle * LiberaGpuCustomCount() + slot - 12u;
    for (uint c = 0u; c < LiberaGpuWidth(type); ++c) result[c] = _CustomData[base + c];
-    if (type == 3u) result.x = result.x != 0u ? 1u : 0u;
+)LFX"
+R"LFX(    if (type == 3u) result.x = result.x != 0u ? 1u : 0u;
     return result;
 }
 
 void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uvec4 bits, uint particle, uint type)
 {
-)LFX"
-R"LFX(    if (slot >= 12u)
+    if (slot >= 12u)
     {
         uint base = particle * LiberaGpuCustomCount() + slot - 12u;
        for (uint c = 0u; c < LiberaGpuWidth(type); ++c)
@@ -1217,10 +1216,10 @@ LiberaSceneHit LiberaGpuSceneDepth(uint aux, vec3 effectPosition)
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
-    vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
-    if (!(center.z > 1e-4)) return hit;
 )LFX"
-R"LFX(    // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
+R"LFX(    vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
+    if (!(center.z > 1e-4)) return hit;
+    // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
     vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
     vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
     vec3 up = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(0.0, texel.y));
