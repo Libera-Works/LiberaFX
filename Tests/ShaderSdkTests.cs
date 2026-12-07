@@ -144,6 +144,11 @@ internal static class ShaderSdkTests
                                 "    VERTEX.xy+=LiberaParticleCorner(VERTEX.xy,vec2(1.0),0.5,true,offset,scale,angle);\n    UV=LiberaParticleSpriteUv(VERTEX.xy,cell);\n}\n",
                             "fluid-2d-shading" => "\nvoid vertex()\n{\n    vec2 s=LiberaFluid2DSlope(0.0,1.0,0.0,1.0,vec2(0.01),vec2(1.0));\n    NORMAL=normalize(vec3(-s.x,1.0,-s.y));\n}\n" +
                                 "void fragment()\n{\n    vec4 c=LiberaFluid2DShade(vec4(1.0),vec4(0.0),uint(1),0.5,normalize(NORMAL),VIEW,vec3(0.0,1.0,0.0));\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n",
+                            // The GPU topology strip geometry (Godot's topology material places the corners in vertex()).
+                            "gpu-topology-strip" => "\nvoid vertex()\n{\n    uint segment; uint plane; uint smoothing; uint end; uint right;\n" +
+                                "    LiberaTopologyStripCorner(uint(VERTEX_ID),uint(1),uint(1),segment,plane,smoothing,end,right);\n    vec3 d;\n" +
+                                "    vec3 p=LiberaTopologyStripCurve(vec3(0.0),vec3(1.0),vec3(2.0),vec3(3.0),0.5,d);\n" +
+                                "    VERTEX=p+LiberaTopologyStripSide(LiberaTopologyStripSafeNormal(d,vec3(1.0,0.0,0.0)),vec3(0.0,1.0,0.0),plane)*float(right);\n}\n",
                             _ => "\nvoid fragment()\n{\n    ParticleMaterialValues p;\n    p.index=0.0; p.standard=vec4(0.0); p.color=vec4(1.0); p.custom0=vec4(0.0);\n" +
                                 "    p.custom1=vec4(0.0); p.custom2=vec4(0.0); p.custom3=vec4(0.0);\n    vec4 c=EvaluatePixel(UV,p);\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n"
                         };

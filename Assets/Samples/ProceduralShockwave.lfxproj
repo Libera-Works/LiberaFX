@@ -164,7 +164,7 @@
               "Name": "Shockwave Procedural Material",
               "X": 0,
               "Y": 500,
-              "PortType": "ProceduralMaterial",
+              "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
               "ChildGraph": null,

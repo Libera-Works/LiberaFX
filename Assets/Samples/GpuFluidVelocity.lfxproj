@@ -5,7 +5,7 @@
   "WarmupFps": 60,
   "Nodes": [
     {
-      "Id": "b0bd5495-7eb3-4157-8e63-1db4279a7d68",
+      "Id": "938f6f4e-46aa-4789-a3f0-2054dc3daddb",
       "Name": "Fluid 2D smoke",
       "Kind": "Fluid2D",
       "X": 0,
@@ -707,7 +707,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "8c82fea0-d1a2-4f44-9cd2-be3bd0a3bb26",
+      "Id": "6cad4a0a-fb2f-45ac-ba51-901d120c8a9e",
       "Name": "Particles following fluid",
       "Kind": "GpuParticle",
       "X": 640,
@@ -793,7 +793,7 @@
                   "outOfBounds": "Zero",
                   "backend": "Gpu",
                   "provider": {
-                    "producerNodeId": "b0bd5495-7eb3-4157-8e63-1db4279a7d68",
+                    "producerNodeId": "938f6f4e-46aa-4789-a3f0-2054dc3daddb",
                     "outputId": "Velocity"
                   }
                 },
@@ -806,7 +806,7 @@
                   "outOfBounds": "Zero",
                   "backend": "Gpu",
                   "provider": {
-                    "producerNodeId": "b0bd5495-7eb3-4157-8e63-1db4279a7d68",
+                    "producerNodeId": "938f6f4e-46aa-4789-a3f0-2054dc3daddb",
                     "outputId": "Density"
                   }
                 }
@@ -1579,7 +1579,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "61d6d018-72d9-439d-9d35-40e077450730",
+      "Id": "b1abafe3-76e4-4618-b8d7-e03fb3a5a28b",
       "Name": "Glow texture",
       "Kind": "ProceduralTexture",
       "X": 0,
@@ -1593,7 +1593,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "d9fa5080-713f-456e-a713-42b524ea1143",
+      "Id": "bd05c982-5bd2-4fe6-8ad3-9d4c025a333d",
       "Name": "Glow material",
       "Kind": "ProceduralMaterial",
       "X": 320,
@@ -1607,7 +1607,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "a89041c1-696b-4960-b0eb-9a509c8757aa",
+      "Id": "daaf0ad9-8616-4155-9b07-d769be87adc2",
       "Name": "Sample guide",
       "Kind": "Comment",
       "X": 960,
@@ -1618,7 +1618,7 @@
         {
           "Id": "text",
           "Type": "string",
-          "Value": "GpuFluidVelocity \u00B7 Fluid 2D fields \u2192 GPU particles\nThe smoke runs first. Particles sample its velocity and density fields: velocity moves them, density makes them glow.\n64 \u00D7 64 cells; 100 particles per second. Preview: 60 FPS, frames 0\u2013600. Fields play on Unreal first.\n\u7C92\u5B50\u304C Fluid 2D \u306E\u901F\u5EA6\u3068\u5BC6\u5EA6\u306E Field \u3092\u8AAD\u307F\u3001\u6D41\u308C\u306B\u4E57\u3063\u3066\u7159\u306E\u6FC3\u3044\u6240\u3067\u660E\u308B\u304F\u306A\u308A\u307E\u3059\u3002"
+          "Value": "GpuFluidVelocity \u00B7 Fluid 2D fields \u2192 GPU particles\nThe smoke runs first. Particles sample its velocity and density fields: velocity moves them, density makes them glow.\n64 \u00D7 64 cells; 100 particles per second. Preview: 60 FPS, frames 0\u2013600. Fields play on Unreal first.\n\u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u304C Fluid 2D \u306E\u901F\u5EA6\u3068\u5BC6\u5EA6\u306E Field \u3092\u8AAD\u307F\u3001\u6D41\u308C\u306B\u4E57\u3063\u3066\u7159\u306E\u6FC3\u3044\u6240\u3067\u660E\u308B\u304F\u306A\u308A\u307E\u3059\u3002"
         },
         {
           "Id": "width",
@@ -1639,26 +1639,26 @@
   ],
   "Connections": [
     {
-      "SourceNodeId": "61d6d018-72d9-439d-9d35-40e077450730",
-      "TargetNodeId": "d9fa5080-713f-456e-a713-42b524ea1143",
+      "SourceNodeId": "b1abafe3-76e4-4618-b8d7-e03fb3a5a28b",
+      "TargetNodeId": "bd05c982-5bd2-4fe6-8ad3-9d4c025a333d",
       "TargetPortId": "texture0",
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "d9fa5080-713f-456e-a713-42b524ea1143",
-      "TargetNodeId": "8c82fea0-d1a2-4f44-9cd2-be3bd0a3bb26",
+      "SourceNodeId": "bd05c982-5bd2-4fe6-8ad3-9d4c025a333d",
+      "TargetNodeId": "6cad4a0a-fb2f-45ac-ba51-901d120c8a9e",
       "TargetPortId": "proceduralMaterial",
       "SourcePortId": "value"
     }
   ],
   "History": {
-    "RootId": "9988658a-49b5-46d8-84fb-95abf81afcfe",
-    "CurrentNodeId": "9988658a-49b5-46d8-84fb-95abf81afcfe",
-    "TimelineRevisionId": "927da6f4-8e80-415d-8563-8e420330060b",
+    "RootId": "1d7051af-7db8-45e4-99df-56d972abdf8f",
+    "CurrentNodeId": "1d7051af-7db8-45e4-99df-56d972abdf8f",
+    "TimelineRevisionId": "c8c489d0-df97-403a-9f19-60b670db51bf",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "9988658a-49b5-46d8-84fb-95abf81afcfe",
+        "Id": "1d7051af-7db8-45e4-99df-56d972abdf8f",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "GpuFluidVelocity",
@@ -1667,7 +1667,7 @@
         "State": {
           "Nodes": [
             {
-              "Id": "b0bd5495-7eb3-4157-8e63-1db4279a7d68",
+              "Id": "938f6f4e-46aa-4789-a3f0-2054dc3daddb",
               "Kind": "Fluid2D",
               "Name": "Fluid 2D smoke",
               "X": 0,
@@ -2372,7 +2372,7 @@
               "KindDomain": "GpuParticle"
             },
             {
-              "Id": "8c82fea0-d1a2-4f44-9cd2-be3bd0a3bb26",
+              "Id": "6cad4a0a-fb2f-45ac-ba51-901d120c8a9e",
               "Kind": "GpuParticle",
               "Name": "Particles following fluid",
               "X": 640,
@@ -2460,7 +2460,7 @@
                           "outOfBounds": "Zero",
                           "backend": "Gpu",
                           "provider": {
-                            "producerNodeId": "b0bd5495-7eb3-4157-8e63-1db4279a7d68",
+                            "producerNodeId": "938f6f4e-46aa-4789-a3f0-2054dc3daddb",
                             "outputId": "Velocity"
                           }
                         },
@@ -2473,7 +2473,7 @@
                           "outOfBounds": "Zero",
                           "backend": "Gpu",
                           "provider": {
-                            "producerNodeId": "b0bd5495-7eb3-4157-8e63-1db4279a7d68",
+                            "producerNodeId": "938f6f4e-46aa-4789-a3f0-2054dc3daddb",
                             "outputId": "Density"
                           }
                         }
@@ -3247,7 +3247,7 @@
               "KindDomain": "GpuParticle"
             },
             {
-              "Id": "61d6d018-72d9-439d-9d35-40e077450730",
+              "Id": "b1abafe3-76e4-4618-b8d7-e03fb3a5a28b",
               "Kind": "ProceduralTexture",
               "Name": "Glow texture",
               "X": 0,
@@ -3264,7 +3264,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "d9fa5080-713f-456e-a713-42b524ea1143",
+              "Id": "bd05c982-5bd2-4fe6-8ad3-9d4c025a333d",
               "Kind": "ProceduralMaterial",
               "Name": "Glow material",
               "X": 320,
@@ -3281,7 +3281,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "a89041c1-696b-4960-b0eb-9a509c8757aa",
+              "Id": "daaf0ad9-8616-4155-9b07-d769be87adc2",
               "Kind": "Comment",
               "Name": "Sample guide",
               "X": 960,
@@ -3294,7 +3294,7 @@
                 {
                   "Id": "text",
                   "Type": "string",
-                  "Value": "GpuFluidVelocity \u00B7 Fluid 2D fields \u2192 GPU particles\nThe smoke runs first. Particles sample its velocity and density fields: velocity moves them, density makes them glow.\n64 \u00D7 64 cells; 100 particles per second. Preview: 60 FPS, frames 0\u2013600. Fields play on Unreal first.\n\u7C92\u5B50\u304C Fluid 2D \u306E\u901F\u5EA6\u3068\u5BC6\u5EA6\u306E Field \u3092\u8AAD\u307F\u3001\u6D41\u308C\u306B\u4E57\u3063\u3066\u7159\u306E\u6FC3\u3044\u6240\u3067\u660E\u308B\u304F\u306A\u308A\u307E\u3059\u3002"
+                  "Value": "GpuFluidVelocity \u00B7 Fluid 2D fields \u2192 GPU particles\nThe smoke runs first. Particles sample its velocity and density fields: velocity moves them, density makes them glow.\n64 \u00D7 64 cells; 100 particles per second. Preview: 60 FPS, frames 0\u2013600. Fields play on Unreal first.\n\u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u304C Fluid 2D \u306E\u901F\u5EA6\u3068\u5BC6\u5EA6\u306E Field \u3092\u8AAD\u307F\u3001\u6D41\u308C\u306B\u4E57\u3063\u3066\u7159\u306E\u6FC3\u3044\u6240\u3067\u660E\u308B\u304F\u306A\u308A\u307E\u3059\u3002"
                 },
                 {
                   "Id": "width",
@@ -3316,14 +3316,14 @@
           ],
           "Connections": [
             {
-              "SourceNodeId": "61d6d018-72d9-439d-9d35-40e077450730",
-              "TargetNodeId": "d9fa5080-713f-456e-a713-42b524ea1143",
+              "SourceNodeId": "b1abafe3-76e4-4618-b8d7-e03fb3a5a28b",
+              "TargetNodeId": "bd05c982-5bd2-4fe6-8ad3-9d4c025a333d",
               "TargetPortId": "texture0",
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "d9fa5080-713f-456e-a713-42b524ea1143",
-              "TargetNodeId": "8c82fea0-d1a2-4f44-9cd2-be3bd0a3bb26",
+              "SourceNodeId": "bd05c982-5bd2-4fe6-8ad3-9d4c025a333d",
+              "TargetNodeId": "6cad4a0a-fb2f-45ac-ba51-901d120c8a9e",
               "TargetPortId": "proceduralMaterial",
               "SourcePortId": "value"
             }

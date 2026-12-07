@@ -19,6 +19,8 @@
     <Compile Include="..\..\Services\Gpu\GpuRenderGraph.cs" Link="Services\GpuRenderGraph.cs" />
     <Compile Include="..\..\Services\Compilation\CpuEmitterMatrixLowering.cs" Link="Services\CpuEmitterMatrixLowering.cs" />
     <Compile Include="..\..\Services\Compilation\TimeOutputLowering.cs" Link="Services\TimeOutputLowering.cs" />
+    <Compile Include="..\..\Services\Compilation\FlowMapFieldLowering.cs" Link="Services\FlowMapFieldLowering.cs" />
+    <Compile Include="..\..\Models\Graph\FlowMapFieldSchema.cs" Link="Models\FlowMapFieldSchema.cs" />
     <Compile Include="..\..\Models\Graph\BuiltInAssets.cs" Link="Models\BuiltInAssets.cs" />
     <Compile Include="..\..\Models\Graph\ParticleMaterialBindings.cs" Link="Models\ParticleMaterialBindings.cs" />
     <Compile Include="..\..\Services\Compilation\ParticleMaterialCompilation.cs" Link="Services\ParticleMaterialCompilation.cs" />

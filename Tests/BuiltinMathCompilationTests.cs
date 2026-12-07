@@ -11,15 +11,15 @@ public static class BuiltinMathCompilationTests
     {
         var math = GraphNodeDefinition.All.Where(item =>
             item.TypeId.ToString("D").StartsWith("74305ac1-91b2-4c33-8d44-", StringComparison.Ordinal)).ToArray();
-        Require(math.Length == 57, "All native math definitions must load.");
+        Require(math.Length == 58, "All 58 native math definitions (Ease included) must load.");
         var typeId = new byte[16];
         foreach (var definition in math)
         {
             var program = VfxProgram.Compile(new GraphSnapshot([Node(definition)], []));
             var instruction = program.CustomInstructions.Single();
             Require(program.BinaryVersion == 3 && instruction.TypeId == definition.TypeId &&
-                    instruction.Inputs.Length == definition.InputPorts!.Count,
-                $"{definition.Kind} must compile to a matching v3 instruction.");
+                    instruction.Inputs.Length == definition.Parameters.Count,
+                $"{definition.Kind} must compile to a matching v3 instruction (one input per parameter, enum selectors included).");
             var bytes = program.ToBinary();
             definition.TypeId.TryWriteBytes(typeId, bigEndian: true, out _);
             Require(bytes.AsSpan(16 + 24, 16).SequenceEqual(typeId),

@@ -125,9 +125,11 @@ public sealed partial class GraphWorkspaceViewModel
         return root with { Nodes = nodes, Connections = connections };
     }
 
-    private static GraphSnapshot CloneGraph(GraphSnapshot source)
+    private static GraphSnapshot CloneGraph(GraphSnapshot source) => CloneGraph(source, new Dictionary<Guid, Guid>());
+
+    // `ids` receives old id -> new id for every node of the clone, at every depth.
+    private static GraphSnapshot CloneGraph(GraphSnapshot source, Dictionary<Guid, Guid> ids)
     {
-        var ids = new Dictionary<Guid, Guid>();
         void Collect(GraphSnapshot graph)
         {
             foreach (var node in graph.Nodes)

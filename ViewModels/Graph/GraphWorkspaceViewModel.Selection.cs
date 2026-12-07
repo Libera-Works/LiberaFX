@@ -114,8 +114,40 @@ public sealed partial class GraphWorkspaceViewModel
         };
     }
 
+    /// <summary>
+    /// Pastes a whole document (a sample) into the root graph: its effect nodes as one paste, then the
+    /// contents of its World Field / World Topology graphs merged into this document's (one more edit).
+    /// </summary>
+    public void PasteDocument(GraphSnapshot snapshot, double x, double y)
+    {
+        var layers = snapshot.Nodes.Where(node => GraphLayers.IsLayer(node.Kind)).ToArray();
+        var effect = snapshot with { Nodes = snapshot.Nodes.Where(node => !GraphLayers.IsLayer(node.Kind)).ToArray() };
+        if (layers.Length > 0 && (_graphPath.Count != 0 || !ReferenceEquals(_document, this)))
+            throw new InvalidOperationException("A document with World Field or World Topology graphs is pasted at the root graph.");
+        if (effect.Nodes.Count > 0) PasteSnapshot(effect, x, y);
+        if (layers.Length == 0) return;
+        var before = CreateSnapshot();
+        var after = before;
+        foreach (var layer in layers)
+        {
+            var kind = GraphLayers.LayerOf(new GraphSnapshot([layer], []), [layer.Id]);
+            after = GraphLayers.Ensure(after, kind, out var container);
+            var merged = CloneGraph(layer.ChildGraph ?? new GraphSnapshot([], []));
+            var graph = container.ChildGraph ?? new GraphSnapshot([], []);
+            var updated = container with { ChildGraph = graph with
+            {
+                Nodes = [.. graph.Nodes, .. merged.Nodes], Connections = [.. graph.Connections, .. merged.Connections]
+            } };
+            after = after with { Nodes = after.Nodes.Select(node => node.Id == container.Id ? updated : node).ToArray() };
+        }
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("Messages.History.PasteNodes")));
+    }
+
     public void PasteSnapshot(GraphSnapshot snapshot, double x, double y)
     {
+        // Node creation migrates particle containers (Emission stage); migrate the source the same way so
+        // the copies and the originals have the same children and ports.
+        snapshot = ParticleEmission.Migrate(snapshot);
         ValidateSnapshot(snapshot, new HashSet<Guid>(), _graphPath.Count);
         ValidateSpawnPlacement(snapshot.Nodes.Select(node => node.Kind));
 
@@ -128,6 +160,7 @@ public sealed partial class GraphWorkspaceViewModel
         var minY = snapshot.Nodes.Min(node => node.Y);
         var nodesByOldId = new Dictionary<Guid, GraphNodeViewModel>();
         var commands = new List<IUndoableCommand>();
+        var nestedIds = new Dictionary<Guid, Guid>();
         foreach (var specification in snapshot.Nodes)
         {
             var newX = x + (specification.X - minX);
@@ -139,7 +172,7 @@ public sealed partial class GraphWorkspaceViewModel
 
             var definition = GraphNodeDefinition.All.Single(item => item.Kind == specification.Kind);
             var node = new GraphNodeViewModel(this, definition, specification.Name, newX, newY,
-                curve: specification.Curve, childGraph: specification.ChildGraph is null ? null : CloneGraph(specification.ChildGraph),
+                curve: specification.Curve, childGraph: specification.ChildGraph is null ? null : CloneGraph(specification.ChildGraph, nestedIds),
                 parameters: specification.Parameters, groupAsset: specification.GroupAsset,
                 isPolymorphic: specification.IsPolymorphic, groupOverrides: specification.GroupOverrides,
                 signalKeys: specification.SignalKeys);
@@ -147,29 +180,24 @@ public sealed partial class GraphWorkspaceViewModel
             commands.Add(new AddGraphNodeCommand(this, node, Nodes.Count + commands.Count));
         }
 
+        // Nested nodes pair by id, not position: creating a node may add children (an Emission stage
+        // migrated into a particle container), so the copied child graph can differ from the original.
         var pastedNodeIds = nodesByOldId.ToDictionary(pair => pair.Key, pair => pair.Value.Id);
-        void CollectNested(GraphSnapshot original, GraphSnapshot replacement)
+        foreach (var (oldId, newId) in nestedIds) pastedNodeIds.TryAdd(oldId, newId);
+        GraphSnapshot RewriteNested(GraphSnapshot original, GraphSnapshot replacement)
         {
-            foreach (var (oldNode, newNode) in original.Nodes.Zip(replacement.Nodes))
+            var originals = original.Nodes.ToDictionary(node => pastedNodeIds.GetValueOrDefault(node.Id, node.Id));
+            return replacement with
             {
-                pastedNodeIds.Add(oldNode.Id, newNode.Id);
-                if (oldNode.ChildGraph is { } oldChild && newNode.ChildGraph is { } newChild)
-                    CollectNested(oldChild, newChild);
-            }
+                Nodes = replacement.Nodes.Select(newNode => originals.TryGetValue(newNode.Id, out var oldNode) ? newNode with
+                {
+                    Parameters = ParticleTopology.CloneIdentity(CpuSpriteTopology.RemapReferences(
+                        GpuParticleEditorService.RemapReferences(oldNode, pastedNodeIds, cloneRendererIdentity: true), pastedNodeIds)),
+                    ChildGraph = oldNode.ChildGraph is { } oldChild && newNode.ChildGraph is { } newChild
+                        ? RewriteNested(oldChild, newChild) : newNode.ChildGraph
+                } : newNode).ToArray()
+            };
         }
-        foreach (var original in snapshot.Nodes)
-            if (original.ChildGraph is { } oldChild && nodesByOldId[original.Id].ChildGraph is { } newChild)
-                CollectNested(oldChild, newChild);
-        GraphSnapshot RewriteNested(GraphSnapshot original, GraphSnapshot replacement) => replacement with
-        {
-            Nodes = original.Nodes.Zip(replacement.Nodes, (oldNode, newNode) => newNode with
-            {
-                Parameters = ParticleTopology.CloneIdentity(CpuSpriteTopology.RemapReferences(
-                    GpuParticleEditorService.RemapReferences(oldNode, pastedNodeIds, cloneRendererIdentity: true), pastedNodeIds)),
-                ChildGraph = oldNode.ChildGraph is { } oldChild && newNode.ChildGraph is { } newChild
-                    ? RewriteNested(oldChild, newChild) : newNode.ChildGraph
-            }).ToArray()
-        };
         foreach (var original in snapshot.Nodes)
         {
             var replacement = nodesByOldId[original.Id];

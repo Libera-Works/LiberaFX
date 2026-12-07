@@ -258,8 +258,6 @@ internal static class TimelineTests
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var cpu = graph.CreateNode(new GraphNodeKind("CpuParticle"), 0, 0);
         var cpuGraph = graph.OpenInlineGraph(cpu);
-        var draw = cpuGraph.Nodes.Single(n => n.Definition.Kind.Value == "CpuParticleSpriteDraw");
-        cpuGraph.SetParameter(draw, "textureSource", JsonSerializer.SerializeToElement(1));
         var spawn = cpuGraph.Nodes.Single(n => n.Definition.Kind.Value == "CpuParticleSpawn");
         var spawnGraph = cpuGraph.OpenInlineGraph(spawn);
         var spawnEvent = spawnGraph.Nodes.Single(n => n.Definition.Kind.Value == "CpuParticleStageEvent");

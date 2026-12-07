@@ -1,9 +1,11 @@
 {
   "FormatVersion": 14,
   "AutoDestroyWhenIdle": true,
+  "WarmupTime": 0,
+  "WarmupFps": 60,
   "Nodes": [
     {
-      "Id": "72405e4b-ef46-4a70-8769-6548b9eb763d",
+      "Id": "fd40b0fb-fd1d-49e3-ade5-074c1703428b",
       "Name": "GpuCurl100k",
       "Kind": "GpuParticle",
       "X": 0,
@@ -956,7 +958,8 @@
                 "material": "builtin:unlit-alpha",
                 "sizeScale": 1,
                 "spriteAnimation": null,
-                "spriteComposition": null
+                "spriteComposition": null,
+                "renderer": "Sprite"
               }
             }
           }
@@ -968,7 +971,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "9c551678-64d4-4890-9587-1babbc703b04",
+      "Id": "df3c3c87-a7a7-445b-943f-5c7d0a93f4f3",
       "Name": "Sample guide",
       "Kind": "Comment",
       "X": 320,
@@ -1000,13 +1003,13 @@
   ],
   "Connections": [],
   "History": {
-    "RootId": "3c515d3d-8009-41eb-91c1-54a5c9e17471",
-    "CurrentNodeId": "3c515d3d-8009-41eb-91c1-54a5c9e17471",
-    "TimelineRevisionId": "2dc013b9-1652-40a3-b63d-429616e991bb",
+    "RootId": "d3c1b991-8a79-462b-88e4-aaf6614d66e4",
+    "CurrentNodeId": "d3c1b991-8a79-462b-88e4-aaf6614d66e4",
+    "TimelineRevisionId": "424f2198-79a3-4e34-9433-117641076932",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "3c515d3d-8009-41eb-91c1-54a5c9e17471",
+        "Id": "d3c1b991-8a79-462b-88e4-aaf6614d66e4",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "GpuCurl100k",
@@ -1015,7 +1018,7 @@
         "State": {
           "Nodes": [
             {
-              "Id": "72405e4b-ef46-4a70-8769-6548b9eb763d",
+              "Id": "fd40b0fb-fd1d-49e3-ade5-074c1703428b",
               "Kind": "GpuParticle",
               "Name": "GpuCurl100k",
               "X": 0,
@@ -1970,7 +1973,8 @@
                         "material": "builtin:unlit-alpha",
                         "sizeScale": 1,
                         "spriteAnimation": null,
-                        "spriteComposition": null
+                        "spriteComposition": null,
+                        "renderer": "Sprite"
                       }
                     }
                   }
@@ -1983,7 +1987,7 @@
               "KindDomain": "GpuParticle"
             },
             {
-              "Id": "9c551678-64d4-4890-9587-1babbc703b04",
+              "Id": "df3c3c87-a7a7-445b-943f-5c7d0a93f4f3",
               "Kind": "Comment",
               "Name": "Sample guide",
               "X": 320,
@@ -2019,6 +2023,8 @@
           "Connections": [],
           "ExposedItems": null,
           "AutoDestroyWhenIdle": true,
+          "WarmupTime": 0,
+          "WarmupFps": 60,
           "ResourceIdentities": null
         },
         "ArchiveIndex": 0

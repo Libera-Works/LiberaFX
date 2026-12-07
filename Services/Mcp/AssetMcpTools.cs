@@ -194,13 +194,13 @@ public sealed class AssetMcpTools
             var seconds = duration ?? GameEffectTemplates.DefaultDuration(archetype);
             var sample = GameEffectTemplates.Create(archetype, seconds, theme);
             var before = graph.Graph.Nodes.Select(node => node.Id).ToHashSet();
-            graph.Graph.PasteSnapshot(sample, 40, 40);
+            graph.Graph.PasteDocument(sample, 40, 40);
             return Json(new { archetype, duration = seconds, theme, runtimeExecuted = false,
                 addedNodes = graph.Graph.Nodes.Where(node => !before.Contains(node.Id)).Select(node => node.Id).ToArray() });
         });
 
     [McpServerTool(Name = "libera_create_particle_sample", Destructive = false, OpenWorld = false)]
-    [Description("Append an editable CPU/GPU particle, Fluid2D or Fluid3D sample as one undoable edit. No imported assets or hand-written GPU JSON needed. Styles: CpuRadial, CpuFountain, CpuMeshSurface, CpuRibbonGlow, Fireworks, GpuCurl100k, GpuCurlTurbulence, GpuFluidVelocity, FluidSmoke, FluidInk, FluidWater, FluidShallowWater, FluidFire, Fluid3DSmoke, Fluid3DFire, Fluid3DWater, Fluid3DParticles, Fluid3DWorldField. All source graphs use X-right/Y-up/Z-forward and metres. GPU/fluid visibility requires a connected supported GPU host; capacity is not live count.")]
+    [Description("Append an editable CPU/GPU particle, Fluid2D or Fluid3D sample (one undoable edit, plus one for its World Field / World Topology graphs). Paste it at the root graph. No imported assets or hand-written GPU JSON needed. Styles: CpuRadial, CpuFountain, CpuMeshSurface, CpuRibbonGlow, Fireworks, GpuCurl100k, GpuCurlTurbulence, GpuFluidVelocity, FluidSmoke, FluidInk, FluidWater, FluidShallowWater, FluidFire, Fluid3DSmoke, Fluid3DFire, Fluid3DWater, Fluid3DParticles, Fluid3DWorldField. All source graphs use X-right/Y-up/Z-forward and metres. GPU/fluid visibility requires a connected supported GPU host; capacity is not live count.")]
     public static async Task<string> CreateParticleSample(ActiveGraphProvider graph, EditorPlayback playback,
         [Description("Exact sample style; use CpuFountain for the simple fountain starter.")] string style = "CpuFountain",
         [Description("Start playback with an appropriate timeline range.")] bool autoplay = false) =>
@@ -208,7 +208,7 @@ public sealed class AssetMcpTools
         {
             var sample = ParticleSamples.Create(style);
             var before = graph.Graph.Nodes.Select(node => node.Id).ToHashSet();
-            graph.Graph.PasteSnapshot(sample, 40, 40);
+            graph.Graph.PasteDocument(sample, 40, 40);
             if (autoplay)
             {
                 playback.Pause(); playback.StartText = "0";

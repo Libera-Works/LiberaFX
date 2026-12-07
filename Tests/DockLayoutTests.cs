@@ -434,7 +434,8 @@ internal static class DockLayoutTests
             var inspectors = window.FindControl<MenuItem>("InspectorsMenu")!;
             var slots = inspectors.Items.OfType<MenuItem>().ToArray();
             Check(menu.Items.Contains(inspectors) &&
-                  slots.Select(item => item.Header).SequenceEqual(new[] { "1", "2", "3", "4" }) &&
+                  // Localized labels ("Inspector 1" / "インスペクター 1") end with the slot number.
+                  slots.Select((item, index) => item.Header?.ToString()?.EndsWith((index + 1).ToString(), StringComparison.Ordinal) == true).All(ok => ok) &&
                   slots.Select(item => item.Tag).SequenceEqual(new[] { "Properties", "Properties2", "Properties3", "Properties4" }),
                 "The Window menu must group Inspector slots 1–4 in order.");
             Check(menu.Items.OfType<MenuItem>().Concat(slots).Select(m => m.Tag).OfType<string>().Order().SequenceEqual(

@@ -56,12 +56,17 @@ public static class ParticleEmissionLowering
                         new("rate", "float", JsonSerializer.SerializeToElement(0d)), new("burst", "int", JsonSerializer.SerializeToElement(0))] };
                 }
             }
-            else if (!ParticleEmission.IsContainer(node.Kind) && node.ChildGraph is { } nested)
+            // A nested Spawnable Group is its own scope: its CPU particles are lowered (and removed) when
+            // that scope compiles, so the CPU pass must not leave their internal emission wires in it.
+            else if (!ParticleEmission.IsContainer(node.Kind) && node.ChildGraph is { } nested &&
+                     (gpu || node.Kind != GraphNodeKind.SpawnableGroup))
                 node = node with { ChildGraph = Lower(nested, gpu, node.Kind == GraphNodeKind.GraphGroup) };
             nodes.Add(node);
         }
+        // Group contents stay unexpanded: the parent's GroupBoundaryLowering expands the group (and the
+        // groups inside it) and needs the boundary nodes to map the group's ports.
         var flat = groupContents
-            ? GroupBoundaryLowering.LowerGroupContents(graph with { Nodes = nodes, Connections = edges })
+            ? graph with { Nodes = nodes, Connections = edges }
             : GroupBoundaryLowering.Lower(graph with { Nodes = nodes, Connections = edges });
         flat = EmitterContextLowering.Lower(flat, contexts);
         if (groupContents) return flat; // The parent scope, which flattens this group, owns the lifecycle entry.
@@ -87,7 +92,9 @@ public static class ParticleEmissionLowering
         var sourcePort = "then";
         for (var i = 0; i < destinations.Length - 1; ++i)
         {
-            var sequence = ParticleEmission.Node("Sequence", ParticleEmission.DerivedId(lifecycle.Id, $"fanout:{i}"), 0, 0);
+            // The CPU and GPU passes may both fan out from one OnStart: key the id by its destination.
+            var sequence = ParticleEmission.Node("Sequence", ParticleEmission.DerivedId(lifecycle.Id,
+                $"fanout:{destinations[i].TargetNodeId:N}:{destinations[i].TargetPortId}"), 0, 0);
             resultNodes.Add(sequence);
             resultEdges.Add(new(sourceId, sequence.Id, "signal", sourcePort));
             resultEdges.Add(destinations[i] with { SourceNodeId = sequence.Id, SourcePortId = "then_0" });

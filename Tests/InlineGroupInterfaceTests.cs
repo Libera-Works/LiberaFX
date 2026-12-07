@@ -20,6 +20,7 @@ internal static class InlineGroupInterfaceTests
     {
         var main = new MainViewModel();
         var root = main.ActiveDocument!.Workspace;
+        root.EnterLayer(GraphLayer.Effect); // A document opens on the root overview cards.
         var group = root.CreateNode(GraphNodeKind.GraphGroup, 40, 40);
         var groupId = group.Id;
         var rootNodeIds = root.Nodes.Select(node => node.Id).ToHashSet();

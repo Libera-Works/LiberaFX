@@ -16,18 +16,19 @@ internal static class SpawnableHierarchyTests
     {
         VerifyWorkspacePlacement();
         var legacy = SpawnableGroupPackage.Compile(new([Node("Float")], []));
-        Require(legacy.Version == 11 &&
-            BitConverter.ToUInt16(SpawnableGroupPackageBinary.Serialize(legacy), 4) == 3,
-            "Root-only legacy exports must preserve package/container versions 11/3.");
+        // Prerelease: one package format (no per-feature legacy versions); container 5 without dynamic emission.
+        Require(legacy.Version == SpawnableGroupPackage.FormatVersion &&
+            BitConverter.ToUInt16(SpawnableGroupPackageBinary.Serialize(legacy), 4) == 5,
+            "A root-only export uses the current package format and container version 5.");
         var rootCpu = SpawnableGroupPackage.Compile(new([CpuSystem()], []));
-        Require(rootCpu.Version == 12 && rootCpu.CpuPrograms.Length > 0 &&
-            BitConverter.ToUInt16(SpawnableGroupPackageBinary.Serialize(rootCpu), 4) == 4,
-            "Root-only CPU exports must preserve package/container versions 12/4.");
+        Require(rootCpu.Version == SpawnableGroupPackage.FormatVersion && rootCpu.CpuPrograms.Length > 0 &&
+            BitConverter.ToUInt16(SpawnableGroupPackageBinary.Serialize(rootCpu), 4) == 5,
+            "A root-only CPU export uses the current package format and container version 5.");
 
         var retention = CreateRetentionFixture();
         GraphValidator.ValidateDocument(retention);
         var retentionPackage = SpawnableGroupPackage.Compile(retention);
-        Require(retentionPackage.Version == 13 && retentionPackage.CpuPrograms.Length == 0 &&
+        Require(retentionPackage.Version == SpawnableGroupPackage.FormatVersion && retentionPackage.CpuPrograms.Length == 0 &&
             retentionPackage.HasChildDeferredSignals,
             "Template-local CPU/Delay data must use package version 13 and report child-local deferred signals.");
         var parent = retentionPackage.Templates.Single(template => template.ParentContainerId is null);
@@ -45,7 +46,7 @@ internal static class SpawnableHierarchyTests
             "Nested ownership and template CPU payloads must roundtrip in container 5.");
 
         var captures = SpawnableGroupPackage.Compile(CreateCaptureFixture());
-        Require(captures.Version == 13 && captures.Templates.Count == 4,
+        Require(captures.Version == SpawnableGroupPackage.FormatVersion && captures.Templates.Count == 4,
             "Two parent scopes and their two nested children must compile independently.");
         foreach (var parentTemplate in captures.Templates.Where(template => template.ParentContainerId is null))
         {

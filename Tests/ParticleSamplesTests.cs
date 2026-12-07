@@ -14,6 +14,11 @@ internal static class ParticleSamplesTests
             Console.WriteLine("Validating particle sample: " + name);
             var graph = ParticleSamples.Create(name);
             GraphValidator.ValidateDocument(graph);
+            // MCP libera_create_particle_sample pastes the sample into the open graph.
+            var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
+            try { workspace.PasteDocument(graph, 40, 40); }
+            catch (Exception error) { throw new InvalidOperationException($"{name} cannot be pasted: {error.Message}", error); }
+            GraphValidator.Validate(workspace.CreateSnapshot());
             var package = SpawnableGroupPackage.Compile(graph);
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             if (bytes.Length == 0) throw new InvalidOperationException(name + " did not compile.");

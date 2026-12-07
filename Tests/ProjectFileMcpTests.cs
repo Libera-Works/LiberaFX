@@ -249,7 +249,8 @@ internal static class ProjectFileMcpTests
                 using var child = await CallGraph("enter", new { nodeId = groupId });
                 using var nestedStatus = await CallGraph("status");
                 var breadcrumbs = nestedStatus.RootElement.GetProperty("breadcrumbs");
-                Require(breadcrumbs.GetArrayLength() == 2 && breadcrumbs[1].GetProperty("nodeId").GetGuid() == groupId,
+                // Document (the root cards) › Effect Graph › the group.
+                Require(breadcrumbs.GetArrayLength() == 3 && breadcrumbs[2].GetProperty("nodeId").GetGuid() == groupId,
                     "Graph status must identify the entered Group instance.");
                 using var parent = await CallGraph("up");
 
