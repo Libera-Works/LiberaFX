@@ -100,7 +100,7 @@ SDK の raster パス `Fluid3DVolume`。領域の箱の 36 頂点を描き、ピ
 - [x] F1 設定とネイティブ（`LbFluid3D.h`、`Fluid3DSettings`、プリセット、C# とネイティブの契約テスト）
 - [x] F2 SDK のシェーダー（`Fluid3D`、`Fluid3DVolume`、DXC で確認）
 - [x] F3 エディター（ノード、ワークスペース、翻訳、MCP、配信）
-- [x] F4 Unreal の実行と描画（`LibraGpuFluid3D.inc`、パッケージの事前検証、描画状態）。UE 5.7 の D3D12 で、自動テスト `Libra.Runtime.Spawnable.Fluid3DSamples` が通った（2026-12-07）
+- [x] F4 Unreal の実行と描画（`LibraGpuFluid3D.h/.cpp`、パッケージの事前検証、描画状態）。UE 5.7 の D3D12 で、自動テスト `Libra.Runtime.Spawnable.Fluid3DSamples` が通った（2026-12-07）
 - [x] F5 Field（パーティクルが読む、世界の力、世界への公開）。Unreal で、パーティクルが流れに乗ること、読み戻しで点が届くこと、その点を粒子が追うことを確認した
 - [x] F6 サンプル、C# テスト、ドキュメント（docs/site/fluid-3d.md）、Unreal の自動テスト
 - Unity / Godot は `fluid3DPrograms` を明示的に断る（W8 で対応）。

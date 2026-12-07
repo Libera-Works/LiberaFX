@@ -476,7 +476,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 - 作る側: GPU Particle ノードに Source name。Topology の Trail / Chain / Radial のソースに入れると、`TopologyLayer.Lower` が Ribbon Draw に GPU の経路（`ParticleRoute.Gpu`）を付ける。その Ribbon Draw は描画設定から外れ、GPU プログラムの配信に `topologyDraws` として載る（1 プログラム 8 個まで）。Trail の点数 × 容量は 2M まで。GPU の経路は固定のシェーダーで描くので、エンジンのマテリアル、プロシージャルのマテリアル / テクスチャ、Width / Tint の配線はエラーにする。Ribbon Draw に Additive（GPU パーティクル用）を足した。
 - シェーダー: SDK のモジュール `GpuTopology`（Trail が粒子のスロットごとの履歴を更新、Build が点と区間を不可分な加算で詰める、Args が描画の引数を書く）と `GpuTopologyDraw`（Catmull-Rom で分割し、カメラ向きまたは十字の帯を 1 回のインダイレクト描画で描く）。
 - CPU との違い: Chain は GPU のエミッターがリング状に埋めるスロットの順をたどる（64 スロット以内の次の生きた粒子が若ければつなぐ）。再利用されたスロットは新しい Trail を始める。尾の細り方は制御点で計算する。
-- Unreal: `LibraGpuTopology.inc`。シミュレーションの各ステップの後に Trail / Build / Args を記録し、Counters の 4..7 を間接描画の引数バッファへコピーする。ビルボードの後に同じポストプロセスのパスで描く（深度は見ない、ビルボードと同じ）。幅はスプライトと同じ換算（Size × Width × SizeScale × 2 × UnitsPerMetre）。CPU は何も読まない。
+- Unreal: `LibraGpuTopology.h/.cpp`。シミュレーションの各ステップの後に Trail / Build / Args を記録し、Counters の 4..7 を間接描画の引数バッファへコピーする。ビルボードの後に同じポストプロセスのパスで描く（深度は見ない、ビルボードと同じ）。幅はスプライトと同じ換算（Size × Width × SizeScale × 2 × UnitsPerMetre）。CPU は何も読まない。
 - テスト: `--topology`（Lower、配信、上限、配線のエラー）、`--shader-sdk`（全カーネルを DXC で）。Unreal の `Libra.Runtime.GpuTopology`（実 RHI で Trail / Chain / Radial の点と区間と描画の引数を読み戻して確かめる。テストだけが読む）が実 RHI で通った。
 - 古い実験的な GPU リボン（手書きの usf、プライベートな LFGD / クックの配信とアセット、承認と authority、プレビューと素材のレーン、共有 Topology、TopologyGraph / TopologyPrepare とその試作、Unity / Godot の版、エディターと MCP の GPU リボン操作、仕様書）は消した（2026-12-07）。GPU の実行マニフェストはバージョン 4 だけで、`ribbonPrograms` は断る。GPU Particle の Emitter Position は断り、Emitter Matrix をつなぐよう案内する。Unity / Godot はビルドしていない（W8 で確かめる）。
 
@@ -485,7 +485,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 - タグ（エフェクトのタグ ∪ ノードのタグ）を持つ GPU パーティクルのシステムが Field のソースになる。コンパイル時に `GpuFieldReadback.Bind` がタグを記録し、配信に `fieldSource`（タグ、セルの大きさ = GPU Particle の Field readback cell、スロット 1024）を載せる。タグが無ければ何も起きない（コストはゼロ）。
 - ネイティブ: `SpawnableHost::setGpuFieldSource`（エフェクト空間の代表点と id）と `gpuFieldSourceCollected`。`world_field::Frame` のソースに `collected` の印を足し、Collect Libra Particles がそのソースを取ったときに立てる。
 - シェーダー: SDK のモジュール `GpuFieldReduce`。生きた粒子ごとに粗いセル（±512 セル）を求め、ハッシュ表の枠を compare-exchange で取り、個数とセル内の位置の合計を足す。CPU は占められた枠ごとに、粒子の平均の位置に代表点を 1 つ置く。
-- Unreal: `LibraGpuFieldReadback.inc`。どこかの Field がタグを集めている間だけ、各ステップで表を作り、3 つの `FRHIGPUBufferReadback` のリングに非同期でコピーする。後のステップで終わったものを読み、ゲームスレッドがホストに渡す（2〜3 フレーム遅れ）。全部が使用中ならそのステップは飛ばし、待たない。集める Field が無くなったら点を消す。インスタンスが消えたらソースも消す。
+- Unreal: `LibraGpuFieldReadback.h/.cpp`。どこかの Field がタグを集めている間だけ、各ステップで表を作り、3 つの `FRHIGPUBufferReadback` のリングに非同期でコピーする。後のステップで終わったものを読み、ゲームスレッドがホストに渡す（2〜3 フレーム遅れ）。全部が使用中ならそのステップは飛ばし、待たない。集める Field が無くなったら点を消す。インスタンスが消えたらソースも消す。
 - エディター: Collect Libra Particles に「GPU 読み戻し · 2〜3 フレーム遅れ · 約 20 KB/フレーム」を表示する（このエフェクトの GPU システムを集める場合はその数も）。
 - 位置はシミュレーション空間をエフェクト空間として読む（W6-1 と同じ。Draw Matrix をつないだ GPU パーティクルは未対応）。代表点 1 つはセル 1 つなので、Count はセルの数になる。
 - テスト: `--world-fields`（配信、タグ、ゼロコスト、セルの範囲、バッジの数）、ネイティブの `liberafx_world_field_memory_tests`（`collected` の印）。Unreal の `Libra.Runtime.GpuFieldReadback`（GPU だけのエフェクトの粒子を CPU の Crystal が数フレーム遅れで 1 点、約 2 の距離に数える）が実 RHI で通った。

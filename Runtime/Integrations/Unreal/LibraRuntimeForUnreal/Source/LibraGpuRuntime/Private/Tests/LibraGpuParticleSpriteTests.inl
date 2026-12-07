@@ -1,4 +1,4 @@
-// Included by LibraGpuEffectRuntime.cpp so this diagnostic can exercise the production raster pass.
+// Included by LibraGpuRuntimeTests.cpp so this diagnostic can exercise the production raster pass.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLibraGpuParticleSpriteTest, "Libra.GPU.Render.ParticleSpriteAnimation",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

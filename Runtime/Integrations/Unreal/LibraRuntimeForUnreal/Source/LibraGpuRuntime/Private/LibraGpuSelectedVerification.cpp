@@ -1,4 +1,6 @@
-// Included after State and the development readback helpers. No public mode.
+#include "LibraGpuState.h"
+
+// Selected-frame verification (WITH_DEV_AUTOMATION_TESTS). No public mode.
 // Intentionally expensive, serialized GT -> RT -> actual GPU -> GT validation.
 #if WITH_DEV_AUTOMATION_TESTS
 struct FLibraGpuSelectedReadback final
@@ -17,7 +19,7 @@ struct FLibraGpuSelectedReadback final
         : Source(source) {}
 };
 
-static auto ReadLibraGpuSelectedDiagnostic(FRHICommandListImmediate& commands,
+auto ReadLibraGpuSelectedDiagnostic(FRHICommandListImmediate& commands,
     const std::shared_ptr<const FLibraGpuSelectedFrame>& selected, TArray<uint8>& bytes) -> bool
 {
     const auto admission = liberafx::gpu::captureGeneration(selected->Admission);
