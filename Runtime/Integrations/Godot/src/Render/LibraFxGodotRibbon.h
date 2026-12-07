@@ -42,8 +42,11 @@ public:
     void setShaderParameter(const godot::StringName& name, const godot::Variant& value);
     auto hasAllocatedInstance() const -> bool { return instance_.isValid(); }
     auto surfaceUpdates() const -> std::uint64_t { return surfaceUpdates_; }
+    // Vertices of the last generated geometry (0 while hidden).
+    auto vertexCount() const -> std::uint32_t { return hasGeometry_ ? geometry_.counts().vertices : 0; }
 private:
     explicit RibbonRenderer(const ribbon_adapter::Definition& definition);
+    auto reserve(std::uint32_t vertices, std::uint32_t indices) -> bool;
     auto initializeSurface(godot::String& error) -> bool;
     auto updateSurface(godot::String& error) -> bool;
 

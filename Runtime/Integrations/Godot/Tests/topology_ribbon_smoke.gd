@@ -1,0 +1,73 @@
+extends SceneTree
+
+# CPU Topology ribbons (#82 W8-2): Ribbon Draw of particles (W3-2) and of what a Field captured
+# (W4) in Godot. Same expectations as Unreal's Libra.Runtime.TopologyRibbon and AkiraField:
+# the CPU fountain alone draws no ribbon; its Trail and Chain do; the AkiraField tethers draw
+# what the core swallowed. Fixtures: dotnet run --project Tests -- --topology-fixtures <dir>;
+# copy plain/trail/chain/akira/akira-plain .lfxp next to this script.
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	const EXTENSION = "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
+				"Extension library loaded"):
+			return
+	var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
+	image.fill(Color.WHITE)
+	var white := ImageTexture.create_from_image(image)
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.position = Vector3(0, 1, 10)
+	camera.make_current()
+	var names := ["plain", "trail", "chain", "akira-plain", "akira"]
+	var players: Array = []
+	for name: String in names:
+		var bytes := FileAccess.get_file_as_bytes("res://" + name + ".lfxp")
+		if not check(not bytes.is_empty(), "Fixture " + name + " exists"):
+			return
+		var player: Variant = ClassDB.instantiate("LibraEffectPlayer")
+		root.add_child(player)
+		player.set_texture_binding("/Game/T_Ribbon", white)
+		player.set_texture_binding("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture", white)
+		if not check(player.play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):
+			return
+		player.set_process(false)
+		players.append(player)
+	for step in 120:
+		for player in players:
+			if not check(player.advance(1.0 / 60.0) == 0, "Advance " + names[players.find(player)]):
+				return
+	var vertices: Array = []
+	for i in names.size():
+		var stats: Dictionary = players[i].get_render_stats()
+		print("OBS: ", names[i], " ribbon_vertices=", stats.get("ribbon_vertices", -1),
+				" updates=", stats.get("ribbon_surface_updates", -1),
+				" cpu_records=", stats.get("cpu_particle_active_records", -1))
+		if not check(stats.get("cpu_particle_active_records", 0) > 2, names[i] + " has live particles"):
+			return
+		vertices.append(stats.get("ribbon_vertices", 0))
+	if not check(vertices[0] == 0 and vertices[3] == 0, "Effects without Ribbon Draw draw no ribbon"):
+		return
+	if not check(vertices[1] > 0, "The Trail ribbon draws geometry"):
+		return
+	if not check(vertices[2] > 0, "The Chain ribbon draws geometry"):
+		return
+	if not check(vertices[4] > 0, "The AkiraField tethers draw what the core swallowed"):
+		return
+	for player in players:
+		player.stop()
+		player.free()
+	print("PASS: Godot draws particle and Field topologies with Ribbon Draw")
+	quit(0)
+
+
+func check(condition: bool, label: String) -> bool:
+	if not condition:
+		push_error(label)
+		quit(1)
+	return condition

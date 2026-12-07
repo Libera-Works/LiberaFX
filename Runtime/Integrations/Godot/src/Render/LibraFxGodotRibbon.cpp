@@ -104,6 +104,41 @@ auto guid(const godot::String& text, ribbon_adapter::Id& id) -> bool
     return std::any_of(id.begin(), id.end(), [](auto value) { return value != 0; });
 }
 
+// W3-2: the particle (or Field) source's topology rule, as in Unreal's LibraRibbonRenderer.
+auto parseTopology(const godot::Dictionary& plane, LibraRibbonTopologyDesc& output) -> bool
+{
+    const auto value = plane.get("topology", godot::Variant{});
+    if (value.get_type() != godot::Variant::DICTIONARY) return false;
+    auto topology = godot::Dictionary{};
+    topology = value;
+    auto rule = godot::String{};
+    auto trailPoints = 0, subdivisions = 1;
+    auto maxAge = 0.0, maxSegment = 0.0, maxParticles = 0.0, tailWidth = 1.0, tailAlpha = 1.0, minDistance = 0.0;
+    if (!text(topology, "rule", rule) || (rule != "chain" && rule != "trail" && rule != "radial") ||
+        !integer(topology, "trailPoints", trailPoints) ||
+        !number(topology.get("maxAge", godot::Variant{}), maxAge) ||
+        !number(topology.get("maxSegment", godot::Variant{}), maxSegment) ||
+        !number(topology.get("maxParticles", godot::Variant{}), maxParticles) ||
+        maxParticles < 1 || maxParticles > LIBRA_RIBBON_TOPOLOGY_MAX_PARTICLES ||
+        std::trunc(maxParticles) != maxParticles ||
+        !number(topology.get("tailWidth", godot::Variant{}), tailWidth) ||
+        !number(topology.get("tailAlpha", godot::Variant{}), tailAlpha) ||
+        !number(topology.get("minDistance", godot::Variant{}), minDistance) ||
+        !integer(topology, "subdivisions", subdivisions))
+    {
+        return false;
+    }
+    auto center = std::array<double, 3>{};
+    if (topology.has("center") && !array(topology.get("center", godot::Variant{}), 3, center.data())) return false;
+    const auto ruleId = rule == "trail" ? LIBRA_RIBBON_TOPOLOGY_TRAIL
+        : rule == "radial" ? LIBRA_RIBBON_TOPOLOGY_RADIAL : LIBRA_RIBBON_TOPOLOGY_CHAIN;
+    output = {static_cast<std::uint32_t>(ruleId), static_cast<std::uint32_t>(trailPoints), maxAge,
+        static_cast<float>(maxSegment), static_cast<std::uint32_t>(maxParticles), static_cast<float>(tailWidth),
+        static_cast<float>(tailAlpha), static_cast<float>(minDistance), static_cast<std::uint32_t>(subdivisions),
+        static_cast<float>(center[0]), static_cast<float>(center[1]), static_cast<float>(center[2])};
+    return true;
+}
+
 auto parse(const godot::Dictionary& node, ribbon_adapter::Definition& output) -> bool
 {
     auto kind = godot::String{}, path = godot::String{}, nodeId = godot::String{};
@@ -143,7 +178,8 @@ auto parse(const godot::Dictionary& node, ribbon_adapter::Definition& output) ->
     auto age = 0.0, repeat = 0.0;
     auto up = std::array<double, 3>{};
     if (!integer(plane, "version", version) || version != 1 || !integer(plane, "capacity", capacity) ||
-        !text(plane, "sourceKind", sourceKind) || (sourceKind != "list" && sourceKind != "history") ||
+        !text(plane, "sourceKind", sourceKind) ||
+        (sourceKind != "list" && sourceKind != "history" && sourceKind != "particles" && sourceKind != "field") ||
         !text(plane, "sourceNodeId", source) || !guid(source, output.source) ||
         !text(plane, "facing", facing) || (facing != "camera" && facing != "fixedUp") ||
         !text(plane, "uvMode", uv) || (uv != "stretch" && uv != "repeat") ||
@@ -154,6 +190,21 @@ auto parse(const godot::Dictionary& node, ribbon_adapter::Definition& output) ->
         return false;
     }
     output.history = sourceKind == "history";
+    output.particles = sourceKind == "particles" || sourceKind == "field";
+    if (sourceKind == "field")
+    {
+        // W4: what a remembering Field captured (index in the effect's Field table).
+        auto field = -1;
+        if (!integer(plane, "field", field) || field > 255) return false;
+        output.field = field;
+    }
+    if (output.particles && !parseTopology(plane, output.topology)) return false;
+    auto ribbonMode = godot::String{};
+    if (plane.has("ribbonMode"))
+    {
+        if (!text(plane, "ribbonMode", ribbonMode) || (ribbonMode != "single" && ribbonMode != "cross")) return false;
+        output.crossRibbon = ribbonMode == "cross";
+    }
     output.capacity = static_cast<std::uint32_t>(capacity);
     output.maxAge = age;
     output.options = {facing == "camera" ? 1u : 0u, uv == "repeat" ? 1u : 0u,
@@ -306,18 +357,10 @@ auto RibbonRenderer::create(godot::Node3D& scope,
         instance->material_->set_flag(godot::BaseMaterial3D::FLAG_USE_TEXTURE_REPEAT, definition.options.uvMode == 1);
         instance->material_->set_cull_mode(godot::BaseMaterial3D::CULL_DISABLED);
     }
-    auto maximumPoints = definition.history ? definition.capacity
+    // Particle and Field topologies produce a varying strip count: start small, grow in update().
+    auto maximumPoints = definition.particles ? 128u : definition.history ? definition.capacity
         : static_cast<std::uint32_t>(definition.points.size());
-    instance->maxVertices_ = maximumPoints * 2;
-    instance->maxIndices_ = (maximumPoints - 1) * 6;
-    instance->vertices_.resize(instance->maxVertices_);
-    instance->uv_.resize(instance->maxVertices_);
-    instance->colors_.resize(instance->maxVertices_);
-    instance->indices_.resize(instance->maxIndices_);
-    if (instance->vertices_.size() != instance->maxVertices_ ||
-        instance->uv_.size() != instance->maxVertices_ ||
-        instance->colors_.size() != instance->maxVertices_ ||
-        instance->indices_.size() != instance->maxIndices_) {
+    if (!instance->reserve(maximumPoints * 2, (maximumPoints - 1) * 6)) {
         error = "Godot could not allocate Ribbon geometry buffers.";
         return false;
     }
@@ -339,6 +382,23 @@ auto RibbonRenderer::create(godot::Node3D& scope,
     server->instance_set_visible(instance->instance_.get(), false);
     output = std::move(instance);
     return true;
+}
+
+auto RibbonRenderer::reserve(std::uint32_t vertices, std::uint32_t indices) -> bool
+{
+    maxVertices_ = vertices;
+    maxIndices_ = indices;
+    vertices_.resize(maxVertices_);
+    uv_.resize(maxVertices_);
+    colors_.resize(maxVertices_);
+    indices_.resize(maxIndices_);
+    if (surfaceInitialized_) {
+        // The dynamic surface has a fixed size: rebuild it at the next upload.
+        mesh_->clear_surfaces();
+        surfaceInitialized_ = false;
+    }
+    return vertices_.size() == maxVertices_ && uv_.size() == maxVertices_ &&
+        colors_.size() == maxVertices_ && indices_.size() == maxIndices_;
 }
 
 auto RibbonRenderer::initializeSurface(godot::String& error) -> bool
@@ -561,14 +621,41 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         }
         return static_cast<LibraResult>(result);
     };
+    auto readScope = SpawnableScope{};
+    if (container) {
+        readScope.kind = SpawnableScopeKind::Instance;
+        std::memcpy(readScope.containerId, container, sizeof(readScope.containerId));
+        readScope.instanceId = instance;
+    }
+    // W3-2 / W4: live particles of the draw's CPU particle system, or what its Field captured.
+    const auto readParticles = definition_.particles
+        ? ribbon_adapter::ReadParticles([this, &host, &readScope](std::uint32_t first, LibraCpuParticleSnapshot* output,
+              std::uint32_t capacity, std::uint32_t& written) -> LibraResult {
+              static_assert(sizeof(LibraCpuParticleSnapshot) == sizeof(CpuParticleSnapshot));
+              auto* snapshots = reinterpret_cast<CpuParticleSnapshot*>(output);
+              auto count = std::size_t{};
+              const auto result = definition_.field >= 0
+                  ? host.cpuFieldRead(readScope, static_cast<std::size_t>(definition_.field), first, snapshots, nullptr,
+                        capacity, count)
+                  : host.cpuParticleRead(readScope, definition_.source.data(), first, snapshots, nullptr, capacity, count);
+              written = static_cast<std::uint32_t>(count);
+              return static_cast<LibraResult>(result);
+          })
+        : ribbon_adapter::ReadParticles{};
     const auto result = geometry_.update(definition_, history, read, time,
-        static_cast<float>(localCamera.x), static_cast<float>(localCamera.y), static_cast<float>(localCamera.z));
+        static_cast<float>(localCamera.x), static_cast<float>(localCamera.y), static_cast<float>(localCamera.z),
+        readParticles);
     if (result != LIBRA_OK)
     {
         error = godot::String("Ribbon native evaluation failed: ") + godot::String::num_int64(result);
         return false;
     }
     const auto counts = geometry_.counts();
+    if (definition_.particles && (counts.vertices > maxVertices_ || counts.indices > maxIndices_) &&
+        !reserve(std::max(counts.vertices, maxVertices_ * 2), std::max(counts.indices, maxIndices_ * 2))) {
+        error = "Godot could not grow the Ribbon geometry buffers.";
+        return false;
+    }
     if (counts.vertices > maxVertices_ || counts.indices > maxIndices_) {
         error = "Ribbon geometry exceeded its reserved mesh capacity.";
         return false;
