@@ -60,8 +60,8 @@ internal static class ShaderSdkTests
         Require(fluid.Output.Bindings.Where(item => item.Slot >= 0).Select(item => (item.Name, item.Slot)).SequenceEqual(
             [("Read0", 0), ("Read1", 1), ("Write0", 2), ("Write1", 3), ("Output", 4), ("Parameters", 5)]) &&
             fluid.Output.Content.Contains("layout(set=0,binding=5,std140) uniform Parameters", StringComparison.Ordinal) &&
-            Regex.IsMatch(fluid.Output.Content, @"fluid2DRenderFields = R""LFX\((?:(?!LFX"").)*binding=4,rgba32f", RegexOptions.Singleline) &&
-            Regex.IsMatch(fluid.Output.Content, @"fluid2DRenderDye = R""LFX\((?:(?!LFX"").)*binding=4,rgba16f", RegexOptions.Singleline),
+            Regex.IsMatch(fluid.Output.Content, @"fluid2DRenderFields =\s*R""LFX\((?:(?!LFX"").)*binding=4,rgba32f", RegexOptions.Singleline) &&
+            Regex.IsMatch(fluid.Output.Content, @"fluid2DRenderDye =\s*R""LFX\((?:(?!LFX"").)*binding=4,rgba16f", RegexOptions.Singleline),
             "Godot Fluid 2D binds its constants as a uniform buffer and RenderFields writes rgba32f.");
         var godotCompute = shaders.Single(item => item.Backend.Id == "godot" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");
         Require(godotCompute.Output.Bindings.Where(item => item.Slot >= 0).Select(item => (item.Name, item.Slot)).SequenceEqual(
@@ -111,9 +111,11 @@ internal static class ShaderSdkTests
         return shaders;
     }
 
+    // Each source is one or more adjacent raw literals (the generator splits long text for MSVC).
     private static Dictionary<string, string> GodotSources(string header) =>
-        Regex.Matches(header, @"inline constexpr auto (\w+) = R""LFX\(\n(.*?)\)LFX"";", RegexOptions.Singleline)
-            .ToDictionary(match => match.Groups[1].Value, match => match.Groups[2].Value);
+        Regex.Matches(header, @"inline constexpr auto (\w+) =\n((?:R""LFX\(.*?\)LFX""\n)+);", RegexOptions.Singleline)
+            .ToDictionary(match => match.Groups[1].Value, match => string.Concat(
+                Regex.Matches(match.Groups[2].Value, @"R""LFX\((.*?)\)LFX""", RegexOptions.Singleline).Select(piece => piece.Groups[1].Value))[1..]);
 
     /// <summary>
     /// Compiles every Godot output in a real Godot: GLSL through RenderingDevice,
