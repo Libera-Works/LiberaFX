@@ -3,6 +3,7 @@
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/json.hpp>
+#include <godot_cpp/classes/marshalls.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -693,18 +694,38 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             auto assetIdentity = godot::String{};
             auto blendMode = godot::String{};
             auto scale = 0.0;
-            auto billboard = item.get("billboard", false);
+            auto renderGraphText = godot::String{};
             if (!readString(item, "nodeId", idText) ||
                 !readString(item, "assetPath", assetIdentity) ||
                 !readString(item, "blendMode", blendMode) ||
                 !readNumber(item.get("drawScale", godot::Variant{}), scale) ||
-                billboard.get_type() != godot::Variant::BOOL || !static_cast<bool>(billboard) ||
+                !readString(item, "renderGraph", renderGraphText) || renderGraphText.is_empty() ||
                 (blendMode != "Alpha" && blendMode != "Additive") ||
                 assetIdentity.is_empty() || assetIdentity.length() > 512 || scale <= 0 ||
                 scale > static_cast<double>(std::numeric_limits<godot::real_t>::max())) {
                 return Result::InvalidBinary;
             }
             auto draw = CpuParticleDraw{};
+            // Every CPU sprite draws through its Render Graph (camera-facing by default), as on every engine.
+            const auto graphBytes = godot::Marshalls::get_singleton()->base64_to_raw(renderGraphText);
+            if (graphBytes.is_empty() ||
+                RenderGraphProgram::load(graphBytes.ptr(), static_cast<std::size_t>(graphBytes.size()), draw.renderGraph) != Result::Ok)
+            {
+                return Result::InvalidBinary;
+            }
+            {
+                const char* ids[] = {"position", "right", "up", "size", "color"};
+                const std::uint8_t widths[] = {3, 3, 3, 2, 4};
+                for (auto slot = 0u; slot < 5; ++slot)
+                {
+                    const auto found = draw.renderGraph->find(ids[slot]);
+                    if (found < 0 || draw.renderGraph->output(static_cast<std::size_t>(found))->width != widths[slot])
+                    {
+                        return Result::InvalidBinary;
+                    }
+                    draw.renderSlots[slot] = draw.renderGraph->output(static_cast<std::size_t>(found))->offset;
+                }
+            }
             auto spriteResult = readParticleSprite(item.get("spriteAnimation", godot::Variant{}),
                                                    draw.hasSpriteAnimation, draw.spriteAnimation);
             if (spriteResult != Result::Ok || (draw.hasSpriteAnimation && cpuVersion < 4))

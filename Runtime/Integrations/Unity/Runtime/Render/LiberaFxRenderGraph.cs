@@ -1,0 +1,96 @@
+using System;
+using System.Text;
+using UnityEngine;
+
+namespace LiberaFx.Unity
+{
+    /// <summary>
+    /// A CPU renderer's Render Graph (#94, LFRG binary) on the native evaluator: evaluated per
+    /// particle into the renderer's declared output slots (Sprite: position, right, up, size,
+    /// color) in effect world space. One instance per renderer; single-threaded.
+    /// </summary>
+    internal sealed unsafe class LiberaFxRenderGraph : IDisposable
+    {
+        IntPtr handle;
+        public int Stride { get; }
+        public int CustomSlotCount { get; }
+        readonly (string id, int offset, int width)[] outputs;
+
+        public LiberaFxRenderGraph(byte[] binary)
+        {
+            if (binary == null || binary.Length == 0) throw new ArgumentException("A Render Graph binary is required.");
+            NativeResult result;
+            fixed (byte* bytes = binary) result = Native.libra_render_graph_create(bytes, (ulong)binary.Length, out handle);
+            if (result != NativeResult.Ok) throw new InvalidOperationException("Invalid Render Graph binary: " + result);
+            try
+            {
+                Check(Native.libra_render_graph_info(handle, out var stride, out var count, out var custom), "info");
+                Stride = (int)stride;
+                CustomSlotCount = (int)custom;
+                outputs = new (string, int, int)[count];
+                for (var index = 0u; index < count; ++index)
+                {
+                    Check(Native.libra_render_graph_output(handle, index, out var output), "output");
+                    var length = 0;
+                    while (length < 64 && output.id[length] != 0) ++length;
+                    var name = new byte[length];
+                    for (var i = 0; i < length; ++i) name[i] = output.id[i];
+                    outputs[index] = (Encoding.UTF8.GetString(name), (int)output.offset, (int)output.width);
+                }
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        // The float offset of a declared output of the given width, or an exception.
+        public int Require(string id, int width)
+        {
+            foreach (var output in outputs)
+                if (output.id == id)
+                    return output.width == width ? output.offset
+                        : throw new InvalidOperationException("Render Graph output '" + id + "' has the wrong width.");
+            throw new InvalidOperationException("The Render Graph does not declare output '" + id + "'.");
+        }
+
+        public void SetView(Matrix4x4 cameraToEffectWorld) => Check(Apply(cameraToEffectWorld, null), "view");
+        public void SetContext(Matrix4x4 drawMatrix, double drawScale) => Check(Apply(drawMatrix, drawScale), "context");
+
+        NativeResult Apply(Matrix4x4 matrix, double? scale)
+        {
+            var values = stackalloc double[16];
+            for (var row = 0; row < 4; ++row)
+                for (var column = 0; column < 4; ++column) values[row * 4 + column] = matrix[row, column];
+            return scale.HasValue ? Native.libra_render_graph_set_context(Handle, values, scale.Value)
+                : Native.libra_render_graph_set_view(Handle, values);
+        }
+
+        public void Evaluate(NativeRenderParticle[] particles, int count, double[] custom, int customStride, double[] output)
+        {
+            if (particles == null || count < 0 || count > particles.Length || output == null || (long)count * Stride > output.Length ||
+                customStride < CustomSlotCount || customStride > 0 && (custom == null || (long)count * customStride > custom.Length))
+                throw new ArgumentException("Render Graph evaluation buffers are too small.");
+            fixed (NativeRenderParticle* input = particles)
+            fixed (double* values = custom)
+            fixed (double* result = output)
+                Check(Native.libra_render_graph_evaluate(Handle, input, (ulong)count, customStride == 0 ? null : values,
+                    (ulong)customStride, result), "evaluate");
+        }
+
+        IntPtr Handle => handle != IntPtr.Zero ? handle : throw new ObjectDisposedException(nameof(LiberaFxRenderGraph));
+
+        static void Check(NativeResult result, string step)
+        {
+            if (result != NativeResult.Ok) throw new InvalidOperationException("Render Graph " + step + " failed: " + result);
+        }
+
+        public void Dispose()
+        {
+            if (handle == IntPtr.Zero) return;
+            Native.libra_render_graph_destroy(handle);
+            handle = IntPtr.Zero;
+        }
+    }
+}

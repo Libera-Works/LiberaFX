@@ -256,7 +256,7 @@ namespace LiberaFx.Unity
         {
             if (!Application.isPlaying || !IsConfigured || running || selectedFrame != null || RuntimeExecuted || frame != 0 ||
                 program.capacity > 4096 ||
-                hasFieldMappings || proceduralMaterial != null || spriteAnimation != null ||
+                proceduralMaterial != null || spriteAnimation != null || !gpuProgram.HasRenderGraph ||
                 drawTransformConnected || program.customFloatStride != 0 || program.emitterMatrix ||
                 program.emitterDeltaMatrix || billboardMaterial.shader.name != "Libra/GPU Particle Billboard" ||
                 billboardMaterial.GetInteger("_UsePixelProgram") != 0 ||
@@ -266,11 +266,11 @@ namespace LiberaFx.Unity
             int draws = 0, simulationStage = 0;
             for (int i = 0; i < program.flow.Length; ++i)
             {
-                if (program.flow[i].kind == "RenderBillboard")
+                if (program.flow[i].kind == "RenderSprite")
                 {
                     if (simulationStage != 2)
                         throw new NotSupportedException("Topology requires Spawn then Update before rendering.");
-                    if (flowTextures[i] != Texture2D.whiteTexture || flowTextureFlags[i] != 0)
+                    if (billboardTexture != Texture2D.whiteTexture || billboardTextureFlags != 0)
                         throw new NotSupportedException("Selected verification cannot freeze borrowed textures.");
                     draws++;
                 }
@@ -281,8 +281,6 @@ namespace LiberaFx.Unity
             }
             if (simulationStage != 2) throw new NotSupportedException("Topology requires complete simulation stages.");
             if (draws == 0) throw new NotSupportedException("Selected verification requires a billboard draw.");
-            foreach (var source in fieldSources)
-                if (source != null) throw new NotSupportedException("Selected verification cannot retain producer outputs.");
             if (program.resources.Length != draws)
                 throw new NotSupportedException("Selected verification does not support simulation texture inputs.");
             var cpu = new CpuFrame {cursor = cursor, frame = frame, time = elapsed, fraction = spawnFraction,
@@ -303,6 +301,8 @@ namespace LiberaFx.Unity
             selectionThread = Thread.CurrentThread.ManagedThreadId;
             selectedInputs = inputs;
             selectedFrame = baseline;
+            // Committed frames draw in the camera callback like legacy ones; nothing else submits them.
+            billboardSubmission.Update(transform.position, null);
         }
 
         void SetSelectedVerificationInputs(Vector3 position, double rate, uint seed)
@@ -556,21 +556,21 @@ namespace LiberaFx.Unity
             var snapshot = lease.snapshot;
             if (snapshot.selector == 0) return; // Fresh empty legacy baseline, not GPU proof.
             var owner = snapshot.owner;
+            if (!EvaluateRenderGraph(owner, camera, owner.receipt == null ? 0 : owner.recordedTime, snapshot.size,
+                    Matrix4x4.identity, Matrix4x4.identity))
+                return;
             properties.SetBuffer(DrawParticlesId, owner.particles);
             properties.SetBuffer("LibraGpuCustomBuffer", owner.custom);
             properties.SetBuffer("_LibraSpriteData", owner.Draw.sprite);
+            BindOperationsStandIn(properties);
             properties.SetBuffer("_LibraSelectedReceipt", owner.receipt.state);
             properties.SetBuffer("_LibraSelectedSelector", owner.receipt.selector);
             properties.SetInteger("_LibraExpectedSelector", unchecked((int)snapshot.selector));
             properties.SetTexture(TextureId, Texture2D.whiteTexture);
-            properties.SetFloat(SizeScaleId, snapshot.size);
             properties.SetFloat("_LibraSpriteEnabled", 0);
             properties.SetFloat("_LibraGpuTexturePremultiplied", 0);
             properties.SetFloat("_LibraGpuTextureFlipY", 0);
-            properties.SetVector(DrawRow0Id, Matrix4x4.identity.GetRow(0));
-            properties.SetVector(DrawRow1Id, Matrix4x4.identity.GetRow(1));
-            properties.SetVector(DrawRow2Id, Matrix4x4.identity.GetRow(2));
-            properties.SetVector(DrawRow3Id, Matrix4x4.identity.GetRow(3));
+            properties.SetMatrix(EffectToWorldId, Matrix4x4.identity);
             for (int i = 0; i < snapshot.draws; ++i)
             {
                 if (!lease.IsCurrent) return;
@@ -624,10 +624,7 @@ namespace LiberaFx.Unity
                 args.SetData(new uint[] {quad.GetIndexCount(0), (uint)program.capacity,
                     quad.GetIndexStart(0), quad.GetBaseVertex(0), 0});
                 replacement = new LibraGpuParticleResources(particles, custom, null, args, quad, sprite);
-                nextProperties = new MaterialPropertyBlock();
-                nextProperties.SetBuffer(DrawParticlesId, particles);
-                nextProperties.SetBuffer("LibraGpuCustomBuffer", custom);
-                nextProperties.SetInt("LibraGpuCustomStride", 0);
+                nextProperties = CreateProperties(replacement);
                 nextProperties.SetBuffer("_LibraSpriteData", sprite);
                 nextProperties.SetFloat("_LibraSpriteEnabled", 0);
             }

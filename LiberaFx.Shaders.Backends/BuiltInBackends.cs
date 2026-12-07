@@ -65,7 +65,7 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
         return new(output.Path, text.ToString(), assembled.Bindings);
     }
 
-    private static HlslDialect Dialect => new((_, name) => "_" + name, rowVectors: false);
+    private static HlslDialect Dialect => new((_, name) => "_" + name, rowVectors: false, inlineSamplers: true);
 
     // One ShaderLab Pass per module pass; the fixed-function state comes from the pass declaration.
     private ShaderOutput EmitShaderLab(ShaderModule module, ShaderProfileOutput output, ShaderEmitContext context)

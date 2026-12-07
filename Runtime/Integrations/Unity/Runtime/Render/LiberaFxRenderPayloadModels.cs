@@ -51,7 +51,8 @@ namespace LiberaFx.Unity
         public string assetPath;
         public string blendMode;
         public double drawScale;
-        public bool billboard;
+        // Base64 LFRG: the renderer's compiled Render Graph (Sprite outputs position, right, up, size, color).
+        public string renderGraph;
         public string proceduralTexture, proceduralMaterial;
         public LiberaFxRenderMaterialPayload[] materials;
         public LiberaFxRenderTexturePayload[] textures;
@@ -196,24 +197,19 @@ namespace LiberaFx.Unity
     [Serializable] internal sealed class LiberaFxGpuManifestProgram
     {
         public string nodeId;
-        public LiberaFxGpuUnrealProgram unreal;
-        public string unityMetadataJson;
-        public string unityShaderSource;
+        public LiberaFxGpuDelivery delivery;
         [NonSerialized] internal LiberaFxGeneratedGpuResource[] generatedResources = Array.Empty<LiberaFxGeneratedGpuResource>();
     }
 
-    [Serializable] internal sealed class LiberaFxGpuUnrealProgram
+    // The engine-neutral GpuProgramDelivery: canonical IR, metadata and the LGPK packets the shared
+    // interpreter runs, plus one compiled Render Graph per sprite renderer.
+    [Serializable] internal sealed class LiberaFxGpuDelivery
     {
         public int rendererBindingsVersion;
         public string canonicalJson;
-        public LiberaFxGpuUnrealMetadata metadata;
+        public LibraGpuMetadata metadata;
+        public LibraGpuKernelPacket[] registerKernels;
         public LiberaFxGpuRendererBinding[] rendererBindings;
-    }
-
-    [Serializable] internal sealed class LiberaFxGpuUnrealMetadata
-    {
-        public string programId;
-        public string contentHash;
     }
 
     [Serializable] internal sealed class LiberaFxGpuRendererBinding
@@ -228,6 +224,7 @@ namespace LiberaFx.Unity
         public LiberaFxRenderMaterialPayload[] materials;
         public LiberaFxRenderTexturePayload[] textures;
         public LiberaFxRenderInputPayload[] inputs;
+        public LibraGpuRenderGraph renderGraph;
     }
 
     [Serializable] internal sealed class LiberaFxGpuContainerSnapshot
@@ -277,6 +274,7 @@ namespace LiberaFx.Unity
         public float spawnRate;
         public string nodeId;
         public LiberaFxUnityGpuProgramBinding binding;
+        public LibraGpuProgram program;
         public LibraGpuMetadata packageMetadata;
         public float sizeScale;
         public bool additiveBlend;
@@ -321,6 +319,7 @@ namespace LiberaFx.Unity
         public Texture texture;
         public bool additive;
         public float drawScale;
+        public byte[] renderGraph;
         public Camera billboardCamera;
         public string proceduralTexture, proceduralMaterial;
         public Material customMaterial;

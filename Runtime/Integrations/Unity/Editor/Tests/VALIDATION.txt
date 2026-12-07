@@ -219,10 +219,11 @@ Spawnable GPU integration verification:
   fixtures. Set these environment variables to the corresponding absolute
   fixture paths/values:
   LIBERAFX_UNITY_GPU_SCOPE_PACKAGE, LIBERAFX_UNITY_GPU_SCOPE_IDS,
-  LIBERAFX_UNITY_GPU_SCOPE_COMPUTE, LIBERAFX_UNITY_GPU_SCOPE_METADATA,
   LIBERAFX_UNITY_GPU_ROOT_PACKAGE, LIBERAFX_UNITY_GPU_ROOT_AUTOIDLE_PACKAGE,
-  LIBERAFX_UNITY_GPU_LEGACY_PACKAGE, LIBERAFX_UNITY_GPU_ROOT_NODE_ID,
-  LIBERAFX_UNITY_GPU_ROOT_COMPUTE, LIBERAFX_UNITY_GPU_ROOT_METADATA.
+  LIBERAFX_UNITY_GPU_LEGACY_PACKAGE, LIBERAFX_UNITY_GPU_ROOT_NODE_ID.
+  GPU programs come from each package's delivery on the shared interpreter;
+  no compute shader or metadata asset is supplied. Not re-run since the move
+  to the shared interpreter (no current producer for its root fixtures).
   Run LiberaFx.Unity.Editor.LiberaFxSpawnableGpuIntegrationVerification.Run
   with -batchmode -force-d3d11 -enable-builtin-rp-fallback and no -quit.
   Unity 7000.0.0a16 on Direct3D11

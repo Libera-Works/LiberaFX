@@ -12,8 +12,7 @@ namespace LiberaFx.Unity.Editor
         const string SessionKey = "LibraGpuPlayModeVerification.Active";
         static GameObject emitter, cameraObject;
         static LibraGpuParticleRuntime runtime;
-        static ComputeShader orangeCompute, blueCompute;
-        static TextAsset orangeMetadata, blueMetadata;
+        static LibraGpuProgram orangeProgram, blueProgram;
         static Material material;
         static RenderTexture target;
         static Texture2D image;
@@ -76,11 +75,8 @@ namespace LiberaFx.Unity.Editor
                     SelectedVerification && SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D12,
                     "Legacy verification requires D3D11; private selected verification also admits D3D12");
                 VerifyScopeLifetime();
-                orangeCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>(Fixture("Emitter.compute"));
-                orangeMetadata = AssetDatabase.LoadAssetAtPath<TextAsset>(Fixture("Emitter.json"));
-                blueCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>(Fixture("BlueEmitter.compute"));
-                blueMetadata = AssetDatabase.LoadAssetAtPath<TextAsset>(Fixture("BlueEmitter.json"));
-                Require(orangeCompute != null && orangeMetadata != null && blueCompute != null && blueMetadata != null, "Missing generated assets");
+                orangeProgram = LibraGpuProgram.Parse(File.ReadAllText(Fixture("Emitter.delivery.json")));
+                blueProgram = LibraGpuProgram.Parse(File.ReadAllText(Fixture("BlueEmitter.delivery.json")));
                 var shader = Shader.Find("Libra/GPU Particle Billboard");
                 Require(shader != null && shader.isSupported, "Missing billboard shader");
                 material = new Material(shader) { enableInstancing = true };
@@ -97,7 +93,7 @@ namespace LiberaFx.Unity.Editor
                 camera.targetTexture = target;
                 image = new Texture2D(128, 128, TextureFormat.RGBA32, false);
                 Time.captureDeltaTime = 1f / 60f;
-                NewEmitter(blueCompute, blueMetadata);
+                NewEmitter(blueProgram);
                 deadline = EditorApplication.timeSinceStartup + 60;
                 phase = 0;
                 afterFrame = Time.frameCount + 8;
@@ -171,14 +167,14 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        static void NewEmitter(ComputeShader compute, TextAsset metadata)
+        static void NewEmitter(LibraGpuProgram program)
         {
             emitter = new GameObject("GPU PlayMode emitter");
             emitter.layer = 8;
             runtime = emitter.AddComponent<LibraGpuParticleRuntime>();
             typeof(LibraGpuParticleRuntime).GetField("spawnRate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .SetValue(runtime, 1000f);
-            runtime.Configure(compute, metadata, material, bindings);
+            runtime.Configure(program, material, bindings);
             Require(!runtime.RuntimeExecuted, "Source export is not runtime execution");
             VerifyInactiveBirth();
             runtime.StartSimulation();
@@ -216,7 +212,7 @@ namespace LiberaFx.Unity.Editor
                             "Presentation replacement must retain the old queued draw bundle");
                         Capture(true, "playmode-blue.png");
                         string oldHash = runtime.SourceContentHash;
-                        runtime.Configure(orangeCompute, orangeMetadata, material, bindings);
+                        runtime.Configure(orangeProgram, material, bindings);
                         var replacementOwner = typeof(LibraGpuParticleRuntime).GetField("resources",
                             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(runtime);
                         Require(!ReferenceEquals(previousOwner, replacementOwner),
@@ -246,7 +242,7 @@ namespace LiberaFx.Unity.Editor
                         break;
                     case 4:
                         Require(emitter == null && LibraGpuParticleRuntime.PendingRetirements == 0, "Destroyed component retirement did not complete");
-                        NewEmitter(blueCompute, blueMetadata);
+                        NewEmitter(blueProgram);
                         phase = 5; afterFrame = Time.frameCount + 6;
                         break;
                     case 5:
@@ -268,7 +264,7 @@ namespace LiberaFx.Unity.Editor
                             SystemInfo.supportsAsyncCompute, "Selected verification needs real async readback and fences");
                         emitter = new GameObject("GPU selected-frame verification") {layer = 8};
                         runtime = emitter.AddComponent<LibraGpuParticleRuntime>();
-                        runtime.Configure(blueCompute, blueMetadata, material, bindings);
+                        runtime.Configure(blueProgram, material, bindings);
                         PrivateCall("BeginSelectedVerification");
                         selectedBefore = PrivateField("selectedFrame");
                         Require(HostState<ulong>(selectedBefore, "generation") != 0 &&
@@ -676,13 +672,19 @@ namespace LiberaFx.Unity.Editor
                     Require(advanced, "Inactive recording did not execute the real generated Update");
                     // Replay an already acknowledged ordinal on the real bound
                     // kernel. Only scratch may change; failure must be sticky.
-                    var parsed = LibraGpuMetadata.Parse(blueMetadata.text);
-                    var update = Array.Find(parsed.flow, value => value.kind == "Update");
-                    var updateKernel = Array.Find(parsed.kernels, value => value.id == update.kernelId);
+                    // The shared interpreter runs the Update packet again with the last ordinal.
+                    var simulate = (ComputeShader)runtimeType.GetField("simulate", flags).GetValue(runtime);
+                    var simulateKernel = (int)runtimeType.GetField("simulateKernel", flags).GetValue(runtime);
+                    var packets = (ComputeBuffer[])runtimeType.GetField("instructions", flags).GetValue(runtime);
                     uint pass = (uint)sourceType.GetField("executionPasses", flags).GetValue(pending);
-                    blueCompute.SetInt("LibraGpuTracePass", unchecked((int)pass));
-                    blueCompute.Dispatch(blueCompute.FindKernel(updateKernel.entryPoint + "_Trace"),
-                        (runtime.Capacity + 63) / 64, 1, 1);
+                    simulate.SetBuffer(simulateKernel, "_Particles", (ComputeBuffer)sourceType.GetField("particles", flags).GetValue(pending));
+                    simulate.SetBuffer(simulateKernel, "_CustomData", (ComputeBuffer)sourceType.GetField("custom", flags).GetValue(pending));
+                    simulate.SetBuffer(simulateKernel, "_Trace", (ComputeBuffer)sourceType.GetField("executionTrace", flags).GetValue(pending));
+                    simulate.SetBuffer(simulateKernel, "_Instructions", packets[1]);
+                    simulate.SetInt("_TraceCount", runtime.Capacity + 1);
+                    simulate.SetInt("_TracePass", unchecked((int)pass));
+                    simulate.SetInt("_SpawnCount", 0);
+                    simulate.Dispatch(simulateKernel, (runtime.Capacity + 63) / 64, 1, 1);
                     var failedTrace = new Vector2Int[runtime.Capacity + 1];
                     ((ComputeBuffer)sourceType.GetField("executionTrace", flags).GetValue(pending)).GetData(failedTrace);
                     Require(failedTrace[runtime.Capacity].x != 0, "Duplicate real-kernel ordinal did not fail closed");
@@ -779,7 +781,7 @@ namespace LiberaFx.Unity.Editor
                     try
                     {
                         receiptType.GetMethod("Record", flags).Invoke(childReceipt,
-                            new object[] {Resources.Load<ComputeShader>("LibraParticleReceipt"), pending, child, 0u, 0u, 1u});
+                            new object[] {Resources.Load<ComputeShader>("LibraParticleReceipt"), pending, child, 0u, 0u, 1u, false});
                     }
                     catch (System.Reflection.TargetInvocationException exception)
                     {

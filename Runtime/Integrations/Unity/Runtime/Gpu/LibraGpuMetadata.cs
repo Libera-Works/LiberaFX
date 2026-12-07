@@ -1,21 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
 using UnityEngine;
 
 namespace LiberaFx.Unity
 {
     [Serializable] public sealed class LibraGpuKernelMetadata
     {
-        public string id, stage, entryPoint;
-        public int threadsX;
+        public string id, stage;
+        public int threadsX, dispatchGroupsX;
         public string[] flowMapResourceIds;
     }
-
     [Serializable] public sealed class LibraGpuFlowMetadata
     {
         public string id, kind, kernelId, resourceId;
     }
-
     [Serializable] public sealed class LibraGpuFlowMapMetadata
     {
         public string axisU, axisV;
@@ -23,29 +23,19 @@ namespace LiberaFx.Unity
         public string coordinates;
         public float worldMinimumU, worldMaximumU, worldMinimumV, worldMaximumV;
     }
-
     [Serializable] public sealed class LibraGpuResourceMetadata
     {
-        public string id, kind, shaderName;
+        public string id, kind;
+        public int register;
         public LibraGpuFlowMapMetadata flowMap;
     }
 
-    [Serializable] public sealed class LibraGpuUniformMetadata
-    {
-        public string name, shaderName;
-        public int byteOffset;
-    }
-
-    [Serializable] public sealed class LibraGpuGeneratedFieldMappingMetadata
-    {
-        public string shaderName;
-        public int register, elements, stride;
-    }
+    // Core GpuExportMetadata: what every engine needs besides the register packets. The shaders are
+    // the shared interpreter (Resources/LibraGpuParticle.compute, shader SDK module GpuParticle).
     [Serializable] public sealed class LibraGpuMetadata
     {
-        public LibraGpuGeneratedFieldMappingMetadata generatedFieldMappings;
-        public int version, capacity, particleStride, uniformBufferBytes, customFloatStride;
-        public string purpose, format, programId, contentHash, sourceHash, particleBuffer, uniformBuffer;
+        public int version, capacity, particleStride, customFloatStride;
+        public string purpose, programId, contentHash;
         public bool runtimeExecuted;
         public bool emitterMatrix;
         public bool emitterDeltaMatrix;
@@ -55,7 +45,9 @@ namespace LiberaFx.Unity
         public LibraGpuKernelMetadata[] kernels;
         public LibraGpuFlowMetadata[] flow;
         public LibraGpuResourceMetadata[] resources;
-        public LibraGpuUniformMetadata[] uniforms;
+
+        public const int MaxParticles = 1000000;
+        public bool AuthoredSpawnRate => version == 3 || version >= 4 && hasSpawnRate;
 
         public static LibraGpuMetadata Parse(string json)
         {
@@ -63,125 +55,323 @@ namespace LiberaFx.Unity
             LibraGpuMetadata m;
             try { m = JsonUtility.FromJson<LibraGpuMetadata>(json); }
             catch (Exception e) { throw new ArgumentException("Invalid GPU metadata JSON.", e); }
-            if (m == null || m.version < 1 || m.version > 5 || (m.version == 5) != m.dynamicSpawnRate || m.purpose != "SourceExport" || m.format != "UnityCompute" || m.runtimeExecuted ||
-                (m.version == 3 || m.version >= 4 && m.hasSpawnRate) && (float.IsNaN(m.spawnRate) || float.IsInfinity(m.spawnRate) || m.spawnRate < 0 || m.spawnRate > 1000000) ||
-                m.customFloatStride < 0 || m.customFloatStride > 0 && m.version < 4)
-                throw new ArgumentException("Expected version 1 UnityCompute SourceExport GPU metadata.");
-            if (m.capacity <= 0 || m.capacity > 3355443 || m.particleStride != 80 || m.uniformBufferBytes != 48)
-                throw new ArgumentException("GPU capacity or particle/uniform ABI is invalid.");
-            if ((ulong)m.capacity * (80UL + (uint)m.customFloatStride * 4UL) > 256UL * 1024 * 1024)
-                throw new ArgumentException("GPU particle and custom attribute buffers exceed the memory budget.");
-            if (string.IsNullOrEmpty(m.programId) || string.IsNullOrEmpty(m.contentHash) || string.IsNullOrEmpty(m.sourceHash) ||
-                string.IsNullOrEmpty(m.particleBuffer) || string.IsNullOrEmpty(m.uniformBuffer) || m.kernels == null || m.flow == null || m.resources == null || m.uniforms == null)
-                throw new ArgumentException("GPU metadata is missing required fields.");
-            string[] names = { "capacity", "count", "spawnStart", "spawnCount", "deltaTime", "time", "emitterSeed", "frameIndex", "emitterPosition", "padding" };
-            string[] shaderNames = { "LibraGpuCapacity", "LibraGpuCount", "LibraGpuSpawnStart", "LibraGpuSpawnCount", "LibraGpuDeltaTime", "LibraGpuTime", "LibraGpuEmitterSeed", "LibraGpuFrameIndex", "LibraGpuEmitterPosition", "LibraGpuPadding" };
-            int[] offsets = { 0, 4, 8, 12, 16, 20, 24, 28, 32, 44 };
-            if (m.uniforms.Length != names.Length) throw new ArgumentException("GPU uniform ABI is incomplete.");
-            for (int i = 0; i < names.Length; i++)
-                if (m.uniforms[i] == null || m.uniforms[i].name != names[i] || m.uniforms[i].shaderName != shaderNames[i] || m.uniforms[i].byteOffset != offsets[i])
-                    throw new ArgumentException("GPU uniform ABI mismatch at " + names[i] + ".");
-            var kernels = new Dictionary<string, LibraGpuKernelMetadata>();
-            foreach (var k in m.kernels)
-            {
-                if (k == null || string.IsNullOrEmpty(k.id) || string.IsNullOrEmpty(k.entryPoint) ||
-                    (k.stage != "Spawn" && k.stage != "Update") || k.threadsX != 64 || kernels.ContainsKey(k.id))
-                    throw new ArgumentException("Invalid or duplicate GPU kernel metadata.");
-                kernels.Add(k.id, k);
-            }
-            if (m.resources.Length > 64) throw new ArgumentException("GPU resource limit exceeded.");
-            var resources = new Dictionary<string, LibraGpuResourceMetadata>();
-            var resourceShaderNames = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var r in m.resources)
-            {
-                if (r != null && r.kind == "Field2D")
-                    throw new NotSupportedException("Fields (Sample Field / Field Inside) run on the Unreal GPU backend first; Unity does not support them yet.");
-                if (r == null || string.IsNullOrEmpty(r.id) ||
-                    (r.kind != "Texture2D" && r.kind != "FlowMap2D") ||
-                    string.IsNullOrEmpty(r.shaderName) || !resourceShaderNames.Add(r.shaderName) || resources.ContainsKey(r.id))
-                    throw new ArgumentException("GPU resources must be uniquely identified Texture2D or FlowMap2D declarations.");
-                if (r.kind == "FlowMap2D")
-                {
-                    if (r.flowMap == null || r.flowMap.coordinates != null && r.flowMap.coordinates != "" && r.flowMap.coordinates != "WorldBounds" ||
-                        r.flowMap.encoding != null && r.flowMap.encoding != "" && r.flowMap.encoding != "SignedNormalized" ||
-                        !ValidAxis(r.flowMap.axisU) || !ValidAxis(r.flowMap.axisV) ||
-                        r.flowMap.axisU == r.flowMap.axisV ||
-                        !Finite(r.flowMap.worldMinimumU) || !Finite(r.flowMap.worldMaximumU) ||
-                        !Finite(r.flowMap.worldMinimumV) || !Finite(r.flowMap.worldMaximumV) ||
-                        r.flowMap.worldMinimumU >= r.flowMap.worldMaximumU ||
-                        r.flowMap.worldMinimumV >= r.flowMap.worldMaximumV)
-                        throw new ArgumentException("FlowMap2D sampling metadata is invalid.");
-                }
-                else if (r.flowMap != null)
-                {
-                    // JsonUtility can materialize an omitted nested object.
-                    if (!string.IsNullOrEmpty(r.flowMap.axisU) || !string.IsNullOrEmpty(r.flowMap.axisV) ||
-                        r.flowMap.worldMinimumU != 0 || r.flowMap.worldMaximumU != 0 ||
-                        r.flowMap.worldMinimumV != 0 || r.flowMap.worldMaximumV != 0)
-                    {
-                        throw new ArgumentException("Texture2D resources cannot carry FlowMap2D settings.");
-                    }
-                    r.flowMap = null;
-                }
-                resources.Add(r.id, r);
-            }
-            var generatedCoordinates = false;
-            foreach (var resource in m.resources)
-                generatedCoordinates |= resource.flowMap?.coordinates == "GeneratedPlane";
-            if (generatedCoordinates && (m.generatedFieldMappings == null || m.generatedFieldMappings.shaderName != "LibraGpuFieldMappings" ||
-                m.generatedFieldMappings.elements != 256 || m.generatedFieldMappings.stride != 16 ||
-                m.generatedFieldMappings.register < 0 || m.generatedFieldMappings.register > 127))
-                throw new ArgumentException("Generated-plane sampling requires the instance-owned mapping buffer metadata.");
-            if (!generatedCoordinates && m.generatedFieldMappings != null)
-            {
-                // Some Unity versions materialize an empty serializable object for an
-                // omitted JSON field. It has no mapping; retain rejection of real extras.
-                var mapping = m.generatedFieldMappings;
-                if (!string.IsNullOrEmpty(mapping.shaderName) || mapping.register != 0 || mapping.elements != 0 || mapping.stride != 0)
-                    throw new ArgumentException("Unexpected generated field mapping buffer.");
-                m.generatedFieldMappings = null;
-            }
-            foreach (var kernel in m.kernels)
-            {
-                var ids = kernel.flowMapResourceIds ?? Array.Empty<string>();
-                var uniqueIds = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var id in ids)
-                    if (string.IsNullOrEmpty(id) || !uniqueIds.Add(id) ||
-                        !resources.TryGetValue(id, out var resource) || resource.kind != "FlowMap2D")
-                        throw new ArgumentException("GPU kernel references a missing or invalid FlowMap2D resource.");
-            }
-            var steps = new HashSet<string>();
-            var spawned = false;
-            var updated = false;
-            var rendered = false;
-            foreach (var f in m.flow)
-            {
-                if (f == null || string.IsNullOrEmpty(f.id) || !steps.Add(f.id))
-                    throw new ArgumentException("Invalid or duplicate GPU flow step.");
-                if (f.kind == "Spawn" || f.kind == "Update")
-                {
-                    if (rendered || (f.kind == "Spawn" ? spawned || updated : updated))
-                    {
-                        throw new ArgumentException("GPU dispatch flow allows one Spawn before one Update, both before rendering.");
-                    }
-                    if (string.IsNullOrEmpty(f.kernelId) || !kernels.TryGetValue(f.kernelId, out var k) || k.stage != f.kind || !string.IsNullOrEmpty(f.resourceId))
-                        throw new ArgumentException("GPU flow references a missing or incompatible kernel: " + f.id);
-                    spawned |= f.kind == "Spawn";
-                    updated |= f.kind == "Update";
-                }
-                else if (f.kind == "RenderBillboard")
-                {
-                    rendered = true;
-                    if (!string.IsNullOrEmpty(f.kernelId) || string.IsNullOrEmpty(f.resourceId) || !resources.ContainsKey(f.resourceId) ||
-                        resources[f.resourceId].kind != "Texture2D")
-                        throw new ArgumentException("GPU billboard flow references a missing texture: " + f.id);
-                }
-                else throw new ArgumentException("Unsupported GPU flow kind: " + f.kind);
-            }
-            return m;
+            m?.Validate();
+            return m ?? throw new ArgumentException("Invalid GPU metadata JSON.");
         }
 
-        static bool ValidAxis(string axis) => axis == "X" || axis == "Y" || axis == "Z";
-        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        // One Spawn, one Update and one RenderSprite, like every engine's shared-interpreter backend.
+        public void Validate()
+        {
+            if (version < 1 || version > 7 || purpose != "SourceExport" || runtimeExecuted || particleStride != 80 ||
+                version <= 5 && (version == 5) != dynamicSpawnRate ||
+                AuthoredSpawnRate && (float.IsNaN(spawnRate) || float.IsInfinity(spawnRate) || spawnRate < 0 || spawnRate > 1000000) ||
+                customFloatStride < 0 || customFloatStride > 0 && version < 4)
+                throw new ArgumentException("Unsupported GPU SourceExport metadata.");
+            if (capacity <= 0 || capacity > MaxParticles)
+                throw new ArgumentException("GPU capacity is invalid.");
+            if ((ulong)capacity * (80UL + (uint)customFloatStride * 4UL) > 256UL * 1024 * 1024)
+                throw new ArgumentException("GPU particle and custom attribute buffers exceed the memory budget.");
+            if (string.IsNullOrEmpty(programId) || string.IsNullOrEmpty(contentHash) ||
+                kernels == null || flow == null || resources == null)
+                throw new ArgumentException("GPU metadata is missing required fields.");
+            if (emitterDeltaMatrix)
+                throw new NotSupportedException("Emitter delta matrices are not part of the shared GPU interpreter.");
+            if (kernels.Length != 2 || flow.Length != 3)
+                throw new NotSupportedException("The Unity GPU backend requires one Spawn, Update and RenderSprite flow.");
+            for (var i = 0; i < 2; ++i)
+            {
+                var k = kernels[i];
+                if (k == null || string.IsNullOrEmpty(k.id) || k.stage != (i == 0 ? "Spawn" : "Update") || k.threadsX != 64 ||
+                    k.dispatchGroupsX != (capacity + 63) / 64)
+                    throw new ArgumentException("GPU kernels must be Spawn then Update, 64 threads wide.");
+                if (flow[i] == null || flow[i].kind != k.stage || flow[i].kernelId != k.id || !string.IsNullOrEmpty(flow[i].resourceId))
+                    throw new NotSupportedException("Unsupported GPU Spawn → Update → RenderSprite flow.");
+            }
+            if (kernels[0].id == kernels[1].id || flow[2] == null || flow[2].kind != "RenderSprite" ||
+                !string.IsNullOrEmpty(flow[2].kernelId) || string.IsNullOrEmpty(flow[2].resourceId))
+                throw new NotSupportedException("Unsupported GPU Spawn → Update → RenderSprite flow.");
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var step in flow)
+                if (string.IsNullOrEmpty(step.id) || !ids.Add(step.id))
+                    throw new ArgumentException("GPU flow IDs must be unique.");
+            if (resources.Length == 0 || resources.Length > 64) throw new ArgumentException("GPU resource count is invalid.");
+            var resourceIds = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < resources.Length; ++i)
+            {
+                var r = resources[i];
+                if (r != null && r.kind == "Field2D")
+                    throw new NotSupportedException("Fields (Sample Field / Field Inside) are not supported by the Unity GPU backend yet.");
+                var billboard = r != null && r.id == flow[2].resourceId;
+                if (r == null || string.IsNullOrEmpty(r.id) || r.register != i || !resourceIds.Add(r.id) ||
+                    (billboard ? r.kind != "Texture2D" : r.kind != "FlowMap2D"))
+                    throw new ArgumentException("GPU resources must be the billboard Texture2D and FlowMap2D slots.");
+                if (r.kind == "FlowMap2D")
+                {
+                    if (r.flowMap == null || !string.IsNullOrEmpty(r.flowMap.coordinates) && r.flowMap.coordinates != "WorldBounds" ||
+                        !string.IsNullOrEmpty(r.flowMap.encoding) && r.flowMap.encoding != "SignedNormalized")
+                        throw new ArgumentException("FlowMap2D sampling metadata is invalid.");
+                }
+                else r.flowMap = null; // JsonUtility materializes omitted nested objects.
+            }
+            if (!resourceIds.Contains(flow[2].resourceId)) throw new ArgumentException("The billboard texture is undeclared.");
+            foreach (var kernel in kernels)
+                foreach (var id in kernel.flowMapResourceIds ?? Array.Empty<string>())
+                    if (string.IsNullOrEmpty(id) || id == flow[2].resourceId || !resourceIds.Contains(id))
+                        throw new ArgumentException("GPU kernel references a missing FlowMap2D resource.");
+        }
+    }
+
+    [Serializable] public sealed class LibraGpuKernelPacket
+    {
+        public string id, stage, base64;
+    }
+    [Serializable] public sealed class LibraGpuRenderOutput
+    {
+        public string id, space;
+        public int offset, width;
+    }
+    [Serializable] public sealed class LibraGpuRenderGraph
+    {
+        public string base64;
+        public int stride;
+        public LibraGpuRenderOutput[] outputs;
+    }
+    [Serializable] internal sealed class LibraGpuDeliveryRenderer
+    {
+        public string flowId, renderer, material;
+        public double sizeScale;
+        public LibraGpuRenderGraph renderGraph;
+    }
+    [Serializable] internal sealed class LibraGpuDeliveryDocument
+    {
+        public string canonicalJson;
+        public LibraGpuMetadata metadata;
+        public LibraGpuKernelPacket[] registerKernels;
+        public int rendererBindingsVersion;
+        public LibraGpuDeliveryRenderer[] rendererBindings;
+    }
+    [Serializable] internal sealed class LibraGpuPacketsDocument
+    {
+        public LibraGpuKernelPacket[] kernels;
+    }
+
+    /// <summary>
+    /// One validated GPU Particle for the shared interpreter: metadata, the Spawn and Update LGPK
+    /// register packets, and the sprite's compiled Render Graph (renderer bindings v5).
+    /// </summary>
+    public sealed class LibraGpuProgram
+    {
+        internal const int BlockBytes = 64, MaxRegisters = 128;
+        internal const uint Missing = 0xffffffffu;
+        public LibraGpuMetadata Metadata { get; }
+        // Packets as uint4 words (16 bytes each), Spawn then Update.
+        internal readonly uint[][] kernelWords = new uint[2][];
+        internal readonly int[] registerCounts = new int[2];
+        internal readonly bool[] sampledResources;
+        internal readonly uint[] renderWords;
+        internal readonly int renderRegisters, renderStride;
+        // Float offsets of position, right, up, size and color in a Render Graph output row.
+        internal readonly int[] renderSlots = new int[5];
+        public bool HasRenderGraph => renderWords != null;
+        public string TextureResourceId => Metadata.flow[2].resourceId;
+
+        LibraGpuProgram(LibraGpuMetadata metadata, LibraGpuKernelPacket[] kernels, LibraGpuRenderGraph graph)
+        {
+            Metadata = metadata;
+            sampledResources = new bool[metadata.resources.Length];
+            if (kernels == null || kernels.Length != 2) throw new ArgumentException("A GPU program needs its Spawn and Update packets.");
+            foreach (var kernel in kernels)
+            {
+                var stage = kernel?.stage == "Spawn" ? 0 : kernel?.stage == "Update" ? 1 : -1;
+                if (stage < 0 || kernelWords[stage] != null || kernel.id != metadata.kernels[stage].id)
+                    throw new ArgumentException("GPU packets disagree with their kernel metadata.");
+                var bytes = Decode(kernel.base64, 4 * (((MaxRegisters + metadata.customFloatStride + 13L) * BlockBytes + 2) / 3));
+                registerCounts[stage] = ValidatePacket(bytes, kernel.id, stage, metadata, sampledResources);
+                kernelWords[stage] = Words(bytes);
+            }
+            var expected = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var k in metadata.kernels)
+                foreach (var id in k.flowMapResourceIds ?? Array.Empty<string>()) expected.Add(id);
+            for (var i = 0; i < sampledResources.Length; ++i)
+                if (sampledResources[i] != expected.Contains(metadata.resources[i].id))
+                    throw new ArgumentException("FlowMap packets disagree with kernel resource metadata.");
+            if (graph == null) return;
+            var render = Decode(graph.base64, 4L * 1024 * 1024);
+            renderStride = graph.stride;
+            renderRegisters = ValidateRenderGraph(render, graph, renderSlots);
+            renderWords = Words(render);
+        }
+
+        /// <summary>A packaged delivery: {canonicalJson, metadata, registerKernels, rendererBindingsVersion 5, rendererBindings}.</summary>
+        public static LibraGpuProgram Parse(string deliveryJson)
+        {
+            LibraGpuDeliveryDocument document;
+            try { document = JsonUtility.FromJson<LibraGpuDeliveryDocument>(deliveryJson); }
+            catch (Exception e) { throw new ArgumentException("Invalid GPU delivery JSON.", e); }
+            if (document?.metadata == null || document.rendererBindings == null || document.rendererBindings.Length != 1)
+                throw new ArgumentException("A GPU delivery needs metadata and one sprite renderer binding.");
+            return Create(document.canonicalJson, document.metadata, document.registerKernels,
+                document.rendererBindingsVersion, document.rendererBindings[0].flowId, document.rendererBindings[0].renderGraph);
+        }
+
+        /// <summary>Editor export files (metadata JSON + packets JSON) for simulation-only checks: no Render Graph, no draw.</summary>
+        public static LibraGpuProgram FromExport(string metadataJson, string packetsJson)
+        {
+            var metadata = LibraGpuMetadata.Parse(metadataJson);
+            LibraGpuPacketsDocument packets;
+            try { packets = JsonUtility.FromJson<LibraGpuPacketsDocument>(packetsJson); }
+            catch (Exception e) { throw new ArgumentException("Invalid GPU packets JSON.", e); }
+            return new LibraGpuProgram(metadata, packets?.kernels, null);
+        }
+
+        internal static LibraGpuProgram Create(string canonicalJson, LibraGpuMetadata metadata, LibraGpuKernelPacket[] kernels,
+            int rendererBindingsVersion, string rendererFlowId, LibraGpuRenderGraph graph)
+        {
+            if (metadata == null) throw new ArgumentException("GPU metadata is missing.");
+            metadata.Validate();
+            if (string.IsNullOrEmpty(canonicalJson) || Sha256(canonicalJson) != metadata.contentHash)
+                throw new ArgumentException("GPU canonical IR does not match its content hash.");
+            if (rendererBindingsVersion != 5)
+                throw new NotSupportedException("The Unity GPU backend requires renderer bindings version 5 (sprite Render Graphs).");
+            if (rendererFlowId != metadata.flow[2].id)
+                throw new ArgumentException("The GPU renderer binding does not match the sprite flow.");
+            if (graph == null || string.IsNullOrEmpty(graph.base64))
+                throw new ArgumentException("A GPU sprite renderer requires its compiled Render Graph.");
+            return new LibraGpuProgram(metadata, kernels, graph);
+        }
+
+        internal static string Sha256(string text)
+        {
+            using var sha = SHA256.Create();
+            return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", "").ToLowerInvariant();
+        }
+
+        static byte[] Decode(string base64, long maxEncoded)
+        {
+            if (string.IsNullOrEmpty(base64) || base64.Length > maxEncoded)
+                throw new ArgumentException("GPU packet is missing or exceeds the size limit.");
+            byte[] bytes;
+            try { bytes = Convert.FromBase64String(base64); }
+            catch (FormatException e) { throw new ArgumentException("Invalid Base64 GPU packet.", e); }
+            if (Convert.ToBase64String(bytes) != base64) throw new ArgumentException("Non-canonical Base64 GPU packet.");
+            return bytes;
+        }
+
+        static uint[] Words(byte[] bytes)
+        {
+            var words = new uint[bytes.Length / 4];
+            Buffer.BlockCopy(bytes, 0, words, 0, words.Length * 4);
+            return words;
+        }
+
+        static uint Word(byte[] bytes, int offset) => BitConverter.ToUInt32(bytes, offset);
+
+        static bool IsFloat(uint type) => type == 0 || type >= 4 && type <= 6;
+        static uint Lanes(uint type) => type >= 4 && type <= 6 ? type - 2 : 1;
+
+        // The LGPK layout the shared interpreter executes (see Godot validatePacket): header, SSA
+        // registers followed by attribute stores, in-range operands and the supported opcodes.
+        static int ValidatePacket(byte[] bytes, string id, int stage, LibraGpuMetadata metadata, bool[] sampled)
+        {
+            if (bytes.Length < BlockBytes || bytes[0] != 'L' || bytes[1] != 'G' || bytes[2] != 'P' || bytes[3] != 'K')
+                throw new ArgumentException("Kernel " + id + ": missing LGPK header.");
+            var version = Word(bytes, 4);
+            var count = Word(bytes, 12);
+            var registers = Word(bytes, 16);
+            var customStride = (uint)metadata.customFloatStride;
+            if (version != 1 && version != 2 || Word(bytes, 8) != BlockBytes || Word(bytes, 20) != stage ||
+                Word(bytes, 24) != 80 || Word(bytes, 28) != 48 || Word(bytes, 48) > 1 || Word(bytes, 52) != customStride ||
+                version == 1 && customStride != 0 || Word(bytes, 56) != 0 || Word(bytes, 60) != 0 ||
+                count < registers || (ulong)(count + 1) * BlockBytes != (ulong)bytes.Length)
+                throw new ArgumentException("Kernel " + id + ": invalid LGPK layout or stage.");
+            if (registers > MaxRegisters)
+                throw new NotSupportedException("Kernel " + id + ": the shared interpreter supports at most 128 registers.");
+            if ((ulong)metadata.capacity * registers * 16 > 512UL * 1024 * 1024)
+                throw new NotSupportedException("Kernel " + id + ": GPU particle register budget exceeded.");
+            for (var i = 0u; i < count; ++i)
+            {
+                var at = (int)(BlockBytes * (i + 1));
+                var op = Word(bytes, at);
+                var dst = Word(bytes, at + 4);
+                var type = Word(bytes, at + 20);
+                var aux = Word(bytes, at + 24);
+                if (op == 52 || op == 53)
+                    throw new NotSupportedException("Fields (Sample Field / Field Inside) are not supported by the Unity GPU backend yet.");
+                if (op == 54)
+                    throw new NotSupportedException("World Field reads are not supported by the Unity GPU backend yet.");
+                if (op > 43 || type > 6)
+                    throw new NotSupportedException("Kernel " + id + ": unsupported opcode " + op + " or type " + type + ".");
+                foreach (var offset in new[] { 8, 12, 16, 28 })
+                {
+                    if (op == 41 && offset == 28) continue; // Flow map axes, not a register.
+                    var reference = Word(bytes, at + offset);
+                    if (reference != Missing && reference >= Math.Min(i, registers))
+                        throw new ArgumentException("Kernel " + id + ": invalid or forward register reference.");
+                }
+                if (i < registers && (op == 18 || dst != i) || i >= registers && (op != 18 || dst != Missing))
+                    throw new ArgumentException("Kernel " + id + ": expected SSA instructions followed by stores.");
+                if (op == 41)
+                {
+                    if (aux >= sampled.Length || metadata.resources[aux].kind != "FlowMap2D" || type != 4 && type != 5)
+                        throw new ArgumentException("Kernel " + id + ": FlowMap instruction references an invalid texture slot.");
+                    if (Word(bytes, at + 48) != 0) throw new ArgumentException("Kernel " + id + ": flow maps are signed normalized.");
+                    sampled[aux] = true;
+                }
+                if (op == 0 && IsFloat(type))
+                    for (var lane = 0u; lane < Lanes(type); ++lane)
+                        if ((Word(bytes, at + 32 + (int)lane * 4) & 0x7f800000u) == 0x7f800000u)
+                            throw new ArgumentException("Kernel " + id + ": invalid float immediate.");
+            }
+            return (int)registers;
+        }
+
+        static int ValidateRenderGraph(byte[] bytes, LibraGpuRenderGraph graph, int[] slots)
+        {
+            var size = (ulong)bytes.Length;
+            var count = size >= BlockBytes ? Word(bytes, 12) : 0u;
+            var registers = size >= BlockBytes ? Word(bytes, 16) : 0u;
+            if (graph.stride < 1 || graph.stride > 64 || graph.outputs == null ||
+                size < BlockBytes || bytes[0] != 'L' || bytes[1] != 'G' || bytes[2] != 'P' || bytes[3] != 'K' ||
+                Word(bytes, 8) != BlockBytes || Word(bytes, 20) != 2 || count == 0 || count > 8192 ||
+                registers == 0 || registers > 8192 || size != BlockBytes + (ulong)count * BlockBytes)
+                throw new ArgumentException("Invalid GPU Render Graph packet.");
+            var writes = 0;
+            for (var n = 0u; n < count; ++n)
+            {
+                var at = (int)(BlockBytes * (n + 1));
+                var op = Word(bytes, at);
+                var dst = Word(bytes, at + 4);
+                var type = Word(bytes, at + 20);
+                var aux = Word(bytes, at + 24);
+                var references = true;
+                foreach (var offset in new[] { 8, 12, 16, 28 })
+                {
+                    var reference = Word(bytes, at + offset);
+                    references &= reference == Missing || reference < registers;
+                }
+                var knownOp = op <= 36 || op == 42 || op == 43;
+                if (!knownOp || !references || type > 6 || op != 18 && dst >= registers ||
+                    op == 1 && aux > 11 || op == 2 && aux != 1 && (aux < 13 || aux > 21) ||
+                    op == 18 && aux + Lanes(type) > graph.stride)
+                    throw new NotSupportedException("GPU Render Graph packet contains an unsupported instruction.");
+                if (op == 18) ++writes;
+            }
+            var names = new[] { "position", "right", "up", "size", "color" };
+            var found = new bool[5];
+            foreach (var output in graph.outputs)
+            {
+                if (output == null || output.offset < 0 || output.width < 1 || output.offset + output.width > graph.stride)
+                    throw new ArgumentException("Invalid GPU Render Graph output layout.");
+                var slot = Array.IndexOf(names, output.id);
+                if (slot < 0) continue;
+                if (found[slot] || output.width != (slot == 3 ? 2 : slot == 4 ? 4 : 3))
+                    throw new ArgumentException("GPU Render Graph output does not match the Sprite contract.");
+                found[slot] = true;
+                slots[slot] = output.offset;
+            }
+            if (writes == 0 || Array.IndexOf(found, false) >= 0)
+                throw new ArgumentException("A GPU sprite Render Graph must declare position, right, up, size and color.");
+            return (int)registers;
+        }
     }
 }

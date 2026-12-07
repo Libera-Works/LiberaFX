@@ -77,6 +77,25 @@ namespace LiberaFx.Unity
         [FieldOffset(32)] public float A;
     }
 
+    // liberafx::RenderParticle / LibraRenderParticle: one particle as simulated.
+    [StructLayout(LayoutKind.Sequential, Pack = 8, Size = 120)]
+    internal unsafe struct NativeRenderParticle
+    {
+        public fixed double position[3];
+        public fixed double velocity[3];
+        public fixed double color[4];
+        public fixed double size[2];
+        public double age, life;
+        public ulong id;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4, Size = 76)]
+    internal unsafe struct NativeRenderGraphOutput
+    {
+        public fixed byte id[64];
+        public uint offset, width, space;
+    }
+
     [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 80)]
     internal struct NativeCpuParticleSnapshot
     {
@@ -414,6 +433,24 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_at(ulong host, byte* containerId, ulong instance, byte* systemId, uint index, out NativeCpuParticleSnapshot particle);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_timing(ulong host, byte* containerId, ulong instance, byte* systemId, uint index, out double age, out double life);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_render_graph_create(byte* bytes, ulong size, out IntPtr graph);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_render_graph_destroy(IntPtr graph);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_render_graph_info(IntPtr graph, out uint stride, out uint outputCount, out uint customSlotCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_render_graph_output(IntPtr graph, uint index, out NativeRenderGraphOutput output);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_render_graph_set_view(IntPtr graph, double* cameraToWorld);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_render_graph_set_context(IntPtr graph, double* drawMatrix, double drawScale);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_render_graph_evaluate(IntPtr graph, NativeRenderParticle* particles, ulong count,
+            double* custom, ulong customStride, double* output);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read_render(ulong host, byte* containerId, ulong instance,
+            byte* systemId, uint first, NativeRenderParticle* particles, uint capacity, out uint written, double* custom, uint customStride);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libra_spawnable_host_scoped_cpu_particle_read(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, NativeCpuParticleSnapshot* snapshots, NativeCpuParticleTiming* timings, uint capacity, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

@@ -374,27 +374,18 @@ namespace LiberaFx.Unity.Editor
                 var mixed = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(mixedJson);
                 Require(mixed.programs.Length == 1 && mixed.fluidPrograms.Length == 1, "Expected mixed compiler output.");
                 var particle = mixed.programs[0];
-                File.WriteAllText(folder + "/Particle.compute", particle.unityShaderSource);
-                File.WriteAllText(folder + "/Particle.json", particle.unityMetadataJson);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                var shader = AssetDatabase.LoadAssetAtPath<ComputeShader>(folder + "/Particle.compute");
-                var metadata = AssetDatabase.LoadAssetAtPath<TextAsset>(folder + "/Particle.json");
-                Require(shader && metadata, "Could not import the compiler particle program.");
-                foreach (var message in ShaderUtil.GetComputeShaderMessages(shader))
-                    Require(message.severity.ToString() != "Error", "Particle shader error: " + message.message);
                 var drawShader = Shader.Find("Libra/GPU Particle Billboard");
                 Require(drawShader && drawShader.isSupported, "Particle billboard shader unavailable.");
                 material = new Material(drawShader) { enableInstancing = true };
-                var parsed = LibraGpuMetadata.Parse(particle.unityMetadataJson);
-                var renderer = particle.unreal.rendererBindings[0];
+                var parsed = particle.delivery.metadata;
+                var renderer = particle.delivery.rendererBindings[0];
                 bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 var serialized = new SerializedObject(bindings);
                 var array = serialized.FindProperty("gpuPrograms");
                 array.arraySize = 1;
                 var binding = array.GetArrayElementAtIndex(0);
                 binding.FindPropertyRelative("nodeId").stringValue = particle.nodeId;
-                binding.FindPropertyRelative("computeShader").objectReferenceValue = shader;
-                binding.FindPropertyRelative("metadata").objectReferenceValue = metadata;
                 binding.FindPropertyRelative("billboardMaterial").objectReferenceValue = material;
                 binding.FindPropertyRelative("spawnRate").floatValue = 64;
                 binding.FindPropertyRelative("rendererMaterialIdentity").stringValue = renderer.material;
@@ -443,6 +434,9 @@ namespace LiberaFx.Unity.Editor
                             var runtimes = owner.GetComponentsInChildren<LibraGpuParticleRuntime>();
                             Require(runtimes.Length == 1 && runtimes[0].RuntimeExecuted,
                                 "Mixed scope particle program did not execute.");
+                            // Emission graphs spawn through the host's emission window; this scope has no
+                            // host, so a burst proves the mixed scope's particle program runs.
+                            runtimes[0].StepSpawnable(.1f, Vector3.zero, null, 8);
                             var particles = new LibraGpuParticle[runtimes[0].Capacity];
                             runtimes[0].ReadbackForDiagnostics(particles);
                             var alive = 0;

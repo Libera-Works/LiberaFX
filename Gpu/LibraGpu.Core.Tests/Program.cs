@@ -279,7 +279,7 @@ internal static partial class Program
                     var c = GpuCompiler.Compile(p);
                     File.WriteAllText(Path.Combine(args[1], name + ".json"), c.CanonicalJson);
                     File.WriteAllText(Path.Combine(args[1], name + ".metadata.json"), c.ExportMetadataJson());
-                    if (name is "math" or "noise" or "noiseguards")
+                    if (name is "math" or "noise" or "noiseguards" or "flowmap")
                         foreach (var kernel in c.RegisterKernels)
                             File.WriteAllBytes(Path.Combine(args[1], $"{name}.{kernel.KernelId}.lgpk"), kernel.SerializeLittleEndian());
                 }

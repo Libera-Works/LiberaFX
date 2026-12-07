@@ -15,6 +15,7 @@
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/world3d.hpp>
 #include <godot_cpp/core/memory.hpp>
 #include <godot_cpp/variant/array.hpp>
@@ -213,8 +214,8 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         : godot::BaseMaterial3D::BLEND_MODE_MIX);
     material->set_flag(godot::BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
     material->set_cull_mode(godot::BaseMaterial3D::CULL_DISABLED);
-    material->set_billboard_mode(godot::BaseMaterial3D::BILLBOARD_ENABLED);
-    material->set_flag(godot::BaseMaterial3D::FLAG_BILLBOARD_KEEP_SCALE, true);
+    // No engine billboard: each instance transform carries its Render Graph corners
+    // (center, right x width, up x height) in the instance's local space.
     quad->set_material(material);
     if (draw.hasSpriteAnimation)
     {
@@ -222,16 +223,10 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         shader.instantiate();
         shader->set_code(
             godot::String(
-                "shader_type spatial; render_mode unshaded,cull_disabled,depth_draw_never,skip_vertex_transform,") +
+                "shader_type spatial; render_mode unshaded,cull_disabled,depth_draw_never,") +
             (draw.additive ? "blend_add;" : "blend_mix;") +
             "uniform sampler2D particle_texture : source_color,filter_linear,repeat_disable;"
-            "uniform mat4 particle_owner=mat4(1.0);"
-            "uniform mat4 particle_owner_inverse=mat4(1.0);"
-            "void vertex(){UV=INSTANCE_CUSTOM.xy+UV*INSTANCE_CUSTOM.zw;"
-            "mat4 local=particle_owner_inverse*MODEL_MATRIX;"
-            "vec2 offset=local[0].xy*VERTEX.x+local[1].xy*VERTEX.y+local[2].xy;"
-            "offset*=vec2(length(particle_owner[0].xyz),length(particle_owner[1].xyz));"
-            "VERTEX=(VIEW_MATRIX*vec4(MODEL_MATRIX[3].xyz,1.0)).xyz+vec3(offset,0.0);}"
+            "void vertex(){UV=INSTANCE_CUSTOM.xy+UV*INSTANCE_CUSTOM.zw;}"
             "void fragment(){vec4 tint=texture(particle_texture,UV)*COLOR;ALBEDO=tint.rgb;ALPHA=tint.a;}");
         out.spriteMaterial.instantiate();
         out.spriteMaterial->set_shader(shader);
@@ -245,22 +240,11 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     if (!draw.proceduralMaterial.empty())
     {
         auto shader = godot::Ref<godot::Shader>{}; shader.instantiate();
-        auto vertex = godot::String(
-            "void vertex(){particle_index=INSTANCE_ID;"
-            "MODELVIEW_MATRIX=VIEW_MATRIX*mat4(INV_VIEW_MATRIX[0]*length(MODEL_MATRIX[0].xyz),"
-            "INV_VIEW_MATRIX[1]*length(MODEL_MATRIX[1].xyz),INV_VIEW_MATRIX[2]*length(MODEL_MATRIX[2].xyz),MODEL_MATRIX[3]);}");
-        if (draw.hasSpriteAnimation)
-        {
-            vertex = godot::String(
-                "uniform mat4 particle_owner=mat4(1.0);uniform mat4 particle_owner_inverse=mat4(1.0);"
-                "void vertex(){particle_index=INSTANCE_ID;UV=INSTANCE_CUSTOM.xy+UV*INSTANCE_CUSTOM.zw;"
-                "mat4 local=particle_owner_inverse*MODEL_MATRIX;"
-                "vec2 offset=local[0].xy*VERTEX.x+local[1].xy*VERTEX.y+local[2].xy;"
-                "offset*=vec2(length(particle_owner[0].xyz),length(particle_owner[1].xyz));"
-                "VERTEX=(VIEW_MATRIX*vec4(MODEL_MATRIX[3].xyz,1.0)).xyz+vec3(offset,0.0);}");
-        }
+        auto vertex = godot::String(draw.hasSpriteAnimation
+            ? "void vertex(){particle_index=INSTANCE_ID;UV=INSTANCE_CUSTOM.xy+UV*INSTANCE_CUSTOM.zw;}"
+            : "void vertex(){particle_index=INSTANCE_ID;}");
         shader->set_code(godot::String("shader_type spatial;render_mode unshaded,cull_disabled,depth_draw_never,") +
-            (draw.hasSpriteAnimation ? "skip_vertex_transform," : "") + (draw.additive ? "blend_add;" : "blend_mix;") +
+            (draw.additive ? "blend_add;" : "blend_mix;") +
             procedural_shader::material +
             "uniform sampler2D particle_material_values : filter_nearest,repeat_disable;varying flat int particle_index;uniform int particle_source_count=1;"
             "vec4 particle_value(int block){return texelFetch(particle_material_values,ivec2((particle_index%256)*6+block,particle_index/256),0);}" + vertex +
@@ -270,6 +254,11 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         quad->set_material(out.spriteMaterial);
     }
     out.instanceStride = draw.hasSpriteAnimation ? 20 : 16;
+    auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+    if (!draw.renderGraph || RenderGraphEvaluator::create(draw.renderGraph, evaluator) != Result::Ok) {
+        return Result::InvalidBinary;
+    }
+    out.renderEvaluator = std::move(evaluator);
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || quad.is_null()) {
         return Result::InvalidArgument;
@@ -661,26 +650,16 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
     if (!std::isfinite(determinant) || determinant == 0) {
         return false;
     }
-    const auto inverse = basis.inverse();
-    const auto ownerWidth = basis.get_column(0).length();
-    const auto ownerHeight = basis.get_column(1).length();
-    const auto localRadiusFactor = inverse.get_column(0).length() +
-        inverse.get_column(1).length() + inverse.get_column(2).length();
     auto bounds = godot::AABB{};
     const auto* values = renderable.buffer.ptr();
     for (auto index = std::uint32_t{}; index < renderable.activeCount; ++index) {
         const auto* data = values + static_cast<std::size_t>(index) * renderable.instanceStride;
         const auto center = godot::Vector3(data[3], data[7], data[11]);
+        // The quad spans +-0.5 along its X and Y columns, all in the instance's local space.
+        const auto width = std::hypot(static_cast<double>(data[0]), static_cast<double>(data[4]), static_cast<double>(data[8]));
+        const auto height = std::hypot(static_cast<double>(data[1]), static_cast<double>(data[5]), static_cast<double>(data[9]));
         auto radius = godot::real_t{};
-        const auto sprite = renderable.spriteMaterial.is_valid();
-        const auto width = sprite ? std::hypot(static_cast<double>(data[0]), static_cast<double>(data[4]))
-                                  : std::abs(static_cast<double>(data[0]));
-        const auto height = sprite ? std::hypot(static_cast<double>(data[1]), static_cast<double>(data[5]))
-                                   : std::abs(static_cast<double>(data[5]));
-        const auto offset =
-            sprite ? std::hypot(static_cast<double>(data[2]) * ownerWidth, static_cast<double>(data[6]) * ownerHeight)
-                   : 0.0;
-        if (!toReal((offset + 0.5 * std::hypot(width * ownerWidth, height * ownerHeight)) * localRadiusFactor, radius))
+        if (!toReal(0.5 * std::hypot(width, height), radius))
         {
             return false;
         }
@@ -774,10 +753,6 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         const auto sourceCount = count;
         const auto parts = draw.hasSpriteAnimation ? draw.spriteAnimation.partCount() : 1;
         count *= parts;
-        if (renderable.spriteMaterial.is_valid())
-        {
-            renderable.spriteMaterial->set_shader_parameter("particle_owner", drawTransform);
-        }
         if (count > renderable.capacity) {
             auto capacity = std::max(std::uint32_t{1}, renderable.capacity);
             while (capacity < count) {
@@ -833,73 +808,106 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         if (!std::isfinite(basis.determinant()) || basis.determinant() == 0) {
             return Result::InvalidArgument;
         }
-        if (renderable.spriteMaterial.is_valid())
-        {
-            renderable.spriteMaterial->set_shader_parameter("particle_owner_inverse", drawTransform.affine_inverse());
+        if (!renderable.renderEvaluator || !draw.renderGraph) {
+            return Result::InvalidBinary;
         }
-        std::array<CpuParticleSnapshot,256> particleBatch;
-        std::array<CpuParticleTiming,256> timingBatch;
+        const auto& graph = *draw.renderGraph;
+        const auto customStride = static_cast<std::size_t>(graph.customSlotCount());
+        const auto stride = static_cast<std::size_t>(graph.stride());
+        renderable.renderParticles.resize(sourceCount);
+        renderable.renderCustom.resize(sourceCount * customStride);
+        renderable.renderOutputs.resize(sourceCount * stride);
         std::array<LibraParticleMaterialValues,256> materialBatch;
+        for (auto first = std::size_t{}; first < sourceCount; first += 256)
+        {
+            const auto chunk = std::min(std::size_t{256}, sourceCount - first);
+            std::size_t written = 0;
+            result = host.cpuParticleReadRender(scope, draw.nodeId.data(), first, renderable.renderParticles.data() + first, chunk,
+                written, customStride ? renderable.renderCustom.data() + first * customStride : nullptr, customStride);
+            if (result != Result::Ok || written != chunk)
+            {
+                return result == Result::Ok ? Result::InvalidBinary : result;
+            }
+            if (!draw.proceduralMaterial.empty())
+            {
+                result = host.cpuParticleReadMaterial(scope, draw.nodeId.data(), first, materialBatch.data(), materialBatch.size(), written,
+                    draw.materialCustomSlots.empty() ? nullptr : draw.materialCustomSlots.data());
+                if (result != Result::Ok || written != chunk)
+                {
+                    return result == Result::Ok ? Result::InvalidBinary : result;
+                }
+                for (auto part = std::size_t{}; part < parts; ++part)
+                {
+                    std::memcpy(renderable.particleMaterialBytes.ptrw() + (part * sourceCount + first) * sizeof(LibraParticleMaterialValues),
+                        materialBatch.data(), chunk * sizeof(LibraParticleMaterialValues));
+                }
+                if (extraCount)
+                {
+                    result = host.cpuParticleReadMaterialCustom(scope, draw.nodeId.data(), first, draw.materialCustomSlots.data() + 16,
+                        extraCount, renderable.particleExtraBatch.data(), 256, written);
+                    if (result != Result::Ok || written != chunk) return result == Result::Ok ? Result::InvalidBinary : result;
+                    std::memcpy(renderable.particleExtraBytes.ptrw() + first * extraCount * sizeof(float),
+                        renderable.particleExtraBatch.data(), written * extraCount * sizeof(float));
+                }
+            }
+        }
+        // The Render View: the current camera in the instance's local space (the space the
+        // particles are drawn in), columns Right, Up, Forward and Position. Godot cameras look down -Z.
+        auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        auto* viewport = node.get_viewport();
+        if (auto* camera = viewport ? viewport->get_camera_3d() : nullptr)
+        {
+            const auto local = drawTransform.affine_inverse() * camera->get_global_transform();
+            const godot::Vector3 columns[] = {local.basis.get_column(0).normalized(), local.basis.get_column(1).normalized(),
+                -local.basis.get_column(2).normalized(), local.origin};
+            for (auto column = 0; column < 4; ++column)
+                for (auto row = 0; row < 3; ++row) view[row * 4 + column] = columns[column][row];
+        }
+        static constexpr double identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        result = renderable.renderEvaluator->setView(view.data());
+        if (result == Result::Ok) result = renderable.renderEvaluator->setContext(identity, draw.drawScale);
+        if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), sourceCount,
+            customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
+        if (result != Result::Ok) return result;
+        const auto& slots = draw.renderSlots;
         for (auto part = std::size_t{}; part < parts; ++part)
         {
             for (auto particleIndex = std::size_t{}; particleIndex < sourceCount; ++particleIndex)
             {
-                if (particleIndex % 256 == 0)
+                if (renderable.renderParticles[particleIndex].id == 0)
                 {
-                    std::size_t written = 0;
-                    result = host.cpuParticleRead(scope, draw.nodeId.data(), particleIndex, particleBatch.data(),
-                                                  draw.hasSpriteAnimation ? timingBatch.data()
-                                                                                                : nullptr,
-                                                  particleBatch.size(), written);
-                    if (result != Result::Ok || written != std::min(std::size_t{256}, sourceCount - particleIndex))
-                    {
-                        return result == Result::Ok ? Result::InvalidBinary : result;
-                    }
-                    if (!draw.proceduralMaterial.empty())
-                    {
-                        result = host.cpuParticleReadMaterial(scope, draw.nodeId.data(), particleIndex, materialBatch.data(), materialBatch.size(), written,
-                            draw.materialCustomSlots.empty() ? nullptr : draw.materialCustomSlots.data());
-                        if (result != Result::Ok || written != std::min(std::size_t{256}, sourceCount - particleIndex))
-                        {
-                            return result == Result::Ok ? Result::InvalidBinary : result;
-                        }
-                        if (extraCount && part == 0)
-                        {
-                            result = host.cpuParticleReadMaterialCustom(scope, draw.nodeId.data(), particleIndex, draw.materialCustomSlots.data() + 16,
-                                extraCount, renderable.particleExtraBatch.data(), 256, written);
-                            if (result != Result::Ok || written != std::min(std::size_t{256}, sourceCount - particleIndex)) return result == Result::Ok ? Result::InvalidBinary : result;
-                            std::memcpy(renderable.particleExtraBytes.ptrw() + particleIndex * extraCount * sizeof(float),
-                                renderable.particleExtraBatch.data(), written * extraCount * sizeof(float));
-                        }
-                    }
+                    return Result::InvalidBinary;
                 }
-                if (!draw.proceduralMaterial.empty())
-                {
-                    const auto offset = (part * sourceCount + particleIndex) * sizeof(LibraParticleMaterialValues);
-                    std::memcpy(renderable.particleMaterialBytes.ptrw() + offset, &materialBatch[particleIndex % 256], sizeof(LibraParticleMaterialValues));
-                }
-                const auto &snapshot = particleBatch[particleIndex % 256];
-                if (snapshot.id == 0)
-                {
-                    return result == Result::Ok ? Result::InvalidBinary : result;
-                }
+                const auto* row = renderable.renderOutputs.data() + particleIndex * stride;
+                const auto vector = [row](std::uint32_t slot) { return godot::Vector3(row[slot], row[slot + 1], row[slot + 2]); };
+                const auto right = vector(slots[1]).normalized(), up = vector(slots[2]).normalized();
+                const auto sx = row[slots[3]], sy = row[slots[3] + 1];
+                auto axisX = right * sx, axisY = up * sy;
+                auto origin = vector(slots[0]);
                 auto *data = buffer + (part * sourceCount + particleIndex) * instanceStride;
-                const auto values = std::array<double, 16>{snapshot.size[0] * draw.drawScale,
-                                                           0,
-                                                           0,
-                                                           snapshot.position[0] * draw.drawScale,
-                                                           0,
-                                                           snapshot.size[1] * draw.drawScale,
-                                                           0,
-                                                           snapshot.position[1] * draw.drawScale,
-                                                           0,
-                                                           0,
-                                                           1,
-                                                           snapshot.position[2] * draw.drawScale,
-                                                           snapshot.color[0],
-                                                           snapshot.color[1],
-                                                           snapshot.color[2],
-                                                           snapshot.color[3]};
+                if (draw.hasSpriteAnimation)
+                {
+                    auto sprite = ParticleSpriteSample{};
+                    const auto status = draw.spriteAnimation.sample(part, renderable.renderParticles[particleIndex].age, sprite);
+                    if (status != Result::Ok)
+                    {
+                        return status;
+                    }
+                    // The cell's pose (rotation, scale, offset) in the Render Graph's right/up plane.
+                    const auto c = std::cos(sprite.rotation), s = std::sin(sprite.rotation);
+                    axisX = right * (c * sx * sprite.scaleX) + up * (s * sx * sprite.scaleX);
+                    axisY = right * (-s * sy * sprite.scaleY) + up * (c * sy * sprite.scaleY);
+                    origin += right * (sx * sprite.x) + up * (sy * sprite.y);
+                    for (auto lane = 0u; lane < 4; ++lane)
+                    {
+                        data[16 + lane] = static_cast<float>(sprite.uv[lane]);
+                    }
+                }
+                const auto axisZ = right.cross(up);
+                const auto values = std::array<double, 16>{axisX.x, axisY.x, axisZ.x, origin.x,
+                                                           axisX.y, axisY.y, axisZ.y, origin.y,
+                                                           axisX.z, axisY.z, axisZ.z, origin.z,
+                                                           row[slots[4]], row[slots[4] + 1], row[slots[4] + 2], row[slots[4] + 3]};
                 for (auto field = std::size_t{}; field < values.size(); ++field)
                 {
                     if (!std::isfinite(values[field]) || std::abs(values[field]) > std::numeric_limits<float>::max())
@@ -907,27 +915,6 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                         return Result::NonFinite;
                     }
                     data[field] = static_cast<float>(values[field]);
-                }
-                if (draw.hasSpriteAnimation)
-                {
-                    auto sprite = ParticleSpriteSample{};
-                    const auto status = draw.spriteAnimation.sample(part, timingBatch[particleIndex % 256].age, sprite);
-                    if (status != Result::Ok)
-                    {
-                        return status;
-                    }
-                    const auto sx = snapshot.size[0] * draw.drawScale, sy = snapshot.size[1] * draw.drawScale;
-                    const auto c = std::cos(sprite.rotation), s = std::sin(sprite.rotation);
-                    data[0] = static_cast<float>(c * sx * sprite.scaleX);
-                    data[1] = static_cast<float>(-s * sy * sprite.scaleY);
-                    data[4] = static_cast<float>(s * sx * sprite.scaleX);
-                    data[5] = static_cast<float>(c * sy * sprite.scaleY);
-                    data[2] = static_cast<float>(sx * sprite.x);
-                    data[6] = static_cast<float>(sy * sprite.y);
-                    for (auto lane = 0u; lane < 4; ++lane)
-                    {
-                        data[16 + lane] = static_cast<float>(sprite.uv[lane]);
-                    }
                 }
             }
         }

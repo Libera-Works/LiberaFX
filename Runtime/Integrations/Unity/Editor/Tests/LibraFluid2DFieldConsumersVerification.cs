@@ -27,29 +27,21 @@ namespace LiberaFx.Unity.Editor
                 {
                     var manifest = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(File.ReadAllText(Path.Combine(fixtures, mode + ".json")));
                     var particle = manifest.programs[0];
-                    File.WriteAllText(folder + "/Particle.compute", particle.unityShaderSource);
-                    File.WriteAllText(folder + "/Particle.json", particle.unityMetadataJson);
                     var packagePath = folder + "/" + mode + ".lfxp";
                     File.Copy(Path.Combine(fixtures, mode + ".lfxp"), packagePath);
                     AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                    var shader = AssetDatabase.LoadAssetAtPath<ComputeShader>(folder + "/Particle.compute");
-                    var metadata = AssetDatabase.LoadAssetAtPath<TextAsset>(folder + "/Particle.json");
                     var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(packagePath);
-                    Require(shader && metadata && package, "Generated field assets did not import.");
-                    foreach (var message in ShaderUtil.GetComputeShaderMessages(shader))
-                        Require(message.severity.ToString() != "Error", message.message);
+                    Require(package, "Generated field assets did not import.");
                     material = new Material(Shader.Find("Libra/GPU Particle Billboard")) { enableInstancing = true };
                     bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                     var serialized = new SerializedObject(bindings);
                     var programs = serialized.FindProperty("gpuPrograms"); programs.arraySize = 1;
                     var binding = programs.GetArrayElementAtIndex(0);
                     binding.FindPropertyRelative("nodeId").stringValue = particle.nodeId;
-                    binding.FindPropertyRelative("computeShader").objectReferenceValue = shader;
-                    binding.FindPropertyRelative("metadata").objectReferenceValue = metadata;
                     binding.FindPropertyRelative("billboardMaterial").objectReferenceValue = material;
                     binding.FindPropertyRelative("spawnRate").floatValue = 64;
-                    binding.FindPropertyRelative("rendererMaterialIdentity").stringValue = particle.unreal.rendererBindings[0].material;
-                    binding.FindPropertyRelative("sizeScale").floatValue = (float)particle.unreal.rendererBindings[0].sizeScale;
+                    binding.FindPropertyRelative("rendererMaterialIdentity").stringValue = particle.delivery.rendererBindings[0].material;
+                    binding.FindPropertyRelative("sizeScale").floatValue = (float)particle.delivery.rendererBindings[0].sizeScale;
                     var textures = binding.FindPropertyRelative("textures"); textures.arraySize = 1;
                     textures.GetArrayElementAtIndex(0).FindPropertyRelative("resourceId").stringValue = "billboardTexture";
                     textures.GetArrayElementAtIndex(0).FindPropertyRelative("texture").objectReferenceValue = Texture2D.whiteTexture;

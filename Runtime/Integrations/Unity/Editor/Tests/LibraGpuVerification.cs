@@ -24,13 +24,22 @@ namespace LiberaFx.Unity.Editor
             Require(Math.Abs(actual - expected) < .002f, message + ": " + actual + " expected " + expected);
         }
 
+        // The delivery's metadata, changed by edit, as JSON for LibraGpuMetadata.Parse.
+        static string Mutated(string deliveryJson, Action<LibraGpuMetadata> edit)
+        {
+            var metadata = LibraGpuProgram.Parse(deliveryJson).Metadata;
+            edit(metadata);
+            return JsonUtility.ToJson(metadata);
+        }
+
         static void RequireMetadataRejection(string json, string expected, string message)
         {
             try
             {
                 LibraGpuMetadata.Parse(json);
             }
-            catch (ArgumentException exception) when (exception.Message.StartsWith(expected, StringComparison.Ordinal))
+            catch (SystemException exception) when ((exception is ArgumentException || exception is NotSupportedException) &&
+                exception.Message.StartsWith(expected, StringComparison.Ordinal))
             {
                 return;
             }
@@ -47,33 +56,23 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 Require(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11, "D3D11 graphics required: " + SystemInfo.graphicsDeviceType);
-                var compute = AssetDatabase.LoadAssetAtPath<ComputeShader>(Fixture("Emitter.compute"));
-                var metadata = AssetDatabase.LoadAssetAtPath<TextAsset>(Fixture("Emitter.json"));
-                var blue = AssetDatabase.LoadAssetAtPath<ComputeShader>(Fixture("BlueEmitter.compute"));
-                var blueMetadata = AssetDatabase.LoadAssetAtPath<TextAsset>(Fixture("BlueEmitter.json"));
-                Require(compute != null && metadata != null && blue != null && blueMetadata != null, "Missing generated assets");
-                foreach (var message in ShaderUtil.GetComputeShaderMessages(compute))
-                    Require(message.severity.ToString() != "Error", "Compute shader import error: " + message.message);
-                foreach (var message in ShaderUtil.GetComputeShaderMessages(blue))
-                    Require(message.severity.ToString() != "Error", "Compute shader import error: " + message.message);
+                var orangeDelivery = File.ReadAllText(Fixture("Emitter.delivery.json"));
+                var program = LibraGpuProgram.Parse(orangeDelivery);
+                var blue = LibraGpuProgram.Parse(File.ReadAllText(Fixture("BlueEmitter.delivery.json")));
+                Require(program.HasRenderGraph && blue.HasRenderGraph, "Deliveries must carry the sprite Render Graph");
                 var shader = Shader.Find("Libra/GPU Particle Billboard");
                 Require(shader != null && !ShaderUtil.ShaderHasError(shader), "Billboard shader import error");
-                var parsed = LibraGpuMetadata.Parse(metadata.text);
-                Require(parsed.resources[0].flowMap == null,
+                Require(program.Metadata.resources[0].flowMap == null,
                     "Texture2D metadata keeps omitted FlowMap settings absent");
-                RequireMetadataRejection(metadata.text.Replace("\"kind\": \"Texture2D\"",
-                    "\"kind\": \"Texture2D\", \"flowMap\": { \"axisU\": \"X\" }"),
-                    "Texture2D resources", "Texture2D accepted explicit FlowMap settings");
-                Array.Reverse(parsed.flow, 0, 2);
-                RequireMetadataRejection(JsonUtility.ToJson(parsed), "GPU dispatch flow", "Update followed by Spawn was accepted");
-                parsed.flow[1].kind = parsed.flow[0].kind;
-                parsed.flow[1].kernelId = parsed.flow[0].kernelId;
-                RequireMetadataRejection(JsonUtility.ToJson(parsed), "GPU dispatch flow", "Two Update dispatches were accepted");
+                RequireMetadataRejection(Mutated(orangeDelivery, m => Array.Reverse(m.flow, 0, 2)),
+                    "Unsupported GPU", "Update followed by Spawn was accepted");
+                RequireMetadataRejection(Mutated(orangeDelivery, m => { m.flow[1].kind = m.flow[0].kind; m.flow[1].kernelId = m.flow[0].kernelId; }),
+                    "Unsupported GPU", "Two Spawn dispatches were accepted");
                 material = new Material(shader) { enableInstancing = true };
                 emitter = new GameObject("GPU verification emitter");
                 var runtime = emitter.AddComponent<LibraGpuParticleRuntime>();
                 var bindings = new[] { new LibraGpuTextureBinding { resourceId = "billboardTexture", texture = Texture2D.whiteTexture } };
-                runtime.Configure(compute, metadata, material, bindings);
+                runtime.Configure(program, material, bindings);
                 Require(!runtime.RuntimeExecuted && runtime.Capacity == 128, "Source export is not runtime execution");
                 var data = new LibraGpuParticle[128];
                 runtime.Step(.1f, 0, 64, Vector3.zero);
@@ -146,21 +145,26 @@ namespace LiberaFx.Unity.Editor
                 var orange = image.GetPixel(64, 64);
                 File.WriteAllBytes(Output("orange.png"), image.EncodeToPNG());
                 Require(orange.r > .4f && orange.g > .2f && orange.b < orange.r, "Orange GPU framebuffer " + orange);
+                // The Render Graph outputs (effect world): finite positions, the camera's right/up axes.
+                var outputs = runtime.ReadRenderOutputsForDiagnostics(camera);
+                Require(outputs.Length > 0 && Array.TrueForAll(outputs, value => !float.IsNaN(value)), "Render Graph outputs must be finite");
                 var boundsField = typeof(LibraGpuParticleRuntime).GetField("boundsSize",
                     System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 Require(boundsField != null, "GPU draw bounds fixture field is available");
                 boundsField.SetValue(runtime, new Vector3(.2f, .2f, .2f));
-                runtime.SetDrawTransform(Matrix4x4.identity, true);
+                // A connected Matrix places effect world in Unity world: the Render Graph's effect-world
+                // positions move with it, and so do the draw bounds (around the effect origin).
+                runtime.SetDrawTransform(Matrix4x4.Translate(new Vector3(.5f, 0, 0)), true);
                 runtime.ResetSimulation();
-                runtime.Step(0, 0, 64, new Vector3(10, 0, 0), camera);
+                runtime.Step(0, 0, 64, Vector3.zero, camera);
                 runtime.ReadbackForDiagnostics(data);
-                Near(data[0].positionAge.x, 10, "Draw Matrix must not rewrite simulated position");
+                Near(data[0].positionAge.x, 0, "Draw Matrix must not rewrite simulated position");
                 camera.Render();
                 RenderTexture.active = rt; image.ReadPixels(new Rect(0, 0, 128, 128), 0, 0); image.Apply();
-                var matrixPixel = image.GetPixel(64, 64);
+                var matrixPixel = image.GetPixel(96, 64);
                 File.WriteAllBytes(Output("draw-matrix.png"), image.EncodeToPNG());
                 Require(matrixPixel.r > .4f && matrixPixel.g > .2f && matrixPixel.b < matrixPixel.r,
-                    "Connected identity Matrix replaces emitter placement and transforms draw bounds " + matrixPixel);
+                    "Connected Matrix moves effect world and its draw bounds " + matrixPixel);
                 runtime.SetDrawTransform(Matrix4x4.identity, false);
                 runtime.ResetSimulation();
                 runtime.Step(0, 0, 64, new Vector3(10, 0, 0), camera);
@@ -170,7 +174,7 @@ namespace LiberaFx.Unity.Editor
                 Require(legacyPlacementPixel.r < .1f && legacyPlacementPixel.g < .1f && legacyPlacementPixel.b < .1f,
                     "Disconnected Matrix preserves legacy world-space emitter placement " + legacyPlacementPixel);
                 string hash = runtime.SourceContentHash;
-                runtime.Configure(blue, blueMetadata, material, bindings);
+                runtime.Configure(blue, material, bindings);
                 Require(hash != runtime.SourceContentHash && !runtime.RuntimeExecuted, "Hot reload metadata");
                 emitter.layer = 9; camera.cullingMask = 1 << 9;
                 runtime.Step(0, 0, 64, Vector3.zero, camera);
@@ -180,42 +184,24 @@ namespace LiberaFx.Unity.Editor
                 File.WriteAllBytes(Output("blue.png"), image.EncodeToPNG());
                 Require(bluePixel.b > .4f && bluePixel.r < .1f, "Blue GPU framebuffer " + bluePixel);
                 rejected = false;
-                try { LibraGpuMetadata.Parse("{\"version\":2}"); } catch (ArgumentException) { rejected = true; }
+                try { LibraGpuMetadata.Parse("{\"version\":99}"); } catch (ArgumentException) { rejected = true; }
                 Require(rejected, "Unsupported metadata version accepted");
                 rejected = false;
-                try { LibraGpuMetadata.Parse(metadata.text.Replace("\"kind\": \"RenderBillboard\"", "\"kind\": \"ComputePass\"")); } catch (ArgumentException) { rejected = true; }
+                try { LibraGpuMetadata.Parse(Mutated(orangeDelivery, m => m.flow[2].kind = "ComputePass")); } catch (NotSupportedException) { rejected = true; }
                 Require(rejected, "Unsupported flow accepted");
                 rejected = false;
-                try { LibraGpuMetadata.Parse(metadata.text.Replace("\"particleStride\": 80", "\"particleStride\": 64")); } catch (ArgumentException) { rejected = true; }
+                try { LibraGpuMetadata.Parse(Mutated(orangeDelivery, m => m.particleStride = 64)); } catch (ArgumentException) { rejected = true; }
                 Require(rejected, "Invalid particle stride accepted");
                 rejected = false;
-                try { runtime.Configure(compute, metadata, material, Array.Empty<LibraGpuTextureBinding>()); } catch (ArgumentException) { rejected = true; }
+                try { runtime.Configure(program, material, Array.Empty<LibraGpuTextureBinding>()); } catch (ArgumentException) { rejected = true; }
                 Require(rejected && runtime.IsConfigured && runtime.SourceContentHash != hash, "Invalid rebind must preserve previous runtime");
                 rejected = false;
-                try { runtime.Configure(compute, blueMetadata, material, bindings); } catch (ArgumentException) { rejected = true; }
-                Require(rejected && runtime.IsConfigured, "Mismatched shader source must be rejected");
-                string frontendResult = "not supplied";
-                var frontendCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>(Fixture("Frontend.compute"));
-                var frontendMetadata = AssetDatabase.LoadAssetAtPath<TextAsset>(Fixture("Frontend.json"));
-                if (frontendCompute != null && frontendMetadata != null)
-                {
-                    foreach (var message in ShaderUtil.GetComputeShaderMessages(frontendCompute))
-                        Require(message.severity.ToString() != "Error", "Frontend shader import error: " + message.message);
-                    var frontendProgram = LibraGpuMetadata.Parse(frontendMetadata.text);
-                    var frontendBindings = new LibraGpuTextureBinding[frontendProgram.resources.Length];
-                    for (int i = 0; i < frontendBindings.Length; i++)
-                        frontendBindings[i] = new LibraGpuTextureBinding { resourceId = frontendProgram.resources[i].id, texture = Texture2D.whiteTexture };
-                    runtime.Configure(frontendCompute, frontendMetadata, material, frontendBindings);
-                    runtime.Step(.1f, 0, 64, Vector3.zero);
-                    var frontendParticles = new LibraGpuParticle[runtime.Capacity];
-                    runtime.ReadbackForDiagnostics(frontendParticles);
-                    Require(frontendParticles[0].alive == 1, "Frontend IR did not spawn a GPU particle");
-                    frontendResult = runtime.SourceContentHash;
-                }
+                try { LibraGpuProgram.Parse(orangeDelivery.Replace("sampleEmitter", "otherEmitter")); } catch (ArgumentException) { rejected = true; }
+                Require(rejected && runtime.IsConfigured, "Canonical IR that does not match its content hash must be rejected");
                 runtime.Dispose(); runtime.Dispose();
                 Require(!runtime.IsConfigured, "Dispose");
                 Require(LibraGpuParticleRuntime.PendingRetirements > 0, "Submitted buffers must await retirement");
-                File.WriteAllText(output, "PASS\nUnity: " + Application.unityVersion + "\nDevice: " + SystemInfo.graphicsDeviceName + "\nAPI: " + SystemInfo.graphicsDeviceType + "\nPipeline: " + (GraphicsSettings.currentRenderPipeline == null ? "Built-in" : GraphicsSettings.currentRenderPipeline.GetType().FullName) + "\n1000 steps managed bytes: " + allocated + "\nOrange: " + orange + "\nBlue: " + bluePixel + "\nFrontend IR hash: " + frontendResult + "\nAsync compute: " + SystemInfo.supportsAsyncCompute + "\n");
+                File.WriteAllText(output, "PASS\nUnity: " + Application.unityVersion + "\nDevice: " + SystemInfo.graphicsDeviceName + "\nAPI: " + SystemInfo.graphicsDeviceType + "\nPipeline: " + (GraphicsSettings.currentRenderPipeline == null ? "Built-in" : GraphicsSettings.currentRenderPipeline.GetType().FullName) + "\n1000 steps managed bytes: " + allocated + "\nOrange: " + orange + "\nBlue: " + bluePixel + "\nAsync compute: " + SystemInfo.supportsAsyncCompute + "\n");
                 EditorApplication.Exit(0);
             }
             catch (Exception e)

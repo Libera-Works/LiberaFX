@@ -226,6 +226,50 @@ LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu
     LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     const uint8_t systemId[16], uint32_t first, const uint32_t* slots, uint32_t slotCount,
     float* values, uint32_t capacity, uint32_t* written);
+/* Render Graph (#94) for engines bound through the C ABI. A program is a validated
+   LFRG binary; one handle owns one single-thread evaluator. The view is the camera
+   in effect world space (row-major, column-vector; columns Right, Up, Forward,
+   Position); the context is the simulation-to-effect-world draw matrix and draw
+   scale. Outputs are count * stride doubles in effect world space. */
+typedef struct LibraRenderGraphObject* LibraRenderGraphHandle;
+typedef struct LIBRA_INTEROP_ALIGN(8) LibraRenderParticle {
+    double position[3];
+    double velocity[3];
+    double color[4];
+    double size[2];
+    double age;
+    double life;
+    uint64_t id;
+} LibraRenderParticle;
+typedef struct LIBRA_INTEROP_ALIGN(4) LibraRenderGraphOutput {
+    char id[64];
+    uint32_t offset;
+    uint32_t width;
+    uint32_t space; /* None=0, Position=1, Direction=2, Vector=3, Length=4 */
+} LibraRenderGraphOutput;
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_render_graph_create(
+    const uint8_t* bytes, uint64_t size, LibraRenderGraphHandle* out);
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_render_graph_destroy(LibraRenderGraphHandle graph);
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_render_graph_info(
+    LibraRenderGraphHandle graph, uint32_t* stride, uint32_t* outputCount, uint32_t* customSlotCount);
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_render_graph_output(
+    LibraRenderGraphHandle graph, uint32_t index, LibraRenderGraphOutput* out);
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_render_graph_set_view(
+    LibraRenderGraphHandle graph, const double cameraToWorld[16]);
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_render_graph_set_context(
+    LibraRenderGraphHandle graph, const double drawMatrix[16], double drawScale);
+/* custom holds customStride doubles per particle (customStride >= customSlotCount;
+   NULL when 0); out holds count * stride doubles. */
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_render_graph_evaluate(
+    LibraRenderGraphHandle graph, const LibraRenderParticle* particles, uint64_t count,
+    const double* custom, uint64_t customStride, double* out);
+/* Render Graph inputs of live CPU particles, capacity 1..256: simulation-space
+   particles and customStride doubles of custom attribute slots each (custom may
+   be NULL when customStride is 0). Root scope uses a zero container and instanceId=0. */
+LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_read_render(
+    LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    const uint8_t systemId[16], uint32_t first, LibraRenderParticle* particles,
+    uint32_t capacity, uint32_t* written, double* custom, uint32_t customStride);
 /* Caller-owned arrays, capacity 1..256. timings may be NULL. Root scope uses a
    zero container and instanceId=0. written may be shorter at the live range end. */
 LIBRA_INTEROP_API LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_read(

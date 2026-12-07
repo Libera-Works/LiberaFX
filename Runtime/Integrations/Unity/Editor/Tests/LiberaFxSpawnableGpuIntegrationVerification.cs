@@ -19,10 +19,6 @@ namespace LiberaFx.Unity.Editor
         private const string RootPackagePath = AssetFolder + "/RootGpu.lfxp";
         private const string RootAutoIdlePackagePath = AssetFolder + "/RootGpuAutoIdle.lfxp";
         private const string LegacyPackagePath = AssetFolder + "/LegacyGpu.lfxp";
-        private const string ScopeComputePath = AssetFolder + "/FiniteGpu.compute";
-        private const string ScopeMetadataPath = AssetFolder + "/FiniteGpu.json";
-        private const string RootComputePath = AssetFolder + "/RootGpu.compute";
-        private const string RootMetadataPath = AssetFolder + "/RootGpu.json";
 
         private static readonly List<SpawnableHostEvent> hostEvents = new List<SpawnableHostEvent>();
         private static readonly List<string> proof = new List<string>();
@@ -57,16 +53,12 @@ namespace LiberaFx.Unity.Editor
                 Require(!Directory.Exists(AssetFolder), "GPU verification asset folder already exists; refusing to overwrite it.");
                 var scopePackage = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_SCOPE_PACKAGE");
                 var scopeIds = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_SCOPE_IDS");
-                var scopeCompute = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_SCOPE_COMPUTE");
-                var scopeMetadata = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_SCOPE_METADATA");
                 var rootPackage = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_ROOT_PACKAGE");
                 var rootAutoIdlePackage = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_ROOT_AUTOIDLE_PACKAGE");
                 var legacyPackage = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_LEGACY_PACKAGE");
                 var rootNodeId = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_ROOT_NODE_ID");
-                var rootCompute = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_ROOT_COMPUTE");
-                var rootMetadata = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_ROOT_METADATA");
-                foreach (var path in new[] { scopePackage, scopeIds, scopeCompute, scopeMetadata, rootPackage,
-                    rootAutoIdlePackage, legacyPackage, rootNodeId, rootCompute, rootMetadata })
+                foreach (var path in new[] { scopePackage, scopeIds, rootPackage,
+                    rootAutoIdlePackage, legacyPackage, rootNodeId })
                     Require(File.Exists(path), "GPU verification input is missing: " + path);
 
                 var ids = JsonUtility.FromJson<GpuFixtureIdentities>(File.ReadAllText(scopeIds));
@@ -86,13 +78,9 @@ namespace LiberaFx.Unity.Editor
                 CopyFixture(rootPackage, RootPackagePath);
                 CopyFixture(rootAutoIdlePackage, RootAutoIdlePackagePath);
                 CopyFixture(legacyPackage, LegacyPackagePath);
-                CopyFixture(scopeCompute, ScopeComputePath);
-                CopyFixture(scopeMetadata, ScopeMetadataPath);
-                CopyFixture(rootCompute, RootComputePath);
-                CopyFixture(rootMetadata, RootMetadataPath);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 foreach (var path in new[] { ScopePackagePath, RootPackagePath, RootAutoIdlePackagePath,
-                    LegacyPackagePath, ScopeComputePath, ScopeMetadataPath, RootComputePath, RootMetadataPath })
+                    LegacyPackagePath })
                     AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
                 Require(AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(ScopePackagePath) &&
                     AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(RootPackagePath) &&
@@ -220,7 +208,7 @@ namespace LiberaFx.Unity.Editor
                         if (!runtime.RuntimeExecuted || runtime.DispatchCount == 0 || runtime.DrawCount == 0) return;
                         if (!HasLiveParticles(runtime)) return;
                         VerifyGpuReadback(runtime);
-                        proof.Add("PASS: Finite Spawnable GPU payload matched imported ComputeShader/metadata; " +
+                        proof.Add("PASS: Finite Spawnable GPU payload ran on the shared interpreter; " +
                             "D3D11 dispatched compute, submitted billboard draw, and read back particle buffer.");
                         Require(component.Stop() == NativeResult.Ok,
                             "Stopping the finite GPU Spawnable failed.");
@@ -292,7 +280,7 @@ namespace LiberaFx.Unity.Editor
         private static void VerifyGpuReadback(LibraGpuParticleRuntime runtime)
         {
             Require(runtime && runtime.IsConfigured && runtime.IsRunning &&
-                runtime.SourceContentHash != null && runtime.SourceHash != null,
+                runtime.SourceContentHash != null && runtime.Program != null,
                 "GPU runtime did not retain the imported executable program.");
             var particles = new LibraGpuParticle[runtime.Capacity];
             runtime.ReadbackForDiagnostics(particles);
@@ -349,13 +337,6 @@ namespace LiberaFx.Unity.Editor
             Require(cpuMaterial.HasProperty("_Color") && gpuMaterial.HasProperty("_Color"),
                 "Verification materials do not expose required tint properties.");
 
-            var scopeCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>(ScopeComputePath);
-            var scopeMetadata = AssetDatabase.LoadAssetAtPath<TextAsset>(ScopeMetadataPath);
-            var rootCompute = AssetDatabase.LoadAssetAtPath<ComputeShader>(RootComputePath);
-            var rootMetadata = AssetDatabase.LoadAssetAtPath<TextAsset>(RootMetadataPath);
-            Require(scopeCompute && scopeMetadata && rootCompute && rootMetadata,
-                "Imported GPU ComputeShader or metadata TextAsset is missing.");
-
             bindingsAsset = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             var settings = new SerializedObject(bindingsAsset);
             var assets = settings.FindProperty("renderAssets");
@@ -372,19 +353,14 @@ namespace LiberaFx.Unity.Editor
 
             var programs = settings.FindProperty("gpuPrograms");
             programs.arraySize = 2;
-            SetGpuBinding(programs.GetArrayElementAtIndex(0), finiteGpuNodeId, scopeCompute,
-                scopeMetadata, 20);
-            SetGpuBinding(programs.GetArrayElementAtIndex(1), rootGpuNodeId, rootCompute,
-                rootMetadata, 20);
+            SetGpuBinding(programs.GetArrayElementAtIndex(0), finiteGpuNodeId, 20);
+            SetGpuBinding(programs.GetArrayElementAtIndex(1), rootGpuNodeId, 20);
             settings.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void SetGpuBinding(SerializedProperty binding, string nodeId,
-            ComputeShader compute, TextAsset metadata, float spawnRate)
+        private static void SetGpuBinding(SerializedProperty binding, string nodeId, float spawnRate)
         {
             binding.FindPropertyRelative("nodeId").stringValue = nodeId;
-            binding.FindPropertyRelative("computeShader").objectReferenceValue = compute;
-            binding.FindPropertyRelative("metadata").objectReferenceValue = metadata;
             binding.FindPropertyRelative("billboardMaterial").objectReferenceValue = gpuMaterial;
             binding.FindPropertyRelative("spawnRate").floatValue = spawnRate;
             binding.FindPropertyRelative("rendererMaterialIdentity").stringValue = "builtin:unlit-alpha";

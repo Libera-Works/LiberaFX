@@ -74,6 +74,7 @@ if(LIBERAFX_BUILD_INTEROP)
         Core/LbInteropCoordinates.cpp
         Core/LbInteropSession.cpp)
     target_sources(liberafx_native PRIVATE Core/CpuParticles/LbInteropCpuParticles.cpp)
+    target_sources(liberafx_native PRIVATE Core/RenderGraph/LbInteropRenderGraph.cpp)
     target_sources(liberafx_native PRIVATE Integrations/Unity/Native/LibraGpuVerificationHostInterop.cpp)
     target_sources(liberafx_native PRIVATE Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp)
     target_sources(liberafx_native PRIVATE Core/ProceduralModel/LbProceduralModel.cpp)

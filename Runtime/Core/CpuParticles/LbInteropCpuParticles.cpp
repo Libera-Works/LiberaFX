@@ -470,6 +470,27 @@ LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_read(
     });
 }
 
+LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_read_render(
+    LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    const uint8_t systemId[16], uint32_t first, LibraRenderParticle* particles,
+    uint32_t capacity, uint32_t* written, double* custom, uint32_t customStride)
+{
+    if (written) *written = 0;
+    auto scope = liberafx::SpawnableScope{};
+    if (!systemId || !particles || !written || capacity == 0 || capacity > 256 ||
+        (customStride != 0 && !custom) || customStride > 4096 ||
+        !readCpuParticleScope(containerId, instanceId, scope)) return LIBRA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LibraResult {
+        static_assert(sizeof(liberafx::RenderParticle) == sizeof(LibraRenderParticle));
+        std::size_t count = 0;
+        const auto status = findSpawnableHost(host)->cpuParticleReadRender(scope, systemId, first,
+            reinterpret_cast<liberafx::RenderParticle*>(particles), capacity, count,
+            customStride ? custom : nullptr, customStride);
+        if (status == liberafx::Result::Ok) *written = static_cast<uint32_t>(count);
+        return toLibraResult(status);
+    });
+}
+
 LibraResult LIBRA_INTEROP_CALL libra_spawnable_host_scoped_cpu_particle_read_material(
     LibraSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     const uint8_t systemId[16], uint32_t first, LibraCpuParticleMaterialValues* values,

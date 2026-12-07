@@ -6,6 +6,7 @@
 #include "LibraFxGodotRenderServer.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbParticleSprite.h"
+#include "liberafx/LbRenderGraph.h"
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include "liberafx/LbSceneBindings.h"
 #include <godot_cpp/classes/mesh.hpp>
@@ -168,6 +169,9 @@ private:
         std::string proceduralTexture;
         std::string proceduralMaterial;
         godot::Ref<godot::Material> customMaterial;
+        // The sprite's compiled Render Graph and its float offsets of position, right, up, size and color.
+        std::shared_ptr<const RenderGraphProgram> renderGraph;
+        std::array<std::uint32_t, 5> renderSlots{};
     };
     struct ModelBatchMember final {
         RenderInstance* renderable = nullptr;
@@ -202,6 +206,11 @@ private:
         godot::Transform3D drawWorld;
         bool hasDrawWorld = false;
         bool boundsValid = false;
+        // One evaluator per instance (evaluators are not reentrant) and its reused buffers.
+        std::shared_ptr<RenderGraphEvaluator> renderEvaluator;
+        std::vector<RenderParticle> renderParticles;
+        std::vector<double> renderCustom;
+        std::vector<double> renderOutputs;
         OwnedRenderingRid multiMesh;
         OwnedRenderingRid instance;
     };

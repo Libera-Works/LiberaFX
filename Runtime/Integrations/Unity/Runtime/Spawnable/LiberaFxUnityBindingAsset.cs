@@ -34,8 +34,8 @@ namespace LiberaFx.Unity
     public sealed class LiberaFxUnityGpuProgramBinding
     {
         public string nodeId;
-        public ComputeShader computeShader;
-        public TextAsset metadata;
+        // The package carries the program (packets for the shared interpreter); Unity supplies
+        // only the billboard Material and the texture assets.
         public Material billboardMaterial;
         public LibraGpuTextureBinding[] textures = Array.Empty<LibraGpuTextureBinding>();
         [Min(0)] public float spawnRate = 64;

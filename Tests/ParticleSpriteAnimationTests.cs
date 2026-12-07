@@ -16,6 +16,28 @@ using ManagedSprite = LiberaFx.Unity.ParticleSpriteAnimation;
 internal static class ParticleSpriteAnimationTests
 {
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+
+    // A particle system with its static Emission graph set to rate per second and an initial burst.
+    private static GraphNodeSnapshot WithEmission(GraphNodeSnapshot system, double rate, double burst)
+    {
+        var emission = ParticleEmission.Stage(system.ChildGraph)!;
+        NodeParameterSnapshot[] Value(GraphNodeSnapshot n, string id, double value) =>
+            [.. n.Parameters?.Where(p => p.Id != id) ?? [], new(id, "float", JsonSerializer.SerializeToElement(value))];
+        var graph = emission.ChildGraph! with
+        {
+            Nodes = emission.ChildGraph!.Nodes.Select(n => CpuParticleSchema.Name(n.Kind) switch
+            {
+                "EmissionBurst" => n with { Parameters = Value(n, "value", burst) },
+                "EmitterRate" => n with { Parameters = Value(n, "rate", rate) },
+                _ => n
+            }).ToArray()
+        };
+        var result = system with { ChildGraph = system.ChildGraph! with { Nodes = system.ChildGraph.Nodes
+            .Select(n => n.Id != emission.Id ? n : n with { ChildGraph = graph }).ToArray() } };
+        Require(ParticleEmission.TryStaticDefaults(result.ChildGraph, out var r, out var b) && r == rate && b == burst,
+            "The fixture's Emission graph is the static default graph.");
+        return result;
+    }
     private static void Near(double actual, double expected) =>
         Require(Math.Abs(actual - expected) <= 1e-6, $"Expected {expected}, got {actual}.");
 
@@ -160,6 +182,12 @@ internal static class ParticleSpriteAnimationTests
                     var parameters = new[] {new NodeParameterSnapshot(GpuParticleEditorService.ParameterId,"gpuState",
                         JsonSerializer.SerializeToElement(state with {Program=program},GpuParticleEditorService.Json))};
                     graph.History.Execute(new SetNodeParametersCommand(node, node.Parameters, parameters, "Probe program"));
+                    // The Emission graph drives GPU spawning too: one particle per second, no start burst.
+                    var gpuSnapshot = graph.CreateSnapshot();
+                    var gpuRoot = gpuSnapshot.Nodes.Single();
+                    graph.History.Execute(new ReplaceGraphSnapshotCommand(graph, gpuSnapshot,
+                        gpuSnapshot with { Nodes = [WithEmission(gpuRoot, 1, 0)] }));
+                    node = graph.GetNode(gpuRoot.Id);
                 }
                 else
                 {
@@ -193,6 +221,20 @@ internal static class ParticleSpriteAnimationTests
                         new("rate","float",JsonSerializer.SerializeToElement(0d)),new("burst","int",JsonSerializer.SerializeToElement(1))],
                         ChildGraph = cpuRoot.ChildGraph with { Nodes = cpuRoot.ChildGraph.Nodes.Select(n => n.Id != spawn.Id ? n : n with { ChildGraph = stage }).ToArray() }
                     };
+                    // The Emission graph drives CPU spawning: one particle at start, no continuous rate.
+                    changed = WithEmission(changed, 0, 1);
+                    // The sprite holds still in front of the camera: no default gravity.
+                    changed = changed with { ChildGraph = changed.ChildGraph! with { Nodes = changed.ChildGraph.Nodes
+                        .Select(n => CpuParticleSchema.Name(n.Kind) != "CpuParticleUpdate" ? n : n with { ChildGraph = n.ChildGraph! with
+                        {
+                            Nodes = n.ChildGraph!.Nodes.Select(m => CpuParticleSchema.Name(m.Kind) != "CpuParticleIntegrateMotion" ? m : m with
+                            {
+                                Parameters = [.. m.Parameters?.Where(p => p.Id != "acceleration") ?? [],
+                                    new("acceleration", "vector3", JsonSerializer.SerializeToElement(new double[] { 0, 0, 0 }))]
+                            }).ToArray()
+                        } }).ToArray() } };
+                    Require(ParticleEmission.TryStaticDefaults(changed.ChildGraph, out var fixtureRate, out var fixtureBurst) &&
+                        fixtureRate == 0 && fixtureBurst == 1, "The CPU sprite fixture emits one particle at start.");
                     graph.History.Execute(new ReplaceGraphSnapshotCommand(graph, snapshot, snapshot with { Nodes = [changed] }));
                     node = graph.GetNode(cpuRoot.Id);
                 }

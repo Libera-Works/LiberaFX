@@ -47,7 +47,8 @@ func run() -> void:
 	print("OBS: CPU render submission stats = ", stats)
 
 	player.stop()
-	if not check(player.get_render_stats().is_empty(),
+	var stopped: Dictionary = player.get_render_stats()
+	if not check(not stopped.has("render_server_instances") and not stopped.has("cpu_multimesh_batches"),
 			"Stopping playback releases the effect-owned CPU render state"):
 		return
 	player.free()

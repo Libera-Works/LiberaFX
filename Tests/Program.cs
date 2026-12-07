@@ -822,6 +822,11 @@ internal static class Program
             Console.WriteLine("Sprite composition authoring, timing, persistence and package checks passed.");
             return;
         }
+        if (args is ["--unity-gpu-fixtures", var unityGpuFixtures])
+        {
+            LiberaFx.Tests.UnityGpuFixtureExport.Run(unityGpuFixtures);
+            return;
+        }
         if (args.Length is 1 or 2 && args[0]=="--particle-sprite")
         {
             ParticleSpriteAnimationTests.Run(args.Length==2 ? args[1] : null);

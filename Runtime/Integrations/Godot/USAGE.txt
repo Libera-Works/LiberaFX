@@ -484,8 +484,11 @@ the explicit `builtin:white` token. Each CPU emitter owns one RenderingServer
 MultiMesh RID and one direct instance RID, with no MultiMeshInstance3D Node. It
 reuses a packed upload buffer, grows its capacity geometrically, and uploads
 per-particle transforms and RGBA in one MultiMesh buffer transfer per populated
-emitter update. The material billboards per view while retaining separate X/Y
-sizes. Alpha and
+emitter update. Each entry carries its compiled Render Graph (`renderGraph`,
+Base64); every frame the native evaluator turns each particle into a center,
+right and up axes, XY size and color at the current camera, and the instance
+transform holds those corners (no engine billboard), exactly as on Unreal and
+Unity. Alpha and
 Additive are supported; transparent sorting is by emitter, not by particle.
 `drawScale` applies to effect-local position and XY size.
 

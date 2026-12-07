@@ -166,7 +166,7 @@ namespace LiberaFx.Unity
                     gpuObject.layer = scope.scopeObject.layer;
                     gpuObject.transform.SetParent(scope.scopeObject.transform, false);
                     var runtime = gpuObject.AddComponent<LibraGpuParticleRuntime>();
-                    runtime.ConfigureForSpawnable(gpu.binding.computeShader, gpu.binding.metadata,
+                    runtime.ConfigureForSpawnable(gpu.program,
                         gpu.customMaterial ? gpu.customMaterial : gpu.binding.billboardMaterial, textures.ToArray(),
                         SeedForProgram(seed, gpu.nodeId), gpu.spawnRate, gpu.sizeScale, gpuAdditive, pixelMaterial != null);
                     runtime.SetProceduralMaterial(pixelMaterial);
@@ -277,11 +277,15 @@ namespace LiberaFx.Unity
             {
                 gpu.SetEmitterTransform(ReadDrawTransform(host, rootScope, containerId, instanceId,
                     gpuDrawTransforms[gpu].emitterMatrixRowNodeBytes));
+                // The Render Graph applies the authored draw Matrix (its draw rows) in effect space;
+                // effect world is the host world under that Matrix, else the scope's local space.
                 var rows = gpuDrawTransforms[gpu].drawMatrixRowNodeBytes;
-                var draw = rows != null ? host.CoordinateBasis.EffectToHostMatrix() *
-                    ReadDrawTransform(host, rootScope, containerId, instanceId, rows) :
-                    (scopeObject ? scopeObject.transform.localToWorldMatrix : owner.localToWorldMatrix);
-                gpu.SetDrawTransform(draw, true);
+                if (rows != null)
+                    gpu.SetRenderSpace(host.CoordinateBasis.EffectToHostMatrix(),
+                        ReadDrawTransform(host, rootScope, containerId, instanceId, rows));
+                else
+                    gpu.SetRenderSpace(scopeObject ? scopeObject.transform.localToWorldMatrix : owner.localToWorldMatrix,
+                        Matrix4x4.identity);
                 var prep = gpuDrawTransforms[gpu];
                 // A stopped scope never samples or validates emission inputs again.
                 if (prep.spawnRateNodeBytes != null && gpuEmissionOpen)

@@ -416,6 +416,23 @@ namespace LiberaFx.Unity
                         return Native.libra_spawnable_host_scoped_cpu_particle_read_material_custom(Alive, container, instance, system, first,
                             sources, (uint)slots.Length, output, (uint)(values.Length / slots.Length), out written);
                 }
+                // Render Graph inputs of up to 256 live particles from first; custom receives customStride doubles each.
+                internal NativeResult CpuParticleReadRender(byte[] containerId, ulong instance, byte[] systemId, uint first,
+                    NativeRenderParticle[] particles, int offset, int capacity, double[] custom, uint customStride, out uint written)
+                {
+                    written = 0;
+                    var scope = containerId ?? CpuRootScopeContainer;
+                    if (scope.Length != 16 || systemId == null || systemId.Length != 16 || particles == null ||
+                        capacity < 1 || capacity > 256 || offset < 0 || offset + capacity > particles.Length ||
+                        customStride != 0 && (custom == null || (long)(offset + capacity) * customStride > custom.Length))
+                        return NativeResult.InvalidArgument;
+                    fixed (byte* container = scope)
+                    fixed (byte* system = systemId)
+                    fixed (NativeRenderParticle* output = particles)
+                    fixed (double* values = custom)
+                        return Native.libra_spawnable_host_scoped_cpu_particle_read_render(Alive, container, instance, system, first,
+                            output + offset, (uint)capacity, out written, customStride == 0 ? null : values + (long)offset * customStride, customStride);
+                }
                 internal NativeResult CpuParticleRead(byte[] containerId, ulong instance, byte[] systemId, uint first,
                     NativeCpuParticleSnapshot[] snapshots, NativeCpuParticleTiming[] timings, out uint written)
                 {

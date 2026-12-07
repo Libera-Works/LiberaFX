@@ -179,9 +179,19 @@ namespace LiberaFx.Unity
                 if (item == null || !TryCanonicalGuid(item.nodeId, out var nodeId) ||
                     ids.Contains(nodeId) || string.IsNullOrWhiteSpace(item.assetPath) ||
                     item.assetPath.Length > 512 || item.blendMode != "Alpha" && item.blendMode != "Additive" ||
-                    !item.billboard || double.IsNaN(item.drawScale) || double.IsInfinity(item.drawScale) ||
-                    item.drawScale <= 0 || !IsFiniteFloat(item.drawScale))
+                    double.IsNaN(item.drawScale) || double.IsInfinity(item.drawScale) ||
+                    item.drawScale <= 0 || !IsFiniteFloat(item.drawScale) ||
+                    string.IsNullOrEmpty(item.renderGraph) || item.renderGraph.Length > 4 * 1024 * 1024)
                     throw new InvalidOperationException("CPU particle renderer metadata is invalid or unsupported.");
+                byte[] renderGraph;
+                try { renderGraph = Convert.FromBase64String(item.renderGraph); }
+                catch (FormatException error) { throw new InvalidOperationException("CPU particle Render Graph is not Base64.", error); }
+                // Every Sprite renderer draws through its Render Graph; validate the binary and its outputs now.
+                using (var graph = new LiberaFxRenderGraph(renderGraph))
+                {
+                    graph.Require("position", 3); graph.Require("right", 3); graph.Require("up", 3);
+                    graph.Require("size", 2); graph.Require("color", 4);
+                }
                 Texture texture;
                 if (item.assetPath is "builtin:white" or "builtin:procedural-material" or "builtin:procedural-texture")
                     texture = Texture2D.whiteTexture;
@@ -253,6 +263,7 @@ namespace LiberaFx.Unity
                     texture = texture,
                     additive = item.blendMode == "Additive",
                     drawScale = (float)item.drawScale,
+                    renderGraph = renderGraph,
                     proceduralTexture = item.proceduralTexture,
                     proceduralMaterial = item.proceduralMaterial,
                     customMaterial = customMaterial,
@@ -581,24 +592,25 @@ namespace LiberaFx.Unity
             var nodeId = CanonicalGuid(program.nodeId);
             if (!gpuPrograms.TryGetValue(nodeId, out var binding))
                 throw new InvalidOperationException("No Unity GPU binding exists for node " + nodeId + ".");
-            if (!binding.computeShader || !binding.metadata || !binding.billboardMaterial)
-                throw new InvalidOperationException("Unity GPU binding " + nodeId +
-                    " requires an imported ComputeShader, metadata TextAsset and billboard Material.");
-            if (string.IsNullOrWhiteSpace(program.unityMetadataJson) ||
-                string.IsNullOrWhiteSpace(program.unityShaderSource))
-                throw new InvalidOperationException("GPU executable payload is missing Unity metadata or source for " + nodeId + ".");
-            var packageMetadata = LibraGpuMetadata.Parse(program.unityMetadataJson);
-            var importedMetadata = LibraGpuMetadata.Parse(binding.metadata.text);
-            if (program.unreal == null || program.unreal.metadata == null ||
-                program.unreal.canonicalJson == null ||
-                program.unreal.metadata.programId != packageMetadata.programId ||
-                program.unreal.metadata.contentHash != packageMetadata.contentHash ||
-                HashUtf8(program.unreal.canonicalJson) != packageMetadata.contentHash ||
-                HashUtf8(program.unityShaderSource) != packageMetadata.sourceHash ||
-                importedMetadata.programId != packageMetadata.programId ||
-                importedMetadata.contentHash != packageMetadata.contentHash ||
-                importedMetadata.sourceHash != packageMetadata.sourceHash)
-                throw new InvalidOperationException("GPU program identity/hash does not match the preimported Unity assets for " + nodeId + ".");
+            if (!binding.billboardMaterial)
+                throw new InvalidOperationException("Unity GPU binding " + nodeId + " requires a billboard Material.");
+            var delivery = program.delivery;
+            if (delivery == null || delivery.metadata == null)
+                throw new InvalidOperationException("GPU executable payload is missing its delivery for " + nodeId + ".");
+            var renderBindings = delivery.rendererBindings ?? Array.Empty<LiberaFxGpuRendererBinding>();
+            if (renderBindings.Length != 1 || renderBindings[0] == null)
+                throw new NotSupportedException("The Unity GPU backend requires exactly one sprite renderer per GPU node.");
+            LibraGpuProgram gpuProgram;
+            try
+            {
+                gpuProgram = LibraGpuProgram.Create(delivery.canonicalJson, delivery.metadata, delivery.registerKernels,
+                    delivery.rendererBindingsVersion, renderBindings[0].flowId, renderBindings[0].renderGraph);
+            }
+            catch (ArgumentException error)
+            {
+                throw new InvalidOperationException("GPU program " + nodeId + " is invalid: " + error.Message, error);
+            }
+            var packageMetadata = gpuProgram.Metadata;
 
             var configured = gpuPrograms[nodeId];
             if (float.IsNaN(configured.spawnRate) || float.IsInfinity(configured.spawnRate) || configured.spawnRate < 0 ||
@@ -606,9 +618,6 @@ namespace LiberaFx.Unity
                 configured.sizeScale <= 0 || configured.sizeScale > 10000)
                 throw new InvalidOperationException("Unity GPU spawn rate or size scale is invalid for " + nodeId + ".");
             drawTransforms.TryGetValue(nodeId, out var drawTransform);
-            if (drawTransform != null &&
-                !LibraGpuParticleRuntime.HasDrawTransformProperties(configured.billboardMaterial))
-                throw new InvalidOperationException("Unity GPU billboard Material must expose all four _LibraGpuDrawMatrixRow0..Row3 properties for the connected Matrix input on " + nodeId + ".");
             var generated = program.generatedResources ?? Array.Empty<LiberaFxGeneratedGpuResource>();
             var generatedIds = new HashSet<string>(generated.Select(reference => reference.resourceId), StringComparer.Ordinal);
             ValidateGpuTextures(packageMetadata, configured.textures, nodeId, generatedIds);
@@ -616,19 +625,6 @@ namespace LiberaFx.Unity
                 if (!packageMetadata.resources.Any(resource => resource.id == reference.resourceId &&
                     (reference.outputId == "DyeOutput" || reference.outputId == "ColorOutput" || reference.outputId == "FieldOutput") && resource.kind == "Texture2D"))
                     throw new InvalidOperationException("Generated output does not match the declared texture/sampling encoding: " + reference.resourceId);
-            var renderBindings = program.unreal.rendererBindings ?? Array.Empty<LiberaFxGpuRendererBinding>();
-            if (program.unreal.rendererBindingsVersion == 5)
-                throw new NotSupportedException("GPU sprite Render Graphs (renderer bindings v5) are not supported by the Unity GPU backend yet.");
-            if (program.unreal.rendererBindingsVersion != 1 && program.unreal.rendererBindingsVersion != 2 &&
-                program.unreal.rendererBindingsVersion != 3)
-                throw new NotSupportedException("Unsupported GPU renderer bindings version.");
-            var renderFlowCount = 0;
-            foreach (var flow in packageMetadata.flow)
-                if (flow.kind == "RenderBillboard") ++renderFlowCount;
-            if (renderBindings.Length != renderFlowCount)
-                throw new InvalidOperationException("GPU renderer binding count does not match the compiled billboard flow.");
-            if (renderBindings.Length > 1)
-                throw new InvalidOperationException("Unity GPU binding currently supports one billboard flow per GPU node.");
             var sizeScale = 1f;
             Material customGpuMaterial = null;
             string gpuProceduralTexture = null;
@@ -639,8 +635,6 @@ namespace LiberaFx.Unity
                 {
                     if (!renderer.__liberafxHasSpriteAnimation) renderer.spriteAnimation=null;
                     renderer.spriteAnimation?.Validate();
-                    if (renderer.spriteAnimation!=null && program.unreal.rendererBindingsVersion < 2)
-                        throw new InvalidOperationException("GPU sprite animation requires renderer bindings version 2 or higher.");
                     gpuProceduralTexture = renderer.proceduralTexture;
                     gpuProceduralMaterial = renderer.proceduralMaterial;
                     if (renderer.materials != null && renderer.materials.Length > 0)
@@ -652,7 +646,7 @@ namespace LiberaFx.Unity
                         customGpuMaterial = gpuMatBinding.material;
                     }
                 }
-                if (renderer == null || renderer.renderer != "builtin:billboard" ||
+                if (renderer == null || renderer.renderer != "builtin:sprite" ||
                     (customGpuMaterial == null &&
                      (renderer.material != configured.rendererMaterialIdentity ||
                       (renderer.material != "builtin:unlit-alpha" && renderer.material != "builtin:unlit-additive" &&
@@ -671,14 +665,22 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Unity GPU billboard renderers in one program must share the same Sprite editor animation.");
                 }
             }
-            LibraGpuParticleRuntime.ValidateSpawnableConfiguration(configured.computeShader,
-                configured.metadata, configured.billboardMaterial, configured.textures, generatedIds);
+            try
+            {
+                LibraGpuParticleRuntime.ValidateSpawnableConfiguration(gpuProgram,
+                    customGpuMaterial ? customGpuMaterial : configured.billboardMaterial, configured.textures, generatedIds);
+            }
+            catch (ArgumentException error)
+            {
+                throw new InvalidOperationException("Unity GPU binding " + nodeId + " is invalid: " + error.Message, error);
+            }
             return new LiberaFxPreparedGpuProgram
             {
                 nodeId = nodeId,
                 binding = configured,
+                program = gpuProgram,
                 packageMetadata = packageMetadata,
-                spawnRate = packageMetadata.version == 3 || packageMetadata.version >= 4 && packageMetadata.hasSpawnRate ? packageMetadata.spawnRate : configured.spawnRate,
+                spawnRate = packageMetadata.AuthoredSpawnRate ? packageMetadata.spawnRate : configured.spawnRate,
                 sizeScale = sizeScale,
                 additiveBlend = renderBindings.Length > 0 && renderBindings[0].material == "builtin:unlit-additive",
                 spriteAnimation=renderBindings.Length==0 ? null : renderBindings[0].spriteAnimation,
@@ -1127,13 +1129,6 @@ namespace LiberaFx.Unity
         internal static bool IsFiniteFloat(double value) =>
             !double.IsNaN(value) && !double.IsInfinity(value) &&
             value >= -float.MaxValue && value <= float.MaxValue;
-
-        private static string HashUtf8(string text)
-        {
-            using (var sha = SHA256.Create())
-                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text)))
-                    .Replace("-", string.Empty).ToLowerInvariant();
-        }
 
         internal static bool TryCanonicalGuid(string value, out string canonical)
         {

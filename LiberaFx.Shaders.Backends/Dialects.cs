@@ -3,7 +3,9 @@ using System.Text;
 namespace LiberaFx.Shaders.Backends;
 
 /// <summary>HLSL as Unreal (.usf) and Unity (.compute) read it. Resources bind by name.</summary>
-internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool rowVectors) : ShaderDialect
+/// <remarks>inlineSamplers: Unity binds no SamplerState objects; a sampler's name states its filter and wrap
+/// (bilinear, clamp: the sampling every engine uses for SDK samplers).</remarks>
+internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool rowVectors, bool inlineSamplers = false) : ShaderDialect
 {
     // Unreal uploads matrices for row vectors (v * M); Unity for column vectors (M * v).
     public override string Transform(string matrix, string vector) => rowVectors ? $"mul({vector},{matrix})" : $"mul({matrix},{vector})";
@@ -16,7 +18,8 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
     public override string AtomicOr(ShaderModule module, ShaderResource resource, string index, string value) =>
         $"LibraAtomicOr_{ResourceName(module, resource)}({index},{value})";
     public override string Discard(ShaderStage stage) => "discard";
-    public override string ResourceName(ShaderModule module, ShaderResource resource) => resource.BindingName ?? name(module, resource.Name);
+    public override string ResourceName(ShaderModule module, ShaderResource resource) => resource.BindingName ??
+        (inlineSamplers && resource.Kind == ShaderResourceKind.Sampler ? name(module, resource.Name) + "_linear_clamp" : name(module, resource.Name));
     public override string ConstantName(ShaderModule module, ShaderConstant constant) => name(module, constant.Name);
     public override string Load(ShaderModule module, ShaderResource resource, string index) => resource.Kind switch
     {

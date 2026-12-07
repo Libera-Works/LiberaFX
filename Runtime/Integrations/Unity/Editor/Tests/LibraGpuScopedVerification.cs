@@ -32,9 +32,7 @@ namespace LiberaFx.Unity.Editor
             {
                 Require(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11,
                     "D3D11 graphics are required for scoped GPU verification.");
-                var compute = AssetDatabase.LoadAssetAtPath<ComputeShader>(Fixture("Emitter.compute"));
-                var metadata = AssetDatabase.LoadAssetAtPath<TextAsset>(Fixture("Emitter.json"));
-                Require(compute != null && metadata != null, "Missing generated emitter assets.");
+                var program = LibraGpuProgram.Parse(File.ReadAllText(Fixture("Emitter.delivery.json")));
                 var shader = Shader.Find("Libra/GPU Particle Billboard");
                 Require(shader != null && shader.isSupported, "Missing supported billboard shader.");
                 material = new Material(shader) { enableInstancing = true };
@@ -50,7 +48,7 @@ namespace LiberaFx.Unity.Editor
                 var rejected = false;
                 try
                 {
-                    first.ConfigureForSpawnable(compute, metadata, material,
+                    first.ConfigureForSpawnable(program, material,
                         Array.Empty<LibraGpuTextureBinding>(), 1, 10);
                 }
                 catch (ArgumentException) { rejected = true; }
@@ -59,13 +57,13 @@ namespace LiberaFx.Unity.Editor
                 rejected = false;
                 try
                 {
-                    first.ConfigureForSpawnable(compute, metadata, material, bindings, 1, float.NaN);
+                    first.ConfigureForSpawnable(program, material, bindings, 1, float.NaN);
                 }
                 catch (ArgumentOutOfRangeException) { rejected = true; }
                 Require(rejected && !first.IsConfigured,
                     "Invalid per-scope spawn rate was not rejected before allocating a scope.");
-                first.ConfigureForSpawnable(compute, metadata, material, bindings, 0x12345678, 10);
-                second.ConfigureForSpawnable(compute, metadata, material, bindings, 0x87654321, 10);
+                first.ConfigureForSpawnable(program, material, bindings, 0x12345678, 10);
+                second.ConfigureForSpawnable(program, material, bindings, 0x87654321, 10);
                 first.StartSimulation();
                 second.StartSimulation();
 

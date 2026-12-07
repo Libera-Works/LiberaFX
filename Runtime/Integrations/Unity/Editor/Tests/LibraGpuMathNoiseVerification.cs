@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -58,50 +57,44 @@ namespace LiberaFx.Unity.Editor
                 positionAge = Vector(position), velocityLifetime = new Vector4(0, 0, 0, 100),
                 color = Vector4.one, sizeRotation = new Vector4(1, 1, 0, 0), seed = seed, alive = 1
             };
-        static ComputeBuffer TestBuffer(LibraGpuParticleRuntime runtime)
-        {
-            var owner = typeof(LibraGpuParticleRuntime).GetField("resources", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(runtime);
-            return (ComputeBuffer)owner.GetType().GetField("particles", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(owner);
-        }
-        static ComputeShader LoadShader(string name)
-        {
-            var shader = AssetDatabase.LoadAssetAtPath<ComputeShader>(Fixture(name + ".compute"));
-            Require(shader != null, "Missing " + name + " compute shader");
-            foreach (var message in ShaderUtil.GetComputeShaderMessages(shader))
-                Require(message.severity.ToString() != "Error", name + " import: " + message.message);
-            return shader;
-        }
+        [Serializable] sealed class ProbeFlow { public string id, kind, kernelId; }
+        [Serializable] sealed class ProbeMetadata { public int capacity; public ProbeFlow[] flow; }
         static TextAsset LoadText(string name)
         {
             var text = AssetDatabase.LoadAssetAtPath<TextAsset>(Fixture(name));
             Require(text != null, "Missing " + name);
             return text;
         }
+        // The probe's LGPK packets, exported by LibraGpu.Core.Tests --export as <probe>.<kernel>.lgpk.
+        static byte[] Packet(string probe, string kernel)
+        {
+            var path = Fixture(probe + "." + kernel + ".lgpk");
+            Require(File.Exists(path), "Missing " + path);
+            return File.ReadAllBytes(path);
+        }
+        // Runs the probe's simulation flow (Spawn/Update steps, in order) on the shared interpreter.
+        static void RunFlow(string probe, LibraGpuParticle[] particles, Texture[] flowMaps = null)
+        {
+            var metadata = JsonUtility.FromJson<ProbeMetadata>(LoadText(probe + ".metadata.json").text);
+            Require(metadata?.flow != null, probe + " metadata has no flow");
+            foreach (var step in metadata.flow)
+                if (step.kind == "Spawn" || step.kind == "Update")
+                    LibraGpuInterpreterProbe.Run(Packet(probe, step.kernelId), particles, flowMaps);
+        }
+        static int Capacity(string probe) => JsonUtility.FromJson<ProbeMetadata>(LoadText(probe + ".metadata.json").text).capacity;
 
         public static void Run()
         {
-            GameObject emitter = null;
-            Material material = null;
-            var temporaryMetadata = new List<TextAsset>();
             try
             {
                 Require(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11, "D3D11 required");
-                var shader = Shader.Find("Libra/GPU Particle Billboard");
-                Require(shader != null && shader.isSupported, "Missing billboard shader");
-                material = new Material(shader) { enableInstancing = true };
-                emitter = new GameObject("GPU math and noise verification");
-                var runtime = emitter.AddComponent<LibraGpuParticleRuntime>();
-                var noTextures = Array.Empty<LibraGpuTextureBinding>();
                 var noise = JsonUtility.FromJson<NoiseReference>(LoadText("noise.reference.json").text);
                 var math = JsonUtility.FromJson<MathReference>(LoadText("math.reference.json").text);
                 Require(noise != null && noise.cases != null && math != null && math.cases != null, "Missing numerical references");
 
-                runtime.Configure(LoadShader("noise"), LoadText("noise.metadata.json"), material, noTextures);
-                var particles = new LibraGpuParticle[runtime.Capacity];
+                var particles = new LibraGpuParticle[Capacity("noise")];
                 for (int i = 0; i < noise.cases.Length; i++) particles[i] = Particle(noise.cases[i].inputPosition, noise.cases[i].seed);
-                TestBuffer(runtime).SetData(particles);
-                runtime.Step(0, 0, 0, Vector3.zero);
-                runtime.ReadbackForDiagnostics(particles);
+                RunFlow("noise", particles);
                 var indexes = new Dictionary<string, int>();
                 for (int i = 0; i < noise.cases.Length; i++)
                 {
@@ -124,19 +117,14 @@ namespace LiberaFx.Unity.Editor
                 Require(Math.Abs(particles[indexes["positive"]].velocityLifetime.x - particles[indexes["seed_one"]].velocityLifetime.x) > .001f,
                     "Gradient noise did not vary with seed");
 
-                runtime.Configure(LoadShader("noiseguards"), LoadText("noiseguards.metadata.json"), material, noTextures);
-                particles = new LibraGpuParticle[runtime.Capacity];
+                particles = new LibraGpuParticle[Capacity("noiseguards")];
                 particles[0] = Particle(new[] { .23f, .41f, .67f }, 7);
-                TestBuffer(runtime).SetData(particles);
-                runtime.Step(0, 0, 0, Vector3.zero);
-                runtime.ReadbackForDiagnostics(particles);
+                RunFlow("noiseguards", particles);
                 Require(particles[0].alive == 1, "Noise guard unexpectedly killed particle");
                 CheckVector(particles[0].positionAge, new[] { 0f, 0f, 0f }, 0, 0, "noise guard position");
                 CheckVector(particles[0].velocityLifetime, new[] { 0f, 0f, 0f }, 0, 0, "noise guard velocity");
                 CheckVector(particles[0].color, new[] { 0f, 0f, 0f, 1f }, 0, 0, "noise guard color");
 
-                var mathShader = LoadShader("math");
-                var metadata = LibraGpuMetadata.Parse(LoadText("math.metadata.json").text);
                 var groups = new Dictionary<string, List<MathCase>>();
                 foreach (var c in math.cases)
                 {
@@ -145,11 +133,7 @@ namespace LiberaFx.Unity.Editor
                 }
                 foreach (var pair in groups)
                 {
-                    metadata.flow = new[] { new LibraGpuFlowMetadata { id = "probe", kind = "Update", kernelId = pair.Key } };
-                    var testMetadata = new TextAsset(JsonUtility.ToJson(metadata));
-                    temporaryMetadata.Add(testMetadata);
-                    runtime.Configure(mathShader, testMetadata, material, noTextures);
-                    particles = new LibraGpuParticle[runtime.Capacity];
+                    particles = new LibraGpuParticle[Capacity("math")];
                     for (int i = 0; i < pair.Value.Count; i++)
                     {
                         var c = pair.Value[i];
@@ -157,9 +141,7 @@ namespace LiberaFx.Unity.Editor
                         particles[i].velocityLifetime = Vector(c.inputVelocity, 100);
                         particles[i].color = Vector(c.inputColor);
                     }
-                    TestBuffer(runtime).SetData(particles);
-                    runtime.Step(0, 0, 0, Vector3.zero);
-                    runtime.ReadbackForDiagnostics(particles);
+                    LibraGpuInterpreterProbe.Run(Packet("math", pair.Key), particles);
                     for (int i = 0; i < pair.Value.Count; i++)
                     {
                         var c = pair.Value[i]; var p = particles[i];
@@ -171,8 +153,7 @@ namespace LiberaFx.Unity.Editor
                         CheckVector(value, c.expected, math.absoluteTolerance, math.relativeTolerance, c.kernelId + " case " + i);
                     }
                 }
-                VerifyFlowMap(runtime, material);
-                runtime.Dispose();
+                VerifyFlowMap();
                 File.WriteAllText(Output("math-noise-verification.txt"), "PASS\nUnity: " + Application.unityVersion +
                     "\nDevice: " + SystemInfo.graphicsDeviceName + "\nAPI: " + SystemInfo.graphicsDeviceType +
                     "\nNoise cases: " + noise.cases.Length + "\nMath cases: " + math.cases.Length +
@@ -186,15 +167,9 @@ namespace LiberaFx.Unity.Editor
                 Debug.LogException(e);
                 EditorApplication.Exit(1);
             }
-            finally
-            {
-                if (emitter != null) UnityEngine.Object.DestroyImmediate(emitter);
-                if (material != null) UnityEngine.Object.DestroyImmediate(material);
-                foreach (var text in temporaryMetadata) UnityEngine.Object.DestroyImmediate(text);
-            }
         }
 
-        private static void VerifyFlowMap(LibraGpuParticleRuntime runtime, Material material)
+        private static void VerifyFlowMap()
         {
             var field = new Texture2D(2, 2, TextureFormat.RGBA32, false, true)
             {
@@ -205,8 +180,6 @@ namespace LiberaFx.Unity.Editor
             {
                 field.SetPixels(new[] { Color.red, Color.green, Color.black, Color.white });
                 field.Apply();
-                runtime.Configure(LoadShader("flowmap"), LoadText("flowmap.metadata.json"), material,
-                    new[] { new LibraGpuTextureBinding { resourceId = "wind", texture = field } });
                 var inputs = new[]
                 {
                     new[] { -.5f, -2f, .8f }, new[] { -.5f, 2f, -.8f },
@@ -217,14 +190,12 @@ namespace LiberaFx.Unity.Editor
                     new[] { -1f, 1f, 0f, 100f }, new[] { 1f, -1f, 0f, 100f },
                     new[] { 0f, 0f, 0f, 100f }, new[] { 1f, 1f, 0f, 100f }
                 };
-                var particles = new LibraGpuParticle[runtime.Capacity];
+                var particles = new LibraGpuParticle[Capacity("flowmap")];
                 for (var index = 0; index < inputs.Length; ++index)
                 {
                     particles[index] = Particle(inputs[index], (uint)index);
                 }
-                TestBuffer(runtime).SetData(particles);
-                runtime.Step(0, 0, 0, Vector3.zero);
-                runtime.ReadbackForDiagnostics(particles);
+                RunFlow("flowmap", particles, new Texture[] { field });
                 for (var index = 0; index < inputs.Length; ++index)
                 {
                     Require(particles[index].alive == 1, "FlowMap unexpectedly killed particle " + index);

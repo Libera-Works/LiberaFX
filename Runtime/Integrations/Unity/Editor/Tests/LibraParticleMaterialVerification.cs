@@ -40,12 +40,9 @@ namespace LiberaFx.Unity.Editor
                 var gpu = Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_GPU") == "1";
                 var gpuPair = Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_GPU_PAIR") == "1";
                 Directory.CreateDirectory("Assets/ParticleMaterialFixtures"); Directory.CreateDirectory(output);
-                File.Copy(Path.Combine(directory, "TwoParticles.lfxp"), "Assets/ParticleMaterialFixtures/TwoParticles.lfxp", true);
-                if (gpu)
-                {
-                    File.Copy(Path.Combine(directory, "GpuRendererLinked.compute"), "Assets/ParticleMaterialFixtures/GpuRendererLinked.compute", true);
-                    File.Copy(Path.Combine(directory, "GpuRendererLinked.json"), "Assets/ParticleMaterialFixtures/GpuRendererLinked.json", true);
-                }
+                // GPU mode plays the GPU Particle whose sprite renderer links the Material (GpuRendererLinked).
+                var packageName = gpu ? "GpuRendererLinked.lfxp" : "TwoParticles.lfxp";
+                File.Copy(Path.Combine(directory, packageName), "Assets/ParticleMaterialFixtures/" + packageName, true);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 var shaders = new[] { Resources.Load<Shader>("LiberaFxCpuParticle"), Resources.Load<Shader>("LibraProcedural"), Shader.Find("Libra/GPU Particle Billboard") };
                 foreach (var shader in shaders)
@@ -54,7 +51,7 @@ namespace LiberaFx.Unity.Editor
                     if (ShaderUtil.ShaderHasError(shader)) throw new Exception(shader.name + ": " +
                         string.Join("\n", ShaderUtil.GetShaderMessages(shader).Select(message => message.message + " (" + message.file + ":" + message.line + ")")));
                 }
-                var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>("Assets/ParticleMaterialFixtures/TwoParticles.lfxp");
+                var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>("Assets/ParticleMaterialFixtures/" + packageName);
                 if (gpu)
                 {
                     bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
@@ -63,8 +60,6 @@ namespace LiberaFx.Unity.Editor
                     var programs = data.FindProperty("gpuPrograms"); programs.arraySize = 1;
                     var entry = programs.GetArrayElementAtIndex(0);
                     entry.FindPropertyRelative("nodeId").stringValue = File.ReadAllText(Path.Combine(directory, "GpuRendererLinked.node.txt")).Trim();
-                    entry.FindPropertyRelative("computeShader").objectReferenceValue = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/ParticleMaterialFixtures/GpuRendererLinked.compute");
-                    entry.FindPropertyRelative("metadata").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/ParticleMaterialFixtures/GpuRendererLinked.json");
                     entry.FindPropertyRelative("billboardMaterial").objectReferenceValue = gpuMaterial;
                     entry.FindPropertyRelative("spawnRate").floatValue = 0;
                     entry.FindPropertyRelative("sizeScale").floatValue = 1;

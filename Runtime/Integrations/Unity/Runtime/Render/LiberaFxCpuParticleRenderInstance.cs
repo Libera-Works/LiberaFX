@@ -29,8 +29,12 @@ namespace LiberaFx.Unity
         private Material material;
         private bool ownsMaterial;
         private bool disposed;
-        private readonly NativeCpuParticleSnapshot[] particleBatch = new NativeCpuParticleSnapshot[256];
-        private readonly NativeCpuParticleTiming[] timingBatch = new NativeCpuParticleTiming[256];
+        // Render Graph inputs and outputs for every live particle (grown on demand).
+        private LiberaFxRenderGraph renderGraph;
+        private int positionSlot, rightSlot, upSlot, sizeSlot, colorSlot;
+        private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
+        private NativeCpuParticleMaterialValues[] materialValues = Array.Empty<NativeCpuParticleMaterialValues>();
+        private double[] renderCustom = Array.Empty<double>(), renderOutputs = Array.Empty<double>();
 
         private LiberaFxCpuParticleRenderInstance(Transform parent,
             LiberaFxPreparedCpuParticleRenderer definition,
@@ -54,6 +58,12 @@ namespace LiberaFx.Unity
             var instance = new LiberaFxCpuParticleRenderInstance(parent, definition, statistics);
             try
             {
+                instance.renderGraph = new LiberaFxRenderGraph(definition.renderGraph);
+                instance.positionSlot = instance.renderGraph.Require("position", 3);
+                instance.rightSlot = instance.renderGraph.Require("right", 3);
+                instance.upSlot = instance.renderGraph.Require("up", 3);
+                instance.sizeSlot = instance.renderGraph.Require("size", 2);
+                instance.colorSlot = instance.renderGraph.Require("color", 4);
                 if (!SystemInfo.supports32bitsIndexBuffer)
                     throw new NotSupportedException(
                         "CPU particles require 32-bit mesh indices.");
@@ -177,71 +187,81 @@ namespace LiberaFx.Unity
             }
             proceduralMaterial?.BindFragment(material);
             indices.Clear();
-            var localToWorld = parent.localToWorldMatrix;
+            // Effect world (the Render Graph outputs) to Unity world, and the simulation-to-effect-world
+            // draw Matrix the Render Graph applies: the host world under an authored Matrix, else the
+            // scope's local space.
+            Matrix4x4 effectToWorld, drawMatrix;
             if (definition.drawRows != null)
-                localToWorld = host.CoordinateBasis.EffectToHostMatrix() *
-                    LiberaFxRenderScope.ReadDrawTransform(host, containerId == null, containerId, instanceId, definition.drawRows);
-            if (localToWorld.determinant == 0)
+            {
+                effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
+                drawMatrix = LiberaFxRenderScope.ReadDrawTransform(host, containerId == null, containerId, instanceId, definition.drawRows);
+            }
+            else
+            {
+                effectToWorld = parent.localToWorldMatrix;
+                drawMatrix = Matrix4x4.identity;
+            }
+            if (effectToWorld.determinant == 0)
                 throw new InvalidOperationException("CPU particle batch cannot use a singular owner transform.");
-            var worldToLocal = localToWorld.inverse;
-            var ownerWidth = localToWorld.MultiplyVector(Vector3.right).magnitude;
-            var ownerHeight = localToWorld.MultiplyVector(Vector3.up).magnitude;
-            var localRadiusFactor = worldToLocal.MultiplyVector(Vector3.right).magnitude +
-                worldToLocal.MultiplyVector(Vector3.up).magnitude +
-                worldToLocal.MultiplyVector(Vector3.forward).magnitude;
-            var radius = 0.0;
+            var total = (int)count;
+            var customStride = renderGraph.CustomSlotCount;
+            if (renderParticles.Length < total)
+            {
+                renderParticles = new NativeRenderParticle[total];
+                renderOutputs = new double[checked(total * renderGraph.Stride)];
+                renderCustom = new double[checked(total * customStride)];
+                if (proceduralMaterial != null) materialValues = new NativeCpuParticleMaterialValues[total];
+            }
+            if (proceduralMaterial != null && materialValues.Length < total) materialValues = new NativeCpuParticleMaterialValues[total];
+            if (renderCustom.Length < total * customStride) renderCustom = new double[checked(total * customStride)];
+            for (var first = 0; first < total; first += 256)
+            {
+                var chunk = Math.Min(256, total - first);
+                result = host.CpuParticleReadRender(containerId, instanceId, definition.nodeIdBytes, (uint)first,
+                    renderParticles, first, chunk, renderCustom, (uint)customStride, out var written);
+                if (result != NativeResult.Ok || written != chunk)
+                    throw new InvalidOperationException("Could not read CPU particle Render Graph inputs: " + result);
+                if (proceduralMaterial == null) continue;
+                result = host.CpuParticleReadMaterial(containerId, instanceId, definition.nodeIdBytes, (uint)first, materialBatch, out written, definition.materialCustomSlots);
+                if (result != NativeResult.Ok || written != chunk)
+                    throw new InvalidOperationException("Could not read CPU particle material attributes: " + result);
+                Array.Copy(materialBatch, 0, materialValues, first, chunk);
+                if (extraCount > 0)
+                {
+                    result = host.CpuParticleReadMaterialCustom(containerId, instanceId, definition.nodeIdBytes, (uint)first, extraSlots, extraBatch, out written);
+                    if (result != NativeResult.Ok || written != chunk)
+                        throw new InvalidOperationException("Could not read CPU particle custom data: " + result);
+                    Array.Copy(extraBatch, 0, extraPixels, checked(first * extraCount), checked((int)written * extraCount));
+                }
+            }
+            var cam = definition.billboardCamera ? definition.billboardCamera : Camera.main;
+            renderGraph.SetContext(drawMatrix, definition.drawScale);
+            renderGraph.SetView(LibraGpuParticleRuntime.RenderView(cam, effectToWorld));
+            renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
+            var stride = renderGraph.Stride;
             // Part-major submission preserves the Sprite editor's layer order.
             for (var part=0;part<(definition.spriteAnimation?.partCount ?? 1);++part)
-            for (var index = 0u; index < count; ++index)
+            for (var index = 0; index < total; ++index)
             {
-                if (index % 256 == 0)
-                {
-                    result = host.CpuParticleRead(containerId, instanceId, definition.nodeIdBytes, index,
-                        particleBatch, definition.spriteAnimation!=null ? timingBatch : null, out var written);
-                    if (result != NativeResult.Ok || written != Math.Min(256u,count-index))
-                        throw new InvalidOperationException("Could not read CPU particle batch: " + result);
-                    if (proceduralMaterial != null)
-                    {
-                        result = host.CpuParticleReadMaterial(containerId, instanceId, definition.nodeIdBytes, index, materialBatch, out written, definition.materialCustomSlots);
-                        if (result != NativeResult.Ok || written != Math.Min(256u, count - index))
-                            throw new InvalidOperationException("Could not read CPU particle material attributes: " + result);
-                        if (extraCount > 0 && part == 0)
-                        {
-                            result = host.CpuParticleReadMaterialCustom(containerId, instanceId, definition.nodeIdBytes, index, extraSlots, extraBatch, out written);
-                            if (result != NativeResult.Ok || written != Math.Min(256u, count - index))
-                                throw new InvalidOperationException("Could not read CPU particle custom data: " + result);
-                            Array.Copy(extraBatch, 0, extraPixels, checked((int)index * extraCount), checked((int)written * extraCount));
-                        }
-                    }
-                }
-                var snapshot = particleBatch[index % 256];
-                if (snapshot.Id == 0)
-                    throw new InvalidOperationException("Could not read a live CPU particle snapshot: " + result);
-                var drawScale = definition.drawScale;
-                var center = new Vector3(
-                    ToFloat(snapshot.PositionX * drawScale),
-                    ToFloat(snapshot.PositionY * drawScale),
-                    ToFloat(snapshot.PositionZ * drawScale));
-                var x = ToFloat(0.5 * snapshot.SizeX * drawScale * ownerWidth);
-                var y = ToFloat(0.5 * snapshot.SizeY * drawScale * ownerHeight);
-                var color = new Color(ToFloat(snapshot.ColorR), ToFloat(snapshot.ColorG),
-                    ToFloat(snapshot.ColorB), ToFloat(snapshot.ColorA));
-                radius = Math.Max(radius, Math.Sqrt((double)x * x + (double)y * y) * localRadiusFactor);
+                if (renderParticles[index].id == 0)
+                    throw new InvalidOperationException("Could not read a live CPU particle snapshot.");
+                var row = index * stride;
+                var center = Vector3At(row + positionSlot);
+                var right = Vector3At(row + rightSlot).normalized;
+                var up = Vector3At(row + upSlot).normalized;
+                var x = ToFloat(0.5 * renderOutputs[row + sizeSlot]);
+                var y = ToFloat(0.5 * renderOutputs[row + sizeSlot + 1]);
+                var color = new Color(ToFloat(renderOutputs[row + colorSlot]), ToFloat(renderOutputs[row + colorSlot + 1]),
+                    ToFloat(renderOutputs[row + colorSlot + 2]), ToFloat(renderOutputs[row + colorSlot + 3]));
                 var first = centers.Count;
                 float u0=0, v0=0, u1=1, v1=1;
                 var sprite=default(ParticleSpriteSample);
                 if (definition.spriteAnimation!=null)
                 {
-                    sprite=definition.spriteAnimation.Sample(part,timingBatch[index%256].Age);
+                    sprite=definition.spriteAnimation.Sample(part,renderParticles[index].age);
                     u0=(float)sprite.u; v0=(float)(1-sprite.v-sprite.height);
                     u1=u0+(float)sprite.width; v1=v0+(float)sprite.height;
-                    radius=Math.Max(radius,(2*Math.Abs(x*sprite.x)+2*Math.Abs(y*sprite.y)+
-                        Math.Sqrt(x*x*sprite.scaleX*sprite.scaleX+y*y*sprite.scaleY*sprite.scaleY))*localRadiusFactor);
                 }
-                var cam = definition.billboardCamera ? definition.billboardCamera : Camera.main;
-                var invWorld = localToWorld.inverse;
-                var camRight = cam ? invWorld.MultiplyVector(cam.transform.right).normalized : Vector3.right;
-                var camUp = cam ? invWorld.MultiplyVector(cam.transform.up).normalized : Vector3.up;
                 void Vertex(float u,float v,float ox,float oy)
                 {
                     if (definition.spriteAnimation!=null)
@@ -250,13 +270,11 @@ namespace LiberaFx.Unity
                         var c=Math.Cos(sprite.rotation); var s=Math.Sin(sprite.rotation);
                         ox=ToFloat(px*c-py*s+2*x*sprite.x); oy=ToFloat(px*s+py*c+2*y*sprite.y);
                     }
-                    var pos = definition.customMaterial != null
-                        ? center + camRight * ox + camUp * oy
-                        : center;
-                    AddVertex(pos,color,u,v,ox,oy);
+                    // Final effect-world corners: the builtin shader adds no view-space offset.
+                    AddVertex(center + right * ox + up * oy,color,u,v,0,0);
                     if (proceduralMaterial != null)
                     {
-                        var values = materialBatch[index % 256];
+                        var values = materialValues[index];
                         materialIndices.Add(new Vector2(index, 0));
                         materialChannels[0].Add(Vector(values.standard));
                         materialChannels[1].Add(Vector(values.custom0));
@@ -292,11 +310,8 @@ namespace LiberaFx.Unity
                 }
             }
             mesh.SetTriangles(indices, 0, true);
-            var bounds = mesh.bounds;
-            bounds.Expand(ToFloat(2 * radius));
-            mesh.bounds = bounds;
             submission.layer = parent.gameObject.layer;
-            submission.SetMatrix(localToWorld);
+            submission.SetMatrix(effectToWorld);
             submission.enabled = true;
             statistics?.GeometryUpload(centers.Count);
         }
@@ -308,6 +323,9 @@ namespace LiberaFx.Unity
             uvs.Add(new Vector2(u, v));
             offsets.Add(new Vector2(x, y));
         }
+
+        private Vector3 Vector3At(int offset) =>
+            new Vector3(ToFloat(renderOutputs[offset]), ToFloat(renderOutputs[offset + 1]), ToFloat(renderOutputs[offset + 2]));
 
         private static float ToFloat(double value)
         {
@@ -325,6 +343,8 @@ namespace LiberaFx.Unity
             disposed = true;
             if (submission != null) submission.Dispose();
             submission = null;
+            renderGraph?.Dispose();
+            renderGraph = null;
             if (mesh) DestroyOwned(mesh);
             if (extraTexture) DestroyOwned(extraTexture);
             if (ownsMaterial && material) DestroyOwned(material);

@@ -36,28 +36,20 @@ namespace LiberaFx.Unity.Editor
                     "A generated reference cannot resolve outside its scope.");
                 var manifest = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(json);
                 var particle = manifest.programs[0];
-                File.WriteAllText(folder + "/Particle.compute", particle.unityShaderSource);
-                File.WriteAllText(folder + "/Particle.json", particle.unityMetadataJson);
                 File.Copy(Path.Combine(fixtures, "generated-output.lfxp"), folder + "/Effect.lfxp");
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                var shader = AssetDatabase.LoadAssetAtPath<ComputeShader>(folder + "/Particle.compute");
-                var metadata = AssetDatabase.LoadAssetAtPath<TextAsset>(folder + "/Particle.json");
                 var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(folder + "/Effect.lfxp");
-                Require(shader && metadata && package, "Compiler assets failed to import.");
-                foreach (var message in ShaderUtil.GetComputeShaderMessages(shader))
-                    Require(message.severity.ToString() != "Error", message.message);
+                Require(package, "Compiler assets failed to import.");
                 material = new Material(Shader.Find("Libra/GPU Particle Billboard")) { enableInstancing = true };
                 bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 var serialized = new SerializedObject(bindings);
                 var programs = serialized.FindProperty("gpuPrograms"); programs.arraySize = 1;
                 var binding = programs.GetArrayElementAtIndex(0);
                 binding.FindPropertyRelative("nodeId").stringValue = particle.nodeId;
-                binding.FindPropertyRelative("computeShader").objectReferenceValue = shader;
-                binding.FindPropertyRelative("metadata").objectReferenceValue = metadata;
                 binding.FindPropertyRelative("billboardMaterial").objectReferenceValue = material;
                 binding.FindPropertyRelative("spawnRate").floatValue = 64;
-                binding.FindPropertyRelative("rendererMaterialIdentity").stringValue = particle.unreal.rendererBindings[0].material;
-                binding.FindPropertyRelative("sizeScale").floatValue = (float)particle.unreal.rendererBindings[0].sizeScale;
+                binding.FindPropertyRelative("rendererMaterialIdentity").stringValue = particle.delivery.rendererBindings[0].material;
+                binding.FindPropertyRelative("sizeScale").floatValue = (float)particle.delivery.rendererBindings[0].sizeScale;
                 binding.FindPropertyRelative("textures").arraySize = 0;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 owner = new GameObject("Generated texture verification") { layer = 8 };
@@ -75,7 +67,7 @@ namespace LiberaFx.Unity.Editor
                 cameraObject = new GameObject("Generated texture camera");
                 var camera = cameraObject.AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 0, -200);
-                camera.orthographic = true; camera.orthographicSize = 60;
+                camera.orthographic = true; camera.orthographicSize = 2; // The 2-unit consumer sprite (Size 1 is a half extent).
                 camera.nearClipPlane = .1f; camera.farClipPlane = 500;
                 camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = Color.black;
                 camera.cullingMask = 1 << 8;

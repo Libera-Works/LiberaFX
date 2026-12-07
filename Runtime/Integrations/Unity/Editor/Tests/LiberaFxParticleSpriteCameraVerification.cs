@@ -27,7 +27,7 @@ public static class LiberaFxParticleSpriteCameraVerification
     [Serializable]
     class Program
     {
-        public string nodeId, unityShaderSource, unityMetadataJson;
+        public string nodeId;
     }
 
     static readonly string[] Names =
@@ -66,18 +66,6 @@ public static class LiberaFxParticleSpriteCameraVerification
         Directory.CreateDirectory(Output);
         Directory.CreateDirectory("Assets/ParticleSprite");
         File.Copy(Root + "atlas.png", "Assets/ParticleSprite/atlas.png", true);
-        foreach (var name in Names)
-        {
-            if (!name.StartsWith("gpu"))
-            {
-                continue;
-            }
-
-            var program = JsonUtility.FromJson<Manifest>(File.ReadAllText(Root + name + ".json")).programs[0];
-            File.WriteAllText("Assets/ParticleSprite/" + name + ".compute", program.unityShaderSource);
-            File.WriteAllText("Assets/ParticleSprite/" + name + ".json", program.unityMetadataJson);
-        }
-
         AssetDatabase.Refresh();
         var importer = (TextureImporter)AssetImporter.GetAtPath("Assets/ParticleSprite/atlas.png");
         importer.textureType = TextureImporterType.Default;
@@ -150,7 +138,7 @@ public static class LiberaFxParticleSpriteCameraVerification
             {
                 enableInstancing = true
             };
-            Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = p.nodeId, computeShader = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/ParticleSprite/" + name + ".compute"), metadata = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/ParticleSprite/" + name + ".json"), billboardMaterial = material, spawnRate = 1, sizeScale = name == "gpu-disabled" ? 2 : 1, textures = new[] { new LibraGpuTextureBinding { resourceId = "billboardTexture", texture = atlas } } } });
+            Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = p.nodeId, billboardMaterial = material, spawnRate = 1, sizeScale = name == "gpu-disabled" ? 2 : 1, textures = new[] { new LibraGpuTextureBinding { resourceId = "billboardTexture", texture = atlas } } } });
         }
 
         var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
