@@ -11,7 +11,7 @@ title: Ribbon Draw
 * **Wire** a **Ribbon Point List** (points you place) or a **Ribbon Point History** (the path of a moving point) into its **Points** input.
 * **Pick a ◆ topology** in its **Topology** setting, for example a particle Trail built in a [Topology Graph](particle-topology.md).
 
-To draw a particle system as a ribbon, add a **Ribbon** renderer to the particle instead; see [CPU particles](cpu-particles.md#draw-particles-as-a-ribbon).
+To draw a particle system as a ribbon, add a **CPU / GPU Ribbon Renderer** to the particle instead; see [CPU particles](cpu-particles.md#draw-particles-as-a-ribbon).
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>

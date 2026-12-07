@@ -103,7 +103,6 @@
   "Cpu.Flow.OpenStage": "Edit Graph",
   "Cpu.Flow.InspectDraw": "Edit draw settings",
   "Cpu.RenderGraph.Open": "Edit Graph",
-  "Cpu.Flow.Notes": "Flow notes",
   "Cpu.Flow.AddRenderer": "+ Add Renderer",
   "Particle.TopologyTitle": "Trail / Chain Ribbon",
   "Particle.TopologyMode": "Topology",

@@ -11,7 +11,7 @@ title: GPU パーティクル制作
 - **Emission**：CPU Particle と共通のグラフです。[Emission](cpu-particles.md#emission-host-graph) を参照してください。
 - **Spawn / Update**：パーティクルごとの値を計算するカーネルです。カーネルの中では、**Particle Stage Input** が各パーティクルの値を、**Emitter State Input** が `DeltaTime`・`Time`・Emitter の位置と行列を出します。ノード検索（`Tab`、または右クリック **Add GPU node...**）で、計算ノード・**Ease**（31 種類のカーブ）・**Emitter Box / Sphere / Circle** を追加できます。つないでいない入力は既定値を使います。
 - **Topology**：パーティクルの ◆ トポロジーを一覧します。**グラフを編集** で [Topology グラフ](particle-topology.md)を開き、トレイル・チェーン・放射でパーティクルをつなぎます。
-- **描画**：**+ 描画 (Renderer) を追加** で **GPU Sprite Renderer**・**GPU Sprite Animation Renderer**・**Ribbon** を追加できます（CPU Particle と同じ選択肢）。Ribbon のカードを選び、インスペクターで ◆ トポロジーを選びます。最初は何も選ばれていません。GPU のトレイルは最大 1,000,000 パーティクル、1 本あたり 1,024 点まで扱えます。
+- **描画**：**+ 描画 (Renderer) を追加** で **GPU Sprite Renderer**・**GPU Sprite Animation Renderer**・**GPU Ribbon Renderer** を追加できます（CPU Particle と同じ選択肢）。Ribbon のカードを選び、インスペクターで ◆ トポロジーを選びます。最初は何も選ばれていません。GPU のトレイルは最大 1,000,000 パーティクル、1 本あたり 1,024 点まで扱えます。
 
 [![GPU Sprite Renderer と ◆ Trail を描く Ribbon で終わる GPU パーティクルの Flow](../images/editor/gpu-flow-ja.png)](../images/editor/gpu-flow-ja.png)
 

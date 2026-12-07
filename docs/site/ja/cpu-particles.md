@@ -55,7 +55,7 @@ translation_url: /cpu-particles/
 |---|---|
 | **CPU Sprite Renderer** | パーティクルごとにカメラを向くスプライト。 |
 | **CPU Sprite Animation Renderer** | [Sprite エディター](sprite-animation.md)で作ったアニメーションを再生するスプライト。 |
-| **Ribbon** | パーティクルの ◆ トポロジーに沿ったリボン。[パーティクルをリボンで描く](#draw-particles-as-a-ribbon)を参照。 |
+| **CPU Ribbon Renderer** | パーティクルの ◆ トポロジーに沿ったリボン。[パーティクルをリボンで描く](#draw-particles-as-a-ribbon)を参照。 |
 
 [![CPU Flow で Sprite の描画を選んだ画面](../images/editor/cpu-particles-draw-ja.png)](../images/editor/cpu-particles-draw-ja.png)
 
@@ -141,7 +141,7 @@ CPU パーティクルは **Procedural Model** の表面から出せます。エ
 ## パーティクルをリボンで描く
 
 1. パーティクルの **Topology** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology Output** で名前（たとえば `Wake`）を付けます。[Topology ・リボン](particle-topology.md)を参照してください。
-2. Flow に戻り、**+ 描画 (Renderer) を追加 → Ribbon** を選びます。新しいカードには、まだトポロジーが選ばれていないと表示されます。
+2. Flow に戻り、**+ 描画 (Renderer) を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**） を選びます。新しいカードには、まだトポロジーが選ばれていないと表示されます。
 3. Ribbon のカードを選び、インスペクターの **トポロジー** で **◆ Wake** を選びます。テクスチャ・幅・乗算色もここで設定します。
 
 [![◆ Wake を描く Ribbon 描画。トポロジーはインスペクターで選ぶ](../images/editor/ribbon-renderer-ja.png)](../images/editor/ribbon-renderer-ja.png)

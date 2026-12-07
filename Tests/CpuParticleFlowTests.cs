@@ -138,23 +138,13 @@ internal static class CpuParticleFlowTests
             Require(GraphSnapshot.ContentEquals(beforeLanguage, graph.CreateSnapshot()),
                 "Language changes must not affect saved names or graph history.");
 
-            flow.FindControl<Expander>("FlowNotes")!.IsExpanded = true;
-            Pump();
-            Invoke(flow.FindControl<Button>("AddNoteButton")!);
-            var note = graph.CommentNodes.Single();
-            note.CommentText = "Preserved CPU Flow note";
-            var withNote = graph.CreateSnapshot();
-            GraphValidator.ValidateDocument(withNote);
-            var restored = JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(withNote))!;
-            Require(GraphSnapshot.ContentEquals(withNote, restored), "Flow notes and nested edits must roundtrip.");
+            Require(flow.FindControl<Expander>("FlowNotes") is null, "The CPU Flow has no notes card.");
+            var flowSnapshot = graph.CreateSnapshot();
             using var stream = new MemoryStream();
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             var project = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-            Require(GraphSnapshot.ContentEquals(withNote, project.Graph), "CPU Flow must preserve the project format.");
-            Require(history.Undo() && history.Undo() &&
-                GraphSnapshot.ContentEquals(beforeLanguage, graph.CreateSnapshot()),
-                "Note text and creation must use the document's ordinary undo history.");
+            Require(GraphSnapshot.ContentEquals(flowSnapshot, project.Graph), "CPU Flow must preserve the project format.");
 
             // Test auto-exposed Material Pin and + Add Sprite Renderer / Remove in CPU Particle Flow
             graph.NavigateToGraph(0);

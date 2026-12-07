@@ -139,8 +139,8 @@
   "Layers.Context.Copy": "Copy",
   "Layers.Context.Paste": "Paste",
   "Layers.Context.PasteWrongLayer": "These nodes cannot be pasted here: they belong to another graph.",
-  "Particle.Ribbon.Add": "Ribbon",
-  "Particle.Ribbon.DefaultName": "Ribbon",
+  "Particle.Ribbon.Cpu": "CPU Ribbon Renderer",
+  "Particle.Ribbon.Gpu": "GPU Ribbon Renderer",
   "Particle.Ribbon.NoTopology": "No topology selected. Select this renderer and pick a ◆ topology in the Inspector.",
   "Particle.Ribbon.Draws": "Draws {0} as a ribbon.",
   "Particle.Ribbon.Select": "Inspector"

@@ -237,7 +237,7 @@ public partial class GpuWorkspaceView : UserControl
             spriteItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite));
             addRendererFlyout.Items.Add(spriteItem);
             // Same renderers as CPU: Sprite, Sprite Animation and Ribbon (a ◆ topology, picked in the Inspector).
-            var ribbonItem = new MenuItem { Header = resourceText.Get("Particle.Ribbon.Add") };
+            var ribbonItem = new MenuItem { Header = resourceText.Get("Particle.Ribbon.Gpu") };
             ribbonItem.Click += (_, _) => Run(() => AddRibbon(vm));
             var animationItem = new MenuItem { Header = resourceText.Get("Gpu.SpriteAnimationAdd") };
             animationItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.SpriteAnimation));
@@ -286,7 +286,7 @@ public partial class GpuWorkspaceView : UserControl
         var graph = ParticleGraph(vm);
         var count = graph.Nodes.Count(node => CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind));
         var ribbon = graph.CreateNode(TopologyLayer.DrawKind, 720, 80 + count * 180);
-        ribbon.Name = LocalizationService.Shared.GetEnglishOrDefault("Particle.Ribbon.DefaultName", "Ribbon");
+        ribbon.Name = LocalizationService.Shared.GetEnglishOrDefault("Particle.Ribbon.Gpu", "GPU Ribbon Renderer");
         InspectRibbon(vm, ribbon.Id);
         BuildFlow();
     }

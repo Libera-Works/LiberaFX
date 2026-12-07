@@ -224,9 +224,9 @@ public partial class CpuParticleFlowView : UserControl
             menu.Items.Add(item);
         }
         // Ribbon: draws a ◆ topology of this particle; it starts empty and the user picks the topology.
-        var ribbonItem = new MenuItem { Header = text.Get("Particle.Ribbon.Add") };
+        var ribbonItem = new MenuItem { Header = text.Get("Particle.Ribbon.Cpu") };
         ribbonItem.Click += (_, _) => AddRenderer(graph, GraphNodeDefinition.Find(TopologyLayer.DrawKind)!,
-            text.GetEnglishOrDefault("Particle.Ribbon.DefaultName", "Ribbon"));
+            text.GetEnglishOrDefault("Particle.Ribbon.Cpu", "CPU Ribbon Renderer"));
         menu.Items.Add(ribbonItem);
         anchor.Flyout = menu;
         menu.ShowAt(anchor);
@@ -290,13 +290,5 @@ public partial class CpuParticleFlowView : UserControl
                 }
             }
         });
-    }
-
-    private void OnAddNoteClick(object? sender, RoutedEventArgs e)
-    {
-        if (_graph is { IsCpuParticleOverview: true, IsReadOnly: false } graph)
-        {
-            graph.RunAuthoringAction(() => graph.CreateNode(GraphNodeKind.Comment, 80, 400));
-        }
     }
 }

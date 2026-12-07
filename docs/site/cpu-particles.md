@@ -54,7 +54,7 @@ The renderer cards come last. Select a renderer to set its material, blend mode 
 |---|---|
 | **CPU Sprite Renderer** | A camera-facing sprite per particle. |
 | **CPU Sprite Animation Renderer** | Sprites that play an animation made in the [Sprite editor](sprite-animation.md). |
-| **Ribbon** | A ribbon along one of the particle's ◆ topologies. See [Draw particles as a ribbon](#draw-particles-as-a-ribbon). |
+| **CPU Ribbon Renderer** | A ribbon along one of the particle's ◆ topologies. See [Draw particles as a ribbon](#draw-particles-as-a-ribbon). |
 
 [![Sprite renderer selected in the CPU Flow](images/editor/cpu-particles-draw-en.png)](images/editor/cpu-particles-draw-en.png)
 
@@ -138,7 +138,7 @@ A **World Field** node in Spawn or Update reads a field from the file's World Fi
 ## Draw particles as a ribbon
 
 1. Open the particle's **Topology** card and choose **Edit Graph**. Join the particles into a Trail, Chain or Radial and name it with a **Topology Output**, for example `Wake`. See [Particle topology](particle-topology.md).
-2. Back in the Flow, choose **+ Add Renderer → Ribbon**. The new card says no topology is selected yet.
+2. Back in the Flow, choose **+ Add Renderer → CPU Ribbon Renderer** (GPU: **GPU Ribbon Renderer**). The new card says no topology is selected yet.
 3. Select the Ribbon card and pick **◆ Wake** under **Topology** in the Inspector. Set its texture, width and tint there.
 
 [![Ribbon renderer drawing ◆ Wake, with the topology picked in the Inspector](images/editor/ribbon-renderer-en.png)](images/editor/ribbon-renderer-en.png)

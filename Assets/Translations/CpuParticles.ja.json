@@ -103,7 +103,6 @@
   "Cpu.Flow.OpenStage": "グラフを編集",
   "Cpu.Flow.InspectDraw": "描画設定を編集",
   "Cpu.RenderGraph.Open": "グラフを編集",
-  "Cpu.Flow.Notes": "Flow のメモ",
   "Cpu.Flow.AddRenderer": "+ 描画 (Renderer) を追加",
   "Particle.TopologyTitle": "Trail / Chain リボン",
   "Particle.TopologyMode": "Topology",

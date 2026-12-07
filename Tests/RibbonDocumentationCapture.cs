@@ -61,7 +61,7 @@ internal static class RibbonDocumentationCapture
                 [new(source.Id, trail.Id, TopologyLayer.DrawPort), new(trail.Id, output.Id, TopologyLayer.DrawPort)])
         };
         var ribbon = Node(TopologyLayer.DrawKind, 720, 600, (TopologyLayer.DrawParameter, "Wake"),
-            ("assetPath", TopologyLayer.MigratedRibbonTexture)) with { Name = "Ribbon" };
+            ("assetPath", TopologyLayer.MigratedRibbonTexture)) with { Name = "CPU Ribbon Renderer" };
         var child = withTopology.ChildGraph!;
         particle = withTopology with
         {

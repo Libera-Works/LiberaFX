@@ -139,8 +139,8 @@
   "Layers.Context.Copy": "コピー",
   "Layers.Context.Paste": "貼り付け",
   "Layers.Context.PasteWrongLayer": "別のグラフのノードなので、ここには貼り付けられません。",
-  "Particle.Ribbon.Add": "Ribbon",
-  "Particle.Ribbon.DefaultName": "Ribbon",
+  "Particle.Ribbon.Cpu": "CPU Ribbon Renderer",
+  "Particle.Ribbon.Gpu": "GPU Ribbon Renderer",
   "Particle.Ribbon.NoTopology": "トポロジーが選ばれていません。このレンダラーを選び、インスペクターで ◆ トポロジーを選んでください。",
   "Particle.Ribbon.Draws": "{0} をリボンで描きます。",
   "Particle.Ribbon.Select": "インスペクター"

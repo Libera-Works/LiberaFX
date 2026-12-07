@@ -11,7 +11,7 @@ Use **GPU Particle** for large particle fields. Double-click it to open its Flow
 - **Emission**: the graph shared with CPU Particle. See [Emission](cpu-particles.md#emission-host-graph).
 - **Spawn / Update**: kernels that calculate each particle's values. Inside a kernel, **Particle Stage Input** gives each particle's values and **Emitter State Input** gives `DeltaTime`, `Time`, the emitter position and matrix. Add math, **Ease** (31 curves) and **Emitter Box / Sphere / Circle** with Quick Search (`Tab`, or right-click **Add GPU node...**). Unconnected inputs use their default values.
 - **Topology**: lists the particle's ◆ topologies. **Edit Graph** opens its [Topology Graph](particle-topology.md), where Trail, Chain or Radial join the particles.
-- **Renderers**: **+ Add Renderer** adds a **GPU Sprite Renderer**, a **GPU Sprite Animation Renderer** or a **Ribbon**, the same choices as CPU Particle. Select a Ribbon card and pick its ◆ topology in the Inspector; it starts with none. GPU Trails can hold up to 1,000,000 particles and 1,024 points per trail.
+- **Renderers**: **+ Add Renderer** adds a **GPU Sprite Renderer**, a **GPU Sprite Animation Renderer** or a **GPU Ribbon Renderer**, the same choices as CPU Particle. Select a ribbon card and pick its ◆ topology in the Inspector; it starts with none. GPU Trails can hold up to 1,000,000 particles and 1,024 points per trail.
 
 [![GPU Particle Flow ending with a GPU Sprite Renderer and a Ribbon drawing ◆ Trail](images/editor/gpu-flow-en.png)](images/editor/gpu-flow-en.png)
 

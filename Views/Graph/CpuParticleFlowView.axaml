@@ -74,19 +74,6 @@
                     HorizontalAlignment="Left" />
             <TextBlock Text="{DynamicResource Text.Inline.Locked}" IsVisible="{Binding IsReadOnly}"
                        TextWrapping="Wrap" />
-            <Expander x:Name="FlowNotes" Header="{DynamicResource Text.Cpu.Flow.Notes}" HorizontalAlignment="Stretch">
-                <StackPanel Spacing="8" IsEnabled="{Binding !IsReadOnly}">
-                    <Button x:Name="AddNoteButton" Content="{DynamicResource Text.Editor.AddComment}" Click="OnAddNoteClick" />
-                    <ItemsControl ItemsSource="{Binding CommentNodes}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="vmGraph:GraphNodeViewModel">
-                                <TextBox Text="{Binding CommentText}" AcceptsReturn="True" TextWrapping="Wrap"
-                                         Margin="0,4" MinHeight="64" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Expander>
             <TextBlock Text="{Binding ConnectionStatus}" TextWrapping="Wrap"
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
         </StackPanel>
