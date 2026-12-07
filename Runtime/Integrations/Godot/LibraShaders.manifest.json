@@ -90,6 +90,13 @@
       ]
     },
     {
+      "module": "particle-sprite",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "src/Gpu/Shaders/LibraParticleSprite.h",
+      "bindings": []
+    },
+    {
       "module": "procedural",
       "moduleVersion": 1,
       "profile": "compute",

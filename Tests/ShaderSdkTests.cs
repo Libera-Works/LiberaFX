@@ -126,12 +126,18 @@ internal static class ShaderSdkTests
                         // Each material library is compiled with stage functions that call it, as its engine glue does.
                         var stages = shader.Module.Id switch
                         {
+                            "particle-sprite" => "\nvoid vertex()\n{\n    vec4 cell; vec2 offset; vec2 scale; float angle;\n    LibraSpriteSample(uint(UV2.x),1.0,cell,offset,scale,angle);\n" +
+                                "    VERTEX.xy+=LibraParticleCorner(VERTEX.xy,vec2(1.0),0.5,true,offset,scale,angle);\n    UV=LibraParticleSpriteUv(VERTEX.xy,cell);\n}\n",
                             "fluid-2d-shading" => "\nvoid vertex()\n{\n    vec2 s=LibraFluid2DSlope(0.0,1.0,0.0,1.0,vec2(0.01),vec2(1.0));\n    NORMAL=normalize(vec3(-s.x,1.0,-s.y));\n}\n" +
                                 "void fragment()\n{\n    vec4 c=LibraFluid2DShade(vec4(1.0),vec4(0.0),uint(1),0.5,normalize(NORMAL),VIEW,vec3(0.0,1.0,0.0));\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n",
                             _ => "\nvoid fragment()\n{\n    ParticleMaterialValues p;\n    p.index=0.0; p.standard=vec4(0.0); p.color=vec4(1.0); p.custom0=vec4(0.0);\n" +
                                 "    p.custom1=vec4(0.0); p.custom2=vec4(0.0); p.custom3=vec4(0.0);\n    vec4 c=EvaluatePixel(UV,p);\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n"
                         };
-                        File.WriteAllText(Path.Combine(sources, name + ".gdshader"), "shader_type spatial;\nrender_mode unshaded;\n" + code + stages);
+                        // A library that reads engine data gets the engine's reader first.
+                        var reader = shader.Module.Id == "particle-sprite"
+                            ? "uniform sampler2D sprite_timeline : filter_nearest;\nvec4 LibraSpriteRead(uint i) { return texelFetch(sprite_timeline,ivec2(int(i%256u),int(i/256u)),0); }\n"
+                            : "";
+                        File.WriteAllText(Path.Combine(sources, name + ".gdshader"), "shader_type spatial;\nrender_mode unshaded;\n" + reader + code + stages);
                         expected.Add(name + ".gdshader");
                         continue;
                     }
@@ -328,6 +334,14 @@ ParticleMaterialValues MakeParticle()
                     var kernelSource = Regex.Replace(text, @"(?m)^#pragma kernel \w+\n", "");
                     foreach (var kernel in shader.Module.Kernels)
                         variants.Add(($"compute-{kernel.Name}", kernelSource, kernel.Name, "cs_6_0"));
+                }
+                else if (shader.Module.Id == "particle-sprite")
+                {
+                    const string reader = "StructuredBuffer<float4> Sprite;\nfloat4 LibraSpriteRead(uint index) { return Sprite[index]; }\n";
+                    const string entry = "float4 Main(uint vertexId : SV_VertexID, float age : TEXCOORD0) : SV_Position { float4 cell; float2 offset, scale; float angle;" +
+                        " LibraSpriteSample(vertexId / 6u, age, cell, offset, scale, angle); float2 corner = LibraParticleCorner(float2(1, -1), float2(2, 1), age, true, offset, scale, angle);" +
+                        " return float4(corner + LibraParticleSpriteUv(corner, cell), 0, 1); }\n";
+                    variants.Add(("material", reader + text + entry, "Main", "vs_6_0"));
                 }
                 else if (shader.Module.Id == "fluid-2d-shading")
                 {

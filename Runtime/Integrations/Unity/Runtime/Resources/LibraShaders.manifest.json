@@ -85,6 +85,13 @@
       ]
     },
     {
+      "module": "particle-sprite",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Runtime/LibraParticleSprite.hlsl",
+      "bindings": []
+    },
+    {
       "module": "procedural",
       "moduleVersion": 1,
       "profile": "compute",

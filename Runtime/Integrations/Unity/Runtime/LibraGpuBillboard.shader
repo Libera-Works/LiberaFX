@@ -65,15 +65,12 @@ Shader "Libra/GPU Particle Billboard"
                 #endif
                 Particle p = _LibraParticles[v.instanceID];
                 Output o;
-                float s, c;
                 float4 spriteUv=float4(0,0,1,1);float2 spriteOffset=0,spriteScale=1;float spriteAngle=0;
                 if (_LibraSpriteEnabled>0.5) LibraSpriteSample((uint)v.part.x,p.positionAge.w,spriteUv,spriteOffset,spriteScale,spriteAngle);
-                float cs=cos(spriteAngle),ss=sin(spriteAngle);
-                float2 corner=v.vertex.xy*spriteScale*p.sizeRotation.xy;
-                corner=float2(cs*corner.x-ss*corner.y,ss*corner.x+cs*corner.y)+spriteOffset*p.sizeRotation.xy;
-                sincos(p.sizeRotation.z, s, c);
-                float2 local = corner * _LibraGpuSizeScale;
-                local = float2(c * local.x - s * local.y, s * local.x + c * local.y);
+                // The sprite quad's vertices span [-0.5, 0.5]; the shared corner is in [-1, 1].
+                float2 corner = v.vertex.xy * 2.0;
+                float2 local = LibraParticleCorner(corner, p.sizeRotation.xy * _LibraGpuSizeScale, p.sizeRotation.z,
+                    _LibraSpriteEnabled > 0.5, spriteOffset, spriteScale, spriteAngle);
                 float3 right = UNITY_MATRIX_I_V._m00_m10_m20;
                 float3 up = UNITY_MATRIX_I_V._m01_m11_m21;
                 float4 position = float4(p.positionAge.xyz, 1);
@@ -84,7 +81,8 @@ Shader "Libra/GPU Particle Billboard"
                 float3 offset = right * local.x * sx + up * local.y * sy;
                 float3 world = center + offset;
                 o.position = mul(UNITY_MATRIX_VP, float4(world, 1));
-                o.uv = float2(spriteUv.x+v.uv.x*spriteUv.z,1.0-spriteUv.y-(1.0-v.uv.y)*spriteUv.w);
+                float2 cellUv = LibraParticleSpriteUv(corner, spriteUv);
+                o.uv = float2(cellUv.x, 1.0 - cellUv.y);
                 o.color = p.color * _Color;
                 o.standard=ParticleMaterialStandard(p.positionAge.w,p.velocityLifetime.w,float(p.seedAlive.x>>8)/16777215.0);
                 o.particleIndex=v.instanceID; o.particleColor=p.color; o.custom0=float4(p.sizeRotation.w,asfloat(p.seedAlive.z),asfloat(p.seedAlive.w),0);
@@ -154,15 +152,12 @@ Shader "Libra/GPU Particle Billboard"
                 #endif
                 Particle p = _LibraParticles[v.instanceID];
                 Output o;
-                float s, c;
                 float4 spriteUv=float4(0,0,1,1);float2 spriteOffset=0,spriteScale=1;float spriteAngle=0;
                 if (_LibraSpriteEnabled>0.5) LibraSpriteSample((uint)v.part.x,p.positionAge.w,spriteUv,spriteOffset,spriteScale,spriteAngle);
-                float cs=cos(spriteAngle),ss=sin(spriteAngle);
-                float2 corner=v.vertex.xy*spriteScale*p.sizeRotation.xy;
-                corner=float2(cs*corner.x-ss*corner.y,ss*corner.x+cs*corner.y)+spriteOffset*p.sizeRotation.xy;
-                sincos(p.sizeRotation.z, s, c);
-                float2 local = corner * _LibraGpuSizeScale;
-                local = float2(c * local.x - s * local.y, s * local.x + c * local.y);
+                // The sprite quad's vertices span [-0.5, 0.5]; the shared corner is in [-1, 1].
+                float2 corner = v.vertex.xy * 2.0;
+                float2 local = LibraParticleCorner(corner, p.sizeRotation.xy * _LibraGpuSizeScale, p.sizeRotation.z,
+                    _LibraSpriteEnabled > 0.5, spriteOffset, spriteScale, spriteAngle);
                 float3 right = UNITY_MATRIX_I_V._m00_m10_m20;
                 float3 up = UNITY_MATRIX_I_V._m01_m11_m21;
                 float4 position = float4(p.positionAge.xyz, 1);
@@ -173,7 +168,8 @@ Shader "Libra/GPU Particle Billboard"
                 float3 offset = right * local.x * sx + up * local.y * sy;
                 float3 world = center + offset;
                 o.position = mul(UNITY_MATRIX_VP, float4(world, 1));
-                o.uv = float2(spriteUv.x+v.uv.x*spriteUv.z,1.0-spriteUv.y-(1.0-v.uv.y)*spriteUv.w);
+                float2 cellUv = LibraParticleSpriteUv(corner, spriteUv);
+                o.uv = float2(cellUv.x, 1.0 - cellUv.y);
                 o.color = p.color * _Color;
                 o.standard=ParticleMaterialStandard(p.positionAge.w,p.velocityLifetime.w,float(p.seedAlive.x>>8)/16777215.0);
                 o.particleIndex=v.instanceID; o.particleColor=p.color; o.custom0=float4(p.sizeRotation.w,asfloat(p.seedAlive.z),asfloat(p.seedAlive.w),0);
@@ -240,15 +236,12 @@ Shader "Libra/GPU Particle Billboard"
                 #endif
                 Particle p = _LibraParticles[v.instanceID];
                 Output o;
-                float s, c;
                 float4 spriteUv=float4(0,0,1,1);float2 spriteOffset=0,spriteScale=1;float spriteAngle=0;
                 if (_LibraSpriteEnabled>0.5) LibraSpriteSample((uint)v.part.x,p.positionAge.w,spriteUv,spriteOffset,spriteScale,spriteAngle);
-                float cs=cos(spriteAngle),ss=sin(spriteAngle);
-                float2 corner=v.vertex.xy*spriteScale*p.sizeRotation.xy;
-                corner=float2(cs*corner.x-ss*corner.y,ss*corner.x+cs*corner.y)+spriteOffset*p.sizeRotation.xy;
-                sincos(p.sizeRotation.z, s, c);
-                float2 local = corner * _LibraGpuSizeScale;
-                local = float2(c * local.x - s * local.y, s * local.x + c * local.y);
+                // The sprite quad's vertices span [-0.5, 0.5]; the shared corner is in [-1, 1].
+                float2 corner = v.vertex.xy * 2.0;
+                float2 local = LibraParticleCorner(corner, p.sizeRotation.xy * _LibraGpuSizeScale, p.sizeRotation.z,
+                    _LibraSpriteEnabled > 0.5, spriteOffset, spriteScale, spriteAngle);
                 float3 right = UNITY_MATRIX_I_V._m00_m10_m20;
                 float3 up = UNITY_MATRIX_I_V._m01_m11_m21;
                 float4 position = float4(p.positionAge.xyz, 1);
@@ -259,7 +252,8 @@ Shader "Libra/GPU Particle Billboard"
                 float3 offset = right * local.x * sx + up * local.y * sy;
                 float3 world = center + offset;
                 o.position = mul(UNITY_MATRIX_VP, float4(world, 1));
-                o.uv = float2(spriteUv.x+v.uv.x*spriteUv.z,1.0-spriteUv.y-(1.0-v.uv.y)*spriteUv.w);
+                float2 cellUv = LibraParticleSpriteUv(corner, spriteUv);
+                o.uv = float2(cellUv.x, 1.0 - cellUv.y);
                 o.color = p.color * _Color;
                 o.standard=ParticleMaterialStandard(p.positionAge.w,p.velocityLifetime.w,float(p.seedAlive.x>>8)/16777215.0);
                 o.particleIndex=v.instanceID; o.particleColor=p.color; o.custom0=float4(p.sizeRotation.w,asfloat(p.seedAlive.z),asfloat(p.seedAlive.w),0);

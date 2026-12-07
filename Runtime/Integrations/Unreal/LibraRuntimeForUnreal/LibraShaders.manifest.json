@@ -583,6 +583,13 @@
       ]
     },
     {
+      "module": "particle-sprite",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Shaders/Private/LibraParticleSprite.ush",
+      "bindings": []
+    },
+    {
       "module": "procedural",
       "moduleVersion": 1,
       "profile": "compute",

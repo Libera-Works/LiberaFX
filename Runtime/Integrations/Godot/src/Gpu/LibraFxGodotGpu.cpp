@@ -3,6 +3,7 @@
 #include "LibraFxParticleSprite.h"
 #include "LibraFxGodotProcedural.h"
 #include "LibraProceduralMaterialShader.h"
+#include "Shaders/LibraParticleSprite.h"
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -98,7 +99,8 @@ auto makeParticleMaterialShader(bool additive, bool selectedImage) -> Ref<Shader
         "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, skip_vertex_transform, ") +
         (additive ? "blend_add;\n" : "blend_mix;\n") +
         (selectedImage ? "#define LIBRA_GPU_SELECTED_IMAGE 1\n" : "") +
-        particleCustomSource + procedural_shader::material + particleSpriteSource + billboardSource);
+        particleCustomSource + procedural_shader::material + particleSpriteSource +
+        liberafx::gpu::shaders::particleSprite + billboardSource);
     return shader;
 }
 

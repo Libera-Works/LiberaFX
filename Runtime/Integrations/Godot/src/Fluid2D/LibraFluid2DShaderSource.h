@@ -25,6 +25,8 @@ layout(set=0,binding=5,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
 } pc;
+#ifndef LIBRA_SDK_PRELUDE
+#define LIBRA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -43,6 +45,7 @@ bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 
 vec2 LibraFluidCellSize()
 {
@@ -612,6 +615,8 @@ layout(set=0,binding=5,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
 } pc;
+#ifndef LIBRA_SDK_PRELUDE
+#define LIBRA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -630,6 +635,7 @@ bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 
 vec2 LibraFluidCellSize()
 {
@@ -1199,6 +1205,8 @@ layout(set=0,binding=5,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
 } pc;
+#ifndef LIBRA_SDK_PRELUDE
+#define LIBRA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -1217,6 +1225,7 @@ bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 
 vec2 LibraFluidCellSize()
 {
@@ -1786,6 +1795,8 @@ layout(set=0,binding=5,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
 } pc;
+#ifndef LIBRA_SDK_PRELUDE
+#define LIBRA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -1804,6 +1815,7 @@ bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 
 vec2 LibraFluidCellSize()
 {
@@ -2373,6 +2385,8 @@ layout(set=0,binding=5,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
 } pc;
+#ifndef LIBRA_SDK_PRELUDE
+#define LIBRA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -2391,6 +2405,7 @@ bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 
 vec2 LibraFluidCellSize()
 {
@@ -2960,6 +2975,8 @@ layout(set=0,binding=5,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
 } pc;
+#ifndef LIBRA_SDK_PRELUDE
+#define LIBRA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -2978,6 +2995,7 @@ bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 
 vec2 LibraFluidCellSize()
 {
@@ -3547,6 +3565,8 @@ layout(set=0,binding=5,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
 } pc;
+#ifndef LIBRA_SDK_PRELUDE
+#define LIBRA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -3565,6 +3585,7 @@ bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 
 vec2 LibraFluidCellSize()
 {
@@ -4134,6 +4155,8 @@ layout(set=0,binding=5,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
 } pc;
+#ifndef LIBRA_SDK_PRELUDE
+#define LIBRA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -4152,6 +4175,7 @@ bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 
 vec2 LibraFluidCellSize()
 {
@@ -4721,6 +4745,8 @@ layout(set=0,binding=5,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
 } pc;
+#ifndef LIBRA_SDK_PRELUDE
+#define LIBRA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -4739,6 +4765,7 @@ bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 
 vec2 LibraFluidCellSize()
 {
@@ -5308,6 +5335,8 @@ layout(set=0,binding=5,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
 } pc;
+#ifndef LIBRA_SDK_PRELUDE
+#define LIBRA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -5326,6 +5355,7 @@ bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 
 vec2 LibraFluidCellSize()
 {
@@ -5895,6 +5925,8 @@ layout(set=0,binding=5,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
 } pc;
+#ifndef LIBRA_SDK_PRELUDE
+#define LIBRA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -5913,6 +5945,7 @@ bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 
 vec2 LibraFluidCellSize()
 {
@@ -6482,6 +6515,8 @@ layout(set=0,binding=5,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
 } pc;
+#ifndef LIBRA_SDK_PRELUDE
+#define LIBRA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -6500,6 +6535,7 @@ bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 
 vec2 LibraFluidCellSize()
 {
@@ -7069,6 +7105,8 @@ layout(set=0,binding=5,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
 } pc;
+#ifndef LIBRA_SDK_PRELUDE
+#define LIBRA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
@@ -7087,6 +7125,7 @@ bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 
 vec2 LibraFluidCellSize()
 {

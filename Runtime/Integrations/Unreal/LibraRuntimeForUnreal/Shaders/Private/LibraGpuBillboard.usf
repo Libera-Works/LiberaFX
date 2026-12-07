@@ -94,19 +94,13 @@ VertexOutput MainVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID
     hostRight *= rsqrt(max(dot(hostRight, hostRight), 1e-20));
     hostUp *= rsqrt(max(dot(hostUp, hostUp), 1e-20));
     // Sprite cell and particle rotation are applied around the Render Graph axes.
-    float2 shape = SpriteEnabled!=0 ? corner*spriteScale : corner;
-    float cs=cos(spriteAngle),ss=sin(spriteAngle);
-    shape=float2(cs*shape.x-ss*shape.y,ss*shape.x+cs*shape.y)+2.0*spriteOffset;
-    shape *= halfSize;
-    float angle = particle.sizeRotation.z;
-    float s = sin(angle), c = cos(angle);
-    float2 rotated = float2(c * shape.x - s * shape.y, s * shape.x + c * shape.y);
+    float2 rotated = LibraParticleCorner(corner, 2.0 * halfSize, particle.sizeRotation.z, SpriteEnabled != 0, spriteOffset, spriteScale, spriteAngle);
     float3 world = hostCenter + hostRight * rotated.x + hostUp * rotated.y;
     bool valid = particle.seedAlive.y != 0 && all(isfinite(world)) && all(isfinite(color));
     world += PreViewTranslation;
     VertexOutput output;
     output.position = valid ? mul(float4(world, 1), ViewProjection) : float4(0, 0, 0, 0);
-    output.uv = spriteUv.xy+float2(corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5)*spriteUv.zw;
+    output.uv = LibraParticleSpriteUv(corner, spriteUv);
     output.color = color;
     output.custom0 = float4(particle.sizeRotation.w, asfloat(particle.seedAlive.z), asfloat(particle.seedAlive.w), 0);
     output.particleIndex = instanceId;
