@@ -1,51 +1,10 @@
-// Included inside Impl, exclusively under LIBERAFX_GODOT_TEST_HOOKS.
-// Main-thread serialized validation path, NOT an asynchronous/public API.
-// Selection is local to the diagnostic/controller session: Impl must not own these
-// snapshots (the emitter deleter retains Impl and would form a strong cycle).
-struct SelectedSpatialConsumer;
-struct SceneConsumerRegistry;
-struct CommittedFrame final {
-    std::shared_ptr<SelectedSpatialConsumer> spatial;
-    std::shared_ptr<SceneConsumerRegistry> scenes;
-    gpu::VerificationHostFrame::Frame host;
-    gpu::VerificationTopologyFrame::Frame topology;
-    std::shared_ptr<const Emitter> owner;
-    EmitterFrame cpuFrame;
-    double elapsed = 0, delta = 0;
-    RID output;
-    std::uint32_t selector = 0;
-    std::array<std::uint32_t, 9> receipt{};
-    std::shared_ptr<gpu::GenerationEpoch> admission = std::make_shared<gpu::GenerationEpoch>();
-};
-using SelectedFrame = std::shared_ptr<const CommittedFrame>;
+// Verification only (LIBERAFX_GODOT_TEST_HOOKS): selected-frame staging, commit and readback.
+#include "LibraFxGodotGpuImpl.h"
 
-struct FrameProposal final {
-    gpu::VerificationHostFrame::Frame host;
-    SelectedFrame expected;
-    gpu::GenerationTicket sourceTicket;
-    gpu::GenerationTicket admissionTicket;
-    gpu::GenerationTicket physicalTicket;
-    std::shared_ptr<Emitter> candidate;
-    std::array<std::uint32_t, 9> receipt{};
-    double elapsed = 0, delta = 0;
-};
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+namespace liberafx::godot_adapter {
 
-struct SelectedLease final {
-    SelectedFrame snapshot;
-    gpu::GenerationTicket admission, physical, scope;
-
-    auto isCurrent() const -> bool
-    {
-        return snapshot && admission.isCurrent() && physical.isCurrent() && scope.isCurrent() &&
-            snapshot->host && snapshot->host->isCurrent() && !snapshot->host->terminal() &&
-            scope.origin == snapshot->owner->scopeEpoch;
-    }
-};
-
-
-// Private image ABI: one header row, then the unchanged particle/custom rows.
-// Five RGBA32F texels carry all nine receipt uints plus the selector as u16 pairs.
-static auto selectedImageMatches(const Emitter& owner, const PackedByteArray& image,
+auto PackageGpuRenderer::Impl::selectedImageMatches(const Emitter& owner, const PackedByteArray& image,
     const std::array<std::uint32_t, 9>& receipt, std::uint32_t selector) -> bool
 {
     if (!owner.selectedPresentation || owner.presentationColumns == 0 || owner.presentationStride < 5)
@@ -70,7 +29,7 @@ static auto selectedImageMatches(const Emitter& owner, const PackedByteArray& im
     return true;
 }
 
-static auto prepareSelectedMaterial(Emitter& candidate, const std::array<std::uint32_t, 9>& receipt,
+auto PackageGpuRenderer::Impl::prepareSelectedMaterial(Emitter& candidate, const std::array<std::uint32_t, 9>& receipt,
     std::uint32_t selector, String& error) -> Result
 {
     if (!candidate.privateSelectionFixture || !candidate.selectedPresentation ||
@@ -105,21 +64,9 @@ static auto prepareSelectedMaterial(Emitter& candidate, const std::array<std::ui
     return Result::Ok;
 }
 
-auto acquireSelected(const SelectedFrame& selected) const -> SelectedLease
-{
-    if (!Thread::is_main_thread() || stopping || !selected || selected->selector == 0 ||
-        !selected->owner || !selected->owner->privateSelectionFixture)
-    {
-        return {};
-    }
-    auto lease = SelectedLease{selected, gpu::captureGeneration(selected->admission),
-        gpu::captureGeneration(selected->owner->epoch), selected->owner->sourceTicket};
-    return lease.isCurrent() ? lease : SelectedLease{};
-}
-
-auto stageFromExpectedSource(const SelectedFrame& expected, const EmitterFrame& inputs,
-    FrameProposal& proposal, double elapsed, double delta, String& error, bool rejectSeal = false,
-    bool forceRoot = false, bool lifecyclePulse = false) -> Result
+auto PackageGpuRenderer::Impl::stageFromExpectedSource(const SelectedFrame& expected, const EmitterFrame& inputs,
+    FrameProposal& proposal, double elapsed, double delta, String& error, bool rejectSeal,
+    bool forceRoot, bool lifecyclePulse) -> Result
 {
     if (!Thread::is_main_thread() || stopping || !expected || !expected->owner ||
         !expected->host || !expected->host->emissionOpen() ||
@@ -219,10 +166,8 @@ auto stageFromExpectedSource(const SelectedFrame& expected, const EmitterFrame& 
     return Result::Ok;
 }
 
-#include "LibraFxGodotGpuSpatial.inc"
-
-auto commitSelected(SelectedFrame& selected, FrameProposal& proposal, String& error,
-    bool spatial = false, bool rejectPreparedSpatial = false) -> Result
+auto PackageGpuRenderer::Impl::commitSelected(SelectedFrame& selected, FrameProposal& proposal, String& error,
+    bool spatial, bool rejectPreparedSpatial) -> Result
 {
     const auto sourceStillSelected = [&]()
     {
@@ -390,7 +335,7 @@ auto commitSelected(SelectedFrame& selected, FrameProposal& proposal, String& er
     return Result::Ok;
 }
 
-auto readSelected(const SelectedLease& lease, PackedByteArray& particles, PackedByteArray& output,
+auto PackageGpuRenderer::Impl::readSelected(const SelectedLease& lease, PackedByteArray& particles, PackedByteArray& output,
     RID& selectedOutput, String& error) -> Result
 {
     if (!Thread::is_main_thread() || stopping || !lease.isCurrent())
@@ -431,7 +376,7 @@ auto readSelected(const SelectedLease& lease, PackedByteArray& particles, Packed
     return Result::Ok;
 }
 
-auto createSelectedFixture(SelectedFrame& output, String& error, bool lifecycleEvents = false) -> Result
+auto PackageGpuRenderer::Impl::createSelectedFixture(SelectedFrame& output, String& error, bool lifecycleEvents) -> Result
 {
     // Explicit built-in white fixture, not a fallback for authored/generated
     // assets. Zero-instruction LGPK uses the REAL interpreter's default spawn
@@ -492,7 +437,7 @@ auto createSelectedFixture(SelectedFrame& output, String& error, bool lifecycleE
     return Result::Ok;
 }
 
-auto verifySelectedCommit(Dictionary& fields, String& error) -> bool
+auto PackageGpuRenderer::Impl::verifySelectedCommit(Dictionary& fields, String& error) -> bool
 {
     auto selected = SelectedFrame{};
     if (createSelectedFixture(selected, error) != Result::Ok)
@@ -800,3 +745,7 @@ auto verifySelectedCommit(Dictionary& fields, String& error) -> bool
     fields["selected_spatial_draw_supported"] = false;
     return true;
 }
+
+
+} // namespace liberafx::godot_adapter
+#endif

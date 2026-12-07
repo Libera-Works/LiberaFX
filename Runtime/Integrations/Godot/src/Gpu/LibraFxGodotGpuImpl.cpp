@@ -1,0 +1,220 @@
+#include "LibraFxGodotGpuImpl.h"
+
+namespace liberafx::godot_adapter {
+
+void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
+{
+    if (auto* node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(emitter.visualId))) {
+        node->hide();
+        node->queue_free();
+    }
+    emitter.visualId = 0;
+    if (emitter.outputTexture.is_valid())
+    {
+        emitter.outputTexture->set_texture_rd_rid(RID{});
+    }
+    if (!device)
+    {
+        return;
+    }
+    auto error = String{};
+    const auto result = runOnRenderThread([&]() {
+        if (!emitter.privateValidation && emitter.particleReceipt.is_valid())
+        {
+            // Production generation retirement is not supported.
+            return Result::NotReady;
+        }
+        const auto frozenWitness = std::find_if(emitter.frozenFlowMaps.begin(), emitter.frozenFlowMaps.end(),
+            [](const RID& texture) { return texture.is_valid(); });
+        if (emitter.privateValidation && (emitter.particles.is_valid() || frozenWitness != emitter.frozenFlowMaps.end()))
+        {
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+            // Godot 4.7 buffer_get_data calls _flush_and_stall_for_all_frames,
+            // including real driver fence waits. NOT force_sync or an
+            // independent asynchronous sentinel. No new CPU consumers may
+            // exist here: the final main-thread owner/lease is closing.
+            // A frozen FlowMap can precede particle allocation; it is also
+            // a real witness for uploads during partial setup failure.
+            const auto completed = emitter.particles.is_valid() ? device->buffer_get_data(emitter.particles, 0, 4)
+                : device->texture_get_data(*frozenWitness, 0);
+            if (completed.size() < 4)
+            {
+                // Fail closed: leave native RIDs allocated, no reuse.
+                return Result::NotReady;
+            }
+            ++strictRetirementsCompleted;
+#else
+            // A production generation must supply asynchronous completion;
+            // never promote the validation-only blocking drain to playback.
+            return Result::NotReady;
+#endif
+        }
+        if (emitter.receiptUniforms.is_valid() && device->uniform_set_is_valid(emitter.receiptUniforms))
+        {
+            device->free_rid(emitter.receiptUniforms);
+        }
+        emitter.receiptUniforms = RID{};
+        for (auto* resource : {&emitter.identityIds, &emitter.expectedBirths, &emitter.particleReceipt,
+            &emitter.emptyIdentity, &emitter.emptyReceipt, &emitter.frameSelector})
+        {
+            if (resource->is_valid())
+            {
+                device->free_rid(*resource);
+                *resource = RID{};
+            }
+        }
+        // Godot frees a uniform set with any resource it references: free only live sets.
+        for (auto& kernel : emitter.kernelResources) {
+            if (kernel.uniforms.is_valid() && device->uniform_set_is_valid(kernel.uniforms)) {
+                device->free_rid(kernel.uniforms);
+            }
+            kernel.uniforms = RID{};
+            if (kernel.storage.is_valid()) {
+                device->free_rid(kernel.storage);
+                kernel.storage = RID{};
+            }
+            kernel.packetBytes = 0;
+        }
+        if (emitter.publishUniforms.is_valid() && device->uniform_set_is_valid(emitter.publishUniforms))
+        {
+            device->free_rid(emitter.publishUniforms);
+            }
+        emitter.publishUniforms = RID{};
+        if (emitter.renderUniforms.is_valid() && device->uniform_set_is_valid(emitter.renderUniforms))
+        {
+            device->free_rid(emitter.renderUniforms);
+        }
+        emitter.renderUniforms = RID{};
+        if (emitter.renderOutputTexture.is_valid())
+        {
+            emitter.renderOutputTexture->set_texture_rd_rid(RID{});
+        }
+        for (auto* resource : {&emitter.renderStorage, &emitter.renderRegisters,
+            &emitter.renderOutputs, &emitter.renderParameters, &emitter.renderOutput, &emitter.registers})
+        {
+            if (resource->is_valid())
+            {
+                device->free_rid(*resource);
+                *resource = RID{};
+            }
+        }
+        if (emitter.particles.is_valid())
+        {
+            device->free_rid(emitter.particles);
+            emitter.particles = RID{};
+        }
+        if (emitter.fieldMappingStorage.is_valid())
+        {
+            device->free_rid(emitter.fieldMappingStorage);
+            emitter.fieldMappingStorage = RID{};
+        }
+        if (emitter.worldFields.is_valid())
+        {
+            device->free_rid(emitter.worldFields);
+            emitter.worldFields = RID{};
+        }
+        emitter.worldFieldCapacity = 0;
+        if (emitter.customStorage.is_valid())
+        {
+            device->free_rid(emitter.customStorage);
+            emitter.customStorage = RID{};
+        }
+        for (auto& texture : emitter.frozenFlowMaps)
+        {
+            if (texture.is_valid())
+            {
+                device->free_rid(texture);
+                texture = RID{};
+            }
+        }
+        if (emitter.executionTrace.is_valid())
+        {
+            device->free_rid(emitter.executionTrace);
+            emitter.executionTrace = RID{};
+        }
+        emitter.executionPasses = 0;
+        if (emitter.output.is_valid())
+        {
+            device->free_rid(emitter.output);
+            emitter.output = RID{};
+        }
+        return Result::Ok;
+    }, error);
+    if (result != Result::Ok)
+    {
+        // Never call a stale/global device from this thread on shutdown.
+        UtilityFunctions::push_error("Godot GPU emitter cleanup could not reach the render thread: ", error);
+    }
+    emitter.flowMaps = {}; // Borrowed normal inputs OR the just-freed private snapshots.
+    emitter.fieldMappingData = PackedByteArray{};
+    emitter.outputTexture.unref();
+    emitter.material.unref();
+    emitter.multiMesh.unref();
+    emitter.renderOutputTexture.unref();
+}
+
+void PackageGpuRenderer::Impl::stop()
+{
+    if (stopping)
+    {
+        return;
+    }
+    stopping = true;
+    fluids.reset();
+    if (rootId != 0) {
+        if (auto* root = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(rootId))) {
+            // Playback can end during its owner's tree-exit notification.
+            // Hide immediately without changing the tree in that callback.
+            root->hide();
+            root->queue_free();
+        }
+    }
+    rootId = 0;
+    for (auto& emitter : emitters)
+    {
+        this->release(emitter);
+    }
+    emitters.clear();
+}
+
+PackageGpuRenderer::Impl::~Impl()
+{
+    stop();
+    if (!device) {
+        return;
+    }
+    const auto release = [this](const godot::RID& resource) {
+        if (resource.is_valid()) {
+            device->free_rid(resource);
+        }
+    };
+    auto error = String{};
+    runOnRenderThread([&]() {
+        for (const auto& texture : flowTextures)
+        {
+            release(texture);
+        }
+        for (const auto& buffer : standIns)
+        {
+            release(buffer);
+        }
+        release(renderPipeline);
+        release(renderShader);
+        release(publishPipeline);
+        release(publishShader);
+        release(selectedPublishPipeline);
+        release(selectedPublishShader);
+        release(fieldSampler);
+        release(emptyField);
+        release(pipeline);
+        release(shader);
+        release(tracePipeline);
+        release(traceShader);
+        release(receiptPipeline);
+        release(receiptShader);
+        return Result::Ok;
+    }, error);
+    // The RenderingServer owns the global device; never delete it.
+}
+
+} // namespace liberafx::godot_adapter

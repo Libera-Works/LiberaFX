@@ -1,0 +1,122 @@
+// PackageGpuRenderer::Impl: the shared device objects and emitters of one package. Methods live in
+// LibraFxGodotGpuImpl.cpp (release, stop) and LibraFxGodotGpuSelected.cpp (test hooks).
+#pragma once
+#include "LibraFxGodotGpuDetail.h"
+
+namespace liberafx::godot_adapter {
+
+using namespace godot;
+using namespace gpu_detail;
+using namespace gpu_runtime_detail;
+
+struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRenderer::Impl> {
+    Ref<detail::GpuRenderTaskQueue> queue;
+    godot::RenderingDevice* device = nullptr;
+    godot::RID shader;
+    godot::RID pipeline;
+    godot::RID traceShader;
+    godot::RID tracePipeline;
+    godot::RID receiptShader, receiptPipeline;
+    godot::RID publishShader;
+    godot::RID publishPipeline;
+    godot::RID selectedPublishShader, selectedPublishPipeline;
+    godot::RID renderShader, renderPipeline;
+    std::array<godot::RID, 3> standIns{}; // Zeroed VolumeFields, WorldFieldData and Trace buffers.
+    godot::RID fieldSampler;
+    godot::RID emptyField;
+    godot::PackedByteArray parameters;
+    godot::PackedByteArray receiptPush;
+    std::uint64_t strictRetirementsCompleted = 0;
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+    std::atomic<std::uint64_t> spatialConsumersCreated{0}, spatialConsumersCompleted{0}, spatialRetirementsUnproved{0};
+#endif
+    std::vector<Emitter> emitters;
+    std::vector<EmitterTemplate> templates;
+    std::vector<GeneratedGpuDrawTexture> drawBindings;
+    std::unique_ptr<PackageFluid2DRenderer> fluids;
+    std::vector<RID> flowTextures; // Impl-owned immutable flow map textures.
+    std::uint32_t activeCapacity = 0;
+    std::uint64_t rootId = 0;
+    bool stopping = false;
+
+    struct RecordedConsumerLease final {
+        std::shared_ptr<const Emitter> owner;
+        gpu::GenerationTicket ticket;
+
+        auto isCurrent() const -> bool
+        {
+            return owner && ticket.isCurrent() && owner->sourceTicket.origin == owner->scopeEpoch &&
+                owner->sourceTicket.isCurrent();
+        }
+    };
+
+    // Main-thread acquisition and final release only. The render task borrows
+    // this const lease while runOnRenderThread drains CPU command recording.
+    // No asynchronous draw/slot-reuse completion is inferred from its expiry.
+    auto acquireRecordedConsumer(const std::shared_ptr<Emitter>& generation) const -> RecordedConsumerLease
+    {
+        if (!Thread::is_main_thread() || stopping || !generation || !generation->writeSealed ||
+            !generation->epoch || generation->sourceTicket.origin != generation->scopeEpoch ||
+            !generation->sourceTicket.isCurrent())
+        {
+            return {};
+        }
+        const auto ticket = gpu::captureGeneration(generation->epoch);
+        return ticket.isCurrent() ? RecordedConsumerLease{generation, ticket} : RecordedConsumerLease{};
+    }
+
+    Impl()
+    {
+        queue.instantiate();
+    }
+
+    auto runOnRenderThread(std::function<Result()> task, String& error) -> Result
+    {
+        auto result = Result::NotReady;
+        if (!queue->enqueue([&result, &task]() { result = task(); }))
+        {
+            return fail(error, "Godot RenderingServer is unavailable", Result::NotReady);
+        }
+        if (auto* server = RenderingServer::get_singleton())
+        {
+            server->force_sync();
+        }
+        return result;
+    }
+
+    auto makeEmitter(EmitterConfig config) -> Emitter
+    {
+        auto emitter = Emitter(std::move(config));
+        emitter.cleanup = [this](EmitterResources& resources)
+        {
+            releaseResources(resources);
+        };
+        return emitter;
+    }
+
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+#include "LibraFxGodotGpuSelected.h"
+#endif
+
+    void releaseResources(EmitterResources& emitter);
+
+    void release(Emitter& emitter)
+    {
+        // Logical emitter removal/stop, not physical allocation retirement.
+        if (emitter.scopeEpoch)
+        {
+            emitter.scopeEpoch->close();
+        }
+        emitter.releaseOwned();
+    }
+
+    static auto attachEmitter(godot::Node3D& root, Emitter& emitter, String& error) -> Result;
+
+    // Called when the controller stops, even if a private generation still pins
+    // Impl. Hide/detach normal visuals NOW; only shared GPU inputs outlive it.
+    void stop();
+
+    ~Impl();
+};
+
+} // namespace liberafx::godot_adapter

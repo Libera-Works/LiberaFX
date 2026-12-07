@@ -1,0 +1,304 @@
+// Verification only: particle/fluid readback and fluid test controls.
+#include "LibraFxGodotGpuImpl.h"
+
+namespace liberafx::godot_adapter {
+
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
+    godot::Dictionary& fields, godot::String& error) -> Result
+{
+    if (!Thread::is_main_thread() || !impl_ || emitterIndex >= impl_->emitters.size())
+    {
+        return fail(error, "Particle diagnostic readback requires an active emitter", Result::InvalidArgument);
+    }
+    const auto& emitter = impl_->emitters[emitterIndex];
+    const auto& resourceOwner = emitter.particleResources();
+    auto bytes = PackedByteArray{};
+    const auto result = impl_->runOnRenderThread([&]() {
+        bytes = impl_->device->buffer_get_data(resourceOwner.particles);
+        return bytes.size() == emitter.capacity * particleStride ? Result::Ok : Result::NotReady;
+    }, error);
+    if (result != Result::Ok)
+    {
+        return result;
+    }
+    auto values = PackedFloat32Array{};
+    if (values.resize(emitter.capacity * 20) != OK)
+    {
+        return fail(error, "Could not allocate particle diagnostic data", Result::InsufficientWork);
+    }
+    std::memcpy(values.ptrw(), bytes.ptr(), bytes.size());
+    fields["capacity"] = static_cast<std::int64_t>(emitter.capacity);
+    fields["state"] = values;
+    fields["ownership_contract"] = verifyEmitterOwnership();
+    // Test-hook-only GPU work: record the real adapter's inactive branch, then
+    // observe it by readback. This is not a production completion receipt.
+    auto pending = std::shared_ptr<Emitter>{};
+    auto stageError = String{};
+    const auto savedFrame = static_cast<const EmitterFrame&>(emitter);
+    auto requestedFrame = savedFrame;
+    auto birthIndex = emitter.capacity;
+    for (auto index = 0u; index < emitter.capacity; ++index)
+    {
+        auto alive = std::uint32_t{};
+        std::memcpy(&alive, bytes.ptr() + index * particleStride + 68, 4);
+        if (alive == 0 && requestedFrame.emissionOpen)
+        {
+            birthIndex = index;
+            requestedFrame.cursor = index;
+            requestedFrame.pendingBurst = std::max(1u, requestedFrame.pendingBurst);
+            break;
+        }
+    }
+    auto beforeCustom = PackedByteArray{};
+    auto beforeMappings = PackedByteArray{};
+    auto contract = impl_->runOnRenderThread([&]() -> Result
+    {
+        beforeCustom = impl_->device->buffer_get_data(resourceOwner.customStorage);
+        beforeMappings = impl_->device->buffer_get_data(resourceOwner.fieldMappingStorage);
+        return beforeCustom.size() > 0 && beforeMappings.size() == 4096 ? Result::Ok : Result::NotReady;
+    }, stageError) == Result::Ok;
+    if (contract)
+    {
+        contract = impl_->recordInactiveFrame(emitter, savedFrame, pending, -1.0, 0.125, 0, stageError) == Result::InvalidArgument &&
+            !pending && !stageError.is_empty();
+    }
+    stageError = String{};
+    if (contract)
+    {
+        contract = impl_->recordInactiveFrame(emitter, requestedFrame, pending, emitter.startTime + 1.0,
+            1.0 / 128.0, 0, stageError) == Result::Ok;
+    }
+    auto advanced = false;
+    auto born = false;
+    auto failedClosed = false;
+    auto leased = false;
+    auto readLease = Impl::RecordedConsumerLease{};
+    if (contract)
+    {
+        contract = pending && pending->particles != resourceOwner.particles &&
+            pending->customStorage != resourceOwner.customStorage &&
+            pending->fieldMappingStorage != resourceOwner.fieldMappingStorage &&
+            pending->output != resourceOwner.output && pending->publishUniforms != resourceOwner.publishUniforms &&
+            pending->visualId == 0 && pending->material.is_null() && pending->multiMesh.is_null() &&
+            pending->outputTexture.is_null();
+    }
+    if (contract)
+    {
+        readLease = impl_->acquireRecordedConsumer(pending);
+        contract = readLease.isCurrent();
+    }
+    if (contract)
+    {
+        contract = impl_->runOnRenderThread([&]() -> Result
+        {
+            auto& device = *impl_->device;
+            const auto& captured = *readLease.owner;
+            const auto staged = device.buffer_get_data(captured.particles);
+            const auto after = device.buffer_get_data(resourceOwner.particles);
+            const auto output = device.texture_get_data(captured.output, 0);
+            const auto trace = device.buffer_get_data(captured.executionTrace);
+            const auto sealed = device.buffer_get_data(captured.particleReceipt);
+            auto sourceHadLive = false;
+            for (auto index = 0u; index < emitter.capacity; ++index)
+            {
+                sourceHadLive = sourceHadLive || word(bytes.ptr() + index * particleStride + 68) != 0u;
+            }
+            if (sealed.size() != 36 || (sourceHadLive && (word(sealed.ptr()) & 2u) == 0u))
+            {
+                return Result::NotReady;
+            }
+            const auto rows = (pending->capacity + pending->presentationColumns - 1u) / pending->presentationColumns;
+            const auto outputBytes = std::uint64_t{pending->presentationColumns} * pending->presentationStride * rows * 16;
+            if (staged.size() != bytes.size() || after != bytes || output.size() != outputBytes ||
+                trace.size() != (std::uint64_t{emitter.capacity} + 1) * 8 ||
+                pending->executionPasses == 0 || resourceOwner.executionTrace.is_valid() ||
+                device.buffer_get_data(resourceOwner.customStorage) != beforeCustom ||
+                device.buffer_get_data(resourceOwner.fieldMappingStorage) != beforeMappings ||
+                device.buffer_get_data(pending->fieldMappingStorage) != pending->fieldMappingData)
+            {
+                return Result::NotReady;
+            }
+            auto failure = std::uint32_t{};
+            auto reserved = std::uint32_t{};
+            std::memcpy(&failure, trace.ptr() + emitter.capacity * 8, 4);
+            std::memcpy(&reserved, trace.ptr() + emitter.capacity * 8 + 4, 4);
+            if (failure != 0 || reserved != 0)
+            {
+                return Result::NotReady;
+            }
+            for (auto index = std::size_t{}; index < emitter.kernels.size(); ++index)
+            {
+                const auto& original = resourceOwner.kernelResources[index];
+                const auto& copy = pending->kernelResources[index];
+                if (original.storage == copy.storage || original.uniforms == copy.uniforms ||
+                    original.packetBytes != copy.packetBytes ||
+                    device.buffer_get_data(original.storage) != device.buffer_get_data(copy.storage))
+                {
+                    return Result::NotReady;
+                }
+            }
+            for (auto index = 0u; index < emitter.capacity; ++index)
+            {
+                const auto offset = index * particleStride;
+                auto alive = std::uint32_t{};
+                auto age = float{};
+                auto nextAge = float{};
+                std::memcpy(&alive, bytes.ptr() + offset + 68, 4);
+                auto pass = std::uint32_t{};
+                auto births = std::uint32_t{};
+                std::memcpy(&pass, trace.ptr() + index * 8, 4);
+                std::memcpy(&births, trace.ptr() + index * 8 + 4, 4);
+                if (pass != pending->executionPasses || births > 1 || (alive != 0 && births != 0) ||
+                    (index == birthIndex && births != 1))
+                {
+                    return Result::NotReady;
+                }
+                std::memcpy(&age, bytes.ptr() + offset + 12, 4);
+                std::memcpy(&nextAge, staged.ptr() + offset + 12, 4);
+                advanced = advanced || (alive != 0 && nextAge > age);
+                if (index == birthIndex)
+                {
+                    auto nextAlive = std::uint32_t{};
+                    std::memcpy(&nextAlive, staged.ptr() + offset + 68, 4);
+                    born = nextAlive != 0;
+                }
+            }
+            // Close the read-only borrow before deliberately corrupting scratch.
+            // pending still pins the allocation; this is NOT its final release.
+            readLease = {};
+            // Replay an acknowledged ordinal through the real interpreter.
+            // The candidate can change; no source or attached output may change.
+            auto replay = PackedByteArray{};
+            if (replay.resize(128) != OK)
+            {
+                return Result::InsufficientWork;
+            }
+            replay.fill(0);
+            const auto list = device.compute_list_begin();
+            if (list < 0)
+            {
+                return Result::NotReady;
+            }
+            --pending->executionPasses;
+            // Explicit test-only fault injection AFTER all const leases close.
+            // Ordinary adapter entry points must never reopen a producer seal.
+            pending->epoch->invalidate();
+            pending->writeSealed = false;
+            device.compute_list_bind_compute_pipeline(list, impl_->tracePipeline);
+            const auto recorded = recordParticleSimulation(device, list, *pending, pending->particleResources(), replay,
+                emitter.startTime + 1.125, 1.0 / 128.0, 0);
+            device.compute_list_end();
+            if (!recorded)
+            {
+                return Result::NotReady;
+            }
+            const auto failed = device.buffer_get_data(pending->executionTrace);
+            if (failed.size() == trace.size())
+            {
+                std::memcpy(&failure, failed.ptr() + emitter.capacity * 8, 4);
+                failedClosed = failure != 0 && device.buffer_get_data(resourceOwner.particles) == bytes &&
+                    device.buffer_get_data(resourceOwner.customStorage) == beforeCustom &&
+                    device.buffer_get_data(resourceOwner.fieldMappingStorage) == beforeMappings;
+            }
+            return Result::Ok;
+        }, stageError) == Result::Ok;
+    }
+    readLease = {};
+    if (contract)
+    {
+        pending->writeSealed = true; // End the explicit test-only fault injection.
+        auto retained = impl_->acquireRecordedConsumer(pending);
+        const auto weak = std::weak_ptr<Emitter>(pending);
+        leased = retained.isCurrent();
+        pending.reset();
+        // Same admission revocation primitive used before normal advance.
+        // Actual Stop/erase additionally closes the source epoch permanently.
+        emitter.epoch->invalidate();
+        emitter.scopeEpoch->invalidate();
+        leased = leased && !weak.expired() && !retained.isCurrent();
+        if (leased)
+        {
+            leased = impl_->runOnRenderThread([&]() -> Result
+            {
+                const auto data = impl_->device->buffer_get_data(retained.owner->particles);
+                return data.size() == bytes.size() && retained.owner->writeSealed &&
+                    impl_->device->buffer_get_data(resourceOwner.particles) == bytes ? Result::Ok : Result::NotReady;
+            }, stageError) == Result::Ok;
+        }
+        const auto finalTicket = retained.ticket;
+        const auto retiredBefore = impl_->strictRetirementsCompleted;
+        retained = {}; // Main-thread final lease; cleanup still has a live Impl.
+        leased = leased && weak.expired() && !finalTicket.isCurrent() &&
+            impl_->strictRetirementsCompleted == retiredBefore + 1;
+    }
+    contract = contract && emitter.cursor == savedFrame.cursor && emitter.frame == savedFrame.frame &&
+        emitter.remainder == savedFrame.remainder && emitter.pendingBurst == savedFrame.pendingBurst &&
+        emitter.lastBurstCounter == savedFrame.lastBurstCounter &&
+        emitter.emitterTransform == savedFrame.emitterTransform &&
+        emitter.emissionOpen == savedFrame.emissionOpen && emitter.emissionSeconds == savedFrame.emissionSeconds;
+    fields["inactive_recording_contract"] = contract;
+    fields["inactive_execution_observed"] = contract;
+    fields["inactive_failure_observed"] = failedClosed;
+    fields["inactive_lease_contract"] = leased;
+    auto identityError = String{};
+    auto scopeContract = false;
+    fields["inactive_identity_receipt_contract"] = impl_->verifyActualRecordedReceipts(emitter, scopeContract, identityError);
+    fields["inactive_scope_lifetime_contract"] = scopeContract;
+    fields["inactive_identity_receipt_error"] = identityError;
+    auto selectedError = String{};
+    const auto selectedContract = impl_->verifySelectedCommit(fields, selectedError);
+    fields["selected_frame_commit_contract"] = selectedContract;
+    if (!selectedContract && selectedError.is_empty())
+    {
+        selectedError = "Selected frame commit/readback invariant failed";
+    }
+    fields["selected_frame_commit_error"] = selectedError;
+    fields["inactive_update_observed"] = advanced;
+    fields["inactive_birth_requested"] = birthIndex < emitter.capacity;
+    fields["inactive_birth_observed"] = born;
+    if (!contract && stageError.is_empty())
+    {
+        stageError = "Inactive recording invariant/readback check failed";
+    }
+    fields["inactive_recording_error"] = stageError;
+    return Result::Ok;
+}
+
+auto PackageGpuRenderer::testReadFluidFields(godot::Dictionary& fields,
+    godot::String& error) -> Result
+{
+    if (!impl_ || !impl_->fluids) {
+        return fail(error, "Test package has no Fluid2D renderer", Result::NotReady);
+    }
+    return impl_->fluids->testReadFields(fields, error);
+}
+
+auto PackageGpuRenderer::testDisableFluidSourceAndZeroForces(godot::String& error) -> Result
+{
+    if (!impl_ || !impl_->fluids) {
+        return fail(error, "Test package has no Fluid2D renderer", Result::NotReady);
+    }
+    return impl_->fluids->testDisableSourceAndZeroForces(error);
+}
+
+auto PackageGpuRenderer::testSetFluidPressureIterations(std::uint32_t iterations,
+    godot::String& error) -> Result
+{
+    if (!impl_ || !impl_->fluids) {
+        return fail(error, "Test package has no Fluid2D renderer", Result::NotReady);
+    }
+    return impl_->fluids->testSetPressureIterations(iterations, error);
+}
+
+auto PackageGpuRenderer::testSetFluidDrawMatrix(const godot::PackedFloat64Array& values,
+    godot::String& error) -> Result
+{
+    if (!impl_ || !impl_->fluids) {
+        return fail(error, "Test package has no Fluid2D renderer", Result::NotReady);
+    }
+    return impl_->fluids->testSetDrawMatrix(values, error);
+}
+#endif
+
+} // namespace liberafx::godot_adapter

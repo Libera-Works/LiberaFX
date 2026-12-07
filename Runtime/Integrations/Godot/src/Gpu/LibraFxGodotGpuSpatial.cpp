@@ -1,72 +1,267 @@
-// Included in godot_adapter namespace AFTER Impl. Controller-owned, not
-// Impl-owned: generation deleters/resources retain Impl without a strong cycle.
-struct PackageGpuRenderer::SpatialVerification final {
-    Impl::SelectedFrame selected;
-    Impl::SelectedLease held;
-    Impl::SelectedFrame alias;
-    gpu::VerificationEventCursor eventCursor{};
-    bool hasEventCursor = false;
+// Verification only (LIBERAFX_GODOT_TEST_HOOKS): the private offscreen spatial scene and its session.
+#include "LibraFxGodotGpuSpatial.h"
 
-    void revoke() noexcept
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+namespace liberafx::godot_adapter {
+
+auto PackageGpuRenderer::Impl::spatialTask(const std::shared_ptr<SpatialWork>& work,
+    std::function<Result(SpatialWork&)> task) -> Result
+{
+    const auto& resources = work->resources;
+    if (!Thread::is_main_thread() || RenderingServer::get_singleton() != resources->server ||
+        !resources->server)
     {
-        for (const auto& frame : {selected, held.snapshot, alias})
+        return Result::NotReady;
+    }
+    // Unlike the legacy synchronous helper, no queued callback captures a
+    // caller's stack. An unacknowledged task may finish later without UAF.
+    if (!resources->context->queue->enqueue([work, task = std::move(task)]()
         {
-            if (!frame)
+            auto* server = RenderingServer::get_singleton();
+            if (server && server == work->resources->server &&
+                server->get_rendering_device() == work->resources->context->device)
             {
-                continue;
+                try
+                {
+                    work->result = task(*work);
+                }
+                catch (...)
+                {
+                    work->result = Result::NotReady;
+                }
             }
-            frame->admission->close();
-            frame->host->cancelScope();
-            frame->owner->scopeEpoch->close();
-            frame->owner->epoch->close();
-            if (frame->scenes)
-            {
-                frame->scenes->admission->close();
-            }
+            work->done.store(true, std::memory_order_release);
+        }))
+    {
+        return Result::NotReady;
+    }
+    resources->server->force_sync(); // CPU queue acknowledgement ONLY.
+    return work->done.load(std::memory_order_acquire) ? work->result : Result::NotReady;
+}
+
+auto PackageGpuRenderer::Impl::closeSpatialAdmission(SpatialWork& work) -> Result
+{
+    auto& resources = *work.resources;
+    if (resources.closed)
+    {
+        return Result::Ok;
+    }
+    auto& server = *resources.server;
+    // No foreign viewport, duplicated wrapper, material alias or generated
+    // producer can submit these handles: NONE have ever been exported.
+    if (resources.viewport.is_valid())
+    {
+        server.viewport_set_update_mode(resources.viewport, RenderingServer::VIEWPORT_UPDATE_DISABLED);
+        server.viewport_set_active(resources.viewport, false);
+        server.viewport_set_scenario(resources.viewport, RID{});
+        server.viewport_attach_camera(resources.viewport, RID{});
+    }
+    if (resources.instance.is_valid())
+    {
+        server.instance_set_visible(resources.instance, false);
+        server.instance_set_scenario(resources.instance, RID{});
+        server.instance_set_base(resources.instance, RID{});
+        server.instance_geometry_set_material_override(resources.instance, RID{});
+    }
+    for (auto* handle : {&resources.instance, &resources.viewport, &resources.camera,
+        &resources.scenario, &resources.environment})
+    {
+        if (handle->is_valid())
+        {
+            server.free_rid(*handle); // Render-thread removal, not queue_free.
+            *handle = RID{};
         }
     }
+    resources.closed = true; // No future native scene submission can name this cohort.
+    return Result::Ok;
+}
 
-    auto cancel() -> Result
+auto PackageGpuRenderer::Impl::closeSceneConsumers(const std::shared_ptr<SceneConsumerRegistry>& registry) -> Result
+{
+    if (!registry)
     {
-        revoke();
-        auto result = Result::Ok;
-        for (const auto& frame : {selected, held.snapshot, alias})
+        return Result::Ok;
+    }
+    registry->admission->close();
+    auto result = Result::Ok;
+    for (auto index = std::size_t{}; index < registry->used; ++index)
+    {
+        if (const auto consumer = registry->consumers[index].lock())
         {
-            if (frame && Impl::closeSceneConsumers(frame->scenes) != Result::Ok)
+            if (consumer->close() != Result::Ok)
             {
                 result = Result::NotReady;
             }
         }
-        selected.reset();
-        return result; // Held lease still pins GPU/VM/mesh; no completion claim.
     }
+    return result; // Closed admission/CPU ack is NOT GPU completion.
+}
 
-    ~SpatialVerification()
+auto PackageGpuRenderer::Impl::prepareExclusiveSpatial(const std::shared_ptr<CommittedFrame>& frame, String& error,
+    SceneAliasKind kind) -> Result
+{
+    const auto& version = godot::gdextension_interface::godot_version;
+    if (kind != SceneAliasKind::ExclusiveNative || !Thread::is_main_thread() || stopping || !frame || !frame->owner ||
+        !frame->host || !frame->host->isCurrent() || frame->host->terminal() || !frame->owner->privateSelectionFixture ||
+        !gpu::captureGeneration(frame->admission).isCurrent() ||
+        !gpu::captureGeneration(frame->owner->epoch).isCurrent() ||
+        !frame->owner->sourceTicket.isCurrent() ||
+        !frame->owner->selectedPresentation || frame->owner->material.is_null() ||
+        frame->owner->capacity > 4096 || version.major != 4 || version.minor != 7 ||
+        !version.status || std::strcmp(version.status, "stable") != 0)
     {
-        try
-        {
-            cancel();
-        }
-        catch (...)
-        {
-            UtilityFunctions::push_error("Private spatial cancellation failed; resources remain pinned");
-        }
-        held = {}; // Final consumer performs ordered removal + actual GPU wait.
-        alias.reset();
+        return fail(error, "Exclusive selected spatial verification requires the frozen fixture and Godot 4.7.x-stable",
+            Result::NotReady);
     }
-};
+    if (!frame->scenes)
+    {
+        auto registry = std::make_shared<SceneConsumerRegistry>();
+        registry->owner = frame->owner;
+        registry->host = frame->host;
+        registry->receipt = frame->receipt;
+        registry->selector = frame->selector;
+        frame->scenes = std::move(registry);
+    }
+    const auto& registry = frame->scenes;
+    if (!gpu::captureGeneration(registry->admission).isCurrent() ||
+        registry->used == registry->consumers.size() ||
+        registry->owner != frame->owner || registry->host != frame->host ||
+        registry->receipt != frame->receipt || registry->selector != frame->selector)
+    {
+        return fail(error, "Native alias is stale, foreign or exceeds its non-reusable registry", Result::NotReady);
+    }
+    auto consumer = std::make_shared<SelectedSpatialConsumer>();
+    auto resources = std::make_shared<SpatialResources>();
+    consumer->resources = resources;
+    resources->context = shared_from_this();
+    resources->owner = frame->owner;
+    resources->host = frame->host;
+    resources->registry = registry; // Keeps the common image/Host until ALL aliases retire.
+    resources->aliasAdmission = gpu::captureGeneration(registry->admission);
+    resources->server = RenderingServer::get_singleton();
+    resources->retention = resources;
+    registry->consumers[registry->used++] = consumer; // Register BEFORE any native allocation.
+    auto quad = Ref<QuadMesh>{};
+    quad.instantiate();
+    quad->set_size(Vector2(2, 2));
+    resources->mesh.instantiate();
+    resources->mesh->set_mesh(quad);
+    resources->mesh->set_transform_format(MultiMesh::TRANSFORM_3D);
+    resources->mesh->set_instance_count(frame->owner->capacity);
+    for (auto index = 0u; index < frame->owner->capacity; ++index)
+    {
+        resources->mesh->set_instance_transform(index, Transform3D{});
+    }
+    resources->mesh->set_visible_instance_count(frame->owner->capacity);
+    auto work = std::make_shared<SpatialWork>();
+    work->resources = resources;
+    const auto result = spatialTask(work, [](SpatialWork& task) -> Result
+    {
+        auto& state = *task.resources;
+        if (!state.aliasAdmission.isCurrent() || !state.host->isCurrent() || !state.owner->sourceTicket.isCurrent())
+        {
+            return Result::NotReady;
+        }
+        auto& server = *state.server;
+        state.scenario = server.scenario_create();
+        state.viewport = server.viewport_create();
+        state.camera = server.camera_create();
+        state.instance = server.instance_create();
+        state.environment = server.environment_create();
+        if (!state.scenario.is_valid() || !state.viewport.is_valid() || !state.camera.is_valid() ||
+            !state.instance.is_valid() || !state.environment.is_valid())
+        {
+            return Result::NotReady;
+        }
+        server.environment_set_background(state.environment, RenderingServer::ENV_BG_COLOR);
+        server.environment_set_bg_color(state.environment, Color(0, 0, 0, 1));
+        server.scenario_set_environment(state.scenario, state.environment);
+        server.camera_set_orthogonal(state.camera, 16, 0.1f, 100);
+        server.camera_set_transform(state.camera, Transform3D(Basis{}, Vector3(0, 0, 5)));
+        server.instance_set_base(state.instance, state.mesh->get_rid());
+        server.instance_set_scenario(state.instance, state.scenario);
+        server.instance_geometry_set_material_override(state.instance, state.owner->material->get_rid());
+        server.instance_set_ignore_culling(state.instance, true);
+        server.instance_set_visible(state.instance, true);
+        server.viewport_set_size(state.viewport, 64, 64);
+        server.viewport_set_clear_mode(state.viewport, RenderingServer::VIEWPORT_CLEAR_ALWAYS);
+        server.viewport_set_scenario(state.viewport, state.scenario);
+        server.viewport_attach_camera(state.viewport, state.camera);
+        if (!state.aliasAdmission.isCurrent() || !state.host->isCurrent() || !state.owner->sourceTicket.isCurrent())
+        {
+            return Result::NotReady;
+        }
+        // Never attach to a screen/foreign viewport. Rendering is candidate
+        // work until the single CommittedFrame pointer exchange publishes it.
+        server.viewport_set_update_mode(state.viewport, RenderingServer::VIEWPORT_UPDATE_ALWAYS);
+        server.viewport_set_active(state.viewport, true);
+        state.counted = true;
+        ++state.context->spatialConsumersCreated;
+        return Result::Ok;
+    });
+    if (result != Result::Ok)
+    {
+        return fail(error, "Exclusive native spatial scene preparation failed", result);
+    }
+    frame->spatial = std::move(consumer);
+    return Result::Ok;
+}
 
-struct PackageGpuRenderer::SpatialControl final {
-    std::shared_ptr<Impl> context;
-    std::unique_ptr<SpatialVerification> session;
-    bool busy = false, cancelled = false; // Serialized owning main thread only.
-};
-
-struct SpatialCallGuard final {
-    // Type-erased cleanup avoids exposing the private control type.
-    std::function<void()> leave;
-    ~SpatialCallGuard() { leave(); }
-};
+auto PackageGpuRenderer::Impl::readSelectedSpatial(const SelectedLease& lease, Dictionary& fields, String& error) -> Result
+{
+    if (!lease.isCurrent() || !lease.snapshot->spatial)
+    {
+        return fail(error, "Selected spatial lease is stale or unattached", Result::NotReady);
+    }
+    // Real simulation receipt/header and scene come from ONE selected frame.
+    auto particles = PackedByteArray{}, image = PackedByteArray{};
+    auto output = RID{};
+    const auto checked = readSelected(lease, particles, image, output, error);
+    if (checked != Result::Ok)
+    {
+        return checked;
+    }
+    auto work = std::make_shared<SpatialWork>();
+    work->resources = lease.snapshot->spatial->resources;
+    const auto result = spatialTask(work, [](SpatialWork& task) -> Result
+    {
+        auto& state = *task.resources;
+        if (state.closed || !state.host->isCurrent() || !state.owner->sourceTicket.isCurrent())
+        {
+            return Result::NotReady;
+        }
+        task.draws = state.server->viewport_get_render_info(state.viewport,
+            RenderingServer::VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer::VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME);
+        if (task.draws <= 0)
+        {
+            return Result::NotReady; // A prepared/queued scene is not a drawn frame.
+        }
+        const auto texture = state.server->viewport_get_texture(state.viewport);
+        auto pixels = state.server->texture_2d_get(texture);
+        if (pixels.is_null() || pixels->get_width() != 64 || pixels->get_height() != 64)
+        {
+            return Result::NotReady;
+        }
+        pixels->convert(Image::FORMAT_RGBA8);
+        task.pixels = pixels->get_data(); // CPU pixels only; no native texture alias.
+        return task.pixels.size() == 64 * 64 * 4 ? Result::Ok : Result::NotReady;
+    });
+    if (result != Result::Ok || !lease.isCurrent())
+    {
+        return fail(error, "Selected spatial frame not drawn, readback failed or admission revoked", Result::NotReady);
+    }
+    fields["spatial_rgba"] = work->pixels;
+    fields["spatial_draw_calls"] = work->draws;
+    fields["spatial_selector"] = std::int64_t(lease.snapshot->selector);
+    fields["spatial_elapsed"] = lease.snapshot->host->clock().effectTime;
+    fields["spatial_cursor"] = std::int64_t(lease.snapshot->cpuFrame.cursor);
+    const auto hostStamp = lease.snapshot->host->stamp();
+    fields["spatial_host_generation"] = std::int64_t(hostStamp.generation);
+    fields["spatial_host_revision"] = std::int64_t(hostStamp.revision);
+    fields["spatial_host_input_revision"] = std::int64_t(hostStamp.inputRevision);
+    fields["spatial_host_pending_events"] = std::int64_t(lease.snapshot->host->pendingEvents());
+    return Result::Ok;
+}
 
 auto PackageGpuRenderer::testSelectedSpatial(std::uint32_t operation,
     Dictionary& fields, String& error) -> Result
@@ -479,3 +674,6 @@ auto PackageGpuRenderer::testSelectedSpatial(std::uint32_t operation,
         return fail(error, "Private spatial operation failed; any in-flight delivery was isolated", Result::NotReady);
     }
 }
+
+} // namespace liberafx::godot_adapter
+#endif

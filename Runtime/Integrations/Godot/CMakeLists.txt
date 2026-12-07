@@ -23,6 +23,12 @@ add_library(liberafx_godot SHARED
     src/Render/LibraFxGodotRenderSubmission.cpp
     src/Render/LibraFxGodotRibbon.cpp
     src/Gpu/LibraFxGodotGpu.cpp
+    src/Gpu/LibraFxGodotGpuResources.cpp
+    src/Gpu/LibraFxGodotGpuImpl.cpp
+    src/Gpu/LibraFxGodotGpuSelected.cpp
+    src/Gpu/LibraFxGodotGpuRecorded.cpp
+    src/Gpu/LibraFxGodotGpuSpatial.cpp
+    src/Gpu/LibraFxGodotGpuTestHooks.cpp
     src/Gpu/LibraFxGodotGpuManifest.cpp
     src/Fluid2D/LibraFxGodotFluid2D.cpp
     src/Procedural/LibraFxGodotProcedural.cpp
