@@ -84,16 +84,28 @@ public sealed class NodeParameterEditorViewModel : ObservableObject, IDisposable
     public string BrowseResourceHint => LocalizationService.Shared.Get("Resources.BrowseParameter");
     public string RevealResourceHint => LocalizationService.Shared.Get("Resources.RevealParameter");
     public NodeParameterEditorDefinition? Editor => _definition.Editor;
-    public IReadOnlyList<NodeParameterChoice> StringChoices => (_definition.Editor?.Choices ?? [])
+    public IReadOnlyList<NodeParameterChoice> StringChoices => IsTopologyChoice ? TopologyChoices() : (_definition.Editor?.Choices ?? [])
         .Select(choice => choice with { Name = LocalizationService.Shared.GetOrDefault(choice.DisplayNameKey, choice.Name) }).ToArray();
     public string StringChoice
     {
         get => Value.GetString() ?? "";
         set
         {
-            if (_definition.Editor?.Choices?.Any(choice => choice.Value == value) == true)
+            if (StringChoices.Any(choice => choice.Value == value))
                 SetValue(JsonSerializer.SerializeToElement(value));
         }
+    }
+
+    // A Ribbon Draw's topology: none, or one of the document's ◆ topologies (World and particle Topology Graphs).
+    private bool IsTopologyChoice => _exposed is null && _node.Definition.Kind == TopologyLayer.DrawKind && Id == TopologyLayer.DrawParameter;
+
+    private IReadOnlyList<NodeParameterChoice> TopologyChoices()
+    {
+        var names = _graph.Document.TopologyNames().ToList();
+        var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
+        if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
+        return [new NodeParameterChoice("", LocalizationService.Shared.Get("Ribbon.TopologyNone")),
+            .. names.Select(name => new NodeParameterChoice(name, "◆ " + name))];
     }
     public bool IsEnabled
     {

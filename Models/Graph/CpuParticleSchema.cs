@@ -18,6 +18,11 @@ public static class CpuParticleSchema
     public static bool IsOutput(GraphNodeKind kind) => Name(kind).StartsWith("CpuParticleOutput", StringComparison.Ordinal);
     public static bool IsRenderer(GraphNodeKind kind) =>
         GraphNodeDefinition.Find(kind)?.IsCpuRenderer == true || Name(kind) == "CpuParticleSpriteDraw";
+    /// <summary>
+    /// A particle's Ribbon renderer: a Ribbon Draw inside the CPU / GPU particle that draws a ◆ topology
+    /// (empty until the user picks one). Compilation moves it next to the particle (TopologyLayer.Lower).
+    /// </summary>
+    public static bool IsRibbonRenderer(GraphNodeKind kind) => kind == TopologyLayer.DrawKind;
     public static bool IsStageOnly(GraphNodeKind kind) => Name(kind).StartsWith(Prefix, StringComparison.Ordinal) &&
         !HasChild(kind) && !IsRenderer(kind) && Name(kind) != "CpuParticleInputMaterial";
     public static string PortId(Guid id) => "cpu:" + id.ToString("D");
@@ -344,17 +349,17 @@ public static class CpuParticleSchema
                     childNodesById.TryGetValue(edge.SourceNodeId, out var src) &&
                     childNodesById.TryGetValue(edge.TargetNodeId, out var dst) &&
                     Name(src.Kind) == "CpuParticleInputMaterial" &&
-                    IsRenderer(dst.Kind) &&
-                    edge.TargetPortId == "material");
+                    (IsRenderer(dst.Kind) && edge.TargetPortId == "material" ||
+                     IsRibbonRenderer(dst.Kind) && edge.TargetPortId == "proceduralMaterial"));
                 if (stages.Count(item => Name(item.Kind) == "CpuParticleSpawn") != 1 ||
                     stages.Count(item => Name(item.Kind) == "CpuParticleUpdate") != 1 ||
                     node.ChildGraph!.Nodes.Any(item => !IsStage(item.Kind) &&
-                        !IsRenderer(item.Kind) && !ParticleEmission.IsStage(item.Kind) && Name(item.Kind) != "CpuParticleInputMaterial" &&
+                        !IsRenderer(item.Kind) && !IsRibbonRenderer(item.Kind) && !ParticleEmission.IsStage(item.Kind) &&
+                        Name(item.Kind) != "CpuParticleInputMaterial" &&
                         item.Kind != GraphNodeKind.Comment && item.Kind != GraphLayers.ParticleTopologyKind) ||
-                    node.ChildGraph.Nodes.Count(item => IsRenderer(item.Kind)) < 1 ||
                     !validContainerConnections)
                 {
-                    throw new InvalidDataException("CPU Particle requires exactly one Spawn stage, Update stage and at least one CPU Renderer. Edit numeric/Signal work inside its stages.");
+                    throw new InvalidDataException("CPU Particle requires exactly one Spawn stage and one Update stage; its graph holds renderers. Edit numeric/Signal work inside its stages.");
                 }
             }
             if (IsStage(node.Kind) || IsRenderer(node.Kind) || Name(node.Kind) == "CpuParticleInputMaterial")

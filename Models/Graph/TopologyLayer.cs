@@ -8,9 +8,10 @@ namespace LiberaFx.Models.Graph;
 /// the World Topology graph picks them with Source nodes and names the result with a
 /// Topology Output; Ribbon Draw in the Effect Graph draws a ◆ topology by name.
 ///
-/// Compilation lowers the name back to the internal producer → Ribbon Draw
-/// "points" wire, so packages and engines are unchanged. Projects saved with
-/// that wire are migrated when they are opened.
+/// Compilation lowers the name back to the producer → Ribbon Draw "points" wire,
+/// so packages and engines are unchanged. That wire is also authored directly:
+/// a Ribbon Point List / Point History wired to a Ribbon Draw (no name) draws a line
+/// particles do not make, such as a rope with fixed ends.
 /// </summary>
 public static class TopologyLayer
 {
@@ -114,6 +115,58 @@ public static class TopologyLayer
         return withLayer with { Nodes = withLayer.Nodes.Select(node => node.Id == container.Id ? updated : node).ToArray() };
     }
 
+    /// <summary>
+    /// For compilation: a particle's Ribbon renderers (Ribbon Draws inside the CPU / GPU particle) move
+    /// next to the particle as ordinary named Ribbon Draws. One that names no topology yet draws nothing.
+    /// A CPU renderer's Particle Input Material takes the wire that feeds the particle's port.
+    /// </summary>
+    public static GraphSnapshot HoistParticleRibbons(GraphSnapshot scope)
+    {
+        if (!HasParticleRibbon(scope)) return scope;
+        var nodes = new List<GraphNodeSnapshot>();
+        var connections = scope.Connections.ToList();
+        foreach (var original in scope.Nodes)
+        {
+            var node = original;
+            if (!GraphLayers.IsLayer(node.Kind) && node.ChildGraph is { } nested && !GraphLayers.IsParticle(node.Kind))
+                node = node with { ChildGraph = HoistParticleRibbons(nested) };
+            if (GraphLayers.IsParticle(node.Kind) && node.ChildGraph is { } child &&
+                child.Nodes.Any(item => CpuParticleSchema.IsRibbonRenderer(item.Kind)))
+            {
+                var ribbons = child.Nodes.Where(item => CpuParticleSchema.IsRibbonRenderer(item.Kind)).ToArray();
+                var ids = ribbons.Select(item => item.Id).ToHashSet();
+                var feeds = child.Connections.Where(edge => ids.Contains(edge.TargetNodeId)).ToArray();
+                // Particle Input Materials that only feed Ribbon renderers leave with them.
+                var inputs = feeds.Select(edge => edge.SourceNodeId).Distinct()
+                    .Where(id => child.Connections.All(edge => edge.SourceNodeId != id || ids.Contains(edge.TargetNodeId))).ToHashSet();
+                foreach (var (ribbon, index) in ribbons.Select((item, index) => (item, index)))
+                {
+                    if (Text(ribbon, DrawParameter).Length == 0) continue;
+                    nodes.Add(ribbon with { X = node.X + 320, Y = node.Y + 160 * (index + 1) });
+                    foreach (var feed in feeds.Where(edge => edge.TargetNodeId == ribbon.Id))
+                        connections.AddRange(scope.Connections
+                            .Where(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == CpuParticleSchema.PortId(feed.SourceNodeId))
+                            .Select(edge => edge with { TargetNodeId = ribbon.Id, TargetPortId = feed.TargetPortId }));
+                }
+                var ports = inputs.Select(CpuParticleSchema.PortId).ToHashSet(StringComparer.Ordinal);
+                connections.RemoveAll(edge => edge.TargetNodeId == node.Id && ports.Contains(edge.TargetPortId ?? ""));
+                node = node with { ChildGraph = HoistParticleRibbons(child with
+                {
+                    Nodes = child.Nodes.Where(item => !ids.Contains(item.Id) && !inputs.Contains(item.Id)).ToArray(),
+                    Connections = child.Connections.Where(edge => !ids.Contains(edge.TargetNodeId) && !inputs.Contains(edge.SourceNodeId)).ToArray()
+                }) };
+            }
+            else if (GraphLayers.IsParticle(node.Kind) && node.ChildGraph is { } inner)
+                node = node with { ChildGraph = HoistParticleRibbons(inner) };
+            nodes.Add(node);
+        }
+        return scope with { Nodes = nodes.ToArray(), Connections = connections.ToArray() };
+    }
+
+    private static bool HasParticleRibbon(GraphSnapshot scope) => scope.Nodes.Any(node =>
+        !GraphLayers.IsLayer(node.Kind) && node.ChildGraph is { } child &&
+        (GraphLayers.IsParticle(node.Kind) && child.Nodes.Any(item => CpuParticleSchema.IsRibbonRenderer(item.Kind)) || HasParticleRibbon(child)));
+
     private static bool HasParticleTopology(GraphSnapshot scope) => scope.Nodes.Any(node =>
         node.Kind == GraphLayers.ParticleTopologyKind || !GraphLayers.IsLayer(node.Kind) && node.ChildGraph is { } child && HasParticleTopology(child));
 
@@ -216,7 +269,7 @@ public static class TopologyLayer
     /// </summary>
     public static GraphSnapshot Lower(GraphSnapshot root)
     {
-        root = HoistParticleTopologies(root);
+        root = HoistParticleTopologies(HoistParticleRibbons(root));
         var topologies = Resolve(root);
         if (topologies.Count == 0) return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Empty);
         return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Extract(root));
@@ -232,8 +285,8 @@ public static class TopologyLayer
         {
             var name = Text(draw, DrawParameter);
             var wired = scope.Connections.Any(edge => edge.TargetNodeId == draw.Id && edge.TargetPortId == DrawPort);
-            if (name.Length == 0) continue; // a legacy wired draw (e.g. inside an unmigrated group asset) compiles as before
-            if (wired) throw new InvalidDataException($"Ribbon Draw '{draw.Name}' both names topology '{name}' and has a wired point source.");
+            if (name.Length == 0) continue; // a draw wired to a Ribbon Point List / Point History compiles as it is
+            if (wired) throw new InvalidDataException($"Ribbon Draw '{draw.Name}' both names topology '{name}' and has a wired point source: use one of them.");
             if (!topologies.TryGetValue(name, out var routes))
                 throw new InvalidDataException($"Ribbon Draw '{draw.Name}' draws topology '{name}', which is not in this effect's World Topology graph.");
             var index = nodes.IndexOf(draw);
@@ -442,40 +495,12 @@ public static class TopologyLayer
     /// name, a Source + Topology Output in the World Topology graph and a ◆ name on
     /// the draw. Group-asset contents keep their wires (they still compile).
     /// </summary>
-    public static GraphSnapshot Migrate(GraphSnapshot root)
-    {
-        root = MigrateParticleDrafts(root);
-        if (!HasWiredDraw(root)) return root;
-        var names = new Dictionary<Guid, string>(); // producer id → topology/source name
-        var used = new HashSet<string>(Names(root), StringComparer.Ordinal);
-        foreach (var name in AllProducerNames(root)) used.Add(name);
-        var migrated = MigrateScope(root, names, used);
-        if (names.Count == 0) return root;
-        // Deterministic ids: the document and every migrated history state must agree.
-        if (GraphLayers.Find(migrated, GraphLayer.Topology) is not { } container)
-        {
-            var layer = GraphNodeDefinition.Find(GraphLayers.TopologyKind)!;
-            container = new GraphNodeSnapshot(StableId("topology-layer"), layer.Kind, layer.Name, 0, 0, layer.PortType, layer.PortCategory,
-                ChildGraph: new GraphSnapshot([], []));
-            migrated = migrated with { Nodes = [.. migrated.Nodes, container] };
-        }
-        var graph = container.ChildGraph ?? new GraphSnapshot([], []);
-        var nodes = graph.Nodes.ToList();
-        var connections = graph.Connections.ToList();
-        var row = 0;
-        var existing = Names(root);
-        foreach (var name in names.Values.Distinct(StringComparer.Ordinal).Except(existing, StringComparer.Ordinal).Order(StringComparer.Ordinal))
-        {
-            var source = Create(SourceKind, StableId("topology-source:" + name), 0, row * 140, (SourceParameter, name));
-            var output = Create(OutputKind, StableId("topology-output:" + name), 320, row * 140, (OutputParameter, name));
-            nodes.Add(source);
-            nodes.Add(output);
-            connections.Add(new GraphConnectionSnapshot(source.Id, output.Id, DrawPort));
-            row++;
-        }
-        var updated = container with { ChildGraph = graph with { Nodes = nodes, Connections = connections } };
-        return migrated with { Nodes = migrated.Nodes.Select(node => node.Id == container.Id ? updated : node).ToArray() };
-    }
+    /// <summary>
+    /// Opening a document: an early CPU particle's Trail / Chain draft becomes a named topology.
+    /// A Ribbon Point List / Point History wired to a Ribbon Draw stays wired: that is a first-class
+    /// way to draw a line that particles do not make (a rope, a beam).
+    /// </summary>
+    public static GraphSnapshot Migrate(GraphSnapshot root) => MigrateParticleDrafts(root);
 
     // ---- W3-2: the experimental per-system CPU ribbon (topology draft + bound sprite renderer) ----
 
@@ -623,54 +648,9 @@ public static class TopologyLayer
                 JsonSerializer.SerializeToElement(parameter.Value))).ToArray());
     }
 
-    private static bool HasWiredDraw(GraphSnapshot scope) =>
-        scope.Connections.Any(edge => edge.TargetPortId == DrawPort && scope.Nodes.Any(node => node.Id == edge.TargetNodeId && node.Kind == DrawKind)) ||
-        scope.Nodes.Any(node => Migratable(node) && node.ChildGraph is { } child && HasWiredDraw(child));
-
-    // Plain subgraphs of the document migrate; group instances keep their own contents.
-    private static bool Migratable(GraphNodeSnapshot node) => node.GroupAsset is null && node.Kind != GraphNodeKind.SpawnableGroup && !GraphLayers.IsLayer(node.Kind);
-
     private static IEnumerable<string> AllProducerNames(GraphSnapshot scope) =>
         scope.Nodes.Where(node => IsProducer(node.Kind)).Select(node => Text(node, ProducerParameter)).Where(name => name.Length > 0)
             .Concat(scope.Nodes.Where(node => node.ChildGraph is not null).SelectMany(node => AllProducerNames(node.ChildGraph!)));
-
-    private static GraphSnapshot MigrateScope(GraphSnapshot scope, Dictionary<Guid, string> names, HashSet<string> used)
-    {
-        var nodes = scope.Nodes.Select(node => Migratable(node) && node.ChildGraph is { } child
-            ? node with { ChildGraph = MigrateScope(child, names, used) } : node).ToList();
-        var byId = nodes.ToDictionary(node => node.Id);
-        var removed = new HashSet<GraphConnectionSnapshot>();
-        foreach (var edge in scope.Connections)
-        {
-            if (edge.TargetPortId != DrawPort || !byId.TryGetValue(edge.TargetNodeId, out var draw) || draw.Kind != DrawKind ||
-                !byId.TryGetValue(edge.SourceNodeId, out var producer) || !IsProducer(producer.Kind) || Text(draw, DrawParameter).Length > 0)
-                continue;
-            if (!names.TryGetValue(producer.Id, out var name))
-            {
-                name = Text(producer, ProducerParameter);
-                if (name.Length == 0)
-                {
-                    var stem = string.IsNullOrWhiteSpace(producer.Name) ? "Ribbon" : producer.Name.Trim();
-                    name = stem;
-                    for (var index = 2; used.Contains(name); index++) name = $"{stem} {index}";
-                    used.Add(name);
-                    byId[producer.Id] = producer = producer with { Parameters = With(producer.Parameters, ProducerParameter, name) };
-                }
-                names[producer.Id] = name;
-            }
-            byId[draw.Id] = draw with { Parameters = With(draw.Parameters, DrawParameter, name) };
-            removed.Add(edge);
-        }
-        if (removed.Count == 0 && nodes.SequenceEqual(scope.Nodes)) return scope;
-        return scope with
-        {
-            Nodes = nodes.Select(node => byId[node.Id]).ToArray(),
-            Connections = scope.Connections.Where(edge => !removed.Contains(edge)).ToArray()
-        };
-    }
-
-    private static IReadOnlyList<NodeParameterSnapshot> With(IReadOnlyList<NodeParameterSnapshot>? parameters, string id, string value) =>
-        [.. (parameters ?? []).Where(parameter => parameter.Id != id), new NodeParameterSnapshot(id, "string", JsonSerializer.SerializeToElement(value))];
 
     private static Guid StableId(string key) => new(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes("liberafx-w3:" + key)));
 

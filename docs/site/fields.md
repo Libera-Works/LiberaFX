@@ -1,24 +1,63 @@
 ---
 layout: bilingual
-title: Fields (Now in Development)
+title: World Fields
 lang: en
 ---
 
-# Fields <span class="doc-badge doc-badge-dev">Now in Development</span>
+# World Fields
 
-> **Status: Now in Development** — Spatial & Vector **Fields** (volume forces, signed distance fields, turbulence/vortex fields, and reusable field samplers shared across CPU Particle, GPU Particle, and Fluid2D) are currently under active design and development.
+A **World Field** lets an effect react to other effects in the game world: sparks that glow near a stream, a crystal that lights up when energy particles reach it, particles pulled toward another effect. Effects find each other by **tags**, not by wiring.
 
-## Planned Capabilities
+Fields that an effect makes and reads only by itself, such as fluid velocity, are [Local Fields](local-field.md).
 
-- **Reusable Field Graphs**: Author spatial force and scalar fields once as independent nodes and connect them into **CPU Particle**, **GPU Particle**, and **Fluid2D** simulations.
-- **Built-in Field Primitives**:
-  - Gravity, Drag, Vortex, Point / Spline / Mesh Attraction (see [Issue #93](https://github.com/Libera-Works/LiberaFX/issues/93) for Particle Goal / Target)
-  - 3D Curl Noise, Turbulence, Gradient Noise, and Flow Map fields
-  - Falloff masks (Sphere, Box, Cone, Distance / Age curves)
-- **What works today**:
-  - Inside **GPU Particle** kernels, you can already use `Gradient Noise 3D`, `FBM`, `Turbulence`, `Curl Noise`, `Flow Map`, and `Ease` directly per particle.
-  - Inside **Fluid2D**, you can already add built-in grid forces (`Acceleration`, `Noise`, `CurlNoise`, `Smoothstep`) and export generated velocity/density fields.
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
 
-Fluids and flow-map textures that an effect reads itself are **Local Fields**: see [Local Field](local-field.md).
+* TOC
+{:toc}
 
-See [GPU Particle Authoring](gpu-particles.md), [CPU particles and emitters](cpu-particles.md), and [Fluid2D](fluid-2d.md) for features available right now.
+</details>
+
+## How it works
+
+1. **Tag** what other effects should find. Select a particle (or the effect) and use the **Tags** button, for example `Libera.Trail`. Tags use dots for parent and child names, such as `Ki.Goku`.
+2. Open the **World Field** card at the top of the file and choose **Edit Graph**. Add a node that collects tagged things and give the field a **Field name**.
+3. In the Effect Graph, read the field by its name with a **World Field** node inside a particle's Spawn or Update.
+
+Every effect reads the world as it was at the start of the frame, so the order in which effects update does not matter.
+
+## Collect and publish
+
+| Node (World Field graph) | Does |
+|---|---|
+| **Collect Libera Particles** | Collects, each frame, the particles of every effect whose tags match. **Radius** sets how far its influence reaches. **Shape** 1 joins each system's particles into ribbons, like a trail. **Remember what comes in** records each particle that came within Radius of the centre (**Offset**): when and in which order; it forgets a particle that has been outside for **Forget after** seconds. |
+| **Publish Attractor** | Puts a point into the world, with your tags, that pulls nearby things. The force falls from **Strength** at the point to 0 at **Radius**. |
+| **Collect Libera Fields** | Collects the attractors other effects publish whose tags match. |
+
+**Match** chooses whether any of the tags, all of them, or none of them must match. **Exclude this effect** is on by default. An effect played on its own, such as in the preview, sees only itself, so turn it off to test with your own particles.
+
+## Read a field in particles
+
+In a CPU Particle, add **World Field** to Spawn or Update and choose the field. Its outputs:
+
+| Output | Meaning |
+|---|---|
+| **Influence** | 1 at the nearest source, falling to 0 at Radius. Multiply it into color or size for a glow. |
+| **Inside** | 1 within Radius, otherwise 0. |
+| **Distance**, **Direction**, **Nearest Point** | Where the nearest source is. |
+| **Count** | How many sources are within Radius. |
+| **Force** | The sum of the collected attractors' pulls. Add it to Velocity to pull particles. |
+| **Along**, **Tangent** | With a ribbon-shaped field: 0 to 1 along the ribbon, and its direction. |
+| **Captured**, **Time Since Captured**, **Capture Order** | With a field that remembers: whether the nearest particle was captured, how long ago, and its place in the order (0 first). |
+
+**World Field (Scalar)** and **World Field (Vector3)** read one output as a single value. GPU particles read the same outputs in their kernels, and Fluid 3D can use World forces; see [GPU particles](gpu-particles.md) and [Fluid 3D](fluid-3d.md).
+
+## Build lines from a field
+
+The **World Topology** card builds points and lines from what a World Field collected, for example the particles a field remembered, and a Ribbon Draw can draw them. See [Particle topology](particle-topology.md).
+
+## Sample
+
+- `CpuRibbonGlow.lfxproj`: a blue stream tagged `Libera.Trail` is collected as a ribbon; sparks glow while they are near it.
+
+Open it with **File → Open** from `Assets/Samples` in the editor package, then open its World Field card.

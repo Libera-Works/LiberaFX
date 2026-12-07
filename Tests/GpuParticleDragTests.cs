@@ -61,10 +61,8 @@ internal static class GpuParticleDragTests
                 {
                     localization.SelectedLanguage = localization.Languages.Single(l => l.Id == language);
                     Frame(window);
-                    var notice = view.FindControl<StackPanel>("FlowPanel")!.Children.OfType<TextBlock>()
-                        .Single(block => block.Name == "TrailChainUnavailable");
-                    Check(notice.IsEffectivelyVisible && notice.Text == localization.Get("Particle.TrailChainUnavailable"),
-                        "GPU Flow explains Trail/Chain availability in the selected language: " + language);
+                    Check(!view.FindControl<StackPanel>("FlowPanel")!.Children.OfType<TextBlock>().Any(block => block.Name == "TrailChainUnavailable"),
+                        "GPU Flow no longer claims ribbons are unavailable (they are Ribbon renderers): " + language);
                     var graphTab = view.FindControl<TabControl>("KernelTabs")!.Items.OfType<TabItem>().First();
                     Check(graphTab.Header?.ToString() == expected && graphTab.Header?.ToString() == localization.Get("Gpu.Visual"),
                         "Mounted artist-visible Kernel Graph tab is localized: " + language);

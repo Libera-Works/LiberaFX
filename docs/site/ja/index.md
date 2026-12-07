@@ -100,16 +100,16 @@ Field とつながる立体の煙・炎・格子の水（Unreal）。
 [Topology ・リボン](particle-topology.md)
 {: .doc-card-title}
 
-Chain・Trail・Spatial・Shortest Path・Neighbor Propagation を DAG で組みます。
+パーティクルをトレイル・チェーン・網・経路でつなぎ、リボンで描きます。
 {: .doc-card-desc}
 
 </div>
 <div class="doc-card" markdown="1">
 
-[フィールド（Fields）](fields.md) <span class="doc-badge doc-badge-dev">Now in Development</span>
+[World Field](fields.md)
 {: .doc-card-title}
 
-CPU / GPU / Fluid2D で横断利用できる空間フォース・ターゲット追従・減衰マスク。
+タグでエフェクト同士を反応させます。近くで光る、引き寄せる、パーティクルを捕まえる。
 {: .doc-card-desc}
 
 </div>
@@ -127,7 +127,7 @@ CPU / GPU / Fluid2D で横断利用できる空間フォース・ターゲット
 [パーティクルのアニメーション](sprite-animation.md)
 {: .doc-card-title}
 
-連番スプライト・パーツ合成・F-Curve タイムラインでパーティクルを動かします。
+アトラスをコマに切り分け、パーツを重ね、パーティクルごとに再生します。
 {: .doc-card-desc}
 
 </div>

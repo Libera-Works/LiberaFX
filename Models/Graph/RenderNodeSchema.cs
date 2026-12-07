@@ -81,6 +81,17 @@ public static class RenderNodeSchema
         return encoded;
     }
 
+    // A Ribbon Draw draws either a wired Ribbon Point List / Point History (Points shown) or a named
+    // ◆ topology (Points hidden): one source at a time.
+    private static GraphNodeDefinition WithRibbonPointsInput(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot>? parameters)
+    {
+        if (definition.Kind != TopologyLayer.DrawKind || definition.InputPorts is not { } ports) return definition;
+        var named = parameters?.FirstOrDefault(parameter => parameter.Id == TopologyLayer.DrawParameter)?.Value is
+            { ValueKind: JsonValueKind.String } value && value.GetString()?.Length > 0;
+        if (!named) return definition;
+        return definition with { InputPorts = ports.Select(port => port.Id == TopologyLayer.DrawPort ? port with { Hidden = true } : port).ToArray() };
+    }
+
     public static GraphNodeDefinition Effective(
         GraphNodeDefinition baseDefinition,
         IReadOnlyList<NodeParameterSnapshot>? nodeParameters)
@@ -88,6 +99,7 @@ public static class RenderNodeSchema
         ArgumentNullException.ThrowIfNull(baseDefinition);
         baseDefinition = ProceduralResourceSchema.Effective(baseDefinition, nodeParameters);
         baseDefinition = Services.Gpu.GpuParticleEditorService.WithRendererMaterialLabels(baseDefinition, nodeParameters);
+        baseDefinition = WithRibbonPointsInput(baseDefinition, nodeParameters);
         if (!IsRenderNode(baseDefinition)) return baseDefinition;
 
         var schemaParameter = baseDefinition.Parameters.FirstOrDefault(parameter => parameter.Id == "materialSchema");

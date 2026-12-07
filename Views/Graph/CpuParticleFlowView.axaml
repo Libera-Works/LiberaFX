@@ -72,11 +72,6 @@
                     IsEnabled="{Binding !IsReadOnly}"
                     Click="OnAddRendererClick"
                     HorizontalAlignment="Left" />
-            <TextBlock Text="{DynamicResource Text.SharedRibbon.FlowHelp}"
-                       IsVisible="False"
-                       TextWrapping="Wrap" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-            <TextBlock x:Name="TrailChainUnavailable" Text="{DynamicResource Text.Particle.TrailChainUnavailable}"
-                       TextWrapping="Wrap" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             <TextBlock Text="{DynamicResource Text.Inline.Locked}" IsVisible="{Binding IsReadOnly}"
                        TextWrapping="Wrap" />
             <Expander x:Name="FlowNotes" Header="{DynamicResource Text.Cpu.Flow.Notes}" HorizontalAlignment="Stretch">

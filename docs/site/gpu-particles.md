@@ -6,20 +6,16 @@ title: GPU Particle Authoring
 
 # GPU Particle Authoring
 
-Use **GPU Particle** for large particle fields. Double-click the container to open its Flow workspace (**Emission → Spawn → Update → Topology → RenderSprite / RenderRibbon**), matching the CPU Particle Flow layout:
+Use **GPU Particle** for large particle fields. Double-click it to open its Flow, which follows the same order as CPU Particle: **Emission → Spawn → Update → Topology → Renderers**.
 
-- **Emission**: Host-side graph shared with CPU Particle (`Emission Start`, `Burst`, `Emitter Context`, `Previous Value`, and Group Inputs). See [CPU particles and emitters](cpu-particles.md#emission-host-graph) for details.
-- **Spawn / Update kernels**: Inside a kernel, **Particle Stage Input** provides per-particle attributes and `Particle ID`, while **Emitter State Input** provides `DeltaTime`, `Time`, `Emitter Position`, `Emitter Delta Position`, and collapsible `Emitter Matrix (Rows)`. Standard math, **Ease** (31 easing curves), and **Emitter Box / Emitter Sphere / Emitter Circle** nodes can be added from Quick Search (`Tab` or right-click **Add GPU node...**), and unconnected inputs fall back to built-in or inline default values.
-- **RenderSprite / RenderRibbon**: Displays the bound Material summary on the Flow card; click **Edit draw settings** to configure Material bindings and fallback textures in the Inspector, or use **+ Add Renderer** to add **GPU Sprite Renderer**, **GPU Sprite Animation Renderer** or **GPU Ribbon Renderer** — the same renderer types as CPU Particle. A Sprite renderer draws the whole texture; a Sprite Animation renderer plays the animation made in the Sprite editor. Applying a sprite animation from the Sprite editor turns the first Sprite renderer into a Sprite Animation renderer, keeping its Render Graph.
-- **Topology**: Lists the particle's ◆ topologies. **Edit Graph** opens its [Topology Graph](particle-topology.md) (breadcrumbs `Document › Effect Graph › GPU Particle › Topology Graph`), where Trail, Chain or Radial join this particle's points; Ribbon Draw ◆ name draws them on the GPU. GPU Trails support up to **1,000,000** capacity and **1,024** points.
+- **Emission**: the graph shared with CPU Particle. See [Emission](cpu-particles.md#emission-host-graph).
+- **Spawn / Update**: kernels that calculate each particle's values. Inside a kernel, **Particle Stage Input** gives each particle's values and **Emitter State Input** gives `DeltaTime`, `Time`, the emitter position and matrix. Add math, **Ease** (31 curves) and **Emitter Box / Sphere / Circle** with Quick Search (`Tab`, or right-click **Add GPU node...**). Unconnected inputs use their default values.
+- **Topology**: lists the particle's ◆ topologies. **Edit Graph** opens its [Topology Graph](particle-topology.md), where Trail, Chain or Radial join the particles.
+- **Renderers**: **+ Add Renderer** adds a **GPU Sprite Renderer**, a **GPU Sprite Animation Renderer** or a **Ribbon**, the same choices as CPU Particle. Select a Ribbon card and pick its ◆ topology in the Inspector; it starts with none. GPU Trails can hold up to 1,000,000 particles and 1,024 points per trail.
 
-To draw GPU particles as a ribbon, open the particle's [Topology Graph](particle-topology.md) from its Topology card, join it with a Trail, Chain or Radial into a Topology Output, and draw the result with [Ribbon Draw](ribbon-draw.md). The earlier experimental GPU Ribbon has been removed.
+[![GPU Particle Flow ending with a GPU Sprite Renderer and a Ribbon drawing ◆ Trail](images/editor/gpu-flow-en.png)](images/editor/gpu-flow-en.png)
 
-Legacy version-1 Trail/Chain drafts can be created or changed only through MCP. A draft on either particle type blocks whole-effect compilation and package export; a GPU particle draft also blocks that particle's GPU source export. To remove one, select the particle in its containing graph and choose **Remove Trail / Chain draft** in the Inspector (or in GPU Flow). This removal can be undone; unlock the workspace, node and parameter if the button is disabled. MCP can also remove it with `libera_graph_set_particle_topology`, the particle's `nodeId` and `draft: null`. See the [MCP guide](mcp-guide.md).
-
-When package export is blocked, the status names the first affected particle and any containing groups. Open the groups in that order to find it; retry export after removal to check for other drafts.
-
-The outer graph controls effect timing and Signals; GPU kernels calculate particle values. For grid-based smoke, water or fire, use [Fluid2D](fluid-2d.md) in the same workspace. See [GPU terms](glossary.md#gpu) when you need a definition.
+The outer graph controls effect timing and Signals; GPU kernels calculate particle values. For grid-based smoke, water or fire, use [Fluid2D](fluid-2d.md). See [GPU terms](glossary.md#gpu) for definitions.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -31,12 +27,7 @@ The outer graph controls effect timing and Signals; GPU kernels calculate partic
 
 ## Try the bundled samples
 
-These are editable starting points, not templates requiring an imported image.
-Use a LIBERA FX build containing the samples and a matching engine integration
-that supports GPU particles and Fluid2D. Connect the engine preview as described
-in the [production workflow](production-workflow.md); compiling alone does not
-show the result. The expected appearances below are design intentions, not
-screenshots or verified engine results.
+These are editable starting points; none of them needs an imported image. Connect an engine preview as described in the [production workflow](production-workflow.md) to see them run; compiling alone does not show the result.
 
 | Sample in `Assets/Samples` | What it demonstrates |
 | --- | --- |
@@ -52,36 +43,34 @@ time. It does not use a fluid simulation.
 
 1. Use **File → Open** to open `Assets/Samples/GpuCurlTurbulence.lfxproj`,
    then **Save As** to save a working copy. Double-click `GpuCurlTurbulence`.
-2. The flow has **Spawn**, **Update** and **RenderSprite** for the initial
-   settings, motion while alive, and appearance. **Particle capacity** is `4096`
-   and **Particles per second** is `240`. Blue particles start inside a sphere
-   of radius `1.5`. RenderSprite uses the built-in white image `builtin:white`.
+2. The Flow has **Spawn**, **Update** and a **GPU Sprite Renderer** for the initial
+   settings, the motion while alive and the appearance. **Particle capacity** is `4096`
+   and `240` particles are born per second. Blue particles start inside a sphere
+   of radius `1.5`.
 3. Connect the preview, set FPS to `60` and the range to `0–1200`, then play.
-   The intended result is a gradually filling, drifting blue cloud. Capacity is
+   You should see a drifting blue cloud that fills in gradually. Capacity is
    a limit, not the number of immediately visible particles; allow time for
    emission and the one-second fade-in.
 4. Open **Spawn → Edit Graph** and select **Kernel Graph**. Find the
-   `Constant : Float` written to `Lifetime` in **Attribute writes** and select
-   it. Under **GPU properties**, change **Constant components** from `12` to
-   `6` and press **Apply properties**. Lifetime is set when a particle is born,
+   `Constant : Float` connected to **Stage Output → Lifetime** and change its
+   value from `12` to `6` (on the node or in the Inspector). Lifetime is set when a particle is born,
    so restart from the beginning to compare. Similarly, select the
    `Constant : Float2` written to `Size` and change `0.025, 0.025` to
    `0.05, 0.05` to make newly spawned particles larger.
 5. Return with **Flow**, then choose **Update → Edit Graph**. If the graph is
    crowded, use **Frame all** and pan or zoom. Follow the output of
    `Curl Noise : Float3` to input A of `Mul : Float3`. Select the
-   `Constant : Float` connected to that Mul's B, change **Constant components**
-   from `1.2` to `0.5`, and press **Apply properties**. The swirling motion
+   `Constant : Float` connected to that Mul's B and change it from `1.2` to `0.5`. The swirling motion
    should become gentler. A separate upward movement is still added, so
    particles will not stop.
 6. In the same Update graph, find the `Mul : Float` connected to the output of
    `Turbulence : Float`. Select the `Constant : Float` connected to that Mul's
-   A and change `0.65` to `0`, then **Apply properties**. This reduces the
+   A and change it from `0.65` to `0`. This reduces the
    speed variation from turbulence, and also lowers the overall speed multiplier.
    Use **Compile** to check diagnostics, then restart preview and compare with
    the original values.
 
-The value of a `Constant` appears on the right when selected. Several nodes
+A `Constant` shows its value on the node and in the Inspector. Several nodes
 share the same name, so use the connections and types above to identify them.
 
 <span id="gpu-fluid-velocity"></span>
@@ -104,11 +93,9 @@ share the same name, so use the connections and types above to identify them.
    where the smoke is dense. Spawn places particles near the smoke source,
    with capacity `2048`, `100` per second and a `4`-second lifetime.
 4. Connect a compatible engine, set preview to `60` FPS and `0–600`, and play.
-   The intended result is yellow particles carried by the smoke velocity and
-   glowing brighter in dense smoke. Fields play on Unreal, Unity and Godot.
-   The 64 × 64 fluid's output plane is off so the particles are easier to
-   see; simulation still runs. Turn **Output plane: Auto / On / Off** on in
-   the fluid workspace to compare with the smoke.
+   You should see yellow particles carried by the smoke and glowing brighter in
+   dense smoke. The fluid's output plane is off so the particles are easier to
+   see; turn **Output plane** on in the fluid workspace to compare.
 
 To make the particles follow the flow more slowly, change the Update graph.
 Drag from an output pin to an input pin to connect nodes.
@@ -119,91 +106,52 @@ Drag from an output pin to an input pin to connect nodes.
 4. Wire the new Mul's output directly to **Stage Output** → `Velocity`. The same multiplier now applies to both the velocity output and the calculation that advances Position.
 5. Use **Compile** to check diagnostics, restart preview and compare. The yellow particles should follow the fluid more slowly than before.
 
-Outside the fluid area these fields read zero; change **Outside the area**
-in the inspector's **Fields** section to clamp to the edge instead. Both transforms
-must be invertible; moving the producer and consumer apart changes the sampled
-region. Parent/child resource sharing and same-frame cycles are unsupported.
-For field details, see
+Outside the fluid area these fields read zero; change **Outside the area** in the
+inspector's **Fields** section to clamp to the edge instead. See
 [Fluid2D: Drive another GPU particle system](fluid-2d.md#drive-another-gpu-particle-system).
 
 ## Open the particle program
 
 1. In **Node List → Core / GPU**, add **GPU Particle** to the main graph.
-2. Double-click **GPU Particle**. The
-   breadcrumb changes from the CPU graph to the GPU workspace.
+2. Double-click **GPU Particle** to open its Flow.
 3. Use **Edit Graph** on a Spawn or Update card to edit its calculations.
    **Flow** returns to the flow; **Main graph** returns to the main graph.
 
-![GPU Particle workspace showing the Spawn flow card, GPU palette, and renderer properties](images/editor/gpu-flow.png)
+The cards show the order the stages run in, not a live trace.
 
-This image shows an earlier UI and starter program, not the samples above.
-Its status message does not describe the current engine integrations.
-
-The center lists the authored execution order, **not** a trace of a running
-effect. Read the cards in this order:
-
-| Phase | What to edit |
+| Stage | What to edit |
 | --- | --- |
-| **Spawn** | Initial particle attributes, such as Position, Velocity, Lifetime, Size, and Color. In the starter program, `emitterPosition` is the emission position supplied by the effect. |
-| **Update** | Motion while particles are alive. Read the current position or velocity, calculate the next values, and write them back to the attributes. Multiply a rate per second by the elapsed time, `deltaTime`. |
-| **RenderSprite** | Drawing of the simulated state. Set the texture, material preset, and draw-size multiplier in the renderer properties. A draw-size multiplier changes the rendered size, not the simulated Size attribute. |
+| **Spawn** | Initial values, such as Position, Velocity, Lifetime, Size and Color. |
+| **Update** | Motion while particles are alive. Read the current values, calculate the next ones and write them back. Multiply a rate per second by `deltaTime`. |
+| **Renderers** | How the particles look: material, texture and draw size. Draw size changes only the drawn size, not the Size value. |
 
 ### Choose the initial Spawn shape
 
-The **Spawn position shape** selector is on the Spawn flow card. It controls
-where each new particle is initially placed; it does not change billboard draw
-geometry. Choose **Point**, **Box (volume)**, **Sphere (uniform volume)**, or
-**Circle (XY circumference)**. Box uses non-negative half-extents; Sphere and
-Circle use a non-negative radius. Sphere distributes particles uniformly inside
-its volume; Circle places them on its XY circumference and keeps Z unchanged.
-
-The shape adds a seeded, per-particle offset to the value written to Spawn's
-**Position** attribute. If Spawn has no Position write, the offset is centered
-on the host-provided `emitterPosition`. Point adds no offset. Existing GPU
-documents without a saved shape keep their previous Spawn position behavior
-and are shown as Point when opened.
-After editing Box half-extents or a Sphere/Circle radius, use **Apply shape
-dimensions** on the Spawn card to save the values.
+The **Spawn position shape** selector on the Spawn card sets where new particles
+start: **Point**, **Box (volume)**, **Sphere (volume)** or **Circle (XY
+circumference)**. Box uses half-extents; Sphere and Circle use a radius. The
+shape adds a random offset to the Position written in Spawn, or to the emitter
+position if Spawn writes none. After changing the size, choose **Apply shape
+dimensions** on the Spawn card.
 
 Set **Particle capacity** at program level and apply the change with the
 checkmark. Capacity limits the particle storage; it is not an emission rate.
 
 ## Use Sprite editor animation and layered parts
 
-Open **Window → Sprite Animation** and author the cells, frame order, individual
-durations or layered composition. Select **GPU Particle** in the same graph and
-choose **Apply to selected node**. **Load selected node settings** reopens the
+Add a **GPU Sprite Animation Renderer**, then open **Window → Sprite Animation** and
+author the cells, frame order, durations or layered parts. Select the GPU Particle
+and choose **Apply to selected node**. **Load selected node settings** reopens the
 authored data. No animation kernel needs to be built by hand.
 
-The updated billboard renderer samples that timeline on the GPU using each
-particle's age. Visible parts retain their position/rotation/scale keys and
-order inside each particle. The parts share its simulation state; they do not
-create more simulated particles or require particle readback. More parts still
-mean more vertices and overdraw. Transparent particles are not globally sorted.
-
-In the GPU renderer settings, **Use Sprite editor animation** toggles the
-authored data without deleting it; apply the renderer settings to save the change.
-The editor's range, loop and FPS settings control playback, and effect time
-scaling controls particle age. The source texture binding must match the
-authored image dimensions. Frame/key times that collapse at GPU float precision
-are rejected explicitly.
-
-This requires GPU executable payload **4**, renderer bindings **2**, and matching
-updated native adapters and billboard shaders. The particle buffer layout and
-compute-kernel format are unchanged. Older Preview binaries are not updated by
-publishing this documentation. See [CPU Sprite animation](cpu-particles.md)
-for the authoring workflow and the distinction from a regular-grid Flipbook.
-
-Unity separates GPU simulation updates from camera submission, retaining the last
-visible state while time is held. Ordinary camera rendering, Stop and replay were
-checked in Windows / Unity 7000.0.0a16 / D3D11 Play Mode. Unity 7 alpha needs
-`-enable-builtin-rp-fallback` when testing the bundled shaders.
+Each particle plays the animation from its own age. Layered parts keep their
+keys and order inside each particle without adding more particles, though more
+parts mean more drawing work. The editor's range, loop and FPS control playback.
+Bind the same texture, with the same pixel size, in the engine.
 
 ## Edit a kernel
 
-![Spawn kernel graph with a typed operation palette, value nodes, and attribute writes](images/editor/gpu-kernel.png)
-
-This earlier UI image illustrates the graph layout, not the current sample.
+[![Update kernel graph of the GpuCurlTurbulence sample](images/editor/gpu-kernel-en.png)](images/editor/gpu-kernel-en.png)
 
 1. Open a Spawn kernel and select the `Constant` driving **Stage Output** → **Lifetime**.
    For a first experiment, change its value in the **Inspector** panel, then compile. This
@@ -217,8 +165,8 @@ This earlier UI image illustrates the graph layout, not the current sample.
 
 Drag from an output pin to an input pin to connect nodes. Connecting a new
 wire to an input replaces its previous connection. Adding a node alone does not
-change the particles: check that its result reaches another calculation or an
-**Attribute write**.
+change the particles: check that its result reaches another calculation or the
+**Stage Output**.
 
 <details markdown="1">
 <summary>About the text view</summary>
@@ -232,14 +180,10 @@ replacing the last valid graph.
 
 ## Compile, export, and verify in the engine
 
-Run **Compile** and fix diagnostics before exporting. The workspace can export
-portable IR or supported shader source; retain the matching metadata when
-exporting a shader. **A successful compile or export does not run the GPU.**
-Use the target engine's integration to resolve bindings, build or import the
-backend artifacts, and verify simulated motion and rendering. Do not treat
-standalone shader source or internal instruction data as a complete GPU effect; export and load the full `.lfxp` package.
-The editor exports GPU effects in the same `.lfxp` package as CPU effects;
-the standalone converter uses the same compiler for CPU, GPU and Fluid2D effects. Use an engine SDK from the same release. See [Engine integration](engine-integration.md).
+Run **Compile** and fix any diagnostics, then export the effect as a `.lfxp`
+package, the same as a CPU effect. A successful compile does not run the GPU:
+play the package in the engine to check the motion and look. Use an engine SDK
+from the same release. See [Connect and deliver](production-workflow.md).
 
 Follow [Animate particle textures](sprite-animation.md) for the steps to cut cells, arrange frames and apply them.
 

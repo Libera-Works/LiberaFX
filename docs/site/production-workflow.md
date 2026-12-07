@@ -41,16 +41,7 @@ The [installation reference](engine-integration.md) and
 | Desktop live preview | Dedicated Unreal preview window | Unity preview window (with Paste Connection & preview on by default) | Godot EditorPlugin dock (or script connection) |
 | Create a playable effect for the game | Import `.lfxp` | Import `.lfxp` and assign engine bindings | Import `.lfxp` (`LiberaFxPackage` / `LiberaFxEffect`) |
 
-**Mapped Resource Identity projects can now export directly to `.lfxp`.**
-Both **Export VFX...** in the GUI (with a connected Resource Identity editor) and
-`LiberaFx.Converter` (when outputting `.lfxp` with `--resource-export-project` and
-`--resource-snapshot`) resolve mappings into the compiled `.lfxp`, while `.lfxrm`
-remains available for diagnostic manifest inspection. Unresolved identities are still
-rejected rather than silently discarded.
-See the [identity specification](https://github.com/Libera-Works/LiberaFX/blob/main/docs/resource-identity.txt).
-
-[Issue #71](https://github.com/Libera-Works/LiberaFX/issues/71) tracks unifying
-these workflows and completing mapped offline export.
+When the editor is connected to an engine, **Export VFX...** resolves the engine assets you picked and writes them into the `.lfxp`. An asset that cannot be resolved stops the export instead of being dropped silently.
 
 <span id="unreal"></span>
 

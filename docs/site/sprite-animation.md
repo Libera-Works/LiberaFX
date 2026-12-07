@@ -31,7 +31,7 @@ A **local image is a preview source**. Applying the animation uses the selected 
 
 [![Released Sprite Animation editor with four glow cells, a frame preview and a four-frame timeline](../images/sprite-animation-en.png)](../images/sprite-animation-en.png)
 
-This is the actual **2026.11.72 / LiberaDark / English** editor, with an original four-cell example atlas loaded locally. The large area edits cells, the right side previews a frame, and the bottom controls frame order. It shows an editor preview, not particle rendering. Apply is disabled in this disconnected local-image example.
+The large area edits cells, the right side previews a frame, and the bottom controls frame order. In this example a local image is loaded without an engine, so Apply is disabled.
 
 ## 4. Preview and apply
 

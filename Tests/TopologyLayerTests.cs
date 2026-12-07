@@ -20,8 +20,9 @@ public static class TopologyLayerTests
         VerifyRestoredRules();
         VerifyDraftMigration();
         VerifyGpuParticles();
+        VerifyParticleRibbonRenderer();
         VerifyParticleTopologyGraph();
-        Console.WriteLine("Topology: ◆ names, lowering, errors, migration of wired files, save/load, Add Node, particle Trail/Chain, GPU particle topologies and particle Topology Graphs passed.");
+        Console.WriteLine("Topology: ◆ names, lowering, errors, wired Point Lists, save/load, Add Node, particle Trail/Chain, GPU particle topologies and particle Topology Graphs passed.");
     }
 
     private static (GraphSnapshot Graph, GraphNodeSnapshot Draw, GraphNodeSnapshot List) Legacy()
@@ -75,29 +76,23 @@ public static class TopologyLayerTests
             "both names topology");
     }
 
+    // ribbon-renderer-plan: a Point List wired to a Ribbon Draw is first-class (a rope, a beam) and stays wired.
     private static void VerifyMigration()
     {
         var (legacy, draw, list) = Legacy();
-        var migrated = TopologyLayer.Migrate(legacy);
-        Require(migrated.Connections.All(edge => edge.TargetPortId != TopologyLayer.DrawPort), "Migration removes the producer → draw wire.");
-        Require(TopologyLayer.Text(migrated.Nodes.Single(node => node.Id == draw.Id), TopologyLayer.DrawParameter) == "Sword" &&
-                TopologyLayer.Text(migrated.Nodes.Single(node => node.Id == list.Id), TopologyLayer.ProducerParameter) == "Sword",
-            "The draw names the topology and the producer gets a Source name from its node name.");
-        Require(TopologyLayer.Resolve(migrated).Single() is { Key: "Sword", Value: [{ SourceName: "Sword", Rule: null }] }, "The Topology Graph gets Source → Topology Output.");
-        Require(GraphSnapshot.ContentEquals(TopologyLayer.Migrate(legacy), migrated), "Migration is deterministic (history states agree).");
-        Require(ReferenceEquals(TopologyLayer.Migrate(migrated), migrated), "Migrated documents are left alone.");
-        Require(EffectBinary.Compile(migrated).AsSpan().SequenceEqual(EffectBinary.Compile(legacy)), "Migrated files compile to the same package.");
-
-        // A wired file saved by the previous editor (format < 31) opens migrated.
+        Require(ReferenceEquals(TopologyLayer.Migrate(legacy), legacy), "Opening keeps a Point List wired to its Ribbon Draw.");
+        Require(EffectBinary.Compile(legacy).Length > 0, "A wired Ribbon Draw compiles without a topology name.");
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         workspace.InitializeFromSnapshot(legacy);
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
-        Require(Format(stream) < TopologyLayer.ProjectFormatVersion, "A wired document without names keeps its older format.");
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-        Require(TopologyLayer.Names(loaded.Graph).SequenceEqual(["Sword"]) &&
-                loaded.Graph.Connections.All(edge => edge.TargetPortId != TopologyLayer.DrawPort), "Opening an older file migrates it.");
+        Require(loaded.Graph.Connections.Any(edge => edge.SourceNodeId == list.Id && edge.TargetNodeId == draw.Id &&
+                    edge.TargetPortId == TopologyLayer.DrawPort) && TopologyLayer.Names(loaded.Graph).Count == 0,
+            "A wired Ribbon Draw saves and reloads wired, without a Topology Graph.");
+        Require(GraphNodeDefinition.Find(TopologyLayer.DrawKind)!.InputPorts!.Single(port => port.Id == TopologyLayer.DrawPort) is { Hidden: false },
+            "Ribbon Draw shows its Points input.");
     }
 
     private static void VerifyWorkspace()
@@ -141,6 +136,59 @@ public static class TopologyLayerTests
         nodes.Add(new GraphNodeSnapshot(Guid.NewGuid(), layer.Kind, layer.Name, 0, 0, layer.PortType, layer.PortCategory,
             ChildGraph: new GraphSnapshot(withRule ? [source, rule, output] : [source, output], wires)));
         return sample with { Nodes = nodes };
+    }
+
+    // ribbon-renderer-plan: the graph's Ribbon Draw moved inside its particle as the particle's Ribbon renderer.
+    private static GraphSnapshot AsRibbonRenderer(GraphSnapshot graph, string? topology = null)
+    {
+        var draw = graph.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
+        if (topology is not null)
+            draw = draw with { Parameters = [.. draw.Parameters!.Where(p => p.Id != TopologyLayer.DrawParameter), Text(TopologyLayer.DrawParameter, topology)] };
+        var particle = graph.Nodes.First(node => GraphLayers.IsParticle(node.Kind));
+        return graph with
+        {
+            Nodes = graph.Nodes.Where(node => node.Id != draw.Id).Select(node => node.Id == particle.Id
+                ? node with { ChildGraph = (node.ChildGraph ?? new GraphSnapshot([], [])) is var child ? child with { Nodes = [.. child.Nodes, draw] } : null } : node).ToArray(),
+            Connections = graph.Connections.Where(edge => edge.TargetNodeId != draw.Id).ToArray()
+        };
+    }
+
+    private static void VerifyParticleRibbonRenderer()
+    {
+        var trail = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(24)));
+        var outside = Particles(trail);
+        var inside = AsRibbonRenderer(outside);
+        GraphValidator.ValidateDocument(inside);
+        var ribbon = RibbonNode(inside).GetProperty("ribbon");
+        Require(ribbon.GetProperty("topology").GetProperty("rule").GetString() == "trail" &&
+                ribbon.GetProperty("sourceNodeId").GetGuid() == inside.Nodes.First(node => TopologyLayer.IsParticleProducer(node.Kind)).Id,
+            "A CPU particle's Ribbon renderer draws its ◆ topology.");
+        var empty = AsRibbonRenderer(outside, "");
+        GraphValidator.ValidateDocument(empty);
+        var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(empty));
+        using (var scene = JsonDocument.Parse(package.RootRenderConfiguration))
+            Require(scene.RootElement.GetProperty("nodes").EnumerateArray().All(node => node.GetProperty("kind").GetString() != "ribbon"),
+                "A Ribbon renderer without a topology draws nothing (and compiles).");
+        var gpu = AsRibbonRenderer(GpuParticles(Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(16)))));
+        GraphValidator.ValidateDocument(gpu);
+        Require(GpuTopologyDraws(gpu, out _).EnumerateArray().Single().GetProperty("rule").GetString() == "trail",
+            "A GPU particle's Ribbon renderer builds its ◆ topology on the GPU.");
+
+        // Editor: the Flow views add a Ribbon renderer into the particle's own graph (CPU and GPU alike).
+        foreach (var sample in new[] { "CpuFountain", "GpuCurlTurbulence" })
+        {
+            var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+            workspace.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create(sample));
+            var particle = workspace.Nodes.First(node => GraphLayers.IsParticle(node.Definition.Kind));
+            var inner = workspace.WorkspaceAtPath([particle.Id]);
+            var added = inner.CreateNode(TopologyLayer.DrawKind, 720, 80);
+            var saved = workspace.CreateSnapshot().Nodes.Single(node => node.Id == particle.Id);
+            Require(saved.ChildGraph!.Nodes.Any(node => node.Id == added.Id && node.Kind == TopologyLayer.DrawKind) &&
+                    TopologyLayer.Text(saved.ChildGraph.Nodes.Single(node => node.Id == added.Id), TopologyLayer.DrawParameter) == "",
+                $"{sample}: a Ribbon renderer is added inside the particle with no topology.");
+            GraphValidator.ValidateDocument(workspace.CreateSnapshot());
+            SpawnableGroupPackage.Compile(workspace.CreateSnapshot());
+        }
     }
 
     private static JsonElement RibbonNode(GraphSnapshot graph)

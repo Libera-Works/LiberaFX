@@ -68,16 +68,7 @@ public partial class GpuWorkspaceView : UserControl
             Content = resources,
             Margin = new Thickness(0, 0, 0, 4)
         });
-        if (!ParticleAuthoringCapabilities.TrailChainAvailable)
-            FlowPanel.Children.Add(new TextBlock
-            {
-                Name = "TrailChainUnavailable",
-                Text = resourceText.Get("Particle.TrailChainUnavailable"),
-                TextWrapping = TextWrapping.Wrap,
-                MaxWidth = 640,
-                Foreground = ThemeSettingsService.EditorBrush("GraphParameter")
-            });
-        else
+        if (ParticleAuthoringCapabilities.TrailChainAvailable)
             FlowPanel.Children.Add(new ParticleTopologyEditorView(vm.Graph, vm.ContainerId));
         AddTopologyDraftNotice(vm);
         var owner = vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId);
@@ -269,16 +260,20 @@ public partial class GpuWorkspaceView : UserControl
             FlowPanel.Children.Add(border);
         }
 
+        AddRibbonCards(vm, canEditShared, vm.State.Program.Flow.Count + 1);
         if (canEditShared)
         {
             var addRendererFlyout = new MenuFlyout();
             var spriteItem = new MenuItem { Header = resourceText.Get("Gpu.SharedSpriteAdd") };
             spriteItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite));
             addRendererFlyout.Items.Add(spriteItem);
-            // Same sprite renderers as CPU. Ribbons of GPU particles are drawn from a Topology's Ribbon Draw.
+            // Same renderers as CPU: Sprite, Sprite Animation and Ribbon (a ◆ topology, picked in the Inspector).
+            var ribbonItem = new MenuItem { Header = resourceText.Get("Particle.Ribbon.Add") };
+            ribbonItem.Click += (_, _) => Run(() => AddRibbon(vm));
             var animationItem = new MenuItem { Header = resourceText.Get("Gpu.SpriteAnimationAdd") };
             animationItem.Click += (_, _) => Run(() => vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.SpriteAnimation));
             addRendererFlyout.Items.Add(animationItem);
+            addRendererFlyout.Items.Add(ribbonItem);
             if (addRendererFlyout.Items.Count > 0)
             {
                 var addRendererButton = new Button
@@ -310,6 +305,76 @@ public partial class GpuWorkspaceView : UserControl
                 });
             if (map.Diagnostics.Count > 8)
                 FlowPanel.Children.Add(new TextBlock { Text = $"… {map.Diagnostics.Count - 8} more diagnostics" });
+        }
+    }
+
+    // The GPU particle's graph as an editing workspace: its Ribbon renderers are ordinary Ribbon Draw nodes there.
+    private static LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel ParticleGraph(GpuWorkspaceViewModel vm) =>
+        vm.Graph.Document.WorkspaceAtPath([.. vm.Graph.GraphPath, vm.ContainerId]);
+
+    private void AddRibbon(GpuWorkspaceViewModel vm)
+    {
+        var graph = ParticleGraph(vm);
+        var count = graph.Nodes.Count(node => CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind));
+        var ribbon = graph.CreateNode(TopologyLayer.DrawKind, 720, 80 + count * 180);
+        ribbon.Name = LocalizationService.Shared.GetEnglishOrDefault("Particle.Ribbon.DefaultName", "Ribbon");
+        InspectRibbon(vm, ribbon.Id);
+        BuildFlow();
+    }
+
+    private static void InspectRibbon(GpuWorkspaceViewModel vm, Guid ribbonId)
+    {
+        var graph = ParticleGraph(vm);
+        graph.SelectNode(graph.Nodes.FirstOrDefault(node => node.Id == ribbonId));
+        graph.ActivateEditingWorkspace();
+    }
+
+    // One card per Ribbon renderer: the ◆ topology it draws (none until the user picks one in the Inspector).
+    private void AddRibbonCards(GpuWorkspaceViewModel vm, bool canEdit, int firstNumber)
+    {
+        var text = LocalizationService.Shared;
+        var ribbons = vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId)?.ChildGraph?.Nodes
+            .Where(node => CpuParticleSchema.IsRibbonRenderer(node.Kind)).ToArray() ?? [];
+        for (var i = 0; i < ribbons.Length; i++)
+        {
+            var ribbon = ribbons[i];
+            var name = TopologyLayer.Text(ribbon, TopologyLayer.DrawParameter);
+            FlowPanel.Children.Add(new TextBlock
+            {
+                Text = "↓", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
+            });
+            var panel = new StackPanel { Spacing = 6 };
+            panel.Children.Add(new TextBlock { Text = $"{firstNumber + i}. {ribbon.Name}", FontWeight = FontWeight.SemiBold });
+            panel.Children.Add(new TextBlock
+            {
+                Text = name.Length == 0 ? text.Get("Particle.Ribbon.NoTopology") : text.Get("Particle.Ribbon.Draws", "◆ " + name),
+                TextWrapping = TextWrapping.Wrap, MaxWidth = 640
+            });
+            var id = ribbon.Id;
+            var inspect = Button(text.Get("Particle.Ribbon.Select"), () => InspectRibbon(vm, id));
+            inspect.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+            panel.Children.Add(inspect);
+            if (canEdit)
+            {
+                var remove = Button(text.Get("Gpu.Remove"), () =>
+                {
+                    var graph = ParticleGraph(vm);
+                    if (graph.Nodes.FirstOrDefault(node => node.Id == id) is { } node) graph.DeleteNode(node);
+                    BuildFlow();
+                });
+                remove.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+                panel.Children.Add(remove);
+            }
+            var border = new Border
+            {
+                Child = panel, Padding = new Thickness(14), CornerRadius = new CornerRadius(6),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                BorderThickness = new Thickness(1), BorderBrush = ThemeSettingsService.EditorBrush("NodeBorder"),
+                Background = this.FindResource("EffectSurfaceBrush") as IBrush ?? Brushes.DimGray
+            };
+            border.PointerPressed += (_, e) => { InspectRibbon(vm, id); e.Handled = true; };
+            FlowPanel.Children.Add(border);
         }
     }
 

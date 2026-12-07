@@ -234,6 +234,47 @@ native integration revisions; older Preview binaries do not acquire them when
 the documentation changes. The [release notes](release-notes.md) explains
 how to keep the tools and SDK in sync.
 
+<a id="engine-materials"></a>
+
+## Engine materials
+
+LIBERA FX uses your engine's materials; bind them in the engine or through the resource identity view. A missing or incompatible material stops the draw with an error instead of showing a placeholder.
+
+| Draw | Unity | Unreal | Godot |
+|---|---|---|---|
+| CPU Sprite | Built-in handling. | Bind `builtin:cpu-particle-alpha` or `builtin:cpu-particle-additive` to a two-sided material with **Used with Instanced Static Meshes**, a `Texture` parameter and per-instance RGBA (see the adapter's `USAGE.txt`; the material is not supplied). | Built-in handling. |
+| Sprite animation | Built-in atlas handling. | The material also needs a vector **AtlasRect** (default `(0,0,1,1)`) and must sample `Texture` at `TexCoord0 * AtlasRect.zw + AtlasRect.xy`. | Built-in atlas handling. |
+| Ribbon | One material in `defaultMaterials[0]` whose shader samples `_MainTex` and multiplies by vertex color. | A material bound to `builtin:ribbon` with a global `Texture` parameter that uses vertex color (8-bit, 0–1). | A vertex-colored, unshaded, transparent `StandardMaterial3D` is created for you. |
+
+Camera-facing ribbons use `Camera.main` (Unity), the camera override or player camera (Unreal), or the current viewport camera (Godot).
+
+<a id="cpu-particle-events"></a>
+
+## CPU particle events
+
+A **Particle Output** in a CPU Particle stage queues one message per particle:
+
+```
+systemId, nodeId, particleId, time, kind, width, values[4]
+```
+
+Messages survive the particle's death in the same step. Drain them from the engine thread:
+
+* Root systems: `SpawnableHost::popCpuParticleEvent`, the matching C ABI, or the adapter's event API.
+* Systems inside Spawnables: pass the container GUID and native instance ID to `PopScopedCpuParticleEvent` (Unity, Unreal), `pop_scoped_cpu_particle_event` (Godot) or the scoped native API. Unread events stay under their scope after the instance retires; Stop or restart discards them.
+
+The queue is bounded by the CPU Particle's queue capacity. **Drain it every frame**: a full queue stops the effect with an error rather than dropping messages. No SDK callback runs on the simulation worker.
+
+## Ribbon geometry in a custom host
+
+The packaged renderers above draw ribbons for you. A custom host can generate the same geometry with the portable C API in `Runtime/include/liberafx/LbRibbonDraw.h`:
+
+* `libera_ribbon_generate` takes caller-owned point, vertex and 32-bit index buffers. Call it with empty buffers to get the counts, allocate, then call again. It writes two vertices per distinct point and six indices per segment, allocates nothing and accepts at most 4096 points. Buffers must not overlap.
+* Build it into the native plugin with `LIBERA_INTEROP_BUILD`, into a static host with `LIBERA_RIBBON_STATIC`, or define `LIBERA_RIBBON_API` to your shared module's export macro.
+* Point history belongs to each effect instance and point source, including each Spawnable instance. Call `BeginUpdate()` (Unity) or `beginUpdate()` (C++) once per scope per update, before its draws. Backwards time clears the history; a forward seek must reset it explicitly (Godot: `resetRibbonHistories()`).
+* Multiply width and colour by the Draw's multipliers on a copy of the history, never on the stored samples.
+* Points closer than `1e-6` collapse, and fewer than two distinct points draw nothing. U runs 0–1 along the length (or length / Repeat length); V runs 0–1 across.
+
 ## Extend an effect
 
 - **C# or GDScript:** On the root graph, use an `action.*` Output Signal. Bind it

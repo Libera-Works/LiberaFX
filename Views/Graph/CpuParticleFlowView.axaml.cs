@@ -23,7 +23,6 @@ public partial class CpuParticleFlowView : UserControl
     public CpuParticleFlowView()
     {
         InitializeComponent();
-        TrailChainUnavailable.IsVisible = !ParticleAuthoringCapabilities.TrailChainAvailable;
         AttachedToVisualTree += (_, _) =>
         {
             _attached = true;
@@ -109,10 +108,21 @@ public partial class CpuParticleFlowView : UserControl
         items.Add(new(null, $"4. {text.Get("Particle.Topology.Title")}",
             topologyNames.Count == 0 ? text.Get("Particle.Topology.Empty") : text.Get("Particle.Topology.Names", string.Join(", ", topologyNames.Select(name => "◆ " + name))),
             text.Get("Layers.EditGraph"), true, false, IsTopology: true));
-        var draws = graph.Nodes.Where(item => CpuParticleSchema.IsRenderer(item.Definition.Kind)).ToArray();
+        var draws = graph.Nodes.Where(item => CpuParticleSchema.IsRenderer(item.Definition.Kind) ||
+            CpuParticleSchema.IsRibbonRenderer(item.Definition.Kind)).ToArray();
         for (var i = 0; i < draws.Length; i++)
         {
             var draw = draws[i];
+            if (CpuParticleSchema.IsRibbonRenderer(draw.Definition.Kind))
+            {
+                // A Ribbon renderer draws the ◆ topology it names; it has no Render Graph to open.
+                var name = draw.Parameters?.FirstOrDefault(p => p.Id == TopologyLayer.DrawParameter)?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value ? value.GetString() : null;
+                items.Add(new(draw, $"{5 + i}. {draw.Name}",
+                    string.IsNullOrEmpty(name) ? text.Get("Particle.Ribbon.NoTopology") : text.Get("Particle.Ribbon.Draws", "◆ " + name),
+                    text.Get("Particle.Ribbon.Select"), true, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
+                    CanRemove: !graph.IsReadOnly, RemoveText: text.Get("Cpu.Flow.RemoveRenderer")));
+                continue;
+            }
             var detail = string.IsNullOrEmpty(draw.CpuSpriteDrawSummary)
                 ? text.Get("Cpu.Flow.DrawDetail")
                 : $"{draw.CpuSpriteDrawSummary} — {text.Get("Cpu.Flow.DrawDetail")}";
@@ -213,15 +223,10 @@ public partial class CpuParticleFlowView : UserControl
             item.Click += (_, _) => AddRenderer(graph, def);
             menu.Items.Add(item);
         }
-        var spriteDef = renderers.FirstOrDefault(d => d.TypeName == "CpuParticleSpriteDraw") ?? renderers[0];
-        var ribbonItem = new MenuItem
-        {
-            Header = text.Get("SharedRibbon.AddRenderer")
-        };
-        ribbonItem.Click += (_, _) => AddRenderer(
-            graph,
-            spriteDef,
-            text.GetEnglishOrDefault("SharedRibbon.DefaultName", spriteDef.Name));
+        // Ribbon: draws a ◆ topology of this particle; it starts empty and the user picks the topology.
+        var ribbonItem = new MenuItem { Header = text.Get("Particle.Ribbon.Add") };
+        ribbonItem.Click += (_, _) => AddRenderer(graph, GraphNodeDefinition.Find(TopologyLayer.DrawKind)!,
+            text.GetEnglishOrDefault("Particle.Ribbon.DefaultName", "Ribbon"));
         menu.Items.Add(ribbonItem);
         anchor.Flyout = menu;
         menu.ShowAt(anchor);
@@ -229,7 +234,7 @@ public partial class CpuParticleFlowView : UserControl
 
     private static void AddRenderer(GraphWorkspaceViewModel graph, GraphNodeDefinition drawDef, string? customName = null)
     {
-        var count = graph.Nodes.Count(n => CpuParticleSchema.IsRenderer(n.Definition.Kind));
+        var count = graph.Nodes.Count(n => CpuParticleSchema.IsRenderer(n.Definition.Kind) || CpuParticleSchema.IsRibbonRenderer(n.Definition.Kind));
         graph.RunAuthoringAction(() =>
         {
             var node = graph.CreateNode(drawDef.Kind, 720, 80 + count * 180);

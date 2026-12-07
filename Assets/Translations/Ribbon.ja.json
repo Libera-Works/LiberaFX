@@ -30,7 +30,8 @@
   "Ribbon.Color": "色",
   "Ribbon.Capacity": "最大点数",
   "Ribbon.MaxAge": "最大保持時間（秒）",
-  "Ribbon.Topology": "Topology",
+  "Ribbon.Topology": "トポロジー",
   "Ribbon.SourceName": "ソース名",
-  "Ribbon.Additive": "加算（GPU パーティクル）"
+  "Ribbon.Additive": "加算（GPU パーティクル）",
+  "Ribbon.TopologyNone": "（なし）"
 }

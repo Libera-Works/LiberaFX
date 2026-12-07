@@ -22,81 +22,56 @@ Fluid2D shares the GPU Particle workspace but simulates grid cells rather than i
 2. Select **Simulation model / preset**. Changing model loads that preset's settings and clears its previous force nodes; Undo restores them.
 3. Adjust the grid, domain, source and model settings. Start with a small grid. Source coordinates are normalized; radius and depth use simulation-domain distance units.
 4. Leave **Output plane: Auto / On / Off** at Auto to use the dedicated renderer. For a continuous root effect, disable **End automatically when idle**. A Spawnable template needs a Spawn Signal and an appropriate **Life Time**.
-5. Export the entire effect as `.lfxp` and play it through the matching engine SDK. The standalone converter also exports Fluid2D effects. Validate / compile and source export do not execute the GPU.
+5. Export the effect as `.lfxp` and play it in the engine. Compiling alone does not run the simulation.
 
-![Resource declarations and simulation passes in the editor](images/editor/fluid-2d-flow-en.png)
-![Output and renderer settings in the editor](images/editor/fluid-2d-output-en.png)
+[![Fluid Flow with Grid and domain, Source, Forces, Outputs and Display cards](images/editor/fluid-2d-flow-en.png)](images/editor/fluid-2d-flow-en.png)
 
-These are actual development-editor captures in English with LiberaDark, not engine playback images.
+[![Inspector with the output and renderer settings](images/editor/fluid-2d-output-en.png)](images/editor/fluid-2d-output-en.png)
 
-| Model | Simulation | Dedicated renderer |
+| Model | What it simulates | How it is drawn |
 | --- | --- | --- |
-| Fluid2D (smoke / ink) | Collocated velocity projection and transported dye | Premultiplied density plane |
-| Side-view free-surface water | Staggered MAC face velocities, air pressure boundary and conservative water-fraction transport in a closed rectangular domain | Water tint, Fresnel response, surface-edge foam and highlights |
-| Top-down shallow water | Flat-bed, first-order HLL shallow-water depth and horizontal momentum | Horizontal GPU-displaced grid, height-derived normals, Fresnel and foam |
-| Fuel / temperature combustion | Fuel injection, ignition-gated reaction, heat release, cooling and smoke transport | Temperature emission and smoke opacity |
+| Smoke / ink | Smoke or dye carried by a swirling flow | A density plane |
+| Side-view water | Water with a free surface in a closed box, seen from the side | Water tint, reflections, foam on the surface edge |
+| Top-down shallow water | Water depth and flow on a flat bed, seen from above | A displaced water surface with reflections and foam |
+| Fire (fuel / temperature) | Fuel that ignites, heats, cools and leaves smoke | Glow by temperature, plus smoke |
 
 Free-surface water is a grid simulation: splashes are transported water fractions. It does not create detached droplet geometry or a particle liquid solver. Shallow water represents one depth per horizontal cell; it cannot represent overturning waves. There are no authored solid obstacles or terrain bathymetry yet. Fire emission is visualization, distinct from fuel consumption and temperature evolution.
 
-## Editor and engine examples
+## In the engine
 
-![Side-view water resources and parameters in the editor](images/editor/fluid-2d-freesurface-flow-en.png)
-![Shallow-water publication and dedicated renderer in the editor](images/editor/fluid-2d-shallowwater-output-en.png)
-
-The engine images below are synthetic 24×40 acceptance samples, captured in Unity 7000.0.0a16, D3D11 with Built-in RP fallback after 120 fixed updates. The source-enabled free-surface variant adds water above the initial pool; shallow water receives a depth source. These small-grid images demonstrate the rendering foundation, not a production water scene.
+These small test grids (24 × 40 cells) show each model playing in Unity. They are not production scenes.
 
 ![Unity side-view water with an active source](images/editor/fluid-2d-unity-free-surface.png)
 ![Unity top-down shallow water with an active source](images/editor/fluid-2d-unity-shallow-water.png)
 ![Unity fuel and temperature combustion](images/editor/fluid-2d-unity-combustion.png)
-
-Earlier smoke acceptance also captured a clear initial state followed by rising dye:
-
 ![Unity smoke before simulation](images/editor/fluid-2d-unity-initial.png)
 ![Unity smoke after simulation](images/editor/fluid-2d-unity-risen.png)
 
-## Resources and stepping
+## Outputs, memory and limits
 
-Resources appear before the passes. Seven Float4 buffers hold velocity, scratch velocity, simulation state, scratch state, divergence and pressure ping-pong. Three output textures make the same result available to drawing and sampling:
+A Fluid 2D node publishes three outputs that other nodes can use:
 
-| Output | Format | Channels / alpha |
-| --- | --- | --- |
-| `DyeOutput` | RGBA16Float | Premultiplied display RGB and opacity |
-| `ColorOutput` | RGBA16Float | Straight display RGB and opacity, for ordinary Sprite / Ribbon inputs |
-| `FieldOutput` | RGBA32Float | RG = cell-centered local velocity; B = smoke density, water fraction or shallow-water depth; A = combustion temperature, otherwise zero |
+| Output | Contains |
+| --- | --- |
+| `ColorOutput` | Display color and opacity, for ordinary Sprite and Ribbon textures. |
+| `DyeOutput` | The same color with premultiplied alpha. |
+| `FieldOutput` | Raw data: velocity, density (or water depth) and temperature. |
 
-`FieldOutput` also publishes the node's **fields**: Velocity (RG, m/s along the fluid plane), Density (B) and Temperature (A). GPU particles read them by name; see [Drive another GPU particle system](#drive-another-gpu-particle-system).
+It also provides the **fields** Velocity, Density and Temperature, which GPU particles read by name; see [Drive another GPU particle system](#drive-another-gpu-particle-system).
 
-Owned storage is **144 bytes per cell**, before meshes, particle consumers and driver overhead: 2.25 MiB at 128×128 or 144 MiB at 1024×1024. Independent effect/scope instances own independent storage. Stopping a producer invalidates borrowed output textures; queued GPU work retains its required resources until retirement.
+A fluid uses about **144 bytes per cell**: 2.25 MiB at 128 × 128, 144 MiB at 1024 × 1024. Each playing instance has its own.
 
-Internally, free-surface state stores water fraction in W; shallow-water XYZ stores depth and two momenta, with W recording a numerical depth-clamp guard; combustion XYZW stores fuel, temperature, smoke and reaction rate. These internal layouts are not the display texture layout.
+**Maximum step** and **substeps** limit the work per frame. If a frame takes too long, the extra time is dropped (and reported) instead of piling up. **Pressure iterations** affect smoke, side-view water and fire. **Vorticity** adds swirl; 0 turns it off.
 
-Maximum step and substep count bound work. Water also uses a two-dimensional CFL bound based on grid spacing and the configured speed limit; shallow water includes gravity-wave speed. Excess frame time is discarded and reported, rather than accumulated into unlimited catch-up work. Shallow depth has a safety limit of sixteen times rest depth. These safeguards do not make arbitrary settings accurate. Zero elapsed time does not inject material or run simulation steps.
+## Solver steps (advanced)
 
-Pressure iterations apply to smoke, free surface and combustion. Free surface warm-starts pressure; shallow water evolves depth/momentum without pressure projection. Vorticity confinement is a separate velocity-neighborhood force, applied before divergence and projection; zero disables it.
-
-## Edit resource declarations
-
-For normal smoke, water and fire adjustments, use the fluid inspector: select a model, toggle the source checkbox and edit grid or velocity numbers. No handwritten JSON is required.
-
-To edit resource structure, expand **Resource declarations / pass plan (source contract)** under **Solver steps (advanced)** › Resources / Targets. Use the form controls below to edit the resource contract.
-
-1. Expand a resource name. Select its kind, format, lifetime and initialization, then enter width, height and depth. Buffer width is the element count. Use **Add resource** and **Remove** to change the rows.
-2. Expand a pass. Enter its operation and check **Run after these passes** to specify dependencies.
-3. Expand each access entry. Select a resource, access method and frame. Version 0 is the initial state; written versions start at 1. Use **Add access** for more bindings.
-4. **Apply form settings** generates JSON internally, validates dependencies and saves one undoable edit. Added and removed rows remain drafts until applied. Invalid plans leave the saved graph unchanged.
-5. **Use built-in plan** removes the override. For direct source editing, expand **Advanced: edit JSON** and use **Apply declarations**. The form and advanced source are separate inputs; use the Apply button for the input you edited.
-
-Project/history storage and MCP retain the declarations. The `resources` export writes their source contract and compilation metadata.
-
-![Earlier resource-plan JSON editor, now in the advanced section](images/editor/fluid-2d-resources-en.png)
-
-This editor describes allocations and dependencies; it does not provide arbitrary engine kernels or an engine main target. An unchanged built-in fluid plan remains playable. Other authored layouts/operations are rejected for effect playback with `ResourcePlanRuntimeUnsupported`; reset to the built-in plan to play the fluid again. Declaring an external target does not establish its availability, write permission or ownership on a host. Texture3D execution remains separate work.
+**Solver steps (advanced)** at the bottom of the Flow shows the simulation's buffers and passes. You normally do not need it: the model, source, force and grid settings cover smoke, water and fire. Only the built-in solver plan plays in the engine; if you change it, choose **Use built-in plan** to play the fluid again.
 
 ## Connect outputs to drawing
 
-In the fluid workspace's draw-consumer section, select a target in the **same execution scope**, its texture input and an output, then bind it. Ordinary **SpriteDraw** and **RibbonDraw** main textures use `ColorOutput`. Material texture parameters can receive straight color, premultiplied dye or raw fields; the bound material must interpret that format explicitly. Sprite animation/composition main textures are not generated-texture targets.
+In the fluid's **Display** settings, choose a draw in the same scope, its texture input and an output, then bind it. Ordinary **Sprite Draw** and **Ribbon Draw** textures use `ColorOutput`. A material can also take `DyeOutput` or `FieldOutput` if it is made to read that data.
 
-A draw consuming display color suppresses the automatic producer plane unless explicitly overridden. Raw sampling alone leaves the dedicated renderer enabled. Calculation and visibility are independent: turning the plane off does not stop field updates. Material bindings remain project scoped; Unreal normal draws require the documented Sprite / Ribbon materials. Unresolved materials are errors.
+When a draw uses the fluid's color, the fluid's own plane is hidden automatically (set **Output plane** to On to keep it). Hiding the plane does not stop the simulation.
 
 ## Drive another GPU particle system
 
@@ -114,31 +89,24 @@ A **field** is spatial data with a meaning and a unit, such as fluid velocity or
 @Alive = greaterthan(sampleField("density", @Position), .01);
 ```
 
-Velocity is a Vector3 in the particle simulation space: the solver's in-plane velocity is mapped along the producer plane. Density and temperature are scalars. The editor checks that each field agrees with its provider output (meaning, unit and value type), renames Sample Field nodes when a field is renamed, and refuses to remove a field that a kernel still reads. Fields support Undo/Redo, project save/load and copy/paste with their provider.
+Velocity is a Vector3 along the fluid plane; density and temperature are single values. Renaming a field renames its Sample Field nodes, and a field that a kernel still reads cannot be removed.
 
-Fields run on Unreal, Unity and Godot with the same contract checks and plane mapping. Fluid 3D volume fields run on Unreal only; Unity and Godot reject them with an explicit message. Flow Map resources remain for static signed-normalized textures with world bounds.
+Fluid 2D fields work in Unreal, Unity and Godot. Fluid 3D fields work in Unreal only. For a fixed flow texture, use a [Flow Map Field](local-field.md).
 
-Use the density result with random candidate positions, comparisons and existing math to author spawn masks or probabilities. This is explicit GPU sampling, not automatic density-weighted emission. Providers execute before consumers in the same frame; nothing is read back to the CPU. Parent/child sharing and same-frame cycles are unsupported. A connected Draw Matrix is a world-space override; field sampling requires invertible producer and consumer transforms.
+To spawn particles only where there is smoke, compare the density at random positions in Spawn. The fluid runs before the particles in the same frame. The fluid and the particles must be in the same scope, and neither may have a flattened (non-invertible) transform.
 
 ## Build cell forces
 
 The cell-force editor supports up to eight ordered nodes. Add **Cell position**, **Simulation time**, **Noise** or **Curl Noise**, a **Density / water depth** or **Temperature** field, and math/mask nodes. Select **Input A** and **Input B** from earlier nodes. For noise they mean position and time; disconnected noise inputs use the cell position and simulation time.
 
-Example: Cell position + Simulation time → Curl Noise; Curl Noise × Density → force. Add, Multiply, Sine and Smoothstep mask evaluate on each cell. Noise parameters include frequency, seed, octaves, roughness and animation speed. Smoothstep uses X/Y as its lower/upper thresholds. Unconsumed final math/noise/acceleration results are summed as force; position/time/field source nodes alone do not apply force. Removing a node disconnects its consumers. Forward references and cycles are rejected.
+Example: Cell position + Simulation time → Curl Noise; Curl Noise × Density → force. Add, Multiply, Sine and Smoothstep work on each cell. Noise has frequency, seed, octaves, roughness and animation speed; Smoothstep uses X and Y as its lower and upper thresholds. The results of the last nodes are added together as the force.
 
-Forces execute before pressure projection for smoke, free surface and combustion, and as momentum acceleration for shallow water. Vorticity confinement remains a distinct neighbor-field operation. Settings, node identities, connections and output bindings support save/load and Undo/Redo.
 
-## Compatibility and verification
+## Engine notes
 
-Particle-only executable payloads retain version 1; ordinary fluid payloads use version 2; generated resource/draw references and explicit automatic-plane selection require version 3. Existing CPU bytecode and particle storage layouts remain unchanged. The fluid shader uniform block is 512 bytes; use the matching regenerated SDK shaders. Old SDKs reject unsupported payloads instead of dropping work.
-
-Real GPU checks passed on Windows with Radeon RX 6700 XT: Unity 7000.0.0a16 D3D11 with Built-in RP fallback; Unreal 5.7 D3D11 SM5; and Godot 4.7.2 Vulkan Mobile / Forward+. They cover water mass/rest, finite fields, hot/cold fuel, dedicated rendering, ordinary generated-texture consumers, Stop and fresh replay. Unreal passed a full Clang compile, individual Clang compilation of the final changed files, final MSVC linking and real GPU checks. Godot Compatibility has no compute fallback. Other APIs, consoles and exported players need separate acceptance. UE 5.8 / 5.9 follow-up is tracked separately; it is not established by a UE 5.7 run.
-
-The portable resource plan declares ownership, versions, explicit pass access, dependencies, hazards and allocation lifetimes. General Texture3D simulations, arbitrary runtime compute passes, previous-frame cross-container sharing and writable engine main targets require additional adapter capabilities; their declarations alone do not establish execution support. [Resource-led Flow proposal](https://github.com/Libera-Works/LiberaFX/issues/68).
-
-`ColorOutput` uses the engine's ordinary image UV orientation. `DyeOutput` and `FieldOutput` retain solver coordinates with row zero at the lower edge; they are intended for explicit data sampling or materials that handle that orientation. Native ColorOutput publication flips rows on Unreal/Godot so ordinary draws need no special shader UV code.
-
-Unreal’s dedicated fluid surface currently draws after Tonemap through a view extension. It has no scene-depth occlusion or global transparent-object sorting. Unity and Godot use scene meshes. Lighting, refraction and full production-water composition need further renderer work.
+* In Unreal, the fluid's own surface is drawn after tone mapping: it is not hidden behind scene objects and is not sorted with other transparent objects. Unity and Godot draw it as a scene mesh.
+* Lighting and refraction for production water are not available yet.
+* Godot needs the Mobile or Forward+ renderer; the Compatibility renderer cannot run fluids.
 
 ## Next steps
 

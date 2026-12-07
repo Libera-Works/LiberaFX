@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 311 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 330 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -53,15 +53,17 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
   - [Rendering (8)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (15)](#family-group-emitters)
-  - [CPU Particles (56)](#family-group-cpu-particles)
-  - [GPU (3)](#family-2)
+  - [CPU Particles (58)](#family-group-cpu-particles)
+  - [GPU (6)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
   - [Debug (Preview Only) (2)](#family-1)
 - [Other definitions](#category-other)
+  - [Field (3)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
+  - [Topology (11)](#family-group-topology)
 - [Standard Group Modules (25)](#standard-modules)
 
 <span id="category-control"></span>
@@ -2319,24 +2321,6 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Material schema `materialSchema` (`string`): `"[]"`
 
-<span id="node-ribbondraw"></span>
-#### Ribbon Draw
-
-`RibbonDraw` — Draws a textured ribbon from a connected point list or position history, with width, tint, facing, single/cross and UV controls.
-
-- **Inputs:** Points `points`: `RibbonPoints`, Procedural Material `proceduralMaterial`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`
-- **Outputs:** Implicit definition port: `RenderInstance`
-- **Settings and defaults:**
-  - Texture `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
-  - Width multiplier `width` (`float`): `1`
-  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
-  - Camera facing `cameraFacing` (`bool`): `true`
-  - Cross ribbon (2 planes) `crossRibbon` (`bool`): `false`
-  - Fixed up `up` (`vector3`): `[0, 1, 0]`
-  - Repeat UV `repeat` (`bool`): `false`
-  - Repeat length `repeatLength` (`float`): `1`
-
 <span id="node-modeldraw"></span>
 #### Model Draw
 
@@ -2351,6 +2335,26 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
   - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
   - Scale `scale` (`vector3`): `[1, 1, 1]`
   - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
+
+<span id="node-ribbondraw"></span>
+#### Ribbon Draw
+
+`RibbonDraw` — Draws a textured ribbon from a connected point list or position history, with width, tint, facing, single/cross and UV controls.
+
+- **Inputs:** Points `points`: `RibbonPoints`, Procedural Material `proceduralMaterial`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`
+- **Outputs:** Implicit definition port: `RenderInstance`
+- **Settings and defaults:**
+  - Topology `topology` (`string`): `""`
+  - Texture `assetPath` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"[]"`
+  - Width multiplier `width` (`float`): `1`
+  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
+  - Camera facing `cameraFacing` (`bool`): `true`
+  - Cross ribbon (2 planes) `crossRibbon` (`bool`): `false`
+  - Fixed up `up` (`vector3`): `[0, 1, 0]`
+  - Repeat UV `repeat` (`bool`): `false`
+  - Repeat length `repeatLength` (`float`): `1`
+  - Additive (GPU particles) `additive` (`bool`): `false`
 
 <span id="node-spriteanimation"></span>
 #### Sprite Animation
@@ -2420,6 +2424,7 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Position `position`: `FloatX3`, Width `width`: `Float`, Color `color`: `FloatX4`
 - **Outputs:** Implicit definition port: `RibbonPoints`
 - **Settings and defaults:**
+  - Source name `sourceName` (`string`): `""`
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Width `width` (`float`): `1`
   - Color `color` (`vector4`): `[1, 1, 1, 1]`
@@ -2433,6 +2438,8 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position 0–63 `position0..63`: `FloatX3` (dynamic 2–64, default 2)
 - **Outputs:** Implicit definition port: `RibbonPoints`
+- **Settings and defaults:**
+  - Source name `sourceName` (`string`): `""`
 
 <span id="family-group-emitters"></span>
 ### Emitters
@@ -2597,6 +2604,7 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** None
 - **Settings and defaults:**
+  - Source name `sourceName` (`string`): `""`
   - Particle capacity (overflow is an error) `capacity` (`int`): `1024`
   - Seed (UInt32) `seed` (`float`): `1`
   - Bounded queue capacity `queueCapacity` (`int`): `4096`
@@ -3109,16 +3117,75 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Velocity `value`: `FloatX3`
 
-<span id="node-cpuribbonspriteroles"></span>
-#### Experimental CPU Ribbon and Sprite
+<span id="node-cpuparticleworldfield"></span>
+#### World Field
 
-`CpuRibbonSpriteRoles` — Unverified Unreal experiment. In root CPU Particle Flow, add a Ribbon sharing the Sprite particles; this creates Chain Single and the renderer role connections. Set capacity to 1–256, connect a separate Ribbon Engine Material and select the root CPU Particle when exporting. One Unreal resource-identity peer is required. Sprite texture is builtin:white; an optional Sprite Engine Material needs its own mapping. PIE requires explicit authored-material preview; cooked Game requires separate artifact approval. Unity and Godot are unsupported. Same-epoch staging does not guarantee GPU visual atomicity.
+`CpuParticleWorldField` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the sum of collected attractors' pulls. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect.
 
-- **Inputs:** Ribbon renderer `ribbon`: `CpuParticleRendererRef`, Sprite renderer `sprite`: `CpuParticleRendererRef`
-- **Outputs:** None
+- **Inputs:** Implicit definition port: `Float`
+- **Outputs:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`
+- **Settings and defaults:**
+  - Field `field` (`string`): `""`
+
+<span id="node-cpuparticleworldfieldscalar"></span>
+#### World Field (Scalar)
+
+`CpuParticleWorldFieldScalar` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the sum of collected attractors' pulls. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect.
+
+- **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
+- **Outputs:** Value `value`: `Float`
+- **Settings and defaults:**
+  - Result `kind` (`int`): `0`
+  - Field `field` (`int`): `0`
+
+<span id="node-cpuparticleworldfieldvec3"></span>
+#### World Field (Vector3)
+
+`CpuParticleWorldFieldVec3` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the sum of collected attractors' pulls. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect.
+
+- **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
+- **Outputs:** Value `value`: `FloatX3`
+- **Settings and defaults:**
+  - Result `kind` (`int`): `0`
+  - Field `field` (`int`): `0`
 
 <span id="family-2"></span>
 ### GPU
+
+<span id="node-flowmapfield"></span>
+#### Flow Map Field
+
+`FlowMapField` — Provide a flow texture as a Local Field that GPU particles read with Sample Field; see Local Field.
+
+- **Inputs:** None
+- **Outputs:** None
+- **Settings and defaults:**
+  - Texture `assetPath` (`string`): `""`
+  - U axis (0 X, 1 Y, 2 Z) `axisU` (`int`): `0`
+  - V axis (0 X, 1 Y, 2 Z) `axisV` (`int`): `2`
+  - World minimum (U, V) `worldMinimum` (`vector2`): `[-1, -1]`
+  - World maximum (U, V) `worldMaximum` (`vector2`): `[1, 1]`
+
+<span id="node-fluid2d"></span>
+#### Fluid 2D
+
+`Fluid2D` — Simulate smoke, water or fire on a 2D grid. Double-click to open its Fluid Flow; see Fluid2D.
+
+- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
+- **Outputs:** None
+- **Settings and defaults:**
+  - Fluid workspace `gpuState` (`gpuState`): `{}`
+
+<span id="node-fluid3d"></span>
+#### Fluid 3D
+
+`Fluid3D` — Simulate a smoke, fire or water volume on a 3D grid (Unreal for now); see Fluid 3D.
+
+- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
+- **Outputs:** None
+- **Settings and defaults:**
+  - Field readback cell (tagged GPU particles) `fieldCell` (`float`): `0.5`
+  - Fluid workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-gpuparticle"></span>
 #### GPU Particle
@@ -3128,6 +3195,8 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Emitter Position (default) `emitterPosition`: `FloatX3`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`
 - **Outputs:** None
 - **Settings and defaults:**
+  - Source name `sourceName` (`string`): `""`
+  - Field readback cell (tagged GPU particles) `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-gpuparticlespriteanimationrenderer"></span>
@@ -3199,6 +3268,53 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
 
 <span id="category-other"></span>
 ## Other definitions
+
+<span id="family-group-field"></span>
+### Field
+
+<span id="node-worldfieldcollectfields"></span>
+#### Collect Libera Fields
+
+`WorldFieldCollectFields` — Collects the fields other Libera effects publish whose tags match, each frame. In a World Field node, Force is the sum of their pulls and Influence the strongest one.
+
+- **Inputs:** Implicit definition port: `Float`
+- **Outputs:** Implicit definition port: `Float`
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"World"`
+  - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
+  - Exclude this effect `excludeSelf` (`bool`): `true`
+  - Max fields `maxSources` (`int`): `64`
+
+<span id="node-worldfieldcollectparticles"></span>
+#### Collect Libera Particles
+
+`WorldFieldCollectParticles` — Collects the particles of every Libera effect in the world whose tags match, each frame. Choose tags with the Tags button; Match picks any tag, all tags or none of them. Use the Field name in a World Field node of the Effect Graph. Shape 1 joins consecutive particles of each system into ribbons (like a trail) for Along and Tangent. With Remember what comes in, the Field remembers each particle that came within Radius of its center (Offset): when and in which order. It forgets a particle that has been outside for Forget after seconds. World Field reads this as Captured and more, and a World Topology graph Source can use the Field by name. Example: a crystal collects particles tagged Ki within Radius 5 and glows by Count.
+
+- **Inputs:** Implicit definition port: `Float`
+- **Outputs:** Implicit definition port: `Float`
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"Nearby"`
+  - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
+  - Radius `radius` (`float`): `1`
+  - Exclude this effect `excludeSelf` (`bool`): `true`
+  - Shape (0 points, 1 ribbon: consecutive particles joined) `shape` (`int`): `0`
+  - Max particles `maxSources` (`int`): `4096`
+  - Remember what comes in `memory` (`bool`): `false`
+  - Center (offset) `offset` (`vector3`): `[0, 0, 0]`
+  - Forget after (seconds outside) `forget` (`float`): `0.5`
+
+<span id="node-worldfieldpublishattractor"></span>
+#### Publish Attractor
+
+`WorldFieldPublishAttractor` — Publishes a point that pulls nearby things, tagged with the tags you choose. Other effects read it with Collect Libera Fields. Force falls from Strength at the point to 0 at Radius. Offset moves the point from the effect's origin.
+
+- **Inputs:** Implicit definition port: `Float`
+- **Outputs:** Implicit definition port: `Float`
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"Pull"`
+  - Radius `radius` (`float`): `10`
+  - Strength `strength` (`float`): `1`
+  - Offset `offset` (`vector3`): `[0, 0, 0]`
 
 <span id="family-group-flow"></span>
 ### Flow
@@ -3302,6 +3418,149 @@ This reference covers 311 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** View Matrix `matrix`: `Matrix`
+
+<span id="family-group-topology"></span>
+### Topology
+
+<span id="node-topologychain"></span>
+#### Chain
+
+`TopologyChain` — Joins the live particles in the order they were born, like a string of beads. Break longer than splits the line where neighbours are farther apart (0 never splits). Use with a CPU particle system or a Field that remembers as the Source (a Field joins in capture order).
+
+- **Inputs:** Points `points`: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+- **Settings and defaults:**
+  - Break longer than `maxSegment` (`float`): `0`
+  - Width at the tail `tailWidth` (`float`): `1`
+  - Opacity at the tail `tailAlpha` (`float`): `1`
+  - Smoothing `smoothing` (`int`): `1`
+
+<span id="node-topologyfilter"></span>
+#### Filter
+
+`TopologyFilter` — Removes segments longer than a length from the topology above it.
+
+- **Inputs:** Points `points`: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+- **Settings and defaults:**
+  - Drop segments longer than `maxLength` (`float`): `100`
+
+<span id="node-topologymerge"></span>
+#### Merge
+
+`TopologyMerge` — Draws two topologies as one: connect each into A and B.
+
+- **Inputs:** A `a`: `Topology`, B `b`: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+
+<span id="node-topologyoutput"></span>
+#### Topology Output
+
+`TopologyOutput` — Names a topology. In the Effect Graph, a Ribbon Draw draws it when you pick this name (Add Node ▸ Topology ▸ ◆ name). Example: Source "Sword" → Topology Output "Trail".
+
+- **Inputs:** Points `points`: `Topology`
+- **Outputs:** Implicit definition port: `TopologyOutput`
+- **Settings and defaults:**
+  - Topology name `name` (`string`): `"Trail"`
+
+<span id="node-topologypropagation"></span>
+#### Neighbor Propagation
+
+`TopologyPropagation` — Spreads particle colours to their neighbours over a few passes, then draws the neighbour links in the spread colours.
+
+- **Inputs:** Points `points`: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+- **Settings and defaults:**
+  - Neighbour radius `radius` (`float`): `100`
+  - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
+  - Combine neighbours by `aggregate` (`TopologyAggregate`): Average (0) — Options: Average / Maximum / Minimum / Sum
+  - Passes (1-4) `passes` (`int`): `1`
+  - Blend (0-1) `blendWeight` (`float`): `0.5`
+  - Include the particle itself `includeSelf` (`bool`): `true`
+  - Width at the tail `tailWidth` (`float`): `1`
+  - Opacity at the tail `tailAlpha` (`float`): `1`
+  - Smoothing `smoothing` (`int`): `1`
+
+<span id="node-topologyradial"></span>
+#### Radial
+
+`TopologyRadial` — Draws a line from a center to each point. With a Field as the Source the center is the Field's center and Center offsets it; otherwise Center is a position in effect space. Example: connection lines from a force field to everything it captured.
+
+- **Inputs:** Points `points`: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+- **Settings and defaults:**
+  - Center `center` (`vector3`): `[0, 0, 0]`
+  - Width at the center `tailWidth` (`float`): `1`
+  - Opacity at the center `tailAlpha` (`float`): `1`
+  - Smoothing `smoothing` (`int`): `1`
+
+<span id="node-topologysequential"></span>
+#### Sequential
+
+`TopologySequential` — Joins every live particle in the order it was born, coloured red (oldest) to blue (newest). Use it to check the spawn order.
+
+- **Inputs:** Points `points`: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+- **Settings and defaults:**
+  - Width at the tail `tailWidth` (`float`): `1`
+  - Opacity at the tail `tailAlpha` (`float`): `1`
+  - Smoothing `smoothing` (`int`): `1`
+
+<span id="node-topologyshortestpath"></span>
+#### Shortest Path
+
+`TopologyShortestPath` — From the oldest particle, follows neighbour links to every particle it can reach and draws the shortest routes, like branching lightning. Reach limits how far it goes; Fade with distance dims the far ends.
+
+- **Inputs:** Points `points`: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+- **Settings and defaults:**
+  - Neighbour radius `radius` (`float`): `100`
+  - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
+  - Reach (0 unlimited) `maxDistance` (`float`): `0`
+  - Distance by `metric` (`TopologyMetric`): Length (0) — Options: Length / Steps
+  - Fade with distance `falloff` (`TopologyFalloff`): None (0) — Options: None / Linear / Smooth
+  - Width at the tail `tailWidth` (`float`): `1`
+  - Opacity at the tail `tailAlpha` (`float`): `1`
+  - Smoothing `smoothing` (`int`): `1`
+
+<span id="node-topologysource"></span>
+#### Source
+
+`TopologySource` — Points from the Effect Graph: enter the Source name of a Ribbon Point List, Ribbon Point History or CPU particle system there, or the name of a Field that remembers (what it captured). Connect it to a Topology Output; particles and Fields need a Trail, Chain or Radial in between.
+
+- **Inputs:** Implicit definition port: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+- **Settings and defaults:**
+  - Source name `source` (`string`): `""`
+
+<span id="node-topologyspatial"></span>
+#### Spatial
+
+`TopologySpatial` — Connects particles that are close: each particle links to its nearest neighbours within the radius. Good for webs, nets and lightning between sparks.
+
+- **Inputs:** Points `points`: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+- **Settings and defaults:**
+  - Neighbour radius `radius` (`float`): `100`
+  - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
+  - Width at the tail `tailWidth` (`float`): `1`
+  - Opacity at the tail `tailAlpha` (`float`): `1`
+  - Smoothing `smoothing` (`int`): `1`
+
+<span id="node-topologytrail"></span>
+#### Trail
+
+`TopologyTrail` — Each particle leaves a trail of its recent positions; it gets thinner and fainter toward the tail (Width / Opacity at the tail, 1 keeps it constant). When a particle dies its trail shrinks until it is gone. Point spacing adds a point only after the particle moved that far; Smoothing curves the trail. Use with a CPU particle system as the Source.
+
+- **Inputs:** Points `points`: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+- **Settings and defaults:**
+  - Points per trail `points` (`int`): `32`
+  - Length (seconds) `maxAge` (`float`): `0.5`
+  - Width at the tail `tailWidth` (`float`): `0`
+  - Opacity at the tail `tailAlpha` (`float`): `0`
+  - Point spacing `minDistance` (`float`): `0`
+  - Smoothing `smoothing` (`int`): `1`
 
 
 <span id="standard-modules"></span>

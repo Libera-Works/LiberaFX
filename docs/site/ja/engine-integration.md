@@ -123,7 +123,7 @@ Stop 後に描画が消えることを実ピクセルで確認しました。片
 staging の byte 数は、GPU 転送完了量やフレーム時間の実測値ではありません。
 
 [Fluid2D](fluid-2d.md)も実 GPU で確認しています。
-[ネストした CPU の所有関係](cpu-particles.md#spawnable-の所有関係)は、
+[ネストした CPU の所有関係](cpu-particles.md#spawnable-ownership)は、
 親・子の期限後も生きるパーティクル、最終解放、再生し直しを3エンジンで確認しました。
 実装の受入確認であり、全配布バイナリー・全環境・全描画 API・配布 Player の認証ではありません。
 
@@ -224,6 +224,47 @@ Unreal のこの経路はタスクとシーンへの反映の検証で、配布�
 エディター・コンバーター・ネイティブ連携の版を揃えてください。
 ドキュメントが更新されても、以前の Preview バイナリーの機能は変わりません。
 更新時は[リリースノート](release-notes.md)も参照してください。
+
+<a id="engine-materials"></a>
+
+## エンジンのマテリアル
+
+LIBERA FX はエンジンのマテリアルを使います。エンジン側、またはリソース識別のビューで割り当ててください。マテリアルがない・合わない場合は、代わりのものを表示せずにエラーで描画を止めます。
+
+| 描画 | Unity | Unreal | Godot |
+|---|---|---|---|
+| CPU Sprite | 組み込みで対応。 | `builtin:cpu-particle-alpha` または `builtin:cpu-particle-additive` に、両面表示・**Used with Instanced Static Meshes**・`Texture` パラメーター・インスタンスごとの RGBA を使うマテリアルを割り当てます（アダプターの `USAGE.txt` を参照。マテリアルは同梱していません）。 | 組み込みで対応。 |
+| スプライトアニメーション | 組み込みで対応。 | ベクトルの **AtlasRect**（既定 `(0,0,1,1)`）も必要です。`Texture` を `TexCoord0 * AtlasRect.zw + AtlasRect.xy` でサンプルします。 | 組み込みで対応。 |
+| リボン | `defaultMaterials[0]` に 1 つ。シェーダーは `_MainTex` をサンプルし頂点色を掛けます。 | `builtin:ribbon` に割り当てたマテリアル。グローバルの `Texture` パラメーターと頂点色（8 bit、0〜1）を使います。 | 頂点色・Unshaded・半透明の `StandardMaterial3D` を自動で作ります。 |
+
+カメラを向くリボンは、`Camera.main`（Unity）、カメラのオーバーライドまたはプレイヤーカメラ（Unreal）、現在のビューポートのカメラ（Godot）を使います。
+
+<a id="cpu-particle-events"></a>
+
+## CPU パーティクルのイベント
+
+CPU Particle のステージに置いた **Particle Output** は、パーティクルごとに 1 つのメッセージをキューに入れます。
+
+```
+systemId, nodeId, particleId, time, kind, width, values[4]
+```
+
+メッセージは、同じステップでパーティクルが消えても残ります。エンジンのスレッドで取り出してください。
+
+* ルートのシステム：`SpawnableHost::popCpuParticleEvent`、対応する C ABI、またはアダプターのイベント API。
+* Spawnable の中のシステム：コンテナの GUID とネイティブのインスタンス ID を `PopScopedCpuParticleEvent`（Unity・Unreal）、`pop_scoped_cpu_particle_event`（Godot）、またはスコープ付きのネイティブ API に渡します。インスタンスが終わっても、読まれていないイベントはそのスコープに残ります。Stop や再開始で破棄されます。
+
+キューの大きさは CPU Particle のキュー容量で決まります。**毎フレーム取り出してください。** いっぱいになると、メッセージを捨てずにエラーでエフェクトを止めます。SDK のコールバックがシミュレーションのワーカーで呼ばれることはありません。
+
+## 独自ホストでのリボンの頂点生成
+
+上の各エンジン向けレンダラーはリボンを自動で描きます。独自のホストでは、`Runtime/include/liberafx/LbRibbonDraw.h` の C API で同じジオメトリを作れます。
+
+* `libera_ribbon_generate` は、呼び出し側が持つ点・頂点・32 bit インデックスのバッファーを受け取ります。空のバッファーで呼ぶと必要な数を返すので、確保してからもう一度呼びます。異なる点ごとに頂点 2 つ、区間ごとにインデックス 6 つを書き、メモリーは確保しません。点は最大 4096 個で、バッファーは重ねられません。
+* ネイティブプラグインには `LIBERA_INTEROP_BUILD`、静的なホストには `LIBERA_RIBBON_STATIC` でビルドします。共有モジュールでは `LIBERA_RIBBON_API` をそのモジュールのエクスポート用マクロに定義します。
+* 点の履歴は、エフェクトのインスタンスと点の入力ごと（Spawnable の各インスタンスを含む）に持ちます。更新ごとに、スコープの描画の前に `BeginUpdate()`（Unity）または `beginUpdate()`（C++）を一度呼びます。時間が戻ると履歴は消えます。先へシークするときは明示的にリセットしてください（Godot は `resetRibbonHistories()`）。
+* 幅と色には、保存した履歴ではなく、そのコピーに Draw の倍率を掛けます。
+* `1e-6` より近い点は 1 つにまとまり、異なる点が 2 つ未満なら何も描きません。U は長さ方向に 0〜1（または長さ ÷ Repeat length）、V は幅方向に 0〜1 です。
 
 ## エフェクトを拡張する
 

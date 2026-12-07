@@ -38,7 +38,7 @@ The volume is drawn by ray marching the box after tonemapping. It does not read 
 ## Forces
 
 - **Force nodes** (up to eight) are evaluated per cell, as in Fluid 2D, in 3D: Acceleration (X, Y, Z), Noise, Curl noise, Cell position, Time, Density, Temperature, Add, Multiply, Sine and Smoothstep. Value nodes nobody reads add to the acceleration.
-- **World Field forces** (up to four) let Fields from this effect's World Field graph push the fluid. **Force** reads the Field's force; **Pull** reads direction × influence. Each Field name is resolved when the effect is packaged. A Fluid 3D with World forces must be delivered with its whole effect.
+- **World Field forces** (up to four) let Fields from this effect's World Field graph push the fluid. **Force** reads the Field's force; **Pull** reads direction × influence. Export the whole effect, not the fluid alone, when it uses World forces.
 
 ## Connect to Fields
 
@@ -55,9 +55,11 @@ Velocity is in effect axes, so particles use it directly. Out-of-bounds policy a
 
 ### The fluid publishes itself to World Fields
 
-Give the Fluid 3D node tags. A **Collect Libera Particles** Field that takes those tags then sees one point per dense coarse cell. The coarse cell size is the node's **Field readback cell**, and the density cut-off is **World Field publish threshold**. Points arrive a few frames late (asynchronous GPU readback, never a stall). With no tags, or while no Field collects them, this costs nothing.
+Give the Fluid 3D node tags. A **Collect Libera Particles** Field that takes those tags then sees one point per dense coarse cell. The coarse cell size is the node's **Field readback cell**, and the density cut-off is **World Field publish threshold**. Points arrive a few frames late, without slowing the game down. With no tags, or while no Field collects them, this costs nothing.
 
 ## Samples
+
+These samples are not files in `Assets/Samples`: ask an [MCP client](mcp-guide.md) to create one (`libera_create_particle_sample`) in the open document.
 
 | Sample | Shows |
 | --- | --- |
@@ -69,7 +71,7 @@ Give the Fluid 3D node tags. A **Collect Libera Particles** Field that takes tho
 
 ## Limits
 
-- Unreal only for now (SM5). NullRHI cannot run it.
+- Unreal only for now.
 - Up to 16 GPU programs per scope, Fluid 3D included, within the 256 MiB budget.
-- A fluid never goes idle. When the Fluid 3D is in the root graph, turn `AutoDestroyWhenIdle` off and end the effect yourself, with Natural End or Stop. The samples already do this.
+- A fluid never goes idle. When the Fluid 3D is in the root graph, turn **End automatically when idle** off and end the effect yourself, with Natural End or Stop. The samples already do this.
 - No scene-depth occlusion, obstacles or droplets yet.

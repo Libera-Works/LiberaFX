@@ -6,7 +6,7 @@ title: Particle Topology & Ribbons
 
 # Particle Topology & Ribbons
 
-A **topology** joins points into lines. Every CPU and GPU particle has its own **Topology Graph**: it joins the particle's points into a Trail, Chain or Radial and names the result. A [Ribbon Draw](ribbon-draw.md) next to the particle draws it by that name.
+A **topology** joins points into lines. Every CPU and GPU particle has its own **Topology Graph**: it joins the particle's points into a Trail, Chain or Radial and names the result. The particle's **Ribbon** renderer draws it by that name.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -23,7 +23,9 @@ A **topology** joins points into lines. Every CPU and GPU particle has its own *
 3. The graph flows from top to bottom. It starts with a **Source**, which is this particle (its Source name is not used here).
 4. Right-click and choose **Add Node ▸ Trail** (or another rule below), then **Add Node ▸ Topology Output**. The same menu has **Delete**, **Copy** and **Paste** for the selection. Drag from a node's bottom dot to the next node to connect them: `Source → Trail → Topology Output`.
 5. Name the Topology Output, for example `Wake`. Select a node to edit its settings in the Inspector.
-6. Back in the Effect Graph, add **Ribbon Draw** with **Add Node ▸ Topology ▸ ◆ Wake**. The Topology card now lists ◆ Wake.
+6. Back in the particle's Flow, the Topology card lists ◆ Wake. Choose **+ Add Renderer → Ribbon**, select the new card and pick **◆ Wake** under **Topology** in the Inspector. See [Draw particles as a ribbon](cpu-particles.md#draw-particles-as-a-ribbon).
+
+You can also draw a ◆ name with a standalone [Ribbon Draw](ribbon-draw.md) in the Effect Graph (**Add Node ▸ Topology ▸ ◆ Wake**).
 
 A particle can have several Topology Outputs; each is one ◆ name.
 
@@ -48,7 +50,7 @@ Two more nodes combine rules:
 
 For example: `Source → Spatial → Merge (A)`, `Source → Chain → Merge (B)`, `Merge → Filter → Topology Output`.
 
-Every rule runs on CPU particles (and on what a World Field remembers) and on GPU particles. On the GPU, Spatial, Shortest Path and Neighbor Propagation compare every pair of particles each step, so their GPU Particle can hold at most 8192 particles. Shortest Path on the GPU is rebuilt each step in 32 relaxation passes: a particle more than 32 links away from the start may stay unconnected.
+Every rule runs on CPU particles (and on what a World Field remembers) and on GPU particles. On the GPU, a particle using Spatial, Shortest Path or Neighbor Propagation can hold at most 8192 particles, and Shortest Path connects particles up to 32 links away from the start.
 
 ## World Topology
 

@@ -100,16 +100,16 @@ Volumetric smoke, fire and grid water connected to Fields (Unreal).
 [Particle Topology & Ribbons](particle-topology.md)
 {: .doc-card-title}
 
-Build Chain, Trail, Spatial, Shortest Path, and Neighbor Propagation DAGs for ribbons.
+Join particles into trails, chains, webs and paths, and draw them as ribbons.
 {: .doc-card-desc}
 
 </div>
 <div class="doc-card" markdown="1">
 
-[Fields](fields.md) <span class="doc-badge doc-badge-dev">Now in Development</span>
+[World Fields](fields.md)
 {: .doc-card-title}
 
-Reusable spatial force fields, attraction goals, and falloff masks across CPU, GPU, and Fluid2D.
+Let effects react to each other through tags: glow near another effect, pull toward it, or capture its particles.
 {: .doc-card-desc}
 
 </div>
@@ -127,7 +127,7 @@ Generate procedural meshes, textures, and materials directly inside the node gra
 [Sprite Animation](sprite-animation.md)
 {: .doc-card-title}
 
-Animate flipbooks, multi-part sprites, and F-Curve timelines for particles.
+Cut an atlas into frames, layer parts and play them on each particle.
 {: .doc-card-desc}
 
 </div>

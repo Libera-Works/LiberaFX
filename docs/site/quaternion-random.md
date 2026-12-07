@@ -82,42 +82,13 @@ Use **Int32 To Float** explicitly when starting with an Int32 value.
 | Random Unit Sphere | None | Unit direction; equal-area Z/azimuth construction |
 | Random In Sphere | None | Unit-ball position; cube-root radius for volume-weighted sampling |
 
-Reversed bounds are swapped, independently per component for Vector3. Equal
-bounds produce that value. RandomInt rejects fractional endpoints or values
-outside `[-2147483648,2147483647]`. It uses unsigned rejection sampling before
-range reduction, including the complete signed 32-bit range; it does not use a
-biased `word % count` alone. Convert its output with **Float To Int32** when
-an actual Int32 pin is needed; ABI v1 cannot describe semantic Int32 custom
-ports, so this node deliberately does not pretend otherwise.
-
-Float sampling uses `u = word / 2^32` and a convex endpoint blend, with
-`0 <= u < 1`. Rounding can reach the upper endpoint. Sphere sampling is a
-finite discrete approximation to continuous uniform distributions, not a
-cryptographic source or a guarantee of statistical independence.
+Reversed bounds are swapped (per component for Vector3), and equal bounds give that value. Random Integer accepts only whole-number bounds; convert its output with **Float To Int32** when an Int32 pin needs it. Random values are for visual effects, not security.
 
 ### Reproducibility and limits
 
-Version-1 sampling hashes Seed, Sample Index and a component stream with
-defined modulo-2^32 arithmetic. There is **no global RNG, hidden advancing
-state, frame dependency, or evaluation-order dependency**. Unchanged inputs
-give unchanged results on repeated evaluations. Give particles a stable
-integer ID as Sample Index; changing the ID changes the sample. Merely
-advancing time does not create a new sample. Fractional Time must not be
-connected directly as Sample Index.
+The result depends only on **Seed** and **Sample Index**: there is no hidden random state, so the same inputs always give the same value, whatever the frame or evaluation order. Give each particle its stable ID as Sample Index; time passing alone does not give a new value. Do not connect a fractional Time directly as Sample Index.
 
-The integer hash/RandomInt mapping is portable across endian/OS/engine hosts
-using this implementation and binary64 numeric transport. Float range blending
-can differ in last bits with compiler floating-point contraction; sphere
-`sin`, `cos`, `sqrt`, `cbrt`, and quaternion trigonometry also depend on the
-platform math library. **Cross-platform floating-point bit identity is not
-promised.** Integer word mapping must not change under these stable node IDs
-without an explicit compatibility decision.
-
-Two nodes with the same Seed/Index reuse the same underlying stream; scalar,
-vector and sphere nodes are intentionally related, not independent streams.
-Use different Seeds for unrelated properties. The effective hash is 32-bit:
-different Seed/Index pairs can collide, values can repeat, and neither unique
-samples nor exhaustive coverage of the unit ball is promised.
+Two Random nodes with the same Seed and Sample Index give related values. Use different Seeds for unrelated properties. Results can differ in the last bits between platforms.
 
 ## Small authoring tasks
 
@@ -129,16 +100,6 @@ samples nor exhaustive coverage of the unit ball is promised.
 - Give a stable particle ID to Sample Index on Random In Sphere, and keep Seed
   fixed to reproduce its starting position. A particle scheduler must provide
   the ID; adding a Random node alone does not install a particle simulation.
-
-Source verification includes JSON/UUID/translation checks and new compilation
-and native outcome test sources. Builds, execution, UI interaction, Undo/Redo,
-copy/paste and engine pixels remain to be verified with the updated application.
-
-The optional `QuaternionRandomCompilationTests.WriteNativeFixtures` helper produces internal compiler-to-native program data for native tests using `VfxProgram.Compile(...).ToBinary()`. These bytes are an implementation detail, not a standalone user file or an `.lfxp` package. The helper does not invoke the Converter executable; neither fixture execution nor executable-Converter integration has been verified.
-
-## Re-exporting older binaries
-
-Older converter output could overwrite custom-node defaults with branch metadata. Re-export an affected effect from its editable `.lfxproj`; a binary cannot recover overwritten values.
 
 ## Next steps
 

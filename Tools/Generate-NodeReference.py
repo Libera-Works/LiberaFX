@@ -13,7 +13,11 @@ INTERNAL_KINDS = {"RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealD
                   "CpuParticleNeighborScalar", "CpuParticleNeighborVec3", "CpuParticleNeighborBool",
                   "CpuParticleReadByIdBool", "CpuParticlePathScalar", "CpuParticlePathBool",
                   # Unreleased until its Break-segment semantics pass review.
-                  "CpuParticlePathPosition"}
+                  "CpuParticlePathPosition",
+                  # Leftover of the removed experimental CPU Ribbon + Sprite export.
+                  "CpuRibbonSpriteRoles",
+                  # Graph containers of the file's cards and a particle's Topology Graph, not placeable nodes.
+                  "FieldLayer", "TopologyLayer", "ParticleTopologyLayer"}
 
 OPERATIONS = {
     "Abs": ("Absolute value.", "絶対値を求めます。"),
@@ -56,6 +60,12 @@ OPERATIONS = {
 }
 
 NOTES = {
+    "Fluid2D": ("Simulate smoke, water or fire on a 2D grid. Double-click to open its Fluid Flow; see Fluid2D.",
+                "2D の格子で煙・水・炎を計算します。ダブルクリックで Fluid Flow を開きます。Fluid2D のページを参照してください。"),
+    "Fluid3D": ("Simulate a smoke, fire or water volume on a 3D grid (Unreal for now); see Fluid 3D.",
+                "3D の格子で煙・炎・水のボリュームを計算します（現在は Unreal のみ）。Fluid 3D のページを参照してください。"),
+    "FlowMapField": ("Provide a flow texture as a Local Field that GPU particles read with Sample Field; see Local Field.",
+                     "流れのテクスチャを Local Field として提供し、GPU パーティクルが Sample Field で読みます。Local Field のページを参照してください。"),
     "BoolToFloat": ("Convert false to 0 and true to 1 for numeric inputs.", "false を 0、true を 1 に変換し、数値入力へ渡します。"),
     "CpuParticleMeshPosition": ("Sample a mesh surface position (weighted by triangle area, or a specific Triangle index when >= 0). Connect a Procedural Model to the CPU Particle's Emitter Mesh input.", "メッシュ表面の位置をサンプリングします（Triangle 入力が -1 なら面積重みランダム、0 以上なら指定三角形）。CPU Particle の Emitter Mesh 入力へ Procedural Model を接続してください。"),
     "CpuParticleMeshNormal": ("Read the interpolated source-space normal at the sampled mesh surface point.", "メッシュ表面のサンプリング地点で、元のメッシュ座標系の補間済み法線を読み取ります。"),

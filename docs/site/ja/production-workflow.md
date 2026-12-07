@@ -41,12 +41,7 @@ LIBERA FX なしで再生 → 一括変換・ゲームビルド**の順に進め
 | デスクトップからのプレビュー | Unreal 専用プレビュー画面 | Unity 専用プレビュー画面（Paste Connection 対応） | Godot EditorPlugin ドック（またはスクリプト接続） |
 | ゲーム内での通常再生 | `.lfxp` をインポート | `.lfxp` をインポートしリソースを割り当て | `.lfxp` をインポート（`LiberaFxPackage` / `LiberaFxEffect`） |
 
-**Resource Identity 対応付けの通常 `.lfxp` 出力にも対応しました。**
-GUI の **Export VFX...**（対応エンジン接続時）および Converter CLI（`--resource-export-project` と `--resource-snapshot` 指定時の `.lfxp` 出力）から、解決済みの `.lfxp` を直接書き出せます（`.lfxrm` 診断マニフェスト出力も引き続き利用可能です）。未接続・未解決 ID のままでは安全のため出力を拒否します。
-[リソース ID の仕様](https://github.com/Libera-Works/LiberaFX/blob/main/docs/resource-identity.txt)に詳細があります。
-
-この工程差の解消と、ID 対応付けから通常配布までの完結は
-[issue #71](https://github.com/Libera-Works/LiberaFX/issues/71)で追跡します。
+エンジンに接続しているとき、**Export VFX...** は選んだエンジンのアセットを解決して `.lfxp` に書き込みます。解決できないアセットがあると、黙って捨てずに書き出しを止めます。
 
 <span id="unreal"></span>
 

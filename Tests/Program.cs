@@ -157,6 +157,18 @@ internal static class Program
             LiberaFx.Tests.Fluid2DAuthoringTests.Capture(fluidDocumentation);
             return;
         }
+        if (args is ["--gpu-documentation", var gpuDocumentationDirectory])
+        {
+            InitializeIsolatedUi();
+            GpuDocumentationCapture.Capture(gpuDocumentationDirectory);
+            return;
+        }
+        if (args is ["--ribbon-documentation", var ribbonDocumentationDirectory])
+        {
+            InitializeIsolatedUi();
+            RibbonDocumentationCapture.Capture(ribbonDocumentationDirectory);
+            return;
+        }
         if (args is ["--cpu-particle-documentation", var cpuDocumentationDirectory])
         {
             InitializeIsolatedUi();

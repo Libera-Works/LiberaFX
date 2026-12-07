@@ -236,7 +236,7 @@ its keys produce values rather than triggering Signals.
 
 ![Sprite Animation with four loaded cells and a frame track](../images/sprite-animation-en.png)
 
-The image shows the released 2026.11.72 editor using a local preview atlas, without engine rendering. For loading, editing and applying the animation, follow [Animate particle textures](sprite-animation.md).
+For loading, editing and applying the animation, follow [Animate particle textures](sprite-animation.md).
 
 1. Open a local source image or pick a supported texture from a connected editor. **Source dimensions** must be known to edit exact pixel rectangles.
 2. In **Cut cells**, draw or add a rectangle and refine its pixel position and size. For an evenly spaced atlas, enter its grid dimensions, enable snap if useful, and use **Fill track from grid**.

@@ -25,19 +25,18 @@ trigger work. Use an explicit conversion node for different value types, and
 
 ## A particle setting has no effect
 
-- Open **Spawn** for initial values, **Update** for ongoing motion and **Draw** for appearance.
+- Open **Spawn** for initial values, **Update** for ongoing motion and the renderer cards for appearance.
 - Connect CPU setters to the stage event. Placing a setter alone does not execute it.
 - Spawn changes apply to new particles. Stop and replay to compare initial settings.
-- Set continuous emission with **Default particles / second**. Use **Burst** and **Burst count** for Signal-triggered bursts.
+- Set how many particles are born in the **Emission** card: **Emitter Rate** for a steady stream, **Burst** for bursts.
 
 Use [the fountain exercise](first-fountain.md) to check each stage separately.
 
 ## A texture animation is not playing
 
-Apply the Sprite editor data to the selected particle node and enable its Sprite
-animation option. FPS, range and loop come from that editor. The bound texture
-must have the authored dimensions. For regular-grid Flipbook, check the grid and
-starting frame instead. See [CPU texture animation](cpu-particles.md).
+Use a **Sprite Animation** renderer (CPU or GPU) and apply the Sprite editor data to it.
+FPS, range and loop come from that editor. The texture bound in the engine must have
+the same pixel size. See [Animate particle textures](sprite-animation.md).
 
 ## The effect ends or loops too soon
 

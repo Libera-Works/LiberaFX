@@ -8,7 +8,7 @@ title: 標準ノード図鑑
 
 ピン・型・既定値の意味は[グラフの用語](glossary.md#graphs)を参照してください。
 
-**新規作成時に置かれる Signal は [開始時（On Start）](#node-onstart) です。** 削除してもノード一覧から再作成できます。Spawnable Group の分類にありますが、エフェクトのルートでも使います。通常の [Signal](#node-signal) とは別のノードです。
+**新規作成時に置かれる Signal は [開始時（On Start）](#node-onstart) です。** 削除してもノード一覧から再作成できます。Spawnable Group の分類にありますが、エフェクトのルートでも使います。通常の [Signal（Signal）](#node-signal) とは別のノードです。
 
 追加された10種類の演算と使用例は[スカラー演算の使い方](scalar-math-nodes.md)を参照してください。更新後のランタイム・SDK が必要です。
 
@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 311 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 330 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -53,15 +53,17 @@ title: 標準ノード図鑑
   - [描画 (8)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (15)](#family-group-emitters)
-  - [CPU パーティクル (56)](#family-group-cpu-particles)
-  - [GPU (3)](#family-2)
+  - [CPU パーティクル (58)](#family-group-cpu-particles)
+  - [GPU (6)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
   - [デバッグ（プレビュー専用） (2)](#family-1)
 - [その他の定義](#category-other)
+  - [Field (3)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
+  - [Topology (11)](#family-group-topology)
 - [標準 Group モジュール (25)](#standard-modules)
 
 <span id="category-control"></span>
@@ -2043,7 +2045,7 @@ title: 標準ノード図鑑
 <span id="node-groupinputsignal"></span>
 #### Group 入力 (Signal)
 
-`GroupInputSignal` — 所属する Groupの境界に Signal の入力を作ります。
+`GroupInputSignal` — 所属する Groupの境界にSignalの入力を作ります。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Signal`
@@ -2129,7 +2131,7 @@ title: 標準ノード図鑑
 <span id="node-groupoutputsignal"></span>
 #### Group 出力 (Signal)
 
-`GroupOutputSignal` — 所属する Groupの境界に Signal の出力を作ります。
+`GroupOutputSignal` — 所属する Groupの境界にSignalの出力を作ります。
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** なし
@@ -2181,7 +2183,7 @@ title: 標準ノード図鑑
 <span id="node-inputsignal"></span>
 #### 入力 Signal
 
-`InputSignal` — エフェクトのルートとホストの境界に Signal の入力を作ります。
+`InputSignal` — エフェクトのルートとホストの境界にSignalの入力を作ります。
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** Then `then`: `Signal`
@@ -2202,7 +2204,7 @@ title: 標準ノード図鑑
 <span id="node-outputsignal"></span>
 #### 出力 Signal
 
-`OutputSignal` — エフェクトのルートとホストの境界に Signal の出力を作ります。
+`OutputSignal` — エフェクトのルートとホストの境界にSignalの出力を作ります。
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
@@ -2226,7 +2228,7 @@ title: 標準ノード図鑑
 <span id="node-instanceinputsignal"></span>
 #### インスタンス入力Signal
 
-`InstanceInputSignal` — 生成済みインスタンスとホストの境界に Signal の入力を作ります。
+`InstanceInputSignal` — 生成済みインスタンスとホストの境界にSignalの入力を作ります。
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** Then `then`: `Signal`
@@ -2247,7 +2249,7 @@ title: 標準ノード図鑑
 <span id="node-instanceoutputsignal"></span>
 #### インスタンス出力Signal
 
-`InstanceOutputSignal` — 生成済みインスタンスとホストの境界に Signal の出力を作ります。
+`InstanceOutputSignal` — 生成済みインスタンスとホストの境界にSignalの出力を作ります。
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
@@ -2319,24 +2321,6 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Material schema `materialSchema` (`string`): `"[]"`
 
-<span id="node-ribbondraw"></span>
-#### リボン描画
-
-`RibbonDraw` — 接続された点リストまたは位置履歴から、幅・色・向き・シングル/クロス・UV を調整できるテクスチャ付きの帯を描画します。
-
-- **入力:** 点 `points`: `RibbonPoints`, プロシージャルマテリアル `proceduralMaterial`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`
-- **出力:** 定義上の既定ピン: `RenderInstance`
-- **設定と既定値:**
-  - テクスチャ `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"[]"`
-  - 幅の倍率 `width` (`float`): `1`
-  - 乗算色 `tint` (`vector4`): `[1, 1, 1, 1]`
-  - カメラ向き `cameraFacing` (`bool`): `true`
-  - クロスリボン（2面） `crossRibbon` (`bool`): `false`
-  - 固定上方向 `up` (`vector3`): `[0, 1, 0]`
-  - UV を繰り返す `repeat` (`bool`): `false`
-  - 繰り返し長 `repeatLength` (`float`): `1`
-
 <span id="node-modeldraw"></span>
 #### モデル描画
 
@@ -2351,6 +2335,26 @@ title: 標準ノード図鑑
   - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
   - Scale `scale` (`vector3`): `[1, 1, 1]`
   - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
+
+<span id="node-ribbondraw"></span>
+#### リボン描画
+
+`RibbonDraw` — 接続された点リストまたは位置履歴から、幅・色・向き・シングル/クロス・UV を調整できるテクスチャ付きの帯を描画します。
+
+- **入力:** 点 `points`: `RibbonPoints`, プロシージャルマテリアル `proceduralMaterial`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`
+- **出力:** 定義上の既定ピン: `RenderInstance`
+- **設定と既定値:**
+  - トポロジー `topology` (`string`): `""`
+  - テクスチャ `assetPath` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"[]"`
+  - 幅の倍率 `width` (`float`): `1`
+  - 乗算色 `tint` (`vector4`): `[1, 1, 1, 1]`
+  - カメラ向き `cameraFacing` (`bool`): `true`
+  - クロスリボン（2面） `crossRibbon` (`bool`): `false`
+  - 固定上方向 `up` (`vector3`): `[0, 1, 0]`
+  - UV を繰り返す `repeat` (`bool`): `false`
+  - 繰り返し長 `repeatLength` (`float`): `1`
+  - 加算（GPU パーティクル） `additive` (`bool`): `false`
 
 <span id="node-spriteanimation"></span>
 #### スプライトアニメーション
@@ -2420,6 +2424,7 @@ title: 標準ノード図鑑
 - **入力:** 位置 `position`: `FloatX3`, 幅 `width`: `Float`, 色 `color`: `FloatX4`
 - **出力:** 定義上の既定ピン: `RibbonPoints`
 - **設定と既定値:**
+  - ソース名 `sourceName` (`string`): `""`
   - 位置 `position` (`vector3`): `[0, 0, 0]`
   - 幅 `width` (`float`): `1`
   - 色 `color` (`vector4`): `[1, 1, 1, 1]`
@@ -2433,6 +2438,8 @@ title: 標準ノード図鑑
 
 - **入力:** Position 0–63 `position0..63`: `FloatX3`（動的 2〜64、既定 2）
 - **出力:** 定義上の既定ピン: `RibbonPoints`
+- **設定と既定値:**
+  - ソース名 `sourceName` (`string`): `""`
 
 <span id="family-group-emitters"></span>
 ### Emitter
@@ -2597,6 +2604,7 @@ title: 標準ノード図鑑
 - **入力:** Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`
 - **出力:** なし
 - **設定と既定値:**
+  - ソース名 `sourceName` (`string`): `""`
   - パーティクル上限（超過はエラー） `capacity` (`int`): `1024`
   - Seed（UInt32） `seed` (`float`): `1`
   - 有界キューの容量 `queueCapacity` (`int`): `4096`
@@ -3109,16 +3117,75 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** Velocity `value`: `FloatX3`
 
-<span id="node-cpuribbonspriteroles"></span>
-#### 実験的 CPU Ribbon と Sprite
+<span id="node-cpuparticleworldfield"></span>
+#### World Field
 
-`CpuRibbonSpriteRoles` — 未検証の Unreal 実験機能です。ルート CPU Particle の Flow で Sprite とパーティクルを共有するリボンを追加すると、Chain Single と描画の役割接続が作られます。容量を1～256に設定し、リボン専用の Engine Material を接続して、出力時はルート CPU Particle を選択します。Unreal のリソース識別対応接続が1つ必要です。Sprite テクスチャは builtin:white で、任意の Sprite Engine Material には専用の対応付けが必要です。PIE には明示的な実素材プレビュー、cooked Game には別の成果物承認が必要です。Unity・Godot は未対応です。同一エポックのステージングは GPU 描画の原子性を保証しません。
+`CpuParticleWorldField` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた引力の合計です。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。
 
-- **入力:** Ribbon 描画 `ribbon`: `CpuParticleRendererRef`, Sprite 描画 `sprite`: `CpuParticleRendererRef`
-- **出力:** なし
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`
+- **設定と既定値:**
+  - Field `field` (`string`): `""`
+
+<span id="node-cpuparticleworldfieldscalar"></span>
+#### World Field (Scalar)
+
+`CpuParticleWorldFieldScalar` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた引力の合計です。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。
+
+- **入力:** Result `kind`: `Float`, Field `field`: `Float`
+- **出力:** Value `value`: `Float`
+- **設定と既定値:**
+  - Result `kind` (`int`): `0`
+  - Field `field` (`int`): `0`
+
+<span id="node-cpuparticleworldfieldvec3"></span>
+#### World Field (Vector3)
+
+`CpuParticleWorldFieldVec3` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた引力の合計です。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。
+
+- **入力:** Result `kind`: `Float`, Field `field`: `Float`
+- **出力:** Value `value`: `FloatX3`
+- **設定と既定値:**
+  - Result `kind` (`int`): `0`
+  - Field `field` (`int`): `0`
 
 <span id="family-2"></span>
 ### GPU
+
+<span id="node-flowmapfield"></span>
+#### Flow Map Field
+
+`FlowMapField` — 流れのテクスチャを Local Field として提供し、GPU パーティクルが Sample Field で読みます。Local Field のページを参照してください。
+
+- **入力:** なし
+- **出力:** なし
+- **設定と既定値:**
+  - テクスチャ `assetPath` (`string`): `""`
+  - U 軸（0 X、1 Y、2 Z） `axisU` (`int`): `0`
+  - V 軸（0 X、1 Y、2 Z） `axisV` (`int`): `2`
+  - ワールド最小（U, V） `worldMinimum` (`vector2`): `[-1, -1]`
+  - ワールド最大（U, V） `worldMaximum` (`vector2`): `[1, 1]`
+
+<span id="node-fluid2d"></span>
+#### Fluid 2D
+
+`Fluid2D` — 2D の格子で煙・水・炎を計算します。ダブルクリックで Fluid Flow を開きます。Fluid2D のページを参照してください。
+
+- **入力:** 描画行列 `drawMatrix`: `Matrix`
+- **出力:** なし
+- **設定と既定値:**
+  - Fluid workspace `gpuState` (`gpuState`): `{}`
+
+<span id="node-fluid3d"></span>
+#### Fluid 3D
+
+`Fluid3D` — 3D の格子で煙・炎・水のボリュームを計算します（現在は Unreal のみ）。Fluid 3D のページを参照してください。
+
+- **入力:** 描画行列 `drawMatrix`: `Matrix`
+- **出力:** なし
+- **設定と既定値:**
+  - Field 読み戻しのセル（タグ付き GPU パーティクル） `fieldCell` (`float`): `0.5`
+  - Fluid workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-gpuparticle"></span>
 #### GPU パーティクル
@@ -3128,6 +3195,8 @@ title: 標準ノード図鑑
 - **入力:** 発生位置（既定値） `emitterPosition`: `FloatX3`, Emitter の行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`
 - **出力:** なし
 - **設定と既定値:**
+  - ソース名 `sourceName` (`string`): `""`
+  - Field 読み戻しのセル（タグ付き GPU パーティクル） `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-gpuparticlespriteanimationrenderer"></span>
@@ -3199,6 +3268,53 @@ title: 標準ノード図鑑
 
 <span id="category-other"></span>
 ## その他の定義
+
+<span id="family-group-field"></span>
+### Field
+
+<span id="node-worldfieldcollectfields"></span>
+#### Collect Libera Fields
+
+`WorldFieldCollectFields` — 他の Libera エフェクトが公開したフィールドのうち、タグが一致するものを毎フレーム集めます。World Field ノードの Force は引力の合計、Influence は最も強いものです。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - Field name `fieldName` (`string`): `"World"`
+  - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
+  - Exclude this effect `excludeSelf` (`bool`): `true`
+  - Max fields `maxSources` (`int`): `64`
+
+<span id="node-worldfieldcollectparticles"></span>
+#### Collect Libera Particles
+
+`WorldFieldCollectParticles` — ワールド内のすべての Libera エフェクトから、タグが一致するパーティクルを毎フレーム集めます。タグは Tags ボタンで選びます。Match で「いずれか」「すべて」「どれも含まない」を選べます。Shape を 1 にすると、各システムの連続するパーティクルをリボン（軌跡のように）としてつなぎ、Along と Tangent を出します。「入ったものを覚える」をオンにすると、中心（Offset）から Radius 以内に入ったパーティクルごとに、入った時刻と順番を覚えます。外に出て「忘れるまで」の秒数がたつと忘れます。覚えたものは World Field の Captured などで読めるほか、World Topology グラフ のソースにも使えます（Field 名を入れる）。Effect Graph の World Field ノードでは Field name で参照します。例: クリスタルが Radius 5 以内の Ki タグのパーティクルを集め、Count で光らせます。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - Field name `fieldName` (`string`): `"Nearby"`
+  - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
+  - Radius `radius` (`float`): `1`
+  - Exclude this effect `excludeSelf` (`bool`): `true`
+  - Shape (0 points, 1 ribbon: consecutive particles joined) `shape` (`int`): `0`
+  - Max particles `maxSources` (`int`): `4096`
+  - 入ったものを覚える `memory` (`bool`): `false`
+  - 中心（Offset） `offset` (`vector3`): `[0, 0, 0]`
+  - 忘れるまで（外に出てからの秒数） `forget` (`float`): `0.5`
+
+<span id="node-worldfieldpublishattractor"></span>
+#### Publish Attractor
+
+`WorldFieldPublishAttractor` — 近くのものを引き寄せる点を、選んだタグ付きで公開します。他のエフェクトは Collect Libera Fields で読みます。力は点で Strength、Radius で 0 になります。Offset はエフェクトの原点からの位置です。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - Field name `fieldName` (`string`): `"Pull"`
+  - Radius `radius` (`float`): `10`
+  - Strength `strength` (`float`): `1`
+  - Offset `offset` (`vector3`): `[0, 0, 0]`
 
 <span id="family-group-flow"></span>
 ### Flow
@@ -3302,6 +3418,149 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** ビュー行列 `matrix`: `Matrix`
+
+<span id="family-group-topology"></span>
+### Topology
+
+<span id="node-topologychain"></span>
+#### チェーン
+
+`TopologyChain` — 生きているパーティクルを生まれた順につなぎます（数珠のように）。「これより離れたら切る」より隣が遠いところで線を分けます（0 なら分けない）。ソースには CPU パーティクルシステムか、覚える Field を使います（Field では捕まった順につなぎます）。
+
+- **入力:** 点 `points`: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+- **設定と既定値:**
+  - これより離れたら切る `maxSegment` (`float`): `0`
+  - 尾の幅 `tailWidth` (`float`): `1`
+  - 尾の不透明度 `tailAlpha` (`float`): `1`
+  - なめらかさ `smoothing` (`int`): `1`
+
+<span id="node-topologyfilter"></span>
+#### 除去
+
+`TopologyFilter` — 上のトポロジーから、指定した長さより長い線分を取り除きます。
+
+- **入力:** 点 `points`: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+- **設定と既定値:**
+  - これより長い線分を除く `maxLength` (`float`): `100`
+
+<span id="node-topologymerge"></span>
+#### 合成
+
+`TopologyMerge` — 2 つのトポロジーをまとめて描きます。A と B にそれぞれつなぎます。
+
+- **入力:** A `a`: `Topology`, B `b`: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+
+<span id="node-topologyoutput"></span>
+#### Topology の出力
+
+`TopologyOutput` — Topology に名前を付けます。Effect Graph の Ribbon Draw でこの名前を選ぶと描かれます（ノード追加 ▸ Topology ▸ ◆ 名前）。例: ソース「Sword」→ Topology の出力「Trail」。
+
+- **入力:** 点 `points`: `Topology`
+- **出力:** 定義上の既定ピン: `TopologyOutput`
+- **設定と既定値:**
+  - Topology 名 `name` (`string`): `"Trail"`
+
+<span id="node-topologypropagation"></span>
+#### 伝搬
+
+`TopologyPropagation` — パーティクルの色を近傍へ数回にわたって広げ、広がった色で近傍のつながりを描きます。
+
+- **入力:** 点 `points`: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+- **設定と既定値:**
+  - 近傍の半径 `radius` (`float`): `100`
+  - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
+  - 近傍のまとめ方 `aggregate` (`TopologyAggregate`): 平均 (0) — 選択肢: 平均 / 最大 / 最小 / 合計
+  - 回数（1〜4） `passes` (`int`): `1`
+  - 混ぜる量（0〜1） `blendWeight` (`float`): `0.5`
+  - 自分自身も含める `includeSelf` (`bool`): `true`
+  - 尾の幅 `tailWidth` (`float`): `1`
+  - 尾の不透明度 `tailAlpha` (`float`): `1`
+  - なめらかさ `smoothing` (`int`): `1`
+
+<span id="node-topologyradial"></span>
+#### 放射
+
+`TopologyRadial` — 中心から点の 1 つずつへ線を引きます。ソースが Field なら中心は Field の中心で、「中心」はそこからのずれです。それ以外では「中心」はエフェクトの空間の位置です。例: 力場が捕まえたものすべてへ、中心から接続線を伸ばします。
+
+- **入力:** 点 `points`: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+- **設定と既定値:**
+  - 中心 `center` (`vector3`): `[0, 0, 0]`
+  - 中心での幅 `tailWidth` (`float`): `1`
+  - 中心での不透明度 `tailAlpha` (`float`): `1`
+  - なめらかさ `smoothing` (`int`): `1`
+
+<span id="node-topologysequential"></span>
+#### 生成順
+
+`TopologySequential` — 生きているパーティクルを生まれた順につなぎ、古い方を赤、新しい方を青で描きます。生成順の確認に使います。
+
+- **入力:** 点 `points`: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+- **設定と既定値:**
+  - 尾の幅 `tailWidth` (`float`): `1`
+  - 尾の不透明度 `tailAlpha` (`float`): `1`
+  - なめらかさ `smoothing` (`int`): `1`
+
+<span id="node-topologyshortestpath"></span>
+#### 最短経路
+
+`TopologyShortestPath` — いちばん古いパーティクルから近傍のつながりをたどり、届くパーティクルまでの最短経路を描きます。枝分かれする稲妻のような形になります。到達距離で届く範囲を、距離で薄くするで遠くの端の明るさを決めます。
+
+- **入力:** 点 `points`: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+- **設定と既定値:**
+  - 近傍の半径 `radius` (`float`): `100`
+  - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
+  - 到達距離（0 で無制限） `maxDistance` (`float`): `0`
+  - 距離の測り方 `metric` (`TopologyMetric`): 長さ (0) — 選択肢: 長さ / 段数
+  - 距離で薄くする `falloff` (`TopologyFalloff`): なし (0) — 選択肢: なし / 直線 / なめらか
+  - 尾の幅 `tailWidth` (`float`): `1`
+  - 尾の不透明度 `tailAlpha` (`float`): `1`
+  - なめらかさ `smoothing` (`int`): `1`
+
+<span id="node-topologysource"></span>
+#### ソース
+
+`TopologySource` — Effect Graph の点を使います。Ribbon Point List / Ribbon Point History / CPU パーティクルシステムに付けたソース名か、World Field グラフ の覚える Field の名前（Field が捕まえたもの）を入れて、Topology の出力につなぎます。パーティクルと Field では、間にトレイル・チェーン・放射のどれかを入れます。
+
+- **入力:** 定義上の既定ピン: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+- **設定と既定値:**
+  - ソース名 `source` (`string`): `""`
+
+<span id="node-topologyspatial"></span>
+#### 近傍
+
+`TopologySpatial` — 近いパーティクル同士をつなぎます。各パーティクルが半径内の近い順に指定数までつながります。網や、火花どうしの稲妻に向いています。
+
+- **入力:** 点 `points`: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+- **設定と既定値:**
+  - 近傍の半径 `radius` (`float`): `100`
+  - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
+  - 尾の幅 `tailWidth` (`float`): `1`
+  - 尾の不透明度 `tailAlpha` (`float`): `1`
+  - なめらかさ `smoothing` (`int`): `1`
+
+<span id="node-topologytrail"></span>
+#### トレイル
+
+`TopologyTrail` — パーティクルごとに、最近通った位置で尾を作ります。尾に向かって細く、薄くなります（尾の幅 / 尾の不透明度。1 なら変わらない）。パーティクルが消えると、尾は縮んでから消えます。点の間隔だけ動いたら点を足し、なめらかさで曲線にします。ソースには CPU パーティクルシステムを使います。
+
+- **入力:** 点 `points`: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+- **設定と既定値:**
+  - トレイルの点の数 `points` (`int`): `32`
+  - 長さ（秒） `maxAge` (`float`): `0.5`
+  - 尾の幅 `tailWidth` (`float`): `0`
+  - 尾の不透明度 `tailAlpha` (`float`): `0`
+  - 点の間隔 `minDistance` (`float`): `0`
+  - なめらかさ `smoothing` (`int`): `1`
 
 
 <span id="standard-modules"></span>

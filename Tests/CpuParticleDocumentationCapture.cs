@@ -43,13 +43,12 @@ internal static class CpuParticleDocumentationCapture
         void CaptureLanguage(string language)
         {
             var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-            var emitter = Create("EmitterRate", 80, 140);
-            var system = Create("CpuParticle", 470, 140);
-            if (!workspace.TryConnectNodes(emitter, system, out var error,
-                    targetPortId: "burstCount", sourcePortId: "value"))
-            {
+            workspace.EnterLayer(GraphLayer.Effect);
+            var system = Create("CpuParticle", 520, 140);
+            var matrix = workspace.CreateNode(GraphNodeDefinition.Core.Single(item => item.Kind.ToString() == "MatrixCompose" || item.Name == "Compose Matrix").Kind, 80, 140);
+            matrix.Name = "Emitter transform";
+            if (!workspace.TryConnectNodes(matrix, system, out var error, targetPortId: "emitterMatrix", sourcePortId: "value"))
                 throw new InvalidOperationException(error);
-            }
             _ = SpawnableGroupPackage.Compile(workspace.CreateSnapshot());
             var active = new ActiveGraphProvider(workspace);
             using var pane = new NodePropertiesPaneViewModel(active);
@@ -79,11 +78,11 @@ internal static class CpuParticleDocumentationCapture
                 Save("spawn");
                 workspace.NavigateToGraph(1);
                 Enter(Find("CpuParticleUpdate"));
-                workspace.SelectNode(Find("CpuParticleMove"));
+                workspace.SelectNode(Find("CpuParticleIntegrateMotion"));
                 Save("update");
                 workspace.NavigateToGraph(1);
                 workspace.SelectNode(Find("CpuParticleSpriteDraw"));
-                Save("draw");
+                Save("draw", scrollToEnd: true);
                 GraphValidator.ValidateDocument(workspace.CreateSnapshot());
             }
             finally
@@ -102,15 +101,19 @@ internal static class CpuParticleDocumentationCapture
                     throw new InvalidOperationException("The CPU documentation graph was not navigable.");
                 }
             }
-            void Save(string name)
+            void Save(string name, bool scrollToEnd = false)
             {
                 Pump();
                 editor.FrameAll();
                 Pump();
+                if (scrollToEnd)
+                    foreach (var scroll in editor.GetVisualDescendants().OfType<ScrollViewer>().Where(s => s.Name == "FlowContent"))
+                        scroll.ScrollToEnd();
+                Pump();
                 if (workspace.IsCpuParticleOverview)
                 {
                     if (editor.GetVisualDescendants().OfType<Button>().Count(button =>
-                        button.IsEffectivelyVisible && button.Tag is CpuParticleFlowStage) != 4)
+                        button.IsEffectivelyVisible && button.Tag is CpuParticleFlowStage) < 4)
                     {
                         throw new InvalidOperationException("The CPU documentation Flow has missing stage actions.");
                     }

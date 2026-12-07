@@ -82,7 +82,7 @@ Differences from the CPU Render Graph:
   Floor/Ceil/Round/Fraction/Sign/Modulo, Pow/Sqrt/Exp/Log, Saturate, vector
   compose/break/convert, Normalize, Length, Dot, Cross, Matrix Axes, Time and
   constants. Other nodes are reported as compile errors.
-* GPU Ribbon renderers do not have a Render Graph yet.
+* Ribbon renderers do not have a Render Graph yet.
 
 ## Camera Matrix in simulation graphs
 

@@ -134,9 +134,6 @@ internal static class CpuParticleFlowTests
                 Pump();
                 var heading = ((CpuParticleFlowStage)Buttons()[0].Tag!).Title;
                 Require(heading == "1. " + text.Get("Emission.Node.ParticleEmission"), "Flow labels must follow the UI language.");
-                var unavailable = flow.FindControl<TextBlock>("TrailChainUnavailable")!;
-                Require(unavailable.IsEffectivelyVisible && unavailable.Text == text.Get("Particle.TrailChainUnavailable"),
-                    "CPU Flow must explain that Trail/Chain is unavailable in the selected language.");
             }
             Require(GraphSnapshot.ContentEquals(beforeLanguage, graph.CreateSnapshot()),
                 "Language changes must not affect saved names or graph history.");

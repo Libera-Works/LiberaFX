@@ -35,8 +35,8 @@ Pan and zoom gestures are configurable. If moving around feels unfamiliar, check
 An Inspector is the settings sheet for the selected item.
 
 1. Open an Inspector from **Window → Inspectors**.
-2. Select `Fountain` and find **Default particles / second**.
-3. Change `300` to `60`, then press Enter or click another field.
+2. Select `Fountain` and find **Capacity**.
+3. Change `4096` to `2048`, then press Enter or click another field.
 4. Choose **Edit → Undo** to restore the value.
 
 **Check:** the setting changes and Undo restores it. Check the visual difference in the engine preview.
@@ -46,12 +46,12 @@ A connected field gets its value from the other node.
 ## 4. Enter a particle node and return
 
 1. Double-click `Fountain`.
-2. Find the **Spawn**, **Update** and **Draw** cards.
+2. Find the **Emission**, **Spawn**, **Update** and **Topology** cards, followed by the renderer cards.
 3. On Spawn, choose **Edit Graph**.
 4. Look at the breadcrumbs above the graph to see your current location.
 5. Select the parent CPU Particle breadcrumb to return to its Flow; select its parent to return to the root graph.
 
-Spawn sets up new particles. Update moves living particles. Draw controls their appearance.
+Emission decides how many particles are born. Spawn sets up new particles. Update moves living particles. The renderers control their appearance.
 
 ## 5. Find and connect nodes
 
@@ -123,4 +123,4 @@ A moving playhead does not by itself show rendered particles. Complete the
 | Personalise the editor | Settings | Change appearance, language or shortcuts. |
 
 See the [window reference](editor-reference.md) for individual panels.
-Continue with [Build your first fountain](first-fountain.md) to edit Spawn, Update and Draw yourself.
+Continue with [Build your first fountain](first-fountain.md) to edit Emission, Spawn and Update yourself.

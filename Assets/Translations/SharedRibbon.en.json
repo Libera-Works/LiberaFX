@@ -1,8 +1,6 @@
 {
   "SharedRibbon.Material": "Material",
   "SharedRibbon.NamedRenderer": "{0} ({1})",
-  "SharedRibbon.AddRenderer": "CPU Ribbon Renderer",
-  "SharedRibbon.DefaultName": "Ribbon",
   "SharedRibbon.TopologyLocked": "Remove the shared Ribbon before disabling its topology.",
   "SharedRibbon.TopologyId": "Topology ID: {0}",
   "SharedRibbon.TopologyName": "Topology name",

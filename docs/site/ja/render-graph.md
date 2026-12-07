@@ -75,7 +75,7 @@ CPU の Render Graph との違い:
 * 使えるノード: 四則演算、Min/Max/Clamp、Lerp、Mad、三角関数、Abs、
   Floor/Ceil/Round/Fraction/Sign/Modulo、Pow/Sqrt/Exp/Log、Saturate、ベクトルの合成・分解・変換、
   Normalize、Length、Dot、Cross、Matrix Axes、Time、定数。それ以外はコンパイルエラーになります。
-* GPU Ribbon レンダラーにはまだ Render Graph がありません。
+* Ribbon 描画にはまだ Render Graph がありません。
 
 ## シミュレーショングラフでのカメラ行列
 

@@ -5,11 +5,10 @@ title: Build your first fountain
 # Build your first fountain
 
 Make small glow particles rise, curve downward under gravity and disappear.
-First explore the bundled sample, then build a simple version from an empty graph. Neither route requires code or JSON.
+First explore the bundled sample, then build a simple version from an empty graph. Neither route requires code.
 
 ## Before starting
 
-- Use an updated Preview containing `CpuFountain.lfxproj` and its matching engine integration.
 - Finish the [engine connection walkthrough](production-workflow.md) so you can see rendered particles.
 - Keep [Your first tour of the editor](workspace-tour.md) nearby if the panels are unfamiliar.
 
@@ -18,121 +17,98 @@ First explore the bundled sample, then build a simple version from an empty grap
 ### 1. Open your own copy
 
 Choose **File → Open**, open `Assets/Samples/CpuFountain.lfxproj`, then **Save As** `MyFountain.lfxproj`.
-The root graph contains `Fountain` and a guide comment. The node's footer identifies it as CPU Particle.
+The graph contains `Fountain` (a CPU Particle), `Glow texture`, `Glow material` and a guide comment.
 
 ### 2. Change the amount
 
-Select `Fountain`. In its Inspector, change **Default particles / second** from `300` to `60`.
-Set the timeline to **Start = 0**, **End = 600**, **FPS = 60** and play.
+1. Double-click `Fountain` to open its Flow.
+2. On the **Emission** card, choose **Edit Graph**.
+3. Select **Emitter Rate** and change **Rate** from `300` to `60`.
+4. Set the timeline to **Start = 0**, **End = 600**, **FPS = 60** and play.
 
 **Check:** fewer particles are born and individual paths become easier to follow.
-Capacity is a limit, not an emission rate; increasing capacity alone does not create more particles.
+The particle's **Capacity** is a limit, not an emission rate; raising it alone does not create more particles.
 
 ### 3. Change the upward speed
 
-1. Double-click `Fountain`.
-2. Choose **Spawn → Edit Graph**.
-3. Select the sample node named `Upward velocity`.
-4. Change the Y component of `b` from `5` to `3`; keep X and Z at `0`.
+1. Use the breadcrumb to return to the Flow, and choose **Spawn → Edit Graph**.
+2. Select the node named `Upward velocity`.
+3. Change the Y component of `b` from `5` to `3`; keep X and Z at `0`.
 
-**Check:** the fountain reaches a lower height. Y is up in the effect's authoring space.
-You do not rewrite this direction for Unity versus Unreal.
-The separate `Horizontal spread` node controls sideways variation; change one setting at a time.
+**Check:** the fountain reaches a lower height. Y is up in the effect, for every engine.
+`Horizontal spread` controls sideways variation; change one setting at a time.
 
 ### 4. Change gravity
 
-1. Use the CPU Particle breadcrumb to return to its Flow.
-2. Choose **Update → Edit Graph**.
-3. Select the **Gravity Force** module (or `Integrate Motion` for velocity integration).
-4. Change **Gravity** Y from `-9.81` to `-4`.
+1. Return to the Flow and choose **Update → Edit Graph**.
+2. Select `Velocity + gravity` (an **Integrate Motion** node).
+3. Change **Acceleration** Y from `-9.81` to `-4`.
 
-**Check:** particles fall more gently. Zero disables gravity; negative Y pulls down and positive Y accelerates up.
+**Check:** particles fall more gently. Zero disables gravity.
 
-### 5. Change size, lifetime and fade curve
+### 5. Change size, lifetime and fade
 
-Return to Spawn. On `Glow diameter`, change **Size** from `(0.14, 0.14)` to `(0.08, 0.08)`.
-On `Particle lifetime`, change **Life** from `3` to `1.5`.
-In Update, **Normalize Age** feeds a **Float FCurve** (`Time` input) to fade alpha smoothly over `0–1`.
+Return to Spawn. On `Glow diameter`, change the value from `(0.14, 0.14)` to `(0.08, 0.08)`.
+On `Particle lifetime`, change the value from `3` to `1.5`.
+In Update, `Fade out curve` fades each particle over its life.
 
-**Check:** the particles are smaller and disappear sooner. The sample's lifetime-based fade curve also becomes shorter.
-Spawn settings apply to particles born after the edit. Stop and return to the beginning for a clean comparison.
+**Check:** the particles are smaller and disappear sooner.
+Spawn settings apply to particles born after the edit. Stop and replay for a clean comparison.
 
 ### 6. Find the glow texture
 
-Return to the Flow and choose **Draw → Edit draw settings**.
-Check **Texture source → Radial glow**. This generates a white image whose opacity falls linearly from the centre to its edge.
-No imported image file is needed.
+Back in the root graph, double-click `Glow texture`. It generates a soft round glow, so no image file is needed.
+`Glow material` turns it into a material, which is connected to the Fountain's Sprite renderer.
 
 ### 7. Inspect timing and movement
 
 Set playback speed to `0.25`, inspect the arc and fade, then restore `1`.
-Under **Preview motion**, select Circle or Sphere to see the effect while its owner moves.
-Radius is in metres; Stationary removes the movement. Save your work.
+Under **Preview motion**, select Circle or Sphere to see the effect while its owner moves. Save your work.
 
-You have now found the controls for emission, initial velocity, gravity, size and lifetime.
+You have now found the controls for emission, initial velocity, gravity, size, lifetime and appearance.
 
 ## Route B: build from an empty graph
 
 ### 1. Add CPU Particle
 
 Choose **File → New**. Search the Node List for **CPU Particle** and drag it into the graph.
-Set its Inspector values:
+A new CPU Particle already works: it emits 30 particles per second that rise at 2.5 m/s, fall under gravity and live 1.5 seconds.
 
-| Setting | Value |
-| --- | --- |
-| Capacity | `2048` |
-| Default particles / second | `120` |
-| Initial burst | `0` |
+### 2. Change the amount
 
-The container uses its **Default particles / second** setting for continuous emission.
+Double-click it, choose **Emission → Edit Graph**, and set **Emitter Rate** to `120`.
 
-### 2. Adjust the initial Spawn setup
+### 3. Change speed, lifetime and size
 
-A new **CPU Particle** node already starts with a working radial-glow fountain setup:
-Spawn sets initial position (**Emitter Sphere**), velocity (`(0, 1, 0)`), life (`1.5`), size (`(0.16, 0.16)`), and color; Update runs **Integrate Motion**; Draw uses **Radial glow**.
+Return to the Flow and choose **Spawn → Edit Graph**. The values connected to **Spawn output** set each new particle:
 
-Open CPU Particle, then Spawn. Select the existing **Set Particle Velocity** node and set **Velocity** to `(0, 5, 0)`.
-Keep its orange Signal connection from CPU Stage Event.
+- Velocity: `(0, 5, 0)`
+- Life: `2`
+- Size: `(0.1, 0.1)`
 
-### 3. Adjust lifetime and size
+### 4. Check gravity
 
-Inside Spawn, update the existing nodes:
-
-- **Set Particle Life**: Life `2`.
-- **Set Particle Size**: Size `(0.1, 0.1)`.
-
-Keep their orange Signal connections in sequence:
-
-`CPU Stage Event → Set Particle Position → Set Particle Velocity → Set Particle Life → Set Particle Size → Set Particle Color`
-
-Placing a setter without connecting its orange Signal pins does not run it.
-
-### 4. Add gravity
-
-Return to CPU Particle's Flow and open Update.
-Insert a **Gravity Force** module (or add acceleration before **Integrate Motion**), and set **Gravity** to `(0, -9.81, 0)`.
-Keep the orange Signal connection through **Integrate Motion**.
+Open **Update → Edit Graph**. **Integrate Motion** moves the particles; its **Acceleration** `(0, -9.81, 0)` is gravity.
 
 ### 5. Choose the appearance and play
 
-Open Draw settings and choose **Texture source → Radial glow**.
-Return to the parent graph, save, then play in the connected engine preview.
+In the root graph, add a **Procedural Texture** and a **Procedural Material**. Double-click the texture to pick a round glow, connect it to the material, and connect the material to the CPU Particle's renderer pin.
+Save, then play in the connected engine preview.
 
 **Check:** 120 small particles per second travel upward, curve downward and disappear after two seconds.
-They all start in the same vertical direction because this simple route does not add random sideways motion.
-Compare Route A's sample when adding spread and fading.
+They all start in the same direction because this route adds no random spread. Compare Route A's sample when adding spread and fading.
 
 ## If the result is unexpected
 
 | Symptom | Check |
 | --- | --- |
 | The graph opens but nothing is drawn | Engine connection, preview window and playback state. |
-| Spawn/Update/Draw settings are missing | Double-click CPU Particle from its parent graph. |
-| A newly added operation has no effect | Its orange Signal connection. |
+| The Emission, Spawn and Update cards are missing | Double-click CPU Particle from its parent graph. |
+| A new node has no effect | Its output is connected to **Spawn output** / **Update output**. |
 | Particles do not rise | Spawn velocity has positive Y. |
 | Particles never fall | Update acceleration has negative Y. |
 | Particles disappear too early | Spawn Life; this is different from the timeline's End. |
-| A setting is disabled | Node/parameter locks and incoming connections. |
-| Capacity is exceeded | Reduce rate/lifetime or increase capacity. A useful estimate is rate × lifetime. |
+| Particles look like plain squares | The renderer has no material connected. |
+| Capacity is exceeded | Reduce rate or lifetime, or increase capacity. A useful estimate is rate × lifetime. |
 
 Continue with the [CPU Particle guide](cpu-particles.md), [window tour](workspace-tour.md) or [node reference](node-reference.md).

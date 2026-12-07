@@ -674,7 +674,13 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 if (!NodeParameter.ValuesEqual(Value(oldParameters), Value(parameters)))
                     ClearAdvancedEditorErrors(id);
             }
-            if (!SchemaValuesEqual(oldSchema, SchemaValue(_parameters)) || IsAnyReroute)
+            // A Ribbon Draw shows Points only while it names no ◆ topology.
+            string? TopologyName(IReadOnlyList<NodeParameterSnapshot>? values) =>
+                values?.FirstOrDefault(item => item.Id == TopologyLayer.DrawParameter)?.Value is { ValueKind: JsonValueKind.String } name
+                    ? name.GetString() : null;
+            var topologyChanged = _baseDefinition.Kind == TopologyLayer.DrawKind &&
+                string.IsNullOrEmpty(TopologyName(oldParameters)) != string.IsNullOrEmpty(TopologyName(_parameters));
+            if (!SchemaValuesEqual(oldSchema, SchemaValue(_parameters)) || IsAnyReroute || topologyChanged)
                 RefreshEffectiveDefinition();
             foreach (var parameter in InlineParameters) parameter.Refresh();
             OnPropertyChanged(nameof(DisplayName));

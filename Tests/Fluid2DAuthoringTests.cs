@@ -601,10 +601,10 @@ internal static class Fluid2DAuthoringTests
                     Pump(window);
                     Require(view.Workspace!.ValidateSources(), "Documentation must capture a valid fluid Flow.");
                     Save("flow");
-                    if (model == Fluid2DModel.Smoke)
+                    // The resource plan sits inside the collapsed "Solver steps (advanced)"; the Pages no longer show it.
+                    if (model == Fluid2DModel.Smoke && view.GetVisualDescendants().OfType<Expander>()
+                            .SingleOrDefault(control => control.Name == "ResourcePlanEditor") is { } declarations)
                     {
-                        var declarations = view.GetVisualDescendants().OfType<Expander>()
-                            .Single(control => control.Name == "ResourcePlanEditor");
                         declarations.IsExpanded = true;
                         Pump(window);
                         Save("resources");
