@@ -59,7 +59,7 @@ namespace LiberaFx.Unity.Editor
                 var json = File.ReadAllText(settingsPath);
                 var id = "11d00000-0000-4000-8000-000000000001";
                 var id2 = "11d00000-0000-4000-8000-000000000002";
-                var manifest = "{\"version\":2,\"programs\":[],\"fluidPrograms\":[{\"nodeId\":\"" + id +
+                var manifest = "{\"version\":4,\"programs\":[],\"fluidPrograms\":[{\"nodeId\":\"" + id +
                     "\",\"settings\":" + json + ",\"renderer\":{\"material\":\"builtin:fluid-alpha\",\"sizeScale\":100}}]}";
                 var containers = "[{\"id\":\"" + id + "\"}]";
                 LiberaFxPreparedScope Prepare(string text, string snapshots = null) =>
@@ -76,7 +76,7 @@ namespace LiberaFx.Unity.Editor
                 Reject(() => Prepare(manifest.Replace(id, Guid.Empty.ToString()), "[{\"id\":\"" + Guid.Empty + "\"}]"));
                 Reject(() => Prepare(manifest, "[{\"id\":\"" + id2 + "\"}]"));
                 Reject(() => Prepare(manifest.Replace("\"fluidPrograms\"", "\"wrongFluidPrograms\"")));
-                var tooMany = new StringBuilder("{\"version\":2,\"programs\":[],\"fluidPrograms\":[");
+                var tooMany = new StringBuilder("{\"version\":4,\"programs\":[],\"fluidPrograms\":[");
                 for (var i = 0; i < 17; i++)
                 {
                     if (i != 0) tooMany.Append(',');

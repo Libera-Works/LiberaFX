@@ -28,7 +28,7 @@ namespace LiberaFx.Unity.Editor
                 Directory.CreateDirectory(folder); created = true;
                 var json = File.ReadAllText(Path.Combine(fixtures, "generated-output.json"));
                 LibraFluid2DManifestValidation.Validate(json);
-                Reject(json.Replace("\"version\":3", "\"version\":2"), "Version 2 cannot accept generated resources.");
+                Reject(json.Replace("\"version\":4", "\"version\":3"), "Only the current manifest version is accepted.");
                 Reject(json.Replace("\"automaticPlane\":false", "\"automaticPlane\":null"), "Plane selection must be a boolean.");
                 Reject(json.Replace("\"outputId\":\"DyeOutput\"", "\"outputId\":\"Unknown\""), "Unknown outputs must fail preflight.");
                 var producer = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(json).fluidPrograms[0].nodeId;

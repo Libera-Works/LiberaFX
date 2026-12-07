@@ -21,7 +21,7 @@ namespace LiberaFx.Unity.Editor
                 settings.Validate();
                 Require(settings.vorticity > 0, "The compiler fixture must enable vorticity.");
                 var id = Guid.NewGuid().ToString("D");
-                var manifest = "{\"version\":2,\"programs\":[],\"fluidPrograms\":[{\"nodeId\":\"" + id +
+                var manifest = "{\"version\":4,\"programs\":[],\"fluidPrograms\":[{\"nodeId\":\"" + id +
                     "\",\"settings\":" + json + ",\"renderer\":{\"material\":\"builtin:fluid-alpha\",\"sizeScale\":1}}]}";
                 LibraFluid2DManifestValidation.Validate(manifest);
                 var oldSettings = JsonUtility.FromJson<LibraFluid2DSettings>(json.Replace("\"vorticity\": 12.5,", ""));

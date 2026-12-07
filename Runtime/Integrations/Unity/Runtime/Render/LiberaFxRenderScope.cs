@@ -312,9 +312,11 @@ namespace LiberaFx.Unity
                     }
                 }
             }
-            foreach (var fluid in fluidPrograms)
-                fluid.UpdateTransform(host.CoordinateBasis.EffectToHostMatrix() *
-                    ReadDrawTransform(host, rootScope, containerId, instanceId, fluid.DrawRows));
+            // A scope without a host (standalone fluid checks) keeps the fluid at its owner transform.
+            if (host != null)
+                foreach (var fluid in fluidPrograms)
+                    fluid.UpdateTransform(host.CoordinateBasis.EffectToHostMatrix() *
+                        ReadDrawTransform(host, rootScope, containerId, instanceId, fluid.DrawRows));
             previousLocalTime = localTime;
         }
 
