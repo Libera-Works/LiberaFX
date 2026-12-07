@@ -172,6 +172,13 @@ public:
     // Root CPU particles of one system: 10 doubles each (id, x, y, z, r, g, b, a, size x, size y).
     PackedFloat64Array _test_read_cpu_particles(const String& systemId);
 
+    // Scene Depth (W7c): inject a linear depth image seen by a view (12 doubles: three
+    // world → view rows, x right, y up, z forward) with projection P00 / P11.
+    bool _test_set_scene_depth(const godot::PackedFloat32Array& depth, int64_t width, int64_t height,
+                               const PackedFloat64Array& rows, double p00, double p11);
+    // The captured depth: width, height, p00, p11, rows (12) and the depth at the center texel.
+    Dictionary _test_scene_depth_info();
+
     Dictionary _test_read_fluid_fields();
 
     int _test_disable_fluid_source_and_zero_forces();

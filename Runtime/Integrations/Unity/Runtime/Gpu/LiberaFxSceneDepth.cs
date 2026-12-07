@@ -8,9 +8,9 @@ namespace LiberaFx.Unity
     // SceneDepth slot (ops 55/56). The latest capture wins; particles read it on their next
     // simulation step (one frame late), as on Unreal.
     //
-    // Built-in render pipeline: Capture(camera) adds a command buffer that linearizes the
-    // camera's depth texture after it is rendered. Other pipelines call Linearize from their
-    // own pass with the camera depth texture.
+    // Capture(camera) linearizes the camera's depth texture after the camera renders (added
+    // automatically for the main camera when a program reads Scene Depth). Custom pipelines can
+    // call Linearize from their own pass instead.
     public static class LiberaFxSceneDepth
     {
         static RenderTexture texture;
@@ -20,6 +20,7 @@ namespace LiberaFx.Unity
         static Camera captured;
         static bool supplied; // SetForTest / a custom pipeline owns the depth
         static CommandBuffer commands;
+        static readonly int CameraDepthTextureId = Shader.PropertyToID("_CameraDepthTexture");
 
         public static RenderTexture Texture => texture;
         // Whether something already supplies the depth (a captured camera or SetForTest).
@@ -40,7 +41,8 @@ namespace LiberaFx.Unity
             return true;
         }
 
-        // Linearizes this camera's depth every frame (built-in render pipeline).
+        // Linearizes this camera's depth texture after it renders, every frame (built-in pipeline:
+        // Camera.onPostRender; scriptable pipelines: endCameraRendering with the depth texture enabled).
         public static void Capture(Camera camera)
         {
             if (captured == camera && commands != null) return;
@@ -49,15 +51,20 @@ namespace LiberaFx.Unity
             camera.depthTextureMode |= DepthTextureMode.Depth;
             captured = camera;
             commands = new CommandBuffer { name = "LIBERA FX Scene Depth" };
-            camera.AddCommandBuffer(CameraEvent.AfterDepthTexture, commands);
-            Camera.onPreRender += Record;
+            Camera.onPostRender += Rendered;
+            RenderPipelineManager.endCameraRendering += RenderedScriptable;
         }
 
-        static void Record(Camera camera)
+        static void RenderedScriptable(ScriptableRenderContext context, Camera camera) => Rendered(camera);
+
+        static void Rendered(Camera camera)
         {
             if (camera != captured || commands == null) return;
+            var depth = Shader.GetGlobalTexture(CameraDepthTextureId);
+            if (!depth) return;
             commands.Clear();
-            Linearize(commands, new RenderTargetIdentifier(BuiltinRenderTextureType.Depth), camera, camera.pixelWidth, camera.pixelHeight);
+            Linearize(commands, new RenderTargetIdentifier(depth), camera, Mathf.Min(depth.width, camera.pixelWidth), Mathf.Min(depth.height, camera.pixelHeight));
+            Graphics.ExecuteCommandBuffer(commands);
         }
 
         // Records the linearization of a device depth texture seen by camera.
@@ -72,11 +79,11 @@ namespace LiberaFx.Unity
             var zx = reversed ? -1 + far / near : 1 - far / near;
             var zy = reversed ? 1 : far / near;
             var kernel = linearize.FindKernel("Linearize");
-            commands.SetComputeTextureParam(linearize, kernel, "LiberaSceneDepthDepth", depth);
-            commands.SetComputeTextureParam(linearize, kernel, "LiberaSceneDepthOutput", texture);
-            commands.SetComputeIntParams(linearize, "LiberaSceneDepthSize", width, height, 0, 0);
-            commands.SetComputeVectorParam(linearize, "LiberaSceneDepthTransform", new Vector4(0, 0, zx / far, -zy / far));
-            commands.SetComputeVectorParam(linearize, "LiberaSceneDepthFlags", reversed ? new Vector4(1, 0, 0, 0) : new Vector4(0, 1, 0, 0));
+            commands.SetComputeTextureParam(linearize, kernel, "_Depth", depth);
+            commands.SetComputeTextureParam(linearize, kernel, "_Output", texture);
+            commands.SetComputeIntParams(linearize, "_Size", width, height, 0, 0);
+            commands.SetComputeVectorParam(linearize, "_Transform", new Vector4(0, 0, zx / far, -zy / far));
+            commands.SetComputeVectorParam(linearize, "_Flags", reversed ? new Vector4(1, 0, 0, 0) : new Vector4(0, 1, 0, 0));
             commands.DispatchCompute(linearize, kernel, (width + 7) / 8, (height + 7) / 8, 1);
             SetView(camera);
         }
@@ -123,11 +130,46 @@ namespace LiberaFx.Unity
             texture.Create();
         }
 
+        // Diagnostics: the source, texture size, projection and the depth at the center texel.
+        public static string Describe()
+        {
+            var center = float.NaN;
+            if (texture != null)
+            {
+                var previous = RenderTexture.active;
+                RenderTexture.active = texture;
+                var read = new Texture2D(1, 1, TextureFormat.RFloat, false, true);
+                read.ReadPixels(new Rect(texture.width / 2, texture.height / 2, 1, 1), 0, 0, false);
+                read.Apply(false);
+                center = read.GetPixel(0, 0).r;
+                RenderTexture.active = previous;
+                Object.Destroy(read);
+            }
+            var raw = Shader.GetGlobalTexture(CameraDepthTextureId);
+            var rawCenter = float.NaN;
+            if (raw)
+            {
+                var copy = RenderTexture.GetTemporary(raw.width, raw.height, 0, RenderTextureFormat.RFloat, RenderTextureReadWrite.Linear);
+                Graphics.Blit(raw, copy);
+                var previous = RenderTexture.active;
+                RenderTexture.active = copy;
+                var read = new Texture2D(1, 1, TextureFormat.RFloat, false, true);
+                read.ReadPixels(new Rect(raw.width / 2, raw.height / 2, 1, 1), 0, 0, false);
+                read.Apply(false);
+                rawCenter = read.GetPixel(0, 0).r;
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(copy);
+                Object.Destroy(read);
+            }
+            return $"raw {(raw ? raw.name + " " + raw.width + "x" + raw.height + " center " + rawCenter : "none")}, captured {(captured ? captured.name : "none")}, supplied {supplied}, texture {(texture ? texture.width + "x" + texture.height : "none")}, " +
+                $"p00 {p00}, p11 {p11}, center {center}, shader {(EnsureShader() ? "ok" : "missing")}";
+        }
+
         public static void Release()
         {
             supplied = false;
-            if (captured && commands != null) captured.RemoveCommandBuffer(CameraEvent.AfterDepthTexture, commands);
-            Camera.onPreRender -= Record;
+            Camera.onPostRender -= Rendered;
+            RenderPipelineManager.endCameraRendering -= RenderedScriptable;
             commands?.Release();
             commands = null;
             captured = null;

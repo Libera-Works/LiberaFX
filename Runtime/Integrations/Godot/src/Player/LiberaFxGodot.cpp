@@ -1,6 +1,7 @@
 // The shared effect world and the GDExtension entry point.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
+#include "LiberaFxGodotSceneDepth.h"
 
 namespace liberafx::godot_adapter {
 
@@ -58,6 +59,7 @@ void initialize(godot::ModuleInitializationLevel level)
         godot::ClassDB::register_internal_class<LiberaSharedEffectWorld>();
         godot::ClassDB::register_class<LiberaEffectPlayer>();
         registerFieldNodes();
+        registerSceneDepthClasses();
         registerGodotDebugPlayback();
     }
 }

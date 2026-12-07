@@ -1,5 +1,6 @@
 // GPU resources of one emitter on the shared interpreter: uniform sets, flow maps, World Fields,
 // setup, and the recording of simulation, Render Graph and presentation passes.
+#include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotGpuDetail.h"
 
 namespace liberafx::godot_adapter {
@@ -298,6 +299,19 @@ auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID&
 auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
     const RID& emptyField, const std::array<RID, 3>& standIns, EmitterResources& resourceOwner) -> bool
 {
+    // A new Scene Depth texture (W7c): rebind the kernels.
+    if (resourceOwner.sceneDepthStale)
+    {
+        resourceOwner.sceneDepthStale = false;
+        for (auto& kernel : resourceOwner.kernelResources)
+        {
+            if (kernel.uniforms.is_valid() && device.uniform_set_is_valid(kernel.uniforms)) device.free_rid(kernel.uniforms);
+            kernel.uniforms = RID{};
+            if (!kernel.storage.is_valid()) continue;
+            kernel.uniforms = createKernelUniforms(device, shader, fieldSampler, emptyField, standIns, resourceOwner, kernel.storage);
+            if (!kernel.uniforms.is_valid()) return false;
+        }
+    }
     if (resourceOwner.worldFieldWords == 0) return true;
     if (resourceOwner.worldFieldWords > resourceOwner.worldFieldCapacity)
     {
@@ -610,10 +624,33 @@ auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, Node3
 {
     // Each Field2D slot's plane mapping (#82), as Unreal: simulation space → producer uv (rows 0-1, w = offset)
     // and the producer's grid axes in simulation space (rows 2-3, w = grid width / height).
-    if (std::none_of(emitter.fieldSlots.begin(), emitter.fieldSlots.end(), [](bool slot) { return slot; })) return Result::Ok;
+    const auto any = [](const auto& slots) { return std::any_of(slots.begin(), slots.end(), [](bool slot) { return slot; }); };
+    if (!any(emitter.fieldSlots) && !any(emitter.sceneDepthSlots)) return Result::Ok;
     if (!emitter.hasMatrix) consumer = (root ? root->get_global_transform() : Transform3D{}) * consumer;
     auto& resourceOwner = emitter.particleResources();
     if (resourceOwner.fieldMappingData.size() < 4096) return fail(error, "GPU field mappings are not allocated", Result::NotReady);
+    // Scene Depth slots (W7c): the captured depth texture and simulation → view rows.
+    if (any(emitter.sceneDepthSlots))
+    {
+        ensureSceneDepthCapture(root ? root->get_viewport() : nullptr);
+        auto rows = std::array<Vector4, 4>{};
+        const auto valid = sceneDepthMapping(consumer, rows);
+        const auto& depth = sceneDepth();
+        for (auto slot = 0u; slot < maxFlowResources; ++slot)
+        {
+            if (!emitter.sceneDepthSlots[slot]) continue;
+            for (auto row = 0u; row < 4; ++row)
+                for (auto lane = 0u; lane < 4; ++lane)
+                    putFloat(resourceOwner.fieldMappingData.ptrw() + (slot * 16 + row * 4 + lane) * 4, valid ? static_cast<float>(rows[row][lane]) : 0.0f);
+            const auto texture = valid ? depth.texture : RID{};
+            if (resourceOwner.flowMaps[slot] != texture) { resourceOwner.flowMaps[slot] = texture; resourceOwner.sceneDepthStale = true; }
+        }
+        if (valid && resourceOwner.sceneDepthGeneration != depth.generation)
+        {
+            resourceOwner.sceneDepthGeneration = depth.generation;
+            resourceOwner.sceneDepthStale = true;
+        }
+    }
     for (auto slot = 0u; slot < maxFlowResources; ++slot)
     {
         if (!emitter.fieldSlots[slot]) continue;

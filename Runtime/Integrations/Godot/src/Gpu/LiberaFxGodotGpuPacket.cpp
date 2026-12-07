@@ -16,7 +16,8 @@ using namespace godot;
 using liberafx::gpu::Fluid2DSettings;
 
 auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t customStride,
-    std::array<bool, maxFlowResources>& flowUsed, std::array<bool, maxFlowResources>& fieldUsed, String& error) -> Result
+    std::array<bool, maxFlowResources>& flowUsed, std::array<bool, maxFlowResources>& fieldUsed,
+    std::array<bool, maxFlowResources>& depthUsed, String& error) -> Result
 {
     const auto& packet = kernel.packet;
     const auto* bytes = packet.ptr();
@@ -67,7 +68,7 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
         const auto invalid = [&](const String& detail, Result code = Result::InvalidBinary) {
             return fail(error, "LGPK instruction " + String::num_uint64(i) + ": " + detail, code);
         };
-        if ((op > 43 && op != 52 && op != 53 && op != 54) || type > 6) {
+        if ((op > 43 && (op < 52 || op > 56)) || type > 6) {
             return invalid("unsupported opcode " + String::num_uint64(op) +
                 " or type " + String::num_uint64(type), Result::UnsupportedBinary);
         }
@@ -85,8 +86,10 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
             arity = 3;
         } else if (op >= 38 && op <= 40) {
             arity = 4;
-        } else if (op == 54 || op == 52 || op == 53) {
+        } else if (op == 54 || op == 52 || op == 53 || op == 55) {
             arity = 1;
+        } else if (op == 56) {
+            arity = 3;
         } else if (op >= 7) {
             arity = 1;
         }
@@ -182,6 +185,15 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
             valid = aux < 4096u && argType(0) == 5 && type == (vector ? 5u : 0u) &&
                 (selector <= 4 || selector == 7 || selector == 10 || selector == 13 || selector == 14 ||
                  (selector >= 17 && selector <= 20));
+        } else if (op == 55 || op == 56) {
+            // Scene Depth (W7c): aux = the SceneDepth slot, Integer0 = output, Float0 = thickness.
+            const auto selector = word(instruction + 48);
+            const auto vector = op == 55 ? selector == 4 || selector == 7 : selector <= 1;
+            const auto thickness = floatWord(instruction + 32);
+            valid = aux < depthUsed.size() && argType(0) == 5 && (op == 55 || (argType(1) == 5 && argType(2) == 5)) &&
+                (op == 55 ? selector == 1 || selector == 2 || selector == 4 || selector == 7 : selector <= 2) &&
+                type == (vector ? 5u : 0u) && std::isfinite(thickness) && thickness > 0.0f;
+            if (valid) depthUsed[aux] = true;
         } else if (op >= 38 && op <= 40) {
             valid = aux == 0 && type == (op == 40 ? 5u : 0u) && argType(0) == 5 &&
                 argType(1) == 2 && argType(2) == 1 && argType(3) == 0;
@@ -215,6 +227,8 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
                 }
             } else if (op == 54) {
                 if (floatBits || (j > 0 && integerBits)) return invalid("nonzero inactive immediate fields");
+            } else if (op == 55 || op == 56) {
+                if (j > 0 && (floatBits || integerBits)) return invalid("nonzero inactive immediate fields");
             } else if (op == 52 || op == 53) {
                 // The default value (outside the field) and the encoding, checked above.
                 if ((floatBits & 0x7f800000u) == 0x7f800000u || (j > 0 && integerBits)) return invalid("invalid field default value");

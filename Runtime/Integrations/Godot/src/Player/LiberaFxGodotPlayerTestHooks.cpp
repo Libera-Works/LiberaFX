@@ -1,4 +1,7 @@
 // LiberaEffectPlayer verification hooks (LIBERAFX_GODOT_TEST_HOOKS).
+#include "LiberaFxGodotSceneDepth.h"
+#include <godot_cpp/classes/rendering_device.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
 #include "LiberaFxGodotPlayer.h"
 
 namespace liberafx::godot_adapter {
@@ -48,6 +51,43 @@ Dictionary LiberaEffectPlayer::_test_read_gpu_topology(std::int64_t emitter, std
     fields["result"] = code(result);
     fields["error"] = detail;
     return fields;
+}
+
+bool LiberaEffectPlayer::_test_set_scene_depth(const godot::PackedFloat32Array& depth, int64_t width, int64_t height,
+                                               const PackedFloat64Array& rows, double p00, double p11)
+{
+    if (rows.size() != 12) return false;
+    auto basis = godot::Basis{};
+    auto origin = godot::Vector3{};
+    for (auto row = 0; row < 3; ++row) {
+        basis.rows[row] = godot::Vector3(real_t(rows[row * 4]), real_t(rows[row * 4 + 1]), real_t(rows[row * 4 + 2]));
+        origin[row] = real_t(rows[row * 4 + 3]);
+    }
+    return setSceneDepthForTest(depth, int(width), int(height), godot::Transform3D(basis, origin), float(p00), float(p11));
+}
+
+Dictionary LiberaEffectPlayer::_test_scene_depth_info()
+{
+    const auto& state = sceneDepth();
+    auto info = Dictionary{};
+    info["width"] = state.width;
+    info["height"] = state.height;
+    info["p00"] = state.p00;
+    info["p11"] = state.p11;
+    auto rows = PackedFloat64Array{};
+    for (auto row = 0; row < 3; ++row) {
+        for (auto column = 0; column < 3; ++column) rows.append(state.worldToView.basis.rows[row][column]);
+        rows.append(state.worldToView.origin[row]);
+    }
+    info["rows"] = rows;
+    auto* server = godot::RenderingServer::get_singleton();
+    auto* device = server ? server->get_rendering_device() : nullptr;
+    if (device && state.texture.is_valid()) {
+        const auto bytes = device->texture_get_data(state.texture, 0);
+        const auto index = (int64_t(state.height / 2) * state.width + state.width / 2) * 4;
+        if (bytes.size() >= index + 4) info["center"] = bytes.decode_float(index);
+    }
+    return info;
 }
 
 PackedFloat64Array LiberaEffectPlayer::_test_read_cpu_particles(const String& systemId)

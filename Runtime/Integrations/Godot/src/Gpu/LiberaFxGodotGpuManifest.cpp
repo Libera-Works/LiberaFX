@@ -166,6 +166,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         return fail(error, "GPU particle and custom attribute memory budget exceeded", Result::InsufficientWork);
     auto used = std::array<std::array<bool, maxFlowResources>, 2>{};
     auto fieldUsed = std::array<std::array<bool, maxFlowResources>, 2>{};
+    auto depthUsed = std::array<std::array<bool, maxFlowResources>, 2>{};
     for (auto i = 0; i < 2; ++i) {
         auto packet = Dictionary{};
         if (!object(packetEntries[i], packet)) {
@@ -194,7 +195,8 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         if (marshalls->raw_to_base64(kernel.packet) != encoded) {
             return fail(error, "Invalid Base64 LGPK packet");
         }
-        const auto result = validatePacket(kernel, static_cast<std::uint32_t>(stage), emitter.customFloatStride, used[stage], fieldUsed[stage], error);
+        const auto result = validatePacket(kernel, static_cast<std::uint32_t>(stage), emitter.customFloatStride, used[stage], fieldUsed[stage],
+            depthUsed[stage], error);
         if (result != Result::Ok) {
             error = "Kernel " + id + ": " + error;
             return result;
@@ -257,8 +259,9 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     for (auto i = 0u; i < maxFlowResources; ++i) {
         auto sampled = used[0][i] || used[1][i];
         auto fieldSampled = fieldUsed[0][i] || fieldUsed[1][i];
+        const auto depthSampled = depthUsed[0][i] || depthUsed[1][i];
         if (i >= resources.size()) {
-            if (sampled || fieldSampled) {
+            if (sampled || fieldSampled || depthSampled) {
                 return fail(error, "FlowMap instruction references an unknown texture slot");
             }
             continue;
@@ -271,6 +274,16 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         auto kind = text(resource, "kind");
         auto billboard = id == textureId;
         const auto field = kind == "Field2D";
+        // Scene Depth (W7c): the captured depth (LiberaFxGodotSceneDepth), delivered as builtin:sceneDepth.
+        if (kind == "SceneDepth") {
+            const auto depthPath = paths.get(id, Variant{});
+            if (!token(id) || !resourceIds.insert(textKey(id)).second || billboard || sampled || fieldSampled || generated.has(id) ||
+                depthPath.get_type() != Variant::STRING || depthPath.operator String() != "builtin:sceneDepth")
+                return fail(error, "Invalid LGPK Scene Depth resource");
+            emitter.sceneDepthSlots[i] = true;
+            continue;
+        }
+        if (depthSampled) return fail(error, "Scene Depth instruction references a non Scene Depth slot");
         if (!token(id) || !resourceIds.insert(textKey(id)).second ||
             (billboard ? kind != "Texture2D" || sampled || fieldSampled : field ? sampled : kind != "FlowMap2D" || fieldSampled)) {
             return fail(error, "Invalid LGPK billboard, FlowMap or Field resource");

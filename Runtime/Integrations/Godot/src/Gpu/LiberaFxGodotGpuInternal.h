@@ -90,6 +90,8 @@ struct EmitterConfig {
     // Field2D slots (#82, Sample Field / Field Inside): each samples its producer's FieldOutput on the
     // producer plane. The texture is resolved per scope; the mapping rows are refreshed every frame.
     std::array<bool, maxFlowResources> fieldSlots{};
+    // Scene Depth slots (W7c): the captured linear depth, mapping rows refreshed every frame.
+    std::array<bool, maxFlowResources> sceneDepthSlots{};
     std::array<NodeId, maxFlowResources> fieldProducers{};
     std::array<std::uint32_t, maxFlowResources> fieldEncodings{}, fieldComponents{};
     std::array<godot::Ref<godot::Texture2DRD>, maxFlowResources> fieldTextures;
@@ -174,6 +176,8 @@ struct EmitterResources {
         swap(worldFieldBytes, other.worldFieldBytes);
         swap(worldFieldWords, other.worldFieldWords);
         swap(worldFieldCapacity, other.worldFieldCapacity);
+        swap(sceneDepthGeneration, other.sceneDepthGeneration);
+        swap(sceneDepthStale, other.sceneDepthStale);
         swap(boundTrace, other.boundTrace);
         swap(fieldMappingData, other.fieldMappingData);
         swap(particles, other.particles);
@@ -229,6 +233,9 @@ struct EmitterResources {
     godot::RID worldFields;
     godot::PackedByteArray worldFieldBytes;
     std::uint32_t worldFieldWords = 0, worldFieldCapacity = 0;
+    // Scene Depth (W7c): the depth texture generation the kernels bind; stale = rebind before dispatch.
+    std::uint64_t sceneDepthGeneration = 0;
+    bool sceneDepthStale = false;
     bool boundTrace = false; // The kernels bind executionTrace (verification capture).
     godot::RID particles;
     godot::RID output;
