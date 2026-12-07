@@ -679,6 +679,222 @@
       ]
     },
     {
+      "module": "gpu-topology-draw",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "src/Gpu/Shaders/LibraGpuTopologyDraw.h",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": 0
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": 1
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": 2
+        },
+        {
+          "name": "Texture",
+          "engineName": "_Texture",
+          "slot": 3
+        },
+        {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 4
+        },
+        {
+          "name": "SimToHost",
+          "engineName": "pc.SimToHost",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "pc.ViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "pc.PreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "pc.Camera",
+          "slot": -1
+        },
+        {
+          "name": "Up",
+          "engineName": "pc.Up",
+          "slot": -1
+        },
+        {
+          "name": "Facing",
+          "engineName": "pc.Facing",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "pc.Planes",
+          "slot": -1
+        },
+        {
+          "name": "Subdivisions",
+          "engineName": "pc.Subdivisions",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "pc.SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "WidthToHost",
+          "engineName": "pc.WidthToHost",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LibraGpuTopology.h",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "History",
+          "engineName": "_History",
+          "slot": 1
+        },
+        {
+          "name": "Meta",
+          "engineName": "_Meta",
+          "slot": 2
+        },
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": 3
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": 4
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": 5
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "Rule",
+          "engineName": "pc.Rule",
+          "slot": -1
+        },
+        {
+          "name": "TrailPoints",
+          "engineName": "pc.TrailPoints",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "pc.PointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "pc.SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Subdivisions",
+          "engineName": "pc.Subdivisions",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "pc.Planes",
+          "slot": -1
+        },
+        {
+          "name": "UvRepeat",
+          "engineName": "pc.UvRepeat",
+          "slot": -1
+        },
+        {
+          "name": "Reset",
+          "engineName": "pc.Reset",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "pc.Time",
+          "slot": -1
+        },
+        {
+          "name": "MaxAge",
+          "engineName": "pc.MaxAge",
+          "slot": -1
+        },
+        {
+          "name": "MinDistance",
+          "engineName": "pc.MinDistance",
+          "slot": -1
+        },
+        {
+          "name": "MaxSegment",
+          "engineName": "pc.MaxSegment",
+          "slot": -1
+        },
+        {
+          "name": "TailWidth",
+          "engineName": "pc.TailWidth",
+          "slot": -1
+        },
+        {
+          "name": "TailAlpha",
+          "engineName": "pc.TailAlpha",
+          "slot": -1
+        },
+        {
+          "name": "WidthScale",
+          "engineName": "pc.WidthScale",
+          "slot": -1
+        },
+        {
+          "name": "RepeatLength",
+          "engineName": "pc.RepeatLength",
+          "slot": -1
+        },
+        {
+          "name": "Tint",
+          "engineName": "pc.Tint",
+          "slot": -1
+        },
+        {
+          "name": "Center",
+          "engineName": "pc.Center",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "particle-sprite",
       "moduleVersion": 1,
       "profile": "material",

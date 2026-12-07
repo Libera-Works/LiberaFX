@@ -210,6 +210,8 @@ namespace LiberaFx.Unity
         public LibraGpuMetadata metadata;
         public LibraGpuKernelPacket[] registerKernels;
         public LiberaFxGpuRendererBinding[] rendererBindings;
+        // W6-2: Ribbon Draws of this program's particles, built and drawn on the GPU.
+        public LibraGpuTopologyDrawPayload[] topologyDraws;
     }
 
     [Serializable] internal sealed class LiberaFxGpuRendererBinding
@@ -287,6 +289,8 @@ namespace LiberaFx.Unity
         internal LiberaFxGeneratedGpuResource[] generatedResources = Array.Empty<LiberaFxGeneratedGpuResource>();
         public string proceduralTexture, proceduralMaterial;
         public Material customMaterial;
+        public LibraGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LibraGpuTopologyDrawPayload>();
+        public Texture[] topologyTextures = Array.Empty<Texture>();
     }
 
     internal sealed class LiberaFxPreparedFluidProgram

@@ -100,8 +100,23 @@ namespace LiberaFx.Unity
             {
                 throw new InvalidOperationException("Unity GPU binding " + nodeId + " is invalid: " + error.Message, error);
             }
+            var topologyDraws = delivery.topologyDraws ?? Array.Empty<LibraGpuTopologyDrawPayload>();
+            if (topologyDraws.Length > 8)
+                throw new InvalidOperationException("Invalid GPU topology draws: at most 8 per program (" + nodeId + ").");
+            var topologyTextures = new Texture[topologyDraws.Length];
+            for (var index = 0; index < topologyDraws.Length; ++index)
+            {
+                var draw = topologyDraws[index] ?? throw new InvalidOperationException("Invalid GPU topology draw.");
+                draw.Validate(packageMetadata.capacity);
+                if (draw.texture == "builtin:white") continue;
+                if (!renderAssets.TryGetValue(draw.texture, out var asset) || !asset.texture)
+                    throw new InvalidOperationException("No Unity Texture binding exists for GPU topology texture '" + draw.texture + "'.");
+                topologyTextures[index] = asset.texture;
+            }
             return new LiberaFxPreparedGpuProgram
             {
+                topologyDraws = topologyDraws,
+                topologyTextures = topologyTextures,
                 nodeId = nodeId,
                 binding = configured,
                 program = gpuProgram,

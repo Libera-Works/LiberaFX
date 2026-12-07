@@ -305,7 +305,12 @@ public static class TopologyLayerTests
         // W6-2 (Libra.Runtime.GpuTopology): GPU curl particles with a Trail, a Chain and a Radial built on the GPU.
         var radial = Node(TopologyLayer.RadialKind);
         foreach (var (name, graph) in new[] { ("gpu-trail", GpuParticles(trail)), ("gpu-chain", GpuParticles(chain)), ("gpu-radial", GpuParticles(radial)) })
+        {
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+            // Unity binds GPU programs by node id (W8-4).
+            var system = graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
+            File.AppendAllText(Path.Combine(directory, "gpu-topology.txt"), $"{name} {system.Id:D}" + Environment.NewLine);
+        }
         // W4 (Libra.Runtime.AkiraField): the AkiraField sample, and the same effect without its Ribbon Draw.
         var akira = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");
         var tethers = akira.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);

@@ -72,7 +72,11 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
     {
         var name = output.ShaderName ?? throw new InvalidDataException($"Shader module '{module.Id}': Unity raster outputs need shaderName.");
         var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
-        text.Append($"Shader \"{name}\"\n{{\n    SubShader\n    {{\n");
+        text.Append($"Shader \"{name}\"\n{{\n");
+        // An alpha pass blends SrcAlpha onto [_LibraDstBlend]: OneMinusSrcAlpha (10) by default, One (1) for additive.
+        if (module.Passes.Any(pass => (pass.State ?? new ShaderRasterState()).Blend == "alpha"))
+            text.Append("    Properties\n    {\n        [HideInInspector] _LibraDstBlend (\"Destination blend\", Float) = 10\n    }\n");
+        text.Append("    SubShader\n    {\n");
         IReadOnlyList<ShaderBinding> bindings = [];
         foreach (var pass in module.Passes)
         {
@@ -83,7 +87,7 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
             text.Append($"            Cull {Capitalize(state.Cull)} ZWrite {(state.DepthWrite ? "On" : "Off")} ZTest {(state.DepthTest == "always" ? "Always" : "LEqual")}\n");
             var blend = state.Blend switch
             {
-                "alpha" => "Blend SrcAlpha OneMinusSrcAlpha",
+                "alpha" => "Blend SrcAlpha [_LibraDstBlend]",
                 "additive" => "Blend SrcAlpha One",
                 "premultiplied" => "Blend One OneMinusSrcAlpha",
                 _ => null

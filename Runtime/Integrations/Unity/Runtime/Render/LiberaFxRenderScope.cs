@@ -172,6 +172,7 @@ namespace LiberaFx.Unity
                         SeedForProgram(seed, gpu.nodeId), gpu.spawnRate, gpu.sizeScale, gpuAdditive, pixelMaterial != null);
                     runtime.SetProceduralMaterial(pixelMaterial);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
+                    runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyTextures);
                     scope.gpuPrograms.Add(runtime);
                     scope.gpuDrawTransforms.Add(runtime, gpu);
                 }

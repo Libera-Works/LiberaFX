@@ -1,0 +1,63 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace LiberaFx.Unity
+{
+    // W6-2 / W8-4: Ribbon Draws of this program's particles, built on the GPU after each step.
+    public sealed partial class LibraGpuParticleRuntime
+    {
+        readonly List<LibraGpuTopology> topologies = new List<LibraGpuTopology>();
+
+        /// <summary>The program's GPU topology draws (validated payloads) and their textures (null: white).</summary>
+        internal void ConfigureTopologies(LibraGpuTopologyDrawPayload[] draws, Texture[] textures)
+        {
+            RejectSelectedMutation();
+            ReleaseTopologies();
+            draws ??= Array.Empty<LibraGpuTopologyDrawPayload>();
+            if (textures != null && textures.Length != draws.Length)
+                throw new ArgumentException("Each GPU topology draw needs one texture entry.");
+            try
+            {
+                for (var index = 0; index < draws.Length; ++index)
+                    topologies.Add(new LibraGpuTopology(draws[index], textures?[index]));
+            }
+            catch
+            {
+                ReleaseTopologies();
+                throw;
+            }
+        }
+
+        public int TopologyCount => topologies.Count;
+
+        /// <summary>Tests only: reads back the counters and the first points topology `index` built.</summary>
+        public bool ReadTopologyForTest(int index, int maxPoints, out uint[] counters, out Vector4[] points)
+        {
+            counters = Array.Empty<uint>();
+            points = Array.Empty<Vector4>();
+            return index >= 0 && index < topologies.Count && topologies[index].ReadForTest(maxPoints, out counters, out points);
+        }
+
+        void BuildTopologies(LibraGpuParticleResources state, float time)
+        {
+            foreach (var topology in topologies) topology.Build(state.particles, program.capacity, time);
+        }
+
+        void DrawTopologies(Camera camera, Vector3 emitterPosition)
+        {
+            if (topologies.Count == 0 || !camera) return;
+            var simToWorld = effectToWorld * drawRows;
+            var bounds = drawTransformConnected
+                ? TransformBounds(new Bounds(Vector3.zero, boundsSize), simToWorld)
+                : new Bounds(emitterPosition, boundsSize);
+            foreach (var topology in topologies) topology.Draw(camera, simToWorld, bounds, gameObject.layer);
+        }
+
+        void ReleaseTopologies()
+        {
+            foreach (var topology in topologies) topology.Dispose();
+            topologies.Clear();
+        }
+    }
+}

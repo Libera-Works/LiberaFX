@@ -1,0 +1,217 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace LiberaFx.Unity
+{
+    // GPU particles as Topology sources (#82 W6-2 / W8-4), as Unreal's LibraGpuTopology: one Ribbon
+    // Draw of the program's particles. GpuProgramDelivery.TopologyDraws; validated like Unreal.
+    [Serializable] internal sealed class LibraGpuTopologyDrawPayload
+    {
+        public string nodeId, rule, texture;
+        public double trailPoints, subdivisions, maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, repeatLength, sizeScale;
+        public double[] center, tint, up;
+        public bool cameraFacing, crossRibbon, repeat, additive;
+
+        internal uint Rule => rule == "trail" ? 1u : rule == "radial" ? 2u : 0u;
+        internal uint Planes => crossRibbon ? 2u : 1u;
+        // Worst-case built points: a trail's history plus its head, two per radial line, one per chain point.
+        internal uint PointCapacity(int capacity) => (uint)capacity * (Rule == 1 ? (uint)trailPoints + 1 : Rule == 2 ? 2u : 1u);
+
+        internal void Validate(int capacity)
+        {
+            static bool In(double value, double minimum, double maximum) =>
+                !double.IsNaN(value) && !double.IsInfinity(value) && value >= minimum && value <= maximum;
+            static bool Vector(double[] values, int width)
+            {
+                if (values == null || values.Length != width) return false;
+                foreach (var value in values) if (!In(value, -3.0e38, 3.0e38)) return false;
+                return true;
+            }
+            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty || (rule != "chain" && rule != "trail" && rule != "radial") ||
+                !In(subdivisions, 1, 16) || Math.Floor(subdivisions) != subdivisions || !In(maxAge, 0, 1e6) || !In(maxSegment, 0, 1e15) ||
+                !In(tailWidth, 0, 1e6) || !In(tailAlpha, 0, 1) || !In(minDistance, 0, 1e6) || !In(width, 0, 1e6) ||
+                !In(repeatLength, 0, 1e15) || !In(sizeScale, 1e-6, 10000) || !Vector(center, 3) || !Vector(tint, 4) || !Vector(up, 3) ||
+                string.IsNullOrWhiteSpace(texture) || (repeat && repeatLength <= 0))
+                throw new InvalidOperationException("Invalid GPU topology draw.");
+            if ((Rule == 1 && (trailPoints < 2 || trailPoints > 4096 || Math.Floor(trailPoints) != trailPoints || maxAge <= 0 ||
+                    (ulong)capacity * (ulong)trailPoints > 2ul * 1024 * 1024)) || (Rule != 1 && trailPoints != 0) || capacity < 1 || capacity > 65536)
+                throw new InvalidOperationException("GPU topology draw exceeds its limits (capacity 1..65536, trail 2..4096 points, capacity x points <= 2Mi).");
+        }
+    }
+
+    /// <summary>
+    /// Per simulation step (after the interpreter) Trail updates the per-slot history, Build packs the strips'
+    /// points and segments with atomics and Args writes the draw arguments, copied into an indirect-arguments
+    /// buffer. Per camera: one indirect draw after the billboards. The CPU reads nothing back (except tests).
+    /// </summary>
+    internal sealed class LibraGpuTopology : IDisposable
+    {
+        static readonly int ParticlesId = Shader.PropertyToID("_Particles"), HistoryId = Shader.PropertyToID("_History"),
+            MetaId = Shader.PropertyToID("_Meta"), PointsId = Shader.PropertyToID("_Points"), SegmentsId = Shader.PropertyToID("_Segments"),
+            CountersId = Shader.PropertyToID("_Counters"), CapacityId = Shader.PropertyToID("_Capacity"), RuleId = Shader.PropertyToID("_Rule"),
+            TrailPointsId = Shader.PropertyToID("_TrailPoints"), PointCapacityId = Shader.PropertyToID("_PointCapacity"),
+            SegmentCapacityId = Shader.PropertyToID("_SegmentCapacity"), SubdivisionsId = Shader.PropertyToID("_Subdivisions"),
+            PlanesId = Shader.PropertyToID("_Planes"), UvRepeatId = Shader.PropertyToID("_UvRepeat"), ResetId = Shader.PropertyToID("_Reset"),
+            TimeId = Shader.PropertyToID("_Time"), MaxAgeId = Shader.PropertyToID("_MaxAge"), MinDistanceId = Shader.PropertyToID("_MinDistance"),
+            MaxSegmentId = Shader.PropertyToID("_MaxSegment"), TailWidthId = Shader.PropertyToID("_TailWidth"),
+            TailAlphaId = Shader.PropertyToID("_TailAlpha"), WidthScaleId = Shader.PropertyToID("_WidthScale"),
+            RepeatLengthId = Shader.PropertyToID("_RepeatLength"), TintId = Shader.PropertyToID("_Tint"), CenterId = Shader.PropertyToID("_Center"),
+            TextureId = Shader.PropertyToID("_Texture"), SimToHostId = Shader.PropertyToID("_SimToHost"),
+            ViewProjectionId = Shader.PropertyToID("_ViewProjection"), PreViewTranslationId = Shader.PropertyToID("_PreViewTranslation"),
+            CameraId = Shader.PropertyToID("_Camera"), UpId = Shader.PropertyToID("_Up"), FacingId = Shader.PropertyToID("_Facing"),
+            WidthToHostId = Shader.PropertyToID("_WidthToHost"), DstBlendId = Shader.PropertyToID("_LibraDstBlend");
+        static readonly uint[] ZeroCounters = new uint[8];
+
+        readonly LibraGpuTopologyDrawPayload draw;
+        readonly Texture texture;
+        readonly ComputeShader build;
+        readonly int trailKernel, buildKernel, argsKernel;
+        readonly Material material;
+        readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
+        GraphicsBuffer history, meta, points, segments, counters, args;
+        int capacity;
+        bool built;
+
+        internal LibraGpuTopology(LibraGpuTopologyDrawPayload draw, Texture texture)
+        {
+            this.draw = draw ?? throw new ArgumentNullException(nameof(draw));
+            this.texture = texture ? texture : Texture2D.whiteTexture;
+            var source = Resources.Load<ComputeShader>("LibraGpuTopology");
+            var shader = Shader.Find("Hidden/LiberaFx/GpuTopologyDraw");
+            if (!source || !shader || !shader.isSupported)
+                throw new InvalidOperationException("The GPU topology shaders (LibraGpuTopology, Hidden/LiberaFx/GpuTopologyDraw) are unavailable.");
+            build = UnityEngine.Object.Instantiate(source);
+            trailKernel = build.FindKernel("Trail");
+            buildKernel = build.FindKernel("Build");
+            argsKernel = build.FindKernel("Args");
+            material = new Material(shader) { name = "Libera FX GPU Topology" };
+            material.SetFloat(DstBlendId, draw.additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha);
+        }
+
+        internal uint SegmentCapacity => segments == null ? 0u : (uint)segments.count;
+
+        /// <summary>Records Trail (trail rule), Build and Args after the interpreter wrote particles this step.</summary>
+        internal void Build(ComputeBuffer particles, int particleCapacity, float time)
+        {
+            if (particles == null || particleCapacity <= 0) return;
+            var trail = draw.Rule == 1;
+            var trailPoints = trail ? (uint)draw.trailPoints : 1u;
+            var pointCapacity = Math.Max(draw.PointCapacity(particleCapacity), 2u);
+            var reset = 0;
+            if (meta == null || capacity != particleCapacity)
+            {
+                Release();
+                capacity = particleCapacity;
+                history = Structured(trail ? particleCapacity * (int)trailPoints * 3 : 1, 16);
+                meta = Structured(trail ? particleCapacity : 1, 16);
+                meta.SetData(new uint[meta.count * 4]);
+                points = Structured((int)pointCapacity * 3, 16);
+                segments = Structured((int)pointCapacity, 4);
+                counters = new GraphicsBuffer(GraphicsBuffer.Target.Structured | GraphicsBuffer.Target.CopySource, 8, 4);
+                args = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.CopyDestination, 8, 4);
+                reset = 1;
+            }
+            counters.SetData(ZeroCounters);
+            build.SetInt(CapacityId, particleCapacity);
+            build.SetInt(RuleId, (int)draw.Rule);
+            build.SetInt(TrailPointsId, (int)trailPoints);
+            build.SetInt(PointCapacityId, (int)pointCapacity);
+            build.SetInt(SegmentCapacityId, (int)pointCapacity);
+            build.SetInt(SubdivisionsId, Mathf.Clamp((int)draw.subdivisions, 1, 16));
+            build.SetInt(PlanesId, (int)draw.Planes);
+            build.SetInt(UvRepeatId, draw.repeat ? 1 : 0);
+            build.SetInt(ResetId, reset);
+            build.SetFloat(TimeId, time);
+            build.SetFloat(MaxAgeId, (float)draw.maxAge);
+            build.SetFloat(MinDistanceId, (float)draw.minDistance);
+            build.SetFloat(MaxSegmentId, (float)draw.maxSegment);
+            build.SetFloat(TailWidthId, (float)draw.tailWidth);
+            build.SetFloat(TailAlphaId, (float)draw.tailAlpha);
+            build.SetFloat(WidthScaleId, (float)draw.width);
+            build.SetFloat(RepeatLengthId, (float)draw.repeatLength);
+            build.SetVector(TintId, new Vector4((float)draw.tint[0], (float)draw.tint[1], (float)draw.tint[2], (float)draw.tint[3]));
+            build.SetVector(CenterId, new Vector4((float)draw.center[0], (float)draw.center[1], (float)draw.center[2], 0));
+            var groups = (particleCapacity + 63) / 64;
+            if (trail) Dispatch(trailKernel, particles, groups);
+            Dispatch(buildKernel, particles, groups);
+            Dispatch(argsKernel, particles, 1);
+            // Counters 4..7 are the draw arguments (vertices, 1 instance, 0, 0).
+            Graphics.CopyBuffer(counters, args);
+            built = true;
+        }
+
+        void Dispatch(int kernel, ComputeBuffer particles, int groups)
+        {
+            build.SetBuffer(kernel, ParticlesId, particles);
+            build.SetBuffer(kernel, HistoryId, history);
+            build.SetBuffer(kernel, MetaId, meta);
+            build.SetBuffer(kernel, PointsId, points);
+            build.SetBuffer(kernel, SegmentsId, segments);
+            build.SetBuffer(kernel, CountersId, counters);
+            build.Dispatch(kernel, groups, 1, 1);
+        }
+
+        /// <summary>One indirect draw for camera. simToWorld places simulation space in Unity world, as the billboards do.</summary>
+        internal void Draw(Camera camera, Matrix4x4 simToWorld, Bounds bounds, int layer)
+        {
+            if (!built || !camera) return;
+            // The generated shader takes clip space from _ViewProjection (column vectors), not Unity's built-ins.
+            var projection = GL.GetGPUProjectionMatrix(camera.projectionMatrix, camera.targetTexture != null);
+            properties.SetBuffer(PointsId, points);
+            properties.SetBuffer(SegmentsId, segments);
+            properties.SetBuffer(CountersId, counters);
+            properties.SetTexture(TextureId, texture);
+            properties.SetMatrix(SimToHostId, simToWorld);
+            properties.SetMatrix(ViewProjectionId, projection * camera.worldToCameraMatrix);
+            properties.SetVector(PreViewTranslationId, Vector4.zero);
+            var position = camera.transform.position;
+            properties.SetVector(CameraId, new Vector4(position.x, position.y, position.z, 1));
+            properties.SetVector(UpId, new Vector4((float)draw.up[0], (float)draw.up[1], (float)draw.up[2], 0));
+            properties.SetInt(FacingId, draw.cameraFacing && !draw.crossRibbon ? 1 : 0);
+            properties.SetInt(PlanesId, (int)draw.Planes);
+            properties.SetInt(SubdivisionsId, Mathf.Clamp((int)draw.subdivisions, 1, 16));
+            properties.SetInt(SegmentCapacityId, segments.count);
+            // Point widths are Size.x × Width in simulation units; like the billboards (Size × SizeScale × 2
+            // across) the ribbon is as wide as a sprite of the same particle.
+            properties.SetFloat(WidthToHostId, 2f * (float)draw.sizeScale);
+            Graphics.DrawProceduralIndirect(material, bounds, MeshTopology.Triangles, args, 16, camera, properties,
+                ShadowCastingMode.Off, false, layer);
+        }
+
+        /// <summary>Tests only: the counters and the first points the last step built.</summary>
+        internal bool ReadForTest(int maxPoints, out uint[] counterValues, out Vector4[] pointValues)
+        {
+            counterValues = new uint[8];
+            pointValues = Array.Empty<Vector4>();
+            if (!built) return false;
+            counters.GetData(counterValues);
+            var shown = Math.Min(Math.Min((int)counterValues[0], maxPoints), points.count / 3);
+            pointValues = new Vector4[shown * 3];
+            if (shown > 0) points.GetData(pointValues, 0, 0, shown * 3);
+            return true;
+        }
+
+        static GraphicsBuffer Structured(int count, int stride) => new GraphicsBuffer(GraphicsBuffer.Target.Structured, Math.Max(count, 1), stride);
+
+        void Release()
+        {
+            history?.Release(); meta?.Release(); points?.Release(); segments?.Release(); counters?.Release(); args?.Release();
+            history = meta = points = segments = counters = args = null;
+            built = false;
+        }
+
+        public void Dispose()
+        {
+            Release();
+            if (build) DestroyOwned(build);
+            if (material) DestroyOwned(material);
+        }
+
+        static void DestroyOwned(UnityEngine.Object value)
+        {
+            if (Application.isPlaying) UnityEngine.Object.Destroy(value);
+            else UnityEngine.Object.DestroyImmediate(value);
+        }
+    }
+}

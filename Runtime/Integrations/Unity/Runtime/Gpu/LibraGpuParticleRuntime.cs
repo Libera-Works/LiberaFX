@@ -490,6 +490,7 @@ namespace LiberaFx.Unity
             prevEmitterTransform = emitterTransform;
             hasPrevEmitterTransform = true;
             DispatchSimulation(state, spawnStart, spawnCount);
+            BuildTopologies(state, elapsed);
             RuntimeExecuted = true;
             billboardSubmission.Update(emitterPosition, camera);
         }
@@ -665,7 +666,9 @@ namespace LiberaFx.Unity
                 DrawSelectedFrame(camera);
                 return;
             }
-            if (!IsConfigured || spriteAnimation?.partCount == 0)
+            if (!IsConfigured) return;
+            DrawTopologies(camera, emitterPosition);
+            if (spriteAnimation?.partCount == 0)
             {
                 return;
             }
@@ -842,6 +845,7 @@ namespace LiberaFx.Unity
             running = false;
             billboardSubmission?.Dispose();
             billboardSubmission = null;
+            ReleaseTopologies();
             var previous = resources;
             resources = null; // No new consumer can acquire the retired scope.
             previous?.CloseScope();

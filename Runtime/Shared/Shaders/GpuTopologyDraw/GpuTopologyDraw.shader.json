@@ -39,7 +39,9 @@
   "profiles": {
     "raster": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LibraGpuTopologyDraw.usf" }
+        "unreal": { "path": "Shaders/Private/LibraGpuTopologyDraw.usf" },
+        "unity": { "path": "Runtime/Resources/LibraGpuTopologyDraw.shader", "shaderName": "Hidden/LiberaFx/GpuTopologyDraw" },
+        "godot": { "path": "src/Gpu/Shaders/LibraGpuTopologyDraw.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyDraw" }
       }
     }
   }

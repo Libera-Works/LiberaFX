@@ -96,7 +96,7 @@ internal static class ShaderSdkTests
             "Unreal: row-vector transform, flat integer varyings, VS/PS entries.");
         var unity = Of("unity");
         Require(unity.Contains("Shader \"Hidden/Libra/SdkRasterFixture\"", StringComparison.Ordinal) &&
-            unity.Contains("Blend SrcAlpha OneMinusSrcAlpha", StringComparison.Ordinal) &&
+            unity.Contains("Blend SrcAlpha [_LibraDstBlend]", StringComparison.Ordinal) && unity.Contains("_LibraDstBlend (", StringComparison.Ordinal) &&
             unity.Contains("#pragma vertex RibbonVS", StringComparison.Ordinal) &&
             unity.Contains("mul(_ViewProjection,float4(vertex.xyz,1.0))", StringComparison.Ordinal),
             "Unity: ShaderLab pass with state and a column-vector transform.");
