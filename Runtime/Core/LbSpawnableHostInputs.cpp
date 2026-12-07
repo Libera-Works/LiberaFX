@@ -1,0 +1,681 @@
+// SpawnableHost inputs: node parameters, time scale, signals, game and instance properties, owner and world matrices.
+#include "LbSpawnableHostInternal.h"
+#include "liberafx/host/LbPackagePreviewContract.h"
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <new>
+#include <optional>
+#include <utility>
+#include <vector>
+
+namespace liberafx {
+using namespace spawnable_host_detail;
+
+auto SpawnableHost::setNodeParameter(const std::uint8_t containerId[16],
+                                     const std::uint8_t nodeId[16],
+                                     std::uint32_t inputSlot,
+                                     std::uint32_t component,
+                                     bool isInt32,
+                                     std::int32_t intValue,
+                                     double floatValue) -> Result
+{
+  if (!nodeId)
+  {
+    return Result::InvalidArgument;
+  }
+  auto update = host::ParameterDeltaUpdate{};
+  if (containerId)
+  {
+    std::memcpy(update.containerId.data(), containerId, 16);
+  }
+  std::memcpy(update.nodeId.data(), nodeId, 16);
+  update.inputSlot = inputSlot;
+  update.component = component;
+  update.isInt32 = isInt32;
+  update.intValue = intValue;
+  update.floatValue = floatValue;
+  return setNodeParameters(&update, 1);
+}
+
+auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
+                                      std::size_t count) -> Result
+{
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired)
+  {
+    return Result::Busy;
+  }
+  if (impl_->operationActive || impl_->strictTopologyMutationBlocked())
+  {
+    return Result::Busy;
+  }
+  if (impl_->rootForced || !impl_->rootInstance)
+  {
+    return Result::NotReady;
+  }
+  if (count != 0 && !updates)
+  {
+    return Result::InvalidArgument;
+  }
+  auto operation = OwnerOperation(impl_->operationActive);
+  using TemplateState = Impl::TemplateState;
+  struct StagedOverrides final
+  {
+    TemplateState *state = nullptr;
+    std::vector<TemplateState::ParameterOverride> values;
+  };
+  struct StagedCurves final
+  {
+    TemplateState *state = nullptr;
+    spawnable_host_detail::CurveStore values;
+  };
+  struct CurveWrite final
+  {
+    StagedCurves *staged = nullptr;
+    GeneratorInstanceId instanceId = 0;
+  };
+  struct Write final
+  {
+    TemplateState *state = nullptr;
+    GeneratorInstanceId instanceId = 0;
+    ParameterHandle handle{};
+    double previous = 0;
+    bool isInt32 = false;
+    std::int32_t intValue = 0;
+    double floatValue = 0;
+  };
+  try
+  {
+    auto staged = std::vector<StagedOverrides>{};
+    auto curveStaged = std::vector<StagedCurves>{};
+    auto curveWrites = std::vector<CurveWrite>{};
+    auto writes = std::vector<Write>{};
+    for (auto index = std::size_t{}; index < count; ++index)
+    {
+      const auto &update = updates[index];
+      if (update.inputSlot > 255 || update.component > 255)
+      {
+        return Result::InvalidArgument;
+      }
+      if (!update.reset && !update.isInt32 && !std::isfinite(update.floatValue))
+      {
+        return Result::NonFinite;
+      }
+      auto *state = static_cast<TemplateState *>(nullptr);
+      if (isNonzero(update.containerId.data()))
+      {
+        for (auto &candidate : impl_->templates)
+        {
+          if (candidate->data->containerId == update.containerId)
+          {
+            state = candidate.get();
+            break;
+          }
+        }
+        if (!state)
+        {
+          return Result::NodeNotFound;
+        }
+      }
+      const auto &program = state ? state->program : impl_->parentProgram;
+      if (update.isCurve)
+      {
+        auto nodeIndex = std::uint32_t{};
+        auto result = Instance::findCurve(program, update.nodeId.data(), nodeIndex);
+        if (result != Result::Ok)
+        {
+          return result;
+        }
+        if (update.reset && !update.curveKeys.empty())
+        {
+          return Result::InvalidArgument;
+        }
+        result = Instance::validateCurveKeys(update.curveKeys.data(), update.curveKeys.size());
+        if (result != Result::Ok)
+        {
+          return result;
+        }
+        auto stagedItem = std::find_if(curveStaged.begin(), curveStaged.end(),
+            [state](const auto &item) { return item.state == state; });
+        if (stagedItem == curveStaged.end())
+        {
+          auto &original = state ? state->curveOverrides : impl_->rootCurveOverrides;
+          curveStaged.push_back({state, {}});
+          stagedItem = curveStaged.end() - 1;
+          stagedItem->values.items = original.items;
+        }
+        auto &items = stagedItem->values.items;
+        auto existing = std::find_if(items.begin(), items.end(),
+            [&](const auto &item) { return item.nodeId == update.nodeId; });
+        if (update.reset)
+        {
+          if (existing != items.end())
+          {
+            items.erase(existing);
+          }
+        }
+        else if (existing == items.end())
+        {
+          items.push_back({update.nodeId, nodeIndex, update.curveKeys});
+        }
+        else
+        {
+          existing->keys = update.curveKeys;
+        }
+        continue;
+      }
+      auto resetValue = double{};
+      auto result = update.reset
+          ? Instance::defaultParameter(program, update.nodeId.data(),
+                static_cast<std::uint8_t>(update.inputSlot),
+                static_cast<std::uint8_t>(update.component), resetValue)
+          : Instance::validateParameter(program, update.nodeId.data(),
+                static_cast<std::uint8_t>(update.inputSlot),
+                static_cast<std::uint8_t>(update.component), update.isInt32,
+                update.intValue, update.floatValue);
+      if (result != Result::Ok)
+      {
+        return result;
+      }
+      auto capture = [&](Instance &instance, Write &write) noexcept -> Result
+      {
+        auto status = instance.bindParameter(update.nodeId.data(),
+            static_cast<std::uint8_t>(update.inputSlot),
+            static_cast<std::uint8_t>(update.component), write.handle);
+        if (status != Result::Ok)
+        {
+          return status;
+        }
+        return instance.parameter(write.handle, write.previous);
+      };
+      auto write = Write{};
+      write.state = state;
+      write.isInt32 = !update.reset && update.isInt32;
+      write.intValue = update.intValue;
+      write.floatValue = update.reset ? resetValue : update.floatValue;
+      if (!state)
+      {
+        result = capture(*impl_->rootInstance, write);
+        if (result != Result::Ok)
+        {
+          return result;
+        }
+        writes.push_back(write);
+        continue;
+      }
+      auto stagedItem = std::find_if(staged.begin(), staged.end(),
+          [state](const auto &item) { return item.state == state; });
+      if (stagedItem == staged.end())
+      {
+        staged.push_back({state, state->parameterOverrides});
+        stagedItem = staged.end() - 1;
+      }
+      auto overrideValue = TemplateState::ParameterOverride{};
+      overrideValue.nodeId = update.nodeId;
+      overrideValue.inputSlot = update.inputSlot;
+      overrideValue.component = update.component;
+      overrideValue.isInt32 = update.isInt32;
+      overrideValue.intValue = update.intValue;
+      overrideValue.floatValue = update.floatValue;
+      auto existing = std::find_if(stagedItem->values.begin(), stagedItem->values.end(),
+          [&](const auto &item)
+          {
+            return item.nodeId == overrideValue.nodeId && item.inputSlot == overrideValue.inputSlot &&
+                item.component == overrideValue.component;
+          });
+      if (update.reset)
+      {
+        if (existing != stagedItem->values.end())
+        {
+          stagedItem->values.erase(existing);
+        }
+      }
+      else if (existing == stagedItem->values.end())
+      {
+        stagedItem->values.push_back(overrideValue);
+      }
+      else
+      {
+        *existing = overrideValue;
+      }
+      for (const auto &child : state->instances)
+      {
+        write.instanceId = child.id;
+        struct CaptureContext final
+        {
+          decltype(capture) *function;
+          Write *write;
+        } context{&capture, &write};
+        result = state->pool->withInstance(child.id,
+            [](void *context, Instance &instance) noexcept -> Result
+            {
+              auto *captureContext = static_cast<CaptureContext *>(context);
+              return (*captureContext->function)(instance, *captureContext->write);
+            }, &context);
+        if (result != Result::Ok)
+        {
+          return result;
+        }
+        writes.push_back(write);
+      }
+    }
+    for (auto &item : curveStaged)
+    {
+      item.values.rebuildViews();
+      if (!item.state)
+      {
+        curveWrites.push_back({&item, 0});
+      }
+      else
+      {
+        for (const auto &child : item.state->instances)
+        {
+          curveWrites.push_back({&item, child.id});
+        }
+      }
+    }
+    auto applyCurve = [&](const CurveWrite &write, bool rollback) noexcept -> Result
+    {
+      auto &item = *write.staged;
+      auto &store = rollback ? (item.state ? item.state->curveOverrides : impl_->rootCurveOverrides)
+                             : item.values;
+      auto update = [&](Instance &instance) noexcept -> Result
+      {
+        return instance.setCurveOverrides(store.views.data(), store.views.size());
+      };
+      if (!item.state)
+      {
+        return update(*impl_->rootInstance);
+      }
+      return item.state->pool->withInstance(write.instanceId,
+          [](void *context, Instance &instance) noexcept -> Result
+          {
+            return (*static_cast<decltype(update) *>(context))(instance);
+          }, &update);
+    };
+    auto apply = [&](const Write &write, bool rollback) noexcept -> Result
+    {
+      auto applyInstance = [&](Instance &instance) noexcept -> Result
+      {
+        if (rollback)
+        {
+          return instance.setParameter(write.handle, write.previous);
+        }
+        return write.isInt32 ? instance.setParameterInt32(write.handle, write.intValue)
+                             : instance.setParameter(write.handle, write.floatValue);
+      };
+      if (!write.state)
+      {
+        return applyInstance(*impl_->rootInstance);
+      }
+      return write.state->pool->withInstance(write.instanceId,
+          [](void *context, Instance &instance) noexcept -> Result
+          {
+            return (*static_cast<decltype(applyInstance) *>(context))(instance);
+          }, &applyInstance);
+    };
+    for (auto index = std::size_t{}; index < writes.size(); ++index)
+    {
+      auto result = apply(writes[index], false);
+      if (result != Result::Ok)
+      {
+        while (index != 0)
+        {
+          --index;
+          (void)apply(writes[index], true);
+        }
+        return result;
+      }
+    }
+    for (auto index = std::size_t{}; index < curveWrites.size(); ++index)
+    {
+      auto result = applyCurve(curveWrites[index], false);
+      if (result != Result::Ok)
+      {
+        while (index != 0)
+        {
+          --index;
+          (void)applyCurve(curveWrites[index], true);
+        }
+        for (auto previous = writes.size(); previous != 0;)
+        {
+          --previous;
+          (void)apply(writes[previous], true);
+        }
+        return result;
+      }
+    }
+    for (auto &item : staged)
+    {
+      item.state->parameterOverrides.swap(item.values);
+    }
+    for (auto &item : curveStaged)
+    {
+      auto &store = item.state ? item.state->curveOverrides : impl_->rootCurveOverrides;
+      store.items.swap(item.values.items);
+      store.views.swap(item.values.views);
+    }
+    return Result::Ok;
+  }
+  catch (const std::bad_alloc &)
+  {
+    return Result::InsufficientWork;
+  }
+}
+
+auto SpawnableHost::setTimeScale(double ratio) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (impl_->operationActive || impl_->strictTopologyMutationBlocked()) {
+    return Result::Busy;
+  }
+  if (!std::isfinite(ratio) || ratio < 0 || ratio > 1000000) return Result::InvalidArgument;
+  impl_->timeScale = ratio;
+  return Result::Ok;
+}
+auto SpawnableHost::timeSnapshot() const noexcept -> EffectTimeSnapshot {
+  return {impl_->realElapsed, impl_->rootAge, impl_->realFrameDelta, impl_->frameDelta, impl_->timeScale};
+}
+
+auto SpawnableHost::dispatchSignal(const std::uint8_t nodeId[16]) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  return dispatchSignalImpl(nodeId);
+}
+
+auto SpawnableHost::dispatchSignalImpl(const std::uint8_t nodeId[16]) -> Result {
+  auto &host = *impl_;
+  if (host.operationActive) {
+    return Result::Busy;
+  }
+  if (host.topologyCaptureBlocksExecution()) {
+    return Result::Busy;
+  }
+  auto operation = OwnerOperation(host.operationActive);
+  host.invalidateTopologyEpoch();
+  if (!nodeId || !isNonzero(nodeId)) {
+    return Result::InvalidArgument;
+  }
+  if (!host.started || host.rootEnding || host.rootFinished ||
+      host.rootStopped) {
+    return Result::NotReady;
+  }
+  if (host.failure != Result::Ok) {
+    return host.failure;
+  }
+  auto result =
+      host.rootInstance->setTimeContext(host.rootAge, host.frameDelta, host.realTimeAt(host.rootAge),
+          host.realTimeAt(host.rootAge), host.realFrameDelta);
+  if (result == Result::Ok) {
+    result = host.lifecycle->validateSignalTime(host.rootAge);
+  }
+  if (result == Result::Ok) {
+    result = host.rootInstance->dispatchSignal(nodeId, host.rootAge,
+                                               host.options.instructionBudget);
+  }
+  if (result == Result::Ok) {
+    result = host.pump(host.rootAge);
+  }
+  if (result == Result::Ok) {
+    result = host.dispatchScheduled(host.rootAge);
+  }
+  if (result == Result::Ok) {
+    result = host.beginAutoEnd(host.rootAge);
+  }
+  if (result == Result::Ok) {
+    result = host.notifyOwnerDestroy(host.rootAge);
+  }
+  if (result == Result::Ok) {
+    result = host.finishIfQuiescent();
+  }
+  if (result != Result::Ok) {
+    host.failure = result;
+  }
+  return result;
+}
+
+auto SpawnableHost::fireGameSignal(const char *name) -> Result {
+  auto &host = *impl_;
+  auto reservation = Impl::DirectReservation{host.executionReservation, host.options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (host.operationActive) {
+    return Result::Busy;
+  }
+  if (host.topologyCaptureBlocksExecution()) {
+    return Result::Busy;
+  }
+  auto operation = OwnerOperation(host.operationActive);
+  host.invalidateTopologyEpoch();
+  if (!host.gameIo) {
+    return Result::NotReady;
+  }
+  if (!host.started || host.rootEnding || host.rootFinished ||
+      host.rootStopped) {
+    return Result::NotReady;
+  }
+  if (host.failure != Result::Ok) {
+    return host.failure;
+  }
+  auto result =
+      host.rootInstance->setTimeContext(host.rootAge, host.frameDelta);
+  if (result == Result::Ok) {
+    result = host.lifecycle->validateSignalTime(host.rootAge);
+  }
+  if (result == Result::Ok) {
+    result = host.gameIo->fireSignal(name, host.rootAge,
+                                     host.options.instructionBudget);
+  }
+  if (result == Result::Ok) {
+    result = host.pump(host.rootAge);
+  }
+  if (result == Result::Ok) {
+    result = host.dispatchScheduled(host.rootAge);
+  }
+  if (result == Result::Ok) {
+    result = host.beginAutoEnd(host.rootAge);
+  }
+  if (result == Result::Ok) {
+    result = host.notifyOwnerDestroy(host.rootAge);
+  }
+  if (result == Result::Ok) {
+    result = host.finishIfQuiescent();
+  }
+  if (result != Result::Ok) {
+    host.failure = result;
+  }
+  return result;
+}
+
+auto SpawnableHost::setGameProperty(const char *name, const double *values,
+                                    std::size_t width) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  return setGamePropertyImpl(name, values, width);
+}
+
+auto SpawnableHost::setGamePropertyImpl(const char *name, const double *values,
+                                        std::size_t width) -> Result {
+  if (impl_->strictTopologyMutationBlocked()) {
+    return Result::Busy;
+  }
+  if (impl_->rootForced) return Result::NotReady;
+  return impl_->gameIo ? impl_->gameIo->setProperty(name, values, width)
+                       : Result::NotReady;
+}
+
+auto SpawnableHost::setInstanceProperty(const SpawnableDebugTarget &target,
+                                        const char *name, const double *values,
+                                        std::size_t width) -> Result {
+  auto &host = *impl_;
+  auto reservation = Impl::DirectReservation{host.executionReservation, host.options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (host.operationActive || host.strictTopologyMutationBlocked()) {
+    return Result::Busy;
+  }
+  if (!target.hostGeneration || target.hostGeneration != host.debugGeneration ||
+      !validScope(target.scope) ||
+      target.scope.kind != SpawnableScopeKind::Instance) {
+    return Result::InvalidHandle;
+  }
+  auto state = host.findTemplate(target.scope.containerId);
+  if (!state || !host.findInstance(*state, target.scope.instanceId)) {
+    return Result::InvalidHandle;
+  }
+  auto port = ProgramGameIoPort{};
+  if (!host.findPort(*state, name, NamedIoKind::InputProperty, port)) {
+    return Result::NodeNotFound;
+  }
+  if (!values || width != port.width) {
+    return Result::InvalidValueType;
+  }
+  auto captures = std::array<GeneratorCapture, 16>{};
+  for (auto lane = std::size_t{}; lane < width; ++lane) {
+    auto row = width == 16 ? lane / 4 : 0;
+    const auto *id = row ? port.additionalNodeIds[row - 1] : port.nodeId;
+    std::memcpy(captures[lane].nodeId, id, 16);
+    captures[lane].component =
+        static_cast<std::uint8_t>(width == 16 ? lane % 4 : lane);
+    captures[lane].value = values[lane];
+  }
+  return state->pool->setLive(target.scope.instanceId, captures.data(), width);
+}
+
+auto SpawnableHost::instanceProperty(const SpawnableDebugTarget &target,
+                                     const char *name, double values[16],
+                                     std::uint8_t &width) -> Result {
+  const auto outputStatus = impl_->topologyOutputStatus();
+  if (outputStatus != Result::Ok) {
+    return outputStatus;
+  }
+  if (impl_->operationActive) {
+    return Result::Busy;
+  }
+  if (!values) {
+    return Result::InvalidArgument;
+  }
+  if (!target.hostGeneration ||
+      target.hostGeneration != impl_->debugGeneration ||
+      !validScope(target.scope) ||
+      target.scope.kind != SpawnableScopeKind::Instance) {
+    return Result::InvalidHandle;
+  }
+  auto state = impl_->findTemplate(target.scope.containerId);
+  if (!state || !impl_->findInstance(*state, target.scope.instanceId)) {
+    return Result::InvalidHandle;
+  }
+  auto port = ProgramGameIoPort{};
+  if (!impl_->findPort(*state, name, NamedIoKind::OutputProperty, port) &&
+      !impl_->findPort(*state, name, NamedIoKind::InputProperty, port)) {
+    return Result::NodeNotFound;
+  }
+  auto resultValues = std::array<double, 16>{};
+  auto rows = port.width == 16 ? 4u : 1u;
+  for (auto row = 0u; row < rows; ++row) {
+    auto rowWidth = std::uint8_t{};
+    const auto *id = row ? port.additionalNodeIds[row - 1] : port.nodeId;
+    auto result = state->pool->value(target.scope.instanceId, id,
+                                     resultValues.data() + row * 4, rowWidth);
+    if (result != Result::Ok) {
+      return result;
+    }
+    if (rowWidth != (port.width == 16 ? 4 : port.width)) {
+      return Result::InvalidValueType;
+    }
+  }
+  std::copy_n(resultValues.data(), port.width, values);
+  width = port.width;
+  return Result::Ok;
+}
+
+auto SpawnableHost::fireInstanceSignal(const SpawnableDebugTarget &target,
+                                       const char *name) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (impl_->operationActive || impl_->strictTopologyMutationBlocked()) {
+    return Result::Busy;
+  }
+  if (!target.hostGeneration ||
+      target.hostGeneration != impl_->debugGeneration ||
+      !validScope(target.scope) ||
+      target.scope.kind != SpawnableScopeKind::Instance) {
+    return Result::InvalidHandle;
+  }
+  auto state = impl_->findTemplate(target.scope.containerId);
+  if (!state || !impl_->findInstance(*state, target.scope.instanceId)) {
+    return Result::InvalidHandle;
+  }
+  auto port = ProgramGameIoPort{};
+  if (!impl_->findPort(*state, name, NamedIoKind::InputSignal, port)) {
+    return Result::NodeNotFound;
+  }
+  return notifyEndRequestImpl(target.scope, port.nodeId);
+}
+
+auto SpawnableHost::instancePortName(const std::uint8_t containerId[16],
+                                     std::size_t index,
+                                     const char *&name) const noexcept
+    -> Result {
+  if (!containerId) {
+    return Result::InvalidArgument;
+  }
+  auto state = impl_->findTemplate(containerId);
+  if (!state) {
+    return Result::InvalidHandle;
+  }
+  auto port = ProgramGameIoPort{};
+  if (!state->program.gameIoPort(index, port)) {
+    return Result::InvalidArgument;
+  }
+  name = port.name;
+  return Result::Ok;
+}
+
+auto SpawnableHost::setOwnerMatrix(const double *values, std::size_t width)
+    -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (impl_->strictTopologyMutationBlocked()) {
+    return Result::Busy;
+  }
+  auto converted = std::array<double, 16>{};
+  const auto result = convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Transform, false, values, width, converted.data());
+  if (result != Result::Ok) return result;
+  if (impl_->rootForced) return Result::NotReady;
+  return impl_->gameIo ? impl_->gameIo->setOwnerMatrix(converted.data(), width) : Result::NotReady;
+}
+
+auto SpawnableHost::setWorldMatrix(const double *values, std::size_t width) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (!values || width != 16) return Result::InvalidArgument;
+  auto converted = std::array<double, 16>{};
+  const auto result = convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Transform, false, values, width, converted.data());
+  if (result != Result::Ok) return result;
+  for (const auto value : converted) {
+    if (!std::isfinite(value)) return Result::InvalidArgument;
+  }
+  impl_->worldMatrix = converted;
+  return Result::Ok;
+}
+
+} // namespace liberafx

@@ -7,6 +7,7 @@ add_library(liberafx_runtime STATIC
     Core/LbVfxInstance.cpp
     Core/LbVfxInstanceSignals.cpp
     Core/LbVfxInstanceEvaluation.cpp
+    Core/LbVfxInstanceParameters.cpp
     Core/LbLivePreview.cpp
     Core/LbBuiltinNodes.cpp
     Core/LbBuiltinMathNodes.cpp
@@ -29,14 +30,18 @@ add_library(liberafx_runtime STATIC
     Core/LbSpawnablePackage.cpp
     Core/LbSpawnableHost.cpp
     Core/LbSpawnableHostExecution.cpp
+    Core/LbSpawnableHostInitialize.cpp
     Core/LbSpawnableHostScheduling.cpp
     Core/LbSpawnableHostApi.cpp
+    Core/LbSpawnableHostAdvance.cpp
+    Core/LbSpawnableHostInputs.cpp
     Core/LbSpawnableHostPool.cpp
     Core/LbEffectWorld.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbPreparedPlayback.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbParticleSprite.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbRibbonProfile.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbTopology.cpp)
+target_sources(liberafx_runtime PRIVATE Core/LbTopologyNeighbors.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbTopologyPaths.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbTopologyComponents.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbTopologySequential.cpp)

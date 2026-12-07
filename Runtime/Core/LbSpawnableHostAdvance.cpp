@@ -1,0 +1,472 @@
+// SpawnableHost frame advance (boundaries, frames, strict driver) and host quality.
+#include "LbSpawnableHostInternal.h"
+#include "liberafx/host/LbPackagePreviewContract.h"
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <new>
+#include <optional>
+#include <utility>
+#include <vector>
+
+namespace liberafx {
+using namespace spawnable_host_detail;
+
+// This cursor tracks phases that returned Ok, but an individual phase may
+// have partial effects on failure or recurse into finishIfQuiescent. It is
+// not a suspension point or permission to replay a non-Ok phase.
+auto SpawnableHost::Impl::advanceFrameBoundary(
+    double at, AdvanceBoundaryPhase &phase) -> Result {
+  while (phase != AdvanceBoundaryPhase::Done) {
+    auto result = Result::Ok;
+    auto next = AdvanceBoundaryPhase::Done;
+    switch (phase) {
+    case AdvanceBoundaryPhase::Evaluate:
+      result = evaluateFrame(at);
+      next = AdvanceBoundaryPhase::Dispatch;
+      break;
+    case AdvanceBoundaryPhase::Dispatch:
+      result = dispatchScheduled(at);
+      next = AdvanceBoundaryPhase::Pump;
+      break;
+    case AdvanceBoundaryPhase::Pump:
+      result = pump(at);
+      next = AdvanceBoundaryPhase::AutoEnd;
+      break;
+    case AdvanceBoundaryPhase::AutoEnd: {
+      if (topologyContinuation) {
+        auto began = false;
+        result = tryBeginAutoEnd(at, began);
+        next = began ? AdvanceBoundaryPhase::AutoEndFinish : AdvanceBoundaryPhase::Notify;
+      } else {
+        result = beginAutoEnd(at);
+        next = AdvanceBoundaryPhase::Notify;
+      }
+      break;
+    }
+    case AdvanceBoundaryPhase::AutoEndFinish:
+      result = finishIfQuiescent();
+      next = AdvanceBoundaryPhase::Notify;
+      break;
+    case AdvanceBoundaryPhase::Notify:
+      result = notifyOwnerDestroy(at);
+      next = AdvanceBoundaryPhase::Finish;
+      break;
+    case AdvanceBoundaryPhase::Finish:
+      result = finishIfQuiescent();
+      next = AdvanceBoundaryPhase::Done;
+      break;
+    default:
+      return Result::InvalidArgument;
+    }
+    if (result != Result::Ok) {
+      return result;
+    }
+    phase = next;
+  }
+  return Result::Ok;
+}
+
+// Runs only the post-start frame loop. The enclosing advance still owns the
+// operation guard, clock initialization, error handling and completion.
+auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
+  auto &host = *this;
+  if (!host.topologyContinuation) {
+    auto result = Result::Ok;
+    for (auto round = 0u; !host.rootFinished && round < 128; ++round) {
+      auto nextDue = std::numeric_limits<double>::infinity();
+      result = host.nextScheduledTime(nextDue);
+      if (result != Result::Ok) {
+        break;
+      }
+      auto childExpiry = std::numeric_limits<double>::infinity();
+      for (const auto &state : host.templates) {
+        for (const auto &instance : state->instances) {
+          if (!std::isfinite(instance.life)) {
+            continue;
+          }
+          const auto expiry = instance.start + instance.life;
+          if (expiry > host.rootAge && expiry <= at) {
+            childExpiry = std::min(childExpiry, expiry);
+          }
+        }
+      }
+      const auto next = std::min(at, std::min(nextDue, childExpiry));
+      if (next <= host.rootAge) {
+        break;
+      }
+      auto phase = AdvanceBoundaryPhase::Evaluate;
+      result = host.advanceFrameBoundary(next, phase);
+      if (result != Result::Ok || next >= at) {
+        break;
+      }
+      if (round == 127) {
+        result = Result::InstructionBudgetExceeded;
+      }
+    }
+    return result;
+  }
+  auto &cursor = host.topologyContinuation->scheduler().advance;
+  cursor = {};
+  cursor.target = at;
+  auto result = Result::Ok;
+  using Phase = AdvanceFramesCursor::Phase;
+  while (cursor.phase != Phase::Done) {
+    switch (cursor.phase) {
+    case Phase::FindNext: {
+      if (host.rootFinished) {
+        cursor.phase = Phase::Done;
+        break;
+      }
+      auto nextDue = std::numeric_limits<double>::infinity();
+      result = host.nextScheduledTime(nextDue);
+      if (result != Result::Ok) {
+        return result;
+      }
+      auto childExpiry = std::numeric_limits<double>::infinity();
+      for (const auto &state : host.templates) {
+        for (const auto &instance : state->instances) {
+          if (!std::isfinite(instance.life)) {
+            continue;
+          }
+          const auto expiry = instance.start + instance.life;
+          if (expiry > host.rootAge && expiry <= cursor.target) {
+            childExpiry = std::min(childExpiry, expiry);
+          }
+        }
+      }
+      cursor.next = std::min(cursor.target, std::min(nextDue, childExpiry));
+      if (cursor.next <= host.rootAge) {
+        cursor.phase = Phase::Done;
+        break;
+      }
+      cursor.boundary = AdvanceBoundaryPhase::Evaluate;
+      cursor.phase = Phase::RunBoundary;
+      break;
+    }
+    case Phase::RunBoundary:
+      result = host.advanceFrameBoundary(cursor.next, cursor.boundary);
+      if (result != Result::Ok) {
+        return result;
+      }
+      cursor.phase = Phase::Complete;
+      break;
+    case Phase::Complete:
+      if (cursor.next >= cursor.target) {
+        cursor.phase = Phase::Done;
+        break;
+      }
+      if (cursor.round == 127) {
+        return Result::InstructionBudgetExceeded;
+      }
+      ++cursor.round;
+      cursor.phase = Phase::FindNext;
+      break;
+    default:
+      return Result::InvalidArgument;
+    }
+  }
+  return Result::Ok;
+}
+
+// Strict mode executes the same ordered operations as advance(), but keeps
+// the parent position in host-owned storage. This synchronous driver does not
+// yet suspend: only a complete phase returning Ok can move to the next one.
+auto SpawnableHost::Impl::advanceStrictDriver() -> Result {
+  auto &state = topologyContinuation->scheduler();
+  const auto at = state.clock.targetEffectTime;
+  const auto delta = state.clock.effectDelta;
+  while (state.parent != AdvanceParentPhase::Done) {
+    auto result = Result::Ok;
+    auto next = AdvanceParentPhase::Done;
+    switch (state.parent) {
+    case AdvanceParentPhase::PendingPump:
+      result = pump(rootAge);
+      next = AdvanceParentPhase::PendingDispatch;
+      break;
+    case AdvanceParentPhase::PendingDispatch:
+      result = dispatchScheduled(rootAge);
+      next = AdvanceParentPhase::PendingPumpAgain;
+      break;
+    case AdvanceParentPhase::PendingPumpAgain:
+      result = pump(rootAge);
+      next = AdvanceParentPhase::PendingAutoEnd;
+      break;
+    case AdvanceParentPhase::PendingAutoEnd: {
+      auto began = false;
+      result = tryBeginAutoEnd(rootAge, began);
+      next = began ? AdvanceParentPhase::PendingAutoEndFinish : AdvanceParentPhase::PendingNotify;
+      break;
+    }
+    case AdvanceParentPhase::PendingAutoEndFinish:
+      result = finishIfQuiescent();
+      next = AdvanceParentPhase::PendingNotify;
+      break;
+    case AdvanceParentPhase::PendingNotify:
+      result = notifyOwnerDestroy(rootAge);
+      next = AdvanceParentPhase::PendingFinish;
+      break;
+    case AdvanceParentPhase::PendingFinish:
+      result = finishIfQuiescent();
+      next = AdvanceParentPhase::StartRoot;
+      break;
+    case AdvanceParentPhase::StartRoot:
+      result = startRoot(delta);
+      next = AdvanceParentPhase::RefreshTime;
+      break;
+    case AdvanceParentPhase::RefreshTime:
+      if (!rootFinished && at == rootAge && realElapsed != state.clock.previousRealElapsed) {
+        result = rootInstance->setTimeContext(at, delta, realTimeAt(at), realTimeAt(at), realFrameDelta);
+        if (result == Result::Ok) {
+          result = rootInstance->refreshTimeContext();
+        }
+        if (result != Result::Ok) {
+          return result;
+        }
+        struct RealRefresh { double effect, delta, real, age, realDelta; };
+        for (auto &templateState : templates) {
+          for (auto &instance : templateState->instances) {
+            if (instance.retiring) {
+              continue;
+            }
+            auto context = RealRefresh{at, delta, realElapsed,
+                std::max(0.0, realElapsed - instance.realStart), realFrameDelta};
+            result = templateState->pool->withInstance(
+                instance.id, [](void *pointer, Instance &value) noexcept -> Result {
+                  const auto &clock = *static_cast<RealRefresh *>(pointer);
+                  const auto status = value.setTimeContext(
+                      clock.effect, clock.delta, clock.real, clock.age, clock.realDelta);
+                  return status == Result::Ok ? value.refreshTimeContext() : status;
+                }, &context);
+            if (result != Result::Ok) {
+              return result;
+            }
+          }
+        }
+      }
+      next = AdvanceParentPhase::Frames;
+      break;
+    case AdvanceParentPhase::Frames:
+      result = advanceFrames(at);
+      if (result == Result::Ok) {
+        time = at;
+      }
+      next = AdvanceParentPhase::Done;
+      break;
+    default:
+      return Result::InvalidArgument;
+    }
+    if (result != Result::Ok) {
+      if (state.parent == AdvanceParentPhase::StartRoot ||
+          state.parent == AdvanceParentPhase::Frames) {
+        if (result == Result::QueueRejected) {
+          pendingPump = true;
+        } else {
+          failure = result;
+        }
+      } else if (result != Result::QueueRejected) {
+        failure = result;
+      }
+      return result;
+    }
+    state.parent = next;
+  }
+  return Result::Ok;
+}
+
+auto SpawnableHost::advance(double at, double delta) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  return advanceImpl(at, delta, false);
+}
+
+auto SpawnableHost::advanceForEffectWorld(double at, double delta) -> Result {
+  return advanceImpl(at, delta, true);
+}
+
+auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Result {
+  auto &host = *impl_;
+  const auto reservation = host.executionReservation.load(std::memory_order_acquire);
+  const auto expected = effectWorld ? Impl::ExecutionReservation::EffectWorld : Impl::ExecutionReservation::DirectAdvance;
+  if (reservation != expected) {
+    return Result::Busy;
+  }
+  if (host.operationActive) {
+    return Result::Busy;
+  }
+  if (host.topologyCaptureBlocksExecution()) {
+    return Result::Busy;
+  }
+  auto operation = OwnerOperation(host.operationActive);
+  // World Field (#82): advanced on its own, a host is a world of one, so
+  // Fields that include this effect (Exclude this effect off) still work,
+  // e.g. in the editor preview. EffectWorld binds the shared frame instead.
+  struct SelfFields final {
+    SpawnableHost *owner = nullptr;
+    ~SelfFields() { if (owner) owner->bindWorldFields(nullptr); }
+  } selfFields;
+  if (!effectWorld && usesWorldFields()) {
+    try {
+      if (!host.selfFieldFrame) host.selfFieldFrame = std::make_unique<world_field::Frame>();
+      host.selfFieldFrame->clear();
+      captureWorldFields(*host.selfFieldFrame);
+      selfFields.owner = this;
+      bindWorldFields(host.selfFieldFrame.get());
+    } catch (const std::bad_alloc &) {
+      return Result::InsufficientWork;
+    }
+  }
+  host.invalidateTopologyEpoch();
+  auto localClock = topology::detail::CpuTopologyContinuation::SchedulerClock{};
+  auto &clock = host.topologyContinuation ? host.topologyContinuation->scheduler().clock : localClock;
+  clock.previousRealElapsed = host.realElapsed;
+  clock.requestedRealTime = at;
+  clock.requestedRealDelta = delta;
+  clock.timeScale = host.timeScale;
+  clock.initialRootAge = host.rootAge;
+  if (!std::isfinite(at) || at < clock.previousRealElapsed || !std::isfinite(delta) || delta < 0) return Result::InvalidArgument;
+  const auto realAt = clock.requestedRealTime;
+  const auto scaledAt = host.effectElapsed + (realAt - clock.previousRealElapsed) * clock.timeScale;
+  const auto scaledDelta = clock.requestedRealDelta * clock.timeScale;
+  if (!std::isfinite(scaledAt) || !std::isfinite(scaledDelta)) return Result::NonFinite;
+  clock.targetEffectTime = scaledAt;
+  clock.effectDelta = scaledDelta;
+  at = scaledAt;
+  if (!std::isfinite(at) || at < 0 || (host.time >= 0 && at < host.time) ||
+      at < host.rootAge || !std::isfinite(delta) || delta < 0) {
+    return Result::InvalidArgument;
+  }
+  if (host.rootForced) {
+    return Result::NotReady;
+  }
+  if (host.failure != Result::Ok) {
+    return host.failure;
+  }
+  if (host.rootStopped) {
+    return Result::NotReady;
+  }
+  try {
+    host.realElapsed = realAt;
+    host.effectElapsed = scaledAt;
+    host.realFrameDelta = clock.requestedRealDelta;
+    delta = clock.effectDelta;
+    host.frameDelta = delta;
+    if (host.topologyContinuation) {
+      host.topologyContinuation->scheduler().parent = host.pendingPump
+          ? topology::detail::CpuTopologyContinuation::AdvanceParentPhase::PendingPump
+          : topology::detail::CpuTopologyContinuation::AdvanceParentPhase::StartRoot;
+      return host.advanceStrictDriver();
+    }
+    auto result = Result::Ok;
+    if (host.pendingPump) {
+      result = host.pump(host.rootAge);
+      if (result == Result::Ok) {
+        result = host.dispatchScheduled(host.rootAge);
+      }
+      if (result == Result::Ok) {
+        result = host.pump(host.rootAge);
+      }
+      if (result == Result::Ok) {
+        result = host.beginAutoEnd(host.rootAge);
+      }
+      if (result == Result::Ok) {
+        result = host.notifyOwnerDestroy(host.rootAge);
+      }
+      if (result == Result::Ok) {
+        result = host.finishIfQuiescent();
+      }
+      if (result != Result::Ok) {
+        if (result != Result::QueueRejected) {
+          host.failure = result;
+        }
+        return result;
+      }
+    }
+    result = host.startRoot(delta);
+    if (result != Result::Ok) {
+      if (result == Result::QueueRejected) {
+        host.pendingPump = true;
+      } else {
+        host.failure = result;
+      }
+      return result;
+    }
+    if (!host.rootFinished && at == host.rootAge && host.realElapsed != clock.previousRealElapsed) {
+      result = host.rootInstance->setTimeContext(at, delta, host.realTimeAt(at), host.realTimeAt(at), host.realFrameDelta);
+      if (result == Result::Ok) result = host.rootInstance->refreshTimeContext();
+      if (result != Result::Ok) return result;
+      struct RealRefresh { double effect, delta, real, age, realDelta; };
+      for (auto& state : host.templates) for (auto& instance : state->instances) {
+        if (instance.retiring) continue;
+        auto context = RealRefresh{at, delta, host.realElapsed, std::max(0.0, host.realElapsed - instance.realStart), host.realFrameDelta};
+        result = state->pool->withInstance(instance.id, [](void* pointer, Instance& value) noexcept -> Result {
+          const auto& clock = *static_cast<RealRefresh*>(pointer);
+          const auto status = value.setTimeContext(clock.effect, clock.delta, clock.real, clock.age, clock.realDelta);
+          return status == Result::Ok ? value.refreshTimeContext() : status;
+        }, &context);
+        if (result != Result::Ok) return result;
+      }
+    }
+    result = host.advanceFrames(at);
+    if (result == Result::Ok) {
+      host.time = at;
+    } else if (result == Result::QueueRejected) {
+      host.pendingPump = true;
+    } else {
+      host.failure = result;
+    }
+    return result;
+  } catch (const std::bad_alloc &) {
+    host.failure = Result::InsufficientWork;
+    return host.failure;
+  }
+}
+
+auto SpawnableHost::setHostQuality(const HostQualitySnapshot &snapshot)
+    -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  return setHostQualityImpl(snapshot);
+}
+
+auto SpawnableHost::setHostQualityImpl(const HostQualitySnapshot &snapshot)
+    -> Result {
+  if (impl_->operationActive || impl_->strictTopologyMutationBlocked()) {
+    return Result::Busy;
+  }
+  if (impl_->rootForced || !impl_->rootInstance) {
+    return Result::NotReady;
+  }
+  if (static_cast<unsigned>(snapshot.availability) >
+          static_cast<unsigned>(HostQualityAvailability::Unsupported) ||
+      (snapshot.availability == HostQualityAvailability::Known &&
+       (static_cast<unsigned>(snapshot.tier) >
+            static_cast<unsigned>(HostQualityTier::Cinematic) ||
+        static_cast<unsigned>(snapshot.source) >
+            static_cast<unsigned>(HostQualitySource::PlatformPolicy)))) {
+    return Result::InvalidValueType;
+  }
+  auto result = impl_->rootInstance->setHostQuality(snapshot);
+  if (result != Result::Ok) {
+    return result;
+  }
+  for (auto &state : impl_->templates) {
+    for (const auto &instance : state->instances) {
+      result = state->pool->setHostQuality(instance.id, snapshot);
+      if (result != Result::Ok) {
+        return result;
+      }
+    }
+  }
+  impl_->quality = snapshot;
+  return Result::Ok;
+}
+
+} // namespace liberafx
