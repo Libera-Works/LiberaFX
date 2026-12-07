@@ -167,6 +167,8 @@ void LibraEffectPlayer::_bind_methods()
         &LibraEffectPlayer::_test_selected_gpu_spatial);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_gpu_particles", "emitter"),
         &LibraEffectPlayer::_test_read_gpu_particles);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_read_gpu_topology", "emitter", "topology"),
+        &LibraEffectPlayer::_test_read_gpu_topology);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_cpu_particles", "system_id"),
         &LibraEffectPlayer::_test_read_cpu_particles);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_fluid_fields"),

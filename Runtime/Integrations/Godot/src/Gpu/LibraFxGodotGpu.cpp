@@ -219,6 +219,15 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                     return fail(error, "Could not create GPU particle stand-in buffers", Result::NotReady);
                 }
             }
+            const auto hasTopologies = [](const std::vector<EmitterConfig>& configs) {
+                return std::any_of(configs.begin(), configs.end(), [](const auto& config) { return !config.topologyDraws.empty(); });
+            };
+            if (std::any_of(impl->emitters.begin(), impl->emitters.end(), [](const auto& emitter) { return !emitter.topologyDraws.empty(); }) ||
+                std::any_of(impl->templates.begin(), impl->templates.end(), [&](const auto& definition) { return hasTopologies(definition.emitters); }))
+            {
+                result = impl->topologyPipelines.create(*impl->device, error);
+                if (result != Result::Ok) return result;
+            }
             if (impl->parameters.resize(pushConstantBytes) != godot::OK) {
                 return fail(error, "Could not allocate LGPK dispatch uniforms", Result::InsufficientWork);
             }
@@ -240,6 +249,10 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 if (result == Result::Ok) {
                     result = setupEmitter(*impl->device, impl->shader, impl->publishShader, impl->publishPipeline,
                         impl->fieldSampler, impl->emptyField, impl->renderShader, impl->standIns, emitter, error);
+                }
+                if (result == Result::Ok) {
+                    result = setupTopologies(*impl->device, impl->topologyPipelines, emitter.particles, emitter.capacity,
+                        emitter.topologyDraws, emitter.topologies, error);
                 }
                 if (result != Result::Ok) {
                     return result;
@@ -373,6 +386,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         }
         resourceOwner.visualId = node->get_instance_id();
         root.add_child(node);
+        attachTopologies(root, emitter.hasMatrix, emitter.topologyDraws, resourceOwner.topologies);
         return Result::Ok;
 }
 
@@ -473,8 +487,10 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 }
                 emitter.seed ^= static_cast<std::uint32_t>(event.seed ^ (event.seed >> 32));
                 auto result = impl_->runOnRenderThread([&]() {
-                    return setupEmitter(*impl_->device, impl_->shader, impl_->publishShader,
+                    const auto setup = setupEmitter(*impl_->device, impl_->shader, impl_->publishShader,
                         impl_->publishPipeline, impl_->fieldSampler, impl_->emptyField, impl_->renderShader, impl_->standIns, emitter, error);
+                    return setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines, emitter.particles,
+                        emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
                 }, error);
                 if (result != Result::Ok) {
                     return result;
@@ -722,6 +738,14 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             }
         }
         device.compute_list_end();
+        for (auto& emitter : impl_->emitters)
+        {
+            if (!recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
+                    emitter.topologyDraws, emitter.particleResources().topologies))
+            {
+                return fail(error, "Could not build GPU topologies", Result::NotReady);
+            }
+        }
         for (const auto& emitter : impl_->emitters)
         {
             if (!recordRenderGraph(device, impl_->renderPipeline, emitter))

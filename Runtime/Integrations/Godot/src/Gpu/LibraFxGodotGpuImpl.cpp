@@ -9,6 +9,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         node->queue_free();
     }
     emitter.visualId = 0;
+    detachTopologies(emitter.topologies);
     if (emitter.outputTexture.is_valid())
     {
         emitter.outputTexture->set_texture_rd_rid(RID{});
@@ -54,6 +55,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
             device->free_rid(emitter.receiptUniforms);
         }
         emitter.receiptUniforms = RID{};
+        releaseTopologies(*device, emitter.topologies);
         for (auto* resource : {&emitter.identityIds, &emitter.expectedBirths, &emitter.particleReceipt,
             &emitter.emptyIdentity, &emitter.emptyReceipt, &emitter.frameSelector})
         {
@@ -151,6 +153,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
     emitter.material.unref();
     emitter.multiMesh.unref();
     emitter.renderOutputTexture.unref();
+    emitter.topologies.clear();
 }
 
 void PackageGpuRenderer::Impl::stop()
@@ -198,6 +201,7 @@ PackageGpuRenderer::Impl::~Impl()
         {
             release(buffer);
         }
+        topologyPipelines.release(*device);
         release(renderPipeline);
         release(renderShader);
         release(publishPipeline);

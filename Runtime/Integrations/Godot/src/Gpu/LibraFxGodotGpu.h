@@ -51,6 +51,9 @@ public:
         const godot::String& output) const -> godot::Ref<godot::Texture2D>;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     auto testReadParticleState(std::size_t emitterIndex, godot::Dictionary& fields, godot::String& error) -> Result;
+    // GPU topology readback (#82 W8-4): counters, the first points and the published image's counters.
+    auto testReadTopology(std::size_t emitterIndex, std::size_t topologyIndex, godot::Dictionary& fields,
+        godot::String& error) -> Result;
     // Private opaque offscreen scene. Returns CPU copies/statistics only, NEVER
     // native RIDs, nodes, materials or texture wrappers. Not authored playback.
     auto testSelectedSpatial(std::uint32_t operation, godot::Dictionary& fields, godot::String& error) -> Result;

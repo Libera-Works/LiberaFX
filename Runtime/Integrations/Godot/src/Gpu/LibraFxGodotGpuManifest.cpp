@@ -409,6 +409,83 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         return fail(error, "LGPK billboard sizeScale is below the Godot GPU float range",
             Result::UnsupportedBinary);
     }
+    return readTopologyDraws(delivery, textures, emitter.capacity, emitter.topologyDraws, error);
+}
+
+// GpuProgramDelivery.topologyDraws (#82 W8-4), validated like Unreal and Unity.
+auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std::uint32_t capacity,
+    std::vector<GpuTopologyDraw>& out, String& error) -> Result
+{
+    out.clear();
+    if (!delivery.has("topologyDraws")) return Result::Ok;
+    auto entries = Array{};
+    if (!array(delivery, "topologyDraws", entries) || entries.size() > 8)
+        return fail(error, "Invalid GPU topology draws (at most 8)");
+    const auto in = [](double value, double minimum, double maximum) {
+        return std::isfinite(value) && value >= minimum && value <= maximum;
+    };
+    for (auto index = 0; index < entries.size(); ++index)
+    {
+        auto entry = Dictionary{};
+        auto id = NodeId{};
+        if (!object(entries[index], entry) || !nodeId(text(entry, "nodeId"), id))
+            return fail(error, "Invalid GPU topology draw identity");
+        auto draw = GpuTopologyDraw{};
+        const auto rule = text(entry, "rule");
+        draw.rule = rule == "trail" ? 1u : rule == "radial" ? 2u : 0u;
+        const auto trailPoints = number(entry, "trailPoints");
+        const auto subdivisions = number(entry, "subdivisions");
+        const auto values = std::array<double, 8>{number(entry, "maxAge"), number(entry, "maxSegment"), number(entry, "tailWidth"),
+            number(entry, "tailAlpha"), number(entry, "minDistance"), number(entry, "width"), number(entry, "repeatLength"),
+            number(entry, "sizeScale")};
+        const auto vector = [&](const char* key, float* output, int width) {
+            auto items = Array{};
+            if (!array(entry, key, items) || items.size() != width) return false;
+            for (auto lane = 0; lane < width; ++lane)
+            {
+                const auto value = number(items[lane]);
+                if (!in(value, -3.0e38, 3.0e38)) return false;
+                output[lane] = static_cast<float>(value);
+            }
+            return true;
+        };
+        const auto flag = [&](const char* key, bool& output) {
+            const auto value = entry.get(key, Variant{});
+            output = value.get_type() == Variant::BOOL && static_cast<bool>(value);
+            return value.get_type() == Variant::BOOL;
+        };
+        const auto texture = text(entry, "texture");
+        if ((rule != "chain" && rule != "trail" && rule != "radial") || !in(subdivisions, 1, 16) ||
+            subdivisions != std::floor(subdivisions) || !in(values[0], 0, 1e6) || !in(values[1], 0, 1e15) ||
+            !in(values[2], 0, 1e6) || !in(values[3], 0, 1) || !in(values[4], 0, 1e6) || !in(values[5], 0, 1e6) ||
+            !in(values[6], 0, 1e15) || !in(values[7], 1e-6, 10000) || !vector("center", draw.center.data(), 3) ||
+            !vector("tint", draw.tint.data(), 4) || !vector("up", draw.up.data(), 3) || !flag("cameraFacing", draw.cameraFacing) ||
+            !flag("crossRibbon", draw.crossRibbon) || !flag("repeat", draw.repeat) || !flag("additive", draw.additive) ||
+            texture.strip_edges().is_empty() || texture.length() > 4096 || !noNul(texture) || (draw.repeat && values[6] <= 0))
+            return fail(error, "Invalid GPU topology draw");
+        if ((draw.rule == 1 && (!in(trailPoints, 2, 4096) || trailPoints != std::floor(trailPoints) || values[0] <= 0 ||
+                std::uint64_t{capacity} * static_cast<std::uint64_t>(trailPoints) > 2ull * 1024 * 1024)) ||
+            (draw.rule != 1 && trailPoints != 0) || capacity < 1 || capacity > 65536)
+            return fail(error, "GPU topology draw exceeds its limits (capacity 1..65536, trail 2..4096 points, capacity x points <= 2Mi)");
+        draw.trailPoints = draw.rule == 1 ? static_cast<std::uint32_t>(trailPoints) : 0u;
+        draw.subdivisions = static_cast<std::uint32_t>(subdivisions);
+        draw.maxAge = static_cast<float>(values[0]);
+        draw.maxSegment = static_cast<float>(values[1]);
+        draw.tailWidth = static_cast<float>(values[2]);
+        draw.tailAlpha = static_cast<float>(values[3]);
+        draw.minDistance = static_cast<float>(values[4]);
+        draw.width = static_cast<float>(values[5]);
+        draw.repeatLength = static_cast<float>(values[6]);
+        draw.sizeScale = static_cast<float>(values[7]);
+        if (texture != "builtin:white")
+        {
+            const auto binding = textures.find(textKey(texture));
+            if (binding == textures.end() || binding->second.is_null())
+                return fail(error, "Missing GPU topology Texture2D binding for " + texture, Result::InvalidArgument);
+            draw.texture = binding->second;
+        }
+        out.push_back(std::move(draw));
+    }
     return Result::Ok;
 }
 

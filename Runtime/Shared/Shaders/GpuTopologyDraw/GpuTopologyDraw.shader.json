@@ -5,6 +5,7 @@
   "version": 1,
   "prefix": "LibraGpuTopologyDraw",
   "source": "GpuTopologyDraw.lsl",
+  "imports": [ "../GpuTopologyStrip/GpuTopologyStrip.lsl" ],
   "resources": [
     { "name": "Points", "kind": "buffer", "type": "float4" },
     { "name": "Segments", "kind": "buffer", "type": "uint" },

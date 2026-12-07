@@ -762,6 +762,61 @@
       ]
     },
     {
+      "module": "gpu-topology-publish",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LibraGpuTopologyPublish.h",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": 0
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": 1
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": 2
+        },
+        {
+          "name": "Output",
+          "engineName": "_Output",
+          "slot": 3
+        },
+        {
+          "name": "Width",
+          "engineName": "pc.Width",
+          "slot": -1
+        },
+        {
+          "name": "Texels",
+          "engineName": "pc.Texels",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "pc.PointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "pc.SegmentCapacity",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology-strip",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "src/Gpu/Shaders/LibraGpuTopologyStrip.h",
+      "bindings": []
+    },
+    {
       "module": "gpu-topology",
       "moduleVersion": 1,
       "profile": "compute",

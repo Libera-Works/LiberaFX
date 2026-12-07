@@ -40,6 +40,8 @@ auto readContainerManifest(const Bytes& containers, const Bytes& manifest,
 auto readDrawMatrices(const Bytes& renderConfig, const std::vector<NodeId>& ids,
     std::vector<std::pair<NodeId, MatrixRows>>& bindings, String& error, const char* field = "gpuDrawTransforms") -> Result;
 auto stageIndex(const String& stage) -> int;
+auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std::uint32_t capacity,
+    std::vector<GpuTopologyDraw>& out, String& error) -> Result;
 auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterConfig& emitter,
     String& error) -> Result;
 

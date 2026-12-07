@@ -151,6 +151,10 @@ public:
 
     Dictionary _test_read_gpu_particles(std::int64_t emitter);
 
+    // GPU topology `topology` of emitter: counters (8), points (PackedFloat32Array, 12 per point,
+    // at most 64 points), published (the image's counter texels) and topologies (the emitter's count).
+    Dictionary _test_read_gpu_topology(std::int64_t emitter, std::int64_t topology);
+
     // Root CPU particles of one system: 10 doubles each (id, x, y, z, r, g, b, a, size x, size y).
     PackedFloat64Array _test_read_cpu_particles(const String& systemId);
 

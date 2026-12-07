@@ -4,6 +4,46 @@
 namespace liberafx::godot_adapter {
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
+auto PackageGpuRenderer::testReadTopology(std::size_t emitterIndex, std::size_t topologyIndex,
+    godot::Dictionary& fields, godot::String& error) -> Result
+{
+    if (!Thread::is_main_thread() || !impl_ || emitterIndex >= impl_->emitters.size())
+        return fail(error, "Topology readback requires an active emitter", Result::InvalidArgument);
+    const auto& emitter = impl_->emitters[emitterIndex];
+    const auto& topologies = emitter.particleResources().topologies;
+    fields["topologies"] = static_cast<std::int64_t>(topologies.size());
+    if (topologyIndex >= topologies.size()) return fail(error, "No such GPU topology", Result::InvalidArgument);
+    const auto& topology = topologies[topologyIndex];
+    auto counters = PackedByteArray{}, points = PackedByteArray{}, image = PackedByteArray{};
+    const auto result = impl_->runOnRenderThread([&]() {
+        counters = impl_->device->buffer_get_data(topology.counters);
+        image = impl_->device->texture_get_data(topology.output, 0);
+        if (counters.size() != 32 || image.size() < 32) return Result::NotReady;
+        auto built = std::uint32_t{};
+        std::memcpy(&built, counters.ptr(), 4);
+        const auto shown = std::min({built, 64u, topology.pointCapacity});
+        if (shown > 0) points = impl_->device->buffer_get_data(topology.points, 0, shown * 48u);
+        return points.size() == static_cast<std::int64_t>(shown) * 48 ? Result::Ok : Result::NotReady;
+    }, error);
+    if (result != Result::Ok) return error.is_empty() ? fail(error, "GPU topology readback failed", result) : result;
+    auto counterValues = PackedInt64Array{}, published = PackedInt64Array{};
+    for (auto index = 0; index < 8; ++index)
+    {
+        auto value = std::uint32_t{}, texel = std::uint32_t{};
+        std::memcpy(&value, counters.ptr() + index * 4, 4);
+        std::memcpy(&texel, image.ptr() + index * 4, 4);
+        counterValues.push_back(value);
+        published.push_back(texel);
+    }
+    auto pointValues = PackedFloat32Array{};
+    pointValues.resize(points.size() / 4);
+    if (points.size() > 0) std::memcpy(pointValues.ptrw(), points.ptr(), points.size());
+    fields["counters"] = counterValues;
+    fields["published"] = published;
+    fields["points"] = pointValues;
+    return Result::Ok;
+}
+
 auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     godot::Dictionary& fields, godot::String& error) -> Result
 {

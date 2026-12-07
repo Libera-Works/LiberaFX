@@ -1,0 +1,90 @@
+R"LGPK(
+// GPU topology draw (#82 W8-4): the strip GpuTopology built, read from the RGBA32F image that
+// GpuTopologyPublish writes (texels 0-1 counters as bits, 3 per point, segments four to a texel).
+// The mesh is a chunk of quads whose VERTEX.x is the vertex index inside the chunk; the instance
+// picks the chunk. Vertices past the built segments are discarded. Same contract as the
+// generated GpuTopologyDraw raster shader of Unreal and Unity; the strip math is shared.
+uniform sampler2D topology_state : filter_nearest, repeat_disable;
+uniform int topology_width = 1;
+uniform int topology_points = 0;
+uniform int topology_segment_capacity = 0;
+uniform int topology_planes = 1;
+uniform int topology_steps = 1;
+uniform int topology_chunk_vertices = 6;
+uniform bool topology_facing = true;
+uniform vec3 topology_up = vec3(0.0, 1.0, 0.0);
+uniform float topology_width_to_host = 1.0;
+// Simulation space to the effect node (draw transform and basis conversion); MODEL_MATRIX follows.
+uniform mat4 topology_sim_to_host = mat4(1.0);
+uniform sampler2D topology_texture : source_color, filter_linear, repeat_enable;
+varying vec4 topology_color;
+varying vec2 topology_uv;
+varying flat float topology_valid;
+
+vec4 topology_texel(int index) {
+    return texelFetch(topology_state, ivec2(index % topology_width, index / topology_width), 0);
+}
+vec4 topology_point(uint point, uint lane) {
+    return topology_texel(2 + int(point * 3u + lane));
+}
+uint topology_segment(uint segment) {
+    vec4 words = topology_texel(2 + topology_points * 3 + int(segment / 4u));
+    uint lane = segment % 4u;
+    return floatBitsToUint(lane == 0u ? words.x : lane == 1u ? words.y : lane == 2u ? words.z : words.w);
+}
+
+void vertex() {
+    topology_color = vec4(0.0);
+    topology_uv = vec2(0.0);
+    topology_valid = 0.0;
+    POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+    uint steps = uint(max(topology_steps, 1));
+    uint vertex_id = uint(INSTANCE_ID * topology_chunk_vertices) + uint(VERTEX.x + 0.5);
+    uint segment;
+    uint plane;
+    uint smoothing;
+    uint end;
+    uint right;
+    LibraTopologyStripCorner(vertex_id, uint(max(topology_planes, 1)), steps, segment, plane, smoothing, end, right);
+    uint built = min(floatBitsToUint(topology_texel(0).y), uint(topology_segment_capacity));
+    if (segment < built) {
+        uint a = topology_segment(segment);
+        vec4 strip = topology_point(a, 2u);
+        uint first = floatBitsToUint(strip.z);
+        uint last = floatBitsToUint(strip.w);
+        if (a >= first && a < last) {
+            uint b = a + 1u;
+            float t = float(smoothing + end) / float(steps);
+            vec3 derivative;
+            vec3 position = LibraTopologyStripCurve(topology_point(a > first ? a - 1u : a, 0u).xyz, topology_point(a, 0u).xyz,
+                topology_point(b, 0u).xyz, topology_point(b < last ? b + 1u : b, 0u).xyz, t, derivative);
+            vec4 point_a = topology_point(a, 0u);
+            vec4 point_b = topology_point(b, 0u);
+            float width = mix(point_a.w, point_b.w, t);
+            vec4 color = mix(topology_point(a, 1u), topology_point(b, 1u), t);
+            float u = mix(strip.x, topology_point(b, 2u).x, t);
+            mat4 sim_to_world = MODEL_MATRIX * topology_sim_to_host;
+            vec3 host = (sim_to_world * vec4(position, 1.0)).xyz;
+            vec3 tangent = LibraTopologyStripSafeNormal((sim_to_world * vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
+            vec3 reference = topology_facing ? INV_VIEW_MATRIX[3].xyz - host : (sim_to_world * vec4(topology_up, 0.0)).xyz;
+            vec3 side = LibraTopologyStripSide(tangent, reference, plane);
+            float half_width = 0.5 * width * topology_width_to_host;
+            vec3 corner = host + side * (right != 0u ? half_width : -half_width);
+            vec4 projected = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(corner, 1.0));
+            if (all(lessThan(abs(projected), vec4(3.0e38))) && all(lessThan(abs(color), vec4(3.0e38)))) {
+                POSITION = projected;
+                topology_color = color;
+                topology_uv = vec2(u, float(right));
+                topology_valid = 1.0;
+            }
+        }
+    }
+}
+
+void fragment() {
+    if (topology_valid < 0.5) discard;
+    vec4 tint = texture(topology_texture, topology_uv) * topology_color;
+    ALBEDO = tint.rgb;
+    ALPHA = clamp(tint.a, 0.0, 1.0);
+}
+)LGPK"

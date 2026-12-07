@@ -1,0 +1,16 @@
+{
+  // The strip geometry of GPU topology draws (#82 W8-4): GpuTopologyDraw imports the source; Godot's
+  // spatial topology material embeds the material output and reads the points from a texture.
+  "schemaVersion": 1,
+  "id": "gpu-topology-strip",
+  "version": 1,
+  "prefix": "LibraGpuTopologyStrip",
+  "source": "GpuTopologyStrip.lsl",
+  "profiles": {
+    "material": {
+      "outputs": {
+        "godot": { "path": "src/Gpu/Shaders/LibraGpuTopologyStrip.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyStrip" }
+      }
+    }
+  }
+}

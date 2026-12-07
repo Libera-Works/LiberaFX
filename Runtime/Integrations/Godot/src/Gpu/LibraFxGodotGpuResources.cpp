@@ -626,6 +626,7 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
     resourceOwner.material->set_shader_parameter("effect_to_host", effectBasis);
     resourceOwner.material->set_shader_parameter("draw_matrix", applied);
     resourceOwner.material->set_shader_parameter("draw_is_world", emitter.hasMatrix);
+    setTopologyTransform(resourceOwner.topologies, applied);
     resourceOwner.multiMesh->set_visible_instance_count(
         emitter.hasSpriteAnimation && emitter.spriteAnimation.partCount() == 0 ? 0 : emitter.capacity);
     return Result::Ok;

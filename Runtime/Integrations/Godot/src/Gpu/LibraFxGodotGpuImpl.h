@@ -21,6 +21,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     godot::RID publishPipeline;
     godot::RID selectedPublishShader, selectedPublishPipeline;
     godot::RID renderShader, renderPipeline;
+    GpuTopologyPipelines topologyPipelines; // Created only when a program has topology draws.
     std::array<godot::RID, 3> standIns{}; // Zeroed VolumeFields, WorldFieldData and Trace buffers.
     godot::RID fieldSampler;
     godot::RID emptyField;

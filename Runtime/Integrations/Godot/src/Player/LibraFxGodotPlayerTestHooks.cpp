@@ -34,6 +34,22 @@ Dictionary LibraEffectPlayer::_test_read_gpu_particles(std::int64_t emitter)
     return fields;
 }
 
+Dictionary LibraEffectPlayer::_test_read_gpu_topology(std::int64_t emitter, std::int64_t topology)
+{
+    auto fields = Dictionary{};
+    if (!Thread::is_main_thread() || !playback_ || !playback_->gpu || emitter < 0 || topology < 0)
+    {
+        fields["result"] = code(Result::NotReady);
+        return fields;
+    }
+    auto detail = String{};
+    const auto result = playback_->gpu->testReadTopology(static_cast<std::size_t>(emitter), static_cast<std::size_t>(topology),
+        fields, detail);
+    fields["result"] = code(result);
+    fields["error"] = detail;
+    return fields;
+}
+
 PackedFloat64Array LibraEffectPlayer::_test_read_cpu_particles(const String& systemId)
 {
     auto values = PackedFloat64Array{};

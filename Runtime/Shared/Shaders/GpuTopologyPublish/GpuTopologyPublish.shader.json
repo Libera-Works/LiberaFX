@@ -1,0 +1,31 @@
+{
+  // GpuTopology's points, segments and counters as one RGBA32F image (#82 W8-4) for Godot's spatial
+  // topology material, which cannot read storage buffers.
+  "schemaVersion": 1,
+  "id": "gpu-topology-publish",
+  "version": 1,
+  "prefix": "LibraGpuTopologyPublish",
+  "source": "GpuTopologyPublish.lsl",
+  "resources": [
+    { "name": "Points", "kind": "buffer", "type": "float4" },
+    { "name": "Segments", "kind": "buffer", "type": "uint" },
+    { "name": "Counters", "kind": "buffer", "type": "uint" },
+    { "name": "Output", "kind": "rwTexture2D", "format": "rgba32f" }
+  ],
+  "constants": [
+    { "name": "Width", "type": "uint" },
+    { "name": "Texels", "type": "uint" },
+    { "name": "PointCapacity", "type": "uint" },
+    { "name": "SegmentCapacity", "type": "uint" }
+  ],
+  "kernels": [
+    { "name": "Publish", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "godot": { "path": "src/Gpu/Shaders/LibraGpuTopologyPublish.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyPublish" }
+      }
+    }
+  }
+}

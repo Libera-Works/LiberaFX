@@ -8,7 +8,7 @@ inline constexpr auto gpuTopologyDrawTopologyVertex = R"LFX(
 // 1 right), a cross ribbon adds a second plane, and smoothing evaluates
 // Catmull-Rom between the points. One quad per segment, plane and smoothing step;
 // the vertex count comes from the indirect arguments. Portable Libra shader
-// source: see docs/design/shader-sdk.md.
+// source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
 layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
@@ -54,16 +54,63 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
+// which quad corner a vertex is, the Catmull-Rom curve between built points and the direction
+// across the strip. The functions read nothing: the including shader loads the points (from
+// buffers or a texture) and supplies its own camera and matrices.
+// Portable Libra shader source: see docs/design/shader-sdk.md.
+
+// Vertex vertexId of the draw: one quad (six vertices) per segment, plane and smoothing step.
+// end is 0 at the segment's first point and 1 at the next; right is 0 left and 1 right.
+// Corners as the CPU ribbon's indices: A-left, A-right, B-left, B-left, A-right, B-right.
+void LibraTopologyStripCorner(uint vertexId, uint planes, uint steps, out uint segment, out uint plane, out uint smoothing, out uint end, out uint right)
+{
+    uint quad = vertexId / 6u;
+    uint corner = vertexId % 6u;
+    end = (corner == 2u || corner == 3u || corner == 5u) ? 1u : 0u;
+    right = (corner == 1u || corner == 4u || corner == 5u) ? 1u : 0u;
+    plane = quad % planes;
+    smoothing = (quad / planes) % steps;
+    segment = quad / (planes * steps);
+}
+
+vec3 LibraTopologyStripSafeNormal(vec3 v, vec3 fallback)
+{
+    float magnitude = length(v);
+    return magnitude > 0.000000000001 ? v / magnitude : fallback;
+}
+
+// Catmull-Rom between p1 and p2 at t (p0 and p3 the neighbours, repeated at strip ends), with its
+// derivative (the chord when the curve stalls).
+vec3 LibraTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out vec3 derivative)
+{
+    float t2 = t * t;
+    float t3 = t2 * t;
+    derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
+    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+    return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
+}
+
+// The unit direction across the strip in host space: across the host tangent and the reference
+// (towards the camera, or the fixed up). Plane 1 of a cross ribbon is turned a quarter about the tangent.
+vec3 LibraTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
+{
+    vec3 side = cross(tangent, reference);
+    if (length(side) <= 0.000000000001)
+    {
+        vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
+            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+        side = cross(tangent, axis);
+    }
+    side = LibraTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
+    if (plane == 1u) side = LibraTopologyStripSafeNormal(cross(tangent, side), side);
+    return side;
+}
+
 
 vec3 LibraTopologyDrawPosition(uint pointIndex)
 {
     return _Points[pointIndex * 3u].xyz;
-}
-
-vec3 LibraTopologyDrawSafeNormal(vec3 v, vec3 fallback)
-{
-    float magnitude = length(v);
-    return magnitude > 0.000000000001 ? v / magnitude : fallback;
 }
 
 TopologyVaryings TopologyVertexMain(uint vertexId)
@@ -73,16 +120,13 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     o.color = vec4(0.0, 0.0, 0.0, 0.0);
     o.uv = vec2(0.0, 0.0);
     o.valid = 0u;
-    uint planes = max(pc.Planes, 1u);
     uint steps = max(pc.Subdivisions, 1u);
-    uint quad = vertexId / 6u;
-    uint corner = vertexId % 6u;
-    // Corners as the CPU ribbon's indices: A-left, A-right, B-left, B-left, A-right, B-right.
-    uint end = (corner == 2u || corner == 3u || corner == 5u) ? 1u : 0u;
-    uint right = (corner == 1u || corner == 4u || corner == 5u) ? 1u : 0u;
-    uint plane = quad % planes;
-    uint step = (quad / planes) % steps;
-    uint segment = quad / (planes * steps);
+    uint segment;
+    uint plane;
+    uint smoothing;
+    uint end;
+    uint right;
+    LibraTopologyStripCorner(vertexId, max(pc.Planes, 1u), steps, segment, plane, smoothing, end, right);
     if (segment >= min(_Counters[1u], pc.SegmentCapacity)) return o;
     uint a = _Segments[segment];
     vec4 strip = _Points[a * 3u + 2u];
@@ -90,34 +134,20 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     uint last = asuint(strip.w);
     if (a < first || a >= last) return o;
     uint b = a + 1u;
-    vec3 p0 = LibraTopologyDrawPosition(a > first ? a - 1u : a);
-    vec3 p1 = LibraTopologyDrawPosition(a);
-    vec3 p2 = LibraTopologyDrawPosition(b);
-    vec3 p3 = LibraTopologyDrawPosition(b < last ? b + 1u : b);
-    float t = float(step + end) / float(steps);
-    float t2 = t * t;
-    float t3 = t2 * t;
-    vec3 position = 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
-    vec3 derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
-    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+    float t = float(smoothing + end) / float(steps);
+    vec3 derivative;
+    vec3 position = LibraTopologyStripCurve(LibraTopologyDrawPosition(a > first ? a - 1u : a), LibraTopologyDrawPosition(a),
+        LibraTopologyDrawPosition(b), LibraTopologyDrawPosition(b < last ? b + 1u : b), t, derivative);
     vec4 pointA = _Points[a * 3u];
     vec4 pointB = _Points[b * 3u];
     float width = mix(pointA.w, pointB.w, t);
     vec4 color = mix(_Points[a * 3u + 1u], _Points[b * 3u + 1u], t);
     float u = mix(strip.x, _Points[b * 3u + 2u].x, t);
     vec3 host = (pc.SimToHost*vec4(position, 1.0)).xyz + pc.PreViewTranslation.xyz;
-    vec3 tangent = LibraTopologyDrawSafeNormal((pc.SimToHost*vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
+    vec3 tangent = LibraTopologyStripSafeNormal((pc.SimToHost*vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
     vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host
         : (pc.SimToHost*vec4(pc.Up.xyz, 0.0)).xyz;
-    vec3 side = cross(tangent, reference);
-    if (length(side) <= 0.000000000001)
-    {
-        vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
-        side = cross(tangent, axis);
-    }
-    side = LibraTopologyDrawSafeNormal(side, vec3(0.0, 0.0, 1.0));
-    if (plane == 1u) side = LibraTopologyDrawSafeNormal(cross(tangent, side), side);
+    vec3 side = LibraTopologyStripSide(tangent, reference, plane);
     float halfWidth = 0.5 * width * pc.WidthToHost;
     vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
     vec4 projected = (pc.ViewProjection*vec4(corner3, 1.0));
@@ -154,7 +184,7 @@ inline constexpr auto gpuTopologyDrawTopologyFragment = R"LFX(
 // 1 right), a cross ribbon adds a second plane, and smoothing evaluates
 // Catmull-Rom between the points. One quad per segment, plane and smoothing step;
 // the vertex count comes from the indirect arguments. Portable Libra shader
-// source: see docs/design/shader-sdk.md.
+// source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
 layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
@@ -200,16 +230,63 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
+// which quad corner a vertex is, the Catmull-Rom curve between built points and the direction
+// across the strip. The functions read nothing: the including shader loads the points (from
+// buffers or a texture) and supplies its own camera and matrices.
+// Portable Libra shader source: see docs/design/shader-sdk.md.
+
+// Vertex vertexId of the draw: one quad (six vertices) per segment, plane and smoothing step.
+// end is 0 at the segment's first point and 1 at the next; right is 0 left and 1 right.
+// Corners as the CPU ribbon's indices: A-left, A-right, B-left, B-left, A-right, B-right.
+void LibraTopologyStripCorner(uint vertexId, uint planes, uint steps, out uint segment, out uint plane, out uint smoothing, out uint end, out uint right)
+{
+    uint quad = vertexId / 6u;
+    uint corner = vertexId % 6u;
+    end = (corner == 2u || corner == 3u || corner == 5u) ? 1u : 0u;
+    right = (corner == 1u || corner == 4u || corner == 5u) ? 1u : 0u;
+    plane = quad % planes;
+    smoothing = (quad / planes) % steps;
+    segment = quad / (planes * steps);
+}
+
+vec3 LibraTopologyStripSafeNormal(vec3 v, vec3 fallback)
+{
+    float magnitude = length(v);
+    return magnitude > 0.000000000001 ? v / magnitude : fallback;
+}
+
+// Catmull-Rom between p1 and p2 at t (p0 and p3 the neighbours, repeated at strip ends), with its
+// derivative (the chord when the curve stalls).
+vec3 LibraTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out vec3 derivative)
+{
+    float t2 = t * t;
+    float t3 = t2 * t;
+    derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
+    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+    return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
+}
+
+// The unit direction across the strip in host space: across the host tangent and the reference
+// (towards the camera, or the fixed up). Plane 1 of a cross ribbon is turned a quarter about the tangent.
+vec3 LibraTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
+{
+    vec3 side = cross(tangent, reference);
+    if (length(side) <= 0.000000000001)
+    {
+        vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
+            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+        side = cross(tangent, axis);
+    }
+    side = LibraTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
+    if (plane == 1u) side = LibraTopologyStripSafeNormal(cross(tangent, side), side);
+    return side;
+}
+
 
 vec3 LibraTopologyDrawPosition(uint pointIndex)
 {
     return _Points[pointIndex * 3u].xyz;
-}
-
-vec3 LibraTopologyDrawSafeNormal(vec3 v, vec3 fallback)
-{
-    float magnitude = length(v);
-    return magnitude > 0.000000000001 ? v / magnitude : fallback;
 }
 
 TopologyVaryings TopologyVertexMain(uint vertexId)
@@ -219,16 +296,13 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     o.color = vec4(0.0, 0.0, 0.0, 0.0);
     o.uv = vec2(0.0, 0.0);
     o.valid = 0u;
-    uint planes = max(pc.Planes, 1u);
     uint steps = max(pc.Subdivisions, 1u);
-    uint quad = vertexId / 6u;
-    uint corner = vertexId % 6u;
-    // Corners as the CPU ribbon's indices: A-left, A-right, B-left, B-left, A-right, B-right.
-    uint end = (corner == 2u || corner == 3u || corner == 5u) ? 1u : 0u;
-    uint right = (corner == 1u || corner == 4u || corner == 5u) ? 1u : 0u;
-    uint plane = quad % planes;
-    uint step = (quad / planes) % steps;
-    uint segment = quad / (planes * steps);
+    uint segment;
+    uint plane;
+    uint smoothing;
+    uint end;
+    uint right;
+    LibraTopologyStripCorner(vertexId, max(pc.Planes, 1u), steps, segment, plane, smoothing, end, right);
     if (segment >= min(_Counters[1u], pc.SegmentCapacity)) return o;
     uint a = _Segments[segment];
     vec4 strip = _Points[a * 3u + 2u];
@@ -236,34 +310,20 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     uint last = asuint(strip.w);
     if (a < first || a >= last) return o;
     uint b = a + 1u;
-    vec3 p0 = LibraTopologyDrawPosition(a > first ? a - 1u : a);
-    vec3 p1 = LibraTopologyDrawPosition(a);
-    vec3 p2 = LibraTopologyDrawPosition(b);
-    vec3 p3 = LibraTopologyDrawPosition(b < last ? b + 1u : b);
-    float t = float(step + end) / float(steps);
-    float t2 = t * t;
-    float t3 = t2 * t;
-    vec3 position = 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
-    vec3 derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
-    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+    float t = float(smoothing + end) / float(steps);
+    vec3 derivative;
+    vec3 position = LibraTopologyStripCurve(LibraTopologyDrawPosition(a > first ? a - 1u : a), LibraTopologyDrawPosition(a),
+        LibraTopologyDrawPosition(b), LibraTopologyDrawPosition(b < last ? b + 1u : b), t, derivative);
     vec4 pointA = _Points[a * 3u];
     vec4 pointB = _Points[b * 3u];
     float width = mix(pointA.w, pointB.w, t);
     vec4 color = mix(_Points[a * 3u + 1u], _Points[b * 3u + 1u], t);
     float u = mix(strip.x, _Points[b * 3u + 2u].x, t);
     vec3 host = (pc.SimToHost*vec4(position, 1.0)).xyz + pc.PreViewTranslation.xyz;
-    vec3 tangent = LibraTopologyDrawSafeNormal((pc.SimToHost*vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
+    vec3 tangent = LibraTopologyStripSafeNormal((pc.SimToHost*vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
     vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host
         : (pc.SimToHost*vec4(pc.Up.xyz, 0.0)).xyz;
-    vec3 side = cross(tangent, reference);
-    if (length(side) <= 0.000000000001)
-    {
-        vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
-        side = cross(tangent, axis);
-    }
-    side = LibraTopologyDrawSafeNormal(side, vec3(0.0, 0.0, 1.0));
-    if (plane == 1u) side = LibraTopologyDrawSafeNormal(cross(tangent, side), side);
+    vec3 side = LibraTopologyStripSide(tangent, reference, plane);
     float halfWidth = 0.5 * width * pc.WidthToHost;
     vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
     vec4 projected = (pc.ViewProjection*vec4(corner3, 1.0));
