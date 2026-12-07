@@ -794,6 +794,11 @@ bool FLibraEditorPreviewSession::Tick(float deltaTime)
         effect->AssetBindings.Add({TEXT("builtin:unlit-color"), CreatePreviewColorMaterial()});
         previewCamera.Reset(NewObject<UCameraComponent>(actor, NAME_None, RF_Transient));
         previewCamera->SetupAttachment(rootComponent);
+#if WITH_EDITORONLY_DATA
+        // The effect's camera only supplies a view; hide the editor's camera mesh and frustum lines.
+        previewCamera->SetCameraMesh(nullptr);
+        previewCamera->bDrawFrustumAllowed = false;
+#endif
         actor->AddInstanceComponent(previewCamera.Get());
         previewCamera->RegisterComponent();
         effect->EffectCameraOverride = previewCamera.Get();
@@ -1055,7 +1060,9 @@ bool FLibraPreviewEmptySceneTest::RunTest(const FString&)
     session.SavePreviewProfile();
     auto meshes = TArray<UStaticMeshComponent*>{};
     session.previewActor->GetComponents(meshes);
-    // The editor's camera icon (CameraProxyMeshComponent) is a visualization component, not a placeholder.
+    // UE still adds an (empty) camera proxy component; it must not show a camera mesh.
+    TestFalse(TEXT("The preview camera shows no camera mesh"), meshes.ContainsByPredicate(
+        [](const UStaticMeshComponent* mesh) { return mesh->IsVisualizationComponent() && mesh->GetStaticMesh(); }));
     meshes.RemoveAll([](const UStaticMeshComponent* mesh) { return mesh->IsVisualizationComponent(); });
     TestEqual(TEXT("Empty preview contains no static mesh placeholder"), meshes.Num(), 0);
     auto camera = session.viewportClient->GetViewLocation();
