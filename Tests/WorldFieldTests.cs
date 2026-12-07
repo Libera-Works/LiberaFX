@@ -37,8 +37,8 @@ internal static class WorldFieldTests
         plain = ReplaceFieldRead(plain, null);
         Require(BitConverter.ToUInt32(SpawnableGroupPackage.Compile(plain).CpuPrograms.AsSpan(0, 4)) < 5, "Effects without Fields keep the earlier CPU payload.");
 
-        Expect(() => SpawnableGroupPackage.Compile(ReplaceFieldRead(crystal, "Missing")), "not in this effect's Field Graph");
-        Expect(() => SpawnableGroupPackage.Compile(ReplaceFieldRead(GraphLayers.StripLayers(crystal), "Ki")), "Field Graph is empty");
+        Expect(() => SpawnableGroupPackage.Compile(ReplaceFieldRead(crystal, "Missing")), "not in this effect's World Field graph");
+        Expect(() => SpawnableGroupPackage.Compile(ReplaceFieldRead(GraphLayers.StripLayers(crystal), "Ki")), "World Field graph is empty");
         Expect(() => WorldFieldTable.Extract(WithField(crystal, Field("WorldFieldCollectParticles", "Untagged", []))), "choose at least one tag");
         Expect(() => WorldFieldTable.Extract(WithField(crystal, Field("WorldFieldCollectParticles", "Ki", ["Ki"]))), "unique");
         GpuReads();
@@ -318,7 +318,7 @@ internal static class WorldFieldTests
         Require(entries.Select(entry => entry.Name).SequenceEqual(["◇ Ki", "◇ Pull"]) && entries.All(entry => !entry.CanCreate),
             "Add Node shows ◇ entries per Field, unavailable outside a CPU stage.");
         try { graph.CreateWorldFieldNode("Missing"); throw new InvalidOperationException("An unknown Field was placed."); }
-        catch (InvalidOperationException error) when (error.Message.Contains("not in this effect's Field Graph", StringComparison.Ordinal)) { }
+        catch (InvalidOperationException error) when (error.Message.Contains("not in this effect's World Field graph", StringComparison.Ordinal)) { }
     }
 
     private static bool Near(double value, double expected) => Math.Abs(value - expected) < 1e-9;
@@ -347,7 +347,7 @@ internal static class WorldFieldTests
             !GpuBackendCapabilities.Unity.Opcodes.Contains(GpuInstructionOpcode.WorldField), "World Field runs on Unreal first.");
         Require(GpuCompiler.Validate(gpu with { WorldFields = ["Pull"] }).Any(d => d.Code == "WorldFieldReference"),
             "A read of a Field outside the table is rejected.");
-        Expect(() => SpawnableGroupPackage.Compile(WithGpuReader(GraphLayers.StripLayers(Crystal()))), "Field Graph is empty");
+        Expect(() => SpawnableGroupPackage.Compile(WithGpuReader(GraphLayers.StripLayers(Crystal()))), "World Field graph is empty");
 
         // The GPU workspace adds a World Field node on the first Field of the Field Graph.
         var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());

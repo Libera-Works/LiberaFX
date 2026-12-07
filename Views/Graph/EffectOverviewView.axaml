@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vmGraph="using:LiberaFx.ViewModels.Graph"
+             x:Class="LiberaFx.Views.Graph.EffectOverviewView"
+             x:DataType="vmGraph:GraphWorkspaceViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.overview-card">
+            <Setter Property="Background" Value="{DynamicResource EffectSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource EffectBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+        <Style Selector="Border.overview-card.inner">
+            <Setter Property="Background" Value="{DynamicResource EffectWindowBackgroundBrush}" />
+        </Style>
+        <Style Selector="TextBlock.overview-arrow">
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource EffectMutedForegroundBrush}" />
+        </Style>
+        <Style Selector="TextBlock.overview-muted">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource EffectMutedForegroundBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <!-- The document root: World Field ↓ World Topology on the left, both → the tall
+         Effect Graph card, which holds the Local Field card. Empty space = effect tags. -->
+    <ScrollViewer x:Name="OverviewContent" Background="{DynamicResource EffectWindowBackgroundBrush}"
+                  HorizontalScrollBarVisibility="Auto" PointerPressed="OnBackgroundPointerPressed">
+        <StackPanel Margin="32,24" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock x:Name="TitleText" FontSize="20" FontWeight="SemiBold" />
+            <Grid ColumnDefinitions="280,56,360" RowDefinitions="Auto,48,Auto">
+                <Border x:Name="WorldFieldCard" Classes="overview-card" Grid.Row="0" Grid.Column="0"
+                        PointerPressed="OnCardPointerPressed">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{DynamicResource Text.Layers.Field}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.FieldDescription}" />
+                        <TextBlock x:Name="WorldFieldSummary" />
+                        <Button x:Name="EditWorldField" Tag="Field" Click="OnEditGraphClick"
+                                Content="{DynamicResource Text.Layers.EditGraph}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Classes="overview-arrow" Grid.Row="1" Grid.Column="0" Text="↓"
+                           ToolTip.Tip="{DynamicResource Text.Layers.FieldToTopology}" />
+                <Border x:Name="WorldTopologyCard" Classes="overview-card" Grid.Row="2" Grid.Column="0"
+                        PointerPressed="OnCardPointerPressed">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{DynamicResource Text.Layers.Topology}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.TopologyDescription}" />
+                        <TextBlock x:Name="WorldTopologySummary" />
+                        <Button x:Name="EditWorldTopology" Tag="Topology" Click="OnEditGraphClick"
+                                Content="{DynamicResource Text.Layers.EditGraph}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Classes="overview-arrow" Grid.Row="0" Grid.Column="1" Text="⇄"
+                           ToolTip.Tip="{DynamicResource Text.Layers.FieldToEffect}" />
+                <TextBlock Classes="overview-arrow" Grid.Row="2" Grid.Column="1" Text="→"
+                           ToolTip.Tip="{DynamicResource Text.Layers.TopologyToEffect}" />
+                <Border x:Name="EffectCard" Classes="overview-card" Grid.Row="0" Grid.RowSpan="3" Grid.Column="2"
+                        PointerPressed="OnCardPointerPressed">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Spacing="8">
+                            <TextBlock Text="{DynamicResource Text.Layers.Effect}" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.EffectDescription}" />
+                            <TextBlock x:Name="EffectSummary" />
+                            <Button x:Name="EditEffect" Tag="Effect" Click="OnEditGraphClick"
+                                    Content="{DynamicResource Text.Layers.EditGraph}" />
+                        </StackPanel>
+                        <Border x:Name="LocalFieldCard" Classes="overview-card inner" Margin="0,16,0,0"
+                                VerticalAlignment="Bottom" PointerPressed="OnCardPointerPressed">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="{DynamicResource Text.Layers.LocalField}" FontSize="15" FontWeight="SemiBold" />
+                                <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.LocalFieldDescription}" />
+                                <TextBlock x:Name="LocalFieldSummary" />
+                                <Button x:Name="EditLocalField" IsEnabled="False"
+                                        Content="{DynamicResource Text.Layers.EditGraph}"
+                                        ToolTip.Tip="{DynamicResource Text.Layers.LocalFieldSoon}" />
+                            </StackPanel>
+                        </Border>
+                    </DockPanel>
+                </Border>
+            </Grid>
+            <TextBlock Classes="overview-muted" HorizontalAlignment="Center" Text="{DynamicResource Text.Layers.OverviewHint}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

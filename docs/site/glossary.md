@@ -94,7 +94,7 @@ See [Engine integration](engine-integration.md) for a first playback example.
 
 | Term | What it means |
 | --- | --- |
-| Effect Graph / Field Graph / Topology Graph | The three graphs in every file. The **Effect Graph** is where you edit the effect's nodes and decide how it looks. The **Field Graph** collects and publishes World Fields, and the **Topology Graph** decides points and how they connect. Switch between them with the tabs. |
+| Effect Graph / World Field / World Topology | The graphs of every file. A file opens on cards: **World Field** collects and publishes World Fields, **World Topology** builds points and lines from them, and the **Effect Graph** is where you edit the effect's nodes and decide how it looks. Click **Edit Graph** on a card to open it, and the file name in the breadcrumb to come back. A particle's own **Topology Graph** opens from its Flow. |
 | Local Field / World Field | A field is spatial data with a meaning and unit, such as velocity or density. A **Local Field** is read only inside the same effect, such as Fluid 2D velocity read with Sample Field. A **World Field** is shared with every effect in the world by tags: make it with Collect Libera Particles or Publish Attractor and read it with a World Field node. |
 | Local Topology / World Topology | A topology is a rule for points and how they connect. A **Local Topology** is built from this effect's own particles or points; a **World Topology** from points a World Field collected from the world. Either can be drawn with Ribbon Draw and similar nodes. |
 | Tag | A name on an effect or node, with dots joining parent and child, such as `Ki.Goku`. A World Field collects only what its tags match. |

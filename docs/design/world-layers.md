@@ -26,6 +26,7 @@
    - 収集: システムが用意するカテゴリノード（All Libera Particles / Draws / Ribbons / Fields）で、タグ条件に合うものを自動で集める。
 4. **タグは UE の Gameplay Tag 方式にする。** 複数付けられ、ドット区切りの親子関係を持つ。エフェクトのファイルにも、個々のノードにも付けられる。タグはコアとプロジェクトのタグ一覧（JSON）から選び、手入力はしない（§3）。
 5. **1 つのファイルは 3 つのグラフを持つ。** Field Graph / Topology Graph / Effect Graph。新規作成では 3 枚のカードを矢印なしで横に並べ、どこから作り始めるかを選ぶ。
+   - 2026-12-07 改訂: タブと新規作成のカードをやめ、ファイルの最上位をカード画面にした。左に World Field ↓ World Topology、右に縦長の Effect Graph カード（中に Local Field カード）を置き、データの流れを矢印で示す。カードの「グラフを編集」で入り、パンくずのファイル名で戻る。何もないところをクリックすると Inspector にエフェクトのタグが出る。画面上の名前は Field Graph → World Field、ルートの Topology Graph → World Topology（Topology Graph はパーティクルの Flow から入る画面の名前にする）。
 6. **Effect Graph で使える Field と Topology は、そのファイルの Field Graph / Topology Graph で足したものだけ。** エフェクトが世界と何をやり取りするかを明示するため。
 7. **Topology は独立した層にする。** パーティクルシステムの持ち物ではなく「ID の安定した点の集まりに対する規則」とする。リボン、稲妻などの描画は、どこから来たトポロジーでも描ける。
 8. **GPU から CPU への読み戻しは、明示的に選んだときだけ許可する。** 条件は 3 つ: 非同期のみ、GPU 上で縮めてから読む、エディターでバッジ表示する。CPU から GPU へのアップロードは常に許可する。

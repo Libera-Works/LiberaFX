@@ -352,6 +352,7 @@ public partial class MainViewModel : ViewModelBase
         {
             workspace.InitializeFromSnapshot(GraphDefaults.CreateEffect());
         }
+        workspace.StartAtRootOverview();
         workspace.History.ActionPerformed += message => Log.Add("Edit", message);
         workspace.EditingWorkspaceActivated += (_, editing) =>
         {

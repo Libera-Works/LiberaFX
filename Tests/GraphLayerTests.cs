@@ -113,29 +113,38 @@ internal static class GraphLayerTests
         Require(graph.HasLayer(GraphLayer.Field), "Redo restores the Field Graph.");
     }
 
-    // The start cards and the tabs drive the same layer navigation.
+    // The root overview cards and the breadcrumb drive layer navigation; there are no tabs.
     private static void VerifyView()
     {
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager()) { ShowStartCards = true };
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.StartAtRootOverview();
         var view = new GraphEditorView { DataContext = graph };
         var window = new Window { Width = 1280, Height = 800, Content = view };
         window.Show();
         try
         {
             Pump(window);
-            var cards = view.GetVisualDescendants().OfType<Border>().Single(item => item.Name == "LayerStartCards");
-            Require(cards.IsVisible, "A new file shows the three start cards.");
-            var buttons = cards.GetVisualDescendants().OfType<Button>().ToArray();
-            Require(buttons.Select(item => item.Tag).SequenceEqual(new object[] { "Field", "Topology", "Effect" }), "The cards are Field, Topology and Effect, side by side.");
+            Require(!view.GetVisualDescendants().OfType<StackPanel>().Any(item => item.Name == "LayerTabs"), "The graph tabs are gone.");
+            var overview = view.GetVisualDescendants().OfType<EffectOverviewView>().Single();
+            Require(graph.IsRootOverview && overview.IsVisible, "A file opens on the root overview cards.");
+            var buttons = overview.GetVisualDescendants().OfType<Button>().Where(item => item.Tag is string).ToArray();
+            Require(buttons.Select(item => item.Tag).SequenceEqual(new object[] { "Field", "Topology", "Effect" }),
+                "The cards are World Field, World Topology and the Effect Graph.");
             new ButtonAutomationPeer(buttons[1]).GetProvider<IInvokeProvider>()!.Invoke();
             Pump(window);
-            Require(!cards.IsVisible && graph.IsTopologyLayer, "Choosing a card opens that graph and hides the cards.");
-            var tabs = view.GetVisualDescendants().OfType<StackPanel>().Single(item => item.Name == "LayerTabs")
-                .GetVisualDescendants().OfType<ToggleButton>().ToArray();
-            Require(tabs[1].IsChecked == true && tabs[0].IsChecked != true, "The Topology tab is checked.");
-            new ToggleButtonAutomationPeer(tabs[2]).GetProvider<IToggleProvider>()!.Toggle();
+            Require(!overview.IsVisible && graph.IsTopologyLayer, "Edit Graph opens that graph and hides the cards.");
+            Require(graph.Breadcrumbs.Count == 2 && graph.Breadcrumbs[0].IsOverview && graph.Breadcrumbs[1].IsLayer,
+                "The breadcrumb is document › World Topology.");
+            graph.ShowRootOverview();
             Pump(window);
-            Require(graph.IsEffectLayer && tabs[2].IsChecked == true && tabs[1].IsChecked != true, "The Effect tab switches back.");
+            Require(overview.IsVisible && graph.IsRootGraph && graph.Breadcrumbs.Count == 1, "The document crumb returns to the cards.");
+            new ButtonAutomationPeer(buttons[2]).GetProvider<IInvokeProvider>()!.Invoke();
+            Pump(window);
+            Require(graph.IsEffectLayer && !graph.IsRootOverview && graph.Breadcrumbs.Count == 2 && graph.Breadcrumbs[1].IsLayer,
+                "The Effect card opens the Effect Graph (document › Effect Graph).");
+            graph.NavigateBack();
+            Pump(window);
+            Require(graph.IsRootOverview, "Back returns to the cards.");
         }
         finally { window.Close(); }
     }

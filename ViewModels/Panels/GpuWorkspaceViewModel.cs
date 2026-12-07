@@ -185,7 +185,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
                 ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Field.AddFirst"));
             type = op == GpuOp.FieldInside ? GpuType.Bool : GpuFieldSlots.ValueType(field);
         }
-        // W6-1: a Field of the effect's Field Graph; it starts on the first Field's influence.
+        // W6-1: a Field of the effect's World Field graph; it starts on the first Field's influence.
         var worldField = op == GpuOp.WorldField
             ? Graph.WorldFieldNames().FirstOrDefault() ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Field.WorldAddFirst"))
             : null;

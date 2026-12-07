@@ -174,6 +174,7 @@ public sealed partial class GraphWorkspaceViewModel
     {
         RaiseLayerChanged();
         OnPropertyChanged(nameof(IsRootGraph));
+        OnPropertyChanged(nameof(IsRootOverview));
         OnPropertyChanged(nameof(IsDirectSpawnableGraph));
         OnPropertyChanged(nameof(IsSpawnableOnlyGraph));
         OnPropertyChanged(nameof(IsRibbonAuthoringScope));
@@ -182,14 +183,22 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(ShowInlineNavigationBar));
         OnPropertyChanged(nameof(ShowTopNavigationBar));
         Breadcrumbs.Clear();
-        Breadcrumbs.Add(new GraphBreadcrumb(DocumentName, 0, Models.Appearance.EditorIcon.Document));
+        // Document = the root overview cards; the next crumb names the graph (Effect Graph,
+        // World Field, World Topology), then the nested groups.
+        Breadcrumbs.Add(new GraphBreadcrumb(DocumentName, 0, Models.Appearance.EditorIcon.Document, IsOverview: true));
+        var localization = LiberaFx.Services.Settings.LocalizationService.Shared;
+        if (!IsRootOverview && GraphLayers.LayerOf(_rootSnapshot, _graphPath) == GraphLayer.Effect)
+            Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("Layers.Effect"), 0, Models.Appearance.EditorIcon.Group, IsLayer: true));
         var graph = _rootSnapshot;
-        foreach (var id in _graphPath)
+        for (var depth = 0; depth < _graphPath.Count; ++depth)
         {
-            var node = graph.Nodes.First(item => item.Id == id);
+            var node = graph.Nodes.First(item => item.Id == _graphPath[depth]);
             var icon = node.Kind == GraphNodeKind.SpawnableGroup ? Models.Appearance.EditorIcon.Play :
                 CpuParticleSchema.HasChild(node.Kind) ? Models.Appearance.EditorIcon.Settings : Models.Appearance.EditorIcon.Group;
-            Breadcrumbs.Add(new GraphBreadcrumb(node.Name, Breadcrumbs.Count, icon));
+            var name = node.Kind == GraphLayers.FieldKind ? localization.Get("Layers.Field")
+                : node.Kind == GraphLayers.TopologyKind ? localization.Get("Layers.Topology") : node.Name;
+            Breadcrumbs.Add(new GraphBreadcrumb(name, depth + 1, GraphLayers.IsLayer(node.Kind) ? Models.Appearance.EditorIcon.Group : icon,
+                IsLayer: GraphLayers.IsLayer(node.Kind)));
             graph = node.ChildGraph!;
         }
         if (_navigationSpecializedNode is { } specializedId)

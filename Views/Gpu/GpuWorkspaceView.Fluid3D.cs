@@ -266,7 +266,7 @@ public partial class GpuWorkspaceView
         });
     }
 
-    // World Field forces (§6.2): a Field of the effect's Field Graph, by name, pushes the fluid.
+    // World Field forces (§6.2): a Field of the effect's World Field graph, by name, pushes the fluid.
     private void BuildFluid3DWorldForces(GpuWorkspaceViewModel vm)
     {
         var text = LocalizationService.Shared;

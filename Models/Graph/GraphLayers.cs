@@ -165,9 +165,9 @@ public static class GraphLayers
         if (GraphNodeDefinition.Find(kind) is not { } definition || Allows(definition, layer)) return null;
         return layer switch
         {
-            GraphLayer.Field => $"'{definition.Name}' belongs in the Effect Graph. The Field Graph holds fields and their sources.",
-            GraphLayer.Topology => $"'{definition.Name}' belongs in the Effect Graph. The Topology Graph holds point sources and connection rules.",
-            _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "Field" : "Topology")} graph."
+            GraphLayer.Field => $"'{definition.Name}' belongs in the Effect Graph. The World Field graph holds fields and their sources.",
+            GraphLayer.Topology => $"'{definition.Name}' belongs in the Effect Graph. The World Topology graph holds point sources and connection rules.",
+            _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "World Field" : "World Topology")} graph."
         };
     }
 }

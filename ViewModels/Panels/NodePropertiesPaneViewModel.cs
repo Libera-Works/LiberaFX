@@ -45,6 +45,12 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         CanRemoveUnsupportedParticleTopology ? "Particle.TopologyRemoveHelp" : "Particle.TopologyRemoveUnavailable");
     public IRelayCommand RemoveUnsupportedParticleTopologyCommand { get; }
     public bool ShowRootEffectSettings => _graph.IsRootGraph && !HasInspectorTarget;
+    // Root overview, empty space clicked: the effect's tags (how it meets World Fields).
+    public bool ShowEffectTags => _graph.Document.IsRootOverview && !HasInspectorTarget;
+    public bool CanEditEffectTags => ShowEffectTags && !_graph.IsReadOnly;
+    public IReadOnlyList<string> EffectTags => _graph.Document.EffectTags;
+    public bool HasNoEffectTags => EffectTags.Count == 0;
+    public bool ShowEmptyHint => !HasInspectorTarget && !ShowEffectTags;
     public bool CanEditRootWarmup => ShowRootEffectSettings && !_graph.IsReadOnly;
     public string RootWarmupTime
     {
@@ -322,6 +328,15 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         if (e.PropertyName == nameof(InspectorPluginService.Status)) OnPropertyChanged(nameof(PluginStatus));
     }
 
+    private void RaiseEffectTagsChanged()
+    {
+        OnPropertyChanged(nameof(ShowEffectTags));
+        OnPropertyChanged(nameof(CanEditEffectTags));
+        OnPropertyChanged(nameof(EffectTags));
+        OnPropertyChanged(nameof(HasNoEffectTags));
+        OnPropertyChanged(nameof(ShowEmptyHint));
+    }
+
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.InspectorNode) && !IsPinned) RefreshNode();
@@ -331,6 +346,9 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
             OnPropertyChanged(nameof(RootWarmupFps));
             OnPropertyChanged(nameof(RootWarmupSummary));
         }
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsRootOverview) or nameof(GraphWorkspaceViewModel.EffectTags) or
+            nameof(GraphWorkspaceViewModel.IsReadOnly))
+            RaiseEffectTagsChanged();
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.IsRootGraph))
         {
             OnPropertyChanged(nameof(ShowRootEffectSettings));
@@ -473,6 +491,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(HasUnsupportedParticleTopology));
         OnPropertyChanged(nameof(HasInspectorTarget));
         OnPropertyChanged(nameof(ShowRootEffectSettings));
+        RaiseEffectTagsChanged();
         OnPropertyChanged(nameof(CanEditRootWarmup));
         OnPropertyChanged(nameof(RootWarmupTime));
         OnPropertyChanged(nameof(RootWarmupFps));

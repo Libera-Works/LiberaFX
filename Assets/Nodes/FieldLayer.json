@@ -3,7 +3,7 @@
   "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c01",
   "namespace": "LiberaFx",
   "kind": "FieldLayer",
-  "name": "Field Graph",
+  "name": "World Field",
   "displayNameKey": "Layers.Field",
   "group": "Layers",
   "portType": "Float",

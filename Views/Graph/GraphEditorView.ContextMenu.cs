@@ -130,20 +130,6 @@ public partial class GraphEditorView : UserControl
             graph.RunAuthoringAction(() => graph.CreateNode(new(kind), _pastePosition.X, _pastePosition.Y));
     }
 
-    private void OnLayerTabClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Control { Tag: string tag } control || DataContext is not GraphWorkspaceViewModel graph) return;
-        if (Enum.TryParse<Models.Graph.GraphLayer>(tag, out var layer)) graph.RunAuthoringAction(() => graph.EnterLayer(layer));
-        // Keep the toggle showing the actual layer even when switching was refused.
-        if (control is ToggleButton toggle) toggle.IsChecked = graph.CurrentLayer.ToString() == tag;
-    }
-
-    private void OnEffectTagsClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Control control || DataContext is not GraphWorkspaceViewModel graph) return;
-        ShowTagPicker(control, graph.EffectTags, tags => graph.RunAuthoringAction(() => graph.SetEffectTags(tags)));
-    }
-
     private void OnNodeTagsClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control control || DataContext is not GraphWorkspaceViewModel graph) return;
@@ -156,17 +142,10 @@ public partial class GraphEditorView : UserControl
         ShowTagPicker(control, graph.NodeTags(id), tags => graph.RunAuthoringAction(() => graph.SetNodeTags(id, tags)));
     }
 
-    private static void ShowTagPicker(Control anchor, IReadOnlyList<string> tags, Action<IReadOnlyList<string>> apply)
+    internal static void ShowTagPicker(Control anchor, IReadOnlyList<string> tags, Action<IReadOnlyList<string>> apply)
     {
         var picker = new TagPickerView { DataContext = new TagPickerViewModel(LiberaFx.Services.Assets.TagCatalog.Current, tags, apply) };
         new Flyout { Content = picker, Placement = PlacementMode.BottomEdgeAlignedRight }.ShowAt(anchor);
-    }
-
-    private void OnLayerCardClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Control { Tag: string tag } || DataContext is not GraphWorkspaceViewModel graph) return;
-        graph.ShowStartCards = false;
-        if (Enum.TryParse<Models.Graph.GraphLayer>(tag, out var layer)) graph.RunAuthoringAction(() => graph.EnterLayer(layer));
     }
 
     private void OnBreadcrumbClick(object? sender, RoutedEventArgs e)
@@ -193,8 +172,13 @@ public partial class GraphEditorView : UserControl
             return;
         }
         CloseSpecializedWorkspace();
-        graph.NavigateToGraph(breadcrumb.Depth);
-        graph.RecordGraphNavigation();
+        if (breadcrumb.IsOverview) graph.ShowRootOverview();
+        else if (breadcrumb.IsLayer && breadcrumb.Depth == 0) graph.EnterLayer(Models.Graph.GraphLayer.Effect);
+        else
+        {
+            graph.NavigateToGraph(breadcrumb.Depth);
+            graph.RecordGraphNavigation();
+        }
         graph.Document.ActivateEditingWorkspace();
     }
 

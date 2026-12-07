@@ -671,7 +671,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
 }
 
 public sealed record GraphBreadcrumb(string Name, int Depth, EditorIcon Icon = EditorIcon.Group,
-    bool IsSpecialized = false, bool IsKernel = false)
+    bool IsSpecialized = false, bool IsKernel = false, bool IsOverview = false, bool IsLayer = false)
 {
-    public bool HasSeparator => Depth > 0 || IsSpecialized || IsKernel;
+    public bool HasSeparator => !IsOverview;
 }

@@ -41,9 +41,32 @@
     <StackPanel Margin="8" Spacing="6">
         <TextBlock Classes="editor-label"
                    Text="{DynamicResource Text.Panels.InspectorEmptyHint}"
-                   IsVisible="{Binding !HasInspectorTarget}"
+                   IsVisible="{Binding ShowEmptyHint}"
                    Foreground="{DynamicResource EffectMutedForegroundBrush}"
                    TextWrapping="Wrap" Margin="2,4" />
+        <Border x:Name="EffectTagsCard" Classes="editor-card" IsVisible="{Binding ShowEffectTags}">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Layers.EffectTags}" />
+                <TextBlock Text="{DynamicResource Text.Layers.EffectTagsHelp}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                <TextBlock Text="{DynamicResource Text.Layers.NoTags}" IsVisible="{Binding HasNoEffectTags}"
+                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                <ItemsControl ItemsSource="{Binding EffectTags}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Border Classes="editor-toolbar-group" Padding="6,2" Margin="0,0,4,4" CornerRadius="4">
+                                <TextBlock Text="{Binding}" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button x:Name="EditEffectTagsButton" Content="{DynamicResource Text.Layers.EditTags}"
+                        IsEnabled="{Binding CanEditEffectTags}" Click="OnEditEffectTagsClick" />
+            </StackPanel>
+        </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
                 <TextBlock Classes="editor-heading" Text="Effect Warmup" />

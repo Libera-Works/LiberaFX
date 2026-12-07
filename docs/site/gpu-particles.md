@@ -15,7 +15,7 @@ Use **GPU Particle** for large particle fields. Double-click the container to op
 
 General Trail and Chain output is not supported. The private Unreal CPU and GPU profiles are experimental and rendering is unverified.
 Private development-only CPU and GPU experiments use different execution policies and are not interchangeable. They do not enable normal Ribbon authoring, effect export, or playback.
-To draw GPU particles as a ribbon, name a Topology Source on the GPU Particle, use it in a Trail, Chain or Radial in the Topology Graph, and draw the result with [Ribbon Draw](ribbon-draw.md). The earlier experimental GPU Ribbon (GPU sequential/Trail Ribbon, PIE diagnostics and cooked GPU Ribbon import) has been removed.
+To draw GPU particles as a ribbon, name a Topology Source on the GPU Particle, use it in a Trail, Chain or Radial in the World Topology graph, and draw the result with [Ribbon Draw](ribbon-draw.md). The earlier experimental GPU Ribbon (GPU sequential/Trail Ribbon, PIE diagnostics and cooked GPU Ribbon import) has been removed.
 
 Legacy version-1 Trail/Chain drafts can be created or changed only through MCP. A draft on either particle type blocks whole-effect compilation and package export; a GPU particle draft also blocks that particle's GPU source export. To remove one, select the particle in its containing graph and choose **Remove Trail / Chain draft** in the Inspector (or in GPU Flow). This removal can be undone; unlock the workspace, node and parameter if the button is disabled. MCP can also remove it with `libera_graph_set_particle_topology`, the particle's `nodeId` and `draft: null`. See the [MCP guide](mcp-guide.md).
 

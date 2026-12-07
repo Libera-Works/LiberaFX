@@ -93,7 +93,7 @@ public sealed class GpuParticleMcpTools
             presets = Enum.GetValues<Fluid3DModel>().Select(model => new { model, settings = Fluid3DPresets.Create(model) }),
             resources = Fluid3DCompiler.Resources(new()), passes = Fluid3DCompiler.Step(new()).Select(pass => pass.Kernel).Distinct(),
             shaderModules = new[] { "fluid-3d", "fluid-3d-volume" },
-            worldFields = "worldForces: up to 4 {field, output: Force|Pull, strength} name Fields of the effect's Field Graph that push the fluid. Tags on the node publish dense cells to World Fields through GPU readback (fieldCell parameter, publishThreshold setting).",
+            worldFields = "worldForces: up to 4 {field, output: Force|Pull, strength} name Fields of the effect's World Field graph that push the fluid. Tags on the node publish dense cells to World Fields through GPU readback (fieldCell parameter, publishThreshold setting).",
             engines = "Unreal first; Unity and Godot in W8.",
             limits = "Cells per axis 8-256, at most 4194304 cells (144 bytes each), pressure 1-128 (water rounds up to even), substeps 1-64, force nodes 0-8, World forces 0-4, march steps 8-512."
         }

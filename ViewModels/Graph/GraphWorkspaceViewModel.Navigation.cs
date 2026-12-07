@@ -8,7 +8,7 @@ namespace LiberaFx.ViewModels.Graph;
 
 public sealed partial class GraphWorkspaceViewModel
 {
-    private sealed record NavigationEntry(Guid[] Path, Guid? SpecializedNode, string? Kernel);
+    private sealed record NavigationEntry(Guid[] Path, Guid? SpecializedNode, string? Kernel, bool Overview = false);
     private readonly List<NavigationEntry> _navigationHistory = [new([], null, null)];
     private int _navigationIndex;
     private bool _restoringNavigation;
@@ -29,9 +29,10 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return;
         }
-        var entry = new NavigationEntry(_graphPath.ToArray(), specializedNode, kernel);
+        var entry = new NavigationEntry(_graphPath.ToArray(), specializedNode, kernel, IsRootOverview);
         var current = _navigationHistory[_navigationIndex];
-        if (current.Path.SequenceEqual(entry.Path) && current.SpecializedNode == entry.SpecializedNode && current.Kernel == entry.Kernel)
+        if (current.Path.SequenceEqual(entry.Path) && current.SpecializedNode == entry.SpecializedNode && current.Kernel == entry.Kernel &&
+            current.Overview == entry.Overview)
         {
             return;
         }
@@ -96,7 +97,9 @@ public sealed partial class GraphWorkspaceViewModel
                         return;
                     }
                     _navigationIndex = next;
+                    _rootOverview = entry.Overview;
                     RecordNavigation(entry.SpecializedNode, entry.Kernel);
+                    RaiseLayerChanged();
                     SpecializedNavigationRequested?.Invoke(this, (entry.SpecializedNode, entry.Kernel));
                 }
                 finally
@@ -159,6 +162,7 @@ public sealed partial class GraphWorkspaceViewModel
                 return false;
             }
         }
+        LeaveRootOverview();
         var previousKey = CurrentHierarchyKey;
         CacheCurrentHierarchy(previousKey);
         CreateSnapshot();
@@ -182,6 +186,7 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return;
         }
+        LeaveRootOverview();
         if (depth == _graphPath.Count)
         {
             if (_navigationSpecializedNode is not null)
@@ -208,6 +213,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     public void NavigateToNode(IReadOnlyList<Guid> parentPath, Guid nodeId, bool frameSelection = true)
     {
+        if (nodeId != Guid.Empty || !_graphPath.SequenceEqual(parentPath)) LeaveRootOverview();
         if (!_graphPath.SequenceEqual(parentPath))
         {
             CacheCurrentHierarchy(CurrentHierarchyKey);

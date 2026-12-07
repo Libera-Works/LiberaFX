@@ -17,13 +17,16 @@
 
 ## 2. グラフと画面
 
-1 つのファイルには 3 つのグラフがある。タブの名前もこのとおりにする。
+ファイルを開くと、最上位はカード画面（ルート）。タブはなく、カードの「グラフを編集」/ "Edit Graph" で中に入り、パンくずで戻る。
+カードの名前と、パンくずに出るグラフの名前は次のとおり。
 
 | 使う | 意味 | 使わない |
 | --- | --- | --- |
 | **Effect Graph** | エフェクトのノードを編集する画面（どう見せるか）。 | Effect（単独）、effect graph、Effect グラフ |
-| **Field Graph** | World Field を集める・公開するグラフ。 | Field（タブ名として）、Field グラフ |
-| **Topology Graph** | 点とつながりを定義するグラフ。 | Topology DAG、Topology グラフ |
+| **World Field**（グラフ） | World Field を集める・公開するグラフ。ルートの左上のカード。 | Field Graph、Field（単独）、Field グラフ |
+| **World Topology**（グラフ） | World Field から点とつながりを作るグラフ。ルートの左下のカード。 | Topology Graph（ルートのもの）、Topology グラフ |
+| **Local Field**（グラフ） | エフェクトの中の Field（フルイドなど）を編集するグラフ。Effect Graph カードの中のカード。 | Field Graph |
+| **Topology Graph** | パーティクル（CPU / GPU）の Flow から入る、そのパーティクルの Local Topology を作るグラフ。 | Topology DAG、Local Topology（画面名として）、Topology グラフ |
 | **Flow** | GPU パーティクルや手続きリソースの処理段階を並べる画面。 | フロー（UI ラベルとして） |
 | **Render Graph** | 描画の段取りを決めるグラフ。 | レンダーグラフ、描画グラフ |
 
@@ -34,9 +37,9 @@ Field と Topology は、それぞれ **World** と **Local** に分ける。単
 | 使う | 意味 | 今のノード・UI |
 | --- | --- | --- |
 | **Local Field** | 同じエフェクト（同じスコープ）の中だけで読む Field。提供元が出し、消費側が読む。 | Fluid 2D の出力（Velocity / Density / Temperature）、Sample Field、Field Inside |
-| **World Field** | タグを使って、世界のすべての Libera エフェクトと共有する Field。 | Field Graph の Collect Libera Particles / Publish Attractor / Collect Libera Fields、Effect Graph の World Field ノード |
-| **Local Topology** | このエフェクト自身の点（CPU / GPU パーティクル、Ribbon Point List / History）から作るトポロジー。 | GPU パーティクルの Local Topology（旧 Topology DAG）、Topology Graph の Source（このエフェクトの名前） |
-| **World Topology** | 世界から集めた点で作るトポロジー。 | Topology Graph の Source（記憶する World Field の名前）、リボンの形で集める World Field |
+| **World Field** | タグを使って、世界のすべての Libera エフェクトと共有する Field。 | World Field グラフの Collect Libera Particles / Publish Attractor / Collect Libera Fields、Effect Graph の World Field ノード |
+| **Local Topology** | このエフェクト自身の点（CPU / GPU パーティクル、Ribbon Point List / History）から作るトポロジー。 | パーティクルの Topology Graph（旧 Topology DAG）、World Topology グラフの Source（このエフェクトの名前。パーティクルへ移す予定） |
+| **World Topology** | 世界から集めた点で作るトポロジー。 | World Topology グラフの Source（記憶する World Field の名前）、リボンの形で集める World Field |
 
 画面の作り（4 つをどのタブで編集するか）は、UI の直しで決める。今は名前と説明だけ合わせる。
 

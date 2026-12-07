@@ -94,7 +94,7 @@ title: 用語集
 
 | 用語 | 意味 |
 | --- | --- |
-| Effect Graph / Field Graph / Topology Graph | 1 つのファイルにある 3 つのグラフです。**Effect Graph** はエフェクトのノードを編集する画面で、どう見せるかを決めます。**Field Graph** は World Field を集めたり公開したりし、**Topology Graph** は点とそのつながりを決めます。タブで切り替えます。 |
+| Effect Graph / World Field / World Topology | ファイルにあるグラフです。ファイルを開くとカードが並びます。**World Field** は World Field を集めたり公開したりし、**World Topology** はそこから点と線を作り、**Effect Graph** はエフェクトのノードを編集してどう見せるかを決めます。カードの **グラフを編集** で開き、パンくずのファイル名で戻ります。パーティクル自身の **Topology Graph** は、その Flow から開きます。 |
 | Local Field / World Field | Field は、速度や密度のように意味と単位を持つ空間データです。**Local Field** は同じエフェクトの中だけで読む Field で、たとえば Fluid 2D の速度を Sample Field で読みます。**World Field** はタグを使って世界のすべてのエフェクトと共有する Field で、Collect Libera Particles や Publish Attractor で作り、World Field ノードで読みます。 |
 | Local Topology / World Topology | Topology は点とそのつながりの決まりです。**Local Topology** はこのエフェクト自身のパーティクルや点から作り、**World Topology** は World Field が世界から集めた点で作ります。どちらも Ribbon Draw などで描けます。 |
 | タグ | エフェクトやノードに付ける名前で、`Ki.Goku` のようにドットで親子をつなぎます。World Field はタグが合うものだけを集めます。 |

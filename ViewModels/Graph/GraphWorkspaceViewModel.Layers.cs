@@ -3,9 +3,10 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.ViewModels.Graph;
 
-// Field / Topology / Effect tabs (world-layers.md §1.5). The Field and Topology
-// graphs are the child graphs of hidden root containers, so switching tabs is a
-// navigation into that container; edits inside use the normal undo history.
+// World Field / World Topology / Effect Graph (world-layers.md §1.5). The World Field
+// and World Topology graphs are the child graphs of hidden root containers, so opening
+// one from the root overview cards is a navigation into that container; edits inside
+// use the normal undo history.
 public sealed partial class GraphWorkspaceViewModel
 {
     public GraphLayer CurrentLayer => GraphLayers.LayerOf(_document._rootSnapshot, _document._graphPath);
@@ -13,14 +14,53 @@ public sealed partial class GraphWorkspaceViewModel
     public bool IsTopologyLayer => CurrentLayer == GraphLayer.Topology;
     public bool IsEffectLayer => CurrentLayer == GraphLayer.Effect;
 
-    private bool _showStartCards;
+    private bool _rootOverview;
 
-    // Shown once for a new file: Field / Topology / Effect cards, side by side.
-    public bool ShowStartCards
+    // The document's top level: World Field / World Topology / Effect Graph cards
+    // (the Effect card holds the Local Field card). Not a graph of its own: the
+    // Effect Graph stays the root snapshot, and the overview covers its canvas.
+    public bool IsRootOverview => ReferenceEquals(_document, this) && _rootOverview && _graphPath.Count == 0 &&
+        _navigationSpecializedNode is null && !IsInlineWorkspace;
+
+    // A document window starts on the cards; history starts there too, so Back from
+    // the first graph opened returns to the cards.
+    public void StartAtRootOverview()
     {
-        get => _showStartCards;
-        set => SetProperty(ref _showStartCards, value);
+        if (!ReferenceEquals(_document, this) || _graphPath.Count > 0) return;
+        _rootOverview = true;
+        _navigationHistory[_navigationIndex] = _navigationHistory[_navigationIndex] with { Overview = true };
+        RefreshBreadcrumbs();
+        RaiseLayerChanged();
     }
+
+    public void ShowRootOverview()
+    {
+        if (!ReferenceEquals(_document, this)) { _document.ShowRootOverview(); return; }
+        if (_graphPath.Count > 0 || _navigationSpecializedNode is not null) NavigateToGraph(0);
+        if (_navigationSpecializedNode is not null) return;
+        _rootOverview = true;
+        SelectNode(null);
+        RecordNavigation();
+        RaiseLayerChanged();
+    }
+
+    private void LeaveRootOverview()
+    {
+        if (!_rootOverview) return;
+        _rootOverview = false;
+        OnPropertyChanged(nameof(IsRootOverview));
+    }
+
+    // Summaries shown on the overview cards.
+    public int WorldFieldCount => WorldFieldNames().Count;
+    public int WorldTopologyCount => TopologyNames().Count;
+    public int EffectNodeCount => _document._rootSnapshot.Nodes.Count(node => !GraphLayers.IsLayer(node.Kind));
+    // Local Field providers today: the Fluid 2D / Fluid 3D nodes anywhere in the Effect Graph.
+    public int LocalFieldProviderCount => CountFluids(_document._rootSnapshot);
+
+    private static int CountFluids(GraphSnapshot graph) => graph.Nodes.Where(node => !GraphLayers.IsLayer(node.Kind))
+        .Sum(node => (LiberaFx.Services.Gpu.GpuParticleEditorService.IsFluid(node.Kind) ? 1 : 0) +
+            (node.ChildGraph is { } child ? CountFluids(child) : 0));
 
     public bool HasLayer(GraphLayer layer) => layer == GraphLayer.Effect || GraphLayers.Find(_document.CreateSnapshot(), layer) is not null;
 
@@ -29,20 +69,23 @@ public sealed partial class GraphWorkspaceViewModel
     public bool EnterLayer(GraphLayer layer)
     {
         if (!ReferenceEquals(_document, this)) return _document.EnterLayer(layer);
-        if (layer == CurrentLayer && (layer == GraphLayer.Effect ? _graphPath.Count == 0 : _graphPath.Count == 1)) return true;
         if (layer == GraphLayer.Effect)
         {
-            NavigateToGraph(0);
+            if (_graphPath.Count > 0 || _navigationSpecializedNode is not null) NavigateToGraph(0);
+            LeaveRootOverview();
+            RecordNavigation();
             RaiseLayerChanged();
             return true;
         }
+        if (layer == CurrentLayer && _graphPath.Count == 1) return true;
+        LeaveRootOverview();
         var before = CreateSnapshot();
         if (GraphLayers.Find(before, layer) is null)
         {
             if (IsReadOnly) return false;
             var after = GraphLayers.Ensure(before, layer, out _);
             ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after,
-                layer == GraphLayer.Field ? "Add Field Graph" : "Add Topology Graph"));
+                layer == GraphLayer.Field ? "Add World Field graph" : "Add World Topology graph"));
         }
         var container = GraphLayers.Find(_rootSnapshot, layer)!;
         var previousKey = CurrentHierarchyKey;
@@ -62,6 +105,11 @@ public sealed partial class GraphWorkspaceViewModel
 
     internal void RaiseLayerChanged()
     {
+        OnPropertyChanged(nameof(IsRootOverview));
+        OnPropertyChanged(nameof(WorldFieldCount));
+        OnPropertyChanged(nameof(WorldTopologyCount));
+        OnPropertyChanged(nameof(EffectNodeCount));
+        OnPropertyChanged(nameof(LocalFieldProviderCount));
         OnPropertyChanged(nameof(CurrentLayer));
         OnPropertyChanged(nameof(IsFieldLayer));
         OnPropertyChanged(nameof(IsTopologyLayer));
@@ -71,11 +119,11 @@ public sealed partial class GraphWorkspaceViewModel
 
     // Effect-level tags: stored on the Field layer container.
     // World Field (#82 W2): Add Node ▸ Field ▸ ◇ name lists the Fields of this
-    // document's Field Graph; an effect may read only those (world-layers.md §5.1).
+    // document's World Field graph; an effect may read only those (world-layers.md §5.1).
     public static readonly GraphNodeKind WorldFieldReadKind = new("CpuParticleWorldField");
 
     public IReadOnlyList<string> WorldFieldNames() =>
-        // Outside the Field Graph its container in the root snapshot is current; avoid a full snapshot.
+        // Outside the World Field graph its container in the root snapshot is current; avoid a full snapshot.
         (GraphLayers.Find(IsFieldLayer ? _document.CreateSnapshot() : _document._rootSnapshot, GraphLayer.Field)?.ChildGraph?.Nodes ?? [])
             .Where(node => node.Kind.Value is "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields")
             .Select(node => node.Parameters?.FirstOrDefault(parameter => parameter.Id == "fieldName")?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value
@@ -85,7 +133,7 @@ public sealed partial class GraphWorkspaceViewModel
     public GraphNodeViewModel CreateWorldFieldNode(string name, double? x = null, double? y = null)
     {
         if (!WorldFieldNames().Contains(name, StringComparer.Ordinal))
-            throw new InvalidOperationException($"Field '{name}' is not in this effect's Field Graph.");
+            throw new InvalidOperationException($"Field '{name}' is not in this effect's World Field graph.");
         return CreateNodeCore(WorldFieldReadKind, x, y, false,
             [new NodeParameterSnapshot("field", "string", System.Text.Json.JsonSerializer.SerializeToElement(name))]);
     }
@@ -97,7 +145,7 @@ public sealed partial class GraphWorkspaceViewModel
     public GraphNodeViewModel CreateTopologyDrawNode(string name, double? x = null, double? y = null)
     {
         if (!TopologyNames().Contains(name, StringComparer.Ordinal))
-            throw new InvalidOperationException($"Topology '{name}' is not in this effect's Topology Graph.");
+            throw new InvalidOperationException($"Topology '{name}' is not in this effect's World Topology graph.");
         return CreateNodeCore(TopologyLayer.DrawKind, x, y, false,
             [new NodeParameterSnapshot(TopologyLayer.DrawParameter, "string", System.Text.Json.JsonSerializer.SerializeToElement(name))]);
     }

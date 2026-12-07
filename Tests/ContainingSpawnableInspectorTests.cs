@@ -60,7 +60,7 @@ internal static class ContainingSpawnableInspectorTests
             Pump(window);
             Click(other, window);
             AssertValue(graph, container.Id, ownerId, itemId, 3);
-            if (graph.Breadcrumbs.Count != 3 || graph.SelectedNode is not null ||
+            if (graph.Breadcrumbs.Count != 4 || graph.SelectedNode is not null ||
                 graph.GetNode(life.Id).Parameters!.Single(value => value.Id == "seconds").Value.GetDouble() != 1.5)
                 throw new InvalidOperationException("Instance editing navigated away or rewrote the child template.");
             stale.NumericValue = 99;

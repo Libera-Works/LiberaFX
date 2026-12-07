@@ -16,18 +16,6 @@
                 IsVisible="{Binding ShowTopNavigationBar}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <StackPanel Orientation="Horizontal">
-                <StackPanel x:Name="LayerTabs" Orientation="Horizontal" Spacing="2" Margin="0,0,10,0"
-                            AutomationProperties.Name="{DynamicResource Text.Layers.Tabs}">
-                    <ToggleButton Classes="editor-tool" Padding="10,2" Tag="Field" Click="OnLayerTabClick"
-                                  IsChecked="{Binding IsFieldLayer, Mode=OneWay}" Content="{DynamicResource Text.Layers.Field}"
-                                  ToolTip.Tip="{DynamicResource Text.Layers.FieldDescription}" />
-                    <ToggleButton Classes="editor-tool" Padding="10,2" Tag="Topology" Click="OnLayerTabClick"
-                                  IsChecked="{Binding IsTopologyLayer, Mode=OneWay}" Content="{DynamicResource Text.Layers.Topology}"
-                                  ToolTip.Tip="{DynamicResource Text.Layers.TopologyDescription}" />
-                    <ToggleButton Classes="editor-tool" Padding="10,2" Tag="Effect" Click="OnLayerTabClick"
-                                  IsChecked="{Binding IsEffectLayer, Mode=OneWay}" Content="{DynamicResource Text.Layers.Effect}"
-                                  ToolTip.Tip="{DynamicResource Text.Layers.EffectDescription}" />
-                </StackPanel>
                 <viewsControls:IconButton Classes="editor-tool" Icon="Previous" IsEnabled="{Binding CanNavigateBack}"
                                   Click="OnNavigateBackClick" ToolTip.Tip="{DynamicResource Text.Editor.NavigateBack}"
                                   AutomationProperties.Name="{DynamicResource Text.Editor.NavigateBack}" />
@@ -57,10 +45,8 @@
                 </ItemsControl>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                <Button Classes="editor-tool" Padding="8,2" Click="OnNodeTagsClick"
+                <Button Classes="editor-tool" Padding="8,2" Click="OnNodeTagsClick" IsVisible="{Binding !IsRootOverview}"
                         Content="{DynamicResource Text.Layers.Tags}" ToolTip.Tip="{DynamicResource Text.Layers.Tags}" />
-                <Button Classes="editor-tool" Padding="8,2" Click="OnEffectTagsClick"
-                        Content="{DynamicResource Text.Layers.EffectTags}" ToolTip.Tip="{DynamicResource Text.Layers.EffectTags}" />
                 <viewsControls:IconButton Classes="editor-tool" Icon="Settings"
                                   IsVisible="{Binding IsRootGraph}"
                                   ToolTip.Tip="{DynamicResource Text.Editor.EffectSettings}"
@@ -291,48 +277,7 @@
         </ScrollViewer>
         <viewsGraph:GraphInteractionOverlay x:Name="InteractionOverlay" Grid.Row="1" />
         <viewsGraph:CpuParticleFlowView Grid.Row="1" IsVisible="{Binding IsCpuParticleOverview}" />
-        <Border x:Name="LayerStartCards" Grid.Row="1" IsVisible="{Binding ShowStartCards}"
-                Background="{DynamicResource EffectWindowBackgroundBrush}">
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" MaxWidth="900">
-                <TextBlock Classes="editor-heading" FontSize="18" HorizontalAlignment="Center"
-                           Text="{DynamicResource Text.Layers.StartTitle}" />
-                <!-- Three cards side by side, no arrows: the graphs are peers, not a pipeline. -->
-                <UniformGrid Columns="3" ColumnSpacing="16">
-                    <Border Classes="layer-card" Background="{DynamicResource EffectSurfaceBrush}" BorderThickness="1" CornerRadius="8" Padding="18" Width="240"
-                            BorderBrush="{DynamicResource EffectBorderBrush}">
-                        <StackPanel Spacing="10">
-                            <TextBlock Classes="editor-heading" FontSize="16" Text="{DynamicResource Text.Layers.Field}" />
-                            <TextBlock TextWrapping="Wrap" Text="{DynamicResource Text.Layers.FieldDescription}"
-                                       Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                            <Button Tag="Field" Click="OnLayerCardClick" HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Center" Content="{DynamicResource Text.Layers.Edit}" />
-                        </StackPanel>
-                    </Border>
-                    <Border Classes="layer-card" Background="{DynamicResource EffectSurfaceBrush}" BorderThickness="1" CornerRadius="8" Padding="18" Width="240"
-                            BorderBrush="{DynamicResource EffectBorderBrush}">
-                        <StackPanel Spacing="10">
-                            <TextBlock Classes="editor-heading" FontSize="16" Text="{DynamicResource Text.Layers.Topology}" />
-                            <TextBlock TextWrapping="Wrap" Text="{DynamicResource Text.Layers.TopologyDescription}"
-                                       Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                            <Button Tag="Topology" Click="OnLayerCardClick" HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Center" Content="{DynamicResource Text.Layers.Edit}" />
-                        </StackPanel>
-                    </Border>
-                    <Border Classes="layer-card" Background="{DynamicResource EffectSurfaceBrush}" BorderThickness="1" CornerRadius="8" Padding="18" Width="240"
-                            BorderBrush="{DynamicResource EffectBorderBrush}">
-                        <StackPanel Spacing="10">
-                            <TextBlock Classes="editor-heading" FontSize="16" Text="{DynamicResource Text.Layers.Effect}" />
-                            <TextBlock TextWrapping="Wrap" Text="{DynamicResource Text.Layers.EffectDescription}"
-                                       Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                            <Button Tag="Effect" Click="OnLayerCardClick" HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Center" Content="{DynamicResource Text.Layers.Edit}" />
-                        </StackPanel>
-                    </Border>
-                </UniformGrid>
-                <TextBlock HorizontalAlignment="Center" TextWrapping="Wrap" Text="{DynamicResource Text.Layers.StartHint}"
-                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-            </StackPanel>
-        </Border>
+        <viewsGraph:EffectOverviewView x:Name="RootOverview" Grid.Row="1" Grid.RowSpan="2" IsVisible="{Binding IsRootOverview}" />
         <ContentControl x:Name="SpecializedWorkspace" Grid.Row="1" Grid.RowSpan="2" IsVisible="False"
                         Background="{DynamicResource EffectWindowBackgroundBrush}" />
         <Popup x:Name="NodeSearchPopup" Grid.Row="2" PlacementTarget="{Binding #GraphScrollViewer}"

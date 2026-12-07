@@ -3,7 +3,7 @@
   "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c02",
   "namespace": "LiberaFx",
   "kind": "TopologyLayer",
-  "name": "Topology Graph",
+  "name": "World Topology",
   "displayNameKey": "Layers.Topology",
   "group": "Layers",
   "portType": "Float",

@@ -57,7 +57,7 @@ public static class TopologyLayerTests
         Require(ReferenceEquals(TopologyLayer.Lower(GraphLayers.StripLayers(lowered)), GraphLayers.StripLayers(lowered)) ||
                 GraphSnapshot.ContentEquals(TopologyLayer.Lower(GraphLayers.StripLayers(lowered)), GraphLayers.StripLayers(lowered)),
             "Lowering twice (a nested compile) changes nothing.");
-        Reject(() => EffectBinary.Compile(Named(drawName: "Missing")), "not in this effect's Topology Graph");
+        Reject(() => EffectBinary.Compile(Named(drawName: "Missing")), "not in this effect's World Topology graph");
         Reject(() => EffectBinary.Compile(Named(sourceName: "Shield")), "has that Source name");
         Reject(() => EffectBinary.Compile(Named(sourceName: "")), "needs a Source name");
         var doubled = Named();
@@ -111,7 +111,7 @@ public static class TopologyLayerTests
             "◆ Trail places a Ribbon Draw of that topology.");
         Require(!created.VisibleInputPorts.Any(port => port.Id == TopologyLayer.DrawPort), "The internal points port is hidden.");
         try { workspace.CreateTopologyDrawNode("Missing"); throw new InvalidOperationException("An unknown topology was placed."); }
-        catch (InvalidOperationException error) when (error.Message.Contains("not in this effect's Topology Graph", StringComparison.Ordinal)) { }
+        catch (InvalidOperationException error) when (error.Message.Contains("not in this effect's World Topology graph", StringComparison.Ordinal)) { }
 
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();

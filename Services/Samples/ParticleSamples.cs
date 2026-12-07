@@ -97,9 +97,9 @@ public static class ParticleSamples
         root.System(true, 0, 90, 1.6, [.35, .7, 1, 1], launch: true, name: "Ribbon stream", size: .06);
         root.System(false, 0, 60, 3, [1, .75, .3, 1], name: "Sparks", worldFieldRead: RibbonGlowField);
         root.Comment("CpuRibbonGlow · World Field (ribbon) → CPU particles\n" +
-            "The blue stream is tagged Libera.Trail. The Field Graph's Stream collects Libera.Trail particles as a ribbon (consecutive particles joined) within 0.8, including this effect. Each spark reads it and glows while it is near the stream.\n" +
-            "Open the Field Graph and Sparks → Update. Preview: 60 FPS, frames 0–600.\n" +
-            "青い流れには Libera.Trail タグ。Field Graph の Stream がそれをパーティクルをつないだリボンとして集め、火花は近くにいる間だけ明るく光ります。");
+            "The blue stream is tagged Libera.Trail. The World Field graph's Stream collects Libera.Trail particles as a ribbon (consecutive particles joined) within 0.8, including this effect. Each spark reads it and glows while it is near the stream.\n" +
+            "Open the World Field graph and Sparks → Update. Preview: 60 FPS, frames 0–600.\n" +
+            "青い流れには Libera.Trail タグ。World Field グラフ の Stream がそれをパーティクルをつないだリボンとして集め、火花は近くにいる間だけ明るく光ります。");
         var graph = root.Graph;
         graph = graph with
         {
@@ -121,7 +121,7 @@ public static class ParticleSamples
     private const string RibbonGlowField = "Stream";
 
     // W4 (world-layers.md §0, AKIRA): a force field swallows the debris around it. Its Field
-    // remembers what came in (order and time), and the Topology Graph draws a tether from the
+    // remembers what came in (order and time), and the World Topology graph draws a tether from the
     // center to everything it holds. Exclude this effect is off so it works in the preview too.
     public const string AkiraCapturedField = "Swallowed";
     public const string AkiraTopology = "Tethers";
@@ -140,10 +140,10 @@ public static class ParticleSamples
         root.Add("RibbonDraw", "Tethers", (TopologyLayer.DrawParameter, "string", AkiraTopology), ("assetPath", "string", TopologyLayer.MigratedRibbonTexture),
             ("width", "float", .04d), ("tint", "vector4", new double[] { .6, .8, 1, .8 }));
         root.Comment("AkiraField · World Field memory + Field topology (W4)\n" +
-            "Debris (tagged Libera.Debris) appears around the core. The Field Graph's Core pulls it in; Swallowed remembers each piece that comes within 2.5 of the center — when, and in which order. " +
-            "The Topology Graph draws a tether from the center to everything Swallowed holds (Source Swallowed → Radial → Tethers), and captured debris glows brighter.\n" +
+            "Debris (tagged Libera.Debris) appears around the core. The World Field graph's Core pulls it in; Swallowed remembers each piece that comes within 2.5 of the center — when, and in which order. " +
+            "The World Topology graph draws a tether from the center to everything Swallowed holds (Source Swallowed → Radial → Tethers), and captured debris glows brighter.\n" +
             "Preview: 60 FPS, frames 0–600.\n" +
-            "力場が周りの破片を吸い込みます。Swallowed は中心から 2.5 以内に入った破片を順番と時刻つきで覚え、Topology Graph が中心から捕まえたものすべてへ接続線を引きます。");
+            "力場が周りの破片を吸い込みます。Swallowed は中心から 2.5 以内に入った破片を順番と時刻つきで覚え、World Topology グラフ が中心から捕まえたものすべてへ接続線を引きます。");
         var graph = root.Graph;
         graph = graph with
         {
@@ -307,7 +307,7 @@ public static class ParticleSamples
                 "Particles read the smoke's volume velocity and density: the flow carries them and they glow where the smoke is dense.\n" +
                 "パーティクルが Fluid 3D の速度と密度を読み、煙に乗って濃い所で明るくなります。",
             "Fluid3DWorldField" => "Fluid3DWorldField · World Fields push the fluid, and the fluid publishes itself\n" +
-                "The Field Graph's Core attracts; the smoke reads Pull as a World force and bends towards it. The smoke is tagged Libera.Smoke, " +
+                "The World Field graph's Core attracts; the smoke reads Pull as a World force and bends towards it. The smoke is tagged Libera.Smoke, " +
                 "so the Smoke Field collects its dense cells (GPU readback, a few frames late) and the particles fly to the cloud.\n" +
                 "フィールドが煙を引き寄せ、タグの付いた煙は World Field に公開され、パーティクルが煙に集まります。",
             _ => "Fluid3DSmoke · rising smoke in a 1 m box, 64³ cells, vorticity confinement.\n" +

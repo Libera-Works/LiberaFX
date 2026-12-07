@@ -29,7 +29,7 @@ internal static class WorkspaceNavigationTests
             var gpu = graph.CreateNode(new("GpuParticle"));
             var procedural = graph.CreateNode(new("ProceduralTexture"));
             var cpuId = cpu.Id; var gpuId = gpu.Id; var proceduralId = procedural.Id;
-            Require(graph.MaximizeInlineGraph(cpu) && graph.Breadcrumbs.Count == 3, "CPU Particle establishes the common hierarchy.");
+            Require(graph.MaximizeInlineGraph(cpu) && graph.Breadcrumbs.Count == 4, "CPU Particle establishes the common hierarchy.");
             graph.NavigateToGraph(1);
             var history = graph.History.CurrentNodeId;
             Require(graph.MaximizeInlineGraph(graph.GetNode(gpuId)), "GPU Particle must maximize.");
@@ -37,11 +37,11 @@ internal static class WorkspaceNavigationTests
             var workspace = host.FindControl<ContentControl>("SpecializedWorkspace")!;
             Require(workspace is { IsVisible: true, Content: GpuWorkspaceView } && side.IsEffectivelyVisible &&
                 workspace.Bounds.Width <= host.Bounds.Width && workspace.Bounds.Height <= host.Bounds.Height &&
-                graph.Breadcrumbs.Count == 3 && graph.Breadcrumbs.Last().IsSpecialized && graph.GraphPath.Count == 1,
+                graph.Breadcrumbs.Count == 4 && graph.Breadcrumbs.Last().IsSpecialized && graph.GraphPath.Count == 1,
                 "GPU must use the graph area and retain the parent hierarchy and preview.");
             var gpuView = (GpuWorkspaceView)workspace.Content!;
             gpuView.Workspace!.EnterKernel(gpuView.Workspace.State.Program.Kernels.First().Id);
-            Require(graph.Breadcrumbs.Count == 4 && graph.Breadcrumbs.Last().IsKernel, "GPU kernels must extend the common hierarchy.");
+            Require(graph.Breadcrumbs.Count == 5 && graph.Breadcrumbs.Last().IsKernel, "GPU kernels must extend the common hierarchy.");
             graph.NavigateBack();
             Require(((GpuWorkspaceView)workspace.Content!).Workspace!.Kernel is null, "Back must return from kernel to GPU flow.");
             graph.NavigateForward();

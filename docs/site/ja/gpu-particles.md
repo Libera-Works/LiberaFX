@@ -15,7 +15,7 @@ title: GPU パーティクル制作
 
 一般の Trail・Chain 出力は未対応です。Unreal CPU / GPU 専用 private 構成は実験的で描画未検証です。
 開発用の非公開 CPU・GPU 実験は実行方式が異なり、互換ではありません。通常のリボン制作・エフェクト出力・再生はできません。
-GPU パーティクルをリボンとして描くには、GPU Particle に Topology Source 名を付け、Topology Graph の Trail・Chain・Radial で使い、その結果を [Ribbon Draw](ribbon-draw.md) で描画します。以前の実験的 GPU リボン（GPU 逐次／Trail リボン、PIE 診断、cooked GPU リボンのインポート）は削除されました。
+GPU パーティクルをリボンとして描くには、GPU Particle に Topology Source 名を付け、World Topology グラフ の Trail・Chain・Radial で使い、その結果を [Ribbon Draw](ribbon-draw.md) で描画します。以前の実験的 GPU リボン（GPU 逐次／Trail リボン、PIE 診断、cooked GPU リボンのインポート）は削除されました。
 
 旧バージョン1の実験的 Trail / Chain 下書きは MCP からのみ作成・変更できます。いずれのパーティクルの下書きもエフェクト全体のコンパイルとパッケージ出力を妨げ、GPU パーティクルの下書きはそのパーティクルの GPU ソース出力も妨げます。削除するには、パーティクルのあるグラフで選択し、インスペクター（または GPU Flow）の **Trail / Chain の下書きを削除** を押します。削除は元に戻せます。ボタンが無効な場合はワークスペース・ノード・パラメーターのロックを解除してください。MCP の `libera_graph_set_particle_topology` にパーティクルの `nodeId` と `draft: null` を渡しても削除できます。[MCP ガイド](mcp-guide.md)を参照してください。
 

@@ -3,9 +3,9 @@ using System.Text.Json;
 namespace LiberaFx.Models.Graph;
 
 /// <summary>
-/// Root Topology Graph (world-layers.md §6, W3). Point producers stay in the
+/// Root World Topology graph (world-layers.md §6, W3). Point producers stay in the
 /// Effect Graph and carry a Source name (Ribbon Point List / Point History);
-/// the Topology Graph picks them with Source nodes and names the result with a
+/// the World Topology graph picks them with Source nodes and names the result with a
 /// Topology Output; Ribbon Draw in the Effect Graph draws a ◆ topology by name.
 ///
 /// Compilation lowers the name back to the internal producer → Ribbon Draw
@@ -130,7 +130,7 @@ public static class TopologyLayer
             if (name.Length == 0) continue; // a legacy wired draw (e.g. inside an unmigrated group asset) compiles as before
             if (wired) throw new InvalidDataException($"Ribbon Draw '{draw.Name}' both names topology '{name}' and has a wired point source.");
             if (!topologies.TryGetValue(name, out var route))
-                throw new InvalidDataException($"Ribbon Draw '{draw.Name}' draws topology '{name}', which is not in this effect's Topology Graph.");
+                throw new InvalidDataException($"Ribbon Draw '{draw.Name}' draws topology '{name}', which is not in this effect's World Topology graph.");
             var sourceName = route.SourceName;
             var producers = nodes.Where(node => (IsProducer(node.Kind) || IsParticleProducer(node.Kind) || IsGpuParticleProducer(node.Kind)) &&
                 Text(node, ProducerParameter) == sourceName).ToArray();
@@ -267,7 +267,7 @@ public static class TopologyLayer
 
     /// <summary>
     /// Opens older projects: each wired producer → Ribbon Draw becomes a Source
-    /// name, a Source + Topology Output in the Topology Graph and a ◆ name on
+    /// name, a Source + Topology Output in the World Topology graph and a ◆ name on
     /// the draw. Group-asset contents keep their wires (they still compile).
     /// </summary>
     public static GraphSnapshot Migrate(GraphSnapshot root)
@@ -313,7 +313,7 @@ public static class TopologyLayer
 
     /// <summary>
     /// A CPU particle system's Trail / Chain draft becomes a Source name, Source → Trail/Chain →
-    /// Output in the Topology Graph and a Ribbon Draw ◆ next to the system; its bound ribbon
+    /// Output in the World Topology graph and a Ribbon Draw ◆ next to the system; its bound ribbon
     /// renderer is removed. Other draft modes (Spatial, ShortestPath, diagnostics) are dropped.
     /// </summary>
     public static GraphSnapshot MigrateParticleDrafts(GraphSnapshot root)

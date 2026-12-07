@@ -331,7 +331,7 @@ public static partial class CpuParticleCompilation
         return (graph with { Nodes = nodes, Connections = edges }, stream.ToArray(), types);
     }
 
-    // World Field (#82 W2): reads a Field of this effect's Field Graph by name.
+    // World Field (#82 W2): reads a Field of this effect's World Field graph by name.
     // Each connected output becomes one hidden runtime read carrying the Field's
     // table index and which value it wants (vectors use the Vector3 read).
     private static GraphSnapshot LowerWorldFields(GraphSnapshot graph, WorldFieldTable world)
@@ -346,7 +346,7 @@ public static partial class CpuParticleCompilation
         {
             var name = field.Parameters?.FirstOrDefault(parameter => parameter.Id == "field")?.Value is { ValueKind: JsonValueKind.String } value
                 ? value.GetString()?.Trim() ?? "" : "";
-            if (name.Length == 0) throw new InvalidDataException($"World Field '{field.Name}' needs the name of a Field from this effect's Field Graph.");
+            if (name.Length == 0) throw new InvalidDataException($"World Field '{field.Name}' needs the name of a Field from this effect's World Field graph.");
             var index = world.IndexOf(name, field.Name);
             var readers = new Dictionary<string, Guid>(StringComparer.Ordinal);
             foreach (var edge in connections.Where(edge => edge.SourceNodeId == field.Id).ToArray())

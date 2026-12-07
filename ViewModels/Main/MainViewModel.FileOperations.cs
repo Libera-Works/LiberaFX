@@ -22,7 +22,6 @@ public sealed partial class MainViewModel
     private void CreateDocument()
     {
         var workspace = CreateWorkspace(initializeNew: true);
-        workspace.ShowStartCards = true;
         var document = new GraphDocumentViewModel(workspace)
         {
             Id = Guid.NewGuid().ToString("N"),

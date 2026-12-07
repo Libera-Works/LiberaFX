@@ -38,6 +38,14 @@ public partial class NodePropertiesView : UserControl
         DataContextChanged += (_, _) => { RefreshLocalizedText(); ObserveInspector(); };
     }
 
+    private void OnEditEffectTagsClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control control || DataContext is not NodePropertiesPaneViewModel pane) return;
+        var graph = pane.Graph.Document;
+        LiberaFx.Views.Graph.GraphEditorView.ShowTagPicker(control, graph.EffectTags,
+            tags => graph.RunAuthoringAction(() => graph.SetEffectTags(tags)));
+    }
+
     private void ObserveInspector()
     {
         if (_observedPane is not null)

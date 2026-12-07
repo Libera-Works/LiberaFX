@@ -38,7 +38,7 @@ The volume is drawn by ray marching the box after tonemapping. It does not read 
 ## Forces
 
 - **Force nodes** (up to eight) are evaluated per cell, as in Fluid 2D, in 3D: Acceleration (X, Y, Z), Noise, Curl noise, Cell position, Time, Density, Temperature, Add, Multiply, Sine and Smoothstep. Value nodes nobody reads add to the acceleration.
-- **World Field forces** (up to four) let Fields from this effect's Field Graph push the fluid. **Force** reads the Field's force; **Pull** reads direction × influence. Each Field name is resolved when the effect is packaged. A Fluid 3D with World forces must be delivered with its whole effect.
+- **World Field forces** (up to four) let Fields from this effect's World Field graph push the fluid. **Force** reads the Field's force; **Pull** reads direction × influence. Each Field name is resolved when the effect is packaged. A Fluid 3D with World forces must be delivered with its whole effect.
 
 ## Connect to Fields
 
