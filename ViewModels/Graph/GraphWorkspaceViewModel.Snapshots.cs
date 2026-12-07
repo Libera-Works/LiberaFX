@@ -429,8 +429,11 @@ public sealed partial class GraphWorkspaceViewModel
             _nextNodeIndex = Nodes.Count;
             _pendingOutputNode = null;
             _pendingOutputPortId = null;
+            _pendingInputNode = null;
+            _pendingInputPortId = null;
             ConnectionPreviewPoint = null;
             OnPropertyChanged(nameof(PendingOutputNode));
+            OnPropertyChanged(nameof(PendingInputNode));
             OnPropertyChanged(nameof(PendingOutputPortId));
         }
         finally { _restoringGraph = false; }
@@ -490,8 +493,11 @@ public sealed partial class GraphWorkspaceViewModel
         _nextNodeIndex = Nodes.Count;
         _pendingOutputNode = null;
         _pendingOutputPortId = null;
+        _pendingInputNode = null;
+        _pendingInputPortId = null;
         ConnectionPreviewPoint = null;
         OnPropertyChanged(nameof(PendingOutputNode));
+        OnPropertyChanged(nameof(PendingInputNode));
         OnPropertyChanged(nameof(PendingOutputPortId));
         }
         finally { _restoringGraph = false; }

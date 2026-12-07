@@ -55,6 +55,7 @@
   "Messages.NodesGrouped": "{0} 個のノードを Group 化しました。",
   "Messages.HistoryRestored": "履歴の状態を復元しました。",
   "Messages.ChooseInput": "{0}（{1}）の接続先の入力を選んでください。",
+  "Messages.ChooseOutput": "{0}（{1}）につなぐ出力を選んでください。",
   "Messages.ChooseOutputFirst": "先に出力ピンを選んでください。",
   "Messages.NodesConnected": "{0} を {1} に接続しました。",
   "Messages.ConnectionFailed": "接続を作成できませんでした。",

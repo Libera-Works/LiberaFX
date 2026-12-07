@@ -98,7 +98,7 @@ share the same name, so use the connections and types above to identify them.
    see; turn **Output plane** on in the fluid workspace to compare.
 
 To make the particles follow the flow more slowly, change the Update graph.
-Drag from an output pin to an input pin to connect nodes.
+Drag from an output pin to an input pin, or from an input pin to an output pin, to connect nodes.
 
 1. Press `Space` or right-click inside the kernel canvas to add a `Mul` node (`Vector3`). Select the `Constant : Vector3` connected to the new Mul's B and edit its `X / Y / Z` components in the **Inspector** panel (`0.5, 0.5, 0.5`).
 2. Connect the output of `Sample Field · velocity` to input A of the new `Mul : Vector3`. This replaces the existing connection to A.
@@ -170,7 +170,7 @@ Bind the same texture, with the same pixel size, in the engine.
    When no node is selected, the **Inspector** shows stage settings: **Customize Age Update**, unlimited typed **Custom Attributes** (backed by an extended buffer when beyond the built-in slots), **Particles per second**, **Initial burst**, and **Warmup time (s)**.
    Check **Diagnostics** for mismatched types, missing inputs, or invalid flow.
 
-Drag from an output pin to an input pin to connect nodes. Connecting a new
+Drag from an output pin to an input pin (or from an input to an output) to connect nodes. Connecting a new
 wire to an input replaces its previous connection. Adding a node alone does not
 change the particles: check that its result reaches another calculation or the
 **Stage Output**.

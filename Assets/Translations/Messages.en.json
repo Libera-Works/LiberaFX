@@ -55,6 +55,7 @@
   "Messages.NodesGrouped": "Grouped {0} node(s).",
   "Messages.HistoryRestored": "History state restored.",
   "Messages.ChooseInput": "Choose an input for {0} ({1}).",
+  "Messages.ChooseOutput": "Choose an output to connect to {0} ({1}).",
   "Messages.ChooseOutputFirst": "Choose an output port first.",
   "Messages.NodesConnected": "Connected {0} to {1}.",
   "Messages.ConnectionFailed": "The connection could not be created.",

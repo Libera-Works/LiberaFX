@@ -54,9 +54,48 @@ internal static class ConnectionSnapTests
                 graph.History.Undo();
                 if (graph.Connections.Count != 0 || graph.History.CurrentNodeId != before)
                     throw new InvalidOperationException("A snapped connection must use exactly one undo step.");
+
+                // Reverse: drag from the input and drop near the output. Undo rebuilt the node views.
+                window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+                sourceView = view.GetVisualDescendants().OfType<GraphNodeView>().Single(node => node.DataContext is GraphNodeViewModel { Id: var id } && id == source.Id);
+                targetView = view.GetVisualDescendants().OfType<GraphNodeView>().Single(node => node.DataContext is GraphNodeViewModel { Id: var id } && id == target.Id);
+                source = (GraphNodeViewModel)sourceView.DataContext!;
+                target = (GraphNodeViewModel)targetView.DataContext!;
+                output = sourceView.GetVisualDescendants().OfType<Control>().Single(control =>
+                    control.Tag is GraphOutputPortDefinition { Id: "value" });
+                input = targetView.GetVisualDescendants().OfType<Button>().Single(button =>
+                    button.Tag is GraphInputPortDefinition { Id: "emitterMatrix" });
+                var nearOutput = start + new Vector(18, 0);
+                var reverse = new Avalonia.Input.Pointer(202, PointerType.Mouse, true);
+                input.RaiseEvent(new PointerPressedEventArgs(input, reverse, window, end, 3,
+                    new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, 1));
+                input.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, input, reverse, window, nearOutput, 4,
+                    new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other), KeyModifiers.None));
+                Dispatcher.UIThread.RunJobs();
+                if (!output.Classes.Contains("connection-target") || graph.PendingInputNode != target || graph.History.CurrentNodeId != before)
+                    throw new InvalidOperationException($"Dragging from an input must highlight the compatible output at {zoom:P0} zoom.");
+                input.RaiseEvent(new PointerReleasedEventArgs(input, reverse, window, nearOutput, 5,
+                    new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
+                if (graph.Connections.SingleOrDefault() is not { Source: var connectedSource, TargetPortId: "emitterMatrix" } ||
+                    connectedSource != source || output.Classes.Contains("connection-target") || reverse.Captured is not null ||
+                    graph.PendingInputNode is not null)
+                    throw new InvalidOperationException($"Release near an output must connect from the input at {zoom:P0} zoom.");
+                graph.History.Undo();
+                if (graph.Connections.Count != 0 || graph.History.CurrentNodeId != before)
+                    throw new InvalidOperationException("A connection dragged from an input must use exactly one undo step.");
+                // Dropped on empty canvas: nothing changes.
+                input.RaiseEvent(new PointerPressedEventArgs(input, reverse, window, end, 6,
+                    new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, 1));
+                input.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, input, reverse, window, end + new Vector(-150, 200), 7,
+                    new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other), KeyModifiers.None));
+                input.RaiseEvent(new PointerReleasedEventArgs(input, reverse, window, end + new Vector(-150, 200), 8,
+                    new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
+                if (graph.Connections.Count != 0 || graph.PendingInputNode is not null || graph.ConnectionPreviewPoint is not null ||
+                    graph.History.CurrentNodeId != before)
+                    throw new InvalidOperationException("An input drag dropped on empty canvas must cancel.");
             }
             finally { window.Close(); }
         }
-        Console.WriteLine("Connection snap at 100% and 25% zoom passed.");
+        Console.WriteLine("Connection snap (from outputs and from inputs) at 100% and 25% zoom passed.");
     }
 }

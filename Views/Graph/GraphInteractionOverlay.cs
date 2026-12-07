@@ -71,5 +71,16 @@ public sealed class GraphInteractionOverlay : Control
                     source.Definition.GetOutputPortCategory(graph.PendingOutputPortId), zoom: editor.DebugZoom);
             }
         }
+        if (_pending && graph.PendingInputNode is { } target && graph.ConnectionPreviewPoint is { } fromPoint)
+        {
+            var anchor = target.InputAnchor(graph.PendingInputPortId);
+            var targetPoint = new Point(target.DisplayX + anchor.X, target.DisplayY + anchor.Y);
+            if (editor.GraphPointToOverlay(fromPoint, this) is { } start &&
+                editor.GraphPointToOverlay(targetPoint, this) is { } end)
+            {
+                GraphSceneLayer.DrawConnection(context, start, end,
+                    target.Definition.GetInputPortCategory(graph.PendingInputPortId), zoom: editor.DebugZoom);
+            }
+        }
     }
 }

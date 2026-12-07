@@ -141,6 +141,16 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         KernelId = id; _text = null; _defaultPositions = null; Refreshed?.Invoke(this, EventArgs.Empty);
     }
     public void Back() { KernelId = null; _text = null; Refreshed?.Invoke(this, EventArgs.Empty); }
+    // Nodes whose output can feed input of target (a wire dragged from an input).
+    public IReadOnlySet<string> CompatibleSources(string targetId, int input)
+    {
+        var valid = new HashSet<string>(StringComparer.Ordinal);
+        if (Kernel is not { } kernel || Graph.IsReadOnly) return valid;
+        foreach (var node in kernel.Nodes)
+            if (node.Id != targetId && CompatibleInputs(node.Id).Contains((targetId, input))) valid.Add(node.Id);
+        return valid;
+    }
+
     public IReadOnlySet<(string Node, int Input)> CompatibleInputs(string sourceId)
     {
         var valid = new HashSet<(string, int)>();

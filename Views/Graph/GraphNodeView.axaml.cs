@@ -47,6 +47,7 @@ public partial class GraphNodeView : UserControl
     public GraphNodeView()
     {
         InitializeComponent();
+        RegisterInputDrag();
         LayoutUpdated += (_, _) =>
         {
             if (_anchorsDirty) UpdatePortAnchors();

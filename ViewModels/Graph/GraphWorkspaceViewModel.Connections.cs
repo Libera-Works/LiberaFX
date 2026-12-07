@@ -20,9 +20,24 @@ public sealed partial class GraphWorkspaceViewModel
             GraphNodeDefinition.DisplayPortType(source.Definition.GetOutputPortType(sourcePortId) ?? source.PortType));
     }
 
+    // Drag from an input: the wire runs from the pointer to this input until it is dropped on an output.
+    public void BeginReverseConnection(GraphNodeViewModel target, string? targetPortId = null)
+    {
+        SelectNode(target);
+        _pendingOutputNode = null;
+        _pendingOutputPortId = null;
+        _pendingInputNode = target;
+        _pendingInputPortId = targetPortId;
+        OnPropertyChanged(nameof(PendingOutputNode));
+        OnPropertyChanged(nameof(PendingInputNode));
+        OnPropertyChanged(nameof(PendingInputPortId));
+        SetConnectionStatus("Messages.ChooseOutput", target.Name,
+            GraphNodeDefinition.DisplayPortType(target.Definition.GetInputPortType(targetPortId) ?? target.PortType));
+    }
+
     public void PreviewConnection(Point point)
     {
-        if (_pendingOutputNode is not null)
+        if (_pendingOutputNode is not null || _pendingInputNode is not null)
         {
             ConnectionPreviewPoint = point;
         }
@@ -32,10 +47,29 @@ public sealed partial class GraphWorkspaceViewModel
     {
         _pendingOutputNode = null;
         _pendingOutputPortId = null;
+        _pendingInputNode = null;
+        _pendingInputPortId = null;
         ConnectionPreviewPoint = null;
         OnPropertyChanged(nameof(PendingOutputNode));
         OnPropertyChanged(nameof(PendingOutputPortId));
+        OnPropertyChanged(nameof(PendingInputNode));
+        OnPropertyChanged(nameof(PendingInputPortId));
         ReportStatus(string.Empty);
+    }
+
+    // Ends a drag from an input on an output of source.
+    public void CompleteReverseConnection(GraphNodeViewModel source, string? sourcePortId = null)
+    {
+        if (_pendingInputNode is not { } target)
+        {
+            SetConnectionStatus("Messages.ConnectionFailed");
+            return;
+        }
+        var targetPortId = _pendingInputPortId;
+        CancelConnection();
+        _pendingOutputNode = source;
+        _pendingOutputPortId = sourcePortId;
+        CompleteConnection(target, targetPortId, sourcePortId);
     }
 
     public void CompleteConnection(GraphNodeViewModel target, string? targetPortId = null, string? sourcePortId = null)

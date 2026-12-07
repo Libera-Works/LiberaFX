@@ -62,7 +62,7 @@ Emission decides how many particles are born. Spawn sets up new particles. Updat
 4. Click its star to add a frequently used node to favourites.
 
 **Edit → Search anything**, normally `Ctrl+P`, also searches commands and assets.
-Drag from one round pin to a compatible pin to connect them.
+Drag from one round pin to a compatible pin to connect them. You can start at either end: from an output to an input, or from an input to an output. Alt+click a pin to remove its wires.
 Orange Signal connections determine when operations run; value connections provide numbers, colours and other data.
 An operation that sets a particle attribute needs a Signal connection as well as its values.
 

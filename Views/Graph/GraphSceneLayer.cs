@@ -136,6 +136,9 @@ public sealed class GraphSceneLayer : Control
                 DrawConnection(context, start, pendingEnd + _graphOrigin,
                     pendingSource.Definition.GetOutputPortCategory(_workspace.PendingOutputPortId));
             }
+            if (_showPending && _workspace.PendingInputNode is { } pendingTarget && _workspace.ConnectionPreviewPoint is { } pendingStart)
+                DrawConnection(context, pendingStart + _graphOrigin, PendingInputPoint(pendingTarget),
+                    pendingTarget.Definition.GetInputPortCategory(_workspace.PendingInputPortId));
             return;
         }
 
@@ -167,6 +170,15 @@ public sealed class GraphSceneLayer : Control
             DrawConnection(context, start, end + _graphOrigin,
                 source.Definition.GetOutputPortCategory(_workspace.PendingOutputPortId));
         }
+        if (!_hidePending && _workspace.PendingInputNode is { } target && _workspace.ConnectionPreviewPoint is { } from)
+            DrawConnection(context, from + _graphOrigin, PendingInputPoint(target),
+                target.Definition.GetInputPortCategory(_workspace.PendingInputPortId));
+    }
+
+    private Point PendingInputPoint(GraphNodeViewModel target)
+    {
+        var anchor = target.InputAnchor(_workspace!.PendingInputPortId);
+        return new Point(target.DisplayX + anchor.X + _graphOrigin.X, target.DisplayY + anchor.Y + _graphOrigin.Y);
     }
 
     private void DrawGrid(DrawingContext context)
@@ -344,6 +356,8 @@ public sealed class GraphSceneLayer : Control
         if (e.PropertyName is nameof(GraphWorkspaceViewModel.ConnectionPreviewPoint) or
             nameof(GraphWorkspaceViewModel.PendingOutputNode) or
             nameof(GraphWorkspaceViewModel.PendingOutputPortId) or
+            nameof(GraphWorkspaceViewModel.PendingInputNode) or
+            nameof(GraphWorkspaceViewModel.PendingInputPortId) or
             nameof(GraphWorkspaceViewModel.ExecutionDebugFrame))
         {
             InvalidateVisual();

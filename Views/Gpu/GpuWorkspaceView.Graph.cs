@@ -281,6 +281,7 @@ public partial class GpuWorkspaceView : UserControl
                 {
                     if (_connectionDrag?.Source == visual) CancelConnectionDrag();
                 };
+                for (var i = 0; i < inputs.Length; i++) AddInputDragHandlers(visual, i);
                 border.PointerEntered += (_, _) => { visual.IsHovered = true; UpdateSelectionStyles(); };
                 border.PointerExited += (_, _) => { visual.IsHovered = false; UpdateSelectionStyles(); };
                 border.SizeChanged += (_, _) => { _anchorsDirty = true; ScheduleFrame(); };
@@ -535,6 +536,7 @@ public partial class GpuWorkspaceView : UserControl
                     : connection.Latest;
             connection.Preview.SetEndpoints(connection.Source.CanvasPosition + (Vector)connection.Source.OutputAnchor, end);
         }
+        UpdateInputConnectionDragFrame();
         if (_stageInputDrag is { } inputDrag && FindStageInputCard(inputDrag.Key) is { } inputCard &&
             inputCard.Anchors.TryGetValue(inputDrag.Key, out var startAnchor))
         {

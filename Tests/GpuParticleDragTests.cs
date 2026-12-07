@@ -460,6 +460,31 @@ internal static class GpuParticleDragTests
         graph.History.Undo();
         Frame(window);
         Check(Models.Graph.GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "One undo restores the pre-connection IR");
+        // Reverse: drag from the target's first input and drop near the source's output.
+        Frame(window);
+        var reverseInput = Ports(Node(canvas, target.Id))[1];
+        var inputPoint = Input(Node(canvas, target.Id), 0, canvas);
+        var outputPoint = Output(Node(canvas, source.Id), canvas);
+        var reverse = new Pointer(405, PointerType.Mouse, true);
+        var reverseBase = committed;
+        reverseInput.RaiseEvent(new PointerPressedEventArgs(reverseInput, reverse, window, Root(canvas, inputPoint, window), 0,
+            new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, 1));
+        var nearOutput = Root(canvas, outputPoint, window) + new Vector(18, 0);
+        reverseInput.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, reverseInput, reverse, window, nearOutput, 1, Held, KeyModifiers.None));
+        Frame(window);
+        var reversePreview = canvas.Children.OfType<Line>().Single(l => l.StrokeDashArray?.Count > 0);
+        Check(ReferenceEquals(reverse.Captured, reverseInput) && Ports(Node(canvas, source.Id))[0].Classes.Contains("connection-target") &&
+            Near(reversePreview.StartPoint, outputPoint) && Near(reversePreview.EndPoint, inputPoint) && committed == reverseBase,
+            $"Input-pin drag must snap to the compatible output: start={reversePreview.StartPoint}/{outputPoint}, end={reversePreview.EndPoint}/{inputPoint}, commits={committed}");
+        reverseInput.RaiseEvent(new PointerReleasedEventArgs(reverseInput, reverse, window, nearOutput, 2,
+            new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
+        Frame(window);
+        Check(committed == reverseBase + 1 && reverse.Captured is null &&
+            view.Workspace.Kernel!.Nodes.Single(n => n.Id == target.Id).Inputs[0] == source.Id &&
+            !canvas.Children.OfType<Line>().Any(l => l.StrokeDashArray?.Count > 0), "Releasing an input drag on an output commits exactly one connection");
+        graph.History.Undo();
+        Frame(window);
+        Check(Models.Graph.GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "One undo restores the IR after an input drag");
         outputPin = Ports(Node(canvas, source.Id))[0];
         start = Output(Node(canvas, source.Id), canvas);
         pointer = new Pointer(404, PointerType.Mouse, true);

@@ -102,6 +102,9 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
     private readonly List<GraphNodeViewModel> _selectedNodes = [];
     private GraphNodeViewModel? _pendingOutputNode;
     private string? _pendingOutputPortId;
+    // A wire dragged from an input (the reverse of _pendingOutputNode): it ends at an output.
+    private GraphNodeViewModel? _pendingInputNode;
+    private string? _pendingInputPortId;
     private Point? _connectionPreviewPoint;
     private string _connectionStatus = string.Empty;
     private string? _connectionStatusKey;
@@ -373,6 +376,8 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
 
     public GraphNodeViewModel? PendingOutputNode => _pendingOutputNode;
     public string? PendingOutputPortId => _pendingOutputPortId;
+    public GraphNodeViewModel? PendingInputNode => _pendingInputNode;
+    public string? PendingInputPortId => _pendingInputPortId;
 
     public Point? ConnectionPreviewPoint
     {
@@ -621,7 +626,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
             SetSelection(_selectedNodes.Where(selected => selected != node).ToArray());
         }
 
-        if (_pendingOutputNode == node)
+        if (_pendingOutputNode == node || _pendingInputNode == node)
         {
             CancelConnection();
             SetConnectionStatus("Messages.PendingConnectionDeleted");
