@@ -113,10 +113,6 @@ public static partial class CpuParticleCompilation
         writer.Write(systems.Length);
         foreach (var system in systems)
         {
-            if (Parameter(system, "outputReduction").GetString() is not ("None" or "LastById"))
-            {
-                throw new InvalidDataException("CPU output reduction must be None or LastById.");
-            }
             GuidId(writer, system.Id);
             var capacity = Integer(system, "capacity", 1, 1_000_000);
             var queueCapacity = Integer(system, "queueCapacity", 1, 1_000_000);
@@ -235,11 +231,7 @@ public static partial class CpuParticleCompilation
                     }
                     if (!input && !signal && edge is not null)
                     {
-                        var reduction = Parameter(system, "outputReduction").GetString();
-                        if (reduction != "LastById")
-                        {
-                            throw new InvalidDataException("Many particles cannot implicitly overwrite one outer Property. Select explicit Output reduction 'LastById', or consume identity-bearing CPU events in the host.");
-                        }
+                        // Many particles write one outer Property: the particle with the highest ID wins.
                         nodes.Add(ValueNode(boundary, ValueKind(boundary.PortType)));
                         edges.Add(edge with { SourceNodeId = boundary.Id, SourcePortId = null });
                     }

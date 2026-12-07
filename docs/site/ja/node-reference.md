@@ -2605,10 +2605,9 @@ title: 標準ノード図鑑
 - **出力:** なし
 - **設定と既定値:**
   - ソース名 `sourceName` (`string`): `""`
-  - パーティクル上限（超過はエラー） `capacity` (`int`): `1024`
-  - Seed（UInt32） `seed` (`float`): `1`
-  - 有界キューの容量 `queueCapacity` (`int`): `4096`
-  - 出力の集約方法（None / LastById） `outputReduction` (`string`): `"None"`
+  - パーティクル上限 `capacity` (`int`): `1024`
+  - シード `seed` (`float`): `1`
+  - イベントキューのサイズ `queueCapacity` (`int`): `4096`
 
 <span id="node-cpuparticleage"></span>
 #### パーティクルの経過時間
@@ -2740,7 +2739,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputbool"></span>
 #### パーティクル入力（真偽値）
 
-`CpuParticleInputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Bool`
@@ -2750,7 +2749,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputfloat"></span>
 #### パーティクル Float 入力
 
-`CpuParticleInputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
@@ -2760,7 +2759,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputmaterial"></span>
 #### パーティクル入力マテリアル
 
-`CpuParticleInputMaterial` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputMaterial` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** なし
 - **出力:** Material `value`: `Material`
@@ -2768,7 +2767,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputmesh"></span>
 #### パーティクル入力メッシュ
 
-`CpuParticleInputMesh` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputMesh` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** なし
 - **出力:** Mesh `value`: `ProceduralModel`
@@ -2776,7 +2775,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputsignal"></span>
 #### パーティクル Signal 入力
 
-`CpuParticleInputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Signal`
@@ -2784,7 +2783,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputvector3"></span>
 #### パーティクル Vector3 入力
 
-`CpuParticleInputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX3`
@@ -2794,7 +2793,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputvector4"></span>
 #### パーティクル Vector4 入力
 
-`CpuParticleInputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleInputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX4`
@@ -2846,7 +2845,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleoutputbool"></span>
 #### パーティクル出力（真偽値）
 
-`CpuParticleOutputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleOutputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** 定義上の既定ピン: `Bool`
 - **出力:** 定義上の既定ピン: `Bool`
@@ -2856,7 +2855,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleoutputfloat"></span>
 #### パーティクル Float 出力
 
-`CpuParticleOutputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleOutputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
@@ -2866,7 +2865,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleoutputsignal"></span>
 #### パーティクル Signal 出力
 
-`CpuParticleOutputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleOutputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** 定義上の既定ピン: `Signal`
@@ -2874,7 +2873,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleoutputvector3"></span>
 #### パーティクル Vector3 出力
 
-`CpuParticleOutputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleOutputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** 定義上の既定ピン: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX3`
@@ -2884,7 +2883,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleoutputvector4"></span>
 #### パーティクル Vector4 出力
 
-`CpuParticleOutputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、外側の単一 Property への接続は LastById 集約を明示します。
+`CpuParticleOutputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** 定義上の既定ピン: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
@@ -3184,7 +3183,7 @@ title: 標準ノード図鑑
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
 - **出力:** なし
 - **設定と既定値:**
-  - Field 読み戻しのセル（タグ付き GPU パーティクル） `fieldCell` (`float`): `0.5`
+  - Field 読み戻しのセル `fieldCell` (`float`): `0.5`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-gpuparticle"></span>
@@ -3196,7 +3195,7 @@ title: 標準ノード図鑑
 - **出力:** なし
 - **設定と既定値:**
   - ソース名 `sourceName` (`string`): `""`
-  - Field 読み戻しのセル（タグ付き GPU パーティクル） `fieldCell` (`float`): `0.5`
+  - Field 読み戻しのセル `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-gpuparticlespriteanimationrenderer"></span>

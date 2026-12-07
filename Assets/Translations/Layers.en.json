@@ -57,7 +57,7 @@
   "Field.Memory": "Remember what comes in",
   "Field.Center": "Center (offset)",
   "Field.Forget": "Forget after (seconds outside)",
-  "Field.ReadbackCell": "Field readback cell (tagged GPU particles)",
+  "Field.ReadbackCell": "Field readback cell",
   "Field.Readback.Badge": "GPU readback · {0}–{1} frames late · ~{2} KB/frame ({3} GPU systems of this effect)",
   "Field.Readback.Hint": "Collecting GPU particles uses GPU readback: {0}–{1} frames late · ~{2} KB/frame per system",
   "Editor.Node.TopologyRadial": "Radial",

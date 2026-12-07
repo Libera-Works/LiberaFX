@@ -57,7 +57,7 @@
     },
     {
       "id": "seed",
-      "name": "Seed (UInt32)",
+      "name": "Seed",
       "displayNameKey": "Cpu.Parameter.Seed",
       "type": "float",
       "defaultValue": 1
@@ -100,28 +100,6 @@
       "displayNameKey": "Cpu.Parameter.Queue",
       "type": "int",
       "defaultValue": 4096
-    },
-    {
-      "id": "outputReduction",
-      "name": "Output reduction (None / LastById)",
-      "displayNameKey": "Cpu.Parameter.Reduction",
-      "type": "string",
-      "defaultValue": "None",
-      "editor": {
-        "kind": "choices",
-        "choices": [
-          {
-            "value": "None",
-            "name": "None",
-            "displayNameKey": "Cpu.Reduction.None"
-          },
-          {
-            "value": "LastById",
-            "name": "Last particle by ID",
-            "displayNameKey": "Cpu.Reduction.Last"
-          }
-        ]
-      }
     }
   ]
 }

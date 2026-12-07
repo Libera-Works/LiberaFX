@@ -325,7 +325,7 @@
                         <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
                                 <TextBlock Text="{Binding Name}"
-                                           VerticalAlignment="Center"
+                                           VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="140"
                                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                                 <viewsControls:ParameterEditorHost Grid.Column="1"
                                                                    Compact="True"

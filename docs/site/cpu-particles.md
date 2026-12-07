@@ -116,7 +116,7 @@ Inside Spawn or Update, add named **Particle Input** and **Particle Output** nod
 
 * An input in **Spawn** is read when each particle is born. An input in **Update** is read on every step.
 * **Particle Input Signal** belongs in Update. Each Signal from the parent graph reaches every particle on the next step.
-* A **Particle Output** sends a value per particle. If many particles write one output, set **Output reduction** on the CPU Particle to **LastById** to keep the value from the newest particle.
+* A **Particle Output** sends a value per particle. If many particles write one output, the value from the newest particle is kept.
 
 Game code can also receive each particle's output events; see [CPU particle events](engine-integration.md#cpu-particle-events).
 
