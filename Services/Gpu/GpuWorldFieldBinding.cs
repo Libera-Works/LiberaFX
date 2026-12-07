@@ -21,9 +21,38 @@ public static class GpuWorldFieldBinding
     {
         var used = new HashSet<string>(StringComparer.Ordinal);
         var bound = Rewrite(graph, table, used);
-        if (used.Count == 0) return (graph, table);
+        if (used.Count == 0) return (bound, table);
         var fields = table.Fields.Select(field => used.Contains(field.Name) ? field with { Gpu = true } : field).ToArray();
         return (bound, table with { Fields = fields });
+    }
+
+    // Null when the program reads no Scene Depth Field.
+    private static GpuProgram? BindSceneDepth(GpuProgram program, WorldFieldTable table, string owner)
+    {
+        var touched = false;
+        var kernels = program.Kernels.Select(kernel => kernel with
+        {
+            Nodes = kernel.Nodes.Select(node =>
+            {
+                if (node.Op == GpuOp.WorldField && node.Resource is { } name && table.SceneDepth(name) is { } depth)
+                {
+                    var selector = node.ComponentIndex ?? 0;
+                    if (!GpuSceneDepth.Outputs.Values.Contains(selector))
+                        throw new InvalidDataException($"'{owner}' reads {GpuWorldFields.Format(name, selector)}; a Scene Depth Field has Inside, Distance, Direction and Nearest Point.");
+                    touched = true;
+                    return node with { Op = GpuOp.SceneDepth, Value = [depth.Thickness] };
+                }
+                if (node.Op == GpuOp.SceneCollide)
+                {
+                    var collided = table.SceneDepth(node.Resource ?? "") ?? throw new InvalidDataException(
+                        $"Collide in '{owner}' needs a Scene Depth Field; add Scene Depth to the World Field graph and choose it ('{node.Resource}').");
+                    touched = true;
+                    return node with { Value = [collided.Thickness] };
+                }
+                return node;
+            }).ToList()
+        }).ToList();
+        return touched ? program with { Kernels = kernels } : null;
     }
 
     private static GraphSnapshot Rewrite(GraphSnapshot graph, WorldFieldTable table, HashSet<string> used)
@@ -47,6 +76,18 @@ public static class GpuWorldFieldBinding
             if (node.KindDomain == "GpuParticle")
             {
                 var state = GpuParticleEditorService.ReadState(node);
+                // W7c: World Field reads of a Scene Depth Field and Collide nodes become the Scene Depth ops.
+                if (BindSceneDepth(state.Program, table, node.Name) is { } depthProgram)
+                {
+                    state = state with { Program = depthProgram };
+                    changed = true;
+                    node = node with
+                    {
+                        Parameters = (node.Parameters ?? []).Where(p => p.Id != GpuParticleEditorService.ParameterId)
+                            .Append(new NodeParameterSnapshot(GpuParticleEditorService.ParameterId, "gpuState",
+                                JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))).ToArray()
+                    };
+                }
                 var reads = GpuWorldFields.Used(state.Program);
                 if (reads.Count == 0) return node;
                 foreach (var name in reads)

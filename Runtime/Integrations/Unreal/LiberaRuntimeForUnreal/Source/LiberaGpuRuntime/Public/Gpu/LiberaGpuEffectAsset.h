@@ -49,6 +49,10 @@ struct FLiberaGpuTextureBinding
     UPROPERTY()
     bool bBuiltinWhite = false;
 
+    // Scene Depth slot (W7c, "builtin:sceneDepth"): the view's captured linear depth.
+    UPROPERTY()
+    bool bSceneDepth = false;
+
     UPROPERTY()
     bool bFlowMap = false;
     UPROPERTY()

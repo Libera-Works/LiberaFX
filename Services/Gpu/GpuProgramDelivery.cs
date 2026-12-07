@@ -404,10 +404,10 @@ public static class GpuProgramDeliveryService
             var state = item.State;
             var compiled = GpuParticleEditorService.Compile(state);
             // Fields and World Field reads (W6-1) run on Unreal first; Unity and Godot reject them when they load the package.
-            if (state.Program.Fields is { Count: > 0 } || compiled.WorldFields.Count > 0) RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
+            if (state.Program.Fields is { Count: > 0 } || compiled.WorldFields.Count > 0 || GpuSceneDepth.Uses(state.Program)) RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
             else RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal, GpuBackendCapabilities.Unity);
             foreach (var resource in compiled.Resources)
-                if (resource.Kind != ResourceKind.Field2D && state.GeneratedResources?.ContainsKey(resource.Id) != true &&
+                if (resource.Kind is not (ResourceKind.Field2D or ResourceKind.SceneDepth) && state.GeneratedResources?.ContainsKey(resource.Id) != true &&
                     (!state.ResourceAssetPaths.TryGetValue(resource.Id, out var assetPath) || string.IsNullOrWhiteSpace(assetPath)))
                     throw new InvalidDataException(
                         $"GPU resource '{resource.Id}' on node '{node.Id:D}' has no engine asset reference.");
@@ -590,6 +590,14 @@ public static class GpuProgramDeliveryService
         return bindings.Count > 0 ? bindings : null;
     }
 
+    // W7c: the Scene Depth slot is bound to the engine's captured depth ("builtin:sceneDepth").
+    private static Dictionary<string, string> SceneDepthAssetPaths(GpuEditorState state, CompiledGpuProgram compiled)
+    {
+        var paths = new Dictionary<string, string>(state.ResourceAssetPaths);
+        if (compiled.Resources.Any(resource => resource.Kind == ResourceKind.SceneDepth)) paths[GpuSceneDepth.SlotId] = "builtin:sceneDepth";
+        return paths;
+    }
+
     private static GpuProgramDelivery CreateDelivery(Guid nodeId, GraphSnapshot? child, GpuEditorState state,
         CompiledGpuProgram compiled, long programSequence,
         Guid? proceduralTexture = null, Guid? proceduralMaterial = null,
@@ -632,7 +640,7 @@ public static class GpuProgramDeliveryService
             compiled.GetExportMetadata(),
             compiled.RegisterKernels.Select(k => new GpuKernelPacket(k.KernelId, k.Stage,
                 Convert.ToBase64String(k.SerializeLittleEndian()))).ToArray(),
-            new Dictionary<string, string>(state.ResourceAssetPaths), bindingsVersion, rendererBindings)
+            SceneDepthAssetPaths(state, compiled), bindingsVersion, rendererBindings)
         {
             GeneratedResources = GeneratedBindings(state)
         };

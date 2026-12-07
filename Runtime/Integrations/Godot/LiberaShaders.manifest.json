@@ -1176,6 +1176,39 @@
       "profile": "material",
       "path": "src/Procedural/LiberaProceduralMaterialShader.h",
       "bindings": []
+    },
+    {
+      "module": "scene-depth",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaSceneDepth.h",
+      "bindings": [
+        {
+          "name": "Depth",
+          "engineName": "_Depth",
+          "slot": 0
+        },
+        {
+          "name": "Output",
+          "engineName": "_Output",
+          "slot": 1
+        },
+        {
+          "name": "Size",
+          "engineName": "pc.Size",
+          "slot": -1
+        },
+        {
+          "name": "Transform",
+          "engineName": "pc.Transform",
+          "slot": -1
+        },
+        {
+          "name": "Flags",
+          "engineName": "pc.Flags",
+          "slot": -1
+        }
+      ]
     }
   ]
 }

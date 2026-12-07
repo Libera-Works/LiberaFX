@@ -477,11 +477,12 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
             }
         }
         else if (path == TEXT("builtin:white")) binding.bBuiltinWhite = true;
+        else if (path == TEXT("builtin:sceneDepth")) binding.bSceneDepth = true;
         else
         {
             if (path.StartsWith(TEXT("builtin:")))
             {
-                error = FString::Printf(TEXT("Unknown builtin GPU texture '%s'. Supported token: builtin:white."), *path);
+                error = FString::Printf(TEXT("Unknown builtin GPU texture '%s'. Supported tokens: builtin:white, builtin:sceneDepth."), *path);
                 return false;
             }
             if (!FSoftObjectPath(path).IsValid()) { error = TEXT("Invalid GPU texture object path."); return false; }
@@ -503,7 +504,7 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
         double declaredRegister = -1;
         if (!object || !object->TryGetStringField(TEXT("id"), id) || resourceIds.Contains(id) ||
             !textureIndices.Contains(id) || !object->TryGetStringField(TEXT("kind"), kind) ||
-            (kind != TEXT("Texture2D") && kind != TEXT("FlowMap2D") && kind != TEXT("Field2D")) ||
+            (kind != TEXT("Texture2D") && kind != TEXT("FlowMap2D") && kind != TEXT("Field2D") && kind != TEXT("SceneDepth")) ||
             !object->TryGetNumberField(TEXT("register"), declaredRegister) || declaredRegister != resourceIndex)
         {
             error = TEXT("Unsupported or mismatched GPU resource.");
@@ -542,6 +543,11 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
         }
         resourceIds.Add(id);
         auto binding = MoveTemp(newTextures[textureIndices[id]]);
+        if ((kind == TEXT("SceneDepth")) != binding.bSceneDepth)
+        {
+            error = TEXT("Only a SceneDepth resource binds builtin:sceneDepth.");
+            return false;
+        }
         binding.bFlowMap = kind == TEXT("FlowMap2D");
         if (binding.bFlowMap)
         {
@@ -573,7 +579,8 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
         if (binding.bGeneratedPlaneCoordinates && !binding.IsGenerated()) { error = TEXT("Generated-plane coordinates need a producer."); return false; }
         orderedTextureIndices.Add(id, orderedTextures.Num());
         orderedTextures.Add(MoveTemp(binding));
-        resourceKinds.Add(kind == TEXT("Field2D") ? LiberaGpuFieldSlot : kind == TEXT("FlowMap2D") ? LiberaGpuFlowMapSlot : LiberaGpuTextureSlot);
+        resourceKinds.Add(kind == TEXT("Field2D") ? LiberaGpuFieldSlot : kind == TEXT("FlowMap2D") ? LiberaGpuFlowMapSlot :
+            kind == TEXT("SceneDepth") ? LiberaGpuSceneDepthSlot : LiberaGpuTextureSlot);
     }
     newTextures = MoveTemp(orderedTextures);
     textureIndices = MoveTemp(orderedTextureIndices);

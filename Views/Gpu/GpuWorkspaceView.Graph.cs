@@ -397,6 +397,7 @@ public partial class GpuWorkspaceView : UserControl
                 UniformDisplayName(node.Uniform),
             GpuOp.SampleFlowMap => GpuOperationRegistry.Operations[node.Op].DisplayName + " · " + node.Resource,
             GpuOp.WorldField => "◇ " + GpuWorldFields.Format(node.Resource ?? "", node.ComponentIndex ?? 0),
+            GpuOp.SceneDepth or GpuOp.SceneCollide => OperationDisplayName(node.Op) + " · " + GpuSceneDepth.Format(node.Op, node.Resource ?? "", node.ComponentIndex ?? 0),
             _ => OperationDisplayName(node.Op)
         };
         return $"{operation} : {GpuTypeLabel(node.Type)}";

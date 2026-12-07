@@ -2,6 +2,7 @@
 // resources and consumer leases. Shared by the runtime, its verification and the automation tests.
 #pragma once
 #include "LiberaGpuFluid3D.h"
+#include "LiberaGpuSceneDepth.h"
 
 inline uint32 ComponentPacketWord(const TArray<uint8>& bytes, int32 offset)
 {
@@ -73,6 +74,8 @@ struct FLiberaGpuRenderTexture
     bool bGeneratedStraight = false;
     // Fluid 3D VolumeOutput: samples GeneratedOwner->Volume's Published buffer, not a texture.
     bool bGeneratedVolume = false;
+    // W7c: the state's captured scene depth (FLiberaGpuState::SceneDepth), bound at dispatch.
+    bool bSceneDepth = false;
 
     FRHITexture* GetTexture() const;
 };
@@ -312,6 +315,9 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TUniquePtr<FLiberaGpuFluid3D> Volume;
     bool bCanonicalSimulation = false;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
+    // W7c: a program reading Scene Depth captures its view's depth after the base pass.
+    bool bUsesSceneDepth = false;
+    FLiberaGpuSceneDepth SceneDepth;
     // Effect world space for Render Graphs. Without a basis (standalone use) effect space is Unreal world space.
     bool bHasRenderBasis = false;
     liberafx::CoordinateBasis RenderBasis{};

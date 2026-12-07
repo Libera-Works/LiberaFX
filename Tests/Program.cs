@@ -257,6 +257,18 @@ internal static class Program
             LiberaFx.Tests.SpawnableHierarchyTests.WriteAdditionalFixtures(extraFixtureDirectory);
             return;
         }
+        if (args is ["--scene-depth"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.SceneDepthTests.Run();
+            return;
+        }
+        if (args is ["--scene-depth-fixtures", var sceneDepthDirectory])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.SceneDepthTests.WriteFixtures(sceneDepthDirectory);
+            return;
+        }
         if (args is ["--world-field-fixtures", var worldFieldDirectory])
         {
             LiberaFx.Tests.WorldFieldTests.WriteFixtures(worldFieldDirectory);

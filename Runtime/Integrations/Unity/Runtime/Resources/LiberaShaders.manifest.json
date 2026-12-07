@@ -1167,6 +1167,39 @@
           "slot": -1
         }
       ]
+    },
+    {
+      "module": "scene-depth",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaSceneDepth.compute",
+      "bindings": [
+        {
+          "name": "Depth",
+          "engineName": "_Depth",
+          "slot": -1
+        },
+        {
+          "name": "Output",
+          "engineName": "_Output",
+          "slot": -1
+        },
+        {
+          "name": "Size",
+          "engineName": "_Size",
+          "slot": -1
+        },
+        {
+          "name": "Transform",
+          "engineName": "_Transform",
+          "slot": -1
+        },
+        {
+          "name": "Flags",
+          "engineName": "_Flags",
+          "slot": -1
+        }
+      ]
     }
   ]
 }

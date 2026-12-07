@@ -296,7 +296,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             auto identity = FString{};
             if (!entry.Value || !entry.Value->TryGetString(identity))
                 return Fail(TEXT("Invalid GPU resource identity."));
-            if (identity == TEXT("builtin:white")) continue;
+            if (identity == TEXT("builtin:white") || identity == TEXT("builtin:sceneDepth")) continue;
             auto texture = Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture);
             if (!texture) return Fail(TEXT("Missing GPU Texture2D binding: ") + identity);
             entry.Value = MakeShared<FJsonValueString>(texture->GetPathName());

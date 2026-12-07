@@ -22,11 +22,16 @@ public enum GpuOp
     SampleField = 52, FieldInside = 53,
     // World Field (#82 W6-1): a Field of the effect's Field Graph (Resource = Field name,
     // ComponentIndex = output selector, as the CPU World Field) at a simulation-space position.
-    WorldField = 54
+    WorldField = 54,
+    // Scene Depth (world-layers.md W7c): the engine's depth of what the camera sees, through the
+    // program's SceneDepth slot. Resource = Scene Depth Field name, Value = [thickness].
+    // SceneDepth: ComponentIndex 1 inside, 2 distance, 4 surface normal, 7 surface point (as World Field).
+    // SceneCollide: inputs position, velocity, (radius, bounce, friction); ComponentIndex 0 position, 1 velocity, 2 hit.
+    SceneDepth = 55, SceneCollide = 56
 }
 public enum KernelStage { Spawn, Update, Render }
 public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass }
-public enum ResourceKind { Texture2D, StorageTexture2D, Buffer, FlowMap2D, Field2D }
+public enum ResourceKind { Texture2D, StorageTexture2D, Buffer, FlowMap2D, Field2D, SceneDepth }
 public enum GpuAxis { X, Y, Z }
 public enum FlowMapEncoding { SignedNormalized }
 public enum FlowMapCoordinates { WorldBounds }

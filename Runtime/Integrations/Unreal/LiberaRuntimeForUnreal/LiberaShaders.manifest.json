@@ -1367,6 +1367,39 @@
       "bindings": []
     },
     {
+      "module": "scene-depth",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaSceneDepth.usf",
+      "bindings": [
+        {
+          "name": "Depth",
+          "engineName": "LiberaSceneDepthDepth",
+          "slot": -1
+        },
+        {
+          "name": "Output",
+          "engineName": "LiberaSceneDepthOutput",
+          "slot": -1
+        },
+        {
+          "name": "Size",
+          "engineName": "LiberaSceneDepthSize",
+          "slot": -1
+        },
+        {
+          "name": "Transform",
+          "engineName": "LiberaSceneDepthTransform",
+          "slot": -1
+        },
+        {
+          "name": "Flags",
+          "engineName": "LiberaSceneDepthFlags",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "world-field",
       "moduleVersion": 1,
       "profile": "material",

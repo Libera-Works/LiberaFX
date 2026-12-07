@@ -1,5 +1,6 @@
 // Verification-only (non-shipping) reads and checks of ULiberaGpuEffectRuntime.
 #include "LiberaGpuState.h"
+#include "RenderTargetPool.h"
 
 #if !UE_BUILD_SHIPPING
 bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemoryReadback& readback)
@@ -26,6 +27,27 @@ bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemo
 #endif
 
 #if !UE_BUILD_SHIPPING
+bool ULiberaGpuEffectRuntime::SetSceneDepthForTest(const TArray<float>& depth, int32 width, int32 height,
+    const FMatrix& worldToView, float p00, float p11)
+{
+    if (!State || GUsingNullRHI || width <= 0 || height <= 0 || depth.Num() != width * height || !(p00 > 0) || !(p11 > 0)) return false;
+    auto state = State;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuTestSceneDepth)([state, depth, width, height, worldToView, p00, p11](FRHICommandListImmediate& commands)
+    {
+        const auto description = FRHITextureCreateDesc::Create2D(TEXT("LiberaGpu.TestSceneDepth"), width, height, PF_R32_FLOAT)
+            .SetFlags(ETextureCreateFlags::ShaderResource).SetInitialState(ERHIAccess::SRVMask);
+        auto texture = commands.CreateTexture(description);
+        commands.UpdateTexture2D(texture, 0, FUpdateTextureRegion2D(0, 0, 0, 0, width, height), width * sizeof(float),
+            reinterpret_cast<const uint8*>(depth.GetData()));
+        state->SceneDepth.Texture = CreateRenderTarget(texture, TEXT("LiberaGpu.TestSceneDepth"));
+        state->SceneDepth.WorldToView = worldToView;
+        state->SceneDepth.P00 = p00;
+        state->SceneDepth.P11 = p11;
+    });
+    FlushRenderingCommands();
+    return true;
+}
+
 bool ULiberaGpuEffectRuntime::ReadParticlesForTest(int32 count, TArray<uint8>& bytes, FString& report)
 {
     bytes.Reset();

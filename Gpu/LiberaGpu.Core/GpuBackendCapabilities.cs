@@ -12,8 +12,9 @@ public sealed class GpuBackendCapabilities
 
     // Fields (#82) are implemented on Unreal first; Unity and Godot report them as unsupported.
     public static GpuBackendCapabilities Unreal { get; } = new("unreal-lgpk", GpuBackendInput.RegisterPackets, 1,
-        [.. V1Operations, GpuInstructionOpcode.SampleField, GpuInstructionOpcode.FieldInside, GpuInstructionOpcode.WorldField],
-        [ResourceKind.Texture2D, ResourceKind.FlowMap2D, ResourceKind.Field2D], 256, Budget);
+        [.. V1Operations, GpuInstructionOpcode.SampleField, GpuInstructionOpcode.FieldInside, GpuInstructionOpcode.WorldField,
+            GpuInstructionOpcode.SceneDepth, GpuInstructionOpcode.SceneCollide],
+        [ResourceKind.Texture2D, ResourceKind.FlowMap2D, ResourceKind.Field2D, ResourceKind.SceneDepth], 256, Budget);
     public static GpuBackendCapabilities Unity { get; } = new("unity-compute", GpuBackendInput.GeneratedShader, 1,
         V1Operations, [ResourceKind.Texture2D, ResourceKind.FlowMap2D], null, Budget);
     public static GpuBackendCapabilities Godot { get; } = new("godot-lgpk", GpuBackendInput.RegisterPackets, 1,

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c13",
+  "namespace": "LiberaFx",
+  "kind": "WorldFieldSceneDepth",
+  "name": "Scene Depth",
+  "displayNameKey": "Editor.Node.WorldFieldSceneDepth",
+  "descriptionKey": "Field.Help.SceneDepth",
+  "group": "Field",
+  "groupNameKey": "Field.Group",
+  "layers": ["field"],
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "parameters": [
+    { "id": "fieldName", "name": "Field name", "type": "string", "defaultValue": "Scene" },
+    { "id": "thickness", "name": "Thickness", "type": "float", "defaultValue": 0.5 }
+  ]
+}

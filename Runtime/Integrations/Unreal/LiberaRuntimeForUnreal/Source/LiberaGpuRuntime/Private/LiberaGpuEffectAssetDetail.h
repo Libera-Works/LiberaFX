@@ -69,7 +69,7 @@ bool ValidateFieldPackets(const TArray<FLiberaGpuKernelPacket>& packets, const T
 bool ReadFieldSlot(const TSharedPtr<FJsonObject>& object, FLiberaGpuTextureBinding& binding, FString& error);
 
 // Texture slot kinds a packet may sample: 1 = static Flow Map, 2 = Field2D (#82).
-enum : uint8 { LiberaGpuTextureSlot = 0, LiberaGpuFlowMapSlot = 1, LiberaGpuFieldSlot = 2 };
+enum : uint8 { LiberaGpuTextureSlot = 0, LiberaGpuFlowMapSlot = 1, LiberaGpuFieldSlot = 2, LiberaGpuSceneDepthSlot = 3 };
 
 bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
     const TArray<uint8>& resourceKinds, FString& error);

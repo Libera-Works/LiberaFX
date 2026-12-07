@@ -52,6 +52,21 @@ In a CPU Particle, add **World Field** to Spawn or Update and choose the field. 
 
 **World Field (Scalar)** and **World Field (Vector3)** read one output as a single value. GPU particles read the same outputs in their kernels, and Fluid 3D can use World forces; see [GPU particles](gpu-particles.md) and [Fluid 3D](fluid-3d.md).
 
+## Collide with the scene (Scene Depth)
+
+**Scene Depth** (World Field graph) is a field made from the depth of what the camera sees, so GPU particles can hit the floor, walls and characters on screen. Give it a **Field name**. **Thickness** is how far behind a surface still counts as inside it; anything deeper is treated as being behind the object, not in it.
+
+In a GPU Particle kernel:
+
+- **Collide** pushes a particle that hit the scene back onto the surface and bounces it. Its inputs are the position, the velocity and settings (radius, bounce, friction). Choose the output **position**, **velocity** or **hit** (1 when it touched), and write position and velocity back with two Collide nodes. In the text view: `collide("Scene:velocity", p, v, float3(0.05, 0.5, 0.1))`.
+- **World Field** on the Scene Depth field reads **Distance** (height above the surface along the view), **Inside**, **Direction** (the surface normal) and **Nearest Point** (the surface point).
+
+Limits:
+
+- Only what is on screen collides. Particles outside the view, or behind something closer to the camera, do not.
+- The depth is the previous frame's, as each step reads the depth captured after the last frame's base pass.
+- Only GPU particles can read Scene Depth. It runs in Unreal Engine (deferred rendering); Unity and Godot do not load effects that use it yet.
+
 ## Build lines from a field
 
 The **World Topology** card builds points and lines from what a World Field collected, for example the particles a field remembered, and a Ribbon Draw can draw them. See [Particle topology](particle-topology.md).

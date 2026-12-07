@@ -247,10 +247,18 @@ public sealed partial class GraphWorkspaceViewModel
     // document's World Field graph; an effect may read only those (world-layers.md §5.1).
     public static readonly GraphNodeKind WorldFieldReadKind = new("CpuParticleWorldField");
 
+    /// <summary>The Scene Depth Fields of the World Field graph (W7c), which Collide reads.</summary>
+    public IReadOnlyList<string> SceneDepthNames() =>
+        (GraphLayers.Find(IsFieldLayer ? _document.CreateSnapshot() : _document._rootSnapshot, GraphLayer.Field)?.ChildGraph?.Nodes ?? [])
+            .Where(node => node.Kind.Value == "WorldFieldSceneDepth")
+            .Select(node => node.Parameters?.FirstOrDefault(parameter => parameter.Id == "fieldName")?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value
+                ? value.GetString()?.Trim() ?? "" : "")
+            .Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+
     public IReadOnlyList<string> WorldFieldNames() =>
         // Outside the World Field graph its container in the root snapshot is current; avoid a full snapshot.
         (GraphLayers.Find(IsFieldLayer ? _document.CreateSnapshot() : _document._rootSnapshot, GraphLayer.Field)?.ChildGraph?.Nodes ?? [])
-            .Where(node => node.Kind.Value is "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields")
+            .Where(node => node.Kind.Value is "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "WorldFieldSceneDepth")
             .Select(node => node.Parameters?.FirstOrDefault(parameter => parameter.Id == "fieldName")?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value
                 ? value.GetString()?.Trim() ?? "" : "")
             .Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();

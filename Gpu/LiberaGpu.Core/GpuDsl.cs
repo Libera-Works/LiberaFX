@@ -197,6 +197,14 @@ public static class GpuDsl
                         parameter = Current.Text; index++; Require(",");
                         args.Add(Expression()); Require(")");
                     }
+                    else if (name is "sceneDepth" or "collide")
+                    {
+                        // W7c: "Field:output", then the position (and for collide the velocity and settings).
+                        if (!Current.String) throw Error($"{name} requires a fixed Scene Depth Field name string.", Current.Span);
+                        parameter = Current.Text; index++;
+                        while (Take(",")) { args.Add(Expression()); if (args.Count > 3) throw Error("Function arity limit exceeded.", Current.Span); }
+                        Require(")");
+                    }
                     else if (!Take(")"))
                     {
                         do { args.Add(Expression()); if (args.Count > 4) throw Error("Function arity limit exceeded.", Current.Span); } while (Take(","));
@@ -387,6 +395,21 @@ public static class GpuDsl
                     throw Error("worldField positions must be Float3 simulation-space positions.", c.Span, id, position.Id);
                 return New(new() { Op = GpuOp.WorldField, Type = GpuWorldFields.Type(selector), Inputs = [position.Id], Resource = fieldName, ComponentIndex = selector }, c.Span);
             }
+            if (c.Name is "sceneDepth" or "collide")
+            {
+                // W7c: sceneDepth("Field:output", position) / collide("Field:output", position, velocity, settings).
+                var sceneOp = c.Name == "sceneDepth" ? GpuOp.SceneDepth : GpuOp.SceneCollide;
+                var arity = sceneOp == GpuOp.SceneDepth ? 1 : 3;
+                if (c.Arguments.Count != arity || c.Parameter is null || !GpuSceneDepth.TryParse(sceneOp, c.Parameter, out var depthField, out var depthSelector))
+                    throw Error(sceneOp == GpuOp.SceneDepth
+                        ? "sceneDepth needs \"Field:output\" (inside, distance, direction or nearest) and one position."
+                        : "collide needs \"Field:output\" (position, velocity or hit), a position, a velocity and (radius, bounce, friction).", c.Span, id);
+                var arguments = c.Arguments.Select(Expression).ToArray();
+                if (arguments.Any(argument => argument.Type != GpuType.Float3))
+                    throw Error($"{c.Name} inputs must be Float3.", c.Span, id, arguments[0].Id);
+                return New(new() { Op = sceneOp, Type = GpuSceneDepth.Type(sceneOp, depthSelector), Inputs = arguments.Select(argument => argument.Id).ToList(),
+                    Resource = depthField, ComponentIndex = depthSelector }, c.Span);
+            }
             if (c.Parameter is not null) throw Error("Unexpected function parameter payload.", c.Span, id);
             GpuOp op;
             if (c.Name is "float2" or "float3" or "float4") op = GpuOp.Compose;
@@ -496,6 +519,7 @@ public static class GpuDsl
                 GpuOp.SampleField => $"sampleField(\"{EscapeString(n.Resource!)}\", {args[0]})",
                 GpuOp.FieldInside => $"fieldInside(\"{EscapeString(n.Resource!)}\", {args[0]})",
                 GpuOp.WorldField => $"worldField(\"{EscapeString(GpuWorldFields.Format(n.Resource!, n.ComponentIndex!.Value))}\", {args[0]})",
+                GpuOp.SceneDepth or GpuOp.SceneCollide => $"{GpuOperationRegistry.Operations[n.Op].DslName}(\"{EscapeString(GpuSceneDepth.Format(n.Op, n.Resource!, n.ComponentIndex!.Value))}\", {string.Join(", ", args)})",
                 GpuOp.Add => $"{args[0]} + {args[1]}",
                 GpuOp.Sub => $"{args[0]} - {args[1]}",
                 GpuOp.Mul => $"{args[0]} * {args[1]}",

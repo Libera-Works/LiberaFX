@@ -233,6 +233,12 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             for (auto textureIndex = 0; textureIndex < LiberaGpuFlowMapTextureCount; ++textureIndex)
             {
                 auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;
+                // W7c: the last captured scene depth; without one the rows stay zero and nothing collides.
+                if (textureIndex < Textures.Num() && Textures[textureIndex].bSceneDepth)
+                {
+                    texture = SceneDepth.IsValid() ? SceneDepth.Texture->GetRHI() : nullptr;
+                    LiberaSceneDepthMapping(SceneDepth, DrawTransform, &fieldMappings[textureIndex * 4]);
+                }
                 if (!texture)
                 {
                     texture = GWhiteTexture ? GWhiteTexture->TextureRHI.GetReference() : nullptr;

@@ -318,11 +318,11 @@ public static class GpuCompiler
                     Add("UndefinedNode", "Undefined input reference.", n.Id, $"in{i}");
                 else input.Add(referenced.Type);
             }
-            if (n.Op != GpuOp.Constant && n.Value.Count != 0 ||
+            if (n.Op != GpuOp.Constant && n.Value.Count != 0 && !(n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide && n.Value.Count == 1) ||
                 n.Op is not (GpuOp.ReadAttribute or GpuOp.ReadAttributeById) && n.Attribute is not null ||
                 n.Op != GpuOp.ReadUniform && n.Uniform is not null ||
-                n.Op is not (GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside or GpuOp.WorldField) && n.Resource is not null ||
-                n.Op != GpuOp.Component && n.Op != GpuOp.WorldField && n.ComponentIndex is not null ||
+                n.Op is not (GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide) && n.Resource is not null ||
+                n.Op is not (GpuOp.Component or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide) && n.ComponentIndex is not null ||
                 n.Op != GpuOp.FCurve && n.Curve is not null)
                 Add("Payload", "Unexpected operation payload.", n.Id);
             if (n.Op == GpuOp.WorldField)
@@ -337,6 +337,19 @@ public static class GpuCompiler
                     Add("WorldFieldReference", $"World Field reads Field '{n.Resource}', which is not in this effect's Field Graph.", n.Id, "resource");
                 if (k.Stage == KernelStage.Render)
                     Add("WorldFieldStage", "World Field is read in Spawn and Update kernels, not in render kernels.", n.Id);
+            }
+            if (n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide)
+            {
+                // W7c: a Scene Depth Field of the effect's Field Graph, by name; ComponentIndex selects the output.
+                var selector = n.ComponentIndex ?? -1;
+                if (string.IsNullOrWhiteSpace(n.Resource) || !GpuSceneDepth.Valid(n.Op, selector))
+                    Add("SceneDepthReference", "Scene Depth needs a Scene Depth Field name and one of its outputs.", n.Id, "resource");
+                else if (n.Type != GpuSceneDepth.Type(n.Op, selector))
+                    Add("TypeMismatch", $"Scene Depth output {selector} is {GpuSceneDepth.Type(n.Op, selector)}.", n.Id, "out");
+                if (n.Value.Count == 1 && !(n.Value[0] > 0 && n.Value[0] <= 1e6))
+                    Add("SceneDepthThickness", "Scene Depth thickness must be positive.", n.Id);
+                if (k.Stage == KernelStage.Render)
+                    Add("SceneDepthStage", "Scene Depth is read in Spawn and Update kernels, not in render kernels.", n.Id);
             }
             if (n.Op == GpuOp.FCurve)
             {

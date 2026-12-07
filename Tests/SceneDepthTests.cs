@@ -1,0 +1,163 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
+using LiberaGpu.Core;
+
+namespace LiberaFx.Tests;
+
+// Scene Depth (world-layers.md W7c): a Field Graph node for the depth of what the camera sees.
+// GPU particles read it through World Field (inside, distance, direction, nearest) or Collide,
+// which lower to the Scene Depth ops on the program's SceneDepth texture slot.
+internal static class SceneDepthTests
+{
+    private const string Fall = """
+        let v = @Velocity + float3(0, 0, -9.8) * dt;
+        let p = @Position + v * dt;
+        let settings = float3(0.05, 0.5, 0.1);
+        @Position = collide("Scene:position", p, v, settings);
+        @Velocity = collide("Scene:velocity", p, v, settings);
+        @Color = float4(worldField("Scene:distance", @Position), worldField("Scene:inside", @Position), collide("Scene:hit", p, v, settings), 1);
+        """;
+
+    public static void Run()
+    {
+        Require(Definition("WorldFieldSceneDepth").Layers.SequenceEqual(["field"]), "Scene Depth lives in the Field Graph.");
+
+        // DSL: collide parses an output and prints back; sceneDepth is the lowered read.
+        var update = GpuDsl.Compile(Fall, "update", KernelStage.Update);
+        var collides = update.Nodes.Where(node => node.Op == GpuOp.SceneCollide).ToArray();
+        Require(collides.Length == 3 && collides.All(node => node.Resource == "Scene") &&
+            collides.Select(node => node.ComponentIndex).Order().SequenceEqual([0, 1, 2]) &&
+            collides.Single(node => node.ComponentIndex == 2).Type == GpuType.Float, "collide parses a Scene Depth Field and an output.");
+        Require(GpuDsl.Emit(update).Text.Contains("collide(\"Scene:velocity\", ", StringComparison.Ordinal), "collide prints back.");
+        Require(GpuDsl.Compile("@Custom0 = sceneDepth(\"Scene:distance\", @Position);", "update", KernelStage.Update)
+            .Nodes.Single(node => node.Op == GpuOp.SceneDepth).ComponentIndex == 2, "sceneDepth parses an output.");
+        try { GpuDsl.Compile("@Position = collide(\"Scene:force\", @Position, @Velocity, float3(0, 0, 0));", "update", KernelStage.Update); throw new InvalidOperationException("An unknown output parsed."); }
+        catch (GpuValidationException error) when (error.Diagnostics.Any(d => d.Message.Contains("collide needs", StringComparison.Ordinal))) { }
+
+        // The Field table carries the Scene Depth Field outside the CPU table.
+        var graph = Falling();
+        var table = WorldFieldTable.Extract(graph);
+        Require(table.Fields.Count == 0 && table.SceneDepth("Scene")?.Thickness == 0.25, "Scene Depth is a GPU-only Field with its thickness.");
+        Expect(() => table.IndexOf("Scene", "Reader"), "Only GPU particles can read the scene depth");
+
+        // Compilation: World Field reads of it become SceneDepth; the slot follows the fields.
+        var package = SpawnableGroupPackage.Compile(graph);
+        var delivery = JsonNode.Parse(package.RootGpuPrograms)!["programs"]![0]!["delivery"]!;
+        Require(delivery["resourceAssetPaths"]?[GpuSceneDepth.SlotId]?.GetValue<string>() == "builtin:sceneDepth",
+            "The SceneDepth slot binds the engine's captured depth.");
+        var bound = GpuWorldFieldBinding.Bind(graph, table).Graph;
+        var program = GpuParticleEditorService.ReadState(bound.Nodes.Single(node => node.KindDomain == "GpuParticle")).Program;
+        var reads = program.Kernels.SelectMany(kernel => kernel.Nodes).Where(node => node.Op is GpuOp.SceneDepth or GpuOp.SceneCollide).ToArray();
+        Require(reads.Length == 5 && reads.All(node => node.Value.SequenceEqual([0.25])) && !program.Kernels.SelectMany(k => k.Nodes).Any(n => n.Op == GpuOp.WorldField),
+            "World Field reads of Scene and Collide carry its thickness.");
+        var compiled = GpuCompiler.Compile(program);
+        var slot = compiled.Resources.Single(resource => resource.Kind == ResourceKind.SceneDepth);
+        var instructions = compiled.RegisterKernels.SelectMany(kernel => kernel.Instructions)
+            .Where(instruction => instruction.Opcode is GpuInstructionOpcode.SceneDepth or GpuInstructionOpcode.SceneCollide).ToArray();
+        Require(instructions.Length == 5 && instructions.All(instruction => instruction.Aux == (uint)slot.Register && instruction.FloatImmediate.X == 0.25f),
+            "Scene Depth instructions read the slot with the thickness.");
+        Require(GpuBackendCapabilities.Unreal.Opcodes.Contains(GpuInstructionOpcode.SceneCollide) &&
+            !GpuBackendCapabilities.Unity.Opcodes.Contains(GpuInstructionOpcode.SceneCollide), "Scene Depth runs on Unreal first.");
+        Require(GpuCompiler.Validate(program with
+        {
+            Kernels = program.Kernels.Select(kernel => kernel with { Nodes = kernel.Nodes.Select(node => node.Op == GpuOp.SceneCollide ? node with { ComponentIndex = 5 } : node).ToList() }).ToList()
+        }).Any(d => d.Code == "SceneDepthReference"), "An unknown Collide output is rejected.");
+
+        // Errors name the problem: Collide without a Scene Depth Field, and a World Field output it lacks.
+        Expect(() => SpawnableGroupPackage.Compile(WithUpdate(graph, "@Position = collide(\"Other:position\", @Position, @Velocity, float3(0.1, 0, 0));")), "needs a Scene Depth Field");
+        Expect(() => SpawnableGroupPackage.Compile(WithUpdate(graph, "@Color = float4(worldField(\"Scene:count\", @Position), 0, 0, 1);")), "a Scene Depth Field has");
+
+        // The GPU workspace adds Collide on the first Scene Depth Field.
+        var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
+        workspace.InitializeFromSnapshot(graph);
+        Require(workspace.SceneDepthNames().SequenceEqual(["Scene"]) && workspace.WorldFieldNames().SequenceEqual(["Scene"]),
+            "The workspace lists Scene Depth among the Fields.");
+        using (var vm = new LiberaFx.ViewModels.Panels.GpuWorkspaceViewModel(workspace, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id))
+        {
+            vm.EnterKernel(vm.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update).Id);
+            var added = vm.Add(GpuOp.SceneCollide, GpuType.Float3);
+            Require(added.Resource == "Scene" && added.ComponentIndex == 0 && added.Type == GpuType.Float3 && added.Inputs.Count == 3,
+                "Collide starts on the corrected position of the first Scene Depth Field.");
+            Require(vm.Palette.All(d => d.Op != GpuOp.SceneDepth), "Scene Depth reads are World Field nodes, not a palette entry.");
+        }
+        Console.WriteLine("Scene Depth tests passed.");
+    }
+
+    // Unreal acceptance (Libera.Runtime.SceneDepth): sixteen GPU particles fall from z = 2 onto the
+    // depth of a plane at z = 0 that the test injects.
+    public static void WriteFixtures(string directory)
+    {
+        if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
+            throw new ArgumentException("Supply an absolute NEW isolated fixture directory.");
+        Directory.CreateDirectory(directory);
+        File.WriteAllBytes(Path.Combine(directory, "gpu-scene-depth.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Falling())));
+    }
+
+    private static GraphSnapshot Falling()
+    {
+        var spawn = GpuDsl.Compile("""
+            @Position = float3(0, 0, 2);
+            @Velocity = float3(0, 0, 0);
+            @Lifetime = 100;
+            @Size = float2(0.1, 0.1);
+            @Color = float4(1, 1, 1, 1);
+            """, "spawn", KernelStage.Spawn);
+        var state = new GpuEditorState();
+        state = state with
+        {
+            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
+            Program = state.Program with { Capacity = 16, InitialBurst = 16, SpawnRate = 0, Kernels = [spawn, GpuDsl.Compile(Fall, "update", KernelStage.Update)] }
+        };
+        var definition = Definition("GpuParticle");
+        var id = Guid.NewGuid();
+        var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "Falling", 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
+            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 16)], [])));
+        var graph = GraphLayers.Ensure(new GraphSnapshot([gpu], []), GraphLayer.Field, out var container);
+        var depth = Node("WorldFieldSceneDepth") with { Parameters = [Parameter("fieldName", "string", "Scene"), Parameter("thickness", "float", 0.25)] };
+        return graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Id == container.Id ? node with { ChildGraph = new GraphSnapshot([depth], []) } : node).ToArray()
+        };
+    }
+
+    private static GraphSnapshot WithUpdate(GraphSnapshot graph, string source) => graph with
+    {
+        Nodes = graph.Nodes.Select(node =>
+        {
+            if (node.KindDomain != "GpuParticle") return node;
+            var state = GpuParticleEditorService.ReadState(node);
+            state = state with
+            {
+                Program = state.Program with
+                {
+                    Kernels = state.Program.Kernels.Select(kernel => kernel.Stage == KernelStage.Update ? GpuDsl.Compile(source, kernel.Id, KernelStage.Update) : kernel).ToList()
+                }
+            };
+            return node with
+            {
+                Parameters = (node.Parameters ?? []).Where(p => p.Id != GpuParticleEditorService.ParameterId)
+                    .Append(new NodeParameterSnapshot(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))).ToArray()
+            };
+        }).ToArray()
+    };
+
+    private static void Expect(Action action, string fragment)
+    {
+        try { action(); }
+        catch (Exception error) when (error.Message.Contains(fragment, StringComparison.Ordinal)) { return; }
+        throw new InvalidOperationException("Expected an error containing: " + fragment);
+    }
+
+    private static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);
+    private static GraphNodeSnapshot Node(string name)
+    {
+        var definition = Definition(name);
+        return new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory);
+    }
+    private static NodeParameterSnapshot Parameter<T>(string id, string type, T value) => new(id, type, JsonSerializer.SerializeToElement(value));
+    private static void Require(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
+}

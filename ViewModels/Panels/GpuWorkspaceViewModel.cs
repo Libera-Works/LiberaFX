@@ -32,7 +32,8 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             return string.Join(" › ", parts);
         }
     }
-    public IReadOnlyList<GpuOperationDescriptor> Palette => GpuOperationRegistry.Operations.Values.ToArray();
+    // Scene Depth reads are World Field nodes on a Scene Depth Field; the op itself is produced at compile.
+    public IReadOnlyList<GpuOperationDescriptor> Palette => GpuOperationRegistry.Operations.Values.Where(d => d.Op != GpuOp.SceneDepth).ToArray();
     private IReadOnlyList<GpuDiagnostic>? _diagnostics;
     private string? _text;
     private JsonElement? _stateValue;
@@ -201,6 +202,11 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             ? Graph.WorldFieldNames().FirstOrDefault() ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Field.WorldAddFirst"))
             : null;
         if (worldField is not null) type = GpuType.Float;
+        // W7c: Collide reads a Scene Depth Field; it starts on the corrected position.
+        var sceneDepth = op == GpuOp.SceneCollide
+            ? Graph.SceneDepthNames().FirstOrDefault() ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Field.SceneDepthAddFirst"))
+            : null;
+        if (sceneDepth is not null) type = GpuType.Float3;
         if (op == GpuOp.ReadAttributeById)
         {
             var targetAttr = State.Program.Attributes.FirstOrDefault(a => a.Type == type)
@@ -214,10 +220,10 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             Attribute = op == GpuOp.ReadAttribute ? ParticleAbi.Attributes.First(a => a.Type == type).Id :
                 op == GpuOp.ReadAttributeById ? (State.Program.Attributes.FirstOrDefault(a => a.Type == type)?.Id ?? "Position") : null,
             Uniform = op == GpuOp.ReadUniform ? ParticleAbi.Uniforms.First(u => u.Value == type).Key : null,
-            ComponentIndex = op is GpuOp.Component or GpuOp.WorldField ? 0 : null,
+            ComponentIndex = op is GpuOp.Component or GpuOp.WorldField or GpuOp.SceneCollide ? 0 : null,
             Resource = op == GpuOp.SampleFlowMap
                 ? State.Program.Resources.FirstOrDefault(resource => resource.Kind == ResourceKind.FlowMap2D)?.Id
-                : op is GpuOp.SampleField or GpuOp.FieldInside ? State.Program.Fields![0].Name : worldField,
+                : op is GpuOp.SampleField or GpuOp.FieldInside ? State.Program.Fields![0].Name : worldField ?? sceneDepth,
             Curve = op == GpuOp.FCurve ? GpuCurveData.DefaultLinear() : null,
             Inputs = descriptors.Select(_ => "").ToList()
         };

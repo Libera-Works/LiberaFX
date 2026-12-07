@@ -322,11 +322,20 @@ Field が集めたものは点の集まりなので、ルートの Topology Grap
 |---|---|---|
 | W7a | Libera Field Source コンポーネント | 易しい（物理エンジンを使わない） |
 | W7b | Field の問い合わせ、Receiver コンポーネント、物理イベント | 易しい |
-| W7c | 深度バッファの Field | 中くらい（UE の描画パスに入り込む） |
+| W7c | 深度バッファの Field | 中くらい（UE の描画パスに入り込む）。Unreal で完了（2026-12-08、下記） |
 | W7d | コリジョン形状の自動収集 | 難しい（物理エンジンごとに違う）。後回し |
 | W7e | UE の Global Distance Field | 難しい（エンジン内部の API に依存し、バージョンで変わりやすい。プラグインから正式に使えるかは要調査）。後回し |
 
 元気玉とプラズマボールは W7a と W7b だけで作れる。
+
+**W7c Scene Depth（Unreal、2026-12-08）:**
+
+- Field Graph の **Scene Depth** ノード（`WorldFieldSceneDepth`、Field name と Thickness）。CPU の Field 表には入らない（`WorldFieldTable.SceneDepths`）。CPU から読むとコンパイルエラー。
+- GPU では、World Field ノードで Scene Depth の Field を読むと命令 55（`SceneDepth`、出力 Inside 1 / Distance 2 / Direction 4 = 法線 / Nearest 7 = 表面の点）に、**Collide** ノードは命令 56（`SceneCollide`、入力は位置・速度・(半径, 反発, 摩擦)、出力 position 0 / velocity 1 / hit 2）になる（`GpuWorldFieldBinding.BindSceneDepth`）。Float0 = Thickness。
+- コンパイラは Field のスロットの後に `SceneDepth` のテクスチャスロット（`liberafx.sceneDepth`、配信では `builtin:sceneDepth`）を 1 つ足す。
+- エンジンはそのスロットに線形のビュー深度（R32F、ホスト単位、何もない所は 0）を結び、マッピング 4 行に エフェクト→ビュー の 3 行（x 右、y 上、z 前）と (P00, P11, 深度の倍率, 1 / 幅) を入れる。倍率 0 は深度なし（当たらない）。
+- Unreal: `FLiberaGpuViewExtension::PostRenderBasePassDeferred_RenderThread` で SDK モジュール `SceneDepth`（Linearize）が深度を線形にし、次のシミュレーションのステップが読む（1 フレーム遅れ）。テストは `Libera.Runtime.SceneDepth`（`--scene-depth-fixtures`、平面の深度を注入）。
+- 制限: 画面に映っているものだけ。Unity / Godot は未対応（Unreal だけの命令として配信時に弾く）。
 
 ## 9. Libera 中間シェーダー
 

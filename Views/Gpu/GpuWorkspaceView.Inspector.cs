@@ -229,6 +229,22 @@ public partial class GpuWorkspaceView : UserControl
             SelectedItem = GpuWorldFields.Outputs.FirstOrDefault(pair => pair.Value == (n.ComponentIndex ?? 0)).Key,
             IsEnabled = !vm.Graph.IsReadOnly
         };
+        // W7c: Collide reads a Scene Depth Field and returns the corrected position, velocity or the hit flag.
+        var collideFieldBox = new ComboBox { ItemsSource = vm.Graph.SceneDepthNames(), SelectedItem = n.Resource, IsEnabled = !vm.Graph.IsReadOnly };
+        var collideOutputBox = new ComboBox
+        {
+            ItemsSource = GpuSceneDepth.CollideOutputs.OrderBy(pair => pair.Value).Select(pair => pair.Key).ToArray(),
+            SelectedItem = GpuSceneDepth.CollideOutputs.FirstOrDefault(pair => pair.Value == (n.ComponentIndex ?? 0)).Key,
+            IsEnabled = !vm.Graph.IsReadOnly
+        };
+        if (n.Op == GpuOp.SceneCollide)
+        {
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.SceneDepthField") });
+            NodeInspector.Children.Add(collideFieldBox);
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldOutput") });
+            NodeInspector.Children.Add(collideOutputBox);
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.CollideHelp"), TextWrapping = TextWrapping.Wrap });
+        }
         if (n.Op == GpuOp.WorldField)
         {
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldField") });
@@ -309,10 +325,13 @@ public partial class GpuWorkspaceView : UserControl
             var nextAttr = n.Op is GpuOp.ReadAttribute or GpuOp.ReadAttributeById ? attr.SelectedItem as string : n.Attribute;
             var nextField = n.Op is GpuOp.SampleField or GpuOp.FieldInside ? fieldBox.SelectedItem as string : null;
             var nextSelector = n.Op == GpuOp.WorldField && worldOutputBox.SelectedItem is string output
-                ? GpuWorldFields.Outputs[output] : n.ComponentIndex;
+                ? GpuWorldFields.Outputs[output]
+                : n.Op == GpuOp.SceneCollide && collideOutputBox.SelectedItem is string collideOutput
+                    ? GpuSceneDepth.CollideOutputs[collideOutput] : n.ComponentIndex;
             var nextType = n.Op == GpuOp.SampleFlowMap
                 ? n.Type
                 : n.Op == GpuOp.WorldField ? GpuWorldFields.Type(nextSelector ?? 0)
+                : n.Op == GpuOp.SceneCollide ? GpuSceneDepth.Type(n.Op, nextSelector ?? 0)
                 : n.Op == GpuOp.FieldInside ? GpuType.Bool
                 : n.Op == GpuOp.SampleField
                     ? fields.FirstOrDefault(field => field.Name == nextField) is { } chosen ? GpuFieldSlots.ValueType(chosen) : n.Type
@@ -327,7 +346,8 @@ public partial class GpuWorkspaceView : UserControl
                 Uniform = n.Op == GpuOp.ReadUniform ? uniform.SelectedItem as string : n.Uniform,
                 ComponentIndex = n.Op == GpuOp.Component ? Math.Clamp(component.SelectedIndex, 0, 3) : nextSelector,
                 Resource = n.Op == GpuOp.SampleFlowMap ? flowMap.SelectedItem as string
-                    : n.Op == GpuOp.WorldField ? worldFieldBox.SelectedItem as string ?? n.Resource : nextField ?? n.Resource,
+                    : n.Op == GpuOp.WorldField ? worldFieldBox.SelectedItem as string ?? n.Resource
+                    : n.Op == GpuOp.SceneCollide ? collideFieldBox.SelectedItem as string ?? n.Resource : nextField ?? n.Resource,
                 SourceSpan = null
             };
             if (updated != n)
@@ -350,6 +370,8 @@ public partial class GpuWorkspaceView : UserControl
         component.SelectionChanged += (_, _) => CommitInspector();
         worldFieldBox.SelectionChanged += (_, _) => CommitInspector();
         worldOutputBox.SelectionChanged += (_, _) => CommitInspector();
+        collideFieldBox.SelectionChanged += (_, _) => CommitInspector();
+        collideOutputBox.SelectionChanged += (_, _) => CommitInspector();
 
         for (var i = 0; i < n.Inputs.Count; i++)
         {

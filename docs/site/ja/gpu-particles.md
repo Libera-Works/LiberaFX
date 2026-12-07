@@ -103,6 +103,12 @@ title: GPU パーティクル制作
 流体の範囲外ではこの Field は 0 を読みます。端の値を使うには、インスペクターの **Field** 欄で
 **範囲外** を変更します。[Fluid2D の説明](fluid-2d.md#drive-another-gpu-particle-system)も参照してください。
 
+### シーンに当てて跳ね返らせる
+
+エフェクトの World Field グラフに **Scene Depth** を置き、Update で **Collide** を使います。次の位置、速度、
+（半径, 反発, 摩擦）を受け取り、当たった後の位置と速度を返します。当たるのは画面に映っているものだけで、今は Unreal Engine だけで動きます。
+[Field: シーンに当てる](fields.md#collide-with-the-scene-scene-depth)を参照してください。
+
 ## パーティクルプログラムを開く
 
 1. ノード一覧の **Core / GPU** から **GPU パーティクル** をメイングラフに追加します。

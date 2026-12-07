@@ -8,9 +8,13 @@ namespace LiberaGpu.Core;
 /// </summary>
 public static class GpuFieldSlots
 {
-    public static IReadOnlyList<ResourceDeclaration> Resources(GpuProgram p) =>
-        p.Fields is not { Count: > 0 } fields ? p.Resources :
-        p.Resources.Concat(fields.Select(Slot)).ToList();
+    public static IReadOnlyList<ResourceDeclaration> Resources(GpuProgram p)
+    {
+        IReadOnlyList<ResourceDeclaration> slots = p.Fields is not { Count: > 0 } fields ? p.Resources :
+            p.Resources.Concat(fields.Select(Slot)).ToList();
+        // Scene Depth (W7c): one slot after the fields when a kernel reads it.
+        return GpuSceneDepth.Uses(p) ? slots.Append(GpuSceneDepth.Slot).ToList() : slots;
+    }
 
     public static ResourceDeclaration Slot(FieldDescriptor field) =>
         new() { Id = field.Name, Kind = ResourceKind.Field2D, Field = field };

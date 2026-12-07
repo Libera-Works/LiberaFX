@@ -19,7 +19,9 @@ public enum GpuInstructionOpcode : uint
     // Aux = field texture slot; Integer0 = channel | outOfBounds << 4 | nearest << 8; immediate = default value.
     SampleField = 52, FieldInside = 53,
     // Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order).
-    WorldField = 54
+    WorldField = 54,
+    // Aux = the SceneDepth slot; Integer0 = output selector; Float0 = thickness (W7c).
+    SceneDepth = 55, SceneCollide = 56
 }
 public enum GpuAttributeSlot : uint { Position = 0, Velocity = 1, Color = 2, Size = 3, Rotation = 4, Age = 5, Lifetime = 6, Alive = 7, Seed = 8, Custom0 = 9, Custom1 = 10, Custom2 = 11 }
 public enum GpuUniformSlot : uint
@@ -158,6 +160,7 @@ public sealed class CompiledRegisterKernel
                 GpuOp.Component => (uint)n.ComponentIndex!.Value,
                 GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside => resourceIndices[n.Resource!],
                 GpuOp.WorldField => (uint)GpuWorldFields.Index(worldFields, n.Resource!),
+                GpuOp.SceneDepth or GpuOp.SceneCollide => resourceIndices[GpuSceneDepth.SlotId],
                 _ => 0
             };
             var floats = new float[4]; uint integer = 0;
@@ -180,6 +183,11 @@ public sealed class CompiledRegisterKernel
             if (n.Op == GpuOp.SampleFlowMap)
                 integer = (uint)resources[(int)aux].FlowMap!.Encoding;
             if (n.Op == GpuOp.WorldField) integer = (uint)n.ComponentIndex!.Value;
+            if (n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide)
+            {
+                integer = (uint)n.ComponentIndex!.Value;
+                floats[0] = (float)(n.Value.Count == 1 ? n.Value[0] : GpuSceneDepth.DefaultThickness);
+            }
             if (n.Op is GpuOp.SampleField or GpuOp.FieldInside)
             {
                 var field = resources[(int)aux].Field!;

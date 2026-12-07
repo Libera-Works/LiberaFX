@@ -110,6 +110,13 @@ Outside the fluid area these fields read zero; change **Outside the area** in th
 inspector's **Fields** section to clamp to the edge instead. See
 [Fluid2D: Drive another GPU particle system](fluid-2d.md#drive-another-gpu-particle-system).
 
+### Bounce off the scene
+
+Add **Scene Depth** to the effect's World Field graph, then use **Collide** in Update: it takes the
+next position, the velocity and (radius, bounce, friction), and gives back the position and velocity after a hit.
+Only what is on screen collides, and only in Unreal Engine for now. See
+[Fields: Collide with the scene](fields.md#collide-with-the-scene-scene-depth).
+
 ## Open the particle program
 
 1. In **Node List → Core / GPU**, add **GPU Particle** to the main graph.

@@ -19,10 +19,17 @@ public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, Libe
 // consecutive particle ids of each system (proximity, Along and Tangent).
 public enum WorldFieldShape : byte { Points = 0, Ribbon = 1 }
 
+// Scene Depth (world-layers.md W7c): the depth of what the camera sees, which GPU particles read
+// on the GPU (World Field and Collide lower to the Scene Depth ops). It is not a row of the CPU
+// table: the engine binds its depth texture, nothing is collected or packed.
+public sealed record SceneDepthDefinition(string Name, double Thickness);
+
 public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnlyList<WorldFieldDefinition> Fields)
 {
     public static WorldFieldTable Empty { get; } = new([], []);
+    public IReadOnlyList<SceneDepthDefinition> SceneDepths { get; init; } = [];
     public bool IsEmpty => EffectTags.Count == 0 && Fields.Count == 0;
+    public SceneDepthDefinition? SceneDepth(string name) => SceneDepths.FirstOrDefault(depth => depth.Name == name);
     // Package v7 carries per-Field flags; written only when GPU particles read a Field.
     public bool UsesGpu => Fields.Any(definition => definition.Gpu);
 
@@ -37,6 +44,8 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
     {
         for (var index = 0; index < Fields.Count; ++index)
             if (string.Equals(Fields[index].Name, name, StringComparison.Ordinal)) return index;
+        if (SceneDepth(name) is not null)
+            throw new InvalidDataException($"'{node}' reads Scene Depth Field '{name}'. Only GPU particles can read the scene depth.");
         throw new InvalidDataException(Fields.Count == 0
             ? $"World Field '{node}' reads Field '{name}', but this effect's World Field graph is empty. Add the Field in the World Field graph first."
             : $"World Field '{node}' reads Field '{name}', which is not in this effect's World Field graph (has: {string.Join(", ", Fields.Select(field => field.Name))}).");
@@ -47,8 +56,21 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
         if (GraphLayers.Find(root, GraphLayer.Field) is not { } container) return Empty;
         var effectTags = Normalize(GraphLayers.ReadTags(container), "the effect");
         var fields = new List<WorldFieldDefinition>();
+        var depths = new List<SceneDepthDefinition>();
         foreach (var node in container.ChildGraph?.Nodes ?? [])
         {
+            if (node.Kind.Value == "WorldFieldSceneDepth")
+            {
+                var depthName = Text(node, "fieldName").Trim();
+                if (depthName.Length == 0) throw new InvalidDataException($"Field node '{node.Name}' needs a Field name.");
+                if (fields.Any(field => field.Name == depthName) || depths.Any(depth => depth.Name == depthName))
+                    throw new InvalidDataException($"Two Field nodes are named '{depthName}'. Field names must be unique.");
+                var thickness = Number(node, "thickness", 0.5);
+                if (!(thickness > 0) || !double.IsFinite(thickness) || thickness > 1e6)
+                    throw new InvalidDataException($"Scene Depth '{depthName}' Thickness must be positive.");
+                depths.Add(new SceneDepthDefinition(depthName, thickness));
+                continue;
+            }
             var kind = node.Kind.Value switch
             {
                 "WorldFieldCollectParticles" => WorldFieldKind.CollectParticles,
@@ -59,7 +81,7 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             if (kind == 0) continue;
             var name = Text(node, "fieldName").Trim();
             if (name.Length == 0) throw new InvalidDataException($"Field node '{node.Name}' needs a Field name.");
-            if (fields.Any(field => field.Name == name)) throw new InvalidDataException($"Two Field nodes are named '{name}'. Field names must be unique.");
+            if (fields.Any(field => field.Name == name) || depths.Any(depth => depth.Name == name)) throw new InvalidDataException($"Two Field nodes are named '{name}'. Field names must be unique.");
             var tags = Normalize(GraphLayers.ReadTags(node), $"Field '{name}'");
             var mode = (int)Number(node, "queryMode", 0);
             if (mode is < 0 or > 2) throw new InvalidDataException($"Field '{name}' Match must be 0 (any), 1 (all) or 2 (none).");
@@ -86,7 +108,7 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
                 memory, memory ? forget : 0.5));
         }
         if (fields.Count > 256) throw new InvalidDataException("An effect has at most 256 Fields.");
-        return new WorldFieldTable(effectTags, fields);
+        return new WorldFieldTable(effectTags, fields) { SceneDepths = depths };
     }
 
     // Tags an effect-graph CPU particle system publishes: effect tags ∪ its own.

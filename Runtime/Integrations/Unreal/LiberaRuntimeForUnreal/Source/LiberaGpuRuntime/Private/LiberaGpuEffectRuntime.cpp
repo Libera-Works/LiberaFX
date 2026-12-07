@@ -1,5 +1,7 @@
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuState.h"
+#include "LiberaGpuSceneDepth.h"
+#include "SceneTexturesConfig.h"
 
 UTexture* ULiberaGpuEffectRuntime::GetFluidOutputTexture(const FString& outputId)
 {
@@ -65,6 +67,15 @@ public:
     void SetupViewFamily(FSceneViewFamily&) override {}
     void BeginRenderViewFamily(FSceneViewFamily&) override {}
     void SetupView(FSceneViewFamily&, FSceneView&) override {}
+
+    // W7c: programs reading Scene Depth capture this view's depth for their next step.
+    void PostRenderBasePassDeferred_RenderThread(FRDGBuilder& graph, FSceneView& view, const FRenderTargetBindingSlots&,
+        TRDGUniformBufferRef<FSceneTextureUniformParameters> sceneTextures) override
+    {
+        if (!State->bUsesSceneDepth || !sceneTextures || !view.Family || view.Family->Scene != Scene ||
+            view.bIsSceneCapture || view.bIsReflectionCapture || view.bIsPlanarReflection) return;
+        LiberaCaptureSceneDepth(graph, view, sceneTextures->GetParameters()->SceneDepthTexture, State->SceneDepth);
+    }
 
     void SubscribeToPostProcessingPass(EPostProcessingPass pass, const FSceneView& view,
         FPostProcessingPassDelegateArray& callbacks, bool enabled) override
@@ -649,6 +660,8 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
             binding.bGeneratedFields = texture.GeneratedOutputId == TEXT("FieldOutput");
             binding.bGeneratedStraight = texture.GeneratedOutputId == TEXT("ColorOutput");
             binding.bGeneratedVolume = texture.GeneratedOutputId == TEXT("VolumeOutput");
+            binding.bSceneDepth = texture.bSceneDepth;
+            state->bUsesSceneDepth |= texture.bSceneDepth;
             if (binding.bGenerated)
             {
                 const auto* producer = GeneratedTextureSources.Find(texture.Id);

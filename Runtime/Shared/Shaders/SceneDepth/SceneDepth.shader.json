@@ -1,0 +1,34 @@
+{
+  // Scene Depth for GPU particles (world-layers.md W7c). The engine converts its device depth
+  // into a linear view-depth texture (host units, 0 = nothing there) once per view; the
+  // particle interpreter reads it through the program's SceneDepth slot (ops 55/56).
+  "schemaVersion": 1,
+  "id": "scene-depth",
+  "version": 1,
+  "prefix": "LiberaSceneDepth",
+  "source": "SceneDepth.lsl",
+  "resources": [
+    { "name": "Depth", "kind": "texture2D" },
+    { "name": "Output", "kind": "rwTexture2D", "format": "r32f" }
+  ],
+  "constants": [
+    // x width, y height (output texels), z, w = the view rect's corner in the depth texture.
+    { "name": "Size", "type": "uint4" },
+    // z = d * x + y + 1 / (d * z - w) for device depth d (Unreal's InvDeviceZToWorldZTransform).
+    { "name": "Transform", "type": "float4" },
+    // x reversed depth (1: far = 0), y = the device depth of "nothing there".
+    { "name": "Flags", "type": "float4" }
+  ],
+  "kernels": [
+    { "name": "Linearize", "threads": [8, 8, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaSceneDepth.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaSceneDepth.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaSceneDepth.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "sceneDepth" }
+      }
+    }
+  }
+}

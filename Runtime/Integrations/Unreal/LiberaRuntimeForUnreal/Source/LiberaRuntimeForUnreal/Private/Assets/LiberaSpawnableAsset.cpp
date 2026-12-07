@@ -601,7 +601,7 @@ bool ReadLiberaPackageResourceGpuKeys(const std::vector<std::uint8_t>& bytes,
         {
             auto identity = FString{};
             if (!entry.Value || !entry.Value->TryGetString(identity) ||
-                (identity != TEXT("builtin:white") &&
+                (identity != TEXT("builtin:white") && identity != TEXT("builtin:sceneDepth") &&
                     !AddLiberaPackageResourceKey(keys, identity, ELiberaPackageResourceKind::Texture)))
                 return false;
         }

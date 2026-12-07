@@ -146,7 +146,7 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
         auto d = Word(bytes, base + 28);
         auto type = Word(bytes, base + 20);
         auto aux = Word(bytes, base + 24);
-        if ((op > 43 && op != 52 && op != 53 && op != 54) || type > 6) return fail(TEXT("Unknown GPU opcode or type."));
+        if ((op > 43 && (op < 52 || op > 56)) || type > 6) return fail(TEXT("Unknown GPU opcode or type."));
         auto arity = 0;
         if (op >= 3 && op <= 6) arity = 2;
         else if (op == 7 || op == 8 || op == 12 || op == 13 || op == 16 || op == 17 || op == 18) arity = 1;
@@ -158,7 +158,8 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
         else if (op == 24 || op == 26 || (op >= 33 && op <= 35) || op == 37) arity = 2;
         else if (op >= 30 && op <= 32) arity = 3;
         else if (op >= 38 && op <= 40) arity = 4;
-        else if (op == 41 || op == 52 || op == 53 || op == 54) arity = 1;
+        else if (op == 41 || op == 52 || op == 53 || op == 54 || op == 55) arity = 1;
+        else if (op == 56) arity = 3;
         else if (op == 42 || op == 43) arity = 2;
         for (auto j = 0; j < 4; ++j)
             if ((j < arity && args[j] >= uint32(types.Num())) ||
@@ -276,6 +277,19 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
             valid = aux < 4096u && types[args[0]] == 5 && type == (vector ? 5u : 0u) &&
                 (selector <= 4 || selector == 7 || selector == 10 || selector == 13 || selector == 14 || (selector >= 17 && selector <= 19));
         }
+        else if (op == 55 || op == 56)
+        {
+            // Scene Depth (W7c): aux = the SceneDepth slot, Integer0 = output, Float0 = thickness.
+            const auto selector = Word(bytes, base + 48);
+            const auto vector = op == 55 ? selector == 4 || selector == 7 : selector <= 1;
+            auto thicknessBits = Word(bytes, base + 32);
+            float thickness;
+            FMemory::Memcpy(&thickness, &thicknessBits, sizeof(thickness));
+            valid = aux < uint32(resourceKinds.Num()) && resourceKinds[int32(aux)] == LiberaGpuSceneDepthSlot &&
+                (op == 55 ? selector == 1 || selector == 2 || selector == 4 || selector == 7 : selector <= 2) &&
+                type == (vector ? 5u : 0u) && types[args[0]] == 5 && (op == 55 || (types[args[1]] == 5 && types[args[2]] == 5)) &&
+                FMath::IsFinite(thickness) && thickness > 0 && thickness <= 1e6f;
+        }
         else if (op >= 38 && op <= 40)
         {
             valid = aux == 0 && type == (op == 40 ? 5u : 0u) && types[args[0]] == 5 &&
@@ -306,6 +320,7 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
             // Field2D (52/53) carries a default value and an encoding (checked above); World Field (54) a selector.
             if (op == 52 || op == 53) continue;
             if (op == 54) { if (floatBits || (j > 0 && integerBits)) return fail(TEXT("GPU packet has nonzero inactive payload fields.")); continue; }
+            if (op == 55 || op == 56) { if ((j > 0 && (floatBits || integerBits))) return fail(TEXT("GPU packet has nonzero inactive payload fields.")); continue; }
             if ((op != 0 && op != 41 && (floatBits || integerBits)) ||
                 (op == 41 && ((j == 0 ? integerBits > 2 : integerBits != 0) || (type == 4 && floatBits))) ||
                 (op == 0 && IsFloat(type) && (integerBits || (j >= Components(type) && floatBits))) ||
@@ -497,12 +512,14 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
             : !texture.bFlowMap && (texture.GeneratedOutputId == TEXT("DyeOutput") || texture.GeneratedOutputId == TEXT("ColorOutput") || texture.GeneratedOutputId == TEXT("FieldOutput"));
         if ((texture.IsGenerated() && (texture.bBuiltinWhite || texture.Texture ||
                 !FGuid::Parse(texture.GeneratedProducerNodeId, producer) || !producer.IsValid() || !generatedOutputValid)) ||
-            (!texture.IsGenerated() && (texture.bField || (texture.bBuiltinWhite && texture.Texture) || (!texture.bBuiltinWhite && !texture.Texture))))
+            (texture.bSceneDepth && (texture.IsGenerated() || texture.bBuiltinWhite || texture.Texture || texture.bField || texture.bFlowMap)) ||
+            (!texture.IsGenerated() && !texture.bSceneDepth && (texture.bField || (texture.bBuiltinWhite && texture.Texture) || (!texture.bBuiltinWhite && !texture.Texture))))
         {
             error = TEXT("Missing GPU texture dependency.");
             return false;
         }
-        resourceKinds.Add(texture.bField ? LiberaGpuFieldSlot : texture.bFlowMap ? LiberaGpuFlowMapSlot : LiberaGpuTextureSlot);
+        resourceKinds.Add(texture.bField ? LiberaGpuFieldSlot : texture.bFlowMap ? LiberaGpuFlowMapSlot :
+            texture.bSceneDepth ? LiberaGpuSceneDepthSlot : LiberaGpuTextureSlot);
     }
     // The interpreter binds one Fluid 3D Published buffer per program.
     FString volumeProducer;
