@@ -6,6 +6,23 @@ uniform bool texture_flip_y = false;
 uniform bool use_draw_matrix = false;
 uniform bool draw_is_world = false;
 uniform mat4 draw_matrix = mat4(1.0);
+// Render Graph rows (renderer bindings v5): render_state holds render_state_texels RGBA32F texels
+// per particle in the particle_state column layout; slots are float offsets of position, right,
+// up, size and color. Outputs are in effect world space; effect_to_host is the basis conversion.
+uniform bool render_graph = false;
+uniform sampler2D render_state : filter_nearest, repeat_disable;
+uniform int render_state_texels = 1;
+uniform ivec4 render_slots = ivec4(0);
+uniform int render_color_slot = 0;
+uniform mat4 effect_to_host = mat4(1.0);
+float render_float(ivec2 row, int lane) {
+    vec4 texel = texelFetch(render_state, row + ivec2(lane / 4, 0), 0);
+    int component = lane % 4;
+    return component == 0 ? texel.x : component == 1 ? texel.y : component == 2 ? texel.z : texel.w;
+}
+vec3 render_vector(ivec2 row, int lane) {
+    return vec3(render_float(row, lane), render_float(row, lane + 1), render_float(row, lane + 2));
+}
 uniform float particle_size_scale = 1.0;
 varying vec4 particle_color;
 varying vec4 particle_standard;
@@ -47,15 +64,35 @@ void vertex() {
     if(sprite_enabled){LibraSpriteSample(uint(UV2.x),position_age.w,sprite_uv,sprite_offset,sprite_size,sprite_angle);}
     // The quad's vertices span [-1, 1], the corner the shared particle-sprite library expects.
     UV=LibraParticleSpriteUv(VERTEX.xy,sprite_uv);
-    vec2 offset=LibraParticleCorner(VERTEX.xy,size_rotation.xy*particle_size_scale,size_rotation.z,sprite_enabled,sprite_offset,sprite_size,sprite_angle);
-    mat4 particle_matrix = draw_is_world ? draw_matrix : MODEL_MATRIX * draw_matrix;
-    vec3 center = (VIEW_MATRIX * particle_matrix * vec4(position_age.xyz, 1.0)).xyz;
-    vec3 quad = vec3(offset, 0.0);
-    quad.xy *= vec2(length(particle_matrix[0].xyz), length(particle_matrix[1].xyz));
-    vec3 position = center + quad;
-    bool valid_position = all(lessThan(abs(position), vec3(3.0e38)));
+    vec3 position;
+    if (render_graph) {
+        // Same contract as every engine: position transformed, directions rotated and normalized,
+        // sprite cell and particle rotation applied around the Render Graph axes.
+        ivec2 row = ivec2((INSTANCE_ID % particle_state_columns) * render_state_texels, INSTANCE_ID / particle_state_columns);
+        mat4 host_matrix = (draw_is_world ? mat4(1.0) : MODEL_MATRIX) * effect_to_host;
+        vec3 right = (host_matrix * vec4(render_vector(row, render_slots.y), 0.0)).xyz;
+        vec3 up = (host_matrix * vec4(render_vector(row, render_slots.z), 0.0)).xyz;
+        vec2 size = vec2(render_float(row, render_slots.w), render_float(row, render_slots.w + 1));
+        vec3 world_center = (host_matrix * vec4(render_vector(row, render_slots.x), 1.0)).xyz;
+        // Host units per effect unit along the sprite axes (the basis conversion's scale).
+        vec2 units = vec2(length(effect_to_host[0].xyz), length(effect_to_host[1].xyz));
+        vec2 offset=LibraParticleCorner(VERTEX.xy,size*units,size_rotation.z,sprite_enabled,sprite_offset,sprite_size,sprite_angle);
+        right *= inversesqrt(max(dot(right, right), 1e-20));
+        up *= inversesqrt(max(dot(up, up), 1e-20));
+        position = (VIEW_MATRIX * vec4(world_center + right * offset.x + up * offset.y, 1.0)).xyz;
+        particle_color = vec4(render_float(row, render_color_slot), render_float(row, render_color_slot + 1),
+            render_float(row, render_color_slot + 2), render_float(row, render_color_slot + 3));
+    } else {
+        vec2 offset=LibraParticleCorner(VERTEX.xy,size_rotation.xy*particle_size_scale,size_rotation.z,sprite_enabled,sprite_offset,sprite_size,sprite_angle);
+        mat4 particle_matrix = draw_is_world ? draw_matrix : MODEL_MATRIX * draw_matrix;
+        vec3 center = (VIEW_MATRIX * particle_matrix * vec4(position_age.xyz, 1.0)).xyz;
+        vec3 quad = vec3(offset, 0.0);
+        quad.xy *= vec2(length(particle_matrix[0].xyz), length(particle_matrix[1].xyz));
+        position = center + quad;
+        particle_color = texelFetch(particle_state, base + ivec2(2,0), 0);
+    }
+    bool valid_position = all(lessThan(abs(position), vec3(3.0e38))) && all(lessThan(abs(particle_color), vec4(3.0e38)));
     VERTEX = valid_position ? position : vec3(0.0);
-    particle_color = texelFetch(particle_state, base + ivec2(2,0), 0);
     if (seed_alive.y < 0.5 || !valid_position) particle_color = vec4(0.0);
 #ifdef LIBRA_GPU_SELECTED_IMAGE
     }

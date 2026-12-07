@@ -50,7 +50,7 @@ try {
     }
     New-Item -ItemType Directory -Path $env:LIBERAFX_DATA_ROOT, $env:DOTNET_CLI_HOME, $env:APPDATA, $env:LOCALAPPDATA | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'gpu_canonical.gd') -Destination $project
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../Shaders/LgpkCompute.glsl.inc') -Destination $project
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../src/Gpu/Shaders/LibraGpuParticle.h') -Destination $project
     [System.IO.File]::WriteAllText((Join-Path $project 'project.godot'), @"
 config_version=5
 [application]

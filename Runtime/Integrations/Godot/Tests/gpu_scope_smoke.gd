@@ -64,8 +64,9 @@ func run() -> void:
 		return
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 300.0
-	camera.position = Vector3(250, 0, 100)
+	# Default sprites are 0.2 m across: frame the particle so it covers the middle pixel.
+	camera.size = 3.0
+	camera.position = Vector3(250, child_state[1], 100)
 	camera.environment = Environment.new()
 	camera.environment.background_mode = Environment.BG_COLOR
 	camera.environment.background_color = Color.BLACK
@@ -213,9 +214,14 @@ func run() -> void:
 		spatial = player._test_selected_gpu_spatial(18)
 		if not check(spatial.get("result", -1) == 0 and
 				spatial.get("host_force_abort_preserved_source", false) and
-				not spatial.get("host_terminal", true) and spatial.get("host_pending_events_live", -1) == 0 and
-				player._test_selected_gpu_spatial(2).get("result", -1) == 0,
+				not spatial.get("host_terminal", true) and spatial.get("host_pending_events_live", -1) == 0,
 				"Failed actual GPU force seal publishes neither Host event nor terminal presentation"):
+			return
+		# The freshly prepared scene draws on the next frames; the failed seal must leave it presentable.
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		if not check(player._test_selected_gpu_spatial(2).get("result", -1) == 0,
+				"Failed actual GPU force seal keeps the selected scene presentable"):
 			return
 		spatial = player._test_selected_gpu_spatial(14)
 		if not check(spatial.get("result", -1) == 0 and spatial.get("host_terminal", false) and
@@ -300,10 +306,12 @@ func run() -> void:
 		return
 	if not check(player.advance(2.0) == 0 and not draw.visible, "Child retirement hides its GPU draw immediately"):
 		return
-	if not check(not retired_output.get_texture_rd_rid().is_valid(), "Retirement detaches the old presentation RID"):
+	# Godot 4.7.2's Texture2DRD keeps a cleared RID value, so check the device texture itself.
+	await process_frame
+	await process_frame
+	if not check(not RenderingServer.get_rendering_device().texture_is_valid(retired_output.get_texture_rd_rid()),
+			"Retirement frees the old presentation texture"):
 		return
-	await process_frame
-	await process_frame
 	if not check(not is_instance_valid(draw), "Retirement frees the draw node"):
 		return
 	if not check(player._test_selected_gpu_spatial(0).get("result", -1) == 0,
@@ -343,12 +351,14 @@ func run() -> void:
 				str(replay_fields.get("selected_frame_commit_error", ""))):
 			return
 		player.stop()
-		if not check(not draw.visible and not current_output.get_texture_rd_rid().is_valid(),
-				"Stop hides draw and detaches presentation"):
+		if not check(not draw.visible, "Stop hides draw"):
 			return
 		retired_output = current_output
 		await process_frame
 		await process_frame
+		if not check(not RenderingServer.get_rendering_device().texture_is_valid(current_output.get_texture_rd_rid()),
+				"Stop frees the presentation texture"):
+			return
 		if not check(not is_instance_valid(draw), "Replay teardown frees draw node"):
 			return
 	var flow_package := FileAccess.get_file_as_bytes("res://spawnable.godot-flow-map.lfxp")
@@ -378,10 +388,10 @@ func run() -> void:
 		return
 	var flow_state: PackedFloat32Array = flow_fields.state
 	var flow_center := Vector3(flow_state[0], flow_state[1], flow_state[2])
-	var size_scale: float = draw.material_override.get_shader_parameter("particle_size_scale")
-	var flow_size := Color(flow_state[12] * size_scale, flow_state[13] * size_scale, 0, 0)
+	# Clamped UV (2, -1) samples the corner texel (0.75, 0.25): signed normalized (0.5, -0.5).
+	var flow_size := Color(flow_state[12], flow_state[13], 0, 0)
 	if not check(is_zero_approx(flow_center.x) and is_equal_approx(flow_center.z, 0.5)
-			and is_equal_approx(flow_size.r, 50.0) and is_equal_approx(flow_size.g, -50.0),
+			and is_equal_approx(flow_size.r, 0.5) and is_equal_approx(flow_size.g, -0.5),
 			"FlowMap world mapping and clamped UV sampling: center=%s size=%s" % [flow_center, flow_size]):
 		return
 	print("PASS: Godot child ownership, replay, dispatch, draw Matrix, retirement and FlowMap")

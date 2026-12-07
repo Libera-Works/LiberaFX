@@ -11,6 +11,9 @@ struct Particle {
 layout(set = 0, binding = 0, std430) readonly buffer ParticleBuffer { Particle particles[]; };
 layout(set = 0, binding = 1, rgba32f) uniform writeonly image2D particleOutput;
 layout(set = 0, binding = 2, std430) readonly buffer CustomBuffer { uint customValues[]; };
+// Render Graph output rows (renderer bindings v5), copied into render_state for the billboard.
+layout(set = 0, binding = 5, std430) readonly buffer RenderOutputBuffer { float renderOutputs[]; };
+layout(set = 0, binding = 6, rgba32f) uniform writeonly image2D renderOutput;
 #ifdef LIBRA_GPU_SELECTED_IMAGE
 layout(set = 0, binding = 3, std430) readonly buffer ReceiptBuffer { uint receipt[]; };
 layout(set = 0, binding = 4, std430) readonly buffer SelectorBuffer { uint frameSelector[]; };
@@ -19,11 +22,21 @@ vec4 packHeader(uint a, uint b) {
     return vec4(float(a & 65535u), float(a >> 16u), float(b & 65535u), float(b >> 16u));
 }
 #endif
-layout(push_constant, std430) uniform PublishParameters { uint count; uint customStride; uint columns; uint stride; } publish;
+layout(push_constant, std430) uniform PublishParameters { uint count; uint customStride; uint columns; uint stride;
+    uint renderStride; uint renderTexels; uint pad0; uint pad1; } publish;
 void main() {
     uint index = gl_GlobalInvocationID.x;
     if (index >= publish.count) return;
     ivec2 base = ivec2(int(index % publish.columns) * int(publish.stride), int(index / publish.columns));
+    ivec2 renderBase = ivec2(int(index % publish.columns) * int(publish.renderTexels), int(index / publish.columns));
+    for (uint texel = 0u; texel < publish.renderTexels; ++texel) {
+        vec4 value = vec4(0.0);
+        for (uint lane = 0u; lane < 4u; ++lane) {
+            uint offset = texel * 4u + lane;
+            if (offset < publish.renderStride) value[lane] = renderOutputs[index * publish.renderStride + offset];
+        }
+        imageStore(renderOutput, renderBase + ivec2(int(texel), 0), value);
+    }
 #ifdef LIBRA_GPU_SELECTED_IMAGE
     uint source = receipt[6];
     uint target = (((source >> 1u) + 1u) << 1u) | ((source & 1u) ^ 1u);

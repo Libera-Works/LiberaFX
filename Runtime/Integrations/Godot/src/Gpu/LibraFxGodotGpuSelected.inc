@@ -460,11 +460,12 @@ auto createSelectedFixture(SelectedFrame& output, String& error, bool lifecycleE
         [context = shared_from_this()](Emitter* emitter) mutable { delete emitter; context.reset(); });
     root->privateValidation = true;
     root->privateSelectionFixture = true;
-    // The global empty buffer is Impl-owned. These kernels never sample it.
-    root->flowStorage = flowBuffers.empty() ? RID{} : flowBuffers.front();
-    if (!root->flowStorage.is_valid())
+    // The Impl-owned empty texture stands in as flow map 0 so candidates freeze a real texture.
+    // These kernels never sample it.
+    root->flowMaps[0] = emptyField;
+    if (!root->flowMaps[0].is_valid())
     {
-        fail(error, "Static-white selection fixture needs the adapter empty flow buffer", Result::NotReady);
+        fail(error, "Static-white selection fixture needs the adapter empty flow texture", Result::NotReady);
         return Result::NotReady;
     }
     auto initial = std::make_shared<CommittedFrame>();
@@ -478,7 +479,7 @@ auto createSelectedFixture(SelectedFrame& output, String& error, bool lifecycleE
     if (runOnRenderThread([&]() -> Result
         {
             return setupEmitter(*device, shader, publishShader, publishPipeline,
-                fieldSampler, emptyField, *root, error);
+                fieldSampler, emptyField, renderShader, standIns, *root, error);
         }, error) != Result::Ok)
     {
         return Result::NotReady;
@@ -568,13 +569,13 @@ auto verifySelectedCommit(Dictionary& fields, String& error) -> bool
     }
     fields["selected_host_vm_clock_contract"] = true;
     fields["selected_output_header_rows"] = 1;
-    if (!selected->owner->frozenFlowStorage.is_valid() ||
-        selected->owner->flowStorage != selected->owner->frozenFlowStorage ||
-        selected->owner->flowStorage == bootstrap->owner->flowStorage ||
+    if (!selected->owner->frozenFlowMaps[0].is_valid() ||
+        selected->owner->flowMaps[0] != selected->owner->frozenFlowMaps[0] ||
+        selected->owner->flowMaps[0] == bootstrap->owner->flowMaps[0] ||
         runOnRenderThread([&]() -> Result
         {
-            const auto prior = device->buffer_get_data(bootstrap->owner->flowStorage);
-            const auto frozen = device->buffer_get_data(selected->owner->flowStorage);
+            const auto prior = device->texture_get_data(bootstrap->owner->flowMaps[0], 0);
+            const auto frozen = device->texture_get_data(selected->owner->flowMaps[0], 0);
             return !frozen.is_empty() && prior == frozen ? Result::Ok : Result::NotReady;
         }, error) != Result::Ok)
     {

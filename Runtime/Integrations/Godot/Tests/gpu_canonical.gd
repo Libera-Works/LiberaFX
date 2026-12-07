@@ -22,12 +22,15 @@ func run() -> void:
 		fail("A Vulkan local RenderingDevice is required")
 		quit(1)
 		return
-	var source_text := FileAccess.get_file_as_string("res://LgpkCompute.glsl.inc")
-	if not source_text.begins_with("R\"LGPK(") or not source_text.strip_edges().ends_with(")LGPK\""):
-		fail("Unexpected embedded shader format")
+	# The shader SDK's generated Godot header (gpu-particle); the GLSL sits in one raw string.
+	var header_text := FileAccess.get_file_as_string("res://LibraGpuParticle.h")
+	var begin := header_text.find("R\"LFX(")
+	var end := header_text.rfind(")LFX\"")
+	if begin < 0 or end <= begin:
+		fail("Unexpected generated shader header format")
 		quit(1)
 		return
-	source_text = source_text.replace("R\"LGPK(", "").replace(")LGPK\"", "")
+	var source_text := header_text.substr(begin + 6, end - begin - 6)
 	var source := RDShaderSource.new()
 	source.source_compute = source_text
 	var spirv := device.shader_compile_spirv_from_source(source)
@@ -137,31 +140,55 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		data.encode_float(i * 80 + 52, 1.0)
 		data.encode_u32(i * 80 + 64, int(item.get("seed", 0)))
 		data.encode_u32(i * 80 + 68, 1)
-	var flow := PackedByteArray()
-	flow.resize(1024)
-	flow.fill(0)
+	var zero := PackedByteArray()
+	zero.resize(4096)
+	zero.fill(0)
+	var registers := maxi(1, packet.decode_u32(16)) * cases.size() * 16
+	# gpu-particle bindings: 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 VolumeFields,
+	# 5 WorldFieldData, 6 Trace, 7 FieldMappings, 8..71 FlowMap0..63 (sampler + texture).
 	var buffers: Array[RID] = [
 		device.storage_buffer_create(data.size(), data),
+		device.storage_buffer_create(16, zero.slice(0, 16)),
+		device.storage_buffer_create(registers),
 		device.storage_buffer_create(packet.size(), packet),
-		device.storage_buffer_create(flow.size(), flow)]
+		device.storage_buffer_create(32, zero.slice(0, 32)),
+		device.storage_buffer_create(32, zero.slice(0, 32)),
+		device.storage_buffer_create(32, zero.slice(0, 32)),
+		device.storage_buffer_create(zero.size(), zero)]
+	var format := RDTextureFormat.new()
+	format.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
+	format.width = 1
+	format.height = 1
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+	var texture := device.texture_create(format, RDTextureView.new(), [zero.slice(0, 16)])
+	var sampler := device.sampler_create(RDSamplerState.new())
 	var uniforms: Array[RDUniform] = []
-	for binding in 3:
+	for binding in buffers.size():
 		var uniform := RDUniform.new()
 		uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
 		uniform.binding = binding
 		uniform.add_id(buffers[binding])
 		uniforms.append(uniform)
+	for slot in 64:
+		var uniform := RDUniform.new()
+		uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+		uniform.binding = 8 + slot
+		uniform.add_id(sampler)
+		uniform.add_id(texture)
+		uniforms.append(uniform)
+	buffers.append(texture)
+	buffers.append(sampler)
 	var uniform_set := device.uniform_set_create(uniforms, shader, 0)
 	if not uniform_set.is_valid():
 		fail("Uniform set creation failed: " + packet_name)
 		for buffer in buffers:
 			device.free_rid(buffer)
 		return PackedByteArray()
+	# 128-byte push constants; Capacity only (no spawn, zero time and emitter rows).
 	var push := PackedByteArray()
-	push.resize(48)
+	push.resize(128)
 	push.fill(0)
 	push.encode_u32(0, cases.size())
-	push.encode_u32(4, cases.size())
 	var list := device.compute_list_begin()
 	device.compute_list_bind_compute_pipeline(list, pipeline)
 	device.compute_list_bind_uniform_set(list, uniform_set, 0)

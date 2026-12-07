@@ -215,6 +215,10 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
         const auto invalid = [&](const String& detail, Result code = Result::InvalidBinary) {
             return fail(error, "LGPK instruction " + String::num_uint64(i) + ": " + detail, code);
         };
+        if (op == 52 || op == 53) {
+            return fail(error, "Fields (Sample Field / Field Inside) run on the Unreal GPU backend first; Godot does not support them yet",
+                Result::UnsupportedBinary);
+        }
         if (op > 43 || type > 6) {
             return invalid("unsupported opcode " + String::num_uint64(op) +
                 " or type " + String::num_uint64(type), Result::UnsupportedBinary);
@@ -307,7 +311,7 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
                 auto axes = args[3];
                 auto u = axes & 3u;
                 auto v = (axes >> 2) & 3u;
-                valid = (axes & ~0x10fu) == 0 && u < 3 && v < 3 && u != v;
+                valid = (axes & ~0xfu) == 0 && u < 3 && v < 3 && u != v;
             }
             if (valid) {
                 flowUsed[aux] = true;
@@ -660,6 +664,95 @@ auto readFluid2DPrograms(const Array& entries, std::vector<NodeId>& ids,
     return Result::Ok;
 }
 
+// A Render-stage packet (stage 2) compiled from the sprite's Render Graph. It may only read
+// particles, time, the size scale and the view/draw rows, and only write its output row.
+auto readRenderGraph(const Dictionary& renderer, EmitterConfig& emitter, String& error) -> Result
+{
+    auto graph = Dictionary{};
+    auto outputs = Array{};
+    if (!object(renderer.get("renderGraph", Variant{}), graph) || !array(graph, "outputs", outputs))
+    {
+        return fail(error, "A GPU sprite renderer requires its compiled Render Graph");
+    }
+    const auto encoded = text(graph, "base64");
+    const auto stride = number(graph, "stride");
+    auto* marshalls = Marshalls::get_singleton();
+    if (encoded.is_empty() || encoded.length() > 1024 * 1024 || !std::isfinite(stride) || stride < 1 || stride > 64 ||
+        stride != std::floor(stride) || !marshalls)
+    {
+        return fail(error, "A GPU sprite renderer requires its compiled Render Graph");
+    }
+    emitter.renderPacket = marshalls->base64_to_raw(encoded);
+    if (marshalls->raw_to_base64(emitter.renderPacket) != encoded)
+    {
+        return fail(error, "Invalid Base64 GPU Render Graph packet");
+    }
+    emitter.renderStride = static_cast<std::uint32_t>(stride);
+    const auto* bytes = emitter.renderPacket.ptr();
+    const auto size = static_cast<std::uint64_t>(emitter.renderPacket.size());
+    const auto count = size >= blockBytes ? word(bytes + 12) : 0u;
+    const auto registers = size >= blockBytes ? word(bytes + 16) : 0u;
+    if (size < blockBytes || std::memcmp(bytes, "LGPK", 4) != 0 || word(bytes + 8) != blockBytes || word(bytes + 20) != 2 ||
+        count == 0 || count > 8192 || registers == 0 || registers > 8192 || size != blockBytes + std::uint64_t{count} * blockBytes)
+    {
+        return fail(error, "Invalid GPU Render Graph packet");
+    }
+    auto writes = 0u;
+    for (auto n = 0u; n < count; ++n)
+    {
+        const auto* instruction = bytes + blockBytes * (n + 1);
+        const auto op = word(instruction), dst = word(instruction + 4), type = word(instruction + 20), aux = word(instruction + 24);
+        const auto knownOp = op <= 36 || op == 42 || op == 43;
+        auto references = true;
+        for (const auto offset : {8u, 12u, 16u, 28u})
+        {
+            const auto reference = word(instruction + offset);
+            references &= reference == missing || reference < registers;
+        }
+        const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
+        if (!knownOp || !references || type > 6 || (op != 18 && dst >= registers) ||
+            (op == 1 && aux > 11) || (op == 2 && aux != 1 && (aux < 13 || aux > 21)) ||
+            (op == 18 && aux + width > emitter.renderStride))
+        {
+            return fail(error, "GPU Render Graph packet contains an unsupported instruction", Result::UnsupportedBinary);
+        }
+        writes += op == 18 ? 1u : 0u;
+    }
+    auto found = std::array<bool, 5>{};
+    const auto names = std::array<const char*, 5>{"position", "right", "up", "size", "color"};
+    for (auto index = 0; index < outputs.size(); ++index)
+    {
+        auto output = Dictionary{};
+        if (!object(outputs[index], output))
+        {
+            return fail(error, "Invalid GPU Render Graph output layout");
+        }
+        const auto id = text(output, "id");
+        const auto offset = number(output, "offset");
+        const auto lanes = number(output, "width");
+        if (!std::isfinite(offset) || !std::isfinite(lanes) || offset < 0 || lanes < 1 ||
+            offset != std::floor(offset) || offset + lanes > stride)
+        {
+            return fail(error, "Invalid GPU Render Graph output layout");
+        }
+        for (auto slot = 0u; slot < names.size(); ++slot)
+        {
+            if (id != names[slot]) continue;
+            if (found[slot] || lanes != (slot == 3 ? 2.0 : slot == 4 ? 4.0 : 3.0))
+            {
+                return fail(error, "GPU Render Graph output does not match the Sprite contract");
+            }
+            found[slot] = true;
+            emitter.renderSlots[slot] = static_cast<std::uint32_t>(offset);
+        }
+    }
+    if (writes == 0 || std::find(found.begin(), found.end(), false) != found.end())
+    {
+        return fail(error, "A GPU sprite Render Graph must declare position, right, up, size and color");
+    }
+    return Result::Ok;
+}
+
 auto stageIndex(const String& stage) -> int
 {
     return stage == "Spawn" ? 0 : stage == "Update" ? 1 : -1;
@@ -690,17 +783,11 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     }
     const auto runtimeExecuted = metadata.get("runtimeExecuted", Variant{});
     const auto metadataVersion = number(metadata, "version");
-    if (number(delivery, "rendererBindingsVersion") == 5)
-    {
-        // Render Graph GPU sprites are delivered to Unreal first; Godot has no evaluator yet.
-        return fail(error, "GPU sprite Render Graphs (renderer bindings v5) are not supported by the Godot GPU backend yet",
-            Result::UnsupportedBinary);
-    }
     if ((metadataVersion != 1 && metadataVersion != 2 && metadataVersion != 3 && metadataVersion != 4 && metadataVersion != 5) ||
         text(metadata, "purpose") != "SourceExport" || runtimeExecuted.get_type() != Variant::BOOL ||
         static_cast<bool>(runtimeExecuted) || text(metadata, "format") != "Usf" ||
         number(metadata, "particleStride") != particleStride || number(metadata, "uniformBufferBytes") != 48 ||
-        (number(delivery, "rendererBindingsVersion") != 1 && number(delivery, "rendererBindingsVersion") != 2 && number(delivery, "rendererBindingsVersion") != 3))
+        number(delivery, "rendererBindingsVersion") != 5)
     {
         return fail(error, "Unsupported packaged LGPK metadata or renderer ABI", Result::UnsupportedBinary);
     }
@@ -726,7 +813,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     }
     if (capacity > maxParticles || packetEntries.size() != 2 || kernelEntries.size() != 2 ||
         flow.size() != 3 || renderers.size() != 1 || resources.is_empty() || resources.size() > maxFlowResources) {
-        return fail(error, "Godot GPU requires one Spawn, Update and RenderBillboard, "
+        return fail(error, "Godot GPU requires one Spawn, Update and RenderSprite, "
             "two kernels and at most 1000000 particles", Result::UnsupportedBinary);
     }
     emitter.capacity = static_cast<std::uint32_t>(capacity);
@@ -812,7 +899,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             step.get("resourceId", Variant{}).get_type() == Variant::NIL) {
             continue;
         }
-        if (i == 2 && kind == "RenderBillboard" &&
+        if (i == 2 && kind == "RenderSprite" &&
             step.get("kernelId", Variant{}).get_type() == Variant::NIL) {
             renderId = id;
             textureId = text(step, "resourceId");
@@ -820,7 +907,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
                 continue;
             }
         }
-        return fail(error, "Unsupported or invalid LGPK Spawn → Update → RenderBillboard flow",
+        return fail(error, "Unsupported or invalid LGPK Spawn → Update → RenderSprite flow",
             Result::UnsupportedBinary);
     }
     auto resourceIds = std::unordered_set<std::string>{};
@@ -851,7 +938,6 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         }
         auto pathValue = paths.get(id, Variant{});
         auto path = pathValue.get_type() == Variant::STRING ? pathValue.operator String() : String{};
-        auto encoding = 0u;
         if (kind == "FlowMap2D")
         {
             auto mapping = Dictionary{};
@@ -859,11 +945,9 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             const auto encoded = text(mapping, "encoding");
             // Fluid data reaches particles through Field2D slots; Flow Maps are static signed-normalized textures.
             if (!encoded.is_empty() && encoded != "SignedNormalized") return fail(error, "Unknown flow map encoding");
-            emitter.flowEncodings[i] = encoding;
             const auto coordinates = text(mapping, "coordinates");
             if (!coordinates.is_empty() && coordinates != "WorldBounds")
                 return fail(error, "Unknown flow map coordinate mode");
-            emitter.generatedPlaneCoordinates[i] = false;
         }
         if (generated.has(id))
         {
@@ -882,14 +966,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             }
             else
             {
-                if (encoding == 0)
-                    return fail(error, "Flow Maps are static textures; sample a generated fluid through a Field instead");
-                auto slot = 0u;
-                while (slot < emitter.generatedFieldCount && emitter.generatedFieldProducers[slot] != producer) ++slot;
-                if (slot >= 16) return fail(error, "Too many generated field producers");
-                if (slot == emitter.generatedFieldCount) emitter.generatedFieldProducers[emitter.generatedFieldCount++] = producer;
-                emitter.generatedFieldIndices[i] = slot + 1;
-                emitter.flowProducers[i] = producer;
+                return fail(error, "Flow Maps are static textures; sample a generated fluid through a Field instead");
             }
         }
         else if (path.is_empty() || path.length() > 4096 || !noNul(path)) {
@@ -912,8 +989,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             }
         }
     }
-    if (generated.size() != (emitter.generatedTexture ? 1 : 0) +
-        static_cast<int>(std::count_if(emitter.generatedFieldIndices.begin(), emitter.generatedFieldIndices.end(), [](auto value) { return value != 0; })))
+    if (generated.size() != (emitter.generatedTexture ? 1 : 0))
     {
         return fail(error, "Generated GPU texture binding is undeclared or duplicated");
     }
@@ -928,9 +1004,8 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         {
             const auto* instruction = bytes + blockBytes * (index + 1);
             if (word(instruction) != 41) continue;
-            const auto resource = word(instruction + 24);
-            if (word(instruction + 48) != emitter.flowEncodings[resource] ||
-                (word(instruction + 20) == 5 && ((word(instruction + 28) & 0x100u) != 0) != emitter.generatedPlaneCoordinates[resource]))
+            // Flow maps are signed normalized (encoding 0).
+            if (word(instruction + 48) != 0)
                 return fail(error, "Field packet and resource metadata disagree");
         }
     }
@@ -949,15 +1024,21 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
 
     auto renderer = Dictionary{};
     if (!object(renderers[0], renderer) || text(renderer, "flowId") != renderId) {
-        return fail(error, "LGPK renderer binding does not match the billboard flow");
+        return fail(error, "LGPK renderer binding does not match the sprite flow");
     }
     const auto material = text(renderer, "material");
-    const auto size = number(renderer, "sizeScale");
-    if (text(renderer, "renderer") != "builtin:billboard" ||
+    const auto size = renderer.has("sizeScale") ? number(renderer, "sizeScale") : 1.0;
+    if (text(renderer, "renderer") != "builtin:sprite" ||
         (material != "builtin:unlit-alpha" && material != "builtin:unlit-additive") ||
         !std::isfinite(size) || size <= 0 || size > 10000) {
-        return fail(error, "Unsupported LGPK billboard renderer, material or sizeScale",
+        return fail(error, "Unsupported LGPK sprite renderer, material or sizeScale",
             Result::UnsupportedBinary);
+    }
+    // Every sprite draws through its compiled Render Graph (renderer bindings v5); there is no fallback.
+    const auto graphResult = readRenderGraph(renderer, emitter, error);
+    if (graphResult != Result::Ok)
+    {
+        return graphResult;
     }
     emitter.additive = material == "builtin:unlit-additive";
     if (renderer.get("proceduralMaterial", Variant{}).get_type() == Variant::STRING)
@@ -1211,11 +1292,6 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
             [&](const auto& fluid) { return fluid.nodeId == emitter.textureProducer; }))
         {
             return fail(error, "Generated texture producer is not in the same scope", Result::UnsupportedBinary);
-        }
-        for (auto index = 0u; index < emitter.generatedFieldCount; ++index)
-        {
-            if (std::none_of(fluids.begin(), fluids.end(), [&](const auto& fluid) { return fluid.nodeId == emitter.generatedFieldProducers[index]; }))
-                return fail(error, "Generated sampling producer is not in the same scope", Result::UnsupportedBinary);
         }
     }
     if (!ids.empty()) {

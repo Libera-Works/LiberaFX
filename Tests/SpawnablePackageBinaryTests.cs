@@ -427,7 +427,8 @@ internal static class SpawnablePackageBinaryTests
     private static (SpawnableGroupPackage Package, byte[] Identities) CreateGpuSpawnableFixture(
         bool includeDrawMatrix = false)
     {
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        // The Godot scope smoke keeps its controller after the child retires, so that fixture never auto-destroys.
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager()) { AutoDestroyWhenIdle = !includeDrawMatrix };
         var onStart = graph.CreateNode(new("OnStart"));
         var spawnable = graph.CreateNode(GraphNodeKind.SpawnableGroup);
         Require(graph.TryConnectNodes(onStart, spawnable, out _, "spawn", "then") &&

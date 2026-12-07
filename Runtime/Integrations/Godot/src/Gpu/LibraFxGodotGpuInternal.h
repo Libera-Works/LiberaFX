@@ -61,12 +61,11 @@ struct EmitterConfig {
     bool additive = false;
     godot::Ref<godot::Texture2D> texture;
     std::array<godot::Ref<godot::Texture2D>, maxFlowResources> flowTextures;
-    std::array<NodeId, maxFlowResources> flowProducers{};
-    std::array<std::uint32_t, maxFlowResources> flowEncodings{};
-    std::array<bool, maxFlowResources> generatedPlaneCoordinates{};
-    std::array<std::uint32_t, maxFlowResources> generatedFieldIndices{};
-    std::array<NodeId, 16> generatedFieldProducers{};
-    std::uint32_t generatedFieldCount = 0;
+    // The sprite's Render Graph (renderer bindings v5): a stage-2 LGPK packet, its output row
+    // stride in floats and the offsets of position, right, up, size and color.
+    godot::PackedByteArray renderPacket;
+    std::uint32_t renderStride = 0;
+    std::array<std::uint32_t, 5> renderSlots{};
     MatrixRows matrixRows{};
     MatrixRows emitterRows{};
     bool hasEmitterMatrix = false;
@@ -140,8 +139,17 @@ struct EmitterResources {
         swap(cleanup, other.cleanup);
         swap(kernelResources, other.kernelResources);
         swap(customStorage, other.customStorage);
-        swap(flowStorage, other.flowStorage);
-        swap(frozenFlowStorage, other.frozenFlowStorage);
+        swap(flowMaps, other.flowMaps);
+        swap(frozenFlowMaps, other.frozenFlowMaps);
+        swap(registers, other.registers);
+        swap(registerCount, other.registerCount);
+        swap(renderStorage, other.renderStorage);
+        swap(renderRegisters, other.renderRegisters);
+        swap(renderOutputs, other.renderOutputs);
+        swap(renderParameters, other.renderParameters);
+        swap(renderUniforms, other.renderUniforms);
+        swap(renderOutput, other.renderOutput);
+        swap(renderOutputTexture, other.renderOutputTexture);
         swap(fieldMappingStorage, other.fieldMappingStorage);
         swap(fieldMappingData, other.fieldMappingData);
         swap(particles, other.particles);
@@ -151,7 +159,6 @@ struct EmitterResources {
         swap(material, other.material);
         swap(multiMesh, other.multiMesh);
         swap(visualId, other.visualId);
-        swap(generatedFieldTextures, other.generatedFieldTextures);
         swap(executionTrace, other.executionTrace);
         swap(executionPasses, other.executionPasses);
         swap(epoch, other.epoch);
@@ -179,10 +186,16 @@ struct EmitterResources {
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
     godot::RID customStorage;
-    // Normal mode borrows Impl::flowBuffers; private candidates bind their own
-    // frozenFlowStorage instead. Only frozenFlowStorage carries release authority.
-    godot::RID flowStorage;
-    godot::RID frozenFlowStorage; // Private candidate-owned snapshot; never a config asset.
+    // Flow map textures by resource slot (invalid = unused). Normal mode borrows Impl::flowTextures;
+    // private candidates bind their own frozenFlowMaps copies, which alone carry release authority.
+    std::array<godot::RID, maxFlowResources> flowMaps{};
+    std::array<godot::RID, maxFlowResources> frozenFlowMaps{}; // Private candidate-owned snapshots.
+    godot::RID registers; // Simulation SSA registers: capacity x registerCount uint4.
+    std::uint32_t registerCount = 0;
+    // Render Graph (renderer bindings v5): packet, registers, output rows, parameters (UBO) and the
+    // RGBA32F presentation of the output rows that the billboard material reads.
+    godot::RID renderStorage, renderRegisters, renderOutputs, renderParameters, renderUniforms, renderOutput;
+    godot::Ref<godot::Texture2DRD> renderOutputTexture;
     godot::RID fieldMappingStorage;
     godot::PackedByteArray fieldMappingData;
     godot::RID particles;
@@ -192,7 +205,6 @@ struct EmitterResources {
     godot::Ref<godot::ShaderMaterial> material;
     godot::Ref<godot::MultiMesh> multiMesh;
     std::uint64_t visualId = 0;
-    std::array<godot::Ref<godot::Texture2DRD>, 16> generatedFieldTextures;
     godot::RID executionTrace;
     std::uint32_t executionPasses = 0;
     // Physical owner and logical scope have independent revocation domains.
@@ -233,6 +245,10 @@ struct EmitterFrame {
     std::uint32_t pendingBurst = 0;
     std::uint32_t cursor = 0;
     std::uint32_t frame = 0;
+    // Render Graph inputs of the latest frame: view rows (camera in effect world space), then draw
+    // rows (simulation to effect world space), row-major; and the effect time.
+    std::array<float, 32> renderRows{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    float renderTime = 0;
 };
 
 struct Emitter : EmitterConfig, EmitterResources, EmitterFrame {
@@ -270,7 +286,7 @@ struct EmitterTemplate {
     std::vector<EmitterConfig> emitters;
     // Borrowed immutable FlowMap bindings, indexed exactly like emitters.
     // These are assigned explicitly to a fresh child, never copied with config.
-    std::vector<godot::RID> flowBindings;
+    std::vector<std::array<godot::RID, maxFlowResources>> flowBindings;
     std::vector<Fluid2DProgram> fluids;
     std::vector<GeneratedGpuDrawTexture> drawBindings;
 };
