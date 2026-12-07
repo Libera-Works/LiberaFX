@@ -14,8 +14,6 @@ INTERNAL_KINDS = {"RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealD
                   "CpuParticleReadByIdBool", "CpuParticlePathScalar", "CpuParticlePathBool",
                   # Unreleased until its Break-segment semantics pass review.
                   "CpuParticlePathPosition",
-                  # Leftover of the removed experimental CPU Ribbon + Sprite export.
-                  "CpuRibbonSpriteRoles",
                   # Graph containers of the file's cards and a particle's Topology Graph, not placeable nodes.
                   "FieldLayer", "TopologyLayer", "ParticleTopologyLayer"}
 

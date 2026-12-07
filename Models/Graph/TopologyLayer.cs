@@ -603,13 +603,6 @@ public static class TopologyLayer
                     : node).ToArray() };
             nodes[nodes.FindIndex(node => node.Id == system.Id)] = system with { Parameters = rest.Count == 0 ? null : rest, ChildGraph = child };
         }
-        // The experimental shared ribbon/sprite role nodes go with the drafts.
-        var roles = nodes.Where(node => node.Kind.Value == "CpuRibbonSpriteRoles").Select(node => node.Id).ToHashSet();
-        if (roles.Count > 0)
-        {
-            nodes = nodes.Where(node => !roles.Contains(node.Id)).ToList();
-            connections = connections.Where(edge => !roles.Contains(edge.SourceNodeId) && !roles.Contains(edge.TargetNodeId)).ToList();
-        }
         return scope with { Nodes = nodes, Connections = connections };
     }
 

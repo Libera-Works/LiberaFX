@@ -148,13 +148,18 @@ public partial class GpuWorkspaceView : UserControl
         if (attach && TopLevel.GetTopLevel(this)?.DataContext is LiberaFx.ViewModels.Main.MainViewModel main)
             _inspectorProvider = main.ActiveGraphProvider;
         if (_inspectorProvider is null) return;
-        if (attach && IsVisible && Workspace is not null)
+        // Only something selected inside the workspace (a kernel node, a card, an open kernel or a
+        // fluid) takes over the Inspector; otherwise the ordinary node Inspector stays.
+        if (attach && IsVisible && Workspace is { } vm &&
+            (vm.State.IsFluid || vm.Kernel is not null || _selectedRenderFlow is not null || _selection is not null))
         {
+            _inspectorProvider.ActiveGpuContainerId = vm.ContainerId;
             _inspectorProvider.ActiveGpuInspector = GpuInspectorHost;
         }
         else if (ReferenceEquals(_inspectorProvider.ActiveGpuInspector, GpuInspectorHost))
         {
             _inspectorProvider.ActiveGpuInspector = null;
+            _inspectorProvider.ActiveGpuContainerId = null;
         }
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -315,10 +320,10 @@ public partial class GpuWorkspaceView : UserControl
             {
                 BuildInspector();
                 BuildWrites();
-                BuildBindings();
             }
             RefreshDiagnostics();
             Status.Text = vm.Status;
+            SyncExternalInspector(true);
         }
         finally { _refreshing = false; }
     }

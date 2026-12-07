@@ -106,7 +106,6 @@ public sealed record GraphNodeDefinition(
     public static GraphNodeDefinition? Find(GraphNodeKind kind) => ByKind.GetValueOrDefault(kind);
     private static readonly Dictionary<Guid, string> BuiltInIds = CpuParticleNodeCatalog.WithBuiltInIds(QuaternionRandomNodeCatalog.WithBuiltInIds(new()
     {
-        [Guid.Parse("9dbb72c7-5e5f-4f20-8a42-330b82be0b2a")] = "CpuRibbonSpriteRoles",
         [Guid.Parse("65db6000-5d15-4f11-83da-650000000001")] = "DebugText",
         [Guid.Parse("65db6000-5d15-4f11-83da-650000000002")] = "DebugModel",
         [Guid.Parse("57980d8e-701f-443c-91f6-8db56a09d2fc")] = "GpuParticle",
@@ -380,9 +379,7 @@ public sealed record GraphNodeDefinition(
     public static IReadOnlyList<GraphNodeDefinition> Core { get; } = _all;
     public static IReadOnlyList<GraphNodeDefinition> AuthoringCore { get; } =
         Array.AsReadOnly(Core.Where(item => !item.IsInternalRuntime &&
-            (ParticlePathPositionAvailable || item.TypeName != "CpuParticlePathPosition") &&
-            (CpuParticleSchema.SharedRendererRolesAvailable ||
-             item.TypeName != CpuParticleSchema.SharedRendererRolesKind)).ToArray());
+            (ParticlePathPositionAvailable || item.TypeName != "CpuParticlePathPosition")).ToArray());
     // Particle Path Position is shown as experimental (Update stage only,
     // Break segments). Its runtime behavior is not yet verified by execution.
     public static bool ParticlePathPositionAvailable => true;
@@ -647,7 +644,7 @@ public sealed record GraphNodeDefinition(
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
-                       "CpuRibbonSpriteRoles" or "RenderOutput" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or
+                       "RenderOutput" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or
                        "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "TopologyOutput")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }

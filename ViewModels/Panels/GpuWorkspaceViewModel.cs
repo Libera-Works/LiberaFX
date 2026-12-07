@@ -19,8 +19,19 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
     private string? _kernelId;
     public string? KernelId { get => _kernelId; private set => SetProperty(ref _kernelId, value); }
     public KernelGraph? Kernel => State.Program.Kernels.SingleOrDefault(k => k.Id == KernelId);
-    public string Breadcrumb => "CPU > " + Graph.Nodes.FirstOrDefault(n => n.Id == ContainerId)?.Name +
-        (Kernel is { } k ? " > " + k.Id : "");
+    // Where this GPU Particle sits in the document, then the open kernel.
+    public string Breadcrumb
+    {
+        get
+        {
+            var parts = Graph.Breadcrumbs.Select(crumb => crumb.Name).ToList();
+            if (Graph.Nodes.FirstOrDefault(n => n.Id == ContainerId)?.Name is { Length: > 0 } name &&
+                (parts.Count == 0 || parts[^1] != name))
+                parts.Add(name);
+            if (Kernel is { } k) parts.Add(k.Id);
+            return string.Join(" › ", parts);
+        }
+    }
     public IReadOnlyList<GpuOperationDescriptor> Palette => GpuOperationRegistry.Operations.Values.ToArray();
     private IReadOnlyList<GpuDiagnostic>? _diagnostics;
     private string? _text;
@@ -30,7 +41,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
     private bool _statusIsTopologyError;
     private Dictionary<string, GpuPosition>? _defaultPositions;
     public IReadOnlyList<GpuDiagnostic> Diagnostics => _diagnostics ??= GpuParticleEditorService.Diagnostics(State);
-    private string _status = "Source export only · GPU runtime execution unavailable";
+    private string _status = "";
     public string Status
     {
         get => _statusIsTopologyError ? TopologyErrorMessage ?? _status : _status;
@@ -298,7 +309,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             _statusIsTopologyError = false;
             var emission = Graph.Nodes.FirstOrDefault(n => n.Id == ContainerId)?.ChildGraph;
             compiled = GpuParticleEditorService.Compile(GpuParticleEditorService.WithEmissionDefaults(State, emission));
-            Status = $"SourceExport · {compiled.ContentHash} · RuntimeExecuted=false";
+            Status = LocalizationService.Shared.Get("Gpu.Status.Compiled");
             StatusChanged?.Invoke(this, EventArgs.Empty);
             return true;
         }

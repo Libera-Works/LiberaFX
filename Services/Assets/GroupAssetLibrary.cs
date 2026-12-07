@@ -171,8 +171,6 @@ public sealed class GroupAssetLibrary
             throw new InvalidDataException("Suspended CPU Ribbon settings require group asset format 18 or later.");
         if (asset.FormatVersion < 17 && ParticleTopology.ContainsIdentifiedTopology(asset.Graph))
             throw new InvalidDataException("Identified particle topology requires group asset format 17 or later.");
-        if (asset.FormatVersion < 16 && CpuParticleSchema.ContainsSharedRendererRoles(asset.Graph))
-            throw new InvalidDataException("Experimental CPU renderer roles require group asset format 16 or later.");
         if (asset.FormatVersion < 15 && CpuSpriteTopology.Contains(asset.Graph))
             throw new InvalidDataException("Experimental CPU Sprite topology requires group asset format 15 or later.");
         if (asset.FormatVersion < 13 && ParticleTopology.ContainsCpuTrail(asset.Graph))
@@ -190,7 +188,6 @@ public sealed class GroupAssetLibrary
     private static int FormatForGraph(GraphSnapshot graph) =>
         ParticleTopology.ContainsSuspendedRibbon(graph) ? CurrentFormatVersion :
         ParticleTopology.ContainsIdentifiedTopology(graph) || ParticleTopology.ContainsIdentifiedGpuDraft(graph) ? 17 :
-        CpuParticleSchema.ContainsSharedRendererRoles(graph) ? 16 :
         CpuSpriteTopology.Contains(graph) ? 15 :
         ParticleTopology.ContainsCpuTrail(graph) ? 13 :
         ParticleTopology.ContainsWidthWave(graph) ? 12 :

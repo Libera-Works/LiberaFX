@@ -43,8 +43,6 @@ public sealed class ProjectFileService
                 ParticleTopology.ContainsIdentifiedTopology(snapshot) || ParticleTopology.ContainsIdentifiedGpuDraft(snapshot) ||
                 history.Entries.Any(entry => ParticleTopology.ContainsIdentifiedTopology(entry.State) ||
                     ParticleTopology.ContainsIdentifiedGpuDraft(entry.State)) ? 26 :
-                CpuParticleSchema.ContainsSharedRendererRoles(snapshot) ||
-                history.Entries.Any(entry => CpuParticleSchema.ContainsSharedRendererRoles(entry.State)) ? 25 :
                 CpuSpriteTopology.Contains(snapshot) ||
                 history.Entries.Any(entry => CpuSpriteTopology.Contains(entry.State)) ? 24 :
                 ParticleTopology.ContainsCpuTrail(snapshot) ||

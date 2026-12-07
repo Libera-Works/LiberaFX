@@ -1,10 +1,6 @@
 {
   "SharedRibbon.Material": "マテリアル",
   "SharedRibbon.NamedRenderer": "{0}（{1}）",
-  "SharedRibbon.TopologyLocked": "Topology を無効にする前に共有リボンを削除してください。",
-  "SharedRibbon.TopologyId": "Topology ID: {0}",
-  "SharedRibbon.TopologyName": "Topology 名",
-  "SharedRibbon.TopologyNameDefault": "Topology",
   "SharedRibbon.DeleteDraft": "Topology 下書きを削除",
   "SharedRibbon.DraftCreateUnavailable": "既存 Topology のないロック解除済みパーティクルシステムを選択してください。",
   "SharedRibbon.DraftUnavailable": "Topology の下書きを利用できなくなりました。",

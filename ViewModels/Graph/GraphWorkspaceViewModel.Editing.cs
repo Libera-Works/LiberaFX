@@ -334,12 +334,6 @@ public sealed partial class GraphWorkspaceViewModel
             var oldId = ParticleTopology.Read(node.Parameters)?.TopologyId ?? Guid.Empty;
             value = ParticleTopology.Encode(topology with { TopologyId = oldId == Guid.Empty ? Guid.NewGuid() : oldId });
         }
-        if (id == ParticleTopology.ParameterId && CpuParticleSchema.IsContainer(node.Definition.Kind) &&
-            CpuParticleSchema.TryResolveSharedRendererRoles(CreateCurrentSnapshot(), node.Id, out _, out _, out _) &&
-            ParticleTopology.Parse(value) is not
-                { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or
-                    ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion })
-            throw new InvalidOperationException(LocalizationService.Shared.Get("SharedRibbon.TopologyLocked"));
         if (id == ParticleTopology.ParameterId &&
             ParticleTopology.Parse(value) is { Version: ParticleTopology.DiagnosticVersion or ParticleTopology.CrossDiagnosticVersion or ParticleTopology.WidthProfileVersion or ParticleTopology.WidthWaveVersion or ParticleTopology.TrailVersion } &&
             (!IsRibbonAuthoringScope || !CpuParticleSchema.IsContainer(node.Definition.Kind)))

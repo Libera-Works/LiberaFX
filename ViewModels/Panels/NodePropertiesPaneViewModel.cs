@@ -31,7 +31,9 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
 
     public GraphWorkspaceViewModel Graph => _graph;
     public object? ActiveGpuInspector => _activeGraph.ActiveGpuInspector;
-    public bool HasGpuInspector => _activeGraph.ActiveGpuInspector is not null;
+    // The open GPU workspace owns the Inspector only while no other graph node is selected.
+    public bool HasGpuInspector => _activeGraph.ActiveGpuInspector is not null &&
+        (_node is null || _node.Id == _activeGraph.ActiveGpuContainerId);
     public GraphNodeViewModel? InspectorNode => _node;
     public bool ShowInspectorNodeParameters => _node is not null && !_graph.IsTopologyCardSelected;
     public bool HasInspectorTarget => _node is not null;
@@ -300,7 +302,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
 
     private void OnActiveGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ActiveGraphProvider.ActiveGpuInspector))
+        if (e.PropertyName is nameof(ActiveGraphProvider.ActiveGpuInspector) or nameof(ActiveGraphProvider.ActiveGpuContainerId))
         {
             OnPropertyChanged(nameof(ActiveGpuInspector));
             OnPropertyChanged(nameof(HasGpuInspector));
@@ -490,6 +492,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(ShowInspectorNodeParameters));
         OnPropertyChanged(nameof(HasUnsupportedParticleTopology));
         OnPropertyChanged(nameof(HasInspectorTarget));
+        OnPropertyChanged(nameof(HasGpuInspector));
         OnPropertyChanged(nameof(ShowRootEffectSettings));
         RaiseEffectTagsChanged();
         OnPropertyChanged(nameof(CanEditRootWarmup));

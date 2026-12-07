@@ -334,16 +334,6 @@ public sealed partial class LiberaFxMcpTools
             var node = FindNode(activeGraph.Graph, nodeId);
             var result = new JsonObject();
             var definition = node.Definition;
-            if (!CpuParticleSchema.SharedRendererRolesAvailable && CpuParticleSchema.IsContainer(definition.Kind))
-            {
-                var visible = node.OutputPorts.Select(port => port.Id).ToHashSet(StringComparer.Ordinal);
-                definition = definition with
-                {
-                    OutputPorts = definition.OutputPorts?.Where(port =>
-                        !port.Id.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal) ||
-                        visible.Contains(port.Id)).ToArray()
-                };
-            }
             AddPorts(result, definition, node.HasPorts);
             result["parameters"] = JsonSerializer.SerializeToNode(node.Definition.Parameters.Where(parameter => !parameter.Hidden), JsonOptions);
             return result.ToJsonString(JsonOptions);

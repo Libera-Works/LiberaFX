@@ -116,6 +116,7 @@
   "Gpu.AddAttributeWrite": "+ Attribute write",
   "Gpu.SelectValueNodeHint": "Select a value node, then choose an attribute under Writes",
   "Gpu.FlowOrderHint": "↓ declared flow-list order · not a runtime trace",
+  "Gpu.Status.Compiled": "Compiled. Play the effect in a connected engine to see it.",
   "Gpu.CompiledSourceRef": "Compiled source reference · {0}",
   "Gpu.KernelLabel": "Kernel: {0} · {1}",
   "Gpu.OpenKernel": "Edit Graph",

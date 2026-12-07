@@ -70,7 +70,6 @@
   "Particle.Topology.Empty": "まだ Topology はありません。「グラフを編集」で、このパーティクルをトレイル・チェーン・放射でつなぎ、Topology の出力で名前を付けます。Ribbon Draw の ◆ 名前で描きます。",
   "Particle.Topology.Names": "Topology: {0}",
   "Topology.Help.ParticleSource": "パーティクルの Topology Graph では、ソースはこのパーティクルです。ソース名は使いません。",
-  "Layers.Delete": "削除",
   "Layers.FlowHint.Field": "ノードごとに World Field を 1 つ集める・公開します。ノードを選ぶと Inspector で編集できます。何もないところを右クリックすると追加できます。",
   "Layers.FlowHint.Topology": "点は上から下へ流れます：ソース → トレイル / チェーン / 放射 → Topology の出力。ノードの下の点から別のノードへドラッグするとつながります。",
   "Layers.FlowHint.ParticleTopology": "このパーティクルの Topology です。ソースはこのパーティクルで、トレイル・チェーン・放射でつなぎ、Topology の出力で名前を付けます。Ribbon Draw の ◆ 名前で描きます。",

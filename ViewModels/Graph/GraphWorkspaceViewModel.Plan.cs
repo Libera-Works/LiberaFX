@@ -100,10 +100,6 @@ public sealed partial class GraphWorkspaceViewModel
             }
 
             var sourcePortId = specification.SourcePortId;
-            if (!CpuParticleSchema.SharedRendererRolesAvailable &&
-                (sourcePortId?.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal) == true ||
-                 CpuParticleSchema.Name(target.Definition.Kind) == CpuParticleSchema.SharedRendererRolesKind))
-                throw new InvalidOperationException(LocalizationService.Shared.Get("Cpu.SharedRoles.Help"));
             if (source.Definition.OutputPorts is { } outputPorts)
             {
                 if (sourcePortId is null || !outputPorts.Any(port => port.Id == sourcePortId))

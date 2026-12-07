@@ -25,12 +25,12 @@ public sealed class LayerFlowView : UserControl
     private const double CardHeight = 92;
     private const double ColumnSpacing = 260;
     private const double RowSpacing = 140;
+    private const double DropMargin = 16;
     private const double Margin0 = 40;
 
     private readonly Canvas _canvas = new() { Background = Brushes.Transparent };
     private readonly TextBlock _title = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 0, 16, 8) };
-    private readonly Button _deleteButton = new();
     private readonly Dictionary<Guid, Point> _positions = [];
     private GraphWorkspaceViewModel? _graph;
     private bool _attached;
@@ -40,11 +40,8 @@ public sealed class LayerFlowView : UserControl
 
     public LayerFlowView()
     {
-        _deleteButton.Click += (_, _) => _graph?.RunAuthoringAction(() => _graph.DeleteSelection());
+        // Delete is on the context menu and the Delete / Backspace keys.
         var toolbar = new DockPanel { Margin = new Thickness(16, 10, 16, 6) };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _deleteButton } };
-        DockPanel.SetDock(actions, Avalonia.Controls.Dock.Right);
-        toolbar.Children.Add(actions);
         toolbar.Children.Add(_title);
         _hint.Foreground = ThemeBrush("EffectMutedForegroundBrush");
         var scroller = new ScrollViewer
@@ -185,8 +182,6 @@ public sealed class LayerFlowView : UserControl
             : graph.IsFieldLayer ? text.Get("Layers.Field") : text.Get("Layers.Topology");
         _hint.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.FlowHint.ParticleTopology")
             : graph.IsFieldLayer ? text.Get("Layers.FlowHint.Field") : text.Get("Layers.FlowHint.Topology");
-        _deleteButton.Content = text.Get("Layers.Delete");
-        _deleteButton.IsEnabled = !graph.IsReadOnly && (graph.SelectedNodes.Count > 0 || graph.SelectedConnections.Count > 0);
 
         _canvas.Children.Clear();
         _positions.Clear();
@@ -318,8 +313,9 @@ public sealed class LayerFlowView : UserControl
     {
         if (_wireSource is not { } source || _graph is not { } graph) return;
         var point = e.GetPosition(_canvas);
+        // The card plus a margin, so a drop on the input dot (which sits above the card's top edge) connects.
         var target = graph.Nodes.FirstOrDefault(node => node != source && _positions.TryGetValue(node.Id, out var at) &&
-            new Rect(at, new Size(CardWidth, CardHeight)).Contains(point));
+            new Rect(at, new Size(CardWidth, CardHeight)).Inflate(DropMargin).Contains(point));
         e.Pointer.Capture(null);
         CancelWire();
         if (target is null) return;
@@ -370,10 +366,13 @@ public sealed class LayerFlowView : UserControl
             var captured = definition;
             item.Click += (_, _) => graph.RunAuthoringAction(() =>
             {
-                // New nodes go to the right of everything, so they land at the end of their row.
+                // Read the selection first: creating a node selects it. The new node becomes the
+                // selected node's child (one row below); new nodes go to the right of everything,
+                // so they land at the end of their row.
+                var parent = graph.SelectedNode;
                 var x = graph.Nodes.Count == 0 ? 0 : graph.Nodes.Max(node => node.X) + 240;
                 var node = graph.CreateNode(captured.Kind, x, at.Y);
-                if (graph.SelectedNode is { } parent && parent != node && HasOutput(parent) && node.Definition.InputPorts is { Count: > 0 })
+                if (parent is not null && parent != node && HasOutput(parent) && node.Definition.InputPorts is { Count: > 0 })
                     graph.TryConnectNodes(parent, node, out _);
                 graph.SelectNode(node);
             });

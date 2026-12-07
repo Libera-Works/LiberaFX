@@ -83,8 +83,7 @@ public sealed partial class GraphNodeViewModel
             if (ports.Any(port => port.DisplayNameKey is not null))
                 ports = ports.Select(port => port with
                     { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name) }).ToArray();
-            if (CpuParticleSchema.SharedRendererRolesAvailable &&
-                CpuParticleSchema.IsContainer(BaseDefinition.Kind) && ChildGraph is { } child)
+            if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) && ChildGraph is { } child)
             {
                 ports = ports.Select(port =>
                 {
@@ -147,23 +146,6 @@ public sealed partial class GraphNodeViewModel
         get
         {
             var ports = Definition.OutputPorts ?? [];
-            if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) && ChildGraph is { } child)
-            {
-                var draws = child.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)).ToArray();
-                return ports.Where(port =>
-                    !port.Id.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal) ||
-                    _workspace.Connections.Any(edge => edge.Source == this && edge.SourcePortId == port.Id))
-                    .Select(port =>
-                {
-                    if (!port.Id.StartsWith(CpuParticleSchema.RendererReferencePrefix, StringComparison.Ordinal))
-                        return port.DisplayNameKey is null ? port : port with
-                            { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name) };
-                    var index = Array.FindIndex(draws, node => CpuParticleSchema.RendererPortId(node.Id) == port.Id);
-                    if (index < 0) return port;
-                    return port with { Name = CpuRendererLabel(child, draws[index]) };
-                }).ToArray();
-            }
-
             if (BaseDefinition.Kind.Value is "EffectAge" or "InstanceAge")
                 return ports.Select(port => port with { Name = LocalizationService.Shared.Get(
                     port.Id == "real" ? "Editor.Time.Real" : "Editor.Time.Scaled") }).ToArray();

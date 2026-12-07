@@ -38,36 +38,6 @@ public partial class GpuWorkspaceView : UserControl
             FlowPanel.Children.Add(new Border { Child = emission, BorderThickness = new Thickness(1),
                 BorderBrush = ThemeSettingsService.EditorBrush("GraphParameter"), CornerRadius = new CornerRadius(6) });
         }
-        var resources = new StackPanel { Spacing = 6 };
-        resources.Children.Add(new TextBlock { Text = resourceText.Get("Gpu.ResourcesTargets"), FontWeight = FontWeight.SemiBold });
-        resources.Children.Add(new TextBlock { Text = resourceText.Get("Gpu.ParticleStorage", vm.State.Program.Capacity), TextWrapping = TextWrapping.Wrap });
-        foreach (var resource in vm.State.Program.Resources)
-        {
-            var reference = vm.State.GeneratedResources?.GetValueOrDefault(resource.Id);
-            resources.Children.Add(new TextBlock
-            {
-                Text = $"{resource.Id} · {resource.Kind} · " + (reference is null
-                    ? resourceText.Get("Gpu.ExternalResource", vm.State.ResourceAssetPaths.GetValueOrDefault(resource.Id) ?? "")
-                    : resourceText.Get("Gpu.GeneratedResource", reference.ProducerNodeId, reference.OutputId)),
-                TextWrapping = TextWrapping.Wrap
-            });
-        }
-        resources.Children.Add(new TextBlock { Text = resourceText.Get("Gpu.ResourcePassAccess"), TextWrapping = TextWrapping.Wrap });
-        resources.Children.Add(BuildResourcePlanEditor());
-        resources.Children.Add(new TextBlock
-        {
-            Text = map.Summary,
-            TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 640,
-            Foreground = ThemeSettingsService.EditorBrush("GraphParameter")
-        });
-        FlowPanel.Children.Add(new Expander
-        {
-            Header = resourceText.Get("Gpu.ResourcesTargets"),
-            IsExpanded = vm.State.IsFluid,
-            Content = resources,
-            Margin = new Thickness(0, 0, 0, 4)
-        });
         if (ParticleAuthoringCapabilities.TrailChainAvailable)
             FlowPanel.Children.Add(new ParticleTopologyEditorView(vm.Graph, vm.ContainerId));
         AddTopologyDraftNotice(vm);
@@ -124,7 +94,6 @@ public partial class GpuWorkspaceView : UserControl
                 topology.Children.Add(topologyActions);
                 var topologyCard = FluidCard(topology);
                 topologyCard.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
-                topologyCard.PointerPressed += (_, e) => { InspectTopology(); e.Handled = true; };
                 FlowPanel.Children.Add(topologyCard);
             }
             if (i != 0)

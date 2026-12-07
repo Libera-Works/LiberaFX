@@ -469,11 +469,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
                 var changed = (e.OldItems?.Cast<GraphConnectionViewModel>() ?? [])
                     .Concat(e.NewItems?.Cast<GraphConnectionViewModel>() ?? []).ToArray();
                 foreach (var node in changed.SelectMany(connection => new[] { connection.Source, connection.Target })
-                             .Distinct().Where(node => Nodes.Contains(node) && (node.HasAdvanced ||
-                                 !CpuParticleSchema.SharedRendererRolesAvailable &&
-                                 changed.Any(connection => connection.Source == node &&
-                                     connection.SourcePortId?.StartsWith(CpuParticleSchema.RendererReferencePrefix,
-                                         StringComparison.Ordinal) == true))))
+                             .Distinct().Where(node => Nodes.Contains(node) && node.HasAdvanced))
                     node.RefreshAdvancedPresentation();
             }
             RefreshSelectedConnections();

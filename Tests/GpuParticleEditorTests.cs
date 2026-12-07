@@ -503,8 +503,9 @@ internal static class GpuParticleEditorTests
         Check(emitterShapePicker.SelectedItem is ComboBoxItem { Content: "Point" } &&
             emitterShapePicker.Items.OfType<ComboBoxItem>().Count() == 4,
             "The Spawn card presents all initial-emission shapes, separately from RenderSprite");
-        Check(flowLabels.Contains(GpuFlowVisualization.Create(view.Workspace.State).Summary),
-            "The flow view presents the source-validation summary without claiming runtime execution");
+        Check(!flowLabels.Contains(GpuFlowVisualization.Create(view.Workspace.State).Summary) &&
+              !flowLabels.Contains(LocalizationService.Shared.Get("Gpu.ResourcesTargets")),
+            "The GPU particle flow has no low-level resource list or source-validation summary");
         view.Workspace.EnterKernel(view.Workspace.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update).Id);
         Check(view.FindControl<Avalonia.Controls.Canvas>("NodeCanvas")!.Children.Count > 0, "Actual visual graph nodes");
         var nodeLabels = view.FindControl<Avalonia.Controls.Canvas>("NodeCanvas")!.GetLogicalDescendants()

@@ -19,6 +19,14 @@ public sealed class ActiveGraphProvider : ObservableObject
         set => SetProperty(ref _activeGpuInspector, value);
     }
 
+    // The GPU Particle / Fluid node whose open workspace supplies ActiveGpuInspector.
+    private Guid? _activeGpuContainerId;
+    public Guid? ActiveGpuContainerId
+    {
+        get => _activeGpuContainerId;
+        set => SetProperty(ref _activeGpuContainerId, value);
+    }
+
     public ActiveGraphProvider(GraphWorkspaceViewModel graph)
     {
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));

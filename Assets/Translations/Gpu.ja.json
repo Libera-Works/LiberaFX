@@ -116,6 +116,7 @@
   "Gpu.AddAttributeWrite": "+ 属性出力",
   "Gpu.SelectValueNodeHint": "値ノードを選択し、属性出力を指定",
   "Gpu.FlowOrderHint": "↓ 保存された順序 · 実行トレースではありません",
+  "Gpu.Status.Compiled": "コンパイルしました。接続したエンジンで再生すると確認できます。",
   "Gpu.CompiledSourceRef": "ソースコンパイル済み · {0}",
   "Gpu.KernelLabel": "カーネル: {0} · {1}",
   "Gpu.OpenKernel": "グラフを編集",

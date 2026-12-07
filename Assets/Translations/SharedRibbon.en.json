@@ -1,10 +1,6 @@
 {
   "SharedRibbon.Material": "Material",
   "SharedRibbon.NamedRenderer": "{0} ({1})",
-  "SharedRibbon.TopologyLocked": "Remove the shared Ribbon before disabling its topology.",
-  "SharedRibbon.TopologyId": "Topology ID: {0}",
-  "SharedRibbon.TopologyName": "Topology name",
-  "SharedRibbon.TopologyNameDefault": "Topology",
   "SharedRibbon.DeleteDraft": "Delete topology draft",
   "SharedRibbon.DraftCreateUnavailable": "Select an unlocked particle system without an existing topology.",
   "SharedRibbon.DraftUnavailable": "The topology draft is no longer available.",

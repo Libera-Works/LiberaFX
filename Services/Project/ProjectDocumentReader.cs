@@ -87,10 +87,6 @@ public static class ProjectDocumentReader
             (ParticleTopology.ContainsIdentifiedTopology(graph) ||
              document.History?.Entries.Any(entry => ParticleTopology.ContainsIdentifiedTopology(entry.State)) == true))
             throw new InvalidDataException("Identified particle topology requires project format 26 or later.");
-        if (document.FormatVersion < 25 &&
-            (CpuParticleSchema.ContainsSharedRendererRoles(graph) ||
-             document.History?.Entries.Any(entry => CpuParticleSchema.ContainsSharedRendererRoles(entry.State)) == true))
-            throw new InvalidDataException("Experimental CPU renderer roles require project format 25 or later.");
         if (document.FormatVersion < 24 &&
             (CpuSpriteTopology.Contains(graph) ||
              document.History?.Entries.Any(entry => CpuSpriteTopology.Contains(entry.State)) == true))
