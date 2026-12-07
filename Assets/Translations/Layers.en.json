@@ -65,5 +65,20 @@
   "Topology.Center": "Center",
   "Topology.CenterWidth": "Width at the center",
   "Topology.CenterAlpha": "Opacity at the center",
-  "Topology.Help.Radial": "Draws a line from a center to each point. With a Field as the Source the center is the Field's center and Center offsets it; otherwise Center is a position in effect space. Example: connection lines from a force field to everything it captured."
+  "Topology.Help.Radial": "Draws a line from a center to each point. With a Field as the Source the center is the Field's center and Center offsets it; otherwise Center is a position in effect space. Example: connection lines from a force field to everything it captured.",
+  "Layers.ParticleTopology": "Topology Graph",
+  "Particle.Topology.Title": "Topology",
+  "Particle.Topology.Empty": "No topology yet. Edit Graph: join this particle into a Trail, Chain or Radial and name it with a Topology Output; Ribbon Draw ◆ name draws it.",
+  "Particle.Topology.Names": "Topologies: {0}",
+  "Topology.Help.ParticleSource": "In a particle's Topology Graph, Source is this particle; its Source name is not used.",
+  "Layers.AddNode": "+ Add node",
+  "Layers.Delete": "Delete",
+  "Layers.FlowHint.Field": "Each node collects or publishes one World Field. Select a node to edit it in the Inspector; right-click empty space to add one.",
+  "Layers.FlowHint.Topology": "Points flow from top to bottom: Source → Trail / Chain / Radial → Topology Output. Drag from a node's bottom dot to another node to connect.",
+  "Layers.FlowHint.ParticleTopology": "Topologies of this particle. Source is this particle; join it with Trail / Chain / Radial and name the result with a Topology Output. Ribbon Draw ◆ name draws it.",
+  "Layers.FlowEmpty": "Nothing here yet. Add a node with + Add node or by right-clicking.",
+  "Layers.FlowInput": "Input",
+  "Layers.FlowOutput": "Drag to a node below to connect",
+  "Layers.FlowThisParticle": "This particle",
+  "Layers.FlowCannotConnect": "These nodes cannot be connected."
 }

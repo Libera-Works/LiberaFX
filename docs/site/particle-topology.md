@@ -6,7 +6,7 @@ title: Particle Topology & Ribbons
 
 # Particle Topology & Ribbons
 
-**Particle Topology** defines how particles are connected into lines, trails, networks, or ribbons. Instead of forcing every particle to render only as an isolated billboard, you can build a **Local Topology** inside a `CPU Particle` (or `GPU Particle`) container and bind any topology node to one or more **Ribbon** or **Sprite** renderers.
+A **topology** joins points into lines. Every CPU and GPU particle has its own **Topology Graph**: it joins the particle's points into a Trail, Chain or Radial and names the result. A [Ribbon Draw](ribbon-draw.md) next to the particle draws it by that name.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -16,83 +16,29 @@ title: Particle Topology & Ribbons
 
 </details>
 
-## Authoring with Local Topology
+## Open the Topology Graph
 
-1. Inside **CPU Particle Flow**, click **Edit Local Topology** on the **Topology** card (or add a **Ribbon** renderer via **+ Add Renderer**).
-2. Add topology nodes (`Chain`, `Trail`, `Spatial`, `ShortestPath`, `NeighborPropagation`, `Filter`, `Merge`) and wire bottom output pins (`●`) to top input pins (`○`) to form a directed acyclic graph (DAG).
-3. Select a **Ribbon** renderer card in the Flow view and choose which Topology node drives it in the Inspector.
-4. Click empty space in the Flow view to inspect the container's overall parameters, or click a Topology/Renderer card to inspect only that card's settings.
+1. Open the particle (double-click a CPU Particle, or a GPU Particle to open its Flow).
+2. On the **Topology** card, click **Edit Graph**. The breadcrumb shows `Document › Effect Graph › CPU Particle › Topology Graph`.
+3. The graph flows from top to bottom. It starts with a **Source**, which is this particle (its Source name is not used here).
+4. Add **Trail**, **Chain** or **Radial** with **+ Add node** (or right-click), then a **Topology Output**. Drag from a node's bottom dot to the next node to connect them: `Source → Trail → Topology Output`.
+5. Name the Topology Output, for example `Wake`. Select a node to edit its settings in the Inspector.
+6. Back in the Effect Graph, add **Ribbon Draw** with **Add Node ▸ Topology ▸ ◆ Wake**. The Topology card now lists ◆ Wake.
 
----
+A particle can have several Topology Outputs; each is one ◆ name.
 
-## Topology Types & When to Use Them
+## Rules
 
-### Chain (`Chain`)
-Connects **currently alive particles** in sequential order (`particle 0 → particle 1 → particle 2 → ...`) into a continuous ribbon.
+| Rule | What it draws | Use it for |
+| --- | --- | --- |
+| **Trail** | Each particle leaves a line of its recent positions, thinner and fainter toward the tail. | Sword slashes, sparks, missile smoke |
+| **Chain** | The live particles joined in the order they were born. **Break longer than** splits it where neighbours are far apart. | Beads, tethers, lightning from spawned points |
+| **Radial** | A line from a center to each particle. | Connection lines from a core |
 
-- **When to use it:**
-  - Energy beams, tethers, or lasers spanning spawned control points
-  - Lightning arcs or whips built from particles spawned over time
-  - Any single continuous ribbon whose vertices are individual particles
+## World Topology
 
-### Trail (`Trail`)
-Records **each particle's own position history** over time and builds an independent ribbon behind every moving particle.
+The **World Topology** graph (a card at the top of the file) builds topologies from points a [World Field](fields.md) collected from the world, for example everything a field captured. A particle's own lines belong in its Topology Graph.
 
-- **Key parameters:**
-  - `MaxParticles` (`1`–`1024`): Maximum number of simultaneous particle trails
-  - `MaxPoints` (`2`–`4096`): Maximum history points stored per particle
-  - `MinDistance`: Minimum movement distance before a new trail sample is recorded
-- **When to use it:**
-  - Sword/weapon slashes, missile smoke trails, comet/spark tails, projectile streaks
-- **Tips for longer trails:**
-  - Increase `MaxPoints` (e.g., `32`–`256+`, noting that higher point counts × particle counts increase vertex/CPU cost), adjust `MinDistance` to control sample spacing, and ensure particle `Life` is long enough to accumulate the trail.
+## Older drafts
 
-### Spatial (`Spatial`: `Grid` / `Knn` / `Radius`)
-Connects particles based on **3D spatial proximity** rather than spawn order.
-
-- **Modes:**
-  - `Knn`: Connects each particle to up to `MaxNeighbors` nearest neighbors within `Radius`
-  - `Radius`: Connects all pairs within `Radius` (bounded by `MaxNeighbors` and `Budget`)
-  - `Grid`: Uses uniform spatial cells (`CellSize`) for fast local neighborhood queries
-- **When to use it:**
-  - Plexus / constellation / sci-fi wireframe webs
-  - Organic cell/crystal networks or electrical web discharges between floating particles
-
-### ShortestPath (`ShortestPath`)
-Computes **shortest paths** across an upstream spatial graph (`Spatial`) between start/target indices or endpoints (`MaxHops`, `MaxPaths`).
-
-- **When to use it:**
-  - Branching lightning bolts seeking a target through a noisy point cloud
-  - Circuit-board / neural / energy routing paths hopping from particle to particle
-
-### NeighborPropagation (`NeighborPropagation`)
-Iteratively propagates and aggregates particle values across neighbor connections (`Radius`, `MaxNeighbors`, `Passes`, `Aggregate`, `BlendWeight`).
-
-- **When to use it:**
-  - Rippling energy pulses, shockwaves, or signal activation spreading across a connected `Spatial` network
-
-### Filter (`Filter`) & Merge (`Merge`)
-- **Filter:** Keeps only a subset of particles/edges matching the filter rule before passing them downstream.
-- **Merge:** Combines multiple topology branches into a single downstream topology output.
-- **When to use them:**
-  - Combining a primary `Chain`/`Trail` with secondary `Spatial` arcs, or isolating subsets of particles for different renderers in the same system.
-
----
-
-## Ribbon Renderer Settings
-
-When a **Ribbon** renderer is bound to a Topology node, the Inspector provides:
-
-### Ribbon Mode
-- **Single:** Camera-facing billboard strip (twists around the ribbon tangent to face the active camera). Best for trails, smoke, and glowing streaks.
-- **Cross:** Two perpendicular strips crossed along the ribbon axis. Best when the ribbon must keep volume from side/top angles without twisting toward the camera (e.g., stylized beams or blades).
-
-### UV Mode
-- **Stretch:** Maps `U` from `0.0` to `1.0` across the entire arc length of the ribbon.
-- **Tile (Fixed Length):** Repeats `U` every `Tile Length (m)` world units (`u = distance / tileLength`), preventing texture stretching as the ribbon grows.
-- **3-Slice (Length):** Reserves fixed world lengths at the start (`Head Length (m)` → `0..Head UV End`) and end (`Tail Length (m)` → `Tail UV Start..1`), while stretching the middle (`Head UV End..Tail UV Start`). Ideal for beams, lasers, and slashes with non-stretching head/tail caps.
-- **3-Slice (Ratio):** Same 3-slice UV mapping using normalized length ratios (`Head Ratio` / `Tail Ratio` in `0..1`) instead of fixed meters.
-
-### Curve Interpolation
-- **Curve Interpolation (On/Off):** When enabled, subdivides segments between control points using Catmull-Rom spline interpolation (`Subdivisions`: `1`–`16`), smoothly interpolating position, width, color, and UVs.
-- **When to use it:** Enable when `Trail` or `Chain` control points are sparse (`MinDistance` is large or particles are far apart) and you want smooth curved arcs instead of faceted corners.
+Files from early previews can hold a Trail / Chain *draft* on a particle. A draft cannot be compiled: remove it with **Remove Trail / Chain draft** (Inspector or GPU Flow) and rebuild the line in the Topology Graph.

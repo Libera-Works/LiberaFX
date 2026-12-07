@@ -1,0 +1,373 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Path = Avalonia.Controls.Shapes.Path;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
+
+namespace LiberaFx.Views.Graph;
+
+// World Field, World Topology and a particle's Topology Graph shown as nodes that flow
+// from top to bottom: sources at the top, what they feed below. It is a view of the
+// current graph level; every edit goes through the workspace (undo, Inspector).
+public sealed class LayerFlowView : UserControl
+{
+    private const double CardWidth = 220;
+    private const double CardHeight = 92;
+    private const double ColumnSpacing = 260;
+    private const double RowSpacing = 140;
+    private const double Margin0 = 40;
+
+    private readonly Canvas _canvas = new() { Background = Brushes.Transparent };
+    private readonly TextBlock _title = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 0, 16, 8) };
+    private readonly Button _addButton = new();
+    private readonly Button _deleteButton = new();
+    private readonly Dictionary<Guid, Point> _positions = [];
+    private GraphWorkspaceViewModel? _graph;
+    private bool _attached;
+    private GraphNodeViewModel? _wireSource;
+    private Path? _pendingWire;
+    private bool _refreshQueued;
+
+    public LayerFlowView()
+    {
+        _addButton.Click += (_, _) => ShowAddMenu(_addButton, null);
+        _deleteButton.Click += (_, _) => _graph?.RunAuthoringAction(() => _graph.DeleteSelection());
+        var toolbar = new DockPanel { Margin = new Thickness(16, 10, 16, 6) };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _addButton, _deleteButton } };
+        DockPanel.SetDock(actions, Avalonia.Controls.Dock.Right);
+        toolbar.Children.Add(actions);
+        toolbar.Children.Add(_title);
+        _hint.Foreground = ThemeBrush("EffectMutedForegroundBrush");
+        var scroller = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Content = _canvas
+        };
+        var root = new DockPanel();
+        DockPanel.SetDock(toolbar, Avalonia.Controls.Dock.Top);
+        DockPanel.SetDock(_hint, Avalonia.Controls.Dock.Top);
+        root.Children.Add(toolbar);
+        root.Children.Add(_hint);
+        root.Children.Add(scroller);
+        Content = root;
+        Background = ThemeBrush("EffectWindowBackgroundBrush");
+        Focusable = true;
+
+        _canvas.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(_canvas).Properties.IsLeftButtonPressed || _graph is null) return;
+            _graph.SelectNode(null);
+            Focus();
+        };
+        _canvas.PointerMoved += OnCanvasPointerMoved;
+        _canvas.PointerReleased += OnCanvasPointerReleased;
+        _canvas.ContextRequested += (_, e) =>
+        {
+            if (e.TryGetPosition(_canvas, out var point)) ShowAddMenu(_canvas, point);
+            e.Handled = true;
+        };
+        KeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Delete or Key.Back && _graph is { } graph)
+            {
+                graph.RunAuthoringAction(graph.DeleteSelection);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape && _wireSource is not null)
+            {
+                CancelWire();
+                e.Handled = true;
+            }
+        };
+        AttachedToVisualTree += (_, _) => { _attached = true; Observe(); Refresh(); };
+        DetachedFromVisualTree += (_, _) => { _attached = false; Observe(); };
+    }
+
+    private static IBrush ThemeBrush(string key) =>
+        Application.Current?.TryGetResource(key, Application.Current.ActualThemeVariant, out var value) == true && value is IBrush brush
+            ? brush : Brushes.Gray;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        Observe();
+        Refresh();
+    }
+
+    private void Observe()
+    {
+        if (_graph is not null)
+        {
+            _graph.Nodes.CollectionChanged -= OnCollectionChanged;
+            _graph.Connections.CollectionChanged -= OnCollectionChanged;
+            _graph.PropertyChanged -= OnGraphChanged;
+            _graph.History.StateChanged -= OnHistoryChanged;
+            LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
+        }
+        _graph = _attached ? DataContext as GraphWorkspaceViewModel : null;
+        if (_graph is null) return;
+        _graph.Nodes.CollectionChanged += OnCollectionChanged;
+        _graph.Connections.CollectionChanged += OnCollectionChanged;
+        _graph.PropertyChanged += OnGraphChanged;
+        _graph.History.StateChanged += OnHistoryChanged;
+        LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
+    }
+
+    private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => QueueRefresh();
+    private void OnHistoryChanged(object? sender, EventArgs e) => QueueRefresh();
+    private void OnLanguageChanged(object? sender, EventArgs e) => QueueRefresh();
+
+    private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsLayerFlow) or nameof(GraphWorkspaceViewModel.SelectedNode) or
+            nameof(GraphWorkspaceViewModel.SelectionCount) or nameof(GraphWorkspaceViewModel.IsReadOnly))
+            QueueRefresh();
+    }
+
+    private void QueueRefresh()
+    {
+        if (_refreshQueued) return;
+        _refreshQueued = true;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => { _refreshQueued = false; Refresh(); }, Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    // Rank = longest path from a node without inputs; order within a rank follows the canvas position.
+    internal static Dictionary<Guid, Point> Layout(IReadOnlyList<GraphNodeViewModel> nodes, IReadOnlyList<GraphConnectionViewModel> connections)
+    {
+        var parents = nodes.ToDictionary(node => node.Id, _ => new List<Guid>());
+        foreach (var edge in connections)
+            if (parents.TryGetValue(edge.Target.Id, out var list) && parents.ContainsKey(edge.Source.Id)) list.Add(edge.Source.Id);
+        var rank = new Dictionary<Guid, int>();
+        int Rank(Guid id, int depth)
+        {
+            if (rank.TryGetValue(id, out var known)) return known;
+            if (depth > nodes.Count) return 0; // a cycle: stop
+            var value = parents[id].Count == 0 ? 0 : parents[id].Max(parent => Rank(parent, depth + 1)) + 1;
+            rank[id] = value;
+            return value;
+        }
+        foreach (var node in nodes) Rank(node.Id, 0);
+        var result = new Dictionary<Guid, Point>();
+        foreach (var row in nodes.GroupBy(node => rank[node.Id]).OrderBy(group => group.Key))
+        {
+            var column = 0;
+            foreach (var node in row.OrderBy(node => node.X).ThenBy(node => node.Y))
+                result[node.Id] = new Point(Margin0 + column++ * ColumnSpacing, Margin0 + row.Key * RowSpacing);
+        }
+        return result;
+    }
+
+    private void Refresh()
+    {
+        if (_graph is not { IsLayerFlow: true } graph) { _canvas.Children.Clear(); return; }
+        var text = LocalizationService.Shared;
+        _title.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.ParticleTopology")
+            : graph.IsFieldLayer ? text.Get("Layers.Field") : text.Get("Layers.Topology");
+        _hint.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.FlowHint.ParticleTopology")
+            : graph.IsFieldLayer ? text.Get("Layers.FlowHint.Field") : text.Get("Layers.FlowHint.Topology");
+        _addButton.Content = text.Get("Layers.AddNode");
+        _addButton.IsEnabled = !graph.IsReadOnly;
+        _deleteButton.Content = text.Get("Layers.Delete");
+        _deleteButton.IsEnabled = !graph.IsReadOnly && (graph.SelectedNodes.Count > 0 || graph.SelectedConnections.Count > 0);
+
+        _canvas.Children.Clear();
+        _positions.Clear();
+        foreach (var (id, point) in Layout(graph.Nodes, graph.Connections)) _positions[id] = point;
+        var width = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.X) + CardWidth + Margin0;
+        var height = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.Y) + CardHeight + Margin0;
+        _canvas.Width = Math.Max(width, 600);
+        _canvas.Height = Math.Max(height, 400);
+
+        foreach (var edge in graph.Connections)
+        {
+            if (!_positions.TryGetValue(edge.Source.Id, out var from) || !_positions.TryGetValue(edge.Target.Id, out var to)) continue;
+            var start = new Point(from.X + CardWidth / 2, from.Y + CardHeight);
+            var end = new Point(to.X + CardWidth / 2, to.Y);
+            var selected = graph.SelectedConnections.Contains(edge);
+            var wire = WirePath(start, end, selected ? ThemeBrush("EffectSelectionBorderBrush") : ThemeBrush("EffectMutedForegroundBrush"), selected ? 3 : 2);
+            var hit = WirePath(start, end, Brushes.Transparent, 12);
+            var captured = edge;
+            hit.PointerPressed += (_, e) =>
+            {
+                graph.SetSelection([], [captured]);
+                Focus();
+                e.Handled = true;
+            };
+            _canvas.Children.Add(wire);
+            _canvas.Children.Add(hit);
+        }
+        foreach (var node in graph.Nodes)
+            if (_positions.TryGetValue(node.Id, out var point)) _canvas.Children.Add(Card(graph, node, point));
+        if (graph.Nodes.Count == 0)
+        {
+            var empty = new TextBlock { Text = text.Get("Layers.FlowEmpty"), Foreground = ThemeBrush("EffectMutedForegroundBrush") };
+            Canvas.SetLeft(empty, Margin0);
+            Canvas.SetTop(empty, Margin0);
+            _canvas.Children.Add(empty);
+        }
+    }
+
+    private static Path WirePath(Point start, Point end, IBrush brush, double thickness)
+    {
+        var bend = Math.Max(30, (end.Y - start.Y) / 2);
+        var geometry = new StreamGeometry();
+        using (var context = geometry.Open())
+        {
+            context.BeginFigure(start, false);
+            context.CubicBezierTo(new Point(start.X, start.Y + bend), new Point(end.X, end.Y - bend), end);
+        }
+        return new Path { Data = geometry, Stroke = brush, StrokeThickness = thickness };
+    }
+
+    private Control Card(GraphWorkspaceViewModel graph, GraphNodeViewModel node, Point point)
+    {
+        var selected = graph.SelectedNodes.Contains(node);
+        var body = new StackPanel { Spacing = 4 };
+        body.Children.Add(new TextBlock { Text = node.DisplayName, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (Summary(graph, node) is { Length: > 0 } summary)
+            body.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, MaxHeight = 40,
+                Foreground = ThemeBrush("EffectMutedForegroundBrush") });
+        var card = new Border
+        {
+            Width = CardWidth,
+            Height = CardHeight,
+            Padding = new Thickness(12, 10),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(selected ? 2 : 1),
+            BorderBrush = selected ? ThemeBrush("EffectSelectionBorderBrush") : ThemeBrush("EffectBorderBrush"),
+            Background = ThemeBrush("EffectSurfaceBrush"),
+            Child = body,
+            Tag = node
+        };
+        AutomationProperties.SetName(card, node.DisplayName);
+        card.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) graph.ToggleSelection(node);
+            else graph.SelectNode(node);
+            Focus();
+            e.Handled = true;
+        };
+        var host = new Canvas { Width = CardWidth, Height = CardHeight + 12 };
+        host.Children.Add(card);
+        Canvas.SetTop(card, 0);
+        if (node.Definition.InputPorts is { Count: > 0 })
+            host.Children.Add(Handle(CardWidth / 2 - 6, -6, input: true, node, graph));
+        if (HasOutput(node))
+            host.Children.Add(Handle(CardWidth / 2 - 6, CardHeight - 6, input: false, node, graph));
+        Canvas.SetLeft(host, point.X);
+        Canvas.SetTop(host, point.Y);
+        return host;
+    }
+
+    // Topology nodes send points on their main output; Topology Output and Field collectors end a chain.
+    private static bool HasOutput(GraphNodeViewModel node) =>
+        node.Definition.OutputPorts is { Count: > 0 } ||
+        node.Definition.PortType == "Topology" && node.Definition.Kind != TopologyLayer.OutputKind;
+
+    private Control Handle(double x, double y, bool input, GraphNodeViewModel node, GraphWorkspaceViewModel graph)
+    {
+        var dot = new Ellipse { Width = 12, Height = 12, Fill = ThemeBrush(input ? "EffectBorderBrush" : "EffectSelectionBorderBrush"),
+            Cursor = new Cursor(StandardCursorType.Hand) };
+        ToolTip.SetTip(dot, LocalizationService.Shared.Get(input ? "Layers.FlowInput" : "Layers.FlowOutput"));
+        Canvas.SetLeft(dot, x);
+        Canvas.SetTop(dot, y);
+        if (!input)
+            dot.PointerPressed += (_, e) =>
+            {
+                if (graph.IsReadOnly) return;
+                _wireSource = node;
+                e.Pointer.Capture(_canvas);
+                e.Handled = true;
+            };
+        return dot;
+    }
+
+    private void OnCanvasPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_wireSource is null || !_positions.TryGetValue(_wireSource.Id, out var from)) return;
+        if (_pendingWire is not null) _canvas.Children.Remove(_pendingWire);
+        _pendingWire = WirePath(new Point(from.X + CardWidth / 2, from.Y + CardHeight), e.GetPosition(_canvas),
+            ThemeBrush("EffectSelectionBorderBrush"), 2);
+        _pendingWire.IsHitTestVisible = false;
+        _canvas.Children.Add(_pendingWire);
+    }
+
+    private void OnCanvasPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_wireSource is not { } source || _graph is not { } graph) return;
+        var point = e.GetPosition(_canvas);
+        var target = graph.Nodes.FirstOrDefault(node => node != source && _positions.TryGetValue(node.Id, out var at) &&
+            new Rect(at, new Size(CardWidth, CardHeight)).Contains(point));
+        e.Pointer.Capture(null);
+        CancelWire();
+        if (target is null) return;
+        graph.RunAuthoringAction(() =>
+        {
+            if (!graph.TryConnectNodes(source, target, out var error, replaceExisting: true))
+                graph.ReportStatus(error ?? LocalizationService.Shared.Get("Layers.FlowCannotConnect"));
+        });
+    }
+
+    private void CancelWire()
+    {
+        _wireSource = null;
+        if (_pendingWire is not null) _canvas.Children.Remove(_pendingWire);
+        _pendingWire = null;
+    }
+
+    // The node's name-like setting (Field name, Source name, Topology name) and its tags.
+    private static string Summary(GraphWorkspaceViewModel graph, GraphNodeViewModel node)
+    {
+        if (graph.IsParticleTopologyGraph && node.Definition.Kind == TopologyLayer.SourceKind)
+            return LocalizationService.Shared.Get("Layers.FlowThisParticle");
+        var parts = new List<string>();
+        foreach (var id in new[] { "fieldName", "name", "source" })
+            if (node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: JsonValueKind.String } value &&
+                value.GetString() is { Length: > 0 } text)
+            {
+                parts.Add((id == "name" && node.Definition.Kind == TopologyLayer.OutputKind ? "◆ " : id == "fieldName" ? "◇ " : "") + text);
+                break;
+            }
+        var tags = graph.NodeTags(node.Id);
+        if (tags.Count > 0) parts.Add(string.Join(", ", tags));
+        return string.Join(" · ", parts);
+    }
+
+    private void ShowAddMenu(Control anchor, Point? at)
+    {
+        if (_graph is not { IsReadOnly: false } graph) return;
+        var text = LocalizationService.Shared;
+        var layer = graph.CurrentLayer;
+        var menu = new MenuFlyout();
+        foreach (var definition in graph.AvailableNodeDefinitions.Where(item => GraphLayers.Allows(item, layer) && item.Kind != GraphNodeKind.GraphGroup))
+        {
+            var label = string.IsNullOrEmpty(definition.DisplayNameKey) ? definition.Name : text.Get(definition.DisplayNameKey);
+            var item = new MenuItem { Header = label };
+            var captured = definition;
+            item.Click += (_, _) => graph.RunAuthoringAction(() =>
+            {
+                // New nodes go to the right of everything, so they land at the end of their row.
+                var x = graph.Nodes.Count == 0 ? 0 : graph.Nodes.Max(node => node.X) + 240;
+                var node = graph.CreateNode(captured.Kind, x, at?.Y ?? 0);
+                if (graph.SelectedNode is { } parent && parent != node && HasOutput(parent) && node.Definition.InputPorts is { Count: > 0 })
+                    graph.TryConnectNodes(parent, node, out _);
+                graph.SelectNode(node);
+            });
+            menu.Items.Add(item);
+        }
+        if (menu.Items.Count == 0) return;
+        menu.ShowAt(anchor, at is not null);
+    }
+}

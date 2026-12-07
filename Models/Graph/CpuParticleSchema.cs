@@ -350,7 +350,7 @@ public static class CpuParticleSchema
                     stages.Count(item => Name(item.Kind) == "CpuParticleUpdate") != 1 ||
                     node.ChildGraph!.Nodes.Any(item => !IsStage(item.Kind) &&
                         !IsRenderer(item.Kind) && !ParticleEmission.IsStage(item.Kind) && Name(item.Kind) != "CpuParticleInputMaterial" &&
-                        item.Kind != GraphNodeKind.Comment) ||
+                        item.Kind != GraphNodeKind.Comment && item.Kind != GraphLayers.ParticleTopologyKind) ||
                     node.ChildGraph.Nodes.Count(item => IsRenderer(item.Kind)) < 1 ||
                     !validContainerConnections)
                 {

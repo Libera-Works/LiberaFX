@@ -11,11 +11,9 @@ title: GPU パーティクル制作
 - **Emission**: CPU パーティクルと共通のホスト側グラフです（`Emission Start`、`Burst`、`Emitter Context`、`Previous Value`、Group Input に対応。詳細は [CPU パーティクルと Emitter](cpu-particles.md#emission-host-graph) を参照してください）。
 - **Spawn / Update カーネル**: 左側にパーティクル属性用の **Particle Stage Input** と、Emitter／時間情報用の **Emitter State Input**（`DeltaTime`, `Time`, `Emitter Position`, `Emitter Delta Position`, 折りたたみ可能な `Emitter Matrix (Rows)`）が並びます。ノード検索（`Tab` / 右クリック **Add GPU node...**）から **Ease**（31 種類のイージング）や **Emitter Box / Sphere / Circle** などのノードを追加でき、未接続入力はデフォルト値にフォールバックします。
 - **RenderSprite / RenderRibbon**: カード上に接続中の Material サマリーを表示し、**Edit draw settings** からインスペクターでマテリアルバインディングやフォールバックテクスチャを設定できます。追加はカード下の **+ Add Renderer** から行い、CPU Particle と同じ **GPU Sprite Renderer**、**GPU Sprite Animation Renderer**、**GPU Ribbon Renderer** を選べます。Sprite はテクスチャ全体を描き、Sprite Animation は Sprite エディターで作ったアニメーションを再生します。Sprite エディターからアニメーションを適用すると、最初の Sprite レンダラーが Render Graph を保ったまま Sprite Animation レンダラーに切り替わります。
-- **Topology**: 現在の Topology モード表示と **Edit Local Topology** ボタンを備えています（パンくずは `ドキュメント > GPU Particle > Local Topology`）。GPU Trail の上限はエディターおよび UE5 側リーダー／シェーダーで **最大 1,000,000 パーティクル・1,024 ポイント** まで引き上げられており、マルチパス DAG（`Spatial` / `ShortestPath` / `NeighborPropagation`）の `topologyGraphPlan` 出力にも対応しています（UE5 RDG での実機描画検証は今後の対象です）。
+- **Topology**: パーティクルの ◆ Topology を一覧します。**グラフを編集** で [Topology Graph](particle-topology.md) を開きます（パンくずは `ドキュメント › Effect Graph › GPU Particle › Topology Graph`）。トレイル・チェーン・放射でこのパーティクルの点をつなぎ、Ribbon Draw の ◆ 名前で GPU 上に描きます。GPU のトレイルは容量 **1,000,000**、点 **1,024** まで扱えます。
 
-一般の Trail・Chain 出力は未対応です。Unreal CPU / GPU 専用 private 構成は実験的で描画未検証です。
-開発用の非公開 CPU・GPU 実験は実行方式が異なり、互換ではありません。通常のリボン制作・エフェクト出力・再生はできません。
-GPU パーティクルをリボンとして描くには、GPU Particle に Topology Source 名を付け、World Topology グラフ の Trail・Chain・Radial で使い、その結果を [Ribbon Draw](ribbon-draw.md) で描画します。以前の実験的 GPU リボン（GPU 逐次／Trail リボン、PIE 診断、cooked GPU リボンのインポート）は削除されました。
+GPU パーティクルをリボンとして描くには、Topology カードからパーティクルの [Topology Graph](particle-topology.md) を開き、トレイル・チェーン・放射で Topology の出力へつなぎ、[Ribbon Draw](ribbon-draw.md) で描きます。以前の実験的な GPU リボンは削除しました。
 
 旧バージョン1の実験的 Trail / Chain 下書きは MCP からのみ作成・変更できます。いずれのパーティクルの下書きもエフェクト全体のコンパイルとパッケージ出力を妨げ、GPU パーティクルの下書きはそのパーティクルの GPU ソース出力も妨げます。削除するには、パーティクルのあるグラフで選択し、インスペクター（または GPU Flow）の **Trail / Chain の下書きを削除** を押します。削除は元に戻せます。ボタンが無効な場合はワークスペース・ノード・パラメーターのロックを解除してください。MCP の `libera_graph_set_particle_topology` にパーティクルの `nodeId` と `draft: null` を渡しても削除できます。[MCP ガイド](mcp-guide.md)を参照してください。
 

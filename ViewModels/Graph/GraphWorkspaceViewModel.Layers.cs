@@ -103,8 +103,52 @@ public sealed partial class GraphWorkspaceViewModel
         return true;
     }
 
+    // A particle's Topology Graph (a hidden container inside the particle): created as one
+    // undoable step the first time, then entered like any graph level.
+    public bool EnterParticleTopology(IReadOnlyList<Guid> parentPath, Guid particleId)
+    {
+        if (!ReferenceEquals(_document, this)) return _document.EnterParticleTopology(parentPath, particleId);
+        var before = CreateSnapshot();
+        var particle = GraphAt(before, parentPath)?.Nodes.FirstOrDefault(node => node.Id == particleId)
+            ?? throw new ArgumentException("The particle is not in that graph.", nameof(particleId));
+        if (!GraphLayers.IsParticle(particle.Kind)) throw new InvalidOperationException("Only CPU and GPU particles have a Topology Graph.");
+        if (GraphLayers.ParticleTopology(particle) is null)
+        {
+            if (IsReadOnly) return false;
+            var after = MapNode(before, particleId, node => GraphLayers.EnsureParticleTopology(node, out _));
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, $"Add {particle.Name}: Topology Graph"));
+        }
+        var container = GraphLayers.ParticleTopology(GraphAt(_rootSnapshot, parentPath)!.Nodes.First(node => node.Id == particleId))!;
+        LeaveRootOverview();
+        NavigateToNode([.. parentPath, particleId, container.Id], Guid.Empty, frameSelection: false);
+        RaiseLayerChanged();
+        return _graphPath.Count == parentPath.Count + 2 && _graphPath[^1] == container.Id;
+    }
+
+    // World Field, World Topology and particle Topology Graphs show the top-to-bottom flow view.
+    public bool IsLayerFlow => ReferenceEquals(_document, this) && !IsInlineWorkspace && _navigationSpecializedNode is null &&
+        CurrentLayer != GraphLayer.Effect;
+
+    public bool IsParticleTopologyGraph => GraphLayers.IsParticleTopologyPath(_document._rootSnapshot, _document._graphPath);
+
+    // The Topology Output names of a particle's Topology Graph (for its Flow card).
+    public IReadOnlyList<string> ParticleTopologyNames(Guid particleId) =>
+        FindSnapshotNode(_document.CreateSnapshot(), particleId) is { } particle ? TopologyLayer.ParticleNames(particle) : [];
+
+    private static GraphNodeSnapshot? FindSnapshotNode(GraphSnapshot scope, Guid id)
+    {
+        foreach (var node in scope.Nodes)
+        {
+            if (node.Id == id) return node;
+            if (node.ChildGraph is { } child && FindSnapshotNode(child, id) is { } found) return found;
+        }
+        return null;
+    }
+
     internal void RaiseLayerChanged()
     {
+        OnPropertyChanged(nameof(IsParticleTopologyGraph));
+        OnPropertyChanged(nameof(IsLayerFlow));
         OnPropertyChanged(nameof(IsRootOverview));
         OnPropertyChanged(nameof(WorldFieldCount));
         OnPropertyChanged(nameof(WorldTopologyCount));

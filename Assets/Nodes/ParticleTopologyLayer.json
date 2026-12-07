@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c03",
+  "namespace": "LiberaFx",
+  "kind": "ParticleTopologyLayer",
+  "name": "Topology Graph",
+  "displayNameKey": "Layers.ParticleTopology",
+  "group": "Layers",
+  "portType": "Float",
+  "portCategory": "Parameter"
+}

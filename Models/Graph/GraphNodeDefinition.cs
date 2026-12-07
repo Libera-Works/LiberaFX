@@ -114,6 +114,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("3c1f9a4e-82d7-4b6a-9f15-6e2d0a7b5c03")] = "Fluid3D",
         [GraphLayers.FieldLayerTypeId] = GraphLayers.FieldLayerKind,
         [GraphLayers.TopologyLayerTypeId] = GraphLayers.TopologyLayerKind,
+        [GraphLayers.ParticleTopologyLayerTypeId] = GraphLayers.ParticleTopologyLayerKind,
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c10")] = "WorldFieldCollectParticles",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c11")] = "WorldFieldPublishAttractor",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c12")] = "WorldFieldCollectFields",
@@ -390,7 +391,7 @@ public sealed record GraphNodeDefinition(
          TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
          TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" ||
          TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" ||
-         TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind ||
+         TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.ParticleTopologyLayerKind ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
     public string? DisplayNameKey { get; init; }
     public string? DescriptionKey { get; init; }

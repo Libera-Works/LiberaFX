@@ -109,9 +109,9 @@ public sealed partial class GraphWorkspaceViewModel
                     {
                         AutoDestroyWhenIdle = GetCurrentGraph().AutoDestroyWhenIdle
                     };
+                    // No canvas shows the hidden containers; keep them (as CreateSnapshot does).
+                    current = GraphLayers.KeepHidden(current, GraphAt(before, _graphPath));
                     after = ReplaceGraph(after, _graphPath, 0, current);
-                    // The root canvas never shows the Field / Topology containers; keep them (as CreateSnapshot does).
-                    if (_graphPath.Count == 0) after = GraphLayers.KeepLayers(after, before);
                 }
                 if (updatedResourceIdentities is not null)
                 {

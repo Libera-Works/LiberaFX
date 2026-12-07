@@ -65,5 +65,20 @@
   "Topology.Center": "中心",
   "Topology.CenterWidth": "中心での幅",
   "Topology.CenterAlpha": "中心での不透明度",
-  "Topology.Help.Radial": "中心から点の 1 つずつへ線を引きます。ソースが Field なら中心は Field の中心で、「中心」はそこからのずれです。それ以外では「中心」はエフェクトの空間の位置です。例: 力場が捕まえたものすべてへ、中心から接続線を伸ばします。"
+  "Topology.Help.Radial": "中心から点の 1 つずつへ線を引きます。ソースが Field なら中心は Field の中心で、「中心」はそこからのずれです。それ以外では「中心」はエフェクトの空間の位置です。例: 力場が捕まえたものすべてへ、中心から接続線を伸ばします。",
+  "Layers.ParticleTopology": "Topology Graph",
+  "Particle.Topology.Title": "Topology",
+  "Particle.Topology.Empty": "まだ Topology はありません。「グラフを編集」で、このパーティクルをトレイル・チェーン・放射でつなぎ、Topology の出力で名前を付けます。Ribbon Draw の ◆ 名前で描きます。",
+  "Particle.Topology.Names": "Topology: {0}",
+  "Topology.Help.ParticleSource": "パーティクルの Topology Graph では、ソースはこのパーティクルです。ソース名は使いません。",
+  "Layers.AddNode": "+ ノードを追加",
+  "Layers.Delete": "削除",
+  "Layers.FlowHint.Field": "ノードごとに World Field を 1 つ集める・公開します。ノードを選ぶと Inspector で編集できます。何もないところを右クリックすると追加できます。",
+  "Layers.FlowHint.Topology": "点は上から下へ流れます：ソース → トレイル / チェーン / 放射 → Topology の出力。ノードの下の点から別のノードへドラッグするとつながります。",
+  "Layers.FlowHint.ParticleTopology": "このパーティクルの Topology です。ソースはこのパーティクルで、トレイル・チェーン・放射でつなぎ、Topology の出力で名前を付けます。Ribbon Draw の ◆ 名前で描きます。",
+  "Layers.FlowEmpty": "まだ何もありません。「+ ノードを追加」か右クリックで追加します。",
+  "Layers.FlowInput": "入力",
+  "Layers.FlowOutput": "下のノードへドラッグしてつなぐ",
+  "Layers.FlowThisParticle": "このパーティクル",
+  "Layers.FlowCannotConnect": "このノード同士はつなげません。"
 }

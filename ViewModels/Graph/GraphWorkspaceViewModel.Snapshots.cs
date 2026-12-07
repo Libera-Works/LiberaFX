@@ -21,9 +21,9 @@ public sealed partial class GraphWorkspaceViewModel
         {
             AutoDestroyWhenIdle = GetCurrentGraph().AutoDestroyWhenIdle
         };
+        // No canvas shows the hidden containers (Field / Topology layers, particle Topology Graphs); keep them.
+        current = GraphLayers.KeepHidden(current, GetCurrentGraph());
         var replaced = ReplaceGraph(_rootSnapshot, _graphPath, 0, current);
-        // The root canvas never shows the Field / Topology containers; keep them.
-        if (_graphPath.Count == 0) replaced = GraphLayers.KeepLayers(replaced, _rootSnapshot);
         _rootSnapshot = replaced with
         {
             ResourceIdentities = _rootSnapshot.ResourceIdentities
@@ -159,6 +159,13 @@ public sealed partial class GraphWorkspaceViewModel
         return Clone(source);
     }
 
+    internal static GraphSnapshot? GraphAt(GraphSnapshot root, IReadOnlyList<Guid> path)
+    {
+        GraphSnapshot? graph = root;
+        foreach (var id in path) graph = graph?.Nodes.FirstOrDefault(node => node.Id == id)?.ChildGraph;
+        return graph;
+    }
+
     private GraphSnapshot GetCurrentGraph()
     {
         var graph = _rootSnapshot;
@@ -175,6 +182,12 @@ public sealed partial class GraphWorkspaceViewModel
         RaiseLayerChanged();
         OnPropertyChanged(nameof(IsRootGraph));
         OnPropertyChanged(nameof(IsRootOverview));
+        OnPropertyChanged(nameof(IsLayerFlow));
+        OnPropertyChanged(nameof(IsParticleTopologyGraph));
+        OnPropertyChanged(nameof(CurrentLayer));
+        OnPropertyChanged(nameof(IsFieldLayer));
+        OnPropertyChanged(nameof(IsTopologyLayer));
+        OnPropertyChanged(nameof(IsEffectLayer));
         OnPropertyChanged(nameof(IsDirectSpawnableGraph));
         OnPropertyChanged(nameof(IsSpawnableOnlyGraph));
         OnPropertyChanged(nameof(IsRibbonAuthoringScope));
@@ -187,7 +200,8 @@ public sealed partial class GraphWorkspaceViewModel
         // World Field, World Topology), then the nested groups.
         Breadcrumbs.Add(new GraphBreadcrumb(DocumentName, 0, Models.Appearance.EditorIcon.Document, IsOverview: true));
         var localization = LiberaFx.Services.Settings.LocalizationService.Shared;
-        if (!IsRootOverview && GraphLayers.LayerOf(_rootSnapshot, _graphPath) == GraphLayer.Effect)
+        if (!IsRootOverview && (_graphPath.Count == 0 || _rootSnapshot.Nodes.FirstOrDefault(node => node.Id == _graphPath[0]) is not { } first ||
+                !GraphLayers.IsLayer(first.Kind)))
             Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("Layers.Effect"), 0, Models.Appearance.EditorIcon.Group, IsLayer: true));
         var graph = _rootSnapshot;
         for (var depth = 0; depth < _graphPath.Count; ++depth)
@@ -196,9 +210,11 @@ public sealed partial class GraphWorkspaceViewModel
             var icon = node.Kind == GraphNodeKind.SpawnableGroup ? Models.Appearance.EditorIcon.Play :
                 CpuParticleSchema.HasChild(node.Kind) ? Models.Appearance.EditorIcon.Settings : Models.Appearance.EditorIcon.Group;
             var name = node.Kind == GraphLayers.FieldKind ? localization.Get("Layers.Field")
-                : node.Kind == GraphLayers.TopologyKind ? localization.Get("Layers.Topology") : node.Name;
-            Breadcrumbs.Add(new GraphBreadcrumb(name, depth + 1, GraphLayers.IsLayer(node.Kind) ? Models.Appearance.EditorIcon.Group : icon,
-                IsLayer: GraphLayers.IsLayer(node.Kind)));
+                : node.Kind == GraphLayers.TopologyKind ? localization.Get("Layers.Topology")
+                : node.Kind == GraphLayers.ParticleTopologyKind ? localization.Get("Layers.ParticleTopology") : node.Name;
+            Breadcrumbs.Add(new GraphBreadcrumb(name, depth + 1, GraphLayers.IsHidden(node.Kind) ? Models.Appearance.EditorIcon.Group : icon,
+                IsLayer: GraphLayers.IsLayer(node.Kind),
+                GpuNode: LiberaFx.Services.Gpu.GpuParticleEditorService.IsGpu(node.Kind) ? node.Id : null));
             graph = node.ChildGraph!;
         }
         if (_navigationSpecializedNode is { } specializedId)
@@ -209,11 +225,7 @@ public sealed partial class GraphWorkspaceViewModel
                 if (specialized.IsGpuParticle)
                 {
                     Breadcrumbs.Add(new GraphBreadcrumb(specialized.DisplayName, _graphPath.Count + 1, icon, IsSpecialized: true));
-                    if (_navigationIsTopologyDag)
-                    {
-                        Breadcrumbs.Add(new GraphBreadcrumb("Local Topology", _graphPath.Count + 2, Models.Appearance.EditorIcon.Settings, IsSpecialized: true));
-                    }
-                    else if (_navigationKernel is { } kernel)
+                    if (_navigationKernel is { } kernel)
                     {
                         Breadcrumbs.Add(new GraphBreadcrumb(kernel.StartsWith("render:", StringComparison.Ordinal) ? "Render Graph" : kernel,
                             _graphPath.Count + 2, Models.Appearance.EditorIcon.SignalRuntime, IsKernel: true));
@@ -221,19 +233,12 @@ public sealed partial class GraphWorkspaceViewModel
                 }
                 else
                 {
-                    var label = ParticleTopology.IsContainer(specialized.Definition.Kind)
-                        ? "Local Topology"
-                        : specialized.DisplayName;
-                    Breadcrumbs.Add(new GraphBreadcrumb(label, _graphPath.Count + 1, icon, IsSpecialized: true));
+                    Breadcrumbs.Add(new GraphBreadcrumb(specialized.DisplayName, _graphPath.Count + 1, icon, IsSpecialized: true));
                     if (_navigationKernel is { } kernel)
                     {
                         Breadcrumbs.Add(new GraphBreadcrumb(kernel, _graphPath.Count + 2, Models.Appearance.EditorIcon.SignalRuntime, IsKernel: true));
                     }
                 }
-            }
-            else if (_graphPath.Count > 0 && _graphPath[^1] == specializedId)
-            {
-                Breadcrumbs.Add(new GraphBreadcrumb("Local Topology", _graphPath.Count + 1, Models.Appearance.EditorIcon.Settings, IsSpecialized: true));
             }
         }
         RefreshContainingSpawnable();
@@ -386,7 +391,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     private void RestoreHierarchy(GraphSnapshot snapshot)
     {
-        if (_graphPath.Count == 0) snapshot = GraphLayers.StripLayers(snapshot);
+        snapshot = GraphLayers.StripHidden(snapshot);
         if (_hierarchyCache.TryGetValue(CurrentHierarchyKey, out var cached) &&
             cached.Nodes.Length == snapshot.Nodes.Count &&
             cached.Connections.Length == snapshot.Connections.Count)
@@ -433,7 +438,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     private void RestoreCurrentGraph(GraphSnapshot snapshot)
     {
-        if (_graphPath.Count == 0) snapshot = GraphLayers.StripLayers(snapshot);
+        snapshot = GraphLayers.StripHidden(snapshot);
         var selectedIds = SelectedNodes.Select(node => node.Id).ToArray();
         var expandedNodes = Nodes.Where(node => node.IsDetailsExpanded).Select(node => node.Id).ToHashSet();
         var nodesById = new Dictionary<Guid, GraphNodeViewModel>(snapshot.Nodes.Count);

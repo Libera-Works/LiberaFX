@@ -110,7 +110,10 @@ public static class GpuProgramDeliveryService
     {
         foreach (var node in graph.Nodes)
         {
-            if (node.KindDomain == "GpuParticle") yield return node;
+            // A GPU particle's Topology Graph is editor data (lowered into the root topology); deliveries never see it.
+            if (node.KindDomain == "GpuParticle")
+                yield return node.ChildGraph is { } own && own.Nodes.Any(item => GraphLayers.IsHidden(item.Kind))
+                    ? node with { ChildGraph = GraphLayers.StripHidden(own) } : node;
             else if (node.Kind != GraphNodeKind.SpawnableGroup && node.ChildGraph is { } child)
                 foreach (var nested in Containers(child)) yield return nested;
         }

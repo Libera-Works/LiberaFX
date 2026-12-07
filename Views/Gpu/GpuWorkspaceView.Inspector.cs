@@ -96,7 +96,7 @@ public partial class GpuWorkspaceView : UserControl
                 }
             };
             NodeInspector.Children.Add(typeCombo);
-            var editDag = Button(LocalizationService.Shared.GetOrDefault("Particle.EditTopologyDag", "Edit Local Topology"), () =>
+            var editDag = Button(LocalizationService.Shared.Get("Layers.EditGraph"), () =>
                 this.FindAncestorOfType<LiberaFx.Views.Graph.GraphEditorView>()?.OpenTopologyWorkspace(vm.Graph, vm.ContainerId));
             editDag.IsEnabled = !vm.Graph.IsReadOnly;
             NodeInspector.Children.Add(editDag);

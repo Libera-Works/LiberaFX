@@ -93,54 +93,29 @@ public partial class GpuWorkspaceView : UserControl
             {
                 topologyShown = true;
                 var topology = new StackPanel { Spacing = 6 };
+                // The particle's own Topology Graph (Trail / Chain / Radial from this particle).
                 topology.Children.Add(new TextBlock
                 {
-                    Text = resourceText.Get("SpawnableRibbon.TopologyTitle"),
+                    Text = resourceText.Get("Particle.Topology.Title"),
                     FontWeight = FontWeight.SemiBold
                 });
-                var effectiveSettings = topologyDraft;
-                var modeVisual = effectiveSettings?.Topology switch
-                {
-                    ParticleTopologyMode.Trail => $"●···●  Trail ({effectiveSettings.TrailSettings?.MaxParticles ?? CpuRibbonTrailSettings.Default.MaxParticles} × {effectiveSettings.TrailSettings?.MaxPoints ?? CpuRibbonTrailSettings.Default.MaxPoints} pts)",
-                    ParticleTopologyMode.Spatial => $"✳  Spatial (Radius {(effectiveSettings.SpatialSettings ?? CpuTopologySpatialSettings.Default).Radius:0.##}, K={(effectiveSettings.SpatialSettings ?? CpuTopologySpatialSettings.Default).MaxNeighbors})",
-                    ParticleTopologyMode.ShortestPath => $"⎇  Shortest Path (MaxDist {(effectiveSettings.ShortestPathSettings ?? CpuTopologyShortestPathSettings.Default).MaxDistance:0.##}, R={(effectiveSettings.ShortestPathSettings ?? CpuTopologyShortestPathSettings.Default).Radius:0.##})",
-                    ParticleTopologyMode.NeighborPropagation => $"⇄  Neighbor Prop (Passes {(effectiveSettings.NeighborPropagationSettings ?? CpuTopologyNeighborPropagationSettings.Default).Passes}, Blend {(effectiveSettings.NeighborPropagationSettings ?? CpuTopologyNeighborPropagationSettings.Default).BlendWeight:0.##})",
-                    _ when effectiveSettings is not null => "●─●─●  Chain",
-                    _ => null
-                };
-                var activeTopologyId = topologyDraft is { Version: ParticleTopology.CurrentVersion } d ? d.TopologyId : Guid.Empty;
-                var topologyDetail = modeVisual is not null
-                    ? modeVisual
-                    : resourceText.Get("SpawnableRibbon.TopologyHelp");
-                if (activeTopologyId != Guid.Empty)
-                    topologyDetail += "\n" + resourceText.Get("SharedRibbon.TopologyId", activeTopologyId);
+                var topologyNames = vm.Graph.ParticleTopologyNames(vm.ContainerId);
                 topology.Children.Add(new TextBlock
                 {
-                    Text = topologyDetail,
+                    Text = topologyNames.Count == 0 ? resourceText.Get("Particle.Topology.Empty")
+                        : resourceText.Get("Particle.Topology.Names", string.Join(", ", topologyNames.Select(name => "◆ " + name))),
                     TextWrapping = TextWrapping.Wrap
                 });
-                if (topologyDraft is { Version: ParticleTopology.CurrentVersion } draft)
-                {
-                    var label = resourceText.Get("SharedRibbon.TopologyName");
-                    topology.Children.Add(new TextBlock { Text = label });
-                    var name = new TextBox { Text = draft.TopologyName ?? "", MaxLength = 128,
-                        PlaceholderText = resourceText.Get("SharedRibbon.TopologyNameDefault"), IsEnabled = canEditShared };
-                    AutomationProperties.SetName(name, label);
-                    name.LostFocus += (_, _) => Run(() =>
-                    {
-                        var current = vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId);
-                        var now = current is null ? null : ParticleTopology.Read(current.Parameters);
-                        if (current is not null && now?.TopologyId == draft.TopologyId && now.TopologyName == draft.TopologyName)
-                            vm.Graph.SetParticleTopologyDraftName(current, string.IsNullOrEmpty(name.Text) ? null : name.Text);
-                    });
-                    topology.Children.Add(name);
-                }
                 var topologyActions = new WrapPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
                 void AddTopologyAction(Control control)
                 {
                     control.Margin = new Avalonia.Thickness(0, 0, 8, 6);
                     topologyActions.Children.Add(control);
                 }
+                var editTopology = Button(resourceText.Get("Layers.EditGraph"), () =>
+                    this.FindAncestorOfType<LiberaFx.Views.Graph.GraphEditorView>()?.OpenTopologyWorkspace(vm.Graph, vm.ContainerId));
+                AddTopologyAction(editTopology);
+                // A legacy Trail / Chain draft blocks compilation; it can only be removed.
                 if (topologyDraft is { Version: ParticleTopology.CurrentVersion } activeDraft)
                 {
                     var delete = Button(resourceText.Get("SharedRibbon.DeleteDraft"), () => Run(() =>
@@ -154,10 +129,6 @@ public partial class GpuWorkspaceView : UserControl
                     delete.IsEnabled = canEditShared;
                     AddTopologyAction(delete);
                 }
-                var editDag = Button(resourceText.GetOrDefault("Particle.EditTopologyDag", "Edit Local Topology"), () =>
-                    this.FindAncestorOfType<LiberaFx.Views.Graph.GraphEditorView>()?.OpenTopologyWorkspace(vm.Graph, vm.ContainerId));
-                editDag.IsEnabled = !vm.Graph.IsReadOnly;
-                AddTopologyAction(editDag);
                 topology.Children.Add(topologyActions);
                 var topologyCard = FluidCard(topology);
                 topologyCard.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;

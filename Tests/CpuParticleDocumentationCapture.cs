@@ -110,7 +110,7 @@ internal static class CpuParticleDocumentationCapture
                 if (workspace.IsCpuParticleOverview)
                 {
                     if (editor.GetVisualDescendants().OfType<Button>().Count(button =>
-                        button.IsEffectivelyVisible && button.Tag is CpuParticleFlowStage) != 3)
+                        button.IsEffectivelyVisible && button.Tag is CpuParticleFlowStage) != 4)
                     {
                         throw new InvalidOperationException("The CPU documentation Flow has missing stage actions.");
                     }

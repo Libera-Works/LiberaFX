@@ -58,11 +58,69 @@ public static class TopologyLayer
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: JsonValueKind.String } value
             ? value.GetString()?.Trim() ?? "" : "";
 
-    /// <summary>Topology names of this document, in order.</summary>
+    /// <summary>Topology names of this document (World Topology and every particle's Topology Graph), in order.</summary>
     public static IReadOnlyList<string> Names(GraphSnapshot root) =>
-        (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph?.Nodes ?? [])
+        (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph?.Nodes ?? []).Concat(ParticleTopologyNodes(root))
             .Where(node => node.Kind == OutputKind).Select(node => Text(node, OutputParameter))
             .Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+
+    /// <summary>Topology Output names of one particle's Topology Graph.</summary>
+    public static IReadOnlyList<string> ParticleNames(GraphNodeSnapshot particle) =>
+        (GraphLayers.ParticleTopology(particle)?.ChildGraph?.Nodes ?? []).Where(node => node.Kind == OutputKind)
+            .Select(node => Text(node, OutputParameter)).Where(name => name.Length > 0).ToArray();
+
+    private static IEnumerable<GraphNodeSnapshot> ParticleTopologyNodes(GraphSnapshot scope) => scope.Nodes
+        .Where(node => !GraphLayers.IsLayer(node.Kind))
+        .SelectMany(node => node.Kind == GraphLayers.ParticleTopologyKind ? node.ChildGraph?.Nodes ?? []
+            : node.ChildGraph is { } child ? ParticleTopologyNodes(child) : []);
+
+    /// <summary>
+    /// For compilation: each particle's Topology Graph moves into the root topology. Its
+    /// Sources take the particle's Source name (an internal one when the particle has
+    /// none), so the rest of lowering sees ordinary World Topology routes.
+    /// </summary>
+    public static GraphSnapshot HoistParticleTopologies(GraphSnapshot root)
+    {
+        if (!HasParticleTopology(root)) return root;
+        var nodes = new List<GraphNodeSnapshot>();
+        var connections = new List<GraphConnectionSnapshot>();
+        var hoisted = HoistScope(root, nodes, connections);
+        var withLayer = GraphLayers.Ensure(hoisted, GraphLayer.Topology, out var container);
+        var graph = container.ChildGraph ?? new GraphSnapshot([], []);
+        var updated = container with { ChildGraph = graph with { Nodes = [.. graph.Nodes, .. nodes], Connections = [.. graph.Connections, .. connections] } };
+        return withLayer with { Nodes = withLayer.Nodes.Select(node => node.Id == container.Id ? updated : node).ToArray() };
+    }
+
+    private static bool HasParticleTopology(GraphSnapshot scope) => scope.Nodes.Any(node =>
+        node.Kind == GraphLayers.ParticleTopologyKind || !GraphLayers.IsLayer(node.Kind) && node.ChildGraph is { } child && HasParticleTopology(child));
+
+    private static GraphSnapshot HoistScope(GraphSnapshot scope, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> connections) => scope with
+    {
+        Nodes = scope.Nodes.Select(node =>
+        {
+            if (GraphLayers.IsLayer(node.Kind) || node.ChildGraph is not { } child) return node;
+            if (GraphLayers.IsParticle(node.Kind) && GraphLayers.ParticleTopology(node) is { } container)
+            {
+                var name = Text(node, ProducerParameter);
+                var parameters = node.Parameters;
+                if (name.Length == 0)
+                {
+                    name = "#particle:" + node.Id.ToString("N");
+                    parameters = [.. (parameters ?? []).Where(parameter => parameter.Id != ProducerParameter),
+                        new NodeParameterSnapshot(ProducerParameter, "string", JsonSerializer.SerializeToElement(name))];
+                }
+                var local = container.ChildGraph ?? new GraphSnapshot([], []);
+                nodes.AddRange(local.Nodes.Select(item => item.Kind == SourceKind
+                    ? item with { Parameters = [.. (item.Parameters ?? []).Where(parameter => parameter.Id != SourceParameter),
+                        new NodeParameterSnapshot(SourceParameter, "string", JsonSerializer.SerializeToElement(name))] }
+                    : item));
+                connections.AddRange(local.Connections);
+                child = child with { Nodes = child.Nodes.Where(item => item.Id != container.Id).ToArray() };
+                return node with { Parameters = parameters, ChildGraph = HoistScope(child, nodes, connections) };
+            }
+            return node with { ChildGraph = HoistScope(child, nodes, connections) };
+        }).ToArray()
+    };
 
     /// <summary>Files that use named topologies need project format 31.</summary>
     public static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node =>
@@ -74,6 +132,7 @@ public static class TopologyLayer
     /// <summary>Topology name → route, validated (unique names; Output ← optional rule ← Source).</summary>
     public static IReadOnlyDictionary<string, Route> Resolve(GraphSnapshot root)
     {
+        root = HoistParticleTopologies(root);
         var result = new Dictionary<string, Route>(StringComparer.Ordinal);
         if (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph is not { } graph) return result;
         var nodes = graph.Nodes.ToDictionary(node => node.Id);
@@ -112,6 +171,7 @@ public static class TopologyLayer
     /// </summary>
     public static GraphSnapshot Lower(GraphSnapshot root)
     {
+        root = HoistParticleTopologies(root);
         var topologies = Resolve(root);
         if (topologies.Count == 0) return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Empty);
         return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Extract(root));

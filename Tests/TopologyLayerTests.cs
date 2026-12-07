@@ -19,7 +19,8 @@ public static class TopologyLayerTests
         VerifyParticles();
         VerifyDraftMigration();
         VerifyGpuParticles();
-        Console.WriteLine("Topology: ◆ names, lowering, errors, migration of wired files, save/load, Add Node, particle Trail/Chain and GPU particle topologies passed.");
+        VerifyParticleTopologyGraph();
+        Console.WriteLine("Topology: ◆ names, lowering, errors, migration of wired files, save/load, Add Node, particle Trail/Chain, GPU particle topologies and particle Topology Graphs passed.");
     }
 
     private static (GraphSnapshot Graph, GraphNodeSnapshot Draw, GraphNodeSnapshot List) Legacy()
@@ -244,6 +245,73 @@ public static class TopologyLayerTests
         var value = Node(GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.Float).TypeId.ToString());
         Reject(() => EffectBinary.Compile(gpu with { Nodes = [.. gpu.Nodes, value], Connections = [.. gpu.Connections, new(value.Id, ribbonDraw.Id, "width")] }),
             "must not be connected");
+    }
+
+    // A World Topology route moved into the particle's own Topology Graph (Sources = this particle).
+    private static GraphSnapshot IntoParticle(GraphSnapshot graph, Func<GraphNodeKind, bool> isSystem)
+    {
+        var layer = GraphLayers.Find(graph, GraphLayer.Topology)!;
+        var system = graph.Nodes.First(node => isSystem(node.Kind));
+        var withContainer = GraphLayers.EnsureParticleTopology(system with
+        {
+            Parameters = (system.Parameters ?? []).Where(p => p.Id != TopologyLayer.ProducerParameter).ToArray()
+        }, out var container);
+        var local = layer.ChildGraph! with
+        {
+            Nodes = layer.ChildGraph!.Nodes.Select(node => node.Kind == TopologyLayer.SourceKind ? node with { Parameters = null } : node).ToArray()
+        };
+        var particle = withContainer with
+        {
+            ChildGraph = withContainer.ChildGraph! with
+            {
+                Nodes = withContainer.ChildGraph.Nodes.Select(node => node.Id == container.Id ? node with { ChildGraph = local } : node).ToArray()
+            }
+        };
+        return graph with { Nodes = graph.Nodes.Where(node => node.Id != layer.Id).Select(node => node.Id == system.Id ? particle : node).ToArray() };
+    }
+
+    private static void VerifyParticleTopologyGraph()
+    {
+        var trail = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(24)));
+        var local = IntoParticle(Particles(trail), TopologyLayer.IsParticleProducer);
+        GraphValidator.ValidateDocument(local);
+        Require(TopologyLayer.Names(local).SequenceEqual(["Wake"]), "A particle's Topology Outputs are document topology names.");
+        var system = local.Nodes.First(node => TopologyLayer.IsParticleProducer(node.Kind));
+        var ribbon = RibbonNode(local).GetProperty("ribbon");
+        Require(ribbon.GetProperty("sourceNodeId").GetGuid() == system.Id && ribbon.GetProperty("topology").GetProperty("rule").GetString() == "trail" &&
+                ribbon.GetProperty("topology").GetProperty("trailPoints").GetInt32() == 24,
+            "A CPU particle's own Trail compiles like a World Topology route, without a Source name.");
+        var gpu = IntoParticle(GpuParticles(trail), TopologyLayer.IsGpuParticleProducer);
+        Require(GpuTopologyDraws(gpu, out _).EnumerateArray().Single().GetProperty("rule").GetString() == "trail",
+            "A GPU particle's own Trail reaches its program.");
+
+        // Workspace: the Flow card opens it; the canvas never shows the container.
+        var history = new UndoRedoManager();
+        var graph = new GraphWorkspaceViewModel(history);
+        var cpu = graph.CreateNode(new("CpuParticle"));
+        Require(graph.EnterGraph(cpu) && graph.IsCpuParticleOverview, "The CPU particle opens its Flow.");
+        var stages = graph.Nodes.Count;
+        Require(graph.EnterParticleTopology([], cpu.Id) && graph.IsTopologyLayer && graph.IsParticleTopologyGraph && graph.IsLayerFlow,
+            "Edit Graph enters the particle's Topology Graph.");
+        Require(graph.Nodes.Count == 1 && graph.Nodes[0].Definition.Kind == TopologyLayer.SourceKind, "It starts with its Source (this particle).");
+        Require(graph.Breadcrumbs.Count == 4 && graph.Breadcrumbs.Last().Name == "Topology Graph", "The breadcrumb is document › Effect Graph › CPU Particle › Topology Graph.");
+        var chain = graph.CreateNode(TopologyLayer.ChainKind);
+        var output = graph.CreateNode(TopologyLayer.OutputKind);
+        Require(graph.TryConnectNodes(graph.Nodes[0], chain, out _) && graph.TryConnectNodes(chain, output, out _), "Source → Chain → Output connect.");
+        graph.SetParameter(output, TopologyLayer.OutputParameter, JsonSerializer.SerializeToElement("Beads"));
+        Require(graph.TopologyNames().Contains("Beads"), "Ribbon Draw ◆ lists the particle's topology.");
+        graph.NavigateToGraph(1);
+        Require(graph.IsCpuParticleOverview && graph.Nodes.Count == stages && graph.ParticleTopologyNames(cpu.Id).SequenceEqual(["Beads"]),
+            "The CPU particle canvas hides the container and its Flow card lists ◆ Beads.");
+        var snapshot = graph.CreateSnapshot();
+        GraphValidator.ValidateDocument(snapshot);
+        using var stream = new MemoryStream();
+        new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
+        stream.Position = 0;
+        Require(GraphSnapshot.ContentEquals(ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph, snapshot),
+            "Save and load keep a particle's Topology Graph.");
+        while (history.CanUndo) history.Undo();
+        Require(graph.CreateSnapshot().Nodes.Count == 0, "Undo walks back to an empty document.");
     }
 
     private static void VerifyDraftMigration()

@@ -17,6 +17,12 @@ public static class GraphLayers
     public static readonly Guid TopologyLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c02");
     public static readonly GraphNodeKind FieldKind = new(FieldLayerKind);
     public static readonly GraphNodeKind TopologyKind = new(TopologyLayerKind);
+    // A particle's own Topology Graph: a hidden container directly inside a CPU / GPU
+    // particle's child graph. Its Sources mean "this particle"; compilation moves its
+    // nodes into the root topology (TopologyLayer.HoistParticleTopologies).
+    public const string ParticleTopologyLayerKind = "ParticleTopologyLayer";
+    public static readonly GraphNodeKind ParticleTopologyKind = new(ParticleTopologyLayerKind);
+    public static readonly Guid ParticleTopologyLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c03");
     public static readonly IReadOnlyList<string> EffectOnly = Array.AsReadOnly(["effect"]);
     public static readonly IReadOnlyList<string> All = Array.AsReadOnly(["effect", "field", "topology"]);
 
@@ -29,9 +35,15 @@ public static class GraphLayers
     public const int ProjectFormatVersion = 30;
 
     public static bool IsLayer(GraphNodeKind kind) => kind == FieldKind || kind == TopologyKind;
+    // Containers no canvas shows: the root layers and particle Topology Graphs.
+    public static bool IsHidden(GraphNodeKind kind) => IsLayer(kind) || kind == ParticleTopologyKind;
+    public static bool IsParticle(GraphNodeKind kind) => kind.Value is "CpuParticle" or "GpuParticle";
+
+    public static GraphNodeSnapshot? ParticleTopology(GraphNodeSnapshot particle) =>
+        particle.ChildGraph?.Nodes.FirstOrDefault(node => node.Kind == ParticleTopologyKind);
 
     // Node tags anywhere also need the layered format (older editors reject the parameter type).
-    public static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node => IsLayer(node.Kind) ||
+    public static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node => IsHidden(node.Kind) ||
         node.Parameters?.Any(parameter => parameter.Type == TagsParameterType) == true ||
         node.ChildGraph is { } child && Contains(child));
 
@@ -64,9 +76,30 @@ public static class GraphLayers
     // Which layer a graph path (from the document root) is in.
     public static GraphLayer LayerOf(GraphSnapshot root, IReadOnlyList<Guid> path)
     {
-        if (path.Count == 0) return GraphLayer.Effect;
-        var first = root.Nodes.FirstOrDefault(node => node.Id == path[0]);
-        return first?.Kind == FieldKind ? GraphLayer.Field : first?.Kind == TopologyKind ? GraphLayer.Topology : GraphLayer.Effect;
+        var graph = root;
+        foreach (var id in path)
+        {
+            var node = graph?.Nodes.FirstOrDefault(item => item.Id == id);
+            if (node is null) return GraphLayer.Effect;
+            if (node.Kind == FieldKind) return GraphLayer.Field;
+            if (node.Kind == TopologyKind || node.Kind == ParticleTopologyKind) return GraphLayer.Topology;
+            graph = node.ChildGraph;
+        }
+        return GraphLayer.Effect;
+    }
+
+    // Whether a graph path ends inside a particle's Topology Graph.
+    public static bool IsParticleTopologyPath(GraphSnapshot root, IReadOnlyList<Guid> path)
+    {
+        var graph = root;
+        foreach (var id in path)
+        {
+            var node = graph?.Nodes.FirstOrDefault(item => item.Id == id);
+            if (node is null) return false;
+            if (node.Kind == ParticleTopologyKind) return true;
+            graph = node.ChildGraph;
+        }
+        return false;
     }
 
     public static GraphNodeSnapshot? Find(GraphSnapshot root, GraphLayer layer) =>
@@ -93,10 +126,36 @@ public static class GraphLayers
         root.Nodes.Any(node => IsLayer(node.Kind)) ? root with { Nodes = root.Nodes.Where(node => !IsLayer(node.Kind)).ToArray() } : root;
 
     // Re-attaches the containers of previousRoot to an Effect root rebuilt from the canvas.
-    public static GraphSnapshot KeepLayers(GraphSnapshot effectRoot, GraphSnapshot previousRoot)
+    public static GraphSnapshot KeepLayers(GraphSnapshot effectRoot, GraphSnapshot previousRoot) => KeepHidden(effectRoot, previousRoot);
+
+    // A scope as a canvas shows it: hidden containers removed.
+    public static GraphSnapshot StripHidden(GraphSnapshot scope) =>
+        scope.Nodes.Any(node => IsHidden(node.Kind)) ? scope with { Nodes = scope.Nodes.Where(node => !IsHidden(node.Kind)).ToArray() } : scope;
+
+    // Re-attaches the hidden containers of previousScope to a scope rebuilt from the canvas.
+    public static GraphSnapshot KeepHidden(GraphSnapshot scope, GraphSnapshot? previousScope)
     {
-        var missing = Containers(previousRoot).Where(layer => effectRoot.Nodes.All(node => node.Id != layer.Id)).ToArray();
-        return missing.Length == 0 ? effectRoot : effectRoot with { Nodes = [.. effectRoot.Nodes, .. missing] };
+        if (previousScope is null) return scope;
+        var missing = previousScope.Nodes.Where(hidden => IsHidden(hidden.Kind) && scope.Nodes.All(node => node.Id != hidden.Id)).ToArray();
+        return missing.Length == 0 ? scope : scope with { Nodes = [.. scope.Nodes, .. missing] };
+    }
+
+    // Adds a particle's Topology Graph (with its Source: this particle) when it has none yet.
+    public static GraphNodeSnapshot EnsureParticleTopology(GraphNodeSnapshot particle, out GraphNodeSnapshot container)
+    {
+        if (!IsParticle(particle.Kind)) throw new InvalidOperationException("Only CPU and GPU particles have a Topology Graph.");
+        if (ParticleTopology(particle) is { } existing)
+        {
+            container = existing;
+            return particle;
+        }
+        var definition = GraphNodeDefinition.Find(ParticleTopologyKind)!;
+        var source = GraphNodeDefinition.Find(TopologyLayer.SourceKind)!;
+        var sourceNode = new GraphNodeSnapshot(Guid.NewGuid(), source.Kind, source.Name, 0, 0, source.PortType, source.PortCategory);
+        container = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType,
+            definition.PortCategory, ChildGraph: new GraphSnapshot([sourceNode], []));
+        var child = particle.ChildGraph ?? new GraphSnapshot([], []);
+        return particle with { ChildGraph = child with { Nodes = [.. child.Nodes, container] } };
     }
 
     public static IReadOnlyList<string> ReadTags(GraphNodeSnapshot? node) =>
@@ -133,18 +192,28 @@ public static class GraphLayers
             if (layer != GraphLayer.Effect)
             {
                 if (node.ChildGraph is null) throw new InvalidDataException($"The {Name(layer)} graph container has no graph.");
-                CheckScope(node.ChildGraph, layer);
+                CheckScope(node.ChildGraph, layer, node);
             }
             else CheckNode(node, GraphLayer.Effect);
         }
-        foreach (var node in root.Nodes) if (node.ChildGraph is { } child && !IsLayer(node.Kind)) CheckScope(child, GraphLayer.Effect);
+        foreach (var node in root.Nodes) if (node.ChildGraph is { } child && !IsLayer(node.Kind)) CheckScope(child, GraphLayer.Effect, node);
 
-        static void CheckScope(GraphSnapshot scope, GraphLayer layer)
+        static void CheckScope(GraphSnapshot scope, GraphLayer layer, GraphNodeSnapshot? owner)
         {
             foreach (var node in scope.Nodes)
             {
+                if (node.Kind == ParticleTopologyKind)
+                {
+                    if (layer != GraphLayer.Effect || owner is null || !IsParticle(owner.Kind))
+                        throw new InvalidDataException("A particle's Topology Graph belongs directly inside a CPU or GPU particle.");
+                    if (scope.Nodes.Count(item => item.Kind == ParticleTopologyKind) > 1)
+                        throw new InvalidDataException("A particle has at most one Topology Graph.");
+                    if (node.ChildGraph is null) throw new InvalidDataException("A particle's Topology Graph container has no graph.");
+                    CheckScope(node.ChildGraph, GraphLayer.Topology, node);
+                    continue;
+                }
                 CheckNode(node, layer);
-                if (node.ChildGraph is { } child) CheckScope(child, layer);
+                if (node.ChildGraph is { } child) CheckScope(child, layer, node);
             }
         }
 
@@ -153,6 +222,8 @@ public static class GraphLayers
             if (IsLayer(node.Kind) && layer != GraphLayer.Effect)
                 throw new InvalidDataException("Field and Topology graphs belong directly in the document root.");
             if (IsLayer(node.Kind)) return;
+            if (node.Kind == ParticleTopologyKind)
+                throw new InvalidDataException("A particle's Topology Graph belongs directly inside a CPU or GPU particle.");
             if (GraphNodeDefinition.Find(node.Kind) is { } definition && !Allows(definition, layer))
                 throw new InvalidDataException($"'{definition.Name}' cannot be placed in the {Name(layer)} graph.");
         }

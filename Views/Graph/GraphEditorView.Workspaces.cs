@@ -13,7 +13,6 @@ public partial class GraphEditorView
     private Guid? _specializedNodeId;
     private GpuWorkspaceView? _gpuWorkspace;
     private ProceduralWorkspaceView? _proceduralWorkspace;
-    private TopologyDagWorkspaceView? _topologyWorkspace;
 
     private void ObserveSpecializedWorkspaces(bool subscribe)
     {
@@ -106,36 +105,15 @@ public partial class GraphEditorView
         document.ActivateEditingWorkspace();
     }
 
+    // A particle's Topology Graph: an ordinary graph level inside the particle (hidden container).
     internal void OpenTopologyWorkspace(object? sender, Guid nodeId)
     {
         if (sender is not GraphWorkspaceViewModel source || _specializedDocument is not { } document ||
             !ReferenceEquals(source.Document, document)) return;
+        var path = source.GraphPath.ToArray();
         CloseSpecializedWorkspace();
-        var targetPath = source.GraphPath.Concat([nodeId]).ToArray();
-        if (!document.CurrentGraphPath.SequenceEqual(targetPath))
-        {
-            document.NavigateToNode(source.GraphPath, nodeId, frameSelection: false);
-            if (document.Nodes.FirstOrDefault(node => node.Id == nodeId) is not { } container)
-            {
-                return;
-            }
-            if (!LiberaFx.Services.Gpu.GpuParticleEditorService.IsGpu(container.Definition.Kind) &&
-                !document.EnterGraph(container))
-            {
-                return;
-            }
-        }
-        var ownerGraph = document.WorkspaceAtPath(source.GraphPath);
-        _specializedNodeId = nodeId;
+        document.RunAuthoringAction(() => document.EnterParticleTopology(path, nodeId));
         document.ActivateEditingWorkspace();
-        _topologyWorkspace ??= new TopologyDagWorkspaceView();
-        _topologyWorkspace.PropertyChanged -= OnSpecializedVisibilityChanged;
-        _topologyWorkspace.PropertyChanged += OnSpecializedVisibilityChanged;
-        SpecializedWorkspace.Content = _topologyWorkspace;
-        SpecializedWorkspace.IsVisible = true;
-        _topologyWorkspace.IsVisible = true;
-        _topologyWorkspace.Open(ownerGraph, nodeId);
-        RefreshSpecializedBreadcrumbs(this, EventArgs.Empty);
     }
 
     private void OnSpecializedVisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -143,13 +121,6 @@ public partial class GraphEditorView
         if (e.Property == IsVisibleProperty && sender is Control { IsVisible: false } &&
             SpecializedWorkspace.IsVisible && ReferenceEquals(SpecializedWorkspace.Content, sender))
         {
-            if (ReferenceEquals(sender, _topologyWorkspace) &&
-                _specializedNodeId is { } id && _specializedDocument is not null &&
-                _specializedDocument.Nodes.FirstOrDefault(node => node.Id == id)?.IsGpuParticle == true)
-            {
-                OpenGpuWorkspace(_specializedDocument, id);
-                return;
-            }
             CloseSpecializedWorkspace();
             _specializedDocument?.RecordGraphNavigation();
         }
@@ -165,16 +136,6 @@ public partial class GraphEditorView
         var node = graph.Nodes.FirstOrDefault(item => item.Id == id);
         if (node is null)
         {
-            if (graph.CurrentGraphPath.Count > 0 && graph.CurrentGraphPath[^1] == id)
-            {
-                var owner = graph.WorkspaceAtPath(graph.CurrentGraphPath.Take(graph.CurrentGraphPath.Count - 1).ToArray());
-                if (owner.Nodes.FirstOrDefault(item => item.Id == id) is { } container &&
-                    LiberaFx.Models.Graph.ParticleTopology.IsContainer(container.Definition.Kind))
-                {
-                    OpenTopologyWorkspace(owner, id);
-                    return;
-                }
-            }
             CloseSpecializedWorkspace();
             return;
         }
@@ -191,10 +152,6 @@ public partial class GraphEditorView
         {
             OpenProceduralWorkspace(graph, id);
         }
-        else if (LiberaFx.Models.Graph.ParticleTopology.IsContainer(node.Definition.Kind))
-        {
-            OpenTopologyWorkspace(graph, id);
-        }
     }
 
     private void CloseSpecializedWorkspace()
@@ -206,7 +163,6 @@ public partial class GraphEditorView
         if (_gpuWorkspace?.Workspace is { } gpu) gpu.Refreshed -= RefreshSpecializedBreadcrumbs;
         _gpuWorkspace?.CloseWorkspace();
         _proceduralWorkspace?.CloseWorkspace();
-        _topologyWorkspace?.CloseWorkspace();
     }
 
     private void RefreshSpecializedBreadcrumbs(object? sender, EventArgs e)
@@ -216,9 +172,7 @@ public partial class GraphEditorView
             CloseSpecializedWorkspace();
             return;
         }
-        var insideTopologyContainer = _specializedDocument.CurrentGraphPath.Count > 0 &&
-            _specializedDocument.CurrentGraphPath[^1] == id;
-        if (!insideTopologyContainer && _specializedDocument.Nodes.FirstOrDefault(node => node.Id == id) is null)
+        if (_specializedDocument.Nodes.FirstOrDefault(node => node.Id == id) is null)
         {
             CloseSpecializedWorkspace();
             return;
@@ -226,7 +180,6 @@ public partial class GraphEditorView
         _specializedDocument.RecordSpecializedNavigation(id,
             ReferenceEquals(SpecializedWorkspace.Content, _gpuWorkspace)
                 ? _gpuWorkspace?.Workspace?.KernelId
-                : null,
-            isTopologyDag: ReferenceEquals(SpecializedWorkspace.Content, _topologyWorkspace));
+                : null);
     }
 }

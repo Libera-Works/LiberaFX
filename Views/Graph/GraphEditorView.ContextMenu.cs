@@ -160,18 +160,18 @@ public partial class GraphEditorView : UserControl
         }
         if (breadcrumb.IsSpecialized)
         {
-            if (ReferenceEquals(SpecializedWorkspace.Content, _topologyWorkspace) &&
-                _specializedNodeId is { } specializedId &&
-                breadcrumb.Depth == graph.CurrentGraphPath.Count + 1 &&
-                graph.Nodes.FirstOrDefault(node => node.Id == specializedId)?.IsGpuParticle == true)
-            {
-                OpenGpuWorkspace(graph, specializedId);
-                return;
-            }
             _gpuWorkspace?.Workspace?.Back();
             return;
         }
         CloseSpecializedWorkspace();
+        // A GPU particle on the path (e.g. above its Topology Graph) opens its Flow, not its raw child graph.
+        if (breadcrumb.GpuNode is { } gpuNode)
+        {
+            graph.NavigateToGraph(breadcrumb.Depth - 1);
+            graph.RecordGraphNavigation();
+            OpenGpuWorkspace(graph, gpuNode);
+            return;
+        }
         if (breadcrumb.IsOverview) graph.ShowRootOverview();
         else if (breadcrumb.IsLayer && breadcrumb.Depth == 0) graph.EnterLayer(Models.Graph.GraphLayer.Effect);
         else

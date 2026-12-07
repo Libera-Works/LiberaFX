@@ -10,9 +10,9 @@ namespace LiberaFx.Views.Graph;
 
 public sealed record CpuParticleFlowStage(GraphNodeViewModel? Node, string Title,
     string Detail, string ButtonText, bool HasPredecessor, bool IsSelected,
-    bool IsDraw = false, bool CanRemove = false, string RemoveText = "")
+    bool IsDraw = false, bool CanRemove = false, string RemoveText = "", bool IsTopology = false)
 {
-    public bool CanActivate => Node is not null;
+    public bool CanActivate => Node is not null || IsTopology;
 }
 
 public partial class CpuParticleFlowView : UserControl
@@ -103,6 +103,12 @@ public partial class CpuParticleFlowView : UserControl
             Stage(graph.Nodes.FirstOrDefault(item => CpuParticleSchema.Name(item.Definition.Kind) == "CpuParticleUpdate"),
                 $"3. {text.Get("Cpu.Flow.Update")}", text.Get("Cpu.Flow.UpdateDetail"), text.Get("Cpu.Flow.OpenStage"), true)
         };
+        // 4. Topology: the particle's own Topology Graph (Trail / Chain / Radial from this particle).
+        var particlePath = graph.CurrentGraphPath;
+        var topologyNames = particlePath.Count > 0 ? graph.ParticleTopologyNames(particlePath[^1]) : [];
+        items.Add(new(null, $"4. {text.Get("Particle.Topology.Title")}",
+            topologyNames.Count == 0 ? text.Get("Particle.Topology.Empty") : text.Get("Particle.Topology.Names", string.Join(", ", topologyNames.Select(name => "◆ " + name))),
+            text.Get("Layers.EditGraph"), true, false, IsTopology: true));
         var draws = graph.Nodes.Where(item => CpuParticleSchema.IsRenderer(item.Definition.Kind)).ToArray();
         for (var i = 0; i < draws.Length; i++)
         {
@@ -110,7 +116,7 @@ public partial class CpuParticleFlowView : UserControl
             var detail = string.IsNullOrEmpty(draw.CpuSpriteDrawSummary)
                 ? text.Get("Cpu.Flow.DrawDetail")
                 : $"{draw.CpuSpriteDrawSummary} — {text.Get("Cpu.Flow.DrawDetail")}";
-            items.Add(new(draw, $"{4 + i}. {draw.Name}", detail, text.Get("Cpu.RenderGraph.Open"), true,
+            items.Add(new(draw, $"{5 + i}. {draw.Name}", detail, text.Get("Cpu.RenderGraph.Open"), true,
                 ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
                 CanRemove: !graph.IsReadOnly && draws.Length > 1, RemoveText: text.Get("Cpu.Flow.RemoveRenderer")));
         }
@@ -153,6 +159,14 @@ public partial class CpuParticleFlowView : UserControl
 
     private void OnStageClick(object? sender, RoutedEventArgs e)
     {
+        if (_graph is { } owner && sender is Button { Tag: CpuParticleFlowStage { IsTopology: true } } &&
+            owner.CurrentGraphPath is { Count: > 0 } path)
+        {
+            var parent = path.Take(path.Count - 1).ToArray();
+            owner.RunAuthoringAction(() => owner.Document.EnterParticleTopology(parent, path[^1]));
+            owner.Document.ActivateEditingWorkspace();
+            return;
+        }
         if (_graph is not { } graph ||
             sender is not Button { Tag: CpuParticleFlowStage { Node: { } node } } ||
             !graph.Nodes.Contains(node))

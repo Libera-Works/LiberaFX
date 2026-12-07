@@ -277,6 +277,7 @@
         </ScrollViewer>
         <viewsGraph:GraphInteractionOverlay x:Name="InteractionOverlay" Grid.Row="1" />
         <viewsGraph:CpuParticleFlowView Grid.Row="1" IsVisible="{Binding IsCpuParticleOverview}" />
+        <viewsGraph:LayerFlowView x:Name="LayerFlow" Grid.Row="1" IsVisible="{Binding IsLayerFlow}" />
         <viewsGraph:EffectOverviewView x:Name="RootOverview" Grid.Row="1" Grid.RowSpan="2" IsVisible="{Binding IsRootOverview}" />
         <ContentControl x:Name="SpecializedWorkspace" Grid.Row="1" Grid.RowSpan="2" IsVisible="False"
                         Background="{DynamicResource EffectWindowBackgroundBrush}" />

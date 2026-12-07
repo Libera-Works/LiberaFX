@@ -68,7 +68,7 @@ internal static class CpuParticleFlowTests
             Require(flow.IsEffectivelyVisible && !editor.FindControl<ScrollViewer>("GraphScrollViewer")!.IsVisible,
                 "The CPU overview must display Flow cards instead of structural graph nodes.");
             var originalIds = graph.Nodes.Select(node => node.Id).Order().ToArray();
-            Require(Buttons().Length == 4, "CPU Flow must show Emission, Spawn, Update and Draw.");
+            Require(Buttons().Length == 5, "CPU Flow must show Emission, Spawn, Update, Topology and Draw.");
             var beforeNavigation = graph.CreateSnapshot();
             Open("ParticleEmission");
             Require(!graph.IsCpuParticleOverview && graph.CurrentGraphPath.Count == 2,
@@ -210,7 +210,7 @@ internal static class CpuParticleFlowTests
             editor = new GraphEditorView { DataContext = inline };
             window.Content = editor;
             Pump();
-            Require(inline.IsCpuParticleOverview && Buttons().Length == 4,
+            Require(inline.IsCpuParticleOverview && Buttons().Length == 5,
                 "Inline CPU systems must expose the same Flow projection.");
             Open("CpuParticleSpawn");
             Require(inline.CurrentGraphPath.Count == 2 && !inline.IsCpuParticleOverview,
@@ -223,7 +223,7 @@ internal static class CpuParticleFlowTests
                 "A removed inline system must not retain actionable stale Flow cards.");
             Require(history.Undo(), "Removing an inline CPU system must remain undoable.");
             Pump();
-            Require(!inline.IsReadOnly && inline.IsCpuParticleOverview && Buttons().Length == 4,
+            Require(!inline.IsReadOnly && inline.IsCpuParticleOverview && Buttons().Length == 5,
                 "Undo must reconnect the inline Flow to the restored stage identities.");
         }
         finally

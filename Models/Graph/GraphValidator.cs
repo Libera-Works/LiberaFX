@@ -77,7 +77,7 @@ public static class GraphValidator
                 node.PortType != definition.PortType || node.PortCategory != definition.PortCategory ||
                 (node.Kind == GraphNodeKind.FloatFCurve) != (node.Curve is not null) ||
                 ((node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup ||
-                 CpuParticleSchema.HasChild(node.Kind) || GraphLayers.IsLayer(node.Kind)) != (node.ChildGraph is not null) &&
+                 CpuParticleSchema.HasChild(node.Kind) || GraphLayers.IsHidden(node.Kind)) != (node.ChildGraph is not null) &&
                     !(GpuParticleEditorService.IsGpu(node.Kind) && node.ChildGraph is not null)) ||
                 (node.GroupAsset is not null &&
                  (node.Kind != GraphNodeKind.GraphGroup && node.Kind != GraphNodeKind.SpawnableGroup || node.GroupAsset.Id == Guid.Empty || node.GroupAsset.Revision < 1)) ||
