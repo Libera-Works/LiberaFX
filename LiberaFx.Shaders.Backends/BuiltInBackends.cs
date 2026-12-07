@@ -156,6 +156,22 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
     private static void Raw(StringBuilder text, string symbol, string content)
     {
         if (content.Contains(")LFX\"", StringComparison.Ordinal)) throw new InvalidDataException("Shader text contains the raw-string delimiter.");
-        text.Append("inline constexpr auto ").Append(symbol).Append(" = R\"LFX(\n").Append(content).Append(")LFX\";\n");
+        // MSVC limits one string literal to 16380 bytes (C2026): emit adjacent raw literals,
+        // each ending after a newline, which the compiler concatenates into the same text.
+        const int MaximumPiece = 12000;
+        text.Append("inline constexpr auto ").Append(symbol).Append(" =\n");
+        var body = "\n" + content;
+        for (var start = 0; start < body.Length;)
+        {
+            var length = Math.Min(MaximumPiece, body.Length - start);
+            if (start + length < body.Length)
+            {
+                var cut = body.LastIndexOf('\n', start + length - 1, length);
+                if (cut > start) length = cut - start + 1;
+            }
+            text.Append("R\"LFX(").Append(body, start, length).Append(")LFX\"\n");
+            start += length;
+        }
+        text.Append(";\n");
     }
 }
