@@ -49,7 +49,8 @@ namespace LiberaFx.Unity
             ValidateGpuTextures(packageMetadata, configured.textures, nodeId, generatedIds);
             foreach (var reference in generated)
                 if (!packageMetadata.resources.Any(resource => resource.id == reference.resourceId &&
-                    (reference.outputId == "DyeOutput" || reference.outputId == "ColorOutput" || reference.outputId == "FieldOutput") && resource.kind == "Texture2D"))
+                    ((reference.outputId == "DyeOutput" || reference.outputId == "ColorOutput" || reference.outputId == "FieldOutput") && resource.kind == "Texture2D" ||
+                     reference.outputId == "FieldOutput" && resource.kind == "Field2D")))
                     throw new InvalidOperationException("Generated output does not match the declared texture/sampling encoding: " + reference.resourceId);
             var sizeScale = 1f;
             Material customGpuMaterial = null;

@@ -116,7 +116,7 @@ A **field** is spatial data with a meaning and a unit, such as fluid velocity or
 
 Velocity is a Vector3 in the particle simulation space: the solver's in-plane velocity is mapped along the producer plane. Density and temperature are scalars. The editor checks that each field agrees with its provider output (meaning, unit and value type), renames Sample Field nodes when a field is renamed, and refuses to remove a field that a kernel still reads. Fields support Undo/Redo, project save/load and copy/paste with their provider.
 
-Fields currently run on Unreal. Unity and Godot reject programs that sample fields with an explicit message instead of falling back. Flow Map resources remain for static signed-normalized textures with world bounds.
+Fields run on Unreal, Unity and Godot with the same contract checks and plane mapping. Fluid 3D volume fields run on Unreal only; Unity and Godot reject them with an explicit message. Flow Map resources remain for static signed-normalized textures with world bounds.
 
 Use the density result with random candidate positions, comparisons and existing math to author spawn masks or probabilities. This is explicit GPU sampling, not automatic density-weighted emission. Providers execute before consumers in the same frame; nothing is read back to the CPU. Parent/child sharing and same-frame cycles are unsupported. A connected Draw Matrix is a world-space override; field sampling requires invertible producer and consumer transforms.
 

@@ -657,8 +657,11 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     auto* root = Object::cast_to<Node3D>(ObjectDB::get_instance(impl_->rootId));
     for (auto& emitter : impl_->emitters)
     {
-        const auto presented = publishParticles(emitter, host, error);
+        auto consumer = Transform3D{};
+        const auto presented = publishParticles(emitter, host, error, &consumer);
         if (presented != Result::Ok) return presented;
+        const auto mapped = updateFieldMappings(emitter, impl_->fluids.get(), root, consumer, error);
+        if (mapped != Result::Ok) return mapped;
         const auto viewed = updateRenderView(emitter, host, root, elapsed, error);
         if (viewed != Result::Ok) return viewed;
         // W6-1/W8: the World Fields this scope reads, as of this frame's native advance.

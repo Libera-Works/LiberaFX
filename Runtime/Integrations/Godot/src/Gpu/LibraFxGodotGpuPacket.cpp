@@ -1,6 +1,7 @@
 // Validation of LGPK simulation packets and the sprite Render Graph packet.
 #include "LibraFxGodotGpuManifestDetail.h"
 #include "LibraFxGodotCoordinates.h"
+#include "liberafx/LbField.h"
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/classes/marshalls.hpp>
@@ -15,7 +16,7 @@ using namespace godot;
 using liberafx::gpu::Fluid2DSettings;
 
 auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t customStride,
-    std::array<bool, maxFlowResources>& flowUsed, String& error) -> Result
+    std::array<bool, maxFlowResources>& flowUsed, std::array<bool, maxFlowResources>& fieldUsed, String& error) -> Result
 {
     const auto& packet = kernel.packet;
     const auto* bytes = packet.ptr();
@@ -66,11 +67,7 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
         const auto invalid = [&](const String& detail, Result code = Result::InvalidBinary) {
             return fail(error, "LGPK instruction " + String::num_uint64(i) + ": " + detail, code);
         };
-        if (op == 52 || op == 53) {
-            return fail(error, "Fields (Sample Field / Field Inside) run on the Unreal GPU backend first; Godot does not support them yet",
-                Result::UnsupportedBinary);
-        }
-        if ((op > 43 && op != 54) || type > 6) {
+        if ((op > 43 && op != 52 && op != 53 && op != 54) || type > 6) {
             return invalid("unsupported opcode " + String::num_uint64(op) +
                 " or type " + String::num_uint64(type), Result::UnsupportedBinary);
         }
@@ -88,7 +85,7 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
             arity = 3;
         } else if (op >= 38 && op <= 40) {
             arity = 4;
-        } else if (op == 54) {
+        } else if (op == 54 || op == 52 || op == 53) {
             arity = 1;
         } else if (op >= 7) {
             arity = 1;
@@ -171,6 +168,13 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
             }
         } else if (op == 42 || op == 43) {
             valid = aux == 0 && type == 3 && argType(0) == 0 && argType(1) == 0;
+        } else if (op == 52 || op == 53) {
+            // Sample Field / Field Inside (#82): a Float3 simulation-space position into a Field2D slot.
+            // Integer0 = channel | outOfBounds << 4 | nearest << 8 (Fluid 3D volumes are Unreal only).
+            const auto encoding = word(instruction + 48);
+            valid = aux < fieldUsed.size() && argType(0) == 5 && (op == 53 ? type == 3 : isFloat(type)) &&
+                (encoding & ~0x1ffu) == 0 && (encoding & 15u) != 1u && (encoding & 15u) <= 3u && ((encoding >> 4) & 15u) <= 2u;
+            if (valid) fieldUsed[aux] = true;
         } else if (op == 54) {
             // World Field (W6-1): a Float3 effect-space position; aux = Field index, Integer0 = output selector.
             const auto selector = word(instruction + 48);
@@ -211,6 +215,9 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
                 }
             } else if (op == 54) {
                 if (floatBits || (j > 0 && integerBits)) return invalid("nonzero inactive immediate fields");
+            } else if (op == 52 || op == 53) {
+                // The default value (outside the field) and the encoding, checked above.
+                if ((floatBits & 0x7f800000u) == 0x7f800000u || (j > 0 && integerBits)) return invalid("invalid field default value");
             } else if (floatBits || (integerBits && !((op == 0 && !isFloat(type) && j == 0) || (op == 41 && j == 0 && integerBits <= 2)))) {
                 return invalid("nonzero inactive immediate fields");
             }
@@ -309,6 +316,51 @@ auto readRenderGraph(const Dictionary& renderer, EmitterConfig& emitter, String&
     {
         return fail(error, "A GPU sprite Render Graph must declare position, right, up, size and color");
     }
+    return Result::Ok;
+}
+
+auto readFieldContract(const Dictionary& resource, std::uint32_t& encoding, std::uint32_t& components, String& error) -> Result
+{
+    auto field = Dictionary{};
+    auto provider = Dictionary{};
+    if (!object(resource.get("field", Variant{}), field) || !object(field.get("provider", Variant{}), provider) ||
+        text(field, "semantic").is_empty() || text(field, "valueType").is_empty() || text(field, "unit").is_empty() ||
+        text(field, "backend").is_empty() || text(provider, "outputId").is_empty())
+        return fail(error, "Field2D resources require a field contract with a provider");
+    const auto index = [](const String& value, std::initializer_list<const char*> names, bool optional) {
+        if (optional && value.is_empty()) return 0;
+        auto position = 0;
+        for (const auto* name : names) {
+            if (value == name) return position;
+            ++position;
+        }
+        return -1;
+    };
+    const auto semantic = index(text(field, "semantic"),
+        {"Custom", "Velocity", "Density", "Temperature", "Distance", "Direction", "Tangent", "Influence"}, false);
+    const auto type = index(text(field, "valueType"), {"Scalar", "Vector2", "Vector3", "Vector4"}, false);
+    const auto unit = index(text(field, "unit"), {"None", "Normalized", "Metres", "MetresPerSecond", "Kelvin"}, false);
+    const auto sampling = index(text(field, "sampling"), {"Linear", "Nearest"}, true);
+    const auto policy = index(text(field, "outOfBounds"), {"Clamp", "Zero", "Default"}, true);
+    const auto output = text(provider, "outputId");
+    const auto channel = output == "Velocity" ? 0 : output == "Density" ? 2 : output == "Temperature" ? 3 : -1;
+    if (output.begins_with("Volume"))
+        return fail(error, "Fluid 3D volume fields run on the Unreal GPU backend only", Result::UnsupportedBinary);
+    if (semantic < 0 || type < 0 || unit < 0 || sampling < 0 || policy < 0 || channel < 0)
+        return fail(error, "Unknown field semantic, type, unit, policy or provider output");
+    const auto time = text(field, "time");
+    if (text(field, "backend") != "Gpu" || (!time.is_empty() && time != "CurrentFrame"))
+        return fail(error, "GPU particles read current-frame GPU fields only; previous-frame and CPU fields are not supported here");
+    auto descriptor = liberafx::field::Descriptor{};
+    descriptor.semantic = static_cast<liberafx::field::Semantic>(semantic);
+    descriptor.valueType = static_cast<liberafx::field::ValueType>(type + 1);
+    descriptor.unit = static_cast<liberafx::field::Unit>(unit);
+    descriptor.sampling = static_cast<liberafx::field::Sampling>(sampling);
+    descriptor.outOfBounds = static_cast<liberafx::field::OutOfBounds>(policy);
+    components = static_cast<std::uint32_t>(liberafx::field::components(descriptor.valueType));
+    if (!liberafx::field::validDescriptor(descriptor) || (channel == 0 ? components != 2 && components != 3 : components != 1))
+        return fail(error, "Field contract and provider output disagree");
+    encoding = static_cast<std::uint32_t>(channel) | static_cast<std::uint32_t>(policy) << 4 | static_cast<std::uint32_t>(sampling) << 8;
     return Result::Ok;
 }
 

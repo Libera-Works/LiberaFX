@@ -87,6 +87,12 @@ struct EmitterConfig {
     NodeId nodeId{}; // The GPU program's node.
     // World Field source through GPU readback (#82 W8-5); no tags: not a source.
     GpuFieldSourceConfig fieldSource;
+    // Field2D slots (#82, Sample Field / Field Inside): each samples its producer's FieldOutput on the
+    // producer plane. The texture is resolved per scope; the mapping rows are refreshed every frame.
+    std::array<bool, maxFlowResources> fieldSlots{};
+    std::array<NodeId, maxFlowResources> fieldProducers{};
+    std::array<std::uint32_t, maxFlowResources> fieldEncodings{}, fieldComponents{};
+    std::array<godot::Ref<godot::Texture2DRD>, maxFlowResources> fieldTextures;
 };
 
 struct KernelResources {

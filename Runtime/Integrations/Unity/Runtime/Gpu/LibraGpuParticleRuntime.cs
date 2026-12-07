@@ -10,6 +10,7 @@ namespace LiberaFx.Unity
     internal interface ILibraGpuFieldSource
     {
         void GetMapping(Matrix4x4 consumerToWorld, out Vector4 uvU, out Vector4 uvV, out Vector4 velocityU, out Vector4 velocityV);
+        void GetGridSize(out int width, out int height);
     }
     [Serializable] public sealed class LibraGpuTextureBinding
     {
@@ -157,6 +158,8 @@ namespace LiberaFx.Unity
                 throw new ArgumentException("GPU texture bindings do not exactly match the program resources.");
             if (metadata.resources.Any(r => r.kind == "FlowMap2D" && map[r.id] == null))
                 throw new ArgumentException("Flow Maps are static textures; sample a generated fluid through a Field instead.");
+            if (metadata.resources.Any(r => r.kind == "Field2D" && map[r.id] != null && map[r.id].generatedSource == null))
+                throw new ArgumentException("Field2D slots read a generated producer output.");
             return metadata.resources.Select(r => map[r.id]?.texture).ToArray();
         }
 
@@ -248,6 +251,9 @@ namespace LiberaFx.Unity
             renderInstructions = nextRenderInstructions; renderRegisters = nextRenderRegisters; renderOutputs = nextOutputs;
             volumeStandIn = nextVolume; worldFieldStandIn = nextWorld; mappingStandIn = nextMappings; traceStandIn = nextTrace; operationsStandIn = nextOperations;
             billboardTexture = slotTextures[Array.FindIndex(metadata.resources, r => r.id == next.TextureResourceId)];
+            fieldSources = metadata.resources.Select(r => r.kind == "Field2D"
+                ? bindings.FirstOrDefault(b => b != null && b.resourceId == r.id)?.generatedSource : null).ToArray();
+            if (fieldSources.All(source => source == null)) fieldSources = null;
             billboardTextureFlags = flags;
             // Bindings that never change for this program; per-generation buffers bind at dispatch.
             simulate.SetBuffer(simulateKernel, RegistersId, registers);
@@ -257,7 +263,8 @@ namespace LiberaFx.Unity
             simulate.SetInt(WorldFieldWordsId, 0);
             for (var slot = 0; slot < FlowMapIds.Length; ++slot)
             {
-                var texture = slot < metadata.resources.Length && metadata.resources[slot].kind == "FlowMap2D" ? slotTextures[slot] : null;
+                var kind = slot < metadata.resources.Length ? metadata.resources[slot].kind : null;
+                var texture = kind == "FlowMap2D" || kind == "Field2D" ? slotTextures[slot] : null;
                 simulate.SetTexture(simulateKernel, FlowMapIds[slot], texture ? texture : Texture2D.blackTexture);
             }
             if (next.HasRenderGraph)
@@ -594,6 +601,7 @@ namespace LiberaFx.Unity
             state.MarkSubmitted();
             simulate.SetBuffer(simulateKernel, ParticlesId, state.particles);
             simulate.SetBuffer(simulateKernel, CustomDataId, state.custom);
+            UploadFieldMappings();
             simulate.SetInt(SpawnStartId, (int)(spawnStart % (uint)program.capacity));
             simulate.SetInt(SpawnCountId, (int)spawnCount);
             if (traced)
@@ -860,6 +868,7 @@ namespace LiberaFx.Unity
             operationsStandIn?.Release(); operationsStandIn = null;
             instructions = null; registers = renderInstructions = renderRegisters = renderOutputs = null;
             volumeStandIn = worldFieldStandIn = mappingStandIn = traceStandIn = null;
+            fieldSources = null; fieldMappings = null;
             if (simulate != null) DestroyOwnedObject(simulate);
             if (render != null) DestroyOwnedObject(render);
             simulate = render = null;

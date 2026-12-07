@@ -107,7 +107,7 @@ share the same name, so use the connections and types above to identify them.
    with capacity `2048`, `100` per second and a `4`-second lifetime.
 4. Connect a compatible engine, set preview to `60` FPS and `0–600`, and play.
    The intended result is yellow particles carried by the smoke velocity and
-   glowing brighter in dense smoke. Fields currently play on Unreal.
+   glowing brighter in dense smoke. Fields play on Unreal, Unity and Godot.
    The 64 × 64 fluid's output plane is off so the particles are easier to
    see; simulation still runs. Turn **Output plane: Auto / On / Off** on in
    the fluid workspace to compare with the smoke.

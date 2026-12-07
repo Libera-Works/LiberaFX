@@ -13,7 +13,7 @@
 3. **Particle は Flow Map を介さず Field を直接読む。** GPU Particle には Sample Field（値＋領域内フラグ）、CPU Particle には CPU 側 Field のサンプルを用意する。
 4. **Fluid 専用の Flow Map 経路は廃止する**（`FlowMapCoordinates.GeneratedPlane`、`FlowMapEncoding.FloatVelocity/FloatDensity`、`VelocityOutput/DensityOutput` の Flow Map 経由サンプル）。prerelease のため移行は行わず、サンプルは作り直す。静的 Flow Map は Texture Field に置き換える。
 5. **Topology と統合する。** Ribbon などの Topology を Field の提供元にし、「Ribbon の近くを漂う粒子がそれに反応して発光する」を最初の Topology ユースケースにする（#84）。
-6. **Unreal を先行する。** Unity / Godot は Field を含むパッケージを明示的に拒否し、後で同じ意味論で対応する。
+6. **Unreal を先行する。** Unity / Godot は後から同じ意味論で対応する（Fluid 2D の Field2D は 2026-12-07 に対応済み。Fluid 3D の体積は Unreal だけ）。
 7. エンジンのビルド・起動・エンジンテストは事前にユーザーへ確認する。.NET テストは随時実行してよい。
 
 ## 2. Field の契約
@@ -57,7 +57,7 @@ Field の値は意味論で定義し、保持形式（2D テクスチャー、�
 
 - パッケージに Field 表を追加する（id、semantic、valueType、unit、domain と変換、sampling、outOfBounds、provider 参照）。
 - Unreal: GPU インタープリターの `SampleFlowMap` を `SampleField` に置き換え、Field 表から提供元テクスチャー・チャンネル・座標変換・範囲外を解決する。Fluid の実行と寿命管理は既存の仕組みを使う。
-- Unity / Godot: Field を含むパッケージを明示的に拒否する（後で対応）。
+- Unity / Godot: Unreal と同じ契約の検査と FieldMappings で Field2D を読む（W8、2026-12-07）。Fluid 3D の体積を読むパッケージは明示的に拒否する。
 
 ## 6. マイルストーン
 

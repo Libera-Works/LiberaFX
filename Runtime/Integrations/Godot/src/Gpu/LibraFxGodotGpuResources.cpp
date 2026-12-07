@@ -184,6 +184,9 @@ auto uploadFlowMaps(RenderingDevice& device, EmitterConfig& emitter, std::array<
         flowMaps[slot] = rid;
         texture.unref();
     }
+    // Field2D slots keep the producer texture resolved for this scope (borrowed, never owned).
+    for (auto slot = 0u; slot < maxFlowResources; ++slot)
+        if (emitter.fieldTextures[slot].is_valid()) flowMaps[slot] = emitter.fieldTextures[slot]->get_texture_rd_rid();
     return Result::Ok;
 }
 
@@ -576,6 +579,40 @@ auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* f
             emitter.instanceId, emitter.textureOutput != "DyeOutput" && emitter.textureOutput != "ColorOutput",
             emitter.textureOutput == "ColorOutput") : Ref<Texture2D>{};
         if (emitter.texture.is_null()) return fail(error, "Generated billboard producer is unavailable in this scope", Result::NotReady);
+    }
+    // Field2D slots (#82) borrow their producer's FieldOutput texture from this scope.
+    for (auto slot = 0u; slot < maxFlowResources; ++slot)
+    {
+        if (!emitter.fieldSlots[slot]) continue;
+        const auto texture = fluids ? fluids->outputTexture(emitter.fieldProducers[slot], emitter.containerId,
+            emitter.instanceId, true) : Ref<Texture2D>{};
+        auto* native = Object::cast_to<Texture2DRD>(texture.ptr());
+        if (!native || !native->get_texture_rd_rid().is_valid())
+            return fail(error, "The Field producer is unavailable in this scope", Result::NotReady);
+        emitter.fieldTextures[slot] = Ref<Texture2DRD>(native);
+        emitter.flowMaps[slot] = native->get_texture_rd_rid();
+    }
+    return Result::Ok;
+}
+
+auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, Node3D* root, Transform3D consumer, String& error) -> Result
+{
+    // Each Field2D slot's plane mapping (#82), as Unreal: simulation space → producer uv (rows 0-1, w = offset)
+    // and the producer's grid axes in simulation space (rows 2-3, w = grid width / height).
+    if (std::none_of(emitter.fieldSlots.begin(), emitter.fieldSlots.end(), [](bool slot) { return slot; })) return Result::Ok;
+    if (!emitter.hasMatrix) consumer = (root ? root->get_global_transform() : Transform3D{}) * consumer;
+    auto& resourceOwner = emitter.particleResources();
+    if (resourceOwner.fieldMappingData.size() < 4096) return fail(error, "GPU field mappings are not allocated", Result::NotReady);
+    for (auto slot = 0u; slot < maxFlowResources; ++slot)
+    {
+        if (!emitter.fieldSlots[slot]) continue;
+        auto mapping = std::array<Vector4, 4>{};
+        const auto mapped = fluids ? fluids->fieldMapping(emitter.fieldProducers[slot], emitter.containerId, emitter.instanceId,
+            consumer, mapping, error) : fail(error, "The Field producer is unavailable in this scope", Result::NotReady);
+        if (mapped != Result::Ok) return mapped;
+        for (auto row = 0u; row < 4; ++row)
+            for (auto lane = 0u; lane < 4; ++lane)
+                putFloat(resourceOwner.fieldMappingData.ptrw() + (slot * 16 + row * 4 + lane) * 4, static_cast<float>(mapping[row][lane]));
     }
     return Result::Ok;
 }

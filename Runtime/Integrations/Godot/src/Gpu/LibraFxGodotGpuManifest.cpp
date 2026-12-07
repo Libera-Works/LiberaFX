@@ -165,6 +165,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     if (liberafx::gpu::gpuParticleStorageBytes(emitter.capacity, emitter.customFloatStride) > liberafx::gpu::kGpuMaxWorkBytes)
         return fail(error, "GPU particle and custom attribute memory budget exceeded", Result::InsufficientWork);
     auto used = std::array<std::array<bool, maxFlowResources>, 2>{};
+    auto fieldUsed = std::array<std::array<bool, maxFlowResources>, 2>{};
     for (auto i = 0; i < 2; ++i) {
         auto packet = Dictionary{};
         if (!object(packetEntries[i], packet)) {
@@ -193,7 +194,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         if (marshalls->raw_to_base64(kernel.packet) != encoded) {
             return fail(error, "Invalid Base64 LGPK packet");
         }
-        const auto result = validatePacket(kernel, static_cast<std::uint32_t>(stage), emitter.customFloatStride, used[stage], error);
+        const auto result = validatePacket(kernel, static_cast<std::uint32_t>(stage), emitter.customFloatStride, used[stage], fieldUsed[stage], error);
         if (result != Result::Ok) {
             error = "Kernel " + id + ": " + error;
             return result;
@@ -255,8 +256,9 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     }
     for (auto i = 0u; i < maxFlowResources; ++i) {
         auto sampled = used[0][i] || used[1][i];
+        auto fieldSampled = fieldUsed[0][i] || fieldUsed[1][i];
         if (i >= resources.size()) {
-            if (sampled) {
+            if (sampled || fieldSampled) {
                 return fail(error, "FlowMap instruction references an unknown texture slot");
             }
             continue;
@@ -267,12 +269,19 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         }
         auto id = text(resource, "id");
         auto kind = text(resource, "kind");
-        if (kind == "Field2D")
-            return fail(error, "Fields (Sample Field / Field Inside) run on the Unreal GPU backend first; Godot does not support them yet");
         auto billboard = id == textureId;
+        const auto field = kind == "Field2D";
         if (!token(id) || !resourceIds.insert(textKey(id)).second ||
-            (billboard ? kind != "Texture2D" || sampled : kind != "FlowMap2D")) {
-            return fail(error, "Invalid LGPK billboard or FlowMap resource");
+            (billboard ? kind != "Texture2D" || sampled || fieldSampled : field ? sampled : kind != "FlowMap2D" || fieldSampled)) {
+            return fail(error, "Invalid LGPK billboard, FlowMap or Field resource");
+        }
+        if (field)
+        {
+            // Sample Field / Field Inside (#82): the contract fixes the packet encoding; the slot reads
+            // its producer's FieldOutput on the producer plane.
+            const auto read = readFieldContract(resource, emitter.fieldEncodings[i], emitter.fieldComponents[i], error);
+            if (read != Result::Ok) return read;
+            emitter.fieldSlots[i] = true;
         }
         auto pathValue = paths.get(id, Variant{});
         auto path = pathValue.get_type() == Variant::STRING ? pathValue.operator String() : String{};
@@ -297,7 +306,12 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
                 return fail(error, "Invalid generated GPU texture binding");
             }
             const auto output = text(reference, "outputId");
-            if (billboard)
+            if (field)
+            {
+                if (output != "FieldOutput") return fail(error, "Generated output and declared sampling format disagree");
+                emitter.fieldProducers[i] = producer;
+            }
+            else if (billboard)
             {
                 if (output != "DyeOutput" && output != "ColorOutput" && output != "FieldOutput") return fail(error, "Invalid generated billboard output");
                 emitter.generatedTexture = true; emitter.textureProducer = producer; emitter.textureOutput = output;
@@ -306,6 +320,9 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             {
                 return fail(error, "Flow Maps are static textures; sample a generated fluid through a Field instead");
             }
+        }
+        else if (field) {
+            return fail(error, "Field2D slots read a generated producer output");
         }
         else if (path.is_empty() || path.length() > 4096 || !noNul(path)) {
             return fail(error, "Missing explicit GPU texture binding for " + id);
@@ -322,12 +339,13 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             }
         }
         for (auto stage = 0u; stage < used.size(); ++stage) {
-            if (used[stage][i]) {
+            if (used[stage][i] || fieldUsed[stage][i]) {
                 actualFlowIds[stage].insert(textKey(id));
             }
         }
     }
-    if (generated.size() != (emitter.generatedTexture ? 1 : 0))
+    if (generated.size() != (emitter.generatedTexture ? 1u : 0u) +
+        static_cast<std::uint32_t>(std::count(emitter.fieldSlots.begin(), emitter.fieldSlots.end(), true)))
     {
         return fail(error, "Generated GPU texture binding is undeclared or duplicated");
     }
@@ -341,7 +359,16 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         for (auto index = 0u; index < count; ++index)
         {
             const auto* instruction = bytes + blockBytes * (index + 1);
-            if (word(instruction) != 41) continue;
+            const auto op = word(instruction);
+            if (op == 52 || op == 53)
+            {
+                const auto slot = word(instruction + 24);
+                if (slot >= maxFlowResources || !emitter.fieldSlots[slot] || word(instruction + 48) != emitter.fieldEncodings[slot] ||
+                    (op == 52 && lanes(word(instruction + 20)) != emitter.fieldComponents[slot]))
+                    return fail(error, "Field sampling packet disagrees with its field contract");
+                continue;
+            }
+            if (op != 41) continue;
             // Flow maps are signed normalized (encoding 0).
             if (word(instruction + 48) != 0)
                 return fail(error, "Field packet and resource metadata disagree");

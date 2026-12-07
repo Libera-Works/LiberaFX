@@ -150,6 +150,9 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     const EmitterResources* copySource = nullptr, bool captureExecution = false) -> Result;
 
 auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* fluids, String& error) -> Result;
+// Main thread, each frame after publishParticles: the Field2D slots' plane mappings for this frame.
+auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, godot::Node3D* root, godot::Transform3D consumer,
+    String& error) -> Result;
 
 auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Transform3D* drawTransform = nullptr) -> Result;
 

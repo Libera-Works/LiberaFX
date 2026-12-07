@@ -331,7 +331,11 @@ internal static class Fluid2DAuthoringTests
                 }], requireValid: true);
             }
             if (mode is "generated-fields" or "generated-mask")
+            {
+                // The producer plane spans 100 units (as Unreal's test sets): the consumer at (0, -30, 0) samples uv (0.5, 0.2).
+                GpuParticleEditorService.Apply(scope, fluid.Id, [new() { Action = "fluid-renderer", SizeScale = 100 }], requireValid: true);
                 CreateGeneratedFieldConsumer(scope, fluid.Id, mode == "generated-mask");
+            }
             if (mode == "mixed")
             {
                 GpuParticleEditorService.Create(scope, 420, 80);

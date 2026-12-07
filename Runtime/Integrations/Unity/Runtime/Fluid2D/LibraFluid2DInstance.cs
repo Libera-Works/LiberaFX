@@ -262,6 +262,8 @@ namespace LiberaFx.Unity
         internal byte[][] DrawRows => drawRows;
         internal ComputeBuffer FieldForDiagnostics(int index) => buffers[index];
 
+        public void GetGridSize(out int width, out int height) { width = settings.width; height = settings.height; }
+
         public void GetMapping(Matrix4x4 consumerToWorld, out Vector4 uvU, out Vector4 uvV, out Vector4 velocityU, out Vector4 velocityV)
         {
             var determinant = sourceToWorld.determinant;

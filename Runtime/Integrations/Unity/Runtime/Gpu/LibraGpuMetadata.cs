@@ -23,11 +23,62 @@ namespace LiberaFx.Unity
         public string coordinates;
         public float worldMinimumU, worldMaximumU, worldMinimumV, worldMaximumV;
     }
+    [Serializable] public sealed class LibraGpuFieldProviderMetadata
+    {
+        public string producerNodeId, outputId;
+    }
+    // A Field2D slot's contract (#82, Sample Field / Field Inside), as Unreal's ReadFieldSlot.
+    [Serializable] public sealed class LibraGpuFieldMetadata
+    {
+        public string semantic, valueType, unit, backend, sampling, outOfBounds, time;
+        public LibraGpuFieldProviderMetadata provider;
+
+        static readonly string[] Semantics = { "Custom", "Velocity", "Density", "Temperature", "Distance", "Direction", "Tangent", "Influence" };
+        static readonly string[] Types = { "Scalar", "Vector2", "Vector3", "Vector4" };
+        static readonly string[] Units = { "None", "Normalized", "Metres", "MetresPerSecond", "Kelvin" };
+
+        // The packet encoding (channel | outOfBounds << 4 | nearest << 8) and the sampled components.
+        internal void Read(out uint encoding, out uint components)
+        {
+            if (string.IsNullOrEmpty(semantic) || string.IsNullOrEmpty(valueType) || string.IsNullOrEmpty(unit) ||
+                string.IsNullOrEmpty(backend) || provider == null || string.IsNullOrEmpty(provider.outputId))
+                throw new ArgumentException("Field2D resources require a field contract with a provider.");
+            if (provider.outputId.StartsWith("Volume", StringComparison.Ordinal))
+                throw new NotSupportedException("Fluid 3D volume fields run on the Unreal GPU backend only.");
+            var semanticIndex = Array.IndexOf(Semantics, semantic);
+            var typeIndex = Array.IndexOf(Types, valueType);
+            var unitIndex = Array.IndexOf(Units, unit);
+            var samplingIndex = string.IsNullOrEmpty(sampling) ? 0 : Array.IndexOf(new[] { "Linear", "Nearest" }, sampling);
+            var policyIndex = string.IsNullOrEmpty(outOfBounds) ? 0 : Array.IndexOf(new[] { "Clamp", "Zero", "Default" }, outOfBounds);
+            var channel = provider.outputId == "Velocity" ? 0 : provider.outputId == "Density" ? 2 : provider.outputId == "Temperature" ? 3 : -1;
+            if (semanticIndex < 0 || typeIndex < 0 || unitIndex < 0 || samplingIndex < 0 || policyIndex < 0 || channel < 0)
+                throw new ArgumentException("Unknown field semantic, type, unit, policy or provider output.");
+            if (backend != "Gpu" || !string.IsNullOrEmpty(time) && time != "CurrentFrame")
+                throw new ArgumentException("GPU particles read current-frame GPU fields only; previous-frame and CPU fields are not supported here.");
+            components = (uint)typeIndex + 1;
+            // Field Core descriptor rules (LbField validDescriptor): meaning, width and unit agree.
+            var valid = semanticIndex switch
+            {
+                1 => (components == 2 || components == 3) && unitIndex == 3,
+                2 => components == 1 && (unitIndex == 1 || unitIndex == 2 || unitIndex == 0),
+                3 => components == 1 && (unitIndex == 4 || unitIndex == 1),
+                4 => components == 1 && unitIndex == 2,
+                5 or 6 => components == 3 && unitIndex == 0,
+                7 => components == 1 && unitIndex == 1,
+                _ => true
+            };
+            if (!valid || (channel == 0 ? components != 2 && components != 3 : components != 1))
+                throw new ArgumentException("Field contract and provider output disagree.");
+            encoding = (uint)channel | (uint)policyIndex << 4 | (uint)samplingIndex << 8;
+        }
+    }
     [Serializable] public sealed class LibraGpuResourceMetadata
     {
         public string id, kind;
         public int register;
         public LibraGpuFlowMapMetadata flowMap;
+        public LibraGpuFieldMetadata field;
+        [NonSerialized] internal uint fieldEncoding, fieldComponents;
     }
 
     // Core GpuExportMetadata: what every engine needs besides the register packets. The shaders are
@@ -99,12 +150,16 @@ namespace LiberaFx.Unity
             for (var i = 0; i < resources.Length; ++i)
             {
                 var r = resources[i];
-                if (r != null && r.kind == "Field2D")
-                    throw new NotSupportedException("Fields (Sample Field / Field Inside) are not supported by the Unity GPU backend yet.");
                 var billboard = r != null && r.id == flow[2].resourceId;
                 if (r == null || string.IsNullOrEmpty(r.id) || r.register != i || !resourceIds.Add(r.id) ||
-                    (billboard ? r.kind != "Texture2D" : r.kind != "FlowMap2D"))
-                    throw new ArgumentException("GPU resources must be the billboard Texture2D and FlowMap2D slots.");
+                    (billboard ? r.kind != "Texture2D" : r.kind != "FlowMap2D" && r.kind != "Field2D"))
+                    throw new ArgumentException("GPU resources must be the billboard Texture2D, FlowMap2D and Field2D slots.");
+                if (r.kind == "Field2D")
+                {
+                    if (r.field == null) throw new ArgumentException("Field2D resources require a field contract with a provider.");
+                    r.field.Read(out r.fieldEncoding, out r.fieldComponents);
+                }
+                else r.field = null;
                 if (r.kind == "FlowMap2D")
                 {
                     if (r.flowMap == null || !string.IsNullOrEmpty(r.flowMap.coordinates) && r.flowMap.coordinates != "WorldBounds" ||
@@ -296,8 +351,18 @@ namespace LiberaFx.Unity
                 var type = Word(bytes, at + 20);
                 var aux = Word(bytes, at + 24);
                 if (op == 52 || op == 53)
-                    throw new NotSupportedException("Fields (Sample Field / Field Inside) are not supported by the Unity GPU backend yet.");
-                if (op == 54)
+                {
+                    // Sample Field / Field Inside (#82): a Float3 position into a Field2D slot whose contract fixes the encoding.
+                    if (aux >= sampled.Length || metadata.resources[aux].kind != "Field2D" ||
+                        (op == 53 ? type != 3 : !IsFloat(type) || Lanes(type) != metadata.resources[aux].fieldComponents) ||
+                        Word(bytes, at + 48) != metadata.resources[aux].fieldEncoding)
+                        throw new ArgumentException("Kernel " + id + ": field sampling packet disagrees with its field contract.");
+                    for (var lane = 0; lane < 4; ++lane)
+                        if ((Word(bytes, at + 32 + lane * 4) & 0x7f800000u) == 0x7f800000u || lane > 0 && Word(bytes, at + 48 + lane * 4) != 0)
+                            throw new ArgumentException("Kernel " + id + ": invalid field default value.");
+                    sampled[aux] = true;
+                }
+                else if (op == 54)
                 {
                     // World Field (W6-1): a Float3 effect-space position; aux = Field index, Integer0 = output selector.
                     var selector = Word(bytes, at + 48);

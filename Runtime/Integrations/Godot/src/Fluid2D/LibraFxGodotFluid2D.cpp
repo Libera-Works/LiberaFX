@@ -648,8 +648,9 @@ auto PackageFluid2DRenderer::fieldMapping(const FluidNodeId& node, const FluidNo
         mapping[1] = Vector4(v.x, v.y, v.z, inverse.origin[vAxis] / height + .5);
         const auto velocityU = toConsumer.xform(source.basis.get_column(0) * state->program.sizeScale);
         const auto velocityV = toConsumer.xform(source.basis.get_column(vAxis) * state->program.sizeScale);
-        mapping[2] = Vector4(velocityU.x, velocityU.y, velocityU.z, 0);
-        mapping[3] = Vector4(velocityV.x, velocityV.y, velocityV.z, 0);
+        // w: the grid size, for nearest sampling of Field2D slots.
+        mapping[2] = Vector4(velocityU.x, velocityU.y, velocityU.z, state->program.settings.width);
+        mapping[3] = Vector4(velocityV.x, velocityV.y, velocityV.z, state->program.settings.height);
         return Result::Ok;
     }
     return error(detail, "Field producer is outside this scope", Result::InvalidArgument);
