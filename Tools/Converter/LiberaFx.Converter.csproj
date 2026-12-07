@@ -53,7 +53,7 @@
     <Compile Include="..\..\Services\Compilation\ParticleEmissionLowering.cs" Link="Services\ParticleEmissionLowering.cs" />
     <Compile Include="..\..\Models\Graph\CpuParticleSchema.cs" Link="Models\CpuParticleSchema.cs" />
     <Compile Include="..\..\Models\Graph\CpuParticleNodeCatalog.cs" Link="Models\CpuParticleNodeCatalog.cs" />
-    <Compile Include="..\..\Services\Compilation\CpuParticleCompilation.cs" Link="Services\CpuParticleCompilation.cs" />
+    <Compile Include="..\..\Services\Compilation\CpuParticleCompilation*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.cs" Link="Services\WorldFieldTable.cs" />
     <Compile Include="..\..\Services\Compilation\CpuParticleBinaryOptimizer.cs" Link="Services\CpuParticleBinaryOptimizer.cs" />
     <Compile Include="..\..\Models\Graph\GroupBoundarySchema.cs" Link="Models\GroupBoundarySchema.cs" />
