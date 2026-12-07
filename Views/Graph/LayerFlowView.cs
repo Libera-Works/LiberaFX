@@ -37,6 +37,9 @@ public sealed class LayerFlowView : UserControl
     private GraphNodeViewModel? _wireSource;
     private Path? _pendingWire;
     private bool _refreshQueued;
+    private Point? _marqueeStart;
+    private bool _marqueeAdditive;
+    private Rectangle? _marquee;
 
     public LayerFlowView()
     {
@@ -60,10 +63,14 @@ public sealed class LayerFlowView : UserControl
         Background = ThemeBrush("EffectWindowBackgroundBrush");
         Focusable = true;
 
+        // A press on empty canvas starts a box selection (Ctrl adds to the selection).
         _canvas.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(_canvas).Properties.IsLeftButtonPressed || _graph is null) return;
-            _graph.SelectNode(null);
+            _marqueeAdditive = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+            if (!_marqueeAdditive) _graph.SelectNode(null);
+            _marqueeStart = e.GetPosition(_canvas);
+            e.Pointer.Capture(_canvas);
             Focus();
         };
         _canvas.PointerMoved += OnCanvasPointerMoved;
@@ -198,7 +205,7 @@ public sealed class LayerFlowView : UserControl
             var end = new Point(to.X + CardWidth / 2, to.Y);
             var selected = graph.SelectedConnections.Contains(edge);
             var wire = WirePath(start, end, selected ? ThemeBrush("EffectSelectionBorderBrush") : ThemeBrush("EffectMutedForegroundBrush"), selected ? 3 : 2);
-            var hit = WirePath(start, end, Brushes.Transparent, 12);
+            var hit = WirePath(start, end, Brushes.Transparent, 20);
             var captured = edge;
             hit.PointerPressed += (_, e) =>
             {
@@ -301,6 +308,27 @@ public sealed class LayerFlowView : UserControl
 
     private void OnCanvasPointerMoved(object? sender, PointerEventArgs e)
     {
+        if (_marqueeStart is { } origin)
+        {
+            var rect = new Rect(origin, e.GetPosition(_canvas)).Normalize();
+            if (_marquee is null)
+            {
+                if (rect.Width < 4 && rect.Height < 4) return;
+                _marquee = new Rectangle
+                {
+                    Stroke = ThemeBrush("EffectSelectionBorderBrush"), StrokeThickness = 1,
+                    Fill = new SolidColorBrush(Color.FromArgb(40, 128, 128, 255)), IsHitTestVisible = false
+                };
+                _canvas.Children.Add(_marquee);
+            }
+            // A refresh (the selection changed on press) clears the canvas; put the box back.
+            if (_marquee.Parent is null) _canvas.Children.Add(_marquee);
+            Canvas.SetLeft(_marquee, rect.X);
+            Canvas.SetTop(_marquee, rect.Y);
+            _marquee.Width = rect.Width;
+            _marquee.Height = rect.Height;
+            return;
+        }
         if (_wireSource is null || !_positions.TryGetValue(_wireSource.Id, out var from)) return;
         if (_pendingWire is not null) _canvas.Children.Remove(_pendingWire);
         _pendingWire = WirePath(new Point(from.X + CardWidth / 2, from.Y + CardHeight), e.GetPosition(_canvas),
@@ -311,6 +339,26 @@ public sealed class LayerFlowView : UserControl
 
     private void OnCanvasPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        if (_marqueeStart is { } origin)
+        {
+            var rect = new Rect(origin, e.GetPosition(_canvas)).Normalize();
+            var dragged = _marquee is not null;
+            _marqueeStart = null;
+            if (_marquee is not null) _canvas.Children.Remove(_marquee);
+            _marquee = null;
+            e.Pointer.Capture(null);
+            if (!dragged || _graph is not { } box) return;
+            var nodes = box.Nodes.Where(node => _positions.TryGetValue(node.Id, out var at) &&
+                new Rect(at, new Size(CardWidth, CardHeight)).Intersects(rect)).ToList();
+            var edges = box.Connections.Where(edge => WireHits(edge, rect)).ToList();
+            if (_marqueeAdditive)
+            {
+                nodes = [.. box.SelectedNodes.Union(nodes)];
+                edges = [.. box.SelectedConnections.Union(edges)];
+            }
+            box.SetSelection(nodes, edges);
+            return;
+        }
         if (_wireSource is not { } source || _graph is not { } graph) return;
         var point = e.GetPosition(_canvas);
         // The card plus a margin, so a drop on the input dot (which sits above the card's top edge) connects.
@@ -324,6 +372,26 @@ public sealed class LayerFlowView : UserControl
             if (!graph.TryConnectNodes(source, target, out var error, replaceExisting: true))
                 graph.ReportStatus(error ?? LocalizationService.Shared.Get("Layers.FlowCannotConnect"));
         });
+    }
+
+    // A wire is boxed when any point along its curve is inside the box.
+    private bool WireHits(GraphConnectionViewModel edge, Rect box)
+    {
+        if (!_positions.TryGetValue(edge.Source.Id, out var from) || !_positions.TryGetValue(edge.Target.Id, out var to)) return false;
+        var start = new Point(from.X + CardWidth / 2, from.Y + CardHeight);
+        var end = new Point(to.X + CardWidth / 2, to.Y);
+        var bend = Math.Max(30, (end.Y - start.Y) / 2);
+        Point c1 = new(start.X, start.Y + bend), c2 = new(end.X, end.Y - bend);
+        for (var i = 0; i <= 24; i++)
+        {
+            var t = i / 24.0;
+            var u = 1 - t;
+            var point = new Point(
+                u * u * u * start.X + 3 * u * u * t * c1.X + 3 * u * t * t * c2.X + t * t * t * end.X,
+                u * u * u * start.Y + 3 * u * u * t * c1.Y + 3 * u * t * t * c2.Y + t * t * t * end.Y);
+            if (box.Contains(point)) return true;
+        }
+        return false;
     }
 
     private void CancelWire()

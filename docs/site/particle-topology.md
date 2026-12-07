@@ -21,7 +21,7 @@ A **topology** joins points into lines. Every CPU and GPU particle has its own *
 1. Open the particle (double-click a CPU Particle, or a GPU Particle to open its Flow).
 2. On the **Topology** card, click **Edit Graph**. The breadcrumb shows `Document › Effect Graph › CPU Particle › Topology Graph`.
 3. The graph flows from top to bottom. It starts with a **Source**, which is this particle (its Source name is not used here).
-4. Select **Source**, right-click and choose **Add Node ▸ Trail** (or another rule below). A new node is connected below the selected one, so with Trail selected, **Add Node ▸ Topology Output** gives `Source → Trail → Topology Output`. To connect by hand, drag from a node's bottom dot to another node. The same menu has **Delete** (or press Delete), **Copy** and **Paste** for the selection.
+4. Select **Source**, right-click and choose **Add Node ▸ Trail** (or another rule below). A new node is connected below the selected one, so with Trail selected, **Add Node ▸ Topology Output** gives `Source → Trail → Topology Output`. To connect by hand, drag from a node's bottom dot to another node. The same menu has **Delete** (or press Delete), **Copy** and **Paste** for the selection. Drag on empty space to box-select nodes and wires (hold Ctrl to add to the selection).
 5. Name the Topology Output, for example `Wake`. Select a node to edit its settings in the Inspector.
 6. Back in the particle's Flow, the Topology card lists ◆ Wake. Choose **+ Add Renderer → Ribbon**, select the new card and pick **◆ Wake** under **Topology** in the Inspector. See [Draw particles as a ribbon](cpu-particles.md#draw-particles-as-a-ribbon).
 
