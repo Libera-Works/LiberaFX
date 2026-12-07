@@ -5,7 +5,9 @@
 #include <cmath>
 #include <condition_variable>
 #include <functional>
+#include <map>
 #include <mutex>
+#include <string>
 #include <new>
 #include <thread>
 #include <vector>
@@ -32,6 +34,13 @@ struct EffectWorld::Impl final
     std::vector<std::size_t> ownerIndices;
     // World Field (#82 W2): start-of-frame snapshot of every instance.
     world_field::Frame fieldFrame;
+    // W7a: shapes the engine registered, in world space (canonical).
+    struct ExternalEntry final
+    {
+        std::vector<std::string> tags;
+        world_field::External shape;
+    };
+    std::map<std::uint64_t, ExternalEntry> externals;
     ~Impl()
     {
         {
@@ -188,6 +197,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
     impl.lastExecutingLanes = 0;
     if (!count)
     {
+        impl.fieldFrame.clear(); // nothing published, nothing to query
         return Result::Ok;
     }
     // Capture every instance before any of them runs, then bind consumers.
@@ -204,6 +214,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
     try
     {
         impl.fieldFrame.clear();
+        for (const auto &[id, entry] : impl.externals) impl.fieldFrame.addExternal(entry.tags, entry.shape);
         for (auto i = std::size_t{}; i < count; ++i) frames[i].host->captureWorldFields(impl.fieldFrame);
         for (auto i = std::size_t{}; i < count; ++i) frames[i].host->bindWorldFields(&impl.fieldFrame);
     }
@@ -293,5 +304,118 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
 EffectWorldStats EffectWorld::stats() const noexcept
 {
     return {impl_->options.maximumEffects, impl_->options.workers, impl_->lastEffects, impl_->lastExecutingLanes};
+}
+} // namespace liberafx
+
+namespace liberafx
+{
+namespace
+{
+bool readTags(const char *const *tags, std::size_t count, std::vector<std::string> &out)
+{
+    if (count > 64 || (count && !tags)) return false;
+    out.clear();
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        if (!tags[i] || !*tags[i]) return false;
+        out.emplace_back(tags[i]);
+    }
+    return true;
+}
+bool toCanonical(const CoordinateBasis &basis, SpatialValueKind kind, const double in[3], double out[3]) noexcept
+{
+    return convertCoordinates(basis, kind, false, in, 3, out) == Result::Ok && std::isfinite(out[0]) && std::isfinite(out[1]) &&
+           std::isfinite(out[2]);
+}
+void toHost(const CoordinateBasis &basis, SpatialValueKind kind, const double in[3], double out[3]) noexcept
+{
+    if (convertCoordinates(basis, kind, true, in, 3, out) != Result::Ok) out[0] = out[1] = out[2] = 0;
+}
+} // namespace
+
+Result EffectWorld::setExternalShape(std::uint64_t id, const char *const *tags, std::size_t tagCount, const ExternalFieldShape &shape,
+                                     const CoordinateBasis &basis) noexcept
+{
+    try
+    {
+        if (!validCoordinateBasis(basis) || shape.type > 2) return Result::InvalidArgument;
+        auto entry = Impl::ExternalEntry{};
+        if (!readTags(tags, tagCount, entry.tags)) return Result::InvalidArgument;
+        auto &out = entry.shape;
+        out.type = static_cast<world_field::ExternalType>(shape.type);
+        if (!toCanonical(basis, SpatialValueKind::Position, shape.center, out.center.data()) ||
+            !toCanonical(basis, SpatialValueKind::Vector, shape.velocity, out.velocity.data()))
+            return Result::InvalidArgument;
+        for (auto axis = 0; axis < 3; ++axis)
+        {
+            if (!toCanonical(basis, SpatialValueKind::Direction, shape.axes[axis], out.axes[axis].data())) return Result::InvalidArgument;
+            const auto length = std::sqrt(out.axes[axis][0] * out.axes[axis][0] + out.axes[axis][1] * out.axes[axis][1] +
+                                          out.axes[axis][2] * out.axes[axis][2]);
+            if (!(length > 0)) return Result::InvalidArgument;
+            for (auto &value : out.axes[axis]) value /= length;
+            out.extent[axis] = shape.extent[axis] / basis.unitsPerMetre;
+            if (!std::isfinite(out.extent[axis]) || out.extent[axis] < 0) return Result::InvalidArgument;
+        }
+        impl_->externals[id] = std::move(entry);
+        return Result::Ok;
+    }
+    catch (...)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+Result EffectWorld::removeExternalShape(std::uint64_t id) noexcept
+{
+    impl_->externals.erase(id);
+    return Result::Ok;
+}
+
+Result EffectWorld::queryFields(const char *const *tags, std::size_t tagCount, std::uint8_t mode, std::uint8_t combine,
+                                const double position[3], const CoordinateBasis &basis, FieldQueryResult &out) const noexcept
+{
+    out = {};
+    try
+    {
+        auto query = std::vector<std::string>{};
+        double p[3];
+        if (!position || mode > 2 || combine > 2 || !validCoordinateBasis(basis) || !readTags(tags, tagCount, query) ||
+            !toCanonical(basis, SpatialValueKind::Position, position, p))
+            return Result::InvalidArgument;
+        const auto sample = impl_->fieldFrame.query(static_cast<world_field::QueryMode>(mode), query,
+                                                    static_cast<world_field::Combine>(combine), p);
+        out.influence = sample.influence;
+        out.inside = sample.inside;
+        out.count = sample.count;
+        out.distance = sample.distance * basis.unitsPerMetre;
+        toHost(basis, SpatialValueKind::Direction, sample.direction, out.direction);
+        toHost(basis, SpatialValueKind::Position, sample.nearest, out.nearest);
+        toHost(basis, SpatialValueKind::Vector, sample.force, out.force);
+        return Result::Ok;
+    }
+    catch (...)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+std::size_t EffectWorld::physicsEvents(FieldPhysicsEvent *out, std::size_t capacity, const CoordinateBasis &basis) const noexcept
+{
+    const auto &events = impl_->fieldFrame.physicsEvents();
+    if (!out || !validCoordinateBasis(basis)) return events.size();
+    const auto count = std::min(capacity, events.size());
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const auto &event = events[i];
+        auto &host = out[i];
+        host = {};
+        toHost(basis, SpatialValueKind::Position, event.position.data(), host.position);
+        toHost(basis, SpatialValueKind::Direction, event.direction.data(), host.direction);
+        host.radius = event.radius * basis.unitsPerMetre;
+        host.strength = event.strength * basis.unitsPerMetre;
+        host.forceMode = static_cast<std::uint8_t>(event.forceMode);
+        host.impulse = event.impulse;
+    }
+    return events.size();
 }
 } // namespace liberafx

@@ -8,9 +8,16 @@ CpuParticleWorld::CpuParticleWorld(std::unique_ptr<Impl> impl) noexcept : impl_(
 
 bool CpuParticleWorld::usesWorldFields() const noexcept { return impl_->usesWorldFields; }
 
+bool CpuParticleWorld::publishesFields(double time) const noexcept
+{
+    return std::any_of(impl_->worldFields.begin(), impl_->worldFields.end(), [&](const auto& field) {
+        return field.kind == world_field::Kind::PublishAttractor && world_field::timeScale(field, time) > 0;
+    });
+}
+
 // Owner thread, between steps: publish this world's tagged particles (world
 // space) and attractor fields into the frame snapshot.
-void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, const world_field::Matrix& world) const
+void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, const world_field::Matrix& world, double time)
 {
     for (const auto& system : impl_->systems)
     {
@@ -31,8 +38,19 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
         }
         frame.addSource(instance, reinterpret_cast<std::uintptr_t>(system.get()), system->tags, std::move(points), std::move(ids));
     }
-    for (const auto& field : impl_->worldFields)
-        if (field.kind == world_field::Kind::PublishAttractor) frame.addAttractor(instance, field, world);
+    // Going back in time (restart, seek) lets a Burst send its impulse again.
+    if (time < impl_->lastCaptureTime || impl_->burstSent.size() != impl_->worldFields.size())
+        impl_->burstSent.assign(impl_->worldFields.size(), 0);
+    impl_->lastCaptureTime = time;
+    for (std::size_t index = 0; index < impl_->worldFields.size(); ++index)
+    {
+        const auto& field = impl_->worldFields[index];
+        if (field.kind != world_field::Kind::PublishAttractor) continue;
+        const auto first = field.physics && field.timeShape == world_field::TimeShape::Burst && !impl_->burstSent[index] &&
+            world_field::timeScale(field, time) > 0;
+        if (first) impl_->burstSent[index] = 1;
+        frame.addAttractor(instance, field, world, time, first);
+    }
 }
 
 // Owner thread: resolve this world's Field definitions against the frame and

@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <string>
 #include <unordered_map>
@@ -21,6 +22,47 @@ enum class Kind : std::uint8_t
     CollectParticles = 1,
     PublishAttractor = 2,
     CollectFields = 3,
+    // W7a: shapes the engine registers (Libera Field Source components): spheres,
+    // capsules and boxes with tags and velocity, read by signed distance.
+    CollectExternal = 4,
+};
+
+// Published Fields (world-layers.md §4.6): the core of the Field and how it pushes.
+enum class PublishShape : std::uint8_t
+{
+    Sphere = 0, // a point core: the reach is the radius around it
+    Box = 1,    // a box core (half size = extent): the reach is the radius outside it
+};
+
+enum class ForceMode : std::uint8_t
+{
+    Attract = 0,   // toward the core
+    Direction = 1, // along a fixed direction (wind)
+    Vortex = 2,    // around the direction through the center
+};
+
+// How a published Field lives in time, from the start of its effect instance.
+enum class TimeShape : std::uint8_t
+{
+    Always = 0,
+    Burst = 1, // full strength for duration seconds, then gone (one impulse for physics)
+    Fade = 2,  // fades linearly to zero over duration seconds
+};
+
+// How a reader combines several published Fields or external shapes. Only
+// order-independent rules, so the result never depends on who wrote first.
+enum class Combine : std::uint8_t
+{
+    Add = 0, // forces add up; influence is the strongest
+    Max = 1, // the single strongest wins
+    Min = 2, // the single weakest wins
+};
+
+enum class ExternalType : std::uint8_t
+{
+    Sphere = 0,  // extent.x = radius
+    Capsule = 1, // extent.x = radius, extent.z = half length of the segment along axis z
+    Box = 2,     // extent = half size along the three axes
 };
 
 // How collected particles are read: as separate points, or as ribbons that
@@ -61,7 +103,21 @@ struct Definition final
     // W6-1: GPU particles of the effect read this Field, so each bind also
     // packs the consumer's bindings for upload (see pack()).
     bool gpu = false;
+    // §4.6 (package v8). Publish: core shape and extent (effect space), force
+    // mode and direction, time shape and duration, and whether the engine's
+    // physics also receives it. Readers (Collect Libera Fields / External): combine.
+    PublishShape publishShape = PublishShape::Sphere;
+    std::array<double, 3> extent{0.5, 0.5, 0.5};
+    ForceMode forceMode = ForceMode::Attract;
+    std::array<double, 3> direction{1, 0, 0};
+    TimeShape timeShape = TimeShape::Always;
+    double duration = 1;
+    Combine combine = Combine::Add;
+    bool physics = false;
 };
+
+// Strength factor of a published Field at effect time `time` (0 when it is gone).
+double timeScale(const Definition &definition, double time) noexcept;
 
 bool tagMatches(const std::string &tag, const std::string &query) noexcept;
 bool queryMatches(QueryMode mode, const std::vector<std::string> &query, const std::vector<std::string> &tags) noexcept;
@@ -82,13 +138,42 @@ struct SourceSet final
     bool *collected = nullptr;
 };
 
+// A published Field this frame, in world space. axes are unit vectors.
 struct Attractor final
 {
     std::uintptr_t instance = 0;
     const std::vector<std::string> *tags = nullptr;
     std::array<double, 3> position{};
     double radius = 1, strength = 1;
+    PublishShape shape = PublishShape::Sphere;
+    std::array<std::array<double, 3>, 3> axes{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+    std::array<double, 3> extent{};
+    ForceMode forceMode = ForceMode::Attract;
+    std::array<double, 3> direction{1, 0, 0};
 };
+
+// A shape the engine registered (W7a), in world space. axes are unit vectors.
+struct External final
+{
+    const std::vector<std::string> *tags = nullptr;
+    ExternalType type = ExternalType::Sphere;
+    std::array<double, 3> center{}, extent{}, velocity{};
+    std::array<std::array<double, 3>, 3> axes{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+};
+
+// What a published Field with physics sends to the engine (§8, part 3), world space.
+// impulse: one instant push (Burst); otherwise a force for this frame.
+struct PhysicsEvent final
+{
+    std::array<double, 3> position{}, direction{};
+    double radius = 1, strength = 0;
+    ForceMode forceMode = ForceMode::Attract;
+    bool impulse = false;
+};
+
+// Signed distance from p to an external shape (negative inside), with the
+// outward normal and the nearest surface point.
+double signedDistance(const External &shape, const double p[3], double normal[3], double nearest[3]) noexcept;
 
 // What one Field definition of one consumer resolved to this frame.
 struct Binding final
@@ -112,6 +197,10 @@ struct Binding final
     field::PolylineIndex polyline;
     // CollectFields.
     std::vector<Attractor> attractors;
+    // CollectExternal.
+    std::vector<External> externals;
+    double strength = 1;
+    Combine combine = Combine::Add;
 };
 
 inline constexpr std::uint32_t kNotCaptured = 0xffffffffu;
@@ -176,6 +265,8 @@ struct Sample final
     bool overBudget = false;
     // Memory, Points shape: the nearest particle's capture state.
     double captured = 0, sinceCaptured = 0, captureOrder = 0;
+    // CollectExternal: the velocity of the nearest shape.
+    double velocity[3]{};
 };
 
 // W6-1: a consumer's bindings as one flat array of 32-bit words for the GPU
@@ -187,12 +278,16 @@ struct Sample final
 //     0 kind, 1 shape, 2 flags (1 capture data, 2 truncated), 3 radius,
 //     4 count (points / segments / attractors), 5 data offset,
 //     6 cell-start offset, 7 cell-item offset, 8..10 grid origin, 11 cell size,
-//     12..14 cell counts, 15 total ribbon length, 16 capture offset, 17 time.
+//     12..14 cell counts, 15 total ribbon length, 16 capture offset, 17 time,
+//     18 combine, 19 strength.
 //   Data: points 4 floats (xyz, 0); segments 8 floats (a.xyz, start length,
-//   b.xyz, 0); attractors 8 floats (xyz, radius, strength, 0, 0, 0);
-//   capture 2 words per point (rank or kNotCaptured, captured-at time).
+//   b.xyz, 0); attractors 24 floats (xyz, radius, axis0.xyz, strength,
+//   axis1.xyz, shape, axis2.xyz, force mode, extent.xyz, 0, direction.xyz, 0
+//   — strength already scaled by time); externals 20 floats (center.xyz, type,
+//   axis0.xyz, extent.x, axis1.xyz, extent.y, axis2.xyz, extent.z,
+//   velocity.xyz, 0); capture 2 words per point (rank or kNotCaptured, time).
 inline constexpr std::uint32_t kPackMagic = 0x3146574Cu; // "LWF1"
-inline constexpr std::uint32_t kPackHeaderWords = 32, kPackFieldWords = 24;
+inline constexpr std::uint32_t kPackHeaderWords = 32, kPackFieldWords = 24, kPackAttractorWords = 24, kPackShapeWords = 20;
 void pack(const View &view, std::vector<std::uint32_t> &out);
 
 // Samples at a position in the consumer's effect space. Directions, points and
@@ -205,13 +300,21 @@ class Frame final
     void clear() noexcept;
     void addSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
                    std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected = nullptr);
-    void addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world);
+    // A published Field at effect time `time`; nothing when its time shape is over.
+    // firstBurst: this is the frame a Burst with physics sends its one impulse.
+    void addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world, double time = 0,
+                      bool firstBurst = false);
+    void addExternal(const std::vector<std::string> &tags, const External &shape);
     // Resolves every definition of one consumer (one CPU particle world) at
     // effect time `time`. memory (one per definition) is updated for the
     // definitions that remember.
     const View *bind(const void *consumer, std::uintptr_t instance, const std::vector<Definition> &definitions, const Matrix &world,
                      double time = 0, std::vector<Memory> *memory = nullptr);
     std::size_t sourceCount() const noexcept { return sources_.size(); }
+    // W7b: published Fields matching the tags, read at a world position (engine
+    // queries between frames; Libera Field Receiver). World space.
+    Sample query(QueryMode mode, const std::vector<std::string> &tags, Combine combine, const double worldPosition[3]) const;
+    const std::vector<PhysicsEvent> &physicsEvents() const noexcept { return physics_; }
 
   private:
     struct Consumer final
@@ -221,6 +324,10 @@ class Frame final
     };
     std::vector<SourceSet> sources_;
     std::vector<Attractor> attractors_;
+    std::vector<External> externals_;
+    std::vector<PhysicsEvent> physics_;
+    // Published tags are copied: the engine may query after an instance is gone.
+    std::deque<std::vector<std::string>> tagStore_;
     std::unordered_map<const void *, Consumer> consumers_;
 };
 } // namespace liberafx::world_field

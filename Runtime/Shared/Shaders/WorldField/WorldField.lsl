@@ -34,7 +34,8 @@ float3 LiberaWorldFieldNormalize(float3 v)
 
 // One output of Field `field` at an effect-space position. selector: 0 influence,
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order. Scalars are in x.
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes). Scalars are in x.
 float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIBERA_CONTEXT_PARAMS)
 {
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
@@ -68,7 +69,12 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
     float3 worldForce = float3(0.0, 0.0, 0.0);
     float3 worldNearest = p;
     float3 worldTangent = float3(0.0, 0.0, 0.0);
+    float3 worldVelocity = float3(0.0, 0.0, 0.0);
     bool hasTangent = false;
+    // Readers of published Fields / external shapes: 0 add, 1 strongest, 2 weakest.
+    uint combine = LiberaWorldFieldWord(d + 18u LIBERA_CONTEXT_ARGS);
+    float chosen = 0.0;
+    bool any = false;
 
     if (kind == 1u && shape == 1u)
     {
@@ -189,23 +195,134 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
     }
     else if (kind == 3u)
     {
-        // Attractors: strongest weight, nearest attractor, summed force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         LIBERA_LOOP for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            float3 at = LiberaWorldFieldFloat3(data + i * 8u LIBERA_CONTEXT_ARGS);
-            float reach = LiberaWorldFieldFloat(data + i * 8u + 3u LIBERA_CONTEXT_ARGS);
-            float strength = LiberaWorldFieldFloat(data + i * 8u + 4u LIBERA_CONTEXT_ARGS);
-            float3 delta = at - p;
+            uint a = data + i * 24u;
+            float3 at = LiberaWorldFieldFloat3(a LIBERA_CONTEXT_ARGS);
+            float reach = LiberaWorldFieldFloat(a + 3u LIBERA_CONTEXT_ARGS);
+            float3 axis0 = LiberaWorldFieldFloat3(a + 4u LIBERA_CONTEXT_ARGS);
+            float strength = LiberaWorldFieldFloat(a + 7u LIBERA_CONTEXT_ARGS);
+            float3 axis1 = LiberaWorldFieldFloat3(a + 8u LIBERA_CONTEXT_ARGS);
+            float coreShape = LiberaWorldFieldFloat(a + 11u LIBERA_CONTEXT_ARGS);
+            float3 axis2 = LiberaWorldFieldFloat3(a + 12u LIBERA_CONTEXT_ARGS);
+            float mode = LiberaWorldFieldFloat(a + 15u LIBERA_CONTEXT_ARGS);
+            float3 extent = LiberaWorldFieldFloat3(a + 16u LIBERA_CONTEXT_ARGS);
+            float3 pushAxis = LiberaWorldFieldFloat3(a + 20u LIBERA_CONTEXT_ARGS);
+            float3 core = at;
+            if (coreShape > 0.5)
+            {
+                float3 r = p - at;
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            }
+            float3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            influence = max(influence, weight);
+            float3 push = float3(0.0, 0.0, 0.0);
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            else if (mode > 0.5) push = pushAxis;
+            else if (gap > 0.0) push = delta / gap;
+            else push = LiberaWorldFieldNormalize(at - p);
+            push *= strength * weight;
             inside = 1.0;
             found += 1.0;
-            if (gap < distanceOut || found == 1.0) { distanceOut = gap; worldNearest = at; }
-            if (gap > 0.0) worldForce += delta / gap * strength * weight;
+            if (gap < distanceOut || found == 1.0) { distanceOut = gap; worldNearest = core; }
+            float measure = weight * abs(strength);
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+            {
+                any = true;
+                chosen = measure;
+                influence = weight;
+                worldForce = push;
+            }
         }
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+    }
+    else if (kind == 4u)
+    {
+        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
+        float strength = LiberaWorldFieldFloat(d + 19u LIBERA_CONTEXT_ARGS);
+        float best = 3.402823e38;
+        LIBERA_LOOP for (uint i = 0u; i < count && i < 4096u; ++i)
+        {
+            uint e = data + i * 20u;
+            float3 center = LiberaWorldFieldFloat3(e LIBERA_CONTEXT_ARGS);
+            float type = LiberaWorldFieldFloat(e + 3u LIBERA_CONTEXT_ARGS);
+            float3 axis0 = LiberaWorldFieldFloat3(e + 4u LIBERA_CONTEXT_ARGS);
+            float3 axis1 = LiberaWorldFieldFloat3(e + 8u LIBERA_CONTEXT_ARGS);
+            float3 axis2 = LiberaWorldFieldFloat3(e + 12u LIBERA_CONTEXT_ARGS);
+            float3 extent = float3(LiberaWorldFieldFloat(e + 7u LIBERA_CONTEXT_ARGS), LiberaWorldFieldFloat(e + 11u LIBERA_CONTEXT_ARGS),
+                LiberaWorldFieldFloat(e + 15u LIBERA_CONTEXT_ARGS));
+            float3 r = p - center;
+            float3 l = float3(dot(r, axis0), dot(r, axis1), dot(r, axis2));
+            float gap = 0.0;
+            float3 normal = axis2;
+            float3 surface = center;
+            if (type > 1.5)
+            {
+                float3 q = clamp(l, -extent, extent);
+                float3 outside = l - q;
+                float outsideLength = length(outside);
+                if (outsideLength > 0.0)
+                {
+                    float3 n = outside / outsideLength;
+                    normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
+                    surface = center + axis0 * q.x + axis1 * q.y + axis2 * q.z;
+                    gap = outsideLength;
+                }
+                else
+                {
+                    float3 room = extent - abs(l);
+                    uint face = room.y < room.x ? 1u : 0u;
+                    if (room.z < room[face]) face = 2u;
+                    float3 n = float3(0.0, 0.0, 0.0);
+                    n[face] = l[face] < 0.0 ? -1.0 : 1.0;
+                    float3 s = l;
+                    s[face] = n[face] * extent[face];
+                    normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
+                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+                    gap = -room[face];
+                }
+            }
+            else
+            {
+                float3 core = center;
+                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
+                float3 offset = p - core;
+                float outLength = length(offset);
+                normal = outLength > 0.0 ? offset / outLength : axis2;
+                surface = core + normal * extent.x;
+                gap = outLength - extent.x;
+            }
+            if (!(gap < radius)) continue;
+            float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
+            float3 push = normal * strength * weight;
+            found += 1.0;
+            if (gap < best)
+            {
+                best = gap;
+                worldNearest = surface;
+                worldDirection = normal;
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u LIBERA_CONTEXT_ARGS);
+            }
+            float measure = weight * abs(strength);
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+            {
+                any = true;
+                chosen = measure;
+                influence = weight;
+                worldForce = push;
+            }
+        }
+        if (found > 0.0)
+        {
+            distanceOut = best;
+            inside = best <= 0.0 ? 1.0 : 0.0;
+        }
     }
 
     if (selector == 0u) return float4(influence, 0.0, 0.0, 0.0);
@@ -221,5 +338,6 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
     if (selector == 17u) return float4(captured, 0.0, 0.0, 0.0);
     if (selector == 18u) return float4(sinceCaptured, 0.0, 0.0, 0.0);
     if (selector == 19u) return float4(captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return float4(LiberaWorldFieldVector(14u, worldVelocity LIBERA_CONTEXT_ARGS), 0.0);
     return zero;
 }

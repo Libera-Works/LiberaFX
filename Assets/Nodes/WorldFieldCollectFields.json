@@ -8,13 +8,41 @@
   "descriptionKey": "Field.Help.CollectFields",
   "group": "Field",
   "groupNameKey": "Field.Group",
-  "layers": ["field"],
+  "layers": [
+    "field"
+  ],
   "portType": "Float",
   "portCategory": "Parameter",
   "parameters": [
-    { "id": "fieldName", "name": "Field name", "type": "string", "defaultValue": "World" },
-    { "id": "queryMode", "name": "Match (0 any tag, 1 all tags, 2 none of the tags)", "type": "int", "defaultValue": 0 },
-    { "id": "excludeSelf", "name": "Exclude this effect", "type": "bool", "defaultValue": true },
-    { "id": "maxSources", "name": "Max fields", "type": "int", "defaultValue": 64 }
+    {
+      "id": "fieldName",
+      "name": "Field name",
+      "type": "string",
+      "defaultValue": "World"
+    },
+    {
+      "id": "queryMode",
+      "name": "Match (0 any tag, 1 all tags, 2 none of the tags)",
+      "type": "int",
+      "defaultValue": 0
+    },
+    {
+      "id": "excludeSelf",
+      "name": "Exclude this effect",
+      "type": "bool",
+      "defaultValue": true
+    },
+    {
+      "id": "combine",
+      "name": "Combine (0 add, 1 strongest, 2 weakest)",
+      "type": "int",
+      "defaultValue": 0
+    },
+    {
+      "id": "maxSources",
+      "name": "Max fields",
+      "type": "int",
+      "defaultValue": 64
+    }
   ]
 }

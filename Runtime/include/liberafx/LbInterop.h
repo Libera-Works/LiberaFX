@@ -96,6 +96,37 @@ typedef struct LiberaCoordinateBasis {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_coordinate_convert(
     const LiberaCoordinateBasis* basis, uint32_t kind, uint32_t toHost,
     const double* source, uint32_t width, double* destination);
+/* World Field glue (world-layers.md §8), on the world's owner thread between
+   advances, in the basis' host coordinates. W7a: shapes stay registered until
+   removed (type 0 sphere: extent[0] radius; 1 capsule: extent[0] radius,
+   extent[2] half length along axes[6..8]; 2 box: half size per axis). W7b: read
+   the published Fields of the last advance (mode 0 any/1 all/2 none, combine
+   0 add/1 max/2 min). §8 part 3: the physics events of the last advance. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaExternalFieldShape {
+    uint32_t type, reserved;
+    double center[3], axes[9], extent[3], velocity[3];
+} LiberaExternalFieldShape;
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFieldQueryResult {
+    double influence, inside, distance, count;
+    double direction[3], nearest[3], force[3];
+} LiberaFieldQueryResult;
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFieldPhysicsEvent {
+    double position[3], direction[3];
+    double radius, strength;
+    uint32_t forceMode, impulse; /* forceMode 0 attract, 1 along direction, 2 vortex */
+} LiberaFieldPhysicsEvent;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_external_shape(
+    LiberaEffectWorldHandle world, uint64_t id, const char* const* tags, uint32_t tagCount,
+    const LiberaExternalFieldShape* shape, const LiberaCoordinateBasis* basis);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_remove_external_shape(
+    LiberaEffectWorldHandle world, uint64_t id);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_query_fields(
+    LiberaEffectWorldHandle world, const char* const* tags, uint32_t tagCount, uint32_t mode, uint32_t combine,
+    const double position[3], const LiberaCoordinateBasis* basis, LiberaFieldQueryResult* result);
+/* outCount = all events; at most capacity are written. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_physics_events(
+    LiberaEffectWorldHandle world, const LiberaCoordinateBasis* basis, LiberaFieldPhysicsEvent* events,
+    uint32_t capacity, uint32_t* outCount);
 typedef struct LiberaEffectTimeSnapshot {
     double realTime, effectTime, realDelta, effectDelta, timeScale;
 } LiberaEffectTimeSnapshot;

@@ -11,7 +11,7 @@ namespace LiberaFx.Tests;
 // World Field (#82 W2): Fields span every effect in one EffectWorld. The
 // "Genki-dama" pair: a Crystal publishes an attractor and collects nearby
 // Ki-tagged particles; an Aura (tagged Ki) collects attractors and reads the pull.
-internal static class WorldFieldTests
+internal static partial class WorldFieldTests
 {
     public static void Run()
     {
@@ -28,8 +28,8 @@ internal static class WorldFieldTests
         var crystalPackage = SpawnableGroupPackage.Compile(crystal);
         var auraPackage = SpawnableGroupPackage.Compile(aura);
         Require(SpawnableGroupPackage.Compile(crystal).CpuPrograms.SequenceEqual(crystalPackage.CpuPrograms), "World Field lowering is deterministic.");
-        Require(BitConverter.ToUInt32(crystalPackage.CpuPrograms.AsSpan(0, 4)) == 6 && BitConverter.ToUInt32(auraPackage.CpuPrograms.AsSpan(0, 4)) == 6,
-            "Effects with Fields or tags carry CPU package v6.");
+        Require(BitConverter.ToUInt32(crystalPackage.CpuPrograms.AsSpan(0, 4)) == 8 && BitConverter.ToUInt32(auraPackage.CpuPrograms.AsSpan(0, 4)) == 8,
+            "Effects with Fields or tags carry CPU package v8.");
 
         // Zero cost when unused: no Field Graph and no tags keep the old payload.
         var plain = GraphLayers.StripLayers(crystal);
@@ -146,7 +146,8 @@ internal static class WorldFieldTests
         finally { NativeLibrary.Free(library); }
         VerifyCatalog(crystal);
         Akira();
-        Console.WriteLine("World Field: Field table, lowering, v6 payload, zero-cost fallback, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology passed.");
+        Writes();
+        Console.WriteLine("World Field: Field table, lowering, v8 payload, zero-cost fallback, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes and queries passed.");
     }
 
     // W4: the AkiraField sample. Its Field "Swallowed" remembers the debris that came within 2.5 of
@@ -159,7 +160,7 @@ internal static class WorldFieldTests
         var index = table.Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField);
         Require(index >= 0 && table.Fields[index].Memory && table.Fields[index].Forget == .3, "Swallowed remembers what comes in.");
         var package = SpawnableGroupPackage.Compile(graph);
-        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 6, "Field memory travels in CPU package v6.");
+        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 8, "Field memory travels in CPU package v8.");
         using (var scene = JsonDocument.Parse(package.RootRenderConfiguration))
         {
             var ribbon = scene.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("kind").GetString() == "ribbon")
@@ -338,7 +339,7 @@ internal static class WorldFieldTests
 
         var graph = WithGpuReader(Crystal());
         var package = SpawnableGroupPackage.Compile(graph);
-        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 7, "GPU Field reads carry CPU package v7 (Field flags).");
+        Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == 8, "GPU Field reads carry CPU package v8 (Field flags).");
         var gpu = GpuParticleEditorService.ReadState(graph.Nodes.Single(node => node.KindDomain == "GpuParticle")).Program;
         var compiled = GpuCompiler.Compile(gpu with { WorldFields = ["Pull", "Ki"] });
         var instruction = compiled.RegisterKernels.SelectMany(k => k.Instructions).First(i => i.Opcode == GpuInstructionOpcode.WorldField);
@@ -367,7 +368,7 @@ internal static class WorldFieldTests
         // A GPU-only effect still gets a CPU world (no systems) that collects and packs the Field.
         var gpuOnly = graph with { Nodes = graph.Nodes.Where(node => !CpuParticleSchema.IsContainer(node.Kind)).ToArray() };
         var gpuOnlyPackage = SpawnableGroupPackage.Compile(gpuOnly);
-        Require(BitConverter.ToUInt32(gpuOnlyPackage.CpuPrograms.AsSpan(0, 4)) == 7 && BitConverter.ToInt32(gpuOnlyPackage.CpuPrograms.AsSpan(4, 4)) == 0,
+        Require(BitConverter.ToUInt32(gpuOnlyPackage.CpuPrograms.AsSpan(0, 4)) == 8 && BitConverter.ToInt32(gpuOnlyPackage.CpuPrograms.AsSpan(4, 4)) == 0,
             "A GPU-only effect carries a CPU package with no systems.");
     }
 

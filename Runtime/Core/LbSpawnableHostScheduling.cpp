@@ -263,7 +263,7 @@ auto SpawnableHost::Impl::tryBeginAutoEnd(double at, bool &began) -> Result {
     return Result::Ok;
   }
   if (cpuParticles && (cpuParticles->canEmit() || cpuParticles->activeCount() != 0 ||
-      cpuParticles->hasPendingRoutes()))
+      cpuParticles->hasPendingRoutes() || cpuParticles->publishesFields(at)))
   {
     return Result::Ok;
   }

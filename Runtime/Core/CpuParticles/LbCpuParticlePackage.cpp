@@ -96,7 +96,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
     auto reader = Reader(bytes, count);
     auto version = std::uint32_t{};
     auto systemCount = std::uint32_t{};
-    if (!reader.u32(version) || (version < 2 || version > 7) || !reader.u32(systemCount) || systemCount > 1024)
+    if (!reader.u32(version) || (version < 2 || version > 8) || !reader.u32(systemCount) || systemCount > 1024)
     {
         return Result::InvalidBinary;
     }
@@ -174,7 +174,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         for (auto& field : fields)
         {
             auto kind = std::uint8_t{}, mode = std::uint8_t{}, excludeSelf = std::uint8_t{}, shape = std::uint8_t{};
-            if (!reader.u8(kind) || kind < 1 || kind > 3 || !reader.u8(mode) || mode > 2 ||
+            if (!reader.u8(kind) || kind < 1 || kind > 4 || !reader.u8(mode) || mode > 2 ||
                 !readTags(reader, field.publishTags) || !readTags(reader, field.queryTags) ||
                 !reader.number(field.radius) || !std::isfinite(field.radius) || field.radius <= 0 ||
                 !reader.number(field.strength) || !std::isfinite(field.strength) ||
@@ -202,6 +202,27 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                 auto flags = std::uint8_t{};
                 if (!reader.u8(flags) || flags > 1) return Result::InvalidBinary;
                 field.gpu = (flags & 1) != 0;
+            }
+            if (version >= 8)
+            {
+                // §4.6 published Fields and readers' combine; W7a external shapes.
+                auto publishShape = std::uint8_t{}, forceMode = std::uint8_t{}, timeShape = std::uint8_t{}, combine = std::uint8_t{},
+                     physics = std::uint8_t{};
+                auto finite3 = [&](std::array<double, 3>& v) {
+                    return reader.number(v[0]) && reader.number(v[1]) && reader.number(v[2]) && std::isfinite(v[0]) &&
+                        std::isfinite(v[1]) && std::isfinite(v[2]);
+                };
+                if (!reader.u8(publishShape) || publishShape > 1 || !finite3(field.extent) || field.extent[0] < 0 ||
+                    field.extent[1] < 0 || field.extent[2] < 0 || !reader.u8(forceMode) || forceMode > 2 ||
+                    !finite3(field.direction) || !reader.u8(timeShape) || timeShape > 2 || !reader.number(field.duration) ||
+                    !std::isfinite(field.duration) || field.duration < 0 || field.duration > 1e6 || !reader.u8(combine) ||
+                    combine > 2 || !reader.u8(physics) || physics > 1)
+                    return Result::InvalidBinary;
+                field.publishShape = static_cast<world_field::PublishShape>(publishShape);
+                field.forceMode = static_cast<world_field::ForceMode>(forceMode);
+                field.timeShape = static_cast<world_field::TimeShape>(timeShape);
+                field.combine = static_cast<world_field::Combine>(combine);
+                field.physics = physics != 0;
             }
         }
         if (worldFields) *worldFields = std::move(fields);

@@ -52,6 +52,9 @@ void Frame::clear() noexcept
 {
     sources_.clear();
     attractors_.clear();
+    externals_.clear();
+    physics_.clear();
+    tagStore_.clear();
     consumers_.clear();
 }
 
@@ -72,11 +75,103 @@ void Memory::clear() noexcept
     capturedOrder.clear();
 }
 
-void Frame::addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world)
+double timeScale(const Definition &definition, double time) noexcept
 {
-    auto attractor = Attractor{instance, &definition.publishTags, {}, definition.radius, definition.strength};
+    switch (definition.timeShape)
+    {
+    case TimeShape::Burst: return time >= 0 && time < definition.duration ? 1.0 : 0.0;
+    case TimeShape::Fade:
+        return time >= 0 && time < definition.duration && definition.duration > 0 ? 1.0 - time / definition.duration : 0.0;
+    default: return 1.0;
+    }
+}
+
+void Frame::addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world, double time, bool firstBurst)
+{
+    const auto scale = timeScale(definition, time);
+    if (!(scale > 0)) return;
+    tagStore_.push_back(definition.publishTags);
+    auto attractor = Attractor{instance, &tagStore_.back(), {}, definition.radius, definition.strength * scale};
     transformPoint(world, definition.offset.data(), attractor.position.data());
+    attractor.shape = definition.publishShape;
+    attractor.forceMode = definition.forceMode;
+    for (auto axis = 0; axis < 3; ++axis)
+    {
+        const double unit[3] = {axis == 0 ? 1.0 : 0.0, axis == 1 ? 1.0 : 0.0, axis == 2 ? 1.0 : 0.0};
+        double out[3];
+        transformVector(world, unit, out);
+        const auto length = std::sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+        for (auto k = 0; k < 3; ++k) attractor.axes[axis][k] = length > 0 ? out[k] / length : unit[k];
+        attractor.extent[axis] = definition.extent[axis] * length;
+    }
+    double direction[3];
+    transformVector(world, definition.direction.data(), direction);
+    const auto length = std::sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]);
+    for (auto k = 0; k < 3; ++k) attractor.direction[k] = length > 0 ? direction[k] / length : 0.0;
     attractors_.push_back(attractor);
+    // Physics (§8 part 3): a Burst sends one impulse; Always / Fade send a force every frame.
+    if (!definition.physics || (definition.timeShape == TimeShape::Burst && !firstBurst)) return;
+    auto event = PhysicsEvent{attractor.position, attractor.direction, attractor.radius, attractor.strength, attractor.forceMode,
+                              definition.timeShape == TimeShape::Burst};
+    if (attractor.shape == PublishShape::Box)
+        event.radius += std::sqrt(attractor.extent[0] * attractor.extent[0] + attractor.extent[1] * attractor.extent[1] +
+                                  attractor.extent[2] * attractor.extent[2]);
+    physics_.push_back(event);
+}
+
+void Frame::addExternal(const std::vector<std::string> &tags, const External &shape)
+{
+    externals_.push_back(shape);
+    externals_.back().tags = &tags;
+}
+
+double signedDistance(const External &shape, const double p[3], double normal[3], double nearest[3]) noexcept
+{
+    const double d[3] = {p[0] - shape.center[0], p[1] - shape.center[1], p[2] - shape.center[2]};
+    auto local = [&](int axis) { return d[0] * shape.axes[axis][0] + d[1] * shape.axes[axis][1] + d[2] * shape.axes[axis][2]; };
+    auto fromLocal = [&](const double l[3], double out[3], bool point) {
+        for (auto k = 0; k < 3; ++k)
+            out[k] = (point ? shape.center[k] : 0.0) + l[0] * shape.axes[0][k] + l[1] * shape.axes[1][k] + l[2] * shape.axes[2][k];
+    };
+    if (shape.type == ExternalType::Box)
+    {
+        const double l[3] = {local(0), local(1), local(2)};
+        double q[3], gap[3];
+        for (auto axis = 0; axis < 3; ++axis)
+        {
+            q[axis] = std::clamp(l[axis], -shape.extent[axis], shape.extent[axis]);
+            gap[axis] = l[axis] - q[axis];
+        }
+        const auto outside = std::sqrt(gap[0] * gap[0] + gap[1] * gap[1] + gap[2] * gap[2]);
+        if (outside > 0)
+        {
+            const double n[3] = {gap[0] / outside, gap[1] / outside, gap[2] / outside};
+            fromLocal(n, normal, false);
+            fromLocal(q, nearest, true);
+            return outside;
+        }
+        // Inside: the nearest face.
+        auto best = 0;
+        for (auto axis = 1; axis < 3; ++axis)
+            if (shape.extent[axis] - std::abs(l[axis]) < shape.extent[best] - std::abs(l[best])) best = axis;
+        double n[3] = {0, 0, 0}, s[3] = {l[0], l[1], l[2]};
+        n[best] = l[best] < 0 ? -1.0 : 1.0;
+        s[best] = n[best] * shape.extent[best];
+        fromLocal(n, normal, false);
+        fromLocal(s, nearest, true);
+        return -(shape.extent[best] - std::abs(l[best]));
+    }
+    double core[3] = {shape.center[0], shape.center[1], shape.center[2]};
+    if (shape.type == ExternalType::Capsule)
+    {
+        const auto t = std::clamp(local(2), -shape.extent[2], shape.extent[2]);
+        for (auto k = 0; k < 3; ++k) core[k] += shape.axes[2][k] * t;
+    }
+    const double r[3] = {p[0] - core[0], p[1] - core[1], p[2] - core[2]};
+    const auto length = std::sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+    for (auto k = 0; k < 3; ++k) normal[k] = length > 0 ? r[k] / length : shape.axes[2][k];
+    for (auto k = 0; k < 3; ++k) nearest[k] = core[k] + normal[k] * shape.extent[0];
+    return length - shape.extent[0];
 }
 
 namespace
@@ -253,6 +348,8 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
         binding.radius = definition.radius;
         binding.shape = definition.shape;
         binding.time = time;
+        binding.strength = definition.strength;
+        binding.combine = definition.combine;
         auto ranks = std::unordered_map<MemoryKey, std::pair<std::uint32_t, double>, MemoryKeyHash>{};
         const auto remembers = definition.kind == Kind::CollectParticles && definition.memory && memory && index < memory->size();
         if (remembers)
@@ -306,6 +403,19 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
                 binding.attractors.push_back(attractor);
             }
         }
+        else if (definition.kind == Kind::CollectExternal)
+        {
+            for (const auto &shape : externals_)
+            {
+                if (!queryMatches(definition.mode, definition.queryTags, *shape.tags)) continue;
+                if (binding.externals.size() >= definition.maxSources)
+                {
+                    binding.truncated = true;
+                    break;
+                }
+                binding.externals.push_back(shape);
+            }
+        }
     }
     state.view.bindings = &state.bindings;
     state.view.world = world;
@@ -354,6 +464,8 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
         out[base + 2] = (binding.captureRank.empty() ? 0u : 1u) | (binding.truncated ? 2u : 0u);
         out[base + 3] = bits(binding.radius);
         out[base + 17] = bits(binding.time);
+        out[base + 18] = static_cast<std::uint32_t>(binding.combine);
+        out[base + 19] = bits(binding.strength);
         if (binding.kind == Kind::CollectParticles && binding.shape == Shape::Ribbon)
         {
             auto segments = std::vector<float>{};
@@ -406,12 +518,157 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
         {
             auto attractors = std::vector<float>{};
             for (const auto &a : binding.attractors)
-                attractors.insert(attractors.end(), {float(a.position[0]), float(a.position[1]), float(a.position[2]),
-                    float(a.radius), float(a.strength), 0.0f, 0.0f, 0.0f});
+                attractors.insert(attractors.end(), {float(a.position[0]), float(a.position[1]), float(a.position[2]), float(a.radius),
+                    float(a.axes[0][0]), float(a.axes[0][1]), float(a.axes[0][2]), float(a.strength),
+                    float(a.axes[1][0]), float(a.axes[1][1]), float(a.axes[1][2]), float(static_cast<int>(a.shape)),
+                    float(a.axes[2][0]), float(a.axes[2][1]), float(a.axes[2][2]), float(static_cast<int>(a.forceMode)),
+                    float(a.extent[0]), float(a.extent[1]), float(a.extent[2]), 0.0f,
+                    float(a.direction[0]), float(a.direction[1]), float(a.direction[2]), 0.0f});
             out[base + 4] = static_cast<std::uint32_t>(binding.attractors.size());
             out[base + 5] = append(attractors);
         }
+        else if (binding.kind == Kind::CollectExternal)
+        {
+            auto shapes = std::vector<float>{};
+            for (const auto &e : binding.externals)
+                shapes.insert(shapes.end(), {float(e.center[0]), float(e.center[1]), float(e.center[2]), float(static_cast<int>(e.type)),
+                    float(e.axes[0][0]), float(e.axes[0][1]), float(e.axes[0][2]), float(e.extent[0]),
+                    float(e.axes[1][0]), float(e.axes[1][1]), float(e.axes[1][2]), float(e.extent[1]),
+                    float(e.axes[2][0]), float(e.axes[2][1]), float(e.axes[2][2]), float(e.extent[2]),
+                    float(e.velocity[0]), float(e.velocity[1]), float(e.velocity[2]), 0.0f});
+            out[base + 4] = static_cast<std::uint32_t>(binding.externals.size());
+            out[base + 5] = append(shapes);
+        }
     }
+}
+
+namespace
+{
+// Combines one contribution (weight, force) into the result by the reader's rule.
+struct Combiner final
+{
+    Combine rule = Combine::Add;
+    double chosen = 0;
+    bool any = false;
+    void add(double weight, double magnitude, const double force[3], Sample &result, double worldForce[3]) noexcept
+    {
+        if (rule == Combine::Add)
+        {
+            result.influence = std::max(result.influence, weight);
+            for (auto k = 0; k < 3; ++k) worldForce[k] += force[k];
+            return;
+        }
+        const auto measure = weight * magnitude;
+        if (any && (rule == Combine::Max ? !(measure > chosen) : !(measure < chosen))) return;
+        any = true;
+        chosen = measure;
+        result.influence = weight;
+        for (auto k = 0; k < 3; ++k) worldForce[k] = force[k];
+    }
+};
+
+// Published Fields at world position p: core distance, nearest core point, and force.
+void sampleAttractors(const std::vector<Attractor> &attractors, Combine combine, const double p[3], Sample &result,
+                      double worldDirection[3], double worldForce[3], double worldNearest[3]) noexcept
+{
+    auto combiner = Combiner{combine};
+    for (const auto &a : attractors)
+    {
+        double core[3] = {a.position[0], a.position[1], a.position[2]};
+        if (a.shape == PublishShape::Box)
+        {
+            const double d[3] = {p[0] - a.position[0], p[1] - a.position[1], p[2] - a.position[2]};
+            for (auto axis = 0; axis < 3; ++axis)
+            {
+                const auto l = std::clamp(d[0] * a.axes[axis][0] + d[1] * a.axes[axis][1] + d[2] * a.axes[axis][2], -a.extent[axis], a.extent[axis]);
+                for (auto k = 0; k < 3; ++k) core[k] += a.axes[axis][k] * l;
+            }
+        }
+        const double d[3] = {core[0] - p[0], core[1] - p[1], core[2] - p[2]};
+        const auto distance = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        if (!(distance < a.radius)) continue;
+        const auto weight = 1.0 - distance / a.radius;
+        double force[3]{};
+        if (a.forceMode == ForceMode::Direction)
+            for (auto k = 0; k < 3; ++k) force[k] = a.direction[k];
+        else if (a.forceMode == ForceMode::Vortex)
+        {
+            const double r[3] = {p[0] - a.position[0], p[1] - a.position[1], p[2] - a.position[2]};
+            force[0] = a.direction[1] * r[2] - a.direction[2] * r[1];
+            force[1] = a.direction[2] * r[0] - a.direction[0] * r[2];
+            force[2] = a.direction[0] * r[1] - a.direction[1] * r[0];
+            normalize(force);
+        }
+        else if (distance > 0)
+            for (auto k = 0; k < 3; ++k) force[k] = d[k] / distance;
+        else
+        {
+            // Inside a box core: toward its center.
+            double c[3] = {a.position[0] - p[0], a.position[1] - p[1], a.position[2] - p[2]};
+            normalize(c);
+            for (auto k = 0; k < 3; ++k) force[k] = c[k];
+        }
+        for (auto &value : force) value *= a.strength * weight;
+        result.inside = 1;
+        result.count += 1;
+        if (distance < result.distance || result.count == 1)
+        {
+            result.distance = distance;
+            for (auto k = 0; k < 3; ++k) worldNearest[k] = core[k];
+        }
+        combiner.add(weight, std::abs(a.strength), force, result, worldForce);
+    }
+    if (result.inside != 0 && result.distance > 0)
+        for (auto axis = 0; axis < 3; ++axis) worldDirection[axis] = (worldNearest[axis] - p[axis]) / result.distance;
+}
+
+// External shapes (W7a): signed distance to the nearest surface (negative inside),
+// Inside = within a shape, Direction = its outward normal, Force pushes out.
+void sampleExternals(const Binding &binding, const double p[3], Sample &result, double worldDirection[3], double worldForce[3],
+                     double worldNearest[3], double worldVelocity[3]) noexcept
+{
+    auto combiner = Combiner{binding.combine};
+    auto best = std::numeric_limits<double>::infinity();
+    for (const auto &shape : binding.externals)
+    {
+        double normal[3], nearest[3];
+        const auto distance = signedDistance(shape, p, normal, nearest);
+        if (!(distance < binding.radius)) continue;
+        const auto weight = distance <= 0 ? 1.0 : 1.0 - distance / binding.radius;
+        double force[3];
+        for (auto k = 0; k < 3; ++k) force[k] = normal[k] * binding.strength * weight;
+        result.count += 1;
+        if (distance < best)
+        {
+            best = distance;
+            for (auto k = 0; k < 3; ++k)
+            {
+                worldNearest[k] = nearest[k];
+                worldDirection[k] = normal[k];
+                worldVelocity[k] = shape.velocity[k];
+            }
+        }
+        combiner.add(weight, std::abs(binding.strength), force, result, worldForce);
+    }
+    if (result.count > 0)
+    {
+        result.distance = best;
+        result.inside = best <= 0 ? 1 : 0;
+    }
+}
+} // namespace
+
+Sample Frame::query(QueryMode mode, const std::vector<std::string> &tags, Combine combine, const double worldPosition[3]) const
+{
+    auto matched = std::vector<Attractor>{};
+    for (const auto &attractor : attractors_)
+        if (queryMatches(mode, tags, *attractor.tags)) matched.push_back(attractor);
+    auto result = Sample{};
+    double nearest[3] = {worldPosition[0], worldPosition[1], worldPosition[2]};
+    sampleAttractors(matched, combine, worldPosition, result, result.direction, result.force, nearest);
+    normalize(result.direction);
+    for (auto k = 0; k < 3; ++k) result.nearest[k] = nearest[k];
+    return result;
 }
 
 Sample sample(const View &view, std::size_t definition, const double effectPosition[3]) noexcept
@@ -510,26 +767,12 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
         }
     }
     else if (binding.kind == Kind::CollectFields)
+        sampleAttractors(binding.attractors, binding.combine, p, result, worldDirection, worldForce, worldNearest);
+    else if (binding.kind == Kind::CollectExternal)
     {
-        for (const auto &attractor : binding.attractors)
-        {
-            const double d[3] = {attractor.position[0] - p[0], attractor.position[1] - p[1], attractor.position[2] - p[2]};
-            const auto distance = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-            if (!(distance < attractor.radius)) continue;
-            const auto weight = 1.0 - distance / attractor.radius;
-            result.influence = std::max(result.influence, weight);
-            result.inside = 1;
-            result.count += 1;
-            if (distance < result.distance || result.count == 1)
-            {
-                result.distance = distance;
-                for (auto axis = 0; axis < 3; ++axis) worldNearest[axis] = attractor.position[axis];
-            }
-            if (distance > 0)
-                for (auto axis = 0; axis < 3; ++axis) worldForce[axis] += d[axis] / distance * attractor.strength * weight;
-        }
-        if (result.inside != 0 && result.distance > 0)
-            for (auto axis = 0; axis < 3; ++axis) worldDirection[axis] = (worldNearest[axis] - p[axis]) / result.distance;
+        double worldVelocity[3]{};
+        sampleExternals(binding, p, result, worldDirection, worldForce, worldNearest, worldVelocity);
+        transformVector(view.inverse, worldVelocity, result.velocity);
     }
     transformVector(view.inverse, worldDirection, result.direction);
     normalize(result.direction);

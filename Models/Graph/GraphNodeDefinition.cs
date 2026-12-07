@@ -118,6 +118,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c11")] = "WorldFieldPublishAttractor",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c12")] = "WorldFieldCollectFields",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c13")] = "WorldFieldSceneDepth",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c14")] = "WorldFieldCollectExternal",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c20")] = "TopologySource",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c21")] = "TopologyOutput",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c22")] = "TopologyTrail",
@@ -651,7 +652,7 @@ public sealed record GraphNodeDefinition(
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
                        "RenderOutput" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or
-                       "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "TopologyOutput")))
+                       "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "TopologyOutput")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }
         var parameterIds = new HashSet<string>(StringComparer.Ordinal);

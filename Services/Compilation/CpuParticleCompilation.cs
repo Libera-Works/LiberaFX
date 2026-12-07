@@ -65,7 +65,7 @@ public static partial class CpuParticleCompilation
         var graph = TemporalValueSchema.Lower(ParticleEmissionLowering.Lower(GroupBoundaryLowering.Lower(original), gpu: false));
         var systems = graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)).ToArray();
         // A GPU-only effect still needs the CPU world, which collects and packs the Fields its GPU particles read.
-        if (systems.Length == 0 && options?.WorldFields?.UsesGpu != true)
+        if (systems.Length == 0 && options?.WorldFields?.NeedsWorld != true)
         {
             return (graph, [], new Dictionary<Guid, Guid>());
         }
@@ -109,7 +109,7 @@ public static partial class CpuParticleCompilation
         var worldFields = !world.IsEmpty || systems.Any(system => GraphLayers.ReadTags(system).Count > 0);
         // v5 carries tags and the Field table; it implies the v3 and v4 fields.
         if (worldFields) hostEmission = true;
-        writer.Write(world.UsesGpu ? 7u : worldFields ? 6u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
+        writer.Write(worldFields ? 8u : hostEmission ? 4u : dynamicRate ? 3u : 2u);
         writer.Write(systems.Length);
         foreach (var system in systems)
         {
@@ -352,6 +352,7 @@ public static partial class CpuParticleCompilation
                         "direction" => (4, true), "nearest" => (7, true), "force" => (10, true),
                         "along" => (13, false), "tangent" => (14, true),
                         "captured" => (17, false), "sinceCaptured" => (18, false), "captureOrder" => (19, false),
+                        "velocity" => (20, true),
                         _ => throw new InvalidDataException($"Unknown World Field output '{port}'.")
                     };
                     var definition = isVector ? vector : scalar;

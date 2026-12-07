@@ -155,3 +155,102 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_release(LiberaEffectWorldHandle 
             return LIBERA_OK;
         });
 }
+
+static_assert(sizeof(LiberaExternalFieldShape) == 152 && sizeof(LiberaFieldQueryResult) == 104 && sizeof(LiberaFieldPhysicsEvent) == 72);
+namespace
+{
+// The owner-thread world for a handle, or the error to return.
+LiberaResult ownedWorld(LiberaEffectWorldHandle handle, NativeEffectWorld *&out)
+{
+    const auto found = effectWorlds.find(handle);
+    if (found == effectWorlds.end()) return LIBERA_INVALID_HANDLE;
+    if (found->second.owner != std::this_thread::get_id()) return LIBERA_BUSY;
+    out = &found->second;
+    return LIBERA_OK;
+}
+liberafx::CoordinateBasis basisOf(const LiberaCoordinateBasis &basis)
+{
+    return {{basis.axisX, basis.axisY, basis.axisZ}, basis.unitsPerMetre};
+}
+} // namespace
+int32_t LIBERA_INTEROP_CALL libera_effect_world_set_external_shape(LiberaEffectWorldHandle handle, uint64_t id,
+                                                                 const char *const *tags, uint32_t tagCount,
+                                                                 const LiberaExternalFieldShape *shape,
+                                                                 const LiberaCoordinateBasis *basis)
+{
+    if (!shape || !basis || shape->reserved) return LIBERA_INVALID_ARGUMENT;
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto result = ownedWorld(handle, owner); result != LIBERA_OK) return result;
+            auto native = liberafx::ExternalFieldShape{};
+            native.type = static_cast<std::uint8_t>(shape->type > 255 ? 255 : shape->type);
+            for (auto k = 0; k < 3; ++k)
+            {
+                native.center[k] = shape->center[k];
+                native.extent[k] = shape->extent[k];
+                native.velocity[k] = shape->velocity[k];
+                for (auto axis = 0; axis < 3; ++axis) native.axes[axis][k] = shape->axes[axis * 3 + k];
+            }
+            return toLiberaResult(owner->world->setExternalShape(id, tags, tagCount, native, basisOf(*basis)));
+        });
+}
+int32_t LIBERA_INTEROP_CALL libera_effect_world_remove_external_shape(LiberaEffectWorldHandle handle, uint64_t id)
+{
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto result = ownedWorld(handle, owner); result != LIBERA_OK) return result;
+            return toLiberaResult(owner->world->removeExternalShape(id));
+        });
+}
+int32_t LIBERA_INTEROP_CALL libera_effect_world_query_fields(LiberaEffectWorldHandle handle, const char *const *tags,
+                                                           uint32_t tagCount, uint32_t mode, uint32_t combine,
+                                                           const double position[3], const LiberaCoordinateBasis *basis,
+                                                           LiberaFieldQueryResult *result)
+{
+    if (!position || !basis || !result || mode > 2 || combine > 2) return LIBERA_INVALID_ARGUMENT;
+    *result = {};
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto status = ownedWorld(handle, owner); status != LIBERA_OK) return status;
+            auto sample = liberafx::FieldQueryResult{};
+            const auto status = owner->world->queryFields(tags, tagCount, static_cast<std::uint8_t>(mode),
+                                                          static_cast<std::uint8_t>(combine), position, basisOf(*basis), sample);
+            if (status != liberafx::Result::Ok) return toLiberaResult(status);
+            *result = {sample.influence, sample.inside, sample.distance, sample.count,
+                       {sample.direction[0], sample.direction[1], sample.direction[2]},
+                       {sample.nearest[0], sample.nearest[1], sample.nearest[2]},
+                       {sample.force[0], sample.force[1], sample.force[2]}};
+            return LIBERA_OK;
+        });
+}
+int32_t LIBERA_INTEROP_CALL libera_effect_world_physics_events(LiberaEffectWorldHandle handle, const LiberaCoordinateBasis *basis,
+                                                             LiberaFieldPhysicsEvent *events, uint32_t capacity,
+                                                             uint32_t *outCount)
+{
+    if (!basis || !outCount || (capacity && !events)) return LIBERA_INVALID_ARGUMENT;
+    *outCount = 0;
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto status = ownedWorld(handle, owner); status != LIBERA_OK) return status;
+            const auto convention = basisOf(*basis);
+            if (!liberafx::validCoordinateBasis(convention)) return LIBERA_INVALID_ARGUMENT;
+            auto native = std::vector<liberafx::FieldPhysicsEvent>(capacity);
+            const auto total = owner->world->physicsEvents(native.data(), capacity, convention);
+            for (std::size_t i = 0; i < std::min<std::size_t>(capacity, total); ++i)
+            {
+                const auto &e = native[i];
+                events[i] = {{e.position[0], e.position[1], e.position[2]}, {e.direction[0], e.direction[1], e.direction[2]},
+                             e.radius, e.strength, e.forceMode, e.impulse ? 1u : 0u};
+            }
+            *outCount = static_cast<uint32_t>(total);
+            return LIBERA_OK;
+        });
+}

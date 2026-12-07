@@ -18,11 +18,11 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
   const auto &host = *impl_;
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
   if (host.cpuParticles && !host.rootFinished && host.cpuParticles->usesWorldFields())
-    host.cpuParticles->captureWorldFields(frame, instance, host.worldMatrix);
+    host.cpuParticles->captureWorldFields(frame, instance, host.worldMatrix, host.rootAge);
   for (const auto &state : host.templates)
     for (const auto &child : state->instances)
       if (child.cpuParticles && child.cpuParticles->usesWorldFields())
-        child.cpuParticles->captureWorldFields(frame, instance, host.worldMatrix);
+        child.cpuParticles->captureWorldFields(frame, instance, host.worldMatrix, host.rootAge - child.start);
   if (host.rootFinished) return;
   for (const auto &gpu : host.gpuFieldSources) {
     gpu->collected = false;

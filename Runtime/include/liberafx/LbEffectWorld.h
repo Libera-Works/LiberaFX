@@ -1,4 +1,5 @@
 #pragma once
+#include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/platform/LbJobScheduler.h"
 
@@ -22,6 +23,33 @@ struct EffectFrame final
     double time = 0, delta = 0;
     Result result = Result::NotReady;
 };
+// World Field glue (world-layers.md §8), all in the host's coordinates (basis).
+// W7a: a shape the engine registers (Libera Field Source). axes are unit vectors.
+struct ExternalFieldShape final
+{
+    std::uint8_t type = 0; // 0 sphere (extent[0] = radius), 1 capsule (extent[0] = radius,
+                           // extent[2] = half length along axes[2]), 2 box (half size per axis)
+    double center[3]{};
+    double axes[3][3]{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    double extent[3]{};
+    double velocity[3]{};
+};
+// W7b: published Fields read at a position (Libera Field Receiver).
+struct FieldQueryResult final
+{
+    double influence = 0, inside = 0, distance = 0, count = 0;
+    double direction[3]{}, nearest[3]{}, force[3]{};
+};
+// §8 part 3: a published Field with physics. forceMode 0 attract (toward position),
+// 1 along direction, 2 vortex around direction. impulse: one instant push
+// (velocity change of strength); otherwise an acceleration of strength this frame.
+struct FieldPhysicsEvent final
+{
+    double position[3]{}, direction[3]{};
+    double radius = 0, strength = 0;
+    std::uint8_t forceMode = 0;
+    bool impulse = false;
+};
 struct EffectWorldStats final
 {
     std::size_t maximumEffects = 0, workers = 0, lastEffects = 0, lastExecutingLanes = 0;
@@ -43,6 +71,16 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // Individual execution failures are reported in each frame's result.
     Result advance(EffectFrame *frames, std::size_t count) noexcept;
     EffectWorldStats stats() const noexcept;
+    // Owner thread, between advances. Shapes stay until removed; the next advance
+    // collects them. Tags use the hierarchical Libera tag form.
+    Result setExternalShape(std::uint64_t id, const char *const *tags, std::size_t tagCount, const ExternalFieldShape &shape,
+                            const CoordinateBasis &basis) noexcept;
+    Result removeExternalShape(std::uint64_t id) noexcept;
+    // Owner thread, between advances: what the last advance published.
+    // mode 0 any tag, 1 all tags, 2 none; combine 0 add, 1 max, 2 min.
+    Result queryFields(const char *const *tags, std::size_t tagCount, std::uint8_t mode, std::uint8_t combine,
+                       const double position[3], const CoordinateBasis &basis, FieldQueryResult &out) const noexcept;
+    std::size_t physicsEvents(FieldPhysicsEvent *out, std::size_t capacity, const CoordinateBasis &basis) const noexcept;
 
   private:
     struct Impl;

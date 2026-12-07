@@ -3,18 +3,94 @@
   "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c11",
   "namespace": "LiberaFx",
   "kind": "WorldFieldPublishAttractor",
-  "name": "Publish Attractor",
+  "name": "Publish Field",
   "displayNameKey": "Editor.Node.WorldFieldPublishAttractor",
   "descriptionKey": "Field.Help.PublishAttractor",
   "group": "Field",
   "groupNameKey": "Field.Group",
-  "layers": ["field"],
+  "layers": [
+    "field"
+  ],
   "portType": "Float",
   "portCategory": "Parameter",
   "parameters": [
-    { "id": "fieldName", "name": "Field name", "type": "string", "defaultValue": "Pull" },
-    { "id": "radius", "name": "Radius", "type": "float", "defaultValue": 10 },
-    { "id": "strength", "name": "Strength", "type": "float", "defaultValue": 1 },
-    { "id": "offset", "name": "Offset", "type": "vector3", "defaultValue": [0, 0, 0] }
+    {
+      "id": "fieldName",
+      "name": "Field name",
+      "type": "string",
+      "defaultValue": "Pull"
+    },
+    {
+      "id": "radius",
+      "name": "Radius",
+      "type": "float",
+      "defaultValue": 10
+    },
+    {
+      "id": "strength",
+      "name": "Strength",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "offset",
+      "name": "Offset",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "coreShape",
+      "name": "Shape (0 sphere, 1 box)",
+      "type": "int",
+      "defaultValue": 0
+    },
+    {
+      "id": "extent",
+      "name": "Box half size",
+      "type": "vector3",
+      "defaultValue": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "forceMode",
+      "name": "Push (0 toward the center, 1 along Direction, 2 swirl around Direction)",
+      "type": "int",
+      "defaultValue": 0
+    },
+    {
+      "id": "direction",
+      "name": "Direction",
+      "type": "vector3",
+      "defaultValue": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "timeShape",
+      "name": "Time (0 always, 1 burst, 2 fade)",
+      "type": "int",
+      "defaultValue": 0
+    },
+    {
+      "id": "duration",
+      "name": "Duration",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "physics",
+      "name": "Also push engine physics",
+      "type": "bool",
+      "defaultValue": false
+    }
   ]
 }

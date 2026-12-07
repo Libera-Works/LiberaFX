@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c14",
+  "namespace": "LiberaFx",
+  "kind": "WorldFieldCollectExternal",
+  "name": "Collect External Shapes",
+  "displayNameKey": "Editor.Node.WorldFieldCollectExternal",
+  "descriptionKey": "Field.Help.CollectExternal",
+  "group": "Field",
+  "groupNameKey": "Field.Group",
+  "layers": [
+    "field"
+  ],
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "parameters": [
+    {
+      "id": "fieldName",
+      "name": "Field name",
+      "type": "string",
+      "defaultValue": "Shapes"
+    },
+    {
+      "id": "queryMode",
+      "name": "Match (0 any tag, 1 all tags, 2 none of the tags)",
+      "type": "int",
+      "defaultValue": 0
+    },
+    {
+      "id": "radius",
+      "name": "Reach outside the surface",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "strength",
+      "name": "Push strength",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "combine",
+      "name": "Combine (0 add, 1 strongest, 2 weakest)",
+      "type": "int",
+      "defaultValue": 0
+    },
+    {
+      "id": "maxSources",
+      "name": "Max shapes",
+      "type": "int",
+      "defaultValue": 64
+    }
+  ]
+}

@@ -470,15 +470,17 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         // 7-9 nearest point xyz, 10-12 force xyz, 13 along (Ribbon shape),
         // 14-16 tangent xyz (Ribbon shape), all in effect space; with memory
         // (W4, Points shape) 17 captured, 18 time since captured, 19 capture order.
-        // 0x72 (Vector3) takes the first of three: 4, 7, 10 or 14.
+        // External shapes (W7a): 20-22 velocity of the nearest shape.
+        // 0x72 (Vector3) takes the first of three: 4, 7, 10, 14 or 20.
         const auto width = operation == 0x72 ? 3 : 1;
         for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = 0.0;
         const auto selector = call.inputs[0];
         const auto field = call.inputs[4];
-        if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 19 ||
+        if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 22 ||
             !std::isfinite(field) || std::floor(field) != field || field < 0 || !system.worldFields ||
             field >= static_cast<double>(system.worldFields->size()) ||
-            (width == 3 && selector != 4 && selector != 7 && selector != 10 && selector != 14))
+            (width == 3 && selector != 4 && selector != 7 && selector != 10 && selector != 14 && selector != 20) ||
+            (width == 1 && selector > 19))
         {
             return Result::InvalidArgument;
         }
@@ -489,14 +491,14 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         const auto sample = system.worldView ? liberafx::world_field::sample(*system.worldView, index, position)
             : liberafx::world_field::Sample{};
         if (sample.overBudget) return Result::InstructionBudgetExceeded;
-        const double values[20] = {sample.influence, sample.inside,
+        const double values[23] = {sample.influence, sample.inside,
             system.worldView ? sample.distance : (*system.worldFields)[index].radius, sample.count,
             sample.direction[0], sample.direction[1], sample.direction[2],
             system.worldView ? sample.nearest[0] : position[0], system.worldView ? sample.nearest[1] : position[1],
             system.worldView ? sample.nearest[2] : position[2],
             sample.force[0], sample.force[1], sample.force[2], sample.along,
             sample.tangent[0], sample.tangent[1], sample.tangent[2], sample.captured, sample.sinceCaptured,
-            sample.captureOrder};
+            sample.captureOrder, sample.velocity[0], sample.velocity[1], sample.velocity[2]};
         for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = values[static_cast<int>(selector) + lane];
         return Result::Ok;
     }

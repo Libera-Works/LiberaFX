@@ -181,7 +181,7 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
             const auto vector = selector == 4 || selector == 7 || selector == 10 || selector == 14;
             valid = aux < 4096u && argType(0) == 5 && type == (vector ? 5u : 0u) &&
                 (selector <= 4 || selector == 7 || selector == 10 || selector == 13 || selector == 14 ||
-                 (selector >= 17 && selector <= 19));
+                 (selector >= 17 && selector <= 20));
         } else if (op >= 38 && op <= 40) {
             valid = aux == 0 && type == (op == 40 ? 5u : 0u) && argType(0) == 5 &&
                 argType(1) == 2 && argType(2) == 1 && argType(3) == 0;

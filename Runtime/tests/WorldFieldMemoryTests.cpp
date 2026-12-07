@@ -179,7 +179,7 @@ void packed()
     // Attractors: the published one, in world space.
     const auto *a = &words[wf::kPackHeaderWords + 2 * wf::kPackFieldWords];
     assert(a[0] == 3 && a[4] == 1);
-    assert(asFloat(words[a[5]]) == 1 && asFloat(words[a[5] + 1]) == 6 && asFloat(words[a[5] + 3]) == 3 && asFloat(words[a[5] + 4]) == 2);
+    assert(asFloat(words[a[5]]) == 1 && asFloat(words[a[5] + 1]) == 6 && asFloat(words[a[5] + 3]) == 3 && asFloat(words[a[5] + 7]) == 2);
 }
 
 // W6-3: a GPU source is marked collected only when a Collect Libera Particles

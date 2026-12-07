@@ -61,7 +61,11 @@ public:
     // World Field (#82 W2). Owner thread, between steps. Matrices are row-major
     // effect-to-world transforms with translation at [3], [7], [11].
     bool usesWorldFields() const noexcept;
-    void captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, const std::array<double, 16>& world) const;
+    // §4.6: a published Field still lives at effect time `time` (Always, or a
+    // Burst / Fade within its duration); it keeps the effect from ending idle.
+    bool publishesFields(double time) const noexcept;
+    // time: effect time of the instance (published Fields' time shape, §4.6).
+    void captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, const std::array<double, 16>& world, double time = 0);
     void bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, const std::array<double, 16>& world,
         double time = 0);
     // Field topology (W4): what Field `field` (index in the effect's Field

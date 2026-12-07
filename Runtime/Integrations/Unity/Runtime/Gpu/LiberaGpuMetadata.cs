@@ -368,7 +368,7 @@ namespace LiberaFx.Unity
                     var selector = Word(bytes, at + 48);
                     var vector = selector == 4 || selector == 7 || selector == 10 || selector == 14;
                     if (aux >= 4096 || type != (vector ? 5u : 0u) || !(selector <= 4 || selector == 7 || selector == 10 ||
-                        selector == 13 || selector == 14 || selector >= 17 && selector <= 19))
+                        selector == 13 || selector == 14 || selector >= 17 && selector <= 20))
                         throw new ArgumentException("Kernel " + id + ": invalid World Field instruction.");
                 }
                 else if (op > 43 || type > 6)

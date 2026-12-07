@@ -18,7 +18,7 @@ public enum GpuInstructionOpcode : uint
     GreaterThan = 42, LessThan = 43, Ease = 48,
     // Aux = field texture slot; Integer0 = channel | outOfBounds << 4 | nearest << 8; immediate = default value.
     SampleField = 52, FieldInside = 53,
-    // Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order).
+    // Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order, 20 velocity).
     WorldField = 54,
     // Aux = the SceneDepth slot; Integer0 = output selector; Float0 = thickness (W7c).
     SceneDepth = 55, SceneCollide = 56

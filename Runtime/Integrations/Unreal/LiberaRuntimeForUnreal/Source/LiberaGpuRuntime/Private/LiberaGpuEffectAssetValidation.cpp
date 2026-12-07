@@ -275,7 +275,7 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
             const auto selector = Word(bytes, base + 48);
             const auto vector = selector == 4 || selector == 7 || selector == 10 || selector == 14;
             valid = aux < 4096u && types[args[0]] == 5 && type == (vector ? 5u : 0u) &&
-                (selector <= 4 || selector == 7 || selector == 10 || selector == 13 || selector == 14 || (selector >= 17 && selector <= 19));
+                (selector <= 4 || selector == 7 || selector == 10 || selector == 13 || selector == 14 || (selector >= 17 && selector <= 20));
         }
         else if (op == 55 || op == 56)
         {

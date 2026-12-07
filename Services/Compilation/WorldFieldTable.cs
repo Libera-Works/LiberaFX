@@ -8,12 +8,28 @@ namespace LiberaFx.Services.Compilation;
 // reduced to the table every CPU particle world of the effect carries. Each
 // row is one named Field; World Field nodes in the Effect Graph refer to a row
 // by name and lower to its index.
-public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, CollectFields = 3 }
+public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, CollectFields = 3, CollectExternal = 4 }
+
+// Published Fields (world-layers.md §4.6) and how readers combine them (package v8).
+public enum WorldFieldPublishShape : byte { Sphere = 0, Box = 1 }
+public enum WorldFieldForceMode : byte { Attract = 0, Direction = 1, Vortex = 2 }
+public enum WorldFieldTimeShape : byte { Always = 0, Burst = 1, Fade = 2 }
+public enum WorldFieldCombine : byte { Add = 0, Max = 1, Min = 2 }
 
 public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, LiberaTagQueryMode Mode,
     IReadOnlyList<string> PublishTags, IReadOnlyList<string> QueryTags, double Radius, double Strength,
     bool ExcludeSelf, uint MaxSources, (double X, double Y, double Z) Offset, WorldFieldShape Shape = WorldFieldShape.Points,
-    bool Memory = false, double Forget = 0.5, bool Gpu = false);
+    bool Memory = false, double Forget = 0.5, bool Gpu = false)
+{
+    public WorldFieldPublishShape PublishShape { get; init; }
+    public (double X, double Y, double Z) Extent { get; init; } = (0.5, 0.5, 0.5);
+    public WorldFieldForceMode ForceMode { get; init; }
+    public (double X, double Y, double Z) Direction { get; init; } = (1, 0, 0);
+    public WorldFieldTimeShape TimeShape { get; init; }
+    public double Duration { get; init; } = 1;
+    public WorldFieldCombine Combine { get; init; }
+    public bool Physics { get; init; }
+}
 
 // How collected particles are read: separate points, or ribbons joining
 // consecutive particle ids of each system (proximity, Along and Tangent).
@@ -30,8 +46,10 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
     public IReadOnlyList<SceneDepthDefinition> SceneDepths { get; init; } = [];
     public bool IsEmpty => EffectTags.Count == 0 && Fields.Count == 0;
     public SceneDepthDefinition? SceneDepth(string name) => SceneDepths.FirstOrDefault(depth => depth.Name == name);
-    // Package v7 carries per-Field flags; written only when GPU particles read a Field.
     public bool UsesGpu => Fields.Any(definition => definition.Gpu);
+    // An effect without CPU particles still needs the CPU world when GPU particles read a
+    // Field or when it publishes one (an explosion that is only a mesh still blows the wind).
+    public bool NeedsWorld => UsesGpu || Fields.Any(definition => definition.Kind == WorldFieldKind.PublishAttractor);
 
     public int Find(string name)
     {
@@ -76,6 +94,7 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
                 "WorldFieldCollectParticles" => WorldFieldKind.CollectParticles,
                 "WorldFieldPublishAttractor" => WorldFieldKind.PublishAttractor,
                 "WorldFieldCollectFields" => WorldFieldKind.CollectFields,
+                "WorldFieldCollectExternal" => WorldFieldKind.CollectExternal,
                 _ => (WorldFieldKind)0
             };
             if (kind == 0) continue;
@@ -91,7 +110,7 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             if (!(radius > 0) || !double.IsFinite(radius)) throw new InvalidDataException($"Field '{name}' Radius must be positive.");
             var strength = Number(node, "strength", 1);
             if (!double.IsFinite(strength)) throw new InvalidDataException($"Field '{name}' Strength must be finite.");
-            var max = Number(node, "maxSources", kind == WorldFieldKind.CollectFields ? 64 : 4096);
+            var max = Number(node, "maxSources", kind is WorldFieldKind.CollectFields or WorldFieldKind.CollectExternal ? 64 : 4096);
             if (max is < 1 or > 1_000_000 || Math.Truncate(max) != max)
                 throw new InvalidDataException($"Field '{name}' maximum must be a whole number from 1 to 1000000.");
             var offset = Vector(node, "offset");
@@ -102,10 +121,28 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             var forget = Number(node, "forget", 0.5);
             if (memory && (!double.IsFinite(forget) || forget is < 0 or > 1e6))
                 throw new InvalidDataException($"Field '{name}' Forget after must be 0 to 1000000 seconds.");
+            var publish = kind == WorldFieldKind.PublishAttractor;
+            var publishShape = publish ? Choice(node, "coreShape", 1, name, "Shape must be 0 (sphere) or 1 (box)") : 0;
+            var extent = publish && publishShape == 1 ? Vector(node, "extent", (0.5, 0.5, 0.5)) : (0.5, 0.5, 0.5);
+            if (extent.Item1 < 0 || extent.Item2 < 0 || extent.Item3 < 0 || Math.Max(extent.Item1, Math.Max(extent.Item2, extent.Item3)) > 1e6)
+                throw new InvalidDataException($"Field '{name}' Box half size must be 0 to 1000000.");
+            var forceMode = publish ? Choice(node, "forceMode", 2, name, "Push must be 0 (toward the center), 1 (along Direction) or 2 (swirl)") : 0;
+            var direction = publish && forceMode != 0 ? Vector(node, "direction", (1, 0, 0)) : (1, 0, 0);
+            if (forceMode != 0 && direction is (0, 0, 0)) throw new InvalidDataException($"Field '{name}' Direction must not be zero.");
+            var timeShape = publish ? Choice(node, "timeShape", 2, name, "Time must be 0 (always), 1 (burst) or 2 (fade)") : 0;
+            var duration = timeShape != 0 ? Number(node, "duration", 1) : 1;
+            if (!(duration > 0) || duration > 1e6) throw new InvalidDataException($"Field '{name}' Duration must be more than 0 seconds.");
+            var combine = kind is WorldFieldKind.CollectFields or WorldFieldKind.CollectExternal
+                ? Choice(node, "combine", 2, name, "Combine must be 0 (add), 1 (strongest) or 2 (weakest)") : 0;
             fields.Add(new WorldFieldDefinition(name, kind, (LiberaTagQueryMode)mode,
-                kind == WorldFieldKind.PublishAttractor ? tags : [], kind == WorldFieldKind.PublishAttractor ? [] : tags,
-                radius, strength, Bool(node, "excludeSelf", true), (uint)max, offset, (WorldFieldShape)shape,
-                memory, memory ? forget : 0.5));
+                publish ? tags : [], publish ? [] : tags,
+                radius, strength, kind != WorldFieldKind.CollectExternal && Bool(node, "excludeSelf", true), (uint)max, offset, (WorldFieldShape)shape,
+                memory, memory ? forget : 0.5)
+            {
+                PublishShape = (WorldFieldPublishShape)publishShape, Extent = extent, ForceMode = (WorldFieldForceMode)forceMode,
+                Direction = direction, TimeShape = (WorldFieldTimeShape)timeShape, Duration = duration,
+                Combine = (WorldFieldCombine)combine, Physics = publish && Bool(node, "physics", false)
+            });
         }
         if (fields.Count > 256) throw new InvalidDataException("An effect has at most 256 Fields.");
         return new WorldFieldTable(effectTags, fields) { SceneDepths = depths };
@@ -147,7 +184,20 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
             writer.Write(field.Memory ? (byte)1 : (byte)0);
             writer.Write(field.Forget);
             // v7: flags (bit 0: GPU particles read this Field).
-            if (UsesGpu) writer.Write(field.Gpu ? (byte)1 : (byte)0);
+            writer.Write(field.Gpu ? (byte)1 : (byte)0);
+            // v8: published Field (§4.6) and the readers' combine.
+            writer.Write((byte)field.PublishShape);
+            writer.Write(field.Extent.X);
+            writer.Write(field.Extent.Y);
+            writer.Write(field.Extent.Z);
+            writer.Write((byte)field.ForceMode);
+            writer.Write(field.Direction.X);
+            writer.Write(field.Direction.Y);
+            writer.Write(field.Direction.Z);
+            writer.Write((byte)field.TimeShape);
+            writer.Write(field.Duration);
+            writer.Write((byte)field.Combine);
+            writer.Write(field.Physics ? (byte)1 : (byte)0);
         }
     }
 
@@ -170,9 +220,16 @@ public sealed record WorldFieldTable(IReadOnlyList<string> EffectTags, IReadOnly
     private static bool Bool(GraphNodeSnapshot node, string id, bool fallback) =>
         Value(node, id) is { ValueKind: JsonValueKind.True or JsonValueKind.False } value ? value.GetBoolean() : fallback;
 
-    private static (double, double, double) Vector(GraphNodeSnapshot node, string id)
+    private static int Choice(GraphNodeSnapshot node, string id, int last, string name, string message)
     {
-        if (Value(node, id) is not { ValueKind: JsonValueKind.Array } value) return (0, 0, 0);
+        var value = Number(node, id, 0);
+        if (value < 0 || value > last || Math.Truncate(value) != value) throw new InvalidDataException($"Field '{name}' {message}.");
+        return (int)value;
+    }
+
+    private static (double, double, double) Vector(GraphNodeSnapshot node, string id, (double, double, double) fallback = default)
+    {
+        if (Value(node, id) is not { ValueKind: JsonValueKind.Array } value) return fallback;
         var items = value.EnumerateArray().Select(item => item.ValueKind == JsonValueKind.Number ? item.GetDouble() : double.NaN).ToArray();
         if (items.Length != 3 || items.Any(item => !double.IsFinite(item)))
             throw new InvalidDataException($"Field node '{node.Name}' {id} must be three finite numbers.");

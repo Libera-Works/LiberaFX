@@ -11,10 +11,11 @@ public static class GpuWorldFields
     public static IReadOnlyDictionary<string, int> Outputs { get; } = new Dictionary<string, int>(StringComparer.Ordinal)
     {
         ["influence"] = 0, ["inside"] = 1, ["distance"] = 2, ["count"] = 3, ["direction"] = 4, ["nearest"] = 7,
-        ["force"] = 10, ["along"] = 13, ["tangent"] = 14, ["captured"] = 17, ["sinceCaptured"] = 18, ["captureOrder"] = 19
+        ["force"] = 10, ["along"] = 13, ["tangent"] = 14, ["captured"] = 17, ["sinceCaptured"] = 18, ["captureOrder"] = 19,
+        ["velocity"] = 20
     };
 
-    public static bool IsVector(int selector) => selector is 4 or 7 or 10 or 14;
+    public static bool IsVector(int selector) => selector is 4 or 7 or 10 or 14 or 20;
     public static GpuType Type(int selector) => IsVector(selector) ? GpuType.Float3 : GpuType.Float;
 
     /// <summary>Splits "Field:output" (output defaults to influence).</summary>
