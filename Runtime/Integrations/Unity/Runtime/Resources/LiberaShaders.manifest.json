@@ -707,6 +707,119 @@
       ]
     },
     {
+      "module": "gpu-topology-custom",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuTopologyCustom.compute",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": -1
+        },
+        {
+          "name": "Instructions",
+          "engineName": "_Instructions",
+          "slot": -1
+        },
+        {
+          "name": "Registers",
+          "engineName": "_Registers",
+          "slot": -1
+        },
+        {
+          "name": "Ranks",
+          "engineName": "_Ranks",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": -1
+        },
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "_Capacity",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "_PointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "_SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "_OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Layout",
+          "engineName": "_Layout",
+          "slot": -1
+        },
+        {
+          "name": "UvRepeat",
+          "engineName": "_UvRepeat",
+          "slot": -1
+        },
+        {
+          "name": "InputCount",
+          "engineName": "_InputCount",
+          "slot": -1
+        },
+        {
+          "name": "WidthScale",
+          "engineName": "_WidthScale",
+          "slot": -1
+        },
+        {
+          "name": "RepeatLength",
+          "engineName": "_RepeatLength",
+          "slot": -1
+        },
+        {
+          "name": "FilterLength",
+          "engineName": "_FilterLength",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "_Time",
+          "slot": -1
+        },
+        {
+          "name": "Tint",
+          "engineName": "_Tint",
+          "slot": -1
+        },
+        {
+          "name": "Inputs",
+          "engineName": "_Inputs",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-topology-draw",
       "moduleVersion": 1,
       "profile": "raster",

@@ -142,7 +142,22 @@ public static class GpuRenderGraph
             lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
     }
 
-    private sealed class GpuRenderKernelBuilder(GraphNodeSnapshot renderer)
+    /// <summary>
+    /// Compiles a Custom Topology's lowered rule graph (custom-topology-plan) for the GPU topology
+    /// kernel: the same Render-stage register packet, but its custom inputs are the topology inputs
+    /// (index, count, nearest point, ...) the kernel computes per point, and positions stay in
+    /// simulation space like the topology's points.
+    /// </summary>
+    public static GpuRenderProgram CompileTopology(GraphNodeSnapshot custom, RenderGraphCompilation.LoweredGraph lowered,
+        IReadOnlyList<AttributeDeclaration> attributes)
+    {
+        var kernel = new GpuRenderKernelBuilder(custom, topology: true).Build(lowered);
+        var compiled = GpuRenderKernel.Compile(kernel, attributes);
+        return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
+            lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
+    }
+
+    private sealed class GpuRenderKernelBuilder(GraphNodeSnapshot renderer, bool topology = false)
     {
         private readonly List<GpuNode> _nodes = [];
         private readonly Dictionary<string, GpuType> _types = new(StringComparer.Ordinal);
@@ -202,6 +217,13 @@ public static class GpuRenderGraph
         private string ParticleInput(int index)
         {
             var attribute = RenderGraphContract.ParticleAttributes[index].Id;
+            if (topology)
+                return attribute switch
+                {
+                    "position" or "localPosition" => Attribute("Position", GpuType.Float3),
+                    "color" => Attribute("Color", GpuType.Float4),
+                    _ => throw new InvalidDataException($"Topology Point '{attribute}' is not available on GPU particles ('{renderer.Name}').")
+                };
             return attribute switch
             {
                 "position" => Draw(Attribute("Position", GpuType.Float3), 1),
@@ -288,6 +310,9 @@ public static class GpuRenderGraph
                     Output(binding.Source switch
                     {
                         RenderGraphInputSource.Particle => ParticleInput(binding.Index),
+                        RenderGraphInputSource.ParticleCustom when topology => binding.Index < GpuRenderKernel.MaximumTopologyInputs
+                            ? Emit(GpuOp.ReadUniform, GpuType.Float, uniform: $"topologyInput{binding.Index}")
+                            : throw new InvalidDataException($"Custom Topology '{renderer.Name}' uses more than {GpuRenderKernel.MaximumTopologyInputs} point inputs."),
                         RenderGraphInputSource.ParticleCustom => binding.Index is >= 0 and <= 2
                             ? Attribute($"Custom{binding.Index}", GpuType.Float)
                             : throw new InvalidDataException("GPU particles expose Render Particle Custom slots 0 to 2 (Custom0-2)."),

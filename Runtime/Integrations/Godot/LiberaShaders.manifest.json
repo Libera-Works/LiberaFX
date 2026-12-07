@@ -712,6 +712,124 @@
       ]
     },
     {
+      "module": "gpu-topology-custom",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuTopologyCustom.h",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "Instructions",
+          "engineName": "_Instructions",
+          "slot": 1
+        },
+        {
+          "name": "Registers",
+          "engineName": "_Registers",
+          "slot": 2
+        },
+        {
+          "name": "Ranks",
+          "engineName": "_Ranks",
+          "slot": 3
+        },
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": 4
+        },
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": 5
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": 6
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": 7
+        },
+        {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 8
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "pc.PointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "pc.SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "pc.OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Layout",
+          "engineName": "pc.Layout",
+          "slot": -1
+        },
+        {
+          "name": "UvRepeat",
+          "engineName": "pc.UvRepeat",
+          "slot": -1
+        },
+        {
+          "name": "InputCount",
+          "engineName": "pc.InputCount",
+          "slot": -1
+        },
+        {
+          "name": "WidthScale",
+          "engineName": "pc.WidthScale",
+          "slot": -1
+        },
+        {
+          "name": "RepeatLength",
+          "engineName": "pc.RepeatLength",
+          "slot": -1
+        },
+        {
+          "name": "FilterLength",
+          "engineName": "pc.FilterLength",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "pc.Time",
+          "slot": -1
+        },
+        {
+          "name": "Tint",
+          "engineName": "pc.Tint",
+          "slot": -1
+        },
+        {
+          "name": "Inputs",
+          "engineName": "pc.Inputs",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-topology-draw",
       "moduleVersion": 1,
       "profile": "raster",

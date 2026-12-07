@@ -42,7 +42,7 @@ namespace LiberaFx.Unity.Editor
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_TOPOLOGY_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_TOPOLOGY_FIXTURES.");
                 var lines = File.ReadAllLines(Path.Combine(directory, "gpu-topology.txt")).Select(line => line.Split(' ')).ToArray();
-                Require(lines.Length == 8, "Eight GPU topology fixtures (Trail, Chain, Radial and the restored rules).");
+                Require(lines.Length == 10, "Ten GPU topology fixtures (Trail, Chain, Radial, the restored rules and two Custom Topologies).");
                 var camera = new GameObject("GPU topology camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 1, -10);
                 camera.tag = "MainCamera";

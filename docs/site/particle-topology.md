@@ -63,7 +63,7 @@ When none of the rules fits, write your own. Add **Custom Topology** and click *
 
 A new Custom Topology links each point to the previous one, the same strip as Chain. Some ideas: `Link To = Index + 3` with wrapping joins every third point in a ring; Nearest Point with **Pick: Older points** joins each spark to the closest one born before it.
 
-Custom Topology runs on CPU particles (and on what a World Field remembers). GPU particles come next.
+Custom Topology runs on CPU particles (and on what a World Field remembers) and on GPU particles. On the GPU, the graph runs in a compute shader every step, a particle using it can hold at most 8192 particles, and the graph can use the nodes a GPU Render Graph can.
 
 ## World Topology
 

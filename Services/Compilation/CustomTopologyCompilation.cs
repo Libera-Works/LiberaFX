@@ -33,6 +33,48 @@ public static class CustomTopologyCompilation
 
     public static byte[] Compile(GraphNodeSnapshot custom)
     {
+        var (rule, slots) = Rewrite(custom);
+        var program = RenderGraphCompilation.Compile(rule);
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+        {
+            writer.Write(Magic);
+            writer.Write(Version);
+            writer.Write((byte)(Flag(custom, "wrap") ? 1 : 0));
+            writer.Write((byte)slots.Count);
+            foreach (var slot in slots)
+            {
+                writer.Write((byte)slot.Kind);
+                writer.Write(slot.Direction);
+                writer.Write((ushort)0);
+                writer.Write(0u);
+                writer.Write(slot.Parameter);
+            }
+            writer.Write(program.Binary.Length);
+            writer.Write(program.Binary);
+        }
+        return stream.ToArray();
+    }
+
+    /// <summary>
+    /// The GPU form of a Custom Topology: a Render-stage register packet (GpuTopologyCustom runs it
+    /// once per live particle), its output row and the inputs as (kind, pick, parameter, 0) per slot.
+    /// </summary>
+    public sealed record GpuProgram(string Packet, int Stride, int LinkTo, int Width, int Color, bool Wrap, double[] Inputs);
+
+    public static GpuProgram CompileGpu(GraphNodeSnapshot custom, IReadOnlyList<LiberaGpu.Core.AttributeDeclaration> attributes)
+    {
+        var (rule, slots) = Rewrite(custom);
+        var lowered = RenderGraphCompilation.Lower(rule);
+        var program = Gpu.GpuRenderGraph.CompileTopology(custom, lowered, attributes);
+        int Offset(string id) => program.Outputs.Single(output => output.Id == id).Offset;
+        return new GpuProgram(program.Base64, program.Stride, Offset("linkTo"), Offset("width"), Offset("color"), Flag(custom, "wrap"),
+            slots.SelectMany(slot => new[] { (double)slot.Kind, slot.Direction, slot.Parameter, 0 }).ToArray());
+    }
+
+    // The rule graph with its topology nodes replaced by Render Particle reads and custom slots.
+    private static (GraphNodeSnapshot Rule, IReadOnlyList<Slot> Slots) Rewrite(GraphNodeSnapshot custom)
+    {
         if (!IsCustom(custom.Kind)) throw new InvalidDataException($"'{custom.Name}' is not a Custom Topology.");
         if (custom.ChildGraph is not { } graph) throw new InvalidDataException($"Custom Topology '{custom.Name}' has no rule graph.");
         var nodes = graph.Nodes.ToList();
@@ -85,26 +127,7 @@ public static class CustomTopologyCompilation
         }
         if (particleUsed) nodes.Add(Node(RenderGraphSchema.ParticleKind, particle, "Topology Point", 0, 0));
         if (slots.Count > 32) throw new InvalidDataException($"Custom Topology '{custom.Name}' uses more than 32 point inputs.");
-        var program = RenderGraphCompilation.Compile(custom with { ChildGraph = new GraphSnapshot(nodes, edges) });
-        using var stream = new MemoryStream();
-        using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
-        {
-            writer.Write(Magic);
-            writer.Write(Version);
-            writer.Write((byte)(Flag(custom, "wrap") ? 1 : 0));
-            writer.Write((byte)slots.Count);
-            foreach (var slot in slots)
-            {
-                writer.Write((byte)slot.Kind);
-                writer.Write(slot.Direction);
-                writer.Write((ushort)0);
-                writer.Write(0u);
-                writer.Write(slot.Parameter);
-            }
-            writer.Write(program.Binary.Length);
-            writer.Write(program.Binary);
-        }
-        return stream.ToArray();
+        return (custom with { ChildGraph = new GraphSnapshot(nodes, edges) }, slots);
     }
 
     private static Slot Nearest(GraphNodeSnapshot node, SlotKind kind)

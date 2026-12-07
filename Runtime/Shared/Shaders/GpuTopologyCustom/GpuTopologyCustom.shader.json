@@ -1,0 +1,57 @@
+{
+  // Custom Topology on GPU particles (custom-topology-plan). Rank orders the live particles by
+  // birth, Evaluate runs the rule graph (a Render-stage register packet of the shared interpreter)
+  // once per particle, and Build turns each Link To into a two-point strip in the gpu-topology
+  // Points / Segments / Counters buffers, which GpuTopology's Args and GpuTopologyDraw then use.
+  "schemaVersion": 1,
+  "id": "gpu-topology-custom",
+  "version": 1,
+  "prefix": "LiberaGpuTopologyCustom",
+  "source": "GpuTopologyCustom.lsl",
+  "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl" ],
+  "resources": [
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
+    { "name": "Instructions", "kind": "buffer", "type": "uint4" },
+    { "name": "Registers", "kind": "rwBuffer", "type": "uint4" },
+    // Per slot its birth rank (0xffffffff dead); then per rank its slot; then the live count.
+    { "name": "Ranks", "kind": "rwBuffer", "type": "uint" },
+    // OutputStride floats per slot: the rule graph's outputs (Link To, Width, Color).
+    { "name": "Outputs", "kind": "rwBuffer", "type": "float" },
+    // The gpu-topology buffers: 3 float4 per point, the first point of each segment, counters.
+    { "name": "Points", "kind": "rwBuffer", "type": "float4" },
+    { "name": "Segments", "kind": "rwBuffer", "type": "uint" },
+    { "name": "Counters", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    { "name": "PointCapacity", "type": "uint" },
+    { "name": "SegmentCapacity", "type": "uint" },
+    { "name": "OutputStride", "type": "uint" },
+    // x Link To, y Width, z Color: offsets in the output row; w 1 wraps Link To around.
+    { "name": "Layout", "type": "uint4" },
+    { "name": "UvRepeat", "type": "uint" },
+    { "name": "InputCount", "type": "uint" },
+    { "name": "WidthScale", "type": "float" },
+    { "name": "RepeatLength", "type": "float" },
+    { "name": "FilterLength", "type": "float" },
+    { "name": "Time", "type": "float" },
+    { "name": "Tint", "type": "float4" },
+    // Per rule input: (kind, pick, parameter, 0). Kinds: 0 index, 1 count, 2 nearest point,
+    // 3 nearest distance, 4 birth offset, 5 size. Pick: 0 any, 1 older, 2 younger.
+    { "name": "Inputs", "type": "float4", "arrayLength": 32 }
+  ],
+  "kernels": [
+    { "name": "Rank", "threads": [64, 1, 1] },
+    { "name": "Evaluate", "threads": [64, 1, 1] },
+    { "name": "Build", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuTopologyCustom.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuTopologyCustom.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologyCustom.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyCustom" }
+      }
+    }
+  }
+}

@@ -79,6 +79,8 @@ inline bool NameValid(const FString& value) { return !value.IsEmpty() && value.L
 // A Render-stage packet (stage 2) compiled from a GPU renderer's Render Graph. It may only
 // read particles, time, the size scale and the view/draw rows, and only write its output row.
 bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowStep& step, FString& error);
+// A Custom Topology draw's "custom" object (CustomTopologyCompilation.GpuProgram).
+bool ReadGpuTopologyCustom(const TSharedPtr<FJsonObject>& draw, FLiberaGpuTopologyDraw& output, FString& error);
 
 bool LiberaGpuBufferBudget(const TArray<FLiberaGpuKernelPacket>& kernels, int32 capacity, FString& error);
 

@@ -99,7 +99,7 @@ auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Res
         const auto result = compile(device, sources[index], names[index], shaders[index], pipelines[index], error);
         if (result != Result::Ok) return result;
     }
-    return Result::Ok;
+    return createCustomPipelines(device, *this, error);
 }
 
 void GpuTopologyPipelines::release(RenderingDevice& device)
@@ -109,6 +109,12 @@ void GpuTopologyPipelines::release(RenderingDevice& device)
         if (pipelines[index].is_valid()) device.free_rid(pipelines[index]);
         if (shaders[index].is_valid()) device.free_rid(shaders[index]);
         pipelines[index] = shaders[index] = RID{};
+    }
+    for (auto index = 0u; index < customPipelines.size(); ++index)
+    {
+        if (customPipelines[index].is_valid()) device.free_rid(customPipelines[index]);
+        if (customShaders[index].is_valid()) device.free_rid(customShaders[index]);
+        customPipelines[index] = customShaders[index] = RID{};
     }
 }
 
@@ -177,6 +183,11 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         topology.uniforms[Publish] = device.uniform_set_create(publish, pipelines.shaders[Publish], 0);
         for (const auto& uniforms : topology.uniforms)
             if (!uniforms.is_valid()) return fail(error, "Could not bind GPU topology buffers", Result::NotReady);
+        if (draw.custom())
+        {
+            const auto result = setupCustom(device, pipelines, particles, capacity, draw, topology, error);
+            if (result != Result::Ok) return result;
+        }
         topology.reset = true;
     }
     return Result::Ok;
@@ -195,6 +206,7 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
         const auto& draw = draws[index];
         auto& topology = resources[index];
         if (device.buffer_clear(topology.counters, 0, topology.counterWords * 4u) != OK) return false;
+        if (draw.custom() && !updateCustom(device, capacity, time, draw, topology)) return false;
         push.fill(0);
         auto* bytes = push.ptrw();
         const auto trail = draw.rule == 1;
@@ -225,7 +237,8 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
         if (draw.rule == 4) dispatch(Seed, 0);
         if (draw.rule == 4 || draw.rule == 5)
             for (auto relax = 0u; relax < draw.passes; ++relax) dispatch(Relax, relax);
-        dispatch(Build, 0);
+        if (draw.custom()) recordCustom(device, list, pipelines, capacity, topology);
+        else dispatch(Build, 0);
         dispatch(Args, 0);
         device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[Publish]);
         device.compute_list_bind_uniform_set(list, topology.uniforms[Publish], 0);
@@ -322,6 +335,7 @@ void releaseTopologies(RenderingDevice& device, std::vector<GpuTopologyResources
 {
     for (auto& topology : resources)
     {
+        releaseCustom(device, topology);
         // Godot frees a uniform set with any resource it references: free only live sets.
         for (auto& uniforms : topology.uniforms)
         {

@@ -31,7 +31,9 @@ public enum GpuUniformSlot : uint
     // Render stage only: per-view camera rows (effect world space) and the draw rows
     // (simulation space to effect world space), both row-major 4x4.
     ViewRow0 = 13, ViewRow1 = 14, ViewRow2 = 15, ViewRow3 = 16,
-    DrawRow0 = 17, DrawRow1 = 18, DrawRow2 = 19, DrawRow3 = 20, SizeScale = 21
+    DrawRow0 = 17, DrawRow1 = 18, DrawRow2 = 19, DrawRow3 = 20, SizeScale = 21,
+    // Custom Topology only: host inputs 0..31 of the rule graph (TopologyInput0 + k).
+    TopologyInput0 = 32
 }
 
 /// <summary>
@@ -150,6 +152,8 @@ public sealed class CompiledRegisterKernel
                     "viewRow0" or "viewRow1" or "viewRow2" or "viewRow3" when k.Stage == KernelStage.Render => 13u + (uint)(n.Uniform[^1] - '0'),
                     "drawRow0" or "drawRow1" or "drawRow2" or "drawRow3" when k.Stage == KernelStage.Render => 17u + (uint)(n.Uniform[^1] - '0'),
                     "sizeScale" when k.Stage == KernelStage.Render => 21u,
+                    // Custom Topology inputs (index, count, nearest point, ...), computed per point by the topology kernel.
+                    _ when k.Stage == KernelStage.Render && GpuRenderKernel.TopologyInput(n.Uniform) is { } topologyInput => 32u + topologyInput,
                     _ => throw new InvalidOperationException() },
                 GpuOp.Component => (uint)n.ComponentIndex!.Value,
                 GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside => resourceIndices[n.Resource!],

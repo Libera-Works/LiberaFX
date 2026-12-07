@@ -17,7 +17,7 @@
 
 // GPU particles as Topology sources (#82 W6-2) on a real RHI: curl particles with a
 // Trail, a Chain, a Radial and the restored rules (Spatial, Shortest Path, Propagation,
-// Sequential and a Filtered Chain) that the GPU builds from its particle buffer. The test
+// Sequential and a Filtered Chain) and Custom Topologies (the rule graph on the interpreter) that the GPU builds from its particle buffer. The test
 // reads the counters back (only the test does: playback never reads) and checks the
 // built points: the strips have points and segments, the draw arguments cover them,
 // positions are finite and u runs 0..1 along a strip.
@@ -56,7 +56,8 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
     };
     auto *white = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
     const TCHAR *names[] = {TEXT("gpu-trail"), TEXT("gpu-chain"), TEXT("gpu-radial"), TEXT("gpu-spatial"),
-                            TEXT("gpu-shortest-path"), TEXT("gpu-propagation"), TEXT("gpu-sequential"), TEXT("gpu-filtered")};
+                            TEXT("gpu-shortest-path"), TEXT("gpu-propagation"), TEXT("gpu-sequential"), TEXT("gpu-filtered"),
+                            TEXT("gpu-custom"), TEXT("gpu-custom-nearest")};
     constexpr auto count = int32(UE_ARRAY_COUNT(names));
     ULiberaSpawnableComponent *effects[count] = {};
     for (auto i = 0; i < count; ++i)

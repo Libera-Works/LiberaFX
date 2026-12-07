@@ -165,6 +165,5 @@
   "Topology.Custom.Direction.Younger": "新しい点",
   "Editor.Node.TopologyBirthOffset": "生まれ順でずらした点",
   "Topology.Help.BirthOffset": "生まれた順で Offset だけずらした点の番号です（-1 で 1 つ前の点）。なければ -1。",
-  "Topology.Custom.Offset": "Offset（-1 で 1 つ前の点）",
-  "Topology.Custom.GpuUnsupported": "カスタムトポロジーは今のところ CPU パーティクルで使えます。"
+  "Topology.Custom.Offset": "Offset（-1 で 1 つ前の点）"
 }

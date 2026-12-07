@@ -26,6 +26,13 @@ public static class GpuRenderKernel
         "time", "sizeScale", "viewRow0", "viewRow1", "viewRow2", "viewRow3", "drawRow0", "drawRow1", "drawRow2", "drawRow3"
     ];
 
+    public const int MaximumTopologyInputs = 32;
+
+    /// <summary>The index of a Custom Topology input uniform ("topologyInput7" → 7), or null.</summary>
+    public static uint? TopologyInput(string? uniform) =>
+        uniform is not null && uniform.StartsWith("topologyInput", StringComparison.Ordinal) &&
+        uint.TryParse(uniform.AsSpan("topologyInput".Length), out var index) && index < MaximumTopologyInputs ? index : null;
+
     public static uint OutputOffset(string attribute) =>
         attribute.StartsWith(OutputPrefix, StringComparison.Ordinal) &&
         uint.TryParse(attribute.AsSpan(OutputPrefix.Length), out var offset) && offset < MaximumOutputFloats
@@ -92,7 +99,7 @@ public static class GpuRenderKernel
         {
             if (!ids.Add(node.Id)) Add("Duplicate render operation.", node.Id);
             if (!Allowed.Contains(node.Op)) Add($"'{node.Op}' is not available in a GPU Render Graph.", node.Id);
-            if (node.Op == GpuOp.ReadUniform && (node.Uniform is null || !Uniforms.Contains(node.Uniform)))
+            if (node.Op == GpuOp.ReadUniform && (node.Uniform is null || !Uniforms.Contains(node.Uniform) && TopologyInput(node.Uniform) is null))
                 Add($"Uniform '{node.Uniform}' is not available in a GPU Render Graph.", node.Id);
             if (node.Op == GpuOp.ReadAttribute && (node.Attribute is null || !declared.TryGetValue(node.Attribute, out var type) || type != node.Type))
                 Add($"Particle attribute '{node.Attribute}' is not declared with type {node.Type}.", node.Id);

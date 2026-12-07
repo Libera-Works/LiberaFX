@@ -3,6 +3,7 @@ using System.Text.Json;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Project;
 using LiberaFx.Services.Preview;
 using LiberaFx.ViewModels.Graph;
 
@@ -17,7 +18,8 @@ public static partial class TopologyLayerTests
         VerifyCustomAuthoring();
         VerifyCustomRoute();
         VerifyCustomRuntime();
-        Console.WriteLine("Custom Topology: default rule graph, placement, route, payload and native Topology VM passed.");
+        VerifyCustomGpu();
+        Console.WriteLine("Custom Topology: default rule graph, placement, route, payload, native Topology VM and GPU program passed.");
     }
 
     private static GraphNodeSnapshot Custom(GraphSnapshot? rule = null)
@@ -61,6 +63,27 @@ public static partial class TopologyLayerTests
             "The Custom Topology rule graph reaches the engine as an LFTP program.");
         var chain = RibbonNode(Particles(Node(TopologyLayer.ChainKind))).GetProperty("ribbon").GetProperty("topology");
         Require(chain.GetProperty("program").GetString() == "", "Built-in rules carry no program.");
+    }
+
+    // GPU particles: the rule graph travels as a Render-stage register packet with its input table.
+    private static void VerifyCustomGpu()
+    {
+        var draw = GpuTopologyDraws(GpuParticles(Custom(NearestRule(2.5, "older"))), out _).EnumerateArray().Single();
+        var custom = draw.GetProperty("custom");
+        var packet = Convert.FromBase64String(custom.GetProperty("packet").GetString()!);
+        var inputs = custom.GetProperty("inputs").EnumerateArray().Select(item => item.GetDouble()).ToArray();
+        Require(draw.GetProperty("rule").GetString() == "custom" && packet.Length >= 64 && packet[0] == 'L' && packet[3] == 'K' &&
+                BitConverter.ToUInt32(packet, 20) == 2 && custom.GetProperty("stride").GetInt32() >= 6 &&
+                inputs.SequenceEqual([2.0, 1.0, 2.5, 0.0]),
+            "A GPU Custom Topology carries its rule graph packet and the Nearest Point input.");
+        var outputs = new[] { "linkTo", "width", "color" }.Select(id => custom.GetProperty(id).GetInt32()).ToArray();
+        Require(outputs.Distinct().Count() == 3 && outputs.All(offset => offset + 1 <= custom.GetProperty("stride").GetInt32()),
+            "Link To, Width and Color have their own output offsets.");
+        var defaults = GpuTopologyDraws(GpuParticles(Custom()), out _).EnumerateArray().Single().GetProperty("custom");
+        Require(defaults.GetProperty("inputs").EnumerateArray().Select(item => item.GetDouble()).SequenceEqual([4.0, 0.0, -1.0, 0.0]),
+            "The default rule reads the previous point by birth offset.");
+        Reject(() => EffectBinary.Compile(GpuParticles(Custom(), capacity: TopologyLayer.GpuNeighbourMaxCapacity + 1)),
+            $"capacity of up to {TopologyLayer.GpuNeighbourMaxCapacity}");
     }
 
     // Rule graph: Nearest Point (radius, Pick) → Link To.

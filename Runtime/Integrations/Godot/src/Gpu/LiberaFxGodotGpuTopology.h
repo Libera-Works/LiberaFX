@@ -14,6 +14,8 @@
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/texture2drd.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
@@ -26,7 +28,7 @@ namespace liberafx::godot_adapter::gpu_detail {
 
 // One validated topology draw (copyable authored settings; the texture is borrowed, null = white).
 struct GpuTopologyDraw {
-    std::uint32_t rule = 0; // 0 chain, 1 trail, 2 radial, 3 spatial, 4 shortest path, 5 propagation, 6 sequential
+    std::uint32_t rule = 0; // 0 chain, 1 trail, 2 radial, 3 spatial, 4 shortest path, 5 propagation, 6 sequential, 7 custom
     std::uint32_t trailPoints = 0;
     // Neighbour rules (3-5) and the Filter length (every rule).
     float radius = 0, maxDistance = 0, blendWeight = 0, filterLength = 0;
@@ -39,14 +41,21 @@ struct GpuTopologyDraw {
     std::array<float, 4> tint{};
     bool cameraFacing = true, crossRibbon = false, repeat = false, additive = false;
     godot::Ref<godot::Texture2D> texture;
+    // Custom Topology (rule 7): the rule graph's Render-stage register packet, its output row
+    // (Link To, Width, Color offsets), wrap and per input (kind, pick, parameter, 0).
+    godot::PackedByteArray customPacket;
+    std::uint32_t customStride = 0, customLinkTo = 0, customWidth = 0, customColor = 0, customRegisters = 0;
+    bool customWrap = false;
+    std::vector<std::array<float, 4>> customInputs;
 
+    auto custom() const -> bool { return rule == 7; }
     auto planes() const -> std::uint32_t { return crossRibbon ? 2u : 1u; }
     auto neighbours() const -> bool { return rule >= 3 && rule <= 5; }
     // Worst-case built points: a trail's history plus its head, two per radial line or path link,
     // two per neighbour pair (at most capacity x neighbours), one per chain point.
     auto pointCapacity(std::uint32_t capacity) const -> std::uint32_t
     {
-        const auto points = capacity * (rule == 1 ? trailPoints + 1u : rule == 2 || rule == 4 ? 2u :
+        const auto points = capacity * (rule == 1 ? trailPoints + 1u : rule == 2 || rule == 4 || rule == 7 ? 2u :
             rule == 3 || rule == 5 ? 2u * maxNeighbors : 1u);
         return points < 2u ? 2u : points;
     }
@@ -67,6 +76,9 @@ struct GpuTopologyResources {
     godot::Ref<godot::ShaderMaterial> material;
     godot::Ref<godot::MultiMesh> multiMesh;
     std::uint64_t visualId = 0;
+    // Custom Topology: the packet, registers, ranks, outputs, parameters and the Rank / Evaluate / Build sets.
+    godot::RID customProgram, customRegisters, customRanks, customOutputs, customParameters;
+    std::array<godot::RID, 3> customUniforms{};
     std::uint32_t pointCapacity = 0, width = 1, texels = 0;
     bool reset = true;
 };
@@ -75,11 +87,27 @@ struct GpuTopologyResources {
 struct GpuTopologyPipelines {
     static constexpr auto count = 7u, publish = 6u;
     std::array<godot::RID, count> shaders{}, pipelines{};
+    // Custom Topology: Rank, Evaluate and Build (GpuTopologyCustom).
+    std::array<godot::RID, 3> customShaders{}, customPipelines{};
 
     auto ready() const -> bool { return pipelines[publish].is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
     void release(godot::RenderingDevice& device);
 };
+
+// A Custom Topology draw's "custom" object (CustomTopologyCompilation.GpuProgram), validated like Unreal.
+auto readTopologyCustom(const godot::Dictionary& entry, GpuTopologyDraw& draw, godot::String& error) -> Result;
+
+// Custom Topology: compiles its pipelines, allocates one draw's buffers, records its passes (in place
+// of Build), and frees them (LiberaFxGodotGpuTopologyCustom.cpp).
+auto createCustomPipelines(godot::RenderingDevice& device, GpuTopologyPipelines& pipelines, godot::String& error) -> Result;
+auto setupCustom(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const godot::RID& particles,
+    std::uint32_t capacity, const GpuTopologyDraw& draw, GpuTopologyResources& topology, godot::String& error) -> Result;
+auto updateCustom(godot::RenderingDevice& device, std::uint32_t capacity, float time, const GpuTopologyDraw& draw,
+    GpuTopologyResources& topology) -> bool;
+void recordCustom(godot::RenderingDevice& device, std::int64_t list, const GpuTopologyPipelines& pipelines,
+    std::uint32_t capacity, const GpuTopologyResources& topology);
+void releaseCustom(godot::RenderingDevice& device, GpuTopologyResources& topology);
 
 // Allocates every draw's buffers, image and uniform sets against the emitter's particle buffer.
 auto setupTopologies(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const godot::RID& particles,

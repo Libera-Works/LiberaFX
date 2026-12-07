@@ -39,6 +39,9 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     public double BlendWeight { get; init; }
     public bool IncludeSelf { get; init; }
     public double FilterLength { get; init; }
+    /// <summary>Custom Topology: the rule graph's register packet and inputs (GpuTopologyCustom); null for the built-in rules.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LiberaFx.Services.Compilation.CustomTopologyCompilation.GpuProgram? Custom { get; init; }
 }
 /// <summary>
 /// W6-3: this program's particles are a World Field source with these tags. The engine reduces them
@@ -474,6 +477,12 @@ public static class GpuProgramDeliveryService
     // each), segments and counters (neighbour rules: 16 + one per slot). The engines allocate the same.
     private static ulong GpuTopologyBytes(TopologyLayer.ParticleRoute route, uint capacity)
     {
+        if (route.GpuProgram is { } custom)
+        {
+            // Registers (16 bytes each) and the output row per slot, the ranks (2 per slot + count), 2 points and 1 segment per slot.
+            var registers = custom.Packet.Length == 0 ? 0UL : (ulong)RegisterCount(custom.Packet);
+            return capacity * (registers * 16 + (ulong)custom.Stride * 4 + 8 + 2 * 48 + 4) + 4 + 32 + 16;
+        }
         var neighbours = route.Rule is "spatial" or "shortestPath" or "propagation";
         var points = route.Rule switch
         {
@@ -485,6 +494,9 @@ public static class GpuProgramDeliveryService
         var counters = neighbours ? (16UL + capacity) * 4 : 32;
         return history + points * 48 + points * 4 + counters + 32;
     }
+
+    // The register count of an LGPK packet (header word 4).
+    private static uint RegisterCount(string base64) => BitConverter.ToUInt32(Convert.FromBase64String(base64), 16);
 
     private static void RequireBackendSupport(Guid nodeId, CompiledGpuProgram program,
         params GpuBackendCapabilities[] targets)

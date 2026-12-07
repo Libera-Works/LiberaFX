@@ -15,15 +15,18 @@ namespace LiberaFx.Unity
         // Neighbour rules (spatial, shortestPath, propagation) and the Filter length.
         public double radius, maxNeighbors, maxDistance, metric, falloff, aggregate, passes, blendWeight, filterLength;
         public bool includeSelf;
+        // Custom Topology (rule "custom"): the rule graph (CustomTopologyCompilation.GpuProgram).
+        public LiberaGpuTopologyCustomPayload custom;
 
-        static readonly string[] Rules = { "chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential" };
+        static readonly string[] Rules = { "chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom" };
         internal uint Rule => (uint)Math.Max(Array.IndexOf(Rules, rule), 0);
         internal bool Neighbours => Rule >= 3 && Rule <= 5;
+        internal bool Custom => Rule == 7;
         internal uint Planes => crossRibbon ? 2u : 1u;
         // Worst-case built points: a trail's history plus its head, two per radial line or path link,
         // two per neighbour pair (at most capacity x neighbours), one per chain point.
         internal uint PointCapacity(int capacity) => (uint)capacity * (Rule == 1 ? (uint)trailPoints + 1 :
-            Rule == 2 || Rule == 4 ? 2u : Rule == 3 || Rule == 5 ? 2u * (uint)maxNeighbors : 1u);
+            Rule == 2 || Rule == 4 || Rule == 7 ? 2u : Rule == 3 || Rule == 5 ? 2u * (uint)maxNeighbors : 1u);
         // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
         internal uint PackedRule(uint pass) => Rule | (uint)metric << 8 | (uint)falloff << 10 | (uint)aggregate << 12 |
             (includeSelf ? 1u : 0u) << 14 | ((uint)passes & 255u) << 16 | (pass & 255u) << 24;
@@ -49,9 +52,76 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Invalid GPU topology draw.");
             if ((Neighbours && (radius <= 0 || maxNeighbors < 1 || capacity > 8192)) || ((Rule == 4 || Rule == 5) && passes < 1))
                 throw new InvalidOperationException("Invalid GPU topology draw (neighbour rules: radius > 0, 1..64 neighbours, capacity <= 8192, passes 1..255).");
+            var hasCustom = custom != null && !string.IsNullOrEmpty(custom.packet);
+            if (Custom != hasCustom || (Custom && capacity > 8192))
+                throw new InvalidOperationException("Invalid GPU topology draw: a Custom Topology needs its compiled rule graph (capacity <= 8192).");
+            if (Custom) custom.Validate();
             if ((Rule == 1 && (trailPoints < 2 || trailPoints > 4096 || Math.Floor(trailPoints) != trailPoints || maxAge <= 0 ||
                     (ulong)capacity * (ulong)trailPoints > 2ul * 1024 * 1024)) || (Rule != 1 && trailPoints != 0) || capacity < 1 || capacity > 65536)
                 throw new InvalidOperationException("GPU topology draw exceeds its limits (capacity 1..65536, trail 2..4096 points, capacity x points <= 2Mi).");
+        }
+    }
+
+    // The rule graph of a Custom Topology: a Render-stage register packet, its output row (Link To,
+    // Width and Color offsets), wrap, and per input (kind, pick, parameter, 0); validated like Unreal.
+    [Serializable] internal sealed class LiberaGpuTopologyCustomPayload
+    {
+        public string packet;
+        public double stride, linkTo, width, color;
+        public bool wrap;
+        public double[] inputs;
+        [NonSerialized] internal uint[] Words;
+        [NonSerialized] internal Vector4[] Inputs;
+        [NonSerialized] internal uint Registers;
+
+        internal void Validate()
+        {
+            static bool Whole(double value, double maximum) =>
+                !double.IsNaN(value) && !double.IsInfinity(value) && value >= 0 && value <= maximum && Math.Floor(value) == value;
+            byte[] bytes;
+            try { bytes = Convert.FromBase64String(packet ?? ""); }
+            catch (FormatException) { throw new InvalidOperationException("Invalid GPU Custom Topology."); }
+            if (!Whole(stride, 64) || stride < 6 || !Whole(linkTo, stride - 1) || !Whole(width, stride - 1) || !Whole(color, stride - 4) ||
+                inputs == null || inputs.Length % 4 != 0 || inputs.Length > 4 * 32)
+                throw new InvalidOperationException("Invalid GPU Custom Topology.");
+            Inputs = new Vector4[32];
+            for (var index = 0; index < inputs.Length; index += 4)
+            {
+                var kind = inputs[index];
+                var nearest = kind == 2 || kind == 3;
+                // Kinds 0..5 (LbRibbonTopologyCustom.cpp); nearest: radius > 0; birth offset: |n| <= 65536.
+                if (!Whole(kind, 5) || !Whole(inputs[index + 1], 2) || (!nearest && inputs[index + 1] != 0) ||
+                    double.IsNaN(inputs[index + 2]) || double.IsInfinity(inputs[index + 2]) ||
+                    (nearest && !(inputs[index + 2] > 0 && inputs[index + 2] <= 1e15)) || (kind == 4 && Math.Abs(inputs[index + 2]) > 65536))
+                    throw new InvalidOperationException("Invalid GPU Custom Topology input.");
+                Inputs[index / 4] = new Vector4((float)kind, (float)inputs[index + 1], (float)inputs[index + 2], 0);
+            }
+            const int block = 64;
+            uint Word(int offset) => BitConverter.ToUInt32(bytes, offset);
+            var count = bytes.Length >= block ? Word(12) : 0u;
+            Registers = bytes.Length >= block ? Word(16) : 0u;
+            if (bytes.Length < block || bytes[0] != 'L' || bytes[1] != 'G' || bytes[2] != 'P' || bytes[3] != 'K' || Word(8) != block ||
+                Word(20) != 2 || count == 0 || count > 8192 || Registers == 0 || Registers > 8192 || (ulong)bytes.Length != block + (ulong)count * block)
+                throw new InvalidOperationException("Invalid GPU Custom Topology packet.");
+            var inputCount = (uint)(inputs.Length / 4);
+            for (var n = 0u; n < count; ++n)
+            {
+                var at = (int)(block * (n + 1));
+                uint op = Word(at), dst = Word(at + 4), type = Word(at + 20), aux = Word(at + 24);
+                var references = true;
+                foreach (var offset in new[] { 8, 12, 16, 28 })
+                {
+                    var reference = Word(at + offset);
+                    references &= reference == 0xffffffffu || reference < Registers;
+                }
+                var lanes = type >= 4 && type <= 6 ? type - 2 : 1u;
+                // Inputs: time (1) and the topology inputs (32 + k); no view or draw rows.
+                if (!(op <= 36 || op == 42 || op == 43) || !references || type > 6 || (op != 18 && dst >= Registers) || (op == 1 && aux > 11) ||
+                    (op == 2 && aux != 1 && (aux < 32 || aux >= 32 + inputCount)) || (op == 18 && aux + lanes > (uint)stride))
+                    throw new NotSupportedException("GPU Custom Topology packet contains an unsupported instruction.");
+            }
+            Words = new uint[bytes.Length / 4];
+            System.Buffer.BlockCopy(bytes, 0, Words, 0, bytes.Length);
         }
     }
 
@@ -75,12 +145,20 @@ namespace LiberaFx.Unity
             TextureId = Shader.PropertyToID("_Texture"), SimToHostId = Shader.PropertyToID("_SimToHost"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"), PreViewTranslationId = Shader.PropertyToID("_PreViewTranslation"),
             NeighborsId = Shader.PropertyToID("_Neighbors"), CameraId = Shader.PropertyToID("_Camera"), UpId = Shader.PropertyToID("_Up"), FacingId = Shader.PropertyToID("_Facing"),
-            WidthToHostId = Shader.PropertyToID("_WidthToHost"), DstBlendId = Shader.PropertyToID("_LiberaDstBlend");
+            WidthToHostId = Shader.PropertyToID("_WidthToHost"), DstBlendId = Shader.PropertyToID("_LiberaDstBlend"),
+            InstructionsId = Shader.PropertyToID("_Instructions"), RegistersId = Shader.PropertyToID("_Registers"),
+            RanksId = Shader.PropertyToID("_Ranks"), OutputsId = Shader.PropertyToID("_Outputs"), OutputStrideId = Shader.PropertyToID("_OutputStride"),
+            LayoutId = Shader.PropertyToID("_Layout"), InputCountId = Shader.PropertyToID("_InputCount"),
+            FilterLengthId = Shader.PropertyToID("_FilterLength"), InputsId = Shader.PropertyToID("_Inputs");
 
         readonly LiberaGpuTopologyDrawPayload draw;
         readonly Texture texture;
         readonly ComputeShader build;
         readonly int trailKernel, neighborsKernel, seedKernel, relaxKernel, buildKernel, argsKernel;
+        // Custom Topology: Resources/LiberaGpuTopologyCustom.compute (Rank, Evaluate, Build) and its buffers.
+        readonly ComputeShader customShader;
+        readonly int rankKernel = -1, evaluateKernel = -1, customBuildKernel = -1;
+        GraphicsBuffer instructions, registers, ranks, outputs;
         uint[] zeroCounters;
         readonly Material material;
         readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
@@ -103,6 +181,15 @@ namespace LiberaFx.Unity
             relaxKernel = build.FindKernel("Relax");
             buildKernel = build.FindKernel("Build");
             argsKernel = build.FindKernel("Args");
+            if (draw.Custom)
+            {
+                var custom = Resources.Load<ComputeShader>("LiberaGpuTopologyCustom");
+                if (!custom) throw new InvalidOperationException("The GPU Custom Topology shader (LiberaGpuTopologyCustom) is unavailable.");
+                customShader = UnityEngine.Object.Instantiate(custom);
+                rankKernel = customShader.FindKernel("Rank");
+                evaluateKernel = customShader.FindKernel("Evaluate");
+                customBuildKernel = customShader.FindKernel("Build");
+            }
             material = new Material(shader) { name = "Libera FX GPU Topology" };
             material.SetFloat(DstBlendId, draw.additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha);
         }
@@ -134,6 +221,17 @@ namespace LiberaFx.Unity
                 zeroCounters = new uint[counterCount];
                 counters = new GraphicsBuffer(GraphicsBuffer.Target.Structured | GraphicsBuffer.Target.CopySource, counterCount, 4);
                 args = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.CopyDestination, counterCount, 4);
+                if (draw.Custom)
+                {
+                    var custom = draw.custom;
+                    if ((ulong)particleCapacity * custom.Registers * 16 > 512UL * 1024 * 1024)
+                        throw new NotSupportedException("GPU Custom Topology register budget exceeded.");
+                    instructions = Structured(custom.Words.Length / 4, 16);
+                    instructions.SetData(custom.Words);
+                    registers = Structured(checked(particleCapacity * (int)custom.Registers), 16);
+                    ranks = Structured(2 * particleCapacity + 1, 4);
+                    outputs = Structured(particleCapacity * (int)custom.stride, 4);
+                }
                 reset = 1;
             }
             counters.SetData(zeroCounters);
@@ -157,6 +255,7 @@ namespace LiberaFx.Unity
             build.SetVector(CenterId, new Vector4((float)draw.center[0], (float)draw.center[1], (float)draw.center[2], 0));
             build.SetVector(NeighborsId, new Vector4((float)draw.radius, (float)draw.maxDistance, (float)draw.blendWeight, (float)draw.filterLength));
             var groups = (particleCapacity + 63) / 64;
+            if (draw.Custom) BuildCustom(particles, particleCapacity, pointCapacity, time, groups);
             build.SetInt(RuleId, (int)draw.PackedRule(0));
             if (trail) Dispatch(trailKernel, particles, groups);
             if (neighbours) Dispatch(neighborsKernel, particles, groups);
@@ -168,11 +267,42 @@ namespace LiberaFx.Unity
                     Dispatch(relaxKernel, particles, groups);
                 }
             build.SetInt(RuleId, (int)draw.PackedRule(0));
-            Dispatch(buildKernel, particles, groups);
+            if (!draw.Custom) Dispatch(buildKernel, particles, groups);
             Dispatch(argsKernel, particles, 1);
             // Counters 4..7 are the draw arguments (vertices, 1 instance, 0, 0).
             Graphics.CopyBuffer(counters, args);
             built = true;
+        }
+
+        // Custom Topology: rank by birth, run the rule graph per particle, then emit one strip per link.
+        void BuildCustom(ComputeBuffer particles, int particleCapacity, uint pointCapacity, float time, int groups)
+        {
+            var custom = draw.custom;
+            customShader.SetInt(CapacityId, particleCapacity);
+            customShader.SetInt(PointCapacityId, (int)pointCapacity);
+            customShader.SetInt(SegmentCapacityId, (int)pointCapacity);
+            customShader.SetInt(OutputStrideId, (int)custom.stride);
+            customShader.SetInts(LayoutId, (int)custom.linkTo, (int)custom.width, (int)custom.color, custom.wrap ? 1 : 0);
+            customShader.SetInt(UvRepeatId, draw.repeat ? 1 : 0);
+            customShader.SetInt(InputCountId, custom.inputs.Length / 4);
+            customShader.SetFloat(WidthScaleId, (float)draw.width);
+            customShader.SetFloat(RepeatLengthId, (float)draw.repeatLength);
+            customShader.SetFloat(FilterLengthId, (float)draw.filterLength);
+            customShader.SetFloat(TimeId, time);
+            customShader.SetVector(TintId, new Vector4((float)draw.tint[0], (float)draw.tint[1], (float)draw.tint[2], (float)draw.tint[3]));
+            customShader.SetVectorArray(InputsId, custom.Inputs);
+            foreach (var kernel in new[] { rankKernel, evaluateKernel, customBuildKernel })
+            {
+                customShader.SetBuffer(kernel, ParticlesId, particles);
+                customShader.SetBuffer(kernel, InstructionsId, instructions);
+                customShader.SetBuffer(kernel, RegistersId, registers);
+                customShader.SetBuffer(kernel, RanksId, ranks);
+                customShader.SetBuffer(kernel, OutputsId, outputs);
+                customShader.SetBuffer(kernel, PointsId, points);
+                customShader.SetBuffer(kernel, SegmentsId, segments);
+                customShader.SetBuffer(kernel, CountersId, counters);
+                customShader.Dispatch(kernel, groups, 1, 1);
+            }
         }
 
         void Dispatch(int kernel, ComputeBuffer particles, int groups)
@@ -231,7 +361,9 @@ namespace LiberaFx.Unity
         void Release()
         {
             history?.Release(); meta?.Release(); points?.Release(); segments?.Release(); counters?.Release(); args?.Release();
+            instructions?.Release(); registers?.Release(); ranks?.Release(); outputs?.Release();
             history = meta = points = segments = counters = args = null;
+            instructions = registers = ranks = outputs = null;
             built = false;
         }
 
@@ -239,6 +371,7 @@ namespace LiberaFx.Unity
         {
             Release();
             if (build) DestroyOwned(build);
+            if (customShader) DestroyOwned(customShader);
             if (material) DestroyOwned(material);
         }
 

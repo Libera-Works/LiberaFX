@@ -2,6 +2,54 @@
 #include "LiberaGpuTopology.h"
 #include "LiberaGpuState.h"
 
+// Custom Topology: rank by birth, run the rule graph per particle, then emit one strip per link.
+static void AddLiberaGpuTopologyCustomPasses(FRDGBuilder& graph, const FLiberaGpuTopology& topology, FRDGBufferRef particles,
+    int32 capacity, float time, FRDGBufferRef points, FRDGBufferRef segments, FRDGBufferRef counters, uint32 pointCapacity,
+    FIntVector groups, const TCHAR* profileName)
+{
+    const auto& draw = topology.Draw;
+    const auto& packet = draw.CustomPacket;
+    const auto registerCount = packet.Num() >= 64 ? *reinterpret_cast<const uint32*>(packet.GetData() + 16) : 0u;
+    if (registerCount == 0 || uint64(capacity) * registerCount * 16ull > 1024ull * 1024 * 1024) return;
+    auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TopologyCustomProgram"), 16, packet.Num() / 16, packet.GetData(), packet.Num());
+    auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(capacity) * registerCount), TEXT("LiberaGpu.TopologyCustomRegisters"));
+    auto ranks = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 2u * uint32(capacity) + 1u), TEXT("LiberaGpu.TopologyCustomRanks"));
+    auto outputs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(capacity) * draw.CustomStride), TEXT("LiberaGpu.TopologyCustomOutputs"));
+    AddClearUAVPass(graph, graph.CreateUAV(ranks), 0u);
+    AddClearUAVFloatPass(graph, graph.CreateUAV(outputs), 0.0f);
+    auto shaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
+    const auto pass = [&](auto shader, const TCHAR* name)
+    {
+        auto parameters = graph.AllocParameters<FLiberaGpuTopologyCustomParameters>();
+        parameters->LiberaGpuTopologyCustomParticles = graph.CreateSRV(particles);
+        parameters->LiberaGpuTopologyCustomInstructions = graph.CreateSRV(program);
+        parameters->LiberaGpuTopologyCustomRegisters = graph.CreateUAV(registers);
+        parameters->LiberaGpuTopologyCustomRanks = graph.CreateUAV(ranks);
+        parameters->LiberaGpuTopologyCustomOutputs = graph.CreateUAV(outputs);
+        parameters->LiberaGpuTopologyCustomPoints = graph.CreateUAV(points);
+        parameters->LiberaGpuTopologyCustomSegments = graph.CreateUAV(segments);
+        parameters->LiberaGpuTopologyCustomCounters = graph.CreateUAV(counters);
+        parameters->LiberaGpuTopologyCustomCapacity = uint32(capacity);
+        parameters->LiberaGpuTopologyCustomPointCapacity = pointCapacity;
+        parameters->LiberaGpuTopologyCustomSegmentCapacity = pointCapacity;
+        parameters->LiberaGpuTopologyCustomOutputStride = draw.CustomStride;
+        parameters->LiberaGpuTopologyCustomLayout = FUintVector4(draw.CustomLinkTo, draw.CustomWidth, draw.CustomColor, draw.bCustomWrap ? 1u : 0u);
+        parameters->LiberaGpuTopologyCustomUvRepeat = draw.bRepeat ? 1u : 0u;
+        parameters->LiberaGpuTopologyCustomInputCount = uint32(FMath::Min(draw.CustomInputs.Num(), 32));
+        parameters->LiberaGpuTopologyCustomWidthScale = draw.Width;
+        parameters->LiberaGpuTopologyCustomRepeatLength = draw.RepeatLength;
+        parameters->LiberaGpuTopologyCustomFilterLength = draw.FilterLength;
+        parameters->LiberaGpuTopologyCustomTime = time;
+        parameters->LiberaGpuTopologyCustomTint = FVector4f(draw.Tint.R, draw.Tint.G, draw.Tint.B, draw.Tint.A);
+        for (auto index = 0; index < 32; ++index)
+            parameters->LiberaGpuTopologyCustomInputs[index] = index < draw.CustomInputs.Num() ? draw.CustomInputs[index] : FVector4f(0, 0, 0, 0);
+        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.TopologyCustom%s", profileName, name), shader, parameters, groups);
+    };
+    pass(TShaderMapRef<FLiberaGpuTopologyCustomRankCS>(shaderMap), TEXT("Rank"));
+    pass(TShaderMapRef<FLiberaGpuTopologyCustomEvaluateCS>(shaderMap), TEXT("Evaluate"));
+    pass(TShaderMapRef<FLiberaGpuTopologyCustomBuildCS>(shaderMap), TEXT("Build"));
+}
+
 void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& topology,
     FRDGBufferRef particles, int32 capacity, float time, const TCHAR* profileName)
 {
@@ -68,12 +116,17 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
         fill(parameters, relaxPass);
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.Topology%s", profileName, name), shader, parameters, groups);
     };
+    if (draw.Custom())
+    {
+        AddLiberaGpuTopologyCustomPasses(graph, topology, particles, capacity, time, points, segments, counters, pointCapacity, groups, profileName);
+    }
     if (trail) pass(TShaderMapRef<FLiberaGpuTopologyTrailCS>(shaderMap), TEXT("Trail"), 0);
     if (neighbours) pass(TShaderMapRef<FLiberaGpuTopologyNeighborsCS>(shaderMap), TEXT("Neighbors"), 0);
     if (draw.Rule == 4) pass(TShaderMapRef<FLiberaGpuTopologySeedCS>(shaderMap), TEXT("Seed"), 0);
     if (draw.Rule == 4 || draw.Rule == 5)
         for (uint32 relax = 0; relax < draw.Passes; ++relax)
             pass(TShaderMapRef<FLiberaGpuTopologyRelaxCS>(shaderMap), TEXT("Relax"), relax);
+    if (!draw.Custom())
     {
         auto parameters = graph.AllocParameters<FLiberaGpuTopologyBuildParameters>();
         fill(parameters, 0);

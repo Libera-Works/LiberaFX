@@ -41,7 +41,7 @@ public static partial class PortableSource
         (new(@"\bcase\s+-?\d+\s*:"), "case labels need a u suffix (Godot does not convert int to uint)"),
         (new(@"\bclip\s*\(|\bdiscard\b"), "write LIBERA_DISCARD instead of clip() / discard"),
         (new(@"\bgl_\w+"), "GLSL built-ins belong to the backend's entry point"),
-        (new(@"\b(input|output|sample|filter|common|partition|active|half|fixed|superp|union|enum|typedef|template|this|goto|inline|noinline|public|extern|external|interface|long|short|unsigned|cast|sizeof|namespace|using|precise|smooth|flat|varying|attribute|coherent|volatile|restrict|resource|buffer|shared|subroutine|patch|centroid|noperspective|invariant|lowp|mediump|highp|precision|uniform|instance|global|hint_\w+|source_color|render_mode|shader_type)\b"),
+        (new(@"\b(input|output|sample|filter|common|partition|active|half|fixed|superp|union|enum|typedef|template|this|goto|inline|noinline|public|extern|external|interface|long|short|unsigned|cast|sizeof|namespace|using|precise|smooth|flat|varying|attribute|coherent|volatile|restrict|resource|buffer|shared|subroutine|patch|centroid|noperspective|invariant|lowp|mediump|highp|precision|uniform|layout|instance|global|hint_\w+|source_color|render_mode|shader_type)\b"),
             "reserved word in GLSL or the Godot shading language"),
         (new(@"\b(point|line|lineadj|triangle|triangleadj|vector|matrix|string|technique|pass|register|packoffset|groupshared|snorm|unorm|nointerpolation|linear)\b"),
             "reserved word in HLSL"),

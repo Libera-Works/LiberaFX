@@ -22,7 +22,7 @@ func run() -> void:
 				"Extension library loaded"):
 			return
 	var lines := FileAccess.get_file_as_string("res://gpu-topology.txt").strip_edges().split("\n")
-	if not check(lines.size() == 8, "Eight GPU topology fixtures"):
+	if not check(lines.size() == 10, "Ten GPU topology fixtures (with two Custom Topologies)"):
 		return
 	var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
 	image.fill(Color.WHITE)

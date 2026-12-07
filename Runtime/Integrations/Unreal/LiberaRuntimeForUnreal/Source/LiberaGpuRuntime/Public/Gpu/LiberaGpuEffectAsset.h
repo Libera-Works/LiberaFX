@@ -193,15 +193,25 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() float BlendWeight = 0;
     UPROPERTY() bool bIncludeSelf = false;
     UPROPERTY() float FilterLength = 0;
+    // Custom Topology (rule 7, custom-topology-plan): the rule graph's Render-stage register packet,
+    // its output row (Link To, Width and Color offsets), wrap, and per input (kind, pick, parameter, 0).
+    UPROPERTY() TArray<uint8> CustomPacket;
+    UPROPERTY() uint32 CustomStride = 0;
+    UPROPERTY() uint32 CustomLinkTo = 0;
+    UPROPERTY() uint32 CustomWidth = 0;
+    UPROPERTY() uint32 CustomColor = 0;
+    UPROPERTY() bool bCustomWrap = false;
+    UPROPERTY() TArray<FVector4f> CustomInputs;
     // Null draws with the built-in white texture.
     UPROPERTY() TObjectPtr<UTexture2D> Texture;
     uint32 Planes() const { return bCrossRibbon ? 2u : 1u; }
     bool Neighbours() const { return Rule >= 3 && Rule <= 5; }
+    bool Custom() const { return Rule == 7; }
     // Worst-case built points: a trail's history plus its head, two per radial line or path link,
     // two per neighbour pair (at most capacity x neighbours), one per chain point.
     uint32 PointCapacity(int32 capacity) const
     {
-        return uint32(capacity) * (Rule == 1 ? TrailPoints + 1 : Rule == 2 || Rule == 4 ? 2u : Rule == 3 || Rule == 5 ? 2u * MaxNeighbors : 1u);
+        return uint32(capacity) * (Rule == 1 ? TrailPoints + 1 : Rule == 2 || Rule == 4 || Rule == 7 ? 2u : Rule == 3 || Rule == 5 ? 2u * MaxNeighbors : 1u);
     }
     // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
     uint32 PackedRule(uint32 pass) const

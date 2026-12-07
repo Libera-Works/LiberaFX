@@ -165,6 +165,5 @@
   "Topology.Custom.Direction.Younger": "Younger points",
   "Editor.Node.TopologyBirthOffset": "Point By Birth Offset",
   "Topology.Help.BirthOffset": "The index of the point born Offset places later (-1: the previous point), or -1 when there is none.",
-  "Topology.Custom.Offset": "Offset (-1 the previous point)",
-  "Topology.Custom.GpuUnsupported": "Custom Topology runs on CPU particles for now."
+  "Topology.Custom.Offset": "Offset (-1 the previous point)"
 }

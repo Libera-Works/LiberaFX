@@ -552,7 +552,9 @@ public static partial class TopologyLayerTests
                      ("gpu-shortest-path", GpuParticles(Node(TopologyLayer.ShortestPathKind, Wide()))),
                      ("gpu-propagation", GpuParticles(Node(TopologyLayer.PropagationKind, Wide()))),
                      ("gpu-sequential", GpuParticles(Node(TopologyLayer.SequentialKind))),
-                     ("gpu-filtered", GpuFiltered(Node(TopologyLayer.ChainKind), 0.5)) })
+                     ("gpu-filtered", GpuFiltered(Node(TopologyLayer.ChainKind), 0.5)),
+                     ("gpu-custom", GpuParticles(Custom())),
+                     ("gpu-custom-nearest", GpuParticles(Custom(NearestRule(1000, "older")))) })
         {
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
             // Unity binds GPU programs by node id (W8-4).

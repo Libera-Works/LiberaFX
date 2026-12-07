@@ -482,9 +482,9 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
             return fail(error, "Invalid GPU topology draw identity");
         auto draw = GpuTopologyDraw{};
         const auto rule = text(entry, "rule");
-        const char* rules[] = {"chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential"};
+        const char* rules[] = {"chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom"};
         auto known = false;
-        for (auto id = 0u; id < 7u; ++id)
+        for (auto id = 0u; id < 8u; ++id)
             if (rule == rules[id]) { draw.rule = id; known = true; }
         const auto trailPoints = number(entry, "trailPoints");
         const auto subdivisions = number(entry, "subdivisions");
@@ -525,7 +525,7 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
             !real("blendWeight", 1, draw.blendWeight) || !flag("includeSelf", draw.includeSelf) ||
             !real("filterLength", 1e15, draw.filterLength) ||
             (draw.neighbours() && (draw.radius <= 0 || draw.maxNeighbors < 1 || capacity > 8192)) ||
-            ((draw.rule == 4 || draw.rule == 5) && draw.passes < 1))
+            ((draw.rule == 4 || draw.rule == 5) && draw.passes < 1) || (draw.custom() && capacity > 8192))
             return fail(error, "Invalid GPU topology draw (neighbour rules: radius > 0, 1..64 neighbours, capacity <= 8192, passes 1..255)");
         if (!known || !in(subdivisions, 1, 16) ||
             subdivisions != std::floor(subdivisions) || !in(values[0], 0, 1e6) || !in(values[1], 0, 1e15) ||
@@ -539,6 +539,9 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
                 std::uint64_t{capacity} * static_cast<std::uint64_t>(trailPoints) > 2ull * 1024 * 1024)) ||
             (draw.rule != 1 && trailPoints != 0) || capacity < 1 || capacity > 65536)
             return fail(error, "GPU topology draw exceeds its limits (capacity 1..65536, trail 2..4096 points, capacity x points <= 2Mi)");
+        if (draw.custom() != entry.has("custom"))
+            return fail(error, "Invalid GPU topology draw: a Custom Topology needs its compiled rule graph");
+        if (draw.custom() && readTopologyCustom(entry, draw, error) != Result::Ok) return Result::InvalidArgument;
         draw.trailPoints = draw.rule == 1 ? static_cast<std::uint32_t>(trailPoints) : 0u;
         draw.subdivisions = static_cast<std::uint32_t>(subdivisions);
         draw.maxAge = static_cast<float>(values[0]);

@@ -1,0 +1,186 @@
+// Custom Topology on GPU particles (custom-topology-plan): the GPU twin of
+// Runtime/Core/LbRibbonTopologyCustom.cpp. Index is the birth rank among the live particles
+// (0 the oldest: the largest age, ties by slot), so the rule graph sees the same points as on
+// CPU particles. Rank and the Nearest Point search scan every slot (the host limits the capacity).
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+LIBERA_DECLARATIONS
+
+LIBERA_KERNELS
+
+bool LiberaCustomAlive(uint slot)
+{
+    if (slot >= LIBERA_CONST(Capacity)) return false;
+    LiberaParticle p = LIBERA_LOAD(Particles, slot);
+    return p.seedAlive.y != 0u && LiberaGpuFiniteParticle(p);
+}
+
+uint LiberaCustomRank(uint slot) { return LIBERA_LOAD(Ranks, slot); }
+uint LiberaCustomCount() { return LIBERA_LOAD(Ranks, 2u * LIBERA_CONST(Capacity)); }
+
+void RankMain(uint3 id)
+{
+    uint i = id.x;
+    uint capacity = LIBERA_CONST(Capacity);
+    if (i >= capacity) return;
+    if (!LiberaCustomAlive(i))
+    {
+        LIBERA_STORE(Ranks, i, 0xffffffffu);
+        return;
+    }
+    float age = LIBERA_LOAD(Particles, i).positionAge.w;
+    uint rank = 0u;
+    uint count = 0u;
+    LIBERA_LOOP for (uint j = 0u; j < capacity; ++j)
+    {
+        if (!LiberaCustomAlive(j)) continue;
+        count += 1u;
+        float other = LIBERA_LOAD(Particles, j).positionAge.w;
+        if (other > age || (other == age && j < i)) rank += 1u;
+    }
+    LIBERA_STORE(Ranks, i, rank);
+    LIBERA_STORE(Ranks, capacity + rank, i);
+    // Every live thread writes the same count.
+    LIBERA_STORE(Ranks, 2u * capacity, count);
+}
+
+// The rank of the nearest other live particle within radius allowed by pick (ties: the lower rank),
+// or -1; distance receives its distance (0 when there is none).
+float LiberaCustomNearest(uint slot, float radius, uint pick, out float found)
+{
+    uint capacity = LIBERA_CONST(Capacity);
+    float3 position = LIBERA_LOAD(Particles, slot).positionAge.xyz;
+    uint rank = LiberaCustomRank(slot);
+    float best = -1.0;
+    float bestDistance = 0.0;
+    LIBERA_LOOP for (uint j = 0u; j < capacity; ++j)
+    {
+        if (j == slot || !LiberaCustomAlive(j)) continue;
+        uint other = LiberaCustomRank(j);
+        if ((pick == 1u && other > rank) || (pick == 2u && other < rank)) continue;
+        float d = distance(LIBERA_LOAD(Particles, j).positionAge.xyz, position);
+        if (d > radius) continue;
+        if (best < 0.0 || d < bestDistance || (d == bestDistance && float(other) < best))
+        {
+            best = float(other);
+            bestDistance = d;
+        }
+    }
+    found = bestDistance;
+    return best;
+}
+
+float LiberaCustomInput(uint slot, uint inputIndex)
+{
+    if (inputIndex >= LIBERA_CONST(InputCount)) return 0.0;
+    float4 descriptor = LIBERA_CONST(Inputs)[inputIndex];
+    uint kind = uint(descriptor.x);
+    float rank = float(LiberaCustomRank(slot));
+    float count = float(LiberaCustomCount());
+    if (kind == 0u) return rank;
+    if (kind == 1u) return count;
+    if (kind == 5u) return LIBERA_LOAD(Particles, slot).sizeRotation.x;
+    if (kind == 4u)
+    {
+        float target = rank + descriptor.z;
+        return target >= 0.0 && target < count ? target : -1.0;
+    }
+    float d = 0.0;
+    float nearest = LiberaCustomNearest(slot, descriptor.z, uint(descriptor.y), d);
+    return kind == 2u ? nearest : d;
+}
+
+void EvaluateMain(uint3 id)
+{
+    uint i = id.x;
+    if (i >= LIBERA_CONST(Capacity) || !LiberaCustomAlive(i)) return;
+    LiberaParticle p = LIBERA_LOAD(Particles, i);
+    uint registerBase = i * LiberaGpuRegisterCount();
+    LIBERA_LOOP for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
+    {
+        uint4 first = LIBERA_LOAD(Instructions, 4u + n * 4u);
+        uint4 second = LIBERA_LOAD(Instructions, 5u + n * 4u);
+        uint4 immediate = LIBERA_LOAD(Instructions, 6u + n * 4u);
+        uint4 integer = LIBERA_LOAD(Instructions, 7u + n * 4u);
+        uint op = first.x;
+        uint type = second.y;
+        uint aux = second.z;
+        uint4 a = LiberaGpuLoadRegister(i, first.z);
+        uint4 b = LiberaGpuLoadRegister(i, first.w);
+        uint4 c = LiberaGpuLoadRegister(i, second.x);
+        uint4 d = LiberaGpuLoadRegister(i, second.w);
+        uint4 result = uint4(0u, 0u, 0u, 0u);
+        if (LiberaGpuPureOperation(op, first, second, immediate, integer, a, b, c, d, result)) { }
+        else if (op == 1u) result = LiberaGpuParticleAttribute(p, aux);
+        else if (op == 2u)
+        {
+            if (aux == 1u) result = asuint(float4(LIBERA_CONST(Time), 0.0, 0.0, 0.0));
+            else if (aux >= 32u) result = asuint(float4(LiberaCustomInput(i, aux - 32u), 0.0, 0.0, 0.0));
+        }
+        else if (op == 18u)
+        {
+            float4 v = asfloat(a);
+            uint width = type >= 4u ? type - 2u : 1u;
+            uint base = i * LIBERA_CONST(OutputStride) + aux;
+            LIBERA_STORE(Outputs, base, v.x);
+            if (width > 1u) LIBERA_STORE(Outputs, base + 1u, v.y);
+            if (width > 2u) LIBERA_STORE(Outputs, base + 2u, v.z);
+            if (width > 3u) LIBERA_STORE(Outputs, base + 3u, v.w);
+        }
+        if (op != 18u) LIBERA_STORE(Registers, registerBase + first.y, result);
+    }
+}
+
+// The rank a live slot links to, or -1 (none, out of range without wrapping, or itself).
+int LiberaCustomLink(uint slot)
+{
+    float link = LIBERA_LOAD(Outputs, slot * LIBERA_CONST(OutputStride) + LIBERA_CONST(Layout).x);
+    if (!LiberaGpuIsFinite(link) || abs(link) > 16777216.0) return -1;
+    int count = int(LiberaCustomCount());
+    if (count <= 0) return -1;
+    int target = int(round(link));
+    if (LIBERA_CONST(Layout).w != 0u) target = ((target % count) + count) % count;
+    else if (target < 0 || target >= count) return -1;
+    return target == int(LiberaCustomRank(slot)) ? -1 : target;
+}
+
+void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
+{
+    LiberaParticle p = LIBERA_LOAD(Particles, slot);
+    uint row = slot * LIBERA_CONST(OutputStride);
+    uint4 rowLayout = LIBERA_CONST(Layout);
+    float scale = LIBERA_LOAD(Outputs, row + rowLayout.y);
+    float width = p.sizeRotation.x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * LIBERA_CONST(WidthScale);
+    float4 color = float4(LIBERA_LOAD(Outputs, row + rowLayout.z), LIBERA_LOAD(Outputs, row + rowLayout.z + 1u),
+        LIBERA_LOAD(Outputs, row + rowLayout.z + 2u), LIBERA_LOAD(Outputs, row + rowLayout.z + 3u));
+    if (!LiberaGpuIsFinite(color)) color = float4(1.0, 1.0, 1.0, 1.0);
+    LIBERA_STORE(Points, index * 3u, float4(p.positionAge.xyz, width));
+    LIBERA_STORE(Points, index * 3u + 1u, color * LIBERA_CONST(Tint));
+    LIBERA_STORE(Points, index * 3u + 2u, float4(u, along, asfloat(first), asfloat(first + 1u)));
+}
+
+void BuildMain(uint3 id)
+{
+    uint i = id.x;
+    uint capacity = LIBERA_CONST(Capacity);
+    if (i >= capacity || !LiberaCustomAlive(i)) return;
+    int target = LiberaCustomLink(i);
+    if (target < 0) return;
+    uint other = LIBERA_LOAD(Ranks, capacity + uint(target));
+    uint rank = LiberaCustomRank(i);
+    // One strip per pair: when both link to each other, the older one draws it.
+    if (LiberaCustomLink(other) == int(rank) && rank > uint(target)) return;
+    // The older particle is the tail (along 1), the younger the head (along 0).
+    uint tail = rank < uint(target) ? i : other;
+    uint head = rank < uint(target) ? other : i;
+    float span = distance(LIBERA_LOAD(Particles, tail).positionAge.xyz, LIBERA_LOAD(Particles, head).positionAge.xyz);
+    float cut = LIBERA_CONST(FilterLength);
+    if (cut > 0.0 && span > cut) return;
+    uint first = LIBERA_ATOMIC_ADD(Counters, 0u, 2u);
+    if (first + 2u > LIBERA_CONST(PointCapacity)) return;
+    uint segment = LIBERA_ATOMIC_ADD(Counters, 1u, 1u);
+    float u = LIBERA_CONST(UvRepeat) != 0u ? span / max(LIBERA_CONST(RepeatLength), 0.000001) : 1.0;
+    LiberaCustomStore(first, tail, 0.0, 1.0, first);
+    LiberaCustomStore(first + 1u, head, u, 0.0, first);
+    if (segment < LIBERA_CONST(SegmentCapacity)) LIBERA_STORE(Segments, segment, first);
+}

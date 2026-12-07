@@ -62,6 +62,49 @@ LIBERA_GPU_TOPOLOGY_KERNEL(FLiberaGpuTopologyBuildCS)
 LIBERA_GPU_TOPOLOGY_KERNEL(FLiberaGpuTopologyArgsCS)
 #undef LIBERA_GPU_TOPOLOGY_KERNEL
 
+// Custom Topology (rule 7): Rank, Evaluate (the rule graph on the shared interpreter) and Build,
+// generated from Runtime/Shared/Shaders/GpuTopologyCustom; Args and the draw are GpuTopology's.
+BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyCustomParameters, )
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuTopologyCustomParticles)
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuTopologyCustomInstructions)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuTopologyCustomRegisters)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCustomRanks)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, LiberaGpuTopologyCustomOutputs)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuTopologyCustomPoints)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCustomSegments)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCustomCounters)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomCapacity)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomPointCapacity)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomSegmentCapacity)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomOutputStride)
+    SHADER_PARAMETER(FUintVector4, LiberaGpuTopologyCustomLayout)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomUvRepeat)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomInputCount)
+    SHADER_PARAMETER(float, LiberaGpuTopologyCustomWidthScale)
+    SHADER_PARAMETER(float, LiberaGpuTopologyCustomRepeatLength)
+    SHADER_PARAMETER(float, LiberaGpuTopologyCustomFilterLength)
+    SHADER_PARAMETER(float, LiberaGpuTopologyCustomTime)
+    SHADER_PARAMETER(FVector4f, LiberaGpuTopologyCustomTint)
+    SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuTopologyCustomInputs, [32])
+END_SHADER_PARAMETER_STRUCT()
+
+#define LIBERA_GPU_TOPOLOGY_CUSTOM_KERNEL(ClassName) \
+class ClassName final : public FGlobalShader \
+{ \
+public: \
+    DECLARE_GLOBAL_SHADER(ClassName); \
+    SHADER_USE_PARAMETER_STRUCT(ClassName, FGlobalShader); \
+    using FParameters = FLiberaGpuTopologyCustomParameters; \
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters) \
+    { \
+        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5); \
+    } \
+};
+LIBERA_GPU_TOPOLOGY_CUSTOM_KERNEL(FLiberaGpuTopologyCustomRankCS)
+LIBERA_GPU_TOPOLOGY_CUSTOM_KERNEL(FLiberaGpuTopologyCustomEvaluateCS)
+LIBERA_GPU_TOPOLOGY_CUSTOM_KERNEL(FLiberaGpuTopologyCustomBuildCS)
+#undef LIBERA_GPU_TOPOLOGY_CUSTOM_KERNEL
+
 class FLiberaGpuTopologyDrawVS final : public FGlobalShader
 {
 public:

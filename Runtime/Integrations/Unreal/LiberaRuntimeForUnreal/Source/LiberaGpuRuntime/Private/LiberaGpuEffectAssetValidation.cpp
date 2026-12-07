@@ -598,3 +598,79 @@ EDataValidationResult ULiberaGpuEffectAsset::IsDataValid(FDataValidationContext&
     return EDataValidationResult::Valid;
 }
 #endif
+
+bool LiberaGpuAssetDetail::ReadGpuTopologyCustom(const TSharedPtr<FJsonObject>& draw, FLiberaGpuTopologyDraw& output, FString& error)
+{
+    const TSharedPtr<FJsonObject>* object = nullptr;
+    FString encoded;
+    double stride = 0, linkTo = 0, widthOffset = 0, color = 0;
+    const TArray<TSharedPtr<FJsonValue>>* inputs = nullptr;
+    const auto whole = [](double value, double maximum) { return FMath::IsFinite(value) && value >= 0 && value <= maximum && FMath::FloorToDouble(value) == value; };
+    if (!draw->TryGetObjectField(TEXT("custom"), object) || !(*object)->TryGetStringField(TEXT("packet"), encoded) || encoded.Len() > 1024 * 1024 ||
+        !(*object)->TryGetNumberField(TEXT("stride"), stride) || !whole(stride, 64) || stride < 6 ||
+        !(*object)->TryGetNumberField(TEXT("linkTo"), linkTo) || !whole(linkTo, stride - 1) ||
+        !(*object)->TryGetNumberField(TEXT("width"), widthOffset) || !whole(widthOffset, stride - 1) ||
+        !(*object)->TryGetNumberField(TEXT("color"), color) || !whole(color, stride - 4) ||
+        !(*object)->TryGetBoolField(TEXT("wrap"), output.bCustomWrap) || !(*object)->TryGetArrayField(TEXT("inputs"), inputs) ||
+        inputs->Num() % 4 != 0 || inputs->Num() > 4 * 32 || !FBase64::Decode(encoded, output.CustomPacket))
+    {
+        error = TEXT("Invalid GPU Custom Topology.");
+        return false;
+    }
+    output.CustomStride = uint32(stride);
+    output.CustomLinkTo = uint32(linkTo);
+    output.CustomWidth = uint32(widthOffset);
+    output.CustomColor = uint32(color);
+    output.CustomInputs.Reset();
+    for (auto index = 0; index < inputs->Num(); index += 4)
+    {
+        double values[4]{};
+        for (auto lane = 0; lane < 4; ++lane)
+            if (!(*inputs)[index + lane].IsValid() || !(*inputs)[index + lane]->TryGetNumber(values[lane]) || !FMath::IsFinite(values[lane]))
+            {
+                error = TEXT("Invalid GPU Custom Topology input.");
+                return false;
+            }
+        // Kinds 0..5 (LbRibbonTopologyCustom.cpp); nearest: radius > 0; birth offset: |n| <= 65536.
+        const auto nearest = values[0] == 2 || values[0] == 3;
+        if (!whole(values[0], 5) || !whole(values[1], 2) || (!nearest && values[1] != 0) ||
+            (nearest && !(values[2] > 0 && values[2] <= 1e15)) || (values[0] == 4 && FMath::Abs(values[2]) > 65536))
+        {
+            error = TEXT("Invalid GPU Custom Topology input.");
+            return false;
+        }
+        output.CustomInputs.Add(FVector4f(float(values[0]), float(values[1]), float(values[2]), 0));
+    }
+    const auto& bytes = output.CustomPacket;
+    const auto count = bytes.Num() >= 64 ? Word(bytes, 12) : 0u;
+    const auto registers = bytes.Num() >= 64 ? Word(bytes, 16) : 0u;
+    if (bytes.Num() < 64 || bytes[0] != 'L' || bytes[1] != 'G' || bytes[2] != 'P' || bytes[3] != 'K' ||
+        Word(bytes, 8) != 64 || Word(bytes, 20) != 2 || count == 0 || count > 8192 || registers == 0 || registers > 8192 ||
+        uint64(bytes.Num()) != 64ull + uint64(count) * 64ull)
+    {
+        error = TEXT("Invalid GPU Custom Topology packet.");
+        return false;
+    }
+    for (auto n = 0u; n < count; ++n)
+    {
+        const auto o = 64 + n * 64;
+        const auto op = Word(bytes, o), dst = Word(bytes, o + 4), type = Word(bytes, o + 20), aux = Word(bytes, o + 24);
+        const bool knownOp = op <= 17 || op == 18 || (op >= 19 && op <= 36) || op == 42 || op == 43;
+        auto refs = true;
+        for (const auto offset : {8u, 12u, 16u, 28u})
+        {
+            const auto r = Word(bytes, o + offset);
+            refs &= r == Missing || r < registers;
+        }
+        const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
+        // Inputs: time (1) and the topology inputs (32 + k); no view or draw rows.
+        if (!knownOp || !refs || type > 6 || (op != 18 && dst >= registers) || (op == 1 && aux > 11) ||
+            (op == 2 && aux != 1 && (aux < 32 || aux >= 32u + uint32(output.CustomInputs.Num()))) ||
+            (op == 18 && aux + width > output.CustomStride))
+        {
+            error = TEXT("GPU Custom Topology packet contains an unsupported instruction.");
+            return false;
+        }
+    }
+    return true;
+}

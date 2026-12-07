@@ -956,6 +956,119 @@
       ]
     },
     {
+      "module": "gpu-topology-custom",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuTopologyCustom.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuTopologyCustomParticles",
+          "slot": -1
+        },
+        {
+          "name": "Instructions",
+          "engineName": "LiberaGpuTopologyCustomInstructions",
+          "slot": -1
+        },
+        {
+          "name": "Registers",
+          "engineName": "LiberaGpuTopologyCustomRegisters",
+          "slot": -1
+        },
+        {
+          "name": "Ranks",
+          "engineName": "LiberaGpuTopologyCustomRanks",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "LiberaGpuTopologyCustomOutputs",
+          "slot": -1
+        },
+        {
+          "name": "Points",
+          "engineName": "LiberaGpuTopologyCustomPoints",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "LiberaGpuTopologyCustomSegments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "LiberaGpuTopologyCustomCounters",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuTopologyCustomCapacity",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "LiberaGpuTopologyCustomPointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "LiberaGpuTopologyCustomSegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "LiberaGpuTopologyCustomOutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Layout",
+          "engineName": "LiberaGpuTopologyCustomLayout",
+          "slot": -1
+        },
+        {
+          "name": "UvRepeat",
+          "engineName": "LiberaGpuTopologyCustomUvRepeat",
+          "slot": -1
+        },
+        {
+          "name": "InputCount",
+          "engineName": "LiberaGpuTopologyCustomInputCount",
+          "slot": -1
+        },
+        {
+          "name": "WidthScale",
+          "engineName": "LiberaGpuTopologyCustomWidthScale",
+          "slot": -1
+        },
+        {
+          "name": "RepeatLength",
+          "engineName": "LiberaGpuTopologyCustomRepeatLength",
+          "slot": -1
+        },
+        {
+          "name": "FilterLength",
+          "engineName": "LiberaGpuTopologyCustomFilterLength",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "LiberaGpuTopologyCustomTime",
+          "slot": -1
+        },
+        {
+          "name": "Tint",
+          "engineName": "LiberaGpuTopologyCustomTint",
+          "slot": -1
+        },
+        {
+          "name": "Inputs",
+          "engineName": "LiberaGpuTopologyCustomInputs",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-topology-draw",
       "moduleVersion": 1,
       "profile": "raster",

@@ -74,8 +74,9 @@ public static class TopologyLayer
         public double BlendWeight { get; init; }
         public bool IncludeSelf { get; init; }
         public double FilterLength { get; init; }
-        // Custom rule: the LFTP binary (base64) of the rule graph.
+        // Custom rule: the LFTP binary (base64) of the rule graph; on GPU particles, its register packet.
         public string? Program { get; init; }
+        public LiberaFx.Services.Compilation.CustomTopologyCompilation.GpuProgram? GpuProgram { get; init; }
         private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
         public string Encode() => JsonSerializer.Serialize(this, Options);
         public static ParticleRoute? Decode(GraphNodeSnapshot draw) =>
@@ -408,7 +409,16 @@ public static class TopologyLayer
         if (capacity is < 1 or > LIBERA_TOPOLOGY_MAX)
             throw new InvalidDataException($"Topology '{name}': a ribbon of GPU particles supports systems with a capacity of 1 to 65536.");
         if (rule.Kind == CustomKind)
-            throw new InvalidDataException($"Topology '{name}': Custom Topology runs on CPU particles for now ('{system.Name}' is a GPU particle).");
+        {
+            // GpuTopologyCustom ranks and searches every slot, like the neighbour rules.
+            if (capacity > GpuNeighbourMaxCapacity)
+                throw new InvalidDataException($"Topology '{name}': Custom Topology of GPU particles supports systems with a capacity of up to {GpuNeighbourMaxCapacity} ({capacity}).");
+            var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system);
+            return new ParticleRoute(system.Id, "custom", 0, 0, 0, capacity, 1, 1, 0, 1, Gpu: true)
+            {
+                GpuProgram = LiberaFx.Services.Compilation.CustomTopologyCompilation.CompileGpu(rule, state.Program.Attributes)
+            };
+        }
         var route = Rule(rule, name, capacity) with { System = system.Id, Gpu = true };
         if (route.Rule is "spatial" or "shortestPath" or "propagation" && capacity > GpuNeighbourMaxCapacity)
             throw new InvalidDataException($"Topology '{name}': {rule.Name} of GPU particles supports systems with a capacity of up to {GpuNeighbourMaxCapacity} ({capacity}).");
