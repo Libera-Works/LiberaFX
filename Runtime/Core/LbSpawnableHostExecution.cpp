@@ -516,8 +516,16 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         return result;
       }
     }
+    // The owner tag names the spawning scope; its instance id lets the host
+    // reach the parent instance (0 = the effect root).
+    auto ownerState = static_cast<TemplateState *>(nullptr);
+    auto owner = static_cast<InstanceInfo *>(nullptr);
+    if (!findScope(instance->ownerTag, ownerState, owner)) {
+      return Result::InvalidHandle;
+    }
     return appendEvent(SpawnableHostEventKind::Spawn, event.containerId,
-                       event.instanceId, event.startTime, event.seed);
+                       event.instanceId, event.startTime, event.seed, nullptr,
+                       owner ? owner->id : 0);
   }
   if (event.kind == GeneratorEventKind::Destroy) {
     auto instance = findInstance(state, event.instanceId);

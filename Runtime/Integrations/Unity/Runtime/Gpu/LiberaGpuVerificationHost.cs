@@ -99,7 +99,7 @@ namespace LiberaFx.Unity
         static void RequireLayout()
         {
             if (Marshal.SizeOf<Snapshot>() != 80 || Marshal.SizeOf<EventCursor>() != 40 ||
-                Marshal.SizeOf<NativeSpawnableHostEvent>() != 64 || Marshal.SizeOf<SpriteVertex>() != 36)
+                Marshal.SizeOf<NativeSpawnableHostEvent>() != 72 || Marshal.SizeOf<SpriteVertex>() != 36)
                 throw new NotSupportedException("Private prepared Host ABI layout mismatch.");
             if (libera_gpu_verification_host_abi_version() != 3)
                 throw new NotSupportedException("Private prepared Host requires matching native verification ABI 3.");

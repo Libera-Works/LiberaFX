@@ -55,6 +55,10 @@ struct SpawnableHostEvent final {
     double time = 0;
     std::uint64_t seed = 0;
     std::uint8_t signalNodeId[16]{};
+    // Spawn only: the instance of the parent template that spawned this one
+    // (0 = the effect root). With the template's parent container it names the
+    // parent scope, so a child can bind its ancestors' Local Field producers.
+    GeneratorInstanceId parentInstanceId = 0;
 };
 
 struct SpawnableHostOptions final {

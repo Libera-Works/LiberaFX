@@ -573,7 +573,8 @@ struct SpawnableHost::Impl final {
                    const std::uint8_t container[16],
                    GeneratorInstanceId instance, double eventTime,
                    std::uint64_t seed,
-                   const std::uint8_t *nodeId = nullptr) noexcept -> Result {
+                   const std::uint8_t *nodeId = nullptr,
+                   GeneratorInstanceId parentInstance = 0) noexcept -> Result {
     if (eventCount == events.size()) {
       return Result::QueueRejected;
     }
@@ -590,6 +591,7 @@ struct SpawnableHost::Impl final {
     if (nodeId) {
       std::memcpy(event.signalNodeId, nodeId, 16);
     }
+    event.parentInstanceId = parentInstance;
     ++eventCount;
     return Result::Ok;
   }

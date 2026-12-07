@@ -195,6 +195,8 @@ void verifyCpuRetention(const std::string& path)
     require(host->advance(0, 0) == Result::Ok,
             "Could not evaluate nested retention fixture at start.");
     auto parentInstance = GeneratorInstanceId{};
+    auto parentOwner = ~GeneratorInstanceId{};
+    auto childOwner = GeneratorInstanceId{};
     auto childCount = 0u;
     auto event = SpawnableHostEvent{};
     while (host->popEvent(event))
@@ -202,14 +204,19 @@ void verifyCpuRetention(const std::string& path)
         if (childSpawn(event, parentId))
         {
             parentInstance = event.instanceId;
+            parentOwner = event.parentInstanceId;
         }
         if (childSpawn(event, childId))
         {
             ++childCount;
+            childOwner = event.parentInstanceId;
         }
     }
     require(parentInstance != 0 && childCount == 1,
             "Parent OnStart did not spawn its dynamically owned child.");
+    // Local Field: a spawn names the instance that spawned it (0 = the effect root).
+    require(parentOwner == 0 && childOwner == parentInstance,
+            "Spawn events must carry the spawning parent instance.");
     require(countScope(*host, parentId, parentInstance, systemId) == 3,
             "Parent CPU system did not emit its finite three-particle burst.");
     auto scope = SpawnableScope{};

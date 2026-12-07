@@ -367,6 +367,7 @@ internal static class Fluid2DAuthoringTests
             File.WriteAllBytes(Path.Combine(directory, mode + ".json"),
                 GpuProgramDeliveryService.CreateExecutablePayload(scope.CreateCurrentSnapshot()));
         }
+        LocalFieldTests.WriteFixture(directory);
     }
 
     private static void VerifyModelsAndDrawBindings()

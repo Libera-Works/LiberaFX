@@ -36,6 +36,9 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
 #endif
     std::vector<Emitter> emitters;
     std::vector<EmitterTemplate> templates;
+    // Local Field: every live Spawnable instance (template, instance) → its spawning parent instance (0 = root).
+    struct Lineage { NodeId container{}; std::uint64_t instance = 0, parent = 0; };
+    std::vector<Lineage> lineage;
     std::vector<GeneratedGpuDrawTexture> drawBindings;
     std::unique_ptr<PackageFluid2DRenderer> fluids;
     std::vector<RID> flowTextures; // Impl-owned immutable flow map textures.

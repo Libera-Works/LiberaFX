@@ -34,7 +34,7 @@ public:
     // reports absent; finite emission end alone never retires live history.
     // No Host advance, event consumption, CPU journal drain or GPU dispatch.
     bool ReconcileGpuScopes();
-    bool Spawn(FGuid container, int64 instance, double time, uint64 seed);
+    bool Spawn(FGuid container, int64 instance, double time, uint64 seed, int64 parentInstance = 0);
     void Stop(FGuid container, int64 instance);
     bool Update(double time, bool rootFinished);
     ELiberaRuntimeResult FailureResult() const;

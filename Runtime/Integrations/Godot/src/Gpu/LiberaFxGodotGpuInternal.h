@@ -93,6 +93,12 @@ struct EmitterConfig {
     std::array<NodeId, maxFlowResources> fieldProducers{};
     std::array<std::uint32_t, maxFlowResources> fieldEncodings{}, fieldComponents{};
     std::array<godot::Ref<godot::Texture2DRD>, maxFlowResources> fieldTextures;
+    // Local Field: the scope (template, instance) that owns each producer, found at spawn
+    // in this scope or by walking the parent instances. Root = empty template, instance 0.
+    NodeId textureScope{};
+    std::uint64_t textureInstance = 0;
+    std::array<NodeId, maxFlowResources> fieldScopes{};
+    std::array<std::uint64_t, maxFlowResources> fieldInstances{};
 };
 
 struct KernelResources {
@@ -317,6 +323,8 @@ struct EmitterTemplate {
     std::vector<std::array<godot::RID, maxFlowResources>> flowBindings;
     std::vector<Fluid2DProgram> fluids;
     std::vector<GeneratedGpuDrawTexture> drawBindings;
+    // Local Field: the scopes above this one, nearest first (empty id = the root); set when it reads ancestor fluids.
+    std::vector<NodeId> parentScopes;
 };
 
 auto fail(godot::String& error, const godot::String& detail,
@@ -332,6 +340,6 @@ auto readGeneratedDrawBindings(const Bytes& manifest, const Bytes& renderConfig,
     godot::String& error) -> Result;
 auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig,
     const Textures& textures, std::vector<EmitterConfig>& out,
-    std::vector<Fluid2DProgram>& fluids, godot::String& error) -> Result;
+    std::vector<Fluid2DProgram>& fluids, std::vector<NodeId>& parentScopes, godot::String& error) -> Result;
 
 } // namespace liberafx::godot_adapter::gpu_detail

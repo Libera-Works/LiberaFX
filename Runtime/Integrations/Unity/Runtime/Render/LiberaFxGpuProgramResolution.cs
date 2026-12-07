@@ -175,8 +175,9 @@ namespace LiberaFx.Unity
 
         private LiberaFxGpuManifestProgram[] ParseGpuPrograms(byte[] bytes, HashSet<string> authoredIds,
             LiberaFxGpuDrawTransformPayload[] drawTransforms, out LiberaFxFluidManifestProgram[] fluids,
-            out LiberaFxGeneratedRenderTexturePayload[] generatedDrawBindings)
+            out LiberaFxGeneratedRenderTexturePayload[] generatedDrawBindings, out string[] parentScopes)
         {
+            parentScopes = null;
             fluids = Array.Empty<LiberaFxFluidManifestProgram>();
             generatedDrawBindings = Array.Empty<LiberaFxGeneratedRenderTexturePayload>();
             var transformIds = new HashSet<string>(
@@ -204,6 +205,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("GPU executable payload must use the current manifest schema.");
             var resources = LiberaFluid2DManifestValidation.Read(json);
             generatedDrawBindings = resources.drawBindings;
+            parentScopes = resources.parentScopes;
             foreach (var program in manifest.programs)
                 program.generatedResources = resources.generated.TryGetValue(CanonicalGuid(program.nodeId), out var generated)
                     ? generated : Array.Empty<LiberaFxGeneratedGpuResource>();

@@ -439,6 +439,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostEvent {
     double time;
     uint64_t seed;
     uint8_t signalNodeId[16];
+    LiberaGeneratorInstance parentInstanceId; /* Spawn: parent template instance, 0 = effect root */
 } LiberaSpawnableHostEvent;
 #pragma pack(pop)
 
@@ -520,13 +521,14 @@ LIBERA_INTEROP_ASSERT(offsetof(LiberaSpawnableSignalInputBinding, signalTypeId) 
     offsetof(LiberaSpawnableSignalInputBinding, signalNodeId) == 56);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaGameIoEvent) == 160 &&
     LIBERA_INTEROP_ALIGNOF(LiberaGameIoEvent) == 8);
-LIBERA_INTEROP_ASSERT(sizeof(LiberaSpawnableHostEvent) == 64 &&
+LIBERA_INTEROP_ASSERT(sizeof(LiberaSpawnableHostEvent) == 72 &&
     LIBERA_INTEROP_ALIGNOF(LiberaSpawnableHostEvent) == 8);
 LIBERA_INTEROP_ASSERT(offsetof(LiberaSpawnableHostEvent, containerId) == 8 &&
     offsetof(LiberaSpawnableHostEvent, instanceId) == 24 &&
     offsetof(LiberaSpawnableHostEvent, time) == 32 &&
     offsetof(LiberaSpawnableHostEvent, seed) == 40 &&
-    offsetof(LiberaSpawnableHostEvent, signalNodeId) == 48);
+    offsetof(LiberaSpawnableHostEvent, signalNodeId) == 48 &&
+    offsetof(LiberaSpawnableHostEvent, parentInstanceId) == 64);
 #undef LIBERA_INTEROP_ASSERT
 #undef LIBERA_INTEROP_ALIGNOF
 #endif

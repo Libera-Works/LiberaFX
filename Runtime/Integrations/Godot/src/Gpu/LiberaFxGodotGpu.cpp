@@ -72,8 +72,9 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     auto impl = std::make_shared<Impl>();
     auto rootFluids = std::vector<Fluid2DProgram>{};
     auto rootEmitters = std::vector<EmitterConfig>{};
+    auto rootParents = std::vector<NodeId>{};
     auto result = readEmitters(package.rootGpuContainersJson, package.rootGpuProgramsJson,
-        package.rootRenderConfiguration, textureBindings, rootEmitters, rootFluids, error);
+        package.rootRenderConfiguration, textureBindings, rootEmitters, rootFluids, rootParents, error);
     if (result == Result::Ok)
     {
         result = readGeneratedDrawBindings(package.rootGpuProgramsJson, package.rootRenderConfiguration, rootFluids, impl->drawBindings, error);
@@ -94,7 +95,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
         auto definition = EmitterTemplate{};
         definition.containerId = entry.containerId;
         result = readEmitters(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration,
-            textureBindings, definition.emitters, definition.fluids, error);
+            textureBindings, definition.emitters, definition.fluids, definition.parentScopes, error);
         if (result == Result::Ok)
         {
             result = readGeneratedDrawBindings(entry.gpuProgramsJson, entry.renderConfiguration, definition.fluids, definition.drawBindings, error);
@@ -452,6 +453,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
         return emitter.instanceId == event.instanceId && emitter.containerId == containerId;
     };
     if (event.kind == SpawnableHostEventKind::Spawn) {
+        if (event.instanceId != 0) impl_->lineage.push_back({containerId, event.instanceId, event.parentInstanceId});
         if (impl_->fluids)
         {
             const auto result = impl_->fluids->handleEvent(event, error);
@@ -482,6 +484,18 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
             }
             // Until the complete child scope is ready, local move-only owners
             // clean up partial setup (including earlier emitters) on any return.
+            // Local Field: this scope, then the ancestor scopes reached through the parent instances.
+            auto scopes = std::vector<std::pair<NodeId, std::uint64_t>>{{containerId, event.instanceId}};
+            auto parent = event.parentInstanceId;
+            for (const auto& container : definition->parentScopes)
+            {
+                if (container == NodeId{}) { scopes.push_back({container, 0}); break; }
+                scopes.push_back({container, parent});
+                const auto found = std::find_if(impl_->lineage.begin(), impl_->lineage.end(),
+                    [&](const auto& item) { return item.container == container && item.instance == parent; });
+                if (found == impl_->lineage.end()) break;
+                parent = found->parent;
+            }
             auto children = std::vector<Emitter>{};
             children.reserve(definition->emitters.size());
             impl_->emitters.reserve(impl_->emitters.size() + definition->emitters.size());
@@ -493,7 +507,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 emitter.containerId = containerId;
                 emitter.instanceId = event.instanceId;
                 emitter.startTime = event.time;
-                auto resolved = resolveGeneratedEmitterTextures(emitter, impl_->fluids.get(), error);
+                auto resolved = resolveGeneratedEmitterTextures(emitter, impl_->fluids.get(), error, scopes);
                 if (resolved != Result::Ok)
                 {
                     return resolved;
@@ -526,6 +540,9 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
         event.kind == SpawnableHostEventKind::Destroy ||
         event.kind == SpawnableHostEventKind::ForceTerminated) {
         auto all = event.kind == SpawnableHostEventKind::ForceTerminated && event.instanceId == 0;
+        impl_->lineage.erase(std::remove_if(impl_->lineage.begin(), impl_->lineage.end(), [&](const auto& item) {
+            return all || (item.container == containerId && item.instance == event.instanceId);
+        }), impl_->lineage.end());
         auto retired = std::remove_if(impl_->emitters.begin(), impl_->emitters.end(), [&](auto& emitter) {
             if (!all && !matches(emitter)) {
                 return false;

@@ -16,6 +16,9 @@ namespace LiberaFx.Unity
         internal readonly Dictionary<string, bool> automaticPlanes = new Dictionary<string, bool>(StringComparer.Ordinal);
         internal readonly Dictionary<string, LiberaFluid2DModelParameters> models = new Dictionary<string, LiberaFluid2DModelParameters>(StringComparer.Ordinal);
         internal LiberaFxGeneratedRenderTexturePayload[] drawBindings = System.Array.Empty<LiberaFxGeneratedRenderTexturePayload>();
+        // Local Field: Fluid 2D producers of ancestor scopes, and the scopes above this one (nearest first, null = root).
+        internal readonly HashSet<string> ancestorProducers = new HashSet<string>(StringComparer.Ordinal);
+        internal string[] parentScopes;
     }
     internal sealed class LiberaFluid2DModelParameters
     {
@@ -217,10 +220,33 @@ namespace LiberaFx.Unity
                     double.IsNaN(scale) || double.IsInfinity(scale) || scale <= 0 || scale > 10000)
                     throw new InvalidOperationException("Unsupported fluid renderer.");
             }
+            foreach (var item in OptionalArray(root, "ancestorProducers"))
+            {
+                var ancestor = Object(item, "ancestor producer");
+                var kind = Required(ancestor, "kind") as string;
+                if (kind == "Fluid3D") throw new NotSupportedException("Fluid 3D is not supported by the Unity SDK yet.");
+                if (kind != "Fluid2D" || !(Required(ancestor, "nodeId") is string node) ||
+                    !LiberaFxUnityBindingLookup.TryCanonicalGuid(node, out var nodeId) || fluidIds.Contains(nodeId) ||
+                    !result.ancestorProducers.Add(nodeId))
+                    throw new InvalidOperationException("Invalid ancestor producer.");
+            }
+            if (result.ancestorProducers.Count > 0)
+            {
+                var scopes = OptionalArray(root, "parentScopes");
+                if (scopes.Count == 0 || scopes.Count > 128) throw new InvalidOperationException("Ancestor producers need their parent scopes.");
+                result.parentScopes = new string[scopes.Count];
+                for (var i = 0; i < scopes.Count; i++)
+                {
+                    if (scopes[i] == null) { if (i != scopes.Count - 1) throw new InvalidOperationException("Only the last parent scope is the root."); continue; }
+                    if (!(scopes[i] is string scope) || !LiberaFxUnityBindingLookup.TryCanonicalGuid(scope, out var scopeId))
+                        throw new InvalidOperationException("Invalid parent scope.");
+                    result.parentScopes[i] = scopeId;
+                }
+            }
             foreach (var references in result.generated.Values)
                 foreach (var reference in references)
-                    if (!fluidIds.Contains(reference.producerNodeId))
-                        throw new InvalidOperationException("Generated texture producer is not a fluid in this execution scope.");
+                    if (!fluidIds.Contains(reference.producerNodeId) && !result.ancestorProducers.Contains(reference.producerNodeId))
+                        throw new InvalidOperationException("Generated texture producer is not a fluid in this execution scope or an ancestor scope.");
             result.drawBindings = ReadDrawBindings(root, fluidIds);
             return result;
         }

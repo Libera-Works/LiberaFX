@@ -302,6 +302,25 @@ bool LiberaValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
                 return reject(TEXT("Fluid automaticPlane must be a boolean when present"));
         }
     }
+    // Local Field: fluids of ancestor scopes this scope reads (resolved through the parent instance at spawn).
+    auto ancestorFluids = TSet<FGuid>{}, ancestorVolumes = TSet<FGuid>{};
+    if (manifest->HasField(TEXT("ancestorProducers")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* ancestors = nullptr;
+        if (!manifest->TryGetArrayField(TEXT("ancestorProducers"), ancestors) || ancestors->Num() > 64)
+            return reject(TEXT("GPU executable manifest ancestorProducers must be a bounded array"));
+        for (const auto& item : *ancestors)
+        {
+            const auto ancestor = item.IsValid() && item->Type == EJson::Object ? item->AsObject() : nullptr;
+            FString id, kind;
+            FGuid guid;
+            if (!ancestor || !ancestor->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, guid) || !guid.IsValid() ||
+                allIds.Contains(guid) || !ancestor->TryGetStringField(TEXT("kind"), kind) ||
+                (kind != TEXT("Fluid2D") && kind != TEXT("Fluid3D")))
+                return reject(TEXT("GPU executable manifest has an invalid ancestor producer"));
+            (kind == TEXT("Fluid3D") ? ancestorVolumes : ancestorFluids).Add(guid);
+        }
+    }
     for (const auto& value : *programs)
     {
         const auto program = value->AsObject();
@@ -321,7 +340,8 @@ bool LiberaValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
             if (!reference || reference->Values.Num() != 2 ||
                 !reference->TryGetStringField(TEXT("producerNodeId"), producerId) || !FGuid::Parse(producerId, producer) ||
                 !reference->TryGetStringField(TEXT("outputId"), output) ||
-                (output == TEXT("VolumeOutput") ? !volumeIds.Contains(producer) : !manifestFluidIds.Contains(producer) ||
+                (output == TEXT("VolumeOutput") ? !volumeIds.Contains(producer) && !ancestorVolumes.Contains(producer)
+                    : (!manifestFluidIds.Contains(producer) && !ancestorFluids.Contains(producer)) ||
                     (output != TEXT("DyeOutput") && output != TEXT("ColorOutput") && output != TEXT("FieldOutput"))))
                 return reject(TEXT("Generated texture producer/output does not match this execution scope"));
         }

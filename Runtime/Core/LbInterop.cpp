@@ -7,7 +7,7 @@ static_assert(static_cast<int>(liberafx::Result::CounterOverflow) == LIBERA_COUN
 static_assert(LIBERA_ARITHMETIC_OVERFLOW == 18);
 static_assert(sizeof(LiberaValue) == 40 && sizeof(LiberaAtlasFrame) == 20 && sizeof(LiberaSpriteVertex) == 36);
 static_assert(sizeof(LiberaGameIoEvent) == 160);
-static_assert(sizeof(LiberaSpawnableHostEvent) == 64);
+static_assert(sizeof(LiberaSpawnableHostEvent) == 72);
 static_assert(static_cast<std::uint32_t>(liberafx::SpawnableHostEventKind::ForceTerminated) ==
               LIBERA_SPAWNABLE_EVENT_FORCE_TERMINATED);
 static_assert(static_cast<std::uint32_t>(liberafx::SpawnableScopeKind::Effect) == LIBERA_SPAWNABLE_SCOPE_EFFECT &&

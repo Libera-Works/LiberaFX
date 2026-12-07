@@ -40,6 +40,18 @@ func run() -> void:
 			return
 		player.stop()
 		print("PASS same-scope generated field consumer: ", mode)
+	# Local Field: B (spawned by A, spawned by the root) samples the root fluid and A's fluid,
+	# found by walking the parent instance ids. A missing producer fails B's spawn.
+	if not check(player.play_package(FileAccess.get_file_as_bytes("res://local-field-nested.lfxp")) == 0, "Nested Local Field package loads: " + player.get_gpu_error()):
+		return
+	for frame in range(30):
+		if not check(player.advance(1.0 / 60.0) == 0, "Nested Local Field advances: " + player.get_gpu_error()):
+			return
+	var nested: Dictionary = player._test_read_gpu_particles(0)
+	if not check(nested.get("result", -1) == 0, "B's GPU particle runs with both ancestor fields: " + str(nested.get("result", -1))):
+		return
+	player.stop()
+	print("PASS local field: grandchild GPU particle samples root and parent fluids")
 	quit(0)
 
 

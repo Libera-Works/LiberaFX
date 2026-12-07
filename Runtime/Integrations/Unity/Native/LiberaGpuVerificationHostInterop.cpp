@@ -429,6 +429,7 @@ int32_t LIBERA_INTEROP_CALL libera_gpu_verification_host_claim(uint64_t selected
         owned.time = data.time; owned.seed = data.seed;
         std::copy_n(data.containerId, 16, owned.containerId);
         std::copy_n(data.signalNodeId, 16, owned.signalNodeId);
+        owned.parentInstanceId = data.parentInstanceId;
         *cursor = {token.frame.generation, token.frame.revision, token.frame.inputRevision,
             token.frame.scopeRevision, token.sequence};
         *event = owned;

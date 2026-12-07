@@ -311,6 +311,12 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
         if (expectParticle)
             TestTrue(TEXT("Mixed scope creates an actual particle runtime"),
                 particleRuntimes.ContainsByPredicate([](const auto* runtime) { return !runtime->IsFluid2D(); }));
+        if (FCString::Stricmp(name, TEXT("local-field-nested")) == 0)
+        {
+            TestEqual(TEXT("Local Field: the root and A each run their fluid"), fluidRuntimes.Num(), 2);
+            TestEqual(TEXT("Local Field: B's particles started with both ancestor fields bound"), particleRuntimes.Num(), 1);
+            TestEqual(TEXT("Local Field: the effect is still running"), component->LastResult, ELiberaRuntimeResult::Ok);
+        }
 
         for (auto* runtime : fluidRuntimes)
         {
@@ -376,7 +382,8 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
             TestEqual(TEXT("Expired OnStart child is not respawned implicitly"),
                 component->GetGpuInstanceCount(), 0);
         }
-        else if (!fluidRuntimes.IsEmpty() && FCString::Stricmp(name, TEXT("generated-output")) != 0)
+        else if (!fluidRuntimes.IsEmpty() && FCString::Stricmp(name, TEXT("generated-output")) != 0 &&
+            FCString::Stricmp(name, TEXT("local-field-nested")) != 0)
         {
             step(0.25f);
             TestTrue(TEXT("AutoDestroyWhenIdle=false retains a live root fluid after idle time"),
@@ -453,6 +460,8 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
     success &= runFixture(TEXT("owner-matrix"), false, false);
     success &= runFixture(TEXT("generated-output"), true, false);
     success &= runFixture(TEXT("generated-fields"), true, false);
+    // Local Field: B (spawned by A, spawned by the root) reads the root's and A's fluids through its parent instances.
+    success &= runFixture(TEXT("local-field-nested"), true, false);
     world->DestroyWorld(false);
     return success;
 }

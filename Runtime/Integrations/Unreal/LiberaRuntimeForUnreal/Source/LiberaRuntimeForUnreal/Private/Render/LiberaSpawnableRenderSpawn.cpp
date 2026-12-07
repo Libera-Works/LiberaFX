@@ -1,7 +1,33 @@
 // Instance spawn and opaque draw batches.
 #include "LiberaSpawnableRenderStateImpl.h"
 
-bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double time, uint64 seed)
+ULiberaGpuEffectRuntime* FLiberaSpawnableRenderState::FImpl::FindAncestorProducer(
+    const FInstance& instance, const FGuid& producer, bool volume) const
+{
+    const auto* definition = instance.Definition;
+    const auto* ancestor = definition ? definition->AncestorProducers.FindByPredicate(
+        [&](const auto& item) { return item.NodeId == producer && item.bVolume == volume; }) : nullptr;
+    if (!ancestor) return nullptr;
+    // Walk the parent chain: parent container + the spawning parent instance (0 = the root).
+    auto container = definition->ParentContainer;
+    auto parentId = instance.ParentInstance;
+    for (auto depth = 0; depth < 129; ++depth)
+    {
+        const auto* parent = Instances.FindByPredicate([&](const auto& item) { return item->Container == container && item->Id == parentId; });
+        if (!parent) return nullptr;
+        if (container == ancestor->Container)
+        {
+            const auto index = (*parent)->GpuRuntimeNodeIds.IndexOfByKey(producer);
+            return (*parent)->Gpu.IsValidIndex(index) && (*parent)->GpuRuntimeIsFluid[index] ? (*parent)->Gpu[index].Get() : nullptr;
+        }
+        if (!container.IsValid() || !(*parent)->Definition) return nullptr;
+        parentId = (*parent)->ParentInstance;
+        container = (*parent)->Definition->ParentContainer;
+    }
+    return nullptr;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance)
 {
     if (bGpuFrameStaged)
     {
@@ -29,7 +55,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     auto actor = Owner.GetOwner();
     if (!actor || !actor->GetWorld()) return Fail(TEXT("Rendering requires a registered world owner."));
     auto instance = MakeUnique<FInstance>();
-    instance->Container = container; instance->Id = id;
+    instance->Container = container; instance->Id = id; instance->ParentInstance = parentInstance;
     instance->Started = instance->Previous = time;
     instance->Definition = definition->Get();
     auto* root = actor->GetRootComponent();
@@ -238,10 +264,12 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
                 return Fail(TEXT("Generated texture producer identity is invalid."));
             }
             const auto producerIndex = instance->GpuRuntimeNodeIds.IndexOfByKey(producer);
-            if (!instance->Gpu.IsValidIndex(producerIndex) || !instance->GpuRuntimeIsFluid[producerIndex] ||
-                !gpu->BindGeneratedTexture(texture.Id, instance->Gpu[producerIndex].Get(), texture.GeneratedOutputId))
+            auto* source = instance->Gpu.IsValidIndex(producerIndex) && instance->GpuRuntimeIsFluid[producerIndex]
+                ? instance->Gpu[producerIndex].Get()
+                : FindAncestorProducer(*instance, producer, texture.GeneratedOutputId == TEXT("VolumeOutput"));
+            if (!source || !gpu->BindGeneratedTexture(texture.Id, source, texture.GeneratedOutputId))
             {
-                return Fail(TEXT("Generated texture producer is not active in the same scope."));
+                return Fail(TEXT("Generated texture producer is not active in this scope or an ancestor scope."));
             }
         }
         auto drawTransform = FMatrix44f::Identity;

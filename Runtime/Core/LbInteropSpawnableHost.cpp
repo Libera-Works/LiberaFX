@@ -581,6 +581,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_next_event(
     outEvent->time = event.time;
     outEvent->seed = event.seed;
     std::memcpy(outEvent->signalNodeId, event.signalNodeId, 16);
+    outEvent->parentInstanceId = event.parentInstanceId;
     *hasEvent = 1;
     return LIBERA_OK;
   });

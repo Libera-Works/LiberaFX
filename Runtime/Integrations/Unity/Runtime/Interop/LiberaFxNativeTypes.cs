@@ -204,10 +204,13 @@ namespace LiberaFx.Unity
         public double Time { get; }
         public ulong Seed { get; }
         public byte[] SignalNodeId { get; }
+        /// <summary>Spawn: the parent template's instance that spawned this one (0 = the effect root).</summary>
+        public ulong ParentInstanceId { get; }
 
         internal SpawnableHostEvent(uint kind, byte[] containerId, ulong instanceId,
-            double time, ulong seed, byte[] signalNodeId)
+            double time, ulong seed, byte[] signalNodeId, ulong parentInstanceId = 0)
         {
+            ParentInstanceId = parentInstanceId;
             Kind = kind;
             ContainerId = containerId;
             InstanceId = instanceId;
@@ -242,7 +245,7 @@ namespace LiberaFx.Unity
         }
     }
 
-    [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 64)]
+    [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 72)]
     internal unsafe struct NativeSpawnableHostEvent
     {
         [FieldOffset(0)] public uint Kind;
@@ -252,6 +255,7 @@ namespace LiberaFx.Unity
         [FieldOffset(32)] public double Time;
         [FieldOffset(40)] public ulong Seed;
         [FieldOffset(48)] public fixed byte SignalNodeId[16];
+        [FieldOffset(64)] public ulong ParentInstanceId;
     }
 
     [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 160)]
@@ -334,7 +338,8 @@ namespace LiberaFx.Unity
                 Marshal.OffsetOf<SpriteVertex>(nameof(SpriteVertex.G)).ToInt32() != 24 ||
                 Marshal.OffsetOf<SpriteVertex>(nameof(SpriteVertex.B)).ToInt32() != 28 ||
                 Marshal.OffsetOf<SpriteVertex>(nameof(SpriteVertex.A)).ToInt32() != 32 ||
-                Marshal.SizeOf<NativeSpawnableHostEvent>() != 64 ||
+                Marshal.SizeOf<NativeSpawnableHostEvent>() != 72 ||
+                Marshal.OffsetOf<NativeSpawnableHostEvent>(nameof(NativeSpawnableHostEvent.ParentInstanceId)).ToInt32() != 64 ||
                 Marshal.OffsetOf<NativeSpawnableHostEvent>(nameof(NativeSpawnableHostEvent.ContainerId)).ToInt32() != 8 ||
                 Marshal.OffsetOf<NativeSpawnableHostEvent>(nameof(NativeSpawnableHostEvent.InstanceId)).ToInt32() != 24 ||
                 Marshal.OffsetOf<NativeSpawnableHostEvent>(nameof(NativeSpawnableHostEvent.Time)).ToInt32() != 32 ||

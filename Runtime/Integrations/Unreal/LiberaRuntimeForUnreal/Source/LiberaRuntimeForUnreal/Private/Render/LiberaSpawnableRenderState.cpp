@@ -100,7 +100,31 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& pack
             !Impl->ReadGpu(entry.gpuContainersJson, entry.gpuProgramsJson, *definition, Guid(entry.containerId))) return false;
         auto id = Guid(entry.containerId);
         if (!id.IsValid() || Impl->Definitions.Contains(id)) return Impl->Fail(TEXT("Invalid rendering template identity."));
+        if (entry.parentContainerId) definition->ParentContainer = Guid(*entry.parentContainerId);
         Impl->Definitions.Add(id, MoveTemp(definition));
+    }
+    // An ancestor producer must be a fluid of that kind in a scope above the reader.
+    for (const auto& pair : Impl->Definitions)
+    {
+        for (const auto& ancestor : pair.Value->AncestorProducers)
+        {
+            auto valid = false;
+            for (auto cursor = pair.Value->ParentContainer, guard = FGuid{}; ; )
+            {
+                const auto* scope = Impl->Definitions.Find(cursor);
+                if (!scope) break;
+                if (cursor == ancestor.Container)
+                {
+                    valid = ancestor.bVolume
+                        ? (*scope)->Fluid3DPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == ancestor.NodeId; })
+                        : (*scope)->FluidPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == ancestor.NodeId; });
+                    break;
+                }
+                if (!cursor.IsValid()) break;
+                cursor = (*scope)->ParentContainer;
+            }
+            if (!valid) return Impl->Fail(TEXT("Local Field producer is not a fluid of an ancestor scope."));
+        }
     }
     return true;
 }
@@ -206,9 +230,9 @@ bool FLiberaSpawnableRenderState::ReconcileGpuScopes()
     return Impl->ReconcileGpuScopes();
 }
 
-bool FLiberaSpawnableRenderState::Spawn(FGuid container, int64 instance, double time, uint64 seed)
+bool FLiberaSpawnableRenderState::Spawn(FGuid container, int64 instance, double time, uint64 seed, int64 parentInstance)
 {
-    return Impl->Spawn(container, instance, time, seed);
+    return Impl->Spawn(container, instance, time, seed, parentInstance);
 }
 
 void FLiberaSpawnableRenderState::Stop(FGuid container, int64 instance)

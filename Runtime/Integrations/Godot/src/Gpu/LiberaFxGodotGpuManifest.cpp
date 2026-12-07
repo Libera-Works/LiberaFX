@@ -638,8 +638,9 @@ auto readGeneratedDrawBindings(const Bytes& manifest, const Bytes& renderConfig,
 
 auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig,
     const Textures& textureBindings, std::vector<EmitterConfig>& emitters,
-    std::vector<Fluid2DProgram>& fluids, String& error) -> Result
+    std::vector<Fluid2DProgram>& fluids, std::vector<NodeId>& parentScopes, String& error) -> Result
 {
+    parentScopes.clear();
     auto ids = std::vector<NodeId>{};
     auto programs = godot::Array{};
     auto fluidPrograms = godot::Array{};
@@ -751,13 +752,44 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
     if (result != Result::Ok) {
         return result;
     }
+    // Local Field: Fluid 2D producers of ancestor scopes, and the scopes above this one (nearest first).
+    auto ancestors = std::vector<NodeId>{};
+    auto root = Dictionary{};
+    if (!manifest.empty() && object(parseJson(manifest), root) && root.has("ancestorProducers"))
+    {
+        auto entries = Array{};
+        if (!array(root, "ancestorProducers", entries)) return fail(error, "Invalid ancestor producers", Result::UnsupportedBinary);
+        for (auto i = 0; i < entries.size(); ++i)
+        {
+            auto entry = Dictionary{};
+            auto id = NodeId{};
+            if (!object(entries[i], entry) || text(entry, "kind") != "Fluid2D" || !nodeId(text(entry, "nodeId"), id) ||
+                std::any_of(fluids.begin(), fluids.end(), [&](const auto& fluid) { return fluid.nodeId == id; }))
+                return fail(error, "Invalid or unsupported ancestor producer", Result::UnsupportedBinary);
+            ancestors.push_back(id);
+        }
+        auto scopes = Array{};
+        if (!ancestors.empty() && (!array(root, "parentScopes", scopes) || scopes.is_empty() || scopes.size() > 128))
+            return fail(error, "Ancestor producers need their parent scopes", Result::UnsupportedBinary);
+        for (auto i = 0; i < scopes.size(); ++i)
+        {
+            auto id = NodeId{};
+            if (scopes[i].get_type() == Variant::NIL) { if (i != scopes.size() - 1) return fail(error, "Only the last parent scope is the root", Result::UnsupportedBinary); }
+            else if (scopes[i].get_type() != Variant::STRING || !nodeId(String(scopes[i]), id)) return fail(error, "Invalid parent scope", Result::UnsupportedBinary);
+            parentScopes.push_back(id);
+        }
+    }
+    const auto visible = [&](const NodeId& producer) {
+        return std::any_of(fluids.begin(), fluids.end(), [&](const auto& fluid) { return fluid.nodeId == producer; }) ||
+            std::find(ancestors.begin(), ancestors.end(), producer) != ancestors.end();
+    };
     for (const auto& emitter : emitters)
     {
-        if (emitter.generatedTexture && std::none_of(fluids.begin(), fluids.end(),
-            [&](const auto& fluid) { return fluid.nodeId == emitter.textureProducer; }))
-        {
-            return fail(error, "Generated texture producer is not in the same scope", Result::UnsupportedBinary);
-        }
+        if (emitter.generatedTexture && !visible(emitter.textureProducer))
+            return fail(error, "Generated texture producer is not in this scope or an ancestor scope", Result::UnsupportedBinary);
+        for (auto slot = 0u; slot < maxFlowResources; ++slot)
+            if (emitter.fieldSlots[slot] && !visible(emitter.fieldProducers[slot]))
+                return fail(error, "Field producer is not in this scope or an ancestor scope", Result::UnsupportedBinary);
     }
     if (!ids.empty()) {
         return fail(error, "GPU container snapshots contain unsupported or unclaimed node IDs",

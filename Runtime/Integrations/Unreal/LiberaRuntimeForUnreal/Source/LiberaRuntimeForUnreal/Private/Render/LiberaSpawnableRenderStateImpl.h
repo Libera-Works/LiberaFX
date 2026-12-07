@@ -413,9 +413,20 @@ struct FGeneratedDrawTexture
     bool bMainTexture = false;
 };
 
+// A fluid of an ancestor scope that this scope's GPU programs read (Local Field).
+// Container is the Spawnable Group that owns it; invalid = the effect root.
+struct FAncestorProducer
+{
+    FGuid NodeId;
+    FGuid Container;
+    bool bVolume = false;
+};
+
 struct FDefinition
 {
     TSharedPtr<FLiberaProceduralDefinition> Procedural;
+    FGuid ParentContainer; // invalid = the effect root (or this is the root)
+    TArray<FAncestorProducer> AncestorProducers;
     TSharedPtr<FJsonObject> DebugConfiguration;
     int32 DebugCount = 0;
     TArray<FDraw> Draws;
@@ -441,6 +452,7 @@ struct FInstance
     TUniquePtr<FLiberaDebugDrawScope> Debug;
     FGuid Container;
     int64 Id = 0;
+    int64 ParentInstance = 0; // the spawning instance of the parent template (0 = the effect root)
     double Started = 0, Previous = 0;
     double GpuEmissionSeconds = 0;
     bool bGpuEmissionOpen = true;
@@ -561,7 +573,9 @@ struct FLiberaSpawnableRenderState::FImpl
         FGuid container, int64 instance,
         FMatrix44f& matrix, bool& connected, bool emitterBinding = false);
 
-    bool Spawn(FGuid container, int64 id, double time, uint64 seed);
+    bool Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance = 0);
+    // Local Field: the live fluid runtime an ancestor scope of this instance owns, or null.
+    ULiberaGpuEffectRuntime* FindAncestorProducer(const FInstance& instance, const FGuid& producer, bool volume) const;
 
     bool UpdateOpaqueDrawBatches(FInstance* instance);
 

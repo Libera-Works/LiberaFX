@@ -647,7 +647,7 @@ namespace LiberaFx.Unity
                     fixed (byte* destination = signalNode)
                         Buffer.MemoryCopy(signalSource, destination, 16, 16);
                     value = new SpawnableHostEvent(item.Kind, container, item.InstanceId,
-                        item.Time, item.Seed, signalNode);
+                        item.Time, item.Seed, signalNode, item.ParentInstanceId);
                     return NativeResult.Ok;
                 }
 

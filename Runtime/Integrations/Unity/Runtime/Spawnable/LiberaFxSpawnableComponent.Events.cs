@@ -94,6 +94,17 @@ namespace LiberaFx.Unity
             }
         }
 
+        // Local Field: a live scope by template (null = the root) and instance id.
+        private LiberaFxRenderScope FindLiveScope(string container, ulong instance)
+        {
+            if (container == null) return rootRenderScope;
+            var template = Guid.Parse(container);
+            foreach (var scope in instanceScopes.Values)
+                if (scope.InstanceId == instance && Guid.TryParse(GuidFromBigEndian(scope.ContainerIdBytes), out var id) && id == template)
+                    return scope;
+            return null;
+        }
+
         private void ProcessHostEvent(NativeSpawnableHost current, SpawnableHostEvent item, bool skipSpawn)
         {
             if (item.Kind == ForceTerminatedEvent && IsWholeEffect(item))
@@ -127,7 +138,7 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Duplicate active Spawn event for instance " + item.InstanceId + ".");
                 var scope = LiberaFxRenderScope.CreatePending(transform, definition, false,
                     item.ContainerId, item.InstanceId, item.Time, item.Seed, suppressPreviewDebugDraw,
-                    renderStatistics, current.CoordinateBasis);
+                    renderStatistics, current.CoordinateBasis, item.ParentInstanceId, FindLiveScope);
                 try
                 {
                     scope.Initialize(current, elapsed);

@@ -383,6 +383,27 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         definition.GpuBytes += volumeBytes;
         definition.Fluid3DPrograms.Add(MoveTemp(program));
     }
+    if (root->HasField(TEXT("ancestorProducers")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* entries = nullptr;
+        if (!root->TryGetArrayField(TEXT("ancestorProducers"), entries) || entries->Num() > 64)
+            return Fail(TEXT("Ancestor producers must be an array with at most 64 entries."));
+        for (const auto& value : *entries)
+        {
+            const auto object = value && value->Type == EJson::Object ? value->AsObject() : nullptr;
+            auto ancestor = FAncestorProducer{};
+            auto node = FString{}, kind = FString{}, container = FString{};
+            if (!object || !object->TryGetStringField(TEXT("nodeId"), node) || !FGuid::Parse(node, ancestor.NodeId) ||
+                !object->TryGetStringField(TEXT("kind"), kind) || (kind != TEXT("Fluid2D") && kind != TEXT("Fluid3D")) ||
+                (object->HasTypedField<EJson::String>(TEXT("containerId"))
+                    ? !object->TryGetStringField(TEXT("containerId"), container) || !FGuid::Parse(container, ancestor.Container)
+                    : object->HasField(TEXT("containerId")) && !object->HasTypedField<EJson::Null>(TEXT("containerId"))) ||
+                definition.AncestorProducers.ContainsByPredicate([&](const auto& item) { return item.NodeId == ancestor.NodeId; }))
+                return Fail(TEXT("Invalid ancestor producer."));
+            ancestor.bVolume = kind == TEXT("Fluid3D");
+            definition.AncestorProducers.Add(ancestor);
+        }
+    }
     if (!expectedParticles.IsEmpty() || !expectedFluids.IsEmpty() || !expectedVolumes.IsEmpty())
         return Fail(TEXT("GPU manifest omits one or more validated container programs."));
     for (const auto& asset : definition.Gpu)
@@ -396,10 +417,11 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             FGuid producer;
             const auto volume = texture.GeneratedOutputId == TEXT("VolumeOutput");
             if (!FGuid::Parse(texture.GeneratedProducerNodeId, producer) ||
-                (volume ? !definition.Fluid3DPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == producer; })
-                    : !definition.FluidPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == producer; })))
+                ((volume ? !definition.Fluid3DPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == producer; })
+                    : !definition.FluidPrograms.ContainsByPredicate([&](const auto& fluid) { return fluid.NodeId == producer; })) &&
+                 !definition.AncestorProducers.ContainsByPredicate([&](const auto& item) { return item.NodeId == producer && item.bVolume == volume; })))
             {
-                return Fail(TEXT("Generated texture producer must be in the same GPU execution scope."));
+                return Fail(TEXT("Generated texture producer must be in this GPU execution scope or an ancestor scope."));
             }
         }
     }

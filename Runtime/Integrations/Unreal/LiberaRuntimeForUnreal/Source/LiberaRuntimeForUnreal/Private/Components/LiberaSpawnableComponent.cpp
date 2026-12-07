@@ -739,6 +739,7 @@ void ULiberaSpawnableComponent::DrainEvents()
         hostEvent.TimeSeconds = event.time;
         hostEvent.Seed = static_cast<int64>(event.seed);
         hostEvent.SignalNodeId = LiberaGuid(event.signalNodeId);
+        hostEvent.ParentInstanceId = static_cast<int64>(event.parentInstanceId);
         hostEvents.Add(MoveTemp(hostEvent));
     }
     auto ioEvent = liberafx::NamedIoEvent{};
@@ -793,7 +794,7 @@ void ULiberaSpawnableComponent::DrainEvents()
                      later.ContainerId == hostEvent.ContainerId && later.InstanceId == hostEvent.InstanceId);
             });
             if (!alreadyStopped && !RenderState->Spawn(hostEvent.ContainerId, hostEvent.InstanceId,
-                hostEvent.TimeSeconds, static_cast<uint64>(hostEvent.Seed)))
+                hostEvent.TimeSeconds, static_cast<uint64>(hostEvent.Seed), hostEvent.ParentInstanceId))
             {
                 ReleaseHost();
                 Report(ELiberaRuntimeResult::UnsupportedBinary);

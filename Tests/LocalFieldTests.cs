@@ -53,6 +53,9 @@ internal static class LocalFieldTests
                 ancestors[aFluid.Id].GetProperty("containerId").GetGuid() == groupA.Id &&
                 ancestors[aFluid.Id].GetProperty("kind").GetString() == "Fluid2D",
                 "B's package names the root fluid (no container) and A's fluid (container A).");
+            var parents = payload.RootElement.GetProperty("parentScopes").EnumerateArray().ToArray();
+            Require(parents.Length == 2 && parents[0].GetGuid() == groupA.Id && parents[1].ValueKind == JsonValueKind.Null,
+                "B's package lists the scopes above it, nearest first: A, then the root.");
         }
         using (var payload = JsonDocument.Parse(package.Templates.Single(item => item.ContainerId == groupA.Id).GpuPrograms))
             Require(!payload.RootElement.TryGetProperty("ancestorProducers", out _), "A reads no ancestor fluid, so it names none.");
@@ -73,6 +76,39 @@ internal static class LocalFieldTests
 
         VerifyScreen(document, consumer.Id, groupC.Id);
         Console.WriteLine("Local Field: scopes, ancestor visibility, ancestor producers in packages, sibling/child rejection and the Local Field screen passed.");
+    }
+
+    // Engine fixture: root fluid; OnStart spawns A (its own fluid), whose OnStart spawns B; B's
+    // particles read both the root's and A's velocity. Engines resolve them through the parent chain.
+    public static void WriteFixture(string directory)
+    {
+        var factory = new GraphWorkspaceViewModel(new UndoRedoManager());
+        // The engines' fluid fixture settings (24 x 40, warm colour) so their colour checks apply.
+        GraphNodeSnapshot Fluid(string name)
+        {
+            var node = GpuParticleEditorService.CreateFluid(factory);
+            GpuParticleEditorService.Apply(factory, node.Id, [new()
+            {
+                Action = "fluid-settings",
+                Fluid2D = new() { Width = 24, Height = 40, PressureIterations = 39, ColorG = 0.25f, ColorB = 0.1f }
+            }], requireValid: true);
+            return Snapshot(factory, node.Id) with { Name = name };
+        }
+        var rootFluid = Fluid("Root fluid");
+        var aFluid = Fluid("A fluid");
+        var consumer = Consumer(factory, (rootFluid.Id, "rootVelocity"), (aFluid.Id, "aVelocity"));
+        var onStart = GraphNodeDefinition.Core.Single(item => item.TypeName == "OnStart").Kind;
+        var startB = Node(onStart, null);
+        var groupB = Spawnable("B", new GraphSnapshot([consumer], []) { AutoDestroyWhenIdle = false });
+        var groupA = Spawnable("A", new GraphSnapshot([aFluid, startB, groupB], [new(startB.Id, groupB.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false });
+        var startA = Node(onStart, null);
+        var document = new GraphSnapshot([startA, rootFluid, groupA], [new(startA.Id, groupA.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false };
+        var package = SpawnableGroupPackage.Compile(document);
+        using (var payload = JsonDocument.Parse(package.Templates.Single(item => item.ContainerId == groupB.Id).GpuPrograms))
+            Require(payload.RootElement.GetProperty("ancestorProducers").GetArrayLength() == 2, "The nested fixture names both ancestor fluids.");
+        File.WriteAllBytes(Path.Combine(directory, "local-field-nested.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
+        // B's GPU programs payload: engine tests bind its consumer by node id and renderer material.
+        File.WriteAllBytes(Path.Combine(directory, "local-field-nested.json"), package.Templates.Single(item => item.ContainerId == groupB.Id).GpuPrograms);
     }
 
     private static void VerifyScreen(GraphSnapshot document, Guid consumerId, Guid groupC)

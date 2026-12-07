@@ -83,6 +83,10 @@ public sealed record GpuExecutablePayload(int Version, IReadOnlyList<GpuExecutab
     /// The runtime resolves each through the spawning instance's parent chain.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuAncestorProducer>? AncestorProducers { get; init; }
+    /// <summary>With <see cref="AncestorProducers"/>: the scopes above this one, nearest first (null = the root).
+    /// A runtime walks them with each instance's parent instance id.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Guid?>? ParentScopes { get; init; }
 }
 public sealed record GpuGeneratedRenderTexture(Guid NodeId, int Slot, string Name, int Association, int Index,
     Guid ProducerNodeId, string OutputId, bool MainTexture);
@@ -94,6 +98,12 @@ public sealed record GpuAncestorProducer(Guid NodeId, Guid? ContainerId, string 
 
 /// <summary>A fluid visible to a nested scope, with its state for validation.</summary>
 public sealed record GpuAncestorFluid(GraphNodeSnapshot Node, Guid? ContainerId);
+
+/// <summary>What a nested scope sees above it: the fluids of its ancestors and the ancestor scopes, nearest first.</summary>
+public sealed record GpuAncestorContext(IReadOnlyList<GpuAncestorFluid> Fluids, IReadOnlyList<Guid?> ParentScopes)
+{
+    public static readonly GpuAncestorContext Root = new([], []);
+}
 
 public static class GpuProgramDeliveryService
 {
@@ -281,12 +291,13 @@ public static class GpuProgramDeliveryService
     }
 
     public static byte[] CreateExecutablePayload(GraphSnapshot graph, long programSequence = 0,
-        IRenderResourceBindingContext? resources = null, IReadOnlyList<GpuAncestorFluid>? ancestors = null) =>
+        IRenderResourceBindingContext? resources = null, GpuAncestorContext? ancestors = null) =>
         CreateExecutablePayloadCore(graph, programSequence, resources, ancestors);
 
     private static byte[] CreateExecutablePayloadCore(GraphSnapshot graph, long programSequence,
-        IRenderResourceBindingContext? resources, IReadOnlyList<GpuAncestorFluid>? ancestors)
+        IRenderResourceBindingContext? resources, GpuAncestorContext? context)
     {
+        var ancestors = context?.Fluids;
         var containers = Containers(graph).ToArray();
         if (containers.Length > MaximumProgramsPerScope)
             throw new InvalidDataException($"A GPU program scope supports at most {MaximumProgramsPerScope} programs.");
@@ -423,7 +434,8 @@ public static class GpuProgramDeliveryService
             FluidPrograms = fluids.Length == 0 ? null : fluids,
             Fluid3DPrograms = volumes.Length == 0 ? null : volumes,
             GeneratedDrawBindings = drawBindings.Count == 0 ? null : drawBindings,
-            AncestorProducers = AncestorProducers(states.Select(item => item.State), ancestors)
+            AncestorProducers = AncestorProducers(states.Select(item => item.State), ancestors),
+            ParentScopes = AncestorProducers(states.Select(item => item.State), ancestors) is null ? null : context!.ParentScopes
         }, PayloadJson);
     }
 

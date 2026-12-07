@@ -23,7 +23,7 @@ namespace LiberaFx.Unity.Editor
             {
                 Require(Path.IsPathRooted(fixtures) && !Directory.Exists(folder), "Fresh absolute field fixture paths required.");
                 Directory.CreateDirectory(folder); created = true;
-                foreach (var mode in new[] { "generated-fields", "generated-mask" })
+                foreach (var mode in new[] { "generated-fields", "generated-mask", "local-field-nested" })
                 {
                     var manifest = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(File.ReadAllText(Path.Combine(fixtures, mode + ".json")));
                     var particle = manifest.programs[0];
@@ -56,6 +56,20 @@ namespace LiberaFx.Unity.Editor
                     {
                         Require(player.AdvancePreview(frame / 60d) == NativeResult.Ok, "Field scope advance failed: " + player.LastError);
                         await NextFrame();
+                    }
+                    if (mode == "local-field-nested")
+                    {
+                        // Local Field: B's particle reads the root's fluid and A's fluid through the parent instance chain.
+                        Require(player.ActiveRenderScopeCount == 3, "Root, A and B scopes are live: " + player.ActiveRenderScopeCount);
+                        Require(owner.GetComponentsInChildren<LiberaGpuParticleRuntime>().Length == 1, "B's GPU particle runs.");
+                        // B's scope binds both ancestor textures at Initialize or the Spawn fails the playback.
+                        Require(string.IsNullOrEmpty(player.LastError), "Nested playback error: " + player.LastError);
+                        player.Stop();
+                        UnityEngine.Object.DestroyImmediate(owner); owner = null;
+                        UnityEngine.Object.DestroyImmediate(bindings); bindings = null;
+                        UnityEngine.Object.DestroyImmediate(material); material = null;
+                        Debug.Log("PASS local field: a grandchild GPU particle binds root and parent fluids by parent instance id.");
+                        continue;
                     }
                     var producer = manifest.fluidPrograms[0].nodeId;
                     VerifySample(player, owner, producer, mode == "generated-mask");

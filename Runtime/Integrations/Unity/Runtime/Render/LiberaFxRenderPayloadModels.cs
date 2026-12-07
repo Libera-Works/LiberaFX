@@ -310,6 +310,8 @@ namespace LiberaFx.Unity
     {
         public LiberaFxProceduralResourcePayload[] proceduralResources;
         public string templateId;
+        // Local Field: the scopes above this one, nearest first (null = the root); set when it reads ancestor fluids.
+        public string[] parentScopes;
         public LiberaFxPreparedRenderNode[] renderNodes;
         public LiberaFxPreparedCpuParticleRenderer[] cpuParticles;
         public LiberaFxPreparedGpuProgram[] gpuPrograms;

@@ -10,6 +10,12 @@ namespace LiberaFx.Unity
         private readonly bool rootScope;
         private readonly byte[] containerId;
         private readonly ulong instanceId;
+        // Local Field: the spawning parent instance (0 = the root) and how to find a live scope by template and instance.
+        private ulong parentInstanceId;
+        private string[] parentScopes;
+        private Func<string, ulong, LiberaFxRenderScope> findScope;
+        internal byte[] ContainerIdBytes => containerId;
+        internal ulong InstanceId => instanceId;
         private uint[] worldFieldWords;
         private readonly double startTime;
         private readonly Transform owner;
@@ -58,10 +64,14 @@ namespace LiberaFx.Unity
         public static LiberaFxRenderScope CreatePending(Transform owner,
             LiberaFxPreparedScope prepared, bool isRoot, byte[] containerId,
             ulong instanceId, double startTime, ulong seed, bool suppressDebugDraw = false,
-            LiberaFxRenderStatisticsCounter statistics = null, CoordinateBasis? coordinateBasis = null)
+            LiberaFxRenderStatisticsCounter statistics = null, CoordinateBasis? coordinateBasis = null,
+            ulong parentInstanceId = 0, Func<string, ulong, LiberaFxRenderScope> findScope = null)
         {
             var scope = new LiberaFxRenderScope(owner, isRoot, containerId,
-                instanceId, startTime, statistics);
+                instanceId, startTime, statistics)
+            {
+                parentInstanceId = parentInstanceId, parentScopes = prepared.parentScopes, findScope = findScope
+            };
             try
             {
                 if (prepared.renderNodes.Length == 0 && prepared.cpuParticles.Length == 0 &&
@@ -430,6 +440,22 @@ namespace LiberaFx.Unity
         }
 
         private bool TryGetGeneratedOutput(string nodeId, string output, out RenderTexture texture, out ILiberaGpuFieldSource source)
+        {
+            if (TryGetOwnGeneratedOutput(nodeId, output, out texture, out source)) return true;
+            if (parentScopes == null || findScope == null) return false;
+            // Local Field: walk the parent instances (nearest first) to the ancestor scope that owns the fluid.
+            var parentInstance = parentInstanceId;
+            foreach (var container in parentScopes)
+            {
+                var parent = findScope(container, parentInstance);
+                if (parent == null) return false;
+                if (parent.TryGetOwnGeneratedOutput(nodeId, output, out texture, out source)) return true;
+                parentInstance = parent.parentInstanceId;
+            }
+            return false;
+        }
+
+        private bool TryGetOwnGeneratedOutput(string nodeId, string output, out RenderTexture texture, out ILiberaGpuFieldSource source)
         {
             texture = null; source = null;
             foreach (var fluid in fluidPrograms)

@@ -571,21 +571,32 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     return Result::Ok;
 }
 
-auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* fluids, String& error) -> Result
+auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* fluids, String& error,
+    const std::vector<std::pair<NodeId, std::uint64_t>>& scopes) -> Result
 {
+    auto own = std::vector<std::pair<NodeId, std::uint64_t>>{{emitter.containerId, emitter.instanceId}};
+    const auto& candidates = scopes.empty() ? own : scopes;
+    // The first scope (own, then the ancestors) that runs the producer.
+    const auto find = [&](const NodeId& producer, bool fields, bool straight, NodeId& scope, std::uint64_t& instance) {
+        if (!fluids) return Ref<Texture2D>{};
+        for (const auto& [container, id] : candidates)
+        {
+            auto texture = fluids->outputTexture(producer, container, id, fields, straight);
+            if (texture.is_valid()) { scope = container; instance = id; return texture; }
+        }
+        return Ref<Texture2D>{};
+    };
     if (emitter.generatedTexture)
     {
-        emitter.texture = fluids ? fluids->outputTexture(emitter.textureProducer, emitter.containerId,
-            emitter.instanceId, emitter.textureOutput != "DyeOutput" && emitter.textureOutput != "ColorOutput",
-            emitter.textureOutput == "ColorOutput") : Ref<Texture2D>{};
+        emitter.texture = find(emitter.textureProducer, emitter.textureOutput != "DyeOutput" && emitter.textureOutput != "ColorOutput",
+            emitter.textureOutput == "ColorOutput", emitter.textureScope, emitter.textureInstance);
         if (emitter.texture.is_null()) return fail(error, "Generated billboard producer is unavailable in this scope", Result::NotReady);
     }
-    // Field2D slots (#82) borrow their producer's FieldOutput texture from this scope.
+    // Field2D slots (#82) borrow their producer's FieldOutput texture from this scope or an ancestor's.
     for (auto slot = 0u; slot < maxFlowResources; ++slot)
     {
         if (!emitter.fieldSlots[slot]) continue;
-        const auto texture = fluids ? fluids->outputTexture(emitter.fieldProducers[slot], emitter.containerId,
-            emitter.instanceId, true) : Ref<Texture2D>{};
+        const auto texture = find(emitter.fieldProducers[slot], true, false, emitter.fieldScopes[slot], emitter.fieldInstances[slot]);
         auto* native = Object::cast_to<Texture2DRD>(texture.ptr());
         if (!native || !native->get_texture_rd_rid().is_valid())
             return fail(error, "The Field producer is unavailable in this scope", Result::NotReady);
@@ -607,7 +618,7 @@ auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, Node3
     {
         if (!emitter.fieldSlots[slot]) continue;
         auto mapping = std::array<Vector4, 4>{};
-        const auto mapped = fluids ? fluids->fieldMapping(emitter.fieldProducers[slot], emitter.containerId, emitter.instanceId,
+        const auto mapped = fluids ? fluids->fieldMapping(emitter.fieldProducers[slot], emitter.fieldScopes[slot], emitter.fieldInstances[slot],
             consumer, mapping, error) : fail(error, "The Field producer is unavailable in this scope", Result::NotReady);
         if (mapped != Result::Ok) return mapped;
         for (auto row = 0u; row < 4; ++row)

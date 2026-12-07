@@ -130,10 +130,12 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var hasChildDeferredSignals = false;
 
         ScopeBuild BuildScope(GraphSnapshot source, Guid? ownerContainerId, IRenderResourceBindingContext? scopeResources,
-            IReadOnlyList<GpuAncestorFluid> ancestorFluids)
+            GpuAncestorContext ancestors)
         {
-            // Local Field: nested scopes see this scope's fluids and every ancestor's.
-            var visibleToChildren = ancestorFluids.Concat(GpuProgramDeliveryService.ScopeFluids(source, ownerContainerId)).ToArray();
+            // Local Field: nested scopes see this scope's fluids and every ancestor's; this scope is their nearest parent.
+            var visibleToChildren = new GpuAncestorContext(
+                ancestors.Fluids.Concat(GpuProgramDeliveryService.ScopeFluids(source, ownerContainerId)).ToArray(),
+                [ownerContainerId, .. ancestors.ParentScopes]);
             var emissionScope = GroupBoundaryLowering.Lower(source);
             var emissionKeepAlive = emissionScope.Nodes.Where(ParticleNode).Any(n =>
                 ParticleEmission.Stage(n.ChildGraph) is not null &&
@@ -237,7 +239,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             return new(program.ToPackageBinary(), render, cpu.Payload, flat, program.GameIoPorts, emissionKeepAlive);
         }
 
-        var rootBuild = BuildScope(graph, null, resourceContext, []);
+        var rootBuild = BuildScope(graph, null, resourceContext, GpuAncestorContext.Root);
         var starts = rootBuild.Graph.Nodes.Where(node => node.Kind.Value == "OnStart").ToArray();
         if (starts.Length > 1) throw new InvalidDataException("Only one direct On Start entry is supported.");
         var destroys = graph.Nodes.Where(node => node.Kind.Value == "OnDestroy").ToArray();
@@ -258,7 +260,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             CpuPrograms = rootBuild.CpuPrograms,
             DynamicEmissionKeepAlive = rootBuild.EmissionKeepAlive || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
             RootGpuContainers = CollectGpu(rootBuild.Graph).ToArray(),
-            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, [])
+            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root)
         };
         return package;
     }
@@ -353,7 +355,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     }
 
     private static byte[] CreateGpuPrograms(GraphSnapshot graph, byte[] renderConfiguration,
-        IRenderResourceBindingContext? resources, IReadOnlyList<GpuAncestorFluid> ancestors)
+        IRenderResourceBindingContext? resources, GpuAncestorContext ancestors)
     {
         var bytes = GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources, ancestors: ancestors);
         if (renderConfiguration.Length == 0) return bytes;

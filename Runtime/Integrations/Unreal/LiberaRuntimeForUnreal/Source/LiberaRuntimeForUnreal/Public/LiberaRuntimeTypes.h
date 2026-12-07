@@ -91,6 +91,10 @@ struct FLiberaSpawnableHostEvent
 
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     FGuid SignalNodeId;
+
+    // Spawn: the parent template's instance that spawned this one (0 = the effect root).
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    int64 ParentInstanceId = 0;
 };
 
 USTRUCT(BlueprintType)
