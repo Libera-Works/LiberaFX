@@ -22,6 +22,9 @@
     { "name": "WorldFieldData", "kind": "rwBuffer", "type": "uint" },
     // Execution trace of a recorded frame, two words per slot (passes, births); [2 * Capacity] = failure flags.
     { "name": "Trace", "kind": "rwBuffer", "type": "uint" },
+    // Four rows per field: 2D fields map effect space to uv (rows 0-1) with the texel size in
+    // rows 2-3 .w; volumes map to the normalized domain (rows 0-2) with (W, H, D, cells) in row 3.
+    { "name": "FieldMappings", "kind": "rwBuffer", "type": "float4" },
     { "name": "FlowMapSampler", "kind": "sampler" },
     { "name": "FlowMap0", "kind": "texture2D", "sampler": "FlowMapSampler" },
     { "name": "FlowMap1", "kind": "texture2D", "sampler": "FlowMapSampler" },
@@ -88,30 +91,22 @@
     { "name": "FlowMap62", "kind": "texture2D", "sampler": "FlowMapSampler" },
     { "name": "FlowMap63", "kind": "texture2D", "sampler": "FlowMapSampler" }
   ],
+  // 128 bytes: Godot passes them as push constants, so every dispatch of one compute list sets
+  // its own. Counts, stage and the default-age flag come from the packet header instead.
   "constants": [
     { "name": "Capacity", "type": "uint" },
-    { "name": "Count", "type": "uint" },
     { "name": "SpawnStart", "type": "uint" },
     { "name": "SpawnCount", "type": "uint" },
     { "name": "DeltaTime", "type": "float" },
     { "name": "Time", "type": "float" },
     { "name": "EmitterSeed", "type": "uint" },
     { "name": "FrameIndex", "type": "uint" },
-    { "name": "RegisterCount", "type": "uint" },
-    { "name": "InstructionCount", "type": "uint" },
-    // 0 Spawn, 1 Update.
-    { "name": "Stage", "type": "uint" },
-    // Nonzero: Update ages particles by DeltaTime before the packet runs.
-    { "name": "DefaultAge", "type": "uint" },
     { "name": "WorldFieldWordCount", "type": "uint" },
     // One-based pass of a recorded frame; TraceCount = Trace entries (pairs), 0 when nothing is traced.
     { "name": "TracePass", "type": "uint" },
     { "name": "TraceCount", "type": "uint" },
     { "name": "EmitterPosition", "type": "float4" },
-    { "name": "EmitterRows", "type": "float4", "arrayLength": 4 },
-    // Four rows per field: 2D fields map effect space to uv (rows 0-1) with the texel size in
-    // rows 2-3 .w; volumes map to the normalized domain (rows 0-2) with (W, H, D, cells) in row 3.
-    { "name": "FieldMappings", "type": "float4", "arrayLength": 256 }
+    { "name": "EmitterRows", "type": "float4", "arrayLength": 4 }
   ],
   "kernels": [
     { "name": "Simulate", "threads": [64, 1, 1] }

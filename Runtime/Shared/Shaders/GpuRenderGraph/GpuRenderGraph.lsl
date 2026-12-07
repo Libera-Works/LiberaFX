@@ -12,8 +12,8 @@ void RenderMain(uint3 id)
     if (i >= LIBRA_CONST(Capacity)) return;
     LibraParticle p = LIBRA_LOAD(Particles, i);
     if (p.seedAlive.y == 0u) return;
-    uint registerBase = i * LIBRA_CONST(RegisterCount);
-    LIBRA_LOOP for (uint n = 0u; n < LIBRA_CONST(InstructionCount); ++n)
+    uint registerBase = i * LibraGpuRegisterCount();
+    LIBRA_LOOP for (uint n = 0u; n < LibraGpuInstructionCount(); ++n)
     {
         uint4 first = LIBRA_LOAD(Instructions, 4u + n * 4u);
         uint4 second = LIBRA_LOAD(Instructions, 5u + n * 4u);

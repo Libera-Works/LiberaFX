@@ -126,6 +126,11 @@
           "slot": -1
         },
         {
+          "name": "FieldMappings",
+          "engineName": "_FieldMappings",
+          "slot": -1
+        },
+        {
           "name": "FlowMapSampler",
           "engineName": "_FlowMapSampler",
           "slot": -1
@@ -456,11 +461,6 @@
           "slot": -1
         },
         {
-          "name": "Count",
-          "engineName": "_Count",
-          "slot": -1
-        },
-        {
           "name": "SpawnStart",
           "engineName": "_SpawnStart",
           "slot": -1
@@ -491,26 +491,6 @@
           "slot": -1
         },
         {
-          "name": "RegisterCount",
-          "engineName": "_RegisterCount",
-          "slot": -1
-        },
-        {
-          "name": "InstructionCount",
-          "engineName": "_InstructionCount",
-          "slot": -1
-        },
-        {
-          "name": "Stage",
-          "engineName": "_Stage",
-          "slot": -1
-        },
-        {
-          "name": "DefaultAge",
-          "engineName": "_DefaultAge",
-          "slot": -1
-        },
-        {
           "name": "WorldFieldWordCount",
           "engineName": "_WorldFieldWordCount",
           "slot": -1
@@ -533,11 +513,6 @@
         {
           "name": "EmitterRows",
           "engineName": "_EmitterRows",
-          "slot": -1
-        },
-        {
-          "name": "FieldMappings",
-          "engineName": "_FieldMappings",
           "slot": -1
         }
       ]
@@ -674,16 +649,6 @@
         {
           "name": "Capacity",
           "engineName": "_Capacity",
-          "slot": -1
-        },
-        {
-          "name": "RegisterCount",
-          "engineName": "_RegisterCount",
-          "slot": -1
-        },
-        {
-          "name": "InstructionCount",
-          "engineName": "_InstructionCount",
           "slot": -1
         },
         {

@@ -152,29 +152,29 @@ uint4 LibraGpuField(uint op, uint type, uint aux, uint4 immediate, uint4 integer
 {
     float4 position = float4(effectPosition, 1.0);
     uint row = aux * 4u;
-    float2 raw = float2(dot(LIBRA_CONST(FieldMappings)[row], position), dot(LIBRA_CONST(FieldMappings)[row + 1u], position));
+    float2 raw = float2(dot(LIBRA_LOAD(FieldMappings, row), position), dot(LIBRA_LOAD(FieldMappings, row + 1u), position));
     uint channel = integer.x & 15u;
     uint policy = (integer.x >> 4u) & 15u;
     bool nearest = (integer.x & 0x100u) != 0u;
     bool volume = (integer.x & 0x200u) != 0u;
     // A Fluid 3D volume: rows 0-2 map effect space to the normalized domain, row 3 = (W, H, D, cells).
-    float3 rawVolume = float3(raw, dot(LIBRA_CONST(FieldMappings)[row + 2u], position));
+    float3 rawVolume = float3(raw, dot(LIBRA_LOAD(FieldMappings, row + 2u), position));
     bool inside = raw.x >= 0.0 && raw.y >= 0.0 && raw.x <= 1.0 && raw.y <= 1.0 &&
         (!volume || (rawVolume.z >= 0.0 && rawVolume.z <= 1.0));
     if (op == 53u) return uint4(inside ? 1u : 0u, 0u, 0u, 0u);
     if (!inside && policy == 1u) return uint4(0u, 0u, 0u, 0u);
     if (!inside && policy == 2u) return immediate;
-    if (volume) return asuint(LibraGpuSampleVolumeField(LIBRA_CONST(FieldMappings)[row + 3u], saturate(rawVolume), channel, nearest));
+    if (volume) return asuint(LibraGpuSampleVolumeField(LIBRA_LOAD(FieldMappings, row + 3u), saturate(rawVolume), channel, nearest));
     float2 uv = saturate(raw);
     if (nearest)
     {
-        float2 size = max(float2(LIBRA_CONST(FieldMappings)[row + 2u].w, LIBRA_CONST(FieldMappings)[row + 3u].w), float2(1.0, 1.0));
+        float2 size = max(float2(LIBRA_LOAD(FieldMappings, row + 2u).w, LIBRA_LOAD(FieldMappings, row + 3u).w), float2(1.0, 1.0));
         uv = (min(floor(uv * size), size - 1.0) + 0.5) / size;
     }
     float4 sampled = LibraGpuSampleFlowMap(aux, uv);
     if (channel == 2u) return asuint(float4(sampled.b, 0.0, 0.0, 0.0));
     if (channel == 3u) return asuint(float4(sampled.a, 0.0, 0.0, 0.0));
-    if (type == 5u) return asuint(float4(LIBRA_CONST(FieldMappings)[row + 2u].xyz * sampled.r + LIBRA_CONST(FieldMappings)[row + 3u].xyz * sampled.g, 0.0));
+    if (type == 5u) return asuint(float4(LIBRA_LOAD(FieldMappings, row + 2u).xyz * sampled.r + LIBRA_LOAD(FieldMappings, row + 3u).xyz * sampled.g, 0.0));
     return asuint(float4(sampled.rg, 0.0, 0.0));
 }
 
@@ -228,9 +228,11 @@ void LibraGpuRunParticle(uint i, bool tracing)
     if (i >= capacity) return;
     LibraParticle p = LIBRA_LOAD(Particles, i);
     float deltaTime = LIBRA_CONST(DeltaTime);
-    if (LIBRA_CONST(Stage) == 0u)
+    // Packet stage (header word 5): 0 Spawn, 1 Update.
+    if (LIBRA_LOAD(Instructions, 1u).y == 0u)
     {
-        if (i < LIBRA_CONST(SpawnStart) || i - LIBRA_CONST(SpawnStart) >= LIBRA_CONST(SpawnCount) || p.seedAlive.y != 0u) return;
+        // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
+        if ((i + capacity - LIBRA_CONST(SpawnStart)) % capacity >= LIBRA_CONST(SpawnCount) || p.seedAlive.y != 0u) return;
         if (tracing) LibraGpuTraceBirth(i, capacity);
         p.positionAge = float4(LIBRA_CONST(EmitterPosition).xyz, 0.0);
         p.velocityLifetime = float4(0.0, 0.0, 0.0, 1.0);
@@ -242,18 +244,19 @@ void LibraGpuRunParticle(uint i, bool tracing)
     }
     else
     {
-        if (i >= LIBRA_CONST(Count) || p.seedAlive.y == 0u) return;
+        if (p.seedAlive.y == 0u) return;
         if (!LibraGpuFiniteParticle(p) || !(p.velocityLifetime.w > 0.0))
         {
             p.seedAlive.y = 0u;
             LIBRA_STORE(Particles, i, p);
             return;
         }
-        if (LIBRA_CONST(DefaultAge) != 0u)
+        // Header word 12: Update ages particles by DeltaTime before the packet runs.
+        if (LIBRA_LOAD(Instructions, 3u).x != 0u)
             p.positionAge.w += LibraGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0;
     }
-    uint registerBase = i * LIBRA_CONST(RegisterCount);
-    LIBRA_LOOP for (uint n = 0u; n < LIBRA_CONST(InstructionCount); ++n)
+    uint registerBase = i * LibraGpuRegisterCount();
+    LIBRA_LOOP for (uint n = 0u; n < LibraGpuInstructionCount(); ++n)
     {
         uint4 first = LIBRA_LOAD(Instructions, 4u + n * 4u);
         uint4 second = LIBRA_LOAD(Instructions, 5u + n * 4u);

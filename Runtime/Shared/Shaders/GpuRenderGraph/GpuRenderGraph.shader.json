@@ -17,8 +17,6 @@
   ],
   "constants": [
     { "name": "Capacity", "type": "uint" },
-    { "name": "RegisterCount", "type": "uint" },
-    { "name": "InstructionCount", "type": "uint" },
     { "name": "OutputStride", "type": "uint" },
     { "name": "Time", "type": "float" },
     { "name": "SizeScale", "type": "float" },

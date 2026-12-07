@@ -3,9 +3,11 @@
 // The GPU particle register interpreter shared by the simulation (GpuParticle) and the Render
 // Graph (GpuRenderGraph) modules. Programs are packets of 64-byte instructions (Instructions[4 + n * 4
 // .. 7 + n * 4]: first = op, destination, a, b; second = c, type, aux, d; immediate; integer) whose
-// SSA registers live in Registers[particle * RegisterCount + index]. Register n is the result of
-// instruction n, so an operand's type is its instruction's second.y.
-// The importing module declares Instructions, Registers and RegisterCount.
+// SSA registers live in Registers[particle * registers + index]. Register n is the result of
+// instruction n, so an operand's type is its instruction's second.y. The 64-byte LGPK header
+// (Instructions[0..3]) carries the instruction count (word 3), register count (4), stage (5),
+// default-age flag (12) and custom attribute stride (13).
+// The importing module declares Instructions and Registers.
 // Portable Libra shader source: see docs/design/shader-sdk.md.
 struct LibraParticle
 {
@@ -32,6 +34,7 @@ RWStructuredBuffer<uint4> _Instructions;
 RWStructuredBuffer<float4> _VolumeFields;
 RWStructuredBuffer<uint> _WorldFieldData;
 RWStructuredBuffer<uint> _Trace;
+RWStructuredBuffer<float4> _FieldMappings;
 SamplerState _FlowMapSampler;
 Texture2D<float4> _FlowMap0;
 Texture2D<float4> _FlowMap1;
@@ -98,23 +101,17 @@ Texture2D<float4> _FlowMap61;
 Texture2D<float4> _FlowMap62;
 Texture2D<float4> _FlowMap63;
 uint _Capacity;
-uint _Count;
 uint _SpawnStart;
 uint _SpawnCount;
 float _DeltaTime;
 float _Time;
 uint _EmitterSeed;
 uint _FrameIndex;
-uint _RegisterCount;
-uint _InstructionCount;
-uint _Stage;
-uint _DefaultAge;
 uint _WorldFieldWordCount;
 uint _TracePass;
 uint _TraceCount;
 float4 _EmitterPosition;
 float4 _EmitterRows[4];
-float4 _FieldMappings[256];
 uint LibraAtomicAdd__Trace(uint index, uint value) { uint original; InterlockedAdd(_Trace[index], value, original); return original; }
 uint LibraAtomicCompareExchange__Trace(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(_Trace[index], compare, value, original); return original; }
 uint LibraAtomicOr__Trace(uint index, uint value) { uint original; InterlockedOr(_Trace[index], value, original); return original; }
@@ -388,10 +385,13 @@ bool LibraGpuFiniteParticle(LibraParticle p)
         LibraGpuIsFinite(p.color) && LibraGpuIsFinite(p.sizeRotation);
 }
 
+uint LibraGpuInstructionCount() { return _Instructions[0u].w; }
+uint LibraGpuRegisterCount() { return _Instructions[1u].x; }
+
 uint4 LibraGpuLoadRegister(uint particle, uint index)
 {
     if (index == 0xffffffffu) return uint4(0u, 0u, 0u, 0u);
-    return _Registers[particle * _RegisterCount + index];
+    return _Registers[particle * LibraGpuRegisterCount() + index];
 }
 
 // The type of register index (the result type of instruction index): 0 float, 1 int, 2 uint,
@@ -1026,9 +1026,11 @@ void LibraGpuRunParticle(uint i, bool tracing)
     if (i >= capacity) return;
     LibraParticle p = _Particles[i];
     float deltaTime = _DeltaTime;
-    if (_Stage == 0u)
+    // Packet stage (header word 5): 0 Spawn, 1 Update.
+    if (_Instructions[1u].y == 0u)
     {
-        if (i < _SpawnStart || i - _SpawnStart >= _SpawnCount || p.seedAlive.y != 0u) return;
+        // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
+        if ((i + capacity - _SpawnStart) % capacity >= _SpawnCount || p.seedAlive.y != 0u) return;
         if (tracing) LibraGpuTraceBirth(i, capacity);
         p.positionAge = float4(_EmitterPosition.xyz, 0.0);
         p.velocityLifetime = float4(0.0, 0.0, 0.0, 1.0);
@@ -1040,18 +1042,19 @@ void LibraGpuRunParticle(uint i, bool tracing)
     }
     else
     {
-        if (i >= _Count || p.seedAlive.y == 0u) return;
+        if (p.seedAlive.y == 0u) return;
         if (!LibraGpuFiniteParticle(p) || !(p.velocityLifetime.w > 0.0))
         {
             p.seedAlive.y = 0u;
             _Particles[i]=p;
             return;
         }
-        if (_DefaultAge != 0u)
+        // Header word 12: Update ages particles by DeltaTime before the packet runs.
+        if (_Instructions[3u].x != 0u)
             p.positionAge.w += LibraGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0;
     }
-    uint registerBase = i * _RegisterCount;
-    [loop] for (uint n = 0u; n < _InstructionCount; ++n)
+    uint registerBase = i * LibraGpuRegisterCount();
+    [loop] for (uint n = 0u; n < LibraGpuInstructionCount(); ++n)
     {
         uint4 first = _Instructions[4u + n * 4u];
         uint4 second = _Instructions[5u + n * 4u];

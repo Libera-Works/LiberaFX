@@ -1,9 +1,11 @@
 // The GPU particle register interpreter shared by the simulation (GpuParticle) and the Render
 // Graph (GpuRenderGraph) modules. Programs are packets of 64-byte instructions (Instructions[4 + n * 4
 // .. 7 + n * 4]: first = op, destination, a, b; second = c, type, aux, d; immediate; integer) whose
-// SSA registers live in Registers[particle * RegisterCount + index]. Register n is the result of
-// instruction n, so an operand's type is its instruction's second.y.
-// The importing module declares Instructions, Registers and RegisterCount.
+// SSA registers live in Registers[particle * registers + index]. Register n is the result of
+// instruction n, so an operand's type is its instruction's second.y. The 64-byte LGPK header
+// (Instructions[0..3]) carries the instruction count (word 3), register count (4), stage (5),
+// default-age flag (12) and custom attribute stride (13).
+// The importing module declares Instructions and Registers.
 // Portable Libra shader source: see docs/design/shader-sdk.md.
 struct LibraParticle
 {
@@ -22,10 +24,13 @@ bool LibraGpuFiniteParticle(LibraParticle p)
         LibraGpuIsFinite(p.color) && LibraGpuIsFinite(p.sizeRotation);
 }
 
+uint LibraGpuInstructionCount() { return LIBRA_LOAD(Instructions, 0u).w; }
+uint LibraGpuRegisterCount() { return LIBRA_LOAD(Instructions, 1u).x; }
+
 uint4 LibraGpuLoadRegister(uint particle, uint index)
 {
     if (index == 0xffffffffu) return uint4(0u, 0u, 0u, 0u);
-    return LIBRA_LOAD(Registers, particle * LIBRA_CONST(RegisterCount) + index);
+    return LIBRA_LOAD(Registers, particle * LibraGpuRegisterCount() + index);
 }
 
 // The type of register index (the result type of instruction index): 0 float, 1 int, 2 uint,

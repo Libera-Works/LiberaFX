@@ -7,9 +7,11 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // The GPU particle register interpreter shared by the simulation (GpuParticle) and the Render
 // Graph (GpuRenderGraph) modules. Programs are packets of 64-byte instructions (Instructions[4 + n * 4
 // .. 7 + n * 4]: first = op, destination, a, b; second = c, type, aux, d; immediate; integer) whose
-// SSA registers live in Registers[particle * RegisterCount + index]. Register n is the result of
-// instruction n, so an operand's type is its instruction's second.y.
-// The importing module declares Instructions, Registers and RegisterCount.
+// SSA registers live in Registers[particle * registers + index]. Register n is the result of
+// instruction n, so an operand's type is its instruction's second.y. The 64-byte LGPK header
+// (Instructions[0..3]) carries the instruction count (word 3), register count (4), stage (5),
+// default-age flag (12) and custom attribute stride (13).
+// The importing module declares Instructions and Registers.
 // Portable Libra shader source: see docs/design/shader-sdk.md.
 struct LibraParticle
 {
@@ -30,8 +32,6 @@ layout(set=0,binding=3,std430) writeonly buffer OutputsBlock { float _Outputs[];
 layout(set=0,binding=4,std140) uniform Parameters
 {
     uint Capacity;
-    uint RegisterCount;
-    uint InstructionCount;
     uint OutputStride;
     float Time;
     float SizeScale;
@@ -328,10 +328,13 @@ bool LibraGpuFiniteParticle(LibraParticle p)
         LibraGpuIsFinite(p.color) && LibraGpuIsFinite(p.sizeRotation);
 }
 
+uint LibraGpuInstructionCount() { return _Instructions[0u].w; }
+uint LibraGpuRegisterCount() { return _Instructions[1u].x; }
+
 uvec4 LibraGpuLoadRegister(uint particle, uint index)
 {
     if (index == 0xffffffffu) return uvec4(0u, 0u, 0u, 0u);
-    return _Registers[particle * pc.RegisterCount + index];
+    return _Registers[particle * LibraGpuRegisterCount() + index];
 }
 
 // The type of register index (the result type of instruction index): 0 float, 1 int, 2 uint,
@@ -530,8 +533,8 @@ void RenderMain(uvec3 id)
     if (i >= pc.Capacity) return;
     LibraParticle p = _Particles[i];
     if (p.seedAlive.y == 0u) return;
-    uint registerBase = i * pc.RegisterCount;
-    for (uint n = 0u; n < pc.InstructionCount; ++n)
+    uint registerBase = i * LibraGpuRegisterCount();
+    for (uint n = 0u; n < LibraGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 4u];
         uvec4 second = _Instructions[5u + n * 4u];

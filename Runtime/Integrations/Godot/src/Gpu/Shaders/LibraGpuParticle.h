@@ -7,9 +7,11 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // The GPU particle register interpreter shared by the simulation (GpuParticle) and the Render
 // Graph (GpuRenderGraph) modules. Programs are packets of 64-byte instructions (Instructions[4 + n * 4
 // .. 7 + n * 4]: first = op, destination, a, b; second = c, type, aux, d; immediate; integer) whose
-// SSA registers live in Registers[particle * RegisterCount + index]. Register n is the result of
-// instruction n, so an operand's type is its instruction's second.y.
-// The importing module declares Instructions, Registers and RegisterCount.
+// SSA registers live in Registers[particle * registers + index]. Register n is the result of
+// instruction n, so an operand's type is its instruction's second.y. The 64-byte LGPK header
+// (Instructions[0..3]) carries the instruction count (word 3), register count (4), stage (5),
+// default-age flag (12) and custom attribute stride (13).
+// The importing module declares Instructions and Registers.
 // Portable Libra shader source: see docs/design/shader-sdk.md.
 struct LibraParticle
 {
@@ -36,90 +38,85 @@ layout(set=0,binding=3,std430) buffer InstructionsBlock { uvec4 _Instructions[];
 layout(set=0,binding=4,std430) buffer VolumeFieldsBlock { vec4 _VolumeFields[]; };
 layout(set=0,binding=5,std430) buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
 layout(set=0,binding=6,std430) buffer TraceBlock { uint _Trace[]; };
-layout(set=0,binding=7) uniform sampler2D _FlowMap0;
-layout(set=0,binding=8) uniform sampler2D _FlowMap1;
-layout(set=0,binding=9) uniform sampler2D _FlowMap2;
-layout(set=0,binding=10) uniform sampler2D _FlowMap3;
-layout(set=0,binding=11) uniform sampler2D _FlowMap4;
-layout(set=0,binding=12) uniform sampler2D _FlowMap5;
-layout(set=0,binding=13) uniform sampler2D _FlowMap6;
-layout(set=0,binding=14) uniform sampler2D _FlowMap7;
-layout(set=0,binding=15) uniform sampler2D _FlowMap8;
-layout(set=0,binding=16) uniform sampler2D _FlowMap9;
-layout(set=0,binding=17) uniform sampler2D _FlowMap10;
-layout(set=0,binding=18) uniform sampler2D _FlowMap11;
-layout(set=0,binding=19) uniform sampler2D _FlowMap12;
-layout(set=0,binding=20) uniform sampler2D _FlowMap13;
-layout(set=0,binding=21) uniform sampler2D _FlowMap14;
-layout(set=0,binding=22) uniform sampler2D _FlowMap15;
-layout(set=0,binding=23) uniform sampler2D _FlowMap16;
-layout(set=0,binding=24) uniform sampler2D _FlowMap17;
-layout(set=0,binding=25) uniform sampler2D _FlowMap18;
-layout(set=0,binding=26) uniform sampler2D _FlowMap19;
-layout(set=0,binding=27) uniform sampler2D _FlowMap20;
-layout(set=0,binding=28) uniform sampler2D _FlowMap21;
-layout(set=0,binding=29) uniform sampler2D _FlowMap22;
-layout(set=0,binding=30) uniform sampler2D _FlowMap23;
-layout(set=0,binding=31) uniform sampler2D _FlowMap24;
-layout(set=0,binding=32) uniform sampler2D _FlowMap25;
-layout(set=0,binding=33) uniform sampler2D _FlowMap26;
-layout(set=0,binding=34) uniform sampler2D _FlowMap27;
-layout(set=0,binding=35) uniform sampler2D _FlowMap28;
-layout(set=0,binding=36) uniform sampler2D _FlowMap29;
-layout(set=0,binding=37) uniform sampler2D _FlowMap30;
-layout(set=0,binding=38) uniform sampler2D _FlowMap31;
-layout(set=0,binding=39) uniform sampler2D _FlowMap32;
-layout(set=0,binding=40) uniform sampler2D _FlowMap33;
-layout(set=0,binding=41) uniform sampler2D _FlowMap34;
-layout(set=0,binding=42) uniform sampler2D _FlowMap35;
-layout(set=0,binding=43) uniform sampler2D _FlowMap36;
-layout(set=0,binding=44) uniform sampler2D _FlowMap37;
-layout(set=0,binding=45) uniform sampler2D _FlowMap38;
-layout(set=0,binding=46) uniform sampler2D _FlowMap39;
-layout(set=0,binding=47) uniform sampler2D _FlowMap40;
-layout(set=0,binding=48) uniform sampler2D _FlowMap41;
-layout(set=0,binding=49) uniform sampler2D _FlowMap42;
-layout(set=0,binding=50) uniform sampler2D _FlowMap43;
-layout(set=0,binding=51) uniform sampler2D _FlowMap44;
-layout(set=0,binding=52) uniform sampler2D _FlowMap45;
-layout(set=0,binding=53) uniform sampler2D _FlowMap46;
-layout(set=0,binding=54) uniform sampler2D _FlowMap47;
-layout(set=0,binding=55) uniform sampler2D _FlowMap48;
-layout(set=0,binding=56) uniform sampler2D _FlowMap49;
-layout(set=0,binding=57) uniform sampler2D _FlowMap50;
-layout(set=0,binding=58) uniform sampler2D _FlowMap51;
-layout(set=0,binding=59) uniform sampler2D _FlowMap52;
-layout(set=0,binding=60) uniform sampler2D _FlowMap53;
-layout(set=0,binding=61) uniform sampler2D _FlowMap54;
-layout(set=0,binding=62) uniform sampler2D _FlowMap55;
-layout(set=0,binding=63) uniform sampler2D _FlowMap56;
-layout(set=0,binding=64) uniform sampler2D _FlowMap57;
-layout(set=0,binding=65) uniform sampler2D _FlowMap58;
-layout(set=0,binding=66) uniform sampler2D _FlowMap59;
-layout(set=0,binding=67) uniform sampler2D _FlowMap60;
-layout(set=0,binding=68) uniform sampler2D _FlowMap61;
-layout(set=0,binding=69) uniform sampler2D _FlowMap62;
-layout(set=0,binding=70) uniform sampler2D _FlowMap63;
-layout(set=0,binding=71,std140) uniform Parameters
+layout(set=0,binding=7,std430) buffer FieldMappingsBlock { vec4 _FieldMappings[]; };
+layout(set=0,binding=8) uniform sampler2D _FlowMap0;
+layout(set=0,binding=9) uniform sampler2D _FlowMap1;
+layout(set=0,binding=10) uniform sampler2D _FlowMap2;
+layout(set=0,binding=11) uniform sampler2D _FlowMap3;
+layout(set=0,binding=12) uniform sampler2D _FlowMap4;
+layout(set=0,binding=13) uniform sampler2D _FlowMap5;
+layout(set=0,binding=14) uniform sampler2D _FlowMap6;
+layout(set=0,binding=15) uniform sampler2D _FlowMap7;
+layout(set=0,binding=16) uniform sampler2D _FlowMap8;
+layout(set=0,binding=17) uniform sampler2D _FlowMap9;
+layout(set=0,binding=18) uniform sampler2D _FlowMap10;
+layout(set=0,binding=19) uniform sampler2D _FlowMap11;
+layout(set=0,binding=20) uniform sampler2D _FlowMap12;
+layout(set=0,binding=21) uniform sampler2D _FlowMap13;
+layout(set=0,binding=22) uniform sampler2D _FlowMap14;
+layout(set=0,binding=23) uniform sampler2D _FlowMap15;
+layout(set=0,binding=24) uniform sampler2D _FlowMap16;
+layout(set=0,binding=25) uniform sampler2D _FlowMap17;
+layout(set=0,binding=26) uniform sampler2D _FlowMap18;
+layout(set=0,binding=27) uniform sampler2D _FlowMap19;
+layout(set=0,binding=28) uniform sampler2D _FlowMap20;
+layout(set=0,binding=29) uniform sampler2D _FlowMap21;
+layout(set=0,binding=30) uniform sampler2D _FlowMap22;
+layout(set=0,binding=31) uniform sampler2D _FlowMap23;
+layout(set=0,binding=32) uniform sampler2D _FlowMap24;
+layout(set=0,binding=33) uniform sampler2D _FlowMap25;
+layout(set=0,binding=34) uniform sampler2D _FlowMap26;
+layout(set=0,binding=35) uniform sampler2D _FlowMap27;
+layout(set=0,binding=36) uniform sampler2D _FlowMap28;
+layout(set=0,binding=37) uniform sampler2D _FlowMap29;
+layout(set=0,binding=38) uniform sampler2D _FlowMap30;
+layout(set=0,binding=39) uniform sampler2D _FlowMap31;
+layout(set=0,binding=40) uniform sampler2D _FlowMap32;
+layout(set=0,binding=41) uniform sampler2D _FlowMap33;
+layout(set=0,binding=42) uniform sampler2D _FlowMap34;
+layout(set=0,binding=43) uniform sampler2D _FlowMap35;
+layout(set=0,binding=44) uniform sampler2D _FlowMap36;
+layout(set=0,binding=45) uniform sampler2D _FlowMap37;
+layout(set=0,binding=46) uniform sampler2D _FlowMap38;
+layout(set=0,binding=47) uniform sampler2D _FlowMap39;
+layout(set=0,binding=48) uniform sampler2D _FlowMap40;
+layout(set=0,binding=49) uniform sampler2D _FlowMap41;
+layout(set=0,binding=50) uniform sampler2D _FlowMap42;
+layout(set=0,binding=51) uniform sampler2D _FlowMap43;
+layout(set=0,binding=52) uniform sampler2D _FlowMap44;
+layout(set=0,binding=53) uniform sampler2D _FlowMap45;
+layout(set=0,binding=54) uniform sampler2D _FlowMap46;
+layout(set=0,binding=55) uniform sampler2D _FlowMap47;
+layout(set=0,binding=56) uniform sampler2D _FlowMap48;
+layout(set=0,binding=57) uniform sampler2D _FlowMap49;
+layout(set=0,binding=58) uniform sampler2D _FlowMap50;
+layout(set=0,binding=59) uniform sampler2D _FlowMap51;
+layout(set=0,binding=60) uniform sampler2D _FlowMap52;
+layout(set=0,binding=61) uniform sampler2D _FlowMap53;
+layout(set=0,binding=62) uniform sampler2D _FlowMap54;
+layout(set=0,binding=63) uniform sampler2D _FlowMap55;
+layout(set=0,binding=64) uniform sampler2D _FlowMap56;
+layout(set=0,binding=65) uniform sampler2D _FlowMap57;
+layout(set=0,binding=66) uniform sampler2D _FlowMap58;
+layout(set=0,binding=67) uniform sampler2D _FlowMap59;
+layout(set=0,binding=68) uniform sampler2D _FlowMap60;
+layout(set=0,binding=69) uniform sampler2D _FlowMap61;
+layout(set=0,binding=70) uniform sampler2D _FlowMap62;
+layout(set=0,binding=71) uniform sampler2D _FlowMap63;
+layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
-    uint Count;
     uint SpawnStart;
     uint SpawnCount;
     float DeltaTime;
     float Time;
     uint EmitterSeed;
     uint FrameIndex;
-    uint RegisterCount;
-    uint InstructionCount;
-    uint Stage;
-    uint DefaultAge;
     uint WorldFieldWordCount;
     uint TracePass;
     uint TraceCount;
     vec4 EmitterPosition;
     vec4 EmitterRows[4];
-    vec4 FieldMappings[256];
 } pc;
 #ifndef LIBRA_SDK_PRELUDE
 #define LIBRA_SDK_PRELUDE
@@ -412,10 +409,13 @@ bool LibraGpuFiniteParticle(LibraParticle p)
         LibraGpuIsFinite(p.color) && LibraGpuIsFinite(p.sizeRotation);
 }
 
+uint LibraGpuInstructionCount() { return _Instructions[0u].w; }
+uint LibraGpuRegisterCount() { return _Instructions[1u].x; }
+
 uvec4 LibraGpuLoadRegister(uint particle, uint index)
 {
     if (index == 0xffffffffu) return uvec4(0u, 0u, 0u, 0u);
-    return _Registers[particle * pc.RegisterCount + index];
+    return _Registers[particle * LibraGpuRegisterCount() + index];
 }
 
 // The type of register index (the result type of instruction index): 0 float, 1 int, 2 uint,
@@ -974,29 +974,29 @@ uvec4 LibraGpuField(uint op, uint type, uint aux, uvec4 immediate, uvec4 integer
 {
     vec4 position = vec4(effectPosition, 1.0);
     uint row = aux * 4u;
-    vec2 raw = vec2(dot(pc.FieldMappings[row], position), dot(pc.FieldMappings[row + 1u], position));
+    vec2 raw = vec2(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position));
     uint channel = integer.x & 15u;
     uint policy = (integer.x >> 4u) & 15u;
     bool nearest = (integer.x & 0x100u) != 0u;
     bool volume = (integer.x & 0x200u) != 0u;
     // A Fluid 3D volume: rows 0-2 map effect space to the normalized domain, row 3 = (W, H, D, cells).
-    vec3 rawVolume = vec3(raw, dot(pc.FieldMappings[row + 2u], position));
+    vec3 rawVolume = vec3(raw, dot(_FieldMappings[row + 2u], position));
     bool inside = raw.x >= 0.0 && raw.y >= 0.0 && raw.x <= 1.0 && raw.y <= 1.0 &&
         (!volume || (rawVolume.z >= 0.0 && rawVolume.z <= 1.0));
     if (op == 53u) return uvec4(inside ? 1u : 0u, 0u, 0u, 0u);
     if (!inside && policy == 1u) return uvec4(0u, 0u, 0u, 0u);
     if (!inside && policy == 2u) return immediate;
-    if (volume) return asuint(LibraGpuSampleVolumeField(pc.FieldMappings[row + 3u], saturate(rawVolume), channel, nearest));
+    if (volume) return asuint(LibraGpuSampleVolumeField(_FieldMappings[row + 3u], saturate(rawVolume), channel, nearest));
     vec2 uv = saturate(raw);
     if (nearest)
     {
-        vec2 size = max(vec2(pc.FieldMappings[row + 2u].w, pc.FieldMappings[row + 3u].w), vec2(1.0, 1.0));
+        vec2 size = max(vec2(_FieldMappings[row + 2u].w, _FieldMappings[row + 3u].w), vec2(1.0, 1.0));
         uv = (min(floor(uv * size), size - 1.0) + 0.5) / size;
     }
     vec4 sampled = LibraGpuSampleFlowMap(aux, uv);
     if (channel == 2u) return asuint(vec4(sampled.b, 0.0, 0.0, 0.0));
     if (channel == 3u) return asuint(vec4(sampled.a, 0.0, 0.0, 0.0));
-    if (type == 5u) return asuint(vec4(pc.FieldMappings[row + 2u].xyz * sampled.r + pc.FieldMappings[row + 3u].xyz * sampled.g, 0.0));
+    if (type == 5u) return asuint(vec4(_FieldMappings[row + 2u].xyz * sampled.r + _FieldMappings[row + 3u].xyz * sampled.g, 0.0));
     return asuint(vec4(sampled.rg, 0.0, 0.0));
 }
 
@@ -1050,9 +1050,11 @@ void LibraGpuRunParticle(uint i, bool tracing)
     if (i >= capacity) return;
     LibraParticle p = _Particles[i];
     float deltaTime = pc.DeltaTime;
-    if (pc.Stage == 0u)
+    // Packet stage (header word 5): 0 Spawn, 1 Update.
+    if (_Instructions[1u].y == 0u)
     {
-        if (i < pc.SpawnStart || i - pc.SpawnStart >= pc.SpawnCount || p.seedAlive.y != 0u) return;
+        // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
+        if ((i + capacity - pc.SpawnStart) % capacity >= pc.SpawnCount || p.seedAlive.y != 0u) return;
         if (tracing) LibraGpuTraceBirth(i, capacity);
         p.positionAge = vec4(pc.EmitterPosition.xyz, 0.0);
         p.velocityLifetime = vec4(0.0, 0.0, 0.0, 1.0);
@@ -1064,18 +1066,19 @@ void LibraGpuRunParticle(uint i, bool tracing)
     }
     else
     {
-        if (i >= pc.Count || p.seedAlive.y == 0u) return;
+        if (p.seedAlive.y == 0u) return;
         if (!LibraGpuFiniteParticle(p) || !(p.velocityLifetime.w > 0.0))
         {
             p.seedAlive.y = 0u;
             _Particles[i]=p;
             return;
         }
-        if (pc.DefaultAge != 0u)
+        // Header word 12: Update ages particles by DeltaTime before the packet runs.
+        if (_Instructions[3u].x != 0u)
             p.positionAge.w += LibraGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0;
     }
-    uint registerBase = i * pc.RegisterCount;
-    for (uint n = 0u; n < pc.InstructionCount; ++n)
+    uint registerBase = i * LibraGpuRegisterCount();
+    for (uint n = 0u; n < LibraGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 4u];
         uvec4 second = _Instructions[5u + n * 4u];

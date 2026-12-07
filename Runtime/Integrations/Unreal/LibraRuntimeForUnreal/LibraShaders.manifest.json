@@ -408,6 +408,11 @@
           "slot": -1
         },
         {
+          "name": "FieldMappings",
+          "engineName": "LibraGpuFieldMappings",
+          "slot": -1
+        },
+        {
           "name": "FlowMapSampler",
           "engineName": "LibraGpuFlowMapSampler",
           "slot": -1
@@ -738,11 +743,6 @@
           "slot": -1
         },
         {
-          "name": "Count",
-          "engineName": "LibraGpuCount",
-          "slot": -1
-        },
-        {
           "name": "SpawnStart",
           "engineName": "LibraGpuSpawnStart",
           "slot": -1
@@ -773,26 +773,6 @@
           "slot": -1
         },
         {
-          "name": "RegisterCount",
-          "engineName": "LibraGpuRegisterCount",
-          "slot": -1
-        },
-        {
-          "name": "InstructionCount",
-          "engineName": "LibraGpuInstructionCount",
-          "slot": -1
-        },
-        {
-          "name": "Stage",
-          "engineName": "LibraGpuStage",
-          "slot": -1
-        },
-        {
-          "name": "DefaultAge",
-          "engineName": "LibraGpuDefaultAge",
-          "slot": -1
-        },
-        {
           "name": "WorldFieldWordCount",
           "engineName": "LibraGpuWorldFieldWordCount",
           "slot": -1
@@ -815,11 +795,6 @@
         {
           "name": "EmitterRows",
           "engineName": "LibraGpuEmitterRows",
-          "slot": -1
-        },
-        {
-          "name": "FieldMappings",
-          "engineName": "LibraGpuFieldMappings",
           "slot": -1
         }
       ]
@@ -956,16 +931,6 @@
         {
           "name": "Capacity",
           "engineName": "LibraGpuRenderCapacity",
-          "slot": -1
-        },
-        {
-          "name": "RegisterCount",
-          "engineName": "LibraGpuRenderRegisterCount",
-          "slot": -1
-        },
-        {
-          "name": "InstructionCount",
-          "engineName": "LibraGpuRenderInstructionCount",
           "slot": -1
         },
         {

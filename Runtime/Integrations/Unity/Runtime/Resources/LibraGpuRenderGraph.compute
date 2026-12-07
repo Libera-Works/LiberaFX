@@ -3,9 +3,11 @@
 // The GPU particle register interpreter shared by the simulation (GpuParticle) and the Render
 // Graph (GpuRenderGraph) modules. Programs are packets of 64-byte instructions (Instructions[4 + n * 4
 // .. 7 + n * 4]: first = op, destination, a, b; second = c, type, aux, d; immediate; integer) whose
-// SSA registers live in Registers[particle * RegisterCount + index]. Register n is the result of
-// instruction n, so an operand's type is its instruction's second.y.
-// The importing module declares Instructions, Registers and RegisterCount.
+// SSA registers live in Registers[particle * registers + index]. Register n is the result of
+// instruction n, so an operand's type is its instruction's second.y. The 64-byte LGPK header
+// (Instructions[0..3]) carries the instruction count (word 3), register count (4), stage (5),
+// default-age flag (12) and custom attribute stride (13).
+// The importing module declares Instructions and Registers.
 // Portable Libra shader source: see docs/design/shader-sdk.md.
 struct LibraParticle
 {
@@ -24,8 +26,6 @@ StructuredBuffer<uint4> _Instructions;
 RWStructuredBuffer<uint4> _Registers;
 RWStructuredBuffer<float> _Outputs;
 uint _Capacity;
-uint _RegisterCount;
-uint _InstructionCount;
 uint _OutputStride;
 float _Time;
 float _SizeScale;
@@ -300,10 +300,13 @@ bool LibraGpuFiniteParticle(LibraParticle p)
         LibraGpuIsFinite(p.color) && LibraGpuIsFinite(p.sizeRotation);
 }
 
+uint LibraGpuInstructionCount() { return _Instructions[0u].w; }
+uint LibraGpuRegisterCount() { return _Instructions[1u].x; }
+
 uint4 LibraGpuLoadRegister(uint particle, uint index)
 {
     if (index == 0xffffffffu) return uint4(0u, 0u, 0u, 0u);
-    return _Registers[particle * _RegisterCount + index];
+    return _Registers[particle * LibraGpuRegisterCount() + index];
 }
 
 // The type of register index (the result type of instruction index): 0 float, 1 int, 2 uint,
@@ -502,8 +505,8 @@ void RenderMain(uint3 id)
     if (i >= _Capacity) return;
     LibraParticle p = _Particles[i];
     if (p.seedAlive.y == 0u) return;
-    uint registerBase = i * _RegisterCount;
-    [loop] for (uint n = 0u; n < _InstructionCount; ++n)
+    uint registerBase = i * LibraGpuRegisterCount();
+    [loop] for (uint n = 0u; n < LibraGpuInstructionCount(); ++n)
     {
         uint4 first = _Instructions[4u + n * 4u];
         uint4 second = _Instructions[5u + n * 4u];
