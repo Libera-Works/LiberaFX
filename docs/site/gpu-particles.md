@@ -114,7 +114,7 @@ inspector's **Fields** section to clamp to the edge instead. See
 
 Add **Scene Depth** to the effect's World Field graph, then use **Collide** in Update: it takes the
 next position, the velocity and (radius, bounce, friction), and gives back the position and velocity after a hit.
-Only what is on screen collides, and only in Unreal Engine for now. See
+Only what is on screen collides. It works in Unreal Engine, Unity and Godot. See
 [Fields: Collide with the scene](fields.md#collide-with-the-scene-scene-depth).
 
 ## Open the particle program

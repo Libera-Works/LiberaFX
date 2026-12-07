@@ -6,7 +6,7 @@ lang: en
 
 # World Fields
 
-A **World Field** lets an effect react to other effects in the game world: sparks that glow near a stream, a crystal that lights up when energy particles reach it, particles pulled toward another effect. Effects find each other by **tags**, not by wiring.
+A **World Field** lets an effect react to other effects and to the game world: sparks that glow near a stream, a crystal that lights up when energy particles reach it, wind that blows smoke and leaves, a hand that pushes plasma aside. Effects find each other by **tags**, not by wiring.
 
 Fields that an effect makes and reads only by itself, such as fluid velocity, are [Local Fields](local-field.md).
 
@@ -31,10 +31,29 @@ Every effect reads the world as it was at the start of the frame, so the order i
 | Node (World Field graph) | Does |
 |---|---|
 | **Collect Libera Particles** | Collects, each frame, the particles of every effect whose tags match. **Radius** sets how far its influence reaches. **Shape** 1 joins each system's particles into ribbons, like a trail. **Remember what comes in** records each particle that came within Radius of the centre (**Offset**): when and in which order; it forgets a particle that has been outside for **Forget after** seconds. |
-| **Publish Attractor** | Puts a point into the world, with your tags, that pulls nearby things. The force falls from **Strength** at the point to 0 at **Radius**. |
-| **Collect Libera Fields** | Collects the attractors other effects publish whose tags match. |
+| **Publish Field** | Puts a Field into the world, with your tags, that pushes nearby things. See [Publish a Field](#publish-a-field). |
+| **Collect Libera Fields** | Collects the Fields other effects publish whose tags match. **Combine** chooses how several Fields mix: 0 adds their forces (Influence is the strongest one), 1 keeps only the strongest and 2 only the weakest. The result never depends on which effect published first. |
+| **Collect External Shapes** | Collects the shapes the game registers with a **Libera Field Source** (spheres, capsules and boxes, with tags and velocity). See [Fields from the game](#fields-from-the-game). |
 
 **Match** chooses whether any of the tags, all of them, or none of them must match. **Exclude this effect** is on by default. An effect played on its own, such as in the preview, sees only itself, so turn it off to test with your own particles.
+
+## Publish a Field
+
+**Publish Field** pushes what reads it: particles that add Force to Velocity, other effects, and (optionally) rigid bodies in the game.
+
+| Setting | Does |
+|---|---|
+| **Shape** | 0 is a point; 1 is a box of **Box half size**, turned with the effect. |
+| **Radius**, **Strength** | The push is **Strength** at the core (the point, or inside the box) and falls to 0 at **Radius** outside it. A negative Strength pushes the other way. |
+| **Push** | 0 pulls toward the center, 1 blows along **Direction** (wind), 2 swirls around Direction. |
+| **Time** | 0 always; 1 a burst of **Duration** seconds; 2 fades from Strength to 0 over Duration. Time counts from the effect's start, and an effect that only publishes stays alive while its Field does. |
+| **Also push engine physics** | Rigid bodies within reach are pushed too. A burst is one push (a change of velocity); otherwise an acceleration every frame. |
+| **Linger** | Seconds the push stays in the air after it passes (0 off). See below. |
+| **Offset** | Moves the core from the effect's origin. |
+
+Example: an explosion is a sphere with a negative Strength, Time 1 and engine physics on; a gust is a box with Push 1 and Time 2.
+
+**Lingering wind.** With **Linger**, the push also fills the world's shared wind grid while the Field blows. After the Field moves on or ends, the push stays in each cell, fades over Linger seconds and spreads to the neighbouring cells. Collect Libera Fields adds this lingering push of matching tags to **Force**, on CPU and GPU particles, and Libera Field Receivers feel it too. The grid has 1 m cells, so it suits large, soft motion such as the wake of a passing car. A Field that covers more than 32,768 cells does not linger, and a reader sees at most 64 cells (64 m) along each axis.
 
 ## Read a field in particles
 
@@ -46,7 +65,8 @@ In a CPU Particle, add **World Field** to Spawn or Update and choose the field. 
 | **Inside** | 1 within Radius, otherwise 0. |
 | **Distance**, **Direction**, **Nearest Point** | Where the nearest source is. |
 | **Count** | How many sources are within Radius. |
-| **Force** | The sum of the collected attractors' pulls. Add it to Velocity to pull particles. |
+| **Force** | The combined push of the collected Fields (and the lingering wind). Add it to Velocity to push particles. |
+| **Velocity** | With Collect External Shapes: the velocity of the nearest shape, for example to let a hand drag particles along. |
 | **Along**, **Tangent** | With a ribbon-shaped field: 0 to 1 along the ribbon, and its direction. |
 | **Captured**, **Time Since Captured**, **Capture Order** | With a field that remembers: whether the nearest particle was captured, how long ago, and its place in the order (0 first). |
 
@@ -65,7 +85,28 @@ Limits:
 
 - Only what is on screen collides. Particles outside the view, or behind something closer to the camera, do not.
 - The depth is the previous frame's, as each step reads the depth captured after the last frame's base pass.
-- Only GPU particles can read Scene Depth. It runs in Unreal Engine (deferred rendering); Unity and Godot do not load effects that use it yet.
+- Only GPU particles can read Scene Depth.
+
+Each engine captures the depth for you:
+
+| Engine | Depth |
+|---|---|
+| Unreal Engine | After the base pass (deferred rendering). |
+| Unity | The main camera's depth texture, after the camera renders (built-in render pipeline). For another camera, call `LiberaFxSceneDepth.Capture(camera)`. In URP, turn on the Depth Texture (not yet tested). |
+| Godot | A `LiberaSceneDepthEffect` is added to the current camera's Compositor (Forward+ and Mobile; not Compatibility). |
+
+## Fields from the game
+
+The game talks to World Fields through two components (Unreal and Unity) or nodes (Godot):
+
+| | Unreal Engine | Unity | Godot |
+|---|---|---|---|
+| Put a shape into the world | **Libera Field Source** component | **Libera Field Source** (`LiberaFxFieldSource`) | `LiberaFieldSource` node |
+| Read the published Fields | **Libera Field Receiver** component | **Libera Field Receiver** (`LiberaFxFieldReceiver`) | `LiberaFieldReceiver` node |
+
+- **Field Source** registers a sphere, capsule or box with its **Tags** every frame, following its transform; Libera works out its velocity. Effects collect it with **Collect External Shapes**: Distance is the signed distance to the nearest surface (negative inside), Inside is 1 inside, Direction is the surface normal, Nearest Point the surface point, Velocity the shape's velocity, and Force pushes out with **Push strength**, falling to 0 at **Reach outside the surface**. Example: a hand tagged `Libera.Hand.Left` pushes plasma particles aside.
+- **Field Receiver** reads the Fields published with matching **Tags** (with **Match** and **Combine**) where it stands, as the last Libera frame published them. With a rigid body (Unreal: the owner's simulating root; Unity: a `Rigidbody`; Godot: a `RigidBody3D` parent) it pushes the body by Force × **Force Scale**; set Force Scale to 0 to only read. **Last Sample** holds the last reading, and **Query At** reads any position (Influence, Inside, Distance, Count, Direction, Nearest, Force).
+- Fields with **Also push engine physics** push every rigid body within reach, with no Receiver needed.
 
 ## Build lines from a field
 

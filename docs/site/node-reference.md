@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 334 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 336 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -60,7 +60,7 @@ This reference covers 334 built-in authoring definitions. Some typed variants ar
   - [Debug (Preview Only) (2)](#family-1)
 - [Other definitions](#category-other)
   - [Custom Topology (3)](#family-group-custom-topology)
-  - [Field (3)](#family-group-field)
+  - [Field (5)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
@@ -3120,17 +3120,17 @@ This reference covers 334 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleworldfield"></span>
 #### World Field
 
-`CpuParticleWorldField` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the sum of collected attractors' pulls. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect.
+`CpuParticleWorldField` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect.
 
 - **Inputs:** Implicit definition port: `Float`
-- **Outputs:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`
+- **Outputs:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`
 - **Settings and defaults:**
   - Field `field` (`string`): `""`
 
 <span id="node-cpuparticleworldfieldscalar"></span>
 #### World Field (Scalar)
 
-`CpuParticleWorldFieldScalar` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the sum of collected attractors' pulls. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect.
+`CpuParticleWorldFieldScalar` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect.
 
 - **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
 - **Outputs:** Value `value`: `Float`
@@ -3141,7 +3141,7 @@ This reference covers 334 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleworldfieldvec3"></span>
 #### World Field (Vector3)
 
-`CpuParticleWorldFieldVec3` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the sum of collected attractors' pulls. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect.
+`CpuParticleWorldFieldVec3` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect.
 
 - **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
 - **Outputs:** Value `value`: `FloatX3`
@@ -3304,10 +3304,25 @@ This reference covers 334 built-in authoring definitions. Some typed variants ar
 <span id="family-group-field"></span>
 ### Field
 
+<span id="node-worldfieldcollectexternal"></span>
+#### Collect External Shapes
+
+`WorldFieldCollectExternal` — Collects the shapes the game registers with a Libera Field Source component (spheres, capsules and boxes, with tags and velocity), each frame. In a World Field node, Distance is the signed distance to the nearest surface (negative inside), Inside is 1 inside a shape, Direction is the surface normal, Nearest Point the surface point, Velocity the shape's velocity, and Force pushes out with Push strength, fading to 0 at Reach outside the surface. Example: a hand component tagged Hand pushes plasma particles away.
+
+- **Inputs:** Implicit definition port: `Float`
+- **Outputs:** Implicit definition port: `Float`
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"Shapes"`
+  - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
+  - Reach outside the surface `radius` (`float`): `1`
+  - Push strength `strength` (`float`): `1`
+  - Combine (0 add, 1 strongest, 2 weakest) `combine` (`int`): `0`
+  - Max shapes `maxSources` (`int`): `64`
+
 <span id="node-worldfieldcollectfields"></span>
 #### Collect Libera Fields
 
-`WorldFieldCollectFields` — Collects the fields other Libera effects publish whose tags match, each frame. In a World Field node, Force is the sum of their pulls and Influence the strongest one.
+`WorldFieldCollectFields` — Collects the Fields other Libera effects publish whose tags match, each frame. Combine 0 adds their forces (Influence is the strongest), 1 keeps only the strongest and 2 only the weakest, so the result never depends on who published first. Example: every Field tagged Wind together is the world's wind.
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`
@@ -3315,6 +3330,7 @@ This reference covers 334 built-in authoring definitions. Some typed variants ar
   - Field name `fieldName` (`string`): `"World"`
   - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
   - Exclude this effect `excludeSelf` (`bool`): `true`
+  - Combine (0 add, 1 strongest, 2 weakest) `combine` (`int`): `0`
   - Max fields `maxSources` (`int`): `64`
 
 <span id="node-worldfieldcollectparticles"></span>
@@ -3336,9 +3352,9 @@ This reference covers 334 built-in authoring definitions. Some typed variants ar
   - Forget after (seconds outside) `forget` (`float`): `0.5`
 
 <span id="node-worldfieldpublishattractor"></span>
-#### Publish Attractor
+#### Publish Field
 
-`WorldFieldPublishAttractor` — Publishes a point that pulls nearby things, tagged with the tags you choose. Other effects read it with Collect Libera Fields. Force falls from Strength at the point to 0 at Radius. Offset moves the point from the effect's origin.
+`WorldFieldPublishAttractor` — Publishes a Field that pushes nearby things, tagged with the tags you choose; other effects read it with Collect Libera Fields. Shape 0 is a point; shape 1 is a box (Box half size). The push falls from Strength at the core to 0 at Radius outside it. Push 0 pulls toward the center, 1 blows along Direction (wind) and 2 swirls around Direction. Time 0 keeps it, 1 is a burst for Duration seconds and 2 fades out over Duration, counted from the start of the effect. With Also push engine physics, rigid bodies in reach get the same push (a burst is one impulse). Offset moves the core from the effect's origin. Example: an explosion is a sphere with negative Strength, Time 1 and engine physics. Linger (seconds) leaves the push in the air: while the Field blows it fills the world's shared wind grid (1 m cells), and after it passes the push fades over Linger seconds and spreads, so Collect Libera Fields and engine receivers still feel it.
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`
@@ -3347,6 +3363,25 @@ This reference covers 334 built-in authoring definitions. Some typed variants ar
   - Radius `radius` (`float`): `10`
   - Strength `strength` (`float`): `1`
   - Offset `offset` (`vector3`): `[0, 0, 0]`
+  - Shape (0 sphere, 1 box) `coreShape` (`int`): `0`
+  - Box half size `extent` (`vector3`): `[0.5, 0.5, 0.5]`
+  - Push (0 toward the center, 1 along Direction, 2 swirl around Direction) `forceMode` (`int`): `0`
+  - Direction `direction` (`vector3`): `[1, 0, 0]`
+  - Time (0 always, 1 burst, 2 fade) `timeShape` (`int`): `0`
+  - Duration `duration` (`float`): `1`
+  - Also push engine physics `physics` (`bool`): `false`
+  - Linger (seconds the push stays in the air after it passes; 0 off) `linger` (`float`): `0`
+
+<span id="node-worldfieldscenedepth"></span>
+#### Scene Depth
+
+`WorldFieldSceneDepth` — The depth of what the camera sees, for GPU particles to collide with. Read it in a GPU kernel with World Field (Inside, Distance, Direction = surface normal, Nearest Point = surface point) or with Collide. Thickness is how far behind a surface still counts as inside it. Only what is on screen collides; CPU particles cannot read it.
+
+- **Inputs:** Implicit definition port: `Float`
+- **Outputs:** Implicit definition port: `Float`
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"Scene"`
+  - Thickness `thickness` (`float`): `0.5`
 
 <span id="family-group-flow"></span>
 ### Flow

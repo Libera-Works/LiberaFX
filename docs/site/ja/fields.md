@@ -7,7 +7,7 @@ translation_url: /fields/
 
 # World Field
 
-**World Field** を使うと、エフェクトがゲーム世界のほかのエフェクトに反応できます。流れの近くで光る火花、エネルギーの粒が届くと光る水晶、別のエフェクトへ引き寄せられるパーティクルなどです。エフェクト同士は配線ではなく **タグ** で見つけ合います。
+**World Field** を使うと、エフェクトがほかのエフェクトやゲーム世界に反応できます。流れの近くで光る火花、エネルギーの粒が届くと光る水晶、煙や葉を吹き流す風、プラズマを押しのける手などです。エフェクト同士は配線ではなく **タグ** で見つけ合います。
 
 フルイドの速度のように、エフェクトが自分で作って自分だけで読むフィールドは [Local Field](local-field.md) です。
 
@@ -32,10 +32,31 @@ translation_url: /fields/
 | ノード（World Field グラフ） | すること |
 |---|---|
 | **Collect Libera Particles** | タグが合うすべてのエフェクトのパーティクルを毎フレーム集めます。**Radius** は影響が届く距離です。**Shape** を 1 にすると、システムごとのパーティクルをトレイルのようにリボンでつなぎます。**入ったものを覚える** をオンにすると、**中心（Offset）** から Radius 以内に入ったパーティクルを、いつ・何番目に入ったかとともに記録します。外に出て **忘れるまで** の秒数が過ぎたものは忘れます。 |
-| **Publish Attractor** | 近くのものを引き寄せる点を、選んだタグ付きで世界に置きます。力は点の上で **Strength**、**Radius** で 0 になります。 |
-| **Collect Libera Fields** | ほかのエフェクトが公開した、タグが合う Attractor を集めます。 |
+| **Publish Field** | 近くのものを押す Field を、選んだタグ付きで世界に置きます。[Field を公開する](#publish-a-field)を参照してください。 |
+| **Collect Libera Fields** | ほかのエフェクトが公開した、タグが合う Field を集めます。**Combine** で複数の Field の混ぜ方を選びます。0 は力を足し合わせ（Influence は最も強いもの）、1 は最も強いものだけ、2 は最も弱いものだけを使います。どのエフェクトが先に公開しても結果は同じです。 |
+| **Collect External Shapes** | ゲーム側が **Libera Field Source** で登録した形（球、カプセル、箱。タグと速度つき）を集めます。[ゲーム側からの Field](#fields-from-the-game)を参照してください。 |
 
 **Match** では、タグのどれかが合えばよいか、すべて合う必要があるか、どれも合わないものを集めるかを選びます。**Exclude this effect**（自分を除く）は最初からオンです。プレビューのようにエフェクトを単体で再生すると自分しか見えないので、自分のパーティクルで試すときはオフにします。
+
+<span id="publish-a-field"></span>
+
+## Field を公開する
+
+**Publish Field** は、それを読むものを押します。Force を Velocity に足すパーティクル、ほかのエフェクト、そして（オンにすれば）ゲームの剛体です。
+
+| 設定 | すること |
+|---|---|
+| **Shape** | 0 は点、1 は **Box half size** の箱です。箱はエフェクトと一緒に回ります。 |
+| **Radius**・**Strength** | 押す強さは芯（点、または箱の内側）で **Strength**、芯の外へ **Radius** 離れると 0 になります。Strength を負にすると逆向きに押します。 |
+| **Push** | 0 は中心へ引き寄せ、1 は **Direction** の向きに吹き（風）、2 は Direction を軸に渦を巻きます。 |
+| **Time** | 0 はずっと、1 は **Duration** 秒だけの一瞬、2 は Duration 秒かけて Strength から 0 へ弱まります。時間はエフェクトの開始から数えます。公開するだけのエフェクトは、Field が続いている間は終わりません。 |
+| **Also push engine physics** | 範囲内の剛体も押します。一瞬のものは 1 回の押し（速度の変化）、それ以外は毎フレームの加速度です。 |
+| **Linger** | 通り過ぎた後も押す力が空気に残る秒数（0 でオフ）。下を参照してください。 |
+| **Offset** | 芯をエフェクトの原点から動かします。 |
+
+例: 爆発は、Strength を負にした球で Time 1、エンジンの物理をオンにします。突風は、Push 1・Time 2 の箱です。
+
+**残る風。** **Linger** を使うと、Field が吹いている間、押す力が世界で共有する風のグリッドにもたまります。Field が移動したり終わったりした後も、力は各セルに残り、Linger 秒かけて弱まりながら隣のセルへ広がります。Collect Libera Fields は、タグが合う残った力を **Force** に足します（CPU と GPU のどちらのパーティクルでも）。Libera Field Receiver もこの力を受けます。セルは 1 m なので、通り過ぎた車の後に残る風のような、大きくてゆるやかな動きに向いています。32,768 セルより広い Field は残りません。読む側が見られるのは、各軸 64 セル（64 m）までです。
 
 ## パーティクルでフィールドを読む
 
@@ -47,7 +68,8 @@ CPU Particle の生成・更新ステージに **World Field** を置き、フ�
 | **Inside** | Radius 以内なら 1、それ以外は 0。 |
 | **Distance**・**Direction**・**Nearest Point** | 一番近い元の場所。 |
 | **Count** | Radius 以内にある元の数。 |
-| **Force** | 集めた Attractor の引く力の合計。Velocity に足すと引き寄せられます。 |
+| **Force** | 集めた Field（と残る風）の押す力を合わせたもの。Velocity に足すとパーティクルが押されます。 |
+| **Velocity** | Collect External Shapes で、一番近い形の速度。手の動きでパーティクルを引きずるときなどに使います。 |
 | **Along**・**Tangent** | リボン形のフィールドで、リボンに沿った 0〜1 の位置とその向き。 |
 | **Captured**・**Time Since Captured**・**Capture Order** | 覚えるフィールドで、一番近いパーティクルが捕まったか、何秒前か、何番目か（0 が最初）。 |
 
@@ -68,7 +90,30 @@ GPU Particle のカーネルで次のように使います。
 
 - 当たるのは画面に映っているものだけです。画面の外や、カメラに近い別の物の後ろにあるパーティクルは当たりません。
 - 使う深度は 1 フレーム前のものです。各ステップは、前のフレームのベースパスの後に取り込んだ深度を読みます。
-- Scene Depth を読めるのは GPU パーティクルだけです。Unreal Engine（ディファード描画）で動きます。Unity と Godot は、これを使うエフェクトをまだ読み込みません。
+- Scene Depth を読めるのは GPU パーティクルだけです。
+
+深度は各エンジンが取り込みます。
+
+| エンジン | 深度 |
+|---|---|
+| Unreal Engine | ベースパスの後（ディファード描画）。 |
+| Unity | メインカメラの深度テクスチャを、カメラの描画後に取り込みます（ビルトインのレンダーパイプライン）。別のカメラを使うときは `LiberaFxSceneDepth.Capture(camera)` を呼びます。URP では Depth Texture をオンにします（まだ確かめていません）。 |
+| Godot | 現在のカメラの Compositor に `LiberaSceneDepthEffect` を足します（Forward+ と Mobile。Compatibility は非対応）。 |
+
+<span id="fields-from-the-game"></span>
+
+## ゲーム側からの Field
+
+ゲームは、2 つのコンポーネント（Unreal、Unity）またはノード（Godot）で World Field とやり取りします。
+
+| | Unreal Engine | Unity | Godot |
+|---|---|---|---|
+| 形を世界に置く | **Libera Field Source** コンポーネント | **Libera Field Source**（`LiberaFxFieldSource`） | `LiberaFieldSource` ノード |
+| 公開された Field を読む | **Libera Field Receiver** コンポーネント | **Libera Field Receiver**（`LiberaFxFieldReceiver`） | `LiberaFieldReceiver` ノード |
+
+- **Field Source** は、球・カプセル・箱を **Tags** 付きで毎フレーム登録し、トランスフォームについていきます。速度は Libera が求めます。エフェクトは **Collect External Shapes** で集めます。Distance は最も近い表面までの符号つき距離（内側は負）、Inside は内側で 1、Direction は表面の法線、Nearest Point は表面の点、Velocity は形の速度です。Force は **Push strength** で外へ押し、**Reach outside the surface** 離れると 0 になります。例: `Libera.Hand.Left` タグの手がプラズマの粒子を押しのけます。
+- **Field Receiver** は、**Tags** が合う公開された Field を（**Match** と **Combine** に従って）自分の位置で読みます。読むのは最後の Libera のフレームが公開したものです。剛体があれば（Unreal: 物理シミュレーション中のオーナーのルート、Unity: `Rigidbody`、Godot: 親の `RigidBody3D`）、Force × **Force Scale** で押します。読むだけなら Force Scale を 0 にします。**Last Sample** に最後に読んだ値が入り、**Query At** で任意の位置を読めます（Influence、Inside、Distance、Count、Direction、Nearest、Force）。
+- **Also push engine physics** をオンにした Field は、範囲内のすべての剛体を押します。Receiver は要りません。
 
 ## フィールドから線を作る
 

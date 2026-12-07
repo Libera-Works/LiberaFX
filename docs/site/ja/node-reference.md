@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 334 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 336 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -60,7 +60,7 @@ title: 標準ノード図鑑
   - [デバッグ（プレビュー専用） (2)](#family-1)
 - [その他の定義](#category-other)
   - [カスタムトポロジー (3)](#family-group-custom-topology)
-  - [Field (3)](#family-group-field)
+  - [Field (5)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (5)](#family-group-render-graph)
@@ -3120,17 +3120,17 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleworldfield"></span>
 #### World Field
 
-`CpuParticleWorldField` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた引力の合計です。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。
+`CpuParticleWorldField` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。
 
 - **入力:** 定義上の既定ピン: `Float`
-- **出力:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`
+- **出力:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`
 - **設定と既定値:**
   - Field `field` (`string`): `""`
 
 <span id="node-cpuparticleworldfieldscalar"></span>
 #### World Field (Scalar)
 
-`CpuParticleWorldFieldScalar` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた引力の合計です。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。
+`CpuParticleWorldFieldScalar` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `Float`
@@ -3141,7 +3141,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleworldfieldvec3"></span>
 #### World Field (Vector3)
 
-`CpuParticleWorldFieldVec3` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた引力の合計です。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。
+`CpuParticleWorldFieldVec3` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `FloatX3`
@@ -3304,10 +3304,25 @@ title: 標準ノード図鑑
 <span id="family-group-field"></span>
 ### Field
 
+<span id="node-worldfieldcollectexternal"></span>
+#### Collect External Shapes
+
+`WorldFieldCollectExternal` — ゲーム側が Libera Field Source コンポーネントで登録した形（球、カプセル、箱。タグと速度つき）を毎フレーム集めます。World Field ノードでは、Distance が最も近い表面までの符号つき距離（内側は負）、Inside が形の内側で 1、Direction が表面の法線、Nearest Point が表面の点、Velocity が形の速度です。Force は Push strength で外へ押し、表面から Reach outside the surface 離れると 0 になります。例: Hand タグの手のコンポーネントがプラズマの粒子を押しのけます。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - Field name `fieldName` (`string`): `"Shapes"`
+  - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
+  - Reach outside the surface `radius` (`float`): `1`
+  - Push strength `strength` (`float`): `1`
+  - Combine (0 add, 1 strongest, 2 weakest) `combine` (`int`): `0`
+  - Max shapes `maxSources` (`int`): `64`
+
 <span id="node-worldfieldcollectfields"></span>
 #### Collect Libera Fields
 
-`WorldFieldCollectFields` — 他の Libera エフェクトが公開したフィールドのうち、タグが一致するものを毎フレーム集めます。World Field ノードの Force は引力の合計、Influence は最も強いものです。
+`WorldFieldCollectFields` — 他の Libera エフェクトが公開した Field のうち、タグが合うものを毎フレーム集めます。Combine 0 は力を足し合わせ（Influence は最も強いもの）、1 は最も強いものだけ、2 は最も弱いものだけを使います。誰が先に公開しても結果は同じです。例: Wind タグの Field を全部合わせたものが世界の風です。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
@@ -3315,6 +3330,7 @@ title: 標準ノード図鑑
   - Field name `fieldName` (`string`): `"World"`
   - Match (0 any tag, 1 all tags, 2 none of the tags) `queryMode` (`int`): `0`
   - Exclude this effect `excludeSelf` (`bool`): `true`
+  - Combine (0 add, 1 strongest, 2 weakest) `combine` (`int`): `0`
   - Max fields `maxSources` (`int`): `64`
 
 <span id="node-worldfieldcollectparticles"></span>
@@ -3336,9 +3352,9 @@ title: 標準ノード図鑑
   - 忘れるまで（外に出てからの秒数） `forget` (`float`): `0.5`
 
 <span id="node-worldfieldpublishattractor"></span>
-#### Publish Attractor
+#### Publish Field
 
-`WorldFieldPublishAttractor` — 近くのものを引き寄せる点を、選んだタグ付きで公開します。他のエフェクトは Collect Libera Fields で読みます。力は点で Strength、Radius で 0 になります。Offset はエフェクトの原点からの位置です。
+`WorldFieldPublishAttractor` — 近くのものを押す Field を、選んだタグを付けて公開します。他のエフェクトは Collect Libera Fields で読みます。Shape 0 は点、1 は箱（Box half size）です。押す強さは芯で Strength、芯から Radius 離れると 0 になります。Push 0 は中心へ引き寄せ、1 は Direction の向きに吹き（風）、2 は Direction を軸に渦を巻きます。Time 0 はずっと、1 は Duration 秒だけの一瞬、2 は Duration 秒かけて弱まります（エフェクトの開始から数えます）。Also push engine physics をオンにすると、範囲内の剛体にも同じ力がかかります（一瞬のものは 1 回の衝撃）。Offset は芯をエフェクトの原点から動かします。例: 爆発は、Strength を負にした球で Time 1、エンジンの物理をオン。Linger（秒）は押す力を空気に残します。Field が吹いている間は世界で共有する風のグリッド（1 m のセル）を満たし、通り過ぎた後は Linger 秒かけて弱まりながら広がります。Collect Libera Fields とエンジン側の Receiver は、その残った力も受けます。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
@@ -3347,6 +3363,25 @@ title: 標準ノード図鑑
   - Radius `radius` (`float`): `10`
   - Strength `strength` (`float`): `1`
   - Offset `offset` (`vector3`): `[0, 0, 0]`
+  - Shape (0 sphere, 1 box) `coreShape` (`int`): `0`
+  - Box half size `extent` (`vector3`): `[0.5, 0.5, 0.5]`
+  - Push (0 toward the center, 1 along Direction, 2 swirl around Direction) `forceMode` (`int`): `0`
+  - Direction `direction` (`vector3`): `[1, 0, 0]`
+  - Time (0 always, 1 burst, 2 fade) `timeShape` (`int`): `0`
+  - Duration `duration` (`float`): `1`
+  - Also push engine physics `physics` (`bool`): `false`
+  - Linger (seconds the push stays in the air after it passes; 0 off) `linger` (`float`): `0`
+
+<span id="node-worldfieldscenedepth"></span>
+#### Scene Depth
+
+`WorldFieldSceneDepth` — カメラに映っているものの深度です。GPU パーティクルの当たり判定に使います。GPU カーネルの World Field（Inside、Distance、Direction = 表面の法線、Nearest Point = 表面の点）か Collide で読みます。Thickness は表面の裏側のどこまでを内側とみなすかです。当たるのは画面に映っているものだけで、CPU パーティクルからは読めません。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** 定義上の既定ピン: `Float`
+- **設定と既定値:**
+  - Field name `fieldName` (`string`): `"Scene"`
+  - Thickness `thickness` (`float`): `0.5`
 
 <span id="family-group-flow"></span>
 ### Flow

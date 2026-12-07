@@ -176,6 +176,14 @@ Fluid 2D は Field Graph 専用のノードになる（Effect Graph には置か
   - エンジンの物理: グルーに物理イベントを送る（§8）。
 - **CPU と GPU:** エフェクト単位の書き込み（パラメーターやスポーンが起点）は CPU で発生するので、物理へそのまま送れる。GPU パーティクル 1 粒ずつが物理に力をかける場合は、条件付き読み戻しのルールを適用する。
 
+**実装（2026-12-08、全エンジン）:**
+
+- ノードは **Publish Field**（旧 Publish Attractor、`WorldFieldPublishAttractor`）。形 `coreShape`（0 点、1 箱 = `extent` の半分の大きさ、エフェクトと一緒に回る）、押し方 `forceMode`（0 中心へ、1 `direction` の向き = 風、2 `direction` を軸に渦）、時間の形 `timeShape`（0 ずっと、1 `duration` 秒の一瞬、2 `duration` 秒かけて 1 → 0）、`physics`（送り先にエンジンの物理を足す）、`linger`（残る風の秒数）。強さは芯の外へ Radius 離れると 0 になる。時間はエフェクトの年齢（子は子の開始から）で数え、公開だけのエフェクトは `publishesFields` が真の間は自動で終わらない。
+- 合成は Collect Libera Fields の `combine`: 0 加算（Influence は最大）、1 最大、2 最小。最大 / 最小は weight × |strength| がいちばん大きい / 小さい Field 1 つだけを使う。どれも順番に依存しない。
+- 送り先「エンジンの物理」は物理イベント（§8 の 3）。一瞬の形は Field ごとに 1 回だけ衝撃を送り（時間が戻ると送り直す）、ずっと / 減衰は毎フレーム加速度を送る。
+- 残る風（`LbWorldFieldLinger.cpp`）: EffectWorld が 1 m のセルの疎なグリッドを持つ（キーはタグの組 + セルの座標）。Linger が正の Field は、吹いている間、届く範囲のセルを約 0.1 秒で自分の押す力に寄せ、そのセルはそのフレームは弱まらない。通り過ぎた後は e^{-dt / Linger} で弱まり、隣の 6 セルへ広がる（1 ステップに最大 1/6）。ほぼ 0 のセルは消す。Collect Libera Fields は、タグが合うセルを密なブロック（各軸最大 64 セル、65,536 セル）にして Force に 3 線形補間で足す。GPU ではブロックを Field の見出しの 20 語目から読む。エンジンの問い合わせ（Receiver）も足す。1 つの Field が触れるセルが 32,768 を超えると残さない。
+- まだ無いもの: 読む人がいるときだけグリッドを作ること（今は Linger の Field があれば作る）、Fluid 2D への書き込み、流れ（移流）の計算。
+
 ## 5. Effect Graph から使う
 
 ### 5.1 ノード
@@ -320,13 +328,22 @@ Field が集めたものは点の集まりなので、ルートの Topology Grap
 
 | 段階 | 内容 | 難しさ |
 |---|---|---|
-| W7a | Libera Field Source コンポーネント | 易しい（物理エンジンを使わない） |
-| W7b | Field の問い合わせ、Receiver コンポーネント、物理イベント | 易しい |
-| W7c | 深度バッファの Field | 中くらい（UE の描画パスに入り込む）。Unreal で完了（2026-12-08、下記） |
+| W7a | Libera Field Source コンポーネント | 易しい（物理エンジンを使わない）。Unreal / Unity / Godot で完了（2026-12-08） |
+| W7b | Field の問い合わせ、Receiver コンポーネント、物理イベント | 易しい。Unreal / Unity / Godot で完了（2026-12-08） |
+| W7c | 深度バッファの Field | 中くらい（UE の描画パスに入り込む）。Unreal / Unity / Godot で完了（2026-12-08、下記） |
 | W7d | コリジョン形状の自動収集 | 難しい（物理エンジンごとに違う）。後回し |
 | W7e | UE の Global Distance Field | 難しい（エンジン内部の API に依存し、バージョンで変わりやすい。プラグインから正式に使えるかは要調査）。後回し |
 
 元気玉とプラズマボールは W7a と W7b だけで作れる。
+
+**W7a / W7b のグルー（2026-12-08）:**
+
+- コア: `EffectWorld::setExternalShape` / `removeExternalShape`（球 = extent.x 半径、カプセル = extent.x 半径と axes[2] に沿った extent.z の半分の長さ、箱）、`queryFields`（Collect Libera Fields と同じ合成と残る風）、`physicsEvents`。C ABI は `libera_effect_world_set_external_shape` / `_remove_external_shape` / `_query_fields` / `_physics_events`。座標はホストの CoordinateBasis で変換し、長さと強さは unitsPerMetre を掛ける。
+- Field Graph の **Collect External Shapes**（`WorldFieldCollectExternal`、Kind 4）。出力は符号つき距離、Inside、外向きの法線、表面の点、外へ押す力（内側で 1、外は Reach で 0）と、新しい出力 Velocity（セレクター 20）。CPU パッケージ v8 が Field の行に書き込みの設定を持つ。
+- Unreal: `ULiberaFieldSourceComponent`（TG_PostPhysics）、`ULiberaFieldReceiverComponent`（シミュレーション中のルートに加速度）。物理イベントは `OverlapMultiByObjectType` の範囲の剛体に AddImpulse / AddForce（速度変化 / 加速度）。§8 の 3 の案（`AddRadialImpulse` など）ではなく、押し方の 3 種類に合わせて自前で方向を決める。テスト `Libera.Runtime.FieldGlue`。
+- Unity: `LiberaFxFieldSource` / `LiberaFxFieldReceiver`（`Rigidbody` に `ForceMode.Acceleration`）。物理イベントは `Physics.OverlapSphereNonAlloc` の剛体に `VelocityChange` / `Acceleration`。テスト `LiberaFieldGlueVerification`。
+- Godot: `LiberaFieldSource` / `LiberaFieldReceiver` ノード（親の `RigidBody3D` を押す）。物理イベントは `intersect_shape` の `RigidBody3D` に `apply_central_impulse` / `apply_central_force`（質量を掛ける）。テスト `field_glue_smoke.gd`。
+- 3 つとも同じフィクスチャ（`--world-field-fixtures` の `field-glue.txt`: Gust と Pebble）で同じ値（Receiver の Force y 1.5、Influence 0.5、物理イベント 1 件、Pebble の内側 -0.5 / 外 0.5、外した Hand は消える）。
 
 **W7c Scene Depth（Unreal、2026-12-08）:**
 
@@ -335,7 +352,14 @@ Field が集めたものは点の集まりなので、ルートの Topology Grap
 - コンパイラは Field のスロットの後に `SceneDepth` のテクスチャスロット（`liberafx.sceneDepth`、配信では `builtin:sceneDepth`）を 1 つ足す。
 - エンジンはそのスロットに線形のビュー深度（R32F、ホスト単位、何もない所は 0）を結び、マッピング 4 行に エフェクト→ビュー の 3 行（x 右、y 上、z 前）と (P00, P11, 深度の倍率, 1 / 幅) を入れる。倍率 0 は深度なし（当たらない）。
 - Unreal: `FLiberaGpuViewExtension::PostRenderBasePassDeferred_RenderThread` で SDK モジュール `SceneDepth`（Linearize）が深度を線形にし、次のシミュレーションのステップが読む（1 フレーム遅れ）。テストは `Libera.Runtime.SceneDepth`（`--scene-depth-fixtures`、平面の深度を注入）。
-- 制限: 画面に映っているものだけ。Unity / Godot は未対応（Unreal だけの命令として配信時に弾く）。
+- 制限: 画面に映っているものだけ。
+
+**W7c の Unity / Godot（2026-12-08）:**
+
+- 命令 55 / 56 は共通の GPU インタープリター（`GpuParticle.lsl`）にあり、各エンジンはスロットにテクスチャとマッピング 4 行を渡すだけ。どちらも SceneDepth のスロットを受け付け、命令を照合する。
+- Unity: `LiberaFxSceneDepth`。深度の出どころが無ければメインカメラに `Capture` し、カメラの描画後（`Camera.onPostRender` / `RenderPipelineManager.endCameraRendering`）に `_CameraDepthTexture` を SDK の Linearize で線形にする（`_ZBufferParams` と同じ式）。Unity のカメラは -z を向くので、ビューの z を反転する。ビルトインで確認。URP は Depth Texture をオンにすれば動くはずだが未確認。テスト `LiberaSceneDepthVerification`（注入と `LIBERAFX_UNITY_SCENE_DEPTH_CAPTURE=1` の実カメラ）。
+- Godot: `LiberaSceneDepthEffect`（CompositorEffect、透明パスの前）を現在のカメラの Compositor に自動で足す。描画用の射影（反転した [0, 1] の深度、Vulkan で y 反転）から d = -A + B / e として線形にし、P11 は絶対値を使う。テクスチャが変わったら uniform set を作り直す。Forward+ と Mobile で確認。テスト `scene_depth_smoke.gd`（注入と `-- --capture`）。
+- 3 つとも同じフィクスチャ（`--scene-depth-fixtures`、`gpu-scene-depth.node.txt` に GPU ノードの id）で、16 粒が平面の上に止まり、Distance が高さと一致する。
 
 ## 9. Libera 中間シェーダー
 
@@ -435,8 +459,8 @@ VFX で一番重いのはたいていピクセルの重ね塗りなので、少�
 - [x] **W4 Field の記憶と Field のトポロジー（Unreal。Unity / Godot は W8）:** 入った時刻と順、Field が集めたものをソースにする。**AKIRA サンプル（CPU）。**
 - [ ] **W5 共有の過去点バッファとルートの Trail:** 点ごとの時間情報と Presence、既定の見た目。今のパーティクルの Trail を寄せる。
 - [ ] **W6 GPU:** 世界の GPU Field、GPU のトポロジー、条件付き読み戻し（GPU 上での集計、バッジ）。field-core.md の M4 を含む。
-- [ ] **W7 物理とエンジン（Unreal 先行）:** W7a Field Source コンポーネント、W7b 問い合わせ・Receiver・物理イベント、W7c 深度バッファ（§8 の表）。Field への書き込み（時間の形、共有グリッド、送り先）。**プラズマボールと爆発のサンプル。**
-- [ ] **W8 Unity / Godot:** 中間シェーダーの変換器と、グルー（Libera System の保持、外部形状、問い合わせ、物理イベント）。W4 / W6 までの Field とトポロジー（W8-1〜W8-5、命令 52 / 53）は 2026-12-07 に完了。W5 / W7 の分は、Unreal に入ってから足す。
+- [ ] **W7 物理とエンジン（Unreal 先行）:** W7a Field Source コンポーネント、W7b 問い合わせ・Receiver・物理イベント、W7c 深度バッファ（§8 の表）。Field への書き込み（時間の形、共有グリッド、送り先）。**プラズマボールと爆発のサンプル。** 2026-12-08: サンプル以外は 3 エンジンで完了（§4.6、§8）。
+- [ ] **W8 Unity / Godot:** 中間シェーダーの変換器と、グルー（Libera System の保持、外部形状、問い合わせ、物理イベント）。W4 / W6 までの Field とトポロジー（W8-1〜W8-5、命令 52 / 53）は 2026-12-07 に完了。W7 のグルーと Scene Depth は 2026-12-08 に完了。W5 の分は、Unreal に入ってから足す。
 - [ ] **W9 後回し:** W7d コリジョン形状の自動収集、W7e UE の Global Distance Field。
 
 カリング（W と並行して進められる）:
@@ -502,11 +526,11 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 
 ## 15. 未決事項
 
-- 同じタグの Field が複数あるときの既定の合成方法（加算 / 最大 / 最寄り）。
+- ~~同じタグの Field が複数あるときの既定の合成方法~~ → 加算（Combine で最大 / 最小も選べる。2026-12-08）。
 - 上限の既定値（ソース数、セグメント数、過去点の長さ）。
 - Libera System とエンジンのワールドの対応（UE の `UWorld` ごとに 1 つ、エディターのプレビューは独立）。
 - Field Graph のプレビューに置く代役ソースの保存先（ファイルに保存するか、エディターの設定にするか）。
-- 共有グリッド（残る風）の解像度と範囲（ワールド全体か、読む側の周囲だけか）。
+- 共有グリッド（残る風）: 1 m の疎なセルをワールド全体で持ち、読む側には各軸 64 セルまでのブロックを渡すことにした（2026-12-08）。セルの大きさを変えられるようにするかは未定。
 - C2 を自動で有効にする判断の閾値。
 - LOD の作る人向けの設定（品質の段階とエンジンの品質設定の対応、距離ごとの発生量、システムの停止）。別の設計メモにする。
 - 中間シェーダーの互換層の範囲（テクスチャのサンプラー、アトミック、Wave 命令をどこまで抽象化するか）。
@@ -560,3 +584,9 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - W8-4（完了）: GPU のトポロジー（Trail / Chain / Radial）。生成カーネル GpuTopologyTrail / Build / Args をシミュレーションの後に回す。Unity は `LiberaGpuTopology`。Godot は SDK のコンピュート `gpu-topology-publish` で点・線分・カウンタを RGBA32F 画像（Texture2DRD）に写し、SDK のマテリアルライブラリ `gpu-topology-strip` を使う空間シェーダーが 1024 枚ずつの四角形のまとまりで描く。Godot の push constant は反映された大きさと完全に一致させる（12 バイトの所に 16 バイトを渡すと失敗する）。確認: Godot `gpu_topology_smoke.gd`、Unity `LiberaGpuTopologyVerification`、Unreal `Libera.Runtime.GpuTopology`（どれも Trail 2286 点 / 2116 線分などで一致）。
   - W8-5（完了）: GPU パーティクルを World Field に集める。GpuFieldReduce で粗いセルのハッシュ表（4 語の見出し + 1024 スロット × 5 語）に縮め、非同期で読み戻す（Unity `AsyncGPUReadback`、Godot `buffer_get_data_async`）。3 本まで並べ、空きが無いステップは待たずに飛ばす。メインスレッドで C ABI `libera_spawnable_host_set_gpu_field_source` に渡し、集められたかは `libera_spawnable_host_gpu_field_source_collected` で知る（Unreal と同じ受け渡し規則）。確認: Godot `gpu_field_readback_smoke.gd`、Unity `LiberaGpuFieldReadbackVerification`、Unreal `Libera.Runtime.GpuFieldReadback`。
   - 命令 52 / 53（完了）: Unity と Godot も Field2D スロットを受け付ける。契約（semantic / valueType / unit / backend / sampling / outOfBounds / time と provider の outputId）から Unreal の ReadFieldSlot と同じ符号（チャンネル | 範囲外 << 4 | Nearest << 8）を作り、命令と照らし合わせる。スロットには提供元の `FieldOutput` を貸し、毎フレーム FieldMappings の行（行 0 / 1 = 提供元の UV、行 2 / 3 = 提供元の軸と格子の幅 / 高さ）を計算して上げる。Fluid 3D の体積は Unreal だけ。確認: Godot `fluid_2d_field_consumers_smoke.gd`、Unity `LiberaFluid2DFieldConsumersVerification`、Unreal `Libera.GPU.Fluid2D.GeneratedFieldConsumers`。テスト用の `generated-fields` / `generated-mask` は提供元の平面を 100 単位にした（Unreal のテストと同じ）。
+- W7（2026-12-08、Unreal → Unity / Godot）:
+  - 書き込み（§4.6）: Publish Field の形・押し方・時間の形・物理・残る風、Collect Libera Fields の Combine。コア `LbWorldField.cpp` / `LbWorldFieldLinger.cpp`、CPU パッケージ v8、GPU の Field の記録は 24 語（Attractor）/ 20 語（外部形状）、見出しの 18 語目 = combine、19 語目 = strength、20 語目 = 残る風のブロック。
+  - グルー（§8 の W7a / W7b）と Scene Depth（W7c）を 3 エンジンで。詳しくは §8。
+  - テスト: ネイティブ `liberafx_world_field_write_tests`（形、押し方、時間、合成、外部形状、物理イベント、残る風）、`--world-fields`（`WorldFieldTests.Writes.cs`）、Unreal `Libera.Runtime.FieldGlue` / `SceneDepth`、Unity `LiberaFieldGlueVerification` / `LiberaSceneDepthVerification`、Godot `field_glue_smoke.gd` / `scene_depth_smoke.gd`。
+  - D3D11（Unity）の教訓: `[loop]` の中でベクトルの成分に動的な添字で書くと「can't unroll loops marked with loop attribute」になる。select の式で書く。
+  - 残り: プラズマボールと爆発のサンプル、残る風の Fluid 2D への書き込みと移流、Unity の URP での実カメラ深度の確認。
