@@ -9,15 +9,15 @@ is not the removed raw LFXB effect asset. The APIs below also describe the
 internal helper and `.lfxgpu` GPU bundle for specialized GPU-only workflows.
 
 Import a .lfxgpu JSON bundle created by LibraGpu.UnrealExport or the frontend
-gpu_export_bundle tool (programSequence/nodeId/canonicalJson/metadata/shaderSource/
+gpu_export_bundle tool (programSequence/nodeId/canonicalJson/metadata/
 registerKernels[{id,stage,base64}]/resourceAssetPaths). No packet re-lowering or
 external converter is required. Each texture binding must explicitly select
 builtin:white or resolve to UTexture2D at import; the resulting
 ULibraGpuEffectAsset holds hard UObject references for real texture assets and
 a serialized discriminator for the engine's runtime white texture. Missing
 bindings never silently fall back to white. Invalid replacement packets and unresolved
-texture references leave an existing asset's program unchanged. Core's generated
-USF is retained as source export, not executed.
+texture references leave an existing asset's program unchanged. There is no
+per-effect shader: the packets run on the shared LibraGpuInterpreter.usf.
 FlowMap2D resources use the same UTexture2D binding. SampleFlowMap decodes RG
 from [0,1] to [-1,1]; Float2 coordinates are UVs and Float3 coordinates use
 the resource's selected world-axis pair and bounds. Any Texture2D can be
@@ -146,7 +146,7 @@ Local binding validation on 2026-11-15 (isolated source/project copies only):
   explicit builtin/native GPU cases passed. The canonical starter at Size0.1
   produced 36 pixels at 200cm with sizeScale100, versus zero at legacy scale1.
   Alpha/additive framebuffer differences and actual Spawn/Update/Pause/Resume
-  passed. Exact frontend shaderSource/registerKernels/resourceAssetPaths and
+  passed. Exact frontend registerKernels/resourceAssetPaths and
   renderer bindings were accepted; rejected candidates retained working state.
   A saved native white/additive/scale100 package reloaded in a fresh process
   and passed hard/soft loading, GC and gameplay lifecycle checks.

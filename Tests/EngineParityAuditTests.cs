@@ -33,17 +33,10 @@ internal static class EngineParityAuditTests
     {
         var program = GpuSamples.CreateEmitter();
         var compiled = GpuCompiler.Compile(program);
-        var meta = compiled.GetExportMetadata(ShaderFormat.UnityCompute);
+        var meta = compiled.GetExportMetadata();
         Require(compiled.ParticleStride == 80, "GPU particle stride must match LbGpuParticleLayout::kGpuParticleStrideBytes (80).");
-        Require(compiled.UniformBufferBytes == 48, "GPU uniform buffer must match LbGpuParticleLayout::kGpuUniformBufferBytes (48).");
-        Require(meta.Uniforms.Count == 10, "GPU uniform ABI must contain all 10 base uniforms.");
-        string[] expectedNames = ["capacity", "count", "spawnStart", "spawnCount", "deltaTime", "time", "emitterSeed", "frameIndex", "emitterPosition", "padding"];
-        int[] expectedOffsets = [0, 4, 8, 12, 16, 20, 24, 28, 32, 44];
-        for (var i = 0; i < expectedNames.Length; i++)
-        {
-            Require(meta.Uniforms[i].Name == expectedNames[i] && meta.Uniforms[i].ByteOffset == expectedOffsets[i],
-                $"GPU uniform ABI mismatch at index {i}: {meta.Uniforms[i].Name}@{meta.Uniforms[i].ByteOffset}.");
-        }
+        Require(compiled.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 28) == 48),
+            "LGPK packets must declare the 48-byte uniform record (LbGpuParticleLayout::kGpuUniformBufferBytes).");
         Require(meta.Kernels.All(k => k.ThreadsX == 64), "GPU kernel ThreadsX must match kGpuKernelThreadsX (64).");
     }
 

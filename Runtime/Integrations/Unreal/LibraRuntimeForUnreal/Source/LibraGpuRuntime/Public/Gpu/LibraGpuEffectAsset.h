@@ -225,7 +225,6 @@ public:
     const TArray<FLibraGpuTopologyDraw>& GetTopologyDraws() const { return TopologyDraws; }
     const FLibraGpuFieldSource& GetFieldSource() const { return FieldSource; }
     const FString& GetContentHash() const { return ContentHash; }
-    const FString& GetSourceHash() const { return SourceHash; }
 
 #if WITH_EDITORONLY_DATA
     UPROPERTY(VisibleAnywhere, Instanced, Category = "Import Settings")
@@ -246,13 +245,7 @@ private:
     FString CanonicalJson;
 
     UPROPERTY()
-    FString OptimizedSourceExport;
-
-    UPROPERTY()
     FString ContentHash;
-
-    UPROPERTY()
-    FString SourceHash;
 
     UPROPERTY()
     TArray<FLibraGpuKernelPacket> Kernels;

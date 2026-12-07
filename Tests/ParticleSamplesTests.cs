@@ -93,7 +93,7 @@ internal static class ParticleSamplesTests
                             instruction.Opcode == GpuInstructionOpcode.SampleField && (instruction.Integer0 & 0x200u) != 0))
                         throw new InvalidOperationException("Fluid3DParticles must sample the Fluid 3D volume fields (op 52, flag 0x200).");
                     // Unreal binds the producer's Published buffer, not a FieldOutput texture.
-                    var generated = gpu.RootElement.GetProperty("programs")[0].GetProperty("unreal").GetProperty("generatedResources");
+                    var generated = gpu.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("generatedResources");
                     if (generated.EnumerateObject().Count() != 2 || generated.EnumerateObject().Any(binding =>
                             binding.Value.GetProperty("outputId").GetString() != "VolumeOutput" ||
                             binding.Value.GetProperty("producerNodeId").GetGuid() != producer.Id))

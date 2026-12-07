@@ -103,22 +103,6 @@ internal static partial class Program
                 Fluid2DCompiler.Uniforms(settings, settings.MaximumStep)[3] == 12.5f,
                 "Vorticity must persist and retain the grid.w lane in the expanded solver uniforms.");
         });
-        Run("field mapping buffer preserves the particle uniform ABI", () =>
-        {
-            var program = GpuSamples.CreateFluidVelocityParticles(Guid.NewGuid());
-            var compiled = GpuCompiler.Compile(program);
-            var slots = program.Resources.Count + program.Fields!.Count;
-            var metadata = compiled.GetExportMetadata(ShaderFormat.UnityCompute);
-            Check(metadata.UniformBufferBytes == 48 && metadata.GeneratedFieldMappings is { Elements: 256, Stride: 16 } mapping &&
-                mapping.Register == slots && compiled.EmitUnityCompute().Text.Contains("StructuredBuffer<float4> LibraGpuFieldMappings", StringComparison.Ordinal),
-                "Field slots must use an explicit instance-owned mapping buffer without overlapping particle constants.");
-            try
-            {
-                compiled.EmitUnityCompute(new ShaderBindings { TextureRegisterBase = 128 - slots });
-                throw new InvalidOperationException("Mapping buffer overflowed the shader resource register range.");
-            }
-            catch (ArgumentException) { }
-        });
         Run("cell force dependencies, masks and portable uniform layout", () =>
         {
             var position = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.CellPosition };

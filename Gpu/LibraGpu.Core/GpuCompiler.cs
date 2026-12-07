@@ -102,7 +102,7 @@ public static class GpuCompiler
         var lowered = GpuEmitterShapeLowering.Lower(snapshot);
         var loweredDiagnostics = Validate(lowered, limits);
         if (loweredDiagnostics.Count != 0) throw new GpuValidationException(loweredDiagnostics);
-        return ShaderEmitter.Compile(lowered, canonicalJson);
+        return new CompiledGpuProgram(lowered, canonicalJson);
     }
     public static CompiledGpuProgram Compile(string json, GpuLimits? limits = null) => Compile(Parse(json, limits), limits);
 

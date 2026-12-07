@@ -910,12 +910,13 @@ public partial class GpuWorkspaceView : UserControl
                 return;
             }
             var source = GpuParticleEditorService.Export(vm.State, format);
+            var extension = format == "packets" ? "packets.json" : format;
             var file = await top.StorageProvider.SaveFilePickerAsync(new()
             {
                 Title = "GPU source export (not runtime execution)",
-                SuggestedFileName = GpuParticleEditorService.SafeFileName(vm.State.Program.Id) + "." + format,
-                DefaultExtension = format,
-                FileTypeChoices = [new FilePickerFileType(format) { Patterns = ["*." + format] }]
+                SuggestedFileName = GpuParticleEditorService.SafeFileName(vm.State.Program.Id) + "." + extension,
+                DefaultExtension = extension,
+                FileTypeChoices = [new FilePickerFileType(format) { Patterns = ["*." + extension] }]
             });
             if (file is null) return;
             var destination = file.TryGetLocalPath() ?? throw new IOException("Atomic GPU export requires a local destination.");

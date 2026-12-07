@@ -840,14 +840,14 @@ public static class CpuParticleCompilationTests
                 "GPU particle proceduralMaterial must be included in proceduralResources.");
         }
         using var gpuPayload = JsonDocument.Parse(gpuPkg.RootGpuPrograms);
-        var rb = gpuPayload.RootElement.GetProperty("programs")[0].GetProperty("unreal").GetProperty("rendererBindings")[0];
-        Require(gpuPayload.RootElement.GetProperty("programs")[0].GetProperty("unreal").GetProperty("rendererBindingsVersion").GetInt32() == 5,
+        var rb = gpuPayload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0];
+        Require(gpuPayload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindingsVersion").GetInt32() == 5,
             "GPU particle materials use rendererBindingsVersion 5 (Render Graph sprites).");
         Require(rb.GetProperty("proceduralMaterial").GetGuid() == procMat.Id, "GPU particle must emit proceduralMaterial.");
         Require(!rb.TryGetProperty("materials", out _), "Procedural GPU material must exclude engine material slots.");
         var engineGpuGraph = new GraphSnapshot([engineMat, gpu], [new(engineMat.Id, gpu.Id, "proceduralMaterial", "value")]);
         using var engineGpuPayload = JsonDocument.Parse(SpawnableGroupPackage.Compile(engineGpuGraph).RootGpuPrograms);
-        var engineBinding = engineGpuPayload.RootElement.GetProperty("programs")[0].GetProperty("unreal").GetProperty("rendererBindings")[0];
+        var engineBinding = engineGpuPayload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0];
         Require(engineBinding.GetProperty("materials")[0].GetProperty("path").GetString() == "/Game/Materials/M_CpuMat" &&
             !engineBinding.TryGetProperty("proceduralMaterial", out _), "GPU EngineMaterial must be exclusive and connected through Material.");
     }

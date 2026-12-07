@@ -186,7 +186,7 @@ internal static class ParticleMaterialBindingTests
         var package = SpawnableGroupPackage.Compile(new([material, gpu], [new(material.Id, gpu.Id, "proceduralMaterial", "value")]));
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
         using var programs = JsonDocument.Parse(package.RootGpuPrograms);
-        var materialId = programs.RootElement.GetProperty("programs")[0].GetProperty("unreal").GetProperty("rendererBindings")[0].GetProperty("proceduralMaterial").GetGuid();
+        var materialId = programs.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].GetProperty("proceduralMaterial").GetGuid();
         Require(render.RootElement.GetProperty("proceduralResources").EnumerateArray().Any(r => r.GetProperty("nodeId").GetGuid() == materialId),
             "GPU deliveries must reference their specialized Material in the same render configuration.");
         if (Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_FIXTURES") is { } output)
@@ -210,8 +210,6 @@ internal static class ParticleMaterialBindingTests
             var gpuNode = gpu with { Parameters = [Param("burstCount", "float", 1d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(gpuState, GpuParticleEditorService.Json)),
                 new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(scalar.Id, "Custom", 0, "Z")], flow.Id))] };
             var compiled = GpuParticleEditorService.Compile(gpuState);
-            File.WriteAllText(Path.Combine(output, "GpuRendererLinked.compute"), compiled.EmitUnityCompute().Text);
-            File.WriteAllText(Path.Combine(output, "GpuRendererLinked.json"), compiled.ExportMetadataJson(LibraGpu.Core.ShaderFormat.UnityCompute));
             File.WriteAllText(Path.Combine(output, "GpuRendererLinked.node.txt"), gpuNode.Id.ToString("D"));
             var start = Node("OnStart");
             var sequence = Node("Sequence");
@@ -245,8 +243,6 @@ internal static class ParticleMaterialBindingTests
         var compiled = GpuParticleEditorService.Compile(state);
         Require(compiled.CustomFloatStride == (typed ? 83 : 80) && compiled.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 4) == 2),
             "GPU custom vectors need a deterministic variable sidecar and LGPK v2.");
-        Require(compiled.EmitUnityCompute().Text.Contains("RWStructuredBuffer<uint> LibraGpuCustomBuffer", StringComparison.Ordinal),
-            "GPU custom storage must retain integer bits without floating denormal conversion.");
         var fields = ParticleMaterialBindings.GpuSources(attributes);
         var recipe = ParticleMaterialTests.ManyParameterRecipe();
         if (typed)
@@ -286,8 +282,6 @@ internal static class ParticleMaterialBindingTests
         if (Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_FIXTURES") is { } output)
         {
             var name = typed ? "GpuTyped" : "GpuDynamic";
-            File.WriteAllText(Path.Combine(output, name + ".compute"), compiled.EmitUnityCompute().Text);
-            File.WriteAllText(Path.Combine(output, name + ".json"), compiled.ExportMetadataJson(LibraGpu.Core.ShaderFormat.UnityCompute));
             File.WriteAllText(Path.Combine(output, name + ".node.txt"), gpu.Id.ToString("D"));
             File.WriteAllBytes(Path.Combine(output, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(package));
         }

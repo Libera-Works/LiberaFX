@@ -70,7 +70,7 @@ internal static class EmissionGraphTests
                 using var render = JsonDocument.Parse(package.RootRenderConfiguration);
                 Require(render.RootElement.GetProperty("gpuBurstTriggers").GetArrayLength() == 1, "GPU must consume emission total differences.");
                 using var gpu = JsonDocument.Parse(package.RootGpuPrograms);
-                var metadata = gpu.RootElement.GetProperty("programs")[0].GetProperty("unreal").GetProperty("metadata");
+                var metadata = gpu.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("metadata");
                 Require(metadata.GetProperty("spawnRate").GetDouble() == 0, "GPU internal rate must not duplicate graph emission.");
             }
             VerifyEditing(graph, system.Id);

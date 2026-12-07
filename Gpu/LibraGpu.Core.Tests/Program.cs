@@ -62,32 +62,17 @@ internal static partial class Program
                 var reordered = p with { Kernels = p.Kernels.AsEnumerable().Reverse().Select(k => k with { Nodes = k.Nodes.AsEnumerable().Reverse().ToList() }).ToList() };
                 var other = GpuCompiler.Compile(reordered);
                 Check(c.ContentHash == other.ContentHash, "Canonical hash must ignore node/kernel list ordering");
-                Check(c.EmitUsf().Text == other.EmitUsf().Text, "Deterministic SSA");
-                Check(!c.EmitUsf().Text.Contains("#pragma"), "USF excludes Unity directives");
-                Check(c.EmitUnityCompute().Text.Contains("#pragma kernel LibraGpuKernel_0000"), "Unity kernels");
-                var traced = c.EmitUnityCompute().Text;
-                Check(traced.Contains("#pragma kernel LibraGpuKernel_0000_Trace LIBRA_GPU_TRANSACTION=1"),
-                    "Private trace entry is separately compiled, not enabled on a normal kernel");
-                Check(traced.Contains("LibraGpuTraceBirth(i, LibraGpuCapacity)") &&
-                    traced.Contains("LibraGpuTraceComplete(id.x, LibraGpuCapacity)") &&
-                    traced.Contains("InterlockedCompareExchange(LibraGpuExecutionTrace[i * 2u]"),
-                    "Actual spawn admission and all early-return paths require execution evidence");
-                Check(!c.EmitUsf().Text.Contains("LibraGpuExecutionTrace") &&
-                    !c.EmitHlslInclude().Text.Contains("LibraGpuExecutionTrace"),
-                    "Unity trace ABI must not leak into other generated shader bindings");
-                Check(c.EmitHlslInclude().Text.Contains("#ifndef"), "Self-contained include guard");
+                static string Packets(CompiledGpuProgram program) => string.Join(",", program.RegisterKernels
+                    .OrderBy(k => k.KernelId, StringComparer.Ordinal).Select(k => Convert.ToBase64String(k.SerializeLittleEndian())));
+                Check(Packets(c) == Packets(other), "Deterministic register packets");
                 Check(c.Kernels.All(k => k.ThreadsX == 64 && k.DispatchGroupsX == 64), "Dispatch metadata");
                 Check(c.ParticleBufferBytes == 4096UL * 80 && !c.RuntimeExecuted, "Export-only metadata");
                 var metadata = JsonNode.Parse(c.ExportMetadataJson())!;
                 Check(metadata["purpose"]!.GetValue<string>() == "SourceExport", "Metadata enum strings");
-                Check(metadata["particleBuffer"]!.GetValue<string>() == "ParticleBuffer", "Runtime binding metadata");
                 Check(metadata["flow"]![0]!["kernelId"]!.GetValue<string>() == "spawn", "Flow kernel references");
-                Check(metadata["sourceHash"]!.GetValue<string>() == c.EmitUnityCompute().ContentHash, "Source hash");
-                foreach (var map in c.EmitUsf().LineMappings)
-                    Check(c.EmitUsf().Text.Split('\n')[map.Line - 1].Contains("r"), "Mapped source line");
-                var before = c.EmitUsf().Text;
+                var before = c.ExportMetadataJson();
                 p.Kernels.Clear(); p.Flow.Clear(); p.Attributes.Clear();
-                Check(c.EmitUsf().Text == before, "Compiled object must snapshot frontend lists");
+                Check(c.ExportMetadataJson() == before, "Compiled object must snapshot frontend lists");
             });
             Run("GPU Spawn emitter shapes", VerifyEmitterShapes);
             Run("strict JSON", () =>
@@ -138,7 +123,6 @@ internal static partial class Program
                 var broadcast = One(C("scalar", GpuType.Float, 2), C("vec", GpuType.Float3, 1, 2, 3),
                     new() { Id = "result", Op = GpuOp.Add, Type = GpuType.Float3, Inputs = ["scalar", "vec"] });
                 Check(GpuCompiler.Validate(broadcast).Count == 0, "Float scalar broadcast allowed");
-                Check(GpuCompiler.Compile(broadcast).EmitUsf().Text.Contains("float3(r"), "Broadcast explicitly lowered");
             });
             Run("writes and spawn/update lifecycle", () =>
             {
@@ -147,16 +131,8 @@ internal static partial class Program
                 Reject(WithWrite(One(C("a", GpuType.Float, 1)), "Age", "missing"), "UndefinedNode");
                 var p = WithWrite(One(C("a", GpuType.Float, 1)), "Age", "a");
                 Reject(p with { Kernels = [p.Kernels[0] with { Writes = [new("w", "Age", "a"), new("w2", "Age", "a")] }] }, "DuplicateWrite");
-                var explicitAge = GpuCompiler.Compile(p).EmitUsf().Text;
-                Check(!explicitAge.Contains("p.positionAge.w +="), "Explicit Age write overrides default advance");
-                Check(GpuCompiler.Compile(One()).EmitUsf().Text.Contains("p.positionAge.w +="), "Default Age advances");
-                var spawn = GpuCompiler.Compile(GpuSamples.CreateEmitter()).EmitUsf().Text;
-                Check(spawn.Contains("if (ParticleBuffer[i].seedAlive.y != 0u) return;"), "Spawn must not overwrite live particles");
-                Check(spawn.Contains("p.velocityLifetime = float4(0.0f, 0.0f, 0.0f, 1.0f)"), "Spawn lifetime default");
-                Check(spawn.Contains("p.positionAge.w >= p.velocityLifetime.w"), "Safe death");
-                Check(spawn.Contains("GetDimensions(actualCapacity, actualStride)"), "Runtime buffer capacity bounds");
-                Check(!spawn.Contains("isfinite(") && spawn.Contains("asuint(a)"), "Finite guards survive fast-math shader compiler assumptions");
-                Check(spawn.Contains("LibraGpuIsFinite(LibraGpuDeltaTime)"), "Default age uses the portable finite guard");
+                // Default age and spawn semantics run in the shared interpreter (GpuParticle) and are checked on the GPU.
+                Check(GpuCompiler.Compile(p).RegisterKernels.Single().Instructions.Count > 0, "Explicit Age write lowers to a packet");
             });
             Run("resources flow limits and overflow", () =>
             {
@@ -184,14 +160,7 @@ internal static partial class Program
                 Reject(p, "Id");
                 p = One(C("userName; #include bad", GpuType.Float, 1));
                 var c = GpuCompiler.Compile(p);
-                Check(!c.EmitUsf().Text.Contains("userName"), "Never use user IDs as shader identifiers");
-                var custom = c.EmitUsf(new() { ParticleBuffer = "User_Particles", UniformBuffer = "User_Params", ParticleRegister = 3, UniformRegister = 2 });
-                Check(custom.Text.Contains("User_Particles : register(u3)"), "Custom safe binding");
-                foreach (var binding in new[] { new ShaderBindings { ParticleBuffer = "float" }, new() { ParticleBuffer = "evil;\n#include" }, new() { TextureRegisterBase = int.MaxValue }, new() { SamplerRegisterBase = 16 } })
-                {
-                    try { c.EmitUsf(binding); throw new InvalidOperationException("Bad binding accepted."); }
-                    catch (ArgumentException) { }
-                }
+                Check(!c.ExportMetadataJson().Contains("userName"), "User node IDs never reach the runtime metadata");
             });
             Run("DSL AST shares IR and preserves generated expression IDs", () =>
             {
@@ -216,7 +185,6 @@ internal static partial class Program
                 Check(kernel.Nodes.All(n => reconstructed.Nodes.Any(r => r.Id == n.Id)), "Generated grammar preserves original expression IDs");
                 var p = One() with { Kernels = [kernel] };
                 var c = GpuCompiler.Compile(p);
-                Check(c.EmitUsf().LineMappings.Any(m => m.Span is not null), "Shader mappings retain DSL spans");
             });
             Run("DSL rejects unsafe or unsupported constructs", () =>
             {
@@ -287,11 +255,6 @@ internal static partial class Program
                     new GpuNode { Id = "fc", Op = GpuOp.FCurve, Type = GpuType.Float, Inputs = ["age"], Curve = curve }),
                     "Rotation", "fc");
                 var compiled = GpuCompiler.Compile(p);
-                var usf = compiled.EmitUsf().Text;
-                var compute = compiled.EmitUnityCompute().Text;
-                Check(usf.Contains("LibraGpuCurveLut_"), "USF emits curve LUT");
-                Check(usf.Contains("LibraGpuEvalCurve_"), "USF emits curve evaluator");
-                Check(compute.Contains("LibraGpuEvalCurve_"), "Unity compute emits curve evaluator");
                 var rk = compiled.RegisterKernels[0];
                 Check(rk.RegisterCount >= 2, "RegisterCount includes lowered FCurve scratch registers");
                 Check(rk.Instructions.Any(i => i.Opcode == GpuInstructionOpcode.Lerp), "Bytecode lowers FCurve via Lerp/Select");
@@ -314,20 +277,15 @@ internal static partial class Program
                     ("math",GpuSamples.CreateMathProbe()),("flowmap",FlowMapProbe()) })
                 {
                     var c = GpuCompiler.Compile(p);
-                    File.WriteAllText(Path.Combine(args[1], name + ".hlsl"), c.EmitHlslInclude().Text);
-                    File.WriteAllText(Path.Combine(args[1], name + ".usf"), c.EmitUsf().Text);
-                    File.WriteAllText(Path.Combine(args[1], name + ".compute"), c.EmitUnityCompute().Text);
                     File.WriteAllText(Path.Combine(args[1], name + ".json"), c.CanonicalJson);
                     File.WriteAllText(Path.Combine(args[1], name + ".metadata.json"), c.ExportMetadataJson());
-                    File.WriteAllLines(Path.Combine(args[1], name + ".entries"), c.Kernels.Select(k => k.EntryPoint));
                     if (name is "math" or "noise" or "noiseguards")
                         foreach (var kernel in c.RegisterKernels)
                             File.WriteAllBytes(Path.Combine(args[1], $"{name}.{kernel.KernelId}.lgpk"), kernel.SerializeLittleEndian());
                 }
                 ExportReferenceCases(args[1]);
-                File.WriteAllText(Path.Combine(args[1], "LibraGpuSupport.hlsl"), GpuShaderSupport.EmitHlslInclude());
             }
-            Console.WriteLine($"{passed} focused GPU tests passed; shaders exported, not GPU-executed.");
+            Console.WriteLine($"{passed} focused GPU tests passed; packets exported, not GPU-executed.");
             return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }

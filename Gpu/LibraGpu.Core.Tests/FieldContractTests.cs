@@ -71,10 +71,6 @@ internal static partial class Program
             Check(samples.Length == 2 && samples[0].Aux == velocitySlot && samples[0].Type == GpuType.Float3 &&
                 samples[0].Integer0 == (0u | 1u << 4) && samples[1].Aux == velocitySlot + 1 && samples[1].Type == GpuType.Float &&
                 samples[1].Integer0 == (2u | 1u << 4), "Packets encode slot, channel and out-of-bounds policy.");
-            var usf = compiled.EmitUsf().Text;
-            Check(usf.Contains($"LibraGpuSampleField_{velocitySlot:D4}(float3 position)", StringComparison.Ordinal) &&
-                usf.Contains($"LibraGpuFieldMappings[{velocitySlot * 4 + 2}].xyz * sampled.r", StringComparison.Ordinal) &&
-                usf.Contains("if (!LibraGpuFieldInside_", StringComparison.Ordinal), "Shaders sample fields on the producer plane.");
             var json = GpuCompiler.Serialize(program);
             Check(GpuCompiler.Parse(json) is { Fields.Count: 2 }, "Programs with fields round-trip.");
         });

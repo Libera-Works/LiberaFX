@@ -14,7 +14,6 @@ public sealed record UnrealGpuBundle
     public string Purpose { get; init; } = "SourceExport";
     public bool RuntimeExecuted { get; init; }
     public required string CanonicalJson { get; init; }
-    public required string Usf { get; init; }
     public required GpuExportMetadata Metadata { get; init; }
     public required IReadOnlyList<UnrealGpuKernelPacket> Kernels { get; init; }
     public required IReadOnlyList<UnrealGpuTextureBinding> Textures { get; init; }
@@ -98,8 +97,7 @@ public static class UnrealGpuExporter
         return new()
         {
             CanonicalJson = compiled.CanonicalJson,
-            Usf = compiled.EmitUsf().Text,
-            Metadata = compiled.GetExportMetadata(ShaderFormat.Usf),
+            Metadata = compiled.GetExportMetadata(),
             Kernels = Array.AsReadOnly(kernels),
             Textures = textures.AsReadOnly(),
             RendererBindings = Array.AsReadOnly(renderers)

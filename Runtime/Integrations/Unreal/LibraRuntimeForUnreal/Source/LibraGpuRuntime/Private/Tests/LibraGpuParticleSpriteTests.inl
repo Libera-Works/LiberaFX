@@ -33,7 +33,7 @@ bool FLibraGpuParticleSpriteTest::RunTest(const FString &parameters)
             AddError(TEXT("Missing authored GPU fixture."));
             return false;
         }
-        const auto bundle = root->GetArrayField(TEXT("programs"))[0]->AsObject()->GetObjectField(TEXT("unreal"));
+        const auto bundle = root->GetArrayField(TEXT("programs"))[0]->AsObject()->GetObjectField(TEXT("delivery"));
         bundle->GetObjectField(TEXT("resourceAssetPaths"))
             ->SetStringField(TEXT("billboardTexture"), texture->GetPathName());
         FString source;

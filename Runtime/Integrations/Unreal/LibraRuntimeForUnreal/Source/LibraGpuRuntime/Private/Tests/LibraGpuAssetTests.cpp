@@ -44,12 +44,11 @@ FString Bundle(bool invalid)
     SetWord(packet, 152, 5);
     SetWord(packet, 156, MAX_uint32);
     return FString::Printf(TEXT("{\"version\":1,\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,")
-        TEXT("\"canonicalJson\":\"{\\\"version\\\":1}\",\"usf\":\"source only\",\"metadata\":{\"version\":1,")
-        TEXT("\"capacity\":4,\"particleStride\":80,\"uniformBufferBytes\":48,")
+        TEXT("\"canonicalJson\":\"{\\\"version\\\":1}\",\"metadata\":{\"version\":1,")
+        TEXT("\"capacity\":4,\"particleStride\":80,")
         TEXT("\"contentHash\":\"2430f1a2ad2982d0067885488a4c89e21ad1d7c83b115ba8f1b20acc88dfaea8\",")
-        TEXT("\"sourceHash\":\"cc8bac8c92ab27cddfc0cbf92f17d23b43f2cae747744de80f25fe546a24ff5e\",")
         TEXT("\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,")
-        TEXT("\"format\":\"Usf\",\"resources\":[],\"flow\":[{\"kind\":\"Spawn\",\"kernelId\":\"spawn\"}]},")
+        TEXT("\"resources\":[],\"flow\":[{\"kind\":\"Spawn\",\"kernelId\":\"spawn\"}]},")
         TEXT("\"kernels\":[{\"id\":\"spawn\",\"stage\":\"Spawn\",\"packet\":\"%s\"}],\"textures\":[]}"),
         *FBase64::Encode(packet));
 }
@@ -128,8 +127,7 @@ bool FLibraGpuBuiltinBindingTest::RunTest(const FString& parameters)
     TestEqual(TEXT("Additive selects a real blend mode"), asset->GetFlow().Last().BillboardBlend, ELibraGpuBillboardBlend::Additive);
     TestEqual(TEXT("Draw-size multiplier retained"), asset->GetFlow().Last().SizeScale, 100.f);
     auto deliveryJson = RendererBundle().LeftChop(1) + TEXT(",\"programSequence\":1,\"nodeId\":\"GPUStarter\"}");
-    deliveryJson = deliveryJson.Replace(TEXT("\"usf\":"), TEXT("\"shaderSource\":"))
-        .Replace(TEXT("\"kernels\":"), TEXT("\"registerKernels\":"))
+    deliveryJson = deliveryJson.Replace(TEXT("\"kernels\":"), TEXT("\"registerKernels\":"))
         .Replace(TEXT("\"packet\":"), TEXT("\"base64\":"))
         .Replace(TEXT("\"textures\":[{\"id\":\"billboardTexture\",\"objectPath\":\"builtin:white\"}]"),
             TEXT("\"resourceAssetPaths\":{\"billboardTexture\":\"builtin:white\"}"));

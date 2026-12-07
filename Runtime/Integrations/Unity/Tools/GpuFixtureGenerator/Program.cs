@@ -33,6 +33,14 @@ void Export(string name, GpuProgram program)
 
 void Write(string name, CompiledGpuProgram compiled)
 {
-    File.WriteAllText(Path.Combine(args[0], name + ".compute"), compiled.EmitUnityCompute().Text);
+    // The shared interpreter (Resources/LibraGpuParticle.compute) runs these packets; no per-effect shader.
     File.WriteAllText(Path.Combine(args[0], name + ".json"), compiled.ExportMetadataJson());
+    File.WriteAllText(Path.Combine(args[0], name + ".packets.json"), JsonSerializer.Serialize(new
+    {
+        kernels = compiled.RegisterKernels.Select(kernel => new
+        {
+            id = kernel.KernelId, stage = kernel.Stage.ToString(),
+            base64 = Convert.ToBase64String(kernel.SerializeLittleEndian())
+        })
+    }));
 }

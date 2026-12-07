@@ -18,7 +18,6 @@ var paths = new Dictionary<string, string> { ["billboardTexture"] = "/Game/FX/T_
 var bundle = UnrealGpuExporter.Compile(program, paths);
 var compiled = GpuCompiler.Compile(program);
 Check(bundle.Metadata.ContentHash == compiled.ContentHash, "IR hash");
-Check(bundle.Metadata.SourceHash == compiled.EmitUsf().ContentHash, "USF hash");
 Check(bundle.Kernels.Count == compiled.Kernels.Count, "kernel count");
 for (var i = 0; i < bundle.Kernels.Count; i++)
     Check(bundle.Kernels[i].Packet.SequenceEqual(compiled.RegisterKernels[i].SerializeLittleEndian()), "packet");

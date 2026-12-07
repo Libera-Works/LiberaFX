@@ -156,7 +156,7 @@ public interface IShaderBackend
 
 - `SDK/compatibility.json` に `shaderAbi` を足す。上げるのは、エンジンとのつなぎ（リソースの並び、定数の配置、入口の名前）が変わったときだけ。
 - **固定のシェーダー**（スプライト、リボン、プロシージャル、インタープリターなど）: インストーラーとプラグインのビルドで生成し、プラグインに入れる。インストーラーは Core と一緒にこれも入れるので、エディターとプラグインの版は自然にそろう。
-- **エフェクトごとに生成するシェーダー**（`ShaderEmitter` の出力など）: プラグインではなくパッケージに入れ、生成に使った ABI を記録する。プラグインは、対応している範囲の ABI だけを受け入れる。合わなければ「LibraFX x.y で作り直してください」と出して止まる。
+- **エフェクトごとに生成するシェーダー**: 無い。GPU パーティクルは 3 エンジンとも共通のインタープリター（固定のシェーダー）でレジスターのパケットを実行するので、パッケージにはパケットとメタデータだけが入る。
 - つまり、版の完全一致が必要になるのはシェーダー ABI が変わったときだけ。
 
 ## 6. 検証
@@ -178,7 +178,7 @@ public interface IShaderBackend
 - [x] **S2 描画パス:** 頂点 / ピクセルの入口（W3 のリボンの描画で使う）。今ある GPU リボンの描画パスは、エンジンごとに名前や上限が違うので S3 で移す。
 - [ ] **W3:** world-layers.md の W3 を、この SDK の上で行う。
 - [ ] **S3 移行:** Field 以外のシェーダーを SDK に移す。
-  - 対象: GPU リボン、トポロジー、ビルボード / スプライト、レシート、インタープリター、`LibraGpuSupport`、`ShaderEmitter`。
+  - 対象: GPU リボン、トポロジー、ビルボード / スプライト、レシート、インタープリター、`LibraGpuSupport`、`ShaderEmitter`（削除済み）。
   - パッケージに ABI を記録する。
 - [ ] **S4 外部バックエンド:** プラグインの読み込みとサンプル。
 
@@ -210,3 +210,5 @@ public interface IShaderBackend
   - 確認: DXC、Godot のコンパイル（22 ソース）、Unreal の `Libra.GPU.*`（18 件。数学 / ノイズの正解値、FlowMap、InactiveRecording、Billboard を含む）、`Libra.Runtime.WorldField` / `GpuFieldReadback` / `AkiraField` / `GpuTopology` / `TopologyRibbon`。Unity のつなぎ（共通インタープリターへの切り替え）はこのあと。
   - Godot のつなぎ: 手書きの `LgpkCompute.glsl.inc` を削除し、生成された `LibraGpuParticle.h` / `LibraGpuRenderGraph.h` を使う。シミュレーションは 128 バイトの push constant（Godot の RD は compute list を開いている間に buffer_update できないため）、Render Graph は別の compute list と 144 バイトの uniform buffer。フローマップはスロットごとの RGBA32F テクスチャ（候補の凍結はテクスチャのコピー）。Godot 独自のフローの符号化 1 / 2 と生成平面の座標は削除。renderer bindings v5（`RenderSprite`、`builtin:sprite`、`renderGraph`）だけを受け付け、Billboard は Render Graph の出力（位置、右、上、大きさ、色）を `render_state` テクスチャから読む（publish のパスが出力の行をテクスチャに写す）。ビューの行は今のビューポートのカメラを `renderViewFromHost` でエフェクトの空間に直したもの。
   - 確認: Godot の `RunGpuCanonical.ps1`（数学 / ノイズ 393 比較、失敗 0）、`gpu_scope_smoke`（Mobile / Forward+）、`fluid_2d_field_consumers_smoke`（Field の命令は「Fields」のメッセージで拒否）、`fluid_2d_draw_consumers_smoke` / `fluid_2d_vorticity_smoke`。`gpu_scope_smoke` は Godot 4.7.2 に合わせて直した（`Texture2DRD` は空の RID を入れても値が残るので、テクスチャが解放されたかで確かめる。0.2 m のスプライトに合わせたカメラ。選んだシーンの版の確認を 4.7.x に）。`fluid_2d_generated_smoke` は流体の dye が描かれない既知の問題（`fluid_2d_gpu_smoke` と同じ）で失敗する。
+  - エフェクトごとのシェーダー生成の削除: `LibraGpu.Core` の `ShaderEmitter`、`GpuShaderSupport`、`Shaders/LibraGpuSupport.hlsl`、`ShaderFormat` / `ShaderBindings` を削除。`CompiledGpuProgram` はパケットとメタデータだけを持ち、メタデータから `sourceHash`、`format`、`uniformBufferBytes`、`particleBuffer` / `uniformBuffer`、`uniforms`、`generatedFieldMappings`、カーネルの `entryPoint`、リソースの `shaderName` を外した。配信（`GpuProgramDelivery`）から `shaderSource` を、パッケージの GPU プログラムから `unityMetadataJson` / `unityShaderSource` を外し、エンジン共通の配信のキーを `"unreal"` から `"delivery"` に改名（`{"nodeId":"...","delivery":{...}}`）。エディターと MCP の書き出し形式は `json` / `packets` / `resources`。`LibraGpu.UnrealExport` のバンドルから `usf` を外した。`ValidateShaders.ps1`（エフェクトごとのシェーダーの DXC 検査）は削除。
+  - 確認: `LibraGpu.Core.Tests`（44 件）、.NET の全テスト（既知の 3 件以外は通る: GroupBoundary、PreviewProtocol、Timeline。いずれも今回の変更の前から）と `--gpu-editor` / `--fluid-2d` / `--topology` / `--world-fields` / `--engine-parity` など、Unreal の `Libra.GPU.*` 18 件と `Libra.Runtime.Spawnable` / `Gpu` / `GpuTopology` / `GpuFieldReadback` / `WorldField` / `TopologyRibbon` / `AkiraField`（`Spawnable.GpuFixture` と `RootGpuFixture` は、テストの進め方と兄弟ファイルの古さで以前から失敗）、ネイティブの `liberafx_spawnable_package_tests`、Godot の `gpu_scope_smoke` と `RunGpuCanonical.ps1`（393 比較、失敗 0）。

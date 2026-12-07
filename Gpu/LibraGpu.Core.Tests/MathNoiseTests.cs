@@ -13,7 +13,7 @@ internal static partial class Program
                 Type = LibraGpu.Core.GpuType.Float3, Attribute = "Position", Inputs = ["id"] };
             var program = WithWrite(One(C("id", LibraGpu.Core.GpuType.Float, 0), read), "Velocity", "read");
             var compiled = LibraGpu.Core.GpuCompiler.Compile(program);
-            Check(compiled.EmitHlslInclude(new()).Text.Contains("LibraGpuReadById_Position("), "Read By ID reaches shader generation.");
+            Check(compiled.RegisterKernels.Single().Instructions.Count > 0, "Read By ID lowers to a register packet.");
             Reject(WithWrite(One(C("id", LibraGpu.Core.GpuType.Float, 0), read with { Attribute = "Missing" }), "Velocity", "read"), "TypeMismatch");
             Reject(One(C("id", LibraGpu.Core.GpuType.Float, 0), read with { Op = LibraGpu.Core.GpuOp.ReadParticleFound, Type = LibraGpu.Core.GpuType.Bool }), "Payload");
         });
@@ -94,7 +94,6 @@ internal static partial class Program
                 "@Position=curlnoise(@Position,0u,4i,1.1);","@Age=fbm(@Position,0u,4,0.5);","@Age=gradientnoise3d(@Position,0);"})
                 DslReject(source);
             JsonReject(c.CanonicalJson.Replace("\"Fbm\"", "\"UnknownFutureNoise\""), "InvalidJson");
-            Check(c.EmitUsf().LineMappings.Any(m => m.Span is not null), "Noise source mappings");
             Check(LibraGpu.Core.GpuCompiler.Validate(LibraGpu.Core.GpuSamples.CreateNoiseGuardProbe()).Count == 0, "Computed invalid params are bounded runtime zeros");
         });
         Run("flow map resource semantics and backend lowering", () =>
@@ -158,14 +157,6 @@ internal static partial class Program
             Check(instruction.Type == LibraGpu.Core.GpuType.Float3 && instruction.Aux == 0 &&
                 instruction.D == 1 && instruction.FloatImmediate == new Vector4(-10, -20, 40, 40),
                 "World sampling packs the typed resource index, axis pair and bounds");
-            var source = compiled.EmitUsf().Text;
-            Check(source.Contains("SampleFlowMapWorld_0000") && source.Contains("position.y, position.x") &&
-                source.Contains("rg * 2.0f - 1.0f") && source.Contains("LibraGpuTurbulence"),
-                "Generated shader projects world coordinates and preserves existing turbulence support");
-            var unitySource = compiled.EmitUnityCompute().Text;
-            Check(unitySource.Contains("SampleLevel(LibraGpu_linear_clamp_sampler,") &&
-                !unitySource.Contains("samplerLibraGpuTexture_"),
-                "Unity FlowMap sampling uses a dedicated linear-clamp sampler instead of borrowing the texture sampler");
             using var metadataDocument = JsonDocument.Parse(compiled.ExportMetadataJson());
             var metadata = metadataDocument.RootElement;
             Check(metadata.GetProperty("resources")[0].GetProperty("kind").GetString() == "FlowMap2D" &&
@@ -174,7 +165,7 @@ internal static partial class Program
                 "Backend metadata carries the resource meaning and per-kernel binding");
             using var textureMetadataDocument = JsonDocument.Parse(
                 LibraGpu.Core.GpuCompiler.Compile(LibraGpu.Core.GpuSamples.CreateEmitter())
-                    .ExportMetadataJson(LibraGpu.Core.ShaderFormat.Usf));
+                    .ExportMetadataJson());
             Check(!textureMetadataDocument.RootElement.GetProperty("resources")[0].TryGetProperty("flowMap", out _),
                 "Ordinary Texture2D metadata omits optional FlowMap settings for Unreal import");
             var emitted = LibraGpu.Core.GpuDsl.Emit(kernel, resources: resources);

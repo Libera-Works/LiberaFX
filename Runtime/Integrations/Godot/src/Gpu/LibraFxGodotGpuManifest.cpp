@@ -785,8 +785,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     const auto metadataVersion = number(metadata, "version");
     if ((metadataVersion != 1 && metadataVersion != 2 && metadataVersion != 3 && metadataVersion != 4 && metadataVersion != 5) ||
         text(metadata, "purpose") != "SourceExport" || runtimeExecuted.get_type() != Variant::BOOL ||
-        static_cast<bool>(runtimeExecuted) || text(metadata, "format") != "Usf" ||
-        number(metadata, "particleStride") != particleStride || number(metadata, "uniformBufferBytes") != 48 ||
+        static_cast<bool>(runtimeExecuted) || number(metadata, "particleStride") != particleStride ||
         number(delivery, "rendererBindingsVersion") != 5)
     {
         return fail(error, "Unsupported packaged LGPK metadata or renderer ABI", Result::UnsupportedBinary);
@@ -801,11 +800,8 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         if (!std::isfinite(emitter.spawnRate) || emitter.spawnRate < 0 || emitter.spawnRate > 1000000)
             return fail(error, "Invalid authored spawn rate");
     }
-    const auto source = text(delivery, "shaderSource");
-    if (canonical.is_empty() || source.is_empty() ||
-        canonical.sha256_text() != text(metadata, "contentHash") ||
-        source.sha256_text() != text(metadata, "sourceHash")) {
-        return fail(error, "Packaged LGPK canonical or source hash mismatch");
+    if (canonical.is_empty() || canonical.sha256_text() != text(metadata, "contentHash")) {
+        return fail(error, "Packaged LGPK canonical hash mismatch");
     }
     const auto capacity = number(metadata, "capacity");
     if (!std::isfinite(capacity) || capacity < 1 || capacity != std::floor(capacity)) {
@@ -1234,7 +1230,7 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
         auto id = std::array<std::uint8_t, 16>{};
         auto deliveryId = std::array<std::uint8_t, 16>{};
         if (!object(programs[i], program) || !nodeId(text(program, "nodeId"), id) ||
-            !object(program.get("unreal", godot::Variant{}), delivery) ||
+            !object(program.get("delivery", godot::Variant{}), delivery) ||
             !nodeId(text(delivery, "nodeId"), deliveryId) || deliveryId != id) {
             return fail(error, "Invalid packaged GPU emitter identity");
         }

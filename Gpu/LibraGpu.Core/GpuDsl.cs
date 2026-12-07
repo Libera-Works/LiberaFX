@@ -501,7 +501,7 @@ public static class GpuDsl
                 GpuOp.Mul => $"{args[0]} * {args[1]}",
                 GpuOp.Div => $"{args[0]} / {args[1]}",
                 GpuOp.Component => $"{args[0]}.{"xyzw"[n.ComponentIndex!.Value]}",
-                _ => $"{(n.Op == GpuOp.Compose ? ShaderEmitter.HlslType(n.Type) : GpuOperationRegistry.Operations[n.Op].DslName)}({string.Join(", ", args)})"
+                _ => $"{(n.Op == GpuOp.Compose ? DslTypeName(n.Type) : GpuOperationRegistry.Operations[n.Op].DslName)}({string.Join(", ", args)})"
             };
             text.Append("let ").Append(names[n.Id]).Append(" = ");
             nodeMap.Add(new(text.Length, expression.Length), n.Id);
@@ -524,8 +524,13 @@ public static class GpuDsl
             GpuType.UInt => value.ToString("0", CultureInfo.InvariantCulture) + "u",
             _ => ((float)value).ToString("R", CultureInfo.InvariantCulture)
         };
-        return n.Value.Count == 1 ? Literal(n.Value[0]) : $"{ShaderEmitter.HlslType(n.Type)}({string.Join(", ", n.Value.Select(Literal))})";
+        return n.Value.Count == 1 ? Literal(n.Value[0]) : $"{DslTypeName(n.Type)}({string.Join(", ", n.Value.Select(Literal))})";
     }
     private static string EscapeString(string value) => value.Replace("\\", "\\\\", StringComparison.Ordinal)
         .Replace("\"", "\\\"", StringComparison.Ordinal);
+    private static string DslTypeName(GpuType t) => t switch
+    {
+        GpuType.Float => "float", GpuType.Int => "int", GpuType.UInt => "uint", GpuType.Bool => "bool",
+        GpuType.Float2 => "float2", GpuType.Float3 => "float3", GpuType.Float4 => "float4", _ => throw new InvalidOperationException()
+    };
 }

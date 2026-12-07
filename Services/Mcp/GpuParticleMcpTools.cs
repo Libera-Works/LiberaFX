@@ -142,8 +142,8 @@ public sealed class GpuParticleMcpTools
     [McpServerTool(Name = "gpu_compile"), Description("Validate/compile one GPU Particle for SourceExport only. Returns node-specific errors, hashes and export metadata; source included only if requested. Does not execute GPU or send unknown engine commands.")]
     public static async Task<string> Compile(ActiveGraphProvider activeGraph,
         [Description("GUID of a GPU container node in the active graph.")] string nodeId,
-        [Description("Shader format: usf, hlsl, or compute.")] string format = "usf",
-        [Description("Include generated shader text in addition to metadata.")] bool includeSource = false) =>
+        [Description("Export format: json (IR) or packets (register packets for the shared interpreter).")] string format = "packets",
+        [Description("Include the exported source in addition to metadata.")] bool includeSource = false) =>
         await OnUi(() =>
         {
             var node = activeGraph.Graph.GetNode(Guid.Parse(nodeId));
@@ -151,11 +151,7 @@ public sealed class GpuParticleMcpTools
             var state = GpuParticleEditorService.ReadState(node);
             var errors = GpuParticleEditorService.Diagnostics(state);
             if (errors.Count != 0) return Json(new { nodeId, success = false, diagnostics = errors, runtimeExecuted = false });
-            var shaderFormat = format switch
-            {
-                "usf" => ShaderFormat.Usf, "hlsl" => ShaderFormat.HlslInclude, "compute" => ShaderFormat.UnityCompute,
-                _ => throw new ArgumentException("Shader format must be usf, hlsl or compute.")
-            };
+            if (format is not ("json" or "packets")) throw new ArgumentException("Format must be json or packets.");
             if (state.Fluid3D is not null)
             {
                 // The kernels are the fixed shader SDK modules fluid-3d / fluid-3d-volume; the settings drive them.
@@ -179,7 +175,7 @@ public sealed class GpuParticleMcpTools
             return Json(new
             {
                 nodeId, success = true, purpose = "SourceExport", runtimeExecuted = false,
-                compiled.ContentHash, compiled.Capacity, metadata = compiled.GetExportMetadata(shaderFormat),
+                compiled.ContentHash, compiled.Capacity, metadata = compiled.GetExportMetadata(),
                 source = includeSource ? GpuParticleEditorService.Export(state, format) : null
             });
         });
@@ -187,7 +183,7 @@ public sealed class GpuParticleMcpTools
     [McpServerTool(Name = "gpu_export_source"), Description("Return explicitly requested IR/shader source and matching metadata for caller-chosen export. Does not write unsolicited files, execute GPU, or publish anything.")]
     public static async Task<string> Export(ActiveGraphProvider activeGraph,
         [Description("GUID of a GPU container node in the active graph.")] string nodeId,
-        [Description("Output format: json for IR; usf, hlsl or compute for shader source; resources for the resource-plan source contract.")] string format = "json") =>
+        [Description("Output format: json for IR; packets for the register packets the shared interpreter runs; resources for the resource-plan source contract.")] string format = "json") =>
         await OnUi(() =>
         {
             var node = activeGraph.Graph.GetNode(Guid.Parse(nodeId));
@@ -195,12 +191,12 @@ public sealed class GpuParticleMcpTools
             var state = GpuParticleEditorService.ReadState(node);
             var source = GpuParticleEditorService.Export(state, format);
             return Json(new { nodeId, format, source,
-                suggestedFileName = GpuParticleEditorService.SafeFileName(state.Program.Id) + "." + format,
+                suggestedFileName = GpuParticleEditorService.SafeFileName(state.Program.Id) + "." + (format == "packets" ? "packets.json" : format),
                 metadata = format == "json" ? null : GpuParticleEditorService.ExportMetadata(state, format),
                 purpose = "SourceExport", runtimeExecuted = false });
         });
 
-    [McpServerTool(Name = "gpu_export_bundle"), Description("Request one particle source-delivery bundle, or a version2 executable fluid scope for a Fluid2D container. Particle mode includes canonical IR/USF/metadata/LGPK; fluid mode includes validated settings and renderer. Does not execute GPU.")]
+    [McpServerTool(Name = "gpu_export_bundle"), Description("Request one particle source-delivery bundle, or a version2 executable fluid scope for a Fluid2D container. Particle mode includes canonical IR/metadata/LGPK; fluid mode includes validated settings and renderer. Does not execute GPU.")]
     public static async Task<string> ExportBundle(ActiveGraphProvider activeGraph,
         [Description("GUID of a GPU container node in the active graph.")] string nodeId,
         [Description("Caller-provided sequence number for delivery metadata.")] long programSequence = 0) =>

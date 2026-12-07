@@ -98,7 +98,7 @@ namespace LiberaFx.Unity
             {
                 var program = Object(item, "particle program");
                 ValidateId(program, ids);
-                if (program.TryGetValue("unreal", out var deliveryValue))
+                if (program.TryGetValue("delivery", out var deliveryValue))
                 {
                     var delivery = Object(deliveryValue, "particle delivery");
                     if (delivery.TryGetValue("generatedResources", out var generatedValue))

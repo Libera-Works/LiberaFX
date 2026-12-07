@@ -307,7 +307,7 @@ bool LibraValidateFluidScope(const std::vector<std::uint8_t>& snapshotBytes,
         const auto program = value->AsObject();
         const TSharedPtr<FJsonObject>* delivery = nullptr;
         const TSharedPtr<FJsonObject>* generated = nullptr;
-        if (!program || !program->TryGetObjectField(TEXT("unreal"), delivery))
+        if (!program || !program->TryGetObjectField(TEXT("delivery"), delivery))
             return reject(TEXT("GPU particle delivery is missing"));
         if (!(*delivery)->HasField(TEXT("generatedResources")))
             continue;
@@ -574,7 +574,7 @@ bool ReadLibraPackageResourceGpuKeys(const std::vector<std::uint8_t>& bytes,
         auto program = value && value->Type == EJson::Object ? value->AsObject() : nullptr;
         const TSharedPtr<FJsonObject>* delivery = nullptr;
         const TSharedPtr<FJsonObject>* paths = nullptr;
-        if (!program || !program->TryGetObjectField(TEXT("unreal"), delivery) ||
+        if (!program || !program->TryGetObjectField(TEXT("delivery"), delivery) ||
             !(*delivery)->TryGetObjectField(TEXT("resourceAssetPaths"), paths))
             return false;
         for (const auto& entry : (*paths)->Values)

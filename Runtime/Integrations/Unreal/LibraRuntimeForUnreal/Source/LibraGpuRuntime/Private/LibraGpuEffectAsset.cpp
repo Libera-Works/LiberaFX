@@ -543,9 +543,9 @@ bool ULibraGpuEffectAsset::ValidateProgram(FString& error) const
         error = TEXT("Invalid GPU program limits.");
         return false;
     }
-    if (ContentHash != LibraGpuSha256(CanonicalJson) || SourceHash != LibraGpuSha256(OptimizedSourceExport))
+    if (ContentHash != LibraGpuSha256(CanonicalJson))
     {
-        error = TEXT("GPU program source or IR hash mismatch.");
+        error = TEXT("GPU program IR hash mismatch.");
         return false;
     }
     TArray<uint8> resourceKinds;
@@ -817,7 +817,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json, FString& er
     }
     double version = 0;
     bool executed = true;
-    FString purpose, canonical, source;
+    FString purpose, canonical;
     const TSharedPtr<FJsonObject>* metadata = nullptr;
     const TArray<TSharedPtr<FJsonValue>> *kernelJson = nullptr, *textureJson = nullptr, *flowJson = nullptr, *resourcesJson = nullptr;
     auto delivery = root->HasField(TEXT("programSequence"));
@@ -826,7 +826,6 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json, FString& er
         !root->TryGetStringField(TEXT("purpose"), purpose) || purpose != TEXT("SourceExport") ||
         !root->TryGetBoolField(TEXT("runtimeExecuted"), executed) || executed)) ||
         !root->TryGetStringField(TEXT("canonicalJson"), canonical) || canonical.IsEmpty() ||
-        !root->TryGetStringField(delivery ? TEXT("shaderSource") : TEXT("usf"), source) || source.IsEmpty() ||
         !root->TryGetObjectField(TEXT("metadata"), metadata) ||
         !root->TryGetArrayField(delivery ? TEXT("registerKernels") : TEXT("kernels"), kernelJson) ||
         (!delivery && !root->TryGetArrayField(TEXT("textures"), textureJson)))
@@ -837,10 +836,8 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json, FString& er
     static const TCHAR* const metadataFields[]={
         TEXT("customFloatStride"),TEXT("hasSpawnRate"),TEXT("dynamicSpawnRate"),TEXT("customAttributes"),
         TEXT("emitterMatrix"),TEXT("emitterDeltaMatrix"),TEXT("spawnRate"),TEXT("version"),TEXT("purpose"),
-        TEXT("runtimeExecuted"),TEXT("programId"),TEXT("contentHash"),TEXT("sourceHash"),TEXT("format"),
-        TEXT("capacity"),TEXT("particleStride"),TEXT("uniformBufferBytes"),TEXT("particleBuffer"),
-        TEXT("uniformBuffer"),TEXT("kernels"),TEXT("flow"),TEXT("resources"),TEXT("uniforms"),
-        TEXT("generatedFieldMappings")};
+        TEXT("runtimeExecuted"),TEXT("programId"),TEXT("contentHash"),
+        TEXT("capacity"),TEXT("particleStride"),TEXT("kernels"),TEXT("flow"),TEXT("resources")};
     if (!KnownGpuFields(*metadata,metadataFields,TEXT("metadata"),error))
     {
         return false;
@@ -912,20 +909,17 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json, FString& er
         }
         textureJson = &deliveryTextures;
     }
-    double capacityNumber = 0, stride = 0, uniformSize = 0;
-    FString hash, sourceHash, format, metadataPurpose;
+    double capacityNumber = 0, stride = 0;
+    FString hash, metadataPurpose;
     bool metadataExecuted = true;
     if (!(*metadata)->TryGetNumberField(TEXT("version"), version) ||
         (version != 1 && version != 2 && version != 3 && version != 4 && version != 5) ||
         !(*metadata)->TryGetNumberField(TEXT("capacity"), capacityNumber) ||
         capacityNumber < 1 || capacityNumber > double(MAX_int32) || FMath::FloorToDouble(capacityNumber) != capacityNumber ||
         !(*metadata)->TryGetNumberField(TEXT("particleStride"), stride) || stride != 80 ||
-        !(*metadata)->TryGetNumberField(TEXT("uniformBufferBytes"), uniformSize) || uniformSize != 48 ||
         !(*metadata)->TryGetStringField(TEXT("contentHash"), hash) || hash.Len() != 64 ||
-        !(*metadata)->TryGetStringField(TEXT("sourceHash"), sourceHash) || sourceHash.Len() != 64 ||
         !(*metadata)->TryGetStringField(TEXT("purpose"), metadataPurpose) || metadataPurpose != TEXT("SourceExport") ||
         !(*metadata)->TryGetBoolField(TEXT("runtimeExecuted"), metadataExecuted) || metadataExecuted ||
-        !(*metadata)->TryGetStringField(TEXT("format"), format) || format != TEXT("Usf") ||
         !(*metadata)->TryGetArrayField(TEXT("flow"), flowJson) ||
         !(*metadata)->TryGetArrayField(TEXT("resources"), resourcesJson) ||
         kernelJson->Num() > 64 || textureJson->Num() > 64 || flowJson->Num() > 128 ||
@@ -964,9 +958,9 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json, FString& er
             resourcesJson->Num(), textureJson->Num());
         return false;
     }
-    if (hash != LibraGpuSha256(canonical) || sourceHash != LibraGpuSha256(source))
+    if (hash != LibraGpuSha256(canonical))
     {
-        error = TEXT("GPU bundle IR or shader source hash mismatch.");
+        error = TEXT("GPU bundle IR hash mismatch.");
         return false;
     }
     auto newSpawnRate = -1.0;
@@ -1316,9 +1310,7 @@ bool ULibraGpuEffectAsset::ImportBundleInternal(const FString& json, FString& er
     AuthoredSpawnRate = static_cast<float>(newSpawnRate);
     bDynamicSpawnRate = dynamicSpawnRate;
     CanonicalJson = MoveTemp(canonical);
-    OptimizedSourceExport = MoveTemp(source);
     ContentHash = MoveTemp(hash);
-    SourceHash = MoveTemp(sourceHash);
     Kernels = MoveTemp(newKernels);
     Textures = MoveTemp(newTextures);
     Flow = MoveTemp(newFlow);

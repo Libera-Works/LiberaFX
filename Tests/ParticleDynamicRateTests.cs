@@ -62,13 +62,10 @@ internal static class ParticleDynamicRateTests
             binding.GetProperty("sourceComponent").GetInt32() == 0, "GPU rate binding is incorrect.");
         using var payload = JsonDocument.Parse(programs);
         var program = payload.RootElement.GetProperty("programs").EnumerateArray().Single();
-        var metadata = program.GetProperty("unreal").GetProperty("metadata");
+        var metadata = program.GetProperty("delivery").GetProperty("metadata");
         Require(metadata.GetProperty("version").GetInt32() == 5 &&
             metadata.GetProperty("dynamicSpawnRate").GetBoolean() &&
             metadata.TryGetProperty("customFloatStride", out _), "GPU v5 metadata is incomplete.");
-        using var unity = JsonDocument.Parse(program.GetProperty("unityMetadataJson").GetString()!);
-        Require(unity.RootElement.GetProperty("version").GetInt32() == 5 &&
-            unity.RootElement.GetProperty("dynamicSpawnRate").GetBoolean(), "Unity rate metadata is incomplete.");
         var baseline = SpawnableGroupPackage.Compile(graph);
         var draft = baseline with { RootRenderConfiguration = render, RootGpuPrograms = programs, DynamicEmissionKeepAlive = true };
         var restored = SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(draft));

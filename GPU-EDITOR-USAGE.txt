@@ -48,8 +48,8 @@ Authoring state is bounded to 8 MiB; Core program/DSL limits also apply.
 Invalid semantic graphs can be saved, but compilation/export is blocked.
 
 Save IR / Export opens a user destination picker and atomically writes UTF-8
-without BOM. json is validated canonical IR. usf/hlsl/compute includes matching
-.metadata.json beside the source. This is SourceExport, RuntimeExecuted=false.
+without BOM. json is validated canonical IR; packets are the LGPK register
+packets the shared engine interpreter runs; resources is the resource plan. This is SourceExport, RuntimeExecuted=false.
 These APIs alone do NOT execute GPU particles or prove engine/cooked gameplay.
 Quaternion, RenderStartTexture/ComputePass and texture simulation are unsupported.
 Existing declared texture resources have minimal engine-path binding fields;
@@ -60,11 +60,11 @@ Parent/backend integration APIs (LiberaFx.Services):
   GpuParticleEditorService.ReadState(node), Compile(state), Export(state,format)
   GpuProgramDeliveryService.Containers(GraphSnapshot)
   GpuProgramDeliveryService.Validate(GraphSnapshot) -> container+Core diagnostics
-  GpuProgramDeliveryService.Create(graph,programSequence,ShaderFormat.Usf)
-    -> deliveries {programSequence,nodeId,canonicalJson,metadata,shaderSource,
+  GpuProgramDeliveryService.Create(graph,programSequence)
+    -> deliveries {programSequence,nodeId,canonicalJson,metadata,
                    registerKernels:[{id,stage,base64}],resourceAssetPaths}
-Metadata is Core GpuExportMetadata, including canonical contentHash, sourceHash,
-flow/kernel entrypoints and 80-byte particle/48-byte uniform ABI. LGPK packets
+Metadata is Core GpuExportMetadata, including canonical contentHash, flow/kernel
+dispatch sizes and the 80-byte particle ABI. LGPK packets
 come unmodified from Core SerializeLittleEndian. This delivery is still a
 SourceExport DTO; engine adapters must explicitly implement/verify execution.
 GraphWorkspaceViewModel.GpuProgramChanged(sender,nodeGuid) fires only for changed

@@ -110,10 +110,10 @@ internal static class Fluid2DAuthoringTests
             var package = SpawnableGroupPackage.Compile(authored);
             Require(Encoding.UTF8.GetString(package.RootGpuPrograms).Contains("\"fluidPrograms\"", StringComparison.Ordinal),
                 "The whole-effect package must carry the executable fluid scope.");
-            Require(ExportRefused(() => GpuParticleEditorService.Export(vm.State, "compute")) &&
+            Require(ExportRefused(() => GpuParticleEditorService.Export(vm.State, "packets")) &&
                 Fluid2DCompiler.Parse(GpuParticleEditorService.Export(vm.State, "json")).Width == 24,
                 "Source exports must describe the selected simulation, not the dormant particle graph.");
-            Require(GpuParticleEditorService.ExportMetadata(vm.State, "compute") is Fluid2DExportMetadata
+            Require(GpuParticleEditorService.ExportMetadata(vm.State, "json") is Fluid2DExportMetadata
                 { Kind: "Fluid2D", ShaderModule: "fluid-2d", UniformBufferBytes: 512, RuntimeExecuted: false } &&
                 ResourceAssignment.Targets(graph.GetNode(node.Id),
                     new EngineAsset("builtin:white", "White", "texture", "Core")).Count == 0,
@@ -453,7 +453,7 @@ internal static class Fluid2DAuthoringTests
         var snapshot = graph.CreateSnapshot();
         using (var payload = JsonDocument.Parse(GpuProgramDeliveryService.CreateExecutablePayload(snapshot)))
         {
-            var unreal = payload.RootElement.GetProperty("programs")[0].GetProperty("unreal");
+            var unreal = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery");
             var binding = unreal.GetProperty("generatedResources").GetProperty("generatedField");
             var slot = unreal.GetProperty("metadata").GetProperty("resources").EnumerateArray()
                 .Single(resource => resource.GetProperty("id").GetString() == "generatedField");
@@ -522,7 +522,7 @@ internal static class Fluid2DAuthoringTests
             var root = payload.RootElement;
             Require(root.GetProperty("version").GetInt32() == 4 &&
                 !root.GetProperty("fluidPrograms")[0].GetProperty("automaticPlane").GetBoolean() &&
-                root.GetProperty("programs")[0].GetProperty("unreal").GetProperty("generatedResources")
+                root.GetProperty("programs")[0].GetProperty("delivery").GetProperty("generatedResources")
                     .GetProperty("billboardTexture").GetProperty("producerNodeId").GetGuid() == producer.Id,
                 "Generated outputs must preserve producer identity and suppress the automatic plane through current manifest fields.");
         }

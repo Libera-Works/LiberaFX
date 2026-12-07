@@ -32,9 +32,13 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
 /// asynchronously while a Collect Libra Particles Field takes the tags (see GpuFieldReadback).
 /// </summary>
 public sealed record GpuFieldSource(IReadOnlyList<string> Tags, double Cell, int Slots);
+/// <summary>
+/// One GPU Particle for every engine: its register packets run on the shared interpreter (shader
+/// SDK module GpuParticle) and each sprite's Render Graph on GpuRenderGraph; no per-effect shader.
+/// </summary>
 public sealed record GpuProgramDelivery(
     long ProgramSequence, Guid NodeId, string CanonicalJson, GpuExportMetadata Metadata,
-    string ShaderSource, IReadOnlyList<GpuKernelPacket> RegisterKernels,
+    IReadOnlyList<GpuKernelPacket> RegisterKernels,
     IReadOnlyDictionary<string, string> ResourceAssetPaths,
     int RendererBindingsVersion, IReadOnlyList<GpuRendererBinding> RendererBindings)
 {
@@ -47,8 +51,7 @@ public sealed record GpuProgramDelivery(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuFieldSource? FieldSource { get; init; }
 }
-public sealed record GpuExecutableProgram(Guid NodeId, GpuProgramDelivery Unreal,
-    string UnityMetadataJson, string UnityShaderSource);
+public sealed record GpuExecutableProgram(Guid NodeId, GpuProgramDelivery Delivery);
 /// <summary>How a Fluid 2D plane is drawn: one of the builtin:fluid-* looks and the plane scale. Nothing else.</summary>
 public sealed record GpuFluidRenderer(string Material, double SizeScale);
 public sealed record GpuFluidProgram(Guid NodeId, Fluid2DSettings Settings, GpuFluidRenderer Renderer)
@@ -230,8 +233,7 @@ public static class GpuProgramDeliveryService
         }
         return errors;
     }
-    public static IReadOnlyList<GpuProgramDelivery> Create(GraphSnapshot graph, long programSequence,
-        ShaderFormat format = ShaderFormat.Usf)
+    public static IReadOnlyList<GpuProgramDelivery> Create(GraphSnapshot graph, long programSequence)
     {
         if (Containers(graph).Any(n => ParticleEmission.Stage(n.ChildGraph) is not null && !ParticleEmission.TryStaticDefaults(n.ChildGraph, out _, out _)))
             throw new InvalidDataException("Emission graphs require whole-effect package delivery; shader-only export cannot execute the host emission graph.");
@@ -251,15 +253,8 @@ public static class GpuProgramDeliveryService
             if (state.GeneratedResources is { Count: > 0 } || state.Program.Fields is { Count: > 0 })
                 throw new InvalidDataException("Generated resources and fields require whole-effect package delivery.");
             var compiled = GpuParticleEditorService.Compile(state);
-            if (format == ShaderFormat.Usf)
-            {
-                RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
-            }
-            else if (format == ShaderFormat.UnityCompute)
-            {
-                RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unity);
-            }
-            return CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence, format);
+            RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
+            return CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence);
         }).ToArray();
     }
 
@@ -371,7 +366,7 @@ public static class GpuProgramDeliveryService
             var materialSource = materialEdge is not null ? flatNodes[materialEdge.SourceNodeId] : null;
             var drawMaterials = materialSource is not null && GraphNodeDefinition.Find(materialSource.Kind)?.TypeName == "EngineMaterial"
                 ? ReadMaterialBindings(materialSource, resources, flatNodes, flatIncoming) : null;
-            var unreal = CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence, ShaderFormat.Usf,
+            var delivery = CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence,
                 proceduralTexture, proceduralMaterial, drawMaterials, node.Parameters);
             if (topologyDraws.TryGetValue(node.Id, out var draws))
             {
@@ -380,7 +375,7 @@ public static class GpuProgramDeliveryService
                 var sizeScale = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite)
                     .Select(flow => state.RendererSettings.GetValueOrDefault(flow.Id)?.SizeScale).FirstOrDefault(scale => scale is not null)
                     ?? new GpuRendererSettings().SizeScale;
-                unreal = unreal with
+                delivery = delivery with
                 {
                     TopologyDraws = draws.Select(draw => RibbonDrawSchema.CreateGpuTopologyDraw(draw, flatIncoming, resources, sizeScale)).ToArray()
                 };
@@ -388,23 +383,18 @@ public static class GpuProgramDeliveryService
             if (GpuFieldReadback.Tags(node) is { Count: > 0 } fieldTags)
             {
                 RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
-                unreal = unreal with { FieldSource = new GpuFieldSource(fieldTags, GpuFieldReadback.Cell(node), GpuFieldReadback.Slots) };
+                delivery = delivery with { FieldSource = new GpuFieldSource(fieldTags, GpuFieldReadback.Cell(node), GpuFieldReadback.Slots) };
             }
-            var unityShader = compiled.EmitUnityCompute();
-            var dynamicRate = flatIncoming[node.Id].Any(edge => edge.TargetPortId == "spawnRate");
-            GpuExportMetadata Metadata(ShaderFormat format)
-            {
-                var metadata = compiled.GetExportMetadata(format);
-                return dynamicRate ? metadata with
+            if (flatIncoming[node.Id].Any(edge => edge.TargetPortId == "spawnRate"))
+                delivery = delivery with
                 {
-                    Version = 5, DynamicSpawnRate = true, HasSpawnRate = state.Program.SpawnRate is not null,
-                    CustomFloatStride = compiled.CustomFloatStride
-                } : metadata;
-            }
-            if (dynamicRate) unreal = unreal with { Metadata = Metadata(ShaderFormat.Usf) };
-            return new GpuExecutableProgram(node.Id, unreal,
-                dynamicRate ? JsonSerializer.Serialize(Metadata(ShaderFormat.UnityCompute), PayloadJson) :
-                    compiled.ExportMetadataJson(ShaderFormat.UnityCompute), unityShader.Text);
+                    Metadata = delivery.Metadata with
+                    {
+                        Version = 5, DynamicSpawnRate = true, HasSpawnRate = state.Program.SpawnRate is not null,
+                        CustomFloatStride = compiled.CustomFloatStride
+                    }
+                };
+            return new GpuExecutableProgram(node.Id, delivery);
         }).ToArray();
         return JsonSerializer.SerializeToUtf8Bytes(new GpuExecutablePayload(4, programs)
         {
@@ -515,17 +505,10 @@ public static class GpuProgramDeliveryService
     }
 
     private static GpuProgramDelivery CreateDelivery(Guid nodeId, GraphSnapshot? child, GpuEditorState state,
-        CompiledGpuProgram compiled, long programSequence, ShaderFormat format,
+        CompiledGpuProgram compiled, long programSequence,
         Guid? proceduralTexture = null, Guid? proceduralMaterial = null,
         GpuDrawMaterialData? drawMaterials = null, IReadOnlyList<NodeParameterSnapshot>? nodeParameters = null)
     {
-        var shader = format switch
-        {
-            ShaderFormat.Usf => compiled.EmitUsf(),
-            ShaderFormat.HlslInclude => compiled.EmitHlslInclude(),
-            ShaderFormat.UnityCompute => compiled.EmitUnityCompute(),
-            _ => throw new ArgumentException("Unsupported shader format.")
-        };
         // A GPU Particle built in code (samples, tools) gets the default Render Graph for any sprite
         // step without a renderer node, exactly as the editor creates it.
         child = GpuRenderGraph.Synchronize(child, state, nodeId);
@@ -560,7 +543,7 @@ public static class GpuProgramDeliveryService
         // Version 5: every binding is "builtin:sprite" and carries its compiled Render Graph (4 was the removed private Ribbon carrier).
         const int bindingsVersion = 5;
         return new GpuProgramDelivery(programSequence, nodeId, compiled.CanonicalJson,
-            compiled.GetExportMetadata(format), shader.Text,
+            compiled.GetExportMetadata(),
             compiled.RegisterKernels.Select(k => new GpuKernelPacket(k.KernelId, k.Stage,
                 Convert.ToBase64String(k.SerializeLittleEndian()))).ToArray(),
             new Dictionary<string, string>(state.ResourceAssetPaths), bindingsVersion, rendererBindings)

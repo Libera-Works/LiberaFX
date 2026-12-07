@@ -328,7 +328,7 @@ public static class Fluid2DCompiler
     public static Fluid2DExportMetadata Metadata(Fluid2DSettings settings)
     {
         var json = Serialize(settings);
-        return new(2, "Fluid2D", "SourceExport", false, ShaderEmitter.Hash(json), ShaderModuleId,
+        return new(2, "Fluid2D", "SourceExport", false, GpuHash.Of(json), ShaderModuleId,
             settings, Resources(settings), Step(settings), 512)
         {
             ResourcePlan = GpuResourcePlanCompiler.Compile(ResourcePlan(settings))

@@ -205,7 +205,8 @@ public static class TopologyLayerTests
         nodes.Add(new GraphNodeSnapshot(Guid.NewGuid(), layer.Kind, layer.Name, 0, 0, layer.PortType, layer.PortCategory,
             ChildGraph: new GraphSnapshot([source, rule, output],
                 [new(source.Id, rule.Id, TopologyLayer.DrawPort), new(rule.Id, output.Id, TopologyLayer.DrawPort)])));
-        return sample with { Nodes = nodes };
+        // Root GPU systems never auto-idle in Unreal (RequestNaturalEnd or Stop ends them).
+        return sample with { Nodes = nodes, AutoDestroyWhenIdle = false };
     }
 
     private static JsonElement GpuTopologyDraws(GraphSnapshot graph, out JsonElement renderNodes)
@@ -214,7 +215,7 @@ public static class TopologyLayerTests
         using var scene = JsonDocument.Parse(package.RootRenderConfiguration.Length == 0 ? "{\"nodes\":[]}"u8.ToArray() : package.RootRenderConfiguration);
         renderNodes = scene.RootElement.GetProperty("nodes").Clone();
         using var programs = JsonDocument.Parse(package.RootGpuPrograms);
-        return programs.RootElement.GetProperty("programs")[0].GetProperty("unreal").GetProperty("topologyDraws").Clone();
+        return programs.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("topologyDraws").Clone();
     }
 
     private static void VerifyGpuParticles()

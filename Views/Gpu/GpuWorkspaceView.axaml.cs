@@ -134,8 +134,8 @@ public partial class GpuWorkspaceView : UserControl
         TypeChoice.ItemsSource = Enum.GetValues<GpuType>().Where(t => t != GpuType.Quaternion).ToArray();
         TypeChoice.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<GpuType>((t, _) => new TextBlock { Text = GpuTypeLabel(t) });
         TypeChoice.SelectedItem = GpuType.Float;
-        ExportFormat.ItemsSource = new[] { "json", "usf", "hlsl", "compute", "resources" };
-        ExportFormat.SelectedItem = "usf";
+        ExportFormat.ItemsSource = new[] { "json", "packets", "resources" };
+        ExportFormat.SelectedItem = "packets";
         GpuInspectorContainer.Child = null;
         PropertyChanged += (_, e) =>
         {

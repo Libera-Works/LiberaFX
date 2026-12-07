@@ -24,7 +24,7 @@ evaluator uses unweighted Hermite and has different exact-internal-key step
 behavior. These paths are not this Ribbon evaluator.
 
 The current `GpuCurveData` has different numeric interpolation labels and no
-weights. `ShaderEmitter` samples 65 points; `RegisterBytecode` samples 17.
+weights. `RegisterBytecode` samples 17 points.
 Their interpolated LUTs can smear steps or miss narrow features and are not
 equivalent to the editor's cubic or Constant curve. Do not reuse them as an
 exact implementation of this profile.

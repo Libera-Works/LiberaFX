@@ -37,7 +37,7 @@ auto main(int argc, char** argv) -> int
             !package.rootRenderConfiguration.empty() &&
             package.rootGpuContainersJson == std::vector<std::uint8_t>{'[', ']'} &&
             package.rootGpuProgramsJson == std::vector<std::uint8_t>{
-                '{', '"', 'v', 'e', 'r', 's', 'i', 'o', 'n', '"', ':', '1', ',', '"',
+                '{', '"', 'v', 'e', 'r', 's', 'i', 'o', 'n', '"', ':', '4', ',', '"',
                 'p', 'r', 'o', 'g', 'r', 'a', 'm', 's', '"', ':', '[', ']', '}'},
             "Decoded LFXP lifecycle metadata is incomplete.");
         require(package.destroyRoutes[0].captures.size() == 1 &&
@@ -65,7 +65,7 @@ auto main(int argc, char** argv) -> int
             metadata.signalRoutes.size() == 1 &&
             metadata.rootRenderConfiguration == std::vector<std::uint8_t>{11, 12} &&
             metadata.rootGpuProgramsJson == std::vector<std::uint8_t>{
-                '{', '"', 'v', 'e', 'r', 's', 'i', 'o', 'n', '"', ':', '1', ',', '"',
+                '{', '"', 'v', 'e', 'r', 's', 'i', 'o', 'n', '"', ':', '4', ',', '"',
                 'p', 'r', 'o', 'g', 'r', 'a', 'm', 's', '"', ':', '[', ']', '}'},
             "Decoded LFXP optional/runtime metadata is incomplete.");
 
@@ -93,8 +93,8 @@ auto main(int argc, char** argv) -> int
             rootProgramsText.find("\"programs\":[") != std::string::npos &&
             templateProgramsText.find("\"programs\":[") != std::string::npos &&
             gpuContainersText.find("\"id\"") != std::string::npos &&
-            rootProgramsText.find("\"unreal\"") != std::string::npos &&
-            templateProgramsText.find("\"unityMetadataJson\"") != std::string::npos,
+            rootProgramsText.find("\"delivery\"") != std::string::npos &&
+            templateProgramsText.find("\"delivery\"") != std::string::npos,
             "Executable GPU programs were not kept separate by root/template scope.");
 
         const auto templateGameIoBytes = read(argv[6]);

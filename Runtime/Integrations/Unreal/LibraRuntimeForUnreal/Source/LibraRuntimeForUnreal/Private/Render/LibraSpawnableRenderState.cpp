@@ -1549,7 +1549,7 @@ struct FLibraSpawnableRenderState::FImpl
             auto guid = FGuid{};
             const TSharedPtr<FJsonObject>* delivery = nullptr;
             if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, guid) ||
-                !expectedParticles.Remove(guid) || !object->TryGetObjectField(TEXT("unreal"), delivery))
+                !expectedParticles.Remove(guid) || !object->TryGetObjectField(TEXT("delivery"), delivery))
                 return Fail(TEXT("Invalid executable GPU identity."));
             if (GUsingNullRHI) return Fail(TEXT("GPU execution requires a real SM5 graphics device, not NullRHI."));
             const TArray<TSharedPtr<FJsonValue>>* rendererBindings = nullptr;

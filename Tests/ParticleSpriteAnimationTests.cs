@@ -210,7 +210,7 @@ internal static class ParticleSpriteAnimationTests
                 var package = SpawnableGroupPackage.Compile(restored);
                 using var json = JsonDocument.Parse(gpu ? package.RootGpuPrograms : package.RootRenderConfiguration);
                 var root = json.RootElement;
-                var animation = gpu ? root.GetProperty("programs")[0].GetProperty("unreal").GetProperty("rendererBindings")[0].GetProperty("spriteAnimation")
+                var animation = gpu ? root.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].GetProperty("spriteAnimation")
                     : root.GetProperty("cpuParticles")[0].GetProperty("spriteAnimation");
                 Require((gpu ? root.GetProperty("version").GetInt32() : root.GetProperty("cpuParticleVersion").GetInt32()) == 4 &&
                     animation.GetProperty("partCount").GetInt32() == compiled.PartCount &&
@@ -239,7 +239,7 @@ internal static class ParticleSpriteAnimationTests
                     using (var legacy = JsonDocument.Parse(legacyPackage.RootGpuPrograms))
                     {
                         var manifest = legacy.RootElement;
-                        var renderer = manifest.GetProperty("programs")[0].GetProperty("unreal").GetProperty("rendererBindings")[0];
+                        var renderer = manifest.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0];
                         Require(manifest.GetProperty("version").GetInt32() == 4 &&
                             !renderer.TryGetProperty("spriteAnimation", out _),
                             "A plain GPU Sprite renderer must omit sprite animation from the GPU manifest.");

@@ -347,10 +347,11 @@ are retained in a length-prefixed UTF-8 JSON blob; GPU execution remains an
 engine responsibility. LFXP v3 additionally carries executable GPU payloads as
 length-prefixed UTF-8 JSON blobs, one for the root scope followed by one per
 template in template order. Each payload has the form
-`{"version":1,"programs":[{"nodeId":"...","unreal":{...},"unityMetadataJson":"...","unityShaderSource":"..."}]}`.
-The `unreal` value is the USF `GpuProgramDelivery`; the Unity metadata JSON and
-compute source are generated from that same canonical compiled program. Empty
-scopes use `{"version":1,"programs":[]}`. A scope supports at most 16 programs.
+`{"version":4,"programs":[{"nodeId":"...","delivery":{...}}]}`.
+The `delivery` value is the engine-neutral `GpuProgramDelivery`: canonical IR,
+metadata and the LGPK register packets that every engine runs on the shared
+interpreter (shader SDK module GpuParticle); there is no per-engine shader.
+Empty scopes use `{"version":4,"programs":[]}`. A scope supports at most 16 programs.
 Opaque `resourceAssetPaths` are not interpreted by Core; each engine adapter
 must validate its own bindings before dispatch. Optional lists and GUIDs have
 explicit presence flags.

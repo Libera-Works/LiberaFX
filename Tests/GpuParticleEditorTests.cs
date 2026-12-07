@@ -361,18 +361,14 @@ internal static class GpuParticleEditorTests
         vm.Edit(new() { Action = "flow-update", Flow = spawn with { SpawnShape = selectedShape } });
         Check(vm.TryCompile(out var shapedProgram) && shapedProgram!.RegisterKernels
                 .Single(kernel => kernel.Stage == KernelStage.Spawn).Instructions
-                .Any(instruction => instruction.Opcode == GpuInstructionOpcode.Random) &&
-            shapedProgram.EmitUnityCompute().Text.Contains("LibraGpuRandom(") &&
-            shapedProgram.EmitUsf().Text.Contains("LibraGpuRandom(") &&
-            shapedProgram.EmitHlslInclude().Text.Contains("LibraGpuRandom("),
-            "Authored GPU shape compiles to existing Random/math operations in every exported shader format");
+                .Any(instruction => instruction.Opcode == GpuInstructionOpcode.Random),
+            "Authored GPU shape compiles to existing Random/math operations");
         var shapeJson = GpuParticleEditorService.Export(vm.State, "json");
-        var shapeShaders = new[] { "usf", "hlsl", "compute" }
-            .Select(format => GpuParticleEditorService.Export(vm.State, format)).ToArray();
+        var shapePackets = GpuParticleEditorService.Export(vm.State, "packets");
         Check(GpuCompiler.Parse(shapeJson).Flow.Single(flow => flow.Kind == FlowKind.Spawn)
                 .SpawnShape is { Kind: GpuSpawnShapeKind.Sphere, Radius: 2.5 } &&
-            shapeShaders.All(source => source.Contains("LibraGpuRandom(") && source.Contains("LibraGpuPow(")),
-            "GPU workspace preserves authored shape in JSON and lowers it through every source export");
+            shapePackets.Contains("\"base64\"", StringComparison.Ordinal),
+            "GPU workspace preserves authored shape in JSON and exports its register packets");
         var authoredShapeSnapshot = graph.CreateSnapshot();
         var loadedShapeGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
         loadedShapeGraph.InitializeFromSnapshot(JsonSerializer.Deserialize<GraphSnapshot>(
@@ -419,14 +415,15 @@ internal static class GpuParticleEditorTests
             new() { Action = "connect", KernelId = kernel.Id, NodeId = math.Id, Input = 1, SourceId = value.Id },
             new() { Action = "move", KernelId = kernel.Id, NodeId = math.Id, Position = new(450, 330) },
             new() { Action = "write", KernelId = kernel.Id, Write = new("test_age", "Age", math.Id) });
-        Check(vm.TryCompile(out var compiled) && compiled!.EmitUsf().Text.Contains("17.0"), "Graph edit reflected in source");
+        Check(vm.TryCompile(out var compiled) && compiled!.RegisterKernels.SelectMany(k => k.Instructions).Any(i => i.Opcode == GpuInstructionOpcode.Constant && i.FloatImmediate.X == 17), "Graph edit reflected in packets");
         Check(notified.SetEquals([container.Id]), "Program change events isolate containers");
         Check(!compiled!.RuntimeExecuted && compiled.Purpose == CompilationPurpose.SourceExport, "Offline source-only status");
         var delivery = GpuProgramDeliveryService.Create(new GraphSnapshot([graph.CreateSnapshot().Nodes.Single(n => n.Id == container.Id)], []), 77).Single();
         Check(delivery.NodeId == container.Id && delivery.ProgramSequence == 77 &&
             delivery.Metadata.ContentHash == compiled.ContentHash &&
-            delivery.Metadata.SourceHash == compiled.EmitUsf().ContentHash && delivery.RegisterKernels.Count == 2 &&
-            delivery.ShaderSource.Contains("17.0"), "Backend delivery matches edited source, IR/hash and sequence");
+            delivery.RegisterKernels.Count == 2 &&
+            delivery.RegisterKernels.Select(k => k.Base64).SequenceEqual(compiled.RegisterKernels.Select(k => Convert.ToBase64String(k.SerializeLittleEndian()))),
+            "Backend delivery matches edited packets, IR/hash and sequence");
         Check(vm.Palette.All(p => Enum.IsDefined(p.Op)) && !GpuParticleMcpTools.Describe().Contains("\"Signal\""), "GPU-only palette");
         var emitted = GpuDsl.Emit(vm.Kernel!);
         vm.Edit(new() { Action = "text", KernelId = kernel.Id, Text = emitted.Text });
@@ -572,9 +569,9 @@ internal static class GpuParticleEditorTests
         Directory.CreateDirectory(exportDirectory);
         try
         {
-            var destination = Path.Combine(exportDirectory, "emitter.usf");
-            Complete(GpuParticleEditorService.WriteAtomicAsync(destination, delivery.ShaderSource));
-            Check(File.ReadAllText(destination) == delivery.ShaderSource &&
+            var destination = Path.Combine(exportDirectory, "emitter.json");
+            Complete(GpuParticleEditorService.WriteAtomicAsync(destination, delivery.CanonicalJson));
+            Check(File.ReadAllText(destination) == delivery.CanonicalJson &&
                 !File.ReadAllBytes(destination).Take(3).SequenceEqual(new byte[] { 0xef, 0xbb, 0xbf }) &&
                 Directory.GetFiles(exportDirectory).Length == 1, "Atomic UTF8 source export, no staging files");
         }
@@ -626,10 +623,7 @@ internal static class GpuParticleEditorTests
             new() { Action = "write", KernelId = updateKernel.Id, Write = new("w_heat", "Heat", "c_heat") },
             new() { Action = "write", KernelId = updateKernel.Id, Write = new("w_tpos", "TargetPos", "c_tpos") });
         Check(extVm.TryCompile(out var extCompiled), "Extended custom attributes compile");
-        var hlsl = extCompiled!.EmitHlslInclude(new ShaderBindings()).Text;
-        Check(hlsl.Contains("LibraGpuCustomBuffer", StringComparison.Ordinal) &&
-              hlsl.Contains("LibraGpuCustomStride = 8u", StringComparison.Ordinal),
-            "Extended custom attributes emit extended buffer and stride");
+        Check(extCompiled!.CustomFloatStride == 8, "Extended custom attributes use an 8-float custom stride");
         extVm.Edit(new() { Action = "attribute-rename", NodeId = "Heat", Text = "Thermal" });
         Check(extVm.State.Program.Attributes.Any(a => a.Id == "Thermal") &&
               extVm.State.Program.Kernels.First(k => k.Stage == KernelStage.Update).Writes.Any(w => w.Attribute == "Thermal"),
@@ -643,11 +637,7 @@ internal static class GpuParticleEditorTests
             new() { Action = "write", KernelId = updateKernel.Id, Write = new(updateKernel.Writes.FirstOrDefault(w => w.Attribute == "Position")?.Id ?? "w_pos", "Position", "read_prev_pos") },
             new() { Action = "write", KernelId = updateKernel.Id, Write = new(updateKernel.Writes.FirstOrDefault(w => w.Attribute == "Alive")?.Id ?? "w_alive", "Alive", "read_prev_exists") });
         Check(extVm.TryCompile(out var idReadCompiled), "ParticleId and ReadAttributeById compile cleanly: " + extVm.Status);
-        var idReadHlsl = idReadCompiled!.EmitHlslInclude(new ShaderBindings()).Text;
-        Check(idReadHlsl.Contains("float(particleIndex)", StringComparison.Ordinal) &&
-              idReadHlsl.Contains("LibraGpuReadById_Position(", StringComparison.Ordinal) &&
-              idReadHlsl.Contains("LibraGpuParticleExistsById(", StringComparison.Ordinal),
-            "HLSL emits particleId and ReadById helpers");
+        Check(idReadCompiled!.RegisterKernels.Count > 0, "Particle ID and Read By ID lower to register packets");
         extVm.Edit(new() { Action = "attribute-remove", NodeId = "TargetPos" });
         Check(!extVm.State.Program.Attributes.Any(a => a.Id == "TargetPos") &&
               extVm.State.Program.Kernels.First(k => k.Stage == KernelStage.Update).Writes.All(w => w.Attribute != "TargetPos"),

@@ -14,15 +14,14 @@ Public frontend contract (namespace LibraGpu.Core):
   GpuCompiler.Serialize(GpuProgram, GpuLimits?) -> canonical versioned JSON.
   GpuCompiler.Validate(GpuProgram, GpuLimits?) -> diagnostics.
   GpuCompiler.Compile(program or JSON, GpuLimits?) -> immutable CompiledGpuProgram.
-  CompiledGpuProgram.EmitUsf/EmitUnityCompute/EmitHlslInclude(ShaderBindings?)
-    -> ShaderSource: Text, Format, ContentHash, LineMappings, Bindings, Resources.
-  CompiledGpuProgram exposes kernels, uniform/resource/flow metadata, canonical
-    document SHA256, buffer bytes and optional register packets.
-  Shader names are deterministic generated identifiers; metadata maps back to IDs.
-  Shader export is NOT runtime execution. No engine preview is provided here.
-  GetExportMetadata(format=UnityCompute, bindings?) returns backend export DTO;
-    ExportMetadataJson(format=UnityCompute, bindings?) uses camelCase and enum names.
-    contentHash identifies canonical IR; sourceHash identifies this exact source.
+  CompiledGpuProgram exposes kernels, resource/flow metadata, canonical
+    document SHA256, buffer bytes and the register packets (RegisterKernels).
+  There is no per-effect shader: every engine runs the packets on the shared
+    interpreter generated from the shader SDK (module GpuParticle, kernel
+    Simulate) and each sprite's Render Graph on GpuRenderGraph (kernel Render).
+  Export is NOT runtime execution. No engine preview is provided here.
+  GetExportMetadata() returns the backend export DTO; ExportMetadataJson()
+    uses camelCase and enum names. contentHash identifies canonical IR.
 
 Particle ABI: stride80, five16-byte slots (LibraGpuParticle):
   0 float4 positionAge: Position.xyz, Age.w
@@ -33,7 +32,7 @@ Particle ABI: stride80, five16-byte slots (LibraGpuParticle):
 Only these fixed attributes are supported; Quaternion is semantic and unsupported,
 not an alias for float4. No host pointers, CPU Signal ops or engine objects.
 
-Uniform ABI: constant buffer48 (LibraGpuUniforms; metadata includes shader names):
+Uniform ABI (the interpreter's 48-byte uniform record):
   0 capacity uint; 4 count uint; 8 spawnStart uint; 12 spawnCount uint
  16 deltaTime float; 20 time float; 24 emitterSeed uint; 28 frameIndex uint
  32 emitterPosition float3; 44 padding uint
@@ -114,11 +113,8 @@ Fixed-interpreter export:
 
 Local focused validation from repository root:
   dotnet run --project Gpu\LibraGpu.Core.Tests\LibraGpu.Core.Tests.csproj
-  Optional "-- --export Gpu\LibraGpu.Core.Tests\shader-validation" writes fixtures
-    for installed DXC compilation (-T cs_6_0 -E metadata.EntryPoint -Ges -WX).
-  Gpu\LibraGpu.Core.Tests\ValidateShaders.ps1 runs all tests and installed DXC
-    for both fixtures/all three formats, then removes its known output files.
-    -DxcPath selects a compiler; -KeepArtifacts retains shader/DXIL fixtures.
+  Optional "-- --export <dir>" writes canonical IR, metadata, LGPK packets and
+    the noise/math reference data for the engine interpreter tests.
   No external uploads or GPU execution are part of these tests.
 
 Backend compatibility contract
@@ -130,17 +126,14 @@ LibraGpu.Core compiler is tooling only.
 
 GPU ABI v1 binds 80-byte particle records and 48-byte uniform records. LGPK
 uses the bounded little-endian 64-byte header and instruction layout described
-in RegisterBytecode.cs. Generated shaders instead use source and matching
-metadata from the same canonical IR revision; neither path consumes the
-other's artifacts. SourceExport never means the GPU executed. Unreal uses
-LGPK with its fixed USF interpreter; Unity dispatches generated ComputeShaders.
-Both accept v1 opcodes 0–41 and Texture2D/FlowMap2D. Unreal also budgets
+in RegisterBytecode.cs. SourceExport never means the GPU executed. Unreal,
+Unity and Godot run LGPK on the one interpreter generated from the shader SDK.
+All accept v1 opcodes 0–41 and Texture2D/FlowMap2D. Unreal also budgets
 register scratch and packet storage and caps registers at 256 per kernel.
 
 For a new host, define a GpuBackendCapabilities profile alongside the adapter.
 In its delivery tool, pass the profile to GpuBackendRegistry and validate the
-compiled canonical IR by backend ID before emitting packets or lowering to
-shaders. Registries are immutable and always include the two built-in profiles;
+compiled canonical IR by backend ID before emitting packets. Registries are immutable and always include the two built-in profiles;
 duplicate IDs are rejected and unknown IDs return a diagnostic. Unsupported
 opcode, resource, ABI and budget produce diagnostics without falling back.
 This is authoring registration, not a native plugin ABI: importers independently validate version,
@@ -246,17 +239,15 @@ Shared frontends / support / verification:
     optional arguments materialize as ordinary constant nodes.
     E.g. curlnoise(@Position) -> position3, seed0u, octaves4i, gain0.5.
   Graph -> generated DSL -> typed IR preserves mapped node IDs for new ops too.
-  Shaders\LibraGpuSupport.hlsl is the original shared portable helper include;
-    GpuShaderSupport.EmitHlslInclude() returns identical embedded source.
-    Interpreters may include/copy it, but remove duplicate old helper definitions.
-    All kernels exported by ShaderEmitter embed this support automatically.
+  Portable math/noise helpers live in the shader SDK (.lsl) and are compiled
+    into the shared interpreter for every engine.
   GpuNoise/GpuMath are CPU numerical references for validation, NOT a CPU
     particle runtime or automatic engine fallback.
   CreateNoiseProbe/CreateNoiseGuardProbe/CreateMathProbe produce validation IR.
     MathProbe has18 separate kernels; default flow references abs only. A harness
     can select each kernel by metadata ID and reset inputs before dispatch.
   Test --export also writes noise.reference.json/math.reference.json expected
-    buffer data, six curl-neighbor samples, tolerance/epsilon, and shared include.
+    buffer data, six curl-neighbor samples, tolerance/epsilon. 
   Tests check analytic derivatives, seed variation, lattice continuity, ranges,
     finite/domain/parameter guards and div(curl) using central differences h.001.
     Measured CPU reference max divergence: ~4.1e-5 across25 probes.

@@ -371,7 +371,7 @@ internal static class WorldFieldTests
         static global::System.Text.Json.Nodes.JsonNode? Source(GraphSnapshot graph)
         {
             var package = SpawnableGroupPackage.Compile(graph);
-            return global::System.Text.Json.Nodes.JsonNode.Parse(package.RootGpuPrograms)!["programs"]![0]!["unreal"]!["fieldSource"];
+            return global::System.Text.Json.Nodes.JsonNode.Parse(package.RootGpuPrograms)!["programs"]![0]!["delivery"]!["fieldSource"];
         }
         // The Aura effect is tagged Ki: its GPU particles publish Ki.
         var aura = Source(WithGpuSystem(Aura(), []));

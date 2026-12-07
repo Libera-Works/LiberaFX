@@ -296,23 +296,15 @@ internal static class SpawnablePackageBinaryTests
 
         foreach (var item in rootPrograms.Concat(templatePrograms))
         {
-            var unreal = item.GetProperty("unreal");
-            var canonical = JsonDocument.Parse(unreal.GetProperty("canonicalJson").GetString()!);
-            using (canonical)
-            using (var unity = JsonDocument.Parse(item.GetProperty("unityMetadataJson").GetString()!))
-            {
-                var unrealMetadata = unreal.GetProperty("metadata");
-                Require(unrealMetadata.GetProperty("format").GetString() == "Usf" &&
-                    unity.RootElement.GetProperty("format").GetString() == "UnityCompute" &&
-                    unrealMetadata.GetProperty("programId").GetString() ==
-                        unity.RootElement.GetProperty("programId").GetString() &&
-                    unrealMetadata.GetProperty("contentHash").GetString() ==
-                        unity.RootElement.GetProperty("contentHash").GetString() &&
-                    canonical.RootElement.GetProperty("id").GetString() ==
-                        unrealMetadata.GetProperty("programId").GetString() &&
-                    item.GetProperty("unityShaderSource").GetString()!.Contains("Kernel", StringComparison.Ordinal),
-                    "Unreal and Unity GPU metadata did not originate from one canonical compiled program.");
-            }
+            var delivery = item.GetProperty("delivery");
+            using var canonical = JsonDocument.Parse(delivery.GetProperty("canonicalJson").GetString()!);
+            var metadata = delivery.GetProperty("metadata");
+            // One delivery for every engine: register packets for the shared interpreter, no per-engine shader.
+            Require(!item.TryGetProperty("unityMetadataJson", out _) && !item.TryGetProperty("unityShaderSource", out _) &&
+                !delivery.TryGetProperty("shaderSource", out _) && !metadata.TryGetProperty("sourceHash", out _) &&
+                canonical.RootElement.GetProperty("id").GetString() == metadata.GetProperty("programId").GetString() &&
+                delivery.GetProperty("registerKernels").GetArrayLength() > 0,
+                "GPU programs must carry one engine-neutral delivery of register packets.");
         }
         return Verify(package);
     }

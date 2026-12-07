@@ -935,10 +935,16 @@ public static class GpuParticleEditorService
         return format switch
         {
             "json" => compiled.CanonicalJson,
-            "usf" => compiled.EmitUsf().Text,
-            "hlsl" => compiled.EmitHlslInclude().Text,
-            "compute" => compiled.EmitUnityCompute().Text,
-            _ => throw new ArgumentException("Format must be json, usf, hlsl or compute.")
+            // The register packets the shared interpreter runs (shader SDK module GpuParticle); there is no per-effect shader.
+            "packets" => System.Text.Json.JsonSerializer.Serialize(new
+            {
+                kernels = compiled.RegisterKernels.Select(kernel => new
+                {
+                    id = kernel.KernelId, stage = kernel.Stage.ToString(),
+                    base64 = Convert.ToBase64String(kernel.SerializeLittleEndian())
+                })
+            }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }),
+            _ => throw new ArgumentException("Format must be json or packets.")
         };
     }
     public static string SafeFileName(string id) =>
@@ -954,17 +960,13 @@ public static class GpuParticleEditorService
             runtimeSupported = state.Fluid2D is not null && ResourcePlanRuntimeSupported(state),
             compiled = GpuResourcePlanCompiler.Compile(ResourcePlan(state))
         };
-        var shaderFormat = format switch
-        {
-            "usf" => ShaderFormat.Usf, "hlsl" => ShaderFormat.HlslInclude, "compute" => ShaderFormat.UnityCompute,
-            _ => throw new ArgumentException("Shader format must be usf, hlsl or compute.")
-        };
+        if (format is not ("json" or "packets")) throw new ArgumentException("Format must be json, packets or resources.");
         if (Diagnostics(state) is { Count: > 0 } errors)
         {
             throw new GpuValidationException(errors);
         }
         return state.Fluid2D is { } fluid ? Fluid2DCompiler.Metadata(fluid)
-            : Compile(state).GetExportMetadata(shaderFormat);
+            : Compile(state).GetExportMetadata();
     }
     public static GpuResourcePlan ResourcePlan(GpuEditorState state) => state.ResourcePlanDraft ??
         (state.Fluid2D is { } fluid ? Fluid2DCompiler.ResourcePlan(fluid) : new GpuResourcePlan());

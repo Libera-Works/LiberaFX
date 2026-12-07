@@ -23,8 +23,7 @@ internal static partial class Program
         var oldCompiled = GpuCompiler.Compile(oldJson);
         var pointCompiled = GpuCompiler.Compile(starter);
         Check(oldCompiled.RegisterKernels.Single(kernel => kernel.Stage == KernelStage.Spawn).Instructions.Count ==
-            pointCompiled.RegisterKernels.Single(kernel => kernel.Stage == KernelStage.Spawn).Instructions.Count &&
-            oldCompiled.EmitUnityCompute().Text == pointCompiled.EmitUnityCompute().Text,
+            pointCompiled.RegisterKernels.Single(kernel => kernel.Stage == KernelStage.Spawn).Instructions.Count,
             "Legacy default and explicit Point preserve the previous Spawn behavior");
         var emitterPosition = new[] { 4.25, -3.5, 8.75 };
         Check(EvaluateSpawnPosition(oldCompiled, 17, emitterPosition).SequenceEqual(emitterPosition),
@@ -34,7 +33,7 @@ internal static partial class Program
         var transformedPosition = EvaluateSpawnPosition(transformed, 17, emitterPosition, rows);
         Check(transformedPosition.Zip(new[] { 17d, 32.75, 65d }).All(pair => Math.Abs(pair.First - pair.Second) < 1e-5),
             "Emitter Matrix applies translation, rotation and scale to the authored spawn point");
-        Check(transformed.GetExportMetadata().EmitterMatrix && transformed.EmitUnityCompute().Text.Contains("LibraGpuEmitterRows"),
+        Check(transformed.GetExportMetadata().EmitterMatrix,
             "Matrix-enabled source and metadata advertise the optional emitter rows");
 
         var center = new[] { 11.5, -2.25, 4.75 };
@@ -89,11 +88,8 @@ internal static partial class Program
             boxPacket.Length == CompiledRegisterKernel.HeaderBytes +
                 boxKernel.Instructions.Count * CompiledRegisterKernel.InstructionStride &&
             boxKernel.Instructions.All(instruction => (uint)instruction.Opcode <= 41) &&
-            boxKernel.RegisterCount <= 128 &&
-            box.EmitUnityCompute().Text.Contains("LibraGpuRandom(") &&
-            box.EmitUsf().Text.Contains("LibraGpuRandom(") &&
-            box.EmitHlslInclude().Text.Contains("LibraGpuRandom("),
-            "Box lowering retains the version-1 packet contract used by Unreal/Godot and every shader format");
+            boxKernel.RegisterCount <= 128,
+            "Box lowering retains the version-1 packet contract the shared interpreter runs");
         Check(GpuBackendRegistry.BuiltIn.Validate("unreal-lgpk", box).Count == 0 &&
             GpuBackendRegistry.BuiltIn.Validate("unity-compute", box).Count == 0,
             "Existing Unreal and Unity backend capability profiles accept lowered shapes");
@@ -111,9 +107,7 @@ internal static partial class Program
         Check(Math.Abs(averageNormalizedRadiusCubed - 0.5) < 0.04,
             "Sphere radial samples follow the cube-root uniform-volume distribution");
         Check(GpuBackendRegistry.BuiltIn.Validate("unreal-lgpk", sphere).Count == 0 &&
-            GpuBackendRegistry.BuiltIn.Validate("unity-compute", sphere).Count == 0 &&
-            sphere.EmitUnityCompute().Text.Contains("LibraGpuPow(") &&
-            sphere.EmitUnityCompute().Text.Contains("LibraGpuSqrt("),
+            GpuBackendRegistry.BuiltIn.Validate("unity-compute", sphere).Count == 0,
             "Sphere lowering uses existing backend-supported math operations");
 
         var circle = CompileShape(starter, new() { Kind = GpuSpawnShapeKind.Circle, Radius = 1.75 });

@@ -3392,11 +3392,10 @@ FString FlowMapTestBundle(const FString& texturePath)
     auto packet = FlowMapTestPacket();
     return FString::Printf(
         TEXT("{\"version\":1,\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,")
-        TEXT("\"canonicalJson\":\"{\\\"version\\\":1}\",\"usf\":\"source only\",\"metadata\":{\"version\":1,")
-        TEXT("\"capacity\":1,\"particleStride\":80,\"uniformBufferBytes\":48,")
+        TEXT("\"canonicalJson\":\"{\\\"version\\\":1}\",\"metadata\":{\"version\":1,")
+        TEXT("\"capacity\":1,\"particleStride\":80,")
         TEXT("\"contentHash\":\"2430f1a2ad2982d0067885488a4c89e21ad1d7c83b115ba8f1b20acc88dfaea8\",")
-        TEXT("\"sourceHash\":\"cc8bac8c92ab27cddfc0cbf92f17d23b43f2cae747744de80f25fe546a24ff5e\",")
-        TEXT("\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,\"format\":\"Usf\",")
+        TEXT("\"purpose\":\"SourceExport\",\"runtimeExecuted\":false,")
         TEXT("\"resources\":[{\"id\":\"wind\",\"kind\":\"FlowMap2D\",\"register\":0,")
         TEXT("\"flowMap\":{\"axisU\":\"Y\",\"axisV\":\"X\",\"worldMinimumU\":-1,\"worldMaximumU\":1,")
         TEXT("\"worldMinimumV\":-1,\"worldMaximumV\":1}}],")
@@ -5234,7 +5233,7 @@ bool FLibraGpuFluid2DFieldConsumersTest::RunTest(const FString& parameters)
         {
             break;
         }
-        const auto delivery = root->GetArrayField(TEXT("programs"))[0]->AsObject()->GetObjectField(TEXT("unreal"));
+        const auto delivery = root->GetArrayField(TEXT("programs"))[0]->AsObject()->GetObjectField(TEXT("delivery"));
         auto bundle = FString{};
         FJsonSerializer::Serialize(delivery.ToSharedRef(), TJsonWriterFactory<>::Create(&bundle));
         auto error = FString{};

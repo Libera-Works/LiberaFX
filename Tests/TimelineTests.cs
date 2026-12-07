@@ -330,10 +330,5 @@ internal static class TimelineTests
         var compiledGpu = LibraGpu.Core.GpuCompiler.Compile(gpuProgram);
         if (compiledGpu.RegisterKernels[0].AdvanceDefaultAge)
             throw new InvalidOperationException("GPU AdvanceDefaultAge must be false when Age is written.");
-        var shaderSource = compiledGpu.EmitUsf().Text;
-        if (!shaderSource.Contains("p.sizeRotation.w", StringComparison.Ordinal) ||
-            !shaderSource.Contains("asfloat(p.seedAlive.z)", StringComparison.Ordinal) ||
-            !shaderSource.Contains("p.seedAlive.z = asuint(", StringComparison.Ordinal))
-            throw new InvalidOperationException("GPU ShaderEmitter did not emit Custom0/Custom1 attribute mappings.");
     }
 }
